@@ -38,6 +38,7 @@ describe('StreaksService tenant-scoped maintenance', () => {
         debug: vi.fn(),
         error: vi.fn(),
         log: vi.fn(),
+        warn: vi.fn(),
       } as unknown as LoggerService,
       {} as never,
       activityRecorder as never,
@@ -134,5 +135,51 @@ describe('StreaksService tenant-scoped maintenance', () => {
       ([request]) => request.deduplicationKey,
     );
     expect(new Set(keys).size).toBe(2);
+  });
+
+  it('still sends the card with ids when the label lookups fail', async () => {
+    organization.findFirst.mockRejectedValue(new Error('db down'));
+    user.findFirst.mockRejectedValue(new Error('db down'));
+
+    await service.notifyMaintenanceBroken({
+      currentStreak: 1,
+      isAtRisk: false,
+      lastActivityDate: null,
+      organizationId: 'org-1',
+      referenceDate: '2026-11-28T00:30:00Z',
+      shouldBreak: true,
+      shouldUseFreeze: false,
+      streakFreezes: 0,
+      streakId: 'streak-1',
+      userId: 'user-1',
+    });
+
+    const payload =
+      activityRecorder.dispatch.mock.calls[0][0].messages[0].message.payload;
+    expect(payload).toMatchObject({
+      organizationId: 'org-1',
+      userId: 'user-1',
+    });
+    expect(payload.organizationLabel).toBeUndefined();
+    expect(payload.userLabel).toBeUndefined();
+  });
+
+  it('still fails when the card itself cannot be recorded', async () => {
+    activityRecorder.dispatch.mockRejectedValue(new Error('outbox down'));
+
+    await expect(
+      service.notifyMaintenanceBroken({
+        currentStreak: 1,
+        isAtRisk: false,
+        lastActivityDate: null,
+        organizationId: 'org-1',
+        referenceDate: '2026-11-28T00:30:00Z',
+        shouldBreak: true,
+        shouldUseFreeze: false,
+        streakFreezes: 0,
+        streakId: 'streak-1',
+        userId: 'user-1',
+      }),
+    ).rejects.toThrow('outbox down');
   });
 });

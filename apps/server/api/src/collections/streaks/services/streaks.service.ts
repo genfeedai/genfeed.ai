@@ -801,6 +801,14 @@ export class StreaksService {
     return `A ${milestone.days}-day content streak milestone was reached.`;
   }
 
+  private lookupFailed(subject: string, error: unknown): null {
+    this.logger.warn('Streak card label lookup failed', {
+      error: error instanceof Error ? error.message : error,
+      subject,
+    });
+    return null;
+  }
+
   /**
    * Operator Discord streak card, delivered through the durable outbox to the
    * alerts channel. One card per user, action, message and UTC day, so a
@@ -818,15 +826,20 @@ export class StreaksService {
       .update(description)
       .digest('hex')
       .slice(0, 16);
+    // The labels are display data: a failed lookup sends the card with ids.
     const [organization, user] = await Promise.all([
-      this.prisma.organization.findFirst({
-        select: { label: true },
-        where: { id: organizationId, isDeleted: false },
-      }),
-      this.prisma.user.findFirst({
-        select: { handle: true, name: true },
-        where: { id: userId, isDeleted: false },
-      }),
+      this.prisma.organization
+        .findFirst({
+          select: { label: true },
+          where: { id: organizationId, isDeleted: false },
+        })
+        .catch((error: unknown) => this.lookupFailed('organization', error)),
+      this.prisma.user
+        .findFirst({
+          select: { handle: true, name: true },
+          where: { id: userId, isDeleted: false },
+        })
+        .catch((error: unknown) => this.lookupFailed('user', error)),
     ]);
     await this.activityRecorder.dispatch({
       deduplicationKey: `message.${action}/${organizationId}/${userId}/${day}/${fingerprint}`,
