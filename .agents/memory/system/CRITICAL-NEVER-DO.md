@@ -11,7 +11,7 @@ Violations that break builds, lose data, or violate architecture. Coding rules l
 
 ### NEVER Work Outside Workspace Directory
 
-All operations within the workspace root only. NEVER use `/tmp`, `/private/tmp`, or any external directory.
+All operations stay within the workspace root and the agent's shared worktree home (`~/.claude/worktrees`, `~/.codex/worktrees`, `~/.grok/worktrees`, `~/worktrees`; see AGENTS.md Trunk Workflow). NEVER use `/tmp`, `/private/tmp`, or any other external directory.
 
 ### NEVER DELETE Protected Root Files
 
