@@ -18,8 +18,6 @@ import {
 import { isDesktopServerRequest } from './desktop-request.server';
 import { getRequestDeployment } from './request-deployment.server';
 
-export { isDesktopServerRequest } from './desktop-request.server';
-
 /**
  * Isolated Playwright builds only. Matches `isPlaywrightBypassRequest` in
  * `proxy.ts`: trusted env signal AND `__playwright_test=true`. The cookie
@@ -139,7 +137,7 @@ export async function hasUsableServerAuthToken(
   return Boolean(token) || (await getRequestDeployment()) === 'self-hosted';
 }
 
-export function shouldSkipCloudBootstrap(
+function shouldSkipCloudBootstrap(
   token: string,
   isDesktopSurface = isDesktopClient(),
 ): boolean {

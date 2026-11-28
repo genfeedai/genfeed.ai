@@ -68,7 +68,7 @@ function ProfileJsonLd({
       '@type': 'Organization',
       alternateName: `@${handle}`,
       ...(brand.description ? { description: brand.description } : {}),
-      ...(brand.logoUrl ? { image: brand.logoUrl } : {}),
+      ...(brand.logoUrl ? { image: brand.logoUrl, logo: brand.logoUrl } : {}),
       name: brand.label?.trim() || `@${handle}`,
       url,
     },

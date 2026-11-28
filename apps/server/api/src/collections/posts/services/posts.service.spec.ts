@@ -86,6 +86,22 @@ describe('PostsService batchSchedule', () => {
         parentId: where.parentId,
       })),
     };
+    // The organization's own records: every id asked for exists in it.
+    const ingredient = {
+      findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => ({ id })),
+      ),
+    };
+    const tag = {
+      findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => ({ id })),
+      ),
+    };
+    const persona = {
+      findFirst: vi.fn(({ where }: { where: { id: string } }) => ({
+        id: where.id,
+      })),
+    };
     const learningDelegates = {
       $queryRaw: vi.fn().mockResolvedValue([{ id: 'locked' }]),
       contentLearningAccount: { findMany: vi.fn().mockResolvedValue([]) },
@@ -97,7 +113,14 @@ describe('PostsService batchSchedule', () => {
     const $transaction = vi.fn(
       (writes: unknown[] | ((tx: unknown) => Promise<unknown>)) =>
         typeof writes === 'function'
-          ? writes({ ...learningDelegates, post, credential })
+          ? writes({
+              ...learningDelegates,
+              post,
+              credential,
+              ingredient,
+              persona,
+              tag,
+            })
           : Promise.resolve(writes),
     );
     const cacheService = { invalidateByTags: vi.fn() };
@@ -128,8 +151,10 @@ describe('PostsService batchSchedule', () => {
           $transaction,
           campaign,
           credential,
-          ingredient: { findMany: vi.fn().mockResolvedValue([]) },
+          ingredient,
+          persona,
           post,
+          tag,
         } as unknown as PrismaService,
         logger as unknown as LoggerService,
         { completeMissions: vi.fn().mockResolvedValue([]) } as never,
@@ -258,12 +283,10 @@ describe('PostsService batchSchedule', () => {
         create: [
           {
             ingredientId: 'ingredient-1',
-            organizationId: 'org-1',
             position: 0,
           },
           {
             ingredientId: 'ingredient-2',
-            organizationId: 'org-1',
             position: 1,
           },
         ],
@@ -1137,8 +1160,8 @@ describe('PostsService batchSchedule', () => {
           ingredientLinks: {
             createMany: {
               data: [
-                { ingredientId: 'ing-1', organizationId: 'org-1', position: 0 },
-                { ingredientId: 'ing-2', organizationId: 'org-1', position: 1 },
+                { ingredientId: 'ing-1', position: 0 },
+                { ingredientId: 'ing-2', position: 1 },
               ],
               skipDuplicates: true,
             },
@@ -1531,6 +1554,14 @@ describe('post owner learning mutation protocol', () => {
         updateMany: revision,
       },
       contentLearningDependency: { findMany: vi.fn().mockResolvedValue([]) },
+      // The organization's own media: every id asked for exists in it.
+      ingredient: {
+        findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+          where.id.in.map((id) => ({ id })),
+        ),
+      },
+      persona: { findFirst: vi.fn() },
+      tag: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const approvals = {
       assertPostMutable: vi.fn(),

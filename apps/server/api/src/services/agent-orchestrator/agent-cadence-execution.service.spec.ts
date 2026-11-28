@@ -318,7 +318,6 @@ describe('active cadence workflow execution', () => {
             data: [
               {
                 ingredientId: 'image',
-                organizationId: 'organization',
                 position: 0,
               },
             ],

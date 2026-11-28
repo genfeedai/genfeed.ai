@@ -131,6 +131,7 @@ export default async function CreatorPostPage({
     '@type': 'SocialMediaPosting',
     author: {
       '@type': 'Organization',
+      ...(brand.logoUrl ? { logo: brand.logoUrl } : {}),
       name,
       url: `${EnvironmentService.apps.website}${creatorProfilePath(handle)}`,
     },

@@ -95,11 +95,6 @@ export const HTTP_TIMEOUT_ALLOWANCES: readonly HttpTimeoutAllowance[] = [
   },
   {
     count: 1,
-    file: 'apps/server/workers/src/services/generation-services.module.ts',
-    reason: PROCESSOR_REASON,
-  },
-  {
-    count: 1,
     file: 'apps/server/workers/src/services/social-integrations.module.ts',
     reason: PROCESSOR_REASON,
   },
