@@ -38,8 +38,6 @@
   "filterStatus": "Status",
   "clearFilters": "Clear filters",
   "activeFilterCount": "{count, plural, one {# active filter} other {# active filters}}",
-  "allCategories": "All categories",
-  "allProviders": "All providers",
   "allStatuses": "All statuses",
   "active": "Active",
   "inactive": "Inactive",

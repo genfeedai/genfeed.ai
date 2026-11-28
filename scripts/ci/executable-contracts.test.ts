@@ -27,6 +27,10 @@ const REPOSITORY_CONTRACTS = [
     name: 'dead-code ratchet',
   },
   {
+    command: ['bun', 'run', 'check:unused-message-keys'],
+    name: 'unused message keys',
+  },
+  {
     command: ['bun', 'run', 'check:inline-types'],
     name: 'inline type ratchet',
   },

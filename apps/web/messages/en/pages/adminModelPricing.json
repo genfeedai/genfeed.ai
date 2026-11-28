@@ -39,7 +39,6 @@
   "minimum": "; minimum:",
   "reviewed": "Reviewed",
   "pending": "Pending",
-  "operatorLabel": "Operator model pricing",
   "search": "Search pricing by model",
   "title": "Model pricing reconciliation",
   "empty": "No pricing rows found",

@@ -169,9 +169,7 @@
       "description": "Create and schedule posts to see them here.",
       "label": "No posts found"
     },
-    "generateVariationsAria": "Generate variations from {platform} post",
     "loadError": "Posts could not be loaded. Refresh to try again.",
-    "noCopy": "No post copy yet.",
     "postCount": "{count, plural, one {# post} other {# posts}}",
     "rail": {
       "accounts": {

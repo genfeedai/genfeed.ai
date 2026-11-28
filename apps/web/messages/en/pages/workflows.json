@@ -212,9 +212,6 @@
     "searchLabel": "Search prompts",
     "title": "Recent prompts"
   },
-  "mediaInput": {
-    "loadingPreview": "Loading preview…"
-  },
   "inputForm": {
     "required": "{label} is required",
     "selectPlaceholder": "Select {label}"
