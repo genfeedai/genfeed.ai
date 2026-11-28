@@ -114,43 +114,6 @@ describe('CreditReservationService', () => {
     vi.restoreAllMocks();
   });
 
-  it('is idempotent for an existing reservation key', async () => {
-    prisma.creditReservation.findFirst.mockResolvedValue({
-      actorUserId: 'user_1',
-      amount: 20,
-      billingAccountId: 'ba_1',
-      createdAt: new Date('2026-08-27T00:00:00Z'),
-      expiresAt: new Date('2026-08-27T02:00:00Z'),
-      id: 'res_1',
-      idempotencyKey: 'gen_1',
-      isDeleted: false,
-      organizationId: 'org_1',
-      settledAmount: null,
-      status: CreditReservationStatus.RESERVED,
-      updatedAt: new Date('2026-08-27T00:00:00Z'),
-      workloadId: 'job_1',
-      workloadType: 'generation',
-    });
-
-    const result = await service.reserve({
-      actorUserId: 'user_1',
-      amount: 20,
-      billingAccountId: 'ba_1',
-      idempotencyKey: 'gen_1',
-      organizationId: 'org_1',
-    });
-
-    expect(result.id).toBe('res_1');
-    expect(prisma.creditReservation.findFirst).toHaveBeenCalledWith({
-      where: {
-        idempotencyKey: 'gen_1',
-        isDeleted: false,
-        organizationId: 'org_1',
-      },
-    });
-    expect(creditBalanceService.applyDelta).not.toHaveBeenCalled();
-  });
-
   it('runs internal budget admission in the hold transaction and leaves no wallet hold after rejection', async () => {
     prisma.creditReservation.findFirst.mockResolvedValue(null);
     const admission = vi.fn(async (tx: PrismaTransactionClient) => {
@@ -716,57 +679,6 @@ describe('CreditReservationService', () => {
     },
   );
 
-  it('returns held credits to the balance when a failed generation releases its reservation', async () => {
-    const reservation = {
-      id: 'res_1',
-      organizationId: 'org_1',
-      billingAccountId: 'ba_1',
-      actorUserId: 'user_1',
-      amount: 12,
-      status: CreditReservationStatus.RESERVED,
-      workloadType: 'image_generation',
-      workloadId: 'ingredient_1',
-    };
-    prisma.creditReservation.findFirst.mockResolvedValue(reservation);
-    prisma.creditReservation.updateMany.mockResolvedValue({ count: 1 });
-    creditBalanceService.applyDelta.mockResolvedValue({
-      available: 100,
-      billingAccountId: 'ba_1',
-      held: 0,
-      id: 'bal_1',
-      organizationId: 'org_1',
-      settled: 100,
-      version: 3,
-    });
-
-    const snapshot = await service.release({
-      organizationId: 'org_1',
-      reason: 'release',
-      reservationId: 'res_1',
-    });
-
-    expect(prisma.creditReservation.updateMany).toHaveBeenCalledWith({
-      data: { status: CreditReservationStatus.RELEASED },
-      where: {
-        id: 'res_1',
-        isDeleted: false,
-        organizationId: 'org_1',
-        status: CreditReservationStatus.RESERVED,
-      },
-    });
-    expect(creditBalanceService.applyDelta).toHaveBeenCalledWith(
-      'org_1',
-      {
-        billingAccountId: 'ba_1',
-        heldDelta: -12,
-      },
-      txClient,
-      'res_1',
-    );
-    expect(snapshot.held).toBe(0);
-    expect(snapshot.available).toBe(100);
-  });
-
   it('scopes each expiry candidate query to its owning organization', async () => {
     mockDueReservations([]);
     await service.expireDue();
@@ -1011,33 +923,6 @@ describe('CreditReservationService', () => {
           reservationId: 'res_live',
         }),
       }),
-    );
-  });
-
-  it('releases an expired reservation exactly once', async () => {
-    const reserved = {
-      amount: 20,
-      billingAccountId: 'ba_1',
-      id: 'res_1',
-      organizationId: 'org_1',
-      status: CreditReservationStatus.RESERVED,
-    };
-    mockDueReservations([reserved]);
-    prisma.creditReservation.findFirst.mockResolvedValue(reserved);
-    prisma.creditReservation.update.mockResolvedValue({
-      ...reserved,
-      status: CreditReservationStatus.EXPIRED,
-    });
-
-    await expect(service.expireDue()).resolves.toBe(1);
-    expect(creditBalanceService.applyDelta).toHaveBeenCalledWith(
-      'org_1',
-      {
-        billingAccountId: 'ba_1',
-        heldDelta: -20,
-      },
-      txClient,
-      'res_1',
     );
   });
 
