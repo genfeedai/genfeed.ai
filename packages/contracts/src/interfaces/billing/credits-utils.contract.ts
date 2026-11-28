@@ -85,6 +85,12 @@ export interface IAddCreditsOptions {
   /** Brand a refund is attributed to, so it nets against that brand's usage. */
   brandId?: string | null;
   idempotencyKey?: string;
+  /**
+   * Reset only: keep the unspent, unexpired credits that did not come from the
+   * plan (top-ups, promotions, referral rewards) on top of the new amount. A
+   * plan change sets it; a renewal does not, and drops every unused credit.
+   */
+  keepTopUps?: boolean;
   metadata?: Record<string, unknown>;
   referenceId?: string;
   referenceType?: string;
