@@ -1,5 +1,6 @@
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 
 /**
@@ -96,26 +97,51 @@ async function assertPersonaInOrganization(
  * An omitted field is not checked, so a patch that leaves it alone costs no
  * query.
  */
-export async function assertPostReferencesInOrganization(
-  client: PostReferenceClient,
-  organizationId: string,
-  references: PostReferenceIds,
-): Promise<void> {
-  if (references.ingredients?.length) {
-    await assertMediaInOrganization(
-      client,
-      organizationId,
-      references.ingredients,
-    );
-  }
-  if (references.tags?.length) {
-    await assertTagsInOrganization(client, organizationId, references.tags);
-  }
-  if (references.personaId) {
-    await assertPersonaInOrganization(
-      client,
-      organizationId,
-      references.personaId,
-    );
-  }
-}
+export const assertPostReferencesInOrganization = traced(
+  'assertPostReferencesInOrganization',
+  async (
+    client: PostReferenceClient,
+    organizationId: string,
+    references: PostReferenceIds,
+  ): Promise<void> => {
+    if (references.ingredients?.length) {
+      await assertMediaInOrganization(
+        client,
+        organizationId,
+        references.ingredients,
+      );
+    }
+    if (references.tags?.length) {
+      await assertTagsInOrganization(client, organizationId, references.tags);
+    }
+    if (references.personaId) {
+      await assertPersonaInOrganization(
+        client,
+        organizationId,
+        references.personaId,
+      );
+    }
+  },
+);
+
+/**
+ * The same check for a post being created, which names its organization on the
+ * input. A post that names no media, tag or persona is not checked.
+ */
+export const assertNewPostReferences = traced(
+  'assertNewPostReferences',
+  async (
+    client: PostReferenceClient,
+    post: PostReferenceIds & { organizationId?: string | null },
+  ): Promise<void> => {
+    if (!post.ingredients?.length && !post.tags?.length && !post.personaId) {
+      return;
+    }
+    if (!post.organizationId) {
+      throw new BadRequestException(
+        'A post that links media, tags or a persona needs an organization id.',
+      );
+    }
+    await assertPostReferencesInOrganization(client, post.organizationId, post);
+  },
+);

@@ -206,6 +206,7 @@ describe.skipIf(!connectionString)(
         brandId: ids.brandA,
         category: PostCategory.IMAGE,
         description: 'Cross-organization create',
+        ingredients: [] as string[],
         label: 'Cross',
         organizationId: ids.orgA,
         userId: ids.userA,
