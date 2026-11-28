@@ -325,7 +325,7 @@ export async function bindBreakoutMediaPostArtifact(
     where: scopedWhere(organizationId, { id: postId }),
     // The visuals' generated order is the slide order.
     data: {
-      ingredientLinks: createPostIngredientLinks(organizationId, visualIds),
+      ingredientLinks: createPostIngredientLinks(visualIds),
     },
   });
   // The composed material must read back as exactly this output's format.

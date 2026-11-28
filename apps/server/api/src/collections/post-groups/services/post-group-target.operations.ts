@@ -840,10 +840,7 @@ export async function applyReleaseTargetUpdates(
       await tx.post.update({
         data: {
           category: categoryAfterMediaRewrite(target.category, derivedCategory),
-          ingredientLinks: replacePostIngredientLinks(
-            context.organizationId,
-            newIngredientIds,
-          ),
+          ingredientLinks: replacePostIngredientLinks(newIngredientIds),
         },
         where: scopedWhere(context.organizationId, { id: target.id }),
       });

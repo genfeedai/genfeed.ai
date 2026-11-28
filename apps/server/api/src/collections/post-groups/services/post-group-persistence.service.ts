@@ -361,7 +361,6 @@ export class PostGroupPersistenceService {
           ),
           groupId: context.group.id,
           ingredientLinks: this.contractService.buildIngredientLinks(
-            params.organizationId,
             params.input.media,
           ),
           label: params.input.title,
@@ -438,9 +437,18 @@ export class PostGroupPersistenceService {
       return PostCategory.TEXT;
     }
     const ingredients = await tx.ingredient.findMany({
-      select: { category: true },
+      select: { category: true, id: true },
       where: scopedWhere(organizationId, { id: { in: ingredientIds } }),
     });
+    // A release names its media by id; one that is not this organization's is
+    // refused here, before any target links it.
+    const owned = new Set(ingredients.map((ingredient) => ingredient.id));
+    const foreign = ingredientIds.find((id) => !owned.has(id));
+    if (foreign !== undefined) {
+      throw new BadRequestException(
+        `Media ${foreign} not found or does not belong to your organization`,
+      );
+    }
     return postCategoryForIngredientCategories(
       ingredients.map((ingredient) => ingredient.category),
     );

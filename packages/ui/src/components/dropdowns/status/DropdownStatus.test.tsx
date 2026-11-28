@@ -3,7 +3,6 @@ import {
   IngredientCategory,
   IngredientStatus,
   PostStatus,
-  PostVisibility,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { LIBRARY_ASSETS_REFRESH_EVENT } from '@genfeedai/contracts/constants';
@@ -128,13 +127,13 @@ describe('DropdownStatus', () => {
     expect(trigger.className).not.toMatch(/bg-primary\/15/);
   });
 
-  it('patches posts with canonical execution state and visibility', async () => {
+  it('patches posts with canonical execution state', async () => {
     mockPostsPatch.mockResolvedValue({});
     mockPostsFindOne.mockResolvedValue({
       id: 'post-1',
       platform: CredentialPlatform.TWITTER,
       scheduledDate: '2026-08-14T10:00:00.000Z',
-      status: PostStatus.PUBLIC,
+      status: PostStatus.SCHEDULED,
     });
 
     const postEntity = {
@@ -148,12 +147,34 @@ describe('DropdownStatus', () => {
 
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: /Change Status/ }));
-    await user.click(screen.getByRole('option', { name: 'Public' }));
+    await user.click(screen.getByRole('option', { name: 'Scheduled' }));
 
     expect(mockPostsPatch).toHaveBeenCalledWith('post-1', {
-      targetExecutionState: TargetExecutionState.PUBLISHED,
-      visibility: PostVisibility.PUBLIC,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
     });
     expect(mockPostsPatch.mock.calls[0]?.[1]).not.toHaveProperty('status');
+  });
+
+  it('does not offer to publish a post from the status list', async () => {
+    render(
+      <DropdownStatus
+        entity={
+          {
+            id: 'post-1',
+            platform: CredentialPlatform.TWITTER,
+            scheduledDate: '2026-08-14T10:00:00.000Z',
+            status: PostStatus.DRAFT,
+          } as IPost
+        }
+        onStatusChange={vi.fn()}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: /Change Status/ }));
+
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Draft', 'Scheduled']);
   });
 });

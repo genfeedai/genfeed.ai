@@ -483,6 +483,82 @@ describe('PostsController.patch publishing scopes', () => {
   );
 });
 
+describe('PostsController.patch to published', () => {
+  const request = {
+    context: {},
+    get: vi.fn().mockReturnValue('localhost'),
+    headers: {},
+    path: '/posts/ckpost0000000000000000001',
+    protocol: 'https',
+  } as never;
+  const postId = 'ckpost0000000000000000001';
+
+  const makeController = (existingState: TargetExecutionState) => {
+    const postsService = {
+      findOne: vi.fn().mockResolvedValue({
+        id: postId,
+        targetExecutionState: existingState,
+        userId: 'user-1',
+      }),
+      patch: vi.fn().mockResolvedValue({ id: postId }),
+    };
+    return {
+      controller: new PostsController(
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        postsService as never,
+        { error: vi.fn(), log: vi.fn() } as never,
+        evaluationProjection,
+      ),
+      postsService,
+    };
+  };
+  const fullScopes = [
+    ApiKeyScope.POSTS_DRAFT,
+    ApiKeyScope.POSTS_SCHEDULE,
+    ApiKeyScope.POSTS_PUBLISH,
+  ];
+
+  it.each([
+    TargetExecutionState.DRAFT,
+    TargetExecutionState.SCHEDULED,
+    TargetExecutionState.FAILED,
+  ])(
+    'refuses to move a %s post to published, even with every scope',
+    async (existingState) => {
+      const { controller, postsService } = makeController(existingState);
+
+      await expect(
+        controller.patch(
+          request,
+          makeUser({ isApiKey: true, scopes: fullScopes }),
+          postId,
+          { targetExecutionState: TargetExecutionState.PUBLISHED },
+        ),
+      ).rejects.toThrow(/marked published by the publisher/);
+      expect(postsService.patch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still lets an edit change a post that is already published', async () => {
+    const { controller, postsService } = makeController(
+      TargetExecutionState.PUBLISHED,
+    );
+
+    await controller.patch(
+      request,
+      makeUser({ isApiKey: true, scopes: fullScopes }),
+      postId,
+      { targetExecutionState: TargetExecutionState.PUBLISHED },
+    );
+
+    expect(postsService.patch).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('PostsController.findAll (#1223)', () => {
   const request = {
     get: vi.fn().mockReturnValue('localhost'),

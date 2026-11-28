@@ -701,10 +701,7 @@ export class SourcePostsService {
     const updated = await this.db.post.update({
       data: {
         category: 'IMAGE',
-        ingredientLinks: replacePostIngredientLinks(
-          context.organizationId,
-          Array.from(ingredientIds),
-        ),
+        ingredientLinks: replacePostIngredientLinks(Array.from(ingredientIds)),
       },
       where: scopedWhere(context.organizationId, {
         brandId: context.brandId,

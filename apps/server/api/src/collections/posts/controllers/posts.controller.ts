@@ -60,6 +60,7 @@ import type { Prisma } from '@genfeedai/prisma';
 import { PostListSerializer, PostSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -224,6 +225,17 @@ export class PostsController extends BaseCRUDController<
           ? 'schedule'
           : 'draft',
     );
+    // Only the publisher moves a post to published, once the channel has
+    // accepted it. An edit that did the same would mark unsent content as
+    // published and pay out the first-post reward.
+    if (
+      nextStatus === TargetExecutionState.PUBLISHED &&
+      existingStatus !== TargetExecutionState.PUBLISHED
+    ) {
+      throw new BadRequestException(
+        'A post is marked published by the publisher once it is sent, not by an edit.',
+      );
+    }
   }
 
   /**

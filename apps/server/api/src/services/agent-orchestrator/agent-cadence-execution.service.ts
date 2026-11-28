@@ -244,7 +244,6 @@ export class AgentCadenceExecutionService {
         label: input.opportunity.topic,
         // Media are ordered links; a bare id array is not a Prisma payload.
         ingredientLinks: replacePostIngredientLinks(
-          state.organizationId,
           asset ? [asset.asset.ingredientId] : [],
         ),
         ...(asset ? { targetAttachments: [asset.asset.mediaUrl] } : {}),

@@ -62,13 +62,9 @@ const ARTICLE_STATUS_OPTIONS = [
   ArticleStatus.ARCHIVED,
 ];
 
-const POST_STATUS_OPTIONS = [
-  PostStatus.DRAFT,
-  PostStatus.SCHEDULED,
-  PostStatus.PUBLIC,
-  PostStatus.PRIVATE,
-  PostStatus.UNLISTED,
-];
+// Only the publisher moves a post to published, once the channel accepted it;
+// the API refuses an edit that does. This dropdown lists the states an edit can set.
+const POST_STATUS_OPTIONS = [PostStatus.DRAFT, PostStatus.SCHEDULED];
 
 const INGREDIENT_STATUS_OPTIONS = [
   IngredientStatus.GENERATED,

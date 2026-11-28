@@ -459,10 +459,7 @@ export async function publishOwnPost(
         : PostCategory.TEXT,
       ...(mediaIds.length > 0
         ? {
-            ingredientLinks: createPostIngredientLinks(
-              world.organizationId,
-              mediaIds,
-            ),
+            ingredientLinks: createPostIngredientLinks(mediaIds),
           }
         : {}),
       credentialId: world.credentialId,
