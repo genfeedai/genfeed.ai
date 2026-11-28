@@ -899,10 +899,10 @@ export class CreditsUtilsService implements ICreditsUtilsService {
       }
 
       // Core reset logic always runs inside the required serializable transaction.
-      // A reset replaces the plan allocation only. Credits earned from other
-      // organizations never expire, and neither do the unexpired credits that
-      // did not come from the plan (top-ups, promotions, referral rewards), so
-      // all of them stay on top of the new amount.
+      // Two rules. A renewal drops everything: credits last until the renewal.
+      // A plan change (`keepTopUps`) replaces the plan allocation only, so
+      // earned credits and the unspent, unexpired credits that did not come from
+      // the plan (top-ups, promotions, referral rewards) stay on top of it.
       const resetCore = async (tx?: PrismaTransactionClient) => {
         const wallet = await this.getBillingWalletSnapshot(organizationId, tx);
         this.assertGrantBillingAccount(wallet.billingAccountId, options);
@@ -910,7 +910,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
         const retention = await readResetRetention(
           tx ?? this.prisma,
           organizationId,
-          wallet.settled - wallet.earned,
+          options?.keepTopUps ? wallet.settled - wallet.earned : 0,
         );
         const balanceAfterReset =
           newCreditAmount + wallet.earned + retention.total;

@@ -224,38 +224,57 @@ describe.skipIf(!connectionString)(
         ActivitySource.SCRIPT,
       );
 
-    const renew = (amount: number, source = 'yearly') =>
+    const renew = (amount: number) =>
       credits.resetOrganizationCredits(
         owner.organizationId,
         amount,
-        source,
-        'Plan reset',
+        'yearly',
+        'Yearly renewal',
       );
 
-    it('keeps the unspent top-up through a yearly renewal and a plan change', async () => {
+    const changePlan = (amount: number) =>
+      credits.resetOrganizationCredits(
+        owner.organizationId,
+        amount,
+        'change_to_yearly',
+        'Plan change',
+        { keepTopUps: true },
+      );
+
+    it('keeps the unspent top-up through a plan change and drops it at the renewal', async () => {
       await seedWorkspace({ balance: 0 });
       await renew(1000);
       await topUp(5000);
       await spend(2000);
       expect((await wallet()).balance).toBe(4000);
 
-      await renew(1000);
-      expect((await wallet()).balance).toBe(5000);
-
-      await renew(2000, 'change_to_yearly');
+      await changePlan(2000);
       expect((await wallet()).balance).toBe(6000);
 
+      await changePlan(1500);
+      expect((await wallet()).balance).toBe(5500);
+
       await renew(1000);
-      expect((await wallet()).balance).toBe(5000);
+      expect((await wallet()).balance).toBe(1000);
     });
 
-    it('spends plan credits before top-up credits, so a renewal keeps the whole top-up while the plan is unspent', async () => {
+    it('does not bring a dropped top-up back at a later plan change', async () => {
+      await seedWorkspace({ balance: 0 });
+      await renew(1000);
+      await topUp(500);
+
+      await renew(1000);
+      await changePlan(2000);
+      expect((await wallet()).balance).toBe(2000);
+    });
+
+    it('spends plan credits before top-up credits', async () => {
       await seedWorkspace({ balance: 0 });
       await renew(1000);
       await topUp(500);
       await spend(300);
 
-      await renew(1000);
+      await changePlan(1000);
       expect((await wallet()).balance).toBe(1500);
     });
 
@@ -265,24 +284,29 @@ describe.skipIf(!connectionString)(
       await topUp(400, aDayAgo());
       await topUp(250);
 
-      await renew(1000);
+      await changePlan(1000);
       expect((await wallet()).balance).toBe(1250);
     });
 
-    it('keeps earned credits and top-up credits together', async () => {
+    it('keeps earned credits at a plan change and at the renewal', async () => {
       await seedWorkspace({ balance: 6, earnedBalance: 6 });
       await renew(100);
       await topUp(40);
 
-      await renew(100);
+      await changePlan(100);
       expect(await wallet()).toMatchObject({ balance: 146, earnedBalance: 6 });
+
+      await renew(100);
+      expect(await wallet()).toMatchObject({ balance: 106, earnedBalance: 6 });
     });
 
     it('resets while generations hold more credits than the new plan holds', async () => {
       await seedWorkspace({ balance: 300, heldAmount: 300 });
-
       await renew(100);
       expect(await wallet()).toMatchObject({ balance: 100, heldAmount: 300 });
+
+      await changePlan(50);
+      expect(await wallet()).toMatchObject({ balance: 50, heldAmount: 300 });
     });
   },
 );
