@@ -385,8 +385,10 @@ describe.skipIf(!connectionString)(
           'monthly',
           'Monthly plan reset',
         );
+        // The 4 credits that are not earned came from a pay-as-you-go top-up,
+        // so the reset keeps them beside the 6 earned ones.
         expect(await wallet(creator)).toMatchObject({
-          balance: 106,
+          balance: 110,
           earnedBalance: 6,
         });
       });

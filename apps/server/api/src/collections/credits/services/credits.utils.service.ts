@@ -13,6 +13,13 @@ import {
   type CreditReservationAdmission,
   CreditReservationService,
 } from '@api/collections/credits/services/credit-reservation.service';
+import {
+  computeRetainedGrants,
+  RETAINED_GRANTS_METADATA_KEY,
+  type RetainedCreditGrant,
+  readRetainedGrants,
+  totalRetained,
+} from '@api/collections/credits/services/credit-reset-retention.util';
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import {
   BALANCE_TX_OPTIONS,
@@ -874,6 +881,44 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     return { cycleTotal, cycleUsed, remainingPercent };
   }
 
+  /**
+   * The non-plan credits a reset keeps. Reads the ledger through the reset's
+   * own transaction, so a top-up that commits first is seen and one that
+   * commits later conflicts with the serializable write instead of being
+   * wiped.
+   */
+  private async readRetainedGrants(
+    organizationId: string,
+    unearnedBalance: number,
+    tx?: PrismaTransactionClient,
+  ): Promise<RetainedCreditGrant[]> {
+    const client = tx ?? this.prisma;
+    const lastReset = await client.creditTransaction.findFirst({
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true, metadata: true },
+      where: {
+        category: CreditTransactionCategory.RESET,
+        isDeleted: false,
+        organizationId,
+      },
+    });
+    const grants = await client.creditTransaction.findMany({
+      select: { amount: true, metadata: true, source: true },
+      where: {
+        category: CreditTransactionCategory.ADD,
+        ...(lastReset ? { createdAt: { gt: lastReset.createdAt } } : {}),
+        isDeleted: false,
+        organizationId,
+      },
+    });
+    return computeRetainedGrants({
+      grantsSinceReset: grants,
+      now: new Date(),
+      priorRetained: readRetainedGrants(lastReset?.metadata),
+      unearnedBalance,
+    });
+  }
+
   async resetOrganizationCredits(
     organizationId: string,
     newCreditAmount: number,
@@ -901,69 +946,77 @@ export class CreditsUtilsService implements ICreditsUtilsService {
         throw new BusinessLogicException('Organization not found');
       }
 
-      const transactionOptions =
-        options?.referenceId || options?.referenceType || options?.metadata
-          ? {
-              ...(options.metadata ? { metadata: options.metadata } : {}),
-              ...(options.referenceId
-                ? { referenceId: options.referenceId }
-                : {}),
-              ...(options.referenceType
-                ? { referenceType: options.referenceType }
-                : {}),
-            }
-          : undefined;
-
       // Core reset logic always runs inside the required serializable transaction.
-      // A reset replaces the plan allocation only: credits earned from other
-      // organizations never expire, so they stay on top of the new amount.
+      // A reset replaces the plan allocation only. Credits earned from other
+      // organizations never expire, and neither do the unexpired credits that
+      // did not come from the plan (top-ups, promotions, referral rewards), so
+      // all of them stay on top of the new amount.
       const resetCore = async (tx?: PrismaTransactionClient) => {
         const wallet = await this.getBillingWalletSnapshot(organizationId, tx);
         this.assertGrantBillingAccount(wallet.billingAccountId, options);
         const currentBalance = wallet.available;
-        const balanceAfterReset = newCreditAmount + wallet.earned;
+        const retained = await this.readRetainedGrants(
+          organizationId,
+          wallet.settled - wallet.earned,
+          tx,
+        );
+        const balanceAfterReset =
+          newCreditAmount + wallet.earned + totalRetained(retained);
 
+        // Credits held by running generations are already counted in the
+        // balance. A reset that lands during one must not fail because the new
+        // amount is smaller than the hold.
         await this.creditBalanceService.updateBalance(
           organizationId,
           balanceAfterReset,
           wallet.billingAccountId,
           tx,
+          { maxOverdraftCredits: wallet.held },
         );
-        if (transactionOptions) {
-          await this.creditTransactionsService.createTransactionEntry(
-            organizationId,
-            CreditTransactionCategory.RESET,
-            newCreditAmount,
-            currentBalance,
-            balanceAfterReset,
-            source,
-            description,
-            undefined,
-            tx,
-            transactionOptions,
-          );
-        } else {
-          await this.creditTransactionsService.createTransactionEntry(
-            organizationId,
-            CreditTransactionCategory.RESET,
-            newCreditAmount,
-            currentBalance,
-            balanceAfterReset,
-            source,
-            description,
-            undefined,
-            tx,
-          );
-        }
+        await this.creditTransactionsService.createTransactionEntry(
+          organizationId,
+          CreditTransactionCategory.RESET,
+          newCreditAmount,
+          currentBalance,
+          balanceAfterReset,
+          source,
+          description,
+          undefined,
+          tx,
+          {
+            ...(options?.referenceId
+              ? { referenceId: options.referenceId }
+              : {}),
+            ...(options?.referenceType
+              ? { referenceType: options.referenceType }
+              : {}),
+            metadata: {
+              ...options?.metadata,
+              [RETAINED_GRANTS_METADATA_KEY]: retained,
+            },
+          },
+        );
 
         return { balanceAfterReset, currentBalance };
       };
 
-      const { balanceAfterReset, currentBalance } =
-        await this.transactionUtil.runInTransaction(
-          (tx) => resetCore(tx),
-          BALANCE_TX_OPTIONS,
-        );
+      // The reset now reads the ledger, so a serializable conflict with a
+      // concurrent write is possible and is retried like a credit addition.
+      const runReset = async () => {
+        for (let attempt = 1; ; attempt += 1) {
+          try {
+            return await this.transactionUtil.runInTransaction(
+              (tx) => resetCore(tx),
+              BALANCE_TX_OPTIONS,
+            );
+          } catch (error: unknown) {
+            if (!isCreditTransactionConflict(error) || attempt >= 3) {
+              throw error;
+            }
+          }
+        }
+      };
+      const { balanceAfterReset, currentBalance } = await runReset();
 
       if (newCreditAmount > 0) {
         await this.markOrganizationAsHavingCredits(organizationId);

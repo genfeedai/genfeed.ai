@@ -532,6 +532,7 @@ export class CreditBalanceService {
     newBalance: number,
     billingAccountId: string,
     tx?: PrismaTransactionClient,
+    options?: { maxOverdraftCredits?: number },
   ): Promise<CreditBalanceDocument> {
     const current = await this.getOrCreateBalance(
       organizationId,
@@ -543,6 +544,9 @@ export class CreditBalanceService {
       {
         balanceDelta: newBalance - (current.balance ?? 0),
         billingAccountId,
+        ...(options?.maxOverdraftCredits
+          ? { maxOverdraftCredits: options.maxOverdraftCredits }
+          : {}),
       },
       tx,
     );
