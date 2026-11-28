@@ -477,15 +477,10 @@ const reset = (plan: number) =>
           'renewal',
           'Plan renewal',
         );
-      // A reset replaces what the plan holds and keeps the earned credits.
+      // A reset replaces what the plan holds and keeps the earned credits. It
+      // applies under open holds too (#11691): the holds stay, and the wallet
+      // is short until they settle.
       const next = plan + model.earned;
-      if (next - model.held < 0) {
-        // Open holds larger than the new balance: refused, and nothing moves.
-        await expect(run()).rejects.toMatchObject({
-          errorCode: 'INSUFFICIENT_CREDITS',
-        });
-        return;
-      }
       await run();
       model.balance = next;
     },
@@ -759,7 +754,7 @@ describe.skipIf(!connectionString)(
       },
     );
 
-    it('refuses a reset that would drop the balance under the open holds, and moves nothing', async () => {
+    it('applies a reset under larger open holds and keeps the holds', async () => {
       const runId = randomUUID();
       const real: Real = {
         ...build(),
@@ -780,18 +775,16 @@ describe.skipIf(!connectionString)(
         workloadType: 'credit-ledger-property',
       });
 
-      // A renewal to 100 credits while 150 are held: today it throws and the
-      // wallet stays as it was, so the renewal has to be retried (#11691).
-      await expect(
-        real.credits.resetOrganizationCredits(
-          real.subject.organizationId,
-          100,
-          'renewal',
-          'Plan renewal',
-        ),
-      ).rejects.toMatchObject({ errorCode: 'INSUFFICIENT_CREDITS' });
+      // A renewal to 100 credits while 150 are held goes through (#11691): the
+      // renewal is not retried by hand, and the open holds still settle.
+      await real.credits.resetOrganizationCredits(
+        real.subject.organizationId,
+        100,
+        'renewal',
+        'Plan renewal',
+      );
       expect(await readWallet(real)).toMatchObject({
-        balance: OPENING_BALANCE,
+        balance: 100,
         heldAmount: 150,
       });
     });
