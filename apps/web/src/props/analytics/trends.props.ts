@@ -14,8 +14,6 @@ interface ViralVideoLeaderboardProps {
   ) => void;
   onVideoClick?: (video: ITrendVideo) => void;
   className?: string;
-  /** Frame a vertical video (TikTok, Reels) instead of a 16:9 one. */
-  isPortrait?: boolean;
 }
 
 export interface TrendingHashtagsProps {
@@ -41,6 +39,8 @@ export interface SocialMediaPlayerProps {
   thumbnailUrl?: string | null;
   title?: string;
   className?: string;
+  /** Frame a vertical video (TikTok, Reels) instead of a 16:9 one. */
+  isPortrait?: boolean;
 }
 
 export interface TrendVideoGalleryProps extends ViralVideoLeaderboardProps {
