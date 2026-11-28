@@ -1,6 +1,7 @@
 import './styles.css';
 
 import { stringifyJsonLd } from '@data/json-ld';
+import { buildGenfeedOrganizationJsonLd } from '@data/organization-jsonld';
 import { fontVariables } from '@genfeedai/fonts';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import { metadata as metadataHelper } from '@helpers/media/metadata/metadata.helper';
@@ -100,11 +101,7 @@ const websiteJsonLd = {
   '@type': 'WebSite',
   description,
   name: 'Genfeed.ai',
-  publisher: {
-    '@type': 'Organization',
-    name: 'Genfeed',
-    url: 'https://genfeed.ai',
-  },
+  publisher: buildGenfeedOrganizationJsonLd(),
   url: 'https://genfeed.ai',
 };
 

@@ -12,12 +12,12 @@ import { getAllPresetSlugs, hasPresetPages } from '@data/presets.data';
 import { getAllProductSlugs } from '@data/products.data';
 import { getPublishedReleases } from '@data/releases.data';
 import { getAllUseCaseSlugs } from '@data/use-cases.data';
-import { Platform } from '@genfeedai/contracts';
 import {
   articleHandle,
   creatorArticlePath,
   creatorPostPath,
   creatorProfilePath,
+  creatorTabPath,
   GENFEED_BRAND_HANDLE,
 } from '@genfeedai/contracts/constants';
 import { releasePath } from '@public/changelog/release-notes';
@@ -507,19 +507,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     profileRoute,
   );
 
-  // Posts published to a Genfeed profile have their own page there. Network
-  // posts link out to the network instead, so they are not listed.
+  // Every public post has its own page under its creator, whichever network it
+  // went to: the profile lists them all and links each one. The Posts tab and
+  // the Articles tab are listed with them, so the pages a crawler follows from
+  // a profile are all in the sitemap.
   let nativePostRoutes: MetadataRoute.Sitemap = [];
+  const postHandles = new Set<string>();
   try {
     const posts = await PublicService.getInstance().findPublicPosts({
       limit: SITEMAP_NATIVE_POST_LIMIT,
-      platform: Platform.GENFEED,
     });
     nativePostRoutes = posts.flatMap((post) => {
       const handle = post.brand?.slug;
       if (!handle) {
         return [];
       }
+      postHandles.add(handle);
       const lastModified = post.updatedAt ?? post.publishedAt;
       return [
         {
@@ -533,6 +536,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   } catch {
     // Profiles stay listed when the post list cannot be loaded.
   }
+  const profileTabRoutes: MetadataRoute.Sitemap = [
+    ...[...articleHandles].map((handle) => ({
+      changeFrequency: 'weekly' as const,
+      priority: 0.6,
+      url: `${SITE_URL}${creatorTabPath(handle, 'articles')}`,
+    })),
+    ...[...postHandles].map((handle) => ({
+      changeFrequency: 'weekly' as const,
+      priority: 0.6,
+      url: `${SITE_URL}${creatorTabPath(handle, 'posts')}`,
+    })),
+  ];
 
   // Each release has its own page. The list at /changelog links all of them.
   let releaseRoutes: MetadataRoute.Sitemap = [];
@@ -560,6 +575,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...integrationRoutes,
     ...useCaseRoutes,
     ...profileRoutes,
+    ...profileTabRoutes,
     ...articleRoutes,
     ...fallbackArticleRoutes,
     ...nativePostRoutes,
