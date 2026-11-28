@@ -192,9 +192,7 @@ describe('ReleaseRecurrenceMaterializerService', () => {
           groupId: 'release-2',
           originalPostId: 'target-1',
           ingredientLinks: {
-            create: [
-              { ingredientId: 'asset-1', organizationId: 'org-1', position: 0 },
-            ],
+            create: [{ ingredientId: 'asset-1', position: 0 }],
           },
           organizationId: 'org-1',
           scheduledDate: new Date('2026-07-21T09:15:00.000Z'),
@@ -211,9 +209,7 @@ describe('ReleaseRecurrenceMaterializerService', () => {
           groupId: 'release-2',
           originalPostId: 'child-1',
           ingredientLinks: {
-            create: [
-              { ingredientId: 'asset-2', organizationId: 'org-1', position: 0 },
-            ],
+            create: [{ ingredientId: 'asset-2', position: 0 }],
           },
           organizationId: 'org-1',
           parentId: 'target-2',
