@@ -28,6 +28,9 @@ const BASELINE_PATH =
 const MODEL_PATTERN = /^model\s+(\w+)\s+\{([\s\S]*?)^\}/gmu;
 const FIELD_PATTERN = /^[ \t]+(\w+)[ \t]+(\w+)(\?|\[\])?[ \t]*(.*)$/u;
 const RELATION_FIELDS_PATTERN = /@relation\([^)]*fields:\s*\[([^\]]*)\]/u;
+const RELATION_REFERENCES_PATTERN =
+  /@relation\([^)]*references:\s*\[([^\]]*)\]/u;
+const RELATION_NAME_PATTERN = /@relation\(\s*(?:name:\s*)?"([^"]+)"/u;
 const ORGANIZATION_ID = 'organizationId';
 
 export type IdOnlyRelation = {
@@ -36,8 +39,15 @@ export type IdOnlyRelation = {
   target: string;
 };
 
+type SchemaField = {
+  attributes: string;
+  isList: boolean;
+  name: string;
+  type: string;
+};
+
 type SchemaModel = {
-  fields: Array<{ attributes: string; name: string; type: string }>;
+  fields: SchemaField[];
   name: string;
 };
 
@@ -51,7 +61,7 @@ function parseModels(schema: string): SchemaModel[] {
       continue;
     }
 
-    const fields: SchemaModel['fields'] = [];
+    const fields: SchemaField[] = [];
 
     for (const line of body.split('\n')) {
       const field = FIELD_PATTERN.exec(line);
@@ -59,6 +69,7 @@ function parseModels(schema: string): SchemaModel[] {
       if (field?.[1] && field[2]) {
         fields.push({
           attributes: field[4] ?? '',
+          isList: field[3] === '[]',
           name: field[1],
           type: field[2],
         });
@@ -71,13 +82,68 @@ function parseModels(schema: string): SchemaModel[] {
   return models;
 }
 
+function splitList(list: string): string[] {
+  return list.split(',').map((name) => name.trim());
+}
+
 /**
- * Every relation between two models that carry `organizationId` whose foreign
- * key does not include `organizationId`. The `organization` relation itself
- * (its key is `organizationId`) is not one of them.
+ * True when the relation pairs the source `organizationId` with the target
+ * `organizationId`. Prisma pairs `fields` and `references` by position, so
+ * `fields: [organizationId, brandId], references: [id, organizationId]` links
+ * the source organization to the target id, which proves nothing.
+ */
+function pairsOrganizationWithOrganization(
+  keyFields: readonly string[],
+  field: SchemaField,
+): boolean {
+  const index = keyFields.indexOf(ORGANIZATION_ID);
+  const references = RELATION_REFERENCES_PATTERN.exec(field.attributes)?.[1];
+
+  return (
+    index !== -1 &&
+    references !== undefined &&
+    splitList(references)[index] === ORGANIZATION_ID
+  );
+}
+
+/**
+ * A list field with no `fields` that the target model answers with a list field
+ * of its own is an implicit many-to-many relation: Prisma keeps its join table
+ * with the two ids and nothing else, so it can link rows of two organizations.
+ * An ordinary inverse field (`Post.comments`) has a scalar-keyed field on the
+ * other side and is not one.
+ */
+function isImplicitManyToMany(
+  model: SchemaModel,
+  field: SchemaField,
+  target: SchemaModel,
+): boolean {
+  if (!field.isList) {
+    return false;
+  }
+
+  const name = RELATION_NAME_PATTERN.exec(field.attributes)?.[1];
+
+  return target.fields.some(
+    (other) =>
+      other !== field &&
+      other.isList &&
+      other.type === model.name &&
+      !RELATION_FIELDS_PATTERN.test(other.attributes) &&
+      RELATION_NAME_PATTERN.exec(other.attributes)?.[1] === name,
+  );
+}
+
+/**
+ * Every relation between two models that carry `organizationId` that does not
+ * join `organizationId` to the target's `organizationId`: a foreign key on the
+ * id alone, a composite key that pairs the organization with the wrong target
+ * column, or an implicit many-to-many. The `organization` relation itself (its
+ * key is `organizationId`) is not one of them.
  */
 export function findIdOnlyRelations(schema: string): IdOnlyRelation[] {
   const models = parseModels(schema);
+  const byName = new Map(models.map((model) => [model.name, model]));
   const scoped = new Set(
     models
       .filter((model) =>
@@ -93,15 +159,20 @@ export function findIdOnlyRelations(schema: string): IdOnlyRelation[] {
     }
 
     for (const field of model.fields) {
-      const keyFields = RELATION_FIELDS_PATTERN.exec(field.attributes)?.[1];
+      const target = byName.get(field.type);
 
-      if (keyFields === undefined || !scoped.has(field.type)) {
+      if (!target || !scoped.has(target.name)) {
         continue;
       }
 
-      const names = keyFields.split(',').map((name) => name.trim());
+      const keyFields = RELATION_FIELDS_PATTERN.exec(field.attributes)?.[1];
+      const joinsOnOrganization =
+        keyFields === undefined
+          ? !isImplicitManyToMany(model, field, target)
+          : keyFields.includes(ORGANIZATION_ID) &&
+            pairsOrganizationWithOrganization(splitList(keyFields), field);
 
-      if (!names.includes(ORGANIZATION_ID)) {
+      if (!joinsOnOrganization) {
         found.push({ key: `${model.name}.${field.name}`, target: field.type });
       }
     }

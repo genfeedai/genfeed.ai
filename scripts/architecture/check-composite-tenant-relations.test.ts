@@ -59,6 +59,40 @@ describe('check-composite-tenant-relations', () => {
     expect(keys).not.toContain('Comment.author');
   });
 
+  it('lists a composite key that pairs the organization with the target id', () => {
+    const schema = `${SCHEMA}
+model Reply {
+  id             String @id
+  organizationId String
+  postId         String
+  post           Post   @relation(fields: [organizationId, postId], references: [id, organizationId])
+}
+`;
+
+    expect(findIdOnlyRelations(schema).map((relation) => relation.key)).toEqual(
+      ['Post.brand', 'Reply.post'],
+    );
+  });
+
+  it('lists both sides of an implicit many-to-many relation, not an ordinary inverse field', () => {
+    const schema = `${SCHEMA}
+model Tag {
+  id             String @id
+  organizationId String
+  posts          Post[]
+}
+`.replace(
+      '  comments       Comment[]',
+      '  comments       Comment[]\n  tags           Tag[]',
+    );
+
+    const keys = findIdOnlyRelations(schema).map((relation) => relation.key);
+
+    expect(keys).toContain('Post.tags');
+    expect(keys).toContain('Tag.posts');
+    expect(keys).not.toContain('Post.comments');
+  });
+
   it('fails a new id-only relation and a baseline entry that is composite now', () => {
     const relations = findIdOnlyRelations(SCHEMA);
 
