@@ -193,6 +193,21 @@ export class PostsController extends BaseCRUDController<
     }
   }
 
+  /** The editor, not the post's author, is who approves what an edit schedules. */
+  protected override patchEntity(
+    id: string,
+    updateDto: UpdatePostDto,
+    user: User,
+  ): Promise<PostDocument> {
+    return this.postsService.patch(
+      id,
+      updateDto,
+      this.getPopulateFields(),
+      undefined,
+      user.userId ?? user.id,
+    );
+  }
+
   protected override assertPatchAllowed(
     user: User,
     existing: PostDocument,

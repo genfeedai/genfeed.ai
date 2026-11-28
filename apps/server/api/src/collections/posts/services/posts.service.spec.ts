@@ -1251,6 +1251,45 @@ describe('PostsService batchSchedule', () => {
     expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
   });
 
+  it('re-approves an edited scheduled post in the name of the editor, not its author', async () => {
+    const { post, publishApprovalsService, service } = makeService();
+    const scheduledPost = {
+      _count: { children: 0, ingredientLinks: 0 },
+      brandId: null,
+      category: 'IMAGE',
+      credentialId: 'credential-1',
+      description: 'Scheduled caption',
+      id: 'post-1',
+      ingredientLinks: [{ ingredient: { id: 'ingredient-1' } }],
+      isDeleted: false,
+      organizationId: 'org-1',
+      parentId: null,
+      platform: CredentialPlatform.TWITTER,
+      publishApprovalId: null,
+      scheduledDate: new Date(Date.now() + 60 * 60 * 1000),
+      status: PostStatus.SCHEDULED,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+      userId: 'author-1',
+    };
+    post.findFirst.mockResolvedValue(scheduledPost);
+    post.update.mockResolvedValue({
+      ...scheduledPost,
+      description: 'Edited by a teammate',
+    });
+
+    await service.patch(
+      'post-1',
+      { description: 'Edited by a teammate' },
+      [],
+      undefined,
+      'editor-2',
+    );
+
+    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
+      expect.objectContaining({ actorUserId: 'editor-2', postId: 'post-1' }),
+    );
+  });
+
   it('enqueues due-now scheduled creates immediately', async () => {
     const { postPublishQueueService, publishApprovalsService, service } =
       makeService();
