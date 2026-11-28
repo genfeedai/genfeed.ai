@@ -7,6 +7,7 @@ import {
 import { EnvironmentService } from '@services/core/environment.service';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 export async function generateMetadata({
@@ -20,6 +21,7 @@ export async function generateMetadata({
   if (!ingredient || ingredient?.id === 'undefined') {
     return {
       description: 'The ingredient you are looking for does not exist.',
+      robots: { follow: false, index: false },
       title: `Ingredient not found`,
     };
   }
@@ -74,6 +76,11 @@ export default async function IngredientPostsPage({
     id,
     page,
   );
+
+  // An id that names no ingredient is a 404, not an empty page with a 200.
+  if (!ingredient || ingredient.id === 'undefined') {
+    notFound();
+  }
 
   return (
     <Suspense fallback={<LazyLoadingFallback variant="grid" />}>

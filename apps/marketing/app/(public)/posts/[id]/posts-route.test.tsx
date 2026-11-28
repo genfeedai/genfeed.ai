@@ -1,6 +1,7 @@
 import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
 import type { Ingredient } from '@models/content/ingredient.model';
 import type { Post } from '@models/content/post.model';
+import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +12,12 @@ vi.mock('@services/external/public.service', () => ({
   PublicService: {
     getInstance: () => ({ findPublicPostsPage, getPublicIngredient }),
   },
+}));
+
+vi.mock('next/navigation', () => ({
+  notFound: vi.fn(() => {
+    throw new Error('NEXT_NOT_FOUND');
+  }),
 }));
 
 const { default: IngredientPostsPage, generateMetadata } = await import(
@@ -105,6 +112,7 @@ describe('generateMetadata', () => {
     });
 
     expect(meta.title).toBe('Ingredient not found');
+    expect(meta.robots).toEqual({ follow: false, index: false });
   });
 
   it('treats the sentinel "undefined" id as not found', async () => {
@@ -152,5 +160,17 @@ describe('IngredientPostsPage', () => {
     expect(findPublicPostsPage).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: expected }),
     );
+  });
+
+  it('answers 404 when no ingredient has that id', async () => {
+    getPublicIngredient.mockResolvedValue(null);
+
+    await expect(
+      IngredientPostsPage({
+        params: Promise.resolve({ id: 'does-not-exist' }),
+        searchParams: Promise.resolve({}),
+      }),
+    ).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(notFound).toHaveBeenCalled();
   });
 });

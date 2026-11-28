@@ -1,4 +1,5 @@
 import { BOOKING_HREF } from '@data/booking.data';
+import { buildGenfeedOrganizationJsonLd } from '@data/organization-jsonld';
 import { serviceOffering } from '@web-components/landing/service-offering.data';
 
 export function buildDoneForYouJsonLd() {
@@ -19,7 +20,7 @@ export function buildDoneForYouJsonLd() {
       },
       url: BOOKING_HREF,
     },
-    provider: { '@type': 'Organization', name: 'Genfeed' },
+    provider: buildGenfeedOrganizationJsonLd(),
     url: 'https://genfeed.ai/done-for-you',
   };
 }
