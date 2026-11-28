@@ -177,4 +177,27 @@ describe('DropdownStatus', () => {
       screen.getAllByRole('option').map((option) => option.textContent),
     ).toEqual(['Draft', 'Scheduled']);
   });
+
+  it('keeps the visibility choices of a post that is already published', async () => {
+    render(
+      <DropdownStatus
+        entity={
+          {
+            id: 'post-1',
+            platform: CredentialPlatform.TWITTER,
+            scheduledDate: '2026-08-14T10:00:00.000Z',
+            status: PostStatus.PUBLIC,
+          } as IPost
+        }
+        onStatusChange={vi.fn()}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: /Change Status/ }));
+
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Draft', 'Scheduled', 'Public', 'Private', 'Unlisted']);
+  });
 });
