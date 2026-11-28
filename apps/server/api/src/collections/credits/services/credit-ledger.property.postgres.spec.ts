@@ -73,6 +73,8 @@ type Model = {
   held: number;
   replays: Replay[];
   reservations: ModelReservation[];
+  /** A reset replaced the balance with less than the open holds (#11691). */
+  shortByReset: boolean;
 };
 
 type Real = {
@@ -203,8 +205,12 @@ async function assertInvariants(model: Model, real: Real): Promise<void> {
     balanceFromLedger(ledger),
   );
 
-  // Nothing is spendable below zero, and earned credits sit inside the balance.
-  expect(wallet.balance - wallet.heldAmount).toBeGreaterThanOrEqual(0);
+  // Nothing is spendable below zero, except after a reset that left the
+  // balance under the open holds; earned credits sit inside the balance.
+  expect(
+    wallet.balance - wallet.heldAmount >= 0 || model.shortByReset,
+    'spendable credits are never negative unless a reset made them so',
+  ).toBe(true);
   expect(wallet.earnedBalance).toBeGreaterThanOrEqual(0);
   expect(wallet.earnedBalance).toBeLessThanOrEqual(wallet.balance);
 
@@ -481,6 +487,9 @@ const reset = (plan: number) =>
       // applies under open holds too (#11691): the holds stay, and the wallet
       // is short until they settle.
       const next = plan + model.earned;
+      if (next - model.held < 0) {
+        model.shortByReset = true;
+      }
       await run();
       model.balance = next;
     },
@@ -734,6 +743,7 @@ describe.skipIf(!connectionString)(
           held: 0,
           replays: [],
           reservations: [],
+          shortByReset: false,
         };
         try {
           await fc.asyncModelRun(() => ({ model, real }), commands);
