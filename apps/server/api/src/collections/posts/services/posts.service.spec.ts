@@ -1272,10 +1272,9 @@ describe('PostsService batchSchedule', () => {
       userId: 'author-1',
     };
     post.findFirst.mockResolvedValue(scheduledPost);
-    post.update.mockResolvedValue({
-      ...scheduledPost,
-      description: 'Edited by a teammate',
-    });
+    post.update.mockReturnValue(
+      scheduledPost as unknown as ReturnType<typeof post.update>,
+    );
 
     await service.patch(
       'post-1',
