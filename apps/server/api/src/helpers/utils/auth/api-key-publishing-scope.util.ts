@@ -5,7 +5,7 @@ import {
 } from '@genfeedai/actions';
 import { ApiKeyScope, TargetExecutionState } from '@genfeedai/contracts';
 
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 
 export type PublishingCapability = 'approve' | 'draft' | 'publish' | 'schedule';
 
@@ -147,23 +147,4 @@ export function assertApiKeyAgentPublishingScope(
 
 export function isPublishingMcpApprovalTool(toolName: string): boolean {
   return PUBLISHING_MCP_APPROVAL_TOOLS.has(toolName);
-}
-
-/**
- * Only the publisher moves a post to published, once the channel has accepted
- * it. An edit that did the same would mark unsent content as published and pay
- * out the first-post reward.
- */
-export function assertEditDoesNotPublish(
-  existing: TargetExecutionState,
-  next: TargetExecutionState,
-): void {
-  if (
-    next === TargetExecutionState.PUBLISHED &&
-    existing !== TargetExecutionState.PUBLISHED
-  ) {
-    throw new BadRequestException(
-      'A post is marked published by the publisher once it is sent, not by an edit.',
-    );
-  }
 }

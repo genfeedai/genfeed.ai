@@ -19,6 +19,11 @@ import { createPost } from '@api/collections/posts/handlers/post-create.handler'
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { PostAnalyticsService } from '@api/collections/posts/services/post-analytics.service';
 import {
+  assertPostCreatableInExecutionState,
+  assertPostExecutionTransition,
+  storedExecutionState,
+} from '@api/collections/posts/services/post-execution-transition.util';
+import {
   NOT_LIVE_WHERE,
   PUBLISHED_AND_LIVE_WHERE,
   postRollupExecutionStateFilter,
@@ -33,7 +38,6 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
   API_KEY_POST_READ_SCOPES,
   assertApiKeyPublishingScope,
-  assertEditDoesNotPublish,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
@@ -156,6 +160,7 @@ export class PostsController extends BaseCRUDController<
       scheduledDate: createPostDto.scheduledDate,
       targetExecutionState: createPostDto.targetExecutionState,
     });
+    assertPostCreatableInExecutionState(executionState);
     assertApiKeyPublishingScope(
       user,
       executionState === TargetExecutionState.DRAFT
@@ -214,18 +219,13 @@ export class PostsController extends BaseCRUDController<
     existing: PostDocument,
     updateDto: Partial<UpdatePostDto>,
   ): void {
-    const existingStatus = Object.values(TargetExecutionState).includes(
-      existing.targetExecutionState as TargetExecutionState,
-    )
-      ? (existing.targetExecutionState as TargetExecutionState)
-      : TargetExecutionState.DRAFT;
+    const existingStatus = storedExecutionState(existing.targetExecutionState);
     const nextStatus = updateDto.targetExecutionState ?? existingStatus;
-    const editable = [
-      TargetExecutionState.DRAFT,
-      TargetExecutionState.SCHEDULED,
-    ];
+    const isOpenState = (state: TargetExecutionState) =>
+      state === TargetExecutionState.DRAFT ||
+      state === TargetExecutionState.SCHEDULED;
     const changesPublishState =
-      !editable.includes(existingStatus) || !editable.includes(nextStatus);
+      !isOpenState(existingStatus) || !isOpenState(nextStatus);
     const changesScheduleIntent =
       !changesPublishState &&
       (existingStatus === TargetExecutionState.SCHEDULED ||
@@ -239,7 +239,7 @@ export class PostsController extends BaseCRUDController<
           ? 'schedule'
           : 'draft',
     );
-    assertEditDoesNotPublish(existingStatus, nextStatus);
+    assertPostExecutionTransition(existingStatus, nextStatus, 'editor');
   }
 
   /**
