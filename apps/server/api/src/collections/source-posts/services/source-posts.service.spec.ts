@@ -902,12 +902,10 @@ describe('SourcePostsService', () => {
             data: [
               {
                 ingredientId: 'existing-ingredient',
-                organizationId: 'org-1',
                 position: 0,
               },
               {
                 ingredientId: 'new-ingredient',
-                organizationId: 'org-1',
                 position: 1,
               },
             ],

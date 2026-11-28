@@ -2740,6 +2740,8 @@ model Ingredient {
   mediaModerations          MediaModeration[]
   mediaTextDecisions        MediaTextDecision[]
 
+  // Target of `post_ingredients`' composite key: a post links only media of its own organization.
+  @@unique([id, organizationId])
   @@index([groupId])
   @@index([scope])
   @@index([isPublic])
@@ -3131,6 +3133,7 @@ model Post {
   breakoutResponses BreakoutResponse[] @relation("breakout_source_post")
   breakoutOutputId String? @unique
   breakoutOutput BreakoutResponseOutput? @relation(fields: [breakoutOutputId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "posts_breakout_output_scope_fkey")
+  @@unique([id, organizationId])
   @@unique([breakoutOutputId, organizationId, brandId], map: "posts_breakout_output_scope_key")
   @@unique([id, organizationId, brandId], map: "posts_id_exposure_scope_key")
 learningDecisionId String? @unique
@@ -3339,9 +3342,9 @@ learningCheckpoints ContentLearningCheckpoint[]
 model PostIngredient {
   id             String       @id @default(cuid())
   postId         String
-  post           Post         @relation("post_ingredient_links", fields: [postId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  post           Post         @relation("post_ingredient_links", fields: [postId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
   ingredientId   String
-  ingredient     Ingredient   @relation("ingredient_post_links", fields: [ingredientId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  ingredient     Ingredient   @relation("ingredient_post_links", fields: [ingredientId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
   /// The post's organization; follows the post when its brand changes tenant.
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)

@@ -37,6 +37,7 @@ import {
   listPublicationInsights,
 } from '@api/collections/posts/services/post-publication-insights.read';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
+import { assertNewPostReferences } from '@api/collections/posts/services/post-reference-scope.util';
 import { bindScheduledPublishApproval } from '@api/collections/posts/services/post-schedule-approval.util';
 import {
   assertStrategyCadenceAdmission,
@@ -174,14 +175,13 @@ export class PostsService extends BaseService<
       threadPosts: _threadPosts,
     } = dto;
 
+    await assertNewPostReferences(this.prisma, dto);
+
     const prismaWriteData: Record<string, unknown> = {
       ...pickDefinedFields(dtoRecord, POST_SCALAR_FIELDS),
       ...(ingredients !== undefined &&
         ingredients.length > 0 && {
-          ingredientLinks: createPostIngredientLinks(
-            this.requireOrganizationId(dto),
-            ingredients,
-          ),
+          ingredientLinks: createPostIngredientLinks(ingredients),
         }),
       ...(tags !== undefined && {
         tags: { connect: tags.map((id) => ({ id })) },
@@ -454,13 +454,6 @@ export class PostsService extends BaseService<
       `query:${this.collectionName}`,
       paginatedQueryCacheTag(this.collectionName),
     ]);
-  }
-
-  private requireOrganizationId(dto: PostCreateInput): string {
-    if (!dto.organizationId) {
-      throw new BadRequestException('Post media requires an organization id.');
-    }
-    return dto.organizationId;
   }
 
   private async assertCampaignMembership(dto: PostCreateInput): Promise<void> {

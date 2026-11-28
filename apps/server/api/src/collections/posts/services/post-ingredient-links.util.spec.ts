@@ -15,10 +15,10 @@ import { describe, expect, it } from 'vitest';
 describe('post ingredient links', () => {
   describe('writes', () => {
     it('positions each ingredient by its place in the arranged array', () => {
-      expect(postIngredientLinkRows('org-1', ['c', 'a', 'b'])).toEqual([
-        { ingredientId: 'c', organizationId: 'org-1', position: 0 },
-        { ingredientId: 'a', organizationId: 'org-1', position: 1 },
-        { ingredientId: 'b', organizationId: 'org-1', position: 2 },
+      expect(postIngredientLinkRows(['c', 'a', 'b'])).toEqual([
+        { ingredientId: 'c', position: 0 },
+        { ingredientId: 'a', position: 1 },
+        { ingredientId: 'b', position: 2 },
       ]);
     });
 
@@ -29,27 +29,25 @@ describe('post ingredient links', () => {
         'c',
       ]);
       expect(
-        postIngredientLinkRows('org-1', ['a', 'b', 'a', 'c']).map(
-          (row) => row.position,
-        ),
+        postIngredientLinkRows(['a', 'b', 'a', 'c']).map((row) => row.position),
       ).toEqual([0, 1, 2]);
     });
 
     it('creates a new post with the arranged links', () => {
-      expect(createPostIngredientLinks('org-1', ['b', 'a'])).toEqual({
+      expect(createPostIngredientLinks(['b', 'a'])).toEqual({
         create: [
-          { ingredientId: 'b', organizationId: 'org-1', position: 0 },
-          { ingredientId: 'a', organizationId: 'org-1', position: 1 },
+          { ingredientId: 'b', position: 0 },
+          { ingredientId: 'a', position: 1 },
         ],
       });
     });
 
     it('replaces the existing links, so a reorder rewrites every position', () => {
-      expect(replacePostIngredientLinks('org-1', ['b', 'a'])).toEqual({
+      expect(replacePostIngredientLinks(['b', 'a'])).toEqual({
         createMany: {
           data: [
-            { ingredientId: 'b', organizationId: 'org-1', position: 0 },
-            { ingredientId: 'a', organizationId: 'org-1', position: 1 },
+            { ingredientId: 'b', position: 0 },
+            { ingredientId: 'a', position: 1 },
           ],
           skipDuplicates: true,
         },
@@ -62,7 +60,7 @@ describe('post ingredient links', () => {
     });
 
     it('clears every link when the arrangement is empty', () => {
-      expect(replacePostIngredientLinks('org-1', [])).toEqual({
+      expect(replacePostIngredientLinks([])).toEqual({
         createMany: { data: [], skipDuplicates: true },
         deleteMany: { ingredientId: { notIn: [] } },
         updateMany: [],

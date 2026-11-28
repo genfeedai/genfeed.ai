@@ -5,6 +5,10 @@ import {
   assertVisibilitySupported,
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { replacePostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
+import {
+  assertPostReferencesInOrganization,
+  type PostReferenceClient,
+} from '@api/collections/posts/services/post-reference-scope.util';
 import type { PostUpdateInput } from '@api/collections/posts/services/posts.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -158,7 +162,7 @@ const PUBLISH_APPROVAL_MATERIAL_FIELDS = new Set<string>([
 export type PostPatchServiceContext = {
   findOne: (params: Record<string, unknown>) => Promise<PostDocument | null>;
   logger: Pick<LoggerService, 'log'>;
-  prisma: Pick<PrismaService, 'credential' | 'post'>;
+  prisma: Pick<PrismaService, 'credential' | 'post'> & PostReferenceClient;
   transaction?: Prisma.TransactionClient;
   organizationId: string;
   childIds?: readonly string[];
@@ -326,16 +330,18 @@ export async function preparePostPatchWrite(
   }
 
   const { ingredients, tags } = dto;
+  await assertPostReferencesInOrganization(
+    context.prisma,
+    context.organizationId,
+    { ingredients, personaId: dto.personaId, tags },
+  );
   const dtoRecord = dto as unknown as Record<string, unknown>;
 
   const prismaWriteData: Record<string, unknown> = {
     ...pickDefinedFields(dtoRecord, POST_SCALAR_FIELDS),
     ...(resolvedPlatform !== undefined && { platform: resolvedPlatform }),
     ...(ingredients !== undefined && {
-      ingredientLinks: replacePostIngredientLinks(
-        context.organizationId,
-        ingredients,
-      ),
+      ingredientLinks: replacePostIngredientLinks(ingredients),
     }),
     ...(tags !== undefined && {
       tags: { set: tags.map((entryId) => ({ id: entryId })) },

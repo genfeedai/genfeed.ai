@@ -33,6 +33,7 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
   API_KEY_POST_READ_SCOPES,
   assertApiKeyPublishingScope,
+  assertEditDoesNotPublish,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
@@ -219,13 +220,12 @@ export class PostsController extends BaseCRUDController<
       ? (existing.targetExecutionState as TargetExecutionState)
       : TargetExecutionState.DRAFT;
     const nextStatus = updateDto.targetExecutionState ?? existingStatus;
+    const editable = [
+      TargetExecutionState.DRAFT,
+      TargetExecutionState.SCHEDULED,
+    ];
     const changesPublishState =
-      ![TargetExecutionState.DRAFT, TargetExecutionState.SCHEDULED].includes(
-        existingStatus,
-      ) ||
-      ![TargetExecutionState.DRAFT, TargetExecutionState.SCHEDULED].includes(
-        nextStatus,
-      );
+      !editable.includes(existingStatus) || !editable.includes(nextStatus);
     const changesScheduleIntent =
       !changesPublishState &&
       (existingStatus === TargetExecutionState.SCHEDULED ||
@@ -239,6 +239,7 @@ export class PostsController extends BaseCRUDController<
           ? 'schedule'
           : 'draft',
     );
+    assertEditDoesNotPublish(existingStatus, nextStatus);
   }
 
   /**

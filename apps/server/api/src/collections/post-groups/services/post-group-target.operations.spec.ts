@@ -190,12 +190,10 @@ describe('applyReleaseTargetUpdates', () => {
 
   it('resyncs each target ingredients relation when the release media changes', async () => {
     const update = vi.fn().mockResolvedValue({ id: 'target-scheduled' });
-    const findMany = vi
-      .fn()
-      .mockResolvedValue([
-        { category: IngredientCategory.IMAGE },
-        { category: IngredientCategory.IMAGE },
-      ]);
+    const findMany = vi.fn().mockResolvedValue([
+      { category: IngredientCategory.IMAGE, id: 'asset-1' },
+      { category: IngredientCategory.IMAGE, id: 'asset-2' },
+    ]);
     tx = {
       ingredient: { findMany },
       post: { update, updateMany },
@@ -223,15 +221,12 @@ describe('applyReleaseTargetUpdates', () => {
     expect(update).toHaveBeenCalledWith({
       data: {
         category: PostCategory.IMAGE,
-        ingredientLinks: replacePostIngredientLinks('org-1', [
-          'asset-1',
-          'asset-2',
-        ]),
+        ingredientLinks: replacePostIngredientLinks(['asset-1', 'asset-2']),
       },
       where: expect.objectContaining({ id: 'target-scheduled' }),
     });
     expect(findMany).toHaveBeenCalledWith({
-      select: { category: true },
+      select: { category: true, id: true },
       where: {
         id: { in: ['asset-1', 'asset-2'] },
         isDeleted: false,
@@ -275,7 +270,7 @@ describe('applyReleaseTargetUpdates', () => {
     expect(update).toHaveBeenCalledWith({
       data: {
         category: PostCategory.TEXT,
-        ingredientLinks: replacePostIngredientLinks('org-1', []),
+        ingredientLinks: replacePostIngredientLinks([]),
       },
       where: expect.objectContaining({ id: 'target-scheduled' }),
     });
@@ -287,7 +282,9 @@ describe('applyReleaseTargetUpdates', () => {
       ingredient: {
         findMany: vi
           .fn()
-          .mockResolvedValue([{ category: IngredientCategory.VIDEO }]),
+          .mockResolvedValue([
+            { category: IngredientCategory.VIDEO, id: 'video-2' },
+          ]),
       },
       post: { update, updateMany },
     } as unknown as SchedulerTx;
@@ -313,7 +310,7 @@ describe('applyReleaseTargetUpdates', () => {
     expect(update).toHaveBeenCalledWith({
       data: {
         category: PostCategory.REEL,
-        ingredientLinks: replacePostIngredientLinks('org-1', ['video-2']),
+        ingredientLinks: replacePostIngredientLinks(['video-2']),
       },
       where: expect.objectContaining({ id: 'target-reel' }),
     });
