@@ -368,7 +368,7 @@ export class StreaksService {
   ): Promise<StreakMaintenanceEvaluation> {
     await this.sendDiscordNotification(
       'streak_at_risk',
-      `Your ${evaluation.currentStreak}-day streak is at risk. Create content today to keep it alive.`,
+      `A ${evaluation.currentStreak}-day streak is at risk. No qualifying content yet today.`,
       evaluation.organizationId,
       evaluation.userId,
     );
@@ -392,7 +392,7 @@ export class StreaksService {
   ): Promise<StreakMaintenanceEvaluation> {
     await this.sendDiscordNotification(
       'streak_broken',
-      `A ${evaluation.currentStreak}-day streak was broken. Start a new one today.`,
+      `A ${evaluation.currentStreak}-day streak was broken.`,
       evaluation.organizationId,
       evaluation.userId,
     );
@@ -802,8 +802,10 @@ export class StreaksService {
   }
 
   /**
-   * Operator Discord streak card, delivered through the durable outbox. One
-   * card per user, action, message and UTC day, so a retried job sends once.
+   * Operator Discord streak card, delivered through the durable outbox to the
+   * alerts channel. One card per user, action, message and UTC day, so a
+   * retried job sends once. The card names the organization and user it is
+   * about, so two cards with the same text are told apart.
    */
   private async sendDiscordNotification(
     action: string,
@@ -816,6 +818,16 @@ export class StreaksService {
       .update(description)
       .digest('hex')
       .slice(0, 16);
+    const [organization, user] = await Promise.all([
+      this.prisma.organization.findFirst({
+        select: { label: true },
+        where: { id: organizationId, isDeleted: false },
+      }),
+      this.prisma.user.findFirst({
+        select: { handle: true, name: true },
+        where: { id: userId, isDeleted: false },
+      }),
+    ]);
     await this.activityRecorder.dispatch({
       deduplicationKey: `message.${action}/${organizationId}/${userId}/${day}/${fingerprint}`,
       messages: [
@@ -829,6 +841,10 @@ export class StreaksService {
                 description,
                 title: 'Genfeed streak',
               },
+              organizationId,
+              organizationLabel: organization?.label || undefined,
+              userId,
+              userLabel: user?.name || user?.handle || undefined,
             },
             type: 'discord',
           },

@@ -246,14 +246,24 @@ describe('ChannelMessageDispatcherService', () => {
     await dispatcher.dispatch(
       request({
         action: 'streak_milestone',
-        payload: { card: { description: 'A 7-day streak', title: 'Streak' } },
+        payload: {
+          card: { description: 'A 7-day streak', title: 'Streak' },
+          organizationId: 'org-1',
+          organizationLabel: 'Acme',
+          userId: 'user-1',
+          userLabel: 'Dana',
+        },
         type: 'discord',
       }),
     );
     expect(discord.sendStreakNotification).toHaveBeenCalledWith({
       color: 0xf97316,
       description: 'A 7-day streak',
+      organizationId: 'org-1',
+      organizationLabel: 'Acme',
       title: 'Streak',
+      userId: 'user-1',
+      userLabel: 'Dana',
     });
   });
 
