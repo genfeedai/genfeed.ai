@@ -343,6 +343,7 @@ export class PostsService extends BaseService<
       PopulatePatterns.brandMinimal,
     ],
     draftScope?: GeneratedDraftEditScope,
+    actorUserId?: string | null,
   ): Promise<PostDocument> {
     if (!id) throw new ValidationException('Document ID is required');
     if (!dto || typeof dto !== 'object')
@@ -364,7 +365,7 @@ export class PostsService extends BaseService<
       currentPost?.targetExecutionState !== TargetExecutionState.PUBLISHED
     )
       await this.completePublishFirstPostMission(updatedPost);
-    await this.bindScheduledPublish(updatedPost, dto.userId);
+    await this.bindScheduledPublish(updatedPost, actorUserId ?? dto.userId);
     return updatedPost;
   }
 
