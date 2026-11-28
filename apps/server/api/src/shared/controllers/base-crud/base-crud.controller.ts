@@ -261,17 +261,9 @@ export abstract class BaseCRUDController<
     return docs;
   }
 
-  /**
-   * Writes the update. Controllers whose service needs to know who is editing
-   * (the update body never carries `userId`) override this and pass the
-   * signed-in user along.
-   */
-  protected patchEntity(
-    id: string,
-    updateDto: UpdateDto,
-    _user: User,
-  ): Promise<T> {
-    return this.service.patch(id, updateDto, this.getPopulateFields());
+  /** Writes the update; override to pass the signed-in editor to the service. */
+  protected patchEntity(id: string, dto: UpdateDto, _user: User): Promise<T> {
+    return this.service.patch(id, dto, this.getPopulateFields());
   }
 
   protected assertPatchAllowed(
