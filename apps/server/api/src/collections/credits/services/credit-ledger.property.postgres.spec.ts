@@ -107,7 +107,7 @@ function spend(model: Model, amount: number): void {
   model.earned = earned;
 }
 
-class Step implements fc.AsyncCommand<Model, Real, true> {
+class Step implements fc.AsyncCommand<Model, Real, false> {
   constructor(
     private readonly label: string,
     private readonly applicable: (model: Model) => boolean,
