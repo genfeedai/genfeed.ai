@@ -29,8 +29,10 @@ import {
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
 
-// Explicit opt-in only: an isolated migrated database, never DATABASE_URL.
-const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
+// Explicit opt-in only: an isolated migrated database, never DATABASE_URL. It
+// has its own database so its serializable writes cannot collide with the
+// ledger property test in billing_scope_test.
+const connectionString = process.env.CREDIT_BALANCE_TEST_DATABASE_URL;
 
 type Workspace = {
   billingAccountId: string;
