@@ -33,6 +33,7 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
   API_KEY_POST_READ_SCOPES,
   assertApiKeyPublishingScope,
+  assertEditDoesNotPublish,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
@@ -60,7 +61,6 @@ import type { Prisma } from '@genfeedai/prisma';
 import { PostListSerializer, PostSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -220,13 +220,12 @@ export class PostsController extends BaseCRUDController<
       ? (existing.targetExecutionState as TargetExecutionState)
       : TargetExecutionState.DRAFT;
     const nextStatus = updateDto.targetExecutionState ?? existingStatus;
+    const editable = [
+      TargetExecutionState.DRAFT,
+      TargetExecutionState.SCHEDULED,
+    ];
     const changesPublishState =
-      ![TargetExecutionState.DRAFT, TargetExecutionState.SCHEDULED].includes(
-        existingStatus,
-      ) ||
-      ![TargetExecutionState.DRAFT, TargetExecutionState.SCHEDULED].includes(
-        nextStatus,
-      );
+      !editable.includes(existingStatus) || !editable.includes(nextStatus);
     const changesScheduleIntent =
       !changesPublishState &&
       (existingStatus === TargetExecutionState.SCHEDULED ||
@@ -240,17 +239,7 @@ export class PostsController extends BaseCRUDController<
           ? 'schedule'
           : 'draft',
     );
-    // Only the publisher moves a post to published, once the channel has
-    // accepted it. An edit that did the same would mark unsent content as
-    // published and pay out the first-post reward.
-    if (
-      nextStatus === TargetExecutionState.PUBLISHED &&
-      existingStatus !== TargetExecutionState.PUBLISHED
-    ) {
-      throw new BadRequestException(
-        'A post is marked published by the publisher once it is sent, not by an edit.',
-      );
-    }
+    assertEditDoesNotPublish(existingStatus, nextStatus);
   }
 
   /**
