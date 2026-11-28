@@ -1,11 +1,3 @@
-export interface BasePaginationQuery {
-  page?: number;
-  limit?: number;
-  pagination?: boolean;
-  sort?: string;
-  isDeleted?: boolean;
-}
-
 // Fields shared by every Prisma-backed entity.
 interface BaseEntity {
   id: string;

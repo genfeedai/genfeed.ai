@@ -206,7 +206,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/files/src/queues/video-queue.service.spec.ts',
   'apps/server/files/src/services/ffmpeg/services/ffmpeg-transform.service.spec.ts',
   'apps/server/files/src/services/ffmpeg/services/ffmpeg.service.spec.ts',
-  'apps/server/files/src/services/ffmpeg/stream/ffmpeg-stream.service.spec.ts',
   'apps/server/files/src/services/remotion/remotion-render-job.service.spec.ts',
   'apps/server/files/src/services/thumbnails/video-thumbnail.service.spec.ts',
   'apps/server/files/src/services/video-merge/video-merge-job.service.spec.ts',

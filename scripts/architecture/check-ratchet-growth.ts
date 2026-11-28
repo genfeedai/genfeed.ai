@@ -164,6 +164,13 @@ export function deadCodeEntryKeys(content: string): string[] {
   ];
 }
 
+/** Files only a spec imports (`dead-code-test-only.baseline.json`): one entry each. */
+export function testOnlyFileEntryKeys(content: string): string[] {
+  const parsed = JSON.parse(content) as { testOnlyFiles?: string[] };
+
+  return (parsed.testOnlyFiles ?? []).map((file) => `test-only|${file}`);
+}
+
 /**
  * String-keyed numeric maps in a baseline module (`'path/file.ts': 3`), one key
  * per counted finding, so a PR that raises a count is growth. Read from the
@@ -314,6 +321,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     instead:
       'delete the unused file, export or dependency instead of baselining it',
     name: 'dead code (knip)',
+  },
+  {
+    entryKeys: testOnlyFileEntryKeys,
+    file: 'scripts/architecture/dead-code-test-only.baseline.json',
+    instead:
+      'delete the file and its spec, or name a test helper *.testing.ts, instead of baselining it',
+    name: 'files only a spec imports (knip --production)',
   },
   {
     entryKeys: sqlRiskEntryKeys,
