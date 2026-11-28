@@ -6,6 +6,7 @@ import {
   CreditTransactionCategory,
   SubscriptionPlan,
 } from '@genfeedai/contracts';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * Credits on a wallet that did not come from the plan: a top-up, a promotion,
@@ -18,7 +19,7 @@ export interface RetainedCreditGrant {
   expiresAt?: string;
 }
 
-export interface RetentionLedgerEntry {
+interface RetentionLedgerEntry {
   amount: number;
   source?: string | null;
   metadata?: unknown;
@@ -34,7 +35,7 @@ const PLAN_CREDIT_SOURCES: ReadonlySet<string> = new Set<string>([
 ]);
 
 /** The key a reset writes on its ledger row, read back by the next reset. */
-export const RETAINED_GRANTS_METADATA_KEY = 'retainedGrants';
+const RETAINED_GRANTS_METADATA_KEY = 'retainedGrants';
 
 function readExpiresAt(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== 'object') {
@@ -156,37 +157,40 @@ export function totalRetained(grants: readonly RetainedCreditGrant[]): number {
  * `total` is what the balance gains; `metadata` goes on the RESET ledger row so
  * the next reset carries the same grants forward with their expiry.
  */
-export async function readResetRetention(
-  client: PrismaTransactionClient | PrismaService,
-  organizationId: string,
-  unearnedBalance: number,
-  now: Date = new Date(),
-): Promise<{
-  metadata: Record<string, RetainedCreditGrant[]>;
-  total: number;
-}> {
-  const lastReset = await client.creditTransaction.findFirst({
-    orderBy: { createdAt: 'desc' },
-    select: { createdAt: true, metadata: true },
-    where: scopedWhere(organizationId, {
-      category: CreditTransactionCategory.RESET,
-    }),
-  });
-  const grants = await client.creditTransaction.findMany({
-    select: { amount: true, metadata: true, source: true },
-    where: scopedWhere(organizationId, {
-      category: CreditTransactionCategory.ADD,
-      ...(lastReset ? { createdAt: { gt: lastReset.createdAt } } : {}),
-    }),
-  });
-  const retained = computeRetainedGrants({
-    grantsSinceReset: grants,
-    now,
-    priorRetained: readRetainedGrants(lastReset?.metadata),
-    unearnedBalance,
-  });
-  return {
-    metadata: { [RETAINED_GRANTS_METADATA_KEY]: retained },
-    total: totalRetained(retained),
-  };
-}
+export const readResetRetention = traced(
+  'readResetRetention',
+  async (
+    client: PrismaTransactionClient | PrismaService,
+    organizationId: string,
+    unearnedBalance: number,
+    now: Date = new Date(),
+  ): Promise<{
+    metadata: Record<string, RetainedCreditGrant[]>;
+    total: number;
+  }> => {
+    const lastReset = await client.creditTransaction.findFirst({
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true, metadata: true },
+      where: scopedWhere(organizationId, {
+        category: CreditTransactionCategory.RESET,
+      }),
+    });
+    const grants = await client.creditTransaction.findMany({
+      select: { amount: true, metadata: true, source: true },
+      where: scopedWhere(organizationId, {
+        category: CreditTransactionCategory.ADD,
+        ...(lastReset ? { createdAt: { gt: lastReset.createdAt } } : {}),
+      }),
+    });
+    const retained = computeRetainedGrants({
+      grantsSinceReset: grants,
+      now,
+      priorRetained: readRetainedGrants(lastReset?.metadata),
+      unearnedBalance,
+    });
+    return {
+      metadata: { [RETAINED_GRANTS_METADATA_KEY]: retained },
+      total: totalRetained(retained),
+    };
+  },
+);

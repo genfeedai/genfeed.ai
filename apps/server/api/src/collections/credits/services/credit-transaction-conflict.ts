@@ -1,3 +1,5 @@
+import { traced } from '@libs/tracing/traced';
+
 function isRetryableSqlState(code: unknown): boolean {
   return code === '40001' || code === '40P01';
 }
@@ -49,17 +51,17 @@ export function isCreditTransactionConflict(error: unknown): boolean {
 }
 
 /** Runs a ledger transaction again, up to `attempts` times, after a serializable conflict. */
-export async function retryOnCreditConflict<T>(
-  run: () => Promise<T>,
-  attempts = 3,
-): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await run();
-    } catch (error: unknown) {
-      if (!isCreditTransactionConflict(error) || attempt >= attempts) {
-        throw error;
+export const retryOnCreditConflict = traced(
+  'retryOnCreditConflict',
+  async <T>(run: () => Promise<T>, attempts = 3): Promise<T> => {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await run();
+      } catch (error: unknown) {
+        if (!isCreditTransactionConflict(error) || attempt >= attempts) {
+          throw error;
+        }
       }
     }
-  }
-}
+  },
+);
