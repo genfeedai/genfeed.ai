@@ -4,6 +4,10 @@ import {
   assertValidChannelTargetSchedule,
   assertVisibilitySupported,
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
+import {
+  assertPostExecutionTransition,
+  resolveStoredExecutionState,
+} from '@api/collections/posts/services/post-execution-transition.util';
 import { replacePostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PostUpdateInput } from '@api/collections/posts/services/posts.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
@@ -268,12 +272,19 @@ export async function preparePostPatchWrite(
   );
 
   if (
-    requestedExecutionState === TargetExecutionState.SCHEDULED ||
+    requestedExecutionState !== undefined ||
     isPublishingTarget ||
     requestedVisibility !== undefined ||
     touchesScheduleRevalidationFields
   ) {
     currentPost = await context.findOne({ id });
+    if (currentPost && requestedExecutionState !== undefined) {
+      assertPostExecutionTransition(
+        resolveStoredExecutionState(currentPost.targetExecutionState),
+        requestedExecutionState,
+        'system',
+      );
+    }
     if (currentPost) {
       const targetCredentialId = dto.credentialId ?? currentPost.credentialId;
       const targetPlatform = requestedPlatform ?? currentPost.platform;

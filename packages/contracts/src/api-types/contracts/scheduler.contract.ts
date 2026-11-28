@@ -410,6 +410,104 @@ export function isTerminalTargetExecutionState(
   );
 }
 
+/**
+ * Who moves a post between execution states. An `editor` is a person (or an API
+ * key) changing the post through the app or the API. The `system` is the
+ * publisher, the retry and the automation that run the post.
+ */
+export type PostExecutionActor = 'editor' | 'system';
+
+const EDITOR_OR_SYSTEM: readonly PostExecutionActor[] = ['editor', 'system'];
+const SYSTEM_ONLY: readonly PostExecutionActor[] = ['system'];
+
+/**
+ * Every move a post's execution state may make, and who may make it. This is
+ * the one table: the update route, `PostsService.patch` and the publish state
+ * machine test read it, so a state cannot be reached by one path that another
+ * refuses (#11692).
+ *
+ * `publishing`, `published` and `failed` are the publisher's to set. An edit
+ * that did the same would mark content that was never sent as published, pay
+ * out the first-post reward and hide a post that still has to go out.
+ */
+export const POST_EXECUTION_TRANSITIONS: Readonly<
+  Record<
+    TargetExecutionState,
+    Readonly<
+      Partial<Record<TargetExecutionState, readonly PostExecutionActor[]>>
+    >
+  >
+> = {
+  [TargetExecutionState.DRAFT]: {
+    [TargetExecutionState.CANCELLED]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.FAILED]: SYSTEM_ONLY,
+    [TargetExecutionState.PUBLISHED]: SYSTEM_ONLY,
+    [TargetExecutionState.PUBLISHING]: SYSTEM_ONLY,
+    [TargetExecutionState.SCHEDULED]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.SKIPPED]: SYSTEM_ONLY,
+  },
+  [TargetExecutionState.SCHEDULED]: {
+    [TargetExecutionState.CANCELLED]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.DRAFT]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.FAILED]: SYSTEM_ONLY,
+    [TargetExecutionState.PAUSED]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.PUBLISHED]: SYSTEM_ONLY,
+    [TargetExecutionState.PUBLISHING]: SYSTEM_ONLY,
+    [TargetExecutionState.SKIPPED]: SYSTEM_ONLY,
+  },
+  [TargetExecutionState.PAUSED]: {
+    [TargetExecutionState.CANCELLED]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.DRAFT]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.SCHEDULED]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.SKIPPED]: SYSTEM_ONLY,
+  },
+  [TargetExecutionState.CANCELLED]: {
+    [TargetExecutionState.DRAFT]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.SCHEDULED]: EDITOR_OR_SYSTEM,
+  },
+  [TargetExecutionState.PUBLISHING]: {
+    [TargetExecutionState.FAILED]: SYSTEM_ONLY,
+    [TargetExecutionState.PUBLISHED]: SYSTEM_ONLY,
+  },
+  [TargetExecutionState.PUBLISHED]: {},
+  [TargetExecutionState.FAILED]: {
+    [TargetExecutionState.CANCELLED]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.DRAFT]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.PUBLISHING]: SYSTEM_ONLY,
+    [TargetExecutionState.SCHEDULED]: EDITOR_OR_SYSTEM,
+  },
+  [TargetExecutionState.SKIPPED]: {
+    [TargetExecutionState.DRAFT]: EDITOR_OR_SYSTEM,
+    [TargetExecutionState.SCHEDULED]: EDITOR_OR_SYSTEM,
+  },
+};
+
+/**
+ * Whether `actor` may move a post from one execution state to another.
+ * Staying in the same state is not a move, so saving other fields of a post
+ * that sends its current state back is always fine.
+ */
+export function canTransitionPostExecutionState(
+  from: TargetExecutionState,
+  to: TargetExecutionState,
+  actor: PostExecutionActor,
+): boolean {
+  if (from === to) {
+    return true;
+  }
+  return POST_EXECUTION_TRANSITIONS[from]?.[to]?.includes(actor) ?? false;
+}
+
+/** The states a person or API key may create a post in. */
+export function canCreatePostInExecutionState(
+  state: TargetExecutionState,
+): boolean {
+  return (
+    state === TargetExecutionState.DRAFT ||
+    state === TargetExecutionState.SCHEDULED
+  );
+}
+
 /** Wording every non-web surface (MCP, agent) uses for an Inbox delivery. */
 export const TIKTOK_INBOX_DELIVERY_LABEL = 'Delivered to TikTok Inbox';
 

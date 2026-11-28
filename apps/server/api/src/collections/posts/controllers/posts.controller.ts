@@ -19,6 +19,11 @@ import { createPost } from '@api/collections/posts/handlers/post-create.handler'
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { PostAnalyticsService } from '@api/collections/posts/services/post-analytics.service';
 import {
+  assertPostCreatableInExecutionState,
+  assertPostExecutionTransition,
+  resolveStoredExecutionState,
+} from '@api/collections/posts/services/post-execution-transition.util';
+import {
   NOT_LIVE_WHERE,
   PUBLISHED_AND_LIVE_WHERE,
   postRollupExecutionStateFilter,
@@ -155,6 +160,7 @@ export class PostsController extends BaseCRUDController<
       scheduledDate: createPostDto.scheduledDate,
       targetExecutionState: createPostDto.targetExecutionState,
     });
+    assertPostCreatableInExecutionState(executionState);
     assertApiKeyPublishingScope(
       user,
       executionState === TargetExecutionState.DRAFT
@@ -213,11 +219,9 @@ export class PostsController extends BaseCRUDController<
     existing: PostDocument,
     updateDto: Partial<UpdatePostDto>,
   ): void {
-    const existingStatus = Object.values(TargetExecutionState).includes(
-      existing.targetExecutionState as TargetExecutionState,
-    )
-      ? (existing.targetExecutionState as TargetExecutionState)
-      : TargetExecutionState.DRAFT;
+    const existingStatus = resolveStoredExecutionState(
+      existing.targetExecutionState,
+    );
     const nextStatus = updateDto.targetExecutionState ?? existingStatus;
     const changesPublishState =
       ![TargetExecutionState.DRAFT, TargetExecutionState.SCHEDULED].includes(
@@ -239,6 +243,7 @@ export class PostsController extends BaseCRUDController<
           ? 'schedule'
           : 'draft',
     );
+    assertPostExecutionTransition(existingStatus, nextStatus, 'editor');
   }
 
   /**

@@ -83,6 +83,10 @@ const REPOSITORY_CONTRACTS = [
     command: ['bun', 'run', 'check:http-timeout'],
     name: 'outbound HTTP timeout',
   },
+  {
+    command: ['bun', 'run', 'check:post-execution-state-writes'],
+    name: 'post execution state writes',
+  },
   { command: ['bun', 'run', 'check:ui-guards'], name: 'UI guards' },
   {
     command: ['bun', 'run', 'check:window-open-after-await'],

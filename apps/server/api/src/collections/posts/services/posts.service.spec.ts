@@ -15,6 +15,7 @@ import {
 import type { Prisma } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import { BadRequestException } from '@nestjs/common';
 
 async function captureChannelTargetError(
   promise: Promise<unknown>,
@@ -1286,6 +1287,64 @@ describe('PostsService batchSchedule', () => {
 
     expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
       expect.objectContaining({ actorUserId: 'editor-2', postId: 'post-1' }),
+    );
+  });
+
+  it.each([
+    [TargetExecutionState.PUBLISHED, TargetExecutionState.DRAFT],
+    [TargetExecutionState.PUBLISHED, TargetExecutionState.SCHEDULED],
+    [TargetExecutionState.PUBLISHING, TargetExecutionState.SCHEDULED],
+    [TargetExecutionState.CANCELLED, TargetExecutionState.PUBLISHED],
+  ])(
+    'refuses a write that moves a %s post to %s, whoever asks',
+    async (from, to) => {
+      const { post, service } = makeService();
+      post.findFirst.mockResolvedValue({
+        _count: { children: 0, ingredientLinks: 0 },
+        id: 'post-1',
+        ingredientLinks: [],
+        isDeleted: false,
+        organizationId: 'org-1',
+        targetExecutionState: from,
+        userId: 'user-1',
+      });
+
+      await expect(
+        service.patch('post-1', { targetExecutionState: to }, []),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(post.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('lets the publisher finish a post that is publishing', async () => {
+    const { post, service } = makeService();
+    const publishing = {
+      _count: { children: 0, ingredientLinks: 0 },
+      id: 'post-1',
+      ingredientLinks: [],
+      isDeleted: false,
+      organizationId: 'org-1',
+      targetExecutionState: TargetExecutionState.PUBLISHING,
+      userId: 'user-1',
+    };
+    post.findFirst.mockResolvedValue(publishing);
+    post.update.mockReturnValue({
+      ...publishing,
+      targetExecutionState: TargetExecutionState.FAILED,
+    } as unknown as ReturnType<typeof post.update>);
+
+    await service.patch(
+      'post-1',
+      { targetExecutionState: TargetExecutionState.FAILED },
+      [],
+    );
+
+    expect(post.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          targetExecutionState: TargetExecutionState.FAILED,
+        }),
+      }),
     );
   });
 
