@@ -1,7 +1,7 @@
 import {
   assertPostCreatableInExecutionState,
   assertPostExecutionTransition,
-  resolveStoredExecutionState,
+  storedExecutionState,
 } from '@api/collections/posts/services/post-execution-transition.util';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import {
@@ -110,13 +110,9 @@ describe('post execution state transitions (#11692)', () => {
   });
 
   it('reads a stored state the enum does not know as a draft', () => {
-    expect(resolveStoredExecutionState('legacy')).toBe(
-      TargetExecutionState.DRAFT,
-    );
-    expect(resolveStoredExecutionState(undefined)).toBe(
-      TargetExecutionState.DRAFT,
-    );
-    expect(resolveStoredExecutionState('published')).toBe(
+    expect(storedExecutionState('legacy')).toBe(TargetExecutionState.DRAFT);
+    expect(storedExecutionState(undefined)).toBe(TargetExecutionState.DRAFT);
+    expect(storedExecutionState('published')).toBe(
       TargetExecutionState.PUBLISHED,
     );
   });

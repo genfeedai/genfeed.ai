@@ -6,7 +6,7 @@ import {
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
   assertPostExecutionTransition,
-  resolveStoredExecutionState,
+  storedExecutionState,
 } from '@api/collections/posts/services/post-execution-transition.util';
 import { replacePostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PostUpdateInput } from '@api/collections/posts/services/posts.service';
@@ -280,7 +280,7 @@ export async function preparePostPatchWrite(
     currentPost = await context.findOne({ id });
     if (currentPost && requestedExecutionState !== undefined) {
       assertPostExecutionTransition(
-        resolveStoredExecutionState(currentPost.targetExecutionState),
+        storedExecutionState(currentPost.targetExecutionState),
         requestedExecutionState,
         'system',
       );

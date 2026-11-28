@@ -21,7 +21,7 @@ import { PostAnalyticsService } from '@api/collections/posts/services/post-analy
 import {
   assertPostCreatableInExecutionState,
   assertPostExecutionTransition,
-  resolveStoredExecutionState,
+  storedExecutionState,
 } from '@api/collections/posts/services/post-execution-transition.util';
 import {
   NOT_LIVE_WHERE,
@@ -219,17 +219,13 @@ export class PostsController extends BaseCRUDController<
     existing: PostDocument,
     updateDto: Partial<UpdatePostDto>,
   ): void {
-    const existingStatus = resolveStoredExecutionState(
-      existing.targetExecutionState,
-    );
+    const existingStatus = storedExecutionState(existing.targetExecutionState);
     const nextStatus = updateDto.targetExecutionState ?? existingStatus;
+    const isOpenState = (state: TargetExecutionState) =>
+      state === TargetExecutionState.DRAFT ||
+      state === TargetExecutionState.SCHEDULED;
     const changesPublishState =
-      ![TargetExecutionState.DRAFT, TargetExecutionState.SCHEDULED].includes(
-        existingStatus,
-      ) ||
-      ![TargetExecutionState.DRAFT, TargetExecutionState.SCHEDULED].includes(
-        nextStatus,
-      );
+      !isOpenState(existingStatus) || !isOpenState(nextStatus);
     const changesScheduleIntent =
       !changesPublishState &&
       (existingStatus === TargetExecutionState.SCHEDULED ||

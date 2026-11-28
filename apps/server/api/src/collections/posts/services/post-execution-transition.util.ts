@@ -7,9 +7,7 @@ import {
 import { BadRequestException } from '@nestjs/common';
 
 /** A stored state the enum does not know reads as a draft. */
-export function resolveStoredExecutionState(
-  value: unknown,
-): TargetExecutionState {
+export function storedExecutionState(value: unknown): TargetExecutionState {
   return Object.values(TargetExecutionState).includes(
     value as TargetExecutionState,
   )
