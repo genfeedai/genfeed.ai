@@ -196,7 +196,7 @@ const config: KnipConfig = {
     },
     'apps/server/files': {
       // Remotion bundles this by path in `remotion-renderer.service.ts`.
-      entry: ['src/main.ts', 'src/remotion/index.tsx'],
+      entry: ['src/main.ts!', 'src/remotion/index.tsx!'],
       ignore: ['dist/**'],
     },
     'apps/server/mcp': {
@@ -231,9 +231,9 @@ const config: KnipConfig = {
     },
     'apps/server/workers': {
       entry: [
-        'src/main.ts',
+        'src/main.ts!',
         '*.webpack.config.cjs',
-        'src/maintenance/*.entrypoint.ts',
+        'src/maintenance/*.entrypoint.ts!',
       ],
       ignore: ['dist/**'],
     },
