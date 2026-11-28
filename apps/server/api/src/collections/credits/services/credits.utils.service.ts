@@ -13,14 +13,8 @@ import {
   type CreditReservationAdmission,
   CreditReservationService,
 } from '@api/collections/credits/services/credit-reservation.service';
-import {
-  computeRetainedGrants,
-  RETAINED_GRANTS_METADATA_KEY,
-  type RetainedCreditGrant,
-  readRetainedGrants,
-  totalRetained,
-} from '@api/collections/credits/services/credit-reset-retention.util';
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import { readResetRetention } from '@api/collections/credits/services/credit-reset-retention.util';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import {
   BALANCE_TX_OPTIONS,
   creditTransactionOptions,
@@ -612,16 +606,12 @@ export class CreditsUtilsService implements ICreditsUtilsService {
   private async addCreditsWithRetry(
     input: AddCreditsCoreInput,
   ): Promise<CreditAdditionResult> {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await this.transactionUtil.runInTransaction(
-          (tx) => this.addCreditsCore(input, tx),
-          BALANCE_TX_OPTIONS,
-        );
-      } catch (error: unknown) {
-        if (!isCreditTransactionConflict(error) || attempt >= 3) throw error;
-      }
-    }
+    return retryOnCreditConflict(() =>
+      this.transactionUtil.runInTransaction(
+        (tx) => this.addCreditsCore(input, tx),
+        BALANCE_TX_OPTIONS,
+      ),
+    );
   }
 
   private async addCreditsCore(
@@ -881,44 +871,6 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     return { cycleTotal, cycleUsed, remainingPercent };
   }
 
-  /**
-   * The non-plan credits a reset keeps. Reads the ledger through the reset's
-   * own transaction, so a top-up that commits first is seen and one that
-   * commits later conflicts with the serializable write instead of being
-   * wiped.
-   */
-  private async readRetainedGrants(
-    organizationId: string,
-    unearnedBalance: number,
-    tx?: PrismaTransactionClient,
-  ): Promise<RetainedCreditGrant[]> {
-    const client = tx ?? this.prisma;
-    const lastReset = await client.creditTransaction.findFirst({
-      orderBy: { createdAt: 'desc' },
-      select: { createdAt: true, metadata: true },
-      where: {
-        category: CreditTransactionCategory.RESET,
-        isDeleted: false,
-        organizationId,
-      },
-    });
-    const grants = await client.creditTransaction.findMany({
-      select: { amount: true, metadata: true, source: true },
-      where: {
-        category: CreditTransactionCategory.ADD,
-        ...(lastReset ? { createdAt: { gt: lastReset.createdAt } } : {}),
-        isDeleted: false,
-        organizationId,
-      },
-    });
-    return computeRetainedGrants({
-      grantsSinceReset: grants,
-      now: new Date(),
-      priorRetained: readRetainedGrants(lastReset?.metadata),
-      unearnedBalance,
-    });
-  }
-
   async resetOrganizationCredits(
     organizationId: string,
     newCreditAmount: number,
@@ -955,13 +907,13 @@ export class CreditsUtilsService implements ICreditsUtilsService {
         const wallet = await this.getBillingWalletSnapshot(organizationId, tx);
         this.assertGrantBillingAccount(wallet.billingAccountId, options);
         const currentBalance = wallet.available;
-        const retained = await this.readRetainedGrants(
+        const retention = await readResetRetention(
+          tx ?? this.prisma,
           organizationId,
           wallet.settled - wallet.earned,
-          tx,
         );
         const balanceAfterReset =
-          newCreditAmount + wallet.earned + totalRetained(retained);
+          newCreditAmount + wallet.earned + retention.total;
 
         // Credits held by running generations are already counted in the
         // balance. A reset that lands during one must not fail because the new
@@ -990,10 +942,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
             ...(options?.referenceType
               ? { referenceType: options.referenceType }
               : {}),
-            metadata: {
-              ...options?.metadata,
-              [RETAINED_GRANTS_METADATA_KEY]: retained,
-            },
+            metadata: { ...options?.metadata, ...retention.metadata },
           },
         );
 
@@ -1002,21 +951,13 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
       // The reset now reads the ledger, so a serializable conflict with a
       // concurrent write is possible and is retried like a credit addition.
-      const runReset = async () => {
-        for (let attempt = 1; ; attempt += 1) {
-          try {
-            return await this.transactionUtil.runInTransaction(
-              (tx) => resetCore(tx),
-              BALANCE_TX_OPTIONS,
-            );
-          } catch (error: unknown) {
-            if (!isCreditTransactionConflict(error) || attempt >= 3) {
-              throw error;
-            }
-          }
-        }
-      };
-      const { balanceAfterReset, currentBalance } = await runReset();
+      const { balanceAfterReset, currentBalance } = await retryOnCreditConflict(
+        () =>
+          this.transactionUtil.runInTransaction(
+            (tx) => resetCore(tx),
+            BALANCE_TX_OPTIONS,
+          ),
+      );
 
       if (newCreditAmount > 0) {
         await this.markOrganizationAsHavingCredits(organizationId);

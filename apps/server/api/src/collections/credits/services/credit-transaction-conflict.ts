@@ -47,3 +47,19 @@ export function isCreditTransactionConflict(error: unknown): boolean {
     isRetryableSqlState(cause.originalCode)
   );
 }
+
+/** Runs a ledger transaction again, up to `attempts` times, after a serializable conflict. */
+export async function retryOnCreditConflict<T>(
+  run: () => Promise<T>,
+  attempts = 3,
+): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (error: unknown) {
+      if (!isCreditTransactionConflict(error) || attempt >= attempts) {
+        throw error;
+      }
+    }
+  }
+}

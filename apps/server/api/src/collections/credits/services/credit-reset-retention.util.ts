@@ -1,4 +1,11 @@
-import { ActivitySource, SubscriptionPlan } from '@genfeedai/contracts';
+import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
+import { scopedWhere } from '@api/index';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  ActivitySource,
+  CreditTransactionCategory,
+  SubscriptionPlan,
+} from '@genfeedai/contracts';
 
 /**
  * Credits on a wallet that did not come from the plan: a top-up, a promotion,
@@ -140,4 +147,46 @@ export function computeRetainedGrants(input: {
 
 export function totalRetained(grants: readonly RetainedCreditGrant[]): number {
   return grants.reduce((sum, grant) => sum + grant.amount, 0);
+}
+
+/**
+ * The non-plan credits a reset keeps, read through the reset's own
+ * transaction: a top-up that commits first is seen, and one that commits later
+ * conflicts with the serializable write instead of being wiped.
+ * `total` is what the balance gains; `metadata` goes on the RESET ledger row so
+ * the next reset carries the same grants forward with their expiry.
+ */
+export async function readResetRetention(
+  client: PrismaTransactionClient | PrismaService,
+  organizationId: string,
+  unearnedBalance: number,
+  now: Date = new Date(),
+): Promise<{
+  metadata: Record<string, RetainedCreditGrant[]>;
+  total: number;
+}> {
+  const lastReset = await client.creditTransaction.findFirst({
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true, metadata: true },
+    where: scopedWhere(organizationId, {
+      category: CreditTransactionCategory.RESET,
+    }),
+  });
+  const grants = await client.creditTransaction.findMany({
+    select: { amount: true, metadata: true, source: true },
+    where: scopedWhere(organizationId, {
+      category: CreditTransactionCategory.ADD,
+      ...(lastReset ? { createdAt: { gt: lastReset.createdAt } } : {}),
+    }),
+  });
+  const retained = computeRetainedGrants({
+    grantsSinceReset: grants,
+    now,
+    priorRetained: readRetainedGrants(lastReset?.metadata),
+    unearnedBalance,
+  });
+  return {
+    metadata: { [RETAINED_GRANTS_METADATA_KEY]: retained },
+    total: totalRetained(retained),
+  };
 }
