@@ -91,10 +91,6 @@ export const AUTHORITY_FIELD_OPTIONAL_BASELINE: readonly AuthorityFieldOptionalB
       property: 'organizationId',
     },
     {
-      file: 'apps/server/api/src/collections/watchlists/dto/watchlists-query.dto.ts',
-      property: 'organizationId',
-    },
-    {
       file: 'apps/server/api/src/endpoints/admin/seeds/dto/seed-articles.dto.ts',
       property: 'organizationId',
     },

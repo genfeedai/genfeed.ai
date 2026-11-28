@@ -60,13 +60,11 @@ import { EvaluationsModule } from '@api/collections/evaluations/evaluations.modu
 import { FoldersModule } from '@api/collections/folders/folders.module';
 import { FontFamiliesModule } from '@api/collections/font-families/font-families.module';
 import { GifsModule } from '@api/collections/gifs/gifs.module';
-import { GoalsModule } from '@api/collections/goals/goals.module';
 import { HarnessProfilesModule } from '@api/collections/harness-profiles/harness-profiles.module';
 import { ImagesModule } from '@api/collections/images/images.module';
 import { ImportedSourcesModule } from '@api/collections/imported-sources/imported-sources.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { InsightsModule } from '@api/collections/insights/insights.module';
-import { LaunchCopyModule } from '@api/collections/launch-copy/launch-copy.module';
 import { LinksModule } from '@api/collections/links/links.module';
 import { ListeningTopicsModule } from '@api/collections/listening-topics/listening-topics.module';
 import { LongFormDeliveriesModule } from '@api/collections/long-form-deliveries/long-form-deliveries.module';
@@ -126,7 +124,6 @@ import { VideoTransformationsModule } from '@api/collections/videos/video-transf
 import { VideosModule } from '@api/collections/videos/videos.module';
 import { VoicesModule } from '@api/collections/voices/voices.module';
 import { VotesModule } from '@api/collections/votes/votes.module';
-import { WatchlistsModule } from '@api/collections/watchlists/watchlists.module';
 import { WorkflowExecutionsModule } from '@api/collections/workflow-executions/workflow-executions.module';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { HookRemixModule } from '@api/endpoints/v1/hook-remix/hook-remix.module';
@@ -134,7 +131,6 @@ import { MarketplaceCreditPurchaseModule } from '@api/marketplace-integration/ma
 import { MarketplaceIntegrationModule } from '@api/marketplace-integration/marketplace-integration.module';
 import { AdDialogueVerificationModule } from '@api/services/ad-dialogue-verification/ad-dialogue-verification.module';
 import { AgentThreadingModule } from '@api/services/agent-threading/agent-threading.module';
-import { PreflightModule } from '@api/services/preflight/preflight.module';
 import { WorkspaceTaskRollupModule } from '@api/services/task-orchestration/workspace-task-rollup.module';
 import { PresignedUploadHttpModule } from '@api/services/uploads/presigned-upload-http.module';
 import { AgentWorkflowsModule } from '@api/workflows/agent-workflows.module';
@@ -176,7 +172,6 @@ import { Module } from '@nestjs/common';
     ContentPlansModule,
     ContentIntelligenceModule,
     ContentPerformanceModule,
-    LaunchCopyModule,
     ContentRunsModule,
     SkillsModule,
     ContextsModule,
@@ -206,7 +201,6 @@ import { Module } from '@nestjs/common';
     HarnessProfilesModule,
     HookRemixModule,
     ImagesModule,
-    GoalsModule,
     IngredientsModule,
     InsightsModule,
     TasksModule,
@@ -272,12 +266,10 @@ import { Module } from '@nestjs/common';
     VideosModule,
     VoicesModule,
     VotesModule,
-    WatchlistsModule,
     AdWatchedAdvertisersModule,
     WorkflowExecutionsModule,
     AgentWorkflowsModule,
     PresignedUploadHttpModule,
-    PreflightModule,
     WorkspaceTaskRollupModule,
     WorkflowsModule,
   ],

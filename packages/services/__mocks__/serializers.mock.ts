@@ -53,7 +53,6 @@ export const NewsSerializer = noop;
 export const PresignedUploadSerializer = noop;
 export const EvaluationSerializer = noop;
 export const TrainingSerializer = noop;
-export const WatchlistSerializer = noop;
 export const VoteSerializer = noop;
 export const TrendSerializer = noop;
 export const ActivitySerializer = noop;

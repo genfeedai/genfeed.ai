@@ -1,6 +1,5 @@
 import { workflowAttributes } from '@serializers/attributes/automation/workflow.attributes';
 import { EvaluationSerializer } from '@serializers/server/analytics/evaluation.serializer';
-import { WatchlistSerializer } from '@serializers/server/analytics/watchlist.serializer';
 import { BotSerializer } from '@serializers/server/automation/bot.serializer';
 import { WorkflowSerializer } from '@serializers/server/automation/workflow.serializer';
 import {
@@ -161,16 +160,6 @@ describe('Server Serializers', () => {
 
     it('should have a serialize method', () => {
       expect(typeof EvaluationSerializer.serialize).toBe('function');
-    });
-  });
-
-  describe('WatchlistSerializer', () => {
-    it('should be a function (serializer)', () => {
-      expect(typeof WatchlistSerializer).toBe('object');
-    });
-
-    it('should have a serialize method', () => {
-      expect(typeof WatchlistSerializer.serialize).toBe('function');
     });
   });
 

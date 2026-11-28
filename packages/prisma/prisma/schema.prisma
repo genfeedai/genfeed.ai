@@ -804,7 +804,6 @@ contentLearningOperations ContentLearningOperation[]
   socialWarmupEnrollments   SocialWarmupEnrollment[]
   socialWarmupEvents        SocialWarmupEvent[]
   votes                     Vote[]
-  watchlists                Watchlist[]
   postingSets               PostingSet[]
   postingSignatures         PostingSignature[]
   rssSources                RssSource[]
@@ -1011,8 +1010,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   agentUntrustedContentAudits   AgentUntrustedContentAudit[]
   distributions                 Distribution[]
   votes                         Vote[]
-  watchlists                    Watchlist[]
-  goals                         Goal[]
   streaks                       Streak[]
   presets                       Preset[]
   captions                      Caption[]
@@ -1276,7 +1273,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   workflows                  Workflow[]
   contentRuns                ContentRun[]
   distributions              Distribution[]
-  watchlists                 Watchlist[]
   presets                    Preset[]
   clipperProjects               ClipperProject[]
   editorProjects             EditorProject[]
@@ -8413,44 +8409,7 @@ model Vote {
   @@map("votes")
 }
 
-model Watchlist {
-  id             String       @id @default(cuid())
-  brandId        String?
-  brand          Brand?       @relation(fields: [brandId], references: [id])
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  userId         String
-  user           User         @relation(fields: [userId], references: [id])
-  config         Json         @default("{}")
-  handle         String?
-  platform       String?
-  isDeleted      Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
 
-  @@index([brandId, isDeleted, createdAt(sort: Desc)])
-  @@map("watchlists")
-}
-
-model Goal {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  parentId       String?
-  parent         Goal?        @relation("goal_parent", fields: [parentId], references: [id])
-  children       Goal[]       @relation("goal_parent")
-  label          String?
-  config         Json         @default("{}")
-  isDeleted      Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  status String?
-  level  String?
-
-  @@index([organizationId, isDeleted, createdAt(sort: Desc)])
-  @@map("goals")
-}
 
 model Streak {
   id             String       @id @default(cuid())

@@ -122,7 +122,6 @@ export const RELOCATION_RESOURCE_LABELS: Record<
     singular: 'warmup account',
     plural: 'warmup accounts',
   },
-  watchlist: { singular: 'watchlist', plural: 'watchlists' },
   workflowExecution: {
     singular: 'workflow execution',
     plural: 'workflow executions',

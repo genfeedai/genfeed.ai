@@ -3,8 +3,6 @@ import {
   updateApiKeySchema,
 } from '@genfeedai/client/schemas/management/api-key.schema';
 import { tagSchema } from '@genfeedai/client/schemas/management/tag.schema';
-import { watchlistSchema } from '@genfeedai/client/schemas/management/watchlist.schema';
-import { Platform } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 
 describe('management schemas', () => {
@@ -58,41 +56,6 @@ describe('management schemas', () => {
       expect(tagSchema.safeParse({ key: 'my-tag', label: 'T' }).success).toBe(
         true,
       );
-    });
-  });
-
-  describe('watchlistSchema', () => {
-    it('accepts valid', () => {
-      expect(
-        watchlistSchema.safeParse({
-          brandId: 'b',
-          handle: '@t',
-          label: 'N',
-          platform: Platform.INSTAGRAM,
-        }).success,
-      ).toBe(true);
-    });
-
-    it('rejects empty brand', () => {
-      expect(
-        watchlistSchema.safeParse({
-          brandId: '',
-          handle: '@t',
-          label: 'N',
-          platform: Platform.INSTAGRAM,
-        }).success,
-      ).toBe(false);
-    });
-
-    it('rejects invalid platform', () => {
-      expect(
-        watchlistSchema.safeParse({
-          brandId: 'b',
-          handle: '@t',
-          label: 'N',
-          platform: 'invalid',
-        }).success,
-      ).toBe(false);
     });
   });
 });
