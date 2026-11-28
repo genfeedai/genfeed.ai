@@ -64,8 +64,12 @@ describe('CreditsUtilsService', () => {
   };
 
   const txCreditTransactionFindFirst = vi.fn();
+  const txCreditTransactionFindMany = vi.fn();
   const txClient = {
-    creditTransaction: { findFirst: txCreditTransactionFindFirst },
+    creditTransaction: {
+      findFirst: txCreditTransactionFindFirst,
+      findMany: txCreditTransactionFindMany,
+    },
   } as unknown as PrismaTransactionClient;
   const transactionUtil = {
     runInTransaction: vi.fn(
@@ -102,6 +106,7 @@ describe('CreditsUtilsService', () => {
     prisma.subscription.findFirst.mockResolvedValue(null);
     prisma.creditTransaction.findFirst.mockResolvedValue(null);
     txCreditTransactionFindFirst.mockResolvedValue(null);
+    txCreditTransactionFindMany.mockResolvedValue([]);
     billingAccountsService.resolveForOrganization.mockResolvedValue({
       id: 'ba_1',
     });
@@ -900,6 +905,7 @@ describe('CreditsUtilsService', () => {
         500,
         'ba_1',
         txClient,
+        { maxOverdraftCredits: 0 },
       );
       expect(
         creditTransactionsService.createTransactionEntry,
@@ -913,6 +919,7 @@ describe('CreditsUtilsService', () => {
         'reset',
         undefined,
         txClient,
+        { metadata: { retainedGrants: [] } },
       );
     });
 
@@ -974,6 +981,7 @@ describe('CreditsUtilsService', () => {
         undefined,
         txClient,
         {
+          metadata: { retainedGrants: [] },
           referenceId: 'stripe-invoice:in_123',
           referenceType: 'stripe-invoice:subscription-grant',
         },
