@@ -51,6 +51,10 @@ const REPOSITORY_CONTRACTS = [
     name: 'useEffect ratchet',
   },
   {
+    command: ['bun', 'run', 'check:composite-tenant-relations'],
+    name: 'composite tenant relations',
+  },
+  {
     command: ['bun', 'run', 'check:relation-alias-reads'],
     name: 'relation alias reads',
   },
