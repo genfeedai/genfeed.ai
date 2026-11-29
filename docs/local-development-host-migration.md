@@ -105,6 +105,6 @@ Remaining `3011` references are intentional:
 | --- | --- | --- |
 | Docker/self-hosted | `docker/Dockerfile*`, `docker/docker-compose*.yml`, `docker/selfhosted-entrypoint.sh`, `packages/config/src/schemas/genfeedai.schema.ts` | Container network and self-hosted compatibility port. |
 | Hosted infrastructure | Private operations repository | Production networking is intentionally outside this public source tree. |
-| Architecture/current docs | `CLAUDE.md`, `CONTRIBUTING.md`, extension README, repo map, project-structure/tech-context memory | Explicitly documents the local/deployed port split. |
+| Architecture/current docs | `AGENTS.md`, `CONTRIBUTING.md`, extension README, repo map, project-structure/tech-context memory | Explicitly documents the local/deployed port split. |
 | Compatibility test | `packages/libs/config/cors.config.spec.ts` | Proves the loopback/deployed port remains allowed. |
 | Shared Claude launch overlap | `.claude/launch.json` | Intentionally left to PR #1716, which already changes its preview port to `3111`; duplicating that edit would create avoidable PR overlap. |

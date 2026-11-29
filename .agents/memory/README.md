@@ -4,7 +4,7 @@ Project-level cross-agent memory. Git-tracked. Read by Claude Code, Codex CLI, a
 
 ## How it's wired
 
-- **Claude Code**: `CLAUDE.md` imports `@.agents/memory/MEMORY.md` at session start. Claude Code's per-project auto-memory directory at `~/.claude-genfeedai/projects/-Users-decod3rs-www-genfeedai-genfeed-ai/memory/` is a **symlink** to this directory, so every auto-memory write lands here automatically and shows up in `git status`.
+- **Claude Code**: Claude Code reads `AGENTS.md` directly, and `AGENTS.md` tells it to read `.agents/memory/MEMORY.md` at session start. Claude Code's per-project auto-memory directory at `~/.claude-genfeedai/projects/-Users-decod3rs-www-genfeedai-genfeed-ai/memory/` is a **symlink** to this directory, so every auto-memory write lands here automatically and shows up in `git status`.
 - **Codex CLI**: `AGENTS.md` at the repo root contains a "Project Memory" section instructing Codex to read `.agents/memory/MEMORY.md` + relevant linked files at session start.
 - **Cursor**: `.cursor/rules/project-rules.mdc` is an `alwaysApply: true` rule that inlines `@.agents/memory/MEMORY.md` into every Cursor chat context.
 
@@ -68,7 +68,7 @@ Because this dir is the symlink target of Claude Code's auto-memory, any auto-me
 
 ## Conflict resolution
 
-Verified project facts may supersede older project facts in `CLAUDE.md` or `AGENTS.md`. Agent-written notes cannot weaken safety, authorization, account routing, host-resource restrictions, or required delivery gates. A consequential policy change requires an explicit user instruction; recency alone does not grant authority. Update stale facts without discarding their relevant provenance.
+Verified project facts may supersede older project facts in `AGENTS.md`. Agent-written notes cannot weaken safety, authorization, account routing, host-resource restrictions, or required delivery gates. A consequential policy change requires an explicit user instruction; recency alone does not grant authority. Update stale facts without discarding their relevant provenance.
 
 ## Related
 

@@ -31,4 +31,4 @@ type: feedback | project | reference
 
 Then add a one-line entry to `.agents/memory/MEMORY.md` pointing at the new file. See `.agents/memory/README.md` for the full format.
 
-Do not write evolving learnings to `AGENTS.md` (the stable baseline, imported by `CLAUDE.md`) — rule changes there are policy changes that need the maintainer's review. Evolving learnings go in `.agents/memory/` so they're visible to Claude Code, Codex CLI, and Cursor at the same time.
+Do not write evolving learnings to `AGENTS.md` (the stable baseline) — rule changes there are policy changes that need the maintainer's review. Evolving learnings go in `.agents/memory/` so they're visible to Claude Code, Codex CLI, and Cursor at the same time.

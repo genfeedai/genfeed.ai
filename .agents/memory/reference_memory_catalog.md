@@ -100,7 +100,7 @@ Personal multi-host fleet notes (Claude/Codex/Grok routing) live in **gitignored
 Always in context — repo-wide prohibitions, do not re-read them to "check":
 
 - [enum_source_of_truth](rules/enum_source_of_truth.md)
-- Guard-enforced, no note: retired `core` / `@genfeedai/server` names (`check:retired-core-names`), opaque user IDs (`check:opaque-user-ids`), DI value imports (`check:di-value-imports`), relation-alias reads (`check:relation-alias-reads`, see `docs/identity-resolution.md`), single root CLAUDE.md (`check:single-claude-md`). CI runs them through `check:architecture` or `test:executable-contracts`.
+- Guard-enforced, no note: retired `core` / `@genfeedai/server` names (`check:retired-core-names`), opaque user IDs (`check:opaque-user-ids`), DI value imports (`check:di-value-imports`), relation-alias reads (`check:relation-alias-reads`, see `docs/identity-resolution.md`). CI runs them through `check:architecture` or `test:executable-contracts`.
 
 Scoped by `paths` frontmatter — load only when the matching files are in play:
 
