@@ -98,6 +98,7 @@ export class ProcessedTweetsService extends BaseService<
     cutoffDate.setDate(cutoffDate.getDate() - olderThanDays);
 
     // sql-risk-audit: ignore bulk-write-tenant-review -- Global TTL cleanup removes processed tweet dedupe rows by processedAt age only.
+    // tenant-scope-ignore: global TTL cleanup of dedupe rows by age; rows hold no tenant content
     const result = await this.prisma.processedTweet.deleteMany({
       where: { processedAt: { lt: cutoffDate } },
     });

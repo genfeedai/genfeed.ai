@@ -68,6 +68,7 @@ export class LifetimeDealService {
       // sql-risk-audit: ignore raw-sql-review -- Takes a transaction-scoped advisory lock on a constant key; no table, tenant data or index is read.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${SEAT_CLAIM_LOCK_KEY}, 0))::text`;
 
+      // tenant-scope-ignore: the seat cap is platform-wide: a claim looks across all organizations under an advisory lock
       const existing = await tx.lifetimeDealSeat.findFirst({
         select: { id: true, seatNumber: true },
         where: {
@@ -85,6 +86,7 @@ export class LifetimeDealService {
         };
       }
 
+      // tenant-scope-ignore: the seat cap is platform-wide: the count spans all organizations
       const highest = await tx.lifetimeDealSeat.aggregate({
         _count: { _all: true },
         _max: { seatNumber: true },
@@ -127,6 +129,7 @@ export class LifetimeDealService {
   ): Promise<number> {
     let granted = 0;
     for (let i = 0; i < LIFETIME_DEAL_MAX_CATCH_UP_GRANTS; i++) {
+      // tenant-scope-ignore: a system grant sweep reads the seat by id; the grant is scoped with the seat organizationId
       const seat = await this.prisma.lifetimeDealSeat.findUnique({
         select: {
           id: true,
@@ -178,6 +181,7 @@ export class LifetimeDealService {
     take: number,
   ): Promise<string[]> {
     // sql-risk-audit: ignore unbounded-read -- Paged by `take` and an id cursor; the table holds at most the seat cap.
+    // tenant-scope-ignore: a system sweep lists due seats across all organizations
     const seats = await this.prisma.lifetimeDealSeat.findMany({
       orderBy: { id: 'asc' },
       select: { id: true },

@@ -508,6 +508,7 @@ export class WorkflowArtifactLifecycleService implements OnModuleInit {
     const result = this.readRecord(execution.result);
     const metadata = this.readRecord(result.metadata);
     const [, scrubbed] = await this.prisma.$transaction([
+      // tenant-scope-ignore: organizationId is a literal key of this where; the conditional spread only narrows the node ids
       this.prisma.workflowExecutionNodeResult.updateMany({
         data: {
           input: { scrubbed: true },

@@ -139,7 +139,10 @@ export class SubscriptionAttributionsService
         sourceLinkId: dto.sourceLinkId ?? existingAttribution.sourceLinkId,
         userId: dto.userId,
       },
-      where: { id: existingAttribution.id },
+      where: {
+        id: existingAttribution.id,
+        organizationId: existingAttribution.organizationId,
+      },
     });
 
     this.logger.log(`Subscription attribution updated`, {

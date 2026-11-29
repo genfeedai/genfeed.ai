@@ -738,7 +738,7 @@ async function resolveManualRetry(
     };
     await params.tx.publishApproval.update({
       data: { provenance: dependencies.contractService.toJson(provenance) },
-      where: { id: approval.id },
+      where: { id: approval.id, organizationId: approval.organizationId },
     });
     return {
       isManualRetry,

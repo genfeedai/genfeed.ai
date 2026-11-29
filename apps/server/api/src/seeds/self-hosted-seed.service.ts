@@ -142,7 +142,7 @@ export class SelfHostedSeedService implements OnApplicationBootstrap {
       if (Object.keys(settingPatch).length > 0) {
         await this.prisma.organizationSetting.update({
           data: settingPatch,
-          where: { id: setting.id },
+          where: { id: setting.id, organizationId },
         });
       }
     }

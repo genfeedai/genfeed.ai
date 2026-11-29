@@ -148,6 +148,7 @@ export class WorkflowNodeClaimService {
             ? existing.leaseExpiresAt <= now
             : existing.updatedAt < staleBefore);
         if (isFailed || isStaleRunning) {
+          // tenant-scope-ignore: organizationId is a literal key of this where; the conditional spread only narrows the lease state
           const reclaimed = await client.workflowNodeClaim.updateMany({
             data: {
               error: null,
@@ -212,6 +213,7 @@ export class WorkflowNodeClaimService {
     error?: string;
     leaseOwnerId?: string;
   }): Promise<void> {
+    // tenant-scope-ignore: organizationId is a literal key of this where; the conditional spread only narrows the lease state
     const completed = await this.prisma.workflowNodeClaim.updateMany({
       data: {
         error: params.error ?? null,

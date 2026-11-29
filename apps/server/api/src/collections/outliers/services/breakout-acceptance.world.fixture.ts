@@ -693,6 +693,7 @@ export async function revokeApiKey(
   db: PrismaClient<'query'>,
   keyId: string,
 ): Promise<void> {
+  // tenant-scope-ignore: acceptance fixture: revokes the key it just created for the scenario
   await db.apiKey.update({
     data: { isRevoked: true, revokedAt: new Date() },
     where: { id: keyId },

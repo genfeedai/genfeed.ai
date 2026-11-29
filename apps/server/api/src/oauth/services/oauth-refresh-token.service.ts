@@ -165,6 +165,7 @@ export class OAuthRefreshTokenService {
   async refresh(dto: OAuthRefreshTokenGrant): Promise<McpOAuthTokenResponse> {
     await this.requireClientAllowingOutage(dto.client_id);
 
+    // tenant-scope-ignore: the refresh token hash is the lookup key; the grant runs before any tenant is chosen
     let record = await this.prisma.mcpOAuthRefreshToken.findUnique({
       where: { tokenHash: hashToken(dto.refresh_token) },
     });
@@ -417,6 +418,7 @@ export class OAuthRefreshTokenService {
 
   /** Returns whether the token matched a refresh token (revoked or not). */
   private async revokeRefreshToken(dto: OAuthRevokeTokenDto): Promise<boolean> {
+    // tenant-scope-ignore: the refresh token hash is the lookup key; the grant runs before any tenant is chosen
     const record = await this.prisma.mcpOAuthRefreshToken.findUnique({
       where: { tokenHash: hashToken(dto.token) },
     });

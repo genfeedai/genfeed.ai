@@ -44,6 +44,7 @@ import { globSync } from 'glob';
 import ts from 'typescript';
 import {
   discoverBillingAccountModelNames,
+  discoverHardDeleteTenantModels,
   discoverTenantModels,
   TENANT_QUERY_OPERATION_SET,
   type TenantModel,
@@ -70,6 +71,28 @@ const DEFAULT_IGNORE_GLOBS = [
   '**/coverage/**',
   '**/generated/**',
 ];
+
+/**
+ * A compound unique selector such as `organizationId_stripeSubscriptionId`
+ * proves the organization when its value names `organizationId`.
+ */
+const COMPOUND_ORGANIZATION_KEY_PATTERN =
+  /^(?:organizationId_\w+|\w+_organizationId)$/u;
+
+function compoundKeyNamesOrganization(initializer: ts.Expression): boolean {
+  const value = unwrapExpression(initializer);
+
+  return (
+    ts.isObjectLiteralExpression(value) &&
+    value.properties.some(
+      (entry) =>
+        (ts.isPropertyAssignment(entry) ||
+          ts.isShorthandPropertyAssignment(entry)) &&
+        ts.isIdentifier(entry.name) &&
+        entry.name.text === 'organizationId',
+    )
+  );
+}
 
 const TENANT_SCOPE_BASELINE_VERSION = 1;
 const TENANT_SCOPE_IGNORE = 'tenant-scope-ignore';
@@ -213,6 +236,8 @@ type CallCandidate = {
   delegate: string;
   /** Tenant model that also carries `billingAccountId` in the schema (#5217). */
   isBillingAccountCapable: boolean;
+  /** Rows are deleted for real (no `isDeleted` column), so only the organization is proved. */
+  isHardDelete: boolean;
   method: string;
   model: string;
 };
@@ -827,7 +852,13 @@ function inspectWhereExpression(
       continue;
     }
 
-    if (name === 'organizationId') {
+    if (
+      name === 'organizationId' ||
+      (name !== null &&
+        COMPOUND_ORGANIZATION_KEY_PATTERN.test(name) &&
+        ts.isPropertyAssignment(property) &&
+        compoundKeyNamesOrganization(property.initializer))
+    ) {
       presence.organizationId = 'present';
     }
     if (name === 'isDeleted') {
@@ -866,6 +897,7 @@ function collectCallCandidates(
   sourceFile: ts.SourceFile,
   tenantModelByDelegate: ReadonlyMap<string, string>,
   billingAccountCapableModels: ReadonlySet<string>,
+  hardDeleteModels: ReadonlySet<string>,
 ): CallCandidate[] {
   const candidates: CallCandidate[] = [];
 
@@ -888,6 +920,7 @@ function collectCallCandidates(
               call: node,
               delegate,
               isBillingAccountCapable: billingAccountCapableModels.has(model),
+              isHardDelete: hardDeleteModels.has(model),
               method: callee.name.text,
               model,
             });
@@ -1017,7 +1050,7 @@ function findingsForCandidate(
 
       if (
         presence.organizationId === 'unresolved' ||
-        presence.isDeleted === 'unresolved' ||
+        (!candidate.isHardDelete && presence.isDeleted === 'unresolved') ||
         billingAccountIdUnresolved
       ) {
         reasons = ['unresolved-where'];
@@ -1037,7 +1070,7 @@ function findingsForCandidate(
         if (!hasOrganizationProof && !hasBillingAccountProof) {
           reasons.push('missing-organization-id');
         }
-        if (presence.isDeleted === 'absent') {
+        if (!candidate.isHardDelete && presence.isDeleted === 'absent') {
           reasons.push('missing-is-deleted');
         }
       }
@@ -1081,6 +1114,7 @@ function scanSourceFile(
   rootDir: string,
   tenantModelByDelegate: ReadonlyMap<string, string>,
   billingAccountCapableModels: ReadonlySet<string>,
+  hardDeleteModels: ReadonlySet<string>,
 ): Pick<TenantScopeCheckResult, 'findings' | 'suppressionViolations'> {
   const sourceText = readFileSync(filePath, 'utf8');
   const sourceFile = parseSourceFile(filePath, sourceText, true);
@@ -1090,6 +1124,7 @@ function scanSourceFile(
     sourceFile,
     tenantModelByDelegate,
     billingAccountCapableModels,
+    hardDeleteModels,
   );
   const signatureOccurrences = new Map<string, number>();
   const findings: TenantScopeFinding[] = [];
@@ -1132,8 +1167,15 @@ export function runTenantScopeCheck(
   );
   const schemaText = readFileSync(schemaPath, 'utf8');
   const tenantModels = discoverTenantModels(schemaText);
+  const hardDeleteModels = discoverHardDeleteTenantModels(schemaText);
+  const hardDeleteModelNames = new Set(
+    hardDeleteModels.map(({ model }) => model),
+  );
   const tenantModelByDelegate = new Map(
-    tenantModels.map(({ delegate, model }) => [delegate, model]),
+    [...tenantModels, ...hardDeleteModels].map(({ delegate, model }) => [
+      delegate,
+      model,
+    ]),
   );
   // Tenant models that also carry billingAccountId (#5217) — the subset
   // allowed to prove scope with billingAccountScopedWhere instead of
@@ -1161,6 +1203,7 @@ export function runTenantScopeCheck(
       rootDir,
       tenantModelByDelegate,
       billingAccountCapableModels,
+      hardDeleteModelNames,
     );
     findings.push(...result.findings);
     suppressionViolations.push(...result.suppressionViolations);

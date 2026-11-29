@@ -101,6 +101,7 @@ export class AgentAuthService {
     const expiresAt = new Date(Date.now() + AGENT_AUTH_REGISTRATION_TTL_MS);
 
     // sql-risk-audit: ignore bulk-write-tenant-review -- Global cleanup only removes expired one-time public registration ceremonies.
+    // tenant-scope-ignore: global TTL cleanup of expired one-time registrations; no tenant exists before the claim
     await this.prisma.agentAuthRegistration.deleteMany({
       where: { expiresAt: { lte: new Date() } },
     });
@@ -153,6 +154,7 @@ export class AgentAuthService {
 
     if (registration.userCodeHash !== hashToken(dto.user_code)) {
       // sql-risk-audit: ignore bulk-write-tenant-review -- Pre-claim registrations are global by design; the unique registration id plus unclaimed/unexchanged state bounds this atomic attempt counter to one ceremony.
+      // tenant-scope-ignore: a registration has no tenant until it is claimed; the unique registration id bounds the write to one ceremony
       await this.prisma.agentAuthRegistration.updateMany({
         data: { failedAttempts: { increment: 1 } },
         where: {
@@ -201,6 +203,7 @@ export class AgentAuthService {
     }
 
     // sql-risk-audit: ignore bulk-write-tenant-review -- Pre-claim registrations have no tenant yet; the unique registration id, verified-email match, expiry, and unclaimed state bound this ownership transition to one ceremony.
+    // tenant-scope-ignore: a registration has no tenant until it is claimed; the unique registration id bounds the write to one ceremony
     const claimResult = await this.prisma.agentAuthRegistration.updateMany({
       data: {
         claimedAt: new Date(),
@@ -366,6 +369,7 @@ export class AgentAuthService {
   private async findByClaimAttemptToken(
     token: string,
   ): Promise<AgentAuthRegistrationRecord> {
+    // tenant-scope-ignore: registration tokens are one-time secrets looked up by hash before any tenant exists
     const registration = await this.prisma.agentAuthRegistration.findUnique({
       where: { claimAttemptTokenHash: hashToken(token) },
     });
@@ -378,6 +382,7 @@ export class AgentAuthService {
   private async findByClaimToken(
     token: string,
   ): Promise<AgentAuthRegistrationRecord> {
+    // tenant-scope-ignore: registration tokens are one-time secrets looked up by hash before any tenant exists
     const registration = await this.prisma.agentAuthRegistration.findUnique({
       where: { claimTokenHash: hashToken(token) },
     });
