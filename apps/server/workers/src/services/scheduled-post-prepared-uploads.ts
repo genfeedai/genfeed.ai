@@ -81,6 +81,7 @@ export class ScheduledPostPreparedUploads {
       });
     if (platforms.length === 0) return { found: 0, prepared: 0 };
 
+    // tenant-scope-ignore: cross-organization prepare sweep; each candidate is prepared with its own organizationId
     const candidates: PrepareCandidate[] = await this.prisma.post.findMany({
       orderBy: [{ scheduledDate: 'asc' }, { id: 'asc' }],
       select: { id: true, organizationId: true },

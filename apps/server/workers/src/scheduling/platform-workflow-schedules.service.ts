@@ -354,7 +354,7 @@ export class PlatformWorkflowSchedulesService {
         isDeleted: false,
         externalId: { not: null },
         targetExecutionState: TargetExecutionState.PUBLISHED,
-        ...(dueBy ? { analyticsNextCollectAt: { lte: dueBy } } : {}),
+        analyticsNextCollectAt: dueBy ? { lte: dueBy } : undefined,
       },
       distinct: ['organizationId'],
       select: { organizationId: true },

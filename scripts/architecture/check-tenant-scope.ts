@@ -19,8 +19,8 @@
  * - that a model-shaped object is definitely a Prisma client without a type
  *   checker.
  *
- * The scan surface is `apps/server/api/src`. Other backend workspaces are
- * outside this chip and must not be assumed covered by the CI guard.
+ * The scan surface is the API plus the workers, files, mcp and notifications
+ * apps. Discord, Slack and Telegram have no tenant Prisma access.
  *
  * New code should use the canonical `scopedWhere` export from
  * `@api/tenancy/scoped-where`. Existing Chips B/C debt is captured by an exact,
@@ -58,7 +58,13 @@ export { discoverTenantModels, type TenantModel };
 
 const DEFAULT_SCHEMA_PATH = 'packages/prisma/prisma/schema.prisma';
 const DEFAULT_BASELINE_PATH = 'scripts/architecture/tenant-scope-baseline.json';
-const DEFAULT_INCLUDE_GLOBS = ['apps/server/api/src/**/*.ts'];
+const DEFAULT_INCLUDE_GLOBS = [
+  'apps/server/api/src/**/*.ts',
+  'apps/server/workers/src/**/*.ts',
+  'apps/server/files/src/**/*.ts',
+  'apps/server/mcp/src/**/*.ts',
+  'apps/server/notifications/src/**/*.ts',
+];
 const DEFAULT_IGNORE_GLOBS = [
   '**/*.spec.ts',
   '**/*.test.ts',

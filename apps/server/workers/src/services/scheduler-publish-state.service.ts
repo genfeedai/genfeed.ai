@@ -13,7 +13,7 @@ import {
 } from '@api/collections/content-learning/services/learning-publication-source.types';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { CONTENT_LEARNING_ACTION_IDS } from '@api/collections/workflows/templates/content-learning-workflows.template';
-import { PostLifecycleService } from '@api/index';
+import { PostLifecycleService, scopedWhere } from '@api/index';
 import {
   fromPrismaCredentialPlatform,
   PostProviderPublishReceiptStatus,
@@ -316,7 +316,10 @@ export class SchedulerPublishStateService {
       );
       for (const account of lockedAccounts) {
         const updated = await tx.contentLearningAccount.updateMany({
-          where: { ...accountWhere, id: account.id },
+          where: scopedWhere(input.organizationId, {
+            ...accountWhere,
+            id: account.id,
+          }),
           data: { evidenceRevision: { increment: 1 } },
         });
         if (updated.count !== 1)

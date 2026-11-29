@@ -221,6 +221,7 @@ export class CronEngagementTriggersService implements OnModuleInit {
   }
 
   private async findArmedRuleRequests(): Promise<RuleRequest[]> {
+    // tenant-scope-ignore: rule discovery sweeps every organization; each rule is then handled with its own organizationId
     const rules = await this.prisma.engagementRule.findMany({
       select: { id: true, organizationId: true, userId: true },
       where: {
@@ -566,10 +567,7 @@ export class CronEngagementTriggersService implements OnModuleInit {
   ): Promise<EngagementMetricSnapshot> {
     const analytics = await this.prisma.postAnalytics.findFirst({
       orderBy: { date: 'desc' },
-      where: {
-        organizationId: rule.organizationId,
-        postId: rule.targetId,
-      },
+      where: scopedWhere(rule.organizationId, { postId: rule.targetId }),
       select: {
         engagementRate: true,
         totalComments: true,
