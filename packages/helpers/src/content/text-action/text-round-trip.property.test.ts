@@ -14,6 +14,12 @@ import { measureChannelText } from './text-action-text.helper';
  * markdown go in, and what comes out is still well-formed text.
  */
 
+const LONE_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
+
+/** `String.prototype.isWellFormed` is newer than the spec typecheck's library. */
+const isWellFormed = (value: string) => !LONE_SURROGATE.test(value);
+
 const FIXED = { numRuns: 500, seed: 11699 };
 const RANDOM = { numRuns: 500 };
 
@@ -121,7 +127,7 @@ describe.each([
         (text, limit, weighted) => {
           const cut = truncateToChannelLimit(text, limit, weighted);
 
-          expect(cut.isWellFormed(), JSON.stringify({ cut, limit, text })).toBe(
+          expect(isWellFormed(cut), JSON.stringify({ cut, limit, text })).toBe(
             true,
           );
           expect(
@@ -140,7 +146,7 @@ describe('truncation inside an astral character (regression)', () => {
     // Cutting "aaaa!𐀀 " to 7 code units used to end on a lone high surrogate.
     const cut = truncateToChannelLimit('aaaa!𐀀 ', 7, false);
 
-    expect(cut.isWellFormed()).toBe(true);
+    expect(isWellFormed(cut)).toBe(true);
     expect(cut).toBe('aaaa!…');
   });
 });
