@@ -538,3 +538,80 @@ describe('findModelBillablePricingProfile contract loading', () => {
     expect(contractFindMany).not.toHaveBeenCalled();
   });
 });
+
+describe('xai/grok-imagine-video resolution-priced rates', () => {
+  const entry = UNIFIED_MODEL_CATALOG.find(
+    (candidate) => candidate.key === 'xai/grok-imagine-video',
+  );
+  // Replicate's page (read 2026-11-29): $0.07 per second at 720p, $0.05 at
+  // 480p, and $0.05 for a request that sets no resolution.
+  const pendingRates = {
+    ...contract,
+    provider: 'replicate',
+    endpoint: 'xai/grok-imagine-video',
+    version: 'rates-v2',
+    pricing: {
+      currency: 'USD',
+      sourceUrl: 'https://replicate.com/xai/grok-imagine-video',
+      verifiedAt: '2026-11-29T00:00:00.000Z',
+      rates: [
+        ['720p', 0.07],
+        ['480p', 0.05],
+        ['unset', 0.05],
+      ].map(([resolution, unitPriceUsd]) => ({
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd,
+        isPerOutput: true,
+        when: { resolution },
+      })),
+    },
+    conditionalDimensions: {},
+  } as unknown as ModelProviderContract;
+  const grok = (flags: Partial<Model>) =>
+    ({
+      ...model,
+      key: 'xai/grok-imagine-video',
+      endpoint: 'xai/grok-imagine-video',
+      provider: 'replicate',
+      category: 'video',
+      defaultDuration: 5,
+      providerInputSchema: null,
+      reviewedProviderContractVersion: 'rates-v2',
+      lifecycle: 'ACTIVE',
+      ...flags,
+    }) as unknown as Model;
+  const attentionFor = (flags: Partial<Model>) =>
+    classifyModelRowPricingAttention(
+      grok(flags),
+      [pendingRates],
+      3.33,
+      new Date('2026-11-29T09:00:00Z'),
+    );
+
+  it('is catalogued with a resolution option and no audio toggle', () => {
+    expect(entry).toMatchObject({ hasResolutionOptions: true });
+    expect(entry?.hasAudioToggle).toBeFalsy();
+  });
+
+  it('prices every resolution the page lists, so the rates can be approved', () => {
+    expect(
+      attentionFor({
+        hasAudioToggle: entry?.hasAudioToggle ?? false,
+        hasResolutionOptions: entry?.hasResolutionOptions ?? false,
+      }),
+    ).toEqual([]);
+  });
+
+  it('would be unpriceable with an audio toggle the page never prices', () => {
+    expect(
+      attentionFor({ hasAudioToggle: true, hasResolutionOptions: true }),
+    ).toEqual([
+      expect.objectContaining({
+        code: 'unpriceable',
+        reason:
+          'Provider pricing dimension requires an explicit selected value',
+      }),
+    ]);
+  });
+});

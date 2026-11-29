@@ -665,19 +665,19 @@ export class ReplicateVideoBuilder extends BaseReplicateBuilder {
 
     const duration = Math.min(Math.max(params.duration ?? 5, 1), 15);
 
+    // The reviewed rates are priced per resolution and the quote reads it from
+    // this input, so it is always sent: the model's own default (720p) when the
+    // caller names none. The schema has no audio switch; sound is always on.
+    const requestedResolution = params.resolution?.toLowerCase();
     const input: GrokImagineVideoInput = {
       aspect_ratio: aspectRatio,
       duration: duration,
       prompt: promptText,
+      resolution:
+        requestedResolution === '480p' || requestedResolution === 'low'
+          ? '480p'
+          : '720p',
     };
-
-    if (params.isAudioEnabled !== undefined) {
-      input.generate_audio = params.isAudioEnabled;
-    }
-
-    if (params.resolution) {
-      input.resolution = params.resolution === 'high' ? '720p' : '480p';
-    }
 
     if (params.references && params.references.length > 0) {
       input.image = params.references[0];
