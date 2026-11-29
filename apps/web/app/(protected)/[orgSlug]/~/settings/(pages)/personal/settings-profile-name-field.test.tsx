@@ -4,10 +4,17 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsProfileNameField from './settings-profile-name-field';
 
-const mocks = vi.hoisted(() => ({
-  error: vi.fn(),
-  success: vi.fn(),
-  updateUser: vi.fn(),
+interface UpdateResult {
+  error: { message: string } | null;
+}
+
+const account = vi.hoisted(() => ({
+  saved: 'Vincent',
+  shouldReject: false,
+}));
+const toasts = vi.hoisted(() => ({
+  errors: [] as string[],
+  successes: [] as string[],
 }));
 
 vi.mock('next-intl', async () => {
@@ -15,11 +22,22 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 vi.mock('@genfeedai/auth-client', () => ({
-  authClient: { updateUser: mocks.updateUser },
+  authClient: {
+    updateUser: async ({ name }: { name: string }): Promise<UpdateResult> => {
+      if (account.shouldReject) {
+        return { error: { message: 'rejected' } };
+      }
+      account.saved = name;
+      return { error: null };
+    },
+  },
 }));
 vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: {
-    getInstance: () => ({ error: mocks.error, success: mocks.success }),
+    getInstance: () => ({
+      error: (message: string) => toasts.errors.push(message),
+      success: (message: string) => toasts.successes.push(message),
+    }),
   },
 }));
 
@@ -27,20 +45,20 @@ const field = () => screen.getByRole('textbox');
 
 describe('SettingsProfileNameField', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.updateUser.mockResolvedValue({ data: { status: true }, error: null });
+    account.saved = 'Vincent';
+    account.shouldReject = false;
+    toasts.errors = [];
+    toasts.successes = [];
   });
 
-  it('keeps the new name after it is saved on blur', async () => {
+  it('saves the new name on blur and keeps it in the field', async () => {
     render(<SettingsProfileNameField id="name" name="Vincent" />);
     await userEvent.clear(field());
     await userEvent.type(field(), 'Vincent D');
     await userEvent.tab();
 
-    await waitFor(() =>
-      expect(mocks.success).toHaveBeenCalledWith('Name saved.'),
-    );
-    expect(mocks.updateUser).toHaveBeenCalledWith({ name: 'Vincent D' });
+    await waitFor(() => expect(toasts.successes).toEqual(['Name saved.']));
+    expect(account.saved).toBe('Vincent D');
     expect(field()).toHaveValue('Vincent D');
   });
 
@@ -49,23 +67,21 @@ describe('SettingsProfileNameField', () => {
     await userEvent.clear(field());
     await userEvent.tab();
 
-    expect(mocks.error).toHaveBeenCalledWith('Enter a name.');
-    expect(mocks.updateUser).not.toHaveBeenCalled();
+    expect(toasts.errors).toEqual(['Enter a name.']);
+    expect(account.saved).toBe('Vincent');
     expect(field()).toHaveValue('Vincent');
   });
 
   it('puts the saved name back when the save is rejected', async () => {
-    mocks.updateUser.mockResolvedValue({
-      data: null,
-      error: { message: 'nope' },
-    });
+    account.shouldReject = true;
     render(<SettingsProfileNameField id="name" name="Vincent" />);
     await userEvent.type(field(), 'x');
     await userEvent.tab();
 
     await waitFor(() =>
-      expect(mocks.error).toHaveBeenCalledWith('Could not save your name.'),
+      expect(toasts.errors).toEqual(['Could not save your name.']),
     );
+    expect(account.saved).toBe('Vincent');
     expect(field()).toHaveValue('Vincent');
   });
 });
