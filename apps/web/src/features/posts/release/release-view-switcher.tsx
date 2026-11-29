@@ -13,8 +13,8 @@ import {
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
   Activity,
+  ArrowUpRight,
   BarChart3,
-  ExternalLink,
   Eye,
   Link2,
   MoreHorizontal,
@@ -84,6 +84,19 @@ export default function ReleaseViewSwitcher({
           </Button>
         );
       })}
+      {editorHref ? (
+        <Button
+          asChild
+          className="ml-1"
+          size={ButtonSize.SM}
+          variant={ButtonVariant.DEFAULT}
+        >
+          <Link data-testid="release-open-post" href={editorHref}>
+            {translate('openPost')}
+            <ArrowUpRight className="size-3.5" />
+          </Link>
+        </Button>
+      ) : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           {/* ui-guard-allow:selection-button -- shows the History view open, like the icon buttons beside it */}
@@ -107,14 +120,6 @@ export default function ReleaseViewSwitcher({
             <Activity className="size-4" />
             {translate('views.history')}
           </DropdownMenuItem>
-          {editorHref ? (
-            <DropdownMenuItem asChild>
-              <Link href={editorHref}>
-                <ExternalLink className="size-4" />
-                {translate('openEditor')}
-              </Link>
-            </DropdownMenuItem>
-          ) : null}
           <DropdownMenuItem
             onSelect={(event) => {
               event.preventDefault();

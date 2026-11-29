@@ -559,6 +559,8 @@ jobs:
         run: bun run check:skills-catalog
       - name: Check pinned presets catalog
         run: bun run check:presets-pin
+      - name: Check pinned workflows catalog
+        run: bun run check:workflows-pin
       - name: Check skill trusted-builtin allowlist
         run: bun run check:skill-trusted-builtin-allowlist
       - name: Check env files and .env.example drift

@@ -6,7 +6,10 @@ import {
   shouldShowCreditsNav,
 } from '@genfeedai/config/license';
 import { ButtonVariant, CardGap, CardPadding } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  formatCreditBalanceExact,
+} from '@genfeedai/contracts/constants';
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -142,15 +145,11 @@ function SettingsCreditsContent() {
             <div className="flex flex-col gap-1">
               {/* ui-guard-allow:hand-built-stat -- balance meter paired with the progress bar, not a stat tile; still value first */}
               <p className="text-3xl font-semibold tabular-nums tracking-tight text-foreground">
-                {creditsBreakdown.total.toLocaleString('en-US', {
-                  maximumFractionDigits: 1,
-                })}
+                {formatCreditBalanceExact(creditsBreakdown.total)}
                 {hasCycleTotal ? (
                   <span className="ml-2 text-base font-normal text-muted-foreground">
                     {translate('ofTotal', {
-                      total: cycleTotal.toLocaleString('en-US', {
-                        maximumFractionDigits: 1,
-                      }),
+                      total: formatCreditBalanceExact(cycleTotal),
                     })}
                   </span>
                 ) : null}

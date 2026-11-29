@@ -7,8 +7,6 @@ import {
 import { AD_AUTOMATION_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/ad-automation-workflows.template';
 import { AGENT_AUTOPILOT_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/agent-autopilot-workflows.template';
 import { ANALYTICS_SYNC_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/analytics-sync-workflows.template';
-import { AVATAR_UGC_WORKFLOW_TEMPLATE } from '@api/collections/workflows/templates/avatar-ugc-workflow.template';
-import { AVATAR_UGC_X_LANDSCAPE_WORKFLOW_TEMPLATE } from '@api/collections/workflows/templates/avatar-ugc-x-landscape-workflow.template';
 import { CAMPAIGN_ORCHESTRATION_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/campaign-orchestration-workflows.template';
 import { CONTENT_LOOP_AUTOPILOT_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/content-loop-autopilot-workflows.template';
 import { CONTENT_PRODUCTION_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/content-production-workflows.template';
@@ -46,8 +44,6 @@ const SHIPPED_GRAPH_SOURCES: readonly unknown[] = [
   AD_AUTOMATION_WORKFLOW_TEMPLATES,
   AGENT_AUTOPILOT_WORKFLOW_TEMPLATES,
   ANALYTICS_SYNC_WORKFLOW_TEMPLATES,
-  AVATAR_UGC_WORKFLOW_TEMPLATE,
-  AVATAR_UGC_X_LANDSCAPE_WORKFLOW_TEMPLATE,
   CAMPAIGN_ORCHESTRATION_WORKFLOW_TEMPLATES,
   CONTENT_LOOP_AUTOPILOT_WORKFLOW_TEMPLATES,
   CONTENT_PRODUCTION_WORKFLOW_TEMPLATES,

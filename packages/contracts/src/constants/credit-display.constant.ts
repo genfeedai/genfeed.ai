@@ -66,6 +66,18 @@ export function formatCreditBalanceExact(
 }
 
 /**
+ * Whole credits spent, rounded up: the other half of the balance rule. A
+ * balance rounds down so the page never shows credits the org does not have,
+ * and spend rounds up, so a plan total of 2,526 with 709 left reads 1,817
+ * used (not 1,816) and `total - left = used` holds on the page.
+ */
+export function formatCreditsUsed(value: number | null | undefined): string {
+  return WHOLE_NUMBER_FORMATTER.format(
+    Math.ceil(Number(toFiniteNumber(value).toFixed(6))),
+  );
+}
+
+/**
  * Balance for chips and headers: "4,900" below 100k, compact and rounded down
  * above it ("124k", "1.2M"). Show {@link formatCreditBalanceExact} alongside
  * (title/tooltip) whenever {@link isCompactCreditBalance} is true.

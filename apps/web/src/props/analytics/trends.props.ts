@@ -47,6 +47,10 @@ export interface SocialMediaPlayerProps {
   sourcePostId?: string | null;
   /** A saved copy the trend data already carries, played without asking again. */
   playbackUrl?: string | null;
+  /** Frame a vertical video (TikTok, Reels) instead of a 16:9 one. */
+  isPortrait?: boolean;
+  /** Play a TikTok or Instagram video in the platform's own player; nothing is saved. */
+  usePlatformPlayer?: boolean;
 }
 
 export interface TrendVideoGalleryProps extends ViralVideoLeaderboardProps {

@@ -4,6 +4,9 @@ import { isHostOrSubdomain } from '../utils/host.util';
 const YOUTUBE_SHORTS_EMBED_OR_LIVE_PATH_PATTERN =
   /^\/(?:shorts|embed|live)\/([^/]+)/;
 const YOUTUBE_VIDEO_ID_PATTERN = /^[\w-]{11}$/;
+const TIKTOK_VIDEO_PATH_PATTERN = /\/video\/(\d{8,25})(?:[/?]|$)/;
+const INSTAGRAM_POST_PATH_PATTERN =
+  /^\/(?:[\w.]+\/)?(reel|reels|p|tv)\/([\w-]+)/;
 
 export function getSafeExternalUrl(
   value: string | null | undefined,
@@ -83,4 +86,28 @@ export function isPlaybackSourceUrl(value: string | null | undefined): boolean {
     isHostOrSubdomain(host, 'tiktok.com') ||
     isHostOrSubdomain(host, 'instagram.com')
   );
+}
+
+/**
+ * The platform's own embedded player for a TikTok video or an Instagram post,
+ * or null for any other page. Playback stays on the platform and nothing is
+ * copied, so this is the way to show a video Genfeed holds only a link to.
+ */
+export function getPlatformPlayerUrl(
+  value: string | null | undefined,
+): string | null {
+  const safe = getSafeExternalUrl(value);
+  if (!safe) return null;
+  const url = new URL(safe);
+  if (isHostOrSubdomain(url.hostname, 'tiktok.com')) {
+    const id = url.pathname.match(TIKTOK_VIDEO_PATH_PATTERN)?.[1];
+    return id ? `https://www.tiktok.com/player/v1/${id}?rel=0` : null;
+  }
+  if (isHostOrSubdomain(url.hostname, 'instagram.com')) {
+    const post = url.pathname.match(INSTAGRAM_POST_PATH_PATTERN);
+    return post
+      ? `https://www.instagram.com/${post[1] === 'reels' ? 'reel' : post[1]}/${post[2]}/embed`
+      : null;
+  }
+  return null;
 }

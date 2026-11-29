@@ -1,4 +1,7 @@
-import { getSocialMediaSource } from '@genfeedai/helpers/media/social-media-source.helper';
+import {
+  getPlatformPlayerUrl,
+  getSocialMediaSource,
+} from '@genfeedai/helpers/media/social-media-source.helper';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import SocialMediaPlayer from './social-media-player';
@@ -247,6 +250,60 @@ describe('TikTok and Instagram playback in the app', () => {
     expect(
       screen.getByRole('link', { name: 'Open source' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('platform player for outlier videos', () => {
+  it.each([
+    [
+      'https://www.tiktok.com/@user/video/7300000000000000000',
+      'https://www.tiktok.com/player/v1/7300000000000000000?rel=0',
+    ],
+    [
+      'https://www.instagram.com/reel/Cabc123/',
+      'https://www.instagram.com/reel/Cabc123/embed',
+    ],
+    [
+      'https://www.instagram.com/creator/reel/Cabc123/?igsh=x',
+      'https://www.instagram.com/reel/Cabc123/embed',
+    ],
+    [
+      'https://www.instagram.com/p/Cabc123/',
+      'https://www.instagram.com/p/Cabc123/embed',
+    ],
+  ])('embeds the platform player for %s', (url, embedUrl) => {
+    expect(getPlatformPlayerUrl(url)).toBe(embedUrl);
+  });
+
+  it.each([
+    'https://www.tiktok.com/@user',
+    'https://vm.tiktok.com/ZMabc/',
+    'https://www.instagram.com/creator/',
+    'https://evil.example/tiktok.com/@user/video/7300000000000000000',
+    'javascript:alert(1)',
+  ])('builds no player for %s', (url) => {
+    expect(getPlatformPlayerUrl(url)).toBeNull();
+  });
+
+  it('plays in the platform player and asks for no saved copy', () => {
+    prepareVideo.mockClear();
+    render(
+      <SocialMediaPlayer
+        contentType="video"
+        sourceUrl="https://www.tiktok.com/@user/video/7300000000000000000"
+        title="Dance"
+        trendVideoId="video-1"
+        usePlatformPlayer
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Dance' }));
+
+    expect(screen.getByTitle('Dance')).toHaveAttribute(
+      'src',
+      'https://www.tiktok.com/player/v1/7300000000000000000?rel=0',
+    );
+    expect(prepareVideo).not.toHaveBeenCalled();
   });
 });
 

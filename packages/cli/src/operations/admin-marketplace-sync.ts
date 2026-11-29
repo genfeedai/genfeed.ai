@@ -6,6 +6,8 @@ import {
   PRESET_CATALOG,
   type PresetCatalogEntry,
 } from '@genfeedai/contracts/constants/preset-catalog.constant';
+import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import type { PresetExample } from '@genfeedai/contracts/interfaces/elements/preset-example.interface';
 import {
   type AdminMarketplaceListing,
@@ -27,6 +29,8 @@ import { GenfeedError } from '@/utils/errors';
  * make the store see every preset listing as new.
  */
 export const PRESET_LISTING_SOURCE = 'genfeedai/presets';
+/** The public workflows in the catalog repository, the source of every free workflow listing. */
+export const WORKFLOW_LISTING_SOURCE = 'genfeedai/workflows';
 /** The public skills repository, the source of every free skill listing. */
 export const SKILL_LISTING_SOURCE = 'genfeedai/skills';
 export const OFFICIAL_SELLER_NAME = 'Genfeed Official';
@@ -44,7 +48,7 @@ const PRESET_KIND_LABELS = {
   studio: 'studio',
 } as const;
 
-export type SyncSelection = 'all' | 'presets' | 'skills';
+export type SyncSelection = 'all' | 'presets' | 'skills' | 'workflows';
 
 /** What a source item must look like in the store. */
 export type ListingDraft = MarketplaceListingCreate;
@@ -167,6 +171,43 @@ export function buildPresetListings(
   catalog: readonly PresetCatalogEntry[] = PRESET_CATALOG
 ): ListingDraft[] {
   return catalog.map(buildPresetListing);
+}
+
+/**
+ * The free listing of a catalog workflow. `downloadData` carries the graph the
+ * app installs; the store shows the description and the shape of the graph.
+ */
+export function buildWorkflowListing(workflow: WorkflowCatalogWorkflow): ListingDraft {
+  const inputs = workflow.inputVariables ?? [];
+  return {
+    description: `${workflow.description}\n\nA built-in Genfeed workflow. It is free and already part of the Genfeed app; this listing is the same definition from the open-source catalogue.`,
+    downloadData: plain({
+      category: workflow.category,
+      edges: workflow.edges ?? [],
+      inputVariables: inputs,
+      name: workflow.label,
+      nodes: workflow.nodes,
+    }),
+    packageSlug: workflow.key,
+    packageSource: WORKFLOW_LISTING_SOURCE,
+    previewData: {
+      category: workflow.category,
+      inputs: inputs.map((input) => input.label),
+      nodeCount: workflow.nodes.length,
+    },
+    price: 0,
+    shortDescription: truncate(workflow.description, SHORT_DESCRIPTION_MAX),
+    tags: ['workflow', workflow.category],
+    title: workflow.label,
+    type: 'workflow',
+    version: '1.0.0',
+  };
+}
+
+export function buildWorkflowListings(
+  catalog: readonly WorkflowCatalogWorkflow[] = WORKFLOW_CATALOG_DATA
+): ListingDraft[] {
+  return catalog.map(buildWorkflowListing);
 }
 
 interface SkillMetadata {

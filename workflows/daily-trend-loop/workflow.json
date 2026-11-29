@@ -1,0 +1,255 @@
+{
+  "key": "daily-trend-loop",
+  "label": "Daily Trend Loop",
+  "category": "routines",
+  "description": "Daily trend brief, review gate, and digest handoff for choosing what to create next.",
+  "icon": "repeat",
+  "inputVariables": [
+    {
+      "defaultValue": [
+        "tiktok",
+        "instagram",
+        "youtube",
+        "twitter"
+      ],
+      "description": "Social platforms to scan for trend candidates.",
+      "key": "platforms",
+      "label": "Platforms",
+      "required": true,
+      "type": "select"
+    },
+    {
+      "defaultValue": 70,
+      "description": "Minimum viral score for trends included in the daily brief.",
+      "key": "minViralScore",
+      "label": "Minimum Viral Score",
+      "required": false,
+      "type": "number"
+    },
+    {
+      "defaultValue": 5,
+      "description": "Maximum number of trend candidates included in the brief.",
+      "key": "topN",
+      "label": "Trend Count",
+      "required": false,
+      "type": "number"
+    }
+  ],
+  "isScheduleEnabled": true,
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "actionId": "trendDigest",
+          "parameters": {
+            "minViralScore": 70,
+            "platforms": [
+              "tiktok",
+              "instagram",
+              "youtube",
+              "twitter"
+            ],
+            "topN": 5
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Assemble Daily Trend Brief"
+      },
+      "id": "trend-digest",
+      "position": {
+        "x": 0,
+        "y": 120
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        },
+        "label": "Review Trend Brief"
+      },
+      "id": "review-trend-brief",
+      "position": {
+        "x": 360,
+        "y": 120
+      },
+      "type": "reviewGate"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "sendEmail",
+          "parameters": {}
+        },
+        "inputVariableKeys": [],
+        "label": "Email Approved Digest"
+      },
+      "id": "send-approved-digest",
+      "position": {
+        "x": 720,
+        "y": 120
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "trendBrief"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Trend Brief Output"
+      },
+      "id": "workflow-output-trend-brief",
+      "position": {
+        "x": 1080,
+        "y": 120
+      },
+      "type": "genfeedAction"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-trend-html-to-review",
+      "source": "trend-digest",
+      "sourceHandle": "html",
+      "target": "review-trend-brief",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "edge-digest-to",
+      "source": "trend-digest",
+      "sourceHandle": "to",
+      "target": "send-approved-digest",
+      "targetHandle": "to"
+    },
+    {
+      "id": "edge-digest-subject",
+      "source": "trend-digest",
+      "sourceHandle": "subject",
+      "target": "send-approved-digest",
+      "targetHandle": "subject"
+    },
+    {
+      "id": "edge-review-html-to-email",
+      "source": "review-trend-brief",
+      "sourceHandle": "caption",
+      "target": "send-approved-digest",
+      "targetHandle": "html"
+    },
+    {
+      "id": "edge-review-output",
+      "source": "review-trend-brief",
+      "sourceHandle": "caption",
+      "target": "workflow-output-trend-brief",
+      "targetHandle": "value"
+    }
+  ],
+  "routine": {
+    "cadence": "daily",
+    "inputContract": [
+      {
+        "defaultValue": [
+          "tiktok",
+          "instagram",
+          "youtube",
+          "twitter"
+        ],
+        "description": "Social platforms to scan for trend candidates.",
+        "key": "platforms",
+        "label": "Platforms",
+        "required": true,
+        "type": "select"
+      },
+      {
+        "defaultValue": 70,
+        "description": "Minimum viral score for trends included in the daily brief.",
+        "key": "minViralScore",
+        "label": "Minimum Viral Score",
+        "required": false,
+        "type": "number"
+      },
+      {
+        "defaultValue": 5,
+        "description": "Maximum number of trend candidates included in the brief.",
+        "key": "topN",
+        "label": "Trend Count",
+        "required": false,
+        "type": "number"
+      }
+    ],
+    "kind": "productized-daily-routine",
+    "outputDestinations": [
+      {
+        "key": "trendBrief",
+        "label": "Approved trend brief",
+        "required": true,
+        "type": "workflow_output"
+      },
+      {
+        "key": "emailDigest",
+        "label": "Email digest to owner",
+        "required": true,
+        "type": "email"
+      },
+      {
+        "key": "reviewTask",
+        "label": "Trend brief review task",
+        "required": true,
+        "type": "task"
+      }
+    ],
+    "parentIssue": 224,
+    "recommendedSkills": [
+      "content-strategist",
+      "content-atomizer",
+      "content-reviewer"
+    ],
+    "requiredSkills": [
+      "content-strategist",
+      "content-reviewer"
+    ],
+    "reviewDefaults": {
+      "autoApproveIfNoResponse": false,
+      "notifyChannels": [
+        "task-inbox"
+      ],
+      "requireApproval": true,
+      "reviewState": "pending_approval",
+      "timeoutHours": 24
+    },
+    "sourceIssue": 976,
+    "trackingTasks": [
+      {
+        "description": "Review the generated trend brief and choose the trend to turn into content.",
+        "key": "review-trend-brief",
+        "outputType": "post",
+        "priority": "medium",
+        "reviewState": "pending_approval",
+        "status": "in_review",
+        "title": "Review daily trend brief"
+      },
+      {
+        "description": "Create a content task from the selected trend and preferred platform.",
+        "key": "create-from-trend",
+        "outputType": "post",
+        "priority": "medium",
+        "reviewState": "pending_approval",
+        "status": "todo",
+        "title": "Create from selected trend"
+      }
+    ],
+    "version": 1
+  },
+  "schedule": "0 8 * * *",
+  "timezone": "UTC"
+}

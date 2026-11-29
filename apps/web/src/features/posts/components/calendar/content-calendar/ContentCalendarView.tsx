@@ -35,6 +35,13 @@ import type {
   CalendarViewKey,
   ContentCalendarProps,
 } from '@/props/components/calendar.props';
+import { applyChipColors } from './event-contrast';
+import {
+  attachEventPreview,
+  createOpenButton,
+  EventPreviewPopover,
+  useEventPreview,
+} from './event-preview';
 import 'fullcalendar/skeleton.css';
 import classicThemePlugin from 'fullcalendar/themes/classic';
 import 'fullcalendar/themes/classic/palette.css';
@@ -49,6 +56,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 
 interface FullCalendarHostProps {
@@ -336,6 +344,9 @@ function FullCalendarHost({ options, calendarRef }: FullCalendarHostProps) {
 export default function ContentCalendarView<T extends CalendarItem>({
   items,
   onEventClick,
+  onEventOpen,
+  canOpenEvent,
+  renderEventPreview,
   onEventIntent,
   onDatesChange,
   getEventColor,
@@ -377,6 +388,13 @@ export default function ContentCalendarView<T extends CalendarItem>({
    */
   const viewIdRef = useRef<string>(toViewId(initialView));
   const iconSpriteRef = useRef<HTMLDivElement | null>(null);
+  const {
+    anchor: previewAnchor,
+    content: previewContent,
+    hide: hidePreview,
+    setAnchor: setPreviewAnchor,
+    timerRef: previewTimerRef,
+  } = useEventPreview(renderEventPreview);
   const actionRootsRef = useRef(new WeakMap<HTMLElement, Root>());
   const accountRootsRef = useRef(new WeakMap<HTMLElement, Root>());
 
@@ -450,7 +468,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
       const target = info.jsEvent?.target;
       if (
         target instanceof Element &&
-        target.closest('.gen-calendar-event-actions')
+        (target.closest('.gen-calendar-event-actions') ||
+          target.closest('.gen-calendar-event-open'))
       ) {
         return;
       }
@@ -481,9 +500,30 @@ export default function ContentCalendarView<T extends CalendarItem>({
         info.el.addEventListener('focusin', prepare);
       }
 
-      // The accounts an event goes to sit at its start as profile pictures
-      // with their platform badge, drawn by the shared avatar stack. List rows
-      // keep their own cells.
+      const isChip = !info.view.type.startsWith('list');
+      if (item && isChip) {
+        // A slot is solid in its platform color; the chip styles read these.
+        applyChipColors(info.el, getEventColor(item));
+      }
+
+      if (item && isChip && !info.event.extendedProps.isDisabled) {
+        if (onEventOpen && canOpenEvent?.(item)) {
+          info.el.addEventListener('dblclick', () => onEventOpen(item));
+        }
+        if (renderEventPreview) {
+          attachEventPreview(
+            info.el,
+            previewTimerRef,
+            (rect) => setPreviewAnchor({ item, rect }),
+            hidePreview,
+          );
+        }
+      }
+
+      // The brand the event posts as sits at its start as the account's
+      // profile picture, drawn by the shared avatar stack; the platform is the
+      // slot color, so there is no platform badge. A release to several
+      // accounts shows the first and a "+N". List rows keep their own cells.
       accountRootsRef.current.get(info.el)?.unmount();
       info.el.querySelector('.gen-calendar-event-accounts-root')?.remove();
       accountRootsRef.current.delete(info.el);
@@ -498,9 +538,10 @@ export default function ContentCalendarView<T extends CalendarItem>({
         const accountsRoot = createRoot(accountsMount);
         accountsRoot.render(
           <ConnectedAccountStack
+            hasBadge={!isChip}
             isInteractive={false}
             items={accounts}
-            max={2}
+            max={isChip ? 1 : 2}
             size="xs"
           />,
         );
@@ -552,12 +593,19 @@ export default function ContentCalendarView<T extends CalendarItem>({
       actionRootsRef.current.set(info.el, root);
     },
     [
+      canOpenEvent,
       getEventAccounts,
       getEventActions,
       getEventBadge,
       getEventChannels,
+      getEventColor,
       onEventClick,
       onEventIntent,
+      onEventOpen,
+      previewTimerRef,
+      renderEventPreview,
+      setPreviewAnchor,
+      hidePreview,
     ],
   );
 
@@ -618,9 +666,13 @@ export default function ContentCalendarView<T extends CalendarItem>({
         return true;
       }
 
+      const accountCount =
+        item && getEventAccounts && !info.view.type.startsWith('list')
+          ? getEventAccounts(item).length
+          : 0;
       const container = document.createElement('div');
       container.className = hasAccounts
-        ? 'gen-calendar-event gen-calendar-event--with-accounts'
+        ? `gen-calendar-event gen-calendar-event--with-accounts${accountCount > 1 ? ' gen-calendar-event--with-overflow' : ''}`
         : 'gen-calendar-event';
 
       // List views render the time in their own cell, so repeating it here would
@@ -696,9 +748,28 @@ export default function ContentCalendarView<T extends CalendarItem>({
         container.appendChild(badgeNode);
       }
 
+      if (
+        item &&
+        onEventOpen &&
+        canOpenEvent?.(item) &&
+        !info.view.type.startsWith('list')
+      ) {
+        container.appendChild(
+          createOpenButton(translate('openPost'), () => onEventOpen(item)),
+        );
+      }
+
       return { domNodes: [container] };
     },
-    [getEventAccounts, getEventBadge, getEventChannels, getEventIndicators],
+    [
+      canOpenEvent,
+      getEventAccounts,
+      getEventBadge,
+      getEventChannels,
+      getEventIndicators,
+      onEventOpen,
+      translate,
+    ],
   );
 
   const handleDatesSet = useCallback(
@@ -911,6 +982,15 @@ export default function ContentCalendarView<T extends CalendarItem>({
           )}
         </Card>
       </div>
+
+      {previewContent && previewAnchor
+        ? createPortal(
+            <EventPreviewPopover anchorRect={previewAnchor.rect}>
+              {previewContent}
+            </EventPreviewPopover>,
+            document.body,
+          )
+        : null}
 
       {modal}
     </>
