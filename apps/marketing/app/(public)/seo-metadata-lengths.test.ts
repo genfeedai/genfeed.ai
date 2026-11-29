@@ -6,6 +6,7 @@ import { agentClients } from '@data/agent-clients.data';
 import { appProducts } from '@data/app-products.data';
 import { competitors } from '@data/competitors.data';
 import { integrations } from '@data/integrations.data';
+import { products } from '@data/products.data';
 import {
   SEO_DESCRIPTION_MAX_LENGTH,
   SEO_DESCRIPTION_MIN_LENGTH,
@@ -75,6 +76,12 @@ describe('templated pages keep their metadata inside the audit budget', () => {
       expect(getUseCaseAudienceName(useCase)).not.toMatch(/^Genfeed for /);
     },
   );
+
+  it('/mcp serves its product description, which fits', () => {
+    const mcp = products.find((product) => product.slug === 'mcp');
+    expect(mcp).toBeDefined();
+    expectDescriptionFits(mcp?.description ?? '');
+  });
 
   it.each(appProducts.map((product) => [product.slug, product]))(
     '/products/%s',

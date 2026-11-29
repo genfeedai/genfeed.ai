@@ -821,6 +821,7 @@ export class SubscriptionsService
         creditsForNewPlan,
         source,
         `Credits reset due to subscription price change from ${input.previousPriceId ?? 'unknown'} to ${input.newPriceId} (${input.previousPlan ?? 'unknown'} to ${input.newPlan})`,
+        { keepTopUps: true },
       );
 
       this.logger.log(`${input.url} credits reset for plan change`, {

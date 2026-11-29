@@ -42,14 +42,19 @@ describe('useAuthedService', () => {
     });
   });
 
+  /** The service factory the hook wraps: builds a service bound to its token. */
+  function serviceFactory() {
+    return vi.fn((token: string) => ({ token }));
+  }
+
   describe('while the organization is provisional', () => {
     afterEach(() => requestOrganizationGate.setUnscoped());
 
     it('mints no token and builds no service until the same organization is confirmed', async () => {
-      const mockService = vi.fn(() => 'service');
+      const buildService = serviceFactory();
       getTokenMock.mockResolvedValue('jwt-token');
       requestOrganizationGate.setProvisional('org-a', 'user-1');
-      const { result } = renderHook(() => useAuthedService(mockService));
+      const { result } = renderHook(() => useAuthedService(buildService));
 
       const service = result.current();
       await new Promise((resolve) => setImmediate(resolve));
@@ -57,15 +62,14 @@ describe('useAuthedService', () => {
 
       requestOrganizationGate.setConfirmed('org-a');
 
-      await expect(service).resolves.toBe('service');
+      await expect(service).resolves.toEqual({ token: 'jwt-token' });
       expect(getTokenMock).toHaveBeenCalledTimes(1);
-      expect(mockService).toHaveBeenCalledWith('jwt-token');
     });
 
     it('mints no token and builds no service when another organization is confirmed', async () => {
-      const mockService = vi.fn();
+      const buildService = serviceFactory();
       requestOrganizationGate.setProvisional('org-a', 'user-1');
-      const { result } = renderHook(() => useAuthedService(mockService));
+      const { result } = renderHook(() => useAuthedService(buildService));
 
       const service = result.current();
       requestOrganizationGate.setConfirmed('org-b');
@@ -75,86 +79,67 @@ describe('useAuthedService', () => {
         silent: true,
       });
       expect(getTokenMock).not.toHaveBeenCalled();
-      expect(mockService).not.toHaveBeenCalled();
+      expect(buildService).not.toHaveBeenCalled();
     });
   });
 
-  it('returns service instance with auth token', () => {
-    const mockService = vi.fn();
-    const { result } = renderHook(() => useAuthedService(mockService));
-    expect(result.current).toBeDefined();
-  });
-
-  it('uses the standard session token when no template is provided', async () => {
-    const mockService = vi.fn();
+  it('returns a service bound to the standard session token when no template is provided', async () => {
     getTokenMock.mockResolvedValue('jwt-token');
 
-    const { result } = renderHook(() => useAuthedService(mockService));
+    const { result } = renderHook(() => useAuthedService(serviceFactory()));
 
-    await result.current();
-
+    await expect(result.current()).resolves.toEqual({ token: 'jwt-token' });
     expect(getTokenMock).toHaveBeenCalledWith(undefined);
-    expect(mockService).toHaveBeenCalledWith('jwt-token');
   });
 
-  it('uses an explicit token template when provided', async () => {
-    const mockService = vi.fn();
+  it('returns a service bound to the token of an explicit template', async () => {
     getTokenMock.mockResolvedValue('template-token');
 
     const { result } = renderHook(() =>
-      useAuthedService(mockService, 'genfeed-jwt'),
+      useAuthedService(serviceFactory(), 'genfeed-jwt'),
     );
 
-    await result.current();
-
+    await expect(result.current()).resolves.toEqual({
+      token: 'template-token',
+    });
     expect(getTokenMock).toHaveBeenCalledWith({ template: 'genfeed-jwt' });
-    expect(mockService).toHaveBeenCalledWith('template-token');
   });
 
   it('does not cache an empty token result', async () => {
-    const mockService = vi.fn();
     getTokenMock.mockResolvedValueOnce(null).mockResolvedValueOnce('jwt-token');
 
-    const { result } = renderHook(() => useAuthedService(mockService));
+    const { result } = renderHook(() => useAuthedService(serviceFactory()));
 
     await expect(result.current()).rejects.toThrow(
       'Authentication token unavailable',
     );
-    await result.current();
-
-    expect(getTokenMock).toHaveBeenCalledTimes(2);
-    expect(mockService).toHaveBeenCalledTimes(1);
-    expect(mockService).toHaveBeenNthCalledWith(1, 'jwt-token');
+    await expect(result.current()).resolves.toEqual({ token: 'jwt-token' });
   });
 
   it('falls back to the playwright jwt token when the session token is null', async () => {
-    const mockService = vi.fn();
     mockResolveAuthToken.mockResolvedValue('playwright-jwt');
 
-    const { result } = renderHook(() => useAuthedService(mockService));
+    const { result } = renderHook(() => useAuthedService(serviceFactory()));
 
-    await result.current();
-
-    expect(resolveAuthToken).toHaveBeenCalledWith(getTokenMock, undefined);
-    expect(mockService).toHaveBeenCalledWith('playwright-jwt');
+    await expect(result.current()).resolves.toEqual({
+      token: 'playwright-jwt',
+    });
   });
 
   it('supports forcing a fresh token lookup', async () => {
-    const mockService = vi.fn();
     getTokenMock
       .mockResolvedValueOnce('cached-token')
       .mockResolvedValueOnce('fresh-token');
 
-    const { result } = renderHook(() => useAuthedService(mockService));
+    const { result } = renderHook(() => useAuthedService(serviceFactory()));
 
-    await result.current();
-    await result.current({ forceRefresh: true });
-
-    expect(getTokenMock).toHaveBeenNthCalledWith(1, undefined);
+    await expect(result.current()).resolves.toEqual({ token: 'cached-token' });
+    await expect(result.current({ forceRefresh: true })).resolves.toEqual({
+      token: 'fresh-token',
+    });
     expect(getTokenMock).toHaveBeenNthCalledWith(2, {
       forceRefresh: true,
       template: undefined,
     });
-    expect(mockService).toHaveBeenNthCalledWith(2, 'fresh-token');
   });
 });

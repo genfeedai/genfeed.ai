@@ -1,5 +1,4 @@
 import { evaluationAttributes } from '@serializers/attributes/analytics/evaluation.attributes';
-import { watchlistAttributes } from '@serializers/attributes/analytics/watchlist.attributes';
 import { botAttributes } from '@serializers/attributes/automation/bot.attributes';
 import { botActivityAttributes } from '@serializers/attributes/automation/bot-activity.attributes';
 import { monitoredAccountAttributes } from '@serializers/attributes/automation/monitored-account.attributes';
@@ -250,21 +249,6 @@ describe('Serializer Attributes', () => {
     it('should not contain duplicates', () => {
       const unique = new Set(evaluationAttributes);
       expect(unique.size).toBe(evaluationAttributes.length);
-    });
-  });
-
-  describe('watchlistAttributes', () => {
-    it('should be a non-empty array of strings', () => {
-      expect(Array.isArray(watchlistAttributes)).toBe(true);
-      expect(watchlistAttributes.length).toBeGreaterThan(0);
-      for (const attr of watchlistAttributes) {
-        expect(typeof attr).toBe('string');
-      }
-    });
-
-    it('should not contain duplicates', () => {
-      const unique = new Set(watchlistAttributes);
-      expect(unique.size).toBe(watchlistAttributes.length);
     });
   });
 

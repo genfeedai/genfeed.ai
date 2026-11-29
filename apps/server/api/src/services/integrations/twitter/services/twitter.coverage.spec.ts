@@ -132,6 +132,7 @@ const makeCredential = (overrides: Record<string, unknown> = {}) => ({
   isConnected: true,
   isDeleted: false,
   refreshToken: 'enc-refresh-token',
+  updatedAt: new Date('2026-11-29T00:00:00.000Z'),
   userId: 'user-id',
   ...overrides,
 });
@@ -144,6 +145,7 @@ describe('TwitterService (coverage)', () => {
     findBrandAccounts: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
     patch: ReturnType<typeof vi.fn>;
+    patchIfUnchanged: ReturnType<typeof vi.fn>;
     resolveBrandAccount: ReturnType<typeof vi.fn>;
   };
   let activitiesService: { record: ReturnType<typeof vi.fn> };
@@ -165,6 +167,7 @@ describe('TwitterService (coverage)', () => {
       }),
       findOne: vi.fn().mockResolvedValue(null),
       patch: vi.fn().mockResolvedValue(makeCredential()),
+      patchIfUnchanged: vi.fn().mockResolvedValue(true),
       // Multi-account resolution routes through `resolveBrandAccount`; the double
       // answers with whatever `findOne` is primed to return so the existing
       // single-account cases keep describing one connected account.
@@ -462,9 +465,12 @@ describe('TwitterService (coverage)', () => {
           'X refused the refresh token. Please reconnect your X account.',
         );
 
-        expect(credentialsService.patch).toHaveBeenCalledWith(cred.id, {
-          isConnected: false,
-        });
+        expect(credentialsService.patchIfUnchanged).toHaveBeenCalledWith(
+          cred.id,
+          'org',
+          cred.updatedAt,
+          { isConnected: false },
+        );
         expect(activitiesService.record).toHaveBeenCalledOnce();
       },
     );
@@ -568,10 +574,36 @@ describe('TwitterService (coverage)', () => {
           service.refreshToken('org', 'brand', 'cred-id'),
         ).rejects.toThrow('Please reconnect your X account.');
 
-        expect(credentialsService.patch).toHaveBeenCalledWith('cred-id', {
-          isConnected: false,
-        });
+        expect(credentialsService.patchIfUnchanged).toHaveBeenCalledWith(
+          'cred-id',
+          'org',
+          loaded.updatedAt,
+          { isConnected: false },
+        );
         expect(activitiesService.record).toHaveBeenCalledOnce();
+      });
+
+      it('leaves the channel connected when a peer wrote the credential after it was read', async () => {
+        const loaded = makeCredential({ refreshToken: 'enc-rt-0' });
+        const storedByWinner = makeCredential({
+          accessToken: 'winner-access',
+          accessTokenExpiry: new Date(Date.now() + 2 * 60 * 60 * 1000),
+          refreshToken: 'enc-rt-1',
+          updatedAt: new Date('2026-11-29T00:00:01.000Z'),
+        });
+        // Read twice before the peer's write is visible, then it is.
+        credentialsService.findOne
+          .mockResolvedValueOnce(loaded)
+          .mockResolvedValueOnce(loaded)
+          .mockResolvedValueOnce(loaded)
+          .mockResolvedValue(storedByWinner);
+        credentialsService.patchIfUnchanged.mockResolvedValue(false);
+        mockRefreshOAuth2Token.mockRejectedValue(rejectedGrant());
+
+        const result = await service.refreshToken('org', 'brand', 'cred-id');
+
+        expect(result).toBe(storedByWinner);
+        expect(activitiesService.record).not.toHaveBeenCalled();
       });
 
       it('does not record a second disconnect when a peer already disconnected it', async () => {
@@ -2073,9 +2105,7 @@ describe('TwitterService (coverage)', () => {
         'Please reconnect your X account.',
       );
 
-      expect(credentialsService.patch).toHaveBeenCalledWith('cred-id', {
-        isConnected: false,
-      });
+      expect(credentialsService.patchIfUnchanged).toHaveBeenCalledOnce();
       expect(activitiesService.record).toHaveBeenCalledOnce();
       expect(mockV2Get).not.toHaveBeenCalled();
     });

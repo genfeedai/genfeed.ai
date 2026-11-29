@@ -164,6 +164,13 @@ export function deadCodeEntryKeys(content: string): string[] {
   ];
 }
 
+/** Files only a spec imports (`dead-code-test-only.baseline.json`): one entry each. */
+export function testOnlyFileEntryKeys(content: string): string[] {
+  const parsed = JSON.parse(content) as { testOnlyFiles?: string[] };
+
+  return (parsed.testOnlyFiles ?? []).map((file) => `test-only|${file}`);
+}
+
 /**
  * String-keyed numeric maps in a baseline module (`'path/file.ts': 3`), one key
  * per counted finding, so a PR that raises a count is growth. Read from the
@@ -404,6 +411,27 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     instead:
       'add @RequiredScopes(...) for the resource the route changes, or @ApiKeyReadAccess() when it changes no tenant data, instead of baselining the route',
     name: 'API-key routes without a scope',
+  },
+  {
+    entryKeys: stringListEntryKeys,
+    file: 'scripts/architecture/composite-tenant-relations.baseline.ts',
+    instead:
+      'join on (id, organizationId) with fields: [xId, organizationId], references: [id, organizationId] instead of baselining an id-only relation',
+    name: 'id-only relations between organization-scoped models',
+  },
+  {
+    entryKeys: stringListEntryKeys,
+    file: 'apps/server/api/src/helpers/validation/foreign-id-fields/foreign-id-fields.baseline.testing.ts',
+    instead:
+      'cover the id field with an ownership test and list it in foreign-id-fields.covered.testing.ts instead of baselining it',
+    name: 'write DTO id fields without an ownership test',
+  },
+  {
+    entryKeys: testOnlyFileEntryKeys,
+    file: 'scripts/architecture/dead-code-test-only.baseline.json',
+    instead:
+      'delete the file and its spec, or name a test helper *.testing.ts, instead of baselining it',
+    name: 'files only a spec imports (knip --production)',
   },
 ];
 

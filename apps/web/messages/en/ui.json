@@ -5,22 +5,15 @@
     "brand": "For this brand",
     "loadError": "Some trend data could not be loaded. Reload to retry.",
     "openSource": "Open source",
-    "asAccount": "{action} as {account}",
     "publishAction": "Publish {action}",
     "cancel": "Cancel",
     "confirmation": "Check action confirmation",
     "following": "Following",
-    "followingDescription": "Your connected accounts’ curated feeds, together.",
     "connectedAccounts": "Accounts",
-    "refreshFeeds": "Refresh feeds",
-    "loadingFeeds": "Loading your connected feeds…",
-    "feedError": "Unable to load your feeds. Try refreshing.",
     "connectAccount": "Connect Account",
-    "automaticAccounts": "Your connected social accounts appear here automatically.",
     "selectBrand": "Select a brand in the header to load its connected timelines.",
     "updated": "Updated",
     "refresh": "Refresh",
-    "openFeed": "Open native feed",
     "health": "Source health",
     "healthError": "Collection health could not be loaded. Reload to retry.",
     "collectionDetails": "Collection details",
@@ -70,7 +63,6 @@
     "failedTitle": "Failed",
     "unsupportedTitle": "Unsupported",
     "noObservationsTitle": "No observations",
-    "notRecordedTitle": "Not recorded",
     "actions": {
       "like": "Like",
       "reply": "Reply",
@@ -102,7 +94,11 @@
     "noScopedSounds": "No TikTok sounds observed for these filters. Try another platform, period, or Market.",
     "platformFilter": "Trend platform",
     "timeframeFilter": "Trend timeframe",
-    "allPlatforms": "All platforms"
+    "allPlatforms": "All platforms",
+    "preparingVideo": "Preparing video",
+    "playbackUpgrade": "Playing TikTok and Instagram videos in Genfeed is on paid plans.",
+    "viewPlans": "View plans",
+    "playbackUnavailable": "This video can't be played here. Open it on the platform."
   },
   "promptBarSubmitSlot": {
     "stop": "Stop"
@@ -192,8 +188,7 @@
     "noPersuasionAnalysis": "No persuasion analysis",
     "noWrittenPersuasionExplanation": "Layer scores are available; no written explanation was saved.",
     "retryEvaluationRead": "Retry",
-    "whyItWorks": "Why it works",
-    "notEvaluated": "Not evaluated"
+    "whyItWorks": "Why it works"
   },
   "analyticsCharts": {
     "brandPerformance": {
@@ -1116,8 +1111,6 @@
     },
     "creditUsage": {
       "allotment": "Allotment",
-      "maxedOut": "Maxed out",
-      "underUsing": "Under-using",
       "used": "Used"
     },
     "referral": {
@@ -1306,7 +1299,7 @@
     "customTileRange": "{min} to {max}",
     "customTileTitle": "Custom",
     "decreaseAmount": "Decrease amount by {amount}",
-    "description": "Credits land within a few minutes and expire after one year.",
+    "description": "Credits land within a few minutes. They last up to one year and end when your plan renews.",
     "enterAmountPrompt": "Enter an amount to continue.",
     "forAmount": "for {amount}",
     "increaseAmount": "Increase amount by {amount}",

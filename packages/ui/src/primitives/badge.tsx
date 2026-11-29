@@ -97,12 +97,11 @@ function Badge({
   }
 
   if (isDot) {
+    // A dot has one size. `shape` and `size` would stack `h-4`/`min-w-4` on it
+    // and turn it into a 16px disc, so they are not passed on.
     return (
       <span
-        className={cn(
-          badgeVariants({ isDot, shape, size, variant }),
-          className,
-        )}
+        className={cn(badgeVariants({ isDot, variant }), className)}
         data-slot="badge"
         {...props}
       />

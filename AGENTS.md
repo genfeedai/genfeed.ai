@@ -146,8 +146,9 @@ When a check below fails, fix the code it names. Never edit a baseline to make i
 
 | Rule | What enforces it | When it fails, do this |
 | --- | --- | --- |
-| Baselines only shrink | `check:ratchet-growth` (CI Static Checks) | Fix the finding in code. Do not append to `cross-org-unsafe.baseline.ts`, `tenant-scope-baseline.json` or `authority-field-optional.baseline.ts`. |
+| Baselines only shrink | `check:ratchet-growth` (CI Static Checks) | Fix the finding in code. Do not append to `cross-org-unsafe.baseline.ts`, `tenant-scope-baseline.json`, `composite-tenant-relations.baseline.ts` or `authority-field-optional.baseline.ts`. |
 | Tenant queries carry `organizationId` and `isDeleted: false` | `check:tenant-scope` | Scope the query. Do not add a baseline entry. |
+| A relation between two organization-scoped models joins on `(id, organizationId)`, so the database refuses a cross-organization link | `check:composite-tenant-relations` (executable contracts) | Use `fields: [xId, organizationId], references: [id, organizationId]`; the target needs `@@unique([id, organizationId])`. Do not append to `composite-tenant-relations.baseline.ts`. |
 | `crossOrgUnsafe()` call sites do not grow | `check:cross-org-unsafe` | Scope the query with `organizationId`. |
 | JSON `null` is rejected on `scopes`, `expiresAt`, `allowedIps`, `role`, `organizationId` in new declarations; baselined `@IsOptional()` declarations still accept it until removed from the baseline | `check:authority-field-optional` | Use `@IsOmittable()` from `@api/helpers/validation/is-omittable.validator`, not `@IsOptional()`. |
 | `useEffect` calls and async effects without an abort do not grow per file | `check:use-effect` (executable contracts) and `check:ratchet-growth` | Remove the effect (derive in render, move to the handler, use a data hook) or add the AbortController. Never add to `use-effect.baseline.json`. An effect that only subscribes to a system outside React takes `// use-effect-audit: ignore <reason>` on the line above. |
@@ -162,6 +163,7 @@ When a check below fails, fix the code it names. Never edit a baseline to make i
 | `window.open` runs after an `await` or in a `.then` callback, outside the click, so the browser blocks the tab | `check:window-open-after-await` (executable contracts) | In `apps/web`, open the tab first with `openInNewTab` from `@/lib/navigation/open-in-new-tab`. Elsewhere (the extension has no `@/` alias), open the blank tab before the request and set its location afterwards, or use `chrome.tabs.create`. Passing `'_self'` is accepted but replaces the current page. Never raise a count in `WINDOW_OPEN_ALLOWANCES`. |
 | A processor publishes `'failed'` from a `catch` on every attempt, so a job that succeeds on retry stays failed | `check:final-attempt-failure` (executable contracts) | Publish only on the last attempt: `if (isFinalAttempt(job))`, or report through a helper that starts with `if (!isFinalAttempt(job)) return`. |
 | An outbound HTTP call has no timeout, so a provider that stops answering holds the request, and the connection, lock or queue slot behind it, open for ever | `check:http-timeout` (executable contracts) | Register `HttpModule` as `HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS })` (`@api/constants/http-timeout.constant`), give a transfer that can outlast it a longer `timeout` on the call, and pass `fetch` `signal: AbortSignal.timeout(ms)`. Never raise a count in `HTTP_TIMEOUT_ALLOWANCES`. |
+| A write DTO id field (`@IsEntityId()`) has an ownership test, or sits in a baseline that only shrinks | `foreign-id-fields.spec.ts` (API unit tests) and `check:ratchet-growth` | Cover the field with a test that sends an id of another organization and expects a refusal, then list it in `foreign-id-fields.covered.testing.ts`. Never append to `foreign-id-fields.baseline.testing.ts`. |
 | Only the root `CLAUDE.md` exists, and it imports this file | `check:single-claude-md` | Delete the nested `CLAUDE.md`; put package rules in `.agents/memory/`. Keep root `CLAUDE.md` as imports only. |
 
 Judgment, no check: one PR per change, no new env vars, name the root cause, CI green before merge.
@@ -210,6 +212,7 @@ Tend the monorepo, and every other Genfeed repository, like a garden: tell the g
 - Local markdown task files are not canonical backlog and should not be used for task tracking.
 - Do not create local task markdown files.
 - Before opening an issue: `gh issue list --state all --search "<keywords>" --repo genfeedai/genfeed.ai`.
+- Mark an epic with the `epic` label and link its children as sub-issues. Never put `Epic:`, `[Epic]` or `(epic)` in the title; the title names the outcome. Start epics from `.github/ISSUE_TEMPLATE/epic.yml`.
 
 ## Pull Requests — draft until ready
 

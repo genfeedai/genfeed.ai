@@ -89,6 +89,7 @@ describe('ReleaseRecurrenceMaterializerService', () => {
 
   function createHarness(overrides?: {
     approvalError?: Error;
+    group?: Partial<typeof sourceGroup>;
     recurrence?: Record<string, unknown>;
     transactionFailures?: unknown[];
   }) {
@@ -98,6 +99,7 @@ describe('ReleaseRecurrenceMaterializerService', () => {
         .fn()
         .mockResolvedValueOnce({
           ...sourceGroup,
+          ...overrides?.group,
           recurrence: overrides?.recurrence ?? sourceGroup.recurrence,
         })
         .mockResolvedValueOnce(null),
@@ -192,9 +194,7 @@ describe('ReleaseRecurrenceMaterializerService', () => {
           groupId: 'release-2',
           originalPostId: 'target-1',
           ingredientLinks: {
-            create: [
-              { ingredientId: 'asset-1', organizationId: 'org-1', position: 0 },
-            ],
+            create: [{ ingredientId: 'asset-1', position: 0 }],
           },
           organizationId: 'org-1',
           scheduledDate: new Date('2026-07-21T09:15:00.000Z'),
@@ -211,9 +211,7 @@ describe('ReleaseRecurrenceMaterializerService', () => {
           groupId: 'release-2',
           originalPostId: 'child-1',
           ingredientLinks: {
-            create: [
-              { ingredientId: 'asset-2', organizationId: 'org-1', position: 0 },
-            ],
+            create: [{ ingredientId: 'asset-2', position: 0 }],
           },
           organizationId: 'org-1',
           parentId: 'target-2',
@@ -231,6 +229,71 @@ describe('ReleaseRecurrenceMaterializerService', () => {
     );
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       isolationLevel: 'Serializable',
+    });
+  });
+
+  it('moves an occurrence out of a daylight saving gap and remembers the series time', async () => {
+    const { postGroup, service } = createHarness({
+      group: {
+        scheduledAt: new Date('2026-03-07T07:30:00.000Z'),
+        timezone: 'America/New_York',
+      },
+      recurrence: {
+        frequency: PostFrequency.DAILY,
+        interval: 1,
+        maxRepeats: 5,
+      },
+    });
+
+    await service.materializeNext({
+      groupId: 'release-1',
+      organizationId: 'org-1',
+      workflowExecutionId: 'execution-2',
+    });
+
+    // 02:30 does not exist in New York on 2026-03-08: the post runs at 03:00,
+    // and the occurrence after it is back on 02:30.
+    expect(postGroup.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        recurrence: expect.objectContaining({
+          anchorAt: '2026-03-07T07:30:00.000Z',
+          nextRunAt: '2026-03-09T06:30:00.000Z',
+        }),
+        scheduledAt: new Date('2026-03-08T07:00:00.000Z'),
+      }),
+    });
+  });
+
+  it('continues from an occurrence that was moved out of a gap on the series own time', async () => {
+    const { postGroup, service } = createHarness({
+      group: {
+        scheduledAt: new Date('2026-03-08T07:00:00.000Z'),
+        timezone: 'America/New_York',
+      },
+      recurrence: {
+        anchorAt: '2026-03-07T07:30:00.000Z',
+        frequency: PostFrequency.DAILY,
+        interval: 1,
+        maxRepeats: 5,
+        parentReleaseId: 'release-0',
+        repeatCount: 1,
+      },
+    });
+
+    await service.materializeNext({
+      groupId: 'release-1',
+      organizationId: 'org-1',
+      workflowExecutionId: 'execution-2',
+    });
+
+    expect(postGroup.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        recurrence: expect.objectContaining({
+          anchorAt: '2026-03-07T07:30:00.000Z',
+          repeatCount: 2,
+        }),
+        scheduledAt: new Date('2026-03-09T06:30:00.000Z'),
+      }),
     });
   });
 

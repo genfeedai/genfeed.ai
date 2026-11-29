@@ -12,7 +12,7 @@ export const agentSourceIdSchema = z
   .max(255)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,254}$/);
 export const agentSourceTimestampSchema = z.iso.datetime({ offset: true });
-export interface AgentSourceScope {
+interface AgentSourceScope {
   readonly organizationId: string;
   readonly brandId: string;
 }
@@ -25,7 +25,7 @@ type AgentSourceSelector =
     >
   | Readonly<{ kind: 'library_video'; ingredientId: string }>
   | Readonly<{ kind: 'clip_project'; clipProjectId: string }>;
-export type AgentSourceIdentityKind = AgentSourceSelector['kind'];
+type AgentSourceIdentityKind = AgentSourceSelector['kind'];
 export interface AgentSourceCandidate {
   readonly scope: AgentSourceScope;
   readonly sourceKind: AgentSourceIdentityKind;

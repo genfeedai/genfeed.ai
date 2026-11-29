@@ -1,3 +1,4 @@
+import { fitDescription } from '@data/seo-copy';
 import { escapeRegExp } from '@helpers/utils/regexp.util';
 
 const LEADING_V_PATTERN = /^v/i;
@@ -56,4 +57,24 @@ export function releaseSummary(notes: string): string {
   const changes = notes.match(MARKDOWN_BULLET_LINES_PATTERN)?.length ?? 0;
   if (changes === 0) return '';
   return changes === 1 ? '1 change' : `${changes} changes`;
+}
+
+/**
+ * The meta description of a release page. The summary alone leaves a release
+ * with few sections under the 110-character floor the SEO audit enforces, so
+ * a closing sentence pads it, and the generic line catches an empty summary.
+ */
+export function releaseDescription(
+  tag: string,
+  date: string,
+  summary: string,
+): string {
+  const lead = `What shipped in Genfeed ${tag} on ${date}`;
+  const closing = 'Read the full release notes on the Genfeed changelog.';
+  return fitDescription(
+    summary ? `${lead}: ${summary}.` : '',
+    summary ? `${lead}: ${summary}. ${closing}` : '',
+    `${lead}. ${closing}`,
+    `${lead}. ${closing} Every feature, fix and change.`,
+  );
 }

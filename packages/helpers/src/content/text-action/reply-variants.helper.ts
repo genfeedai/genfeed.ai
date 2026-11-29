@@ -61,6 +61,12 @@ function isSameReply(a: string, b: string): boolean {
   return left === right || left.startsWith(right) || right.startsWith(left);
 }
 
+/** Drops a high surrogate left at the end by a cut inside an emoji or other astral character. */
+function withoutSplitCharacter(value: string): string {
+  const last = value.charCodeAt(value.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? value.slice(0, -1) : value;
+}
+
 /**
  * Cuts a reply to fit: at the last sentence end that keeps at least a third of
  * the room, else at the last word, with an ellipsis. Never splits inside a
@@ -75,9 +81,9 @@ export function truncateToChannelLimit(
     measureChannelText(value, usesWeightedCharacters) <= maxCharacters;
   if (fits(text)) return text;
   // Every character weighs at least one, so nothing past `maxCharacters` can fit.
-  let candidate = text.slice(0, maxCharacters);
+  let candidate = withoutSplitCharacter(text.slice(0, maxCharacters));
   while (candidate.length > 0 && !fits(candidate)) {
-    candidate = candidate.slice(0, -1);
+    candidate = withoutSplitCharacter(candidate.slice(0, -1));
   }
   const ends = Array.from(
     candidate.matchAll(SENTENCE_END),
@@ -91,7 +97,7 @@ export function truncateToChannelLimit(
   let cut = lastSpace > 0 ? candidate.slice(0, lastSpace) : candidate;
   cut = cut.replace(TRAILING_SEPARATORS_PATTERN, '');
   while (cut.length > 0 && !fits(`${cut}${ELLIPSIS}`)) {
-    cut = cut.slice(0, -1);
+    cut = withoutSplitCharacter(cut.slice(0, -1));
   }
   return cut.length > 0 ? `${cut}${ELLIPSIS}` : '';
 }

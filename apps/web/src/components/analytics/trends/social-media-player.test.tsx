@@ -1,4 +1,7 @@
-import { getSocialMediaSource } from '@genfeedai/helpers/media/social-media-source.helper';
+import {
+  getPlatformPlayerUrl,
+  getSocialMediaSource,
+} from '@genfeedai/helpers/media/social-media-source.helper';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import SocialMediaPlayer from './social-media-player';
@@ -15,6 +18,17 @@ vi.mock('@ui/display/video-player/VideoPlayer', () => ({
       <track kind="captions" />
     </video>
   ),
+}));
+
+const prepareVideo = vi.hoisted(() => vi.fn());
+
+vi.mock(
+  '@/features/trends/hooks/use-trend-video-playback/use-trend-video-playback',
+  () => ({ useTrendVideoPlayback: () => prepareVideo }),
+);
+
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ orgHref: (path: string) => `/acme${path}` }),
 }));
 
 describe('interactive social media playback', () => {
@@ -42,7 +56,7 @@ describe('interactive social media playback', () => {
       <SocialMediaPlayer
         contentType="video"
         mediaUrl="https://cdn.example.com/expired.mp4"
-        sourceUrl="https://www.facebook.com/watch/?v=1"
+        sourceUrl="https://www.instagram.com/p/abc/"
         title="Clip"
       />,
     );
@@ -53,7 +67,7 @@ describe('interactive social media playback', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open source' })).toHaveAttribute(
       'href',
-      'https://www.facebook.com/watch/?v=1',
+      'https://www.instagram.com/p/abc/',
     );
   });
   it('falls back from an expired CDN video to its native embed', () => {
@@ -88,10 +102,158 @@ describe('interactive social media playback', () => {
         mediaUrl: 'data:text/html,test',
       }),
     ).toMatchObject({ sourceUrl: null, directUrl: null, embedUrl: null });
+    expect(
+      getSocialMediaSource({
+        contentType: 'video',
+        sourceUrl: 'https://www.tiktok.com/@user/video/123456789',
+      }),
+    ).toMatchObject({ directUrl: null, embedUrl: null });
   });
 });
 
-describe('TikTok and Instagram playback on the platform', () => {
+describe('TikTok and Instagram playback in the app', () => {
+  const tiktok = {
+    contentType: 'video',
+    sourceUrl: 'https://www.tiktok.com/@user/video/123456789',
+    thumbnailUrl: 'https://cdn.example.com/cover.jpg',
+    title: 'Dance',
+    trendVideoId: 'video-1',
+  };
+
+  it('plays a saved copy in the Genfeed player and loads no third-party frame', async () => {
+    prepareVideo.mockResolvedValue({
+      playbackExpiresAt: '2026-12-03T00:00:00.000Z',
+      playbackUrl: 'https://cdn.example.com/saved.mp4',
+      status: 'ready',
+    });
+    const { container } = render(<SocialMediaPlayer {...tiktok} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Dance' }));
+
+    expect(await screen.findByLabelText('Direct video')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/saved.mp4',
+    );
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('skips the request when the trend data already carries a saved copy', () => {
+    prepareVideo.mockClear();
+    render(
+      <SocialMediaPlayer
+        {...tiktok}
+        playbackUrl="https://cdn.example.com/already.mp4"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Dance' }));
+
+    expect(screen.getByLabelText('Direct video')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/already.mp4',
+    );
+    expect(prepareVideo).not.toHaveBeenCalled();
+  });
+
+  it('sends the free plan to its plans instead of playing', async () => {
+    prepareVideo.mockResolvedValue({ status: 'upgrade' });
+    render(<SocialMediaPlayer {...tiktok} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Dance' }));
+
+    expect(
+      await screen.findByText(
+        'Playing TikTok and Instagram videos in Genfeed is on paid plans.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/acme\//),
+    );
+  });
+
+  it('says so when the video cannot be saved, and offers the platform link', async () => {
+    prepareVideo.mockResolvedValue({ status: 'unavailable' });
+    render(<SocialMediaPlayer {...tiktok} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Dance' }));
+
+    expect(
+      await screen.findByText(
+        "This video can't be played here. Open it on the platform.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Play Dance' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open source' })).toHaveAttribute(
+      'href',
+      tiktok.sourceUrl,
+    );
+  });
+
+  it('asks for a saved copy by source reference when the tile has no trend video id', async () => {
+    prepareVideo.mockResolvedValue({
+      playbackExpiresAt: '2026-12-03T00:00:00.000Z',
+      playbackUrl: 'https://cdn.example.com/from-reference.mp4',
+      status: 'ready',
+    });
+    render(
+      <SocialMediaPlayer
+        {...tiktok}
+        trendReferenceId="reference-1"
+        trendVideoId={undefined}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Dance' }));
+
+    expect(await screen.findByLabelText('Direct video')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/from-reference.mp4',
+    );
+    expect(prepareVideo).toHaveBeenCalledWith('reference-1', 'reference');
+  });
+
+  it("asks for a followed creator's post by its own id", async () => {
+    prepareVideo.mockResolvedValue({
+      playbackExpiresAt: '2026-12-03T00:00:00.000Z',
+      playbackUrl: 'https://cdn.example.com/from-post.mp4',
+      status: 'ready',
+    });
+    render(
+      <SocialMediaPlayer
+        {...tiktok}
+        sourcePostId="post-1"
+        trendVideoId={undefined}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Dance' }));
+
+    expect(await screen.findByLabelText('Direct video')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/from-post.mp4',
+    );
+    expect(prepareVideo).toHaveBeenCalledWith('post-1', 'source_post');
+  });
+
+  it('shows no play button for a TikTok card without a trend video to save', () => {
+    const { container } = render(
+      <SocialMediaPlayer {...tiktok} trendVideoId={undefined} />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Play Dance' }),
+    ).not.toBeInTheDocument();
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Open source' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('platform player for outlier videos', () => {
   it.each([
     [
       'https://www.tiktok.com/@user/video/7300000000000000000',
@@ -109,10 +271,8 @@ describe('TikTok and Instagram playback on the platform', () => {
       'https://www.instagram.com/p/Cabc123/',
       'https://www.instagram.com/p/Cabc123/embed',
     ],
-  ])('embeds the platform player for %s', (sourceUrl, embedUrl) => {
-    expect(
-      getSocialMediaSource({ contentType: 'video', sourceUrl }),
-    ).toMatchObject({ directUrl: null, embedUrl });
+  ])('embeds the platform player for %s', (url, embedUrl) => {
+    expect(getPlatformPlayerUrl(url)).toBe(embedUrl);
   });
 
   it.each([
@@ -120,31 +280,20 @@ describe('TikTok and Instagram playback on the platform', () => {
     'https://vm.tiktok.com/ZMabc/',
     'https://www.instagram.com/creator/',
     'https://evil.example/tiktok.com/@user/video/7300000000000000000',
-  ])('builds no embed for %s', (sourceUrl) => {
-    expect(
-      getSocialMediaSource({ contentType: 'video', sourceUrl }).embedUrl,
-    ).toBeNull();
+    'javascript:alert(1)',
+  ])('builds no player for %s', (url) => {
+    expect(getPlatformPlayerUrl(url)).toBeNull();
   });
 
-  it('builds no platform embed for a hover preview', () => {
-    expect(
-      getSocialMediaSource(
-        {
-          contentType: 'video',
-          sourceUrl: 'https://www.tiktok.com/@user/video/7300000000000000000',
-        },
-        false,
-      ).embedUrl,
-    ).toBeNull();
-  });
-
-  it('plays a TikTok video in its own player and copies nothing', () => {
+  it('plays in the platform player and asks for no saved copy', () => {
+    prepareVideo.mockClear();
     render(
       <SocialMediaPlayer
         contentType="video"
         sourceUrl="https://www.tiktok.com/@user/video/7300000000000000000"
-        thumbnailUrl="https://cdn.example.com/cover.jpg"
         title="Dance"
+        trendVideoId="video-1"
+        usePlatformPlayer
       />,
     );
 
@@ -154,25 +303,7 @@ describe('TikTok and Instagram playback on the platform', () => {
       'src',
       'https://www.tiktok.com/player/v1/7300000000000000000?rel=0',
     );
-    expect(screen.queryByLabelText('Direct video')).not.toBeInTheDocument();
-  });
-
-  it('shows no play button for a TikTok page it cannot embed, and keeps the link', () => {
-    const { container } = render(
-      <SocialMediaPlayer
-        contentType="video"
-        sourceUrl="https://vm.tiktok.com/ZMabc/"
-        title="Dance"
-      />,
-    );
-
-    expect(
-      screen.queryByRole('button', { name: 'Play Dance' }),
-    ).not.toBeInTheDocument();
-    expect(container.querySelector('iframe')).toBeNull();
-    expect(
-      screen.getByRole('link', { name: 'Open source' }),
-    ).toBeInTheDocument();
+    expect(prepareVideo).not.toHaveBeenCalled();
   });
 });
 

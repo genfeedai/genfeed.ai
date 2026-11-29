@@ -1,3 +1,5 @@
+import { buildGenfeedOrganizationJsonLd } from '@data/organization-jsonld';
+
 const WEBSITE_URL = 'https://genfeed.ai';
 const REPOSITORY_URL = 'https://github.com/genfeedai/genfeed.ai';
 
@@ -19,7 +21,7 @@ export function buildSoftwareApplicationJsonLd(description: string) {
       priceCurrency: 'USD',
     },
     operatingSystem: 'Web, Docker, macOS',
-    publisher: { '@type': 'Organization', name: 'Genfeed', url: WEBSITE_URL },
+    publisher: buildGenfeedOrganizationJsonLd(),
     url: WEBSITE_URL,
   };
 }

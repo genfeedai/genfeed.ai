@@ -74,6 +74,8 @@ function fixture(index = 0) {
     variantId: null,
     format: PostFormat.STANDARD,
     visibility: PostVisibility.PUBLIC,
+    entityNewsletterId: null,
+    threadDelayMinutes: 0,
     targetExecutionState: TargetExecutionState.PUBLISHED,
     externalId: 'external',
     publishedAt: published,

@@ -124,11 +124,7 @@ describe.skipIf(!connectionString)(
             ? { entityIngredientId: ingredientId }
             : {
                 ingredientLinks: {
-                  create: {
-                    ingredientId,
-                    organizationId: paygOrgId,
-                    position: 0,
-                  },
+                  create: { ingredientId, position: 0 },
                 },
               }),
         },

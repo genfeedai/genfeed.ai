@@ -235,7 +235,7 @@ describe('composing a visual output', () => {
     expect(h.update).toHaveBeenCalledWith({
       where: expect.objectContaining({ id: 'post-output-a' }),
       data: {
-        ingredientLinks: createPostIngredientLinks('org-a', ['asset-1']),
+        ingredientLinks: createPostIngredientLinks(['asset-1']),
       },
     });
   });

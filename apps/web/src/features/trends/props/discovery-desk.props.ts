@@ -42,6 +42,8 @@ export interface DiscoveryDeskItem {
   text?: string;
   thumbnailUrl?: string;
   mediaUrl?: string;
+  /** A saved copy of a TikTok or Instagram clip, once a paid user has played it. */
+  playbackUrl?: string;
   sourceUrl?: string;
   contentType: 'image' | 'post' | 'tweet' | 'video';
   publishedAt?: string;

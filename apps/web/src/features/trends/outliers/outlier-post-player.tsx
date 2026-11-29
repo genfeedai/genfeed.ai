@@ -37,6 +37,7 @@ export default function OutlierPostPlayer({
         isPortrait
         sourceUrl={post.url}
         title={title}
+        usePlatformPlayer
       />
       <div className="min-w-56 flex-1 space-y-3">
         <p className="text-sm font-medium">

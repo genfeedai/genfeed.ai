@@ -43,7 +43,7 @@ import { Injectable, type OnModuleInit, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
 /** Every publisher this module registers, by the platform it publishes to. */
-export const PUBLISHER_PROVIDERS: ReadonlyArray<
+const PUBLISHER_PROVIDERS: ReadonlyArray<
   readonly [CredentialPlatform, Type<IPublisher>]
 > = [
   [CredentialPlatform.TWITTER, TwitterPublisherService],

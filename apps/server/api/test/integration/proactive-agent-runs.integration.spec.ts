@@ -154,9 +154,7 @@ async function assertRuntimeMediaExtension(
           ...scope,
           id: parentId,
           description: 'Owned media probe parent',
-          ingredientLinks: createPostIngredientLinks(fixture.organizationId, [
-            ingredientId,
-          ]),
+          ingredientLinks: createPostIngredientLinks([ingredientId]),
         },
       });
       await transaction.post.create({
@@ -165,9 +163,7 @@ async function assertRuntimeMediaExtension(
           id: childId,
           description: 'Owned media probe child',
           parentId,
-          ingredientLinks: createPostIngredientLinks(fixture.organizationId, [
-            ingredientId,
-          ]),
+          ingredientLinks: createPostIngredientLinks([ingredientId]),
         },
       });
       const parent = flattenPostTreeIngredients(

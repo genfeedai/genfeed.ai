@@ -75,7 +75,8 @@ const SERIALIZER_ROOT = 'packages/serializers/src';
 // model stays in Prisma until the leads table is exported and dropped.
 // Removing the dead Schedule serializer triplet (the bulk-schedule table that
 // nothing published from) drops one more pair.
-const SERIALIZER_MATCH_FLOOR = 96;
+// Deleting the Goal and Watchlist API features (#11702) drops their two pairs.
+const SERIALIZER_MATCH_FLOOR = 94;
 
 const SCHEMA_TO_SERIALIZER_BASENAME_OVERRIDES: Record<string, string> = {
   analytic: 'analytics',
@@ -528,7 +529,6 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'width',
   ],
   'vote:Vote': ['entity'],
-  'watchlist:Watchlist': [],
   'ad-watched-advertiser:AdWatchedAdvertiser': [],
   'creative-pattern:CreativePattern': [],
   'workflow:Workflow': ['cloudSync', 'key', 'nextRunAt', 'tasks'],
@@ -590,7 +590,6 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'title',
   ],
   'folder:Folder': ['key'],
-  'goal:Goal': ['description', 'title'],
   'lens:ElementLens': [
     'category',
     'isDefault',

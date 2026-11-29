@@ -9,6 +9,7 @@ import {
 } from '@api/collections/ingredients/dto/update-ingredient.dto';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { assertTagsVisibleToBrand } from '@api/collections/ingredients/utils/assert-tags-visible-to-brand.util';
+import { withGenerationCompletedAt } from '@api/collections/ingredients/utils/generation-completion-stamp.util';
 import {
   toIngredientCreateData,
   toIngredientUpdateData,
@@ -386,8 +387,8 @@ export class IngredientsService extends BaseService<
     try {
       this.logger.debug(`${this.constructorName} patch`, { id, updateDto });
 
-      const data = this.normalizeData(
-        toIngredientUpdateData(updateDto as unknown as Record<string, unknown>),
+      const requested = toIngredientUpdateData(
+        updateDto as unknown as Record<string, unknown>,
       );
       // In a request the row is read, written and re-read under its organization.
       const organizationId = requestOrganizationId();
@@ -396,8 +397,12 @@ export class IngredientsService extends BaseService<
         organizationId: true,
         providerData: true,
         reviewStatus: true,
+        status: true,
       });
       if (!current) throw new NotFoundException('Ingredient', id);
+      const data = this.normalizeData(
+        withGenerationCompletedAt(requested, current.status),
+      );
       if (Object.hasOwn(data, 'providerData'))
         data.providerData = preserveIngredientGenerationEntry(
           data.providerData,
@@ -547,7 +552,7 @@ export class IngredientsService extends BaseService<
         isDeleted: filter.isDeleted ?? false,
       }) as Prisma.IngredientWhereInput;
       const data = this.normalizeData(
-        updateData,
+        withGenerationCompletedAt(updateData, filter.status),
       ) as Prisma.IngredientUpdateManyMutationInput;
       const replacesProviderData = Object.hasOwn(updateData, 'providerData');
       const owners = await this.findAll(

@@ -5,39 +5,49 @@
 export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/app/(onboarding)/onboarding/(wizard)/_expert/use-complete-onboarding.hook.test.tsx',
   'apps/web/app/(onboarding)/onboarding/(wizard)/brand/brand-content.behavior.test.tsx',
+  // keep: Navigation is the behaviour: each router.replace or push is the redirect the route performs.
   'apps/web/app/(onboarding)/onboarding/(wizard)/page.test.tsx',
+  // keep: The effect is opening the linked asset through the page callback; the alert for a failed lookup is asserted by role.
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/assets/asset-deep-link.test.tsx',
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/library-voices-page.test.tsx',
+  // keep: The hook returns no data: it subscribes to the scoped inbox event and calls back with a debounced refresh and the sync result.
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/messages/use-messages-realtime.test.ts',
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/use-workspace-task-href.test.ts',
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-task-composer.test.tsx',
+  // keep: Navigation is the behaviour: each router.replace or push is the redirect the route performs.
   'apps/web/app/(protected)/[orgSlug]/~/agent/AgentWorkspaceLayoutClient.spec.tsx',
   'apps/web/app/(protected)/[orgSlug]/~/settings/(pages)/organization/credits/trial-card-claim-card.test.tsx',
   'apps/web/app/(protected)/[orgSlug]/~/settings/(pages)/organization/subscription/upgrade-plan.test.tsx',
-  'apps/web/app/(protected)/[orgSlug]/~/settings/models/[type]/page-content.test.tsx',
   'apps/web/app/(protected)/admin/configuration/tags/[filter]/tags-list.test.tsx',
   'apps/web/app/(protected)/admin/folders/folders-list.test.tsx',
+  // keep: Navigation is the behaviour: each router.replace or push is the redirect the route performs.
   'apps/web/app/(protected)/root-resolver-client.test.tsx',
+  // keep: The effect is opening the remix dialog for the linked post and stripping the param with router.replace.
   'apps/web/src/features/analytics/posts-list/posts-content.test.tsx',
+  // keep: The scroll is the behaviour: scrollIntoView is the DOM effect, and jsdom has no layout to read back.
   'apps/web/src/features/settings/search/use-settings-navigation.test.ts',
   'apps/web/src/components/analytics/AnalyticsOrganizationSync.test.tsx',
   'apps/web/src/components/analytics/AnalyticsPublicRouteSync.test.tsx',
   'apps/web/src/components/shell/AppProtectedRail.test.tsx',
   'apps/web/src/components/shell/use-generation-toasts.test.tsx',
-  'apps/web/src/components/version/DeploymentVersionWatcher.test.tsx',
   'apps/web/src/features/agents/campaigns/AgentCampaignNewPage.test.tsx',
+  // keep: Scheduling a drop issues findNextSlot and update per release, and cancel never issues a hard delete; those calls are the behaviour.
   'apps/web/src/features/posts/board/release-board.test.tsx',
   'apps/web/src/features/studio/playground/hooks/useStudioPendingPreviews.test.ts',
   'apps/web/src/features/studio/playground/hooks/useStudioPlaygroundAssetActions.test.ts',
   'apps/web/src/features/studio/playground/hooks/useStudioPlaygroundDraft.test.ts',
   'apps/web/src/features/studio/storyboard/components/StoryboardLongFormBoard.test.tsx',
+  // keep: The modal requests nothing while closed and queries the videos service for the brand when opened; the requests are the behaviour.
   'apps/web/src/features/trends/list/components/HookRemixModal.test.tsx',
+  // keep: The analytics event is the behaviour: which event is emitted, and when.
   'apps/web/src/lib/analytics/workflow-run-tracker.test.ts',
   'apps/web/src/lib/api/workflows.test.ts',
   'apps/docs/tests/posthog-client.test.ts',
   'apps/extension/tests/background-action-routing.test.ts',
   'apps/extension/tests/content-publication-lifecycle.test.ts',
+  // keep: The analytics event is the behaviour: which event is emitted, and when.
   'apps/extension/tests/error-tracking.service.test.ts',
+  // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'apps/extension/tests/logger.util.test.ts',
   'apps/extension/tests/reply-media.test.ts',
   'apps/server/api/src/analytics/services/analytics-social-collection.service.spec.ts',
@@ -56,12 +66,14 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-autopilot.service.spec.ts',
   'apps/server/api/src/collections/articles/controllers/operations/articles-operations.controller.spec.ts',
   'apps/server/api/src/collections/articles/services/articles-content.service.generated-tags.spec.ts',
+  // keep: Orchestration order: prompt, model, review, tags, persistence.
   'apps/server/api/src/collections/articles/services/articles-content.service.orchestration.spec.ts',
   'apps/server/api/src/collections/assets/controllers/operations/assets-operations.controller.spec.ts',
   'apps/server/api/src/collections/assets/services/asset-ingestion.service.spec.ts',
   'apps/server/api/src/collections/bots/services/bots-livestream-delivery.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-from-url.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-lifecycle.service.spec.ts',
+  // keep: The writes are the behaviour: which patches and links reach persistence, scoped to the brand and organization.
   'apps/server/api/src/collections/brands/services/brand-persistence.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-relocation.service.spec.ts',
   'apps/server/api/src/collections/campaigns/services/campaign-planning.service.spec.ts',
@@ -71,6 +83,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/clipper-projects/services/clipper-factory-workflow.service.spec.ts',
   'apps/server/api/src/collections/clipper-projects/services/clipper-library-link.service.spec.ts',
   'apps/server/api/src/collections/clipper-projects/services/clipper-project-ingestion.service.spec.ts',
+  // keep: The effects are the behaviour: which media stage is queued next and what is persisted on the clip.
   'apps/server/api/src/collections/clipper-projects/services/raw-cut-clip-completion.service.spec.ts',
   'apps/server/api/src/collections/content-learning/services/learning-experiment-evidence.service.spec.ts',
   'apps/server/api/src/collections/content-learning/services/learning-release.service.spec.ts',
@@ -91,6 +104,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/images/controllers/upload/images-uploads.controller.spec.ts',
   'apps/server/api/src/collections/images/services/image-generation-provider-dispatch.service.spec.ts',
   'apps/server/api/src/collections/images/services/image-generation.service.spec.ts',
+  // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/images/services/image-reframe.service.spec.ts',
   'apps/server/api/src/collections/images/services/image-upscale.service.spec.ts',
   'apps/server/api/src/collections/images/services/providers/crun-image-generation-provider.adapter.spec.ts',
@@ -101,6 +115,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/listening-topics/services/listening-topics.service.spec.ts',
   'apps/server/api/src/collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
   'apps/server/api/src/collections/mcp-approvals/services/mcp-approvals.service.spec.ts',
+  // keep: Tenancy guard: the member lookup is scoped to the caller's organization and excludes soft-deleted rows.
   'apps/server/api/src/collections/members/controllers/members.controller.spec.ts',
   'apps/server/api/src/collections/musics/services/music-generation.service.spec.ts',
   'apps/server/api/src/collections/optimizers/services/optimizers-cadence-budget.spec.ts',
@@ -113,11 +128,13 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts',
   'apps/server/api/src/collections/post-groups/services/post-groups.service.spec.ts',
   'apps/server/api/src/collections/posts/services/post-generation.service.spec.ts',
+  // keep: Spend and persistence: what is charged, patched and published for each child post is the behaviour.
   'apps/server/api/src/collections/posts/services/post-thread-generation.service.spec.ts',
   'apps/server/api/src/collections/prompts/services/prompt-transformation.service.spec.ts',
   'apps/server/api/src/collections/publish-approvals/services/publish-approvals.service.spec.ts',
   'apps/server/api/src/collections/referrals/services/referrals.service.spec.ts',
   'apps/server/api/src/collections/rss-sources/services/rss-sources.service.spec.ts',
+  // keep: Tenancy guard: the claim query is scoped to the organization and the job id is stable.
   'apps/server/api/src/collections/social-inbox/services/ingestion/comment-trigger-ingestion.spec.ts',
   'apps/server/api/src/collections/social-inbox/services/ingestion/inbound-message-ingestion.spec.ts',
   'apps/server/api/src/collections/social-sources/services/social-source-history-import.service.spec.ts',
@@ -137,10 +154,12 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/videos/services/avatar-video-generation.service.spec.ts',
   'apps/server/api/src/collections/videos/services/crun-video-generation.service.spec.ts',
   'apps/server/api/src/collections/videos/services/video-generation-execution.service.spec.ts',
+  // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/videos/services/video-generation-provider-dispatch.service.spec.ts',
   'apps/server/api/src/collections/videos/services/video-generation.service.spec.ts',
   'apps/server/api/src/collections/videos/services/video-reference-mentions.integration.spec.ts',
   'apps/server/api/src/collections/visual-projects/services/visual-project-dispatch.service.spec.ts',
+  // keep: Billing and dispatch: what is held, charged and sent to the provider (platform key, BYOK key, own account) is the behaviour.
   'apps/server/api/src/collections/voices/services/voice-generation.service.spec.ts',
   'apps/server/api/src/collections/workflow-executions/services/workflow-executions.service.spec.ts',
   'apps/server/api/src/collections/workflows/controllers/workflow-execution.controller.spec.ts',
@@ -155,11 +174,13 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/workflows/services/workflow-media-processing-executor-registrar.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-platform-seed-reconcile.scheduled.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-review-gate.service.spec.ts',
+  // keep: The call is the behaviour: it registers and removes BullMQ job schedulers and binds the schedule to its principal; no returned value shows either.
   'apps/server/api/src/collections/workflows/services/workflow-scheduler.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-template-seeder.service.spec.ts',
   'apps/server/api/src/collections/workflows/system-workflow-runner.service.spec.ts',
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-preparation.service.spec.ts',
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-workspace.spec.ts',
+  // keep: Credit hold, release and settlement and the completion publish are the behaviour; the spec pins their order against late, cancelled and expired generations.
   'apps/server/api/src/endpoints/webhooks/webhooks.service.spec.ts',
   'apps/server/api/src/helpers/decorators/log/log-method.decorator.spec.ts',
   'apps/server/api/src/helpers/filters/http-exception/http-exception.filter.spec.ts',
@@ -171,6 +192,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/agent-orchestrator/agent-orchestrator-ui-action-mutation.service.spec.ts',
   'apps/server/api/src/services/agent-orchestrator/agent-orchestrator.controller.spec.ts',
   'apps/server/api/src/services/agent-orchestrator/agent-turn-first-signal.spec.ts',
+  // keep: Security guard (#6689): the principal bound to a saved schedule is the argument of the call; forged or foreign principals must reach persistence unbound.
   'apps/server/api/src/services/agent-orchestrator/tools/agent-workflow-tool-schedule-principal.spec.ts',
   'apps/server/api/src/services/agent-source-ingest/agent-source-ingest.service.spec.ts',
   'apps/server/api/src/services/branded-text-generation/branded-text-generation.service.spec.ts',
@@ -196,6 +218,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/uploads/presigned-upload.service.spec.ts',
   'apps/server/api/src/services/video-completion/video-completion.service.spec.ts',
   'apps/server/api/src/shared/services/base/base.service.spec.ts',
+  // keep: The documents written for a generation are the behaviour: canonical ownership ids and the soft delete on failure.
   'apps/server/api/src/shared/services/shared/shared.service.spec.ts',
   'apps/server/discord/src/services/__tests__/discord-bot-manager.service.spec.ts',
   'apps/server/discord/src/services/discord-bot-manager.commands.spec.ts',
@@ -205,9 +228,10 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/files/src/processors/video.processor.spec.ts',
   'apps/server/files/src/queues/video-queue.service.spec.ts',
   'apps/server/files/src/services/ffmpeg/services/ffmpeg-transform.service.spec.ts',
+  // keep: A facade whose only behaviour is routing each method to the right sub-service.
   'apps/server/files/src/services/ffmpeg/services/ffmpeg.service.spec.ts',
-  'apps/server/files/src/services/ffmpeg/stream/ffmpeg-stream.service.spec.ts',
   'apps/server/files/src/services/remotion/remotion-render-job.service.spec.ts',
+  // keep: The ffmpeg invocation, temp-file cleanup and storage keys are the behaviour.
   'apps/server/files/src/services/thumbnails/video-thumbnail.service.spec.ts',
   'apps/server/files/src/services/video-merge/video-merge-job.service.spec.ts',
   'apps/server/files/src/services/youtube/youtube.service.spec.ts',
@@ -215,9 +239,11 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/mcp/src/services/tool-registry.approval.spec.ts',
   'apps/server/mcp/src/services/tool-registry.campaign.spec.ts',
   'apps/server/mcp/src/tools/scheduler.tool.spec.ts',
+  // keep: Security guard: which terminal sockets are rejected, accepted or sent events, by origin and token.
   'apps/server/notifications/src/services/terminal/terminal.gateway.spec.ts',
   'apps/server/slack/src/services/__tests__/slack-bot-manager.service.spec.ts',
   'apps/server/slack/src/services/__tests__/slack-bot-manager.workflows.spec.ts',
+  // keep: Handler wiring: each command and action delegates to the workflow service with the right ids; there is no result to return.
   'apps/server/slack/src/services/slack-bot-handlers.spec.ts',
   'apps/server/slack/src/services/slack-bot-manager.service.spec.ts',
   'apps/server/telegram/src/services/__tests__/telegram-bot-handlers.spec.ts',
@@ -228,7 +254,9 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/workers/src/monitoring/queue-health-monitor.service.spec.ts',
   'apps/server/workers/src/monitoring/queue-metrics.service.spec.ts',
   'apps/server/workers/src/processors/api/collections/workflows/services/workflow-execution.processor.spec.ts',
+  // keep: Which key polls the provider and how the generation is finalized, failed or retained (BYOK funding) is the behaviour.
   'apps/server/workers/src/processors/api/queues/replicate-poll/replicate-poll.processor.spec.ts',
+  // keep: The sweep's effects (fail, silently cancel, leave alone, record the thread status) land on the queue and the execution store, not in a return value.
   'apps/server/workers/src/scheduling/pending-workflow-execution-reconcile.service.spec.ts',
   'apps/server/workers/src/scheduling/platform-schedule-registry.service.spec.ts',
   'apps/server/workers/src/scheduling/platform-workflow-schedules.service.spec.ts',
@@ -237,6 +265,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/workers/src/services/scheduled-post-delivery.service.spec.ts',
   'apps/server/workers/src/services/scheduled-post-workflow.service.spec.ts',
   'apps/server/workers/src/services/thread-comment-delivery.service.spec.ts',
+  // keep: Initialization order is the behaviour: the SDK loads after idle and held errors are replayed to it.
   'apps/marketing/src/sentry/deferred-sentry.test.ts',
   'packages/agent/src/components/AgentChatContainer.spec.tsx',
   'packages/agent/src/components/AgentFullPage.spec.tsx',
@@ -244,26 +273,31 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'packages/agent/src/components/agent-cli-terminal.desktop-transport.spec.ts',
   'packages/agent/src/components/agent-cli-terminal.helpers.spec.ts',
   'packages/agent/src/hooks/agent-chat-container.ui-actions.spec.ts',
+  // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
   'packages/agent/src/hooks/agent-chat-stream.completion.spec.ts',
+  // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
   'packages/agent/src/hooks/agent-chat-stream.restore.spec.ts',
+  // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
   'packages/agent/src/hooks/agent-chat-stream.subscriptions.spec.ts',
   'packages/agent/src/hooks/use-agent-thread-status-push.spec.tsx',
   'packages/cli/tests/api/api-keys.test.ts',
   'packages/cli/tests/api/threads.test.ts',
+  // keep: The CLI command's output is its calls: the API operation requested and what is printed.
   'packages/cli/tests/commands/keys.test.ts',
   'packages/cli/tests/commands/media-wait-recovery.test.ts',
   'packages/cli/tests/commands/performance.test.ts',
   'packages/cli/tests/commands/schedule.test.ts',
   'packages/cli/tests/commands/whoami.test.ts',
   'packages/cli/tests/commands/workflow.test.ts',
+  // keep: Which of auth, update, cache refresh and navigation run at each completion boundary is the behaviour.
   'packages/contexts/onboarding/onboarding-context.test.tsx',
-  'packages/contexts/providers/theme-sync/theme-preference-sync.test.tsx',
+  // keep: The hand-off is the behaviour: the API call and the redirect URL carrying return_to and brand.
   'apps/web/src/hooks/agent/use-agent-oauth-connect/use-agent-oauth-connect.test.ts',
-  'packages/hooks/auth/use-authed-service/use-authed-service.test.ts',
+  // keep: The hand-off is the behaviour: the API call and the redirect URL carrying return_to and brand.
   'apps/web/src/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect.test.ts',
-  'apps/web/src/hooks/commands/use-agent-thread-commands/use-agent-thread-commands.test.ts',
-  'apps/web/src/hooks/commands/use-default-commands-registration/use-default-commands-registration.test.ts',
+  // keep: The effect is opening the linked ingredient through the page callback and stripping the param with router.replace.
   'apps/web/src/features/ingredients/hooks/use-ingredient-deep-link/use-ingredient-deep-link.test.ts',
+  // keep: Which ids are sent to the delete and retry APIs, and when the list refreshes, are the behaviour.
   'apps/web/src/hooks/data/ingredients/use-ingredients-list/use-failed-ingredient-recovery.test.ts',
   'apps/web/src/features/ingredients/hooks/use-ingredients-list/use-ingredients-actions.test.ts',
   'apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-actions.test.ts',
@@ -271,29 +305,38 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-thread.test.ts',
   'apps/web/src/hooks/prompt-bar/use-prompt-bar-sync/use-prompt-bar-sync.test.ts',
   'packages/hooks/ui/ingredient/use-enhance-upscale/use-enhance-upscale.test.ts',
+  // keep: The hook returns no data; each action's contract is the service call it issues (patch status, upscale, clone, extend admission).
   'packages/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions.test.ts',
   'apps/web/src/features/ingredients/hooks/use-ingredient-metadata/use-ingredient-metadata.test.ts',
+  // keep: The update is the PATCH it sends through executeWithLoading (url, payload, messages).
   'apps/web/src/features/ingredients/hooks/use-ingredient-sharing/use-ingredient-sharing.test.ts',
-  'apps/web/src/hooks/ui/use-command-palette-dialog/use-command-palette-dialog.test.ts',
   'apps/web/src/hooks/ui/use-crud-modal/use-crud-modal.test.ts',
   'packages/hooks/ui/use-storyboard-entry/use-storyboard-entry.test.ts',
+  // keep: The callback is the hook's output: when it runs is the whole behaviour.
   'packages/hooks/ui/use-visible-polling/use-visible-polling.test.ts',
+  // keep: The callback is the hook's output: when it runs is the whole behaviour.
   'apps/web/src/hooks/utils/on-foreground/on-foreground.test.ts',
+  // keep: The hook returns a subscribe function; its behaviour is the socket subscriptions it opens and the callbacks it runs.
   'apps/web/src/hooks/utils/use-generation-listener/use-generation-listener.test.ts',
   'packages/libs/bootstrap/env-loader.spec.ts',
   'packages/libs/bootstrap/graceful-drain.spec.ts',
+  // keep: Bootstrap wiring: the shell boots, listens on the configured port and exits when startup fails.
   'packages/libs/bootstrap/run-service.spec.ts',
   'packages/libs/logger/logger.service.spec.ts',
   'packages/libs/redis/in-process-redis.service.spec.ts',
   'packages/libs/redis/redis.service.spec.ts',
   'packages/libs/websockets/websockets.gateway.spec.ts',
+  // keep: Wire contract: the room and event payload published for each status.
   'packages/libs/websockets/websockets.service.spec.ts',
   'packages/services/content/release-groups.service.test.ts',
+  // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'packages/services/core/logger.service.test.ts',
   'packages/storage/src/local-storage.provider.spec.ts',
   'apps/web/src/components/guards/organization-module/OrganizationModulePreferenceGate.test.tsx',
   'apps/web/src/components/modals/content/post/PostDraftGenerator.test.tsx',
+  // keep: Renders nothing; the behaviour is when it subscribes to live balance events and refreshes the balances.
   'apps/web/src/components/topbars/credits-bar/CreditsLiveSync.test.tsx',
+  // keep: The helper's output channel is the injected stores and API client; it returns nothing.
   'packages/workflows/src/ui/stores/execution/helpers/pollPrediction.test.ts',
   'packages/workflows/src/ui/toolbar/Toolbar.actions.test.tsx',
 ];

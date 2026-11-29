@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import {
+  isPostDigestOmitted,
+  POST_DIGEST_COLUMNS,
+} from '@api/collections/posts/constants/post-field-rules.constant';
 import type {
   AgentArtifactRecordKind,
   AgentArtifactReference,
@@ -6,38 +10,6 @@ import type {
 
 const CONTENT_DIGEST_PREFIX = 'sha256:v1:';
 const IDEMPOTENCY_KEY_PREFIX = 'content-version-pin:v1:';
-const POST_MATERIAL_FIELDS = [
-  'brandId',
-  'category',
-  'credentialId',
-  'description',
-  'entityArticleId',
-  'entityIngredientId',
-  'entityModel',
-  'groupId',
-  'id',
-  'isRepeat',
-  'isShareToFeedSelected',
-  'label',
-  'maxRepeats',
-  'nextScheduledDate',
-  'order',
-  'originalPostId',
-  'parentId',
-  'platform',
-  'publishIntent',
-  'quoteTweetId',
-  'repeatDaysOfWeek',
-  'repeatEndDate',
-  'repeatFrequency',
-  'repeatInterval',
-  'scheduleSlot',
-  'scheduledDate',
-  'targetAttachments',
-  'targetSettings',
-  'timezone',
-  'variantId',
-] as const;
 const POST_INGREDIENT_MATERIAL_FIELDS = [
   'category',
   'cdnUrl',
@@ -114,7 +86,12 @@ export function projectPostArtifactMaterial(
     : [];
 
   return {
-    ...pickArtifactRecord(record, POST_MATERIAL_FIELDS),
+    ...pickArtifactRecord(
+      record,
+      POST_DIGEST_COLUMNS.filter(
+        (column) => !isPostDigestOmitted(column, record[column]),
+      ),
+    ),
     ingredients,
   };
 }

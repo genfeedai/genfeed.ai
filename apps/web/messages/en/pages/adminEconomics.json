@@ -110,7 +110,6 @@
     "ledgers": "Ledgers",
     "operations": "Credits spent against recorded provider cost",
     "operationsHint": "An operation with credits spent and no provider cost recorded is a hole in the cost ledger, not a free operation.",
-    "notTracked": "Not tracked yet",
     "ledgerNames": {
       "credits": "Credit usage",
       "llm": "LLM provider cost",

@@ -19,6 +19,7 @@ import {
 } from '@genfeedai/contracts';
 import { ingredientResponseIds } from '@genfeedai/serializers/helpers/media-delivery-projection.helper';
 import { PostListSerializer } from '@genfeedai/serializers/server/content/post.serializer';
+import { BadRequestException } from '@nestjs/common';
 import type { PostsQueryDto } from '../dto/posts-query.dto';
 
 const evaluationProjection = {
@@ -481,6 +482,261 @@ describe('PostsController.patch publishing scopes', () => {
       expect(postsService.patch).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('PostsController.patch to published', () => {
+  const request = {
+    context: {},
+    get: vi.fn().mockReturnValue('localhost'),
+    headers: {},
+    path: '/posts/ckpost0000000000000000001',
+    protocol: 'https',
+  } as never;
+  const postId = 'ckpost0000000000000000001';
+
+  const makeController = (existingState: TargetExecutionState) => {
+    const postsService = {
+      findOne: vi.fn().mockResolvedValue({
+        id: postId,
+        targetExecutionState: existingState,
+        userId: 'user-1',
+      }),
+      patch: vi.fn().mockResolvedValue({ id: postId }),
+    };
+    return {
+      controller: new PostsController(
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        postsService as never,
+        { error: vi.fn(), log: vi.fn() } as never,
+        evaluationProjection,
+      ),
+      postsService,
+    };
+  };
+  const fullScopes = [
+    ApiKeyScope.POSTS_DRAFT,
+    ApiKeyScope.POSTS_SCHEDULE,
+    ApiKeyScope.POSTS_PUBLISH,
+  ];
+
+  it.each([
+    TargetExecutionState.DRAFT,
+    TargetExecutionState.SCHEDULED,
+    TargetExecutionState.FAILED,
+  ])(
+    'refuses to move a %s post to published, even with every scope',
+    async (existingState) => {
+      const { controller, postsService } = makeController(existingState);
+
+      await expect(
+        controller.patch(
+          request,
+          makeUser({ isApiKey: true, scopes: fullScopes }),
+          postId,
+          { targetExecutionState: TargetExecutionState.PUBLISHED },
+        ),
+      ).rejects.toThrow(/cannot be moved from \w+ to published by an edit/);
+      expect(postsService.patch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still lets an edit change a post that is already published', async () => {
+    const { controller, postsService } = makeController(
+      TargetExecutionState.PUBLISHED,
+    );
+
+    await controller.patch(
+      request,
+      makeUser({ isApiKey: true, scopes: fullScopes }),
+      postId,
+      { targetExecutionState: TargetExecutionState.PUBLISHED },
+    );
+
+    expect(postsService.patch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PostsController.patch actor', () => {
+  const postId = 'ckpost0000000000000000001';
+  const request = {
+    context: {},
+    get: vi.fn().mockReturnValue('localhost'),
+    headers: {},
+    path: `/posts/${postId}`,
+    protocol: 'https',
+  } as never;
+
+  it('hands the signed-in editor to the service, not the post author', async () => {
+    const postsService = {
+      findOne: vi.fn().mockResolvedValue({
+        id: postId,
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+        userId: 'author-1',
+      }),
+      patch: vi
+        .fn()
+        .mockResolvedValue({ id: postId, userId: 'author-1' } as never),
+    };
+    const controller = new PostsController(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      postsService as never,
+      { error: vi.fn(), log: vi.fn() } as never,
+      evaluationProjection,
+    );
+
+    await controller
+      .patch(
+        request,
+        makeUser({ isSuperAdmin: true, userId: 'editor-2' }),
+        postId,
+        { label: 'Edited label' },
+      )
+      .catch(() => undefined);
+
+    expect(postsService.patch).toHaveBeenCalledWith(
+      postId,
+      expect.objectContaining({ label: 'Edited label' }),
+      expect.anything(),
+      undefined,
+      'editor-2',
+    );
+  });
+});
+
+describe('PostsController.patch execution state (#11692)', () => {
+  const postId = 'ckpost0000000000000000001';
+  const request = {
+    context: {},
+    get: vi.fn().mockReturnValue('localhost'),
+    headers: {},
+    path: `/posts/${postId}`,
+    protocol: 'https',
+  } as never;
+
+  const makeController = (existingState: TargetExecutionState) => {
+    const postsService = {
+      findOne: vi.fn().mockResolvedValue({
+        id: postId,
+        targetExecutionState: existingState,
+        userId: 'user-1',
+      }),
+      patch: vi.fn().mockResolvedValue({ id: postId, userId: 'user-1' }),
+    };
+    return {
+      controller: new PostsController(
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        postsService as never,
+        { error: vi.fn(), log: vi.fn() } as never,
+        evaluationProjection,
+      ),
+      postsService,
+    };
+  };
+
+  it.each([
+    [TargetExecutionState.DRAFT, TargetExecutionState.FAILED],
+    [TargetExecutionState.DRAFT, TargetExecutionState.PUBLISHED],
+    [TargetExecutionState.DRAFT, TargetExecutionState.PUBLISHING],
+    [TargetExecutionState.SCHEDULED, TargetExecutionState.PUBLISHED],
+    [TargetExecutionState.SCHEDULED, TargetExecutionState.FAILED],
+    [TargetExecutionState.FAILED, TargetExecutionState.PUBLISHED],
+    [TargetExecutionState.PUBLISHED, TargetExecutionState.DRAFT],
+    [TargetExecutionState.PUBLISHING, TargetExecutionState.SCHEDULED],
+    [TargetExecutionState.CANCELLED, TargetExecutionState.PUBLISHED],
+  ])(
+    'refuses an edit that moves a %s post to %s, before any write',
+    async (from, to) => {
+      const { controller, postsService } = makeController(from);
+
+      await expect(
+        controller.patch(request, makeUser(), postId, {
+          targetExecutionState: to,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(postsService.patch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [TargetExecutionState.DRAFT, TargetExecutionState.SCHEDULED],
+    [TargetExecutionState.SCHEDULED, TargetExecutionState.DRAFT],
+    [TargetExecutionState.SCHEDULED, TargetExecutionState.PAUSED],
+    [TargetExecutionState.SCHEDULED, TargetExecutionState.CANCELLED],
+    [TargetExecutionState.FAILED, TargetExecutionState.DRAFT],
+    [TargetExecutionState.CANCELLED, TargetExecutionState.DRAFT],
+  ])('lets an edit move a %s post to %s', async (from, to) => {
+    const { controller, postsService } = makeController(from);
+
+    await controller.patch(request, makeUser(), postId, {
+      targetExecutionState: to,
+    });
+
+    expect(postsService.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    TargetExecutionState.PUBLISHED,
+    TargetExecutionState.FAILED,
+    TargetExecutionState.PUBLISHING,
+  ])(
+    'still lets an edit of a %s post send the state it already has',
+    async (state) => {
+      const { controller, postsService } = makeController(state);
+
+      await controller.patch(request, makeUser(), postId, {
+        label: 'Edited label',
+        targetExecutionState: state,
+      });
+
+      expect(postsService.patch).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
+describe('PostsController.create execution state (#11692)', () => {
+  const request = {
+    get: vi.fn().mockReturnValue('localhost'),
+    headers: {},
+    path: '/posts',
+    protocol: 'https',
+  } as never;
+
+  it.each([
+    TargetExecutionState.FAILED,
+    TargetExecutionState.PUBLISHED,
+    TargetExecutionState.PUBLISHING,
+  ])('refuses to create a post that is already %s', async (state) => {
+    const postsService = { create: vi.fn() };
+    const controller = new PostsController(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      postsService as never,
+      { error: vi.fn(), log: vi.fn() } as never,
+      evaluationProjection,
+    );
+
+    await expect(
+      controller.create(request, makeUser(), {
+        targetExecutionState: state,
+      } as never),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(postsService.create).not.toHaveBeenCalled();
+  });
 });
 
 describe('PostsController.findAll (#1223)', () => {

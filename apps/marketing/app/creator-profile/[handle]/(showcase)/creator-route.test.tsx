@@ -205,7 +205,9 @@ describe('generateMetadata', () => {
     });
 
     expect(meta.title).toBe('Acme Studio (@acme) | Genfeed.ai');
-    expect(meta.description).toBe('We make things.');
+    expect(meta.description).toBe(
+      'We make things. Articles, posts, images and videos by Acme Studio on Genfeed.ai. Follow @acme for new content, made with Genfeed.',
+    );
     expect(meta.alternates?.canonical).toBe('https://genfeed.ai/@acme');
     expect(meta.openGraph?.images).toEqual([
       expect.objectContaining({

@@ -87,11 +87,6 @@ export default function SidebarNested({
 
             return (
               <Fragment key={itemHref ?? `${item.label}-${index}`}>
-                {item.hasDividerAbove && (
-                  <li className="my-2">
-                    <div className="border-t border-foreground/10" />
-                  </li>
-                )}
                 {isFirstDynamic && (
                   <li className="my-2">
                     <div className="border-t border-foreground/5" />

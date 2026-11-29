@@ -394,6 +394,7 @@ describe('WebhooksService', () => {
           status: IngredientStatus.PROCESSING,
         },
         {
+          generationProviderFinishedAt: expect.any(Date),
           s3Key: mockUploadMeta.s3Key,
           status: IngredientStatus.GENERATED,
         },
@@ -412,6 +413,31 @@ describe('WebhooksService', () => {
           brandId: mockBrandId,
           category: IngredientCategory.IMAGE,
           ingredientId: mockIngredientId.toString(),
+        }),
+      );
+    });
+
+    it('stamps the moment the provider answered, not the end of our upload (#11704)', async () => {
+      const providerAnswered = new Date('2026-11-29T10:00:00.000Z');
+      vi.setSystemTime(providerAnswered);
+      mediaUploadService.uploadAndUpdateMetadata.mockImplementationOnce(
+        async () => {
+          vi.setSystemTime(new Date('2026-11-29T10:00:04.000Z'));
+          return mockUploadMeta;
+        },
+      );
+
+      await service.processMediaFromWebhook(
+        integration,
+        IngredientCategory.IMAGE,
+        externalId,
+        url,
+      );
+
+      expect(ingredientsService.patchAll).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          generationProviderFinishedAt: providerAnswered,
         }),
       );
     });
@@ -578,6 +604,7 @@ describe('WebhooksService', () => {
           status: IngredientStatus.PROCESSING,
         },
         {
+          generationProviderFinishedAt: expect.any(Date),
           s3Key: mockUploadMeta.s3Key,
           status: IngredientStatus.GENERATED,
         },

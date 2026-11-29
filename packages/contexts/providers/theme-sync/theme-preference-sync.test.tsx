@@ -1,87 +1,115 @@
 // @vitest-environment jsdom
 'use client';
 
-import { render } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { ThemeProvider, useTheme } from 'next-themes';
+import type { ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ThemePreferenceSync from './theme-preference-sync';
 
 const useCurrentUserMock = vi.fn();
-const setThemeMock = vi.fn();
-const useThemeMock = vi.fn();
 
 vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
   useCurrentUser: () => useCurrentUserMock(),
 }));
 
-vi.mock('next-themes', () => ({
-  useTheme: () => useThemeMock(),
-}));
+let chooseTheme: (theme: string) => void = () => undefined;
+
+function ActiveTheme(): ReactElement {
+  const { setTheme, theme } = useTheme();
+  chooseTheme = setTheme;
+  return <output data-testid="active-theme">{theme}</output>;
+}
+
+function App(): ReactElement {
+  return (
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemePreferenceSync />
+      <ActiveTheme />
+    </ThemeProvider>
+  );
+}
+
+function userWithTheme(theme: unknown): void {
+  useCurrentUserMock.mockReturnValue({
+    currentUser: { settings: { theme } },
+  });
+}
+
+function activeTheme(): string | null {
+  return screen.getByTestId('active-theme').textContent;
+}
 
 describe('ThemePreferenceSync', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    useThemeMock.mockReturnValue({ setTheme: setThemeMock, theme: 'dark' });
+    localStorage.clear();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({
+        addEventListener: vi.fn(),
+        addListener: vi.fn(),
+        matches: false,
+        media: '',
+        removeEventListener: vi.fn(),
+        removeListener: vi.fn(),
+      }),
+    );
   });
 
-  it('applies the stored account preference on a new device', () => {
-    useCurrentUserMock.mockReturnValue({
-      currentUser: { settings: { theme: 'system' } },
-    });
-
-    render(<ThemePreferenceSync />);
-
-    expect(setThemeMock).toHaveBeenCalledWith('system');
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
   });
 
-  it('does not reapply the active preference', () => {
-    useCurrentUserMock.mockReturnValue({
-      currentUser: { settings: { theme: 'dark' } },
-    });
+  it('applies the stored account preference over a different cached theme', () => {
+    localStorage.setItem('theme', 'dark');
+    userWithTheme('light');
 
-    render(<ThemePreferenceSync />);
+    render(<App />);
 
-    expect(setThemeMock).not.toHaveBeenCalled();
+    expect(activeTheme()).toBe('light');
+    expect(localStorage.getItem('theme')).toBe('light');
   });
 
-  it('reapplies the account preference when the browser cache arrives late', () => {
-    useCurrentUserMock.mockReturnValue({
-      currentUser: { settings: { theme: 'dark' } },
-    });
-    useThemeMock.mockReturnValue({ setTheme: setThemeMock, theme: 'system' });
-    const view = render(<ThemePreferenceSync />);
+  it('keeps the active theme when it already matches the account preference', () => {
+    localStorage.setItem('theme', 'dark');
+    userWithTheme('dark');
 
-    expect(setThemeMock).toHaveBeenCalledWith('dark');
+    render(<App />);
 
-    setThemeMock.mockClear();
-    useThemeMock.mockReturnValue({ setTheme: setThemeMock, theme: 'light' });
-    view.rerender(<ThemePreferenceSync />);
-
-    expect(setThemeMock).toHaveBeenCalledWith('dark');
+    expect(activeTheme()).toBe('dark');
   });
 
-  it('keeps an optimistic theme while the saved account value is unchanged', () => {
-    useCurrentUserMock.mockReturnValue({
-      currentUser: { settings: { theme: 'dark' } },
-    });
-    useThemeMock.mockReturnValue({ setTheme: setThemeMock, theme: 'dark' });
-    const view = render(<ThemePreferenceSync />);
+  it('keeps an optimistic local theme while the saved account value is unchanged', () => {
+    localStorage.setItem('theme', 'dark');
+    userWithTheme('dark');
+    render(<App />);
 
-    useThemeMock.mockReturnValue({ setTheme: setThemeMock, theme: 'light' });
-    view.rerender(<ThemePreferenceSync />);
+    act(() => chooseTheme('light'));
 
-    expect(setThemeMock).not.toHaveBeenCalled();
+    expect(activeTheme()).toBe('light');
+  });
+
+  it('applies a changed account preference after the local theme was edited', () => {
+    localStorage.setItem('theme', 'dark');
+    userWithTheme('dark');
+    const view = render(<App />);
+    act(() => chooseTheme('light'));
+
+    userWithTheme('system');
+    view.rerender(<App />);
+
+    expect(activeTheme()).toBe('system');
   });
 
   it.each([undefined, null, 'sepia'])(
-    'ignores %s as a stored theme',
+    'ignores %s as a stored theme and keeps the browser default',
     (theme) => {
-      useCurrentUserMock.mockReturnValue({
-        currentUser: { settings: { theme } },
-      });
+      userWithTheme(theme);
 
-      render(<ThemePreferenceSync />);
+      render(<App />);
 
-      expect(setThemeMock).not.toHaveBeenCalled();
+      expect(activeTheme()).toBe('system');
     },
   );
 });

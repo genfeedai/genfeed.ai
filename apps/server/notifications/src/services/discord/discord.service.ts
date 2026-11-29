@@ -409,18 +409,40 @@ export class DiscordService {
     );
   }
 
+  /**
+   * Streak cards are operator alerts about one user, so they post to the
+   * alerts channel, never to posts. With none set they are skipped.
+   */
   async sendStreakNotification(input: {
     title: string;
     description: string;
     color?: number;
+    organizationId?: string;
+    organizationLabel?: string;
+    userId?: string;
+    userLabel?: string;
   }): Promise<boolean> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     return this.withWebhook(
-      await this.discordBotService.getPostsWebhook(),
+      await this.discordBotService.getAlertsWebhook(),
       url,
       async (webhookClient) => {
+        const appUrl = this.configService.get('GENFEEDAI_APP_URL');
+        const userUrl = input.userId
+          ? adminUserUrl(appUrl, input.userId)
+          : null;
         await this.sendOperatorCard(webhookClient, {
+          action: userUrl
+            ? { label: 'View in Admin', url: userUrl }
+            : undefined,
           color: input.color ?? 0xf97316,
+          fields: [
+            {
+              name: 'Organization',
+              value: input.organizationLabel || input.organizationId || '',
+            },
+            { name: 'User', value: input.userLabel || input.userId || '' },
+          ],
           summary: input.description,
           title: input.title,
         });

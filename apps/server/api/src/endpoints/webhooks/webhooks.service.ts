@@ -60,6 +60,7 @@ export class WebhooksService {
     ingredientId: string,
     organizationId: string | null | undefined,
     uploadMetadata: IFileMetadata,
+    providerFinishedAt: Date,
   ): Promise<boolean> {
     // The object key is the stored identity; the URL is derived on read.
     const s3Key =
@@ -68,7 +69,10 @@ export class WebhooksService {
         : undefined;
 
     return transitionIngredientStatus(this.ingredientsService, {
-      ...(s3Key ? { data: { s3Key } } : {}),
+      data: {
+        generationProviderFinishedAt: providerFinishedAt,
+        ...(s3Key ? { s3Key } : {}),
+      },
       from: IngredientStatus.PROCESSING,
       id: ingredientId,
       organizationId,
@@ -209,6 +213,8 @@ export class WebhooksService {
     providerDurationSeconds?: number;
   }): Promise<void> {
     const logContext = `${this.constructorName} finalizeWebhookMedia`;
+    // The provider's answer is in hand now; the upload below is our own time.
+    const providerFinishedAt = new Date();
 
     const current = await this.ingredientsService.findOne({
       id: input.ingredientId,
@@ -281,6 +287,7 @@ export class WebhooksService {
       input.ingredientId,
       ingredient.organizationId,
       uploadMetadata,
+      providerFinishedAt,
     );
     if (!completed) return;
     await this.generationSettlement.settleOutput(

@@ -243,7 +243,11 @@ export class ChannelMessageDispatcherService {
         return this.discordService.sendStreakNotification({
           color: typeof card?.color === 'number' ? card.color : 0xf97316,
           description: String(card?.description ?? ''),
+          organizationId: readPayloadString(payload, 'organizationId'),
+          organizationLabel: readPayloadString(payload, 'organizationLabel'),
           title: String(card?.title ?? 'Genfeed streak'),
+          userId: readPayloadString(payload, 'userId'),
+          userLabel: readPayloadString(payload, 'userLabel'),
         });
       }
       default:

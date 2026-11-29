@@ -1,4 +1,5 @@
 import { stringifyJsonLd } from '@data/json-ld';
+import { buildGenfeedOrganizationJsonLd } from '@data/organization-jsonld';
 import type { PlanTier } from '@genfeedai/pricing';
 import {
   PAYG_MIN_PURCHASE_USD,
@@ -42,7 +43,7 @@ export function buildPricingJsonLd() {
     description: `Try Genfeed on your brand and pay when you publish, with credits from $10. ${PLAN_COPY.pro.nameWithPrice} adds every app and monthly credits. ${PLAN_COPY.scale.nameWithPrice} adds unlimited seats and client workspaces for agencies. ${serviceOffering.name} is ${serviceOffering.priceLabel.toLowerCase()}, with our team making your content.`,
     mainEntity: {
       '@type': 'Product',
-      brand: { '@type': 'Organization', name: 'Genfeed' },
+      brand: buildGenfeedOrganizationJsonLd(),
       description:
         'The content studio you run from your own agent: create, review, publish, and track videos, images, voice, and marketing content.',
       image: metadata.cards.default,

@@ -15,6 +15,7 @@ import {
 import type { Prisma } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import { BadRequestException } from '@nestjs/common';
 
 async function captureChannelTargetError(
   promise: Promise<unknown>,
@@ -85,6 +86,22 @@ describe('PostsService batchSchedule', () => {
         parentId: where.parentId,
       })),
     };
+    // The organization's own records: every id asked for exists in it.
+    const ingredient = {
+      findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => ({ id })),
+      ),
+    };
+    const tag = {
+      findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => ({ id })),
+      ),
+    };
+    const persona = {
+      findFirst: vi.fn(({ where }: { where: { id: string } }) => ({
+        id: where.id,
+      })),
+    };
     const learningDelegates = {
       $queryRaw: vi.fn().mockResolvedValue([{ id: 'locked' }]),
       contentLearningAccount: { findMany: vi.fn().mockResolvedValue([]) },
@@ -96,7 +113,14 @@ describe('PostsService batchSchedule', () => {
     const $transaction = vi.fn(
       (writes: unknown[] | ((tx: unknown) => Promise<unknown>)) =>
         typeof writes === 'function'
-          ? writes({ ...learningDelegates, post, credential })
+          ? writes({
+              ...learningDelegates,
+              post,
+              credential,
+              ingredient,
+              persona,
+              tag,
+            })
           : Promise.resolve(writes),
     );
     const cacheService = { invalidateByTags: vi.fn() };
@@ -127,8 +151,10 @@ describe('PostsService batchSchedule', () => {
           $transaction,
           campaign,
           credential,
-          ingredient: { findMany: vi.fn().mockResolvedValue([]) },
+          ingredient,
+          persona,
           post,
+          tag,
         } as unknown as PrismaService,
         logger as unknown as LoggerService,
         { completeMissions: vi.fn().mockResolvedValue([]) } as never,
@@ -257,12 +283,10 @@ describe('PostsService batchSchedule', () => {
         create: [
           {
             ingredientId: 'ingredient-1',
-            organizationId: 'org-1',
             position: 0,
           },
           {
             ingredientId: 'ingredient-2',
-            organizationId: 'org-1',
             position: 1,
           },
         ],
@@ -1136,8 +1160,8 @@ describe('PostsService batchSchedule', () => {
           ingredientLinks: {
             createMany: {
               data: [
-                { ingredientId: 'ing-1', organizationId: 'org-1', position: 0 },
-                { ingredientId: 'ing-2', organizationId: 'org-1', position: 1 },
+                { ingredientId: 'ing-1', position: 0 },
+                { ingredientId: 'ing-2', position: 1 },
               ],
               skipDuplicates: true,
             },
@@ -1249,6 +1273,102 @@ describe('PostsService batchSchedule', () => {
       provenance: { surface: 'posts-service' },
     });
     expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('re-approves an edited scheduled post in the name of the editor, not its author', async () => {
+    const { post, publishApprovalsService, service } = makeService();
+    const scheduledPost = {
+      _count: { children: 0, ingredientLinks: 0 },
+      brandId: null,
+      category: 'IMAGE',
+      credentialId: 'credential-1',
+      description: 'Scheduled caption',
+      id: 'post-1',
+      ingredientLinks: [{ ingredient: { id: 'ingredient-1' } }],
+      isDeleted: false,
+      organizationId: 'org-1',
+      parentId: null,
+      platform: CredentialPlatform.TWITTER,
+      publishApprovalId: null,
+      scheduledDate: new Date(Date.now() + 60 * 60 * 1000),
+      status: PostStatus.SCHEDULED,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+      userId: 'author-1',
+    };
+    post.findFirst.mockResolvedValue(scheduledPost);
+    post.update.mockReturnValue(
+      scheduledPost as unknown as ReturnType<typeof post.update>,
+    );
+
+    await service.patch(
+      'post-1',
+      { description: 'Edited by a teammate' },
+      [],
+      undefined,
+      'editor-2',
+    );
+
+    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
+      expect.objectContaining({ actorUserId: 'editor-2', postId: 'post-1' }),
+    );
+  });
+
+  it.each([
+    [TargetExecutionState.PUBLISHED, TargetExecutionState.DRAFT],
+    [TargetExecutionState.PUBLISHED, TargetExecutionState.SCHEDULED],
+    [TargetExecutionState.PUBLISHING, TargetExecutionState.SCHEDULED],
+    [TargetExecutionState.CANCELLED, TargetExecutionState.PUBLISHED],
+  ])(
+    'refuses a write that moves a %s post to %s, whoever asks',
+    async (from, to) => {
+      const { post, service } = makeService();
+      post.findFirst.mockResolvedValue({
+        _count: { children: 0, ingredientLinks: 0 },
+        id: 'post-1',
+        ingredientLinks: [],
+        isDeleted: false,
+        organizationId: 'org-1',
+        targetExecutionState: from,
+        userId: 'user-1',
+      });
+
+      await expect(
+        service.patch('post-1', { targetExecutionState: to }, []),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(post.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('lets the publisher finish a post that is publishing', async () => {
+    const { post, service } = makeService();
+    const publishing = {
+      _count: { children: 0, ingredientLinks: 0 },
+      id: 'post-1',
+      ingredientLinks: [],
+      isDeleted: false,
+      organizationId: 'org-1',
+      targetExecutionState: TargetExecutionState.PUBLISHING,
+      userId: 'user-1',
+    };
+    post.findFirst.mockResolvedValue(publishing);
+    post.update.mockReturnValue({
+      ...publishing,
+      targetExecutionState: TargetExecutionState.FAILED,
+    } as unknown as ReturnType<typeof post.update>);
+
+    await service.patch(
+      'post-1',
+      { targetExecutionState: TargetExecutionState.FAILED },
+      [],
+    );
+
+    expect(post.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          targetExecutionState: TargetExecutionState.FAILED,
+        }),
+      }),
+    );
   });
 
   it('enqueues due-now scheduled creates immediately', async () => {
@@ -1434,6 +1554,14 @@ describe('post owner learning mutation protocol', () => {
         updateMany: revision,
       },
       contentLearningDependency: { findMany: vi.fn().mockResolvedValue([]) },
+      // The organization's own media: every id asked for exists in it.
+      ingredient: {
+        findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+          where.id.in.map((id) => ({ id })),
+        ),
+      },
+      persona: { findFirst: vi.fn() },
+      tag: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const approvals = {
       assertPostMutable: vi.fn(),

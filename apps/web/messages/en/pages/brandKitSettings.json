@@ -1,8 +1,5 @@
 {
   "brandMissing": "Brand not found.",
-  "manualAdjustments": "Manual adjustments",
-  "manualDescription": "Add owned guidance and reference assets after reviewing the scan.",
-  "reviewDescription": "Review extracted and inferred evidence before accepting it. Candidate colors stay separate from Genfeed product tokens.",
   "reviewTitle": "Review brand evidence",
   "settingsAriaLabel": "Brand Kit settings",
   "actionsLabel": "Brand Kit actions",
@@ -57,7 +54,6 @@
     "default": "Default",
     "size": "{width} × {height} px",
     "safeArea": "Keep text inside {width} × {height} px",
-    "sizeSource": "Size from the platform's help page",
     "fillFromMaster": "Fill from master",
     "fillEmptyFromMaster": "Fill empty slots from master banner",
     "fillHelp": "Filled slots are resized and cropped from your master banner. Upload a dedicated image for the sharpest result.",

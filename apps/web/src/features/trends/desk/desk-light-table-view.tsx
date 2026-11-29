@@ -365,10 +365,22 @@ export default function DeskLightTableView({
               <SocialMediaPlayer
                 contentType="video"
                 mediaUrl={openedVideo.mediaUrl}
+                playbackUrl={openedVideo.playbackUrl}
                 sourceUrl={openedVideo.sourceUrl}
                 thumbnailUrl={openedVideo.thumbnailUrl}
                 title={
                   openedVideo.title || openedVideo.text || openedVideo.platform
+                }
+                sourcePostId={
+                  openedVideo.kind === 'source_post' ? openedVideo.id : null
+                }
+                trendReferenceId={
+                  openedVideo.raw.kind === 'trend'
+                    ? (openedVideo.raw.item.sourceReferenceId ?? null)
+                    : null
+                }
+                trendVideoId={
+                  openedVideo.kind === 'viral_video' ? openedVideo.id : null
                 }
               />
             ) : null}

@@ -5,10 +5,14 @@ import { runFencedLearningMutation } from '@api/collections/content-learning/ser
 import { OAUTH_STATE_TTL_MS } from '@api/collections/credentials/constants/oauth.constants';
 import type {
   CredentialDocument,
+  CredentialPatch,
   ExternalCredentialProfile,
   ResolveBrandAccountOptions,
 } from '@api/collections/credentials/credential.types';
-import type { ServerCredentialStore } from '@api/collections/credentials/credentials.port';
+import type {
+  ConditionalCredentialWriter,
+  ServerCredentialStore,
+} from '@api/collections/credentials/credentials.port';
 import { CreateCredentialDto } from '@api/collections/credentials/dto/create-credential.dto';
 import { UpdateCredentialDto } from '@api/collections/credentials/dto/update-credential.dto';
 import { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
@@ -19,6 +23,7 @@ import {
   removeCredentialWithLearning,
 } from '@api/collections/credentials/services/credential-learning-mutation.util';
 import { ProviderAccountPurgeService } from '@api/collections/credentials/services/provider-account-purge.service';
+import { patchCredentialIfUnchanged } from '@api/collections/credentials/utils/credential-conditional-patch.util';
 import {
   hashOAuthRequestToken,
   REAPED_PENDING_CREDENTIAL_DATA,
@@ -120,7 +125,7 @@ export class CredentialsService
     CreateCredentialDto,
     UpdateCredentialDto
   >
-  implements ServerCredentialStore
+  implements ServerCredentialStore, ConditionalCredentialWriter
 {
   constructor(
     public readonly prisma: PrismaService,
@@ -268,6 +273,22 @@ export class CredentialsService
     if (isBootstrapCredentialWrite(updateDto))
       await this.invalidateAccessBootstrap(updated.organizationId);
     return updated;
+  }
+
+  /** Writes `update` only while `updatedAt` is still what the caller read. */
+  patchIfUnchanged(
+    id: string,
+    organizationId: string,
+    expectedUpdatedAt: Date,
+    update: CredentialPatch,
+  ): Promise<boolean> {
+    return patchCredentialIfUnchanged(
+      this,
+      id,
+      organizationId,
+      expectedUpdatedAt,
+      update,
+    );
   }
 
   override async patchAll(
