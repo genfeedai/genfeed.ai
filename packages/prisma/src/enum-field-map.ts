@@ -4138,6 +4138,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'generationProgress',
       'generationPrompt',
       'generationProvider',
+      'generationProviderFinishedAt',
       'generationSeed',
       'generationSource',
       'generationStage',
