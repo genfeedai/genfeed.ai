@@ -2,6 +2,7 @@
   "key": "ad-ugc-selfie",
   "label": "UGC selfie ad",
   "description": "A casual handheld selfie ad: one person talks straight to their phone camera, in the setting you choose.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/ad-ugc-selfie.webp",
   "speaking": true,
   "sections": [
     {

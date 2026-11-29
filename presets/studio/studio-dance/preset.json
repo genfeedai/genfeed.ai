@@ -3,6 +3,7 @@
   "label": "Dance",
   "type": "video",
   "description": "A full-body performance with room to move.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-dance.webp",
   "prompt": "Create a short dance performance featuring your subject.",
   "values": {
     "aspectRatio": "9:16",

@@ -124,9 +124,19 @@ export function listingMedia(examples: readonly PresetExample[]): ListingMedia {
   };
 }
 
+/** The shape of a preset cover: 4:5 portrait, which is what the store's card shows. */
+const COVER_ASPECT_RATIO = '4:5';
+
 export function buildPresetListing(preset: PresetCatalogEntry): ListingDraft {
   const kind = PRESET_KIND_LABELS[preset.kind];
-  const { previewData: mediaPreviewData, ...media } = listingMedia(preset.examples);
+  const { previewData: exampleData, ...exampleMedia } = listingMedia(preset.examples);
+  // The cover is card art. Example output wins when the preset has it; the cover fills what it leaves empty.
+  const needsCover = !exampleMedia.thumbnail && Boolean(preset.cover);
+  const media = needsCover ? { ...exampleMedia, thumbnail: preset.cover } : exampleMedia;
+  const mediaPreviewData =
+    needsCover && !exampleData.aspectRatio
+      ? { ...exampleData, aspectRatio: COVER_ASPECT_RATIO }
+      : exampleData;
   return {
     ...media,
     description: `${preset.description}\n\nA built-in Genfeed ${kind} preset for ${preset.type} generation. It is free and already part of the Genfeed app; this listing is the same definition from the open-source catalogue.`,

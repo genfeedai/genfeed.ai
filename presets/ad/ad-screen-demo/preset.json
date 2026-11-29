@@ -2,6 +2,7 @@
   "key": "ad-screen-demo",
   "label": "Screen demo",
   "description": "A narrated screen demonstration: a voiceover walks through the screen content you provide.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/ad-screen-demo.webp",
   "speaking": true,
   "sections": [
     {

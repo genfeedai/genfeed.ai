@@ -22,7 +22,10 @@ const CATALOG = {
   },
 };
 
-function render(examples: Record<string, unknown> = {}): string {
+function render(
+  examples: Record<string, unknown> = {},
+  covers: Record<string, string> = {},
+): string {
   const presets: Record<string, unknown> = {
     'ad/ad-one/preset.json': { key: 'ad-one' },
     'b2b/b2b-one/preset.json': { key: 'b2b-one', mediaType: 'image' },
@@ -33,6 +36,7 @@ function render(examples: Record<string, unknown> = {}): string {
     JSON.stringify({
       ...(presets[path] as object),
       ...(examples[path] ? { examples: examples[path] } : {}),
+      ...(covers[path] ? { cover: covers[path] } : {}),
     }),
   );
 }
@@ -67,6 +71,40 @@ describe('renderGenerated', () => {
     expect(() => render({ 'b2b/b2b-one/preset.json': [CLIP_EXAMPLE] })).toThrow(
       /mediaType must be image on a preset that makes image/,
     );
+  });
+});
+
+describe('preset covers', () => {
+  const COVER = 'https://cdn.genfeed.ai/assets/cards/presets/ad-one.webp';
+
+  it('keeps the cover out of the preset data and lists it by preset key', () => {
+    const generated = render({}, { 'ad/ad-one/preset.json': COVER });
+
+    expect(generated).toContain(
+      `PRESET_COVER_DATA: Readonly<Record<string, string>> = {`,
+    );
+    expect(generated).toContain(`"ad-one": "${COVER}"`);
+    expect(generated).not.toMatch(/"key": "ad-one",\s*"cover"/);
+  });
+
+  it('writes an empty cover map while no preset has a cover', () => {
+    expect(render()).toContain(
+      'PRESET_COVER_DATA: Readonly<Record<string, string>> = {};',
+    );
+  });
+
+  it('refuses a cover that is not the preset key on the public CDN', () => {
+    expect(() =>
+      render(
+        {},
+        { 'ad/ad-one/preset.json': 'https://example.com/ad-one.webp' },
+      ),
+    ).toThrow(
+      /ad\/ad-one\/preset.json: cover must be https:\/\/cdn\.genfeed\.ai\/assets\/cards\/presets\/ad-one\.webp/,
+    );
+    expect(() =>
+      render({}, { 'ad/ad-one/preset.json': COVER.replace('ad-one', 'other') }),
+    ).toThrow(/cover must be/);
   });
 });
 

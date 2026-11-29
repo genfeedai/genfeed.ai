@@ -5,6 +5,7 @@
     "openai/gpt-image-2"
   ],
   "description": "One number or insight, large, with room for the figure.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/b2b-stat-insight-card.webp",
   "evaluationCriteria": [
     "One focal element; the figure is added afterward.",
     "Brand colors only, no decorative extras.",

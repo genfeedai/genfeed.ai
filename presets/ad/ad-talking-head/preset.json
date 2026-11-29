@@ -2,6 +2,7 @@
   "key": "ad-talking-head",
   "label": "Talking head",
   "description": "A direct-to-camera presentation: one person speaks your script in a steady, clean frame.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/ad-talking-head.webp",
   "speaking": true,
   "sections": [
     {
