@@ -231,8 +231,12 @@ describe.each(MANIFEST.map((entry) => [entry.endpoint, entry] as const))(
           const dropped = { ...result.input };
           delete dropped[optional[0] as string];
 
+          const references = hasReference(contract, values);
           return Object.entries(values).every(
             ([name, value]) =>
+              (name === 'aspect_ratio' &&
+                references &&
+                contract.videoRules?.omitAspectRatioWithReferences) ||
               JSON.stringify(dropped[name]) === JSON.stringify(value),
           );
         }),
