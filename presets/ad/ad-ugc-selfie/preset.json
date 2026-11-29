@@ -1,7 +1,7 @@
 {
   "key": "ad-ugc-selfie",
   "label": "UGC selfie ad",
-  "description": "A casual handheld selfie ad. Reference audio steers the voice. There is no unchanged-audio guarantee.",
+  "description": "A casual handheld selfie ad: one person talks straight to their phone camera, in the setting you choose.",
   "speaking": true,
   "sections": [
     {
