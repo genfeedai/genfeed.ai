@@ -58,9 +58,9 @@ describe('PostsService batchSchedule', () => {
       findFirst: vi.fn().mockResolvedValue({ id: 'campaign-1' }),
     };
     const credential = {
-      findFirst: vi.fn(({ where }: { where: { id: string } }) => ({
-        id: where.id,
-      })),
+      findFirst: vi.fn<(args: { where: { id: string } }) => unknown>(
+        ({ where }) => ({ id: where.id }),
+      ),
     };
     // The organization's own brand and content run: any id asked for exists.
     const brand = {
