@@ -14,9 +14,9 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { UsersService } from '@services/organization/users.service';
 import { useQueryClient } from '@tanstack/react-query';
 import Spinner from '@ui/primitives/spinner';
-import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import SettingsSection from '@ui/settings/SettingsSection';
 
 import ProductEmailPreferences from './product-email-preferences';
 
@@ -149,71 +149,63 @@ export default function SettingsNotificationsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <Card
-        id={PERSONAL_SETTINGS_ANCHOR.EMAIL_NOTIFICATIONS}
-        label={translate('settings.profile.workflowEmail.cardTitle')}
-      >
-        <div className="space-y-3">
-          <SettingSwitch
-            label={translate('settings.profile.workflowEmail.label')}
-            description={translate(
-              'settings.profile.workflowEmail.description',
-            )}
-            isChecked={isWorkflowNotificationsEmail ?? false}
-            isDisabled={
-              isSavingWorkflow || isWorkflowNotificationsEmail === undefined
-            }
-            isLoading={workflowPreferenceQuery.isPending}
-            onCheckedChange={(isEnabled) =>
-              void handleWorkflowEmailPreferenceChange(isEnabled)
-            }
-          />
-          {workflowPreferenceQuery.isError ? (
-            <Alert variant="warning">
-              <div className="flex items-center justify-between gap-3">
-                <span>
-                  {translate('settings.profile.workflowEmail.loadError')}
-                </span>
-                <Button
-                  label={translate('actions.retry')}
-                  onClick={() => void refetchWorkflowPreference()}
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.SECONDARY}
-                />
-              </div>
-            </Alert>
-          ) : null}
-          <SettingSwitch
-            label={translate('settings.profile.agentEmail.label')}
-            description={translate('settings.profile.agentEmail.description')}
-            isChecked={isAgentNotificationsEmail ?? false}
-            isDisabled={
-              isSavingAgent || isAgentNotificationsEmail === undefined
-            }
-            isLoading={agentPreferenceQuery.isPending}
-            onCheckedChange={(isEnabled) =>
-              void handleAgentEmailPreferenceChange(isEnabled)
-            }
-          />
-          {agentPreferenceQuery.isError ? (
-            <Alert variant="warning">
-              <div className="flex items-center justify-between gap-3">
-                <span>
-                  {translate('settings.profile.agentEmail.loadError')}
-                </span>
-                <Button
-                  label={translate('actions.retry')}
-                  onClick={() => void refetchAgentPreference()}
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.SECONDARY}
-                />
-              </div>
-            </Alert>
-          ) : null}
-          <ProductEmailPreferences />
-        </div>
-      </Card>
-    </div>
+    <SettingsSection
+      id={PERSONAL_SETTINGS_ANCHOR.EMAIL_NOTIFICATIONS}
+      title={translate('settings.profile.workflowEmail.cardTitle')}
+    >
+      <div className="flex flex-col gap-5">
+        <SettingSwitch
+          label={translate('settings.profile.workflowEmail.label')}
+          description={translate('settings.profile.workflowEmail.description')}
+          isChecked={isWorkflowNotificationsEmail ?? false}
+          isDisabled={
+            isSavingWorkflow || isWorkflowNotificationsEmail === undefined
+          }
+          isLoading={workflowPreferenceQuery.isPending}
+          onCheckedChange={(isEnabled) =>
+            void handleWorkflowEmailPreferenceChange(isEnabled)
+          }
+        />
+        {workflowPreferenceQuery.isError ? (
+          <Alert variant="warning">
+            <div className="flex items-center justify-between gap-3">
+              <span>
+                {translate('settings.profile.workflowEmail.loadError')}
+              </span>
+              <Button
+                label={translate('actions.retry')}
+                onClick={() => void refetchWorkflowPreference()}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+              />
+            </div>
+          </Alert>
+        ) : null}
+        <SettingSwitch
+          label={translate('settings.profile.agentEmail.label')}
+          description={translate('settings.profile.agentEmail.description')}
+          isChecked={isAgentNotificationsEmail ?? false}
+          isDisabled={isSavingAgent || isAgentNotificationsEmail === undefined}
+          isLoading={agentPreferenceQuery.isPending}
+          onCheckedChange={(isEnabled) =>
+            void handleAgentEmailPreferenceChange(isEnabled)
+          }
+        />
+        {agentPreferenceQuery.isError ? (
+          <Alert variant="warning">
+            <div className="flex items-center justify-between gap-3">
+              <span>{translate('settings.profile.agentEmail.loadError')}</span>
+              <Button
+                label={translate('actions.retry')}
+                onClick={() => void refetchAgentPreference()}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+              />
+            </div>
+          </Alert>
+        ) : null}
+        <ProductEmailPreferences />
+      </div>
+    </SettingsSection>
   );
 }

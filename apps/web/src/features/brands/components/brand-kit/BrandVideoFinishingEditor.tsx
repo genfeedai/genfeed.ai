@@ -7,7 +7,6 @@ import {
 } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BrandsService } from '@services/social/brands.service';
-import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
@@ -21,6 +20,7 @@ import {
 } from '@ui/primitives/select';
 import { Slider } from '@ui/primitives/slider';
 import { Switch } from '@ui/primitives/switch';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useRef, useState } from 'react';
 import type { BrandVideoFinishingEditorProps } from '@/features/brands/props/brand-video-kit.props';
@@ -144,7 +144,7 @@ export default function BrandVideoFinishingEditor({
   const isEndCardImageMissing = endCard.isEnabled && !endCard.assetId;
 
   return (
-    <Card>
+    <SettingsSection>
       <div className="flex flex-col gap-4">
         <div>
           <h3 className="text-sm font-semibold">{t('finishing.title')}</h3>
@@ -482,6 +482,6 @@ export default function BrandVideoFinishingEditor({
           </p>
         </div>
       </div>
-    </Card>
+    </SettingsSection>
   );
 }

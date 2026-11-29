@@ -1147,6 +1147,19 @@
         "label": "Workflow Emails",
         "loadError": "Workflow email preference could not be loaded.",
         "saveError": "Failed to save your workflow email preference."
+      },
+      "sections": {
+        "profile": "Profile",
+        "preferences": "Preferences",
+        "agent": "Agent"
+      },
+      "language": {
+        "label": "Language",
+        "placeholder": "Select a language"
+      },
+      "appearance": {
+        "label": "Appearance",
+        "placeholder": "Select an appearance"
       }
     },
     "skills": {
@@ -1455,6 +1468,11 @@
       "manageSubscription": "Manage subscription",
       "unreleasedTitle": "{module} is not released yet",
       "unreleasedHelp": "Existing projects remain readable and exportable. New work opens when the module is released."
+    },
+    "organizationLanguage": {
+      "title": "Language",
+      "label": "Default language",
+      "placeholder": "Select a language"
     }
   },
   "workspaceOverlay": {

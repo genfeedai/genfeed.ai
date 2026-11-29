@@ -13,10 +13,10 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
-import Card from '@ui/card/Card';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { EditableText } from '@ui/primitives/editable-text';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { Sparkles, Upload } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -127,7 +127,7 @@ export default function OrganizationIdentityCard({
   ]);
 
   return (
-    <Card label={translate('title')}>
+    <SettingsSection title={translate('title')}>
       {organization ? (
         <OrganizationIdentityEditor
           key={organization.id}
@@ -142,11 +142,11 @@ export default function OrganizationIdentityCard({
         />
       ) : null}
       {generateError ? (
-        <p role="alert" className="mt-3 text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {generateError}
         </p>
       ) : null}
-    </Card>
+    </SettingsSection>
   );
 }
 
