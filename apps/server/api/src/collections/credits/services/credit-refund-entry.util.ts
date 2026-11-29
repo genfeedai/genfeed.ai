@@ -54,6 +54,7 @@ export const applyCreditRefund = traced(
       tx,
       {
         ...options,
+        billingAccountId: wallet.billingAccountId,
         ...withEarnedAmount(options?.metadata, earnedRestored),
       },
     );
