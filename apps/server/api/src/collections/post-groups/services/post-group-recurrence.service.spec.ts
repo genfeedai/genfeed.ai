@@ -278,8 +278,10 @@ describe('PostGroupRecurrenceService', () => {
     expect(groups[1]?.scheduledAt).toEqual(
       new Date('2026-08-12T09:00:00.000Z'),
     );
+    // The new schedule is the series' new first instant.
     expect(recurrenceOf(NEXT)).toEqual({
       ...rule,
+      anchorAt: '2026-08-12T09:00:00.000Z',
       isExhausted: false,
       isPaused: false,
       nextRunAt: '2026-08-17T09:00:00.000Z',
