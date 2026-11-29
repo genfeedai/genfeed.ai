@@ -51,6 +51,8 @@ export const learningPublicationPostScalarSelect = {
   isDeleted: true,
   format: true,
   visibility: true,
+  entityNewsletterId: true,
+  threadDelayMinutes: true,
   targetExecutionState: true,
   externalId: true,
   publishedAt: true,
