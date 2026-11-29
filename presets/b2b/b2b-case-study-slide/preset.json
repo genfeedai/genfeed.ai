@@ -5,6 +5,7 @@
     "openai/gpt-image-2"
   ],
   "description": "One slide of a case-study carousel, built around a result.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/b2b-case-study-slide.webp",
   "evaluationCriteria": [
     "The slide shows the result, not a generic office.",
     "Consistent with the other slides of the same story.",

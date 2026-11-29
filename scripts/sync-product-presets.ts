@@ -29,7 +29,10 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { presetExampleProblems } from '../packages/contracts/src/constants/preset-example.constant';
+import {
+  presetCoverProblem,
+  presetExampleProblems,
+} from '../packages/contracts/src/constants/preset-example.constant';
 
 export const SOURCE_REPOSITORY = 'https://github.com/genfeedai/catalog';
 /** The folder of the catalog repository that holds the presets. */
@@ -46,6 +49,8 @@ const GENERATED_FILE = join(
 
 /** Exported name of the map from a preset key to its example media. */
 const EXAMPLES_EXPORT = 'PRESET_EXAMPLE_DATA';
+/** Exported name of the map from a preset key to its cover picture address. */
+const COVERS_EXPORT = 'PRESET_COVER_DATA';
 
 /** The group a preset lives in, and the exported name of its array. */
 const GROUP_EXPORTS = {
@@ -130,11 +135,15 @@ export function renderGenerated(
   readPreset: (path: string) => string,
 ): string {
   const examples: Record<string, unknown> = {};
+  const covers: Record<string, string> = {};
   const blocks = GROUPS.map((group) => {
     const items = catalog.groups[group].map((key) => {
-      const { examples: presetExamples, ...preset } = JSON.parse(
-        readPreset(presetPath(group, key)),
-      ) as {
+      const {
+        cover,
+        examples: presetExamples,
+        ...preset
+      } = JSON.parse(readPreset(presetPath(group, key))) as {
+        cover?: unknown;
         examples?: unknown;
         key?: unknown;
         mediaType?: unknown;
@@ -148,14 +157,19 @@ export function renderGenerated(
       );
       if (problems.length > 0)
         throw new Error(`${presetPath(group, key)}: ${problems.join('; ')}`);
+      const coverProblem = presetCoverProblem(key, cover);
+      if (coverProblem)
+        throw new Error(`${presetPath(group, key)}: ${coverProblem}`);
       if (Array.isArray(presetExamples) && presetExamples.length > 0)
         examples[key] = presetExamples;
+      if (typeof cover === 'string') covers[key] = cover;
       return preset;
     });
     return `export const ${GROUP_EXPORTS[group]} = ${JSON.stringify(items, null, 2)} as const;\n`;
   });
   blocks.push(
     `export const ${EXAMPLES_EXPORT}: Readonly<Record<string, readonly PresetExample[]>> = ${JSON.stringify(examples, null, 2)};\n`,
+    `export const ${COVERS_EXPORT}: Readonly<Record<string, string>> = ${JSON.stringify(covers, null, 2)};\n`,
   );
   return [
     '// biome-ignore-all lint: generated file',
