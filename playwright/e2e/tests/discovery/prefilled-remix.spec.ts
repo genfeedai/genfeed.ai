@@ -694,6 +694,11 @@ test.describe('Discovery prefilled remix handoff', () => {
     ).toBeVisible();
 
     await authenticatedPage.goto(`${BRAND_BASE}/discovery/ads?platform=meta`);
+    // Save is revealed on hover, like the Library and Trends tiles.
+    await authenticatedPage
+      .getByTestId(/^ads-tile-/)
+      .filter({ hasText: 'Durable Meta winner' })
+      .hover();
     await authenticatedPage
       .getByRole('button', { name: 'Save Durable Meta winner' })
       .click();
@@ -720,13 +725,13 @@ test.describe('Discovery prefilled remix handoff', () => {
       `${BRAND_BASE}/discovery/ads?platform=meta&source=saved`,
     );
     await expect(
-      authenticatedPage.getByRole('heading', {
-        name: 'Durable Meta winner',
+      authenticatedPage.getByRole('button', {
+        name: 'Select Durable Meta winner for research context',
       }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('heading', {
-        name: 'Saved TikTok winner',
+      authenticatedPage.getByRole('button', {
+        name: 'Select Saved TikTok winner for research context',
       }),
     ).toBeHidden();
     const refreshBaseline = savedGetCount;
