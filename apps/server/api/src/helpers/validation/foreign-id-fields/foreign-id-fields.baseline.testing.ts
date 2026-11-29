@@ -2,7 +2,7 @@
  * Write-DTO id fields (`@IsEntityId()`) that no ownership test covers yet. An
  * id from another organization in one of these reaches a route that may store
  * it, so each entry is a field nobody has proved is checked. Cover a field in
- * `foreign-id-fields.covered.ts` and delete its line. The list can only shrink.
+ * `foreign-id-fields.covered.testing.ts` and delete its line. The list can only shrink.
  *
  * Regenerate after a fix: UPDATE_FOREIGN_ID_BASELINE=1 bun run test --filter=@genfeedai/api -- foreign-id-fields
  */

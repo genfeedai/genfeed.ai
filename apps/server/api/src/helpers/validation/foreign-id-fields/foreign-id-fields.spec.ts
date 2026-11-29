@@ -1,11 +1,11 @@
 import { writeFileSync } from 'node:fs';
-import { UNCOVERED_FOREIGN_ID_FIELDS } from '@api/helpers/validation/foreign-id-fields/foreign-id-fields.baseline';
-import { COVERED_FOREIGN_ID_FIELDS } from '@api/helpers/validation/foreign-id-fields/foreign-id-fields.covered';
+import { UNCOVERED_FOREIGN_ID_FIELDS } from '@api/helpers/validation/foreign-id-fields/foreign-id-fields.baseline.testing';
+import { COVERED_FOREIGN_ID_FIELDS } from '@api/helpers/validation/foreign-id-fields/foreign-id-fields.covered.testing';
 import { getMetadataStorage } from 'class-validator';
 import { describe, expect, it } from 'vitest';
 
 const BASELINE_PATH = new URL(
-  './foreign-id-fields.baseline.ts',
+  './foreign-id-fields.baseline.testing.ts',
   import.meta.url,
 ).pathname;
 
@@ -53,7 +53,7 @@ function render(fields: readonly string[]): string {
  * Write-DTO id fields (\`@IsEntityId()\`) that no ownership test covers yet. An
  * id from another organization in one of these reaches a route that may store
  * it, so each entry is a field nobody has proved is checked. Cover a field in
- * \`foreign-id-fields.covered.ts\` and delete its line. The list can only shrink.
+ * \`foreign-id-fields.covered.testing.ts\` and delete its line. The list can only shrink.
  *
  * Regenerate after a fix: UPDATE_FOREIGN_ID_BASELINE=1 bun run test --filter=@genfeedai/api -- foreign-id-fields
  */

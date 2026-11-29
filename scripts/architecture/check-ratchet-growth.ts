@@ -421,9 +421,9 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
   },
   {
     entryKeys: stringListEntryKeys,
-    file: 'apps/server/api/src/helpers/validation/foreign-id-fields/foreign-id-fields.baseline.ts',
+    file: 'apps/server/api/src/helpers/validation/foreign-id-fields/foreign-id-fields.baseline.testing.ts',
     instead:
-      'cover the id field with an ownership test and list it in foreign-id-fields.covered.ts instead of baselining it',
+      'cover the id field with an ownership test and list it in foreign-id-fields.covered.testing.ts instead of baselining it',
     name: 'write DTO id fields without an ownership test',
   },
   {
