@@ -681,11 +681,17 @@ describe('updatePostGroupTarget approval invalidation', () => {
   const contractService = new PostGroupContractService();
   const releaseId = 'release-1';
   let invalidatePost: ReturnType<typeof vi.fn>;
+  let createForCurrentPost: ReturnType<typeof vi.fn>;
+  let hydrateWithDerivedStatus: ReturnType<typeof vi.fn>;
   let updateMany: ReturnType<typeof vi.fn>;
   let dependencies: PostGroupTargetOperationDependencies;
 
   beforeEach(() => {
     invalidatePost = vi.fn().mockResolvedValue(undefined);
+    createForCurrentPost = vi.fn().mockResolvedValue({ id: 'approval-2' });
+    hydrateWithDerivedStatus = vi
+      .fn()
+      .mockResolvedValue(makeRelease(releaseId));
     updateMany = vi.fn().mockResolvedValue({ count: 1 });
     // Channel content validation is covered by the contract service spec; this
     // suite only asserts which fields invalidate the approval.
@@ -706,9 +712,7 @@ describe('updatePostGroupTarget approval invalidation', () => {
           }),
           platform: CredentialPlatform.YOUTUBE,
         }),
-        hydrateWithDerivedStatus: vi
-          .fn()
-          .mockResolvedValue(makeRelease(releaseId)),
+        hydrateWithDerivedStatus,
       } as unknown as PostGroupPersistenceService,
       postLifecycleService: {} as PostLifecycleService,
       prisma: {
@@ -718,6 +722,7 @@ describe('updatePostGroupTarget approval invalidation', () => {
         postGroup: { findFirst: vi.fn().mockResolvedValue({ id: releaseId }) },
       } as unknown as PrismaService,
       publishApprovalsService: {
+        createForCurrentPost,
         invalidatePost,
       } as unknown as PublishApprovalsService,
       readinessService: {} as PostGroupReadinessService,
@@ -758,6 +763,59 @@ describe('updatePostGroupTarget approval invalidation', () => {
     );
 
     expect(invalidatePost).not.toHaveBeenCalled();
+    expect(createForCurrentPost).not.toHaveBeenCalled();
+  });
+
+  // A scheduled post whose approval was dropped by an edit stayed "scheduled"
+  // and valid, then was refused when due ("no approval for its current
+  // version"). The edit now carries a new approval for the editor.
+  it('approves the edited version again when the target stays scheduled', async () => {
+    await updatePostGroupTarget(
+      {
+        body: { settings: { placement: 'feed' } },
+        groupId: releaseId,
+        organizationId: 'org-1',
+        targetId: 'target-1',
+        userId: 'user-1',
+      },
+      dependencies,
+    );
+
+    expect(invalidatePost).toHaveBeenCalledTimes(1);
+    expect(createForCurrentPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorUserId: 'user-1',
+        mode: 'scheduled',
+        organizationId: 'org-1',
+        postId: 'target-1',
+      }),
+    );
+    expect(invalidatePost.mock.invocationCallOrder[0]).toBeLessThan(
+      createForCurrentPost.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does not approve an edited target that is not scheduled', async () => {
+    hydrateWithDerivedStatus.mockResolvedValue({
+      ...makeRelease(releaseId),
+      targets: [
+        { executionState: TargetExecutionState.PAUSED, id: 'target-1' },
+      ],
+    });
+
+    await updatePostGroupTarget(
+      {
+        body: { settings: { placement: 'feed' } },
+        groupId: releaseId,
+        organizationId: 'org-1',
+        targetId: 'target-1',
+        userId: 'user-1',
+      },
+      dependencies,
+    );
+
+    expect(invalidatePost).toHaveBeenCalledTimes(1);
+    expect(createForCurrentPost).not.toHaveBeenCalled();
   });
 });
 
