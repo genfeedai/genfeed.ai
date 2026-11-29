@@ -2594,7 +2594,7 @@ model Ingredient {
   bookmarkId          String?
   bookmark            Bookmark?          @relation(fields: [bookmarkId], references: [id])
   personaId           String?
-  persona             Persona?           @relation(fields: [personaId], references: [id])
+  persona             Persona?           @relation(fields: [personaId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   workflowExecutionId String?
   workflowExecution   WorkflowExecution? @relation(fields: [workflowExecutionId], references: [id], onDelete: SetNull)
   agentStrategyId     String?
@@ -2835,7 +2835,7 @@ model Prompt {
   user              User            @relation(fields: [userId], references: [id])
   ingredientId      String?
   articleId         String?
-  article           Article?        @relation(fields: [articleId], references: [id])
+  article           Article?        @relation(fields: [articleId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   category          PromptCategory?
   original          String
   enhanced          String?
@@ -3145,7 +3145,7 @@ learningCheckpoints ContentLearningCheckpoint[]
   entityIngredientId  String?
   entityIngredient    Ingredient?        @relation("post_entity_ingredient", fields: [entityIngredientId], references: [id])
   entityArticleId     String?
-  entityArticle       Article?           @relation("post_entity_article", fields: [entityArticleId], references: [id])
+  entityArticle       Article?           @relation("post_entity_article", fields: [entityArticleId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   entityNewsletterId  String?
   entityNewsletter    Newsletter?        @relation("post_entity_newsletter", fields: [entityNewsletterId], references: [id])
   entityModel         PostEntityModel?
@@ -3169,7 +3169,7 @@ learningCheckpoints ContentLearningCheckpoint[]
   originalPost        Post?              @relation("post_variant", fields: [originalPostId], references: [id])
   variants            Post[]             @relation("post_variant")
   personaId           String?
-  persona             Persona?           @relation(fields: [personaId], references: [id])
+  persona             Persona?           @relation(fields: [personaId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   contentRunId        String?
   contentRun          ContentRun?        @relation(fields: [contentRunId], references: [id])
   workflowExecutionId String?
@@ -4538,6 +4538,7 @@ model Article {
   seoScore     Float?
   seoBreakdown Json?
 
+  @@unique([id, organizationId])
   @@index([organizationId, isDeleted, createdAt(sort: Desc)])
   @@index([slug])
   @@map("articles")
@@ -4550,7 +4551,7 @@ model ArticleUnlock {
   organizationId      String
   organization        Organization @relation(fields: [organizationId], references: [id])
   articleId           String
-  article             Article      @relation(fields: [articleId], references: [id])
+  article             Article      @relation(fields: [articleId, organizationId], references: [id, organizationId])
   payerOrganizationId String
   payerOrganization   Organization @relation("article_unlock_payer_organization", fields: [payerOrganizationId], references: [id])
   payerUserId         String
@@ -4569,7 +4570,7 @@ model ArticleUnlock {
 model ArticleAnalytics {
   id             String       @id @default(cuid())
   articleId      String
-  article        Article      @relation(fields: [articleId], references: [id])
+  article        Article      @relation(fields: [articleId, organizationId], references: [id, organizationId])
   userId         String
   user           User         @relation(fields: [userId], references: [id])
   organizationId String
@@ -4917,7 +4918,7 @@ model Training {
   brandId        String?
   brand          Brand?        @relation(fields: [brandId], references: [id])
   personaId      String?
-  persona        Persona?      @relation(fields: [personaId], references: [id])
+  persona        Persona?      @relation(fields: [personaId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   label          String?
   description    String?
   externalId     String?
@@ -5141,6 +5142,7 @@ model Persona {
   posts           Post[]
   trainings       Training[]
 
+  @@unique([id, organizationId])
   @@index([organizationId, isDeleted, status])
   @@index([brandId, organizationId, isDeleted])
   @@index([organizationId, isDeleted, isAutopilotEnabled, nextAutopilotRunAt])
@@ -5164,7 +5166,7 @@ model Persona {
 model PersonaReference {
   id             String       @id @default(cuid())
   personaId      String
-  persona        Persona      @relation(fields: [personaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  persona        Persona      @relation(fields: [personaId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
   ingredientId   String
   ingredient     Ingredient   @relation("ingredient_persona_references", fields: [ingredientId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   organizationId String
