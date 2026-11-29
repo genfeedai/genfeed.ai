@@ -602,7 +602,7 @@ export const websitePlans: WebsitePlanProps[] = [
       `Trend scans and competitor ad scans: ${formatResearchScanLimit(RESEARCH_SCAN_LIMITS[SubscriptionTier.SCALE])} each`,
       'Everything else in Pro',
       'Unlimited seats and client workspaces',
-      'Ultra quality, model training',
+      'Brand model training',
       `${SCALE_API_RATE_LIMIT} API requests/min`,
     ],
     includedCredits: TIER_INCLUDED_MONTHLY_CREDITS.scale,

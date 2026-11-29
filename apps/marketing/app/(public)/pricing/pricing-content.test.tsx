@@ -135,6 +135,14 @@ describe('PricingContent', () => {
       'Your choice',
       'Your choice',
     ]);
+    // Quality is metered by credits, so no plan sells it as a feature.
+    expect(cells('Every quality level, Ultra included')).toEqual([
+      'After a top-up',
+      '✓',
+      '✓',
+      '✓',
+    ]);
+    expect(table.queryByRole('row', { name: /^Ultra quality/ })).toBeNull();
   });
 
   it('names no app as the thing a plan unlocks', () => {
@@ -202,9 +210,7 @@ describe('PricingContent', () => {
   it('lists the subscription features on the Scale card', () => {
     render(<PricingContent />);
     const scale = within(screen.getByLabelText('Scale'));
-    expect(
-      scale.getByText('Ultra quality, model training'),
-    ).toBeInTheDocument();
+    expect(scale.getByText('Brand model training')).toBeInTheDocument();
     expect(scale.getByText('600 API requests/min')).toBeInTheDocument();
   });
 
@@ -230,7 +236,7 @@ describe('PricingContent', () => {
         'Trend scans and competitor ad scans: 25 a day each',
         'Everything else in Pro',
         'Unlimited seats and client workspaces',
-        'Ultra quality, model training',
+        'Brand model training',
         '600 API requests/min',
       ],
     ],
