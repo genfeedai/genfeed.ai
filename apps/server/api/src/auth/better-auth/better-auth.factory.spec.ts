@@ -579,11 +579,15 @@ describe('buildBetterAuthUserDatabaseHooks', () => {
 });
 
 describe('assertImpersonationTargetHasWorkspace', () => {
+  // The first organization lookup is the user's active workspace, the second
+  // the unclaimed prepared workspace.
   function prismaFor(options: { member?: unknown; pending?: unknown }) {
     return {
-      member: { findFirst: vi.fn().mockResolvedValue(options.member ?? null) },
       organization: {
-        findFirst: vi.fn().mockResolvedValue(options.pending ?? null),
+        findFirst: vi
+          .fn()
+          .mockResolvedValueOnce(options.member ?? null)
+          .mockResolvedValueOnce(options.pending ?? null),
       },
     } as unknown as PrismaForBetterAuth;
   }

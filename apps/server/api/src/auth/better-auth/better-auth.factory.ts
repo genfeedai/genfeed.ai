@@ -4,6 +4,7 @@ import { isDisposableEmail } from '@api/auth/shared/signup-email-policy.util';
 import { type DashOptions, dash } from '@better-auth/infra';
 import { PlatformRole } from '@genfeedai/contracts';
 import type { IBetterAuthJwtUserPayloadSource } from '@genfeedai/contracts/interfaces';
+import { traced } from '@libs/tracing/traced';
 import { APIError, type BetterAuthOptions, betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { createAuthMiddleware } from 'better-auth/api';
@@ -684,49 +685,52 @@ export async function resolveBetterAuthJwtIsSuperAdmin(
  * impersonated session resolves no account identity and every API call answers
  * 401 behind a blank page. Failing the impersonation request says why instead.
  */
-export async function assertImpersonationTargetHasWorkspace(
-  prisma: ICreateBetterAuthOptions['prisma'],
-  userId: string | undefined,
-): Promise<void> {
-  if (!userId) {
-    return;
-  }
+export const assertImpersonationTargetHasWorkspace = traced(
+  'assertImpersonationTargetHasWorkspace',
+  async (
+    prisma: ICreateBetterAuthOptions['prisma'],
+    userId: string | undefined,
+  ): Promise<void> => {
+    if (!userId) {
+      return;
+    }
 
-  const activeMember = await prisma.member.findFirst({
-    select: { id: true },
-    where: {
-      isActive: true,
-      isDeleted: false,
-      organization: { isDeleted: false },
-      userId,
-    },
-  });
-  if (activeMember) {
-    return;
-  }
-
-  const pendingHandoff = await prisma.organization.findFirst({
-    select: { id: true },
-    where: {
-      isDeleted: false,
-      isProactiveOnboarding: true,
-      userId,
-      warmupAccounts: {
-        some: {
-          customerUserId: userId,
-          isDeleted: false,
-          status: { not: 'CLAIMED' },
+    const activeWorkspace = await prisma.organization.findFirst({
+      select: { id: true },
+      where: {
+        isDeleted: false,
+        members: {
+          some: { isActive: true, isDeleted: false, userId },
         },
       },
-    },
-  });
-  if (pendingHandoff) {
-    throw APIError.from('BAD_REQUEST', {
-      code: 'WORKSPACE_INVITATION_PENDING',
-      message: UNCLAIMED_WORKSPACE_IMPERSONATION_MESSAGE,
     });
-  }
-}
+    if (activeWorkspace) {
+      return;
+    }
+
+    const pendingHandoff = await prisma.organization.findFirst({
+      select: { id: true },
+      where: {
+        isDeleted: false,
+        isProactiveOnboarding: true,
+        userId,
+        warmupAccounts: {
+          some: {
+            customerUserId: userId,
+            isDeleted: false,
+            status: { not: 'CLAIMED' },
+          },
+        },
+      },
+    });
+    if (pendingHandoff) {
+      throw APIError.from('BAD_REQUEST', {
+        code: 'WORKSPACE_INVITATION_PENDING',
+        message: UNCLAIMED_WORKSPACE_IMPERSONATION_MESSAGE,
+      });
+    }
+  },
+);
 
 /**
  * Point Better Auth's email-verification options at the operator's current
