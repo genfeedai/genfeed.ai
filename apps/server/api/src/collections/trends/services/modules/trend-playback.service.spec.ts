@@ -26,6 +26,7 @@ describe('TrendPlaybackService', () => {
 
   let videos: Map<string, StoredVideo>;
   let references: Map<string, StoredVideo>;
+  let sourcePosts: Map<string, StoredVideo>;
   let filesCalls: Array<{ body: Record<string, string>; url: string }>;
   let isFilesDown: boolean;
   let service: TrendPlaybackService;
@@ -42,16 +43,21 @@ describe('TrendPlaybackService', () => {
   beforeEach(() => {
     videos = new Map([['v1', tiktokVideo()]]);
     references = new Map();
+    sourcePosts = new Map();
     filesCalls = [];
     isFilesDown = false;
 
+    const tableOf = (sql: string) =>
+      sql.includes('"trend_source_references"')
+        ? references
+        : sql.includes('"source_posts"')
+          ? sourcePosts
+          : videos;
     const prisma = {
       $executeRaw: vi.fn(
         async (_strings: TemplateStringsArray, ...values: unknown[]) => {
           const sql = _strings.join('?');
-          const rows = sql.includes('"trend_source_references"')
-            ? references
-            : videos;
+          const rows = tableOf(sql);
           if (sql.includes('|| ')) {
             const [json, id] = values as [string, string];
             const row = rows.get(id);
@@ -70,12 +76,7 @@ describe('TrendPlaybackService', () => {
         },
       ),
       $queryRaw: vi.fn(async (strings: TemplateStringsArray) =>
-        [
-          ...(strings.join('?').includes('"trend_source_references"')
-            ? references
-            : videos
-          ).values(),
-        ]
+        [...tableOf(strings.join('?')).values()]
           .filter(
             (row) =>
               typeof row.data.playbackKey === 'string' &&
@@ -86,6 +87,26 @@ describe('TrendPlaybackService', () => {
             playbackKey: row.data.playbackKey as string,
           })),
       ),
+      sourcePost: {
+        findFirst: vi.fn(
+          async ({
+            where,
+          }: {
+            where: { id: string; isDeleted: boolean; organizationId: string };
+          }) => {
+            const row = sourcePosts.get(where.id);
+            return row && row.data.organizationId === where.organizationId
+              ? {
+                  id: row.id,
+                  mediaUrls: row.data.mediaUrls as string[],
+                  platform: row.data.platform as string,
+                  raw: row.data,
+                  sourceUrl: (row.data.sourceUrl as string | null) ?? null,
+                }
+              : null;
+          },
+        ),
+      },
       trendSourceReference: {
         findFirst: vi.fn(async ({ where }: { where: { id: string } }) => {
           const row = references.get(where.id);
@@ -327,6 +348,74 @@ describe('TrendPlaybackService', () => {
         'assets/trend-playback/r1-0.mp4',
       ]);
       expect(readPlaybackFields(references.get('r1')?.data)).toBeNull();
+    });
+  });
+
+  describe("a followed creator's post, played by its id", () => {
+    const post = (extra: Record<string, unknown> = {}): StoredVideo => ({
+      data: {
+        mediaUrls: ['https://www.tiktok.com/@creator/video/5'],
+        organizationId: 'org-paid',
+        platform: 'tiktok',
+        sourceUrl: 'https://www.tiktok.com/@creator/video/5',
+        ...extra,
+      },
+      id: 'p1',
+    });
+
+    it('saves the clip on first play and records the copy on the post', async () => {
+      sourcePosts.set('p1', post());
+
+      const result = await service.getSourcePostPlayback('p1', paidUser);
+
+      expect(result.playbackUrl).toBe(
+        'https://cdn.test/assets/trend-playback/p1-1.mp4',
+      );
+      expect(filesCalls[0]?.body.sourceUrl).toBe(
+        'https://www.tiktok.com/@creator/video/5',
+      );
+      expect(readPlaybackFields(sourcePosts.get('p1')?.data)?.playbackUrl).toBe(
+        result.playbackUrl,
+      );
+    });
+
+    it("never plays another organization's post", async () => {
+      sourcePosts.set('p1', post({ organizationId: 'org-other' }));
+
+      await expect(
+        service.getSourcePostPlayback('p1', paidUser),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(filesCalls).toEqual([]);
+    });
+
+    it('keeps the free plan out, and falls back to the media link when there is no source link', async () => {
+      sourcePosts.set(
+        'p1',
+        post({ organizationId: 'org-free', sourceUrl: null }),
+      );
+      await expect(
+        service.getSourcePostPlayback('p1', freeUser),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      sourcePosts.set('p1', post({ sourceUrl: null }));
+      await service.getSourcePostPlayback('p1', paidUser);
+      expect(filesCalls[0]?.body.sourceUrl).toBe(
+        'https://www.tiktok.com/@creator/video/5',
+      );
+    });
+
+    it('deletes an expired copy kept on a post', async () => {
+      sourcePosts.set(
+        'p1',
+        post({
+          playbackExpiresAtMs: Date.now() - 1_000,
+          playbackKey: 'assets/trend-playback/p1-0.mp4',
+          playbackUrl: 'https://cdn.test/assets/trend-playback/p1-0.mp4',
+        }),
+      );
+
+      await expect(service.removeExpiredCopies()).resolves.toBe(1);
+      expect(readPlaybackFields(sourcePosts.get('p1')?.data)).toBeNull();
     });
   });
 

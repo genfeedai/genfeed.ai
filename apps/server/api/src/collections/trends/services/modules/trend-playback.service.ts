@@ -4,6 +4,7 @@ import type { TrendReferenceRecordData } from '@api/collections/trends/services/
 import { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
+import { scopedWhere } from '@api/index';
 import {
   FILES_REQUEST_TIMEOUT_MS,
   FilesRetryPolicy,
@@ -39,11 +40,15 @@ export interface TrendPlaybackFields {
 }
 
 /**
- * Where a saved copy is recorded. A video from the trending catalog and a
- * source reference (the tiles of the Discovery feed) each keep it in their own
- * row, in the same three fields.
+ * Where a saved copy is recorded. A video from the trending catalog, a source
+ * reference and a followed creator's post (the tiles of the Discovery feed)
+ * each keep it in their own row, in the same three fields. A source post keeps
+ * them in its `raw` column, which has no sibling `data` one.
  */
-type PlaybackStore = 'trending_videos' | 'trend_source_references';
+type PlaybackStore =
+  | 'source_posts'
+  | 'trending_videos'
+  | 'trend_source_references';
 
 interface PlaybackTarget {
   data: unknown;
@@ -172,6 +177,46 @@ export class TrendPlaybackService {
     );
   }
 
+  /**
+   * The same first-play copy for a followed creator's post. Unlike the two
+   * global catalogs, a source post belongs to one organization, so the lookup
+   * is scoped to the caller's.
+   */
+  async getSourcePostPlayback(
+    postId: string,
+    user: AuthenticatedUser,
+  ): Promise<ITrendVideoPlayback> {
+    if (!user.organizationId) {
+      throw new ForbiddenException(
+        'Playing TikTok and Instagram videos in Genfeed is on paid plans',
+      );
+    }
+    const row = await this.prisma.sourcePost.findFirst({
+      select: {
+        id: true,
+        mediaUrls: true,
+        platform: true,
+        raw: true,
+        sourceUrl: true,
+      },
+      where: scopedWhere(user.organizationId, { id: postId }),
+    });
+    if (!row) {
+      throw new NotFoundException('Source post', postId);
+    }
+
+    return this.playTarget(
+      {
+        data: row.raw,
+        id: row.id,
+        platform: row.platform,
+        sourceUrl: row.sourceUrl ?? row.mediaUrls[0],
+        store: 'source_posts',
+      },
+      user,
+    );
+  }
+
   private async playTarget(
     target: PlaybackTarget,
     user: AuthenticatedUser,
@@ -213,7 +258,8 @@ export class TrendPlaybackService {
   async removeExpiredCopies(): Promise<number> {
     return (
       (await this.removeExpiredFrom('trending_videos')) +
-      (await this.removeExpiredFrom('trend_source_references'))
+      (await this.removeExpiredFrom('trend_source_references')) +
+      (await this.removeExpiredFrom('source_posts'))
     );
   }
 
@@ -263,6 +309,17 @@ export class TrendPlaybackService {
         FROM "trending_videos"
         WHERE "data"->>'playbackKey' IS NOT NULL
           AND COALESCE(("data"->>'playbackExpiresAtMs')::bigint, 0)
+            < ${now}::bigint
+        LIMIT ${SWEEP_BATCH_SIZE}`;
+    }
+    if (store === 'source_posts') {
+      // sql-risk-audit: ignore raw-sql-review -- Daily expiry cron only, LIMIT-bounded batch that reads only the saved-copy keys of source_posts (no tenant content leaves the sweep); the keys live in the JSON `raw` blob, so there is no column to index.
+      // tenant-scope-ignore: system sweep across every organization; it deletes expired copies and returns no post data
+      return this.prisma.$queryRaw<Array<{ id: string; playbackKey: string }>>`
+        SELECT "id", "raw"->>'playbackKey' AS "playbackKey"
+        FROM "source_posts"
+        WHERE "raw"->>'playbackKey' IS NOT NULL
+          AND COALESCE(("raw"->>'playbackExpiresAtMs')::bigint, 0)
             < ${now}::bigint
         LIMIT ${SWEEP_BATCH_SIZE}`;
     }
@@ -357,6 +414,15 @@ export class TrendPlaybackService {
         WHERE "id" = ${target.id}`;
       return;
     }
+    if (target.store === 'source_posts') {
+      // sql-risk-audit: ignore raw-sql-review -- Primary-key update of one source_posts row whose id was read under the caller's organization scope just before.
+      // tenant-scope-ignore: the id was resolved through scopedWhere in getSourcePostPlayback
+      await this.prisma.$executeRaw`UPDATE "source_posts"
+        SET "raw" = "raw" || ${json}::jsonb,
+          "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "id" = ${target.id}`;
+      return;
+    }
     // sql-risk-audit: ignore raw-sql-review -- Primary-key update of one global trend_source_references row; no tenant data.
     await this.prisma.$executeRaw`UPDATE "trend_source_references"
       SET "data" = "data" || ${json}::jsonb,
@@ -369,6 +435,15 @@ export class TrendPlaybackService {
       // sql-risk-audit: ignore raw-sql-review -- Primary-key update of one global trending_videos row; no tenant data.
       await this.prisma.$executeRaw`UPDATE "trending_videos"
         SET "data" = "data" - 'playbackKey' - 'playbackUrl' - 'playbackExpiresAtMs',
+          "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "id" = ${id}`;
+      return;
+    }
+    if (store === 'source_posts') {
+      // sql-risk-audit: ignore raw-sql-review -- Primary-key update of one source_posts row picked by the expiry sweep; it strips only the saved-copy keys.
+      // tenant-scope-ignore: system sweep by primary key; it touches no tenant content
+      await this.prisma.$executeRaw`UPDATE "source_posts"
+        SET "raw" = "raw" - 'playbackKey' - 'playbackUrl' - 'playbackExpiresAtMs',
           "updatedAt" = CURRENT_TIMESTAMP
         WHERE "id" = ${id}`;
       return;

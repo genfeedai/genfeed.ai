@@ -134,6 +134,19 @@ export class TrendsService extends BaseService<Trend> {
     );
   }
 
+  /**
+   * The same first-play copy for a followed creator's post in the feed.
+   */
+  async getSourcePostPlayback(
+    postId: string,
+    signal?: AbortSignal,
+  ): Promise<TrendVideoPlaybackResult> {
+    return this.postPlayback(
+      `/source-posts/${encodeURIComponent(postId)}/playback`,
+      signal,
+    );
+  }
+
   private async postPlayback(
     path: string,
     signal?: AbortSignal,

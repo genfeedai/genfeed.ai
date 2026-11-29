@@ -58,6 +58,24 @@ describe('TrendsService HTTP methods', () => {
     });
   });
 
+  describe('getSourcePostPlayback', () => {
+    it('asks for the copy of a followed creator post', async () => {
+      http.post.mockResolvedValue(
+        axiosResponse({
+          playbackExpiresAt: '2026-12-03T00:00:00.000Z',
+          playbackUrl: 'https://cdn.example/post.mp4',
+        }),
+      );
+
+      await expect(service.getSourcePostPlayback('p 1')).resolves.toEqual({
+        playbackExpiresAt: '2026-12-03T00:00:00.000Z',
+        playbackUrl: 'https://cdn.example/post.mp4',
+        status: 'ready',
+      });
+      expect(http.post.mock.calls[0]?.[0]).toBe('/source-posts/p%201/playback');
+    });
+  });
+
   describe('getReferencePlayback', () => {
     it('asks for the copy of a source reference, not of a trend video', async () => {
       http.post.mockResolvedValue(

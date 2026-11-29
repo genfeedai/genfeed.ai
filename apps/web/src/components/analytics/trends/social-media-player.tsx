@@ -25,6 +25,7 @@ export default function SocialMediaPlayer({
   className = '',
   trendVideoId,
   trendReferenceId,
+  sourcePostId,
   playbackUrl,
   ...source
 }: SocialMediaPlayerProps) {
@@ -41,7 +42,7 @@ export default function SocialMediaPlayer({
   const activeDirect = directFailed
     ? null
     : (preparedUrl ?? playbackUrl ?? directUrl);
-  const playbackId = trendVideoId || trendReferenceId || null;
+  const playbackId = trendVideoId || trendReferenceId || sourcePostId || null;
   const canPrepare =
     !activeDirect &&
     !embedUrl &&
@@ -83,7 +84,7 @@ export default function SocialMediaPlayer({
     setPhase('preparing');
     const result = await prepareVideo(
       playbackId,
-      trendVideoId ? 'video' : 'reference',
+      trendVideoId ? 'video' : trendReferenceId ? 'reference' : 'source_post',
     );
     if (result.status === 'ready') {
       setPreparedUrl(result.playbackUrl);

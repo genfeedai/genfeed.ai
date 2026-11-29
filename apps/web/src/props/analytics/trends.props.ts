@@ -43,6 +43,8 @@ export interface SocialMediaPlayerProps {
   trendVideoId?: string | null;
   /** A Discovery feed tile's source reference id; the same ask when it has no trend video id. */
   trendReferenceId?: string | null;
+  /** A followed creator post's id; the same ask for a Discovery feed tile of that kind. */
+  sourcePostId?: string | null;
   /** A saved copy the trend data already carries, played without asking again. */
   playbackUrl?: string | null;
 }
