@@ -4,20 +4,28 @@ import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 
 /**
- * The records a post can name by id: its media, tags and persona. Each must
+ * The records a post can name by id: its media, tags, persona, brand,
+ * publishing credential and content run. Each must
  * belong to the organization that owns the post, so a request can never link a
  * record it does not own. The database refuses the same link for media
  * (`post_ingredients` references `(id, organizationId)` of both sides); this
  * check turns the refusal into a clear error before anything is written, and
- * covers tags and the persona, which the database does not scope.
+ * covers the tags, persona, brand, credential and content run, which the
+ * database does not scope with a composite key.
  */
 export type PostReferenceClient = {
+  brand: Pick<Prisma.TransactionClient['brand'], 'findFirst'>;
+  contentRun: Pick<Prisma.TransactionClient['contentRun'], 'findFirst'>;
+  credential: Pick<Prisma.TransactionClient['credential'], 'findFirst'>;
   ingredient: Pick<Prisma.TransactionClient['ingredient'], 'findMany'>;
   persona: Pick<Prisma.TransactionClient['persona'], 'findFirst'>;
   tag: Pick<Prisma.TransactionClient['tag'], 'findMany'>;
 };
 
 export type PostReferenceIds = {
+  brandId?: string | null;
+  contentRunId?: string | null;
+  credentialId?: string | null;
   ingredients?: readonly string[] | null;
   personaId?: string | null;
   tags?: readonly string[] | null;
@@ -92,8 +100,27 @@ async function assertPersonaInOrganization(
   }
 }
 
+async function assertOwnedRow(
+  find: (args: {
+    select: { id: true };
+    where: Record<string, unknown>;
+  }) => Promise<{ id: string } | null>,
+  organizationId: string,
+  label: string,
+  id: string,
+  also: Record<string, unknown> = {},
+): Promise<void> {
+  const row = await find({
+    select: { id: true },
+    where: scopedWhere(organizationId, { ...also, id }),
+  });
+  if (!row) {
+    throw new BadRequestException(`${label} ${id} ${NOT_IN_ORGANIZATION}`);
+  }
+}
+
 /**
- * Rejects any media, tag or persona id that is not usable by `organizationId`.
+ * Rejects any media, tag, persona, brand, credential or content run id that is not usable by `organizationId`.
  * An omitted field is not checked, so a patch that leaves it alone costs no
  * query.
  */
@@ -121,12 +148,38 @@ export const assertPostReferencesInOrganization = traced(
         references.personaId,
       );
     }
+    if (references.brandId) {
+      await assertOwnedRow(
+        (args) => client.brand.findFirst(args),
+        organizationId,
+        'Brand',
+        references.brandId,
+      );
+    }
+    if (references.credentialId) {
+      await assertOwnedRow(
+        (args) => client.credential.findFirst(args),
+        organizationId,
+        'Credential',
+        references.credentialId,
+        // A credential publishes for one brand, so it must be the post's.
+        references.brandId ? { brandId: references.brandId } : {},
+      );
+    }
+    if (references.contentRunId) {
+      await assertOwnedRow(
+        (args) => client.contentRun.findFirst(args),
+        organizationId,
+        'Content run',
+        references.contentRunId,
+      );
+    }
   },
 );
 
 /**
  * The same check for a post being created, which names its organization on the
- * input. A post that names no media, tag or persona is not checked.
+ * input. A post that names no linked record is not checked.
  */
 export const assertNewPostReferences = traced(
   'assertNewPostReferences',
@@ -134,13 +187,26 @@ export const assertNewPostReferences = traced(
     client: PostReferenceClient,
     post: PostReferenceIds & { organizationId?: string | null },
   ): Promise<void> => {
-    if (!post.ingredients?.length && !post.tags?.length && !post.personaId) {
+    if (
+      !post.ingredients?.length &&
+      !post.tags?.length &&
+      !post.personaId &&
+      !post.brandId &&
+      !post.credentialId &&
+      !post.contentRunId
+    ) {
       return;
     }
     if (!post.organizationId) {
-      throw new BadRequestException(
-        'A post that links media, tags or a persona needs an organization id.',
-      );
+      // Only media, tags and a persona are refused here. Without an
+      // organization the post itself cannot be stored (the column is
+      // required), and the write path names that error.
+      if (post.ingredients?.length || post.tags?.length || post.personaId) {
+        throw new BadRequestException(
+          'A post that links media, tags or a persona needs an organization id.',
+        );
+      }
+      return;
     }
     await assertPostReferencesInOrganization(client, post.organizationId, post);
   },

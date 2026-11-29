@@ -58,7 +58,20 @@ describe('PostsService batchSchedule', () => {
       findFirst: vi.fn().mockResolvedValue({ id: 'campaign-1' }),
     };
     const credential = {
-      findFirst: vi.fn(),
+      findFirst: vi.fn(({ where }: { where: { id: string } }) => ({
+        id: where.id,
+      })),
+    };
+    // The organization's own brand and content run: any id asked for exists.
+    const brand = {
+      findFirst: vi.fn(({ where }: { where: { id: string } }) => ({
+        id: where.id,
+      })),
+    };
+    const contentRun = {
+      findFirst: vi.fn(({ where }: { where: { id: string } }) => ({
+        id: where.id,
+      })),
     };
     const post = {
       create: vi.fn(({ data }: { data: Record<string, unknown> }) => ({
@@ -149,7 +162,9 @@ describe('PostsService batchSchedule', () => {
       service: new PostsService(
         {
           $transaction,
+          brand,
           campaign,
+          contentRun,
           credential,
           ingredient,
           persona,
@@ -1554,7 +1569,22 @@ describe('post owner learning mutation protocol', () => {
         updateMany: revision,
       },
       contentLearningDependency: { findMany: vi.fn().mockResolvedValue([]) },
-      // The organization's own media: every id asked for exists in it.
+      // The organization's own records: every id asked for exists in it.
+      brand: {
+        findFirst: vi.fn(({ where }: { where: { id: string } }) => ({
+          id: where.id,
+        })),
+      },
+      contentRun: {
+        findFirst: vi.fn(({ where }: { where: { id: string } }) => ({
+          id: where.id,
+        })),
+      },
+      credential: {
+        findFirst: vi.fn(({ where }: { where: { id: string } }) => ({
+          id: where.id,
+        })),
+      },
       ingredient: {
         findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
           where.id.in.map((id) => ({ id })),
@@ -1946,6 +1976,13 @@ describe('PostsService child creation authority', () => {
           rows.push(row);
           return include ? { ...row } : row;
         }),
+      },
+      brand: {
+        findFirst: vi.fn(async ({ where }) =>
+          where.organizationId === 'org' && where.id === 'brand'
+            ? { id: where.id }
+            : null,
+        ),
       },
       credential: {
         findFirst: vi.fn(async ({ where }) =>
