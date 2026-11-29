@@ -106,10 +106,9 @@ test.describe('Post Detail — /publishing/posts/[id]', () => {
     const postReads: string[] = [];
     authenticatedPage.on('request', (request) => {
       const { pathname } = new URL(request.url());
-      if (
-        request.method() === 'GET' &&
-        pathname.endsWith(`/posts/${post.id}`)
-      ) {
+      // The API read only: the page navigation to /publishing/posts/<id> also
+      // ends in /posts/<id> and is not a read of the post.
+      if (request.method() === 'GET' && pathname === `/v1/posts/${post.id}`) {
         postReads.push(pathname);
       }
     });
