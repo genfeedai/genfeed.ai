@@ -17,6 +17,5 @@ export * from './saved-ad.interface';
 export * from './training.interface';
 export * from './trend.interface';
 export * from './vote.interface';
-export * from './watchlist.interface';
 export * from './winner-classification.interface';
 export * from './x-growth-report.interface';

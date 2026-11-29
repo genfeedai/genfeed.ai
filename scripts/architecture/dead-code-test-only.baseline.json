@@ -40,7 +40,6 @@
     "apps/web/src/lib/constants/colors.ts",
     "apps/web/src/lib/security/content-security-policy.ts",
     "packages/models/analytics/vote.model.ts",
-    "packages/models/analytics/watchlist.model.ts",
     "packages/models/auth/authentication.model.ts",
     "packages/models/automation/monitored-account.model.ts",
     "packages/models/billing/stripe.model.ts",

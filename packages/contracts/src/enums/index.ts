@@ -165,7 +165,6 @@ export * from './voice.enum';
 export * from './vote.enum';
 export * from './waitlist-status.enum';
 export * from './warmup.enum';
-export * from './watchlist.enum';
 export * from './websocket-events.enum';
 export * from './workflow.enum';
 export * from './workflow-node-continuation.enum';
