@@ -1,6 +1,7 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import {
+  type ConditionalCredentialWriter,
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/server.dependencies';
@@ -28,6 +29,9 @@ const TWITTER_TOKEN_REFRESH_BUFFER_MS = 15 * 60 * 1000;
  * flight.
  */
 const TWITTER_REFRESH_RACE_GRACE_MS = 750;
+
+/** How often a disconnect re-reads the credential when a peer keeps writing it. */
+const TWITTER_DISCONNECT_ATTEMPTS = 3;
 
 export function shouldRefreshTwitterAccessToken(
   expiresAt?: Date | string | null,
@@ -63,7 +67,8 @@ export class TwitterTokenRefreshService {
     private readonly loggerService: LoggerService,
     private readonly activityRecorder: ActivityRecorderService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly findCredential: FindTwitterCredential,
   ) {}
 
@@ -152,14 +157,11 @@ export class TwitterTokenRefreshService {
       // Only a definitive rejection of the grant disconnects the credential.
       // Network errors and 5xx keep it connected so the next run can retry.
       if (isTwitterRefreshTokenRejectedError(error)) {
-        // A concurrent refresh may have consumed the refresh token first and
-        // stored a fresh one. That credential is healthy, so return it.
-        const { refreshed: refreshedByPeer, stored } =
-          await this.findCredentialRefreshedByPeer(
-            credentials,
-            organizationId,
-            brandId,
-          );
+        const refreshedByPeer = await this.disconnectUnlessRefreshedByPeer(
+          credentials,
+          organizationId,
+          brandId,
+        );
         if (refreshedByPeer) {
           this.loggerService.warn(
             `${TwitterTokenRefreshService.name} refresh rejected after a concurrent refresh stored a new token; reusing it`,
@@ -168,19 +170,9 @@ export class TwitterTokenRefreshService {
           return refreshedByPeer;
         }
 
-        // A refresh in another process may already have disconnected it.
-        const rejection = new CredentialRefreshRejectedException(
+        throw new CredentialRefreshRejectedException(
           'X refused the refresh token. Please reconnect your X account.',
         );
-        if (stored?.isConnected !== false) {
-          await this.markRefreshDisconnected(
-            credentials,
-            organizationId,
-            brandId,
-            'The OAuth refresh token is no longer valid',
-          );
-        }
-        throw rejection;
       }
 
       if (readTwitterHttpStatus(error) === 400) {
@@ -191,6 +183,56 @@ export class TwitterTokenRefreshService {
 
       throw error;
     }
+  }
+
+  /**
+   * Marks the channel disconnected after X refused its refresh token, unless a
+   * concurrent refresh stored a new one. The write matches on the `updatedAt`
+   * this call read, so a peer's write that lands between the read and the
+   * disconnect wins: the call reads again and returns the peer's credential
+   * rather than disconnecting a channel X still serves. Returns that
+   * credential, or null when the channel is (now) disconnected.
+   */
+  private async disconnectUnlessRefreshedByPeer(
+    credentials: CredentialDocument,
+    organizationId: string,
+    brandId: string,
+  ): Promise<CredentialDocument | null> {
+    for (let attempt = 0; attempt < TWITTER_DISCONNECT_ATTEMPTS; attempt += 1) {
+      const { refreshed, stored } = await this.findCredentialRefreshedByPeer(
+        credentials,
+        organizationId,
+        brandId,
+      );
+      if (refreshed) {
+        return refreshed;
+      }
+
+      // Already disconnected by a refresh in another process, or deleted.
+      if (!stored || stored.isConnected === false) {
+        return null;
+      }
+
+      const disconnected = await this.credentialsService.patchIfUnchanged(
+        credentials.id,
+        organizationId,
+        new Date(stored.updatedAt),
+        { isConnected: false },
+      );
+      if (disconnected) {
+        await this.recordDisconnected(
+          credentials,
+          organizationId,
+          brandId,
+          'The OAuth refresh token is no longer valid',
+        );
+        return null;
+      }
+    }
+
+    // The credential kept changing under this call without a usable token.
+    // Leave it connected: the next refresh reads it again.
+    return null;
   }
 
   /**
@@ -248,6 +290,15 @@ export class TwitterTokenRefreshService {
       isConnected: false,
     });
 
+    await this.recordDisconnected(credentials, organizationId, brandId, reason);
+  }
+
+  private async recordDisconnected(
+    credentials: CredentialDocument,
+    organizationId: string,
+    brandId: string,
+    reason: string,
+  ): Promise<void> {
     const handle =
       credentials.externalHandle ?? credentials.externalName ?? 'X account';
     const alertPayload: AlertEmailNotificationPayload = {

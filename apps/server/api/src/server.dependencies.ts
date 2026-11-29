@@ -8,7 +8,10 @@ import type { LearningMetrics } from '@genfeedai/contracts/interfaces/analytics/
 import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
 import type { Credential, Prisma, PrismaClient } from '@genfeedai/prisma';
 
-export type { ServerCredentialStore } from './collections/credentials/credentials.port';
+export type {
+  ConditionalCredentialWriter,
+  ServerCredentialStore,
+} from './collections/credentials/credentials.port';
 export type {
   ServerLinkedInTrend,
   ServerLinkedInTrendResolver,
