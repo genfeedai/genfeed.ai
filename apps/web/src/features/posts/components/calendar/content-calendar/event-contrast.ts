@@ -25,3 +25,10 @@ export function readableTextColor(color: string): string {
 
   return luminance > LIGHT_BACKGROUND_THRESHOLD ? '#0a0a0a' : '#ffffff';
 }
+
+/** Makes a slot solid in `color`; the chip styles in calendar.css read these. */
+export function applyChipColors(el: HTMLElement, color: string): void {
+  el.classList.add('gen-calendar-event-host--chip');
+  el.style.setProperty('--gen-event-color', color);
+  el.style.setProperty('--gen-event-foreground', readableTextColor(color));
+}

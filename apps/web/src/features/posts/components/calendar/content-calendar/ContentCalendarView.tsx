@@ -35,7 +35,13 @@ import type {
   CalendarViewKey,
   ContentCalendarProps,
 } from '@/props/components/calendar.props';
-import { readableTextColor } from './event-contrast';
+import { applyChipColors } from './event-contrast';
+import {
+  attachEventPreview,
+  createOpenButton,
+  EventPreviewPopover,
+  useEventPreview,
+} from './event-preview';
 import 'fullcalendar/skeleton.css';
 import classicThemePlugin from 'fullcalendar/themes/classic';
 import 'fullcalendar/themes/classic/palette.css';
@@ -43,7 +49,6 @@ import 'fullcalendar/themes/classic/theme.css';
 import { useTranslations } from 'next-intl';
 import {
   type CSSProperties,
-  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
@@ -99,66 +104,6 @@ const VIEW_KEYS: Record<string, CalendarViewKey> = {
 
 const DEFAULT_VIEWS: CalendarViewKey[] = ['day', 'week', 'month', 'list'];
 const DAY_VIEW_ID = VIEW_IDS.day;
-
-/** Pointer rests this long on a slot before its preview opens. */
-const PREVIEW_DELAY_MS = 250;
-const PREVIEW_WIDTH = 288;
-const PREVIEW_GAP = 8;
-
-const OPEN_ICON_SVG =
-  '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
-
-interface EventPreviewAnchor<T> {
-  item: T;
-  rect: DOMRect;
-}
-
-/** Beside the slot, on the side with room; the popover keeps itself in the window. */
-function EventPreviewPopover({
-  anchorRect,
-  children,
-}: {
-  anchorRect: DOMRect;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const fitsRight =
-    anchorRect.right + PREVIEW_GAP + PREVIEW_WIDTH <= window.innerWidth;
-  const left = fitsRight
-    ? anchorRect.right + PREVIEW_GAP
-    : Math.max(PREVIEW_GAP, anchorRect.left - PREVIEW_GAP - PREVIEW_WIDTH);
-
-  // use-effect-audit: ignore measures the popover and keeps it in the window
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) {
-      return;
-    }
-    const place = () => {
-      const maxTop = window.innerHeight - element.offsetHeight - PREVIEW_GAP;
-      element.style.top = `${Math.max(PREVIEW_GAP, Math.min(anchorRect.top, maxTop))}px`;
-    };
-    place();
-    if (typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    const observer = new ResizeObserver(place);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [anchorRect]);
-
-  return (
-    <div
-      className="pointer-events-none fixed z-50 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
-      data-testid="calendar-event-preview"
-      ref={ref}
-      role="tooltip"
-      style={{ left, top: anchorRect.top, width: PREVIEW_WIDTH }}
-    >
-      {children}
-    </div>
-  );
-}
 
 function localDateKey(instant: Date, timezone: string): string | null {
   try {
@@ -443,27 +388,17 @@ export default function ContentCalendarView<T extends CalendarItem>({
    */
   const viewIdRef = useRef<string>(toViewId(initialView));
   const iconSpriteRef = useRef<HTMLDivElement | null>(null);
-  const [previewAnchor, setPreviewAnchor] =
-    useState<EventPreviewAnchor<T> | null>(null);
-  const previewTimerRef = useRef<number | null>(null);
+  const {
+    anchor: previewAnchor,
+    content: previewContent,
+    hide: hidePreview,
+    setAnchor: setPreviewAnchor,
+    timerRef: previewTimerRef,
+  } = useEventPreview(renderEventPreview);
   const actionRootsRef = useRef(new WeakMap<HTMLElement, Root>());
   const accountRootsRef = useRef(new WeakMap<HTMLElement, Root>());
 
   const isDragEnabled = Boolean(isItemDraggable && onEventDrop);
-  const previewContent =
-    previewAnchor && renderEventPreview
-      ? renderEventPreview(previewAnchor.item)
-      : null;
-
-  // use-effect-audit: ignore clears the hover timer when the calendar unmounts
-  useEffect(
-    () => () => {
-      if (previewTimerRef.current !== null) {
-        window.clearTimeout(previewTimerRef.current);
-      }
-    },
-    [],
-  );
 
   /**
    * Every platform the current items publish to. Rendered once into a hidden
@@ -568,13 +503,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
       const isChip = !info.view.type.startsWith('list');
       if (item && isChip) {
         // A slot is solid in its platform color; the chip styles read these.
-        const color = getEventColor(item);
-        info.el.classList.add('gen-calendar-event-host--chip');
-        info.el.style.setProperty('--gen-event-color', color);
-        info.el.style.setProperty(
-          '--gen-event-foreground',
-          readableTextColor(color),
-        );
+        applyChipColors(info.el, getEventColor(item));
       }
 
       if (item && isChip && !info.event.extendedProps.isDisabled) {
@@ -582,28 +511,12 @@ export default function ContentCalendarView<T extends CalendarItem>({
           info.el.addEventListener('dblclick', () => onEventOpen(item));
         }
         if (renderEventPreview) {
-          const clearTimer = () => {
-            if (previewTimerRef.current !== null) {
-              window.clearTimeout(previewTimerRef.current);
-              previewTimerRef.current = null;
-            }
-          };
-          info.el.addEventListener('pointerenter', () => {
-            clearTimer();
-            previewTimerRef.current = window.setTimeout(() => {
-              setPreviewAnchor({
-                item,
-                rect: info.el.getBoundingClientRect(),
-              });
-            }, PREVIEW_DELAY_MS);
-          });
-          const hidePreview = () => {
-            clearTimer();
-            setPreviewAnchor(null);
-          };
-          info.el.addEventListener('pointerleave', hidePreview);
-          // A click or the start of a drag is the operator acting on the slot.
-          info.el.addEventListener('pointerdown', hidePreview);
+          attachEventPreview(
+            info.el,
+            previewTimerRef,
+            (rect) => setPreviewAnchor({ item, rect }),
+            hidePreview,
+          );
         }
       }
 
@@ -689,7 +602,10 @@ export default function ContentCalendarView<T extends CalendarItem>({
       onEventClick,
       onEventIntent,
       onEventOpen,
+      previewTimerRef,
       renderEventPreview,
+      setPreviewAnchor,
+      hidePreview,
     ],
   );
 
@@ -838,18 +754,9 @@ export default function ContentCalendarView<T extends CalendarItem>({
         canOpenEvent?.(item) &&
         !info.view.type.startsWith('list')
       ) {
-        const openLabel = translate('openPost');
-        const open = document.createElement('button');
-        open.type = 'button';
-        open.className = 'gen-calendar-event-open';
-        open.title = openLabel;
-        open.setAttribute('aria-label', openLabel);
-        open.innerHTML = OPEN_ICON_SVG;
-        open.addEventListener('click', (event) => {
-          event.stopPropagation();
-          onEventOpen(item);
-        });
-        container.appendChild(open);
+        container.appendChild(
+          createOpenButton(translate('openPost'), () => onEventOpen(item)),
+        );
       }
 
       return { domNodes: [container] };
