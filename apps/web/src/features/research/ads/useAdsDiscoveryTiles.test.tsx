@@ -1,3 +1,4 @@
+import type { CreateAdWatchedAdvertiserInput } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,7 +53,7 @@ function Harness({
   tiles,
 }: {
   brandId?: string;
-  onWatch?: (input: never) => Promise<boolean>;
+  onWatch?: (input: CreateAdWatchedAdvertiserInput) => Promise<boolean>;
   tiles: AdsDiscoveryTileModel[];
 }): ReactNode {
   const wall = useAdsDiscoveryTiles({

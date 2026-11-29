@@ -1,4 +1,4 @@
-import { AdsChannel } from '@genfeedai/contracts/interfaces';
+import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -89,7 +89,7 @@ describe('useAdsDiscovery', () => {
     { keyword: '' },
     { keyword: ' a ' },
     { isSourceIncluded: false },
-    { platform: 'x' as const },
+    { platform: AdsPlatform.X },
   ])('does not search for %o', async (overrides) => {
     const { result } = render(overrides);
 
@@ -102,7 +102,7 @@ describe('useAdsDiscovery', () => {
     params.values = { country: 'FR', format: 'video' };
     const { result } = render({
       channel: AdsChannel.YOUTUBE,
-      platform: 'google',
+      platform: AdsPlatform.GOOGLE,
     });
 
     await waitFor(() => expect(result.current.status).toBe('empty'));
@@ -118,7 +118,7 @@ describe('useAdsDiscovery', () => {
 
   it('drops a country the TikTok archive does not cover', async () => {
     params.values = { country: 'US' };
-    const { result } = render({ platform: 'tiktok' });
+    const { result } = render({ platform: AdsPlatform.TIKTOK });
 
     await waitFor(() => expect(result.current.status).toBe('empty'));
     expect(result.current.country).toBe('all');
