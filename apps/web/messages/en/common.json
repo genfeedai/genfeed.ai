@@ -759,6 +759,7 @@
           "brands": "Brands",
           "content": "Content",
           "insights": "Insights",
+          "models3d": "3D models",
           "publishing": "Publishing"
         },
         "levels": {
@@ -774,6 +775,7 @@
           "credits": "Credits",
           "direct-publishing": "Direct publishing",
           "images": "Images",
+          "models3d": "3D model renders",
           "post-drafts": "Post drafts",
           "post-scheduling": "Post scheduling",
           "posts": "Posts",
