@@ -1,10 +1,5 @@
 'use client';
-import {
-  ButtonVariant,
-  CardPadding,
-  CardVariant,
-  ComponentSize,
-} from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import {
   AdsChannel,
   type AdsResearchItem,
@@ -12,16 +7,16 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
-import Card from '@ui/card/Card';
-import CollectionGrid from '@ui/collection/CollectionGrid';
+import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Table from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Bookmark, BookmarkCheck, Megaphone } from 'lucide-react';
-import Image from 'next/image';
+import { Bookmark, BookmarkCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
+import AdsMediaTile from './AdsMediaTile';
 import {
   formatLongevity,
   formatMetric,
@@ -54,118 +49,75 @@ function AdGridCard({
     item.savedAdId ? 'swipeFile.unsaveAria' : 'swipeFile.saveAria',
     { title: item.title },
   );
+  // The title is often the headline itself, so the tile shows the first copy
+  // that says something the title does not.
+  const copy =
+    [item.headline, item.body, item.explanation].find(
+      (text) => text && text !== item.title,
+    ) || undefined;
+  const stat = [
+    `${getMetricLabel(metric)} ${formatMetric(metricValue)}`,
+    longevityLabel,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <div className="relative">
-      <Button
-        type="button"
-        aria-pressed={isSelected}
-        ariaLabel={`${isSelected ? 'Selected' : 'Select'} ${item.title} for research context`}
-        variant={ButtonVariant.UNSTYLED}
-        onClick={() => onSelect(item)}
-        className={cn(
-          'group h-full w-full rounded-card border border-border bg-card p-4 text-left transition-[border-color,box-shadow] duration-200 hover:border-border-strong',
-          isSelected && 'border-primary/40 shadow-lg shadow-primary/10',
-        )}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex size-10 flex-shrink-0 items-center justify-center rounded-md border border-border bg-tertiary text-muted-foreground">
-              <Megaphone className="size-4" />
-            </div>
-
-            <div className="min-w-0">
-              <h3 className="line-clamp-2 text-base font-semibold text-foreground">
-                {item.title}
-              </h3>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <Badge variant={item.source === 'public' ? 'info' : 'default'}>
-                  {item.source === 'public' ? 'Public' : 'Connected'}
-                </Badge>
-                <PlatformBadge
-                  platform={item.platform}
-                  size={ComponentSize.SM}
-                />
-                {item.channel !== AdsChannel.ALL && (
-                  <Badge variant="secondary">{item.channel}</Badge>
-                )}
-                {longevityLabel && (
-                  <Badge
-                    variant={
-                      item.longevity?.isStillRunning ? 'info' : 'secondary'
-                    }
-                  >
-                    {longevityLabel}
-                  </Badge>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <Card variant={CardVariant.INSET} padding={CardPadding.SM}>
-            <div className="text-right">
-              <div className="text-2xs uppercase tracking-label text-muted-foreground">
-                {getMetricLabel(metric)}
-              </div>
-              <div className="text-lg font-semibold text-foreground">
-                {formatMetric(metricValue)}
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        <p className="mt-4 line-clamp-4 min-h-[5rem] text-sm leading-6 text-foreground/80">
-          {item.headline ||
-            item.body ||
-            item.explanation ||
-            'No copy available.'}
-        </p>
-
-        {previewUrl && (
-          <div
-            className={
-              'relative mt-3 h-36 overflow-hidden rounded-lg border border-border bg-black/20' // design-system-allow-content-color
+    <AdsMediaTile
+      body={copy}
+      eyebrow={item.accountName || item.sourceLabel || item.platform}
+      isSelected={isSelected}
+      media={
+        previewUrl
+          ? {
+              alt: item.title,
+              isVideo: Boolean(item.videoUrls?.length),
+              src: previewUrl,
             }
-          >
-            <Image
-              src={previewUrl}
-              alt={item.title}
-              fill
-              unoptimized
-              sizes="(min-width: 768px) 20rem, 100vw"
-              className="object-cover outline-media"
+          : null
+      }
+      onOpen={() => onSelect(item)}
+      openLabel={`${isSelected ? 'Selected' : 'Select'} ${item.title} for research context`}
+      platform={item.platform}
+      primaryAction={
+        <Button
+          type="button"
+          variant={
+            item.savedAdId ? ButtonVariant.SECONDARY : ButtonVariant.DEFAULT
+          }
+          size={ButtonSize.SM}
+          ariaLabel={savedActionLabel}
+          className="w-full"
+          disabled={savedMutating || item.usagePolicy === 'disclosure_only'}
+          onClick={() => onToggleSaved([item])}
+          wrapperClassName="flex-1"
+          icon={
+            <Bookmark
+              className={cn('size-3.5', item.savedAdId && 'fill-current')}
             />
-          </div>
-        )}
-
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {item.accountName && (
-            <Badge variant="secondary">{item.accountName}</Badge>
+          }
+          label={translate(
+            item.savedAdId ? 'swipeFile.unsaveAction' : 'swipeFile.saveAction',
           )}
-          {item.industry && <Badge variant="secondary">{item.industry}</Badge>}
-        </div>
-      </Button>
-      <Button
-        type="button"
-        variant={item.savedAdId ? ButtonVariant.SECONDARY : ButtonVariant.GHOST}
-        ariaLabel={savedActionLabel}
-        className="absolute bottom-3 right-3 size-8 p-0"
-        disabled={savedMutating || item.usagePolicy === 'disclosure_only'}
-        onClick={() => onToggleSaved([item])}
-        withWrapper={false}
-        icon={
-          <Bookmark
-            className={cn('size-4', item.savedAdId && 'fill-current')}
-          />
-        }
-        label={<span className="sr-only">{savedActionLabel}</span>}
-      />
-    </div>
+        />
+      }
+      stat={stat}
+      tags={[
+        item.source === 'public' ? 'Public' : 'Connected',
+        ...(item.channel !== AdsChannel.ALL ? [item.channel] : []),
+        ...(item.industry ? [item.industry] : []),
+      ]}
+      testId={`ads-tile-${item.source}-${item.id}`}
+      title={item.title}
+      videoLabel={translate('videoBadge')}
+    />
   );
 }
 
 type AdsResearchAdListProps = {
   ads: AdsResearchItem[];
+  /** Saved competitor creatives found by the search, shown before the ads. */
+  discoveryTiles?: ReactNode[];
   isSavedView: boolean;
   isLoading: boolean;
   metric: AdsResearchMetric;
@@ -178,6 +130,7 @@ type AdsResearchAdListProps = {
 
 export function AdsResearchAdGrid({
   ads,
+  discoveryTiles = [],
   isSavedView,
   isLoading,
   metric,
@@ -189,7 +142,7 @@ export function AdsResearchAdGrid({
 }: AdsResearchAdListProps) {
   const translate = useTranslations('pages.adsResearch.swipeFile');
 
-  if (ads.length === 0 && !isLoading) {
+  if (ads.length === 0 && discoveryTiles.length === 0 && !isLoading) {
     return (
       <EmptyState
         title={
@@ -202,30 +155,33 @@ export function AdsResearchAdGrid({
   }
 
   return (
-    <CollectionGrid maxColumns={3}>
-      {ads.map((item) => {
-        const key =
-          item.source === 'my_accounts'
-            ? `connected-${item.sourceId}`
-            : `public-${item.id}`;
-        const itemKey =
-          item.source === 'my_accounts'
-            ? `my_accounts:${item.platform}:${item.sourceId}`
-            : `public:${item.platform}:${item.id}`;
+    <div data-testid="ads-wall">
+      <OrderedMasonry>
+        {discoveryTiles}
+        {ads.map((item) => {
+          const key =
+            item.source === 'my_accounts'
+              ? `connected-${item.sourceId}`
+              : `public-${item.id}`;
+          const itemKey =
+            item.source === 'my_accounts'
+              ? `my_accounts:${item.platform}:${item.sourceId}`
+              : `public:${item.platform}:${item.id}`;
 
-        return (
-          <AdGridCard
-            key={key}
-            item={item}
-            metric={metric}
-            isSelected={selectedKey === itemKey}
-            onSelect={onSelect}
-            onToggleSaved={onToggleSaved}
-            savedMutating={savedMutating}
-          />
-        );
-      })}
-    </CollectionGrid>
+          return (
+            <AdGridCard
+              key={key}
+              item={item}
+              metric={metric}
+              isSelected={selectedKey === itemKey}
+              onSelect={onSelect}
+              onToggleSaved={onToggleSaved}
+              savedMutating={savedMutating}
+            />
+          );
+        })}
+      </OrderedMasonry>
+    </div>
   );
 }
 

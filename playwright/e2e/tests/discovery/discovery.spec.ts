@@ -161,14 +161,17 @@ test.describe('Discovery section', () => {
       await expect(
         authenticatedPage.getByRole('button', { name: /^Filters/ }),
       ).toBeVisible();
-      // "Public Winners" / "Public Niche Winners" were the pre-#4317 copy.
-      // The public-ads panel now opens with this heading (see
-      // AdsPublicDiscoveryPanel.tsx, translate('pages.adsResearch.discovery.title')).
+      // The page has one search field and the Filters menu; the old
+      // "Browse saved competitor ads" form and its niche input are gone.
+      await expect(
+        authenticatedPage.getByPlaceholder('Search ads'),
+      ).toBeVisible();
+      await expect(authenticatedPage.getByPlaceholder(/niche/i)).toHaveCount(0);
       await expect(
         authenticatedPage.getByRole('heading', {
           name: 'Browse saved competitor ads',
         }),
-      ).toBeVisible();
+      ).toHaveCount(0);
     });
 
     test('should have proper page title for ads', async ({
@@ -212,14 +215,10 @@ test.describe('Discovery section', () => {
       await expect(discoveryPage.mainContent).toBeVisible();
       // The platform filter is server-side — only the Google ad renders.
       await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Google Search Bundle Deal',
-        }),
+        authenticatedPage.getByTestId('ads-tile-public-ads-research-google-1'),
       ).toBeVisible();
       await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Meta Winter Sale Carousel',
-        }),
+        authenticatedPage.getByTestId('ads-tile-public-ads-research-meta-1'),
       ).toBeHidden();
     });
 
@@ -241,14 +240,10 @@ test.describe('Discovery section', () => {
       await expect(authenticatedPage).toHaveURL(/platform=meta/);
       await expect(discoveryPage.mainContent).toBeVisible();
       await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Meta Winter Sale Carousel',
-        }),
+        authenticatedPage.getByTestId('ads-tile-public-ads-research-meta-1'),
       ).toBeVisible();
       await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Google Search Bundle Deal',
-        }),
+        authenticatedPage.getByTestId('ads-tile-public-ads-research-google-1'),
       ).toBeHidden();
     });
   });

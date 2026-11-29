@@ -6203,6 +6203,64 @@ export async function mockAdsResearchResults(page: Page): Promise<void> {
   });
 }
 
+/**
+ * The saved competitor ads behind the Ads page search
+ * (`GET /ads/research/discover`): one advertiser with one creative, answered
+ * for any keyword. Returns the requests the page sent so a spec can prove what
+ * the search asked for.
+ */
+export async function mockAdsDiscovery(
+  page: Page,
+): Promise<{ requests: URLSearchParams[] }> {
+  const requests: URLSearchParams[] = [];
+
+  await page.route(/\/ads\/research\/discover(?:\?.*)?$/, async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    requests.push(params);
+
+    await route.fulfill({
+      body: JSON.stringify({
+        data: {
+          attributes: {
+            advertisers: [
+              {
+                countries: [],
+                creativeCount: 1,
+                id: 'meta:advertiser-1',
+                name: 'Brew Lab Coffee',
+                platforms: ['meta'],
+                samples: [
+                  {
+                    freshness: 'saved',
+                    headline: 'Cold brew that ships in a day',
+                    id: 'discovery-sample-1',
+                    imageUrls: [],
+                    mediaUrls: [],
+                    videoUrls: [],
+                  },
+                ],
+              },
+            ],
+            capability: 'keyword',
+            countries: [],
+            documentationUrl: 'https://example.com/docs',
+            platform: params.get('platform') ?? 'meta',
+            query: params.get('keyword') ?? '',
+            sampleCount: 1,
+            status: 'ready',
+          },
+          id: 'discovery-1',
+          type: 'ads-discovery',
+        },
+      }),
+      contentType: 'application/json',
+      status: 200,
+    });
+  });
+
+  return { requests };
+}
+
 export interface MockAvatarTwinEnrollment {
   /** Bodies the app sent to `POST /avatar-twins`, in order. */
   startRequests: Array<Record<string, unknown>>;
