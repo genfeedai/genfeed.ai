@@ -11,6 +11,7 @@ export interface OrganizationAutomationBrand {
   href: string;
   id: string;
   label: string;
+  logoUrl?: string;
   slug: string;
   totalCredentials: number;
   surfaces: OrganizationAutomationSurfaceLink[];
