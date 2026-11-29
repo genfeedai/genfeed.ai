@@ -21,9 +21,14 @@ Each file is a 1440x900 viewport at 2x (2880x1800). The website is dark only.
 The data lives in `playwright/e2e/readme/capture-readme-assets.spec.ts`
 (`HOME_POSTS`, `HOME_ADS`, `HOME_APP_TARGETS`), on top of the shared Playwright
 API mocks. Nothing touches a backend. The eight ads and the post thumbnail are
-pinned by id (`HOME_MEDIA_VARIANTS`): brightened, cropped, mirrored and
-hue-tinted variants of the skincare marketing poster (`images-poster.webp`), so
-none shows a dark or blurred scene. Other images come from the marketing posters.
+nine distinct, fictional, unbranded skincare product images (no logos, no text),
+committed in `playwright/e2e/readme/home-assets/` as 640x800 WebP (`ad-1..8`,
+`post-1`). The home capture set serves them by id for `ad-1..8` and `post-1`
+only. Other images still come from the marketing posters.
+
+To regenerate them, generate each image with `codex exec` image generation
+(vary product type, background colour and composition, bright and flat-lit),
+then downscale to about 640 px wide WebP with `sharp` and overwrite the file.
 
 ## Re-capture
 
