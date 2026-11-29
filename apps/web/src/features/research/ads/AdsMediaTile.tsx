@@ -119,7 +119,6 @@ export default function AdsMediaTile({
               'pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-1rem)]',
               hoverConcealClassName(),
             )}
-            title={stat}
           >
             <Badge shape="pill" variant="overlay" className="max-w-full">
               <span className="block truncate">{stat}</span>
