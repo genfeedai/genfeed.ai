@@ -4,7 +4,9 @@ import {
   buildArtifactContentDigest,
   projectPostArtifactMaterial,
 } from '@api/agent-artifacts/agent-artifact-material.util';
+import { learningPublicationPostScalarSelect } from '@api/collections/content-learning/services/learning-publication-source.types';
 import {
+  POST_DIGEST_COLUMNS,
   POST_FIELD_RULES,
   POST_PUBLISH_GUARDED_KEYS,
 } from '@api/collections/posts/constants/post-field-rules.constant';
@@ -245,6 +247,16 @@ describe('the lists before the single declaration', () => {
     for (const column of WRITABLE.filter(material)) {
       expect(POST_PUBLISH_GUARDED_KEYS.has(column), column).toBe(true);
     }
+  });
+});
+
+describe('the learning publication reader', () => {
+  it('selects every column the digest reads, so a change to one is seen', () => {
+    const selected = new Set(Object.keys(learningPublicationPostScalarSelect));
+
+    expect(
+      POST_DIGEST_COLUMNS.filter((column) => !selected.has(column)),
+    ).toEqual([]);
   });
 });
 
