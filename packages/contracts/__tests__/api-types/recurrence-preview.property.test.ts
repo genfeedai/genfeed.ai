@@ -117,9 +117,9 @@ describe.each([
 
           const label = `${timezone} ${startAt} ${JSON.stringify(recurrence)}`;
           const startTime = wallClock(Date.parse(startAt), timezone).time;
-          expect(result.occurrences.length, label).toBeLessThanOrEqual(
-            recurrence.maxRepeats,
-          );
+          // No end date and a cap below the preview limit: the series is
+          // exactly as long as its cap, so an empty or short result is a bug.
+          expect(result.occurrences.length, label).toBe(recurrence.maxRepeats);
           let previous = Date.parse(startAt);
           for (const occurrence of result.occurrences) {
             const instant = Date.parse(occurrence);
@@ -154,6 +154,7 @@ describe.each([
           if (!result.success) return;
 
           const startDate = wallClock(Date.parse(startAt), timezone).date;
+          expect(result.occurrences.length, `${timezone} ${startAt}`).toBe(30);
           result.occurrences.forEach((occurrence, index) => {
             expect(
               daysBetween(
