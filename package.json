@@ -95,6 +95,7 @@
     "check:product-workflow-boundary": "bun run scripts/architecture/check-product-workflow-boundary.ts",
     "check:project-references": "bun run scripts/architecture/check-project-reference-deps.ts",
     "check:raw-fetch-org-header": "bun run scripts/architecture/check-raw-fetch-org-header.ts",
+    "check:composite-tenant-relations": "bun run scripts/architecture/check-composite-tenant-relations.ts",
     "check:relation-alias-reads": "bun run scripts/architecture/check-relation-alias-reads.ts",
     "check:relation-alias-writes": "bun run scripts/architecture/check-relation-alias-writes.ts",
     "check:retired-batch-names": "bun run scripts/architecture/check-retired-batch-names.ts",

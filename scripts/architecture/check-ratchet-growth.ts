@@ -413,6 +413,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     name: 'API-key routes without a scope',
   },
   {
+    entryKeys: stringListEntryKeys,
+    file: 'scripts/architecture/composite-tenant-relations.baseline.ts',
+    instead:
+      'join on (id, organizationId) with fields: [xId, organizationId], references: [id, organizationId] instead of baselining an id-only relation',
+    name: 'id-only relations between organization-scoped models',
+  },
+  {
     entryKeys: testOnlyFileEntryKeys,
     file: 'scripts/architecture/dead-code-test-only.baseline.json',
     instead:
