@@ -106,4 +106,5 @@ public/tmp/
 
 # Homepage video artefacts (generated, published to the CDN)
 apps/marketing/.home-video/
+apps/marketing/.home-screens/
 apps/marketing/.marketing-assets/

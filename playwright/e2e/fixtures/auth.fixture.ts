@@ -61,6 +61,8 @@ interface MockUserOptions {
   email?: string;
   firstName?: string;
   lastName?: string;
+  /** Overrides the session avatar URL; '' renders the initials fallback. */
+  imageUrl?: string;
   role?: 'admin' | 'member' | 'viewer';
   organizationId?: string;
   organizationName?: string;
@@ -260,6 +262,7 @@ async function setupBetterAuthMocks(
     email: options.email ?? 'test@genfeed.ai',
     firstName: options.firstName ?? 'Test',
     id: options.userId ?? session.userId,
+    ...(options.imageUrl !== undefined ? { imageUrl: options.imageUrl } : {}),
     lastName: options.lastName ?? 'User',
   });
 

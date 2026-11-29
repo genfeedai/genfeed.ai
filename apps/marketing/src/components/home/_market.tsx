@@ -6,9 +6,11 @@ import {
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import Link from 'next/link';
+import HomeAppScreenFigure from './_app-screen';
+import { HOME_APP_SCREENS } from './_assets';
 
 /**
- * What a scan limit means, in words until the real Trends capture is added.
+ * The real Trends and Ads pages, then what a scan limit means.
  * What each side holds matches the rows of the pricing page's compare table:
  * every account gets the shared market trends feed, a few scans and the saving
  * and remixing of what they find; a plan adds more scans, rescans of watched
@@ -46,6 +48,11 @@ export default function HomeMarket(): React.ReactElement {
             See what is trending in your market and which ads your competitors
             keep running. Pick one, and Genfeed remixes it on your brand.
           </Text>
+        </div>
+
+        <div className="mt-12 grid gap-6 lg:grid-cols-2">
+          <HomeAppScreenFigure screen={HOME_APP_SCREENS.trends} />
+          <HomeAppScreenFigure screen={HOME_APP_SCREENS.ads} />
         </div>
 
         <div

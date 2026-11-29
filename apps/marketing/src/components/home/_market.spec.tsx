@@ -33,11 +33,23 @@ describe('HomeMarket', () => {
     );
   });
 
-  it('shows no invented product screen', () => {
+  it('shows the real Trends and Ads pages, each with a text alternative', () => {
     render(<HomeMarket />);
 
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    const images = screen.getAllByRole('img');
+    expect(images).toHaveLength(2);
+    expect(images[0]).toHaveAttribute(
+      'src',
+      expect.stringContaining('/assets/site/home/app/trends-dark.webp'),
+    );
+    expect(images[1]).toHaveAttribute(
+      'src',
+      expect.stringContaining('/assets/site/home/app/ads-dark.webp'),
+    );
+    for (const image of images) {
+      expect(image).toHaveAccessibleName(/Genfeed app/);
+      expect(image).toHaveAttribute('loading', 'lazy');
+    }
   });
 
   it('does not promise results', () => {

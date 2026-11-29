@@ -46,6 +46,19 @@ export interface HomeOutputAsset {
   webm?: string;
 }
 
+/**
+ * One real screen of the app on the homepage: a screenshot of the running app
+ * on one of our own brands, never a drawn or mocked layout. The file is 2x of
+ * `width` by `height`.
+ */
+export interface HomeAppScreen {
+  alt: string;
+  caption: string;
+  height: number;
+  src: string;
+  width: number;
+}
+
 export interface HomeOutputCardProps {
   asset: HomeOutputAsset;
   /** The rail preloads only the first card; the rest wait until they scroll in. */

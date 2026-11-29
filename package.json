@@ -209,6 +209,7 @@
     "test:e2e:routes": "node scripts/e2e-route-coverage.mjs",
     "test:e2e:release": "bunx playwright test --config=playwright/configs/playwright-release-e2e.config.ts",
     "readme:capture": "bun run scripts/readme-live/capture.ts",
+    "home:capture-screens": "CAPTURE_SET=home bun run scripts/capture-readme-assets.ts",
     "website:capture-products": "CAPTURE_SET=website bun run scripts/capture-readme-assets.ts",
     "preflight": "bun run scripts/ci/preflight.ts",
     "type-check": "bunx turbo run type-check --concurrency=1",

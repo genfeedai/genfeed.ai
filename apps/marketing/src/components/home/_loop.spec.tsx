@@ -25,6 +25,19 @@ describe('HomeLoop', () => {
     },
   );
 
+  it('shows a post as a draft and then scheduled, from the real app', () => {
+    render(<HomeLoop />);
+
+    const images = screen.getAllByRole('img');
+    expect(images.map((image) => image.getAttribute('src'))).toEqual([
+      expect.stringContaining('/assets/site/home/app/post-draft-dark.webp'),
+      expect.stringContaining('/assets/site/home/app/post-scheduled-dark.webp'),
+    ]);
+    for (const image of images) {
+      expect(image).toHaveAttribute('loading', 'lazy');
+    }
+  });
+
   it('does not promise results', () => {
     render(<HomeLoop />);
 
