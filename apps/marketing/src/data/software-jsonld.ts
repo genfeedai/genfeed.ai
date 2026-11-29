@@ -8,7 +8,6 @@ export function buildSoftwareApplicationJsonLd(description: string) {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     applicationCategory: 'MultimediaApplication',
-    codeRepository: REPOSITORY_URL,
     description,
     downloadUrl: `${REPOSITORY_URL}/releases/latest`,
     isAccessibleForFree: true,
@@ -22,6 +21,7 @@ export function buildSoftwareApplicationJsonLd(description: string) {
     },
     operatingSystem: 'Web, Docker, macOS',
     publisher: buildGenfeedOrganizationJsonLd(),
+    sameAs: [REPOSITORY_URL],
     url: WEBSITE_URL,
   };
 }

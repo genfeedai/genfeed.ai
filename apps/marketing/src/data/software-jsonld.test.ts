@@ -9,9 +9,9 @@ describe('buildSoftwareApplicationJsonLd', () => {
     expect(jsonLd['@type']).toBe('SoftwareApplication');
     expect(jsonLd.description).toBe('A description.');
     expect(jsonLd.license).toContain('agpl-3.0');
-    expect(jsonLd.codeRepository).toBe(
-      'https://github.com/genfeedai/genfeed.ai',
-    );
+    expect(jsonLd.sameAs).toEqual(['https://github.com/genfeedai/genfeed.ai']);
+    // codeRepository belongs to SoftwareSourceCode, not SoftwareApplication.
+    expect(jsonLd).not.toHaveProperty('codeRepository');
     expect(jsonLd.offers.price).toBe('0');
     expect(JSON.stringify(jsonLd)).not.toContain('aggregateRating');
   });
