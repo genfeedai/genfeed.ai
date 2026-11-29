@@ -1,0 +1,38 @@
+{
+  "key": "weekly-article-batch",
+  "label": "Weekly Article Generation",
+  "category": "generation",
+  "description": "Generate multiple articles weekly",
+  "icon": "article",
+  "nodes": [
+    {
+      "id": "generate-article",
+      "type": "genfeedAction",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Generate AI Article",
+        "inputVariableKeys": [
+          "brandId"
+        ],
+        "config": {
+          "actionId": "workflow.run-child",
+          "parameters": {
+            "childWorkflowId": "article.generation",
+            "dto": {
+              "count": 1,
+              "generateHeaderImage": true,
+              "keywords": [],
+              "prompt": "${topic}",
+              "targetWordCount": 4000,
+              "tone": "professional"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "edges": []
+}

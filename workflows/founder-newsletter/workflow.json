@@ -1,0 +1,200 @@
+{
+  "key": "founder-newsletter",
+  "label": "Founder Newsletter",
+  "category": "generation",
+  "description": "Generate a founder-style newsletter draft from a thesis, source notes, and a concrete takeaway",
+  "edges": [
+    {
+      "id": "edge-founder-newsletter-topic",
+      "source": "workflow-input-founder-newsletter-topic",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-newsletter",
+      "targetHandle": "topic"
+    },
+    {
+      "id": "edge-founder-newsletter-takeaway",
+      "source": "workflow-input-founder-newsletter-takeaway",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-newsletter",
+      "targetHandle": "coreTakeaway"
+    },
+    {
+      "id": "edge-founder-newsletter-notes",
+      "source": "workflow-input-founder-newsletter-notes",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-newsletter",
+      "targetHandle": "sourceNotes"
+    },
+    {
+      "id": "edge-founder-newsletter-cta",
+      "source": "workflow-input-founder-newsletter-cta",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-newsletter",
+      "targetHandle": "cta"
+    },
+    {
+      "id": "edge-founder-newsletter-prompt-llm",
+      "source": "ai-prompt-constructor-founder-newsletter",
+      "sourceHandle": "prompt",
+      "target": "ai-generate-founder-newsletter",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-founder-newsletter-output",
+      "source": "ai-generate-founder-newsletter",
+      "sourceHandle": "text",
+      "target": "workflow-output-founder-newsletter",
+      "targetHandle": "value"
+    }
+  ],
+  "icon": "newsletter",
+  "inputVariables": [
+    {
+      "key": "topic",
+      "label": "Topic",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "coreTakeaway",
+      "label": "Core Takeaway",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "sourceNotes",
+      "label": "Source Notes",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "key": "cta",
+      "label": "CTA",
+      "required": false,
+      "type": "text"
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "topic",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Topic"
+      },
+      "id": "workflow-input-founder-newsletter-topic",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "coreTakeaway",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Core Takeaway"
+      },
+      "id": "workflow-input-founder-newsletter-takeaway",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "sourceNotes",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "Source Notes"
+      },
+      "id": "workflow-input-founder-newsletter-notes",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "cta",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "CTA"
+      },
+      "id": "workflow-input-founder-newsletter-cta",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write a founder-led newsletter draft for Genfeed. Topic: {{topic}}. Core takeaway: {{coreTakeaway}}. Source notes: {{sourceNotes}}. CTA: {{cta}}. Produce a concise but high-signal newsletter with a strong opening, a clear point of view, concrete observations, and a close that invites response or action. Do not sound like generic marketing automation copy.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Founder Newsletter Prompt"
+      },
+      "id": "ai-prompt-constructor-founder-newsletter",
+      "position": {
+        "x": 340,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "outputFormat": "text",
+            "temperature": 0.4
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Generate Newsletter Draft"
+      },
+      "id": "ai-generate-founder-newsletter",
+      "position": {
+        "x": 720,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "newsletterDraft"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Newsletter Draft Output"
+      },
+      "id": "workflow-output-founder-newsletter",
+      "position": {
+        "x": 1060,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}

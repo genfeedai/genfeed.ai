@@ -1,0 +1,150 @@
+{
+  "key": "compose-video-scenes",
+  "label": "Compose Video Scenes",
+  "category": "generation",
+  "icon": "film",
+  "description": "Assemble generated Library clips in order, then replace their audio with a selected speech or soundtrack asset. Reuse the clips while changing audio or scene order.",
+  "inputVariables": [
+    {
+      "key": "inputVideos",
+      "label": "Ordered Library video URLs",
+      "type": "json",
+      "required": true
+    },
+    {
+      "key": "soundtrack",
+      "label": "Speech or soundtrack asset",
+      "type": "audio",
+      "required": true
+    },
+    {
+      "key": "brandId",
+      "label": "Brand",
+      "type": "text",
+      "required": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "inputVideos",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Ordered Library scenes",
+        "config": {
+          "inputName": "inputVideos",
+          "inputType": "json",
+          "required": true
+        }
+      }
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ],
+        "label": "Assemble ordered scenes"
+      },
+      "id": "stitch",
+      "position": {
+        "x": 320,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "id": "soundtrack",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 240
+      },
+      "data": {
+        "label": "Replacement soundtrack",
+        "config": {
+          "inputName": "soundtrack",
+          "inputType": "audio",
+          "required": true
+        }
+      }
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "soundOverlay",
+          "parameters": {
+            "mixMode": "replace",
+            "audioVolume": 100,
+            "videoVolume": 0
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ],
+        "label": "Replace clip soundtracks"
+      },
+      "id": "mix",
+      "position": {
+        "x": 650,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Finished video"
+      },
+      "id": "output",
+      "position": {
+        "x": 1300,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    }
+  ],
+  "edges": [
+    {
+      "id": "inputVideos-undefined-stitch-videos",
+      "source": "inputVideos",
+      "target": "stitch",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "stitch-videoUrl-mix-videoUrl",
+      "source": "stitch",
+      "sourceHandle": "videoUrl",
+      "target": "mix",
+      "targetHandle": "videoUrl"
+    },
+    {
+      "id": "soundtrack-undefined-mix-soundUrl",
+      "source": "soundtrack",
+      "target": "mix",
+      "targetHandle": "soundUrl"
+    },
+    {
+      "id": "mix-videoUrl-output-input",
+      "source": "mix",
+      "sourceHandle": "videoUrl",
+      "target": "output",
+      "targetHandle": "input"
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "key": "founder-x-post",
+  "label": "Founder X Post",
+  "category": "generation",
+  "description": "Generate founder-led X posts with sharp hooks, concrete proof, and a clear editorial angle before review",
+  "edges": [
+    {
+      "id": "edge-founder-x-post-topic",
+      "source": "workflow-input-founder-post-topic",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-x-post",
+      "targetHandle": "topic"
+    },
+    {
+      "id": "edge-founder-x-post-angle",
+      "source": "workflow-input-founder-post-angle",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-x-post",
+      "targetHandle": "angle"
+    },
+    {
+      "id": "edge-founder-x-post-proof",
+      "source": "workflow-input-founder-post-proof",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-x-post",
+      "targetHandle": "proofPoint"
+    },
+    {
+      "id": "edge-founder-x-post-cta",
+      "source": "workflow-input-founder-post-cta",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-x-post",
+      "targetHandle": "cta"
+    },
+    {
+      "id": "edge-founder-x-post-prompt-llm",
+      "source": "ai-prompt-constructor-founder-x-post",
+      "sourceHandle": "prompt",
+      "target": "ai-generate-founder-x-post",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-founder-x-post-output",
+      "source": "ai-generate-founder-x-post",
+      "sourceHandle": "text",
+      "target": "workflow-output-founder-x-post",
+      "targetHandle": "value"
+    }
+  ],
+  "icon": "twitter",
+  "inputVariables": [
+    {
+      "key": "topic",
+      "label": "Topic",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "angle",
+      "label": "Editorial Angle",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "proofPoint",
+      "label": "Proof Point",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "key": "cta",
+      "label": "CTA",
+      "required": false,
+      "type": "text"
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "topic",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Topic"
+      },
+      "id": "workflow-input-founder-post-topic",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "angle",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Editorial Angle"
+      },
+      "id": "workflow-input-founder-post-angle",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "proofPoint",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "Proof Point"
+      },
+      "id": "workflow-input-founder-post-proof",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "cta",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "CTA"
+      },
+      "id": "workflow-input-founder-post-cta",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are writing a founder-led X post for Genfeed. Topic: {{topic}}. Angle: {{angle}}. Proof point: {{proofPoint}}. CTA: {{cta}}. Produce 3 post variants that are sharp, concrete, and anti-fluff. Each variant must open with a strong hook, stay concise, and sound like an opinionated technical founder rather than a generic marketer.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Founder X Post Prompt"
+      },
+      "id": "ai-prompt-constructor-founder-x-post",
+      "position": {
+        "x": 340,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "outputFormat": "text",
+            "temperature": 0.5
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Generate X Post Variants"
+      },
+      "id": "ai-generate-founder-x-post",
+      "position": {
+        "x": 720,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "postDraft"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Post Draft Output"
+      },
+      "id": "workflow-output-founder-x-post",
+      "position": {
+        "x": 1060,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}

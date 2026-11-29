@@ -1,0 +1,63 @@
+{
+  "key": "motivational-quote-image",
+  "label": "Daily Motivational Quote Image",
+  "category": "generation",
+  "description": "Generate a motivational quote image every day",
+  "icon": "quote",
+  "nodes": [
+    {
+      "id": "generate-quote-article",
+      "type": "genfeedAction",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Generate Quote",
+        "inputVariableKeys": [
+          "brandId"
+        ],
+        "config": {
+          "actionId": "workflow.run-child",
+          "parameters": {
+            "childWorkflowId": "article.generation",
+            "dto": {
+              "count": 1,
+              "prompt": "Write one original motivational quote",
+              "targetWordCount": 2500,
+              "tone": "inspirational"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "generate-quote-image",
+      "type": "genfeedAction",
+      "position": {
+        "x": 280,
+        "y": 0
+      },
+      "data": {
+        "label": "Generate Quote Image",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "height": 1080,
+            "model": "leonardo",
+            "prompt": "Beautiful inspirational background with text overlay: ${quote}",
+            "style": "artistic",
+            "width": 1080
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "generate-quote-article-generate-quote-image",
+      "source": "generate-quote-article",
+      "target": "generate-quote-image"
+    }
+  ]
+}

@@ -17,7 +17,7 @@ import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collection
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import { WorkflowSocialExecutorRegistrarService } from '@api/collections/workflows/services/workflow-social-executor-registrar.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
-import { GENERATION_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/generation-templates';
+import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { isPersistableWorkflowNodeType } from '@api/collections/workflows/workflow-version-definition';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -1344,7 +1344,7 @@ describe('WorkflowEngineAdapterService', () => {
         ...adapterArgs,
       );
 
-      const template = GENERATION_WORKFLOW_TEMPLATES['virtual-staging-rescue'];
+      const template = WORKFLOW_TEMPLATES['virtual-staging-rescue'];
 
       const workflowDoc = {
         id: 'wf-real-estate',

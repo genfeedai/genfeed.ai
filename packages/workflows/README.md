@@ -1,6 +1,6 @@
 # @genfeedai/workflows
 
-Public Genfeed workflow templates, registry metadata, execution contracts, and generic Comfy-compatible helpers.
+Public Genfeed workflow execution contracts and generic Comfy-compatible helpers. The default workflows are data in [genfeedai/catalog](https://github.com/genfeedai/catalog), not in this package.
 
 ## Install
 
@@ -9,15 +9,6 @@ npm i @genfeedai/workflows
 ```
 
 ## Usage
-
-```ts
-import { WORKFLOW_REGISTRY, getWorkflow } from '@genfeedai/workflows';
-
-const meta = getWorkflow('single-image');
-console.log(meta?.title, WORKFLOW_REGISTRY['single-image']?.slug);
-```
-
-Workflow JSON templates are exported from `@genfeedai/workflows/workflows/*`.
 
 Generic ComfyUI helpers are available from the explicit subpath:
 
@@ -29,8 +20,6 @@ import { ComfyUITemplateRunner } from '@genfeedai/workflows/generation/comfyui';
 
 This package is public open-source surface area. It includes:
 
-- Workflow JSON templates that are generic enough for self-hosted users.
-- Registry metadata for public workflow templates.
 - Execution contracts and provider-agnostic workflow generation helpers.
 - Generic Comfy-compatible template and prompt helpers.
 

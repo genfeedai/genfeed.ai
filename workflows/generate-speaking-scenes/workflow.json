@@ -1,0 +1,301 @@
+{
+  "key": "generate-speaking-scenes",
+  "label": "Generate Speaking Scenes",
+  "category": "generation",
+  "icon": "video",
+  "description": "Generate speech for two scripts in the selected language, animate one portrait against each voice track, then assemble the scenes. Duplicate scene nodes for more sections or languages; lock finished scenes when rerunning.",
+  "inputVariables": [
+    {
+      "key": "portrait",
+      "label": "Library portrait",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "sceneScriptA",
+      "label": "First scene script",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "sceneScriptB",
+      "label": "Second scene script",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "brandId",
+      "label": "Brand",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "voiceId",
+      "label": "Speech voice ID",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "targetLanguage",
+      "label": "Speech language code",
+      "type": "text",
+      "required": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "portrait",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Shared portrait",
+        "config": {
+          "inputName": "portrait",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "sceneScriptA",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 160
+      },
+      "data": {
+        "label": "First scene script",
+        "config": {
+          "inputName": "sceneScriptA",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "sceneScriptB",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "data": {
+        "label": "Second scene script",
+        "config": {
+          "inputName": "sceneScriptB",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "targetLanguage",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 480
+      },
+      "data": {
+        "label": "Speech language",
+        "config": {
+          "inputName": "targetLanguage",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "textToSpeech",
+          "parameters": {}
+        },
+        "inputVariableKeys": [
+          "brandId",
+          "voiceId"
+        ],
+        "label": "Generate first voice track"
+      },
+      "id": "speechA",
+      "position": {
+        "x": 250,
+        "y": 160
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "textToSpeech",
+          "parameters": {}
+        },
+        "inputVariableKeys": [
+          "brandId",
+          "voiceId"
+        ],
+        "label": "Generate second voice track"
+      },
+      "id": "speechB",
+      "position": {
+        "x": 250,
+        "y": 420
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "lipSync",
+          "parameters": {
+            "mode": "image",
+            "model": "heygen/avatar"
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ],
+        "label": "Generate first speaking scene"
+      },
+      "id": "sceneA",
+      "position": {
+        "x": 350,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "lipSync",
+          "parameters": {
+            "mode": "image",
+            "model": "heygen/avatar"
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ],
+        "label": "Generate second speaking scene"
+      },
+      "id": "sceneB",
+      "position": {
+        "x": 350,
+        "y": 300
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ],
+        "label": "Assemble speaking scenes"
+      },
+      "id": "stitch",
+      "position": {
+        "x": 700,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Finished video"
+      },
+      "id": "output",
+      "position": {
+        "x": 1300,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    }
+  ],
+  "edges": [
+    {
+      "id": "portrait-undefined-sceneA-image",
+      "source": "portrait",
+      "target": "sceneA",
+      "targetHandle": "image"
+    },
+    {
+      "id": "portrait-undefined-sceneB-image",
+      "source": "portrait",
+      "target": "sceneB",
+      "targetHandle": "image"
+    },
+    {
+      "id": "sceneScriptA-undefined-speechA-text",
+      "source": "sceneScriptA",
+      "target": "speechA",
+      "targetHandle": "text"
+    },
+    {
+      "id": "sceneScriptB-undefined-speechB-text",
+      "source": "sceneScriptB",
+      "target": "speechB",
+      "targetHandle": "text"
+    },
+    {
+      "id": "targetLanguage-undefined-speechA-language",
+      "source": "targetLanguage",
+      "target": "speechA",
+      "targetHandle": "language"
+    },
+    {
+      "id": "targetLanguage-undefined-speechB-language",
+      "source": "targetLanguage",
+      "target": "speechB",
+      "targetHandle": "language"
+    },
+    {
+      "id": "speechA-undefined-sceneA-audio",
+      "source": "speechA",
+      "target": "sceneA",
+      "targetHandle": "audio"
+    },
+    {
+      "id": "speechB-undefined-sceneB-audio",
+      "source": "speechB",
+      "target": "sceneB",
+      "targetHandle": "audio"
+    },
+    {
+      "id": "sceneA-videoUrl-stitch-videos",
+      "source": "sceneA",
+      "sourceHandle": "videoUrl",
+      "target": "stitch",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "sceneB-videoUrl-stitch-videos",
+      "source": "sceneB",
+      "sourceHandle": "videoUrl",
+      "target": "stitch",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "stitch-videoUrl-output-input",
+      "source": "stitch",
+      "sourceHandle": "videoUrl",
+      "target": "output",
+      "targetHandle": "input"
+    }
+  ]
+}

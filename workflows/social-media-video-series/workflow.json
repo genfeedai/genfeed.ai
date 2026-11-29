@@ -1,0 +1,116 @@
+{
+  "key": "social-media-video-series",
+  "label": "Social Media Video Series",
+  "category": "generation",
+  "description": "Generate short-form video content for social media",
+  "edges": [
+    {
+      "id": "edge-prompt-video",
+      "source": "workflow-input-prompt",
+      "sourceHandle": "value",
+      "target": "generate-video-content",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-video-captions",
+      "source": "generate-video-content",
+      "sourceHandle": "videoUrl",
+      "target": "add-captions",
+      "targetHandle": "video"
+    },
+    {
+      "id": "edge-captions-output",
+      "source": "add-captions",
+      "sourceHandle": "videoUrl",
+      "target": "workflow-output-video",
+      "targetHandle": "value"
+    }
+  ],
+  "icon": "social",
+  "inputVariables": [
+    {
+      "description": "What the short-form video should show.",
+      "key": "prompt",
+      "label": "Video Prompt",
+      "required": true,
+      "type": "text"
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "prompt",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Video Prompt"
+      },
+      "id": "workflow-input-prompt",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "duration": 15,
+            "height": 1920,
+            "model": "kwaivgi/kling-v3-video",
+            "width": 1080
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Generate Short Video"
+      },
+      "id": "generate-video-content",
+      "position": {
+        "x": 280,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "fontSize": 64,
+            "position": "center",
+            "style": "dynamic"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Add Captions"
+      },
+      "id": "add-captions",
+      "position": {
+        "x": 560,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Video"
+      },
+      "id": "workflow-output-video",
+      "position": {
+        "x": 840,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}
