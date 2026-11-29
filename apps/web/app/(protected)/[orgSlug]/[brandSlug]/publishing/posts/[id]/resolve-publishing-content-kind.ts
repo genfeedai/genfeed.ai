@@ -11,26 +11,24 @@ export type PublishingContentKind = ArtifactEditorType;
  * `/publishing/posts/:id`, so the editor is chosen by **which entity the id
  * actually belongs to**, not by a fragile `?kind=` query param.
  *
- * Lookups run in order — post → article → newsletter — and stop at the first
- * hit. Probing all three in parallel always spent two requests that could only
- * 404, and the route is `/publishing/posts/:id`, so a post is the overwhelming
- * case and now costs one request. A collision across tables keeps resolving to
- * the earliest kind in that order, exactly as before.
+ * The desk reads the post first, through the same query the post editor uses,
+ * so the overwhelming case (the route is `/publishing/posts/:id`) costs one
+ * request. Only when no post owns the id does this look further: article, then
+ * newsletter, stopping at the first hit. A collision across tables keeps
+ * resolving to the earliest kind in that order.
  */
-export async function resolvePublishingContentKindFromId(
+export async function resolveNonPostContentKindFromId(
   contentId: string,
   services: {
     articles: ContentLookup;
     newsletters: ContentLookup;
-    posts: ContentLookup;
   },
   signal?: AbortSignal,
-): Promise<PublishingContentKind | null> {
+): Promise<Exclude<PublishingContentKind, 'post'> | null> {
   const probes: Array<{
-    kind: PublishingContentKind;
+    kind: Exclude<PublishingContentKind, 'post'>;
     service: ContentLookup;
   }> = [
-    { kind: 'post', service: services.posts },
     { kind: 'article', service: services.articles },
     { kind: 'newsletter', service: services.newsletters },
   ];

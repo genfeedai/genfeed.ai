@@ -62,7 +62,6 @@
       "threadLengthPrompt": "Select thread length",
       "viewLivePost": "View live post"
     },
-    "loadingSubtitle": "Loading post…",
     "needsYou": {
       "failedAction": "Retry publish",
       "failedDescription": "This post failed to publish.",
