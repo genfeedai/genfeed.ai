@@ -844,6 +844,29 @@ function UniversalWorkspaceShellContent({
     ],
   );
 
+  // A panel left on the Context tab closes when the page has nothing to show
+  // there: with no selection the topbar offers no Context toggle, so the panel
+  // would stay open with no control to close it. The Chat tab keeps its own toggle.
+  // use-effect-audit: ignore closes the panel when its Context tab loses its selection
+  useEffect(() => {
+    if (
+      !hasContextView &&
+      isAgentDockHost &&
+      isAgentDockOpen &&
+      !isNotificationsOpen &&
+      panelTabPreference === 'details'
+    ) {
+      closeAgentDock?.();
+    }
+  }, [
+    closeAgentDock,
+    hasContextView,
+    isAgentDockHost,
+    isAgentDockOpen,
+    isNotificationsOpen,
+    panelTabPreference,
+  ]);
+
   const { hasOpenedAgentDock } = useAgentDockBridge({
     agentDock,
     draftScopeKey,
