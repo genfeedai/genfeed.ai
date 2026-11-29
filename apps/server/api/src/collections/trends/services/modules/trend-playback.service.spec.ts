@@ -25,6 +25,7 @@ describe('TrendPlaybackService', () => {
   } as AuthenticatedUser;
 
   let videos: Map<string, StoredVideo>;
+  let references: Map<string, StoredVideo>;
   let filesCalls: Array<{ body: Record<string, string>; url: string }>;
   let isFilesDown: boolean;
   let service: TrendPlaybackService;
@@ -40,6 +41,7 @@ describe('TrendPlaybackService', () => {
 
   beforeEach(() => {
     videos = new Map([['v1', tiktokVideo()]]);
+    references = new Map();
     filesCalls = [];
     isFilesDown = false;
 
@@ -47,14 +49,17 @@ describe('TrendPlaybackService', () => {
       $executeRaw: vi.fn(
         async (_strings: TemplateStringsArray, ...values: unknown[]) => {
           const sql = _strings.join('?');
+          const rows = sql.includes('"trend_source_references"')
+            ? references
+            : videos;
           if (sql.includes('|| ')) {
             const [json, id] = values as [string, string];
-            const row = videos.get(id);
+            const row = rows.get(id);
             if (row) {
               row.data = { ...row.data, ...JSON.parse(json) };
             }
           } else {
-            const row = videos.get(values[0] as string);
+            const row = rows.get(values[0] as string);
             if (row) {
               delete row.data.playbackKey;
               delete row.data.playbackUrl;
@@ -64,8 +69,13 @@ describe('TrendPlaybackService', () => {
           return 1;
         },
       ),
-      $queryRaw: vi.fn(async () =>
-        [...videos.values()]
+      $queryRaw: vi.fn(async (strings: TemplateStringsArray) =>
+        [
+          ...(strings.join('?').includes('"trend_source_references"')
+            ? references
+            : videos
+          ).values(),
+        ]
           .filter(
             (row) =>
               typeof row.data.playbackKey === 'string' &&
@@ -76,6 +86,19 @@ describe('TrendPlaybackService', () => {
             playbackKey: row.data.playbackKey as string,
           })),
       ),
+      trendSourceReference: {
+        findFirst: vi.fn(async ({ where }: { where: { id: string } }) => {
+          const row = references.get(where.id);
+          return row
+            ? {
+                canonicalUrl: row.data.canonicalUrl as string,
+                data: row.data,
+                id: row.id,
+                platform: row.data.platform as string,
+              }
+            : null;
+        }),
+      },
       trendingVideo: {
         findFirst: vi.fn(
           async ({ where }: { where: { id: string } }) =>
@@ -234,6 +257,77 @@ describe('TrendPlaybackService', () => {
     ]);
     expect(readPlaybackFields(videos.get('old')?.data)).toBeNull();
     expect(readPlaybackFields(videos.get('live')?.data)).not.toBeNull();
+  });
+
+  describe('a Discovery feed tile, played by its source reference', () => {
+    const tiktokReference = (
+      extra: Record<string, unknown> = {},
+    ): StoredVideo => ({
+      data: {
+        canonicalUrl: 'https://www.tiktok.com/@creator/video/7',
+        platform: 'tiktok',
+        ...extra,
+      },
+      id: 'r1',
+    });
+
+    it('saves the clip on first play and records the copy on the reference', async () => {
+      references.set('r1', tiktokReference());
+
+      const result = await service.getReferencePlayback('r1', paidUser);
+
+      expect(result.playbackUrl).toBe(
+        'https://cdn.test/assets/trend-playback/r1-1.mp4',
+      );
+      expect(filesCalls).toHaveLength(1);
+      expect(filesCalls[0]?.body.sourceUrl).toBe(
+        'https://www.tiktok.com/@creator/video/7',
+      );
+      expect(readPlaybackFields(references.get('r1')?.data)?.playbackUrl).toBe(
+        result.playbackUrl,
+      );
+      expect(readPlaybackFields(videos.get('v1')?.data)).toBeNull();
+    });
+
+    it('keeps the free plan out, and refuses a reference that is not a TikTok or Instagram page', async () => {
+      references.set('r1', tiktokReference());
+      await expect(
+        service.getReferencePlayback('r1', freeUser),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      references.set(
+        'r1',
+        tiktokReference({ canonicalUrl: 'https://example.com/clip' }),
+      );
+      await expect(
+        service.getReferencePlayback('r1', paidUser),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+      expect(filesCalls).toEqual([]);
+    });
+
+    it('refuses a missing reference', async () => {
+      await expect(
+        service.getReferencePlayback('nope', paidUser),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('deletes an expired copy kept on a reference and clears its fields', async () => {
+      references.set(
+        'r1',
+        tiktokReference({
+          playbackExpiresAtMs: Date.now() - 1_000,
+          playbackKey: 'assets/trend-playback/r1-0.mp4',
+          playbackUrl: 'https://cdn.test/assets/trend-playback/r1-0.mp4',
+        }),
+      );
+
+      await expect(service.removeExpiredCopies()).resolves.toBe(1);
+
+      expect(filesCalls.map((call) => call.body.playbackKey)).toEqual([
+        'assets/trend-playback/r1-0.mp4',
+      ]);
+      expect(readPlaybackFields(references.get('r1')?.data)).toBeNull();
+    });
   });
 
   it('keeps the fields when the object could not be deleted, so the next run retries', async () => {

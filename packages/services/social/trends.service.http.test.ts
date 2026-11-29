@@ -58,6 +58,31 @@ describe('TrendsService HTTP methods', () => {
     });
   });
 
+  describe('getReferencePlayback', () => {
+    it('asks for the copy of a source reference, not of a trend video', async () => {
+      http.post.mockResolvedValue(
+        axiosResponse({
+          playbackExpiresAt: '2026-12-03T00:00:00.000Z',
+          playbackUrl: 'https://cdn.example/ref.mp4',
+        }),
+      );
+
+      await expect(service.getReferencePlayback('r 1')).resolves.toEqual({
+        playbackExpiresAt: '2026-12-03T00:00:00.000Z',
+        playbackUrl: 'https://cdn.example/ref.mp4',
+        status: 'ready',
+      });
+      expect(http.post.mock.calls[0]?.[0]).toBe('/references/r%201/playback');
+    });
+
+    it('answers "upgrade" on a free plan', async () => {
+      http.post.mockRejectedValue({ response: { status: 403 } });
+      await expect(service.getReferencePlayback('r1')).resolves.toEqual({
+        status: 'upgrade',
+      });
+    });
+  });
+
   describe('preferences', () => {
     it('getPreferences unwraps the preferences envelope', async () => {
       const preferences = { platforms: ['tiktok'] };

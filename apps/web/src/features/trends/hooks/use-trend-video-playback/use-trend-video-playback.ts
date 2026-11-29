@@ -8,7 +8,8 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { useCallback } from 'react';
 
 /**
- * Asks the server for a playable copy of a TikTok or Instagram trend video.
+ * Asks the server for a playable copy of a TikTok or Instagram trend video, by
+ * trend video id or, for a Discovery feed tile, by source reference id.
  * Resolves to what the player shows next: the copy, an upgrade prompt, or
  * "cannot be played here".
  */
@@ -18,10 +19,15 @@ export function useTrendVideoPlayback() {
   );
 
   return useCallback(
-    async (videoId: string): Promise<TrendVideoPlaybackResult> => {
+    async (
+      id: string,
+      kind: 'reference' | 'video' = 'video',
+    ): Promise<TrendVideoPlaybackResult> => {
       try {
         const service = await getTrendsService();
-        return await service.getVideoPlayback(videoId);
+        return kind === 'reference'
+          ? await service.getReferencePlayback(id)
+          : await service.getVideoPlayback(id);
       } catch {
         return { status: 'unavailable' };
       }

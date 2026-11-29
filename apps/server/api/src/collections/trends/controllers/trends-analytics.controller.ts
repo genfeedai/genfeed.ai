@@ -101,6 +101,21 @@ export class TrendsAnalyticsController {
     return this.trendPlaybackService.getPlayback(id, user);
   }
 
+  @Post('references/:id/playback')
+  @ApiKeyReadAccess()
+  @HttpCode(HttpStatus.OK)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  @ApiOperation({
+    operationId: 'TrendsController.getReferencePlayback',
+    summary: 'getReferencePlayback',
+  })
+  getReferencePlayback(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.trendPlaybackService.getReferencePlayback(id, user);
+  }
+
   @Get('leaderboard')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
