@@ -1,31 +1,8 @@
-import { renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CommandPaletteService } from '@genfeedai/services/core/command-palette.service';
+import { logger } from '@genfeedai/services/core/logger.service';
+import { renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDefaultCommandsRegistration } from '@/hooks/commands/use-default-commands-registration/use-default-commands-registration';
-
-const DEFAULT_COMMAND_IDS = ['nav-overview', 'nav-settings', 'action-refresh'];
-
-vi.mock('@genfeedai/services/core/commands.registry', () => ({
-  registerDefaultCommands: vi.fn(() => [
-    'nav-overview',
-    'nav-settings',
-    'action-refresh',
-  ]),
-}));
-
-vi.mock('@genfeedai/services/core/command-palette.service', () => ({
-  CommandPaletteService: {
-    unregisterCommands: vi.fn(),
-  },
-}));
-
-vi.mock('@genfeedai/services/core/logger.service', () => ({
-  logger: {
-    debug: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-  },
-}));
 
 interface SelectedBrandStub {
   id: string;
@@ -35,17 +12,13 @@ interface SelectedBrandStub {
 
 const mockUseBrand = vi.hoisted(() =>
   vi.fn((): { selectedBrand: SelectedBrandStub | null } => ({
-    selectedBrand: {
-      id: 'brand-id',
-      organization: { id: 'org-id', slug: 'test-org' },
-      slug: 'test-brand',
-    },
+    selectedBrand: null,
   })),
 );
 
 const mockUseRoutedOrganization = vi.hoisted(() =>
   vi.fn((): { confirmedOrganizationSlug: string | null } => ({
-    confirmedOrganizationSlug: 'test-org',
+    confirmedOrganizationSlug: null,
   })),
 );
 
@@ -60,45 +33,47 @@ vi.mock(
   }),
 );
 
-import { CommandPaletteService } from '@genfeedai/services/core/command-palette.service';
-import { registerDefaultCommands } from '@genfeedai/services/core/commands.registry';
-import { logger } from '@genfeedai/services/core/logger.service';
+const BRAND_SCOPED_COMMAND = 'gen-video';
+const ORG_SCOPED_COMMAND = 'help-shortcuts';
+const CONTEXT_FREE_COMMAND = 'help-docs';
+
+const brandA: SelectedBrandStub = {
+  id: 'brand-id',
+  organization: { id: 'org-id', slug: 'test-org' },
+  slug: 'test-brand',
+};
+
+function registeredIds(): string[] {
+  return CommandPaletteService.getAllCommands().map((command) => command.id);
+}
 
 describe('useDefaultCommandsRegistration', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    (registerDefaultCommands as ReturnType<typeof vi.fn>).mockReturnValue(
-      DEFAULT_COMMAND_IDS,
-    );
+    CommandPaletteService.clearCommands();
     mockUseRoutedOrganization.mockReturnValue({
       confirmedOrganizationSlug: 'test-org',
     });
-    mockUseBrand.mockReturnValue({
-      selectedBrand: {
-        id: 'brand-id',
-        organization: { id: 'org-id', slug: 'test-org' },
-        slug: 'test-brand',
-      },
-    });
+    mockUseBrand.mockReturnValue({ selectedBrand: brandA });
   });
 
-  it('registers default commands on mount with the confirmed org and selected brand', async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    CommandPaletteService.clearCommands();
+  });
+
+  it('registers the brand-scoped commands with the confirmed org and selected brand', () => {
     renderHook(() => useDefaultCommandsRegistration());
 
-    await waitFor(() => {
-      expect(registerDefaultCommands).toHaveBeenCalledTimes(1);
-      expect(registerDefaultCommands).toHaveBeenCalledWith({
-        brandSlug: 'test-brand',
-        orgSlug: 'test-org',
-      });
-    });
-
-    expect(logger.debug).toHaveBeenCalledWith(
-      'Command palette initialized with default commands',
+    expect(registeredIds()).toEqual(
+      expect.arrayContaining([
+        BRAND_SCOPED_COMMAND,
+        ORG_SCOPED_COMMAND,
+        CONTEXT_FREE_COMMAND,
+      ]),
     );
   });
 
-  it('still registers with an empty org when the route is unscoped and no brand is selected', async () => {
+  it('keeps only the context-free commands when the route is unscoped and no brand is selected', () => {
     mockUseRoutedOrganization.mockReturnValue({
       confirmedOrganizationSlug: null,
     });
@@ -106,121 +81,83 @@ describe('useDefaultCommandsRegistration', () => {
 
     renderHook(() => useDefaultCommandsRegistration());
 
-    await waitFor(() => {
-      expect(registerDefaultCommands).toHaveBeenCalledWith({
-        brandSlug: '',
-        orgSlug: '',
-      });
-    });
+    const ids = registeredIds();
+    expect(ids).toContain(CONTEXT_FREE_COMMAND);
+    expect(ids).not.toContain(ORG_SCOPED_COMMAND);
+    expect(ids).not.toContain(BRAND_SCOPED_COMMAND);
   });
 
-  it('falls back to the selected brand organization when the route has no confirmed org (e.g. /settings/personal)', async () => {
+  it('falls back to the selected brand organization when the route has no confirmed org (e.g. /settings/personal)', () => {
     mockUseRoutedOrganization.mockReturnValue({
       confirmedOrganizationSlug: null,
     });
 
     renderHook(() => useDefaultCommandsRegistration());
 
-    await waitFor(() => {
-      expect(registerDefaultCommands).toHaveBeenCalledWith({
-        brandSlug: 'test-brand',
-        orgSlug: 'test-org',
-      });
-    });
+    expect(registeredIds()).toEqual(
+      expect.arrayContaining([BRAND_SCOPED_COMMAND, ORG_SCOPED_COMMAND]),
+    );
   });
 
-  it('unregisters the registered commands on unmount', async () => {
+  it('removes what it registered on unmount and leaves other commands alone', () => {
+    CommandPaletteService.registerCommands([
+      {
+        action: () => undefined,
+        category: 'navigation',
+        id: 'someone-elses-command',
+        label: 'Someone else',
+      },
+    ]);
     const { unmount } = renderHook(() => useDefaultCommandsRegistration());
-
-    await waitFor(() => {
-      expect(registerDefaultCommands).toHaveBeenCalledTimes(1);
-    });
+    expect(registeredIds()).toContain(BRAND_SCOPED_COMMAND);
 
     unmount();
 
-    expect(CommandPaletteService.unregisterCommands).toHaveBeenCalledTimes(1);
-    expect(CommandPaletteService.unregisterCommands).toHaveBeenCalledWith(
-      DEFAULT_COMMAND_IDS,
-    );
+    expect(registeredIds()).toEqual(['someone-elses-command']);
   });
 
-  it('re-registers after remount without leaving stale registrations (re-navigation)', async () => {
-    // Simulates navigating away and back (e.g. to /settings): the initializer
-    // unmounts, cleanup unregisters, and the remount registers fresh —
-    // no duplicate-registration path.
-    const first = renderHook(() => useDefaultCommandsRegistration());
-    await waitFor(() => {
-      expect(registerDefaultCommands).toHaveBeenCalledTimes(1);
-    });
+  it('registers each command once across a remount (re-navigation)', () => {
+    const warn = vi.spyOn(logger, 'warn');
 
+    const first = renderHook(() => useDefaultCommandsRegistration());
+    const countAfterFirstMount = CommandPaletteService.getCommandCount();
     first.unmount();
-    expect(CommandPaletteService.unregisterCommands).toHaveBeenCalledWith(
-      DEFAULT_COMMAND_IDS,
-    );
+    expect(CommandPaletteService.getCommandCount()).toBe(0);
 
     const second = renderHook(() => useDefaultCommandsRegistration());
-    await waitFor(() => {
-      expect(registerDefaultCommands).toHaveBeenCalledTimes(2);
-    });
+    expect(CommandPaletteService.getCommandCount()).toBe(countAfterFirstMount);
 
-    // Every registration is paired with a cleanup — nothing left behind
-    // to collide with, so the service never warns.
     second.unmount();
-    expect(CommandPaletteService.unregisterCommands).toHaveBeenCalledTimes(2);
-    expect(logger.warn).not.toHaveBeenCalled();
+    expect(CommandPaletteService.getCommandCount()).toBe(0);
+    expect(warn).not.toHaveBeenCalled();
   });
 
-  it('unregisters old and registers new commands when the brand changes', async () => {
+  it('drops the brand-scoped commands when the brand is deselected', () => {
     const { rerender } = renderHook(() => useDefaultCommandsRegistration());
+    expect(registeredIds()).toContain(BRAND_SCOPED_COMMAND);
 
-    await waitFor(() => {
-      expect(registerDefaultCommands).toHaveBeenCalledWith({
-        brandSlug: 'test-brand',
-        orgSlug: 'test-org',
-      });
-    });
-
-    mockUseBrand.mockReturnValue({
-      selectedBrand: {
-        id: 'other-brand-id',
-        organization: { id: 'org-id', slug: 'test-org' },
-        slug: 'other-brand',
-      },
-    });
+    mockUseBrand.mockReturnValue({ selectedBrand: null });
     rerender();
 
-    await waitFor(() => {
-      expect(registerDefaultCommands).toHaveBeenCalledWith({
-        brandSlug: 'other-brand',
-        orgSlug: 'test-org',
-      });
-    });
-
-    expect(CommandPaletteService.unregisterCommands).toHaveBeenCalledWith(
-      DEFAULT_COMMAND_IDS,
-    );
+    const ids = registeredIds();
+    expect(ids).not.toContain(BRAND_SCOPED_COMMAND);
+    expect(ids).toContain(ORG_SCOPED_COMMAND);
   });
 
-  it('does not unregister anything when registration failed', async () => {
-    (registerDefaultCommands as ReturnType<typeof vi.fn>).mockImplementation(
+  it('registers nothing and keeps the app running when registration fails', () => {
+    vi.spyOn(CommandPaletteService, 'registerCommands').mockImplementation(
       () => {
         throw new Error('boom');
       },
     );
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
 
     const { unmount } = renderHook(() => useDefaultCommandsRegistration());
-
-    await waitFor(() => {
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Failed to initialize command palette',
-        {
-          error: expect.any(Error),
-        },
-      );
-    });
-
     unmount();
 
-    expect(CommandPaletteService.unregisterCommands).not.toHaveBeenCalled();
+    expect(CommandPaletteService.getCommandCount()).toBe(0);
+    expect(warn).toHaveBeenCalledWith('Failed to initialize command palette', {
+      error: expect.any(Error),
+    });
   });
 });

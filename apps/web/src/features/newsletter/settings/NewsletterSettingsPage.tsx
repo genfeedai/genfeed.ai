@@ -1,20 +1,20 @@
 'use client';
 
-import { ButtonVariant, CardGap } from '@genfeedai/contracts';
+import { ButtonVariant } from '@genfeedai/contracts';
 import { NEWSLETTER_PAID_PRICE_MAX_CREDITS } from '@genfeedai/contracts/constants';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
-import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
-import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { Switch } from '@ui/primitives/switch';
 import { Textarea } from '@ui/primitives/textarea';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { Settings2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -150,152 +150,159 @@ export default function NewsletterSettingsPage() {
       titleVisibility="sr-only"
     >
       <Form
-        spacing="section"
+        spacing="none"
         className="max-w-2xl"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <Card gap={CardGap.LG} label={translate('sender')}>
-          <Field
-            helpText={translate('senderNameHelp')}
-            htmlFor="newsletter-sender-name"
-            label={translate('senderName')}
-          >
-            <Input
-              id="newsletter-sender-name"
-              maxLength={80}
-              value={form.senderName}
-              onChange={(event) => update({ senderName: event.target.value })}
-            />
-          </Field>
-          <Field
-            helpText={translate('replyToHelp')}
-            htmlFor="newsletter-reply-to"
-            label={translate('replyTo')}
-          >
-            <Input
-              id="newsletter-reply-to"
-              type="email"
-              value={form.replyTo}
-              onChange={(event) => update({ replyTo: event.target.value })}
-            />
-          </Field>
-          <p className="text-sm text-muted-foreground">
-            {translate('domainNote')}
-          </p>
-        </Card>
+        <div className="flex flex-col gap-10">
+          <SettingsSection title={translate('sender')}>
+            <SettingsRow
+              description={translate('senderNameHelp')}
+              htmlFor="newsletter-sender-name"
+              label={translate('senderName')}
+            >
+              <Input
+                id="newsletter-sender-name"
+                maxLength={80}
+                value={form.senderName}
+                onChange={(event) => update({ senderName: event.target.value })}
+              />
+            </SettingsRow>
+            <SettingsRow
+              description={translate('replyToHelp')}
+              htmlFor="newsletter-reply-to"
+              label={translate('replyTo')}
+            >
+              <Input
+                id="newsletter-reply-to"
+                type="email"
+                value={form.replyTo}
+                onChange={(event) => update({ replyTo: event.target.value })}
+              />
+            </SettingsRow>
+            <p className="text-sm text-muted-foreground">
+              {translate('domainNote')}
+            </p>
+          </SettingsSection>
 
-        <Card gap={CardGap.LG} label={translate('footer')}>
-          <Field
-            helpText={translate('postalAddressHelp')}
-            htmlFor="newsletter-postal-address"
-            label={translate('postalAddress')}
-          >
-            <Textarea
-              id="newsletter-postal-address"
-              rows={2}
-              value={form.postalAddress}
-              onChange={(event) =>
-                update({ postalAddress: event.target.value })
+          <SettingsSection title={translate('footer')}>
+            <SettingsRow
+              isStacked
+              description={translate('postalAddressHelp')}
+              htmlFor="newsletter-postal-address"
+              label={translate('postalAddress')}
+            >
+              <Textarea
+                id="newsletter-postal-address"
+                rows={2}
+                value={form.postalAddress}
+                onChange={(event) =>
+                  update({ postalAddress: event.target.value })
+                }
+              />
+            </SettingsRow>
+            <SettingsRow
+              isStacked
+              htmlFor="newsletter-footer-text"
+              label={translate('footerText')}
+            >
+              <Textarea
+                id="newsletter-footer-text"
+                rows={3}
+                value={form.footerText}
+                onChange={(event) => update({ footerText: event.target.value })}
+              />
+            </SettingsRow>
+            <Switch
+              description={
+                canRemoveAttribution
+                  ? translate('attributionHelp')
+                  : translate('attributionPaidOnly')
+              }
+              isChecked={form.isAttributionEnabled}
+              isDisabled={!canRemoveAttribution}
+              label={translate('attribution')}
+              onCheckedChange={(checked) =>
+                update({ isAttributionEnabled: checked })
               }
             />
-          </Field>
-          <Field
-            htmlFor="newsletter-footer-text"
-            label={translate('footerText')}
-          >
-            <Textarea
-              id="newsletter-footer-text"
-              rows={3}
-              value={form.footerText}
-              onChange={(event) => update({ footerText: event.target.value })}
-            />
-          </Field>
-          <Switch
-            description={
-              canRemoveAttribution
-                ? translate('attributionHelp')
-                : translate('attributionPaidOnly')
-            }
-            isChecked={form.isAttributionEnabled}
-            isDisabled={!canRemoveAttribution}
-            label={translate('attribution')}
-            onCheckedChange={(checked) =>
-              update({ isAttributionEnabled: checked })
-            }
-          />
-        </Card>
+          </SettingsSection>
 
-        <Card gap={CardGap.LG} label={translate('welcome')}>
-          <Switch
-            description={translate('welcomeHelp')}
-            isChecked={form.isWelcomeEnabled}
-            label={translate('welcomeEnabled')}
-            onCheckedChange={(checked) => update({ isWelcomeEnabled: checked })}
-          />
-          {form.isWelcomeEnabled ? (
-            <>
-              <Field
-                htmlFor="newsletter-welcome-subject"
-                label={translate('welcomeSubject')}
-              >
-                <Input
-                  id="newsletter-welcome-subject"
-                  maxLength={200}
-                  value={form.welcomeSubject}
-                  onChange={(event) =>
-                    update({ welcomeSubject: event.target.value })
-                  }
-                />
-              </Field>
-              <Field
-                helpText={translate('welcomeBodyHelp')}
-                htmlFor="newsletter-welcome-body"
-                label={translate('welcomeBody')}
-              >
-                <Textarea
-                  id="newsletter-welcome-body"
-                  rows={6}
-                  value={form.welcomeBody}
-                  onChange={(event) =>
-                    update({ welcomeBody: event.target.value })
-                  }
-                />
-              </Field>
-            </>
-          ) : null}
-        </Card>
-
-        <Card gap={CardGap.LG} label={translate('paid')}>
-          <Field
-            helpText={translate('paidPriceHelp')}
-            htmlFor="newsletter-paid-price"
-            label={translate('paidPrice')}
-          >
-            <Input
-              id="newsletter-paid-price"
-              inputMode="numeric"
-              max={NEWSLETTER_PAID_PRICE_MAX_CREDITS}
-              min={1}
-              type="number"
-              value={form.paidPriceCredits}
-              onChange={(event) =>
-                update({ paidPriceCredits: event.target.value })
+          <SettingsSection title={translate('welcome')}>
+            <Switch
+              description={translate('welcomeHelp')}
+              isChecked={form.isWelcomeEnabled}
+              label={translate('welcomeEnabled')}
+              onCheckedChange={(checked) =>
+                update({ isWelcomeEnabled: checked })
               }
             />
-          </Field>
-        </Card>
+            {form.isWelcomeEnabled ? (
+              <>
+                <SettingsRow
+                  htmlFor="newsletter-welcome-subject"
+                  label={translate('welcomeSubject')}
+                >
+                  <Input
+                    id="newsletter-welcome-subject"
+                    maxLength={200}
+                    value={form.welcomeSubject}
+                    onChange={(event) =>
+                      update({ welcomeSubject: event.target.value })
+                    }
+                  />
+                </SettingsRow>
+                <SettingsRow
+                  isStacked
+                  description={translate('welcomeBodyHelp')}
+                  htmlFor="newsletter-welcome-body"
+                  label={translate('welcomeBody')}
+                >
+                  <Textarea
+                    id="newsletter-welcome-body"
+                    rows={6}
+                    value={form.welcomeBody}
+                    onChange={(event) =>
+                      update({ welcomeBody: event.target.value })
+                    }
+                  />
+                </SettingsRow>
+              </>
+            ) : null}
+          </SettingsSection>
 
-        <div>
-          <Button
-            isDisabled={!settings.data}
-            isLoading={isSaving}
-            label={translate('save')}
-            type="submit"
-            variant={ButtonVariant.DEFAULT}
-          />
+          <SettingsSection title={translate('paid')}>
+            <SettingsRow
+              description={translate('paidPriceHelp')}
+              htmlFor="newsletter-paid-price"
+              label={translate('paidPrice')}
+            >
+              <Input
+                id="newsletter-paid-price"
+                inputMode="numeric"
+                max={NEWSLETTER_PAID_PRICE_MAX_CREDITS}
+                min={1}
+                type="number"
+                value={form.paidPriceCredits}
+                onChange={(event) =>
+                  update({ paidPriceCredits: event.target.value })
+                }
+              />
+            </SettingsRow>
+          </SettingsSection>
+
+          <div>
+            <Button
+              isDisabled={!settings.data}
+              isLoading={isSaving}
+              label={translate('save')}
+              type="submit"
+              variant={ButtonVariant.DEFAULT}
+            />
+          </div>
         </div>
       </Form>
     </Container>

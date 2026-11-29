@@ -5,8 +5,8 @@ import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
-import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useCallback, useState } from 'react';
 import RetiredModelAlert from '@/components/models/RetiredModelAlert';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
@@ -117,8 +117,8 @@ export default function OrganizationGenerationDefaultsCard() {
   ];
 
   return (
-    <Card label="Generation Defaults">
-      <div className="space-y-4">
+    <SettingsSection title="Generation Defaults">
+      <div className="flex flex-col gap-10">
         {retiredDefaults.map((model) => (
           <RetiredModelAlert key={model.key} modelLabel={model.label} />
         ))}
@@ -202,6 +202,6 @@ export default function OrganizationGenerationDefaultsCard() {
           </Button>
         </div>
       </div>
-    </Card>
+    </SettingsSection>
   );
 }

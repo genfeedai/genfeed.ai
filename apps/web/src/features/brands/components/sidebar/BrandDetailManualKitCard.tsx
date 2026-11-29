@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { CircleCheck, FileText, Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useCallback, useMemo, useState } from 'react';
@@ -512,7 +513,10 @@ export default function BrandDetailManualKitCard({
   ]);
 
   return (
-    <Card data-testid="brand-manual-kit-card" label="Manual Brand Kit">
+    <SettingsSection
+      data-testid="brand-manual-kit-card"
+      title="Manual Brand Kit"
+    >
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-3">
           <FormControl label="Description">
@@ -772,6 +776,6 @@ export default function BrandDetailManualKitCard({
           </Card>
         ) : null}
       </div>
-    </Card>
+    </SettingsSection>
   );
 }

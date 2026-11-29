@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Switch } from '@ui/primitives/switch';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { type ChangeEvent, useCallback, useState } from 'react';
 import { useRssSources } from '@/hooks/data/content/use-rss-sources';
 import type { PublishingRssSourcesSectionProps } from '@/props/scheduler/rss-sources-section.props';
@@ -172,7 +173,7 @@ export default function PublishingRssSourcesSection({
   );
 
   return (
-    <Card label="RSS sources">
+    <SettingsSection title="RSS sources">
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Loading RSS sources…</p>
       ) : sources.length === 0 ? (
@@ -247,7 +248,7 @@ export default function PublishingRssSourcesSection({
         </div>
       )}
 
-      <div className="space-y-3 border-t border-border pt-3">
+      <div className="flex flex-col gap-3">
         <p className="text-sm font-medium text-foreground">Add RSS source</p>
         <Input
           aria-label="RSS feed URL"
@@ -339,6 +340,6 @@ export default function PublishingRssSourcesSection({
           </Button>
         </div>
       </div>
-    </Card>
+    </SettingsSection>
   );
 }
