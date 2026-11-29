@@ -172,15 +172,7 @@ export class FalModelContractSyncService {
     if (reviewed) {
       // Reviewed rates exist but this refresh produced none we can read.
       const reason = `rates_unavailable:${candidate.unsupportedReason ?? 'unreadable'}`;
-      // tenant-scope-ignore: provider model rows are platform catalog data matched by the id just read in this sync, not tenant data
-      await prisma.model.update({
-        data: {
-          providerSyncFailedAt: now,
-          providerSyncFailureCode: reason,
-          providerSyncStatus: 'failed',
-        },
-        where: { id: model.id },
-      });
+      await this.markSyncFailed(model.id, reason, now);
       return {
         drifted: false,
         quarantined,
@@ -236,6 +228,22 @@ export class FalModelContractSyncService {
     await prisma.model.updateMany({
       data: { providerSyncStatus: 'fresh' },
       where: { id: modelId, providerSyncStatus: 'review_required' },
+    });
+  }
+
+  private async markSyncFailed(
+    modelId: string,
+    reason: string,
+    now: Date,
+  ): Promise<void> {
+    // tenant-scope-ignore: provider model rows are platform catalog data matched by the id just read in this sync, not tenant data
+    await this.modelsService.prisma.model.update({
+      data: {
+        providerSyncFailedAt: now,
+        providerSyncFailureCode: reason,
+        providerSyncStatus: 'failed',
+      },
+      where: { id: modelId },
     });
   }
 

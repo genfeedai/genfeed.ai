@@ -220,7 +220,6 @@ export class ReleaseRecurrenceMaterializerService {
     if (existing) {
       return { occurrenceId: existing.id, status: 'reused' };
     }
-
     const followingPreview = previewRecurrenceOccurrences({
       anchorAt,
       limit: 1,
