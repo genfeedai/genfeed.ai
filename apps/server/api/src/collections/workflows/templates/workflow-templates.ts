@@ -32,7 +32,7 @@ type RoutineOutputDestination = {
   type: 'email' | 'social_publish' | 'task' | 'workflow_output';
 };
 
-export type ProductizedRoutineMetadata = {
+type ProductizedRoutineMetadata = {
   cadence: 'daily';
   inputContract: Array<{
     defaultValue?: unknown;

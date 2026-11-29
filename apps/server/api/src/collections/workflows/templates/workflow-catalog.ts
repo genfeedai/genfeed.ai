@@ -27,7 +27,7 @@ export function catalogWorkflowProblems(workflow: unknown): string[] {
 }
 
 /** A catalog workflow in the shape the template list, the seeder and the editor read. */
-export function catalogWorkflowToTemplate(
+function catalogWorkflowToTemplate(
   workflow: WorkflowCatalogWorkflow,
 ): WorkflowTemplate {
   const { key, label, ...rest } = workflow;
