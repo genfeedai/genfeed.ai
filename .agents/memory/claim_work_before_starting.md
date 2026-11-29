@@ -45,7 +45,7 @@ reconciled by hand, and the reconciliation is harder than the original fix.
   git fetch origin && git branch -r --sort=-committerdate | head -20
   ```
 
-  `CLAUDE.md` already mandates this for issues (`gh issue list --search` before
+  `AGENTS.md` already mandates this for issues (`gh issue list --search` before
   opening one). It applies at least as strongly to PRs — a duplicate issue is
   noise, a duplicate PR is a merge conflict.
 

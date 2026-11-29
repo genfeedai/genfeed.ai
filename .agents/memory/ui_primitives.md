@@ -5,7 +5,7 @@ type: feedback
 ---
 
 The raw-HTML-controls ban (`<button>`, `<input>`, `<dialog>`, etc. → `@ui/primitives/*`) is stated
-in `AGENTS.md` (imported by the root `CLAUDE.md`, always loaded) and enforced by `scripts/ui/control-guard.ts` pre-commit
+in `AGENTS.md` (always loaded) and enforced by `scripts/ui/control-guard.ts` pre-commit
 (`lint-staged.config.mjs`) and in CI (`bun run check:ui-guards`); its `ALLOWLIST` is the single
 exclusion list. Do not re-duplicate that content here — see `AGENTS.md` → Frontend.
 
