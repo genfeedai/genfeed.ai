@@ -41,25 +41,41 @@ function orgPath(routePath: string): string {
 /**
  * Writes PNGs from the mocked app-core shell.
  *
- * Two capture sets, picked with `CAPTURE_SET`:
+ * Three capture sets, picked with `CAPTURE_SET`:
  * - `readme` (default): README frames into docs/assets/readme/.
  *   Run: `bun run readme:capture`
  * - `website`: one frame per app surface into apps/marketing/public/products/,
  *   shown on the /products/<slug> marketing pages. Convert the PNGs to WebP
  *   with `bun run website:capture-products`.
+ * - `home`: the four homepage app screens (Trends, Ads wall, a draft and a
+ *   scheduled post) at 2x into apps/marketing/.home-screens/, shown on the
+ *   marketing homepage as demo data. Run: `bun run capture:home-screens`
+ *   from apps/marketing.
  *
  * Not collected by CI e2e (lives outside playwright/e2e/tests/).
  */
 
-const CAPTURE_SET =
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: not a turbo task
-  process.env.CAPTURE_SET === 'website' ? 'website' : 'readme';
+type CaptureSet = 'home' | 'readme' | 'website';
+
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: not a turbo task
+const REQUESTED_SET = process.env.CAPTURE_SET;
+const CAPTURE_SET: CaptureSet =
+  REQUESTED_SET === 'website' || REQUESTED_SET === 'home'
+    ? REQUESTED_SET
+    : 'readme';
+
+/** The website and home sets show app surfaces, so they use the surface mocks. */
+const IS_SURFACE_SET = CAPTURE_SET !== 'readme';
+
+const CAPTURE_OUTPUT_DIRS: Record<CaptureSet, string> = {
+  home: 'apps/marketing/.home-screens',
+  readme: 'docs/assets/readme',
+  website: 'apps/marketing/public/products',
+};
 
 const README_ASSETS_DIR = path.resolve(
   process.cwd(),
-  CAPTURE_SET === 'website'
-    ? 'apps/marketing/public/products'
-    : 'docs/assets/readme',
+  CAPTURE_OUTPUT_DIRS[CAPTURE_SET],
 );
 
 const CAPTURE_DEBUG_API =
@@ -94,6 +110,108 @@ const README_POSTS = [
     totalViews: 180,
   }),
 ];
+
+const HOME_CDN = 'https://cdn.genfeed.ai/mock/home';
+
+/** Demo credential the home posts publish to. */
+const HOME_CREDENTIAL = {
+  externalHandle: 'northwind.coffee',
+  id: 'cred-instagram',
+  isConnected: true,
+  label: 'Northwind Coffee',
+  platform: 'instagram',
+};
+
+const HOME_POST_BASE = {
+  category: 'image',
+  credential: HOME_CREDENTIAL,
+  ingredients: [
+    {
+      category: 'image',
+      cdnUrl: `${HOME_CDN}/post-1.webp`,
+      id: 'home-ingredient-1',
+      ingredientUrl: `${HOME_CDN}/post-1.webp`,
+      mediaDelivery: {
+        expiresAt: null,
+        id: 'home-ingredient-1-grant',
+        purpose: 'preview',
+        state: 'READY',
+        url: `${HOME_CDN}/post-1.webp`,
+      },
+      thumbnailUrl: `${HOME_CDN}/post-1.webp`,
+      url: `${HOME_CDN}/post-1.webp`,
+    },
+  ],
+  platform: 'instagram',
+};
+
+/** The same demo post, once as a draft and once scheduled. */
+const HOME_POSTS = {
+  draft: generateMockPost({
+    ...HOME_POST_BASE,
+    description:
+      'Cold brew season starts today. Small batch, 18 hours, zero shortcuts. Which flavor do we pour first?',
+    id: 'home-post-draft',
+    label: 'Cold brew season',
+    status: 'draft',
+  }),
+  scheduled: generateMockPost({
+    ...HOME_POST_BASE,
+    description:
+      'Cold brew season starts today. Small batch, 18 hours, zero shortcuts. Which flavor do we pour first?',
+    id: 'home-post-scheduled',
+    label: 'Cold brew season',
+    scheduledDate: '2026-12-04T14:00:00.000Z',
+    status: 'scheduled',
+  }),
+};
+
+const HOME_ADS = [
+  ['meta', 'Oat & Ember', 'Slow mornings, strong coffee', 'Shop the roast', 94],
+  ['tiktok', 'Peak Bean Co.', 'The 30-second pour-over', 'Learn more', 91],
+  ['google', 'Harbor Roasters', 'Fresh beans, shipped weekly', 'Order now', 88],
+  ['meta', 'Kettle & Cup', 'Your cup, your rules', 'Shop now', 85],
+  ['x', 'Daybreak Brew', 'Coffee that keeps up with you', 'Try it', 82],
+  [
+    'meta',
+    'Moss Street Coffee',
+    'Single origin, always fresh',
+    'Subscribe',
+    79,
+  ],
+  ['tiktok', 'Lumen Coffee', 'Cold brew in 3 steps', 'Get the kit', 76],
+  ['google', 'Copper Pot', 'Brew like a barista at home', 'Shop the kit', 73],
+].map(([platform, account, headline, cta, score], index) => ({
+  accountName: account as string,
+  body: 'Small batch roasting, delivered to your door.',
+  channel: 'all',
+  cta: cta as string,
+  explanation:
+    'Has run for weeks with the same hook, which usually means it converts.',
+  firstSeenAt: '2026-10-12T00:00:00.000Z',
+  headline: headline as string,
+  id: `home-ad-${index + 1}`,
+  imageUrls: [`${HOME_CDN}/ad-${index + 1}.webp`],
+  industry: 'Coffee',
+  landingPageUrl: 'https://example.com',
+  lastSeenAt: '2026-11-26T00:00:00.000Z',
+  longevity: {
+    daysLive: 46 - index * 4,
+    isStillRunning: true,
+    score: score as number,
+  },
+  metricLabel: 'Performance score',
+  metricValue: score as number,
+  metrics: { performanceScore: score as number },
+  platform: platform as string,
+  previewUrl: `${HOME_CDN}/ad-${index + 1}.webp`,
+  source: 'public',
+  sourceId: `home-ad-source-${index + 1}`,
+  sourceLabel: 'Public ad library',
+  status: 'active',
+  title: headline as string,
+  usagePolicy: 'disclosure_only',
+}));
 
 const LIBRARY_IMAGES = [
   {
@@ -248,6 +366,23 @@ const WEBSITE_PRODUCT_TARGETS: CaptureTarget[] = [
   },
   { fileName: 'automation.png', path: brandPath('/automation/workflows') },
   { fileName: 'library.png', path: brandPath('/library/images') },
+];
+
+/**
+ * The four homepage app screens. File stems match `HOME_APP_SCREENS` in
+ * apps/marketing/src/components/home/_assets.ts (`<name>-dark`).
+ */
+const HOME_APP_TARGETS: CaptureTarget[] = [
+  { fileName: 'trends-dark.png', path: brandPath('/discovery/trends') },
+  { fileName: 'ads-dark.png', path: brandPath('/discovery/ads') },
+  {
+    fileName: 'post-draft-dark.png',
+    path: brandPath(`/publishing/posts/${String(HOME_POSTS.draft.id)}`),
+  },
+  {
+    fileName: 'post-scheduled-dark.png',
+    path: brandPath(`/publishing/posts/${String(HOME_POSTS.scheduled.id)}`),
+  },
 ];
 
 async function buildPlaceholderPng(
@@ -481,6 +616,37 @@ async function fulfillReadmeApi(route: Route, url: string): Promise<void> {
     return;
   }
 
+  if (CAPTURE_SET === 'home') {
+    const homePost = Object.values(HOME_POSTS).find((post) =>
+      new RegExp(`/posts/${String(post.id)}(?:\\?|$)`).test(url),
+    );
+    if (homePost && route.request().method() === 'GET') {
+      // The serializer sends ingredients as relationship linkage plus
+      // `included` resources, never as an embedded attribute.
+      const { ingredients = [], ...attributes } = homePost as {
+        ingredients?: Array<{ id: string }>;
+      } & Record<string, unknown>;
+      await fulfillJson(route, {
+        data: {
+          attributes,
+          id: String(homePost.id),
+          relationships: {
+            ingredients: {
+              data: ingredients.map(({ id }) => ({ id, type: 'ingredient' })),
+            },
+          },
+          type: 'post',
+        },
+        included: ingredients.map(({ id, ...rest }) => ({
+          attributes: { id, ...rest },
+          id,
+          type: 'ingredient',
+        })),
+      });
+      return;
+    }
+  }
+
   if (url.includes('/posts')) {
     await fulfillJson(route, {
       data: README_POSTS.map((post) => ({
@@ -511,18 +677,12 @@ async function fulfillReadmeApi(route: Route, url: string): Promise<void> {
     return;
   }
 
-  if (
-    CAPTURE_SET === 'website' &&
-    /\/agent\/threads\/[^/?]+\/messages/.test(url)
-  ) {
+  if (IS_SURFACE_SET && /\/agent\/threads\/[^/?]+\/messages/.test(url)) {
     await fulfillJson(route, jsonApiCollection('messages', AGENT_MESSAGES));
     return;
   }
 
-  if (
-    CAPTURE_SET === 'website' &&
-    /\/agent\/threads\/[^/?]+\/snapshot/.test(url)
-  ) {
+  if (IS_SURFACE_SET && /\/agent\/threads\/[^/?]+\/snapshot/.test(url)) {
     await fulfillJson(route, {
       activeRun: null,
       lastAssistantMessage: null,
@@ -543,21 +703,18 @@ async function fulfillReadmeApi(route: Route, url: string): Promise<void> {
     return;
   }
 
-  if (
-    CAPTURE_SET === 'website' &&
-    /\/agent\/threads\/[^/?]+\/work-objects/.test(url)
-  ) {
+  if (IS_SURFACE_SET && /\/agent\/threads\/[^/?]+\/work-objects/.test(url)) {
     await fulfillJson(route, { sessionAssets: [], workObjects: [] });
     return;
   }
 
-  if (CAPTURE_SET === 'website' && /\/agent\/transfers/.test(url)) {
+  if (IS_SURFACE_SET && /\/agent\/transfers/.test(url)) {
     await fulfillJson(route, { data: [] });
     return;
   }
 
   if (
-    CAPTURE_SET === 'website' &&
+    IS_SURFACE_SET &&
     /\/agent\/threads\/readme-thread-\d(?:\?|$)/.test(url)
   ) {
     await fulfillJson(route, {
@@ -850,37 +1007,36 @@ const TREND_SOUNDS = [
   viralityScore: 88 - index * 7,
 }));
 
-const CAPTURE_BRAND =
-  CAPTURE_SET !== 'website'
-    ? generateMockBrand()
-    : generateMockBrand({
-        credentials: [
-          {
-            handle: '@genfeed',
-            id: 'cred-instagram',
-            isConnected: true,
-            label: 'Genfeed',
-            platform: 'instagram',
-            status: 'active',
-          },
-          {
-            handle: '@genfeed',
-            id: 'cred-tiktok',
-            isConnected: true,
-            label: 'Genfeed',
-            platform: 'tiktok',
-            status: 'active',
-          },
-          {
-            handle: 'Genfeed',
-            id: 'cred-youtube',
-            isConnected: true,
-            label: 'Genfeed',
-            platform: 'youtube',
-            status: 'active',
-          },
-        ] as never,
-      });
+const CAPTURE_BRAND = !IS_SURFACE_SET
+  ? generateMockBrand()
+  : generateMockBrand({
+      credentials: [
+        {
+          handle: '@genfeed',
+          id: 'cred-instagram',
+          isConnected: true,
+          label: 'Genfeed',
+          platform: 'instagram',
+          status: 'active',
+        },
+        {
+          handle: '@genfeed',
+          id: 'cred-tiktok',
+          isConnected: true,
+          label: 'Genfeed',
+          platform: 'tiktok',
+          status: 'active',
+        },
+        {
+          handle: 'Genfeed',
+          id: 'cred-youtube',
+          isConnected: true,
+          label: 'Genfeed',
+          platform: 'youtube',
+          status: 'active',
+        },
+      ] as never,
+    });
 
 const ANALYTICS_TOTALS = {
   activePlatforms: ['instagram', 'tiktok', 'youtube'],
@@ -1321,7 +1477,7 @@ const TURBO_PROJECTS = [
 }));
 
 async function fulfillSurfaceApi(route: Route, url: string): Promise<boolean> {
-  if (CAPTURE_SET !== 'website') {
+  if (!IS_SURFACE_SET) {
     return false;
   }
   const pathname = new URL(url).pathname.replace(/\/$/, '');
@@ -1432,6 +1588,21 @@ async function fulfillSurfaceApi(route: Route, url: string): Promise<boolean> {
         referenceRecords: 4200,
         staleSegments: 0,
         totalSegments: 3,
+      },
+    });
+    return true;
+  }
+  if (method === 'GET' && /\/ads\/research$/.test(pathname)) {
+    await fulfillJson(route, {
+      connectedAds: [],
+      filters: { limit: HOME_ADS.length, source: 'all' },
+      publicAds: HOME_ADS,
+      summary: {
+        connectedCount: 0,
+        publicCount: HOME_ADS.length,
+        reviewPolicy: 'Public ads are shown for research only.',
+        selectedPlatform: 'all',
+        selectedSource: 'all',
       },
     });
     return true;
@@ -1763,7 +1934,7 @@ async function interceptAppOriginApi(page: Page): Promise<void> {
       return;
     }
     if (/\/v1\/(ingredients|workflows)(?:[/?]|$)/.test(url)) {
-      if (CAPTURE_SET === 'website' && (await fulfillSurfaceApi(route, url))) {
+      if (IS_SURFACE_SET && (await fulfillSurfaceApi(route, url))) {
         return;
       }
       await route.fallback();
@@ -1980,7 +2151,7 @@ async function captureFrame(
     animations: 'disabled',
     caret: 'hide',
     path: outputPath,
-    scale: 'css',
+    scale: CAPTURE_SET === 'home' ? 'device' : 'css',
     type: 'png',
   });
 
@@ -1992,6 +2163,10 @@ async function captureFrame(
 }
 
 test.describe.configure({ mode: 'serial' });
+
+// The homepage set ships at 2x. The project's device preset sets its own
+// scale, so it is overridden here rather than in the config's top-level `use`.
+test.use({ deviceScaleFactor: CAPTURE_SET === 'home' ? 2 : 1 });
 
 test('capture mocked README assets', async ({ page, context }) => {
   test.setTimeout(300_000);
@@ -2011,7 +2186,11 @@ test('capture mocked README assets', async ({ page, context }) => {
       lastName: 'Demo',
       organizationName: 'Demo Studio',
     },
-    orgPath('/workspace/overview'),
+    // The home set lands on its first target: the workspace overview page
+    // currently panics Turbopack in dev ("Parent client reference not found").
+    CAPTURE_SET === 'home'
+      ? orgPath('/discovery/trends')
+      : orgPath('/workspace/overview'),
   );
   await installReadmeMocks(page);
   await mkdir(README_ASSETS_DIR, { recursive: true });
@@ -2019,7 +2198,11 @@ test('capture mocked README assets', async ({ page, context }) => {
   const captured: Array<{ fileName: string; height: number; width: number }> =
     [];
   const targets =
-    CAPTURE_SET === 'website' ? WEBSITE_PRODUCT_TARGETS : CAPTURE_TARGETS;
+    CAPTURE_SET === 'home'
+      ? HOME_APP_TARGETS
+      : CAPTURE_SET === 'website'
+        ? WEBSITE_PRODUCT_TARGETS
+        : CAPTURE_TARGETS;
 
   const failures: string[] = [];
   for (const target of targets) {

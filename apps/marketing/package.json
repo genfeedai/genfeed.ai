@@ -31,7 +31,6 @@
     "analyze": "next build --turbopack --experimental-analyze",
     "analyze:serve": "next experimental-analyze",
     "build": "next build --turbopack",
-    "capture:home-screens": "bun run scripts/capture-home-screens.ts",
     "check:orphans": "bun run scripts/check-orphans.ts",
     "check:seo": "bun run scripts/check-seo.ts",
     "deps:update": "bunx npm-check-updates -u --reject typescript,@types/node && bun install",
