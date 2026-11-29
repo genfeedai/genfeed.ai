@@ -1,0 +1,35 @@
+name: Epic
+description: Group several issues under one outcome. Link the children as sub-issues.
+labels: ["epic"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Title it with the outcome, for example "Publish a week of content over MCP". The `epic` label marks it as an epic, so leave "Epic" out of the title.
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What is true when this epic is done, and who benefits?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in and out of scope.
+      placeholder: |
+        In:
+        - ...
+
+        Out:
+        - ...
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: The epic-level checks that prove it, beyond each child being closed.
+    validations:
+      required: true
