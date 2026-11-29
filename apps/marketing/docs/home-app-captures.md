@@ -20,7 +20,10 @@ Each file is a 1440x900 viewport at 2x (2880x1800). The website is dark only.
 
 The data lives in `playwright/e2e/readme/capture-readme-assets.spec.ts`
 (`HOME_POSTS`, `HOME_ADS`, `HOME_APP_TARGETS`), on top of the shared Playwright
-API mocks. Images come from the marketing posters. Nothing touches a backend.
+API mocks. Nothing touches a backend. The eight ads and the post thumbnail are
+pinned by id (`HOME_MEDIA_VARIANTS`): brightened, cropped, mirrored and
+hue-tinted variants of the skincare marketing poster (`images-poster.webp`), so
+none shows a dark or blurred scene. Other images come from the marketing posters.
 
 ## Re-capture
 

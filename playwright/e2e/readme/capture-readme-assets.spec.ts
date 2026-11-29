@@ -4,6 +4,7 @@ import { settle } from '@e2e/utils/interaction-helpers';
 import { waitRealTime } from '@e2e/utils/real-time';
 import { DEFAULT_PLATFORM_FLAGS } from '@genfeedai/contracts/constants';
 import { expect, type Page, type Route, test } from '@playwright/test';
+import sharp from 'sharp';
 import {
   generateMockPost,
   mockActiveSubscription,
@@ -456,8 +457,102 @@ async function loadMarketingPosters(page: Page): Promise<Buffer[]> {
   return posters;
 }
 
+/**
+ * The home captures pin their images by id instead of hashing the URL.
+ * `images-poster` is the only skincare marketing poster, so every ad and the
+ * post thumbnail is a crop of it (different framing, mirrored, tinted per
+ * product line), lifted so no card reads as a dark scene.
+ */
+const HOME_MEDIA_VARIANTS: ReadonlyArray<{
+  file: string;
+  flip?: boolean;
+  height: number;
+  hue?: number;
+  left: number;
+  top: number;
+  width: number;
+}> = [
+  { file: 'post-1', height: 1280, left: 0, top: 0, width: 720 },
+  { file: 'ad-1', height: 720, left: 300, top: 330, width: 405 },
+  { file: 'ad-2', height: 960, left: 90, top: 280, width: 540 },
+  {
+    file: 'ad-3',
+    flip: true,
+    height: 1280,
+    hue: -15,
+    left: 0,
+    top: 0,
+    width: 720,
+  },
+  {
+    file: 'ad-4',
+    flip: true,
+    height: 720,
+    hue: 20,
+    left: 300,
+    top: 330,
+    width: 405,
+  },
+  { file: 'ad-5', height: 800, left: 120, top: 380, width: 450 },
+  { file: 'ad-6', height: 1280, hue: 25, left: 0, top: 0, width: 720 },
+  {
+    file: 'ad-7',
+    flip: true,
+    height: 720,
+    hue: -20,
+    left: 100,
+    top: 370,
+    width: 405,
+  },
+  { file: 'ad-8', height: 960, hue: 10, left: 90, top: 280, width: 540 },
+];
+
+async function buildHomeMediaVariants(
+  skincarePoster: Buffer,
+): Promise<Map<string, Buffer>> {
+  const variants = new Map<string, Buffer>();
+  for (const variant of HOME_MEDIA_VARIANTS) {
+    let image = sharp(skincarePoster)
+      .extract({
+        height: variant.height,
+        left: variant.left,
+        top: variant.top,
+        width: variant.width,
+      })
+      .resize(720, 1280);
+    if (variant.flip) {
+      image = image.flop();
+    }
+    variants.set(
+      `${HOME_CDN}/${variant.file}.webp`,
+      await image
+        .gamma(1.9)
+        .modulate({ brightness: 1.4, hue: variant.hue ?? 0, saturation: 1.1 })
+        .webp({ quality: 90 })
+        .toBuffer(),
+    );
+  }
+  return variants;
+}
+
+/** The original CDN URL, also when the request goes through `_next/image`. */
+function mediaKey(requestUrl: string): string {
+  try {
+    const parsed = new URL(requestUrl);
+    const original = parsed.searchParams.get('url');
+    return original ?? `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return requestUrl;
+  }
+}
+
 async function interceptMockMedia(page: Page): Promise<void> {
   const posters = await loadMarketingPosters(page);
+  const skincarePoster = posters[0]; // `images-poster`, see MARKETING_POSTER_URLS
+  const homeMedia =
+    CAPTURE_SET === 'home' && skincarePoster
+      ? await buildHomeMediaVariants(skincarePoster)
+      : new Map<string, Buffer>();
   const placeholders =
     posters.length > 0
       ? posters
@@ -474,7 +569,7 @@ async function interceptMockMedia(page: Page): Promise<void> {
     url: string,
   ): Promise<void> => {
     const index = Math.abs(hashString(url)) % placeholders.length;
-    const body = placeholders[index];
+    const body = homeMedia.get(mediaKey(url)) ?? placeholders[index];
     if (!body) {
       throw new Error('Placeholder PNG buffer missing');
     }
