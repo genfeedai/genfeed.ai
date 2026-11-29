@@ -371,6 +371,14 @@ export default function DeskLightTableView({
                 title={
                   openedVideo.title || openedVideo.text || openedVideo.platform
                 }
+                sourcePostId={
+                  openedVideo.kind === 'source_post' ? openedVideo.id : null
+                }
+                trendReferenceId={
+                  openedVideo.raw.kind === 'trend'
+                    ? (openedVideo.raw.item.sourceReferenceId ?? null)
+                    : null
+                }
                 trendVideoId={
                   openedVideo.kind === 'viral_video' ? openedVideo.id : null
                 }
