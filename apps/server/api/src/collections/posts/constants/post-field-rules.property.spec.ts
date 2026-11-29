@@ -92,14 +92,14 @@ const valueArbitrary = fc.oneof(
 );
 
 /** A post as the digest reads it: every column holds some stored value. */
-const postArbitrary = fc
-  .tuple(...COLUMNS.map(() => valueArbitrary))
-  .map((values) => ({
+const postArbitrary = fc.tuple(...COLUMNS.map(() => valueArbitrary)).map(
+  (values): Record<string, unknown> => ({
     ...Object.fromEntries(
       COLUMNS.map((column, index) => [column, values[index]]),
     ),
     ingredients: [],
-  }));
+  }),
+);
 
 /** A value no column treats as "not set", so an edit to it is always visible. */
 const editedValue = (n: number) => `edited-${n}`;
