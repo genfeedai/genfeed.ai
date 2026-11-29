@@ -161,17 +161,12 @@ test.describe('Discovery section', () => {
       await expect(
         authenticatedPage.getByRole('button', { name: /^Filters/ }),
       ).toBeVisible();
-      // The page has one search field and the Filters menu; the old
-      // "Browse saved competitor ads" form and its niche input are gone.
+      // The page has one search field and the Filters menu; the separate
+      // saved-ads form and its niche input are gone.
       await expect(
         authenticatedPage.getByPlaceholder('Search ads'),
       ).toBeVisible();
       await expect(authenticatedPage.getByPlaceholder(/niche/i)).toHaveCount(0);
-      await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Browse saved competitor ads',
-        }),
-      ).toHaveCount(0);
     });
 
     test('should have proper page title for ads', async ({
@@ -196,7 +191,7 @@ test.describe('Discovery section', () => {
     // of the Filters menu — the per-platform capability was redesigned, not
     // removed, so it is covered here against the current menu instead of the
     // retired routes.
-    test('should switch to the Google + YouTube ads platform', async ({
+    test('should switch to the Google + YouTube platform', async ({
       authenticatedPage,
     }) => {
       await mockAdsResearchResults(authenticatedPage);

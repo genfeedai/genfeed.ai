@@ -6149,7 +6149,7 @@ function normalizeAdsFilters(
 export async function mockAdsResearchResults(page: Page): Promise<void> {
   // `mapPublicItem`/`mapResearchItem` in the real service always emit
   // `channel: AdsChannel.ALL` — `AdsChannel` only varies on connected-account
-  // ads pulled from a live ad account, never on the public archive rows this
+  // ads pulled from a live ad account, never on the public rows this
   // mock stands in for.
   const items: AdsResearchItem[] = [
     {
