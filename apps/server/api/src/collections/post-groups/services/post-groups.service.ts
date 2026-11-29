@@ -1,5 +1,10 @@
 import type { PostGroupsQueryDto } from '@api/collections/post-groups/dto/post-groups-query.dto';
 import type { SchedulerPostGroup } from '@api/collections/post-groups/services/post-group.types';
+import {
+  approveScheduledReleaseTargets,
+  invalidateReleaseApprovals,
+  scheduleFailedTargets,
+} from '@api/collections/post-groups/services/post-group-approvals.util';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
@@ -13,7 +18,6 @@ import {
 import { deriveReleaseTitle } from '@api/collections/post-groups/services/post-group-release-projection.util';
 import {
   applyReleaseTargetUpdates,
-  approveScheduledReleaseTargets,
   GROUP_ACTION_STATES,
   type PostGroupTargetOperationDependencies,
   resolvePublishNowReleaseId,
@@ -504,14 +508,12 @@ export class PostGroupsService {
       input.scheduledDate !== undefined ||
       input.timezone !== undefined
     ) {
-      await this.invalidateReleaseApprovals(
+      await invalidateReleaseApprovals(
+        this.publishApprovalsService,
         release,
         userId,
         'Release content, brand, destinations, or protected schedule intent changed.',
       );
-      // The editor just chose this version of a post that stays scheduled, so
-      // it is approved for them. Without a new approval the post stays
-      // "scheduled" and valid, then is refused when it is due.
       await this.approveReleaseTargets(release, userId, 'scheduled');
     }
     return release;
@@ -607,22 +609,16 @@ export class PostGroupsService {
       { scheduledDate },
       apiKeyContext,
     );
-    // A failed target keeps its failed state when only its date changes, so it
-    // would never fire. Scheduling it again on the same record gives it a new
-    // attempt and approval without creating a second post.
-    let release = updated;
-    for (const target of updated.targets ?? []) {
-      if (target.executionState !== TargetExecutionState.FAILED) continue;
-      release = await this.scheduleTarget(
+    return scheduleFailedTargets(updated, (targetId) =>
+      this.scheduleTarget(
         organizationId,
         userId,
         groupId,
-        target.id,
+        targetId,
         scheduledDate,
         { source: 'calendar-republish' },
-      );
-    }
-    return release;
+      ),
+    );
   }
 
   async updateTarget(
@@ -992,29 +988,13 @@ export class PostGroupsService {
       );
     });
     if (nextState === TargetExecutionState.CANCELLED) {
-      await this.invalidateReleaseApprovals(
+      await invalidateReleaseApprovals(
+        this.publishApprovalsService,
         release,
         userId,
         'The scheduled release was cancelled.',
       );
     }
     return release;
-  }
-
-  private async invalidateReleaseApprovals(
-    release: IReleaseGroup,
-    userId: string,
-    reason: string,
-  ): Promise<void> {
-    await Promise.all(
-      (release.targets ?? []).map((target) =>
-        this.publishApprovalsService.invalidatePost(
-          release.organizationId,
-          target.id,
-          reason,
-          userId,
-        ),
-      ),
-    );
   }
 }
