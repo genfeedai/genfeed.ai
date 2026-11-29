@@ -47,6 +47,7 @@ export class TemplateUsageService {
    * Count usage for a template
    */
   countByTemplate(templateId: string): Promise<number> {
+    // tenant-scope-ignore: usage count is per template across all organizations by design
     return this.prisma.templateUsage.count({
       where: { templateId },
     });
@@ -66,40 +67,5 @@ export class TemplateUsageService {
     });
 
     return usages as unknown as TemplateUsageEntity[];
-  }
-
-  /**
-   * Update usage record (e.g., add rating or feedback)
-   */
-  async update(
-    usageId: string,
-    updates: {
-      rating?: number;
-      feedback?: string;
-      wasModified?: boolean;
-    },
-  ): Promise<TemplateUsageEntity | null> {
-    const usage = await this.prisma.templateUsage.findUnique({
-      where: { id: usageId },
-    });
-
-    if (!usage) {
-      return null;
-    }
-
-    return {
-      ...this.normalizeUsage(usage),
-      feedback: updates.feedback,
-      rating: updates.rating,
-      wasModified: updates.wasModified ?? false,
-    };
-  }
-
-  /**
-   * Get average rating for a template
-   */
-  async getAverageRating(templateId: string): Promise<number | null> {
-    await this.countByTemplate(templateId);
-    return null;
   }
 }

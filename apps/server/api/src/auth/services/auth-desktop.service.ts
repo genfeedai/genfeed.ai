@@ -123,6 +123,7 @@ export class AuthDesktopService {
     const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
 
     // sql-risk-audit: ignore bulk-write-tenant-review -- Global TTL cleanup uses expiresAt/usedAt predicates on short-lived auth codes, not tenant content.
+    // tenant-scope-ignore: global TTL cleanup of expired or used one-time desktop codes
     await this.prisma.desktopAuthCode.deleteMany({
       where: {
         OR: [
@@ -175,6 +176,7 @@ export class AuthDesktopService {
     // "Try again" re-authorizes with the same PKCE state, so several codes can
     // share it. The desktop app only ever exchanges one of them; if any was
     // used, sign-in succeeded, whichever code the browser issued last.
+    // tenant-scope-ignore: keyed by the signed-in user and the hash of their own PKCE state; a desktop code carries no tenant before exchange
     const records = await this.prisma.desktopAuthCode.findMany({
       orderBy: { createdAt: 'desc' },
       where: { stateHash: hashToken(dto.state), userId },
@@ -220,6 +222,7 @@ export class AuthDesktopService {
   async exchangeCode(
     dto: ExchangeDesktopAuthCodeDto,
   ): Promise<DesktopAuthExchangeResult> {
+    // tenant-scope-ignore: the one-time code hash is the lookup key; the exchange runs before any tenant is chosen
     const persisted = await this.prisma.desktopAuthCode.findUnique({
       where: { codeHash: hashToken(dto.code) },
     });

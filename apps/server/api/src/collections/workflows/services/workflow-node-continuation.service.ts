@@ -121,6 +121,7 @@ export class WorkflowNodeContinuationService {
             executionId: input.executionId,
             nodeId: input.nodeId,
           },
+          organizationId: input.organizationId,
         },
       })) as ContinuationRow | null;
       if (existing) {
@@ -354,6 +355,7 @@ export class WorkflowNodeContinuationService {
     if (!this.heygenPollQueueService) {
       return 0;
     }
+    // tenant-scope-ignore: cross-organization poller sweep; every write after it is scoped with the row organizationId
     const rows = (await this.prisma.workflowNodeContinuation.findMany({
       take: 100,
       where: {
@@ -389,6 +391,7 @@ export class WorkflowNodeContinuationService {
         data: { pollDispatchClaimedAt: new Date() },
         where: {
           id: row.id,
+          organizationId: row.organizationId,
           pollAttempt: row.pollAttempt,
           status: WorkflowNodeContinuationStatus.WAITING_PROVIDER,
           OR: [
@@ -420,6 +423,7 @@ export class WorkflowNodeContinuationService {
           },
           where: {
             id: row.id,
+            organizationId: row.organizationId,
             pollAttempt: row.pollAttempt,
             status: WorkflowNodeContinuationStatus.WAITING_PROVIDER,
           },
@@ -429,7 +433,11 @@ export class WorkflowNodeContinuationService {
         // sql-risk-audit: ignore bulk-write-tenant-review -- compare-and-set on the same continuation row already tenant-loaded above.
         await this.prisma.workflowNodeContinuation.updateMany({
           data: { pollDispatchClaimedAt: null },
-          where: { id: row.id, pollAttempt: row.pollAttempt },
+          where: {
+            id: row.id,
+            organizationId: row.organizationId,
+            pollAttempt: row.pollAttempt,
+          },
         });
         if (continuationId) {
           throw error;
@@ -456,6 +464,7 @@ export class WorkflowNodeContinuationService {
     ingredientId: string;
     organizationId: string;
   } | null> {
+    // tenant-scope-ignore: provider callbacks are matched by provider identity before any tenant is known; every write after it is scoped with the row organizationId
     return (await this.prisma.workflowNodeContinuation.findFirst({
       select: { externalId: true, ingredientId: true, organizationId: true },
       where: {
@@ -658,6 +667,7 @@ export class WorkflowNodeContinuationService {
   }): Promise<ContinuationSettlement> {
     return this.prisma.$transaction(async (transaction) => {
       const continuation =
+        // tenant-scope-ignore: provider callbacks are matched by provider identity before any tenant is known; every write after it is scoped with the row organizationId
         (await transaction.workflowNodeContinuation.findFirst({
           where: buildIdentityWhere(input.provider, input.identity),
         })) as ContinuationRow | null;
@@ -719,6 +729,7 @@ export class WorkflowNodeContinuationService {
         },
         where: {
           id: continuation.id,
+          organizationId: continuation.organizationId,
           status: continuation.status,
           updatedAt: continuation.updatedAt,
         },
@@ -759,6 +770,7 @@ export class WorkflowNodeContinuationService {
   }): Promise<'duplicate' | 'recorded'> {
     return this.prisma.$transaction(async (transaction) => {
       const continuation =
+        // tenant-scope-ignore: provider callbacks are matched by provider identity before any tenant is known; every write after it is scoped with the row organizationId
         (await transaction.workflowNodeContinuation.findFirst({
           where: buildIdentityWhere(input.provider, input.identity),
         })) as ContinuationRow | null;
@@ -809,6 +821,7 @@ export class WorkflowNodeContinuationService {
         },
         where: {
           id: continuation.id,
+          organizationId: continuation.organizationId,
           status: continuation.status,
           updatedAt: continuation.updatedAt,
         },
@@ -821,6 +834,7 @@ export class WorkflowNodeContinuationService {
     ContinuationReconciliationCandidate[]
   > {
     const staleBefore = new Date(Date.now() - RESUME_LEASE_MS);
+    // tenant-scope-ignore: cross-organization poller sweep; every write after it is scoped with the row organizationId
     const rows = (await this.prisma.workflowNodeContinuation.findMany({
       take: 100,
       where: {
@@ -873,6 +887,7 @@ export class WorkflowNodeContinuationService {
       organizationId: string;
     }>
   > {
+    // tenant-scope-ignore: cross-organization poller sweep; every write after it is scoped with the row organizationId
     const rows = await this.prisma.workflowNodeContinuation.findMany({
       select: {
         externalId: true,

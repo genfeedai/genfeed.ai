@@ -247,6 +247,7 @@ export class OAuthAuthorizeService {
     const userName = [user.firstName, user.lastName].filter(Boolean).join(' ');
 
     // sql-risk-audit: ignore bulk-write-tenant-review -- Global TTL cleanup is restricted to expired/consumed one-time OAuth codes.
+    // tenant-scope-ignore: global TTL cleanup of expired or used one-time OAuth codes
     await this.prisma.mcpOAuthAuthCode.deleteMany({
       where: {
         OR: [{ expiresAt: { lte: new Date() } }, { usedAt: { not: null } }],
@@ -318,6 +319,7 @@ export class OAuthAuthorizeService {
     const client = await this.clientService.requireClient(dto.client_id);
     const resource = this.assertResource(dto.resource);
 
+    // tenant-scope-ignore: the one-time code hash is the lookup key; the grant runs before any tenant is chosen
     const persisted = await this.prisma.mcpOAuthAuthCode.findUnique({
       where: { codeHash: hashToken(dto.code) },
     });

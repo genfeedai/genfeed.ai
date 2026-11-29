@@ -463,36 +463,6 @@ export class OrganizationSettingsService extends BaseService<
       : undefined;
   }
 
-  /**
-   * Atomically update the brands limit to a specific value
-   */
-  async updateBrandsLimit(
-    id: string,
-    newLimit: number,
-  ): Promise<OrganizationSettingDocument | null> {
-    return this.normalizeDocument(
-      await this.prisma.organizationSetting.update({
-        data: { brandsLimit: newLimit },
-        where: { id },
-      }),
-    );
-  }
-
-  /**
-   * Atomically update the seats limit to a specific value
-   */
-  async updateSeatsLimit(
-    id: string,
-    newLimit: number,
-  ): Promise<OrganizationSettingDocument | null> {
-    return this.normalizeDocument(
-      await this.prisma.organizationSetting.update({
-        data: { seatsLimit: newLimit },
-        where: { id },
-      }),
-    );
-  }
-
   async recordWebhookDeliveryStatus(
     organizationId: string,
     status: IWebhookDeliveryStatus,
@@ -508,7 +478,7 @@ export class OrganizationSettingsService extends BaseService<
 
     await this.prisma.organizationSetting.update({
       data: { webhookDeliveryStatus: toPrismaJson(status) },
-      where: { id: setting.id },
+      where: { id: setting.id, organizationId },
     });
   }
 
@@ -644,7 +614,7 @@ export class OrganizationSettingsService extends BaseService<
     if (!existing.includes(modelId)) {
       await this.prisma.organizationSetting.update({
         data: { enabledModelIds: { push: modelId } },
-        where: { id: setting.id },
+        where: { id: setting.id, organizationId },
       });
     }
   }

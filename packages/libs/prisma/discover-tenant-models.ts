@@ -109,6 +109,27 @@ export function discoverTenantModels(schema: string): TenantModel[] {
 }
 
 /**
+ * Models that carry `organizationId` but no `isDeleted`: their rows are removed
+ * for real, so a query cannot filter soft deletes, but it must still prove the
+ * organization. Kept apart from `discoverTenantModels`, which the runtime query
+ * guard also reads.
+ */
+export function discoverHardDeleteTenantModels(schema: string): TenantModel[] {
+  const models: TenantModel[] = [];
+
+  for (const { fieldNames, model } of parseSchemaModelFields(schema)) {
+    if (
+      fieldNames.includes('organizationId') &&
+      !fieldNames.includes('isDeleted')
+    ) {
+      models.push({ delegate: lowerFirst(model), model });
+    }
+  }
+
+  return sortTenantModels(models);
+}
+
+/**
  * Model names (schema `model X` casing) that carry `billingAccountId`,
  * regardless of whether they are also tenant models. Callers that need the
  * "billing-account capable tenant model" set intersect this with

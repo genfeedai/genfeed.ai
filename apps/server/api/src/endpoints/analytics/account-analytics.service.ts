@@ -238,7 +238,7 @@ export class AccountAnalyticsService {
         data: {
           fleetEvaluationPolicy: toPrismaJson(next),
         },
-        where: { id: existing.id },
+        where: { id: existing.id, organizationId },
       });
     } else {
       await this.prisma.organizationSetting.create({

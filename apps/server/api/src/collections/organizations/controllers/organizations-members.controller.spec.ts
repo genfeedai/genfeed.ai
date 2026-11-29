@@ -94,9 +94,7 @@ describe('OrganizationsMembersController', () => {
     findOneSelect: delegateFindOneSelect(),
   };
 
-  const mockOrganizationSettingsService = {
-    updateSeatsLimit: vi.fn(),
-  };
+  const mockOrganizationSettingsService = {};
 
   const mockRolesService = {
     findOne: vi.fn(),
