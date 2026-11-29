@@ -225,7 +225,7 @@ export abstract class BaseCRUDController<
       }
     }
     const data = await runAsSuperAdmin(user, request, () =>
-      this.service.patch(id, enrichedDto, this.getPopulateFields()),
+      this.patchEntity(id, enrichedDto, user),
     );
 
     if (!data) {
@@ -259,6 +259,11 @@ export abstract class BaseCRUDController<
    */
   public decorateListForResponse(docs: T[], _user: User): Promise<T[]> | T[] {
     return docs;
+  }
+
+  /** Writes the update; override to pass the signed-in editor to the service. */
+  protected patchEntity(id: string, dto: UpdateDto, _user: User): Promise<T> {
+    return this.service.patch(id, dto, this.getPopulateFields());
   }
 
   protected assertPatchAllowed(

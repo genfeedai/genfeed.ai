@@ -271,14 +271,9 @@
     },
     "corpusHealth": {
       "title": "Source health",
-      "checkingCorpus": "Checking trend corpus",
       "unavailableDescription": "Source health could not be loaded. Previously loaded health may be outdated. Saved items remain available.",
       "description": "Health describes saved source coverage. It does not confirm that a provider refresh succeeded.",
-      "checkingHealth": "Checking health",
-      "unavailableHealth": "Health unavailable",
-      "missingHealth": "No saved health is available for this platform. Reload to check again.",
       "notRecorded": "Not recorded",
-      "noSuccessfulRefresh": "No successful refresh",
       "status": {
         "healthy": "healthy",
         "stale": "stale",
@@ -300,8 +295,7 @@
         "refresh_failed": "The latest provider refresh failed or is unavailable."
       },
       "sourceTimestampLabel": "Last observed",
-      "lastRefreshLabel": "Last refresh",
-      "lastAttemptLabel": "Last attempt"
+      "lastRefreshLabel": "Last refresh"
     }
   },
   "breakouts": {

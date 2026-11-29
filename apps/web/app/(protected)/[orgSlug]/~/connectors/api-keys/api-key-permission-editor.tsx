@@ -40,7 +40,9 @@ export default function ApiKeyPermissionEditor({
                   className="grid gap-2 sm:grid-cols-[12rem_1fr] sm:items-center"
                   key={resource.id}
                 >
-                  <span className="text-sm">{resourceLabel}</span>
+                  <span className="min-w-0 break-words text-sm">
+                    {resourceLabel}
+                  </span>
                   <OptionTileGroup<ApiKeyPermissionLevel>
                     ariaLabel={resourceLabel}
                     columns={3}

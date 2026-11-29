@@ -804,7 +804,6 @@ contentLearningOperations ContentLearningOperation[]
   socialWarmupEnrollments   SocialWarmupEnrollment[]
   socialWarmupEvents        SocialWarmupEvent[]
   votes                     Vote[]
-  watchlists                Watchlist[]
   postingSets               PostingSet[]
   postingSignatures         PostingSignature[]
   rssSources                RssSource[]
@@ -1011,8 +1010,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   agentUntrustedContentAudits   AgentUntrustedContentAudit[]
   distributions                 Distribution[]
   votes                         Vote[]
-  watchlists                    Watchlist[]
-  goals                         Goal[]
   streaks                       Streak[]
   presets                       Preset[]
   captions                      Caption[]
@@ -1276,7 +1273,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   workflows                  Workflow[]
   contentRuns                ContentRun[]
   distributions              Distribution[]
-  watchlists                 Watchlist[]
   presets                    Preset[]
   clipperProjects               ClipperProject[]
   editorProjects             EditorProject[]
@@ -2594,7 +2590,7 @@ model Ingredient {
   bookmarkId          String?
   bookmark            Bookmark?          @relation(fields: [bookmarkId], references: [id])
   personaId           String?
-  persona             Persona?           @relation(fields: [personaId], references: [id])
+  persona             Persona?           @relation(fields: [personaId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   workflowExecutionId String?
   workflowExecution   WorkflowExecution? @relation(fields: [workflowExecutionId], references: [id], onDelete: SetNull)
   agentStrategyId     String?
@@ -2660,6 +2656,9 @@ model Ingredient {
   generationProgress    Float?
   generationError       String?
   generationStartedAt   DateTime?
+  /// When the provider's result reached us, before our upload and post-processing
+  /// (#11704). `generationCompletedAt` minus this is our own finishing time.
+  generationProviderFinishedAt DateTime?
   generationCompletedAt DateTime?
   fileSize              Int?
   mimeType              String?
@@ -2740,6 +2739,8 @@ model Ingredient {
   mediaModerations          MediaModeration[]
   mediaTextDecisions        MediaTextDecision[]
 
+  // Target of `post_ingredients`' composite key: a post links only media of its own organization.
+  @@unique([id, organizationId])
   @@index([groupId])
   @@index([scope])
   @@index([isPublic])
@@ -2833,7 +2834,7 @@ model Prompt {
   user              User            @relation(fields: [userId], references: [id])
   ingredientId      String?
   articleId         String?
-  article           Article?        @relation(fields: [articleId], references: [id])
+  article           Article?        @relation(fields: [articleId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   category          PromptCategory?
   original          String
   enhanced          String?
@@ -3131,6 +3132,7 @@ model Post {
   breakoutResponses BreakoutResponse[] @relation("breakout_source_post")
   breakoutOutputId String? @unique
   breakoutOutput BreakoutResponseOutput? @relation(fields: [breakoutOutputId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "posts_breakout_output_scope_fkey")
+  @@unique([id, organizationId])
   @@unique([breakoutOutputId, organizationId, brandId], map: "posts_breakout_output_scope_key")
   @@unique([id, organizationId, brandId], map: "posts_id_exposure_scope_key")
 learningDecisionId String? @unique
@@ -3142,7 +3144,7 @@ learningCheckpoints ContentLearningCheckpoint[]
   entityIngredientId  String?
   entityIngredient    Ingredient?        @relation("post_entity_ingredient", fields: [entityIngredientId], references: [id])
   entityArticleId     String?
-  entityArticle       Article?           @relation("post_entity_article", fields: [entityArticleId], references: [id])
+  entityArticle       Article?           @relation("post_entity_article", fields: [entityArticleId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   entityNewsletterId  String?
   entityNewsletter    Newsletter?        @relation("post_entity_newsletter", fields: [entityNewsletterId], references: [id])
   entityModel         PostEntityModel?
@@ -3166,7 +3168,7 @@ learningCheckpoints ContentLearningCheckpoint[]
   originalPost        Post?              @relation("post_variant", fields: [originalPostId], references: [id])
   variants            Post[]             @relation("post_variant")
   personaId           String?
-  persona             Persona?           @relation(fields: [personaId], references: [id])
+  persona             Persona?           @relation(fields: [personaId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   contentRunId        String?
   contentRun          ContentRun?        @relation(fields: [contentRunId], references: [id])
   workflowExecutionId String?
@@ -3339,9 +3341,9 @@ learningCheckpoints ContentLearningCheckpoint[]
 model PostIngredient {
   id             String       @id @default(cuid())
   postId         String
-  post           Post         @relation("post_ingredient_links", fields: [postId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  post           Post         @relation("post_ingredient_links", fields: [postId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
   ingredientId   String
-  ingredient     Ingredient   @relation("ingredient_post_links", fields: [ingredientId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  ingredient     Ingredient   @relation("ingredient_post_links", fields: [ingredientId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
   /// The post's organization; follows the post when its brand changes tenant.
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -4535,6 +4537,7 @@ model Article {
   seoScore     Float?
   seoBreakdown Json?
 
+  @@unique([id, organizationId])
   @@index([organizationId, isDeleted, createdAt(sort: Desc)])
   @@index([slug])
   @@map("articles")
@@ -4547,7 +4550,7 @@ model ArticleUnlock {
   organizationId      String
   organization        Organization @relation(fields: [organizationId], references: [id])
   articleId           String
-  article             Article      @relation(fields: [articleId], references: [id])
+  article             Article      @relation(fields: [articleId, organizationId], references: [id, organizationId])
   payerOrganizationId String
   payerOrganization   Organization @relation("article_unlock_payer_organization", fields: [payerOrganizationId], references: [id])
   payerUserId         String
@@ -4566,7 +4569,7 @@ model ArticleUnlock {
 model ArticleAnalytics {
   id             String       @id @default(cuid())
   articleId      String
-  article        Article      @relation(fields: [articleId], references: [id])
+  article        Article      @relation(fields: [articleId, organizationId], references: [id, organizationId])
   userId         String
   user           User         @relation(fields: [userId], references: [id])
   organizationId String
@@ -4914,7 +4917,7 @@ model Training {
   brandId        String?
   brand          Brand?        @relation(fields: [brandId], references: [id])
   personaId      String?
-  persona        Persona?      @relation(fields: [personaId], references: [id])
+  persona        Persona?      @relation(fields: [personaId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   label          String?
   description    String?
   externalId     String?
@@ -5138,6 +5141,7 @@ model Persona {
   posts           Post[]
   trainings       Training[]
 
+  @@unique([id, organizationId])
   @@index([organizationId, isDeleted, status])
   @@index([brandId, organizationId, isDeleted])
   @@index([organizationId, isDeleted, isAutopilotEnabled, nextAutopilotRunAt])
@@ -5161,7 +5165,7 @@ model Persona {
 model PersonaReference {
   id             String       @id @default(cuid())
   personaId      String
-  persona        Persona      @relation(fields: [personaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  persona        Persona      @relation(fields: [personaId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
   ingredientId   String
   ingredient     Ingredient   @relation("ingredient_persona_references", fields: [ingredientId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   organizationId String
@@ -8410,44 +8414,7 @@ model Vote {
   @@map("votes")
 }
 
-model Watchlist {
-  id             String       @id @default(cuid())
-  brandId        String?
-  brand          Brand?       @relation(fields: [brandId], references: [id])
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  userId         String
-  user           User         @relation(fields: [userId], references: [id])
-  config         Json         @default("{}")
-  handle         String?
-  platform       String?
-  isDeleted      Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
 
-  @@index([brandId, isDeleted, createdAt(sort: Desc)])
-  @@map("watchlists")
-}
-
-model Goal {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  parentId       String?
-  parent         Goal?        @relation("goal_parent", fields: [parentId], references: [id])
-  children       Goal[]       @relation("goal_parent")
-  label          String?
-  config         Json         @default("{}")
-  isDeleted      Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  status String?
-  level  String?
-
-  @@index([organizationId, isDeleted, createdAt(sort: Desc)])
-  @@map("goals")
-}
 
 model Streak {
   id             String       @id @default(cuid())

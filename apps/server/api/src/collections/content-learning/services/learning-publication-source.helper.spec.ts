@@ -145,6 +145,8 @@ async function fixture() {
     variantId: null,
     format: PostFormat.STANDARD,
     visibility: PostVisibility.PUBLIC,
+    entityNewsletterId: null,
+    threadDelayMinutes: 0,
     targetExecutionState: TargetExecutionState.PUBLISHED,
     externalId: 'external',
     publishedAt: published,

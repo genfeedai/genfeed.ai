@@ -1,5 +1,6 @@
 import { stringifyJsonLd } from '@data/json-ld';
 import { getMarketingOgImage } from '@data/marketing-og.data';
+import { buildGenfeedOrganizationJsonLd } from '@data/organization-jsonld';
 import { withBrandSuffix } from '@data/seo-copy';
 import {
   getAllUseCaseSlugs,
@@ -106,11 +107,7 @@ export default async function UseCasesPage({
     audience: { '@type': 'Audience', audienceType: audienceName },
     description,
     name: `Genfeed for ${audienceName}`,
-    provider: {
-      '@type': 'Organization',
-      name: 'Genfeed',
-      url: 'https://genfeed.ai',
-    },
+    provider: buildGenfeedOrganizationJsonLd(),
     url,
   };
 

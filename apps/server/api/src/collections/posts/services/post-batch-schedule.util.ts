@@ -215,10 +215,7 @@ function planBatchWrites(
           ...data,
           // The media are ordered links: a bare string[] is not a valid Prisma
           // payload, and the array order is the slide order.
-          ingredientLinks: replacePostIngredientLinks(
-            organizationId,
-            ingredientIds,
-          ),
+          ingredientLinks: replacePostIngredientLinks(ingredientIds),
         } as Prisma.PostUpdateInput,
         include: {
           credential: true,

@@ -141,8 +141,9 @@ When a check below fails, fix the code it names. Never edit a baseline to make i
 
 | Rule | What enforces it | When it fails, do this |
 | --- | --- | --- |
-| Baselines only shrink | `check:ratchet-growth` (CI Static Checks) | Fix the finding in code. Do not append to `cross-org-unsafe.baseline.ts`, `tenant-scope-baseline.json` or `authority-field-optional.baseline.ts`. |
+| Baselines only shrink | `check:ratchet-growth` (CI Static Checks) | Fix the finding in code. Do not append to `cross-org-unsafe.baseline.ts`, `tenant-scope-baseline.json`, `composite-tenant-relations.baseline.ts` or `authority-field-optional.baseline.ts`. |
 | Tenant queries carry `organizationId` and `isDeleted: false` | `check:tenant-scope` | Scope the query. Do not add a baseline entry. |
+| A relation between two organization-scoped models joins on `(id, organizationId)`, so the database refuses a cross-organization link | `check:composite-tenant-relations` (executable contracts) | Use `fields: [xId, organizationId], references: [id, organizationId]`; the target needs `@@unique([id, organizationId])`. Do not append to `composite-tenant-relations.baseline.ts`. |
 | `crossOrgUnsafe()` call sites do not grow | `check:cross-org-unsafe` | Scope the query with `organizationId`. |
 | JSON `null` is rejected on `scopes`, `expiresAt`, `allowedIps`, `role`, `organizationId` in new declarations; baselined `@IsOptional()` declarations still accept it until removed from the baseline | `check:authority-field-optional` | Use `@IsOmittable()` from `@api/helpers/validation/is-omittable.validator`, not `@IsOptional()`. |
 | `useEffect` calls and async effects without an abort do not grow per file | `check:use-effect` (executable contracts) and `check:ratchet-growth` | Remove the effect (derive in render, move to the handler, use a data hook) or add the AbortController. Never add to `use-effect.baseline.json`. An effect that only subscribes to a system outside React takes `// use-effect-audit: ignore <reason>` on the line above. |
@@ -205,6 +206,7 @@ Tend the monorepo, and every other Genfeed repository, like a garden: tell the g
 - Local markdown task files are not canonical backlog and should not be used for task tracking.
 - Do not create local task markdown files.
 - Before opening an issue: `gh issue list --state all --search "<keywords>" --repo genfeedai/genfeed.ai`.
+- Mark an epic with the `epic` label and link its children as sub-issues. Never put `Epic:`, `[Epic]` or `(epic)` in the title; the title names the outcome. Start epics from `.github/ISSUE_TEMPLATE/epic.yml`.
 
 ## Pull Requests — draft until ready
 

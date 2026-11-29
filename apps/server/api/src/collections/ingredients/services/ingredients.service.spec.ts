@@ -385,6 +385,28 @@ describe('IngredientsService', () => {
       );
     });
 
+    it('stamps the completion time when a processing generation finishes, once (#11704)', async () => {
+      ingredientDelegate.findFirst.mockResolvedValue({
+        ...mockIngredient,
+        status: IngredientStatus.PROCESSING,
+      });
+      await service.patch('ing-3', { status: IngredientStatus.GENERATED });
+
+      const written = ingredientDelegate.update.mock.calls[0][0].data;
+      expect(written.generationCompletedAt).toBeInstanceOf(Date);
+
+      ingredientDelegate.update.mockClear();
+      ingredientDelegate.findFirst.mockResolvedValue({
+        ...mockIngredient,
+        status: IngredientStatus.GENERATED,
+      });
+      await service.patch('ing-3', { status: IngredientStatus.GENERATED });
+
+      expect(
+        ingredientDelegate.update.mock.calls[0][0].data,
+      ).not.toHaveProperty('generationCompletedAt');
+    });
+
     it('normalizes kebab category image-edit to IMAGE_EDIT before calling prisma.ingredient.update', async () => {
       const id = 'ing-2';
       const updateDto: UpdateIngredientDto = {
@@ -500,6 +522,30 @@ describe('IngredientsService', () => {
   });
 
   describe('patchAll', () => {
+    it('stamps the completion time only on the edge out of processing (#11704)', async () => {
+      ingredientDelegate.updateMany.mockResolvedValue({ count: 1 });
+      ingredientDelegate.findMany.mockResolvedValue([
+        { organizationId, id: 'ing-4' },
+      ]);
+
+      await service.patchAll(
+        { id: 'ing-4', status: IngredientStatus.PROCESSING },
+        { status: IngredientStatus.GENERATED },
+      );
+      expect(ingredientDelegate.updateMany.mock.calls[0][0].data).toMatchObject(
+        { generationCompletedAt: expect.any(Date), status: 'GENERATED' },
+      );
+
+      ingredientDelegate.updateMany.mockClear();
+      await service.patchAll(
+        { id: 'ing-4', status: IngredientStatus.GENERATED },
+        { status: IngredientStatus.GENERATED },
+      );
+      expect(
+        ingredientDelegate.updateMany.mock.calls[0][0].data,
+      ).not.toHaveProperty('generationCompletedAt');
+    });
+
     it('normalizes app-form status to Prisma UPPERCASE before calling prisma.ingredient.updateMany', async () => {
       const updateManyMock = vi.fn().mockResolvedValue({ count: 2 });
       ingredientDelegate.updateMany = updateManyMock;

@@ -643,37 +643,56 @@ describe('DiscordService', () => {
   });
 
   describe('sendStreakNotification', () => {
-    it('should skip when webhook is unavailable', async () => {
-      mockDiscordBotService.getPostsWebhook.mockResolvedValue(null);
-      const { service } = await createService();
-
-      await service.sendStreakNotification({
-        description: 'desc',
-        title: 'Streak',
-      });
-
-      expect(mockSend).not.toHaveBeenCalled();
+    beforeEach(() => {
+      mockDiscordBotService.getAlertsWebhook.mockResolvedValue(
+        mockWebhookClient,
+      );
     });
 
-    it('should send an embed with default color', async () => {
+    it('skips the card when no alerts channel is set, without falling back to posts', async () => {
+      mockDiscordBotService.getAlertsWebhook.mockResolvedValue(null);
+      const { service } = await createService();
+
+      await expect(
+        service.sendStreakNotification({
+          description: 'desc',
+          title: 'Streak',
+        }),
+      ).resolves.toBe(false);
+
+      expect(mockSend).not.toHaveBeenCalled();
+      expect(mockDiscordBotService.getPostsWebhook).not.toHaveBeenCalled();
+    });
+
+    it('posts to the alerts channel and names the organization and user', async () => {
       const { service } = await createService();
 
       await service.sendStreakNotification({
-        description: '5 day streak',
-        title: 'Streak milestone',
+        description: 'A 1-day streak was broken.',
+        organizationId: 'org-1',
+        organizationLabel: 'Acme',
+        title: 'Genfeed streak',
+        userId: 'user-1',
+        userLabel: 'Dana',
       });
 
       const embed = lastSendPayload().embeds?.[0] as {
         color: number;
         description: string;
+        fields: { name: string; value: string }[];
         title: string;
       };
       expect(embed.color).toBe(0xf97316);
-      expect(embed.title).toBe('Streak milestone');
-      expect(embed.description).toBe('5 day streak');
+      expect(embed.title).toBe('Genfeed streak');
+      expect(embed.description).toBe('A 1-day streak was broken.');
+      expect(embed.fields).toEqual([
+        expect.objectContaining({ name: 'Organization', value: 'Acme' }),
+        expect.objectContaining({ name: 'User', value: 'Dana' }),
+      ]);
+      expect(mockDiscordBotService.getPostsWebhook).not.toHaveBeenCalled();
     });
 
-    it('should respect an explicit color and log send failures', async () => {
+    it('respects an explicit color and rethrows send failures', async () => {
       mockSend.mockRejectedValue(new Error('send failed'));
       const { service } = await createService();
 

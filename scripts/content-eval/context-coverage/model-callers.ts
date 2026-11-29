@@ -81,7 +81,6 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
         'collections/brands/services/brand-generation.service.ts',
         'collections/clipper-projects/services/highlight-rewrite.service.ts',
         'collections/content-runs/services/brand-remix-scene-analysis.service.ts',
-        'collections/launch-copy/services/launch-copy-generator.service.ts',
         'collections/workflows/services/workflow-content-executor-registrar.service.ts',
         'collections/workflows/services/workflow-core-executor-registrar.service.ts',
         'collections/workflows/services/workflow-generation.service.ts',

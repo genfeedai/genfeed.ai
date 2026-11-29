@@ -635,16 +635,12 @@ export class PostGroupContractService {
   }
 
   buildIngredientLinks(
-    organizationId: string,
     media: readonly ReleaseMediaReferenceInput[] | undefined,
   ): ReturnType<typeof createPostIngredientLinks> | undefined {
     if (!media?.length) {
       return undefined;
     }
-    return createPostIngredientLinks(
-      organizationId,
-      this.orderedMediaAssetIds(media),
-    );
+    return createPostIngredientLinks(this.orderedMediaAssetIds(media));
   }
 
   asMedia(value: Prisma.JsonValue): IReleaseMediaReference[] {

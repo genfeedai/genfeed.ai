@@ -62,9 +62,18 @@ const ARTICLE_STATUS_OPTIONS = [
   ArticleStatus.ARCHIVED,
 ];
 
-const POST_STATUS_OPTIONS = [
-  PostStatus.DRAFT,
-  PostStatus.SCHEDULED,
+// Only the publisher moves a post to published, once the channel accepted it;
+// the API refuses an edit that does. This dropdown lists the states an edit can set.
+const POST_STATUS_OPTIONS = [PostStatus.DRAFT, PostStatus.SCHEDULED];
+
+// A post that is already published keeps its visibility choices.
+const PUBLISHED_POST_STATUS_OPTIONS = [
+  ...POST_STATUS_OPTIONS,
+  PostStatus.PUBLIC,
+  PostStatus.PRIVATE,
+  PostStatus.UNLISTED,
+];
+const PUBLISHED_POST_STATUSES: string[] = [
   PostStatus.PUBLIC,
   PostStatus.PRIVATE,
   PostStatus.UNLISTED,
@@ -184,7 +193,9 @@ export default function DropdownStatus({
       return ARTICLE_STATUS_OPTIONS;
     }
     if (isPost) {
-      return POST_STATUS_OPTIONS;
+      return PUBLISHED_POST_STATUSES.includes(String(entity.status))
+        ? PUBLISHED_POST_STATUS_OPTIONS
+        : POST_STATUS_OPTIONS;
     }
     if (entity.status === IngredientStatus.PROCESSING) {
       return INGREDIENT_PROCESSING_OPTIONS;

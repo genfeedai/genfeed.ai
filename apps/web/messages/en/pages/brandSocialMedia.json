@@ -128,7 +128,6 @@
   "importOnConnectConfirm": "Import posts",
   "profilePictureAlt": "{account} profile picture",
   "reconnect": "Reconnect",
-  "reconnectAccount": "Reconnect {account}",
   "score": "{platform} · score {score}",
   "searchPlatforms": "Search platforms",
   "socialMedia": "Social Media",

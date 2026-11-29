@@ -643,7 +643,7 @@ describe('PostGroupsService', () => {
 
   it('sets each channel target category from the linked release media', async () => {
     prisma.ingredient.findMany.mockResolvedValue([
-      { category: IngredientCategory.VIDEO },
+      { category: IngredientCategory.VIDEO, id: 'video-1' },
     ]);
 
     await service.create('org-1', 'user-1', {
@@ -663,7 +663,7 @@ describe('PostGroupsService', () => {
     });
 
     expect(prisma.ingredient.findMany).toHaveBeenCalledWith({
-      select: { category: true },
+      select: { category: true, id: true },
       where: {
         id: { in: ['video-1'] },
         isDeleted: false,
@@ -675,6 +675,29 @@ describe('PostGroupsService', () => {
         data: expect.objectContaining({ category: PostCategory.VIDEO }),
       }),
     );
+  });
+
+  it('refuses a release whose media is not in the organization, before any target is created', async () => {
+    prisma.ingredient.findMany.mockResolvedValue([]);
+
+    await expect(
+      service.create('org-1', 'user-1', {
+        baseContent: 'Launch video',
+        brandId: 'brand-1',
+        media: [{ assetId: 'video-of-another-org', kind: 'video' }],
+        status: ReleaseStatus.DRAFT,
+        targets: [
+          {
+            credentialId: 'cred-x',
+            platform: CredentialPlatform.TWITTER,
+            settings: { replyPolicy: 'everyone' },
+          },
+        ],
+        timezone: 'UTC',
+        title: 'Launch video',
+      }),
+    ).rejects.toThrow(/does not belong to your organization/);
+    expect(prisma.post.create).not.toHaveBeenCalled();
   });
 
   it('creates a media-less channel target as TEXT without reading ingredients', async () => {

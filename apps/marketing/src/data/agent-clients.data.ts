@@ -247,7 +247,7 @@ const AGENT_CLIENT_COPY: readonly AgentClientCopy[] = [
     about:
       'Claude is Anthropic’s AI assistant on the web, desktop, and mobile. It can add a remote MCP server as a custom connector, so Genfeed tools work inside a normal Claude chat.',
     description:
-      'Draft, generate, schedule and measure content in Claude with your Genfeed brands.',
+      'Draft, generate, schedule and measure content in Claude with your Genfeed brands. Connect through a remote MCP connector and approve every post.',
     extraFaq: [
       {
         answer:
@@ -262,7 +262,7 @@ const AGENT_CLIENT_COPY: readonly AgentClientCopy[] = [
     about:
       'Claude Code is Anthropic’s agentic coding tool for the terminal and IDE. It adds a remote MCP server with one command, so the session that ships code can also draft posts, schedule existing assets and read analytics.',
     description:
-      'Manage brands, drafts, media, scheduling and analytics in Claude Code.',
+      'Manage brands, drafts, media, scheduling and analytics in Claude Code. Add the remote MCP server with one command and sign in with your browser.',
     extraFaq: [
       {
         answer:
@@ -277,7 +277,7 @@ const AGENT_CLIENT_COPY: readonly AgentClientCopy[] = [
     about:
       'Claude Cowork is Anthropic’s desktop agent for knowledge work outside the terminal. It uses the same remote MCP connectors as Claude, so Genfeed connects with the shared URL.',
     description:
-      'Plan campaigns, generate assets and schedule them with Cowork and Genfeed.',
+      'Plan campaigns, generate assets and schedule them with Claude Cowork and Genfeed. Connect the remote MCP server and review every draft first.',
     extraFaq: [
       {
         answer:

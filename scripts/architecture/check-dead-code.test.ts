@@ -1,21 +1,36 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   type DeadCodeSnapshot,
   evaluateDeadCode,
   readBaseline,
   snapshotFromKnip,
+  TEST_SUPPORT_PATTERN,
+  testOnlyFilesFromKnip,
 } from './check-dead-code';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+
 import { deadCodeEntryKeys, findRatchetGrowth } from './check-ratchet-growth';
 
 const EMPTY: DeadCodeSnapshot = {
+  testOnlyFiles: [],
   unusedDependencies: [],
   unusedExports: {},
   unusedFiles: [],
 };
 
 describe('dead-code baseline', () => {
-  it('stays empty: files, exports, types and dependencies are at a floor of zero', () => {
-    expect(readBaseline()).toEqual(EMPTY);
+  it('keeps files, exports, types and dependencies at a floor of zero', () => {
+    expect({ ...readBaseline(), testOnlyFiles: [] }).toEqual(EMPTY);
+  });
+
+  it('lists test-only files that exist, none of them test support', () => {
+    for (const file of readBaseline().testOnlyFiles) {
+      expect(existsSync(path.join(ROOT, file)), file).toBe(true);
+      expect(TEST_SUPPORT_PATTERN.test(file), file).toBe(false);
+    }
   });
 });
 
@@ -39,6 +54,7 @@ describe('snapshotFromKnip', () => {
         ],
       }),
     ).toEqual({
+      testOnlyFiles: [],
       unusedDependencies: [
         'apps/web/package.json|left-pad',
         'apps/web/package.json|madge',
@@ -49,9 +65,42 @@ describe('snapshotFromKnip', () => {
   });
 });
 
+describe('testOnlyFilesFromKnip', () => {
+  const report = {
+    issues: [
+      { file: 'apps/server/api/src/orphan.service.ts', files: [{}] },
+      { file: 'apps/server/api/src/orphan.fixture.ts', files: [{}] },
+      { file: 'apps/server/api/src/fake-bullmq-queue.ts', files: [{}] },
+      { file: 'apps/desktop/src/main.ts', files: [{}] },
+      { file: 'scripts/ci/tool.ts', files: [{}] },
+      { file: 'apps/web/src/used.ts', files: [] },
+    ],
+  };
+
+  it('reports a production-unused file and leaves test support alone', () => {
+    expect(testOnlyFilesFromKnip(report)).toEqual([
+      'apps/server/api/src/orphan.service.ts',
+    ]);
+  });
+
+  it('does not repeat a file the default run already reports as unused', () => {
+    expect(
+      snapshotFromKnip(
+        {
+          issues: [
+            { file: 'apps/server/api/src/orphan.service.ts', files: [{}] },
+          ],
+        },
+        report,
+      ).testOnlyFiles,
+    ).toEqual([]);
+  });
+});
+
 describe('evaluateDeadCode', () => {
   it('passes when nothing changed', () => {
     const snapshot: DeadCodeSnapshot = {
+      testOnlyFiles: ['a.service.ts'],
       unusedDependencies: ['package.json|madge'],
       unusedExports: { 'a.ts': 2 },
       unusedFiles: [],
@@ -81,6 +130,18 @@ describe('evaluateDeadCode', () => {
     expect(violations.map(({ type }) => type)).toEqual(['growth', 'new']);
   });
 
+  it('fails a file only a spec imports, and asks to prune one that is gone', () => {
+    const violations = evaluateDeadCode(
+      { ...EMPTY, testOnlyFiles: ['gone.ts'] },
+      { ...EMPTY, testOnlyFiles: ['orphan.ts'] },
+    );
+
+    expect(violations.map(({ kind, type }) => [kind, type])).toEqual([
+      ['test-only-file', 'new'],
+      ['test-only-file', 'stale'],
+    ]);
+  });
+
   it('fails a new unused dependency', () => {
     const violations = evaluateDeadCode(EMPTY, {
       ...EMPTY,
@@ -100,6 +161,7 @@ describe('evaluateDeadCode', () => {
   it('asks for the baseline to shrink when an entry is cleaned up', () => {
     const violations = evaluateDeadCode(
       {
+        testOnlyFiles: [],
         unusedDependencies: ['package.json|madge'],
         unusedExports: { 'a.ts': 2, 'gone.ts': 1 },
         unusedFiles: [],

@@ -870,6 +870,8 @@ function sourcePublication(index: number, cell: LearningCellDescriptor) {
     variantId: null,
     format: PostFormat.STANDARD,
     visibility: PostVisibility.PUBLIC,
+    entityNewsletterId: null,
+    threadDelayMinutes: 0,
     targetExecutionState: TargetExecutionState.PUBLISHED,
     externalId: `external-${index}`,
     publishedAt: published,

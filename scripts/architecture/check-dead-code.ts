@@ -42,6 +42,12 @@ export type KnipReport = { issues: KnipIssueRow[] };
 
 /** What the baseline records. Files are always empty: the floor is zero. */
 export type DeadCodeSnapshot = {
+  /**
+   * Files that only a spec imports. `knip` counts a spec as a user, so a
+   * service nothing else imports stays for ever once it has a spec. These come
+   * from `knip --production`, and the list can only shrink (#11700).
+   */
+  testOnlyFiles: string[];
   /** `<manifest>|<dependency name>` for every unused dependency. */
   unusedDependencies: string[];
   /** Unused exports plus unused types, per file. */
@@ -50,7 +56,7 @@ export type DeadCodeSnapshot = {
 };
 
 export type DeadCodeViolation = {
-  kind: 'dependency' | 'export' | 'file';
+  kind: 'dependency' | 'export' | 'file' | 'test-only-file';
   message: string;
   type: 'growth' | 'new' | 'stale';
 };
@@ -60,8 +66,42 @@ const BASELINE_PATH = path.join(
   ROOT,
   'scripts/architecture/dead-code.baseline.json',
 );
+const TEST_ONLY_BASELINE_PATH = path.join(
+  ROOT,
+  'scripts/architecture/dead-code-test-only.baseline.json',
+);
 
-export function snapshotFromKnip(report: KnipReport): DeadCodeSnapshot {
+/**
+ * Files that exist for tests, tools or apps `knip --production` cannot follow:
+ * test helpers and fixtures, scripts, seeds, config, and the desktop, mobile
+ * and docs apps (their entries are declared for the default run only).
+ */
+export const TEST_SUPPORT_PATTERN = new RegExp(
+  [
+    '^apps/(desktop|mobile|docs)/',
+    '(^|/)(tests|scripts|seeds|fixtures|__fixtures__|testing)/',
+    '\\.(fixture|testing|test-util|test-helpers)\\.[cm]?[jt]sx?$',
+    '(^|/)fake-[^/]+$',
+    '(^|/)(setup|vitest[^/]*|[^/]*\\.config)\\.[cm]?[jt]s$',
+    '\\.(mjs|cjs|css)$',
+    '^packages/utils/model-checking/',
+    '^tests/',
+  ].join('|'),
+);
+
+/** Unused in production but used by a spec: the files this check ratchets. */
+export function testOnlyFilesFromKnip(report: KnipReport): string[] {
+  return report.issues
+    .filter((row) => (row.files?.length ?? 0) > 0)
+    .map((row) => row.file)
+    .filter((file) => !TEST_SUPPORT_PATTERN.test(file))
+    .sort();
+}
+
+export function snapshotFromKnip(
+  report: KnipReport,
+  productionReport: KnipReport = { issues: [] },
+): DeadCodeSnapshot {
   const unusedFiles: string[] = [];
   const unusedExports: Record<string, number> = {};
   const unusedDependencies: string[] = [];
@@ -85,7 +125,12 @@ export function snapshotFromKnip(report: KnipReport): DeadCodeSnapshot {
     }
   }
 
+  const unused = new Set(unusedFiles);
+
   return {
+    testOnlyFiles: testOnlyFilesFromKnip(productionReport).filter(
+      (file) => !unused.has(file),
+    ),
     unusedDependencies: unusedDependencies.sort(),
     unusedExports: Object.fromEntries(
       Object.entries(unusedExports).sort(([left], [right]) =>
@@ -158,6 +203,29 @@ export function evaluateDeadCode(
     }
   }
 
+  const baselineTestOnly = new Set(baseline.testOnlyFiles);
+  const actualTestOnly = new Set(actual.testOnlyFiles);
+
+  for (const file of actual.testOnlyFiles) {
+    if (!baselineTestOnly.has(file)) {
+      violations.push({
+        kind: 'test-only-file',
+        message: `${file}: only a spec imports this file, so nothing uses it. Delete it and its spec. A test helper goes under a testing/ path or takes a .testing.ts name.`,
+        type: 'new',
+      });
+    }
+  }
+
+  for (const file of baseline.testOnlyFiles) {
+    if (!actualTestOnly.has(file)) {
+      violations.push({
+        kind: 'test-only-file',
+        message: `${file}: baselined as test-only but it is used or gone. Prune the baseline entry.`,
+        type: 'stale',
+      });
+    }
+  }
+
   const baselineDependencies = new Set(baseline.unusedDependencies);
   const actualDependencies = new Set(actual.unusedDependencies);
 
@@ -194,7 +262,7 @@ export function formatDeadCodeSummary(
     (sum, count) => sum + count,
     0,
   );
-  let output = `Dead-code ratchet: ${actual.unusedFiles.length} unused file(s), ${exportTotal} unused export(s) across ${Object.keys(actual.unusedExports).length} file(s), ${actual.unusedDependencies.length} unused dependenc(ies).\n`;
+  let output = `Dead-code ratchet: ${actual.unusedFiles.length} unused file(s), ${actual.testOnlyFiles.length} file(s) only a spec imports, ${exportTotal} unused export(s) across ${Object.keys(actual.unusedExports).length} file(s), ${actual.unusedDependencies.length} unused dependenc(ies).\n`;
 
   if (violations.length === 0) {
     return output;
@@ -218,8 +286,12 @@ export function readBaseline(): DeadCodeSnapshot {
   const parsed = JSON.parse(
     readFileSync(BASELINE_PATH, 'utf8'),
   ) as Partial<DeadCodeSnapshot>;
+  const testOnly = JSON.parse(
+    readFileSync(TEST_ONLY_BASELINE_PATH, 'utf8'),
+  ) as { testOnlyFiles?: string[] };
 
   return {
+    testOnlyFiles: testOnly.testOnlyFiles ?? [],
     unusedDependencies: parsed.unusedDependencies ?? [],
     unusedExports: parsed.unusedExports ?? {},
     unusedFiles: parsed.unusedFiles ?? [],
@@ -227,16 +299,26 @@ export function readBaseline(): DeadCodeSnapshot {
 }
 
 function writeBaseline(snapshot: DeadCodeSnapshot): void {
-  writeFileSync(BASELINE_PATH, `${JSON.stringify(snapshot, null, 2)}\n`);
+  const { testOnlyFiles, ...floor } = snapshot;
+  writeFileSync(BASELINE_PATH, `${JSON.stringify(floor, null, 2)}\n`);
+  writeFileSync(
+    TEST_ONLY_BASELINE_PATH,
+    `${JSON.stringify({ testOnlyFiles }, null, 2)}\n`,
+  );
 }
 
-function runKnip(): KnipReport {
+function runKnip(production = false): KnipReport {
   let stdout: string;
 
   try {
     stdout = execFileSync(
       'bunx',
-      [`knip@${KNIP_VERSION}`, '--reporter', 'json'],
+      [
+        `knip@${KNIP_VERSION}`,
+        ...(production ? ['--production'] : []),
+        '--reporter',
+        'json',
+      ],
       {
         cwd: ROOT,
         encoding: 'utf8',
@@ -259,12 +341,12 @@ function runKnip(): KnipReport {
 }
 
 function main(): void {
-  const actual = snapshotFromKnip(runKnip());
+  const actual = snapshotFromKnip(runKnip(), runKnip(true));
 
   if (process.argv.includes('--update-baseline')) {
     writeBaseline(actual);
     process.stdout.write(
-      `Updated dead-code baseline (${actual.unusedFiles.length} files, ${Object.keys(actual.unusedExports).length} files with unused exports, ${actual.unusedDependencies.length} dependencies).\n`,
+      `Updated dead-code baseline (${actual.unusedFiles.length} files, ${actual.testOnlyFiles.length} test-only files, ${Object.keys(actual.unusedExports).length} files with unused exports, ${actual.unusedDependencies.length} dependencies).\n`,
     );
     return;
   }

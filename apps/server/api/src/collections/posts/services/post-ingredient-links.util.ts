@@ -51,24 +51,27 @@ export function distinctIngredientIds(ids: readonly string[]): string[] {
   return [...new Set(ids.map((id) => String(id)))];
 }
 
-/** Link rows for `ids`, positioned by their order in the array. */
+/**
+ * Link rows for `ids`, positioned by their order in the array.
+ *
+ * A link carries no organization of its own in a nested write: it takes the
+ * post's. Both of its keys are composite `(id, organizationId)`, so the
+ * database refuses a link to media of another organization.
+ */
 export function postIngredientLinkRows(
-  organizationId: string,
   ids: readonly string[],
 ): Prisma.PostIngredientUncheckedCreateWithoutPostInput[] {
   return distinctIngredientIds(ids).map((ingredientId, position) => ({
     ingredientId,
-    organizationId,
     position,
   }));
 }
 
 /** Nested write that creates a new post's links in the order given. */
-export function createPostIngredientLinks(
-  organizationId: string,
-  ids: readonly string[],
-): { create: Prisma.PostIngredientUncheckedCreateWithoutPostInput[] } {
-  return { create: postIngredientLinkRows(organizationId, ids) };
+export function createPostIngredientLinks(ids: readonly string[]): {
+  create: Prisma.PostIngredientUncheckedCreateWithoutPostInput[];
+} {
+  return { create: postIngredientLinkRows(ids) };
 }
 
 /**
@@ -80,10 +83,7 @@ export function createPostIngredientLinks(
  * `skipDuplicates` (a stayed link is never inserted twice, so a reorder cannot
  * trip the (post, ingredient) unique key).
  */
-export function replacePostIngredientLinks(
-  organizationId: string,
-  ids: readonly string[],
-): {
+export function replacePostIngredientLinks(ids: readonly string[]): {
   createMany: {
     data: Prisma.PostIngredientCreateManyPostInput[];
     skipDuplicates: true;
@@ -91,7 +91,7 @@ export function replacePostIngredientLinks(
   deleteMany: Prisma.PostIngredientScalarWhereInput;
   updateMany: Prisma.PostIngredientUpdateManyWithWhereWithoutPostInput[];
 } {
-  const rows = postIngredientLinkRows(organizationId, ids);
+  const rows = postIngredientLinkRows(ids);
   return {
     createMany: { data: rows, skipDuplicates: true },
     deleteMany: {

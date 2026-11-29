@@ -1,13 +1,10 @@
 import type { AppProduct } from '@data/app-products.data';
+import { buildGenfeedOrganizationJsonLd } from '@data/organization-jsonld';
 
 const WEBSITE_URL = 'https://genfeed.ai';
 const PRODUCTS_URL = `${WEBSITE_URL}/products`;
 
-const PUBLISHER = {
-  '@type': 'Organization',
-  name: 'Genfeed',
-  url: WEBSITE_URL,
-} as const;
+const PUBLISHER = buildGenfeedOrganizationJsonLd();
 
 export function getAppProductUrl(slug: string): string {
   return `${PRODUCTS_URL}/${slug}`;

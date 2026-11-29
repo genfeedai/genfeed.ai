@@ -82,8 +82,7 @@ const CREDENTIAL_PLATFORM_BY_PLATFORM: Record<
  * Org/brand-scoped watchlist of competitor advertisers whose public paid
  * creatives get ingested from the transparency archive of their platform
  * (#3395, #3537). No JSON config column, so `create`/`patch` allow-list
- * scalar fields directly instead of merging a config blob (contrast
- * `WatchlistsService`).
+ * scalar fields directly.
  */
 @Traced()
 @Injectable()

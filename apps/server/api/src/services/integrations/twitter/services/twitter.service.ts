@@ -1,5 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import {
+  type ConditionalCredentialWriter,
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/server.dependencies';
@@ -92,7 +93,8 @@ export class TwitterService {
     private readonly loggerService: LoggerService,
     private readonly activityRecorder: ActivityRecorderService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly responseMapper: TwitterResponseMapper,
   ) {
     this.twitterClient = new TwitterApi(

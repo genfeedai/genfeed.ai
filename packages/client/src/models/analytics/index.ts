@@ -6,4 +6,3 @@ export * from './saved-ad.model';
 export * from './training.model';
 export * from './trend.model';
 export * from './vote.model';
-export * from './watchlist.model';

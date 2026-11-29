@@ -2,25 +2,13 @@ import type { ViewType } from '@genfeedai/contracts';
 import type { ReactNode } from 'react';
 
 /** Views a collection can switch between. Masonry stays a Library concern. */
-export type CollectionViewType = ViewType.LIST | ViewType.GRID;
+type CollectionViewType = ViewType.LIST | ViewType.GRID;
 
 /** Upper bound of the container-query column ladder (1 → 2 → 3 → 4). */
 export type CollectionMaxColumns = 2 | 3 | 4;
 
 /** `card` walls use gap-4; `tile` (stat tiles, type tiles) use gap-3. */
 export type CollectionGridDensity = 'card' | 'tile';
-
-export interface UseCollectionViewPreferenceOptions {
-  /** Stable surface id, e.g. `automation.agents`. One preference per surface. */
-  surface: string;
-  /** List for text-first collections, grid for visual-first ones. */
-  defaultView: CollectionViewType;
-}
-
-export interface UseCollectionViewPreferenceReturn {
-  view: CollectionViewType;
-  setView: (view: CollectionViewType) => void;
-}
 
 export interface CollectionSectionProps {
   /**

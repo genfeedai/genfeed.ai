@@ -422,7 +422,6 @@ export class ReleaseRecurrenceMaterializerService {
         ...(sourceTarget.ingredientLinks.length > 0
           ? {
               ingredientLinks: createPostIngredientLinks(
-                context.input.organizationId,
                 sourceTarget.ingredientLinks.map((link) => link.ingredientId),
               ),
             }
@@ -506,7 +505,6 @@ export class ReleaseRecurrenceMaterializerService {
         ...(sourceChild.ingredientLinks.length > 0
           ? {
               ingredientLinks: createPostIngredientLinks(
-                context.input.organizationId,
                 sourceChild.ingredientLinks.map((link) => link.ingredientId),
               ),
             }

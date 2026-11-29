@@ -27,6 +27,10 @@ const REPOSITORY_CONTRACTS = [
     name: 'dead-code ratchet',
   },
   {
+    command: ['bun', 'run', 'check:unused-message-keys'],
+    name: 'unused message keys',
+  },
+  {
     command: ['bun', 'run', 'check:inline-types'],
     name: 'inline type ratchet',
   },
@@ -49,6 +53,10 @@ const REPOSITORY_CONTRACTS = [
   {
     command: ['bun', 'run', 'check:use-effect'],
     name: 'useEffect ratchet',
+  },
+  {
+    command: ['bun', 'run', 'check:composite-tenant-relations'],
+    name: 'composite tenant relations',
   },
   {
     command: ['bun', 'run', 'check:relation-alias-reads'],
@@ -82,6 +90,10 @@ const REPOSITORY_CONTRACTS = [
   {
     command: ['bun', 'run', 'check:http-timeout'],
     name: 'outbound HTTP timeout',
+  },
+  {
+    command: ['bun', 'run', 'check:post-execution-state-writes'],
+    name: 'post execution state writes',
   },
   { command: ['bun', 'run', 'check:ui-guards'], name: 'UI guards' },
   {

@@ -300,6 +300,25 @@ describe('website sitemap', () => {
     ]);
   });
 
+  it('lists posts from every network, with the creator tabs that link them', async () => {
+    findAllPublicArticles.mockResolvedValue([
+      { brand: { slug: 'shayla' }, slug: 'an-article' },
+    ] as Article[]);
+    findPublicPosts.mockResolvedValue([
+      { brand: { slug: 'koro' }, id: 'ig-1', platform: 'instagram' },
+    ] as Post[]);
+
+    const urls = new Set((await sitemap()).map((route) => route.url));
+
+    expect(urls.has('https://genfeed.ai/@koro/posts/ig-1')).toBe(true);
+    expect(urls.has('https://genfeed.ai/@koro/posts')).toBe(true);
+    expect(urls.has('https://genfeed.ai/@shayla/articles')).toBe(true);
+    expect(urls.has('https://genfeed.ai/@shayla/posts')).toBe(false);
+    expect(findPublicPosts).toHaveBeenCalledWith(
+      expect.not.objectContaining({ platform: expect.anything() }),
+    );
+  });
+
   it('keeps profiles listed when the post list is unavailable', async () => {
     findAllPublicArticles.mockResolvedValue([]);
     findPublicPosts.mockRejectedValue(new Error('API unavailable'));

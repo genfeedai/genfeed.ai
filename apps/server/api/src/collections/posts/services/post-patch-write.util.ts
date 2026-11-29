@@ -1,10 +1,22 @@
+import {
+  POST_PUBLISH_GUARDED_KEYS,
+  POST_WRITABLE_FIELDS,
+} from '@api/collections/posts/constants/post-field-rules.constant';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import {
   assertPublishTarget,
   assertValidChannelTargetSchedule,
   assertVisibilitySupported,
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
+import {
+  assertPostExecutionTransition,
+  storedExecutionState,
+} from '@api/collections/posts/services/post-execution-transition.util';
 import { replacePostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
+import {
+  assertPostReferencesInOrganization,
+  type PostReferenceClient,
+} from '@api/collections/posts/services/post-reference-scope.util';
 import type { PostUpdateInput } from '@api/collections/posts/services/posts.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -19,95 +31,7 @@ import type { Prisma } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
-export const POST_SCALAR_FIELDS = [
-  'agentContextSource',
-  'agentContextVersion',
-  'agentStrategyId',
-  'agentThreadId',
-  'analyticsCollectedAt',
-  'analyticsCollectionAttemptKey',
-  'analyticsCollectionError',
-  'analyticsCollectionRequestedAt',
-  'analyticsCollectionState',
-  'analyticsNextCollectAt',
-  'brandId',
-  'brandedReceiptId',
-  'brandedReceiptState',
-  'campaignId',
-  'category',
-  'contentRunId',
-  'credentialId',
-  'creativeVersion',
-  'description',
-  'entityArticleId',
-  'entityIngredientId',
-  'entityModel',
-  'externalId',
-  'externalShortcode',
-  'format',
-  'generationId',
-  'groupId',
-  'hookVersion',
-  'knowledgeReceipts',
-  'isAnalyticsEnabled',
-  'isDeleted',
-  'isHiddenFromProfile',
-  'isRepeat',
-  'isShareToFeedSelected',
-  'label',
-  'lastAttemptAt',
-  'maxRepeats',
-  'nextScheduledDate',
-  'order',
-  'originalPostId',
-  'organizationId',
-  'parentId',
-  'personaId',
-  'platform',
-  'promptUsed',
-  'publicationDate',
-  'publishedAt',
-  'publishApprovalId',
-  'publishIntent',
-  'quoteTweetId',
-  'repeatCount',
-  'repeatDaysOfWeek',
-  'repeatEndDate',
-  'repeatFrequency',
-  'repeatInterval',
-  'reviewFeedback',
-  'reviewTurboRunId',
-  'reviewDecision',
-  'reviewEvents',
-  'reviewItemId',
-  'reviewVersionPinId',
-  'reviewedAt',
-  'retryCount',
-  'scheduleSlot',
-  'scheduledDate',
-  'seoBreakdown',
-  'seoScore',
-  'source',
-  'sourceActionId',
-  'sourceWorkflowId',
-  'sourceWorkflowName',
-  'targetExecutionState',
-  'targetAttachments',
-  'targetError',
-  'targetIdempotencyKey',
-  'targetReadiness',
-  'targetSettings',
-  'targetValidationIssues',
-  'targetValidationState',
-  'threadDelayMinutes',
-  'timezone',
-  'uploadedAt',
-  'url',
-  'userId',
-  'variantId',
-  'visibility',
-  'workflowExecutionId',
-] as const;
+export const POST_SCALAR_FIELDS = POST_WRITABLE_FIELDS;
 
 // Fields that can turn an otherwise-valid scheduled target invalid: a media
 // swap, a credential swap onto a different platform, a caption edit, or a
@@ -125,29 +49,9 @@ const SCHEDULE_REVALIDATION_FIELDS = new Set<string>([
   'targetSettings',
 ]);
 
-const PUBLISH_APPROVAL_MATERIAL_FIELDS = new Set<string>([
-  'category',
-  'credentialId',
-  'description',
-  'format',
-  'ingredients',
-  'isRepeat',
-  'isShareToFeedSelected',
-  'label',
-  'maxRepeats',
-  'parentId',
-  'platform',
-  'publishIntent',
-  'repeatDaysOfWeek',
-  'repeatEndDate',
-  'repeatFrequency',
-  'repeatInterval',
-  'scheduledDate',
-  'tags',
-  'targetExecutionState',
-  'timezone',
-  'visibility',
-]);
+// Edits refused while an approved publish is executing: derived from
+// `POST_FIELD_RULES`, the one place a post column is classified.
+const PUBLISH_APPROVAL_MATERIAL_FIELDS = POST_PUBLISH_GUARDED_KEYS;
 
 /**
  * The `PostsService` collaborators `preparePostPatchWrite` needs. Passed
@@ -158,7 +62,7 @@ const PUBLISH_APPROVAL_MATERIAL_FIELDS = new Set<string>([
 export type PostPatchServiceContext = {
   findOne: (params: Record<string, unknown>) => Promise<PostDocument | null>;
   logger: Pick<LoggerService, 'log'>;
-  prisma: Pick<PrismaService, 'credential' | 'post'>;
+  prisma: Pick<PrismaService, 'credential' | 'post'> & PostReferenceClient;
   transaction?: Prisma.TransactionClient;
   organizationId: string;
   childIds?: readonly string[];
@@ -268,12 +172,19 @@ export async function preparePostPatchWrite(
   );
 
   if (
-    requestedExecutionState === TargetExecutionState.SCHEDULED ||
+    requestedExecutionState !== undefined ||
     isPublishingTarget ||
     requestedVisibility !== undefined ||
     touchesScheduleRevalidationFields
   ) {
     currentPost = await context.findOne({ id });
+    if (currentPost && requestedExecutionState !== undefined) {
+      assertPostExecutionTransition(
+        storedExecutionState(currentPost.targetExecutionState),
+        requestedExecutionState,
+        'system',
+      );
+    }
     if (currentPost) {
       const targetCredentialId = dto.credentialId ?? currentPost.credentialId;
       const targetPlatform = requestedPlatform ?? currentPost.platform;
@@ -326,16 +237,18 @@ export async function preparePostPatchWrite(
   }
 
   const { ingredients, tags } = dto;
+  await assertPostReferencesInOrganization(
+    context.prisma,
+    context.organizationId,
+    { ingredients, personaId: dto.personaId, tags },
+  );
   const dtoRecord = dto as unknown as Record<string, unknown>;
 
   const prismaWriteData: Record<string, unknown> = {
     ...pickDefinedFields(dtoRecord, POST_SCALAR_FIELDS),
     ...(resolvedPlatform !== undefined && { platform: resolvedPlatform }),
     ...(ingredients !== undefined && {
-      ingredientLinks: replacePostIngredientLinks(
-        context.organizationId,
-        ingredients,
-      ),
+      ingredientLinks: replacePostIngredientLinks(ingredients),
     }),
     ...(tags !== undefined && {
       tags: { set: tags.map((entryId) => ({ id: entryId })) },

@@ -13,7 +13,8 @@ import {
   type CreditReservationAdmission,
   CreditReservationService,
 } from '@api/collections/credits/services/credit-reservation.service';
-import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
+import { readResetRetention } from '@api/collections/credits/services/credit-reset-retention.util';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import {
   BALANCE_TX_OPTIONS,
   creditTransactionOptions,
@@ -605,16 +606,12 @@ export class CreditsUtilsService implements ICreditsUtilsService {
   private async addCreditsWithRetry(
     input: AddCreditsCoreInput,
   ): Promise<CreditAdditionResult> {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await this.transactionUtil.runInTransaction(
-          (tx) => this.addCreditsCore(input, tx),
-          BALANCE_TX_OPTIONS,
-        );
-      } catch (error: unknown) {
-        if (!isCreditTransactionConflict(error) || attempt >= 3) throw error;
-      }
-    }
+    return retryOnCreditConflict(() =>
+      this.transactionUtil.runInTransaction(
+        (tx) => this.addCreditsCore(input, tx),
+        BALANCE_TX_OPTIONS,
+      ),
+    );
   }
 
   private async addCreditsCore(
@@ -901,69 +898,66 @@ export class CreditsUtilsService implements ICreditsUtilsService {
         throw new BusinessLogicException('Organization not found');
       }
 
-      const transactionOptions =
-        options?.referenceId || options?.referenceType || options?.metadata
-          ? {
-              ...(options.metadata ? { metadata: options.metadata } : {}),
-              ...(options.referenceId
-                ? { referenceId: options.referenceId }
-                : {}),
-              ...(options.referenceType
-                ? { referenceType: options.referenceType }
-                : {}),
-            }
-          : undefined;
-
       // Core reset logic always runs inside the required serializable transaction.
-      // A reset replaces the plan allocation only: credits earned from other
-      // organizations never expire, so they stay on top of the new amount.
+      // Two rules. A renewal drops everything: credits last until the renewal.
+      // A plan change (`keepTopUps`) replaces the plan allocation only, so
+      // earned credits and the unspent, unexpired credits that did not come from
+      // the plan (top-ups, promotions, referral rewards) stay on top of it.
       const resetCore = async (tx?: PrismaTransactionClient) => {
         const wallet = await this.getBillingWalletSnapshot(organizationId, tx);
         this.assertGrantBillingAccount(wallet.billingAccountId, options);
         const currentBalance = wallet.available;
-        const balanceAfterReset = newCreditAmount + wallet.earned;
+        const retention = await readResetRetention(
+          tx ?? this.prisma,
+          organizationId,
+          options?.keepTopUps ? wallet.settled - wallet.earned : 0,
+        );
+        const balanceAfterReset =
+          newCreditAmount + wallet.earned + retention.total;
 
+        // Credits held by running generations are already counted in the
+        // balance. A reset that lands during one must not fail because the new
+        // amount is smaller than the hold.
         await this.creditBalanceService.updateBalance(
           organizationId,
           balanceAfterReset,
           wallet.billingAccountId,
           tx,
+          { maxOverdraftCredits: wallet.held },
         );
-        if (transactionOptions) {
-          await this.creditTransactionsService.createTransactionEntry(
-            organizationId,
-            CreditTransactionCategory.RESET,
-            newCreditAmount,
-            currentBalance,
-            balanceAfterReset,
-            source,
-            description,
-            undefined,
-            tx,
-            transactionOptions,
-          );
-        } else {
-          await this.creditTransactionsService.createTransactionEntry(
-            organizationId,
-            CreditTransactionCategory.RESET,
-            newCreditAmount,
-            currentBalance,
-            balanceAfterReset,
-            source,
-            description,
-            undefined,
-            tx,
-          );
-        }
+        await this.creditTransactionsService.createTransactionEntry(
+          organizationId,
+          CreditTransactionCategory.RESET,
+          newCreditAmount,
+          currentBalance,
+          balanceAfterReset,
+          source,
+          description,
+          undefined,
+          tx,
+          {
+            ...(options?.referenceId
+              ? { referenceId: options.referenceId }
+              : {}),
+            ...(options?.referenceType
+              ? { referenceType: options.referenceType }
+              : {}),
+            metadata: { ...options?.metadata, ...retention.metadata },
+          },
+        );
 
         return { balanceAfterReset, currentBalance };
       };
 
-      const { balanceAfterReset, currentBalance } =
-        await this.transactionUtil.runInTransaction(
-          (tx) => resetCore(tx),
-          BALANCE_TX_OPTIONS,
-        );
+      // The reset now reads the ledger, so a serializable conflict with a
+      // concurrent write is possible and is retried like a credit addition.
+      const { balanceAfterReset, currentBalance } = await retryOnCreditConflict(
+        () =>
+          this.transactionUtil.runInTransaction(
+            (tx) => resetCore(tx),
+            BALANCE_TX_OPTIONS,
+          ),
+      );
 
       if (newCreditAmount > 0) {
         await this.markOrganizationAsHavingCredits(organizationId);
