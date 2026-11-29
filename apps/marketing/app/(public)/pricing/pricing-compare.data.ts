@@ -180,9 +180,9 @@ export function buildPricingCompareRows(): PricingCompareRow[] {
       values: cells((tier) => (hasPaidApps(tier) ? 'Your choice' : 'Default')),
     },
     {
-      label: 'Ultra quality',
+      label: 'Every quality level, Ultra included',
       values: cells((tier) =>
-        formatFlag(tier === 'scale' || tier === 'enterprise'),
+        hasPaidApps(tier) ? formatFlag(true) : 'After a top-up',
       ),
     },
     {

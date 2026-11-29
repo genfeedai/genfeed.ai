@@ -15,6 +15,15 @@ describe('tier-models.helper', () => {
       ]);
     });
 
+    it('should give PRO tier every quality tier, Ultra included', () => {
+      expect(TIER_QUALITY_ACCESS[SubscriptionTier.PRO]).toEqual([
+        QualityTier.BASIC,
+        QualityTier.STANDARD,
+        QualityTier.HIGH,
+        QualityTier.ULTRA,
+      ]);
+    });
+
     it('should give SCALE tier all quality tiers', () => {
       expect(TIER_QUALITY_ACCESS[SubscriptionTier.SCALE]).toEqual([
         QualityTier.BASIC,
@@ -62,13 +71,14 @@ describe('tier-models.helper', () => {
       }
     });
 
-    it('should return true for ULTRA on SCALE and ENTERPRISE only', () => {
-      expect(hasQualityAccess(SubscriptionTier.SCALE, QualityTier.ULTRA)).toBe(
-        true,
-      );
-      expect(
-        hasQualityAccess(SubscriptionTier.ENTERPRISE, QualityTier.ULTRA),
-      ).toBe(true);
+    it('should return true for ULTRA on every paid plan and false on FREE', () => {
+      for (const tier of [
+        SubscriptionTier.PRO,
+        SubscriptionTier.SCALE,
+        SubscriptionTier.ENTERPRISE,
+      ]) {
+        expect(hasQualityAccess(tier, QualityTier.ULTRA)).toBe(true);
+      }
       expect(hasQualityAccess(SubscriptionTier.FREE, QualityTier.ULTRA)).toBe(
         false,
       );
