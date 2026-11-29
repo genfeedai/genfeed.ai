@@ -2656,6 +2656,9 @@ model Ingredient {
   generationProgress    Float?
   generationError       String?
   generationStartedAt   DateTime?
+  /// When the provider's result reached us, before our upload and post-processing
+  /// (#11704). `generationCompletedAt` minus this is our own finishing time.
+  generationProviderFinishedAt DateTime?
   generationCompletedAt DateTime?
   fileSize              Int?
   mimeType              String?
