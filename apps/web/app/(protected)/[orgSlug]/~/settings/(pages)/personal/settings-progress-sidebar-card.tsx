@@ -1,6 +1,5 @@
 import Card from '@ui/card/Card';
 import { MetricSummary } from '@ui/cards/metric-card/MetricCard';
-import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import { Switch } from '@ui/primitives/switch';
 import type { Props } from '@/features/settings/props/settings-progress-sidebar-card.props';
 
@@ -15,15 +14,13 @@ export default function SettingsProgressSidebarCard({
 }: Props) {
   return (
     <Card label="Sidebar module">
-      <InsetSurface tone="contrast">
-        <Switch
-          label="Show Progress in sidebar"
-          description="This controls the compact module that combines setup and streak into one closable block."
-          isChecked={isVisible}
-          isDisabled={isSaving}
-          onChange={(event) => void setVisibility(event.target.checked)}
-        />
-      </InsetSurface>
+      <Switch
+        label="Show Progress in sidebar"
+        description="This controls the compact module that combines setup and streak into one closable block."
+        isChecked={isVisible}
+        isDisabled={isSaving}
+        onChange={(event) => void setVisibility(event.target.checked)}
+      />
 
       <MetricSummary
         className="flex flex-wrap gap-y-2"

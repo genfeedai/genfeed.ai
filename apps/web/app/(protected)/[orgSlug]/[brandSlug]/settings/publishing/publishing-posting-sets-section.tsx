@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useCallback, useMemo, useState } from 'react';
 import type { PublishingPostingSetsSectionProps } from '@/features/scheduler/props/posting-set-picker.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
@@ -221,7 +222,7 @@ export default function PublishingPostingSetsSection({
   );
 
   return (
-    <Card label="Posting sets">
+    <SettingsSection title="Posting sets">
       {isLoading ? (
         <div className="space-y-3">
           {POSTING_SET_SKELETON_KEYS.map((key) => (
@@ -326,7 +327,7 @@ export default function PublishingPostingSetsSection({
         </div>
       )}
 
-      <div className="space-y-3 border-t border-border pt-3">
+      <div className="flex flex-col gap-3">
         <p className="text-sm font-medium text-foreground">
           Create posting set
         </p>
@@ -408,6 +409,6 @@ export default function PublishingPostingSetsSection({
           </Button>
         </div>
       </div>
-    </Card>
+    </SettingsSection>
   );
 }

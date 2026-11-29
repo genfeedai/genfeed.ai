@@ -5,6 +5,7 @@ import type { PageMapItem } from 'nextra';
 import { describe, expect, it } from 'vitest';
 import { GET as getRobots } from '../app/robots.txt/route';
 import {
+  buildDocsArticleJsonLd,
   createDocsSitemap,
   DOCS_DEFAULT_TITLE,
   DOCS_DESCRIPTION,
@@ -14,6 +15,7 @@ import {
   DOCS_TITLE_SUFFIX,
   DOCS_TITLE_TEMPLATE,
   getCanonicalUrl,
+  stringifyJsonLd,
   withPageSeoMetadata,
 } from '../app/seo';
 
@@ -213,5 +215,35 @@ describe('docs SEO metadata', () => {
     expect(mdxFiles.length).toBeGreaterThan(0);
     expect(descriptions.length).toBe(mdxFiles.length);
     expect(new Set(descriptions).size).toBe(descriptions.length);
+  });
+});
+
+describe('docs article structured data', () => {
+  it('describes a docs page as a TechArticle with its own title, text and URL', () => {
+    const jsonLd = buildDocsArticleJsonLd(
+      { description: 'How to install Genfeed.', title: 'Installation Options' },
+      ['self-host', 'installation'],
+    );
+
+    expect(jsonLd).toMatchObject({
+      '@type': 'TechArticle',
+      description: 'How to install Genfeed.',
+      headline: 'Installation Options',
+      mainEntityOfPage: `${DOCS_ORIGIN}/self-host/installation`,
+      publisher: { '@type': 'Organization', name: 'Genfeed' },
+      url: `${DOCS_ORIGIN}/self-host/installation`,
+    });
+    expect(JSON.stringify(jsonLd)).not.toContain('aggregateRating');
+  });
+
+  it('leaves the docs home without an article', () => {
+    expect(buildDocsArticleJsonLd({ title: 'Home' }, undefined)).toBeNull();
+    expect(buildDocsArticleJsonLd({ title: 'Home' }, [])).toBeNull();
+  });
+
+  it('cannot close its script tag early', () => {
+    expect(stringifyJsonLd({ headline: '</script><b>&' })).toBe(
+      '{"headline":"\\u003c/script\\u003e\\u003cb\\u003e\\u0026"}',
+    );
   });
 });

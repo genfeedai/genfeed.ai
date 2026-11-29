@@ -13,6 +13,8 @@ import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import { Switch } from '@ui/primitives/switch';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -89,26 +91,32 @@ export default function OrganizationCustomModelsCard() {
   }
 
   return (
-    <Card label={translate('title')}>
-      <Switch
+    <SettingsSection title={translate('title')}>
+      <SettingsRow
+        description={
+          <>
+            {translate('nsfw.description')}
+            {!canManage ? (
+              <span className="mt-1 block">{translate('nsfw.adminOnly')}</span>
+            ) : null}
+          </>
+        }
         label={translate('nsfw.label')}
-        description={translate('nsfw.description')}
-        isChecked={settings?.isFleetNsfwVisible ?? false}
-        isDisabled={!canManage || !settings || isSaving}
-        onCheckedChange={(isEnabled) => {
-          void handleNsfwToggle(isEnabled);
-        }}
-      />
-      {!canManage ? (
-        <p className="text-xs text-muted-foreground">
-          {translate('nsfw.adminOnly')}
-        </p>
-      ) : null}
+      >
+        <Switch
+          aria-label={translate('nsfw.label')}
+          isChecked={settings?.isFleetNsfwVisible ?? false}
+          isDisabled={!canManage || !settings || isSaving}
+          onCheckedChange={(isEnabled) => {
+            void handleNsfwToggle(isEnabled);
+          }}
+        />
+      </SettingsRow>
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       ) : null}
-    </Card>
+    </SettingsSection>
   );
 }

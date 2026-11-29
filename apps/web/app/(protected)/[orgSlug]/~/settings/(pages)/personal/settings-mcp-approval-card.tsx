@@ -1,7 +1,7 @@
 'use client';
 
-import Card from '@ui/card/Card';
 import { Switch } from '@ui/primitives/switch';
+import SettingsRow from '@ui/settings/SettingsRow';
 import { useTranslations } from 'next-intl';
 import type { SettingsMcpApprovalCardProps } from '@/features/settings/props/settings-mcp-approval-card.props';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -21,21 +21,26 @@ export default function SettingsMcpApprovalCard({
   const isOrganizationRequired = settings?.isMcpApprovalRequired === true;
 
   return (
-    <Card label={translate('cardTitle')}>
+    <SettingsRow
+      description={
+        <>
+          {translate('switchDescription')}
+          {isOrganizationRequired ? (
+            <span className="mt-1 block">
+              {translate('organizationRequired')}
+            </span>
+          ) : null}
+        </>
+      }
+      label={translate('cardTitle')}
+    >
       <Switch
         aria-label={translate('label')}
         data-agent-confirm={translate('confirm')}
-        description={translate('switchDescription')}
         isChecked={isOrganizationRequired || isRequired}
         isDisabled={isSaving || isOrganizationRequired}
-        label={translate('label')}
         onCheckedChange={onChange}
       />
-      {isOrganizationRequired ? (
-        <p className="text-xs text-muted-foreground">
-          {translate('organizationRequired')}
-        </p>
-      ) : null}
-    </Card>
+    </SettingsRow>
   );
 }

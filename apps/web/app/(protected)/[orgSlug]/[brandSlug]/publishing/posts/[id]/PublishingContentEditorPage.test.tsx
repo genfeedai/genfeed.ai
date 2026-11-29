@@ -1,8 +1,19 @@
 import '@testing-library/jest-dom/vitest';
+import {
+  createTestQueryClient,
+  queryClientWrapper,
+} from '@app-tests/query-client.harness';
 import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PublishingContentEditorPage from './PublishingContentEditorPage';
+
+function notFound(): Error {
+  const error = new Error('not found');
+  error.name = 'ServiceOperationError';
+  Object.assign(error, { status: 404 });
+  return error;
+}
 
 const mocks = vi.hoisted(() => ({
   articleFindOne: vi.fn(),
@@ -77,6 +88,11 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ isReady: mocks.isReady }),
 }));
 
+vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
+  useAuthIdentity: (await import('@app-tests/query-client.harness'))
+    .useTestViewer,
+}));
+
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: (factory: (token: string) => unknown) => {
     return async () => {
@@ -88,7 +104,7 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   },
 }));
 
-vi.mock('@services/content/posts.service', () => ({
+vi.mock('@genfeedai/services/content/posts.service', () => ({
   PostsService: {
     getInstance: () => ({ findOne: mocks.postFindOne }),
   },
@@ -106,62 +122,18 @@ vi.mock('@services/content/newsletters.service', () => ({
   },
 }));
 
-// react-query needs a provider in real app; use a minimal inline mock of useQuery
-// that runs the queryFn immediately so we do not depend on QueryClient setup.
-vi.mock('@tanstack/react-query', async () => {
-  const React = await import('react');
-  return {
-    useQuery: ({
-      enabled = true,
-      queryFn,
-      queryKey,
-    }: {
-      enabled?: boolean;
-      queryFn: (ctx: { signal: AbortSignal }) => Promise<unknown>;
-      queryKey: unknown[];
-    }) => {
-      const [state, setState] = React.useState<{
-        data: unknown;
-        isError: boolean;
-        isLoading: boolean;
-      }>({ data: undefined, isError: false, isLoading: true });
-
-      React.useEffect(() => {
-        if (!enabled) {
-          setState({ data: undefined, isError: false, isLoading: true });
-          return;
-        }
-        let cancelled = false;
-        const controller = new AbortController();
-        void queryFn({ signal: controller.signal })
-          .then((data) => {
-            if (!cancelled) {
-              setState({ data, isError: false, isLoading: false });
-            }
-          })
-          .catch(() => {
-            if (!cancelled) {
-              setState({ data: undefined, isError: true, isLoading: false });
-            }
-          });
-        return () => {
-          cancelled = true;
-          controller.abort();
-        };
-        // queryKey[1] is contentId
-      }, [enabled, queryKey[1]]);
-
-      return state;
-    },
-  };
-});
+function renderPage(contentId: string) {
+  return render(<PublishingContentEditorPage contentId={contentId} />, {
+    wrapper: queryClientWrapper(createTestQueryClient()),
+  });
+}
 
 describe('PublishingContentEditorPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.authedServiceError = null;
     mocks.isReady = true;
-    mocks.postFindOne.mockRejectedValue(new Error('miss'));
+    mocks.postFindOne.mockRejectedValue(notFound());
     mocks.articleFindOne.mockRejectedValue(new Error('miss'));
     mocks.newsletterFindOne.mockRejectedValue(new Error('miss'));
   });
@@ -169,11 +141,14 @@ describe('PublishingContentEditorPage', () => {
   it('mounts PostDetail when the id is a post (no kind query)', async () => {
     mocks.postFindOne.mockResolvedValue({ id: 'content-1' });
 
-    render(<PublishingContentEditorPage contentId="content-1" />);
+    renderPage('content-1');
 
     expect(await screen.findByTestId('post-detail')).toHaveTextContent(
       'content-1',
     );
+    expect(mocks.postFindOne).toHaveBeenCalledTimes(1);
+    expect(mocks.articleFindOne).not.toHaveBeenCalled();
+    expect(mocks.newsletterFindOne).not.toHaveBeenCalled();
     expect(screen.getByTestId('post-detail')).toHaveAttribute(
       'data-presentation',
       'page',
@@ -183,7 +158,7 @@ describe('PublishingContentEditorPage', () => {
   it('mounts the article editor when the id is an article, without ?kind=', async () => {
     mocks.articleFindOne.mockResolvedValue({ id: 'article-1' });
 
-    render(<PublishingContentEditorPage contentId="article-1" />);
+    renderPage('article-1');
 
     expect(await screen.findByTestId('article-editor')).toHaveTextContent(
       'article-1',
@@ -194,7 +169,7 @@ describe('PublishingContentEditorPage', () => {
   it('mounts the newsletter editor when the id is a newsletter', async () => {
     mocks.newsletterFindOne.mockResolvedValue({ id: 'nl-1' });
 
-    render(<PublishingContentEditorPage contentId="nl-1" />);
+    renderPage('nl-1');
 
     expect(await screen.findByTestId('newsletter-editor')).toHaveTextContent(
       'nl-1',
@@ -202,7 +177,7 @@ describe('PublishingContentEditorPage', () => {
   });
 
   it('shows not found when no entity owns the id', async () => {
-    render(<PublishingContentEditorPage contentId="missing" />);
+    renderPage('missing');
 
     await waitFor(() => {
       expect(
@@ -214,22 +189,43 @@ describe('PublishingContentEditorPage', () => {
     ).toBeVisible();
   });
 
-  it('keeps the loading shell while brand context is not ready', () => {
+  it('opens a post without waiting for the brand scope', async () => {
+    mocks.isReady = false;
+    mocks.postFindOne.mockResolvedValue({ id: 'content-1' });
+
+    renderPage('content-1');
+
+    expect(await screen.findByTestId('post-detail')).toBeVisible();
+  });
+
+  it('holds the article probe until the brand scope is ready', async () => {
     mocks.isReady = false;
 
-    render(<PublishingContentEditorPage contentId="content-1" />);
+    renderPage('article-1');
 
+    await waitFor(() => {
+      expect(mocks.postFindOne).toHaveBeenCalled();
+    });
     expect(screen.getByRole('heading', { name: 'Loading…' })).toBeVisible();
+    expect(mocks.articleFindOne).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('heading', { name: 'Content not found' }),
     ).not.toBeInTheDocument();
-    expect(mocks.postFindOne).not.toHaveBeenCalled();
   });
 
-  it('does not treat a service failure as a missing post', async () => {
-    mocks.authedServiceError = new Error('auth not ready');
+  it('shows the post skeleton, not a heading, while the post is in flight', () => {
+    mocks.postFindOne.mockReturnValue(new Promise(() => undefined));
 
-    render(<PublishingContentEditorPage contentId="content-1" />);
+    renderPage('content-1');
+
+    expect(screen.getByTestId('post-detail-skeleton')).toBeVisible();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  });
+
+  it('does not treat a failed post read as a missing post', async () => {
+    mocks.postFindOne.mockRejectedValue(new Error('network down'));
+
+    renderPage('content-1');
 
     await waitFor(() => {
       expect(

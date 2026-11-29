@@ -231,7 +231,7 @@ describe('PostDetail Context handoff', () => {
       />,
     );
 
-    expect(screen.getAllByText('Loading post details')).toHaveLength(4);
+    expect(screen.getByTestId('post-detail-skeleton')).toBeVisible();
     expect(renderContextSidebar).not.toHaveBeenCalled();
   });
 });

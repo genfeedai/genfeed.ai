@@ -2,7 +2,6 @@
 
 import { AgentReplyStyle } from '@genfeedai/contracts';
 import { logger } from '@services/core/logger.service';
-import Card from '@ui/card/Card';
 import {
   Select,
   SelectContent,
@@ -11,6 +10,8 @@ import {
   SelectValue,
 } from '@ui/primitives';
 import { Skeleton } from '@ui/primitives/skeleton';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useCallback, useState } from 'react';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import OrganizationAutomationCard from '../organization-automation-card';
@@ -66,19 +67,18 @@ export default function SettingsOrganizationPolicyPage() {
   );
 
   return (
-    <div className="space-y-4">
-      <Card label="Assistant Reply Style">
-        <div>
-          <p className="text-sm font-medium">Organization Default</p>
+    <div className="flex flex-col gap-10">
+      <SettingsSection title="Assistant Reply Style">
+        <SettingsRow htmlFor="org-reply-style" label="Organization Default">
           {isSettingsLoading ? (
-            <Skeleton className="mt-2 h-9 w-full rounded" />
+            <Skeleton className="h-9 w-full rounded" />
           ) : (
             <Select
               value={replyStyle}
               disabled={isSavingReplyStyle}
               onValueChange={handleReplyStyleChange}
             >
-              <SelectTrigger className="w-full mt-2 rounded">
+              <SelectTrigger className="w-full rounded" id="org-reply-style">
                 <SelectValue placeholder="Select a reply style" />
               </SelectTrigger>
               <SelectContent>
@@ -90,8 +90,8 @@ export default function SettingsOrganizationPolicyPage() {
               </SelectContent>
             </Select>
           )}
-        </div>
-      </Card>
+        </SettingsRow>
+      </SettingsSection>
 
       <SettingsAgentsPage />
       <OrganizationAutomationCard />

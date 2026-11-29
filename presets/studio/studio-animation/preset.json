@@ -3,6 +3,7 @@
   "label": "Animation",
   "type": "video",
   "description": "A playful animated scene with clear movement.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-animation.webp",
   "prompt": "Animate your subject in a short playful scene.",
   "values": {
     "aspectRatio": "16:9",

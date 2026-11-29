@@ -5,6 +5,7 @@
     "openai/gpt-image-2"
   ],
   "description": "A customer quote as a clean card with the customer shown.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/b2b-customer-quote-card.webp",
   "evaluationCriteria": [
     "The customer reads as a real person, not a stock face.",
     "Space is kept clear for the quote text added afterward.",

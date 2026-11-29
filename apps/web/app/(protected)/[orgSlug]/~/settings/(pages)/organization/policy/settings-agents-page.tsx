@@ -9,7 +9,6 @@ import { ModelsService } from '@services/ai/models.service';
 import { logger } from '@services/core/logger.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { useQuery } from '@tanstack/react-query';
-import Card from '@ui/card/Card';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { useAgentModelAccess } from '@/features/settings/hooks/use-agent-model-access/use-agent-model-access';
@@ -181,15 +180,13 @@ function buildAgentPolicyPayload(
   };
 }
 
-/** Loading placeholder for a card whose fields are not yet safe to render or edit. */
+/** Loading placeholder for a section whose fields are not yet safe to render or edit. */
 function SettingsCardSkeleton() {
   return (
-    <Card>
-      <div className="space-y-3">
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-9 w-full" />
-      </div>
-    </Card>
+    <div className="flex flex-col gap-3">
+      <Skeleton className="h-9 w-full" />
+      <Skeleton className="h-9 w-full" />
+    </div>
   );
 }
 
@@ -489,7 +486,7 @@ export default function SettingsAgentsPage() {
 
   if (isSettingsLoading) {
     return (
-      <div className="space-y-4">
+      <div className="flex flex-col gap-10">
         <SettingsCardSkeleton />
         <SettingsCardSkeleton />
         <SettingsCardSkeleton />
@@ -498,7 +495,7 @@ export default function SettingsAgentsPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-10">
       <AgentPolicyCard
         autonomyDefault={autonomyDefault}
         isSaving={isSaving}

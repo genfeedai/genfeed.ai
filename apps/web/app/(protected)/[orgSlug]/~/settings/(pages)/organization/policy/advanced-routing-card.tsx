@@ -1,5 +1,4 @@
 import { formatCreditCostEstimate } from '@genfeedai/contracts/constants';
-import Card from '@ui/card/Card';
 import {
   Select,
   SelectContent,
@@ -9,6 +8,8 @@ import {
 } from '@ui/primitives';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Switch } from '@ui/primitives/switch';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import AgentModelLockNotice from '@/features/settings/components/agent-model-lock-notice/AgentModelLockNotice';
 import type {
@@ -122,108 +123,96 @@ export default function AdvancedRoutingCard({
   const autoOption = translate('autoOption');
 
   return (
-    <Card label={translate('cardLabel')}>
-      <div className="space-y-3">
+    <SettingsSection title={translate('cardLabel')}>
+      <SettingsRow
+        description={translate('exposeDescription')}
+        label={translate('exposeLabel')}
+      >
         <Switch
-          label={translate('exposeLabel')}
-          description={translate('exposeDescription')}
+          aria-label={translate('exposeLabel')}
           isChecked={allowAdvancedOverrides}
           isDisabled={isSaving}
           onChange={(event) =>
             onAllowAdvancedOverridesChange(event.target.checked)
           }
         />
+      </SettingsRow>
 
-        {allowAdvancedOverrides ? (
-          <div className="grid gap-3 md:grid-cols-3">
-            <div>
-              <p className="text-sm font-medium">
-                {translate('thinkingModelLabel')}
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {translate('thinkingModelDescription')}
-              </p>
-              {lockedModelLabel ? (
-                <AgentModelLockNotice
-                  className="mt-2"
-                  lockedModelLabel={lockedModelLabel}
-                />
-              ) : (
-                <ModelOverridePicker
-                  autoOptionLabel={autoOption}
-                  isModelCatalogLoading={isModelCatalogLoading}
-                  onOverrideChange={onThinkingModelOverrideChange}
-                  options={thinkingModelOptions}
-                  override={thinkingModelOverride}
-                  renderOptionLabel={(option) => {
-                    const estimate = modelCostEstimates[option.value];
-                    return estimate === undefined
-                      ? option.label
-                      : `${option.label} · ${formatCreditCostEstimate(estimate, { unit: 'credits / message' })}`;
-                  }}
-                  unresolvedKey={thinkingModelOverrideUnresolvedKey}
-                  unresolvedNotice={translate('unresolvedModelNotice', {
-                    model: thinkingModelOverrideUnresolvedKey ?? '',
-                  })}
-                  unresolvedOptionLabel={translate('unresolvedModelOption', {
-                    model: thinkingModelOverrideUnresolvedKey ?? '',
-                  })}
-                />
-              )}
-            </div>
-
-            <div>
-              <p className="text-sm font-medium">
-                {translate('generationModelLabel')}
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {translate('generationModelDescription')}
-              </p>
+      {allowAdvancedOverrides ? (
+        <>
+          <SettingsRow
+            description={translate('thinkingModelDescription')}
+            label={translate('thinkingModelLabel')}
+          >
+            {lockedModelLabel ? (
+              <AgentModelLockNotice lockedModelLabel={lockedModelLabel} />
+            ) : (
               <ModelOverridePicker
                 autoOptionLabel={autoOption}
                 isModelCatalogLoading={isModelCatalogLoading}
-                onOverrideChange={onGenerationModelOverrideChange}
-                options={generationModelOptions}
-                override={generationModelOverride}
-                unresolvedKey={generationModelOverrideUnresolvedKey}
+                onOverrideChange={onThinkingModelOverrideChange}
+                options={thinkingModelOptions}
+                override={thinkingModelOverride}
+                renderOptionLabel={(option) => {
+                  const estimate = modelCostEstimates[option.value];
+                  return estimate === undefined
+                    ? option.label
+                    : `${option.label} · ${formatCreditCostEstimate(estimate, { unit: 'credits / message' })}`;
+                }}
+                unresolvedKey={thinkingModelOverrideUnresolvedKey}
                 unresolvedNotice={translate('unresolvedModelNotice', {
-                  model: generationModelOverrideUnresolvedKey ?? '',
+                  model: thinkingModelOverrideUnresolvedKey ?? '',
                 })}
                 unresolvedOptionLabel={translate('unresolvedModelOption', {
-                  model: generationModelOverrideUnresolvedKey ?? '',
+                  model: thinkingModelOverrideUnresolvedKey ?? '',
                 })}
               />
-            </div>
+            )}
+          </SettingsRow>
 
-            <div>
-              <p className="text-sm font-medium">
-                {translate('reviewModelLabel')}
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {translate('reviewModelDescription')}
-              </p>
-              <ModelOverridePicker
-                autoOptionLabel={autoOption}
-                isModelCatalogLoading={isModelCatalogLoading}
-                onOverrideChange={onReviewModelOverrideChange}
-                options={reviewModelOptions}
-                override={reviewModelOverride}
-                unresolvedKey={reviewModelOverrideUnresolvedKey}
-                unresolvedNotice={translate('unresolvedModelNotice', {
-                  model: reviewModelOverrideUnresolvedKey ?? '',
-                })}
-                unresolvedOptionLabel={translate('unresolvedModelOption', {
-                  model: reviewModelOverrideUnresolvedKey ?? '',
-                })}
-              />
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {translate('offHint')}
-          </p>
-        )}
-      </div>
-    </Card>
+          <SettingsRow
+            description={translate('generationModelDescription')}
+            label={translate('generationModelLabel')}
+          >
+            <ModelOverridePicker
+              autoOptionLabel={autoOption}
+              isModelCatalogLoading={isModelCatalogLoading}
+              onOverrideChange={onGenerationModelOverrideChange}
+              options={generationModelOptions}
+              override={generationModelOverride}
+              unresolvedKey={generationModelOverrideUnresolvedKey}
+              unresolvedNotice={translate('unresolvedModelNotice', {
+                model: generationModelOverrideUnresolvedKey ?? '',
+              })}
+              unresolvedOptionLabel={translate('unresolvedModelOption', {
+                model: generationModelOverrideUnresolvedKey ?? '',
+              })}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            description={translate('reviewModelDescription')}
+            label={translate('reviewModelLabel')}
+          >
+            <ModelOverridePicker
+              autoOptionLabel={autoOption}
+              isModelCatalogLoading={isModelCatalogLoading}
+              onOverrideChange={onReviewModelOverrideChange}
+              options={reviewModelOptions}
+              override={reviewModelOverride}
+              unresolvedKey={reviewModelOverrideUnresolvedKey}
+              unresolvedNotice={translate('unresolvedModelNotice', {
+                model: reviewModelOverrideUnresolvedKey ?? '',
+              })}
+              unresolvedOptionLabel={translate('unresolvedModelOption', {
+                model: reviewModelOverrideUnresolvedKey ?? '',
+              })}
+            />
+          </SettingsRow>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">{translate('offHint')}</p>
+      )}
+    </SettingsSection>
   );
 }

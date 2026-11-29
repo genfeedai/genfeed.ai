@@ -95,7 +95,7 @@ export default function ProductEmailPreferences() {
   }
 
   return (
-    <div className="space-y-3" aria-busy={isPending}>
+    <div className="flex flex-col gap-5" aria-busy={isPending}>
       {error ? (
         <Alert variant="warning">
           <span>{error}</span>

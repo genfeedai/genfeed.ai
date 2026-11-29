@@ -19,6 +19,7 @@ vi.mock('@services/core/clipboard.service', () => ({
 }));
 
 const actions = vi.hoisted(() => ({
+  complete: vi.fn(),
   profile: vi.fn(),
   reset: vi.fn(),
   signupNetwork: vi.fn(),
@@ -26,6 +27,7 @@ const actions = vi.hoisted(() => ({
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({
     updateAdminProfile: actions.profile,
+    completeOnboarding: actions.complete,
     resetOnboarding: actions.reset,
     findSignupNetwork: actions.signupNetwork,
   }),
@@ -134,7 +136,7 @@ describe('UserDetails', () => {
     expect(screen.getByLabelText('First name')).toHaveValue('Draft');
   });
 
-  it('requires confirmation before resetting and never completes onboarding', async () => {
+  it('requires confirmation before resetting onboarding', async () => {
     actions.reset.mockResolvedValue({
       ...user,
       isOnboardingCompleted: false,
@@ -155,6 +157,41 @@ describe('UserDetails', () => {
     );
     expect(await screen.findByText('In progress')).toBeInTheDocument();
     expect(actions.profile).not.toHaveBeenCalled();
+    expect(actions.complete).not.toHaveBeenCalled();
+  });
+
+  it('marks onboarding completed for a user still in onboarding', async () => {
+    const pending = {
+      ...user,
+      isOnboardingCompleted: false,
+    } as unknown as IUser;
+    actions.complete.mockResolvedValue({
+      ...pending,
+      isOnboardingCompleted: true,
+    });
+    renderDetails(<UserDetails user={pending} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as completed' }));
+    await waitFor(() =>
+      expect(actions.complete).toHaveBeenCalledExactlyOnceWith(user.id),
+    );
+    expect(
+      await screen.findByText('Onboarding marked as completed.'),
+    ).toBeInTheDocument();
+    const badge = screen
+      .getByText('Status')
+      .nextElementSibling?.querySelector('[data-slot="badge"]');
+    expect(badge).toHaveTextContent('Completed');
+    expect(
+      screen.queryByRole('button', { name: 'Mark as completed' }),
+    ).not.toBeInTheDocument();
+    expect(actions.reset).not.toHaveBeenCalled();
+  });
+
+  it('offers no completion action once onboarding is completed', () => {
+    renderDetails(<UserDetails user={user} />);
+    expect(
+      screen.queryByRole('button', { name: 'Mark as completed' }),
+    ).not.toBeInTheDocument();
   });
 
   it.each([
