@@ -49,10 +49,12 @@ export default function PublishingContentEditorPage({
   // viewer is known, not after the workspace scope resolves.
   const postQuery = usePostDetailQuery({ postId: contentId });
   const isPost = Boolean(postQuery.data);
-  const isPostSettled = !postQuery.isPending;
+  // Only a clean miss sends the desk looking at other tables: a post read that
+  // failed says nothing about which kind the id is.
+  const isPostMissing = postQuery.isSuccess && !isPost;
 
   const otherKindQuery = useQuery({
-    enabled: isReady && isPostSettled && !isPost,
+    enabled: isReady && isPostMissing,
     queryFn: async ({ signal }) => {
       const [articles, newsletters] = await Promise.all([
         getArticlesService(),

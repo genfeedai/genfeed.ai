@@ -134,8 +134,8 @@ describe('PublishingContentEditorPage', () => {
     mocks.authedServiceError = null;
     mocks.isReady = true;
     mocks.postFindOne.mockRejectedValue(notFound());
-    mocks.articleFindOne.mockRejectedValue(new Error('miss'));
-    mocks.newsletterFindOne.mockRejectedValue(new Error('miss'));
+    mocks.articleFindOne.mockRejectedValue(notFound());
+    mocks.newsletterFindOne.mockRejectedValue(notFound());
   });
 
   it('mounts PostDetail when the id is a post (no kind query)', async () => {
@@ -185,7 +185,9 @@ describe('PublishingContentEditorPage', () => {
       ).toBeVisible();
     });
     expect(
-      screen.getByText(/no post, article, or newsletter matches this id/i),
+      screen.getByText(
+        /no post, article, or newsletter with this id in this organization/i,
+      ),
     ).toBeVisible();
   });
 
@@ -220,6 +222,21 @@ describe('PublishingContentEditorPage', () => {
 
     expect(screen.getByTestId('post-detail-skeleton')).toBeVisible();
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  });
+
+  it('does not treat a failed article read as a missing id', async () => {
+    mocks.articleFindOne.mockRejectedValue(new Error('network down'));
+
+    renderPage('article-1');
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'Could not load content' }),
+      ).toBeVisible();
+    });
+    expect(
+      screen.queryByRole('heading', { name: 'Content not found' }),
+    ).not.toBeInTheDocument();
   });
 
   it('does not treat a failed post read as a missing post', async () => {
