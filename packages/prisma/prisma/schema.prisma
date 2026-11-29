@@ -1571,6 +1571,7 @@ model SavedAd {
   sourceRecordId  String?
   channel         String       @default("all")
   credentialId    String?
+  credential      Credential?  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "saved_ads_credential_org_fkey")
   adAccountId     String?
   loginCustomerId String?
   advertiserId    String?
@@ -2168,6 +2169,8 @@ model PlatformSetting {
 
 model Credential {
   postExposureObservations PostExposureObservation[]
+  savedAds SavedAd[]
+  contentLearningOperations ContentLearningOperation[]
   @@unique([id, organizationId, brandId], map: "credentials_id_exposure_scope_key")
 contentLearningScopeStates ContentLearningScopeState[]
 contentLearningExperiments ContentLearningExperiment[]
@@ -10228,6 +10231,7 @@ updatedAt DateTime @updatedAt
 organizationId String?
 brandId String?
 credentialId String?
+credential Credential? @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_operations_credential_org_fkey")
 scope String
 actorId String
 actor User @relation(fields: [actorId], references: [id])

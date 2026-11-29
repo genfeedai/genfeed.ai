@@ -173,10 +173,8 @@ describe.skipIf(!connectionString)(
       'breakout_response_outputs',
       'breakout_responses',
       'post_exposure_observations',
-      // Plain string columns with no relation to credentials yet.
-      'content_learning_operations',
+      // Always null by contract: a Crun task never names a credentials row.
       'crun_generation_tasks',
-      'saved_ads',
     ];
 
     it('gives every table with a credentialId column a key from (credentialId, organizationId) to credentials (id, organizationId)', async () => {
