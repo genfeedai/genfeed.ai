@@ -15,7 +15,7 @@ import { Button } from '@ui/primitives/button';
 import { Columns2, Eye, Megaphone, Table } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
 import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitAlert';
 import { useResearchPagination } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
@@ -175,13 +175,24 @@ export default function AdsResearchPageClient() {
     onWatch: watchlist.addAdvertiser,
     tiles: discovery.tiles,
   });
-  const industries = useMemo(
+  const loadedIndustries = useMemo(
     () =>
       [...results.publicAds, ...results.connectedAds].flatMap((ad) =>
         ad.industry ? [ad.industry] : [],
       ),
     [results.publicAds, results.connectedAds],
   );
+  // Picking a niche narrows the ads, so the options are remembered: another
+  // niche stays one pick away without clearing the filter first.
+  const [knownIndustries, setKnownIndustries] = useState<string[]>([]);
+  useEffect(() => {
+    setKnownIndustries((known) =>
+      loadedIndustries.every((value) => known.includes(value))
+        ? known
+        : [...new Set([...known, ...loadedIndustries])],
+    );
+  }, [loadedIndustries]);
+  const industries = knownIndustries;
   // Saved creatives lead the first page; later pages are the page's own ads.
   const discoveryTiles = currentPage === 1 ? discoveryWall.tiles : [];
 
@@ -289,9 +300,12 @@ export default function AdsResearchPageClient() {
 
   const headerRefresh = (
     <ButtonRefresh
-      isRefreshing={isLoading}
+      isRefreshing={isLoading || discovery.status === 'loading'}
       onClick={() => {
         refetch();
+        if (discovery.isActive) {
+          void discovery.refetch();
+        }
       }}
     />
   );
@@ -421,7 +435,7 @@ export default function AdsResearchPageClient() {
           ads={[...pageItems]}
           discoveryTiles={discoveryTiles}
           isSavedView={source === 'saved'}
-          isLoading={isLoading}
+          isLoading={isLoading || discovery.status === 'loading'}
           metric={metric}
           search={search}
           selectedKey={selectedKey}

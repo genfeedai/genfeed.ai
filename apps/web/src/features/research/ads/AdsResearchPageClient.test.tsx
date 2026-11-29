@@ -272,6 +272,7 @@ const discoveryHook = vi.hoisted(() => ({
     format: 'visual',
     isActive: false,
     provider: 'meta' as string | null,
+    refetch: vi.fn(),
     sampleCount: 0,
     setCountry: vi.fn(),
     setFormat: vi.fn(),
@@ -503,6 +504,7 @@ describe('AdsResearchPageClient', () => {
       status: 'idle',
       tiles: [],
     });
+    discoveryHook.state.refetch.mockClear();
     discoveryHook.state.setCountry.mockClear();
     discoveryHook.state.setFormat.mockClear();
     vi.clearAllMocks();
@@ -1484,6 +1486,36 @@ describe('AdsResearchPageClient', () => {
     expect(
       screen.getByText(/1 creatives in this bounded saved sample/),
     ).toBeInTheDocument();
+  });
+
+  it('does not call a search empty while the competitor search is still loading', () => {
+    const emptyText =
+      'No ads match the current filters. Adjust filters or widen the timeframe.';
+    useQueryStates[0].data = {
+      ...resultsState,
+      connectedAds: [],
+      publicAds: [],
+      summary: { ...resultsState.summary, connectedCount: 0, publicCount: 0 },
+    };
+    Object.assign(discoveryHook.state, { isActive: true, status: 'loading' });
+    const { rerender } = render(<AdsResearchPageClient />);
+
+    expect(screen.queryByText(emptyText)).not.toBeInTheDocument();
+
+    useQueryCallIndex = 0;
+    Object.assign(discoveryHook.state, { status: 'empty' });
+    rerender(<AdsResearchPageClient />);
+
+    expect(screen.getByText(emptyText)).toBeInTheDocument();
+  });
+
+  it('refreshes the competitor search together with the ads', () => {
+    Object.assign(discoveryHook.state, { isActive: true, status: 'failed' });
+    render(<AdsResearchPageClient />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(discoveryHook.state.refetch).toHaveBeenCalledTimes(1);
   });
 
   it('opens the competitor watchlist from the Ads toolbar (#3537)', () => {

@@ -106,7 +106,7 @@ export function useAdsDiscovery({
     provider !== null &&
     query.length >= DISCOVERY_MIN_KEYWORD_LENGTH;
 
-  const { data, isError, isFetching } = useQuery({
+  const { data, isError, isFetching, refetch } = useQuery({
     enabled: isEnabled,
     queryFn: async ({ signal }) => {
       const service = await getService();
@@ -159,6 +159,7 @@ export function useAdsDiscovery({
     format,
     isActive: isEnabled,
     provider,
+    refetch,
     sampleCount: response?.sampleCount ?? 0,
     setCountry,
     setFormat,
