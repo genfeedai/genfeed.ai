@@ -5,6 +5,7 @@ import {
   CONNECT_CLIENTS,
   type ConnectClientTabId,
 } from '@genfeedai/helpers/integrations/connect-genfeed-clients.helper';
+import type { ConnectorsAgentListProps } from '@genfeedai/props/pages/connectors-agent-list.props';
 import {
   ConversationSidebarSearch,
   ConversationSidebarSection,
@@ -24,11 +25,6 @@ const FALLBACK_ICONS: Partial<
   'agent-prompt': SquareTerminal,
   'other-clients': Bot,
 };
-
-interface ConnectorsAgentListProps {
-  selected: ConnectClientTabId;
-  onSelect: (id: ConnectClientTabId) => void;
-}
 
 /**
  * The second column of the Agents page, built like the Messages inbox list: a
