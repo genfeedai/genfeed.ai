@@ -143,8 +143,12 @@ describe('credit-based module creation gate', () => {
     render(view());
     expect(state.created).toHaveBeenCalledTimes(1);
   });
+  it('mounts Playground on cloud without a release', () => {
+    render(view('playground'));
+    expect(state.created).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
   it.each([
-    ['playground', 'Playground'],
     ['storyboard', 'Storyboard'],
     ['agent', 'Agent'],
   ] as const)(
