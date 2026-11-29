@@ -600,13 +600,29 @@ export class PostGroupsService {
       );
     }
 
-    return this.update(
+    const updated = await this.update(
       organizationId,
       userId,
       groupId,
       { scheduledDate },
       apiKeyContext,
     );
+    // A failed target keeps its failed state when only its date changes, so it
+    // would never fire. Scheduling it again on the same record gives it a new
+    // attempt and approval without creating a second post.
+    let release = updated;
+    for (const target of updated.targets ?? []) {
+      if (target.executionState !== TargetExecutionState.FAILED) continue;
+      release = await this.scheduleTarget(
+        organizationId,
+        userId,
+        groupId,
+        target.id,
+        scheduledDate,
+        { source: 'calendar-republish' },
+      );
+    }
+    return release;
   }
 
   async updateTarget(

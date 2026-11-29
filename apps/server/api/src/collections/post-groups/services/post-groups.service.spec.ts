@@ -2741,6 +2741,57 @@ describe('PostGroupsService', () => {
     expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
   });
 
+  // A failed post whose date was only moved stayed failed and never fired.
+  it('schedules a failed target again on the same record when republishing', async () => {
+    const scheduledAt = '2026-07-09T12:00:00.000Z';
+    prisma.postGroup.findFirst.mockResolvedValue(
+      makeGroup({ id: 'group-1', status: ReleaseStatus.FAILED }),
+    );
+    prisma.post.findMany.mockResolvedValue([
+      makeTarget({
+        id: 'target-1',
+        targetExecutionState: TargetExecutionState.FAILED,
+      }),
+    ]);
+    const scheduleTarget = vi
+      .spyOn(service, 'scheduleTarget')
+      .mockResolvedValue({ id: 'group-1', targets: [] } as never);
+
+    await service.republishAt('org-1', 'user-1', 'group-1', {
+      scheduledDate: scheduledAt,
+    });
+
+    expect(prisma.postGroup.create).not.toHaveBeenCalled();
+    expect(scheduleTarget).toHaveBeenCalledTimes(1);
+    expect(scheduleTarget).toHaveBeenCalledWith(
+      'org-1',
+      'user-1',
+      'group-1',
+      'target-1',
+      scheduledAt,
+      { source: 'calendar-republish' },
+    );
+  });
+
+  it('does not reschedule a target that is already scheduled when republishing', async () => {
+    prisma.postGroup.findFirst.mockResolvedValue(
+      makeGroup({ id: 'group-1', status: ReleaseStatus.SCHEDULED }),
+    );
+    prisma.post.findMany.mockResolvedValue([
+      makeTarget({
+        id: 'target-1',
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      }),
+    ]);
+    const scheduleTarget = vi.spyOn(service, 'scheduleTarget');
+
+    await service.republishAt('org-1', 'user-1', 'group-1', {
+      scheduledDate: '2026-07-09T12:00:00.000Z',
+    });
+
+    expect(scheduleTarget).not.toHaveBeenCalled();
+  });
+
   it('resolves a legacy group id to one canonical release and reuses it', async () => {
     const legacyId = 'legacy-batch';
     const releaseId = 'release-created';
