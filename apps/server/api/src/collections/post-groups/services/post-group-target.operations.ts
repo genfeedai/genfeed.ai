@@ -525,6 +525,23 @@ export async function updatePostGroupTarget(
       'Channel destination settings or protected schedule intent changed.',
       params.userId,
     );
+    // A target that stays scheduled is approved again for the editor; a manual
+    // retry already carries its own approval.
+    const edited = result.release.targets?.find(
+      (target) => target.id === params.targetId,
+    );
+    if (
+      edited?.executionState === TargetExecutionState.SCHEDULED &&
+      !result.manualRetryApproval
+    ) {
+      await dependencies.publishApprovalsService.createForCurrentPost({
+        actorUserId: params.userId,
+        mode: 'scheduled',
+        organizationId: params.organizationId,
+        postId: params.targetId,
+        provenance: { releaseId: groupId, surface: 'post-groups-edit' },
+      });
+    }
   }
   if (result.manualRetryApproval) {
     const approval = result.manualRetryApproval;

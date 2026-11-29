@@ -1292,6 +1292,58 @@ describe('PostGroupsService', () => {
     expect(prisma.postGroup.update).not.toHaveBeenCalled();
   });
 
+  // A scheduled post whose approval was dropped by an edit stayed "scheduled"
+  // and valid, then was refused when due ("no approval for its current
+  // version"). An edit to a post that stays scheduled approves it again.
+  it('approves a scheduled release again after its content is edited', async () => {
+    prisma.postGroup.findFirst.mockResolvedValue(
+      makeGroup({ id: 'group-1', status: ReleaseStatus.SCHEDULED }),
+    );
+    prisma.post.findMany.mockResolvedValue([
+      makeTarget({
+        id: 'target-1',
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      }),
+    ]);
+
+    await service.update('org-1', 'user-1', 'group-1', {
+      baseContent: 'Edited caption',
+    });
+
+    expect(publishApprovalsService.invalidatePost).toHaveBeenCalledWith(
+      'org-1',
+      'target-1',
+      expect.any(String),
+      'user-1',
+    );
+    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorUserId: 'user-1',
+        mode: 'scheduled',
+        organizationId: 'org-1',
+        postId: 'target-1',
+      }),
+    );
+  });
+
+  it('does not approve a draft release when its content is edited', async () => {
+    prisma.postGroup.findFirst.mockResolvedValue(
+      makeGroup({ id: 'group-1', status: ReleaseStatus.DRAFT }),
+    );
+    prisma.post.findMany.mockResolvedValue([
+      makeTarget({
+        id: 'target-1',
+        targetExecutionState: TargetExecutionState.DRAFT,
+      }),
+    ]);
+
+    await service.update('org-1', 'user-1', 'group-1', {
+      baseContent: 'Edited caption',
+    });
+
+    expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
+  });
+
   it('rejects campaign updates outside the release organization and brand', async () => {
     prisma.postGroup.findFirst.mockResolvedValue(
       makeGroup({ campaignId: null, id: 'group-1' }),

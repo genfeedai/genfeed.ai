@@ -509,6 +509,10 @@ export class PostGroupsService {
         userId,
         'Release content, brand, destinations, or protected schedule intent changed.',
       );
+      // The editor just chose this version of a post that stays scheduled, so
+      // it is approved for them. Without a new approval the post stays
+      // "scheduled" and valid, then is refused when it is due.
+      await this.approveReleaseTargets(release, userId, 'scheduled');
     }
     return release;
   }
