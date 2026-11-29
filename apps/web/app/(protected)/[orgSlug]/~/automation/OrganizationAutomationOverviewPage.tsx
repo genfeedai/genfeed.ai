@@ -13,6 +13,7 @@ import CollectionGrid from '@ui/collection/CollectionGrid';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import CollectionSection from '@ui/collection/CollectionSection';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
+import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { ChartLine, Cpu, MessageSquare, Workflow } from 'lucide-react';
@@ -85,6 +86,7 @@ export default function OrganizationAutomationOverviewPage() {
             ),
             id,
             label: brand.label || slug,
+            logoUrl: brand.logoUrl,
             slug,
             surfaces: AUTOMATION_SURFACES.map((surface) => ({
               href: createBrandAppRoute(orgSlug, slug, surface.path),
@@ -164,7 +166,12 @@ function OrganizationAutomationBrandCard({
       data-testid="organization-automation-brand-card"
     >
       <div className="flex min-w-0 items-center gap-3">
-        <Workflow aria-hidden="true" className="size-4 shrink-0 text-primary" />
+        <BrandAvatar
+          alt={brand.label}
+          name={brand.label}
+          size="md"
+          src={brand.logoUrl}
+        />
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-foreground">
             {brand.label}
