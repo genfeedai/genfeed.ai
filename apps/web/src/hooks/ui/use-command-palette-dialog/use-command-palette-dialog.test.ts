@@ -1,122 +1,91 @@
-import { renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCommandPaletteDialog } from '@/hooks/ui/use-command-palette-dialog/use-command-palette-dialog';
-
-vi.mock('@helpers/ui/modal/modal.helper', () => ({
-  closeModal: vi.fn(),
-  isModalOpen: vi.fn(),
-  openModal: vi.fn(),
-}));
-
 import {
   closeModal,
   isModalOpen,
   openModal,
 } from '@helpers/ui/modal/modal.helper';
+import { renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useCommandPaletteDialog } from '@/hooks/ui/use-command-palette-dialog/use-command-palette-dialog';
+
+const MODAL_ID = 'command-palette';
 
 describe('useCommandPaletteDialog', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   afterEach(() => {
-    vi.resetAllMocks();
+    closeModal(MODAL_ID);
   });
 
-  it('opens modal via store when isOpen is true', () => {
-    vi.mocked(isModalOpen).mockReturnValue(false);
+  it('opens the modal when isOpen is true and reports it afterwards', () => {
     const onAfterOpen = vi.fn();
 
     renderHook(() =>
       useCommandPaletteDialog({
         isOpen: true,
-        modalId: 'command-palette',
+        modalId: MODAL_ID,
         onAfterOpen,
       }),
     );
 
-    expect(openModal).toHaveBeenCalledWith('command-palette');
-    expect(onAfterOpen).toHaveBeenCalled();
-    expect(closeModal).not.toHaveBeenCalled();
+    expect(isModalOpen(MODAL_ID)).toBe(true);
+    expect(onAfterOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('closes modal via store when isOpen is false', () => {
-    vi.mocked(isModalOpen).mockReturnValue(true);
+  it('closes a modal that is open when isOpen is false', () => {
+    openModal(MODAL_ID);
 
     renderHook(() =>
-      useCommandPaletteDialog({
-        isOpen: false,
-        modalId: 'command-palette',
-      }),
+      useCommandPaletteDialog({ isOpen: false, modalId: MODAL_ID }),
     );
 
-    expect(closeModal).toHaveBeenCalledWith('command-palette');
-    expect(openModal).not.toHaveBeenCalled();
+    expect(isModalOpen(MODAL_ID)).toBe(false);
   });
 
-  it('does not call openModal when already open', () => {
-    vi.mocked(isModalOpen).mockReturnValue(true);
+  it('keeps an already open modal open without announcing it again', () => {
+    openModal(MODAL_ID);
     const onAfterOpen = vi.fn();
 
     renderHook(() =>
       useCommandPaletteDialog({
         isOpen: true,
-        modalId: 'command-palette',
+        modalId: MODAL_ID,
         onAfterOpen,
       }),
     );
 
-    expect(openModal).not.toHaveBeenCalled();
+    expect(isModalOpen(MODAL_ID)).toBe(true);
     expect(onAfterOpen).not.toHaveBeenCalled();
   });
 
-  it('does not call closeModal when already closed', () => {
-    vi.mocked(isModalOpen).mockReturnValue(false);
-
+  it('leaves a closed modal closed when isOpen is false', () => {
     renderHook(() =>
-      useCommandPaletteDialog({
-        isOpen: false,
-        modalId: 'command-palette',
-      }),
+      useCommandPaletteDialog({ isOpen: false, modalId: MODAL_ID }),
     );
 
-    expect(closeModal).not.toHaveBeenCalled();
-    expect(openModal).not.toHaveBeenCalled();
+    expect(isModalOpen(MODAL_ID)).toBe(false);
   });
 
-  it('closes modal on unmount when open', () => {
-    vi.mocked(isModalOpen).mockReturnValue(false);
-
-    const { unmount } = renderHook(() =>
-      useCommandPaletteDialog({
-        isOpen: true,
-        modalId: 'command-palette',
-      }),
+  it('follows isOpen across re-renders', () => {
+    const { rerender } = renderHook(
+      ({ isOpen }: { isOpen: boolean }) =>
+        useCommandPaletteDialog({ isOpen, modalId: MODAL_ID }),
+      { initialProps: { isOpen: true } },
     );
+    expect(isModalOpen(MODAL_ID)).toBe(true);
 
-    expect(openModal).toHaveBeenCalledWith('command-palette');
-    vi.clearAllMocks();
+    rerender({ isOpen: false });
+    expect(isModalOpen(MODAL_ID)).toBe(false);
 
-    vi.mocked(isModalOpen).mockReturnValue(true);
-    unmount();
-
-    expect(closeModal).toHaveBeenCalledWith('command-palette');
+    rerender({ isOpen: true });
+    expect(isModalOpen(MODAL_ID)).toBe(true);
   });
 
-  it('does not close modal on unmount when already closed', () => {
-    vi.mocked(isModalOpen).mockReturnValue(false);
-
+  it('closes the modal on unmount when it is open', () => {
     const { unmount } = renderHook(() =>
-      useCommandPaletteDialog({
-        isOpen: false,
-        modalId: 'command-palette',
-      }),
+      useCommandPaletteDialog({ isOpen: true, modalId: MODAL_ID }),
     );
+    expect(isModalOpen(MODAL_ID)).toBe(true);
 
-    vi.clearAllMocks();
-    vi.mocked(isModalOpen).mockReturnValue(false);
     unmount();
 
-    expect(closeModal).not.toHaveBeenCalled();
+    expect(isModalOpen(MODAL_ID)).toBe(false);
   });
 });

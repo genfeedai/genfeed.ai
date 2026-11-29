@@ -147,25 +147,55 @@ describe('recurrence preview contract', () => {
     });
   });
 
-  test('returns a typed failure for a missing DST local time', () => {
+  test('runs an occurrence in a DST gap at the first minute after the gap', () => {
+    // 02:30 in New York does not exist on 2026-03-08, when clocks go 02:00 to 03:00.
     const result = previewRecurrenceOccurrences({
       recurrence: {
         frequency: PostFrequency.DAILY,
         interval: 1,
-        maxRepeats: 1,
+        maxRepeats: 3,
       },
       startAt: '2026-03-07T07:30:00.000Z',
       timezone: 'America/New_York',
     });
 
     expect(result).toEqual({
-      issues: [
-        {
-          code: 'invalid_local_time',
-          message: 'A recurrence occurrence falls in a missing local time.',
-        },
+      isExhausted: true,
+      occurrences: [
+        '2026-03-08T07:00:00.000Z',
+        '2026-03-09T06:30:00.000Z',
+        '2026-03-10T06:30:00.000Z',
       ],
-      success: false,
+      success: true,
+    });
+  });
+
+  test('keeps the series on its own time when the previous occurrence was moved out of a gap', () => {
+    const moved = {
+      recurrence: {
+        frequency: PostFrequency.DAILY,
+        interval: 1,
+        maxRepeats: 2,
+      },
+      startAt: '2026-03-08T07:00:00.000Z',
+      timezone: 'America/New_York',
+    } as const;
+
+    expect(
+      previewRecurrenceOccurrences({
+        ...moved,
+        anchorAt: '2026-03-07T07:30:00.000Z',
+      }),
+    ).toEqual({
+      isExhausted: true,
+      occurrences: ['2026-03-09T06:30:00.000Z', '2026-03-10T06:30:00.000Z'],
+      success: true,
+    });
+    // Without the anchor the moved time would become the series' time.
+    expect(previewRecurrenceOccurrences(moved)).toEqual({
+      isExhausted: true,
+      occurrences: ['2026-03-09T07:00:00.000Z', '2026-03-10T07:00:00.000Z'],
+      success: true,
     });
   });
 
