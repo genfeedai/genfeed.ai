@@ -1,6 +1,6 @@
 # @genfeedai/workflows
 
-Public Genfeed workflow execution contracts and generic Comfy-compatible helpers. The default workflows are data in [genfeedai/catalog](https://github.com/genfeedai/catalog), not in this package.
+Public Genfeed workflow execution contracts and generic Comfy-compatible helpers. The default workflows are data in [genfeedai/catalog](https://github.com/genfeedai/catalog). The five JSON files in `workflows/` are the Telegram bot's own templates, not catalog items.
 
 ## Install
 
@@ -9,6 +9,8 @@ npm i @genfeedai/workflows
 ```
 
 ## Usage
+
+The Telegram bot templates are exported from `@genfeedai/workflows/workflows/*`.
 
 Generic ComfyUI helpers are available from the explicit subpath:
 

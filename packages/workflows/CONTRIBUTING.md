@@ -2,7 +2,7 @@
 
 The default workflows are data in [genfeedai/catalog](https://github.com/genfeedai/catalog), one folder each: `workflows/<key>/workflow.json`. The format is `workflows/workflow.schema.json` in that repository.
 
-This package holds the workflow execution contracts and generic Comfy-compatible helpers, not workflow templates.
+This package holds the workflow execution contracts and generic Comfy-compatible helpers. The five JSON files in `workflows/` are the Telegram bot's own templates (`apps/server/api/src/services/telegram-bot`), not catalog items; do not add default workflows there.
 
 ## Add or change a workflow
 
