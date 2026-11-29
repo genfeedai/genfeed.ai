@@ -1,20 +1,15 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
-import {
-  ButtonSize,
-  ButtonVariant,
-  CardPadding,
-  CardVariant,
-} from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { createBrandAppRoute } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useMemo } from 'react';
+import { BrandPickerCard } from '@/features/brands/components/picker/BrandPickerCard';
 
 function getDiscoveryScopedPath(pathname: string, orgSlug: string): string {
   const marker = `/${orgSlug}/~/discovery`;
@@ -50,12 +45,11 @@ export function DiscoveryOrgBrandGate({ children }: { children: ReactNode }) {
     () =>
       brands
         .map((brand) => ({
+          brand,
           href: createBrandAppRoute(orgSlug, brand.slug, discoveryPath),
           id: getBrandEntityId(brand),
-          label: brand.label || brand.slug || getBrandEntityId(brand),
-          slug: brand.slug,
         }))
-        .filter((brand) => Boolean(brand.id && brand.slug)),
+        .filter((choice) => Boolean(choice.id && choice.brand.slug)),
     [brands, orgSlug, discoveryPath],
   );
 
@@ -117,18 +111,14 @@ export function DiscoveryOrgBrandGate({ children }: { children: ReactNode }) {
           open.
         </p>
       </div>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {brandChoices.map((brand) => (
-          <li key={brand.id}>
-            <Link href={brand.href} className="block">
-              <Card
-                variant={CardVariant.DEFAULT}
-                label={brand.label}
-                padding={CardPadding.SM}
-                bodyClassName="min-h-14 justify-center"
-                isInteractive
-              />
-            </Link>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {brandChoices.map((choice) => (
+          <li key={choice.id}>
+            <BrandPickerCard
+              brand={choice.brand}
+              data-testid="discovery-brand-card"
+              href={choice.href}
+            />
           </li>
         ))}
       </ul>
