@@ -1,6 +1,8 @@
 import type { HowStep } from '@props/website/home.props';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
+import HomeAppScreenFigure from './_app-screen';
+import { HOME_APP_SCREENS } from './_assets';
 
 const LOOP_STEPS: HowStep[] = [
   {
@@ -75,6 +77,11 @@ export default function HomeLoop(): React.ReactElement {
             </li>
           ))}
         </ol>
+
+        <div className="mt-12 grid gap-6 lg:grid-cols-2">
+          <HomeAppScreenFigure screen={HOME_APP_SCREENS.postDraft} />
+          <HomeAppScreenFigure screen={HOME_APP_SCREENS.postScheduled} />
+        </div>
       </div>
     </section>
   );

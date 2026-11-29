@@ -1,5 +1,5 @@
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
-import type { HomeOutputAsset } from '@props/website/home.props';
+import type { HomeAppScreen, HomeOutputAsset } from '@props/website/home.props';
 
 // Homepage marketing media is served from the Genfeed CDN
 // (s3://cdn.genfeed.ai/assets/site/home/**), not committed to the
@@ -91,3 +91,44 @@ export const HOME_OUTPUT_CAROUSEL_ASSETS: readonly HomeOutputAsset[] = [
     title: 'Voice-overs and podcasts',
   },
 ] as const;
+
+/**
+ * Real captures of the app, taken on one of our own brands by
+ * `scripts/capture-home-screens.ts` (re-capture steps: docs/home-app-captures.md).
+ * The website is dark only, so only the dark captures are shown. The files are
+ * 2880x1800 (a 1440x900 viewport at 2x) and sit in `assets/site/home/app/`.
+ */
+const appScreen = (
+  name: string,
+  alt: string,
+  caption: string,
+): HomeAppScreen => ({
+  alt,
+  caption,
+  height: 900,
+  src: home(`app/${name}-dark.webp`),
+  width: 1440,
+});
+
+export const HOME_APP_SCREENS = {
+  ads: appScreen(
+    'ads',
+    'The Ads page of the Genfeed app: a wall of competitor ads from a scan.',
+    'Ads: what your competitors keep running',
+  ),
+  postDraft: appScreen(
+    'post-draft',
+    'A post in the Genfeed app, still a draft, open in the editor.',
+    'A draft, written on your brand',
+  ),
+  postScheduled: appScreen(
+    'post-scheduled',
+    'A post in the Genfeed app, scheduled to publish on a connected channel.',
+    'The same post, scheduled to publish',
+  ),
+  trends: appScreen(
+    'trends',
+    'The Trends page of the Genfeed app, showing the result of a niche scan.',
+    'Trends: the result of a niche scan',
+  ),
+} as const;
