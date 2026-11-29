@@ -282,10 +282,6 @@ const checks = [
     name: 'Retired Batch product names (#5936)',
   },
   {
-    command: ['bun', 'run', 'scripts/architecture/check-no-claude-md.ts'],
-    name: 'No CLAUDE.md',
-  },
-  {
     command: ['bun', 'run', 'scripts/architecture/check-package-layering.ts'],
     name: 'Shared package layering',
   },

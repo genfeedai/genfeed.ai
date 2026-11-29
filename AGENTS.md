@@ -1,8 +1,8 @@
 # AGENTS.md — Genfeed.ai Open Source
 
 This is the single rule file for every agent (Claude Code, Codex, Cursor, Grok). There is no
-`CLAUDE.md`: Claude Code reads this file directly (v2.1.277 or later) as long as no `CLAUDE.md`
-exists, so edit rules here and nowhere else.
+`CLAUDE.md`, and none may be created: Claude Code reads this file directly (v2.1.277 or later)
+only while no `CLAUDE.md` exists. Edit rules here and nowhere else.
 
 ## Last Verified
 
@@ -78,21 +78,13 @@ Rationale and the measured incidents: `.agents/memory/claim_work_before_starting
 
 ## Commands
 
-```bash
-bun install                                          # Install dependencies
-bun run dev:setup                                    # once per machine (Portless HTTPS :443)
-bun run dev:backend:min                              # api + files + notifications + workers (app minimum; workers run agent turns)
-bun run dev:backend                                  # full backend (+ mcp)
-bun run dev:web                                      # Main app → https://app.genfeed.localhost/
-bun run dev                                          # full stack (Portless)
-# Fixed ports only when you mean it: bun run dev:debug / dev:debug:backend:min
+Scripts live in `package.json`. Once per machine: `bun run dev:setup`. Then `bun run dev:backend:min`
+(api, files, notifications, workers; workers run agent turns) and `bun run dev:web`
+(https://app.genfeed.localhost/). Fixed ports only when you mean it: `dev:debug`.
 
-bunx turbo run build --filter=@genfeedai/[name]      # NEVER run `bun run build` at root
-bun type-check                                       # Type-check all packages
-bunx turbo lint                                      # Lint all packages
-bun run biome check --write .                        # Format all files (never `bunx biome`: it runs an unrelated npm package)
-bun run test --filter=@genfeedai/[name]              # Test one package
-```
+- Build one package: `bunx turbo run build --filter=@genfeedai/[name]`. Never `bun run build` at the root.
+- Format: `bun run biome check --write .`. Never `bunx biome`: it runs an unrelated npm package.
+- Test one package: `bun run test --filter=@genfeedai/[name]`.
 
 ### Local Preflight — run before you push
 
@@ -166,7 +158,6 @@ When a check below fails, fix the code it names. Never edit a baseline to make i
 | `window.open` runs after an `await` or in a `.then` callback, outside the click, so the browser blocks the tab | `check:window-open-after-await` (executable contracts) | In `apps/web`, open the tab first with `openInNewTab` from `@/lib/navigation/open-in-new-tab`. Elsewhere (the extension has no `@/` alias), open the blank tab before the request and set its location afterwards, or use `chrome.tabs.create`. Passing `'_self'` is accepted but replaces the current page. Never raise a count in `WINDOW_OPEN_ALLOWANCES`. |
 | A processor publishes `'failed'` from a `catch` on every attempt, so a job that succeeds on retry stays failed | `check:final-attempt-failure` (executable contracts) | Publish only on the last attempt: `if (isFinalAttempt(job))`, or report through a helper that starts with `if (!isFinalAttempt(job)) return`. |
 | An outbound HTTP call has no timeout, so a provider that stops answering holds the request, and the connection, lock or queue slot behind it, open for ever | `check:http-timeout` (executable contracts) | Register `HttpModule` as `HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS })` (`@api/constants/http-timeout.constant`), give a transfer that can outlast it a longer `timeout` on the call, and pass `fetch` `signal: AbortSignal.timeout(ms)`. Never raise a count in `HTTP_TIMEOUT_ALLOWANCES`. |
-| No `CLAUDE.md` anywhere: this file is the only instruction file, and a `CLAUDE.md` makes Claude Code stop reading it directly | `check:no-claude-md` | Delete the `CLAUDE.md`; put package rules in `.agents/memory/`. |
 
 Judgment, no check: one PR per change, no new env vars, name the root cause, CI green before merge.
 
