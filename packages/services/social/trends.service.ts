@@ -114,9 +114,46 @@ export class TrendsService extends BaseService<Trend> {
     videoId: string,
     signal?: AbortSignal,
   ): Promise<TrendVideoPlaybackResult> {
+    return this.postPlayback(
+      `/videos/${encodeURIComponent(videoId)}/playback`,
+      signal,
+    );
+  }
+
+  /**
+   * The same first-play copy for a Discovery feed tile, which carries a source
+   * reference id instead of a trend video id.
+   */
+  async getReferencePlayback(
+    referenceId: string,
+    signal?: AbortSignal,
+  ): Promise<TrendVideoPlaybackResult> {
+    return this.postPlayback(
+      `/references/${encodeURIComponent(referenceId)}/playback`,
+      signal,
+    );
+  }
+
+  /**
+   * The same first-play copy for a followed creator's post in the feed.
+   */
+  async getSourcePostPlayback(
+    postId: string,
+    signal?: AbortSignal,
+  ): Promise<TrendVideoPlaybackResult> {
+    return this.postPlayback(
+      `/source-posts/${encodeURIComponent(postId)}/playback`,
+      signal,
+    );
+  }
+
+  private async postPlayback(
+    path: string,
+    signal?: AbortSignal,
+  ): Promise<TrendVideoPlaybackResult> {
     try {
       const response = await this.instance.post<ITrendVideoPlayback>(
-        `/videos/${encodeURIComponent(videoId)}/playback`,
+        path,
         undefined,
         { signal },
       );

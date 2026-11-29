@@ -11,11 +11,11 @@ Violations that break builds, lose data, or violate architecture. Coding rules l
 
 ### NEVER Work Outside Workspace Directory
 
-All operations within the workspace root only. NEVER use `/tmp`, `/private/tmp`, or any external directory.
+All operations stay within the workspace root and the agent's shared worktree home (`~/.claude/worktrees`, `~/.codex/worktrees`, `~/.grok/worktrees`, `~/worktrees`; see AGENTS.md Trunk Workflow). NEVER use `/tmp`, `/private/tmp`, or any other external directory.
 
 ### NEVER DELETE Protected Root Files
 
-These root files are intentional documentation surfaces, NOT duplicates of `.agents/` files: `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `CONTRIBUTING.md`, `DESIGN.md`, `README.md`, `RELEASING.md`, and the community and legal files `CCLA.md`, `CODE_OF_CONDUCT.md`, `GOVERNANCE.md`, `ICLA.md`, `SECURITY.md`, `SUPPORT.md`, `TRADEMARK.md`.
+These root files are intentional documentation surfaces, NOT duplicates of `.agents/` files: `AGENTS.md`, `CONTEXT.md`, `CONTRIBUTING.md`, `DESIGN.md`, `README.md`, `RELEASING.md`, and the community and legal files `CCLA.md`, `CODE_OF_CONDUCT.md`, `GOVERNANCE.md`, `ICLA.md`, `SECURITY.md`, `SUPPORT.md`, `TRADEMARK.md`.
 
 ### NEVER Create Root-Level .md Files
 
