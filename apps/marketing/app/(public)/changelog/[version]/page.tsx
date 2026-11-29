@@ -4,6 +4,7 @@ import type { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';
 import {
   formatReleaseDate,
+  releaseDescription,
   releaseNotes,
   releasePath,
   releaseSummary,
@@ -35,9 +36,7 @@ export async function generateMetadata(
 
   const summary = releaseSummary(releaseNotes(release.body, release.tag));
   const date = formatReleaseDate(release.publishedAt);
-  const description = summary
-    ? `What shipped in Genfeed ${release.tag} on ${date}: ${summary}.`
-    : `What shipped in Genfeed ${release.tag} on ${date}.`;
+  const description = releaseDescription(release.tag, date, summary);
 
   return createPageMetadataWithCanonical(
     `${release.tag} release notes`,
