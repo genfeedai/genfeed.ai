@@ -80,7 +80,9 @@ describe('preset covers', () => {
   it('keeps the cover out of the preset data and lists it by preset key', () => {
     const generated = render({}, { 'ad/ad-one/preset.json': COVER });
 
-    expect(generated).toContain(`PRESET_COVER_DATA: Readonly<Record<string, string>> = {`);
+    expect(generated).toContain(
+      `PRESET_COVER_DATA: Readonly<Record<string, string>> = {`,
+    );
     expect(generated).toContain(`"ad-one": "${COVER}"`);
     expect(generated).not.toMatch(/"key": "ad-one",\s*"cover"/);
   });
@@ -93,8 +95,13 @@ describe('preset covers', () => {
 
   it('refuses a cover that is not the preset key on the public CDN', () => {
     expect(() =>
-      render({}, { 'ad/ad-one/preset.json': 'https://example.com/ad-one.webp' }),
-    ).toThrow(/ad\/ad-one\/preset.json: cover must be https:\/\/cdn\.genfeed\.ai\/assets\/cards\/presets\/ad-one\.webp/);
+      render(
+        {},
+        { 'ad/ad-one/preset.json': 'https://example.com/ad-one.webp' },
+      ),
+    ).toThrow(
+      /ad\/ad-one\/preset.json: cover must be https:\/\/cdn\.genfeed\.ai\/assets\/cards\/presets\/ad-one\.webp/,
+    );
     expect(() =>
       render({}, { 'ad/ad-one/preset.json': COVER.replace('ad-one', 'other') }),
     ).toThrow(/cover must be/);
