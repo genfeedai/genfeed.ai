@@ -22,13 +22,20 @@ The data lives in `playwright/e2e/readme/capture-readme-assets.spec.ts`
 (`HOME_POSTS`, `HOME_ADS`, `HOME_APP_TARGETS`), on top of the shared Playwright
 API mocks. Nothing touches a backend. The eight ads and the post thumbnail are
 nine distinct, fictional, unbranded skincare product images (no logos, no text),
-committed in `playwright/e2e/readme/home-assets/` as 640x800 WebP (`ad-1..8`,
+committed in `playwright/e2e/readme/home-assets/` as WebP (`ad-1..8`,
 `post-1`). The home capture set serves them by id for `ad-1..8` and `post-1`
 only. Other images still come from the marketing posters.
 
+The ads are deliberately mixed shapes so the Ads page, which sizes each tile
+from its image's natural aspect ratio, renders a staggered masonry wall with no
+two neighbours the same height: `ad-1` 4:5, `ad-2` and `ad-6` 1:1, `ad-3` and
+`ad-7` 9:16, `ad-4` 4:3, `ad-5` 16:10, `ad-8` 3:4. They are centre-crops of the
+640x800 originals that keep the product in frame. `post-1` stays 4:5.
+
 To regenerate them, generate each image with `codex exec` image generation
 (vary product type, background colour and composition, bright and flat-lit),
-then downscale to about 640 px wide WebP with `sharp` and overwrite the file.
+downscale to 640x800 WebP with `sharp`, then crop to the shapes above with
+`sharp`'s `extract` and overwrite the file.
 
 ## Re-capture
 
