@@ -603,6 +603,7 @@
     "carouselPosition": "{current}/{total}",
     "carouselPrevious": "Previous slide",
     "carouselNext": "Next slide",
+    "carouselSlide": "Slide {number}",
     "platformLabel": "{platform} platform preview",
     "firstComment": "First comment",
     "threadPost": "Post {count}",

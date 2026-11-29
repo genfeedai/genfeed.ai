@@ -20,6 +20,7 @@ import CampaignFormPage from '@/features/campaigns/form/CampaignFormPage';
 import CampaignsListPage from '@/features/campaigns/list/CampaignsListPage';
 import NewsletterSettingsPage from '@/features/newsletter/settings/NewsletterSettingsPage';
 import NewsletterSubscribersPage from '@/features/newsletter/subscribers/NewsletterSubscribersPage';
+import PublishingContentLibrary from '@/features/posts/library/publishing-content-library';
 import type { OrgRootAppEntryPageProps } from '@/props/layout/org-root-app-page.props';
 import type { PostsListSearchParams } from '@/props/publishing/publishing-list-page.props';
 
@@ -157,12 +158,13 @@ export default async function OrgPublishingSurface({
   }
 
   if (publishingSegments.length === 1 && section === 'posts') {
-    const postsListPage = await renderPostsListPage({
-      searchParams: searchParams ?? Promise.resolve({}),
-      scope: PageScope.ORGANIZATION,
-    });
-
-    return <PublishingLayoutContent>{postsListPage}</PublishingLayoutContent>;
+    // The same Posts library the brand route renders: first-image thumbnail
+    // and hover preview on every row.
+    return (
+      <PublishingLayoutContent>
+        <PublishingContentLibrary />
+      </PublishingLayoutContent>
+    );
   }
 
   if (publishingSegments.length === 1 && section === 'calendar') {

@@ -74,7 +74,7 @@ function ReleaseGlobalPreview({
         </header>
       ) : null}
       {preview?.media && preview.media.length > 0 ? (
-        <MediaCarousel items={preview.media} />
+        <MediaCarousel items={preview.media} showThumbnails />
       ) : null}
       <p className="whitespace-pre-wrap break-words px-3 py-3 text-sm leading-6 text-foreground">
         {caption || (

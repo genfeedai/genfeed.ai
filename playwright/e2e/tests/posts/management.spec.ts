@@ -68,6 +68,9 @@ test.describe('Posts — Management', () => {
     // Click the status cell: the title is a link to the editor, the rest of
     // the row opens the context sidebar.
     const row = table.getByRole('row', { name: /Table Draft Post/ });
+    // Every row leads with the post's first picture; a text-only post shows
+    // its text mark in the same slot.
+    await expect(row.getByText('Aa')).toBeVisible();
     await row.getByRole('cell').nth(1).click();
     await expect(authenticatedPage).toHaveURL(/post=table-draft-001/);
     await expect(row).toHaveClass(/odd:bg-accent/);

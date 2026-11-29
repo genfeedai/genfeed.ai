@@ -126,7 +126,11 @@ describe('PlatformPreview', () => {
     const strip = screen.getByTestId('preview-media');
     expect(strip).toHaveAttribute('data-media-layout', 'carousel');
     expect(
-      Array.from(strip.querySelectorAll('img')).map((img) => img.alt),
+      Array.from(
+        within(screen.getByTestId('preview-carousel-track')).getAllByRole(
+          'img',
+        ),
+      ).map((img) => img.getAttribute('alt')),
     ).toEqual(['Slide a', 'Slide b', 'Slide c', 'Slide d', 'Slide e']);
   });
 
@@ -156,6 +160,62 @@ describe('PlatformPreview', () => {
       screen.queryByRole('button', {
         name: 'ui.platformPreview.carouselPrevious',
       }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('lists every slide of a carousel as a picture that opens that slide, and hides the strip scrollbar', () => {
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo;
+    render(
+      <PlatformPreview
+        target={{
+          platform: CredentialPlatform.INSTAGRAM,
+          caption: 'Four slides',
+          media: ['a', 'b', 'c', 'd'].map((slide) => ({
+            id: slide,
+            kind: 'image' as const,
+            url: `/${slide}.png`,
+          })),
+        }}
+      />,
+    );
+
+    const thumbnails = screen.getByTestId('preview-carousel-thumbnails');
+    expect(within(thumbnails).getAllByRole('button')).toHaveLength(4);
+    expect(screen.getByTestId('preview-carousel-track').className).toContain(
+      '[scrollbar-width:none]!',
+    );
+
+    Object.defineProperty(
+      screen.getByTestId('preview-carousel-track'),
+      'clientWidth',
+      {
+        configurable: true,
+        value: 300,
+      },
+    );
+    fireEvent.click(within(thumbnails).getAllByRole('button')[2]);
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: 'smooth', left: 600 });
+  });
+
+  it('leaves the thumbnail strip out of a compact hover preview', () => {
+    render(
+      <PlatformPreview
+        presentation="compact"
+        target={{
+          platform: CredentialPlatform.INSTAGRAM,
+          caption: 'Four slides',
+          media: ['a', 'b', 'c', 'd'].map((slide) => ({
+            id: slide,
+            kind: 'image' as const,
+            url: `/${slide}.png`,
+          })),
+        }}
+      />,
+    );
+
+    expect(
+      screen.queryByTestId('preview-carousel-thumbnails'),
     ).not.toBeInTheDocument();
   });
 
