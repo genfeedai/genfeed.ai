@@ -3,6 +3,7 @@
   "label": "Profile picture",
   "type": "image",
   "description": "A clean portrait with room for a circular crop.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-profile-picture.webp",
   "prompt": "Create a professional profile picture of your subject.",
   "values": {
     "aspectRatio": "1:1",

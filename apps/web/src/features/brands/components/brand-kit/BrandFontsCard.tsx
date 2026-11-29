@@ -4,10 +4,10 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { BrandFontAssetReadV1 } from '@genfeedai/contracts/api-types/contracts/brand-font-asset.contract';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BrandFontAssetsService } from '@services/social/brand-font-assets.service';
-import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useState } from 'react';
@@ -98,7 +98,7 @@ export default function BrandFontsCard({
     status === 'removeFailed';
 
   return (
-    <Card>
+    <SettingsSection>
       <div className="flex flex-col gap-3">
         <div>
           <h3 className="text-sm font-semibold">{t('title')}</h3>
@@ -182,6 +182,6 @@ export default function BrandFontsCard({
           </p>
         ) : null}
       </div>
-    </Card>
+    </SettingsSection>
   );
 }

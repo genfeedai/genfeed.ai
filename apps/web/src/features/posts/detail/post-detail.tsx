@@ -39,6 +39,7 @@ import PostDetailContent from '@/features/posts/detail/components/PostDetailCont
 import PostDetailHeader from '@/features/posts/detail/components/PostDetailHeader';
 import PostDetailNeedsYou from '@/features/posts/detail/components/PostDetailNeedsYou';
 import PostDetailPublished from '@/features/posts/detail/components/PostDetailPublished';
+import PostDetailSkeleton from '@/features/posts/detail/components/PostDetailSkeleton';
 import PostDetailUnavailable from '@/features/posts/detail/components/PostDetailUnavailable';
 import TikTokDeliveryDialog, {
   type TikTokDeliveryChoice,
@@ -704,16 +705,7 @@ export default function PostDetail({
               post={post}
             />
           </>
-        ) : (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-sm text-foreground/60">{translate('title')}</p>
-              <h2 className="text-2xl font-semibold">
-                {translate('loadingSubtitle')}
-              </h2>
-            </div>
-          </div>
-        )}
+        ) : null}
 
         {post ? (
           <div
@@ -801,19 +793,7 @@ export default function PostDetail({
             ) : null}
           </div>
         ) : (
-          <div
-            className="grid gap-6 lg:grid-cols-3"
-            data-testid="post-detail-skeleton"
-          >
-            <div className="lg:col-span-2 space-y-6">
-              <SkeletonCard showImage={false} />
-              <SkeletonCard showImage={false} />
-            </div>
-            <div className="space-y-6">
-              <SkeletonCard showImage={false} />
-              <SkeletonCard showImage={false} />
-            </div>
-          </div>
+          <PostDetailSkeleton />
         )}
       </div>
       {deliveryDialog}

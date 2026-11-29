@@ -8,17 +8,18 @@ import type { ArtifactEditorType } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { ArticlesService } from '@services/content/articles.service';
 import { NewslettersService } from '@services/content/newsletters.service';
-import { PostsService } from '@services/content/posts.service';
 import { useQuery } from '@tanstack/react-query';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
+import PostDetailSkeleton from '@/features/posts/detail/components/PostDetailSkeleton';
 import PostDetail from '@/features/posts/detail/post-detail';
+import { usePostDetailQuery } from '@/features/posts/hooks/use-post-detail/use-post-detail-query';
 import type { PublishingContentEditorPageProps } from '@/features/posts/props/publishing-content-editor-page.props';
 import {
   type PublishingContentKind,
-  resolvePublishingContentKindFromId,
+  resolveNonPostContentKindFromId,
 } from './resolve-publishing-content-kind';
 
 export type { PublishingContentKind };
@@ -36,9 +37,6 @@ export default function PublishingContentEditorPage({
 }: PublishingContentEditorPageProps): ReactElement {
   const { isReady } = useBrand();
   const translate = useTranslations('pages.posts.desk');
-  const getPostsService = useAuthedService((token: string) =>
-    PostsService.getInstance(token),
-  );
   const getArticlesService = useAuthedService((token: string) =>
     ArticlesService.getInstance(token),
   );
@@ -46,21 +44,23 @@ export default function PublishingContentEditorPage({
     NewslettersService.getInstance(token),
   );
 
-  const {
-    data: contentKind,
-    isError,
-    isLoading,
-  } = useQuery({
-    enabled: isReady,
+  // The post is read first, under the key the post editor reads too, so the
+  // editor mounts onto a warm cache: one request, started as soon as the
+  // viewer is known, not after the workspace scope resolves.
+  const postQuery = usePostDetailQuery({ postId: contentId });
+  const isPost = Boolean(postQuery.data);
+  const isPostSettled = !postQuery.isPending;
+
+  const otherKindQuery = useQuery({
+    enabled: isReady && isPostSettled && !isPost,
     queryFn: async ({ signal }) => {
-      const [posts, articles, newsletters] = await Promise.all([
-        getPostsService(),
+      const [articles, newsletters] = await Promise.all([
         getArticlesService(),
         getNewslettersService(),
       ]);
-      return resolvePublishingContentKindFromId(
+      return resolveNonPostContentKindFromId(
         contentId,
-        { articles, newsletters, posts },
+        { articles, newsletters },
         signal,
       );
     },
@@ -69,7 +69,19 @@ export default function PublishingContentEditorPage({
     staleTime: 60_000,
   });
 
-  if (!isReady || isLoading) {
+  if (isPost) {
+    return <PublishingContentEditorByKind contentId={contentId} kind="post" />;
+  }
+
+  if (postQuery.isPending) {
+    return (
+      <div className="container mx-auto flex flex-1 flex-col p-6">
+        <PostDetailSkeleton />
+      </div>
+    );
+  }
+
+  if (!isReady || otherKindQuery.isLoading) {
     return (
       <ArtifactEditorShell
         artifactLabel="Content"
@@ -80,7 +92,17 @@ export default function PublishingContentEditorPage({
     );
   }
 
-  if (isError) {
+  if (otherKindQuery.isError || postQuery.isError) {
+    // A failed read is not a missing record: only a clean miss on every table
+    // says the id is unknown.
+    if (otherKindQuery.data) {
+      return (
+        <PublishingContentEditorByKind
+          contentId={contentId}
+          kind={otherKindQuery.data}
+        />
+      );
+    }
     return (
       <ArtifactEditorShell
         artifactLabel="Content"
@@ -91,7 +113,7 @@ export default function PublishingContentEditorPage({
     );
   }
 
-  if (contentKind === null || contentKind === undefined) {
+  if (!otherKindQuery.data) {
     return (
       <ArtifactEditorShell
         artifactLabel="Content"
@@ -103,7 +125,10 @@ export default function PublishingContentEditorPage({
   }
 
   return (
-    <PublishingContentEditorByKind contentId={contentId} kind={contentKind} />
+    <PublishingContentEditorByKind
+      contentId={contentId}
+      kind={otherKindQuery.data}
+    />
   );
 }
 

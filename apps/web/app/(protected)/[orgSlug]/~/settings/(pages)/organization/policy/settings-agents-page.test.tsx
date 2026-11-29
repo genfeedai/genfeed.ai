@@ -160,10 +160,12 @@ vi.mock('@ui/primitives/switch', () => ({
     isDisabled,
     label,
     onChange,
+    'aria-label': ariaLabel,
   }: {
     isChecked: boolean;
     isDisabled?: boolean;
-    label: string;
+    label?: string;
+    'aria-label'?: string;
     onChange: (event: { target: { checked: boolean } }) => void;
   }) => (
     <button
@@ -172,7 +174,7 @@ vi.mock('@ui/primitives/switch', () => ({
       aria-pressed={isChecked}
       onClick={() => onChange({ target: { checked: !isChecked } })}
     >
-      {label}
+      {label ?? ariaLabel}
     </button>
   ),
 }));

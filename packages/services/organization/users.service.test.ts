@@ -228,6 +228,26 @@ describe('UsersService', () => {
     expect(updated.isOnboardingCompleted).toBe(false);
   });
 
+  it('marks onboarding completed through the user onboarding route and maps the persisted response', async () => {
+    http.patch.mockResolvedValue(
+      axiosResponse(
+        resourceDocument(
+          { isOnboardingCompleted: true },
+          { id: 'opaque-user' },
+        ),
+      ),
+    );
+    const updated = await service.completeOnboarding('opaque-user');
+    expect(http.patch).toHaveBeenCalledWith(
+      '/opaque-user/onboarding',
+      { isOnboardingCompleted: true },
+      expect.objectContaining({
+        handledErrorStatuses: expect.arrayContaining([404, 503]),
+      }),
+    );
+    expect(updated.isOnboardingCompleted).toBe(true);
+  });
+
   it('preserves the API conflict message for inline recovery', async () => {
     http.patch.mockRejectedValue({
       errors: [{ status: '409', detail: 'This handle is already in use.' }],

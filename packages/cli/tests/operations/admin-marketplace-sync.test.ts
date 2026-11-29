@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { clearAdminTokenCache } from '../../src/api/admin-client';
 import {
   applySyncPlan,
+  buildPresetListing,
   buildPresetListings,
   listingMedia,
   PRESET_LISTING_SOURCE,
@@ -287,6 +288,54 @@ describe('operations/admin-marketplace-sync', () => {
 
       expect(plan.entries.map((entry) => entry.action)).toEqual(['update', 'unchanged']);
       expect(listings[0]).toMatchObject({ thumbnail: picture.url });
+    });
+  });
+
+  describe('preset cover', () => {
+    const cover = 'https://cdn.genfeed.ai/assets/cards/presets/studio-profile-picture.webp';
+
+    it('uses the cover as the card picture of a preset with no example', () => {
+      const listing = buildPresetListing({ ...CATALOG[0], cover: cover });
+
+      expect(listing.thumbnail).toBe(cover);
+      expect(listing.previewData).toMatchObject({ aspectRatio: '4:5', mediaType: 'image' });
+      expect(listing).not.toHaveProperty('previewImages');
+      expect(listing).not.toHaveProperty('previewVideo');
+    });
+
+    it('lets an example set the card picture and keeps the cover for a clip with no poster', () => {
+      const picture: PresetExample = {
+        alt: 'A square portrait.',
+        aspectRatio: '1:1',
+        mediaType: 'image',
+        url: 'https://cdn.genfeed.ai/presets/portrait.png',
+      };
+      const clip: PresetExample = {
+        alt: 'A clip.',
+        aspectRatio: '9:16',
+        mediaType: 'video',
+        url: 'https://cdn.genfeed.ai/presets/demo.mp4',
+      };
+
+      const withPicture = buildPresetListing({ ...CATALOG[0], cover: cover, examples: [picture] });
+      const withClip = buildPresetListing({ ...CATALOG[1], cover: cover, examples: [clip] });
+
+      expect(withPicture.thumbnail).toBe(picture.url);
+      expect(withPicture.previewData).toMatchObject({ aspectRatio: '1:1' });
+      expect(withClip.thumbnail).toBe(cover);
+      expect(withClip.previewVideo).toBe(clip.url);
+      expect(withClip.previewData).toMatchObject({ aspectRatio: '9:16' });
+    });
+
+    it('writes the cover to the store and plans no change on the next run', async () => {
+      const covered = structuredClone(CATALOG);
+      covered[0].cover = cover;
+
+      await syncOnce(buildPresetListings(covered));
+      const { plan } = await syncOnce(buildPresetListings(covered));
+
+      expect(listings[0]).toMatchObject({ thumbnail: cover });
+      expect(plan.entries.map((entry) => entry.action)).toEqual(['unchanged', 'unchanged']);
     });
   });
 

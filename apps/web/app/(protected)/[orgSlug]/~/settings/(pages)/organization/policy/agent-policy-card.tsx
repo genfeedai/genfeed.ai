@@ -1,5 +1,4 @@
 import { AgentAutonomyMode } from '@genfeedai/contracts';
-import Card from '@ui/card/Card';
 import {
   Select,
   SelectContent,
@@ -7,6 +6,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import type {
   AgentPolicyCardProps,
   AgentPolicyState,
@@ -21,41 +22,46 @@ export default function AgentPolicyCard({
   qualityTierOptions,
 }: AgentPolicyCardProps) {
   return (
-    <Card label="Autonomous Agent Policy">
-      <div className="space-y-3">
-        <div>
-          <p className="text-sm font-medium">Default Quality Tier</p>
-          <Select
-            value={qualityTierDefault}
-            disabled={isSaving}
-            onValueChange={(value) =>
-              onQualityTierDefaultChange(
-                value as NonNullable<AgentPolicyState['qualityTierDefault']>,
-              )
-            }
+    <SettingsSection title="Autonomous Agent Policy">
+      <SettingsRow
+        description={
+          qualityTierOptions.find(
+            (option) => option.value === qualityTierDefault,
+          )?.description
+        }
+        htmlFor="org-quality-tier-default"
+        label="Default Quality Tier"
+      >
+        <Select
+          value={qualityTierDefault}
+          disabled={isSaving}
+          onValueChange={(value) =>
+            onQualityTierDefaultChange(
+              value as NonNullable<AgentPolicyState['qualityTierDefault']>,
+            )
+          }
+        >
+          <SelectTrigger
+            className="w-full rounded"
+            id="org-quality-tier-default"
           >
-            <SelectTrigger className="w-full mt-2 rounded">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {qualityTierOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {
-              qualityTierOptions.find(
-                (option) => option.value === qualityTierDefault,
-              )?.description
-            }
-          </p>
-        </div>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {qualityTierOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
 
-        <div data-agent-confirm="Changes how much the agents may do without asking you first">
-          <p className="text-sm font-medium">Default Autonomy Mode</p>
+      <SettingsRow htmlFor="org-autonomy-default" label="Default Autonomy Mode">
+        <div
+          className="w-full"
+          data-agent-confirm="Changes how much the agents may do without asking you first"
+        >
           <Select
             value={autonomyDefault}
             disabled={isSaving}
@@ -63,7 +69,7 @@ export default function AgentPolicyCard({
               onAutonomyDefaultChange(value as AgentAutonomyMode)
             }
           >
-            <SelectTrigger className="w-full mt-2 rounded">
+            <SelectTrigger className="w-full rounded" id="org-autonomy-default">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -76,7 +82,7 @@ export default function AgentPolicyCard({
             </SelectContent>
           </Select>
         </div>
-      </div>
-    </Card>
+      </SettingsRow>
+    </SettingsSection>
   );
 }

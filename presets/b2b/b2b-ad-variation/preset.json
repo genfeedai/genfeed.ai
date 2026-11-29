@@ -5,6 +5,7 @@
     "google/veo-3.1"
   ],
   "description": "A short paid-social clip built to be varied and tested.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/b2b-ad-variation.webp",
   "evaluationCriteria": [
     "The hook lands inside the first second.",
     "Only one thing changes between variations.",

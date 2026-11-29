@@ -2,12 +2,17 @@ import type { PresetExample } from '../interfaces/elements/preset-example.interf
 import { AD_PRESETS } from './ad-presets.constant';
 import { B2B_PLAYBOOKS } from './b2b-playbooks.constant';
 import { CINEMATIC_SHORTS } from './cinematic-shorts.constant';
-import { PRESET_EXAMPLE_DATA } from './preset-catalog.generated';
+import {
+  PRESET_COVER_DATA,
+  PRESET_EXAMPLE_DATA,
+} from './preset-catalog.generated';
 import { STUDIO_SYSTEM_PRESETS } from './studio-system-presets.constant';
 
 export type PresetCatalogKind = 'ad' | 'b2b' | 'cinematic' | 'studio';
 
 export type PresetCatalogEntry = {
+  /** The shop card picture: one webp on the public CDN. Card art, not a real run of the preset. */
+  cover?: string;
   description: string;
   /** Real runs of the preset, up to three; none until its example is made. */
   examples: readonly PresetExample[];
@@ -61,5 +66,8 @@ const WITHOUT_EXAMPLES: readonly Omit<PresetCatalogEntry, 'examples'>[] = [
 export const PRESET_CATALOG: readonly PresetCatalogEntry[] =
   WITHOUT_EXAMPLES.map((preset) => ({
     ...preset,
+    ...(PRESET_COVER_DATA[preset.key]
+      ? { cover: PRESET_COVER_DATA[preset.key] }
+      : {}),
     examples: PRESET_EXAMPLE_DATA[preset.key] ?? [],
   }));

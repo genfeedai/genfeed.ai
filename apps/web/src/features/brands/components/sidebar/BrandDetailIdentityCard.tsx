@@ -26,8 +26,8 @@ import type { BrandDetailIdentityCardProps } from '@props/pages/brand-detail.pro
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { BrandsService } from '@services/social/brands.service';
-import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { getIngredientDisplayLabel } from '@utils/media/ingredient-type.util';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -307,10 +307,10 @@ export default function BrandDetailIdentityCard({
   }, [handleSaveIdentity]);
 
   return (
-    <Card
+    <SettingsSection
       data-testid="brand-identity-card"
-      label={translate('brandLabel')}
       description={translate('brandDescription')}
+      title={translate('brandLabel')}
     >
       <div className="flex flex-col gap-3">
         <BrandIdentityAvatarField
@@ -373,6 +373,6 @@ export default function BrandDetailIdentityCard({
           }
         />
       </div>
-    </Card>
+    </SettingsSection>
   );
 }

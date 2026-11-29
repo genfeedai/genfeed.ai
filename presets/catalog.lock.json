@@ -2,39 +2,39 @@
   "files": [
     {
       "path": "ad/ad-screen-demo/preset.json",
-      "sha256": "3d70a59864a145e69506290cdfc585e2867501b5c50ddef4c3e06968785f92d1"
+      "sha256": "9c530e39624bcc7099519887eba32535db194fb72b208a07c682571c06196f06"
     },
     {
       "path": "ad/ad-talking-head/preset.json",
-      "sha256": "e04f3decd05d0cefd18faec15e7494c47ee7ce7897f275c7d41ed74d69c9d575"
+      "sha256": "419b2939a2575024ff9bf7c94fbed347b45414f129d66fbb95b77646155183f3"
     },
     {
       "path": "ad/ad-ugc-selfie/preset.json",
-      "sha256": "158d40abbe74eeedbdbd25ad775878881d1fc3d0c873ce7b17a2c615c523122a"
+      "sha256": "0a2641785abb13920782d84f7f482e4e13ecad7eb3d99b0f30b66d1cf73cb593"
     },
     {
       "path": "b2b/b2b-ad-variation/preset.json",
-      "sha256": "185a56a9ab73a8b18e35eb6477dc106138f4bf6d22de4213593f59b359e010f8"
+      "sha256": "575436c2b72d25ccae2ad2cac0077c7fa6488b3d91e14729bd794f94bae34f87"
     },
     {
       "path": "b2b/b2b-case-study-slide/preset.json",
-      "sha256": "26b434dbb66539f25a8061a67f9e1c8782dda9fae46d3e89b27fea272b8a3d43"
+      "sha256": "85c8c27337521e0c7a386b8a04f9d01ad9ef4eeee7dc519deb9dd2aa7295388c"
     },
     {
       "path": "b2b/b2b-customer-quote-card/preset.json",
-      "sha256": "5e008f93abfd5107162ccaec6b2a7df3351027b62d7d1aa9d283d8187a10fa61"
+      "sha256": "48f8530ec4206399f5e51c2c4597a3b0af04dece6be72827c8e77809894be183"
     },
     {
       "path": "b2b/b2b-founder-talking-clip/preset.json",
-      "sha256": "f09a84812a90f622e369c50c9c17d94014d7aede0186a10381f7f028aea6f0ed"
+      "sha256": "44991e61f3e95de93e4167bfe4f5c3f4d97267e8b4e1ba60b170851674c6fc12"
     },
     {
       "path": "b2b/b2b-product-explainer-clip/preset.json",
-      "sha256": "4a508b348d91f437662f1c6452b45c82400619033edcb2668eb8124cf73010f4"
+      "sha256": "93efad0cceefa1856e06c13c9b18644a2e32e8ac6c92f443600281c3b80bea0a"
     },
     {
       "path": "b2b/b2b-stat-insight-card/preset.json",
-      "sha256": "eaef63d2328bef319f0e755e6b76a7bfb77534e9a7ae19df576e05bb0d951f5c"
+      "sha256": "714fbd8aa600a8a6b2c7f4eb591054eb0d68558b29c0dd0bc5f99dd15801ec9c"
     },
     {
       "path": "catalog.json",
@@ -42,51 +42,51 @@
     },
     {
       "path": "cinematic/cinematic-anime-short/preset.json",
-      "sha256": "10a7d64539e3ee4c6a19d9f294f397f1da0166c76beeb491a12b8b68bf2aebb8"
+      "sha256": "42a077858f43cf40036900625fcc003626f2ea9b281505e607d669868c487d89"
     },
     {
       "path": "studio/studio-animation/preset.json",
-      "sha256": "401b75da97a6766e91ce6aa5e1e4a8dc263519e5450b1930de19430874e5a69e"
+      "sha256": "f31715a235d91b6b0e9258c349ddf3d5f7d0224a894bac0911c7173835e1d55a"
     },
     {
       "path": "studio/studio-banner/preset.json",
-      "sha256": "2491cfc503030ada2998bbc6fce7291ad20315eb02cc44b2432e83cc67f36e1e"
+      "sha256": "df2127d74b76530f70c3d3870af5b56df070b892d0cfde12d9782b346b04211a"
     },
     {
       "path": "studio/studio-dance/preset.json",
-      "sha256": "f9c02323ab8875f7749c7eed456150f8759f432827a56ba1e40dd5b6d95093f0"
+      "sha256": "65e2a78d5cb99bf19788b6f169bd38d37ada7543930e175a8a5b3e003a7cb250"
     },
     {
       "path": "studio/studio-edit-enhance/preset.json",
-      "sha256": "8820c02a96f93f207d11c5c987fc79bbf35a95c19267a761897f2a11dde8126c"
+      "sha256": "d0e081ec5ae1812600949e7716969d50a9880f74aa48825bfa4ab674d19ead4e"
     },
     {
       "path": "studio/studio-edit-remove-background/preset.json",
-      "sha256": "fe496d7b4c0c6337f941f8974b17a4b0299e0010908cc3ecff8db71d71b18810"
+      "sha256": "022365ec9a3c40f4f9d77ac3d9a360db3b5890865209b30ab6ba3e64def06ea3"
     },
     {
       "path": "studio/studio-edit-restyle/preset.json",
-      "sha256": "fb5d8d03c99127f6eacfd6a346711ddbea183a1e17c5d2cd3f2ee9850f53715e"
+      "sha256": "c97cae997e021f25cf75e944c0502d5a874a3f3596eeca652a0571ee14ef3ac4"
     },
     {
       "path": "studio/studio-edit-retouch/preset.json",
-      "sha256": "c37830b8aea88d1b8074a84b41ef31a8f0951a326d905531c6813b5cc969adef"
+      "sha256": "d33f47f35f1daf212a452ae076f1411f25315d4dd22c58fa0d2db536d919a00e"
     },
     {
       "path": "studio/studio-meme/preset.json",
-      "sha256": "6c1145f60dea8cf0afc886e7ad91db487a7a4ffba7dc671384cc289c73de4193"
+      "sha256": "bfb5f9ebd8a5b2fdd9a2e7b00114f6814ea6060d3bc92f2073b54f37cd94cc4c"
     },
     {
       "path": "studio/studio-profile-picture/preset.json",
-      "sha256": "cb2799b49e1b441c6fd607bdf9dc73098f31a95568d8ffdc55cf9a6c89c47c7d"
+      "sha256": "10c5cab61db0b84d9264a692a03604c0ba3e94d8dbf736031e4c4cd991b0e3b2"
     },
     {
       "path": "studio/studio-youtube-thumbnail/preset.json",
-      "sha256": "159a55fa8154a646d5945aaa629b1b8ff769dbbdda140a8f30c06fd86d81ce42"
+      "sha256": "7bda0851b9bfd59a8b8b5183dbdd19c260af2e06155cca771e897cc8ddb1c941"
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "62d964f872942a4919ee54ecb42333db93b525e2",
-  "sourceCommittedAt": "2026-11-27T09:53:49.000Z",
+  "sourceCommit": "9ca1e0f4b50b4058258b546375806f7539777ab7",
+  "sourceCommittedAt": "2026-11-29T08:50:54.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
