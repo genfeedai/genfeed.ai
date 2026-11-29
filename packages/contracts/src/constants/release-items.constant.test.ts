@@ -22,7 +22,7 @@ describe('release items', () => {
 
   it('defaults every release to preview-only, unlike module flags', () => {
     expect(DEFAULT_PLATFORM_FLAGS.release_motion).toBe(false);
-    expect(DEFAULT_PLATFORM_FLAGS.release_playground).toBeUndefined();
+    expect('release_playground' in DEFAULT_PLATFORM_FLAGS).toBe(false);
     expect(DEFAULT_PLATFORM_FLAGS.release_storyboard).toBe(false);
     expect(DEFAULT_PLATFORM_FLAGS.release_agent).toBe(false);
     expect(DEFAULT_PLATFORM_FLAGS.motion).toBe(true);

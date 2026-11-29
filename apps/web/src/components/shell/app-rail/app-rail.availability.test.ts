@@ -1,4 +1,7 @@
-import { NATIVE_SECONDARY_APP_IDS } from '@genfeedai/contracts/constants';
+import {
+  NATIVE_SECONDARY_APP_IDS,
+  resolveOrganizationModulePreferences,
+} from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 import {
   hasAppsBeyondDashboard,
@@ -94,7 +97,13 @@ describe('resolveAvailableRailApps dashboard order', () => {
       flags: {},
       installedAppIds: [],
       moduleAccess: { playground: { isAllowed: false, reason: 'disabled' } },
-      modulePreferences: { playground: false },
+      modulePreferences: resolveOrganizationModulePreferences(
+        {
+          hasOrganizationBilling: true,
+          moduleOverrides: { playground: false },
+        },
+        {},
+      ),
       releaseVisibility: {},
     }).map((app) => app.id);
 
