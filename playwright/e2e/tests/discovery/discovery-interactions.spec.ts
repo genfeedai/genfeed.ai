@@ -1,5 +1,6 @@
 import {
   mockActiveSubscription,
+  mockAdsDiscovery,
   mockAdsResearchResults,
   mockAnalyticsData,
   mockDiscoveryDeskFollowingFeed,
@@ -213,14 +214,10 @@ test.describe('Discovery — deep interactions', () => {
     // Both seeded ads (one Meta, one Google) render on the default "all"
     // platform filter.
     await expect(
-      authenticatedPage.getByRole('heading', {
-        name: 'Meta Winter Sale Carousel',
-      }),
+      authenticatedPage.getByTestId('ads-tile-public-ads-research-meta-1'),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('heading', {
-        name: 'Google Search Bundle Deal',
-      }),
+      authenticatedPage.getByTestId('ads-tile-public-ads-research-google-1'),
     ).toBeVisible();
 
     const search = authenticatedPage.getByPlaceholder('Search ads');
@@ -230,14 +227,10 @@ test.describe('Discovery — deep interactions', () => {
     // Search is client-side over the fetched ads (title/headline/body/
     // accountName) — it must narrow to the matching ad only.
     await expect(
-      authenticatedPage.getByRole('heading', {
-        name: 'Meta Winter Sale Carousel',
-      }),
+      authenticatedPage.getByTestId('ads-tile-public-ads-research-meta-1'),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('heading', {
-        name: 'Google Search Bundle Deal',
-      }),
+      authenticatedPage.getByTestId('ads-tile-public-ads-research-google-1'),
     ).toBeHidden();
     await search.fill('');
 
@@ -265,28 +258,53 @@ test.describe('Discovery — deep interactions', () => {
     // `service.list()`) — the mock must honor it, so only the Google ad
     // should remain.
     await expect(
-      authenticatedPage.getByRole('heading', {
-        name: 'Google Search Bundle Deal',
-      }),
+      authenticatedPage.getByTestId('ads-tile-public-ads-research-google-1'),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('heading', {
-        name: 'Meta Winter Sale Carousel',
-      }),
+      authenticatedPage.getByTestId('ads-tile-public-ads-research-meta-1'),
     ).toBeHidden();
 
     await choosePlatform(/^Meta/);
     await expect(authenticatedPage).toHaveURL(/platform=meta/);
     await expect(
-      authenticatedPage.getByRole('heading', {
-        name: 'Meta Winter Sale Carousel',
-      }),
+      authenticatedPage.getByTestId('ads-tile-public-ads-research-meta-1'),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('heading', {
-        name: 'Google Search Bundle Deal',
-      }),
+      authenticatedPage.getByTestId('ads-tile-public-ads-research-google-1'),
     ).toBeHidden();
+
+    await assertNoErrorBoundaryFallback(authenticatedPage, `${BASE}/ads`);
+  });
+
+  test('Ads search shows saved competitor ads on the same wall, filtered from the one Filters menu', async ({
+    authenticatedPage,
+  }) => {
+    await mockAdsResearchResults(authenticatedPage);
+    const discovery = await mockAdsDiscovery(authenticatedPage);
+
+    await assertRouteRenders(authenticatedPage, `${BASE}/ads`);
+
+    // One search field; nothing is searched before a keyword is typed.
+    await expect(authenticatedPage.getByTestId('ads-wall')).toBeVisible();
+    expect(discovery.requests).toHaveLength(0);
+
+    await authenticatedPage.getByPlaceholder('Search ads').fill('coffee');
+
+    const competitorTile = authenticatedPage.getByTestId(
+      'ads-discovery-tile-discovery-sample-1',
+    );
+    await expect(competitorTile).toBeVisible();
+    await expect(
+      authenticatedPage.getByTestId('ads-wall').getByText('Brew Lab Coffee'),
+    ).toBeVisible();
+    expect(discovery.requests.at(-1)?.get('keyword')).toBe('coffee');
+    expect(discovery.requests.at(-1)?.get('platform')).toBe('meta');
+
+    // Format and country live in the Filters menu, next to the platform.
+    await chooseFilterOption(authenticatedPage, 'Format', /^Videos only/);
+    await expect
+      .poll(() => discovery.requests.at(-1)?.get('mediaType'))
+      .toBe('video');
 
     await assertNoErrorBoundaryFallback(authenticatedPage, `${BASE}/ads`);
   });

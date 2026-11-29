@@ -71,45 +71,22 @@
     "staleFreshness": "Stale source — Remix unavailable",
     "unknownFreshness": "Source freshness unknown — Remix unavailable",
     "observedAt": "Observed {date}",
-    "title": "Browse saved competitor ads",
-    "description": "Browse previously saved competitor image and video ads. Browsing does not collect new ads.",
-    "queryLabel": "Saved ad search",
-    "googlePlaceholder": "Competitor website or Google advertiser ID",
-    "keywordPlaceholder": "Keyword or competitor name",
-    "providerLabel": "Public archive",
-    "countryLabel": "Search country",
-    "coveredRegions": "Covered regions",
-    "allCountries": "All countries",
-    "search": "Search saved ads",
     "searching": "Loading saved ads",
-    "tiktokCoverage": "TikTok Ads Library covers the EEA, United Kingdom and Switzerland; it is not a global ads inventory.",
     "failed": "Saved ads could not be loaded. Please try again later.",
     "pending": "Saved data is unavailable for this request. Please try again later.",
     "empty": "No matching saved creatives in the available sample.",
     "unsupported": "This public archive does not support discovery.",
-    "unconfigured": "Saved ads are unavailable on this deployment.",
     "unavailable": "Saved ads are temporarily unavailable. Please try again later.",
     "sampleNotice": "{count} creatives in this bounded saved sample. Counts are not the advertiser’s complete inventory.",
     "watch": "Watch",
     "watching": "Watching",
-    "creativeCount": "{count} sampled creatives",
-    "activeCount": "{count} active when observed",
-    "longevity": "Earliest saved creative: {days} days",
-    "fundedBy": "Funded by {name}",
     "viewCreative": "View archive creative",
     "viewMedia": "View media",
-    "metaProvider": "Meta Ad Library",
-    "googleProvider": "Google Ads Transparency",
-    "youtubeProvider": "YouTube Ads",
-    "formatLabel": "Ad format",
-    "visualFormat": "Images and videos",
-    "imageFormat": "Images only",
-    "videoFormat": "Videos only",
     "remix": "Remix",
     "selectBrandToRemix": "Select a brand to remix these ads.",
     "videoPreviewUnavailable": "Video preview unavailable. View the saved archive link for source details.",
-    "tiktokProvider": "TikTok Ads Library",
-    "videoPreview": "Public ad video preview"
+    "videoPreview": "Public ad video preview",
+    "tiktokCoverage": "TikTok Ads Library covers the EEA, United Kingdom and Switzerland; it is not a global ads inventory."
   },
   "filters": {
     "platform": "Platform",
@@ -160,8 +137,19 @@
       "last90Days": "Last 90 Days",
       "allTime": "All Time"
     },
-    "industryPlaceholder": "Niche / industry…",
-    "loginCustomerPlaceholder": "MCC / manager ID"
+    "loginCustomerPlaceholder": "MCC / manager ID",
+    "format": "Format",
+    "formats": {
+      "visual": "Images and videos",
+      "image": "Images only",
+      "video": "Videos only"
+    },
+    "country": "Country",
+    "allCountries": "All countries",
+    "countrySearch": "Search countries",
+    "industry": "Niche",
+    "allIndustries": "All niches",
+    "industrySearch": "Search niches"
   },
   "scans": {
     "ads": {
@@ -191,5 +179,6 @@
       "started": "Scan started. New trends land here as they arrive.",
       "starting": "Scanning…"
     }
-  }
+  },
+  "videoBadge": "Video"
 }

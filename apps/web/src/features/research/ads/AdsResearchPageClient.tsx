@@ -7,6 +7,7 @@ import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import SearchField from '@ui/content/search-field/SearchField';
+import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
 import Container from '@ui/layout/container/Container';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Alert } from '@ui/primitives/alert';
@@ -14,13 +15,12 @@ import { Button } from '@ui/primitives/button';
 import { Columns2, Eye, Megaphone, Table } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
 import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitAlert';
 import { useResearchPagination } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
 
 import AdsCompetitorSuggestions from './AdsCompetitorSuggestions';
-import AdsPublicDiscoveryPanel from './AdsPublicDiscoveryPanel';
 import { AdsResearchAdGrid, AdsResearchAdTable } from './AdsResearchAdCards';
 import { DetailSidebar } from './AdsResearchDetailSidebar';
 import {
@@ -28,9 +28,72 @@ import {
   AdsResearchTextFilters,
 } from './AdsResearchFilterMenu';
 import { AdsResearchWatchlistModal } from './AdsResearchWatchlistModal';
+import { type AdsDiscoveryStatus, useAdsDiscovery } from './useAdsDiscovery';
+import { useAdsDiscoveryTiles } from './useAdsDiscoveryTiles';
 import { useAdsResearchPageClient } from './useAdsResearchPageClient';
 import { useAdsResearchWatchlist } from './useAdsResearchWatchlist';
 import XAdsDsaNotice from './XAdsDsaNotice';
+
+/** What the saved-ads search says about its own result, above the wall. */
+function AdsDiscoveryNotes({
+  brandSelected,
+  isTiktok,
+  sampleCount,
+  status,
+  watchError,
+}: {
+  brandSelected: boolean;
+  isTiktok: boolean;
+  sampleCount: number;
+  status: AdsDiscoveryStatus;
+  watchError?: string;
+}) {
+  const translate = useTranslations('pages.adsResearch.discovery');
+  const note = (): string | null => {
+    switch (status) {
+      case 'ready':
+        return translate('sampleNotice', { count: sampleCount });
+      case 'loading':
+        return translate('searching');
+      case 'empty':
+        return translate('empty');
+      case 'failed':
+        return translate('failed');
+      case 'pending':
+        return translate('pending');
+      case 'unavailable':
+        return translate('unavailable');
+      case 'unsupported':
+        return translate('unsupported');
+      default:
+        return null;
+    }
+  };
+  const message = note();
+
+  if (!message && !isTiktok && !watchError) {
+    return null;
+  }
+
+  return (
+    <div className="mb-4 space-y-1 text-xs text-foreground/60">
+      {message ? (
+        <p role="status" aria-live="polite">
+          {message}
+        </p>
+      ) : null}
+      {isTiktok ? <p>{translate('tiktokCoverage')}</p> : null}
+      {status === 'ready' && !brandSelected ? (
+        <p>{translate('selectBrandToRemix')}</p>
+      ) : null}
+      {watchError ? (
+        <p role="alert" className="text-destructive">
+          {watchError}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export default function AdsResearchPageClient() {
   const translate = useTranslations('pages.adsResearch');
@@ -98,7 +161,36 @@ export default function AdsResearchPageClient() {
   // the watchlist is an independent concern layered on the same page.
   const watchlist = useAdsResearchWatchlist(refetch);
   const [isWatchlistOpen, setIsWatchlistOpen] = useState(false);
-  const { pageItems, pagination } = useResearchPagination(allAds);
+  const { currentPage, pageItems, pagination } = useResearchPagination(allAds);
+  const isSourceIncluded = source === 'all' || source === 'public';
+  const discovery = useAdsDiscovery({
+    channel,
+    isSourceIncluded,
+    keyword: search,
+    platform: effectivePlatform,
+  });
+  const discoveryWall = useAdsDiscoveryTiles({
+    brandId: discovery.brandId,
+    isWatching: watchlist.isAdding,
+    onWatch: watchlist.addAdvertiser,
+    tiles: discovery.tiles,
+  });
+  const loadedIndustries = useMemo(
+    () =>
+      [...results.publicAds, ...results.connectedAds].flatMap((ad) =>
+        ad.industry ? [ad.industry] : [],
+      ),
+    [results.publicAds, results.connectedAds],
+  );
+  // Picking a niche narrows the ads, so the options are remembered: another
+  // niche stays one pick away without clearing the filter first.
+  const [knownIndustries, setKnownIndustries] = useState<string[]>([]);
+  if (loadedIndustries.some((value) => !knownIndustries.includes(value))) {
+    setKnownIndustries([...new Set([...knownIndustries, ...loadedIndustries])]);
+  }
+  const industries = knownIndustries;
+  // Saved creatives lead the first page; later pages are the page's own ads.
+  const discoveryTiles = currentPage === 1 ? discoveryWall.tiles : [];
 
   const hasCredentials = credentialOptions.length > 0;
   const credentialsHref = activeHref(APP_ROUTES.SETTINGS.PROFILE);
@@ -156,6 +248,19 @@ export default function AdsResearchPageClient() {
         connectedCount={results.summary.connectedCount}
         credentialId={credentialId}
         credentialOptions={credentialOptions}
+        discovery={
+          discovery.provider && isSourceIncluded
+            ? {
+                countries: discovery.countries,
+                country: discovery.country,
+                format: discovery.format,
+                onCountryChange: discovery.setCountry,
+                onFormatChange: discovery.setFormat,
+              }
+            : null
+        }
+        industries={industries}
+        industry={industry}
         metric={metric}
         onAdAccountChange={setAdAccountId}
         onChannelChange={setChannel}
@@ -168,8 +273,12 @@ export default function AdsResearchPageClient() {
           setChannel(AdsChannel.ALL);
           setCredentialId('');
           setAdAccountId('');
+          setIndustry('');
+          discovery.setFormat('visual');
+          discovery.setCountry('all');
         }}
         onCredentialChange={setCredentialId}
+        onIndustryChange={setIndustry}
         onMetricChange={setMetric}
         onPlatformChange={setPlatform}
         onSortChange={setSortKey}
@@ -187,9 +296,12 @@ export default function AdsResearchPageClient() {
 
   const headerRefresh = (
     <ButtonRefresh
-      isRefreshing={isLoading}
+      isRefreshing={isLoading || discovery.status === 'loading'}
       onClick={() => {
         refetch();
+        if (discovery.isActive) {
+          void discovery.refetch();
+        }
       }}
     />
   );
@@ -252,20 +364,19 @@ export default function AdsResearchPageClient() {
 
       <AdsResearchTextFilters
         effectivePlatform={effectivePlatform}
-        industry={industry}
         loginCustomerId={loginCustomerId}
-        onIndustryChange={setIndustry}
         onLoginCustomerIdChange={setLoginCustomerId}
-        source={source}
       />
 
-      {source === 'all' || source === 'public' ? (
-        <AdsPublicDiscoveryPanel
-          watchError={watchlist.addError}
-          onWatch={watchlist.addAdvertiser}
-          isWatching={watchlist.isAdding}
-        />
-      ) : null}
+      <AdsDiscoveryNotes
+        brandSelected={Boolean(discovery.brandId)}
+        isTiktok={
+          discovery.isActive && discovery.provider === AdsPlatform.TIKTOK
+        }
+        sampleCount={discovery.sampleCount}
+        status={discovery.status}
+        watchError={watchlist.addError}
+      />
 
       <AdsResearchWatchlistModal
         advertisers={watchlist.advertisers}
@@ -318,8 +429,9 @@ export default function AdsResearchPageClient() {
       {viewType === ViewType.GRID ? (
         <AdsResearchAdGrid
           ads={[...pageItems]}
+          discoveryTiles={discoveryTiles}
           isSavedView={source === 'saved'}
-          isLoading={isLoading}
+          isLoading={isLoading || discovery.status === 'loading'}
           metric={metric}
           search={search}
           selectedKey={selectedKey}
@@ -328,17 +440,25 @@ export default function AdsResearchPageClient() {
           savedMutating={savedMutating}
         />
       ) : (
-        <AdsResearchAdTable
-          ads={[...pageItems]}
-          isSavedView={source === 'saved'}
-          metric={metric}
-          search={search}
-          selectedKey={selectedKey}
-          onSelect={handleSelectAd}
-          onToggleSaved={toggleSaved}
-          savedMutating={savedMutating}
-        />
+        <>
+          {discoveryTiles.length > 0 ? (
+            <div className="mb-4">
+              <OrderedMasonry>{discoveryTiles}</OrderedMasonry>
+            </div>
+          ) : null}
+          <AdsResearchAdTable
+            ads={[...pageItems]}
+            isSavedView={source === 'saved'}
+            metric={metric}
+            search={search}
+            selectedKey={selectedKey}
+            onSelect={handleSelectAd}
+            onToggleSaved={toggleSaved}
+            savedMutating={savedMutating}
+          />
+        </>
       )}
+      {discoveryWall.dialog}
       {pagination ? <div className="mt-5">{pagination}</div> : null}
       <ContextSidebarPanel
         onClose={handleCloseDetail}
