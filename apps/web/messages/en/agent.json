@@ -21,7 +21,6 @@
   "chrome": {
     "conversations": "Conversations",
     "runs": "Runs",
-    "openAgent": "Open agent",
     "title": "Agent",
     "unsupportedCard": "This card type is not supported yet."
   },
@@ -111,27 +110,17 @@
     "sharedBadge": "Shared · {brand} · {count, plural, one {# brand} other {# brands}}"
   },
   "outreachSequence": {
-    "analyticsTitle": "Outreach sequence analytics",
-    "createdTitle": "Outreach sequence created: {label}",
     "defaultLabel": "Outreach sequence",
     "fallbackTitle": "Outreach sequence",
     "newTitle": "New outreach sequence",
     "open": "Open sequence",
-    "pausedTitle": "Outreach sequence paused",
-    "prepareStart": "Prepare to start outreach sequence {campaignId}.",
-    "startedTitle": "Outreach sequence started"
+    "prepareStart": "Prepare to start outreach sequence {campaignId}."
   },
   "tools": {
-    "completeOutreachSequence": "Complete outreach sequence",
-    "createOutreachSequence": "Create outreach sequence",
-    "getOutreachSequenceAnalytics": "Outreach sequence analytics",
-    "pauseOutreachSequence": "Pause outreach sequence",
-    "startOutreachSequence": "Start outreach sequence"
+    "createOutreachSequence": "Create outreach sequence"
   },
   "composerToolbar": {
     "actions": "Workspace shortcuts",
-    "actionsAria": "Open workspace shortcuts",
-    "actionsDescription": "Open a focused workspace with this draft",
     "addContext": "Add context",
     "attachFiles": "Attach files",
     "referenceLabel": "Reference",
@@ -260,7 +249,6 @@
     "identityTabsAria": "Avatar and voice",
     "identityTabAvatar": "Avatar",
     "identityTabVoice": "Voice",
-    "identityNotChosen": "Not chosen",
     "identityRequired": "Required",
     "identityPairing": "Your pairing",
     "identityPickBoth": "Pick an avatar and a voice",

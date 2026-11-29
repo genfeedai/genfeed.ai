@@ -76,6 +76,7 @@
     "check:architecture": "bun run scripts/check-architecture.ts",
     "check:bull-board-parity": "bun run scripts/architecture/check-bull-board-queue-parity.ts",
     "check:dead-code": "bun run scripts/architecture/check-dead-code.ts",
+    "check:unused-message-keys": "bun run scripts/architecture/check-unused-message-keys.ts",
     "check:cron-boundary": "bun run scripts/architecture/check-platform-cron-boundary.ts",
     "check:canonical-json-helpers": "bun run scripts/architecture/check-canonical-json-helpers.ts",
     "check:local-type-guards": "bun run scripts/architecture/check-local-type-guards.ts",

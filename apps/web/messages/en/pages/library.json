@@ -124,10 +124,6 @@
     "saveFailed": "Could not save your review. Try again."
   },
   "otherAssets": "Other assets",
-  "sidebar": {
-    "shelvesGroup": "Shelves",
-    "elementsGroup": "Elements"
-  },
   "tags": {
     "addTag": "Add tag",
     "alreadyTagged": "This asset already has “{label}”",

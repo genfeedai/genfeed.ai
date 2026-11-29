@@ -32,7 +32,6 @@
   "ownerLabel": "Owner",
   "membersLabel": "Members",
   "brandsLabel": "Brands",
-  "profileLoadError": "Failed to load organization details.",
   "emailColumn": "Email",
   "emailLabel": "Owner email",
   "emailClassFilterLabel": "Owner email",

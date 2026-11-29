@@ -54,7 +54,6 @@
     "endDate": "End date",
     "generate": "Generate content with AI",
     "generateFailed": "Could not generate campaign content.",
-    "generateMessage": "Creates draft platform variants from this brief. Nothing publishes. Credentials that already have campaign content are skipped.",
     "generateTitle": "Generate campaign content?",
     "generated": "Campaign content generated. {succeeded} succeeded, {skipped} skipped, {failed} failed.",
     "nameRequired": "A campaign name is required.",
@@ -82,7 +81,6 @@
     "saveChanges": "Save changes",
     "saveFailed": "Could not save this campaign.",
     "selectBrand": "Select a brand",
-    "selectBrandToCreate": "Select a brand to create",
     "start": "Start",
     "startDate": "Start date",
     "startFailed": "Could not start this campaign.",
@@ -170,7 +168,6 @@
     }
   },
   "calendar": {
-    "bookedHole": "Booked calendar hole",
     "briefOverride": "Brief override",
     "optionalPrompt": "Optional prompt",
     "bulkGenerate": "Generate missing ({count})",

@@ -72,7 +72,6 @@
     "unread": "Unread",
     "markRead": "Mark read",
     "markAllRead": "Mark all read",
-    "readActions": "Read actions",
     "readError": "Could not load or save inbox read status. Try again.",
     "retry": "Retry",
     "statusLabel": "Status",
