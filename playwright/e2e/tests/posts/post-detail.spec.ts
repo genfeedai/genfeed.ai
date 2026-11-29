@@ -54,10 +54,18 @@ test.describe('Post Detail — /publishing/posts/[id]', () => {
       },
     );
 
-    // Mock posts list endpoint
+    // Mock posts list endpoint. It is registered after the detail mock, so it
+    // runs first for every post URL: a read of one post goes on to the detail
+    // mock above, or it would get a collection and fail to parse.
     await authenticatedPage.route(
       '**/api.genfeed.ai/**/posts**',
       async (route) => {
+        if (
+          new URL(route.request().url()).pathname.endsWith(`/posts/${post.id}`)
+        ) {
+          await route.fallback();
+          return;
+        }
         if (route.request().method() === 'GET') {
           await route.fulfill({
             body: JSON.stringify({
