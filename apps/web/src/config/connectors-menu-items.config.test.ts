@@ -2,34 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { CONNECTORS_MENU_ITEMS } from './connectors-menu-items.config';
 
 describe('CONNECTORS_MENU_ITEMS', () => {
-  it('lists every agent of the MCP setup page under Agents, then the other sections', () => {
+  it('lists Agents as one row, then the other sections, with no group or divider', () => {
     expect(
       CONNECTORS_MENU_ITEMS.map((item) => [item.group, item.label, item.href]),
     ).toEqual([
-      ['Agents', 'Claude', '/connectors/agents'],
-      ['Agents', 'Codex', '/connectors/agents?client=codex'],
-      ['Agents', 'Grok', '/connectors/agents?client=grok'],
-      ['Agents', 'Meta Muse', '/connectors/agents?client=meta-muse'],
-      ['Agents', 'Other clients', '/connectors/agents?client=other-clients'],
-      ['Agents', 'Agent prompt', '/connectors/agents?client=agent-prompt'],
+      ['', 'Agents', '/connectors/agents'],
       ['', 'AI providers', '/connectors/providers'],
       ['', 'API keys', '/connectors/api-keys'],
       ['', 'Webhooks', '/connectors/webhooks'],
     ]);
   });
 
-  it('lights one agent row per client query', () => {
-    expect(
-      CONNECTORS_MENU_ITEMS.filter((item) => item.group === 'Agents').map(
-        (item) => item.matchSearchParams,
-      ),
-    ).toEqual([
-      { client: null },
-      { client: 'codex' },
-      { client: 'grok' },
-      { client: 'meta-muse' },
-      { client: 'other-clients' },
-      { client: 'agent-prompt' },
-    ]);
+  it('lights the Agents row for the bare Connectors address and for every agent', () => {
+    const agents = CONNECTORS_MENU_ITEMS[0];
+
+    expect(agents?.matchPaths).toEqual(['/connectors', '/connectors/agents']);
+    expect(agents?.matchSearchParams).toBeUndefined();
   });
 });

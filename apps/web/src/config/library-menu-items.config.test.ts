@@ -77,12 +77,6 @@ describe('LIBRARY_MENU_ITEMS', () => {
     );
   });
 
-  it('keeps Library destinations flat without obsolete divider metadata', () => {
-    expect(LIBRARY_MENU_ITEMS.every((item) => !item.hasDividerAbove)).toBe(
-      true,
-    );
-  });
-
   it('does not keep Brand Knowledge under Library', () => {
     expect(
       LIBRARY_MENU_ITEMS.some((item) => item.href === '/library/knowledge'),
