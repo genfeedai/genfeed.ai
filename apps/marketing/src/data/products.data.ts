@@ -356,7 +356,7 @@ export const products: Product[] = [
     category: 'Developer Tools',
     cta: 'Connect Agent',
     description:
-      'Connect any AI agent to Genfeed with the Model Context Protocol. Browser OAuth and tools to draft, schedule, publish and measure content. Claude, ChatGPT, Codex, Cursor and other agents all connect to the same server and generate images, video and audio through MCP.',
+      'Connect any AI agent to Genfeed with the Model Context Protocol. Browser OAuth and tools to draft, schedule, publish and measure content and media.',
     features: [
       {
         description:

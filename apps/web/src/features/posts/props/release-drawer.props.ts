@@ -10,7 +10,7 @@ export type ReleaseDrawerView = 'analytics' | 'details' | 'history' | 'preview';
 
 export interface ReleaseViewSwitcherProps {
   activeView: ReleaseDrawerView;
-  /** The full editor for this post; the menu hides the entry without one. */
+  /** The post's own page; the "Open post" button is hidden without one. */
   editorHref: string | null;
   onViewChange: (view: ReleaseDrawerView) => void;
 }

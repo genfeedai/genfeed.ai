@@ -5,6 +5,13 @@
  * Returned occurrences are repeats after that instant; the original scheduled
  * release is not included. Calendar arithmetic happens in the owning timezone
  * so the local wall-clock time remains stable when the UTC offset changes.
+ *
+ * An occurrence whose local time does not exist (a daylight saving gap, such as
+ * 02:30 on the spring-forward night) runs at the first minute that does exist,
+ * and the series keeps its own local time afterwards. Pass `anchorAt`, the
+ * series' first scheduled instant, when `startAt` is a previous occurrence:
+ * that occurrence may itself have been moved out of a gap, and the series must
+ * not adopt the moved time.
  */
 
 import { z } from 'zod';
@@ -17,6 +24,7 @@ import {
   createLocalDateTimeFormatter,
   type LocalDateTime,
   localDateTimeToInstant,
+  localDateTimeValue,
   readLocalDateTime,
 } from '../helpers/local-date-time';
 import { recurrenceInputSchema } from './scheduler.contract';
@@ -28,6 +36,7 @@ const absoluteDateTimeSchema = z.iso.datetime({ offset: true });
 
 export const recurrencePreviewInputSchema = z
   .object({
+    anchorAt: absoluteDateTimeSchema.optional(),
     limit: z
       .number()
       .int()
@@ -57,7 +66,7 @@ export type RecurrencePreviewInput = z.input<
 >;
 
 export const recurrencePreviewValidationIssueSchema = z.object({
-  code: z.enum(['invalid_input', 'invalid_local_time', 'invalid_timezone']),
+  code: z.enum(['invalid_input', 'invalid_timezone']),
   message: z.string(),
   path: z.string().optional(),
 });
@@ -252,6 +261,68 @@ function createPreviewFormatter(timezone: string): PreviewFormatterResult {
   return { formatter, success: true };
 }
 
+const MILLISECONDS_PER_MINUTE = 60 * 1_000;
+/** The longest skipped stretch on record is a whole day (Samoa, 2011). */
+const MAX_GAP_MINUTES = 24 * 60;
+
+/**
+ * The instant for a local time, or, when a daylight saving gap skips it, the
+ * first minute after the gap.
+ */
+function firstExistingInstant(
+  local: LocalDateTime,
+  formatter: Intl.DateTimeFormat,
+): Date {
+  const exact = localDateTimeToInstant(local, formatter);
+  if (exact) {
+    return exact;
+  }
+
+  const minuteStart = { ...local, millisecond: 0, second: 0 };
+  const minuteValue = localDateTimeValue(minuteStart);
+  for (let minutes = 1; minutes <= MAX_GAP_MINUTES + 1; minutes += 1) {
+    const next = new Date(minuteValue + minutes * MILLISECONDS_PER_MINUTE);
+    const instant = localDateTimeToInstant(
+      {
+        day: next.getUTCDate(),
+        hour: next.getUTCHours(),
+        millisecond: 0,
+        minute: next.getUTCMinutes(),
+        month: next.getUTCMonth() + 1,
+        second: 0,
+        year: next.getUTCFullYear(),
+      },
+      formatter,
+    );
+    if (instant) {
+      return instant;
+    }
+  }
+  throw new Error('No local time exists within a day of a skipped local time.');
+}
+
+/**
+ * The series' own local time of day on the date of `local`. Without an anchor
+ * the series keeps the time of `local` itself.
+ */
+function withAnchoredTimeOfDay(
+  local: LocalDateTime,
+  anchorAt: Date | undefined,
+  formatter: Intl.DateTimeFormat,
+): LocalDateTime {
+  if (!anchorAt) {
+    return local;
+  }
+  const anchor = readLocalDateTime(formatter, anchorAt);
+  return {
+    ...local,
+    hour: anchor.hour,
+    millisecond: anchor.millisecond,
+    minute: anchor.minute,
+    second: anchor.second,
+  };
+}
+
 function collectRecurrenceOccurrences(
   input: ParsedRecurrencePreviewInput,
   formatter: Intl.DateTimeFormat,
@@ -272,7 +343,11 @@ function collectRecurrenceOccurrences(
     return { isExhausted: true, occurrences: [], success: true };
   }
 
-  const startLocal = readLocalDateTime(formatter, startInstant);
+  const startLocal = withAnchoredTimeOfDay(
+    readLocalDateTime(formatter, startInstant),
+    input.anchorAt ? new Date(input.anchorAt) : undefined,
+    formatter,
+  );
   const candidates = createCandidates(
     startLocal,
     recurrence.frequency,
@@ -293,18 +368,7 @@ function collectRecurrenceOccurrences(
       return { isExhausted: false, occurrences, success: true };
     }
 
-    const candidate = localDateTimeToInstant(localCandidate, formatter);
-    if (!candidate) {
-      return {
-        issues: [
-          {
-            code: 'invalid_local_time',
-            message: 'A recurrence occurrence falls in a missing local time.',
-          },
-        ],
-        success: false,
-      };
-    }
+    const candidate = firstExistingInstant(localCandidate, formatter);
 
     if (endInstant && candidate > endInstant) {
       return { isExhausted: true, occurrences, success: true };

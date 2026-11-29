@@ -3,6 +3,7 @@
   "label": "Banner",
   "type": "image",
   "description": "A wide composition with space for your headline.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-banner.webp",
   "prompt": "Create a wide banner for your topic or brand.",
   "values": {
     "aspectRatio": "21:9",

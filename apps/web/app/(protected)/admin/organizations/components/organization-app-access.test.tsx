@@ -99,8 +99,7 @@ describe('OrganizationAppAccess', () => {
     );
   });
 
-  it('turns Playground on by releasing it, and hides it with an override once released', async () => {
-    platformFlags.flags = { release_playground: true };
+  it('shows Playground on for every organization and hides it with an override', async () => {
     const { onChange } = renderAccess({
       moduleOverrides: { storyboard: false },
     });
@@ -119,10 +118,10 @@ describe('OrganizationAppAccess', () => {
     );
   });
 
-  it('starts Playground, Storyboard and Agent off and releases each one for this organization', async () => {
+  it('starts Storyboard and Agent off and releases each one for this organization', async () => {
     const { onChange } = renderAccess();
 
-    for (const name of ['Playground', 'Storyboard', 'Agent']) {
+    for (const name of ['Storyboard', 'Agent']) {
       expect(screen.getByRole('switch', { name })).not.toBeChecked();
     }
 

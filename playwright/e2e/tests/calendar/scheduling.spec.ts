@@ -337,6 +337,35 @@ test.describe('Calendar — Scheduling', () => {
     );
   });
 
+  test('should open the post page straight from a calendar slot', async ({
+    authenticatedPage,
+  }) => {
+    const calendarPage = new CalendarPage(authenticatedPage);
+    const dates = currentWeekUtcDates();
+
+    const targetPost = generateMockPost({
+      description: 'Straight to the post',
+      id: 'cal-arrow-001',
+      label: 'Arrow Post',
+      platform: 'twitter',
+      scheduledDate: dates.monday9am,
+      status: PostStatus.SCHEDULED,
+    });
+
+    await mockCalendarPosts(authenticatedPage, [targetPost]);
+    await mockPostDetail(authenticatedPage, targetPost);
+    await calendarPage.gotoPosts();
+
+    await calendarPage.openPostFromEvent('Arrow Post');
+
+    await expect(authenticatedPage).toHaveURL(
+      /\/publishing\/posts\/cal-arrow-001/,
+    );
+    await expect(
+      authenticatedPage.getByRole('heading', { name: 'Arrow Post' }),
+    ).toBeVisible();
+  });
+
   test('should render posts and articles together and open each in its own editor', async ({
     authenticatedPage,
   }) => {

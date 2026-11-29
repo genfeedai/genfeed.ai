@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
+  getPlatformPlayerUrl,
   getSocialMediaSource,
   isPlaybackSourceUrl,
 } from '@genfeedai/helpers/media/social-media-source.helper';
@@ -23,15 +24,26 @@ type PreparePhase = 'idle' | 'preparing' | 'upgrade' | 'unavailable';
 export default function SocialMediaPlayer({
   title = 'Video',
   className = '',
+  isPortrait = false,
+  usePlatformPlayer = false,
   trendVideoId,
+  trendReferenceId,
+  sourcePostId,
   playbackUrl,
   ...source
 }: SocialMediaPlayerProps) {
   const translate = useTranslations('ui.discovery');
   const { orgHref } = useOrgUrl();
   const prepareVideo = useTrendVideoPlayback();
-  const { directUrl, embedUrl, thumbnail, sourceUrl } =
-    getSocialMediaSource(source);
+  const {
+    directUrl,
+    embedUrl: sourceEmbedUrl,
+    thumbnail,
+    sourceUrl,
+  } = getSocialMediaSource(source);
+  const embedUrl =
+    sourceEmbedUrl ??
+    (usePlatformPlayer ? getPlatformPlayerUrl(sourceUrl) : null);
   const [isPlaying, setPlaying] = useState(false);
   const [directFailed, setDirectFailed] = useState(false);
   const [embedFailed, setEmbedFailed] = useState(false);
@@ -40,11 +52,12 @@ export default function SocialMediaPlayer({
   const activeDirect = directFailed
     ? null
     : (preparedUrl ?? playbackUrl ?? directUrl);
+  const playbackId = trendVideoId || trendReferenceId || sourcePostId || null;
   const canPrepare =
     !activeDirect &&
     !embedUrl &&
     !directFailed &&
-    Boolean(trendVideoId) &&
+    Boolean(playbackId) &&
     isPlaybackSourceUrl(sourceUrl);
   const hasError =
     (directFailed || embedFailed) &&
@@ -77,9 +90,12 @@ export default function SocialMediaPlayer({
       setPlaying(true);
       return;
     }
-    if (!canPrepare || !trendVideoId) return;
+    if (!canPrepare || !playbackId) return;
     setPhase('preparing');
-    const result = await prepareVideo(trendVideoId);
+    const result = await prepareVideo(
+      playbackId,
+      trendVideoId ? 'video' : trendReferenceId ? 'reference' : 'source_post',
+    );
     if (result.status === 'ready') {
       setPreparedUrl(result.playbackUrl);
       setPhase('idle');
@@ -92,7 +108,9 @@ export default function SocialMediaPlayer({
   const isPlayable = Boolean(activeDirect || embedUrl || canPrepare);
   return (
     <div ref={container} className={`space-y-2 ${className}`}>
-      <div className="relative aspect-video overflow-hidden rounded-lg bg-muted">
+      <div
+        className={`relative overflow-hidden rounded-lg bg-muted ${isPortrait ? 'aspect-[9/16]' : 'aspect-video'}`}
+      >
         {isPlaying && isVisible && !hasError ? (
           activeDirect ? (
             <VideoPlayer

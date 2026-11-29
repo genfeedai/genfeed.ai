@@ -144,7 +144,17 @@ export class PostGroupRecurrenceService {
       );
     }
 
+    // A new schedule or zone starts the series over on that time of day; an
+    // edit of the rule alone keeps the series' own first instant.
+    const isRescheduled =
+      input.scheduledDate !== undefined || input.timezone !== undefined;
+    const anchorAt = isRescheduled
+      ? startAt
+      : typeof existingRecurrence.anchorAt === 'string'
+        ? existingRecurrence.anchorAt
+        : undefined;
     const preview = previewRecurrenceOccurrences({
+      ...(anchorAt ? { anchorAt } : {}),
       limit: 1,
       recurrence,
       repeatCount: this.nonNegativeInteger(existingRecurrence.repeatCount),
@@ -164,6 +174,7 @@ export class PostGroupRecurrenceService {
         recurrence: this.contractService.toJson({
           ...existingRecurrence,
           ...recurrence,
+          ...(anchorAt ? { anchorAt } : {}),
           isExhausted: preview.isExhausted && preview.occurrences.length === 0,
           isPaused: false,
           nextRunAt: preview.occurrences[0] ?? null,

@@ -114,12 +114,15 @@ describe('release is presentation only', () => {
     ).toEqual({ isAllowed: false, reason: 'unreleased' });
   });
 
-  it('hides Playground and Storyboard from cloud navigation until released', () => {
+  it('offers Playground to every cloud organization and hides Storyboard until released', () => {
     const settings = { hasOrganizationBilling: true, moduleOverrides: {} };
     const unreleased = resolveOrganizationModulePreferences(settings, {});
-    expect(unreleased?.playground).toBe(false);
+    expect(unreleased?.playground).toBe(true);
     expect(unreleased?.storyboard).toBe(false);
-    for (const moduleId of ['playground', 'storyboard'] as const) {
+    expect(
+      resolveOrganizationModulePresentationAccess(settings, 'playground', {}),
+    ).toEqual({ isAllowed: true, reason: null });
+    for (const moduleId of ['storyboard'] as const) {
       expect(
         resolveOrganizationModulePresentationAccess(settings, moduleId, {}),
       ).toEqual({ isAllowed: false, reason: 'unreleased' });
@@ -129,10 +132,10 @@ describe('release is presentation only', () => {
       });
     }
     const released = resolveOrganizationModulePreferences(settings, {
-      release_playground: true,
+      release_storyboard: true,
     });
     expect(released?.playground).toBe(true);
-    expect(released?.storyboard).toBe(false);
+    expect(released?.storyboard).toBe(true);
     expect(
       resolveOrganizationModulePreferences(
         { ...settings, isReleasePreviewEnabled: true },
@@ -156,7 +159,7 @@ describe('offered modules', () => {
       ORGANIZATION_MODULE_IDS.filter((moduleId) =>
         isOrganizationModuleOffered(moduleId, settings, RELEASED),
       ),
-    ).toEqual(['publishing', 'analytics', 'turbo', 'discovery']);
+    ).toEqual(['playground', 'publishing', 'analytics', 'turbo', 'discovery']);
   });
 
   it('drops a module switched off for the platform', () => {
@@ -169,7 +172,6 @@ describe('offered modules', () => {
     expect(
       isOrganizationModuleOffered('playground', settings, {
         ...RELEASED,
-        release_playground: true,
         studio: false,
       }),
     ).toBe(false);
@@ -203,7 +205,7 @@ describe('organization module preference display', () => {
         RELEASED,
       ),
     ).toEqual({
-      playground: false,
+      playground: true,
       storyboard: false,
       publishing: true,
       analytics: true,
@@ -416,7 +418,7 @@ describe('module presentation', () => {
           moduleOverrides: { playground: false },
         },
         'playground',
-        { release_playground: true },
+        {},
       ),
     ).toEqual({ isAllowed: false, reason: 'disabled' });
   });
@@ -432,7 +434,7 @@ describe('module presentation', () => {
       resolveOrganizationModulePresentationAccess(
         { hasOrganizationBilling: true, moduleOverrides: {} },
         'playground',
-        { release_playground: true },
+        {},
       ),
     ).toEqual({ isAllowed: true, reason: null });
   });

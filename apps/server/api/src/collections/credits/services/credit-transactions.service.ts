@@ -75,8 +75,14 @@ export class CreditTransactionsService extends BaseService<
     return Number.isNaN(parsed.getTime()) ? undefined : parsed;
   }
 
-  private readBalanceValue(balance?: { balance?: number } | null): number {
-    return typeof balance?.balance === 'number' ? balance.balance : 0;
+  /** Spendable credits (settled minus held), the figure every surface shows. */
+  private readBalanceValue(
+    balance?: { balance?: number; heldAmount?: number } | null,
+  ): number {
+    const settled = typeof balance?.balance === 'number' ? balance.balance : 0;
+    const held =
+      typeof balance?.heldAmount === 'number' ? balance.heldAmount : 0;
+    return settled - held;
   }
 
   protected override normalizeDocument(
@@ -332,6 +338,45 @@ export class CreditTransactionsService extends BaseService<
     }
   }
 
+  /**
+   * The ledger of the wallet this organization spends from: every row written
+   * against its billing account, whichever linked organization wrote it, plus
+   * this organization's own rows that no account tagged (written before the
+   * ledger carried the account). The balance an organization sees is that
+   * shared wallet, so a total or usage figure read from the organization's
+   * rows alone disagrees with it as soon as two organizations share an account
+   * or one moves to another. Rows tagged with an account the organization has
+   * left are excluded: they belong to the wallet it no longer spends from.
+   */
+  private async walletLedgerWhere(
+    organizationId: string,
+  ): Promise<Prisma.CreditTransactionWhereInput> {
+    const scope = await this.resolveWalletBillingAccountScope(organizationId);
+    if (!scope) {
+      return scopedWhere(organizationId);
+    }
+    return {
+      isDeleted: false,
+      OR: [
+        scopedWhere(organizationId, { billingAccountId: null }),
+        billingAccountScopedWhere(scope),
+      ],
+    };
+  }
+
+  /** When the wallet this organization spends from last reset, or null. */
+  async getLatestWalletResetAt(organizationId: string): Promise<Date | null> {
+    const reset = await this.delegate.findFirst({
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+      where: {
+        ...(await this.walletLedgerWhere(organizationId)),
+        category: CreditTransactionCategory.RESET,
+      },
+    });
+    return reset?.createdAt ?? null;
+  }
+
   async getLatestTransactionBeforeDate(
     organizationId: string,
     before: Date,
@@ -340,9 +385,8 @@ export class CreditTransactionsService extends BaseService<
       const result = await this.delegate.findFirst({
         orderBy: { createdAt: 'desc' },
         where: {
+          ...(await this.walletLedgerWhere(organizationId)),
           createdAt: { lt: before },
-          isDeleted: false,
-          organizationId,
         },
       });
       return result ? this.normalizeDocument(result) : null;
@@ -368,9 +412,8 @@ export class CreditTransactionsService extends BaseService<
       const results = await this.delegate.findMany({
         orderBy: { createdAt: 'asc' },
         where: {
+          ...(await this.walletLedgerWhere(organizationId)),
           createdAt: { gte: startDate, lte: endDate },
-          isDeleted: false,
-          organizationId,
         },
       });
       return this.normalizeDocuments(results as unknown[]);

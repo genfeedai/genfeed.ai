@@ -120,7 +120,6 @@
   "files": [
     "dist",
     "workflows",
-    "metadata",
     "src/ui"
   ],
   "license": "AGPL-3.0",

@@ -99,6 +99,31 @@ test.describe('Post Detail — /publishing/posts/[id]', () => {
     await expect(postsPage.mainContent).toBeVisible({ timeout: 15000 });
   });
 
+  test('should read the post once before it renders', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+    const postReads: string[] = [];
+    authenticatedPage.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (
+        request.method() === 'GET' &&
+        pathname.endsWith(`/posts/${post.id}`)
+      ) {
+        postReads.push(pathname);
+      }
+    });
+
+    await postsPage.gotoPostDetail(post.id);
+    await expect(postsPage.mainContent).toBeVisible({ timeout: 15000 });
+    await expect(
+      authenticatedPage.getByTestId('post-detail-skeleton'),
+    ).toHaveCount(0);
+
+    // One read serves both the editor choice and the editor itself.
+    expect(postReads).toHaveLength(1);
+  });
+
   test('should not redirect away from post detail', async ({
     authenticatedPage,
   }) => {

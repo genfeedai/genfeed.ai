@@ -463,7 +463,7 @@ describe('website plan catalogue', () => {
     expect(pro.features).toContain('Competitor ad scans: 5 a day');
     expect(pro.features).toContain('Watched competitors rescanned for you');
     expect(pro.features).toContain('10 to 25 posts a day per account');
-    expect(pro.features).not.toContain('Ultra quality, model training');
+    expect(pro.features).not.toContain('Brand model training');
   });
 
   it('sells Scale with client workspaces and the subscription features', () => {
@@ -473,7 +473,7 @@ describe('website plan catalogue', () => {
     expect(scale.includedCredits).toBe(70_000);
     expect(scale.includedCredits).toBe(TIER_INCLUDED_MONTHLY_CREDITS.scale);
     expect(scale.features).toContain('Unlimited seats and client workspaces');
-    expect(scale.features).toContain('Ultra quality, model training');
+    expect(scale.features).toContain('Brand model training');
     expect(scale.features).toContain('600 API requests/min');
     expect(scale.features).toContain('Everything else in Pro');
     expect(scale.outputs).toBeNull();

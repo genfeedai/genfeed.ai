@@ -196,7 +196,6 @@ function AppRail(props: AppRailProps) {
 const RELEASED_FLAGS = {
   release_analytics: true,
   release_discovery: true,
-  release_playground: true,
   release_publishing: true,
   release_storyboard: true,
   release_turbo: true,
@@ -1021,7 +1020,7 @@ describe('AppRail', () => {
       'app-rail-item-turbo',
     ]);
   });
-  it('hides Playground and Storyboard from a cloud rail until they are released', () => {
+  it('shows Playground on a cloud rail from the start and hides Storyboard until it is released', () => {
     render(
       <AppRail
         orgSlug="acme"
@@ -1039,8 +1038,8 @@ describe('AppRail', () => {
       />,
     );
     expect(
-      screen.queryByRole('link', { name: 'Playground' }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('link', { name: 'Playground' }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Storyboard' }),
     ).not.toBeInTheDocument();

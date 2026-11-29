@@ -3,8 +3,9 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { MemberRole } from '@genfeedai/contracts';
 import { logger } from '@services/core/logger.service';
-import Card from '@ui/card/Card';
 import { Switch } from '@ui/primitives/switch';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type {
@@ -59,23 +60,38 @@ export default function OrganizationAutomationCard() {
   }
 
   return (
-    <Card label={translate('title')}>
-      {!canManage ? (
-        <p className="text-xs text-muted-foreground">
-          {translate('adminOnly')}
-        </p>
-      ) : null}
-      <div aria-busy={Boolean(pending)} className="divide-y divide-border">
+    <SettingsSection
+      description={!canManage ? translate('adminOnly') : undefined}
+      title={translate('title')}
+    >
+      <div aria-busy={Boolean(pending)} className="flex flex-col gap-5">
         {AUTOMATION_SETTING_FIELDS.map((field) => {
           const label = translate(`${field.messageKey}.label`);
           const isAutoPublishWaiting =
             field.key === 'isBreakoutAutoPublishEnabled' && !isResponsesEnabled;
           return (
-            <div className="py-3 first:pt-0 last:pb-0" key={field.key}>
+            <SettingsRow
+              description={
+                <>
+                  {translate(`${field.messageKey}.description`)}
+                  {isAutoPublishWaiting ? (
+                    <span className="mt-1 block">
+                      {translate('breakoutAutoPublish.requiresResponses')}
+                    </span>
+                  ) : null}
+                  {field.key === 'isBrandVisionChecksEnabled' ? (
+                    <span className="mt-1 block">
+                      {translate('brandVision.cost')}
+                    </span>
+                  ) : null}
+                </>
+              }
+              key={field.key}
+              label={label}
+            >
               <Switch
                 aria-label={label}
                 data-agent-confirm={translate(`${field.messageKey}.confirm`)}
-                description={translate(`${field.messageKey}.description`)}
                 isChecked={settings?.[field.key] === true}
                 isDisabled={
                   !canManage ||
@@ -83,22 +99,11 @@ export default function OrganizationAutomationCard() {
                   Boolean(pending) ||
                   isAutoPublishWaiting
                 }
-                label={label}
                 onCheckedChange={(isEnabled) => {
                   void change(field.key, isEnabled);
                 }}
               />
-              {isAutoPublishWaiting ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {translate('breakoutAutoPublish.requiresResponses')}
-                </p>
-              ) : null}
-              {field.key === 'isBrandVisionChecksEnabled' ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {translate('brandVision.cost')}
-                </p>
-              ) : null}
-            </div>
+            </SettingsRow>
           );
         })}
       </div>
@@ -122,6 +127,6 @@ export default function OrganizationAutomationCard() {
           {notice}
         </p>
       ) : null}
-    </Card>
+    </SettingsSection>
   );
 }

@@ -5,7 +5,6 @@ import { getVoiceName } from '@helpers/voice/voice-name.helper';
 import type { Voice } from '@models/ingredients/voice.model';
 import Card from '@ui/card/Card';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
-import { Label } from '@ui/primitives/label';
 import {
   Select,
   SelectContent,
@@ -13,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import SettingsRow from '@ui/settings/SettingsRow';
 
 type VoiceOption = {
   label: string;
@@ -35,39 +35,44 @@ export default function BrandIdentityVoiceField({
   onVoiceChange,
 }: BrandIdentityVoiceFieldProps) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor="brand-default-voice-ref">Default speaking voice</Label>
-      <Select
-        disabled={isLoadingCatalog}
-        onValueChange={(value) => onVoiceChange(value === 'none' ? '' : value)}
-        value={selectedVoiceId || 'none'}
+    <>
+      <SettingsRow
+        htmlFor="brand-default-voice-ref"
+        label="Default speaking voice"
       >
-        <SelectTrigger
-          id="brand-default-voice-ref"
-          className="w-full"
-          data-testid="brand-default-voice-trigger"
+        <Select
+          disabled={isLoadingCatalog}
+          onValueChange={(value) =>
+            onVoiceChange(value === 'none' ? '' : value)
+          }
+          value={selectedVoiceId || 'none'}
         >
-          <SelectValue
-            placeholder={
-              isLoadingCatalog
-                ? 'Loading voices...'
-                : 'Select a saved voice for this brand'
-            }
-          />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="none">Use organization fallback</SelectItem>
-          {catalogOptions.map((voice) => (
-            <SelectItem key={voice.value} value={voice.value}>
-              {voice.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+          <SelectTrigger
+            id="brand-default-voice-ref"
+            className="w-full"
+            data-testid="brand-default-voice-trigger"
+          >
+            <SelectValue
+              placeholder={
+                isLoadingCatalog
+                  ? 'Loading voices...'
+                  : 'Select a saved voice for this brand'
+              }
+            />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">Use organization fallback</SelectItem>
+            {catalogOptions.map((voice) => (
+              <SelectItem key={voice.value} value={voice.value}>
+                {voice.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
       {previewVoice ? (
         <Card
           padding={CardPadding.SM}
-          className="mt-3"
           data-testid="brand-default-voice-preview"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -91,6 +96,6 @@ export default function BrandIdentityVoiceField({
           </div>
         </Card>
       ) : null}
-    </div>
+    </>
   );
 }

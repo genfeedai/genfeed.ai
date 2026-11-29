@@ -2,7 +2,9 @@ import { QualityTier, SubscriptionTier } from '@genfeedai/contracts';
 
 /**
  * Maps subscription tiers to their allowed quality tiers.
- * Higher tiers get access to more quality options.
+ * Quality is metered by credits (a higher level costs more), not sold as a
+ * plan feature: every paying account has every level, and only an account
+ * that never paid is held to Basic.
  */
 export const TIER_QUALITY_ACCESS: Record<SubscriptionTier, QualityTier[]> = {
   [SubscriptionTier.FREE]: [QualityTier.BASIC],
@@ -10,6 +12,7 @@ export const TIER_QUALITY_ACCESS: Record<SubscriptionTier, QualityTier[]> = {
     QualityTier.BASIC,
     QualityTier.STANDARD,
     QualityTier.HIGH,
+    QualityTier.ULTRA,
   ],
   [SubscriptionTier.SCALE]: [
     QualityTier.BASIC,

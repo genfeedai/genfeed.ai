@@ -1,0 +1,156 @@
+{
+  "key": "ad-remix-review",
+  "label": "Ad Remix And Review",
+  "category": "ads",
+  "description": "Inspect a winning ad, adapt the angle to your brand, draft an ad pack, and prepare a paused campaign for human review.",
+  "icon": "megaphone",
+  "inputVariables": [
+    {
+      "defaultValue": "",
+      "key": "brandName",
+      "label": "Brand Name",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "defaultValue": "",
+      "key": "industry",
+      "label": "Industry / Niche",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "defaultValue": "",
+      "key": "objective",
+      "label": "Campaign Objective",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "defaultValue": "",
+      "key": "sourceHeadline",
+      "label": "Source Headline",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "defaultValue": "",
+      "key": "sourceBody",
+      "label": "Source Body",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "defaultValue": "",
+      "key": "sourceCta",
+      "label": "Source CTA",
+      "required": false,
+      "type": "text"
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "brandName",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Brand Name"
+      },
+      "id": "workflow-input-brand-name",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "industry",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Niche"
+      },
+      "id": "workflow-input-industry",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "objective",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Objective"
+      },
+      "id": "workflow-input-objective",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Analyze the source ad angle. Preserve the conversion mechanics, simplify the promise, adapt the offer to {{brandName}}, and rewrite it for a {{industry}} audience with a {{objective}} objective. Use the source signals as inspiration, not as copy.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Pattern Extraction"
+      },
+      "id": "ai-prompt-constructor-ad-pattern",
+      "position": {
+        "x": 320,
+        "y": 180
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "adPack"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Ad Pack Output"
+      },
+      "id": "workflow-output-ad-pack",
+      "position": {
+        "x": 720,
+        "y": 120
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "launchPrep"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Launch Prep Output"
+      },
+      "id": "workflow-output-launch-prep",
+      "position": {
+        "x": 720,
+        "y": 280
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}

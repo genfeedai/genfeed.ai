@@ -290,6 +290,27 @@ export class UsersService extends BaseService<User> {
     }
   }
 
+  /**
+   * Superadmin marks a user's onboarding completed without the user walking the
+   * wizard. Only the completion flags change; credits and funnel events are not
+   * granted or captured.
+   */
+  public async completeOnboarding(userId: string): Promise<IUser> {
+    const options: AxiosRequestConfig & IHttpRequestOptions = {
+      handledErrorStatuses: [400, 404, 409, 422, 500, 502, 503, 504],
+    };
+    try {
+      const response = await this.instance.patch<JsonApiResponseDocument>(
+        `/${userId}/onboarding`,
+        { isOnboardingCompleted: true },
+        options,
+      );
+      return this.mapOne(response.data);
+    } catch (error) {
+      throw normalizeOperationError('completeOnboarding', error);
+    }
+  }
+
   public async patchMe(body: Partial<IUser>): Promise<IUser> {
     return await this.instance
       .patch<JsonApiResponseDocument>('me', body)

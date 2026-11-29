@@ -238,6 +238,163 @@
   }
 }
 
+/*
+ * A slot in the time grid and the month grid is solid in its platform color:
+ * the color says where it goes, the account's avatar says who posts it. The
+ * color and its readable text color arrive as custom properties set in
+ * `eventDidMount`; the rules need `!important` to win over the inline tint
+ * FullCalendar writes for every event. List rows keep their own cells.
+ */
+.gen-calendar-event-host--chip {
+  border-radius: 0.375rem;
+  border-width: 0;
+  background: var(--gen-event-color) !important;
+  color: var(--gen-event-foreground) !important;
+}
+
+/*
+ * A failed post is striped over its platform color, so it never depends on
+ * hue: several platform colors are red or pink.
+ */
+.gen-calendar-event-host--chip.gen-calendar-event-host--failed {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(0 0 0 / 0.3) 0 5px,
+    transparent 5px 10px
+  ) !important;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+/* Cadence slots with no post yet stay ghosts: dashed, no platform color. */
+.gen-calendar-event-host--chip.gen-calendar-event-host--missing,
+.gen-calendar-event-host--chip.gen-calendar-event-host--generating,
+.gen-calendar-event-host--chip.gen-calendar-event-host--generate-failed {
+  border: 1px dashed hsl(var(--border-strong));
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none;
+  color: hsl(var(--muted-foreground)) !important;
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-accounts-root > span > * {
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.gen-calendar-event--with-overflow {
+  padding-left: 3.25rem;
+}
+
+/*
+ * The status is a glyph in a white circle (check, exclamation mark) because a
+ * week column is about 110px wide; the word is in the hover title, the preview
+ * and the sidebar. From 11rem up the word fits, so it replaces the glyph.
+ */
+.gen-calendar-event-host--chip .gen-calendar-event-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-left: auto;
+  padding: 0;
+  font-size: 0;
+  letter-spacing: 0;
+  line-height: 1;
+  background: #fff;
+  color: #111;
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge::before {
+  content: "\2022";
+  font-size: 0.6875rem;
+  font-weight: 800;
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge--danger {
+  color: #b91c1c;
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge--danger::before {
+  content: "!";
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge--success {
+  color: #047857;
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge--success::before {
+  content: "\2713";
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge--warning {
+  color: #b45309;
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge--warning::before {
+  content: "~";
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge--info {
+  color: #1d4ed8;
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge--info::before {
+  content: "\2026";
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge--muted {
+  color: #525252;
+}
+
+.gen-calendar-event-host--chip .gen-calendar-event-badge--muted::before {
+  content: "\2013";
+}
+
+@container (min-width: 11rem) {
+  .gen-calendar-event-host--chip .gen-calendar-event-badge {
+    width: auto;
+    padding: 0 0.4375rem;
+    font-size: 0.625rem;
+    letter-spacing: 0.03em;
+  }
+
+  .gen-calendar-event-host--chip .gen-calendar-event-badge::before {
+    content: none;
+  }
+}
+
+/* Room for the avatar, the time and the status; the title comes with width. */
+@container (max-width: 9.5rem) {
+  .gen-calendar-event--with-accounts .gen-calendar-event-title {
+    display: none;
+  }
+}
+
+/* Straight to the post: shown on hover or keyboard focus. */
+.gen-calendar-event-open {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.3125rem;
+  background: rgb(0 0 0 / 0.4);
+  color: #fff;
+  cursor: pointer;
+}
+
+.gen-calendar-event-open:hover {
+  background: rgb(0 0 0 / 0.65);
+}
+
+.gen-calendar-event-host:hover .gen-calendar-event-open,
+.gen-calendar-event-host:focus-within .gen-calendar-event-open {
+  display: inline-flex;
+}
+
 /* Disabled events - past or published */
 .event-disabled {
   opacity: 0.5;

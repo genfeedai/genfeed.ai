@@ -7,7 +7,6 @@ import type {
 import { heyGenAvatarValue } from '@helpers/voice/heygen-identity.helper';
 import { EnvironmentService } from '@services/core/environment.service';
 import SelectedAvatarPreview from '@ui/display/selected-avatar-preview/SelectedAvatarPreview';
-import { Label } from '@ui/primitives/label';
 import {
   Select,
   SelectContent,
@@ -15,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import SettingsRow from '@ui/settings/SettingsRow';
 import { getIngredientDisplayLabel } from '@utils/media/ingredient-type.util';
 
 type BrandIdentityAvatarFieldProps = {
@@ -35,50 +35,53 @@ export default function BrandIdentityAvatarField({
   onAvatarChange,
 }: BrandIdentityAvatarFieldProps) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor="brand-default-avatar">Default Avatar</Label>
-      <Select
-        disabled={isLoadingAvatars}
-        onValueChange={(value) => onAvatarChange(value === 'none' ? '' : value)}
-        value={selectedAvatarId || 'none'}
-      >
-        <SelectTrigger
-          id="brand-default-avatar"
-          className="w-full"
-          data-testid="brand-default-avatar-trigger"
+    <>
+      <SettingsRow htmlFor="brand-default-avatar" label="Default Avatar">
+        <Select
+          disabled={isLoadingAvatars}
+          onValueChange={(value) =>
+            onAvatarChange(value === 'none' ? '' : value)
+          }
+          value={selectedAvatarId || 'none'}
         >
-          <SelectValue
-            placeholder={
-              isLoadingAvatars
-                ? 'Loading avatars...'
-                : 'Select a saved avatar for this brand'
-            }
-          />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="none">Use organization fallback</SelectItem>
-          {providerAvatars.map((avatar) => (
-            <SelectItem
-              key={heyGenAvatarValue(avatar.avatarRef)}
-              value={heyGenAvatarValue(avatar.avatarRef)}
-              disabled={!avatar.avatarRef.readiness.usable}
-            >
-              {avatar.name} ·{' '}
-              {avatar.avatarRef.ownership === 'public'
-                ? 'Public preset'
-                : 'Personal HeyGen'}
-              {avatar.avatarRef.readiness.reason
-                ? ` · ${avatar.avatarRef.readiness.reason}`
-                : ''}
-            </SelectItem>
-          ))}
-          {avatars.map((avatar) => (
-            <SelectItem key={avatar.id} value={avatar.id}>
-              {getIngredientDisplayLabel(avatar)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+          <SelectTrigger
+            id="brand-default-avatar"
+            className="w-full"
+            data-testid="brand-default-avatar-trigger"
+          >
+            <SelectValue
+              placeholder={
+                isLoadingAvatars
+                  ? 'Loading avatars...'
+                  : 'Select a saved avatar for this brand'
+              }
+            />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">Use organization fallback</SelectItem>
+            {providerAvatars.map((avatar) => (
+              <SelectItem
+                key={heyGenAvatarValue(avatar.avatarRef)}
+                value={heyGenAvatarValue(avatar.avatarRef)}
+                disabled={!avatar.avatarRef.readiness.usable}
+              >
+                {avatar.name} ·{' '}
+                {avatar.avatarRef.ownership === 'public'
+                  ? 'Public preset'
+                  : 'Personal HeyGen'}
+                {avatar.avatarRef.readiness.reason
+                  ? ` · ${avatar.avatarRef.readiness.reason}`
+                  : ''}
+              </SelectItem>
+            ))}
+            {avatars.map((avatar) => (
+              <SelectItem key={avatar.id} value={avatar.id}>
+                {getIngredientDisplayLabel(avatar)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
       {selectedAvatar ? (
         <SelectedAvatarPreview
           description="Leave empty to inherit the organization avatar."
@@ -90,9 +93,8 @@ export default function BrandIdentityAvatarField({
             `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`
           }
           title={getIngredientDisplayLabel(selectedAvatar) || 'Selected avatar'}
-          wrapperClassName="mt-3"
         />
       ) : null}
-    </div>
+    </>
   );
 }

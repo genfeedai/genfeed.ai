@@ -5,10 +5,10 @@ import { BRAND_KIT_BUNDLE_MAX_BYTES } from '@genfeedai/contracts/api-types/contr
 import type { IBrandKitImportResult } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BrandsService } from '@services/social/brands.service';
-import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { Download } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useState } from 'react';
@@ -93,7 +93,7 @@ export default function BrandKitTransferCard({
   }
 
   return (
-    <Card>
+    <SettingsSection>
       <div className="flex flex-col gap-3">
         <div>
           <h3 className="text-sm font-semibold">{t('title')}</h3>
@@ -150,6 +150,6 @@ export default function BrandKitTransferCard({
           </div>
         ) : null}
       </div>
-    </Card>
+    </SettingsSection>
   );
 }

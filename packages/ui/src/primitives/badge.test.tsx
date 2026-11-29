@@ -139,6 +139,16 @@ describe('Badge', () => {
     expect(dot).toBeEmptyDOMElement();
   });
 
+  it('keeps a dot small when the caller passes a pill shape and size', () => {
+    const { container } = render(
+      <Badge isDot shape="pill" size="sm" variant="info" />,
+    );
+    const dot = container.firstElementChild;
+
+    expect(dot).toHaveClass('size-1.5', 'min-w-0', 'p-0');
+    expect(dot).not.toHaveClass('h-4', 'min-w-4', 'px-1');
+  });
+
   it('removes from a keyboard-operable button named by the caller', () => {
     const onRemove = vi.fn();
     render(

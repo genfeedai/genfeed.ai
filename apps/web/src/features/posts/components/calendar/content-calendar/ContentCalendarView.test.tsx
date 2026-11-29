@@ -756,6 +756,7 @@ describe('ContentCalendarView', () => {
       mount?.({
         el: eventElement,
         event: { extendedProps: { item } },
+        view: { type: 'timeGridWeek' },
       });
     });
 
@@ -765,6 +766,222 @@ describe('ContentCalendarView', () => {
     fireEvent.click(generate);
     expect(onGenerate).toHaveBeenCalledTimes(1);
     eventElement.remove();
+  });
+
+  describe('slot chip', () => {
+    type MountInfo = {
+      el: HTMLElement;
+      event: { extendedProps: { item: CalendarItem; isDisabled?: boolean } };
+      view: { type: string };
+    };
+
+    function mountEvent(
+      el: HTMLElement,
+      item: CalendarItem,
+      viewType = 'timeGridWeek',
+    ): void {
+      act(() => {
+        (
+          latestOptions() as CalendarOptions & {
+            eventDidMount?: (info: MountInfo) => void;
+          }
+        ).eventDidMount?.({
+          el,
+          event: { extendedProps: { item } },
+          view: { type: viewType },
+        });
+      });
+    }
+
+    it('paints the slot in its color with a readable text color', async () => {
+      const item = makeItem();
+      const dark = document.createElement('div');
+      const light = document.createElement('div');
+      const list = document.createElement('div');
+      let color = '#E1306C';
+
+      render(
+        <ContentCalendarView
+          items={[item]}
+          onEventClick={vi.fn()}
+          onDatesChange={vi.fn()}
+          getEventColor={() => color}
+        />,
+      );
+      await waitFor(() => {
+        expect(calendarMocks.instances).toHaveLength(1);
+      });
+
+      mountEvent(dark, item);
+      expect(dark).toHaveClass('gen-calendar-event-host--chip');
+      expect(dark.style.getPropertyValue('--gen-event-color')).toBe('#E1306C');
+      expect(dark.style.getPropertyValue('--gen-event-foreground')).toBe(
+        '#ffffff',
+      );
+
+      color = '#FCD34D';
+      mountEvent(light, item);
+      expect(light.style.getPropertyValue('--gen-event-foreground')).toBe(
+        '#0a0a0a',
+      );
+
+      mountEvent(list, item, 'listWeek');
+      expect(list).not.toHaveClass('gen-calendar-event-host--chip');
+    });
+
+    it('goes straight to the post from the arrow and from a double-click', async () => {
+      const item = makeItem();
+      const onEventOpen = vi.fn();
+      const onEventClick = vi.fn();
+      const el = document.createElement('div');
+
+      render(
+        <ContentCalendarView
+          items={[item]}
+          onEventClick={onEventClick}
+          onEventOpen={onEventOpen}
+          canOpenEvent={() => true}
+          onDatesChange={vi.fn()}
+          getEventColor={() => '#8b5cf6'}
+          getEventBadge={() => ({ label: 'Failed', tone: 'danger' })}
+        />,
+      );
+      await waitFor(() => {
+        expect(calendarMocks.instances).toHaveLength(1);
+      });
+
+      const node = expectDomNode(renderEventContent(item));
+      const arrow = node.querySelector<HTMLButtonElement>(
+        '.gen-calendar-event-open',
+      );
+      expect(arrow).toHaveAttribute(
+        'aria-label',
+        'pages.publishing.calendar.openPost',
+      );
+      arrow?.click();
+      expect(onEventOpen).toHaveBeenCalledTimes(1);
+      expect(onEventOpen).toHaveBeenCalledWith(item);
+
+      mountEvent(el, item);
+      el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(onEventOpen).toHaveBeenCalledTimes(2);
+      expect(onEventClick).not.toHaveBeenCalled();
+
+      const inList = expectDomNode(
+        renderEventContent(item, { viewType: 'listWeek' }),
+      );
+      expect(inList.querySelector('.gen-calendar-event-open')).toBeNull();
+    });
+
+    it('has no arrow and no double-click for an item with no page', async () => {
+      const item = makeItem();
+      const onEventOpen = vi.fn();
+      const el = document.createElement('div');
+
+      render(
+        <ContentCalendarView
+          items={[item]}
+          onEventClick={vi.fn()}
+          onEventOpen={onEventOpen}
+          canOpenEvent={() => false}
+          onDatesChange={vi.fn()}
+          getEventColor={() => '#8b5cf6'}
+          getEventBadge={() => ({ label: 'Failed', tone: 'danger' })}
+        />,
+      );
+      await waitFor(() => {
+        expect(calendarMocks.instances).toHaveLength(1);
+      });
+
+      const node = expectDomNode(renderEventContent(item));
+      expect(node.querySelector('.gen-calendar-event-open')).toBeNull();
+      mountEvent(el, item);
+      el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(onEventOpen).not.toHaveBeenCalled();
+    });
+
+    it('previews what goes live after the pointer rests on a slot', async () => {
+      const item = makeItem();
+      const el = document.createElement('div');
+
+      render(
+        <ContentCalendarView
+          items={[item]}
+          onEventClick={vi.fn()}
+          onDatesChange={vi.fn()}
+          getEventColor={() => '#8b5cf6'}
+          renderEventPreview={(entry) => (
+            <span data-testid="preview-body">{entry.title}</span>
+          )}
+        />,
+      );
+      await waitFor(() => {
+        expect(calendarMocks.instances).toHaveLength(1);
+      });
+      mountEvent(el, item);
+
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          el.dispatchEvent(new Event('pointerenter'));
+          vi.advanceTimersByTime(100);
+        });
+        expect(screen.queryByTestId('calendar-event-preview')).toBeNull();
+
+        act(() => {
+          vi.advanceTimersByTime(200);
+        });
+        expect(screen.getByTestId('preview-body')).toHaveTextContent(
+          'Launch note',
+        );
+
+        act(() => {
+          el.dispatchEvent(new Event('pointerleave'));
+        });
+        expect(screen.queryByTestId('calendar-event-preview')).toBeNull();
+
+        // Leaving before the delay never opens it.
+        act(() => {
+          el.dispatchEvent(new Event('pointerenter'));
+          vi.advanceTimersByTime(100);
+          el.dispatchEvent(new Event('pointerleave'));
+          vi.advanceTimersByTime(500);
+        });
+        expect(screen.queryByTestId('calendar-event-preview')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('opens no preview for an item the host has nothing to show for', async () => {
+      const item = makeItem();
+      const el = document.createElement('div');
+
+      render(
+        <ContentCalendarView
+          items={[item]}
+          onEventClick={vi.fn()}
+          onDatesChange={vi.fn()}
+          getEventColor={() => '#8b5cf6'}
+          renderEventPreview={() => null}
+        />,
+      );
+      await waitFor(() => {
+        expect(calendarMocks.instances).toHaveLength(1);
+      });
+      mountEvent(el, item);
+
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          el.dispatchEvent(new Event('pointerenter'));
+          vi.advanceTimersByTime(300);
+        });
+        expect(screen.queryByTestId('calendar-event-preview')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
 

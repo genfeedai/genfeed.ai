@@ -1,7 +1,6 @@
 'use client';
 
 import type { BrandVideoRulesV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
-import Card from '@ui/card/Card';
 import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
@@ -15,6 +14,7 @@ import {
 } from '@ui/primitives/select';
 import { Slider } from '@ui/primitives/slider';
 import { Switch } from '@ui/primitives/switch';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import type { BrandVideoIdentityEditorProps } from '@/features/brands/props/brand-video-kit.props';
 import BrandVideoRuleList from './BrandVideoRuleList';
@@ -129,7 +129,7 @@ export default function BrandVideoIdentityEditor({
   const pacing = current.pacing;
 
   return (
-    <Card>
+    <SettingsSection>
       <div className="flex flex-col gap-4">
         <div>
           <h3 className="text-sm font-semibold">{t('identity.title')}</h3>
@@ -327,6 +327,6 @@ export default function BrandVideoIdentityEditor({
           </div>
         ) : null}
       </div>
-    </Card>
+    </SettingsSection>
   );
 }

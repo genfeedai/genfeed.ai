@@ -20,9 +20,7 @@ import { NotificationsService } from '@genfeedai/services/core/notifications.ser
 import { validateCarouselCount } from '@genfeedai/utils/carousel-validation';
 import { DATE_FORMATS, formatDate } from '@helpers/formatting/date/date.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
-import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { isServiceOperationError } from '@services/core/operation-error';
 import { useQueryClient } from '@tanstack/react-query';
 import { Eye, Heart, MessageSquare, TrendingUp, Zap } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -34,8 +32,8 @@ import {
   type PostDetailPendingOperations,
   setPostDetailOperation,
 } from './post-detail-operations';
+import { usePostDetailQuery } from './use-post-detail-query';
 
-const TIKTOK_STATUS_POLL_INTERVAL_MS = 15_000;
 const TIKTOK_QUEUE_POLL_WINDOW_MS = 5 * 60_000;
 
 function isTikTokDeliveryPending(post: IPost | null | undefined): boolean {
@@ -174,42 +172,15 @@ export function usePostDetailState({
   const notificationsService = NotificationsService.getInstance();
 
   // Core state: the post reads through React Query, so reopening a post
-  // paints the cached one at once and refreshes it in the background.
+  // paints the cached one at once and refreshes it in the background. The
+  // content desk reads the same key to pick the editor, so this read is
+  // already answered when the page mounts.
   const queryClient = useQueryClient();
-  const postRef = useRef<IPost | null>(null);
-  const postQuery = useAuthedQuery<PostsService, IPost | null>({
-    queryFn: async (service) => {
-      const url = `GET /posts/${postId}`;
-      try {
-        const data = await service.findOne(postId);
-        logger.info(`${url} successful`, data);
-        const previous = postRef.current;
-        // Keep the credential through a refresh that answers without it, so
-        // the account header never flashes empty.
-        return data && previous?.id === data.id
-          ? { ...data, credential: data.credential ?? previous.credential }
-          : data;
-      } catch (err: unknown) {
-        // A post the API cannot find (deleted, or outside the viewer's scope)
-        // is an expected state: the page shows its not-found card, and the
-        // Sentry error stays for real failures.
-        if (isServiceOperationError(err) && err.status === 404) {
-          logger.info(`${url} not found`);
-          return null;
-        }
-        logger.error('Failed to fetch post', err);
-        throw err;
-      }
-    },
-    queryKey: ['post-detail', postId],
-    refetchInterval: ({ state }) =>
-      isTikTokDeliveryPending(state.data)
-        ? TIKTOK_STATUS_POLL_INTERVAL_MS
-        : false,
-    service: (token: string) => PostsService.getInstance(token),
+  const postQuery = usePostDetailQuery({
+    postId,
+    shouldPoll: isTikTokDeliveryPending,
   });
   const post = postQuery.data ?? null;
-  postRef.current = post;
   const isLoading = postQuery.isPending;
   const error = postQuery.error
     ? postQuery.error.message || 'Failed to load post'

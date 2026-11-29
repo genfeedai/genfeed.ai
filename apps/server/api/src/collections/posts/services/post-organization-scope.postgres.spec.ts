@@ -45,6 +45,8 @@ describe.skipIf(!connectionString)(
       brandA: `brand-a-${suffix}`,
       brandB: `brand-b-${suffix}`,
       globalTag: `tag-global-${suffix}`,
+      articleA: `article-a-${suffix}`,
+      articleB: `article-b-${suffix}`,
       mediaA: `ing-a-${suffix}`,
       mediaB: `ing-b-${suffix}`,
       orgA: `org-a-${suffix}`,
@@ -103,6 +105,14 @@ describe.skipIf(!connectionString)(
             brandId,
             id: ids[`persona${side}`],
             label: `persona-${side}`,
+            organizationId,
+            userId,
+          },
+        });
+        await prisma.article.create({
+          data: {
+            id: ids[`article${side}`],
+            label: `article-${side}`,
             organizationId,
             userId,
           },
@@ -249,6 +259,57 @@ describe.skipIf(!connectionString)(
         }),
       ).rejects.toThrow();
       expect(await linkedMedia(postA)).toEqual([ids.mediaA]);
+    });
+
+    it('has the database refuse a persona or article of another organization on a post', async () => {
+      await expect(
+        prisma.post.update({
+          data: { personaId: ids.personaB },
+          where: { id: postA },
+        }),
+      ).rejects.toThrow();
+      await expect(
+        prisma.post.update({
+          data: { entityArticleId: ids.articleB },
+          where: { id: postA },
+        }),
+      ).rejects.toThrow();
+
+      await prisma.post.update({
+        data: { entityArticleId: ids.articleA, personaId: ids.personaA },
+        where: { id: postA },
+      });
+      const stored = await prisma.post.findUniqueOrThrow({
+        select: { entityArticleId: true, personaId: true },
+        where: { id: postA },
+      });
+      expect(stored).toEqual({
+        entityArticleId: ids.articleA,
+        personaId: ids.personaA,
+      });
+    });
+
+    it('has the database refuse a reference or unlock row stamped with an organization its persona or article is not in', async () => {
+      await expect(
+        prisma.personaReference.create({
+          data: {
+            ingredientId: ids.mediaA,
+            organizationId: ids.orgA,
+            personaId: ids.personaB,
+            position: 0,
+          },
+        }),
+      ).rejects.toThrow();
+      await expect(
+        prisma.articleAnalytics.create({
+          data: {
+            articleId: ids.articleB,
+            date: new Date(),
+            organizationId: ids.orgA,
+            userId: ids.userA,
+          },
+        }),
+      ).rejects.toThrow();
     });
 
     it('lets a brand relocation move a post, its media and their links in one transaction', async () => {

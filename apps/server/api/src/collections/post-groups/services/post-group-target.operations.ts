@@ -4,6 +4,7 @@ import type {
   SchedulerPostTarget,
   SchedulerTx,
 } from '@api/collections/post-groups/services/post-group.types';
+import { approveEditedTarget } from '@api/collections/post-groups/services/post-group-approvals.util';
 import { syncReleaseAttachmentPosts } from '@api/collections/post-groups/services/post-group-attachment-sync';
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
@@ -58,7 +59,6 @@ import type {
   PostGroupCreateProvenance,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
-import { traced } from '@libs/tracing/traced';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
 export type PostGroupTargetOperationDependencies = {
@@ -88,34 +88,6 @@ export const GROUP_ACTION_STATES = new Set<string>([
   TargetExecutionState.PAUSED,
   TargetExecutionState.FAILED,
 ]);
-
-export const approveScheduledReleaseTargets = traced(
-  'approveScheduledReleaseTargets',
-  async (
-    release: IReleaseGroup,
-    userId: string,
-    mode: 'immediate' | 'scheduled',
-    approvals: Pick<PublishApprovalsService, 'createForCurrentPost'>,
-  ): Promise<void> => {
-    const results = await Promise.allSettled(
-      (release.targets ?? [])
-        .filter(
-          (target) => target.executionState === TargetExecutionState.SCHEDULED,
-        )
-        .map((target) =>
-          approvals.createForCurrentPost({
-            actorUserId: userId,
-            mode,
-            organizationId: release.organizationId,
-            postId: target.id,
-            provenance: { releaseId: release.id, surface: 'post-groups' },
-          }),
-        ),
-    );
-    const failure = results.find((result) => result.status === 'rejected');
-    if (failure?.status === 'rejected') throw failure.reason;
-  },
-);
 
 export type ReleaseTargetUpdateContext = {
   currentTargets: readonly SchedulerPostTarget[];
@@ -525,6 +497,14 @@ export async function updatePostGroupTarget(
       'Channel destination settings or protected schedule intent changed.',
       params.userId,
     );
+    await approveEditedTarget(dependencies.publishApprovalsService, {
+      groupId,
+      manualRetry: Boolean(result.manualRetryApproval),
+      organizationId: params.organizationId,
+      release: result.release,
+      targetId: params.targetId,
+      userId: params.userId,
+    });
   }
   if (result.manualRetryApproval) {
     const approval = result.manualRetryApproval;

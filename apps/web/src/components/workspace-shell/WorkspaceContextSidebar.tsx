@@ -12,8 +12,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@ui/primitives/drawer';
-import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import { PanelRight, PanelRightClose } from 'lucide-react';
+import { PanelRightClose } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 type WorkspaceContextSidebarProps = {
@@ -22,9 +21,8 @@ type WorkspaceContextSidebarProps = {
 
 type WorkspaceContextSidebarRailProps = WorkspaceContextSidebarProps & {
   /**
-   * The host is the app shell: its topbar's Context toggle opens the panel,
-   * and the header row repeats that toggle (pressed) so the panel can close
-   * from the row it opened beside.
+   * The host is the app shell: its topbar's Context toggle opens and closes
+   * the panel, so the header row carries no toggle of its own.
    */
   readonly isTopbarHosted?: boolean;
   readonly target?: 'desktop' | 'mobile';
@@ -40,8 +38,8 @@ const OUTLET_CLASS_NAME =
  * Rail variant: the sidebar has exactly one topbar. Standalone hosts (admin)
  * get an `h-12` header here with a collapse button; a host whose panel runs
  * beside the topbar sets `isTopbarHosted` and gets the same `h-12` row, level
- * with the topbar's, holding the title, the header actions and the panel
- * toggle. Then the outlet the selected page portals its detail into.
+ * with the topbar's, holding the title and the header actions. Then the outlet
+ * the selected page portals its detail into.
  */
 export function WorkspaceContextSidebarRail({
   contextSidebar,
@@ -74,32 +72,18 @@ export function WorkspaceContextSidebarRail({
     >
       {isTopbarHosted ? (
         // One 48px row, level with the topbar's: the selection title on the
-        // left, the page's header actions and the panel toggle (pressed, the
-        // same icon as the topbar's Context toggle) on the right.
+        // left, the page's header actions on the right. The panel toggle lives
+        // in the topbar only, so the icon shows once.
         <div
           className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-2"
           data-testid="context-sidebar-header"
         >
           <div className="min-w-0 px-2">{titleBlock}</div>
-          <div className="flex shrink-0 items-center gap-1">
-            <ContextSidebarHeaderOutlet
-              className={HEADER_ACTIONS_CLASS_NAME}
-              target={target}
-              testId="context-sidebar-header-actions"
-            />
-            <Button
-              ariaLabel={translate('close')}
-              className={SHELL_CHROME_FOCUS_CLASS}
-              data-active="true"
-              data-testid="context-sidebar-close"
-              icon={<PanelRight className="size-4" />}
-              onClick={contextSidebar.close}
-              size={ButtonSize.ICON}
-              tooltip={translate('close')}
-              variant={ButtonVariant.SECONDARY}
-              withWrapper={false}
-            />
-          </div>
+          <ContextSidebarHeaderOutlet
+            className={HEADER_ACTIONS_CLASS_NAME}
+            target={target}
+            testId="context-sidebar-header-actions"
+          />
         </div>
       ) : (
         <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2">

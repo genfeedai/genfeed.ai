@@ -1,3 +1,4 @@
+import { fitDescription } from '@data/seo-copy';
 import {
   type CreatorProfileTab,
   creatorProfilePath,
@@ -52,9 +53,18 @@ export async function buildCreatorMetadata(
     const title = tab
       ? `${TAB_TITLES[tab]} by ${name} (@${canonicalHandle}) | ${metadata.name}`
       : `${name} (@${canonicalHandle}) | ${metadata.name}`;
-    const description =
-      brand.description?.trim() ||
-      `Articles, posts, images and videos by ${name} on ${metadata.name}.`;
+    const bio = brand.description?.trim() ?? '';
+    const offer = `Articles, posts, images and videos by ${name} on ${metadata.name}.`;
+    const follow = `Follow @${canonicalHandle} for new content, made with Genfeed.`;
+    // A bio outside the 110 to 158 character budget is padded or replaced, so
+    // a one-word bio does not become a one-word meta description.
+    const description = fitDescription(
+      bio,
+      bio ? `${bio} ${offer}` : '',
+      bio ? `${bio} ${offer} ${follow}` : '',
+      `${offer} ${follow}`,
+      offer,
+    );
     const socialImage = {
       height: 630,
       type: 'image/png',

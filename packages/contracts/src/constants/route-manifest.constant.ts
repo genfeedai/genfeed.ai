@@ -85,7 +85,6 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
     id: 'playground',
     isBrandAware: true,
     organizationModule: 'playground',
-    releaseItemId: 'playground',
   },
   {
     rootPath: '/storyboard',

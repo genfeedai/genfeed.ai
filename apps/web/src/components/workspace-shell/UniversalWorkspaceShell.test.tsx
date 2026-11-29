@@ -787,13 +787,13 @@ describe('UniversalWorkspaceShell', () => {
       within(sidebar).getByTestId('context-sidebar-outlet'),
     ).toHaveTextContent('Asset detail');
 
-    // One 48px header row holds the title and the panel toggle (the topbar's
-    // Context toggle closes it too). No chat header, no collapse control.
+    // One 48px header row holds the title. The topbar's Context toggle opens
+    // and closes the panel, so the row has no toggle or collapse control.
     const header = within(sidebar).getByTestId('context-sidebar-header');
     expect(header).toHaveClass('h-12', 'border-b');
     expect(
-      within(header).getByRole('button', { name: 'Close details' }),
-    ).toBeInTheDocument();
+      within(header).queryByRole('button', { name: 'Close details' }),
+    ).toBeNull();
     expect(
       within(sidebar).queryByRole('button', { name: 'Collapse details' }),
     ).toBeNull();
@@ -1825,6 +1825,70 @@ describe('UniversalWorkspaceShell', () => {
 
       showPanelView(dock, 'agent');
       expect(screen.getByRole('region', { name: 'Agent' })).toBeVisible();
+    });
+
+    it('closes the panel when the page loses the selection its Context tab shows', async () => {
+      navigation.pathname = '/acme/moonrise/workspace';
+      const { rerender } = render(
+        <ContextSidebarProvider>
+          <AgentDockProvider>
+            <UniversalWorkspaceShell agentApiService={agentApiService}>
+              <DockProbe onDock={recordDock} />
+              <DockSelectionSurface />
+            </UniversalWorkspaceShell>
+          </AgentDockProvider>
+        </ContextSidebarProvider>,
+      );
+      await waitFor(() => expect(dock?.isAvailable).toBe(true));
+      act(() => dock?.open());
+      showPanelView(dock, 'details');
+      expect(dock?.panel?.activeView).toBe('details');
+
+      // Navigating to a page with no selection leaves no Context toggle to
+      // close the panel with, so the panel closes itself.
+      rerender(
+        <ContextSidebarProvider>
+          <AgentDockProvider>
+            <UniversalWorkspaceShell agentApiService={agentApiService}>
+              <DockProbe onDock={recordDock} />
+            </UniversalWorkspaceShell>
+          </AgentDockProvider>
+        </ContextSidebarProvider>,
+      );
+
+      await waitFor(() => expect(dock?.panel?.activeView).toBeNull());
+      expect(dock?.isOpen).toBe(false);
+    });
+
+    it('keeps the chat open when the page loses its selection', async () => {
+      navigation.pathname = '/acme/moonrise/workspace';
+      const { rerender } = render(
+        <ContextSidebarProvider>
+          <AgentDockProvider>
+            <UniversalWorkspaceShell agentApiService={agentApiService}>
+              <DockProbe onDock={recordDock} />
+              <DockSelectionSurface />
+            </UniversalWorkspaceShell>
+          </AgentDockProvider>
+        </ContextSidebarProvider>,
+      );
+      await waitFor(() => expect(dock?.isAvailable).toBe(true));
+      act(() => dock?.open());
+      showPanelView(dock, 'agent');
+      expect(dock?.panel?.activeView).toBe('agent');
+
+      rerender(
+        <ContextSidebarProvider>
+          <AgentDockProvider>
+            <UniversalWorkspaceShell agentApiService={agentApiService}>
+              <DockProbe onDock={recordDock} />
+            </UniversalWorkspaceShell>
+          </AgentDockProvider>
+        </ContextSidebarProvider>,
+      );
+
+      await waitFor(() => expect(dock?.panel?.canShowContext).toBe(false));
+      expect(dock?.panel?.activeView).toBe('agent');
     });
 
     it('reopens a collapsed selection when Context is chosen', async () => {

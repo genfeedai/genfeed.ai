@@ -5,6 +5,7 @@
     "hasSound": true
   },
   "description": "A 60 second hand-drawn 2D anime short in nine shots: a quiet opening, a discovery, rising tension, an explosive release and one tender last moment on a title card.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/cinematic-anime-short.webp",
   "example": {
     "deliveryFormat": "mp4",
     "sealText": "寓話",

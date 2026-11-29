@@ -1,0 +1,117 @@
+{
+  "key": "youtube-recap-thumbnail",
+  "label": "YouTube Recap Thumbnail",
+  "category": "generation",
+  "description": "Turn a frame of the episode into a 16:9 recap thumbnail with the brand headline font and mark",
+  "edges": [
+    {
+      "id": "edge-recap-video-cover",
+      "source": "workflow-input-recap-video",
+      "sourceHandle": "value",
+      "target": "brand-cover-recap",
+      "targetHandle": "video"
+    },
+    {
+      "id": "edge-recap-title-cover",
+      "source": "workflow-input-recap-title",
+      "sourceHandle": "value",
+      "target": "brand-cover-recap",
+      "targetHandle": "title"
+    },
+    {
+      "id": "edge-recap-cover-output",
+      "source": "brand-cover-recap",
+      "sourceHandle": "image",
+      "target": "workflow-output-recap-cover",
+      "targetHandle": "value"
+    }
+  ],
+  "icon": "youtube",
+  "inputVariables": [
+    {
+      "key": "coverTitle",
+      "label": "Cover Title",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "recapVideo",
+      "label": "Episode",
+      "required": true,
+      "type": "video"
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "coverTitle",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Cover Title"
+      },
+      "id": "workflow-input-recap-title",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "recapVideo",
+          "inputType": "video",
+          "required": true
+        },
+        "label": "Episode"
+      },
+      "id": "workflow-input-recap-video",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "brandCover",
+          "parameters": {
+            "placement": "bottom",
+            "timestampSeconds": 5,
+            "variant": "default",
+            "width": 1920
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Brand Cover"
+      },
+      "id": "brand-cover-recap",
+      "position": {
+        "x": 360,
+        "y": 100
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "cover"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Thumbnail"
+      },
+      "id": "workflow-output-recap-cover",
+      "position": {
+        "x": 720,
+        "y": 100
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}

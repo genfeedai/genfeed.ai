@@ -73,7 +73,7 @@ describe('WorkspaceContextSidebarRail', () => {
     );
   });
 
-  it('holds the title and the panel toggle in one 48px row when the host owns the topbar', () => {
+  it('holds the title in one 48px row with no panel toggle when the host owns the topbar', () => {
     const contextSidebar = buildContextSidebar();
 
     render(
@@ -89,10 +89,9 @@ describe('WorkspaceContextSidebarRail', () => {
     expect(header).toHaveClass('h-12', 'border-b');
     expect(header).toContainElement(title);
 
-    const toggle = screen.getByRole('button', { name: 'Close details' });
-    expect(header).toContainElement(toggle);
-    fireEvent.click(toggle);
-    expect(contextSidebar.close).toHaveBeenCalledTimes(1);
+    // The topbar's Context toggle is the only one: the row repeats nothing.
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByTestId('context-sidebar-close')).toBeNull();
   });
 });
 
@@ -142,8 +141,7 @@ describe('right sidebar single topbar guard', () => {
 
     render(<WorkspaceAgentContext contextSidebar={buildContextSidebar()} />);
 
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(screen.getByTestId('context-sidebar-close')).toBeInTheDocument();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.getByTestId('context-sidebar-title')).toHaveTextContent(
       'Launch still',
     );

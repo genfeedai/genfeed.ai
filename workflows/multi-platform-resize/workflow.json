@@ -1,0 +1,186 @@
+{
+  "key": "multi-platform-resize",
+  "label": "Multi-Platform Resize",
+  "category": "batch",
+  "description": "Reframe one video or image into square, portrait and landscape versions for each social platform",
+  "edges": [
+    {
+      "id": "edge-media-reframe-square",
+      "source": "workflow-input-media",
+      "sourceHandle": "value",
+      "target": "reframe-square",
+      "targetHandle": "media"
+    },
+    {
+      "id": "edge-reframe-square-output",
+      "source": "reframe-square",
+      "sourceHandle": "mediaUrl",
+      "target": "workflow-output-square",
+      "targetHandle": "value"
+    },
+    {
+      "id": "edge-media-reframe-portrait",
+      "source": "workflow-input-media",
+      "sourceHandle": "value",
+      "target": "reframe-portrait",
+      "targetHandle": "media"
+    },
+    {
+      "id": "edge-reframe-portrait-output",
+      "source": "reframe-portrait",
+      "sourceHandle": "mediaUrl",
+      "target": "workflow-output-portrait",
+      "targetHandle": "value"
+    },
+    {
+      "id": "edge-media-reframe-landscape",
+      "source": "workflow-input-media",
+      "sourceHandle": "value",
+      "target": "reframe-landscape",
+      "targetHandle": "media"
+    },
+    {
+      "id": "edge-reframe-landscape-output",
+      "source": "reframe-landscape",
+      "sourceHandle": "mediaUrl",
+      "target": "workflow-output-landscape",
+      "targetHandle": "value"
+    }
+  ],
+  "icon": "resize",
+  "inputVariables": [
+    {
+      "description": "Library video or image to reframe for every platform.",
+      "key": "media",
+      "label": "Source Media",
+      "required": true,
+      "type": "video"
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "media",
+          "inputType": "video",
+          "required": true
+        },
+        "label": "Source Media"
+      },
+      "id": "workflow-input-media",
+      "position": {
+        "x": 0,
+        "y": 160
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "reframe",
+          "parameters": {
+            "targetAspectRatio": "1:1"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Square for Instagram"
+      },
+      "id": "reframe-square",
+      "position": {
+        "x": 320,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "square"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Square Output"
+      },
+      "id": "workflow-output-square",
+      "position": {
+        "x": 640,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "reframe",
+          "parameters": {
+            "targetAspectRatio": "9:16"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Portrait for TikTok"
+      },
+      "id": "reframe-portrait",
+      "position": {
+        "x": 320,
+        "y": 160
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "portrait"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Portrait Output"
+      },
+      "id": "workflow-output-portrait",
+      "position": {
+        "x": 640,
+        "y": 160
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "reframe",
+          "parameters": {
+            "targetAspectRatio": "16:9"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Landscape for YouTube and X"
+      },
+      "id": "reframe-landscape",
+      "position": {
+        "x": 320,
+        "y": 320
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "landscape"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Landscape Output"
+      },
+      "id": "workflow-output-landscape",
+      "position": {
+        "x": 640,
+        "y": 320
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "key": "founder-editorial-illustration",
+  "label": "Founder Editorial Illustration",
+  "category": "generation",
+  "description": "Generate editorial illustrations aligned to founder-led GTM content with clear visual direction and brand cues",
+  "edges": [
+    {
+      "id": "edge-founder-illustration-angle",
+      "source": "workflow-input-founder-illustration-angle",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-illustration",
+      "targetHandle": "visualAngle"
+    },
+    {
+      "id": "edge-founder-illustration-style",
+      "source": "workflow-input-founder-illustration-style",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-illustration",
+      "targetHandle": "visualStyle"
+    },
+    {
+      "id": "edge-founder-illustration-brand-cues",
+      "source": "workflow-input-founder-illustration-brand-cues",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-illustration",
+      "targetHandle": "brandCues"
+    },
+    {
+      "id": "edge-founder-illustration-format",
+      "source": "workflow-input-founder-illustration-format",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-illustration",
+      "targetHandle": "platformFormat"
+    },
+    {
+      "id": "edge-founder-illustration-prompt-image",
+      "source": "ai-prompt-constructor-founder-illustration",
+      "sourceHandle": "prompt",
+      "target": "ai-generate-founder-illustration",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-founder-illustration-output",
+      "source": "ai-generate-founder-illustration",
+      "sourceHandle": "imageUrl",
+      "target": "workflow-output-founder-illustration",
+      "targetHandle": "value"
+    }
+  ],
+  "icon": "image",
+  "inputVariables": [
+    {
+      "key": "visualAngle",
+      "label": "Visual Angle",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "visualStyle",
+      "label": "Visual Style",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "brandCues",
+      "label": "Brand Cues",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "key": "platformFormat",
+      "label": "Platform Format",
+      "required": false,
+      "type": "text"
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "visualAngle",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Visual Angle"
+      },
+      "id": "workflow-input-founder-illustration-angle",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "visualStyle",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Visual Style"
+      },
+      "id": "workflow-input-founder-illustration-style",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "brandCues",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "Brand Cues"
+      },
+      "id": "workflow-input-founder-illustration-brand-cues",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "platformFormat",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "Platform Format"
+      },
+      "id": "workflow-input-founder-illustration-format",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Create an editorial illustration prompt for founder-led GTM content. Visual angle: {{visualAngle}}. Visual style: {{visualStyle}}. Brand cues: {{brandCues}}. Platform format: {{platformFormat}}. The result should feel distinctive, modern, and message-led rather than generic AI art. Keep the composition clear enough for social and newsletter use.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Founder Illustration Prompt"
+      },
+      "id": "ai-prompt-constructor-founder-illustration",
+      "position": {
+        "x": 340,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "black-forest-labs/flux-2-pro",
+            "negativePrompt": "generic stock art, cluttered composition, irrelevant symbols, cheesy marketing visual, low detail, low contrast",
+            "style": "editorial illustration with clear visual hierarchy"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Generate Editorial Illustration"
+      },
+      "id": "ai-generate-founder-illustration",
+      "position": {
+        "x": 720,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "illustrationDraft"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Illustration Output"
+      },
+      "id": "workflow-output-founder-illustration",
+      "position": {
+        "x": 1060,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}

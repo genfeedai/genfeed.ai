@@ -10,6 +10,7 @@ then open the relevant topic files. Add detailed topic entries here; keep MEMORY
 
 - [Agent prompt bar has no dropdowns](feedback_agent_prompt_bar_no_dropdowns.md) — no mode picker or setting popover in the Agent bar; a thread takes its mode from the saved Personal setting
 - [article-reader-copy](rules/article-reader-copy.md) — published articles are reader copy only (no research notes or placeholders), open on a radical claim, and publish on Tuesdays and Thursdays
+- [catalog-workflows](rules/catalog-workflows.md) — default workflows are data in genfeedai/catalog, pinned here with `workflows:sync`; never a TypeScript template
 - [article-images](rules/article-images.md) — article covers and inline images are permanent public URLs from `complete_media_upload` with `publicImage`; Library URLs are signed and the sanitizer drops SVG and data URIs (#11188)
 - [interleaving-models](rules/interleaving-models.md) — claim, retry and promote protocols get a `*.model.spec.ts` that runs the real code on every schedule, crash and expiry, and replays the past bug
 - [product_switches_in_platform_settings](rules/product_switches_in_platform_settings.md) — product feature switches are typed Admin platform settings read through the cached `getFeatureSettings()`; env holds only secrets and infrastructure (#5407)
@@ -91,6 +92,7 @@ then open the relevant topic files. Add detailed topic entries here; keep MEMORY
 - [project_agent_workflow_binding_columns](project_agent_workflow_binding_columns.md) — preferredWorkflow* + typed overrides are columns, not open JSON maps
 - [project_restream_livestream_bot](project_restream_livestream_bot.md) — Restream-first live chat + external STT for host speech (not OBS)
 - [project_trends_digest_reminders](project_trends_digest_reminders.md) — daily/weekly Trends reminders only after the surface is live; no unsolicited digest mail until then
+- [Epic label, not title](feedback_epic_label_not_title.md) — epics carry the `epic` label; never `Epic:` or `[epic]` in the title
 
 Personal multi-host fleet notes (Claude/Codex/Grok routing) live in **gitignored** `.agents/memory/local/` and global user memory — not in this public index.
 
@@ -99,7 +101,7 @@ Personal multi-host fleet notes (Claude/Codex/Grok routing) live in **gitignored
 Always in context — repo-wide prohibitions, do not re-read them to "check":
 
 - [enum_source_of_truth](rules/enum_source_of_truth.md)
-- Guard-enforced, no note: retired `core` / `@genfeedai/server` names (`check:retired-core-names`), opaque user IDs (`check:opaque-user-ids`), DI value imports (`check:di-value-imports`), relation-alias reads (`check:relation-alias-reads`, see `docs/identity-resolution.md`), single root CLAUDE.md (`check:single-claude-md`). CI runs them through `check:architecture` or `test:executable-contracts`.
+- Guard-enforced, no note: retired `core` / `@genfeedai/server` names (`check:retired-core-names`), opaque user IDs (`check:opaque-user-ids`), DI value imports (`check:di-value-imports`), relation-alias reads (`check:relation-alias-reads`, see `docs/identity-resolution.md`). CI runs them through `check:architecture` or `test:executable-contracts`.
 
 Scoped by `paths` frontmatter — load only when the matching files are in play:
 

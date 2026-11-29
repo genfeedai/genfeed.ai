@@ -5,16 +5,22 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ListingStatus } from '@genfeedai/contracts';
 import type { PresetCatalogEntry } from '@genfeedai/contracts/constants/preset-catalog.constant';
+import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import type { PresetExample } from '@genfeedai/contracts/interfaces/elements/preset-example.interface';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearAdminTokenCache } from '../../src/api/admin-client';
 import {
   applySyncPlan,
+  buildPresetListing,
   buildPresetListings,
+  buildWorkflowListing,
+  buildWorkflowListings,
   listingMedia,
   PRESET_LISTING_SOURCE,
   readSkillListings,
   readSyncPlan,
+  WORKFLOW_LISTING_SOURCE,
 } from '../../src/operations/admin-marketplace-sync';
 
 const { mockGetApiUrl } = vi.hoisted(() => ({ mockGetApiUrl: vi.fn() }));
@@ -290,6 +296,54 @@ describe('operations/admin-marketplace-sync', () => {
     });
   });
 
+  describe('preset cover', () => {
+    const cover = 'https://cdn.genfeed.ai/assets/cards/presets/studio-profile-picture.webp';
+
+    it('uses the cover as the card picture of a preset with no example', () => {
+      const listing = buildPresetListing({ ...CATALOG[0], cover: cover });
+
+      expect(listing.thumbnail).toBe(cover);
+      expect(listing.previewData).toMatchObject({ aspectRatio: '4:5', mediaType: 'image' });
+      expect(listing).not.toHaveProperty('previewImages');
+      expect(listing).not.toHaveProperty('previewVideo');
+    });
+
+    it('lets an example set the card picture and keeps the cover for a clip with no poster', () => {
+      const picture: PresetExample = {
+        alt: 'A square portrait.',
+        aspectRatio: '1:1',
+        mediaType: 'image',
+        url: 'https://cdn.genfeed.ai/presets/portrait.png',
+      };
+      const clip: PresetExample = {
+        alt: 'A clip.',
+        aspectRatio: '9:16',
+        mediaType: 'video',
+        url: 'https://cdn.genfeed.ai/presets/demo.mp4',
+      };
+
+      const withPicture = buildPresetListing({ ...CATALOG[0], cover: cover, examples: [picture] });
+      const withClip = buildPresetListing({ ...CATALOG[1], cover: cover, examples: [clip] });
+
+      expect(withPicture.thumbnail).toBe(picture.url);
+      expect(withPicture.previewData).toMatchObject({ aspectRatio: '1:1' });
+      expect(withClip.thumbnail).toBe(cover);
+      expect(withClip.previewVideo).toBe(clip.url);
+      expect(withClip.previewData).toMatchObject({ aspectRatio: '9:16' });
+    });
+
+    it('writes the cover to the store and plans no change on the next run', async () => {
+      const covered = structuredClone(CATALOG);
+      covered[0].cover = cover;
+
+      await syncOnce(buildPresetListings(covered));
+      const { plan } = await syncOnce(buildPresetListings(covered));
+
+      expect(listings[0]).toMatchObject({ thumbnail: cover });
+      expect(plan.entries.map((entry) => entry.action)).toEqual(['unchanged', 'unchanged']);
+    });
+  });
+
   it('finishes a listing an earlier run left as a draft', async () => {
     await syncOnce();
     listings[1].status = ListingStatus.DRAFT;
@@ -319,6 +373,84 @@ describe('operations/admin-marketplace-sync', () => {
     expect(plan.entries[0].action).toBe('rejected');
     expect(result).toMatchObject({ created: 0, published: 0, updated: 0 });
     expect(listings[0].status).toBe(ListingStatus.REJECTED);
+  });
+
+  describe('workflow listings', () => {
+    const WORKFLOW: WorkflowCatalogWorkflow = {
+      category: 'generation',
+      description: 'Makes one image from a prompt.',
+      edges: [{ id: 'e1', source: 'in', target: 'gen' }],
+      inputVariables: [{ key: 'prompt', label: 'Prompt', required: true, type: 'text' }],
+      key: 'one-image',
+      label: 'One Image',
+      nodes: [
+        {
+          data: { config: { inputName: 'prompt' }, label: 'Prompt' },
+          id: 'in',
+          position: { x: 0, y: 0 },
+          type: 'workflowInput',
+        },
+        {
+          data: { config: { actionId: 'imageGen', parameters: {} }, label: 'Image' },
+          id: 'gen',
+          position: { x: 300, y: 0 },
+          type: 'genfeedAction',
+        },
+      ],
+    };
+
+    it('lists a catalog workflow as a free workflow listing the app can install', () => {
+      const draft = buildWorkflowListing(WORKFLOW);
+
+      expect(draft).toMatchObject({
+        packageSlug: 'one-image',
+        packageSource: WORKFLOW_LISTING_SOURCE,
+        price: 0,
+        title: 'One Image',
+        type: 'workflow',
+      });
+      expect(draft.downloadData).toEqual({
+        category: 'generation',
+        edges: WORKFLOW.edges,
+        inputVariables: WORKFLOW.inputVariables,
+        name: 'One Image',
+        nodes: WORKFLOW.nodes,
+      });
+      expect(draft.previewData).toEqual({
+        category: 'generation',
+        inputs: ['Prompt'],
+        nodeCount: 2,
+      });
+    });
+
+    it('lists every pinned catalog workflow once', () => {
+      const drafts = buildWorkflowListings();
+
+      expect(drafts).toHaveLength(WORKFLOW_CATALOG_DATA.length);
+      expect(new Set(drafts.map((draft) => draft.packageSlug)).size).toBe(drafts.length);
+      expect(drafts.every((draft) => draft.type === 'workflow' && draft.price === 0)).toBe(true);
+    });
+
+    it('publishes the workflows next to the presets and creates nothing on a second run', async () => {
+      const drafts = [...buildPresetListings(CATALOG), ...buildWorkflowListings([WORKFLOW])];
+
+      const first = await syncOnce(drafts);
+      const second = await syncOnce(drafts);
+
+      expect(first.result).toEqual({
+        created: 3,
+        failed: [],
+        published: 3,
+        unchanged: 0,
+        updated: 0,
+      });
+      expect(listings.map((listing) => listing.type)).toEqual(['preset', 'preset', 'workflow']);
+      expect(second.plan.entries.map((entry) => entry.action)).toEqual([
+        'unchanged',
+        'unchanged',
+        'unchanged',
+      ]);
+    });
   });
 
   describe('reading the skills repository', () => {

@@ -128,6 +128,24 @@ describe('SettingsCreditsPage', () => {
     expect(screen.queryByTestId('hosted-credits-card')).not.toBeInTheDocument();
   });
 
+  it('rounds a fractional balance down like the account menu', () => {
+    useSubscriptionMock.mockReturnValue({
+      creditsBreakdown: {
+        cycleTotal: 2526.4,
+        remainingPercent: 28,
+        total: 709.96,
+      },
+      isLoading: false,
+      refreshCreditsBreakdown: vi.fn(),
+    });
+
+    renderCreditsPage();
+
+    expect(screen.getByText(/^709/)).toBeInTheDocument();
+    expect(screen.queryByText(/^710/)).not.toBeInTheDocument();
+    expect(screen.getByText(/2,526/)).toBeInTheDocument();
+  });
+
   it('explains balance failures without showing stale totals or private errors', () => {
     useSubscriptionMock.mockReturnValue({
       creditsBreakdown: { total: 5461.8 },
@@ -228,7 +246,7 @@ describe('SettingsCreditsPage', () => {
     });
     expect(progress).toHaveAttribute('aria-valuenow', '91.03');
     expect(screen.getByText('91%')).toBeInTheDocument();
-    expect(screen.getByText(/5,461\.8/)).toBeInTheDocument();
+    expect(screen.getByText(/^5,461/)).toBeInTheDocument();
     expect(screen.getByText(/of 6,000/)).toBeInTheDocument();
   });
 });

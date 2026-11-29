@@ -458,9 +458,7 @@ export interface PixVerseV6Input extends BaseVideoInput {
 export interface GrokImagineVideoInput extends BaseVideoInput {
   aspect_ratio: string;
   duration: number;
-  generate_audio?: boolean;
-  mode?: string;
-  resolution?: string;
+  resolution: '480p' | '720p';
   image?: string;
 }
 

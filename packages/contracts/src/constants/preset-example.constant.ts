@@ -107,3 +107,19 @@ export function presetsWithoutExample(
     .filter((preset) => preset.examples.length === 0)
     .map((preset) => preset.key);
 }
+
+/** Where a preset's cover picture lives: one webp per preset on the public CDN, replaced in place. */
+export function presetCoverUrl(key: string): string {
+  return `https://${PRESET_EXAMPLE_HOST}/assets/cards/presets/${key}.webp`;
+}
+
+/** What is wrong with a preset's `cover`, in plain words; undefined when it is fine or absent. */
+export function presetCoverProblem(
+  key: string,
+  cover: unknown,
+): string | undefined {
+  if (cover === undefined) return undefined;
+  return cover === presetCoverUrl(key)
+    ? undefined
+    : `cover must be ${presetCoverUrl(key)}`;
+}

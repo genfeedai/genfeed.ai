@@ -8,13 +8,15 @@
  * A release only decides what the web app shows. The API and MCP admit work
  * in an unreleased item, so an agent can use every app.
  *
- * Playground, Storyboard and the Agent app are release items too. Hiding
- * them never shuts generation off: Playground carries every generation
- * endpoint, and the API admits that work whether or not the app is released.
- * The agent sidebar does not depend on the Agent app's release.
+ * Storyboard and the Agent app are release items too. Hiding them never
+ * shuts generation off: the API admits that work whether or not the app is
+ * released. The agent sidebar does not depend on the Agent app's release.
+ *
+ * Playground is not one. It is a core app that carries every generation
+ * endpoint, so every organization has it on the rail from sign-up; only the
+ * `studio` platform switch and the organization's own module setting hide it.
  */
 export const RELEASE_ITEM_IDS = [
-  'playground',
   'storyboard',
   'agent',
   'publishing',

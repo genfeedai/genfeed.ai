@@ -3,6 +3,7 @@
   "label": "Meme",
   "type": "video",
   "description": "A short reaction with a quick setup and punchline.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-meme.webp",
   "prompt": "Create a short reaction meme about your topic.",
   "values": {
     "aspectRatio": "9:16",

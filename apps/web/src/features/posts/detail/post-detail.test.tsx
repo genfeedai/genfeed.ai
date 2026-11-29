@@ -229,16 +229,16 @@ describe('PostDetail', () => {
     expect(screen.getByTestId('post-sidebar')).toBeInTheDocument();
   });
 
-  it('renders the page shell while the post is still loading', () => {
+  it('renders the layout-true skeleton, with no loading heading, while the post loads', () => {
     mockUsePostDetail.mockReturnValue(
       buildHookData({ isLoading: true, post: null }),
     );
 
     render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
 
-    expect(screen.getByText('Post detail')).toBeInTheDocument();
-    expect(screen.getByText('Loading post…')).toBeInTheDocument();
     expect(screen.getByTestId('post-detail-skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('Loading post…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     expect(screen.queryByTestId('post-header')).not.toBeInTheDocument();
     expect(screen.queryByTestId('post-content')).not.toBeInTheDocument();
   });

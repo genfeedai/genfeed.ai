@@ -27,7 +27,8 @@ describe('agent clients', () => {
 
     for (const client of agentClients) {
       expect(client.title).toBe(`Genfeed for ${client.name}`);
-      expect(client.description.length).toBeLessThanOrEqual(160);
+      expect(client.description.length).toBeGreaterThanOrEqual(110);
+      expect(client.description.length).toBeLessThanOrEqual(158);
       expect(client.about.length).toBeGreaterThan(0);
     }
   });

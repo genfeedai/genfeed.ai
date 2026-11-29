@@ -48,6 +48,8 @@
     "lastName": "Last name",
     "save": "Save",
     "cancel": "Cancel",
+    "markOnboardingCompleted": "Mark as completed",
+    "onboardingMarkedCompleted": "Onboarding marked as completed.",
     "resetOnboarding": "Reset onboarding",
     "confirmReset": "Confirm reset",
     "resetWarning": "Reset onboarding for this user? Their progress will be cleared and they will return to onboarding. Their workspace and content will be kept.",

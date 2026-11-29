@@ -1,54 +1,75 @@
 import { PageScope } from '@genfeedai/contracts';
-import { render } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import ModelsTypePageClientContent from './page-content';
 
-const mockModelsList = vi.hoisted(() =>
-  vi.fn(() => <div data-testid="models-list" />),
-);
-const mockTrainingsList = vi.hoisted(() =>
-  vi.fn(() => <div data-testid="trainings-list" />),
-);
+const refreshModels = vi.fn();
+const refreshTrainings = vi.fn();
+
+vi.mock('@contexts/models/models-context/models-context', () => ({
+  useModelsContext: () => ({ setRefreshModels: refreshModels }),
+}));
+
+vi.mock('@contexts/models/trainings-context/trainings-context', () => ({
+  useTrainingsContext: () => ({ setRefreshTrainings: refreshTrainings }),
+}));
 
 vi.mock('@/features/models/list/models-list', () => ({
-  default: mockModelsList,
+  default: ({
+    onRefreshRegister,
+    scope,
+    type,
+  }: {
+    onRefreshRegister: unknown;
+    scope: string;
+    type: string;
+  }) => (
+    <div
+      data-registers-models-refresh={String(
+        onRefreshRegister === refreshModels,
+      )}
+      data-scope={scope}
+      data-testid="models-list"
+      data-type={type}
+    />
+  ),
 }));
 
 vi.mock('@/features/trainings/list/trainings-list', () => ({
-  default: mockTrainingsList,
+  default: ({
+    onRefreshRegister,
+    scope,
+  }: {
+    onRefreshRegister: unknown;
+    scope: string;
+  }) => (
+    <div
+      data-registers-trainings-refresh={String(
+        onRefreshRegister === refreshTrainings,
+      )}
+      data-scope={scope}
+      data-testid="trainings-list"
+    />
+  ),
 }));
 
 describe('ModelsTypePageClientContent', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('renders ModelsList for model categories other than trainings', () => {
+  it('renders the models list, scoped to the organization, for model categories other than trainings', () => {
     render(<ModelsTypePageClientContent type="videos" />);
 
-    expect(mockModelsList).toHaveBeenCalledTimes(1);
-    expect(mockModelsList).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'videos',
-        onRefreshRegister: expect.any(Function),
-        scope: PageScope.ORGANIZATION,
-      }),
-      undefined,
-    );
-    expect(mockTrainingsList).not.toHaveBeenCalled();
+    const list = screen.getByTestId('models-list');
+    expect(list.dataset.type).toBe('videos');
+    expect(list.dataset.scope).toBe(PageScope.ORGANIZATION);
+    expect(list.dataset.registersModelsRefresh).toBe('true');
+    expect(screen.queryByTestId('trainings-list')).toBeNull();
   });
 
-  it('renders TrainingsList when the type is trainings', () => {
+  it('renders the trainings list, scoped to the organization, when the type is trainings', () => {
     render(<ModelsTypePageClientContent type="trainings" />);
 
-    expect(mockTrainingsList).toHaveBeenCalledTimes(1);
-    expect(mockTrainingsList).toHaveBeenCalledWith(
-      expect.objectContaining({
-        onRefreshRegister: expect.any(Function),
-        scope: PageScope.ORGANIZATION,
-      }),
-      undefined,
-    );
-    expect(mockModelsList).not.toHaveBeenCalled();
+    const list = screen.getByTestId('trainings-list');
+    expect(list.dataset.scope).toBe(PageScope.ORGANIZATION);
+    expect(list.dataset.registersTrainingsRefresh).toBe('true');
+    expect(screen.queryByTestId('models-list')).toBeNull();
   });
 });

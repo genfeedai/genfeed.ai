@@ -2,7 +2,8 @@ import { betterAuth } from 'better-auth';
 import { type MemoryDB, memoryAdapter } from 'better-auth/adapters/memory';
 import { describe, expect, it, vi } from 'vitest';
 import { BETTER_AUTH_BASE_PATH } from './better-auth.constants';
-import { buildEmailVerificationPolicyHook } from './better-auth.factory';
+import { buildAuthBeforeHook } from './better-auth.factory';
+import type { ICreateBetterAuthOptions } from './better-auth.types';
 
 const AUTH_BASE_URL = 'http://localhost:3010';
 const AUTH_SECRET =
@@ -36,7 +37,10 @@ function createHarness() {
       sendVerificationEmail,
     },
     hooks: {
-      before: buildEmailVerificationPolicyHook(async () => setting.isRequired),
+      before: buildAuthBeforeHook({
+        prisma: {} as ICreateBetterAuthOptions['prisma'],
+        resolveIsEmailVerificationRequired: async () => setting.isRequired,
+      }),
     },
     rateLimit: { enabled: false },
     secret: AUTH_SECRET,

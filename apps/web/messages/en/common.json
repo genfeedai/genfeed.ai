@@ -759,6 +759,7 @@
           "brands": "Brands",
           "content": "Content",
           "insights": "Insights",
+          "models3d": "3D models",
           "publishing": "Publishing"
         },
         "levels": {
@@ -774,6 +775,7 @@
           "credits": "Credits",
           "direct-publishing": "Direct publishing",
           "images": "Images",
+          "models3d": "3D model renders",
           "post-drafts": "Post drafts",
           "post-scheduling": "Post scheduling",
           "posts": "Posts",
@@ -1108,7 +1110,10 @@
       "fields": {
         "email": "Email",
         "name": "Name",
-        "notSet": "Not set"
+        "notSet": "Not set",
+        "nameRequired": "Enter a name.",
+        "nameSaveError": "Could not save your name.",
+        "nameSaved": "Name saved."
       },
       "videoEmail": {
         "description": "Send an email when a video generation completes or fails.",
@@ -1147,6 +1152,19 @@
         "label": "Workflow Emails",
         "loadError": "Workflow email preference could not be loaded.",
         "saveError": "Failed to save your workflow email preference."
+      },
+      "sections": {
+        "profile": "Profile",
+        "preferences": "Preferences",
+        "agent": "Agent"
+      },
+      "language": {
+        "label": "Language",
+        "placeholder": "Select a language"
+      },
+      "appearance": {
+        "label": "Appearance",
+        "placeholder": "Select an appearance"
       }
     },
     "skills": {
@@ -1455,6 +1473,11 @@
       "manageSubscription": "Manage subscription",
       "unreleasedTitle": "{module} is not released yet",
       "unreleasedHelp": "Existing projects remain readable and exportable. New work opens when the module is released."
+    },
+    "organizationLanguage": {
+      "title": "Language",
+      "label": "Default language",
+      "placeholder": "Select a language"
     }
   },
   "workspaceOverlay": {
@@ -2684,8 +2707,53 @@
       "sourceTabs": {
         "all": "All",
         "trends": "Public trends",
-        "imported": "Imported"
+        "imported": "Imported",
+        "outliers": "Outliers"
       }
+    },
+    "outliers": {
+      "empty": "No outliers match these filters",
+      "filters": {
+        "group": "Group by",
+        "platform": "Platform",
+        "tier": "Size of the win"
+      },
+      "footnote": "Multiple is a video's views divided by its creator's typical post: the median of their last 20 posts older than 48 hours (the number in brackets). Genfeed calculates it from the platform's public counts. YouTube joins once its policy step is done.",
+      "groups": {
+        "creator": "Creator",
+        "none": "No grouping"
+      },
+      "intro": "Videos that beat their own creator's typical post, biggest win first. Click a row to watch it.",
+      "loadError": "The outlier list could not be loaded",
+      "openOriginal": "Open original",
+      "platforms": {
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "youtube": "YouTube"
+      },
+      "player": {
+        "summary": "{multiple} their usual: {views} views against a typical {median}",
+        "terms": "Plays in {platform}'s own player, with its branding and the creator's name. Genfeed keeps the link and the numbers, never the video file. Numbers read on {date}."
+      },
+      "columns": {
+        "multiple": "Multiple",
+        "platform": "Platform",
+        "posted": "Posted",
+        "tier": "Tier",
+        "typical": "Typical post",
+        "video": "Video",
+        "views": "Views"
+      },
+      "remix": "Remix for my brand",
+      "searchLabel": "Search outliers",
+      "searchPlaceholder": "Search outliers",
+      "tableLabel": "Outlier videos",
+      "tiers": {
+        "breakout": "Breakout, 10x or more",
+        "outlier": "Outlier, 3x or more"
+      },
+      "totalLabel": "outliers",
+      "videoBy": "Video by {handle}"
     }
   },
   "referrals": {

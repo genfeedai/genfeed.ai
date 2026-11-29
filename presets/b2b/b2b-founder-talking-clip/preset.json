@@ -5,6 +5,7 @@
     "google/veo-3.1"
   ],
   "description": "A founder speaking to camera in their own setting.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/b2b-founder-talking-clip.webp",
   "evaluationCriteria": [
     "The person stays recognizable from the reference.",
     "Natural, restrained gestures; no invented backdrop text.",

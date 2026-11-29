@@ -3,6 +3,7 @@
   "label": "YouTube thumbnail",
   "type": "image",
   "description": "A bold focal point that reads at small sizes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-youtube-thumbnail.webp",
   "prompt": "Create a YouTube thumbnail for your video topic.",
   "values": {
     "aspectRatio": "16:9",
