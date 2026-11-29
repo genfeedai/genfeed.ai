@@ -169,6 +169,7 @@ export const COMPOSITE_TENANT_RELATION_BASELINE: readonly string[] = [
   'Persona.credentials',
   'Persona.tags',
   'Persona.voiceIngredient',
+  'PersonaAvailabilityAudit.persona',
   'PersonaReference.ingredient',
   'Post.agentStrategy',
   'Post.agentThread',
