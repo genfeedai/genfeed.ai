@@ -165,7 +165,12 @@ export class ReleaseRecurrenceMaterializerService {
     );
     const rootReleaseId =
       this.readString(recurrenceRecord.parentReleaseId) ?? group.id;
+    // The series' own first instant. An occurrence that sat in a daylight
+    // saving gap was moved, and the next one must not adopt the moved time.
+    const anchorAt =
+      this.readString(recurrenceRecord.anchorAt) ?? startAt.toISOString();
     const preview = previewRecurrenceOccurrences({
+      anchorAt,
       limit: 1,
       recurrence: parsedRecurrence.data,
       repeatCount,
@@ -216,6 +221,7 @@ export class ReleaseRecurrenceMaterializerService {
     }
 
     const followingPreview = previewRecurrenceOccurrences({
+      anchorAt,
       limit: 1,
       recurrence: parsedRecurrence.data,
       repeatCount: nextRepeatCount,
@@ -231,6 +237,7 @@ export class ReleaseRecurrenceMaterializerService {
     }
 
     const occurrence = await this.createOccurrence(tx, {
+      anchorAt,
       followingOccurrence: followingPreview.occurrences[0] ?? null,
       group,
       input,
@@ -250,6 +257,7 @@ export class ReleaseRecurrenceMaterializerService {
       data: {
         recurrence: this.toJson({
           ...recurrenceRecord,
+          anchorAt,
           isExhausted: false,
           nextRunAt: occurrenceAt.toISOString(),
           parentReleaseId: group.id === rootReleaseId ? null : rootReleaseId,
@@ -298,6 +306,7 @@ export class ReleaseRecurrenceMaterializerService {
   private async createOccurrence(
     tx: Prisma.TransactionClient,
     context: {
+      anchorAt: string;
       followingOccurrence: string | null;
       group: RecurrenceSourceGroup;
       input: MaterializeRecurrenceInput;
@@ -323,6 +332,7 @@ export class ReleaseRecurrenceMaterializerService {
         ownerId: context.group.ownerId,
         recurrence: this.toJson({
           ...context.recurrence,
+          anchorAt: context.anchorAt,
           isExhausted: context.isExhausted,
           nextRunAt: context.followingOccurrence,
           parentReleaseId: context.rootReleaseId,

@@ -1,5 +1,9 @@
 {
   "title": "Connectors",
   "sectionErrorTitle": "This section could not load",
-  "sectionErrorDescription": "Your other Connectors sections still work."
+  "sectionErrorDescription": "Your other Connectors sections still work.",
+  "agentsSearchLabel": "Search agents",
+  "agentsSearchPlaceholder": "Search agents",
+  "agentsSectionLabel": "Agents",
+  "agentsNoMatch": "No agent matches \"{search}\"."
 }
