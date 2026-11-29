@@ -47,6 +47,7 @@ describe('CreditsUtilsService', () => {
     findOne: vi.fn(),
     findOneSelect: delegateFindOneSelect(),
     getLatestTransactionBeforeDate: vi.fn(),
+    getLatestWalletResetAt: vi.fn(),
     getOrganizationTransactions: vi.fn(),
     getOrganizationTransactionsInRange: vi.fn(),
   };
@@ -395,6 +396,7 @@ describe('CreditsUtilsService', () => {
           'renewal credits',
           expiresAt,
           txClient,
+          { billingAccountId: 'ba_1' },
         );
         expect(websocketService.emit).toHaveBeenCalledExactlyOnceWith(
           '/credits/org_1',
@@ -489,6 +491,7 @@ describe('CreditsUtilsService', () => {
         'renewal credits',
         expiresAt,
         txClient,
+        { billingAccountId: 'ba_1' },
       );
     });
 
@@ -511,10 +514,11 @@ describe('CreditsUtilsService', () => {
         txClient,
       );
       // The pin is a write guard, not a transaction option: it must not reach
-      // the ledger entry as if it were a reference or idempotency key.
+      // the ledger entry as if it were a reference or idempotency key. The
+      // row carries the wallet's account, which is what the pin proved.
       expect(
-        creditTransactionsService.createTransactionEntry.mock.calls[0],
-      ).toHaveLength(9);
+        creditTransactionsService.createTransactionEntry.mock.calls[0][9],
+      ).toEqual({ billingAccountId: 'ba_1' });
     });
 
     it('aborts inside the transaction when the wallet resolves to a different billing account', async () => {
@@ -748,9 +752,9 @@ describe('CreditsUtilsService', () => {
   describe('getCycleRemainingMetrics without a subscription period', () => {
     it('reads the ledger since the last reset when there is no subscription period', async () => {
       // The review org: no active plan, a 2,000 top-up, 1,434.8 spent.
-      creditTransactionsService.getOrganizationTransactions.mockResolvedValue([
-        { createdAt: new Date('2026-10-01T00:00:00.000Z') },
-      ]);
+      creditTransactionsService.getLatestWalletResetAt.mockResolvedValue(
+        new Date('2026-10-01T00:00:00.000Z'),
+      );
       creditTransactionsService.getLatestTransactionBeforeDate.mockResolvedValue(
         null,
       );
@@ -775,9 +779,9 @@ describe('CreditsUtilsService', () => {
 
     it('starts the ledger window at the latest reset, and reads a supplied window as given', async () => {
       const resetAt = new Date('2026-10-01T00:00:00.000Z');
-      creditTransactionsService.getOrganizationTransactions.mockResolvedValue([
-        { createdAt: resetAt },
-      ]);
+      creditTransactionsService.getLatestWalletResetAt.mockResolvedValue(
+        resetAt,
+      );
       creditTransactionsService.getLatestTransactionBeforeDate.mockResolvedValue(
         null,
       );
@@ -805,14 +809,12 @@ describe('CreditsUtilsService', () => {
         new Date('2026-11-01T00:00:00.000Z'),
       ]);
       expect(
-        creditTransactionsService.getOrganizationTransactions,
+        creditTransactionsService.getLatestWalletResetAt,
       ).toHaveBeenCalledTimes(1);
     });
 
     it('counts the whole ledger when the organization never had a reset', async () => {
-      creditTransactionsService.getOrganizationTransactions.mockResolvedValue(
-        [],
-      );
+      creditTransactionsService.getLatestWalletResetAt.mockResolvedValue(null);
       creditTransactionsService.getLatestTransactionBeforeDate.mockResolvedValue(
         null,
       );
@@ -837,9 +839,7 @@ describe('CreditsUtilsService', () => {
     });
 
     it('keeps a retry credit back as extra balance: it raises the total, not the usage', async () => {
-      creditTransactionsService.getOrganizationTransactions.mockResolvedValue(
-        [],
-      );
+      creditTransactionsService.getLatestWalletResetAt.mockResolvedValue(null);
       creditTransactionsService.getLatestTransactionBeforeDate.mockResolvedValue(
         null,
       );
@@ -919,7 +919,7 @@ describe('CreditsUtilsService', () => {
         'reset',
         undefined,
         txClient,
-        { metadata: { retainedGrants: [] } },
+        { billingAccountId: 'ba_1', metadata: { retainedGrants: [] } },
       );
     });
 
@@ -981,6 +981,7 @@ describe('CreditsUtilsService', () => {
         undefined,
         txClient,
         {
+          billingAccountId: 'ba_1',
           metadata: { retainedGrants: [] },
           referenceId: 'stripe-invoice:in_123',
           referenceType: 'stripe-invoice:subscription-grant',

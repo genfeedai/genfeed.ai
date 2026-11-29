@@ -640,7 +640,12 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     const currentBalance = wallet.available;
     const newBalance = currentBalance + input.creditsToAdd;
     const newSettledBalance = wallet.settled + input.creditsToAdd;
-    const transactionOptions = creditTransactionOptions(input.options);
+    // The row names the wallet it landed in, so every organization sharing the
+    // billing account reads it in its cycle totals.
+    const transactionOptions = {
+      ...creditTransactionOptions(input.options),
+      billingAccountId: wallet.billingAccountId,
+    };
 
     await this.creditBalanceService.updateBalance(
       input.organizationId,
@@ -648,7 +653,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
       wallet.billingAccountId,
       tx,
     );
-    const transactionArgs = [
+    await this.creditTransactionsService.createTransactionEntry(
       input.organizationId,
       CreditTransactionCategory.ADD,
       input.creditsToAdd,
@@ -658,17 +663,8 @@ export class CreditsUtilsService implements ICreditsUtilsService {
       input.description,
       input.expiresAt,
       tx,
-    ] as const;
-    if (transactionOptions) {
-      await this.creditTransactionsService.createTransactionEntry(
-        ...transactionArgs,
-        transactionOptions,
-      );
-    } else {
-      await this.creditTransactionsService.createTransactionEntry(
-        ...transactionArgs,
-      );
-    }
+      transactionOptions,
+    );
 
     return { currentBalance, newBalance, wasApplied: true };
   }
@@ -827,22 +823,23 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     }
   }
 
-  /** Plan usage from the ledger: the subscription period, else since the last reset. */
+  /**
+   * Plan usage from the wallet's ledger: the subscription period, else since
+   * the last reset. It reads the same billing-account wallet `currentBalance`
+   * comes from, so the total, the usage and the balance reconcile.
+   */
   async getCycleRemainingMetrics(
     organizationId: string,
     cycleWindow: CreditCycleWindow | null,
     currentBalance: number,
   ): Promise<ICycleRemainingMetrics> {
-    const [latestReset] = cycleWindow
-      ? []
-      : await this.creditTransactionsService.getOrganizationTransactions(
+    const latestResetAt = cycleWindow
+      ? null
+      : await this.creditTransactionsService.getLatestWalletResetAt(
           organizationId,
-          1,
-          0,
-          { category: CreditTransactionCategory.RESET },
         );
     const cycleStartAt =
-      cycleWindow?.cycleStartAt ?? latestReset?.createdAt ?? new Date(0);
+      cycleWindow?.cycleStartAt ?? latestResetAt ?? new Date(0);
     const cycleEndAt = cycleWindow?.cycleEndAt ?? new Date();
     const previousTransaction =
       await this.creditTransactionsService.getLatestTransactionBeforeDate(
@@ -936,6 +933,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
           undefined,
           tx,
           {
+            billingAccountId: wallet.billingAccountId,
             ...(options?.referenceId
               ? { referenceId: options.referenceId }
               : {}),
