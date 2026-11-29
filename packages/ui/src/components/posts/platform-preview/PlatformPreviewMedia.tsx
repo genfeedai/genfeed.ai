@@ -151,11 +151,14 @@ export function MediaCarousel({
   className,
   items,
   overflowCount = 0,
+  showThumbnails = false,
 }: {
   animatedConsequence?: string;
   className?: string;
   items: PlatformPreviewMedia[];
   overflowCount?: number;
+  /** Lists every slide as a picture under the carousel. */
+  showThumbnails?: boolean;
 }) {
   const translate = useTranslations('ui.platformPreview');
   const trackRef = useRef<HTMLDivElement>(null);
@@ -183,82 +186,156 @@ export function MediaCarousel({
   }, []);
 
   return (
-    <div
-      aria-label={translate('carouselLabel')}
-      aria-roledescription="carousel"
-      className={cn('relative overflow-hidden rounded-lg', className)}
-      role="group"
-    >
+    <div className="flex flex-col gap-2">
       <div
-        className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        data-testid="preview-carousel-track"
-        onScroll={syncIndex}
-        ref={trackRef}
+        aria-label={translate('carouselLabel')}
+        aria-roledescription="carousel"
+        className={cn('relative overflow-hidden rounded-lg', className)}
+        role="group"
       >
-        {items.map((item, itemIndex) => (
-          <MediaTile
-            key={item.id}
-            item={item}
-            index={itemIndex}
-            animatedConsequence={animatedConsequence}
-            className="aspect-[4/5] w-full shrink-0 snap-center rounded-none"
-          />
-        ))}
-        {overflowCount > 0 ? (
-          <div className="flex aspect-[4/5] w-full shrink-0 snap-center items-center justify-center bg-muted text-xs font-medium text-foreground/70">
-            {translate('moreMedia', { count: overflowCount })}
-          </div>
+        <div
+          className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden"
+          data-testid="preview-carousel-track"
+          onScroll={syncIndex}
+          ref={trackRef}
+        >
+          {items.map((item, itemIndex) => (
+            <MediaTile
+              key={item.id}
+              item={item}
+              index={itemIndex}
+              animatedConsequence={animatedConsequence}
+              className="aspect-[4/5] w-full shrink-0 snap-center rounded-none"
+            />
+          ))}
+          {overflowCount > 0 ? (
+            <div className="flex aspect-[4/5] w-full shrink-0 snap-center items-center justify-center bg-muted text-xs font-medium text-foreground/70">
+              {translate('moreMedia', { count: overflowCount })}
+            </div>
+          ) : null}
+        </div>
+        {total > 1 ? (
+          <>
+            <span
+              className={
+                'absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-2xs font-medium tabular-nums text-white' /* design-system-allow-content-color -- media overlay */
+              }
+              data-testid="preview-carousel-counter"
+            >
+              {translate('carouselPosition', { current: index + 1, total })}
+            </span>
+            {index > 0 ? (
+              <Button
+                ariaLabel={translate('carouselPrevious')}
+                className="absolute left-2 top-1/2 -translate-y-1/2"
+                icon={<ChevronLeft className="size-4" />}
+                onClick={() => goTo(index - 1)}
+                size={ButtonSize.MICRO}
+                variant={ButtonVariant.OVERLAY}
+                withWrapper={false}
+              />
+            ) : null}
+            {index < total - 1 ? (
+              <Button
+                ariaLabel={translate('carouselNext')}
+                className="absolute right-2 top-1/2 -translate-y-1/2"
+                icon={<ChevronRight className="size-4" />}
+                onClick={() => goTo(index + 1)}
+                size={ButtonSize.MICRO}
+                variant={ButtonVariant.OVERLAY}
+                withWrapper={false}
+              />
+            ) : null}
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-2 flex justify-center gap-1"
+            >
+              {slideKeys.map((slideKey, dotIndex) => (
+                <span
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    dotIndex === index ? 'bg-primary' : 'bg-foreground/40',
+                  )}
+                  key={slideKey}
+                />
+              ))}
+            </div>
+          </>
         ) : null}
       </div>
-      {total > 1 ? (
-        <>
-          <span
-            className={
-              'absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-2xs font-medium tabular-nums text-white' /* design-system-allow-content-color -- media overlay */
-            }
-            data-testid="preview-carousel-counter"
-          >
-            {translate('carouselPosition', { current: index + 1, total })}
-          </span>
-          {index > 0 ? (
-            <Button
-              ariaLabel={translate('carouselPrevious')}
-              className="absolute left-2 top-1/2 -translate-y-1/2"
-              icon={<ChevronLeft className="size-4" />}
-              onClick={() => goTo(index - 1)}
-              size={ButtonSize.MICRO}
-              variant={ButtonVariant.OVERLAY}
-              withWrapper={false}
-            />
-          ) : null}
-          {index < total - 1 ? (
-            <Button
-              ariaLabel={translate('carouselNext')}
-              className="absolute right-2 top-1/2 -translate-y-1/2"
-              icon={<ChevronRight className="size-4" />}
-              onClick={() => goTo(index + 1)}
-              size={ButtonSize.MICRO}
-              variant={ButtonVariant.OVERLAY}
-              withWrapper={false}
-            />
-          ) : null}
-          <div
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-2 flex justify-center gap-1"
-          >
-            {slideKeys.map((slideKey, dotIndex) => (
-              <span
-                className={cn(
-                  'size-1.5 rounded-full',
-                  dotIndex === index ? 'bg-primary' : 'bg-foreground/40',
-                )}
-                key={slideKey}
-              />
-            ))}
-          </div>
-        </>
+      {showThumbnails && items.length > 1 ? (
+        <MediaCarouselThumbnails
+          activeIndex={index}
+          items={items}
+          onSelect={goTo}
+        />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Every slide of a carousel as a small picture, so the whole post can be seen
+ * at once and a slide opened with one click. Wraps instead of scrolling.
+ */
+function MediaCarouselThumbnails({
+  activeIndex,
+  items,
+  onSelect,
+}: {
+  activeIndex: number;
+  items: PlatformPreviewMedia[];
+  onSelect: (index: number) => void;
+}) {
+  const translate = useTranslations('ui.platformPreview');
+
+  return (
+    <ul
+      className="flex flex-wrap gap-1.5"
+      data-testid="preview-carousel-thumbnails"
+    >
+      {items.map((item, itemIndex) => {
+        const isVideo = item.kind === 'video' || item.kind === 'short_video';
+        const src = item.thumbnailUrl ?? (isVideo ? undefined : item.url);
+        const isActive = itemIndex === activeIndex;
+
+        return (
+          <li key={item.id}>
+            <Button
+              ariaLabel={translate('carouselSlide', { number: itemIndex + 1 })}
+              aria-current={isActive ? 'true' : undefined}
+              className={cn(
+                'relative size-14 overflow-hidden rounded-md bg-muted',
+                isActive
+                  ? 'ring-2 ring-primary'
+                  : 'opacity-70 hover:opacity-100',
+              )}
+              onClick={() => onSelect(itemIndex)}
+              variant={ButtonVariant.UNSTYLED}
+              withWrapper={false}
+            >
+              {src ? (
+                <Image
+                  alt=""
+                  className="object-cover"
+                  fill
+                  sizes="56px"
+                  src={src}
+                />
+              ) : null}
+              {isVideo ? (
+                <Play
+                  aria-hidden="true"
+                  className={
+                    'absolute bottom-1 left-1 size-3.5 fill-white text-white drop-shadow' /* design-system-allow-content-color -- play mark over media */
+                  }
+                />
+              ) : null}
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -267,6 +344,7 @@ export default function MediaGrid({
   variant = 'grid',
 }: PlatformPreviewMediaGridProps) {
   const translate = useTranslations('ui.platformPreview');
+  const { presentation } = useContext(PreviewPresentation);
   const platform = resolvePreviewPlatform(target.platform);
   const aspect = platform
     ? getPlatformPreviewLimit(platform)?.mediaAspect
@@ -344,6 +422,7 @@ export default function MediaGrid({
           animatedConsequence={animatedConsequence}
           items={visibleMedia}
           overflowCount={overflowCount}
+          showThumbnails={presentation !== 'compact'}
         />
       </div>
     );

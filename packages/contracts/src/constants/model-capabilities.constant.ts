@@ -974,7 +974,8 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       defaultAspectRatio: '16:9',
       defaultDuration: 5,
       durations: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
-      hasAudioToggle: true,
+      // No audio toggle: Replicate's schema (2026-11-29) has no audio input, so
+      // a toggle would be a pricing selector the provider never prices.
       hasDurationEditing: true,
       hasResolutionOptions: true,
       hasSpeech: true,

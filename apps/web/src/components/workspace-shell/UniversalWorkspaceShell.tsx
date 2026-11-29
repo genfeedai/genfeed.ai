@@ -116,6 +116,7 @@ import AgentThreadsPanel from './AgentThreadsPanel';
 import { useAgentDockBridge } from './use-agent-dock-bridge';
 import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
+import { useCloseDetailsWithoutSelection } from './use-close-details-without-selection';
 import { useIsCompactViewport } from './use-compact-viewport';
 import { useConversationScopeControls } from './use-conversation-scope-controls';
 import WorkspaceAgentContext from './WorkspaceAgentContext';
@@ -843,6 +844,8 @@ function UniversalWorkspaceShellContent({
       isPanelVisible,
     ],
   );
+
+  useCloseDetailsWithoutSelection(panelControls);
 
   const { hasOpenedAgentDock } = useAgentDockBridge({
     agentDock,
