@@ -4,6 +4,7 @@ import { parseUserInput } from 'better-auth/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   applyEmailVerificationPolicy,
+  assertImpersonationTargetHasWorkspace,
   assertSignupMagicLinkCanCreateUser,
   buildBetterAuthAdminOptions,
   buildBetterAuthAdvancedOptions,
@@ -20,6 +21,7 @@ import {
   resolveBetterAuthJwtIsSuperAdmin,
   resolveBetterAuthJwtOrganizationId,
   SIGN_UP_MAGIC_LINK_EXISTING_USER_MESSAGE,
+  UNCLAIMED_WORKSPACE_IMPERSONATION_MESSAGE,
 } from './better-auth.factory';
 import type {
   IBetterAuthRateLimitStore,
@@ -576,6 +578,47 @@ describe('buildBetterAuthUserDatabaseHooks', () => {
   });
 });
 
+describe('assertImpersonationTargetHasWorkspace', () => {
+  function prismaFor(options: { member?: unknown; pending?: unknown }) {
+    return {
+      member: { findFirst: vi.fn().mockResolvedValue(options.member ?? null) },
+      organization: {
+        findFirst: vi.fn().mockResolvedValue(options.pending ?? null),
+      },
+    } as unknown as PrismaForBetterAuth;
+  }
+
+  it('refuses a user whose prepared workspace invitation is still pending', async () => {
+    await expect(
+      assertImpersonationTargetHasWorkspace(
+        prismaFor({ pending: { id: 'org_prepared' } }),
+        'user_unclaimed',
+      ),
+    ).rejects.toMatchObject({
+      body: expect.objectContaining({
+        code: 'WORKSPACE_INVITATION_PENDING',
+        message: UNCLAIMED_WORKSPACE_IMPERSONATION_MESSAGE,
+      }),
+      status: 'BAD_REQUEST',
+    });
+  });
+
+  it('allows a user with an active membership even when a handoff row exists', async () => {
+    await expect(
+      assertImpersonationTargetHasWorkspace(
+        prismaFor({ member: { id: 'member_1' }, pending: { id: 'org_1' } }),
+        'user_claimed',
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('allows a user with no membership and no pending handoff', async () => {
+    await expect(
+      assertImpersonationTargetHasWorkspace(prismaFor({}), 'user_plain'),
+    ).resolves.toBeUndefined();
+  });
+});
+
 describe('assertSignupMagicLinkCanCreateUser', () => {
   it('does not query for normal login magic links', async () => {
     const prisma = createPrismaMock();
@@ -824,7 +867,7 @@ describe('createBetterAuthInstance source', () => {
     expect(source).toContain('github');
     expect(source).toContain('google');
     expect(source).toContain('requireEmailVerification');
-    expect(source).toContain('buildEmailVerificationPolicyHook');
+    expect(source).toContain('buildAuthBeforeHook');
     expect(source).toContain('sendVerificationEmail');
     expect(source).toContain('sendResetPassword');
     expect(source).toContain('revokeSessionsOnPasswordReset');

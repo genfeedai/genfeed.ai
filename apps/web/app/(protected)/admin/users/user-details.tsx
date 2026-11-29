@@ -99,7 +99,7 @@ export default function UserDetails({
         .join(', ')
     : null;
 
-  async function save(action: 'profile' | 'reset') {
+  async function save(action: 'profile' | 'reset' | 'complete') {
     if (saving.current) return;
     saving.current = true;
     setIsSaving(true);
@@ -110,14 +110,18 @@ export default function UserDetails({
       const updated =
         action === 'profile'
           ? await service.updateAdminProfile(user.id, profile)
-          : await service.resetOnboarding(user.id);
+          : action === 'complete'
+            ? await service.completeOnboarding(user.id)
+            : await service.resetOnboarding(user.id);
       setUser(updated);
       setIsEditing(false);
       setIsConfirmingReset(false);
       setNotice(
         action === 'profile'
           ? translate('profileSaved')
-          : translate('onboardingReset'),
+          : action === 'complete'
+            ? translate('onboardingMarkedCompleted')
+            : translate('onboardingReset'),
       );
       onUpdated?.(updated);
     } catch (error) {
@@ -305,17 +309,34 @@ export default function UserDetails({
                 </div>
               </>
             ) : (
-              <Button
-                label={translate('resetOnboarding')}
-                variant={ButtonVariant.SECONDARY}
-                isDisabled={isSaving || isEditing}
-                onClick={() => {
-                  setIsConfirmingReset(true);
-                  setError(null);
-                  setNotice(null);
-                }}
-              />
+              <div className="flex flex-wrap gap-2">
+                {!user.isOnboardingCompleted ? (
+                  <Button
+                    label={translate('markOnboardingCompleted')}
+                    isDisabled={isSaving || isEditing}
+                    isLoading={isSaving}
+                    onClick={() => {
+                      void save('complete');
+                    }}
+                  />
+                ) : null}
+                <Button
+                  label={translate('resetOnboarding')}
+                  variant={ButtonVariant.SECONDARY}
+                  isDisabled={isSaving || isEditing}
+                  onClick={() => {
+                    setIsConfirmingReset(true);
+                    setError(null);
+                    setNotice(null);
+                  }}
+                />
+              </div>
             )}
+            {!isConfirmingReset && !isEditing && error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
           </div>
         }
       >

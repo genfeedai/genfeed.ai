@@ -7,6 +7,19 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useTranslations } from 'next-intl';
 
+/** Mirrors the code the API answers when the user's workspace is unclaimed. */
+const WORKSPACE_INVITATION_PENDING_CODE = 'WORKSPACE_INVITATION_PENDING';
+
+class ImpersonationError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = 'ImpersonationError';
+  }
+}
+
 export function useImpersonateUser(): (user: IUser) => Promise<void> {
   const translate = useTranslations('pages.adminUsers');
 
@@ -16,14 +29,22 @@ export function useImpersonateUser(): (user: IUser) => Promise<void> {
         userId: user.id,
       });
       if (error) {
-        throw new Error(error.message ?? 'Impersonation request failed');
+        throw new ImpersonationError(
+          error.message ?? 'Impersonation request failed',
+          error.code,
+        );
       }
       // Full navigation (not router.push) so every cached query, token, and
       // org-scoped store rebuilds from the impersonated session.
       window.location.assign(APP_ROUTES.ROOT);
     } catch (error) {
       logger.error('Failed to impersonate user', error);
-      NotificationsService.getInstance().error(translate('impersonateFailed'));
+      NotificationsService.getInstance().error(
+        error instanceof ImpersonationError &&
+          error.code === WORKSPACE_INVITATION_PENDING_CODE
+          ? error.message
+          : translate('impersonateFailed'),
+      );
     }
   };
 }
