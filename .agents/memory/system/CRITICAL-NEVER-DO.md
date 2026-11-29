@@ -15,7 +15,7 @@ All operations stay within the workspace root and the agent's shared worktree ho
 
 ### NEVER DELETE Protected Root Files
 
-These root files are intentional documentation surfaces, NOT duplicates of `.agents/` files: `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `CONTRIBUTING.md`, `DESIGN.md`, `README.md`, `RELEASING.md`, and the community and legal files `CCLA.md`, `CODE_OF_CONDUCT.md`, `GOVERNANCE.md`, `ICLA.md`, `SECURITY.md`, `SUPPORT.md`, `TRADEMARK.md`.
+These root files are intentional documentation surfaces, NOT duplicates of `.agents/` files: `AGENTS.md`, `CONTEXT.md`, `CONTRIBUTING.md`, `DESIGN.md`, `README.md`, `RELEASING.md`, and the community and legal files `CCLA.md`, `CODE_OF_CONDUCT.md`, `GOVERNANCE.md`, `ICLA.md`, `SECURITY.md`, `SUPPORT.md`, `TRADEMARK.md`.
 
 ### NEVER Create Root-Level .md Files
 

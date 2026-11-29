@@ -6,7 +6,7 @@ Accepted · 2026-08-16
 
 ## Decision
 
-`.agents/` (memory, rules, build skills), `CLAUDE.md`, and `AGENTS.md` are committed and public
+`.agents/` (memory, rules, build skills), and `AGENTS.md` are committed and public
 on purpose: they are how this repository is built and are presented in the README as a feature
 ("How agents work in this repo"), not hidden as an implementation detail.
 

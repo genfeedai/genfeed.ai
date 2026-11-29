@@ -1,7 +1,8 @@
 # AGENTS.md — Genfeed.ai Open Source
 
-This is the single rule file for every agent (Claude Code, Codex, Cursor, Grok). `CLAUDE.md`
-only imports it, so edit rules here and nowhere else.
+This is the single rule file for every agent (Claude Code, Codex, Cursor, Grok). There is no
+`CLAUDE.md`: Claude Code reads this file directly (v2.1.277 or later) as long as no `CLAUDE.md`
+exists, so edit rules here and nowhere else.
 
 ## Last Verified
 
@@ -15,7 +16,7 @@ This does not apply to rules the code must meet: tenant scoping, authorization, 
 
 ## Project Memory — READ AT SESSION START
 
-Cross-agent project memory lives in `.agents/memory/`. At the start of every session, read `.agents/memory/MEMORY.md` (the index) and every file it links that seems relevant to the task. The complete catalog loads on demand.
+Cross-agent project memory lives in `.agents/memory/`. No tool loads it for you, so at the start of every session, read `.agents/memory/MEMORY.md` (the index) and every file it links that seems relevant to the task. The complete catalog loads on demand.
 
 These files are the current source of truth for project-level rules, including corrections from user feedback (`feedback_*.md`) and current project state (`project_*.md`). This `AGENTS.md` holds the stable baselines; `.agents/memory/` is where newer learnings land first.
 
@@ -165,7 +166,7 @@ When a check below fails, fix the code it names. Never edit a baseline to make i
 | `window.open` runs after an `await` or in a `.then` callback, outside the click, so the browser blocks the tab | `check:window-open-after-await` (executable contracts) | In `apps/web`, open the tab first with `openInNewTab` from `@/lib/navigation/open-in-new-tab`. Elsewhere (the extension has no `@/` alias), open the blank tab before the request and set its location afterwards, or use `chrome.tabs.create`. Passing `'_self'` is accepted but replaces the current page. Never raise a count in `WINDOW_OPEN_ALLOWANCES`. |
 | A processor publishes `'failed'` from a `catch` on every attempt, so a job that succeeds on retry stays failed | `check:final-attempt-failure` (executable contracts) | Publish only on the last attempt: `if (isFinalAttempt(job))`, or report through a helper that starts with `if (!isFinalAttempt(job)) return`. |
 | An outbound HTTP call has no timeout, so a provider that stops answering holds the request, and the connection, lock or queue slot behind it, open for ever | `check:http-timeout` (executable contracts) | Register `HttpModule` as `HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS })` (`@api/constants/http-timeout.constant`), give a transfer that can outlast it a longer `timeout` on the call, and pass `fetch` `signal: AbortSignal.timeout(ms)`. Never raise a count in `HTTP_TIMEOUT_ALLOWANCES`. |
-| Only the root `CLAUDE.md` exists, and it imports this file | `check:single-claude-md` | Delete the nested `CLAUDE.md`; put package rules in `.agents/memory/`. Keep root `CLAUDE.md` as imports only. |
+| No `CLAUDE.md` anywhere: this file is the only instruction file, and a `CLAUDE.md` makes Claude Code stop reading it directly | `check:no-claude-md` | Delete the `CLAUDE.md`; put package rules in `.agents/memory/`. |
 
 Judgment, no check: one PR per change, no new env vars, name the root cause, CI green before merge.
 
