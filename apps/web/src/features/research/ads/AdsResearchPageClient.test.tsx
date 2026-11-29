@@ -262,6 +262,28 @@ vi.mock('@/hooks/data/analytics/use-saved-ads/use-saved-ads', () => ({
 // The watchlist owns its own queries. Mocked whole rather than left to the
 // positional `useQuery` stub below, which binds call order to the three
 // research queries and would silently reassign them.
+// The saved-ads search owns its own query, so it is mocked whole for the same
+// reason as the watchlist.
+const discoveryHook = vi.hoisted(() => ({
+  state: {
+    brandId: 'brand-1',
+    countries: ['US', 'FR'],
+    country: 'all',
+    format: 'visual',
+    isActive: false,
+    provider: 'meta' as string | null,
+    refetch: vi.fn(),
+    sampleCount: 0,
+    setCountry: vi.fn(),
+    setFormat: vi.fn(),
+    status: 'idle',
+    tiles: [] as unknown[],
+  },
+}));
+vi.mock('./useAdsDiscovery', () => ({
+  useAdsDiscovery: () => discoveryHook.state,
+}));
+
 vi.mock('./useAdsResearchWatchlist', () => ({
   useAdsResearchWatchlist: (onPolled?: () => void) => {
     watchlistHook.onPolled = onPolled;
@@ -475,6 +497,16 @@ vi.mock('@/components/shell/use-available-rail-apps', () => ({
 
 describe('AdsResearchPageClient', () => {
   beforeEach(() => {
+    Object.assign(discoveryHook.state, {
+      isActive: false,
+      provider: 'meta',
+      sampleCount: 0,
+      status: 'idle',
+      tiles: [],
+    });
+    discoveryHook.state.refetch.mockClear();
+    discoveryHook.state.setCountry.mockClear();
+    discoveryHook.state.setFormat.mockClear();
     vi.clearAllMocks();
     watchlistHook.advertisers = [];
     watchlistHook.scanStatus = undefined;
@@ -1362,23 +1394,128 @@ describe('AdsResearchPageClient', () => {
   });
 
   it('ranks archive creatives by how long they have been running', () => {
-    const { container } = render(<AdsResearchPageClient />);
+    render(<AdsResearchPageClient />);
 
     const readTitles = () =>
-      Array.from(container.querySelectorAll('h3')).map(
-        (heading) => heading.textContent,
-      );
+      screen
+        .getAllByRole('button', { name: /for research context$/ })
+        .map((tile) =>
+          tile
+            .getAttribute('aria-label')
+            ?.replace(/^(Selected|Select) /, '')
+            .replace(/ for research context$/, ''),
+        );
 
     // Default sort is performance score, where the connected ad (99) beats
     // the archive row (96) because archives publish no score at all.
     expect(readTitles()).toEqual(['Google lead gen winner', 'Meta hook story']);
-    expect(screen.getByText('120d live')).toBeInTheDocument();
+    expect(screen.getAllByText(/120d live/).length).toBeGreaterThan(0);
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Sort: Longest running' }),
     );
 
     expect(readTitles()).toEqual(['Meta hook story', 'Google lead gen winner']);
+  });
+
+  it('shows the ads as media tiles on the shared masonry wall', () => {
+    render(<AdsResearchPageClient />);
+
+    const wall = screen.getByTestId('ads-wall');
+    expect(
+      wall.querySelector('[data-masonry-layout="ordered"]'),
+    ).not.toBeNull();
+    expect(
+      wall.querySelectorAll('[data-testid^="ads-tile-"]').length,
+    ).toBeGreaterThan(1);
+    // The old standalone forms are gone: one search field and the Filters menu.
+    expect(screen.getAllByPlaceholderText(/search/i)).toHaveLength(1);
+    expect(screen.queryByPlaceholderText('Niche / industry…')).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Browse saved competitor ads' }),
+    ).toBeNull();
+  });
+
+  it('adds the saved-ads format and country to the Filters menu while the archive is searched', () => {
+    discoveryHook.state.provider = 'meta';
+    render(<AdsResearchPageClient />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Format: Videos only' }),
+    );
+    expect(discoveryHook.state.setFormat).toHaveBeenCalledWith('video');
+    expect(
+      screen.getByRole('button', { name: 'Country: France' }),
+    ).toBeInTheDocument();
+  });
+
+  it('puts saved competitor creatives on the same wall as the page ads', () => {
+    Object.assign(discoveryHook.state, {
+      isActive: true,
+      sampleCount: 1,
+      status: 'ready',
+      tiles: [
+        {
+          advertiser: {
+            id: 'advertiser-1',
+            name: 'Dune Skin',
+            platforms: ['meta'],
+          },
+          key: 'discovery-advertiser-1-sample-1',
+          sample: {
+            freshness: 'saved',
+            headline: 'Glow all day',
+            id: 'sample-1',
+            imageUrls: [],
+            mediaUrls: [],
+            videoUrls: [],
+          },
+        },
+      ],
+    });
+    render(<AdsResearchPageClient />);
+
+    expect(
+      screen.getByTestId('ads-discovery-tile-sample-1'),
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getByTestId('ads-wall')
+        .contains(screen.getByTestId('ads-discovery-tile-sample-1')),
+    ).toBe(true);
+    expect(
+      screen.getByText(/1 creatives in this bounded saved sample/),
+    ).toBeInTheDocument();
+  });
+
+  it('does not call a search empty while the competitor search is still loading', () => {
+    const emptyText =
+      'No ads match the current filters. Adjust filters or widen the timeframe.';
+    useQueryStates[0].data = {
+      ...resultsState,
+      connectedAds: [],
+      publicAds: [],
+      summary: { ...resultsState.summary, connectedCount: 0, publicCount: 0 },
+    };
+    Object.assign(discoveryHook.state, { isActive: true, status: 'loading' });
+    const { rerender } = render(<AdsResearchPageClient />);
+
+    expect(screen.queryByText(emptyText)).not.toBeInTheDocument();
+
+    useQueryCallIndex = 0;
+    Object.assign(discoveryHook.state, { status: 'empty' });
+    rerender(<AdsResearchPageClient />);
+
+    expect(screen.getByText(emptyText)).toBeInTheDocument();
+  });
+
+  it('refreshes the competitor search together with the ads', () => {
+    Object.assign(discoveryHook.state, { isActive: true, status: 'failed' });
+    render(<AdsResearchPageClient />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(discoveryHook.state.refetch).toHaveBeenCalledTimes(1);
   });
 
   it('opens the competitor watchlist from the Ads toolbar (#3537)', () => {

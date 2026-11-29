@@ -161,14 +161,12 @@ test.describe('Discovery section', () => {
       await expect(
         authenticatedPage.getByRole('button', { name: /^Filters/ }),
       ).toBeVisible();
-      // "Public Winners" / "Public Niche Winners" were the pre-#4317 copy.
-      // The public-ads panel now opens with this heading (see
-      // AdsPublicDiscoveryPanel.tsx, translate('pages.adsResearch.discovery.title')).
+      // The page has one search field and the Filters menu; the separate
+      // saved-ads form and its niche input are gone.
       await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Browse saved competitor ads',
-        }),
+        authenticatedPage.getByPlaceholder('Search ads'),
       ).toBeVisible();
+      await expect(authenticatedPage.getByPlaceholder(/niche/i)).toHaveCount(0);
     });
 
     test('should have proper page title for ads', async ({
@@ -193,7 +191,7 @@ test.describe('Discovery section', () => {
     // of the Filters menu — the per-platform capability was redesigned, not
     // removed, so it is covered here against the current menu instead of the
     // retired routes.
-    test('should switch to the Google + YouTube ads platform', async ({
+    test('should switch to the Google + YouTube platform', async ({
       authenticatedPage,
     }) => {
       await mockAdsResearchResults(authenticatedPage);
@@ -212,14 +210,10 @@ test.describe('Discovery section', () => {
       await expect(discoveryPage.mainContent).toBeVisible();
       // The platform filter is server-side — only the Google ad renders.
       await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Google Search Bundle Deal',
-        }),
+        authenticatedPage.getByTestId('ads-tile-public-ads-research-google-1'),
       ).toBeVisible();
       await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Meta Winter Sale Carousel',
-        }),
+        authenticatedPage.getByTestId('ads-tile-public-ads-research-meta-1'),
       ).toBeHidden();
     });
 
@@ -241,14 +235,10 @@ test.describe('Discovery section', () => {
       await expect(authenticatedPage).toHaveURL(/platform=meta/);
       await expect(discoveryPage.mainContent).toBeVisible();
       await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Meta Winter Sale Carousel',
-        }),
+        authenticatedPage.getByTestId('ads-tile-public-ads-research-meta-1'),
       ).toBeVisible();
       await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Google Search Bundle Deal',
-        }),
+        authenticatedPage.getByTestId('ads-tile-public-ads-research-google-1'),
       ).toBeHidden();
     });
   });

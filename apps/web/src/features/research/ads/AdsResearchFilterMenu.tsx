@@ -14,7 +14,11 @@ import type { UnifiedAdAccountOption } from '@services/ads/ads-research.service'
 import { accountFilterOption } from '@ui/display/connected-account/account-filter-option';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Input } from '@ui/primitives/input';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import {
+  type AdsDiscoveryFormat,
+  DISCOVERY_FORMATS,
+} from './ads-discovery.constants';
 import type {
   AdSortKey,
   AdsResearchViewSource,
@@ -92,6 +96,15 @@ const TIMEFRAME_OPTIONS: Array<{
   { messageKey: 'allTime', value: 'all_time' },
 ];
 
+/** The saved-competitor-ads filters, present while the page searches them. */
+type AdsResearchDiscoveryFilters = {
+  countries: readonly string[];
+  country: string;
+  format: AdsDiscoveryFormat;
+  onCountryChange: (value: string) => void;
+  onFormatChange: (value: AdsDiscoveryFormat) => void;
+};
+
 type AdsResearchFilterMenuProps = {
   adAccountId: string;
   adAccounts: UnifiedAdAccountOption[];
@@ -99,6 +112,10 @@ type AdsResearchFilterMenuProps = {
   connectedCount: number;
   credentialId: string;
   credentialOptions: ICredential[];
+  discovery?: AdsResearchDiscoveryFilters | null;
+  /** Niches seen on the loaded ads; the picked one is kept even if absent. */
+  industries?: readonly string[];
+  industry?: string;
   isAttached?: boolean;
   metric: AdsResearchMetric;
   platform: AdsResearchPlatform | 'all';
@@ -111,6 +128,7 @@ type AdsResearchFilterMenuProps = {
   onChannelChange: (value: AdsChannel) => void;
   onClear: () => void;
   onCredentialChange: (value: string) => void;
+  onIndustryChange?: (value: string) => void;
   onMetricChange: (value: AdsResearchMetric) => void;
   onPlatformChange: (value: AdsResearchPlatform | 'all') => void;
   onSortChange: (value: AdSortKey) => void;
@@ -136,6 +154,9 @@ export function AdsResearchFilterMenu({
   connectedCount,
   credentialId,
   credentialOptions,
+  discovery,
+  industries = [],
+  industry = '',
   isAttached,
   metric,
   platform,
@@ -148,6 +169,7 @@ export function AdsResearchFilterMenu({
   onChannelChange,
   onClear,
   onCredentialChange,
+  onIndustryChange,
   onMetricChange,
   onPlatformChange,
   onSortChange,
@@ -155,6 +177,7 @@ export function AdsResearchFilterMenu({
   onTimeframeChange,
 }: AdsResearchFilterMenuProps) {
   const translate = useTranslations('pages.adsResearch.filters');
+  const locale = useLocale();
   // Saved ads are counted by their own list; the other three come from the
   // result summary, so a zero-ads account still reads as zero.
   const sourceCounts: Partial<Record<AdsResearchViewSource, number>> = {
@@ -279,6 +302,72 @@ export function AdsResearchFilterMenu({
     });
   }
 
+  if (discovery) {
+    const regions = new Intl.DisplayNames([locale], { type: 'region' });
+    facets.push(
+      {
+        defaultValue: 'visual',
+        key: 'format',
+        label: translate('format'),
+        onChange: (value) => {
+          const format = DISCOVERY_FORMATS.find((option) => option === value);
+          if (format) {
+            discovery.onFormatChange(format);
+          }
+        },
+        options: DISCOVERY_FORMATS.map((value) => ({
+          label: translate(`formats.${value}`),
+          value,
+        })),
+        selection: 'single',
+        value: discovery.format,
+      },
+      {
+        defaultValue: 'all',
+        key: 'country',
+        label: translate('country'),
+        onChange: discovery.onCountryChange,
+        options: [
+          { label: translate('allCountries'), value: 'all' },
+          ...discovery.countries.map((code) => ({
+            isLiteral: true,
+            label: regions.of(code) ?? code,
+            value: code,
+          })),
+        ],
+        searchPlaceholder: translate('countrySearch'),
+        selection: 'single',
+        value: discovery.country,
+      },
+    );
+  }
+
+  if (source !== 'saved' && onIndustryChange) {
+    const industryValues = [
+      ...new Set([...industries, ...(industry ? [industry] : [])]),
+    ].sort((left, right) => left.localeCompare(right));
+    if (industryValues.length > 0) {
+      facets.push({
+        defaultValue: NONE_VALUE,
+        key: 'industry',
+        label: translate('industry'),
+        onChange: (value) =>
+          onIndustryChange(value === NONE_VALUE ? '' : value),
+        options: [
+          { label: translate('allIndustries'), value: NONE_VALUE },
+          ...industryValues.map((value) => ({
+            isLiteral: true,
+            label: value,
+            value,
+          })),
+        ],
+        searchPlaceholder: translate('industrySearch'),
+        selection: 'single',
+        value: industry || NONE_VALUE,
+      });
+    }
+  }
+
   facets.push(
     {
       defaultValue: NONE_VALUE,
@@ -320,48 +409,30 @@ export function AdsResearchFilterMenu({
 
 type AdsResearchTextFiltersProps = {
   effectivePlatform: AdsResearchPlatform | 'all';
-  industry: string;
   loginCustomerId: string;
-  source: AdsResearchViewSource;
-  onIndustryChange: (value: string) => void;
   onLoginCustomerIdChange: (value: string) => void;
 };
 
-/** The two free-text filters, which a pick-list menu cannot hold. */
+/** The manager account id, which a pick-list menu cannot hold. */
 export function AdsResearchTextFilters({
   effectivePlatform,
-  industry,
   loginCustomerId,
-  source,
-  onIndustryChange,
   onLoginCustomerIdChange,
 }: AdsResearchTextFiltersProps) {
   const translate = useTranslations('pages.adsResearch.filters');
-  const isIndustryShown = source !== 'saved';
-  const isLoginCustomerShown = effectivePlatform === AdsPlatform.GOOGLE;
 
-  if (!isIndustryShown && !isLoginCustomerShown) {
+  if (effectivePlatform !== AdsPlatform.GOOGLE) {
     return null;
   }
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
-      {isIndustryShown ? (
-        <Input
-          value={industry}
-          onChange={(event) => onIndustryChange(event.target.value)}
-          placeholder={translate('industryPlaceholder')}
-          className="h-8 w-[160px] text-xs"
-        />
-      ) : null}
-      {isLoginCustomerShown ? (
-        <Input
-          value={loginCustomerId}
-          onChange={(event) => onLoginCustomerIdChange(event.target.value)}
-          placeholder={translate('loginCustomerPlaceholder')}
-          className="h-8 w-[140px] text-xs"
-        />
-      ) : null}
+      <Input
+        value={loginCustomerId}
+        onChange={(event) => onLoginCustomerIdChange(event.target.value)}
+        placeholder={translate('loginCustomerPlaceholder')}
+        className="h-8 w-[140px] text-xs"
+      />
     </div>
   );
 }
