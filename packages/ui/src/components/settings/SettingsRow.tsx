@@ -1,0 +1,85 @@
+import { cn } from '@genfeedai/helpers';
+import { Label } from '@ui/primitives/label';
+import type { ReactNode } from 'react';
+import { useId } from 'react';
+
+export interface SettingsRowProps {
+  /** The control: Select, Switch, Input, Button. */
+  children: ReactNode;
+  className?: string;
+  description?: ReactNode;
+  /** Error or validation line under the control. */
+  error?: ReactNode;
+  /**
+   * Id of the control, so the label names it. Leave it out when the control
+   * names itself (a Switch with an `aria-label`) or is not a form field.
+   */
+  htmlFor?: string;
+  /** Anchor target, so a deep link can scroll to the row. */
+  id?: string;
+  /**
+   * Puts the control under the label at full width, for a control too wide for
+   * the right-hand column: a textarea, a list, a grid of options.
+   */
+  isStacked?: boolean;
+  label: ReactNode;
+}
+
+/**
+ * One setting: its name and help on the left, its control on the right. On a
+ * narrow screen the control drops under the label. The row has no border or
+ * background, and the section above it owns the spacing between rows.
+ */
+export default function SettingsRow({
+  children,
+  className,
+  description,
+  error,
+  htmlFor,
+  id,
+  isStacked = false,
+  label,
+}: SettingsRowProps) {
+  const descriptionId = useId();
+
+  return (
+    <div
+      id={id}
+      className={cn(
+        'grid min-w-0 scroll-mt-20 gap-2',
+        !isStacked &&
+          'sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] sm:items-center sm:gap-8',
+        className,
+      )}
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        {htmlFor ? (
+          <Label htmlFor={htmlFor}>{label}</Label>
+        ) : (
+          <p className="text-sm font-medium leading-none">{label}</p>
+        )}
+        {description ? (
+          <p
+            className="text-xs leading-snug text-muted-foreground"
+            id={descriptionId}
+          >
+            {description}
+          </p>
+        ) : null}
+      </div>
+      <div
+        className={cn(
+          'flex min-w-0 flex-col gap-1.5',
+          !isStacked && 'sm:items-end',
+        )}
+      >
+        {children}
+        {error ? (
+          <p className="text-xs text-destructive" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}

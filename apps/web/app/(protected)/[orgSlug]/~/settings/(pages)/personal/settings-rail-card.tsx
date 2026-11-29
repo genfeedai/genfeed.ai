@@ -1,8 +1,8 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import SettingsRow from '@ui/settings/SettingsRow';
 import { RotateCcw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRailPreferencesContext } from '@/components/shell/rail-preferences.provider';
@@ -13,18 +13,16 @@ export default function SettingsRailCard() {
   const { isLoaded, resetRail } = useRailPreferencesContext();
 
   return (
-    <Card label={translate('label')}>
-      <div>
-        <Button
-          data-testid="personal-rail-reset"
-          icon={<RotateCcw aria-hidden="true" />}
-          isDisabled={!isLoaded}
-          label={translate('reset')}
-          onClick={resetRail}
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-        />
-      </div>
-    </Card>
+    <SettingsRow label={translate('label')}>
+      <Button
+        data-testid="personal-rail-reset"
+        icon={<RotateCcw aria-hidden="true" />}
+        isDisabled={!isLoaded}
+        label={translate('reset')}
+        onClick={resetRail}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.SECONDARY}
+      />
+    </SettingsRow>
   );
 }

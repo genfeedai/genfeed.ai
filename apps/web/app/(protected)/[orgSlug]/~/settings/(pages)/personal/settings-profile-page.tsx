@@ -25,7 +25,8 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { UsersService } from '@services/organization/users.service';
 import Spinner from '@ui/primitives/spinner';
-import Card from '@ui/card/Card';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import {
   Select,
   SelectContent,
@@ -35,6 +36,7 @@ import {
 } from '@ui/primitives/select';
 import SettingsHomeAppCard from './settings-home-app-card';
 import SettingsMcpApprovalCard from './settings-mcp-approval-card';
+import SettingsProfileNameField from './settings-profile-name-field';
 import SettingsRailCard from './settings-rail-card';
 
 type ExtendedSettingPatch = Partial<ISetting>;
@@ -163,132 +165,154 @@ export default function SettingsProfilePage() {
       ? storedTheme
       : DEFAULT_THEME;
   return (
-    <div className="space-y-4">
-      <Card label="Profile Information">
-        <div className="space-y-3">
-          <div>
-            <p className="text-sm text-muted-foreground">
-              {translate('settings.profile.fields.name')}
-            </p>
-            <p className="font-medium">
-              {user?.fullName || translate('settings.profile.fields.notSet')}
-            </p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">
-              {translate('settings.profile.fields.email')}
-            </p>
-            <p className="font-medium">
-              {user?.primaryEmailAddress?.emailAddress ||
-                translate('settings.profile.fields.notSet')}
-            </p>
-          </div>
-        </div>
-      </Card>
-
-      <Card id={PERSONAL_SETTINGS_ANCHOR.LANGUAGE} label="Language">
-        {/* The preference is saved; the app interface currently uses a static locale. */}
-        <Select
-          disabled={isSaving}
-          onValueChange={(value) =>
-            patchSettings({ locale: value as AppLocale })
-          }
-          value={locale}
+    <div className="flex flex-col gap-10">
+      <SettingsSection title={translate('settings.profile.sections.profile')}>
+        <SettingsRow
+          htmlFor="personal-name"
+          label={translate('settings.profile.fields.name')}
         >
-          <SelectTrigger
-            aria-label="Language"
-            id="personal-locale"
-            className="w-full"
-            data-testid="personal-locale-trigger"
-          >
-            <SelectValue placeholder="Select a language" />
-          </SelectTrigger>
-          <SelectContent>
-            {SELECTABLE_LOCALES.map((selectableLocale) => (
-              <SelectItem key={selectableLocale} value={selectableLocale}>
-                {LOCALE_LABELS[selectableLocale]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Card>
+          <SettingsProfileNameField
+            key={user?.fullName ?? ''}
+            id="personal-name"
+            name={user?.fullName ?? ''}
+          />
+        </SettingsRow>
+        <SettingsRow label={translate('settings.profile.fields.email')}>
+          <span className="text-sm">
+            {user?.primaryEmailAddress?.emailAddress ||
+              translate('settings.profile.fields.notSet')}
+          </span>
+        </SettingsRow>
+      </SettingsSection>
 
-      <Card id={PERSONAL_SETTINGS_ANCHOR.APPEARANCE} label="Appearance">
-        <Select
-          disabled={isSaving}
-          onValueChange={handleThemeChange}
-          value={selectedTheme}
+      <SettingsSection
+        title={translate('settings.profile.sections.preferences')}
+      >
+        <SettingsRow
+          htmlFor="personal-locale"
+          id={PERSONAL_SETTINGS_ANCHOR.LANGUAGE}
+          label={translate('settings.profile.language.label')}
         >
-          <SelectTrigger
-            aria-label={translate('settings.profile.appearanceAriaLabel')}
-            id="personal-appearance"
-            className="w-full"
-            data-testid="personal-appearance-trigger"
-          >
-            <SelectValue placeholder="Select an appearance" />
-          </SelectTrigger>
-          <SelectContent>
-            {THEME_PREFERENCES.map((preference) => (
-              <SelectItem key={preference} value={preference}>
-                {THEME_LABELS[preference]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Card>
-
-      <SettingsHomeAppCard />
-
-      <SettingsRailCard />
-
-      <Card label={translate('settings.profile.agentMode.label')}>
-        <Select
-          disabled={isSaving}
-          onValueChange={(value) => {
-            if (isAgentThreadMode(value)) {
-              patchSettings({ agentMode: value });
+          {/* The preference is saved; the app interface currently uses a static locale. */}
+          <Select
+            disabled={isSaving}
+            onValueChange={(value) =>
+              patchSettings({ locale: value as AppLocale })
             }
-          }}
-          value={agentMode}
-        >
-          <SelectTrigger
-            aria-label={translate('settings.profile.agentMode.fieldAriaLabel')}
-            id="personal-agent-mode"
-            className="w-full"
-            data-testid="personal-agent-mode-trigger"
+            value={locale}
           >
-            <SelectValue
-              placeholder={translate('settings.profile.agentMode.placeholder')}
-            />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.values(AgentThreadMode).map((mode) => (
-              <SelectItem key={mode} value={mode}>
-                {AGENT_MODE_LABELS[mode]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p className="text-xs text-muted-foreground">
-          {AGENT_MODE_DESCRIPTIONS[agentMode]}
-        </p>
-      </Card>
+            <SelectTrigger
+              aria-label={translate('settings.profile.language.label')}
+              id="personal-locale"
+              className="w-full"
+              data-testid="personal-locale-trigger"
+            >
+              <SelectValue
+                placeholder={translate('settings.profile.language.placeholder')}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {SELECTABLE_LOCALES.map((selectableLocale) => (
+                <SelectItem key={selectableLocale} value={selectableLocale}>
+                  {LOCALE_LABELS[selectableLocale]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
 
-      <SettingsMcpApprovalCard
-        isRequired={currentUser?.settings?.isMcpApprovalRequired === true}
-        isSaving={isSaving}
-        onChange={(isRequired) => {
-          void patchSettings({ isMcpApprovalRequired: isRequired }).then(
-            (isSaved) => {
-              if (!isSaved) {
-                notifications.error(
-                  translate('settings.profile.mcpApproval.saveError'),
-                );
+        <SettingsRow
+          htmlFor="personal-appearance"
+          id={PERSONAL_SETTINGS_ANCHOR.APPEARANCE}
+          label={translate('settings.profile.appearance.label')}
+        >
+          <Select
+            disabled={isSaving}
+            onValueChange={handleThemeChange}
+            value={selectedTheme}
+          >
+            <SelectTrigger
+              aria-label={translate('settings.profile.appearanceAriaLabel')}
+              id="personal-appearance"
+              className="w-full"
+              data-testid="personal-appearance-trigger"
+            >
+              <SelectValue
+                placeholder={translate(
+                  'settings.profile.appearance.placeholder',
+                )}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {THEME_PREFERENCES.map((preference) => (
+                <SelectItem key={preference} value={preference}>
+                  {THEME_LABELS[preference]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+
+        <SettingsHomeAppCard />
+
+        <SettingsRailCard />
+      </SettingsSection>
+
+      <SettingsSection title={translate('settings.profile.sections.agent')}>
+        <SettingsRow
+          description={AGENT_MODE_DESCRIPTIONS[agentMode]}
+          htmlFor="personal-agent-mode"
+          label={translate('settings.profile.agentMode.label')}
+        >
+          <Select
+            disabled={isSaving}
+            onValueChange={(value) => {
+              if (isAgentThreadMode(value)) {
+                patchSettings({ agentMode: value });
               }
-            },
-          );
-        }}
-      />
+            }}
+            value={agentMode}
+          >
+            <SelectTrigger
+              aria-label={translate(
+                'settings.profile.agentMode.fieldAriaLabel',
+              )}
+              id="personal-agent-mode"
+              className="w-full"
+              data-testid="personal-agent-mode-trigger"
+            >
+              <SelectValue
+                placeholder={translate(
+                  'settings.profile.agentMode.placeholder',
+                )}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.values(AgentThreadMode).map((mode) => (
+                <SelectItem key={mode} value={mode}>
+                  {AGENT_MODE_LABELS[mode]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+
+        <SettingsMcpApprovalCard
+          isRequired={currentUser?.settings?.isMcpApprovalRequired === true}
+          isSaving={isSaving}
+          onChange={(isRequired) => {
+            void patchSettings({ isMcpApprovalRequired: isRequired }).then(
+              (isSaved) => {
+                if (!isSaved) {
+                  notifications.error(
+                    translate('settings.profile.mcpApproval.saveError'),
+                  );
+                }
+              },
+            );
+          }}
+        />
+      </SettingsSection>
     </div>
   );
 }

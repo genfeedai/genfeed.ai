@@ -9,7 +9,6 @@ import {
 } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { NotificationsService } from '@services/core/notifications.service';
-import Card from '@ui/card/Card';
 import {
   Alert,
   AlertActions,
@@ -17,8 +16,9 @@ import {
   AlertTitle,
 } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import Field from '@ui/primitives/field';
 import { Slider } from '@ui/primitives/slider';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -115,48 +115,51 @@ function PublishingCapsForm() {
   };
 
   return (
-    <Card label={translate('cardLabel')} description={translate('helpText')}>
-      <div className="flex flex-col gap-5">
-        {PUBLISHING_CAP_FIELDS.map((field) => {
-          const value = readValue(field.key);
-          return (
-            <Field
-              key={field.key}
-              label={translate(`platforms.${field.labelKey}`)}
-              htmlFor={field.id}
-            >
-              <div className="flex items-center gap-4">
-                <Slider
-                  aria-label={translate(`platforms.${field.labelKey}`)}
-                  disabled={isLocked}
-                  id={field.id}
-                  max={readMax(field.key)}
-                  min={tier === 'unmetered' || isLocked ? 0 : 1}
-                  onValueChange={([next]) =>
-                    setDrafts((current) => ({ ...current, [field.key]: next }))
-                  }
-                  onValueCommit={([next]) => saveCap(field.key, next)}
-                  step={1}
-                  value={[value]}
-                />
-                <span className="w-20 shrink-0 text-right text-sm tabular-nums">
-                  {isLocked
-                    ? translate('locked')
-                    : value === 0
-                      ? translate('noCap')
-                      : translate('perDay', { count: value })}
-                </span>
-              </div>
-              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+    <SettingsSection
+      description={translate('helpText')}
+      title={translate('cardLabel')}
+    >
+      {PUBLISHING_CAP_FIELDS.map((field) => {
+        const value = readValue(field.key);
+        return (
+          <SettingsRow
+            description={
+              <span className="flex items-center gap-1">
                 {isLocked ? <Lock aria-hidden className="size-3.5" /> : null}
                 {readHint(field.key)}
-              </p>
-            </Field>
-          );
-        })}
-      </div>
+              </span>
+            }
+            htmlFor={field.id}
+            key={field.key}
+            label={translate(`platforms.${field.labelKey}`)}
+          >
+            <div className="flex w-full items-center gap-4">
+              <Slider
+                aria-label={translate(`platforms.${field.labelKey}`)}
+                disabled={isLocked}
+                id={field.id}
+                max={readMax(field.key)}
+                min={tier === 'unmetered' || isLocked ? 0 : 1}
+                onValueChange={([next]) =>
+                  setDrafts((current) => ({ ...current, [field.key]: next }))
+                }
+                onValueCommit={([next]) => saveCap(field.key, next)}
+                step={1}
+                value={[value]}
+              />
+              <span className="w-20 shrink-0 text-right text-sm tabular-nums">
+                {isLocked
+                  ? translate('locked')
+                  : value === 0
+                    ? translate('noCap')
+                    : translate('perDay', { count: value })}
+              </span>
+            </div>
+          </SettingsRow>
+        );
+      })}
       {tier === 'trial' ? (
-        <Alert className="mt-5" variant="note">
+        <Alert variant="note">
           <AlertDescription>{translate('notice.trial')}</AlertDescription>
           <AlertActions>
             <Button asChild size={ButtonSize.SM}>
@@ -168,7 +171,7 @@ function PublishingCapsForm() {
         </Alert>
       ) : null}
       {tier === 'credits' ? (
-        <Alert className="mt-5" variant="info">
+        <Alert variant="info">
           <AlertTitle>{translate('notice.creditsTitle')}</AlertTitle>
           <AlertDescription>{translate('notice.creditsBody')}</AlertDescription>
           <AlertActions>
@@ -181,10 +184,10 @@ function PublishingCapsForm() {
         </Alert>
       ) : null}
       {isSaving ? (
-        <p role="status" className="mt-4 text-xs text-muted-foreground">
+        <p role="status" className="text-xs text-muted-foreground">
           {translate('saving')}
         </p>
       ) : null}
-    </Card>
+    </SettingsSection>
   );
 }

@@ -75,15 +75,14 @@ describe('BrandDetailDefaultModelsCard', () => {
     expect(container.firstChild).toBeInTheDocument();
   });
 
-  it('should apply correct styles and classes', () => {
+  it('lists the models as a titled section without a card surface', () => {
     const { container } = render(
       <BrandDetailDefaultModelsCard brand={brand} />,
     );
-    // The title sits above the card; the surface is the bordered element.
-    const rootElement = container.querySelector('.rounded-card') as HTMLElement;
-    expect(rootElement).toBeInTheDocument();
-    expect(rootElement).toHaveClass('rounded-card');
-    expect(rootElement).toHaveClass('bg-card');
+    expect(
+      screen.getByRole('region', { name: 'Default Models' }),
+    ).toBeInTheDocument();
+    expect(container.querySelector('.rounded-card')).not.toBeInTheDocument();
   });
 
   it('renders organization fallbacks when brand overrides are empty', () => {
