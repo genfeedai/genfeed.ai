@@ -827,6 +827,46 @@ describe('ReplicateVideoBuilder', () => {
     });
   });
 
+  describe('buildPrompt - Grok Imagine Video', () => {
+    const build = (overrides: Partial<PromptBuilderParams>) =>
+      builder.buildPrompt(
+        MODEL_KEYS.REPLICATE_XAI_GROK_IMAGINE_VIDEO,
+        {
+          height: 1920,
+          modelCategory: ModelCategory.VIDEO,
+          prompt: 'A slow orbit around a ceramic mug',
+          width: 1080,
+          ...overrides,
+        },
+        'A slow orbit around a ceramic mug',
+      );
+
+    it('always sends the resolution the quote is read from, defaulting to the model default', () => {
+      expect(build({})).toEqual({
+        aspect_ratio: '9:16',
+        duration: 5,
+        prompt: 'A slow orbit around a ceramic mug',
+        resolution: '720p',
+      });
+    });
+
+    it.each([
+      ['480p', '480p'],
+      ['480P', '480p'],
+      ['720p', '720p'],
+      ['high', '720p'],
+      ['low', '480p'],
+    ])('maps the requested resolution %s to %s', (resolution, sent) => {
+      expect(build({ resolution })).toHaveProperty('resolution', sent);
+    });
+
+    it('sends no audio switch, because the provider schema has none', () => {
+      expect(build({ isAudioEnabled: false })).not.toHaveProperty(
+        'generate_audio',
+      );
+    });
+  });
+
   describe('buildPrompt - Kling 4.0', () => {
     const baseParams: PromptBuilderParams = {
       height: 1080,
