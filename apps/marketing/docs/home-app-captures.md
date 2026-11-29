@@ -2,7 +2,7 @@
 
 The homepage shows four screens of the app: Trends, the Ads wall, a post in
 draft and a post scheduled. They are screenshots of the real app UI, rendered
-from the code with demo data (a fictional coffee brand, fictional advertisers),
+from the code with demo data (a fictional skincare brand called Maison Dune, fictional advertisers),
 not a live brand. No customer, private brand or personal data is in them. They
 live on the CDN at `assets/site/home/app/` and are referenced from
 `src/components/home/_assets.ts` (`HOME_APP_SCREENS`).
@@ -13,7 +13,7 @@ live on the CDN at `assets/site/home/app/` and are referenced from
 | --- | --- | --- |
 | `trends-dark.webp` | `/<org>/<brand>/discovery/trends` | A niche scan with trends |
 | `ads-dark.webp` | `/<org>/<brand>/discovery/ads` | A wall of eight ads (`home-ad-1..8`) |
-| `post-draft-dark.webp` | `/<org>/<brand>/publishing/posts/home-post-draft` | One draft post with one image |
+| `post-draft-dark.webp` | `/<org>/<brand>/publishing/posts/home-post-draft` | One draft post ("Winter glow serum") with one image |
 | `post-scheduled-dark.webp` | `/<org>/<brand>/publishing/posts/home-post-scheduled` | The same post, scheduled |
 
 Each file is a 1440x900 viewport at 2x (2880x1800). The website is dark only.

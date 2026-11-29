@@ -113,12 +113,18 @@ const README_POSTS = [
 
 const HOME_CDN = 'https://cdn.genfeed.ai/mock/home';
 
+/** Fictional demo brand shown in the home captures (sidebar, header, posts). */
+const HOME_BRAND_NAME = 'Maison Dune';
+
+/** Shorter brand-switcher label: the post header collides with long names. */
+const HOME_BRAND_SWITCHER_LABEL = 'Dune';
+
 /** Demo credential the home posts publish to. */
 const HOME_CREDENTIAL = {
-  externalHandle: 'northwind.coffee',
+  externalHandle: 'maisondune.skin',
   id: 'cred-instagram',
   isConnected: true,
-  label: 'Northwind Coffee',
+  label: HOME_BRAND_NAME,
   platform: 'instagram',
 };
 
@@ -150,40 +156,46 @@ const HOME_POSTS = {
   draft: generateMockPost({
     ...HOME_POST_BASE,
     description:
-      'Cold brew season starts today. Small batch, 18 hours, zero shortcuts. Which flavor do we pour first?',
+      'Winter glow serum is here. Two drops of vitamin C and squalane, morning and night. Which ritual are you starting with?',
     id: 'home-post-draft',
-    label: 'Cold brew season',
+    label: 'Winter glow serum',
     status: 'draft',
   }),
   scheduled: generateMockPost({
     ...HOME_POST_BASE,
     description:
-      'Cold brew season starts today. Small batch, 18 hours, zero shortcuts. Which flavor do we pour first?',
+      'Winter glow serum is here. Two drops of vitamin C and squalane, morning and night. Which ritual are you starting with?',
     id: 'home-post-scheduled',
-    label: 'Cold brew season',
+    label: 'Winter glow serum',
     scheduledDate: '2026-12-04T14:00:00.000Z',
     status: 'scheduled',
   }),
 };
 
 const HOME_ADS = [
-  ['meta', 'Oat & Ember', 'Slow mornings, strong coffee', 'Shop the roast', 94],
-  ['tiktok', 'Peak Bean Co.', 'The 30-second pour-over', 'Learn more', 91],
-  ['google', 'Harbor Roasters', 'Fresh beans, shipped weekly', 'Order now', 88],
-  ['meta', 'Kettle & Cup', 'Your cup, your rules', 'Shop now', 85],
-  ['x', 'Daybreak Brew', 'Coffee that keeps up with you', 'Try it', 82],
   [
     'meta',
-    'Moss Street Coffee',
-    'Single origin, always fresh',
-    'Subscribe',
-    79,
+    'Velour Botanica',
+    'Skin that glows by morning',
+    'Shop the serum',
+    94,
   ],
-  ['tiktok', 'Lumen Coffee', 'Cold brew in 3 steps', 'Get the kit', 76],
-  ['google', 'Copper Pot', 'Brew like a barista at home', 'Shop the kit', 73],
+  ['tiktok', 'Aurelle Skin', 'The 3-step winter routine', 'Learn more', 91],
+  ['google', 'Pale Lotus', 'Barrier cream for dry days', 'Order now', 88],
+  ['meta', 'Sol & Salve', 'Daily SPF that feels like nothing', 'Shop now', 85],
+  ['x', 'Nocturne Lab', 'Retinol, gentler by design', 'Try it', 82],
+  ['meta', 'Fennel & Fig', 'Clean skincare, refilled', 'Subscribe', 79],
+  ['tiktok', 'Halcyon Glow', 'Dewy skin in 30 seconds', 'Get the kit', 76],
+  [
+    'google',
+    'Oro Atelier',
+    'The gift set for glowing skin',
+    'Shop the set',
+    73,
+  ],
 ].map(([platform, account, headline, cta, score], index) => ({
   accountName: account as string,
-  body: 'Small batch roasting, delivered to your door.',
+  body: 'Small-batch skincare, made to be loved every day.',
   channel: 'all',
   cta: cta as string,
   explanation:
@@ -192,7 +204,7 @@ const HOME_ADS = [
   headline: headline as string,
   id: `home-ad-${index + 1}`,
   imageUrls: [`${HOME_CDN}/ad-${index + 1}.webp`],
-  industry: 'Coffee',
+  industry: 'Skincare',
   landingPageUrl: 'https://example.com',
   lastSeenAt: '2026-11-26T00:00:00.000Z',
   longevity: {
@@ -518,6 +530,9 @@ async function fulfillJson(route: Route, body: unknown): Promise<void> {
 }
 
 const README_USER = generateMockApiUser({
+  // The home captures show no face: the default avatar URL resolves to a
+  // random marketing poster in the media mock.
+  ...(CAPTURE_SET === 'home' ? { avatar: '' } : {}),
   email: '',
   firstName: 'Operator',
   handle: 'operator',
@@ -587,11 +602,11 @@ async function fulfillReadmeApi(route: Route, url: string): Promise<void> {
   ) {
     await fulfillJson(route, [
       {
-        brand: { id: 'brand-1', label: 'Brand 1' },
+        brand: { id: 'brand-1', label: CAPTURE_BRAND_LABEL },
         id: 'mock-org-id-e2e-test',
         isActive: true,
         isOwner: true,
-        label: 'Demo Studio',
+        label: CAPTURE_ORG_LABEL,
         slug: 'test-org',
       },
     ]);
@@ -604,7 +619,7 @@ async function fulfillReadmeApi(route: Route, url: string): Promise<void> {
         {
           attributes: generateMockOrganization({
             id: 'mock-org-id-e2e-test',
-            name: 'Demo Studio',
+            name: CAPTURE_ORG_LABEL,
             slug: 'test-org',
           }),
           id: 'mock-org-id-e2e-test',
@@ -924,14 +939,26 @@ const EDITOR_PROJECTS = [
   updatedAt: '2026-10-24T10:00:00.000Z',
 }));
 
-const TREND_TOPICS = [
-  ['AI product demos', 94],
-  ['Faceless storytelling', 88],
-  ['Behind-the-scenes builds', 81],
-  ['Day-in-the-life edits', 76],
-  ['Before / after reveals', 72],
-  ['One-take explainers', 67],
-].map(([topic, score], index) => ({
+const TREND_TOPIC_ROWS: Array<[string, number]> =
+  CAPTURE_SET === 'home'
+    ? [
+        ['Glass skin routines', 94],
+        ['Skin cycling', 88],
+        ['Barrier repair', 81],
+        ['Morning vs night routines', 76],
+        ['Before / after reveals', 72],
+        ['Ingredient explainers', 67],
+      ]
+    : [
+        ['AI product demos', 94],
+        ['Faceless storytelling', 88],
+        ['Behind-the-scenes builds', 81],
+        ['Day-in-the-life edits', 76],
+        ['Before / after reveals', 72],
+        ['One-take explainers', 67],
+      ];
+
+const TREND_TOPICS = TREND_TOPIC_ROWS.map(([topic, score], index) => ({
   createdAt: '2026-10-25T08:00:00.000Z',
   expiresAt: '2026-11-25T08:00:00.000Z',
   growthRate: 40 - index * 4,
@@ -945,19 +972,34 @@ const TREND_TOPICS = [
   viralityScore: score,
 }));
 
-const TREND_VIDEOS = [
-  'How we ship a week of content in one hour',
-  'The 3-shot hook that doubled retention',
-  'Inside our AI studio setup',
-  'One prompt, five platforms',
-  'Why short clips beat long edits',
-  'Brand voice in 30 seconds',
-].map((title, index) => ({
+const TREND_VIDEO_TITLES =
+  CAPTURE_SET === 'home'
+    ? [
+        'My 3-step winter skincare routine',
+        'Why your moisturizer is not working',
+        'Vitamin C serum, explained in 30 seconds',
+        'Skin cycling: a week of nights',
+        'Barrier repair, step by step',
+        'The glow-up routine under five minutes',
+      ]
+    : [
+        'How we ship a week of content in one hour',
+        'The 3-shot hook that doubled retention',
+        'Inside our AI studio setup',
+        'One prompt, five platforms',
+        'Why short clips beat long edits',
+        'Brand voice in 30 seconds',
+      ];
+
+const TREND_VIDEOS = TREND_VIDEO_TITLES.map((title, index) => ({
   commentCount: 320 - index * 20,
   creatorHandle: `@creator${index + 1}`,
   durationSeconds: 28 + index * 4,
   engagementRate: 9.2 - index * 0.6,
-  hashtags: ['aivideo', 'contentstrategy', 'creators'],
+  hashtags:
+    CAPTURE_SET === 'home'
+      ? ['skincare', 'glowskin', 'skincareroutine']
+      : ['aivideo', 'contentstrategy', 'creators'],
   id: `video-${index + 1}`,
   likeCount: 48000 - index * 5000,
   outlierRatio: 6.4 - index * 0.5,
@@ -971,14 +1013,26 @@ const TREND_VIDEOS = [
   viralScore: 92 - index * 5,
 }));
 
-const TREND_HASHTAGS = [
-  'aivideo',
-  'contentstrategy',
-  'creatortools',
-  'brandstorytelling',
-  'shortformvideo',
-  'behindthescenes',
-].map((hashtag, index) => ({
+const TREND_HASHTAG_NAMES =
+  CAPTURE_SET === 'home'
+    ? [
+        'skincare',
+        'glowskin',
+        'skincareroutine',
+        'skincycling',
+        'barrierrepair',
+        'vitaminc',
+      ]
+    : [
+        'aivideo',
+        'contentstrategy',
+        'creatortools',
+        'brandstorytelling',
+        'shortformvideo',
+        'behindthescenes',
+      ];
+
+const TREND_HASHTAGS = TREND_HASHTAG_NAMES.map((hashtag, index) => ({
   growthRate: 55 - index * 6,
   hashtag,
   id: `hashtag-${index + 1}`,
@@ -1007,9 +1061,17 @@ const TREND_SOUNDS = [
   viralityScore: 88 - index * 7,
 }));
 
+const CAPTURE_BRAND_LABEL =
+  CAPTURE_SET === 'home' ? HOME_BRAND_NAME : 'Brand 1';
+const CAPTURE_ORG_LABEL =
+  CAPTURE_SET === 'home' ? HOME_BRAND_NAME : 'Demo Studio';
+
 const CAPTURE_BRAND = !IS_SURFACE_SET
   ? generateMockBrand()
   : generateMockBrand({
+      ...(CAPTURE_SET === 'home'
+        ? { label: HOME_BRAND_SWITCHER_LABEL, name: HOME_BRAND_SWITCHER_LABEL }
+        : {}),
       credentials: [
         {
           handle: '@genfeed',
@@ -2183,8 +2245,10 @@ test('capture mocked README assets', async ({ page, context }) => {
     {
       email: '',
       firstName: 'Operator',
+      // The home captures show no face: initials instead of an avatar photo.
+      ...(CAPTURE_SET === 'home' ? { imageUrl: '' } : {}),
       lastName: 'Demo',
-      organizationName: 'Demo Studio',
+      organizationName: CAPTURE_ORG_LABEL,
     },
     // The home set lands on its first target: the workspace overview page
     // currently panics Turbopack in dev ("Parent client reference not found").

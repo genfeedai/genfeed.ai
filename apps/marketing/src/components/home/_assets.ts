@@ -113,22 +113,22 @@ const appScreen = (
 export const HOME_APP_SCREENS = {
   ads: appScreen(
     'ads',
-    'The Ads page of the Genfeed app: a wall of ads from a scan, shown with demo data.',
+    'The Ads page of the Genfeed app: a wall of skincare ads from a scan, shown with demo data for a fictional brand.',
     'Ads: what your competitors keep running',
   ),
   postDraft: appScreen(
     'post-draft',
-    'A post in the Genfeed app, still a draft, open in the editor, shown with demo data.',
+    'A skincare serum post in the Genfeed app, still a draft, open in the editor, shown with demo data for a fictional brand.',
     'A draft, written on your brand',
   ),
   postScheduled: appScreen(
     'post-scheduled',
-    'A post in the Genfeed app, scheduled to publish on a connected channel, shown with demo data.',
+    'A skincare serum post in the Genfeed app, scheduled to publish on a connected channel, shown with demo data for a fictional brand.',
     'The same post, scheduled to publish',
   ),
   trends: appScreen(
     'trends',
-    'The Trends page of the Genfeed app, showing the result of a niche scan, shown with demo data.',
+    'The Trends page of the Genfeed app, showing the result of a niche scan, shown with demo data for a fictional skincare brand.',
     'Trends: the result of a niche scan',
   ),
 } as const;
