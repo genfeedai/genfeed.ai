@@ -13,6 +13,7 @@ import {
 import {
   applySyncPlan,
   buildPresetListings,
+  buildWorkflowListings,
   type ListingDraft,
   readSkillListings,
   readSyncPlan,
@@ -45,8 +46,12 @@ interface SyncOptions {
 }
 
 function parseSyncSelection(value: string): SyncSelection {
-  if (value === 'all' || value === 'presets' || value === 'skills') return value;
-  throw new GenfeedError(`Unknown selection "${value}"`, 'Use one of: all, presets, skills');
+  if (value === 'all' || value === 'presets' || value === 'skills' || value === 'workflows')
+    return value;
+  throw new GenfeedError(
+    `Unknown selection "${value}"`,
+    'Use one of: all, presets, skills, workflows'
+  );
 }
 
 /** What a draft sets on the store's picture and video fields, for the plan. */
@@ -75,12 +80,15 @@ async function runSync(options: SyncOptions, command: Command): Promise<void> {
   const drafts: ListingDraft[] = [];
   let skipped: SkippedSkill[] = [];
 
-  if (options.only !== 'skills') drafts.push(...buildPresetListings());
-  if (options.only !== 'presets') {
+  if (options.only === 'all' || options.only === 'presets') drafts.push(...buildPresetListings());
+  if (options.only === 'all' || options.only === 'workflows') {
+    drafts.push(...buildWorkflowListings());
+  }
+  if (options.only === 'all' || options.only === 'skills') {
     if (!options.skillsDir) {
       throw new GenfeedError(
         'Skills need a checkout of genfeedai/skills',
-        'Pass --skills-dir <path>, or --only presets'
+        'Pass --skills-dir <path>, or --only presets or --only workflows'
       );
     }
     const skills = await readSkillListings(options.skillsDir);
@@ -264,9 +272,9 @@ export function createMarketplaceCommand(): Command {
     .addCommand(
       new Command('sync')
         .description(
-          'Create or update the free Genfeed preset and skill listings from their sources (preview unless --yes)'
+          'Create or update the free Genfeed preset, workflow and skill listings from their sources (preview unless --yes)'
         )
-        .option('--only <what>', 'all | presets | skills', parseSyncSelection, 'all')
+        .option('--only <what>', 'all | presets | workflows | skills', parseSyncSelection, 'all')
         .option('--skills-dir <path>', 'A checkout of genfeedai/skills')
         .option('--yes', 'Write the changes to the store')
         .option('--json', 'Output as JSON')

@@ -1,10 +1,10 @@
-import { WORKFLOW_CATALOG_DATA } from '@api/collections/workflows/templates/workflow-catalog.generated';
 import type { WorkflowTemplate } from '@api/collections/workflows/templates/workflow-templates';
 import { getActionDefinition } from '@genfeedai/actions';
 import {
   type WorkflowCatalogWorkflow,
   workflowCatalogProblems,
 } from '@genfeedai/contracts/constants/workflow-catalog.constant';
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { Logger } from '@nestjs/common';
 
 /** The id of every action the running app can execute. */

@@ -2,9 +2,9 @@ import {
   catalogWorkflowProblems,
   loadCatalogWorkflowTemplates,
 } from '@api/collections/workflows/templates/workflow-catalog';
-import { WORKFLOW_CATALOG_DATA } from '@api/collections/workflows/templates/workflow-catalog.generated';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { describe, expect, it, vi } from 'vitest';
 
 const WORKFLOW: WorkflowCatalogWorkflow = {
