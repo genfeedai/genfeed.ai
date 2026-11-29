@@ -423,7 +423,9 @@ export class CreditBalanceService {
   /**
    * Conditional balance mutation. Rejects the write when it would make
    * available credits (settled - held) drop below `-maxOverdraftCredits`,
-   * or when it would make held amount negative.
+   * or when it would make held amount negative. A write that does not lower
+   * available credits always goes through, so a wallet a plan reset left short
+   * of its open holds can still be granted credits and release those holds.
    *
    * The earned part of the balance moves by `earnedDelta` and is then clamped
    * to `[0, balance]`: every spend draws on purchased and granted credits
@@ -458,6 +460,10 @@ export class CreditBalanceService {
     const consumed = input.trackEarnedSpend
       ? Prisma.sql`GREATEST(0, "earnedBalance" - ${nextEarned})`
       : Prisma.sql`0`;
+    // Decided here, not by the database: a bound number compared with 0 is
+    // typed as an integer there, and credit amounts can carry decimals.
+    const raisesAvailable =
+      balanceDelta - heldDelta >= 0 ? Prisma.sql`TRUE` : Prisma.sql`FALSE`;
     const rows = await client.$queryRaw<
       Array<{ spentAfter: number; spentBefore: number }>
     >(
@@ -482,7 +488,10 @@ export class CreditBalanceService {
         WHERE wallet."id" = previous."id"
           AND wallet."isDeleted" = false
           AND "heldAmount" + ${heldDelta} >= 0
-          AND ("balance" + ${balanceDelta}) - ("heldAmount" + ${heldDelta}) >= ${-maxOverdraftCredits}
+          AND (
+            ("balance" + ${balanceDelta}) - ("heldAmount" + ${heldDelta}) >= ${-maxOverdraftCredits}
+            OR ${raisesAvailable}
+          )
         RETURNING previous."spentBefore", wallet."earnedSpent" AS "spentAfter"
       `,
     );

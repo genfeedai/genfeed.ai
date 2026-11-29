@@ -51,6 +51,7 @@ export class IngredientEntity extends BaseEntity implements Ingredient {
   declare readonly generationError: Ingredient['generationError'];
   declare readonly generationStartedAt: Ingredient['generationStartedAt'];
   declare readonly generationCompletedAt: Ingredient['generationCompletedAt'];
+  declare readonly generationProviderFinishedAt: Ingredient['generationProviderFinishedAt'];
   declare readonly fileSize: Ingredient['fileSize'];
   declare readonly mimeType: Ingredient['mimeType'];
   declare readonly altText: Ingredient['altText'];

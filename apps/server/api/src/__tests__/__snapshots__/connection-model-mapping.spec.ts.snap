@@ -73,7 +73,6 @@ exports[`Connection-Model Mapping > should match the full model→connection sna
   "Folder": "CLOUD",
   "FontFamily": "CLOUD",
   "Forecast": "ANALYTICS",
-  "Goal": "CLOUD",
   "Ingredient": "CLOUD",
   "Insight": "ANALYTICS",
   "Link": "CLOUD",
@@ -129,7 +128,6 @@ exports[`Connection-Model Mapping > should match the full model→connection sna
   "User": "AUTH",
   "UserSubscription": "AUTH",
   "Vote": "CLOUD",
-  "Watchlist": "CLOUD",
   "Workflow": "CLOUD",
   "WorkflowExecution": "CLOUD",
 }

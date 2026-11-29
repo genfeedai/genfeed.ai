@@ -1,6 +1,5 @@
 import type { ISerializerRelationship } from '@genfeedai/helpers';
 import { evaluationSerializerConfig } from '@serializers/configs/analytics/evaluation.config';
-import { watchlistSerializerConfig } from '@serializers/configs/analytics/watchlist.config';
 import { botSerializerConfig } from '@serializers/configs/automation/bot.config';
 import { botActivitySerializerConfig } from '@serializers/configs/automation/bot-activity.config';
 import { monitoredAccountSerializerConfig } from '@serializers/configs/automation/monitored-account.config';
@@ -126,7 +125,6 @@ const SERIALIZER_CONFIGS: Array<{
   },
   { config: botActivitySerializerConfig, name: 'botActivitySerializerConfig' },
   { config: evaluationSerializerConfig, name: 'evaluationSerializerConfig' },
-  { config: watchlistSerializerConfig, name: 'watchlistSerializerConfig' },
   {
     config: stripeCheckoutSerializerConfig,
     name: 'stripeCheckoutSerializerConfig',
