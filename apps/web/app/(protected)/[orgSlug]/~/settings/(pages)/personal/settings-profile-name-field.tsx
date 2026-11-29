@@ -6,13 +6,9 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import type { SettingsProfileNameFieldProps } from '@/features/settings/props/settings-profile-name-field.props';
 
 const NAME_MAX_LENGTH = 80;
-
-interface SettingsProfileNameFieldProps {
-  id: string;
-  name: string;
-}
 
 /** The account name, saved on Enter or when the field loses focus. */
 export default function SettingsProfileNameField({
