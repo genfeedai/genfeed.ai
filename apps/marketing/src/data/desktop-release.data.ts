@@ -7,6 +7,12 @@
  * therefore cannot answer "what is the newest desktop build" — every lookup
  * here scans the release list for the newest `desktop-v*` tag instead.
  *
+ * The lookup is cached here, in the module, not by Next's fetch cache. Next
+ * revalidates a cached fetch in the background by repeating the original
+ * request, so the anonymous retry below never ran for it: a rejected token or a
+ * rate limit left the stale entry in place with nothing in the logs, and
+ * `/desktop` kept offering the previous build after a new one shipped (#11742).
+ *
  * Until the first desktop tag ships, every function returns null and the page
  * renders its unreleased state. That is the correct answer, not a failure — so
  * "no release found" is deliberately not logged.
@@ -34,14 +40,15 @@ export const DESKTOP_RELEASES_URL = `https://github.com/${RELEASE_REPO}/releases
 const MAC_ARM64_ASSET_PATTERN = /^Genfeed-.+-arm64\.dmg$/i;
 
 /**
- * Release lookups revalidate quickly so a freshly published build shows up
- * without a redeploy, but not per-request: the unauthenticated GitHub API
- * allows 60 calls/hour per IP and a single serverless region burns that fast.
+ * How long a successful lookup is reused. The unauthenticated GitHub API
+ * allows 60 calls/hour per IP and serverless instances share egress addresses,
+ * so a lookup per request is not an option; five minutes is also how soon a
+ * freshly published build shows up without a redeploy.
  */
-const RELEASE_REVALIDATE_SECONDS = 300;
+const BUILD_CACHE_TTL_MS = 300_000;
 
-/** The direct-download route wants the newest build within a minute of publish. */
-const REDIRECT_REVALIDATE_SECONDS = 60;
+/** After a failed refresh, the last good build is served and GitHub is asked again after this long. */
+const FAILED_REFRESH_RETRY_MS = 30_000;
 
 /** Bounds each GitHub attempt so a stalled API call cannot hold the route open. */
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -72,9 +79,7 @@ interface IGitHubRelease {
   tag_name?: unknown;
 }
 
-interface INextFetchInit extends RequestInit {
-  next?: { revalidate: number };
-}
+type BuildLookup = { build: DesktopBuild | null; ok: true } | { ok: false };
 
 const MAC_USER_AGENT = /Macintosh|Mac OS X/i;
 const WINDOWS_USER_AGENT = /Windows/i;
@@ -162,14 +167,11 @@ function githubHeaders(token?: string): Record<string, string> {
  * working at the 60/hour ceiling instead of sending every visitor to the
  * releases page.
  */
-async function fetchGitHub(
-  url: string,
-  init: INextFetchInit,
-): Promise<Response> {
+async function fetchGitHub(url: string): Promise<Response> {
   const token = process.env.GITHUB_TOKEN?.trim();
   const requestUrl = new URL(url);
   const path = `${requestUrl.pathname}${requestUrl.search}`;
-  const response = await fetchGitHubAttempt(url, init, token);
+  const response = await fetchGitHubAttempt(url, token);
 
   if (token && (response.status === 401 || response.status === 403)) {
     logger.warn('Desktop download: GITHUB_TOKEN rejected, retrying anonymous', {
@@ -177,7 +179,7 @@ async function fetchGitHub(
       status: response.status,
     });
 
-    return fetchGitHubAttempt(url, init);
+    return fetchGitHubAttempt(url);
   }
 
   return response;
@@ -185,7 +187,6 @@ async function fetchGitHub(
 
 async function fetchGitHubAttempt(
   url: string,
-  init: INextFetchInit,
   token?: string,
 ): Promise<Response> {
   const controller = new AbortController();
@@ -193,7 +194,7 @@ async function fetchGitHubAttempt(
 
   try {
     return await fetch(url, {
-      ...init,
+      cache: 'no-store',
       headers: githubHeaders(token),
       signal: controller.signal,
     });
@@ -293,16 +294,14 @@ function toDesktopBuild(release: IGitHubRelease): DesktopBuild | null {
   };
 }
 
-async function fetchLatestDesktopBuild(
-  init: INextFetchInit,
-): Promise<DesktopBuild | null> {
+async function fetchLatestDesktopBuild(): Promise<BuildLookup> {
   try {
     // GitHub returns releases newest-first, so the first `desktop-v*` entry
     // that carries a usable asset is the current build.
     let pageUrl = `https://api.github.com/repos/${RELEASE_REPO}/releases?per_page=100`;
 
     for (let pageNumber = 1; pageNumber <= MAX_RELEASE_PAGES; pageNumber += 1) {
-      const response = await fetchGitHub(pageUrl, init);
+      const response = await fetchGitHub(pageUrl);
 
       if (!response.ok) {
         logger.warn('Desktop download: GitHub release list failed', {
@@ -310,7 +309,7 @@ async function fetchLatestDesktopBuild(
           statusText: response.statusText,
         });
 
-        return null;
+        return { ok: false };
       }
 
       const releases = (await response.json()) as IGitHubRelease[];
@@ -318,7 +317,7 @@ async function fetchLatestDesktopBuild(
       if (!Array.isArray(releases)) {
         logger.warn('Desktop download: GitHub release list was not an array');
 
-        return null;
+        return { ok: false };
       }
 
       for (const release of releases) {
@@ -329,32 +328,74 @@ async function fetchLatestDesktopBuild(
         const build = toDesktopBuild(release);
 
         if (build) {
-          return build;
+          return { build, ok: true };
         }
       }
 
       const nextUrl = nextPageUrl(response.headers.get('Link'));
 
       if (!nextUrl) {
-        return null;
+        return { build: null, ok: true };
       }
 
       pageUrl = nextUrl;
     }
 
-    return null;
+    return { build: null, ok: true };
   } catch (error) {
     logger.warn('Desktop download: GitHub release lookup threw', { error });
 
-    return null;
+    return { ok: false };
   }
 }
 
-/** Null until the first `desktop-v*` tag ships, or when GitHub is unreachable. */
+let cachedBuild: { build: DesktopBuild | null; refreshAfter: number } | null =
+  null;
+let pendingLookup: Promise<DesktopBuild | null> | null = null;
+
+async function refreshDesktopBuild(): Promise<DesktopBuild | null> {
+  const lookup = await fetchLatestDesktopBuild();
+  const now = Date.now();
+
+  if (lookup.ok) {
+    cachedBuild = {
+      build: lookup.build,
+      refreshAfter: now + BUILD_CACHE_TTL_MS,
+    };
+
+    return lookup.build;
+  }
+
+  if (cachedBuild) {
+    cachedBuild = {
+      build: cachedBuild.build,
+      refreshAfter: now + FAILED_REFRESH_RETRY_MS,
+    };
+  }
+
+  return cachedBuild?.build ?? null;
+}
+
+/**
+ * Null until the first `desktop-v*` tag ships, or when GitHub is unreachable
+ * and no earlier lookup succeeded on this instance.
+ */
 export function getLatestDesktopBuild(): Promise<DesktopBuild | null> {
-  return fetchLatestDesktopBuild({
-    next: { revalidate: RELEASE_REVALIDATE_SECONDS },
+  if (cachedBuild && Date.now() < cachedBuild.refreshAfter) {
+    return Promise.resolve(cachedBuild.build);
+  }
+
+  pendingLookup ??= refreshDesktopBuild().finally(() => {
+    pendingLookup = null;
   });
+
+  return pendingLookup;
+}
+
+/** Forgets the cached lookup. Specs call it so one case never serves the next. */
+export function resetDesktopBuildCache(): void {
+  cachedBuild = null;
+  pendingLookup = null;
 }
 
 function redirect(location: string): Response {
@@ -374,9 +415,7 @@ function redirect(location: string): Response {
  * somewhere the visitor can see for themselves what exists.
  */
 export async function redirectToLatestDesktopBuild(): Promise<Response> {
-  const build = await fetchLatestDesktopBuild({
-    next: { revalidate: REDIRECT_REVALIDATE_SECONDS },
-  });
+  const build = await getLatestDesktopBuild();
 
   return redirect(build?.downloadUrl ?? DESKTOP_RELEASES_URL);
 }

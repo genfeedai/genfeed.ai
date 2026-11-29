@@ -25,7 +25,7 @@ documentation, it goes in `.agents/`.
 
 ## File Hierarchy Priority
 
-1. Repo root (`AGENTS.md`, `CLAUDE.md`) -- minimal pointers
+1. Repo root (`AGENTS.md`) -- minimal pointers
 2. `.agents/` -- all project docs
 
 ## Safe to Clean

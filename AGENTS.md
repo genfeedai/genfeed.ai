@@ -1,15 +1,22 @@
 # AGENTS.md — Genfeed.ai Open Source
 
-This is the single rule file for every agent (Claude Code, Codex, Cursor, Grok). `CLAUDE.md`
-only imports it, so edit rules here and nowhere else.
+This is the single rule file for every agent (Claude Code, Codex, Cursor, Grok). There is no
+`CLAUDE.md`, and none may be created: Claude Code reads this file directly (v2.1.277 or later)
+only while no `CLAUDE.md` exists. Edit rules here and nowhere else.
 
 ## Last Verified
 
-- **Date:** 2026-11-21
+- **Date:** 2026-11-28
+
+## Code Is Law — Docs Explain Why
+
+This file and `.agents/memory/` explain why we decided something; the code is the source of truth for what exists. Where a description of the code here or in memory (a command, path, port, script name, file layout, pattern) disagrees with the code, follow the code, and list each mismatch in your final reply so the line can be fixed or deleted. Do not write new prose that only restates what the code already says.
+
+This does not apply to rules the code must meet: tenant scoping, authorization, secrets, the draft-PR and CI gates, and verification. If the code breaks one of those, do not copy the code: flag it.
 
 ## Project Memory — READ AT SESSION START
 
-Cross-agent project memory lives in `.agents/memory/`. At the start of every session, read `.agents/memory/MEMORY.md` (the index) and every file it links that seems relevant to the task. The complete catalog loads on demand.
+Cross-agent project memory lives in `.agents/memory/`. No tool loads it for you, so at the start of every session, read `.agents/memory/MEMORY.md` (the index) and every file it links that seems relevant to the task. The complete catalog loads on demand.
 
 These files are the current source of truth for project-level rules, including corrections from user feedback (`feedback_*.md`) and current project state (`project_*.md`). This `AGENTS.md` holds the stable baselines; `.agents/memory/` is where newer learnings land first.
 
@@ -39,7 +46,7 @@ Detailed docs: `.agents/README.md`
 - Branch as `feat/xxx` or `hotfix/xxx` off `master`. Do not use `develop` or `staging` as promotion branches.
 - `staging` and `production` are deploy environments driven by CI/tags, not branch names.
 - Releases are cut from `master` (semver tag + GitHub release via `/release`).
-- **Worktrees live outside the repository** — never inside the checkout, `/tmp`, or another worktree. After any worktree is created, `bun run wt:sync <path>` copies the `.worktreeinclude` env files. Remove a worktree once its PR merges.
+- **Worktrees live outside the repository, in the agent's shared worktree home** (`~/.claude/worktrees`, `~/.codex/worktrees`, `~/.grok/worktrees`; made by hand: `~/worktrees`) — never inside the checkout, `/tmp`, or another worktree. After any worktree is created, `bun run wt:sync <path>` copies the `.worktreeinclude` env files. Remove a worktree once its PR merges.
 - `bun.lock` is `merge=binary` — on conflict: `rm bun.lock && bun install`.
 - Conventional commits: `fix:`, `feat:`, `refactor:`, `chore:`.
 - When session work is complete, ship it: commit, push the short-lived branch, open a PR to `master`. Review is gated by the PR, not by a per-commit approval dance.
@@ -71,21 +78,13 @@ Rationale and the measured incidents: `.agents/memory/claim_work_before_starting
 
 ## Commands
 
-```bash
-bun install                                          # Install dependencies
-bun run dev:setup                                    # once per machine (Portless HTTPS :443)
-bun run dev:backend:min                              # api + files + notifications + workers (app minimum; workers run agent turns)
-bun run dev:backend                                  # full backend (+ mcp)
-bun run dev:web                                      # Main app → https://app.genfeed.localhost/
-bun run dev                                          # full stack (Portless)
-# Fixed ports only when you mean it: bun run dev:debug / dev:debug:backend:min
+Scripts live in `package.json`. Once per machine: `bun run dev:setup`. Then `bun run dev:backend:min`
+(api, files, notifications, workers; workers run agent turns) and `bun run dev:web`
+(https://app.genfeed.localhost/). Fixed ports only when you mean it: `dev:debug`.
 
-bunx turbo run build --filter=@genfeedai/[name]      # NEVER run `bun run build` at root
-bun type-check                                       # Type-check all packages
-bunx turbo lint                                      # Lint all packages
-bunx biome check --write .                           # Format all files
-bun run test --filter=@genfeedai/[name]              # Test one package
-```
+- Build one package: `bunx turbo run build --filter=@genfeedai/[name]`. Never `bun run build` at the root.
+- Format: `bun run biome check --write .`. Never `bunx biome`: it runs an unrelated npm package.
+- Test one package: `bun run test --filter=@genfeedai/[name]`.
 
 ### Local Preflight — run before you push
 
@@ -106,12 +105,8 @@ a per-package `tsc`, which shows false missing-module errors until packages are 
 Not covered: `turbo lint` (add `--lint`; some workspace lint scripts rewrite files), the
 Playwright suites, and the unit-test shards.
 
-| app | port | | app | port |
-|---|---|---|---|---|
-| `api/` | 3010 | | `discord/` | 3016 |
-| `notifications/` | 3111 local / 3011 deployed | | `slack/` | 3018 |
-| `files/` | 3012 | | `telegram/` | 3019 |
-| `workers/` | 3013 | | `mcp/` | 3014 |
+Ports: `scripts/dev/portless-env.ts` for the web, api, files, mcp and notifications dev servers; the
+chat bots set theirs in `apps/server/<app>/src/config/config.service.ts`.
 
 ## Critical Review Rules
 
@@ -137,7 +132,7 @@ Judgement rules (naming, component shape, UI composition, form spacing, test sty
 ### Backend
 
 - Throw NestJS exceptions for errors (`NotFoundException`, `BadRequestException`).
-- Provide `ConfigService` via `{ provide: ConfigService, useValue: new ConfigService() }` — never read `process.env` directly.
+- Read configuration through `ConfigService`, never `process.env` directly. In specs, provide a stand-in: `{ provide: ConfigService, useValue: { get: ... } }`.
 - No backward-compatibility wrappers — fix at the source.
 
 ## Enforced Rules
@@ -156,15 +151,15 @@ When a check below fails, fix the code it names. Never edit a baseline to make i
 | No raw HTML controls; no vertical margin on form-stack children | `scripts/ui/control-guard.ts` (pre-commit) and `check:ui-guards` (CI) | Use `@ui/primitives/*` and let `Field`, `Form`, `Modal` own the spacing. Do not add to the guard's `ALLOWLIST`. |
 | New service specs are not mostly `toHaveBeenCalled*` assertions | `scripts/architecture/check-mock-interaction-specs.ts` | Assert returned or persisted results instead (see Tests below). Remove a spec's entry from `mock-interaction-specs.baseline.ts` when you fix it; never add one. |
 | A PR that removes or rewrites UI copy, preset ids or fixture values updates the Playwright specs that assert them, in the same PR | `scripts/ci/e2e-spec-impact.mjs` (CI Static Checks) | Edit the spec, page object or fixture it names. Do not dispatch Playwright Full for the PR. If the match is a false positive, add the commit trailer `E2E-Spec-Impact: none - <reason>`. |
-| No `console.log` in production source | Biome `suspicious/noConsole` (`warn`, `error`, `info`, `debug` stay allowed; tests, `scripts/`, `packages/cli`, config files and logger implementations are exempt) | Use `LoggerService`. |
+| No `console.log` in production source | Biome `suspicious/noConsole` (`warn`, `error`, `info`, `debug` stay allowed; tests, `scripts/`, `packages/cli`, `*.entrypoint.ts`, config files and logger implementations are exempt) | Use `LoggerService`. |
 | No `process.env` in `apps/server/api/src` | Biome `style/noProcessEnv` (specs and fixtures are exempt) | Read the value through `ConfigService`. Code that runs before DI exists (Sentry init, `main.ts`, decorators, import-time constants) takes `// biome-ignore lint/style/noProcessEnv: <reason>`. |
-| No import climbs 3 or more folders (`../../../`) | Biome `style/noRestrictedImports` (tests, `scripts/`, `packages/actions/src` and `packages/workflows/src` are exempt) | Import through a path alias (`@api/`, `@app/`, `@ui/`, `@genfeedai/*`). If none reaches the file, add the alias to the app's `tsconfig.json` and `apps/vitest.config.mts`. |
+| No import climbs 3 or more folders (`../../../`) | Biome `style/noRestrictedImports` (tests, fixtures, mocks, `scripts/`, `packages/actions/src` and `packages/workflows/src` are exempt; a one-off needs `// biome-ignore lint/style/noRestrictedImports: <reason>`) | Import through a path alias (`@api/`, `@app/`, `@ui/`, `@genfeedai/*`). If none reaches the file, add the alias to the app's `tsconfig.json` and `apps/vitest.config.mts`. |
+| No sleeps in specs, fixtures or Playwright files (`setTimeout`, `waitForTimeout`, `sleep`) | `configs/biome/no-test-sleep.grit` (Biome plugin) | Use fake timers, `vi.waitFor`, or a Playwright signal (see Tests below). |
 | A hand-built Nest test module provides everything its classes inject | `check:test-module-providers` (executable contracts) | Add the named collaborator to the module's `providers`, or provide a stand-in `{ provide: X, useValue }` after it. The API E2E suites run only nightly, so without this guard the gap merges green and reddens master. |
 | `window.open` runs after an `await` or in a `.then` callback, outside the click, so the browser blocks the tab | `check:window-open-after-await` (executable contracts) | In `apps/web`, open the tab first with `openInNewTab` from `@/lib/navigation/open-in-new-tab`. Elsewhere (the extension has no `@/` alias), open the blank tab before the request and set its location afterwards, or use `chrome.tabs.create`. Passing `'_self'` is accepted but replaces the current page. Never raise a count in `WINDOW_OPEN_ALLOWANCES`. |
 | A processor publishes `'failed'` from a `catch` on every attempt, so a job that succeeds on retry stays failed | `check:final-attempt-failure` (executable contracts) | Publish only on the last attempt: `if (isFinalAttempt(job))`, or report through a helper that starts with `if (!isFinalAttempt(job)) return`. |
 | An outbound HTTP call has no timeout, so a provider that stops answering holds the request, and the connection, lock or queue slot behind it, open for ever | `check:http-timeout` (executable contracts) | Register `HttpModule` as `HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS })` (`@api/constants/http-timeout.constant`), give a transfer that can outlast it a longer `timeout` on the call, and pass `fetch` `signal: AbortSignal.timeout(ms)`. Never raise a count in `HTTP_TIMEOUT_ALLOWANCES`. |
 | A write DTO id field (`@IsEntityId()`) has an ownership test, or sits in a baseline that only shrinks | `foreign-id-fields.spec.ts` (API unit tests) and `check:ratchet-growth` | Cover the field with a test that sends an id of another organization and expects a refusal, then list it in `foreign-id-fields.covered.testing.ts`. Never append to `foreign-id-fields.baseline.testing.ts`. |
-| Only the root `CLAUDE.md` exists, and it imports this file | `check:single-claude-md` | Delete the nested `CLAUDE.md`; put package rules in `.agents/memory/`. Keep root `CLAUDE.md` as imports only. |
 
 Judgment, no check: one PR per change, no new env vars, name the root cause, CI green before merge.
 
@@ -259,3 +254,9 @@ runs were 35% of PR runner time (issue #8614).
 - Before using ui-sdk, follow the `ui-sdk` skill (`.agents/skills/ui-sdk/`) if it is installed, and read `apps/web/node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `apps/web/node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it.
 - Do not import `@ui-sdk/core/web.css`. It restyles bare `a`, `hr`, `code` and `kbd`, sets its own focus outline, and takes its colours from the OS colour scheme instead of `data-theme`. Style ui-sdk parts with the tokens in `DESIGN.md`.
 - The skill is vendored and pinned in `skills-lock.json`; do not edit it. Where it and this file disagree, this file wins.
+
+## Claude model routing
+
+- Standard implementation: Claude Sonnet 5.5.
+- Big implementation (large or cross-cutting changes) and planning: Claude Opus 5.5 or newer.
+- Audits, major or minor: the latest Claude Fable (5.2 today). Fable never implements or edits code.
