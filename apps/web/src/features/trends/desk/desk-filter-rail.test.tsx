@@ -76,6 +76,7 @@ describe('Discovery filter menu', () => {
     const outliers = await screen.findByRole('menuitemradio', {
       name: 'Outliers',
     });
+    expect(outliers).toHaveTextContent(/^Outliers$/);
     await user.click(outliers);
     expect(props.onSourceChange).toHaveBeenCalledWith('outliers');
   });
