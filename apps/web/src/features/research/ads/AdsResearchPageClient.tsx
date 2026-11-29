@@ -15,7 +15,7 @@ import { Button } from '@ui/primitives/button';
 import { Columns2, Eye, Megaphone, Table } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
 import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitAlert';
 import { useResearchPagination } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
@@ -185,13 +185,9 @@ export default function AdsResearchPageClient() {
   // Picking a niche narrows the ads, so the options are remembered: another
   // niche stays one pick away without clearing the filter first.
   const [knownIndustries, setKnownIndustries] = useState<string[]>([]);
-  useEffect(() => {
-    setKnownIndustries((known) =>
-      loadedIndustries.every((value) => known.includes(value))
-        ? known
-        : [...new Set([...known, ...loadedIndustries])],
-    );
-  }, [loadedIndustries]);
+  if (loadedIndustries.some((value) => !knownIndustries.includes(value))) {
+    setKnownIndustries([...new Set([...knownIndustries, ...loadedIndustries])]);
+  }
   const industries = knownIndustries;
   // Saved creatives lead the first page; later pages are the page's own ads.
   const discoveryTiles = currentPage === 1 ? discoveryWall.tiles : [];
