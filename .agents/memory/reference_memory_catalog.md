@@ -91,6 +91,7 @@ then open the relevant topic files. Add detailed topic entries here; keep MEMORY
 - [project_agent_workflow_binding_columns](project_agent_workflow_binding_columns.md) — preferredWorkflow* + typed overrides are columns, not open JSON maps
 - [project_restream_livestream_bot](project_restream_livestream_bot.md) — Restream-first live chat + external STT for host speech (not OBS)
 - [project_trends_digest_reminders](project_trends_digest_reminders.md) — daily/weekly Trends reminders only after the surface is live; no unsolicited digest mail until then
+- [Epic label, not title](feedback_epic_label_not_title.md) — epics carry the `epic` label; never `Epic:` or `[epic]` in the title
 
 Personal multi-host fleet notes (Claude/Codex/Grok routing) live in **gitignored** `.agents/memory/local/` and global user memory — not in this public index.
 

@@ -211,6 +211,7 @@ Tend the monorepo, and every other Genfeed repository, like a garden: tell the g
 - Local markdown task files are not canonical backlog and should not be used for task tracking.
 - Do not create local task markdown files.
 - Before opening an issue: `gh issue list --state all --search "<keywords>" --repo genfeedai/genfeed.ai`.
+- Mark an epic with the `epic` label and link its children as sub-issues. Never put `Epic:`, `[Epic]` or `(epic)` in the title; the title names the outcome. Start epics from `.github/ISSUE_TEMPLATE/epic.yml`.
 
 ## Pull Requests — draft until ready
 
