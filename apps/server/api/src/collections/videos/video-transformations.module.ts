@@ -35,6 +35,7 @@ import { FilesClientModule } from '@api/services/files-microservice/client/files
 import { FileQueueModule } from '@api/services/files-microservice/queue/file-queue.module';
 import { HeyGenModule } from '@api/services/integrations/heygen/heygen.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
+import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { RouterModule } from '@api/services/router/router.module';
@@ -67,6 +68,7 @@ import { Module } from '@nestjs/common';
     FilesClientModule,
     HeyGenModule,
     IngredientsModule,
+    MediaUrlsModule,
     MetadataModule,
     ModelsModule,
     NotificationsPublisherModule,
