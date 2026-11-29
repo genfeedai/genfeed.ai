@@ -1110,7 +1110,10 @@
       "fields": {
         "email": "Email",
         "name": "Name",
-        "notSet": "Not set"
+        "notSet": "Not set",
+        "nameRequired": "Enter a name.",
+        "nameSaveError": "Could not save your name.",
+        "nameSaved": "Name saved."
       },
       "videoEmail": {
         "description": "Send an email when a video generation completes or fails.",

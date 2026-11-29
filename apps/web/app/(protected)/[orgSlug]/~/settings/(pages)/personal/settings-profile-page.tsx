@@ -36,6 +36,7 @@ import {
 } from '@ui/primitives/select';
 import SettingsHomeAppCard from './settings-home-app-card';
 import SettingsMcpApprovalCard from './settings-mcp-approval-card';
+import SettingsProfileNameField from './settings-profile-name-field';
 import SettingsRailCard from './settings-rail-card';
 
 type ExtendedSettingPatch = Partial<ISetting>;
@@ -166,10 +167,15 @@ export default function SettingsProfilePage() {
   return (
     <div className="flex flex-col gap-10">
       <SettingsSection title={translate('settings.profile.sections.profile')}>
-        <SettingsRow label={translate('settings.profile.fields.name')}>
-          <span className="text-sm">
-            {user?.fullName || translate('settings.profile.fields.notSet')}
-          </span>
+        <SettingsRow
+          htmlFor="personal-name"
+          label={translate('settings.profile.fields.name')}
+        >
+          <SettingsProfileNameField
+            key={user?.fullName ?? ''}
+            id="personal-name"
+            name={user?.fullName ?? ''}
+          />
         </SettingsRow>
         <SettingsRow label={translate('settings.profile.fields.email')}>
           <span className="text-sm">
