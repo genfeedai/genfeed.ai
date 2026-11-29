@@ -57,7 +57,8 @@ export class SettingsPage {
     });
 
     this.profileSection = this.canvas.getByRole('heading', {
-      name: 'Profile Information',
+      exact: true,
+      name: 'Profile',
     });
     this.localeTrigger = page.getByTestId('personal-locale-trigger');
     this.appearanceTrigger = page.getByTestId('personal-appearance-trigger');

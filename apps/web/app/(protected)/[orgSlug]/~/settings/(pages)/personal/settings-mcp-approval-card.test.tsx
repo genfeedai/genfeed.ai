@@ -2,7 +2,6 @@ import '@testing-library/jest-dom/vitest';
 import { readPageControls } from '@genfeedai/agent/utils/page-controls.bridge';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/components/agent/page-controls-bridge';
 import SettingsMcpApprovalCard from './settings-mcp-approval-card';
@@ -18,15 +17,6 @@ vi.mock('next-intl', async () => {
 vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
   useOrganization: () => ({ settings: mocks.organizationSettings }),
 }));
-vi.mock('@ui/card/Card', () => ({
-  default: ({ children, label }: { children: ReactNode; label?: string }) => (
-    <section>
-      <h2>{label}</h2>
-      {children}
-    </section>
-  ),
-}));
-
 const toggle = () =>
   screen.getByRole('switch', { name: 'Require approval for MCP requests' });
 

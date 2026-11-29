@@ -4,7 +4,6 @@ import {
   DEFAULT_HOME_APP_ID,
   isRailAppId,
 } from '@genfeedai/contracts/constants';
-import Card from '@ui/card/Card';
 import {
   Select,
   SelectContent,
@@ -12,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import SettingsRow from '@ui/settings/SettingsRow';
 import { useTranslations } from 'next-intl';
 import { useRailPreferencesContext } from '@/components/shell/rail-preferences.provider';
 import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps';
@@ -38,7 +38,7 @@ export default function SettingsHomeAppCard() {
   // settings load, so a saved app can look unavailable for a moment.
 
   return (
-    <Card label={translate('label')}>
+    <SettingsRow htmlFor="personal-home-app" label={translate('label')}>
       <Select
         disabled={!isLoaded || !isReady}
         onValueChange={(value) =>
@@ -67,6 +67,6 @@ export default function SettingsHomeAppCard() {
           ))}
         </SelectContent>
       </Select>
-    </Card>
+    </SettingsRow>
   );
 }

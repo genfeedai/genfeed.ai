@@ -9,8 +9,8 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { BrandsService } from '@services/social/brands.service';
-import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { ModelBrowserModal } from '@/components/models/ModelBrowserModal';
@@ -135,7 +135,7 @@ export default function BrandDetailDefaultModelsCard({
   }
 
   return (
-    <Card label="Default Models">
+    <SettingsSection title="Default Models">
       <div className="flex flex-col gap-3">
         {rows.map((row) => {
           const value = row.brandValue || row.orgValue;
@@ -185,6 +185,6 @@ export default function BrandDetailDefaultModelsCard({
         onSelect={handleSelect}
         selectedKey={undefined}
       />
-    </Card>
+    </SettingsSection>
   );
 }
