@@ -190,7 +190,8 @@
       "includes": [
         "skills/*/*/**/*.json",
         "!skills/app/**",
-        "presets/**/*.json"
+        "presets/**/*.json",
+        "workflows/**/*.json"
       ],
       "formatter": {
         "enabled": false

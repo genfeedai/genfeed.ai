@@ -1,0 +1,343 @@
+{
+  "key": "floor-plan-interior-preview",
+  "label": "Floor Plan Interior Preview",
+  "category": "real-estate",
+  "description": "Create a layout-faithful AI preview from a floor plan to help real estate teams visualize the finished interior, not to provide an architectural guarantee",
+  "edges": [
+    {
+      "id": "edge-floor-plan-hero",
+      "source": "workflow-input-floor-plan-image",
+      "sourceHandle": "value",
+      "target": "ai-generate-image-hero-wide",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-floor-plan-alt",
+      "source": "workflow-input-floor-plan-image",
+      "sourceHandle": "value",
+      "target": "ai-generate-image-alt-angle",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-floor-plan-detail",
+      "source": "workflow-input-floor-plan-image",
+      "sourceHandle": "value",
+      "target": "ai-generate-image-detail-angle",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-property-type-floor-plan-prompt",
+      "source": "workflow-input-property-type",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-floor-plan",
+      "targetHandle": "propertyType"
+    },
+    {
+      "id": "edge-target-space-floor-plan-prompt",
+      "source": "workflow-input-target-space",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-floor-plan",
+      "targetHandle": "targetSpace"
+    },
+    {
+      "id": "edge-style-preset-floor-plan-prompt",
+      "source": "workflow-input-floor-plan-style-preset",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-floor-plan",
+      "targetHandle": "stylePreset"
+    },
+    {
+      "id": "edge-floor-plan-prompt-hero",
+      "source": "ai-prompt-constructor-floor-plan",
+      "sourceHandle": "prompt",
+      "target": "ai-generate-image-hero-wide",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-floor-plan-prompt-alt",
+      "source": "ai-prompt-constructor-floor-plan",
+      "sourceHandle": "prompt",
+      "target": "ai-generate-image-alt-angle",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-floor-plan-prompt-detail",
+      "source": "ai-prompt-constructor-floor-plan",
+      "sourceHandle": "prompt",
+      "target": "ai-generate-image-detail-angle",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-floor-plan-hero-output",
+      "source": "ai-generate-image-hero-wide",
+      "sourceHandle": "image",
+      "target": "workflow-output-hero-wide",
+      "targetHandle": "value"
+    },
+    {
+      "id": "edge-floor-plan-alt-output",
+      "source": "ai-generate-image-alt-angle",
+      "sourceHandle": "image",
+      "target": "workflow-output-alt-angle",
+      "targetHandle": "value"
+    },
+    {
+      "id": "edge-floor-plan-detail-output",
+      "source": "ai-generate-image-detail-angle",
+      "sourceHandle": "image",
+      "target": "workflow-output-detail-angle",
+      "targetHandle": "value"
+    }
+  ],
+  "icon": "blueprint",
+  "inputVariables": [
+    {
+      "key": "floorPlanImage",
+      "label": "Floor Plan Image",
+      "required": true,
+      "type": "image"
+    },
+    {
+      "key": "propertyType",
+      "label": "Property Type",
+      "required": true,
+      "type": "select",
+      "validation": {
+        "options": [
+          "apartment",
+          "studio",
+          "townhouse",
+          "villa",
+          "office"
+        ]
+      }
+    },
+    {
+      "key": "targetSpace",
+      "label": "Target Space",
+      "required": true,
+      "type": "select",
+      "validation": {
+        "options": [
+          "living area",
+          "primary bedroom",
+          "kitchen",
+          "bathroom"
+        ]
+      }
+    },
+    {
+      "key": "stylePreset",
+      "label": "Style Preset",
+      "required": true,
+      "type": "select",
+      "validation": {
+        "options": [
+          "modern natural",
+          "warm contemporary",
+          "minimal luxury",
+          "scandinavian calm"
+        ]
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "floorPlanImage",
+          "inputType": "image",
+          "required": true
+        },
+        "label": "Floor Plan Image"
+      },
+      "id": "workflow-input-floor-plan-image",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "propertyType",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Property Type"
+      },
+      "id": "workflow-input-property-type",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "targetSpace",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Target Space"
+      },
+      "id": "workflow-input-target-space",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "stylePreset",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Style Preset"
+      },
+      "id": "workflow-input-floor-plan-style-preset",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Create a layout-faithful interior visualization for a {{propertyType}} {{targetSpace}} in a {{stylePreset}} style using the uploaded floor plan as the structural guide. Preserve room adjacency, circulation, opening placement, and overall proportions as closely as possible. Show a believable real-estate marketing visualization, not an architectural guarantee.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Floor Plan Prompt"
+      },
+      "id": "ai-prompt-constructor-floor-plan",
+      "position": {
+        "x": 320,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "black-forest-labs/flux-2-pro",
+            "negativePrompt": "impossible geometry, extra rooms, moved windows, moved doors, fantasy architecture, surreal structure, isometric blueprint overlay, warped perspective",
+            "style": "hero wide shot, bright and marketable interior reveal"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Hero Wide Preview"
+      },
+      "id": "ai-generate-image-hero-wide",
+      "position": {
+        "x": 700,
+        "y": 80
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "black-forest-labs/flux-2-pro",
+            "negativePrompt": "impossible geometry, extra rooms, moved windows, moved doors, fantasy architecture, surreal structure, warped perspective",
+            "style": "alternate angle that still respects the inferred plan layout"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Alternate Angle Preview"
+      },
+      "id": "ai-generate-image-alt-angle",
+      "position": {
+        "x": 700,
+        "y": 280
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "black-forest-labs/flux-2-pro",
+            "negativePrompt": "impossible geometry, extra rooms, moved windows, moved doors, fantasy architecture, surreal structure, warped perspective",
+            "style": "finish and detail angle focused on materials and real-estate polish"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Finish Detail Preview"
+      },
+      "id": "ai-generate-image-detail-angle",
+      "position": {
+        "x": 700,
+        "y": 480
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "heroWide"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Hero Wide Output"
+      },
+      "id": "workflow-output-hero-wide",
+      "position": {
+        "x": 1040,
+        "y": 80
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "alternateAngle"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Alternate Angle Output"
+      },
+      "id": "workflow-output-alt-angle",
+      "position": {
+        "x": 1040,
+        "y": 280
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "detailAngle"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Detail Angle Output"
+      },
+      "id": "workflow-output-detail-angle",
+      "position": {
+        "x": 1040,
+        "y": 480
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}

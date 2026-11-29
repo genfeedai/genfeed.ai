@@ -1,0 +1,285 @@
+{
+  "key": "virtual-staging-rescue",
+  "label": "Virtual Staging Rescue",
+  "category": "real-estate",
+  "description": "Turn a rough apartment photo into realistic, listing-ready staged variants while preserving the actual room layout",
+  "edges": [
+    {
+      "id": "edge-source-photo-cleanup",
+      "source": "workflow-input-source-photo",
+      "sourceHandle": "value",
+      "target": "ai-generate-image-cleanup",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-source-photo-premium",
+      "source": "workflow-input-source-photo",
+      "sourceHandle": "value",
+      "target": "ai-generate-image-premium",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-room-type-virtual-staging-prompt",
+      "source": "workflow-input-room-type",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-virtual-staging",
+      "targetHandle": "roomType"
+    },
+    {
+      "id": "edge-style-preset-virtual-staging-prompt",
+      "source": "workflow-input-style-preset",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-virtual-staging",
+      "targetHandle": "stylePreset"
+    },
+    {
+      "id": "edge-listing-tier-virtual-staging-prompt",
+      "source": "workflow-input-listing-tier",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-virtual-staging",
+      "targetHandle": "listingTier"
+    },
+    {
+      "id": "edge-virtual-staging-prompt-cleanup",
+      "source": "ai-prompt-constructor-virtual-staging",
+      "sourceHandle": "prompt",
+      "target": "ai-generate-image-cleanup",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-virtual-staging-prompt-premium",
+      "source": "ai-prompt-constructor-virtual-staging",
+      "sourceHandle": "prompt",
+      "target": "ai-generate-image-premium",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-virtual-staging-cleanup-output",
+      "source": "ai-generate-image-cleanup",
+      "sourceHandle": "image",
+      "target": "workflow-output-listing-ready",
+      "targetHandle": "value"
+    },
+    {
+      "id": "edge-virtual-staging-premium-output",
+      "source": "ai-generate-image-premium",
+      "sourceHandle": "image",
+      "target": "workflow-output-premium-staged",
+      "targetHandle": "value"
+    }
+  ],
+  "icon": "home",
+  "inputVariables": [
+    {
+      "key": "sourcePhoto",
+      "label": "Source Photo",
+      "required": true,
+      "type": "image"
+    },
+    {
+      "key": "roomType",
+      "label": "Room Type",
+      "required": true,
+      "type": "select",
+      "validation": {
+        "options": [
+          "living room",
+          "bedroom",
+          "kitchen",
+          "bathroom",
+          "studio"
+        ]
+      }
+    },
+    {
+      "key": "stylePreset",
+      "label": "Style Preset",
+      "required": true,
+      "type": "select",
+      "validation": {
+        "options": [
+          "modern warm",
+          "scandinavian",
+          "minimal contemporary",
+          "soft luxury"
+        ]
+      }
+    },
+    {
+      "key": "listingTier",
+      "label": "Listing Tier",
+      "required": true,
+      "type": "select",
+      "validation": {
+        "options": [
+          "standard",
+          "premium",
+          "luxury"
+        ]
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "sourcePhoto",
+          "inputType": "image",
+          "required": true
+        },
+        "label": "Source Photo"
+      },
+      "id": "workflow-input-source-photo",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "roomType",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Room Type"
+      },
+      "id": "workflow-input-room-type",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "stylePreset",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Style Preset"
+      },
+      "id": "workflow-input-style-preset",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "listingTier",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Listing Tier"
+      },
+      "id": "workflow-input-listing-tier",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Create a photorealistic {{roomType}} listing image in a {{stylePreset}} style for a {{listingTier}} real estate listing. Preserve the exact room layout, walls, windows, doors, built-in fixtures, proportions, and camera viewpoint. Improve only lighting, clutter, furniture, material finish, cleanliness, and overall polish. Keep the result realistic, sale-ready, and believable.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Staging Prompt"
+      },
+      "id": "ai-prompt-constructor-virtual-staging",
+      "position": {
+        "x": 320,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "qwen/qwen-image",
+            "negativePrompt": "cartoon, fantasy architecture, warped lines, altered windows, altered doors, changed floor plan, extreme fisheye, oversaturated, unrealistic materials",
+            "strength": 0.32,
+            "style": "sale-ready cleanup with subtle realistic furnishing"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Listing-Ready Variant"
+      },
+      "id": "ai-generate-image-cleanup",
+      "position": {
+        "x": 680,
+        "y": 140
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "qwen/qwen-image",
+            "negativePrompt": "cartoon, fantasy architecture, warped lines, altered windows, altered doors, changed floor plan, overdesigned luxury set, surreal decor, unrealistic materials",
+            "strength": 0.42,
+            "style": "premium staged editorial polish while staying realistic"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Premium Staged Variant"
+      },
+      "id": "ai-generate-image-premium",
+      "position": {
+        "x": 680,
+        "y": 360
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "listingReady"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Listing-Ready Output"
+      },
+      "id": "workflow-output-listing-ready",
+      "position": {
+        "x": 1020,
+        "y": 140
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "premiumStaged"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Premium Staged Output"
+      },
+      "id": "workflow-output-premium-staged",
+      "position": {
+        "x": 1020,
+        "y": 360
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "key": "youtube-livestream-thumbnail",
+  "label": "YouTube Livestream Thumbnail",
+  "category": "generation",
+  "description": "Generate a 16:9 livestream thumbnail with the brand headline font and the live version of the brand mark",
+  "edges": [
+    {
+      "id": "edge-livestream-scene-image",
+      "source": "workflow-input-livestream-scene",
+      "sourceHandle": "value",
+      "target": "ai-generate-image-livestream",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-livestream-image-cover",
+      "source": "ai-generate-image-livestream",
+      "sourceHandle": "imageUrl",
+      "target": "brand-cover-livestream",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-livestream-title-cover",
+      "source": "workflow-input-livestream-title",
+      "sourceHandle": "value",
+      "target": "brand-cover-livestream",
+      "targetHandle": "title"
+    },
+    {
+      "id": "edge-livestream-cover-output",
+      "source": "brand-cover-livestream",
+      "sourceHandle": "image",
+      "target": "workflow-output-livestream-cover",
+      "targetHandle": "value"
+    }
+  ],
+  "icon": "youtube",
+  "inputVariables": [
+    {
+      "key": "coverTitle",
+      "label": "Cover Title",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "coverScene",
+      "label": "Backdrop Scene",
+      "required": true,
+      "type": "text"
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "coverTitle",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Cover Title"
+      },
+      "id": "workflow-input-livestream-title",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "coverScene",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Backdrop Scene"
+      },
+      "id": "workflow-input-livestream-scene",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "height": 1080,
+            "style": "broadcast backdrop, clear space for a headline",
+            "width": 1920
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Backdrop"
+      },
+      "id": "ai-generate-image-livestream",
+      "position": {
+        "x": 360,
+        "y": 180
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "brandCover",
+          "parameters": {
+            "placement": "bottom",
+            "variant": "live",
+            "width": 1920
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Brand Cover"
+      },
+      "id": "brand-cover-livestream",
+      "position": {
+        "x": 720,
+        "y": 100
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "cover"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Thumbnail"
+      },
+      "id": "workflow-output-livestream-cover",
+      "position": {
+        "x": 1080,
+        "y": 100
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}

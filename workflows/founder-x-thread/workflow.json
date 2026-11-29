@@ -1,0 +1,200 @@
+{
+  "key": "founder-x-thread",
+  "label": "Founder X Thread",
+  "category": "generation",
+  "description": "Generate founder-led X threads with a strong hook, structured argument, and a CTA that earns attention",
+  "edges": [
+    {
+      "id": "edge-founder-thread-topic",
+      "source": "workflow-input-founder-thread-topic",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-x-thread",
+      "targetHandle": "topic"
+    },
+    {
+      "id": "edge-founder-thread-thesis",
+      "source": "workflow-input-founder-thread-thesis",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-x-thread",
+      "targetHandle": "thesis"
+    },
+    {
+      "id": "edge-founder-thread-proof",
+      "source": "workflow-input-founder-thread-proof",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-x-thread",
+      "targetHandle": "proofPoints"
+    },
+    {
+      "id": "edge-founder-thread-cta",
+      "source": "workflow-input-founder-thread-cta",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-founder-x-thread",
+      "targetHandle": "cta"
+    },
+    {
+      "id": "edge-founder-thread-prompt-llm",
+      "source": "ai-prompt-constructor-founder-x-thread",
+      "sourceHandle": "prompt",
+      "target": "ai-generate-founder-x-thread",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-founder-thread-output",
+      "source": "ai-generate-founder-x-thread",
+      "sourceHandle": "text",
+      "target": "workflow-output-founder-x-thread",
+      "targetHandle": "value"
+    }
+  ],
+  "icon": "thread",
+  "inputVariables": [
+    {
+      "key": "topic",
+      "label": "Topic",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "thesis",
+      "label": "Thesis",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "proofPoints",
+      "label": "Proof Points",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "key": "cta",
+      "label": "CTA",
+      "required": false,
+      "type": "text"
+    }
+  ],
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "topic",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Topic"
+      },
+      "id": "workflow-input-founder-thread-topic",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "thesis",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Thesis"
+      },
+      "id": "workflow-input-founder-thread-thesis",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "proofPoints",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "Proof Points"
+      },
+      "id": "workflow-input-founder-thread-proof",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "cta",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "CTA"
+      },
+      "id": "workflow-input-founder-thread-cta",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write a founder-led X thread for Genfeed. Topic: {{topic}}. Thesis: {{thesis}}. Proof points: {{proofPoints}}. CTA: {{cta}}. Return a thread with a strong opening hook, a tight argument across 6 to 10 posts, and a closing CTA. Avoid generic AI platitudes and keep every post useful or surprising.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Founder X Thread Prompt"
+      },
+      "id": "ai-prompt-constructor-founder-x-thread",
+      "position": {
+        "x": 340,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "outputFormat": "text",
+            "temperature": 0.45
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Generate X Thread"
+      },
+      "id": "ai-generate-founder-x-thread",
+      "position": {
+        "x": 720,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "threadDraft"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Thread Draft Output"
+      },
+      "id": "workflow-output-founder-x-thread",
+      "position": {
+        "x": 1060,
+        "y": 250
+      },
+      "type": "genfeedAction"
+    }
+  ]
+}

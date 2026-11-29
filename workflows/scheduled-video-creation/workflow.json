@@ -1,0 +1,32 @@
+{
+  "key": "scheduled-video-creation",
+  "label": "Scheduled Video Creation",
+  "category": "generation",
+  "description": "Generate AI videos on a schedule",
+  "icon": "video",
+  "nodes": [
+    {
+      "id": "generate-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Generate AI Video",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "duration": 5,
+            "fps": 30,
+            "model": "klingai",
+            "prompt": "${prompt}",
+            "resolution": "1080p",
+            "style": "cinematic"
+          }
+        }
+      }
+    }
+  ],
+  "edges": []
+}

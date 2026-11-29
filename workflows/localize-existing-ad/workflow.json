@@ -1,0 +1,228 @@
+{
+  "key": "localize-existing-ad",
+  "label": "Localize an Existing Ad",
+  "category": "generation",
+  "icon": "languages",
+  "description": "Reuse a Library ad, translate timed speech, choose a voice, re-sync the mouth, review the separated background, and export. Edit segments or lock unchanged nodes before partial reruns.",
+  "inputVariables": [
+    {
+      "key": "sourceVideo",
+      "label": "Original Library video",
+      "type": "video",
+      "required": true
+    },
+    {
+      "key": "brandId",
+      "label": "Brand",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "targetLanguage",
+      "label": "Target language code",
+      "type": "text",
+      "required": true,
+      "defaultValue": "es"
+    },
+    {
+      "key": "voiceId",
+      "label": "Speech voice ID",
+      "type": "text",
+      "required": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sourceVideo",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Original ad",
+        "config": {
+          "inputName": "sourceVideo",
+          "inputType": "video",
+          "required": true
+        }
+      }
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "localizeSpeech",
+          "parameters": {
+            "timingToleranceSeconds": 0.75
+          }
+        },
+        "inputVariableKeys": [
+          "brandId",
+          "targetLanguage",
+          "voiceId"
+        ],
+        "label": "Translate and fit speech"
+      },
+      "id": "speech",
+      "position": {
+        "x": 320,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "separateDialogue",
+          "parameters": {}
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ],
+        "label": "Separate original dialogue"
+      },
+      "id": "background",
+      "position": {
+        "x": 320,
+        "y": 320
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "lipSync",
+          "parameters": {
+            "mode": "video",
+            "model": "sync/lipsync-2",
+            "syncMode": "silence"
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ],
+        "label": "Re-sync original performance"
+      },
+      "id": "lips",
+      "position": {
+        "x": 650,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "id": "review-background",
+      "type": "reviewGate",
+      "position": {
+        "x": 650,
+        "y": 320
+      },
+      "data": {
+        "label": "Listen to separated background",
+        "config": {
+          "requireApproval": true,
+          "autoApproveIfNoResponse": false,
+          "timeoutHours": 24,
+          "notifyChannels": [
+            "task-inbox"
+          ]
+        }
+      }
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "soundOverlay",
+          "parameters": {
+            "mixMode": "mix",
+            "audioVolume": 100,
+            "videoVolume": 100
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ],
+        "label": "Mix approved background with new speech"
+      },
+      "id": "mix",
+      "position": {
+        "x": 980,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Finished video"
+      },
+      "id": "output",
+      "position": {
+        "x": 1300,
+        "y": 0
+      },
+      "type": "genfeedAction"
+    }
+  ],
+  "edges": [
+    {
+      "id": "sourceVideo-undefined-speech-video",
+      "source": "sourceVideo",
+      "target": "speech",
+      "targetHandle": "video"
+    },
+    {
+      "id": "sourceVideo-undefined-background-video",
+      "source": "sourceVideo",
+      "target": "background",
+      "targetHandle": "video"
+    },
+    {
+      "id": "sourceVideo-undefined-lips-video",
+      "source": "sourceVideo",
+      "target": "lips",
+      "targetHandle": "video"
+    },
+    {
+      "id": "speech-audio-lips-audio",
+      "source": "speech",
+      "sourceHandle": "audio",
+      "target": "lips",
+      "targetHandle": "audio"
+    },
+    {
+      "id": "background-audio-review-background-media",
+      "source": "background",
+      "sourceHandle": "audio",
+      "target": "review-background",
+      "targetHandle": "media"
+    },
+    {
+      "id": "review-background-media-mix-soundUrl",
+      "source": "review-background",
+      "sourceHandle": "media",
+      "target": "mix",
+      "targetHandle": "soundUrl"
+    },
+    {
+      "id": "lips-videoUrl-mix-videoUrl",
+      "source": "lips",
+      "sourceHandle": "videoUrl",
+      "target": "mix",
+      "targetHandle": "videoUrl"
+    },
+    {
+      "id": "mix-videoUrl-output-input",
+      "source": "mix",
+      "sourceHandle": "videoUrl",
+      "target": "output",
+      "targetHandle": "input"
+    }
+  ]
+}

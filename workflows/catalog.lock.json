@@ -1,0 +1,120 @@
+{
+  "files": [
+    {
+      "path": "ad-remix-review/workflow.json",
+      "sha256": "edda70c8723458ce3507e6aba0c538eb6169a7df708bc567ffa88b494217bcff"
+    },
+    {
+      "path": "avatar-ugc-heygen/workflow.json",
+      "sha256": "a88b27589e8317c6720ae5f279d0d36306934585ec5c3818c246f36acc856498"
+    },
+    {
+      "path": "avatar-ugc-x-landscape-heygen/workflow.json",
+      "sha256": "4cd983f8ace5ce35fba6d7e8aaa194c54deaa6bf0c3d0fba1180e2fdc84c0b23"
+    },
+    {
+      "path": "compose-video-scenes/workflow.json",
+      "sha256": "2ad1733867184ae84d208ca5fba400b042fbeb7fb712e60a26dcd0f9db6ef7d8"
+    },
+    {
+      "path": "content-loop/workflow.json",
+      "sha256": "a6ea90828a55a54fd4a74ca6faee697f30044e7764b9254c760f0f68b0f7a6ac"
+    },
+    {
+      "path": "daily-image-generation/workflow.json",
+      "sha256": "f1c8e81f50a5dcf328c45d41962e93f378affaa1ebedb5cbd27c26c9af1117ca"
+    },
+    {
+      "path": "daily-trend-loop/workflow.json",
+      "sha256": "58cda326f4cb7959ad69260624a64569e6395ccaf84eff45ae7ddde3e1a96e19"
+    },
+    {
+      "path": "floor-plan-interior-preview/workflow.json",
+      "sha256": "41d1a07324b7338dd640190e9238d1a4a7450336ef46a3009820715299142ae9"
+    },
+    {
+      "path": "founder-editorial-illustration/workflow.json",
+      "sha256": "ff31a2ff5591bef523e502113eecd1f4754c46415c5239c35e0d1854d42d0603"
+    },
+    {
+      "path": "founder-newsletter/workflow.json",
+      "sha256": "245ed01fee4124a2ef5da1c64a784df7766142df16e5f14e70421876198754be"
+    },
+    {
+      "path": "founder-x-post/workflow.json",
+      "sha256": "fd3bd1230a2bee228900e9e95238707e6e47a2e084a20944da718f6cf2d311b5"
+    },
+    {
+      "path": "founder-x-thread/workflow.json",
+      "sha256": "83c5158456f1840e81ac310dd24c60b958176c96addf8febf9535b08510d735d"
+    },
+    {
+      "path": "generate-speaking-scenes/workflow.json",
+      "sha256": "f9de1888512723136d5d8de4f102e709716203a7a36f783873c34d7307df9b53"
+    },
+    {
+      "path": "instagram-remix-review/workflow.json",
+      "sha256": "68251b2280e89063de244930dd2efbcfc7266167053ad02c7cad6c4b1405a23a"
+    },
+    {
+      "path": "launch-kit/workflow.json",
+      "sha256": "8e1120ff2bc51731a4a5ec76ac084df2dad507b340796414fea20bef9b2b21d4"
+    },
+    {
+      "path": "localize-existing-ad/workflow.json",
+      "sha256": "64ecf6f1ebba7e088b91206129fbb221657521f24fed71416bb3316fa5db9acf"
+    },
+    {
+      "path": "motivational-quote-image/workflow.json",
+      "sha256": "37907ddd5bfaf2166903d19a81120fba76695560d028b3e5fc75207b0971532b"
+    },
+    {
+      "path": "multi-platform-resize/workflow.json",
+      "sha256": "605089eb509802de59f544c0a671af3c0d7b8f382d58c0555bc3cd2ef9f94201"
+    },
+    {
+      "path": "release-loop/workflow.json",
+      "sha256": "1d9894151dd8ff94e5b26f0a856306ec97c235872d1cd1790d7fbf2839181430"
+    },
+    {
+      "path": "scheduled-video-creation/workflow.json",
+      "sha256": "f63276feba1565853f06caf7bc9346b53fd2141dbc9397c16a4077a29ee2e260"
+    },
+    {
+      "path": "social-media-video-series/workflow.json",
+      "sha256": "181769c4773768b9aad571386f88f4185c3de70024469426e214e955007a9d80"
+    },
+    {
+      "path": "virtual-staging-rescue/workflow.json",
+      "sha256": "ecb620cc6ec20ac0acaed4de8fddf43550d3c45ba18162f61055fc9d248a0f9d"
+    },
+    {
+      "path": "weekly-article-batch/workflow.json",
+      "sha256": "43b47cc3b8dce3f3da3db2043b45fa2b72e919aa2dac9c158bcd9e92b3b4fded"
+    },
+    {
+      "path": "weekly-brand-ai-content-loop/workflow.json",
+      "sha256": "7112772acbb3636393f66a493a31ce9d41fff84afffabb1c220eba757804154d"
+    },
+    {
+      "path": "youtube-livestream-thumbnail/workflow.json",
+      "sha256": "71c10ee5552b9c295c536b146936a31fbb59123cbfb156a179d4551eb1ad9fe4"
+    },
+    {
+      "path": "youtube-recap-thumbnail/workflow.json",
+      "sha256": "b44b865c8d31f3b4ff5b97f357987882a67561d36800520fb12832e411146370"
+    },
+    {
+      "path": "youtube-shorts-cover/workflow.json",
+      "sha256": "219087c7128db93b71865a4b3a577636352a114e5f2dc622e14d661877230850"
+    },
+    {
+      "path": "youtube-thumbnail-script/workflow.json",
+      "sha256": "2abce1595315a5ef486079b21d3825468c5f937a66bd63d93b02955229d2d2eb"
+    }
+  ],
+  "schemaVersion": 1,
+  "sourceCommit": "ff4dd3d4cdf4b19945c562b42ff6c0f27090d039",
+  "sourceCommittedAt": "2026-11-29T10:05:44.000Z",
+  "sourceRepository": "https://github.com/genfeedai/catalog"
+}

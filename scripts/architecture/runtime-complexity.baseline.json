@@ -78,12 +78,6 @@
     "symbol": "apps/server/api/src/collections/workflows/services/automation-workflow-definitions.ts"
   },
   {
-    "actual": 1844,
-    "file": "apps/server/api/src/collections/workflows/templates/generation-templates.ts",
-    "metric": "file-lines",
-    "symbol": "apps/server/api/src/collections/workflows/templates/generation-templates.ts"
-  },
-  {
     "actual": 173,
     "file": "apps/server/api/src/endpoints/public/services/public-youtube-clipper.service.ts",
     "metric": "method-lines",

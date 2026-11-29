@@ -1,0 +1,32 @@
+{
+  "key": "daily-image-generation",
+  "label": "Daily Image Generation",
+  "category": "generation",
+  "description": "Generate AI images on a daily schedule",
+  "icon": "image",
+  "nodes": [
+    {
+      "id": "generate-image",
+      "type": "genfeedAction",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Generate AI Image",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "height": 1024,
+            "model": "imagen4",
+            "prompt": "${prompt}",
+            "quality": "high",
+            "style": "photorealistic",
+            "width": 1024
+          }
+        }
+      }
+    }
+  ],
+  "edges": []
+}

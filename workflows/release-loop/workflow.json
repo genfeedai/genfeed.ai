@@ -1,0 +1,316 @@
+{
+  "key": "release-loop",
+  "label": "Release Loop",
+  "category": "routines",
+  "description": "Daily launch copy and review loop for turning release notes into approved distribution assets.",
+  "icon": "rocket",
+  "inputVariables": [
+    {
+      "defaultValue": "",
+      "description": "Name of the product, feature, campaign, or release.",
+      "key": "releaseName",
+      "label": "Release Name",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "defaultValue": "Product marketers and existing users",
+      "description": "Primary audience for launch copy and review.",
+      "key": "audience",
+      "label": "Audience",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "defaultValue": "social",
+      "description": "Primary distribution lane for the release loop output.",
+      "key": "primaryChannel",
+      "label": "Primary Channel",
+      "required": true,
+      "type": "select"
+    },
+    {
+      "defaultValue": "",
+      "description": "Launch notes, changelog URL, or internal release brief.",
+      "key": "releaseNotes",
+      "label": "Release Notes",
+      "required": false,
+      "type": "text"
+    }
+  ],
+  "isScheduleEnabled": true,
+  "nodes": [
+    {
+      "data": {
+        "config": {
+          "inputName": "releaseName",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Release Name"
+      },
+      "id": "workflow-input-release-name",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "audience",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Audience"
+      },
+      "id": "workflow-input-audience",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "releaseNotes",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "Release Notes"
+      },
+      "id": "workflow-input-release-notes",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Create a daily release loop brief for {{releaseName}}. Audience: {{audience}}. Notes: {{releaseNotes}}. Return: launch angle, social draft, newsletter blurb, review checklist, and next tracking task.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Build Release Prompt"
+      },
+      "id": "prompt-constructor-release-loop",
+      "position": {
+        "x": 360,
+        "y": 180
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 1400,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.7
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Draft Release Assets"
+      },
+      "id": "llm-release-assets",
+      "position": {
+        "x": 720,
+        "y": 180
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        },
+        "label": "Review Release Assets"
+      },
+      "id": "review-release-assets",
+      "position": {
+        "x": 1080,
+        "y": 180
+      },
+      "type": "reviewGate"
+    },
+    {
+      "data": {
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "releaseAssets"
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Release Assets Output"
+      },
+      "id": "workflow-output-release-assets",
+      "position": {
+        "x": 1440,
+        "y": 180
+      },
+      "type": "genfeedAction"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-release-name-to-prompt",
+      "source": "workflow-input-release-name",
+      "sourceHandle": "value",
+      "target": "prompt-constructor-release-loop",
+      "targetHandle": "releaseName"
+    },
+    {
+      "id": "edge-audience-to-prompt",
+      "source": "workflow-input-audience",
+      "sourceHandle": "value",
+      "target": "prompt-constructor-release-loop",
+      "targetHandle": "audience"
+    },
+    {
+      "id": "edge-notes-to-prompt",
+      "source": "workflow-input-release-notes",
+      "sourceHandle": "value",
+      "target": "prompt-constructor-release-loop",
+      "targetHandle": "releaseNotes"
+    },
+    {
+      "id": "edge-prompt-to-llm",
+      "source": "prompt-constructor-release-loop",
+      "sourceHandle": "prompt",
+      "target": "llm-release-assets",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-llm-to-review",
+      "source": "llm-release-assets",
+      "sourceHandle": "text",
+      "target": "review-release-assets",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "edge-review-to-output",
+      "source": "review-release-assets",
+      "sourceHandle": "caption",
+      "target": "workflow-output-release-assets",
+      "targetHandle": "value"
+    }
+  ],
+  "routine": {
+    "cadence": "daily",
+    "inputContract": [
+      {
+        "defaultValue": "",
+        "description": "Name of the product, feature, campaign, or release.",
+        "key": "releaseName",
+        "label": "Release Name",
+        "required": true,
+        "type": "text"
+      },
+      {
+        "defaultValue": "Product marketers and existing users",
+        "description": "Primary audience for launch copy and review.",
+        "key": "audience",
+        "label": "Audience",
+        "required": true,
+        "type": "text"
+      },
+      {
+        "defaultValue": "social",
+        "description": "Primary distribution lane for the release loop output.",
+        "key": "primaryChannel",
+        "label": "Primary Channel",
+        "required": true,
+        "type": "select"
+      },
+      {
+        "defaultValue": "",
+        "description": "Launch notes, changelog URL, or internal release brief.",
+        "key": "releaseNotes",
+        "label": "Release Notes",
+        "required": false,
+        "type": "text"
+      }
+    ],
+    "kind": "productized-daily-routine",
+    "outputDestinations": [
+      {
+        "key": "releaseAssets",
+        "label": "Approved release asset pack",
+        "required": true,
+        "type": "workflow_output"
+      },
+      {
+        "key": "reviewTask",
+        "label": "Release asset review task",
+        "required": true,
+        "type": "task"
+      },
+      {
+        "key": "socialPublish",
+        "label": "Approved social publishing destination",
+        "required": false,
+        "type": "social_publish"
+      }
+    ],
+    "parentIssue": 224,
+    "recommendedSkills": [
+      "newsletter-creator",
+      "x-post",
+      "linkedin-post",
+      "content-seo-optimizer"
+    ],
+    "requiredSkills": [
+      "content-strategist",
+      "content-reviewer",
+      "ad-copy-creator"
+    ],
+    "reviewDefaults": {
+      "autoApproveIfNoResponse": false,
+      "notifyChannels": [
+        "task-inbox"
+      ],
+      "requireApproval": true,
+      "reviewState": "pending_approval",
+      "timeoutHours": 24
+    },
+    "sourceIssue": 976,
+    "trackingTasks": [
+      {
+        "description": "Review the daily release asset pack before it is distributed.",
+        "key": "review-release-assets",
+        "outputType": "post",
+        "priority": "medium",
+        "reviewState": "pending_approval",
+        "status": "in_review",
+        "title": "Review release assets"
+      },
+      {
+        "description": "Publish or schedule the approved release copy on the selected channel.",
+        "key": "publish-approved-release",
+        "outputType": "post",
+        "priority": "medium",
+        "reviewState": "pending_approval",
+        "status": "todo",
+        "title": "Publish approved release copy"
+      }
+    ],
+    "version": 1
+  },
+  "schedule": "0 9 * * *",
+  "timezone": "UTC"
+}
