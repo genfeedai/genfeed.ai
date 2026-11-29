@@ -55,40 +55,51 @@ describe('resolveAvailableRailApps dashboard order', () => {
       'publishing',
       'analytics',
       'agent',
+      'playground',
     ]);
   });
 
   it.each([
-    ['released with access', { isAllowed: true, reason: null }, true, {}, true],
-    ['not released', { isAllowed: true, reason: null }, false, {}, false],
+    ['organization has access', { isAllowed: true, reason: null }, {}, true],
     [
-      'organization disabled it',
-      { isAllowed: false, reason: 'disabled' },
-      true,
+      'the organization has no release to wait for',
+      { isAllowed: false, reason: 'unreleased' },
       {},
-      false,
+      true,
     ],
-    ['access is unresolved', null, true, {}, false],
+    ['access is unresolved', null, {}, true],
     [
       'Studio is off',
       { isAllowed: true, reason: null },
-      true,
       { studio: false },
       false,
     ],
   ] as const)(
     'handles Playground without an installation when %s',
-    (_label, access, released, flags, expected) => {
+    (_label, access, flags, expected) => {
       const ids = resolveAvailableRailApps({
         flags,
         installedAppIds: [],
         moduleAccess: access ? { playground: access } : null,
-        releaseVisibility: { playground: released },
+        modulePreferences: undefined,
+        releaseVisibility: {},
       }).map((app) => app.id);
 
       expect(ids.includes('playground')).toBe(expected);
     },
   );
+
+  it('hides Playground once the organization turns the module off', () => {
+    const ids = resolveAvailableRailApps({
+      flags: {},
+      installedAppIds: [],
+      moduleAccess: { playground: { isAllowed: false, reason: 'disabled' } },
+      modulePreferences: { playground: false },
+      releaseVisibility: {},
+    }).map((app) => app.id);
+
+    expect(ids).not.toContain('playground');
+  });
 
   it('keeps Trends in the rail for an organization without the paid plan, so it opens the locked page', () => {
     const ids = resolveAvailableRailApps({

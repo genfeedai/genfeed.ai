@@ -16,17 +16,13 @@ describe('release items', () => {
     expect(getReleaseFlagKey('motion')).toBe('release_motion');
     expect(PLATFORM_RELEASE_FLAG_KEYS).toContain('release_campaigns');
     expect(PLATFORM_RELEASE_FLAG_KEYS).toEqual(
-      expect.arrayContaining([
-        'release_playground',
-        'release_storyboard',
-        'release_agent',
-      ]),
+      expect.arrayContaining(['release_storyboard', 'release_agent']),
     );
   });
 
   it('defaults every release to preview-only, unlike module flags', () => {
     expect(DEFAULT_PLATFORM_FLAGS.release_motion).toBe(false);
-    expect(DEFAULT_PLATFORM_FLAGS.release_playground).toBe(false);
+    expect(DEFAULT_PLATFORM_FLAGS.release_playground).toBeUndefined();
     expect(DEFAULT_PLATFORM_FLAGS.release_storyboard).toBe(false);
     expect(DEFAULT_PLATFORM_FLAGS.release_agent).toBe(false);
     expect(DEFAULT_PLATFORM_FLAGS.motion).toBe(true);
@@ -78,7 +74,7 @@ describe('release items', () => {
     ).toBe(true);
   });
 
-  it.each([['playground'], ['storyboard'], ['agent']])(
+  it.each([['storyboard'], ['agent']])(
     'hides %s from a cloud organization until it is released',
     (itemId) => {
       expect(isReleaseItemVisible(itemId, CLOUD, {})).toBe(false);
@@ -100,10 +96,11 @@ describe('release items', () => {
 
   it('never gates ids outside the release catalog', () => {
     expect(isReleaseItemVisible('library', CLOUD, {})).toBe(true);
+    expect(isReleaseItemVisible('playground', CLOUD, {})).toBe(true);
   });
 
   it('hides everything while organization settings are unknown', () => {
-    expect(isReleaseItemVisible('playground', null, {})).toBe(false);
+    expect(isReleaseItemVisible('storyboard', null, {})).toBe(false);
     expect(
       isReleaseItemVisible(
         'motion',

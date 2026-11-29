@@ -703,7 +703,7 @@ describe('CreditsUtilsService', () => {
       );
 
       expect(metrics.cycleUsed).toBe(1200);
-      expect(metrics.cycleTotal).toBe(10200);
+      expect(metrics.cycleTotal).toBe(9900);
     });
 
     it('ignores spend from before the latest reset', async () => {
