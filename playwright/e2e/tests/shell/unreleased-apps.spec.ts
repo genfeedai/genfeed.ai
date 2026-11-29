@@ -13,15 +13,16 @@ import { brandPath, orgPath } from '../../utils/app-chrome';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 /**
- * Playground, Storyboard and the Agent app are release items (#9902): a cloud
+ * Storyboard and the Agent app are release items (#9902): a cloud
  * organization without release preview or a release for them does not see them
  * in the rail, on the Apps page or on their routes. The agent sidebar works
  * on every page either way, and only its "Open full page" action needs the
- * Agent app. The default e2e organization is on release preview, so every
- * other spec keeps seeing all three.
+ * Agent app. Playground is not a release item: every organization has it on
+ * the rail. The default e2e organization is on release preview, so every
+ * other spec keeps seeing all of them.
  */
 
-const RELEASE_ITEM_IDS = ['playground', 'storyboard', 'agent'];
+const RELEASE_ITEM_IDS = ['storyboard', 'agent'];
 
 const json = (route: Route, payload: unknown) =>
   route.fulfill({
@@ -57,7 +58,7 @@ async function useCloudOrganization(
   );
 }
 
-test.describe('Unreleased Playground, Storyboard and Agent', () => {
+test.describe('Unreleased Storyboard and Agent', () => {
   test.setTimeout(90_000);
 
   test.beforeEach(async ({ authenticatedPage: page }) => {
@@ -66,7 +67,7 @@ test.describe('Unreleased Playground, Storyboard and Agent', () => {
     await mockLibraryData(page);
   });
 
-  test('hides the three apps from the rail and the Apps page', async ({
+  test('hides Storyboard and Agent from the rail and the Apps page, and keeps Playground', async ({
     authenticatedPage: page,
   }) => {
     await useCloudOrganization(page, []);
@@ -76,15 +77,15 @@ test.describe('Unreleased Playground, Storyboard and Agent', () => {
     for (const appId of RELEASE_ITEM_IDS) {
       await expect(page.getByTestId(`app-rail-item-${appId}`)).toHaveCount(0);
     }
-    for (const name of ['Playground', 'Storyboard']) {
-      await expect(
-        page.getByRole('button', { name: `Select ${name}`, exact: true }),
-      ).toHaveCount(0);
-    }
+    await expect(
+      page.getByRole('button', { name: 'Select Storyboard', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('link', { name: 'Playground' }).first(),
+    ).toBeVisible();
   });
 
   for (const [path, label] of [
-    ['/playground', 'Playground'],
     ['/storyboard', 'Storyboard'],
     ['/agent', 'Agent'],
   ] as const) {
@@ -120,7 +121,7 @@ test.describe('Unreleased Playground, Storyboard and Agent', () => {
     await expect(page.getByTestId('workspace-panel-full-page')).toHaveCount(0);
   });
 
-  test('shows all three once they are released to the organization', async ({
+  test('shows Storyboard and Agent once they are released to the organization', async ({
     authenticatedPage: page,
   }) => {
     await useCloudOrganization(page, RELEASE_ITEM_IDS);
