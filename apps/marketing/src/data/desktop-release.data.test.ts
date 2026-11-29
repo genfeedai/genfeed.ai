@@ -6,6 +6,7 @@ import {
   formatFileSize,
   getLatestDesktopBuild,
   redirectToLatestDesktopBuild,
+  resetDesktopBuildCache,
 } from './desktop-release.data';
 
 vi.mock('@services/core/logger.service', () => ({
@@ -52,6 +53,7 @@ function mockReleases(releases: unknown): void {
 }
 
 beforeEach(() => {
+  resetDesktopBuildCache();
   vi.unstubAllEnvs();
   vi.stubEnv('GITHUB_TOKEN', '');
 });
@@ -400,6 +402,87 @@ describe('getLatestDesktopBuild', () => {
 
     expect(await getLatestDesktopBuild()).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(10);
+  });
+});
+
+describe('getLatestDesktopBuild caching', () => {
+  const ONE_RELEASE = [release('desktop-v0.1.2', ['Genfeed-0.1.2-arm64.dmg'])];
+  const NEWER_RELEASE = [
+    release('desktop-v0.1.3', ['Genfeed-0.1.3-arm64.dmg']),
+    ...ONE_RELEASE,
+  ];
+
+  function respondWith(...bodies: Array<unknown | Response>) {
+    const fetchMock = vi.fn();
+
+    for (const body of bodies) {
+      fetchMock.mockImplementationOnce(() =>
+        Promise.resolve(
+          body instanceof Response
+            ? body
+            : new Response(JSON.stringify(body), { status: 200 }),
+        ),
+      );
+    }
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    return fetchMock;
+  }
+
+  it('shows a build published after the last lookup once the cache expires', async () => {
+    vi.useFakeTimers();
+    const fetchMock = respondWith(ONE_RELEASE, NEWER_RELEASE);
+
+    expect((await getLatestDesktopBuild())?.version).toBe('0.1.2');
+    expect((await getLatestDesktopBuild())?.version).toBe('0.1.2');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(300_001);
+
+    expect((await getLatestDesktopBuild())?.version).toBe('0.1.3');
+  });
+
+  it('keeps the last good build when a refresh fails, then recovers', async () => {
+    vi.useFakeTimers();
+    respondWith(
+      ONE_RELEASE,
+      new Response('rate limited', { status: 403 }),
+      NEWER_RELEASE,
+    );
+
+    expect((await getLatestDesktopBuild())?.version).toBe('0.1.2');
+
+    await vi.advanceTimersByTimeAsync(300_001);
+    expect((await getLatestDesktopBuild())?.version).toBe('0.1.2');
+
+    await vi.advanceTimersByTimeAsync(30_001);
+    expect((await getLatestDesktopBuild())?.version).toBe('0.1.3');
+  });
+
+  it('reads the list with the token anonymously once it is rejected, on every refresh', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('GITHUB_TOKEN', 'ghp_expired');
+    const fetchMock = respondWith(
+      new Response('bad credentials', { status: 401 }),
+      ONE_RELEASE,
+      new Response('bad credentials', { status: 401 }),
+      NEWER_RELEASE,
+    );
+
+    expect((await getLatestDesktopBuild())?.version).toBe('0.1.2');
+
+    await vi.advanceTimersByTimeAsync(300_001);
+    expect((await getLatestDesktopBuild())?.version).toBe('0.1.3');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('asks GitHub once for requests that arrive together', async () => {
+    const fetchMock = respondWith(ONE_RELEASE);
+
+    await Promise.all([getLatestDesktopBuild(), getLatestDesktopBuild()]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
