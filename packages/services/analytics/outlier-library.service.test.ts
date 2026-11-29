@@ -1,3 +1,4 @@
+import { Platform } from '@genfeedai/contracts';
 import {
   axiosResponse,
   collectionDocument,
@@ -32,7 +33,7 @@ describe('OutlierLibraryService', () => {
 
     const result = await service.listPosts({
       page: 2,
-      platform: 'tiktok',
+      platform: Platform.TIKTOK,
       search: 'demo',
       tier: 'breakout',
     });

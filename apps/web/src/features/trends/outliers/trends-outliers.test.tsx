@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { Platform } from '@genfeedai/contracts';
 import type { OutlierLibraryPostResponse } from '@genfeedai/contracts/interfaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -91,7 +92,7 @@ function post(
     medianViews: 1_000,
     outlierRatio: 12,
     outlierTier: 'breakout',
-    platform: 'tiktok',
+    platform: Platform.TIKTOK,
     publishedAt: '2026-11-20T09:00:00.000Z',
     sampleSize: 20,
     soundId: null,
@@ -110,7 +111,7 @@ describe('TrendsOutliers', () => {
       post('b', {
         outlierRatio: 4,
         outlierTier: 'outlier',
-        platform: 'instagram',
+        platform: Platform.INSTAGRAM,
         url: 'https://www.instagram.com/reel/Cabc123/',
       }),
     ];
@@ -163,7 +164,7 @@ describe('TrendsOutliers', () => {
   });
 
   it('leaves YouTube posts out until its policy step is done', () => {
-    mocks.posts = [post('a'), post('yt', { platform: 'youtube' })];
+    mocks.posts = [post('a'), post('yt', { platform: Platform.YOUTUBE })];
     render(<TrendsOutliers onSourceChange={vi.fn()} />);
 
     expect(screen.queryByText('Caption yt')).not.toBeInTheDocument();

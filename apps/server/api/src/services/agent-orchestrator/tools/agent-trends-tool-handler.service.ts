@@ -2,7 +2,7 @@ import { OutlierLibraryService } from '@api/collections/outlier-library/services
 import { TREND_REFRESH_DATASETS } from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
-import { formatPlatformLabel } from '@genfeedai/contracts';
+import { formatPlatformLabel, Platform } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -10,7 +10,7 @@ import { Injectable } from '@nestjs/common';
 const MAX_TRENDS = 20;
 const MAX_OUTLIERS = 10;
 /** The outlier library lists these until YouTube's policy step is done (#11639). */
-const OUTLIER_PLATFORMS = ['instagram', 'tiktok'] as const;
+const OUTLIER_PLATFORMS = [Platform.INSTAGRAM, Platform.TIKTOK] as const;
 const TIMEFRAME_HOURS = { '24h': 24, '30d': 720, '7d': 168 } as const;
 type TrendsTimeframe = keyof typeof TIMEFRAME_HOURS;
 const TREND_PLATFORMS = TREND_REFRESH_DATASETS.filter(
