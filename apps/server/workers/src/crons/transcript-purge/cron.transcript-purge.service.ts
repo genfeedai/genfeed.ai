@@ -92,26 +92,31 @@ export class CronTranscriptPurgeService {
     };
 
     const [threads, messages, events, snapshots, contexts] = await Promise.all([
+      // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
       this.prisma.agentThread.findMany({
         distinct: ['organizationId'],
         select: { organizationId: true },
         where: expiredTombstone,
       }),
+      // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
       this.prisma.agentMessage.findMany({
         distinct: ['organizationId'],
         select: { organizationId: true },
         where: expiredTombstone,
       }),
+      // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
       this.prisma.agentThreadEvent.findMany({
         distinct: ['organizationId'],
         select: { organizationId: true },
         where: expiredTombstone,
       }),
+      // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
       this.prisma.agentThreadSnapshot.findMany({
         distinct: ['organizationId'],
         select: { organizationId: true },
         where: expiredTombstone,
       }),
+      // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
       this.prisma.threadContextState.findMany({
         distinct: ['organizationId'],
         select: { organizationId: true },
@@ -171,6 +176,7 @@ export class CronTranscriptPurgeService {
         let afterId: string | undefined;
 
         while (true) {
+          // tenant-scope-ignore: organizationId is a key of expiredRow, spread here; the ternary only pages the thread ids
           const threads = await tx.agentThread.findMany({
             orderBy: { id: 'asc' },
             select: { id: true },
@@ -198,18 +204,22 @@ export class CronTranscriptPurgeService {
               data: EXPIRED_THREAD_WIPE,
               where: { ...expiredRow, id: { in: threadIds } },
             }),
+            // tenant-scope-ignore: a purge wipes the tombstoned children of the selected threads of this organization; deleted rows are the target
             tx.agentMessage.updateMany({
               data: EXPIRED_MESSAGE_WIPE,
               where: expiredThreadChildren,
             }),
+            // tenant-scope-ignore: a purge wipes the tombstoned children of the selected threads of this organization; deleted rows are the target
             tx.agentThreadEvent.updateMany({
               data: { data: Prisma.DbNull },
               where: expiredThreadChildren,
             }),
+            // tenant-scope-ignore: a purge wipes the tombstoned children of the selected threads of this organization; deleted rows are the target
             tx.agentThreadSnapshot.updateMany({
               data: { data: EMPTY_JSON },
               where: expiredThreadChildren,
             }),
+            // tenant-scope-ignore: a purge wipes the tombstoned children of the selected threads of this organization; deleted rows are the target
             tx.threadContextState.updateMany({
               data: { data: EMPTY_JSON },
               where: expiredThreadChildren,

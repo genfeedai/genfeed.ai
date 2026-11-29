@@ -74,17 +74,17 @@ export class CronNotificationRetentionService {
     };
 
     return drainInBatches(
-      // tenant-scope-ignore: retention is a platform-wide age window; it reads no tenant data and returns ids only.
       () =>
+        // tenant-scope-ignore: retention is a platform-wide age window; it reads no tenant data and returns ids only.
         this.prisma.notificationInboxItem.findMany({
           orderBy: { id: 'asc' },
           select: { id: true },
           take: NOTIFICATION_RETENTION_BATCH_SIZE,
           where: expired,
         }),
-      // tenant-scope-ignore: retention is a platform-wide age window; the ids were selected by that window.
       // sql-risk-audit: ignore bulk-write-tenant-review -- Platform-wide retention of notification inbox items by age; the predicate is re-applied to the selected ids.
       (ids) =>
+        // tenant-scope-ignore: retention is a platform-wide age window; the ids were selected by that window.
         this.prisma.notificationInboxItem.deleteMany({
           where: { ...expired, id: { in: ids } },
         }),
@@ -109,17 +109,17 @@ export class CronNotificationRetentionService {
     };
 
     return drainInBatches(
-      // tenant-scope-ignore: retention is a platform-wide age window; it reads no tenant data and returns ids only.
       () =>
+        // tenant-scope-ignore: retention is a platform-wide age window; it reads no tenant data and returns ids only.
         this.prisma.notificationDelivery.findMany({
           orderBy: { id: 'asc' },
           select: { id: true },
           take: NOTIFICATION_RETENTION_BATCH_SIZE,
           where: expired,
         }),
-      // tenant-scope-ignore: retention is a platform-wide age window; the ids were selected by that window.
       // sql-risk-audit: ignore bulk-write-tenant-review -- Platform-wide retention of notification deliveries in a final state by age; the predicate is re-applied to the selected ids.
       (ids) =>
+        // tenant-scope-ignore: retention is a platform-wide age window; the ids were selected by that window.
         this.prisma.notificationDelivery.deleteMany({
           where: { ...expired, id: { in: ids } },
         }),
@@ -138,17 +138,17 @@ export class CronNotificationRetentionService {
     };
 
     return drainInBatches(
-      // tenant-scope-ignore: retention is a platform-wide age window; it reads no tenant data and returns ids only.
       () =>
+        // tenant-scope-ignore: retention is a platform-wide age window; it reads no tenant data and returns ids only.
         this.prisma.notificationEvent.findMany({
           orderBy: { id: 'asc' },
           select: { id: true },
           take: NOTIFICATION_RETENTION_BATCH_SIZE,
           where: expired,
         }),
-      // tenant-scope-ignore: retention is a platform-wide age window; the ids were selected by that window.
       // sql-risk-audit: ignore bulk-write-tenant-review -- Platform-wide retention of notification events by age once unreferenced; the predicate is re-applied to the selected ids.
       (ids) =>
+        // tenant-scope-ignore: retention is a platform-wide age window; the ids were selected by that window.
         this.prisma.notificationEvent.deleteMany({
           where: { ...expired, id: { in: ids } },
         }),

@@ -123,11 +123,13 @@ export class PatternExtractionWorkflowService implements OnModuleInit {
 
   async listEligibleOrganizationIds(): Promise<string[]> {
     const [adOrganizations, contentOrganizations] = await Promise.all([
+      // tenant-scope-ignore: lists the organizations that have performance rows; each extraction run is scoped to one organization
       this.prisma.adPerformance.findMany({
         distinct: ['organizationId'],
         select: { organizationId: true },
         where: { isDeleted: false },
       }),
+      // tenant-scope-ignore: lists the organizations that have performance rows; each extraction run is scoped to one organization
       this.prisma.contentPerformance.findMany({
         distinct: ['organizationId'],
         select: { organizationId: true },

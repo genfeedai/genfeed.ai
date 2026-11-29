@@ -151,6 +151,7 @@ export class ThreadCommentDeliveryService {
     now: Date,
     backoffThreshold: Date,
   ): Promise<ThreadCommentChild[]> {
+    // tenant-scope-ignore: cross-organization due-comment sweep; every later read and write of a comment is scoped with its own organizationId
     const children = await this.prisma.post.findMany({
       include: {
         ingredientLinks: orderedPostIngredientLinks({ select: { id: true } }),
@@ -198,7 +199,7 @@ export class ThreadCommentDeliveryService {
       include: {
         ingredientLinks: orderedPostIngredientLinks({ select: { id: true } }),
       },
-      where: { id: parentId, isDeleted: false },
+      where: scopedWhere(children[0].organizationId, { id: parentId }),
     });
     const parent = (
       loadedParent ? flattenPostIngredients(loadedParent) : null
@@ -391,12 +392,11 @@ export class ThreadCommentDeliveryService {
     child: ThreadCommentChild,
   ): Promise<boolean> {
     const earlier = await this.prisma.post.count({
-      where: {
+      where: scopedWhere(child.organizationId, {
         ...postExecutionStateReadFilter(TargetExecutionState.SCHEDULED),
-        isDeleted: false,
         order: { lt: child.order },
         parentId,
-      },
+      }),
     });
 
     return earlier > 0;
@@ -409,13 +409,12 @@ export class ThreadCommentDeliveryService {
     const sibling = await this.prisma.post.findFirst({
       orderBy: { order: 'desc' },
       select: { externalId: true },
-      where: {
+      where: scopedWhere(child.organizationId, {
         ...postExecutionStateReadFilter(TargetExecutionState.PUBLISHED),
         externalId: { not: null },
-        isDeleted: false,
         order: { lt: child.order },
         parentId,
-      },
+      }),
     });
 
     return sibling?.externalId ?? null;

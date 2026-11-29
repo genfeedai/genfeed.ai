@@ -315,6 +315,7 @@ export class SchedulerPublishStateService {
         input.organizationId,
       );
       for (const account of lockedAccounts) {
+        // tenant-scope-ignore: accountWhere carries organizationId, brandId and credentialId; the id only narrows it to one locked account
         const updated = await tx.contentLearningAccount.updateMany({
           where: { ...accountWhere, id: account.id },
           data: { evidenceRevision: { increment: 1 } },

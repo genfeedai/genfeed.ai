@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
-import type { PreparedProviderUpload } from '@api/index';
+import { type PreparedProviderUpload, scopedWhere } from '@api/index';
 import { PostPreparedUploadStatus } from '@genfeedai/contracts';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import type { PreparedPostDelivery } from '@workers/services/scheduled-post-delivery.types';
@@ -81,7 +81,7 @@ export async function reservePreparedUpload(
 ): Promise<PreparedUploadLease | null> {
   const scope = occurrenceScope(post);
   const row = await prisma.postPreparedUpload.findFirst({
-    where: { ...scope, isDeleted: false },
+    where: scopedWhere(scope.organizationId, { ...scope }),
     select: {
       id: true,
       inputDigest: true,
@@ -204,13 +204,12 @@ export async function takePreparedUpload(
 ): Promise<PreparedProviderUpload | null> {
   const scope = occurrenceScope(post);
   const row = await prisma.postPreparedUpload.findFirst({
-    where: {
+    where: scopedWhere(scope.organizationId, {
       ...scope,
       expiresAt: { gt: now },
       inputDigest,
       status: PostPreparedUploadStatus.READY,
-      isDeleted: false,
-    },
+    }),
     select: {
       expiresAt: true,
       id: true,
