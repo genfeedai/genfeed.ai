@@ -100,23 +100,8 @@ async function assertPersonaInOrganization(
   }
 }
 
-async function assertOwnedRow(
-  find: (args: {
-    select: { id: true };
-    where: Record<string, unknown>;
-  }) => Promise<{ id: string } | null>,
-  organizationId: string,
-  label: string,
-  id: string,
-  also: Record<string, unknown> = {},
-): Promise<void> {
-  const row = await find({
-    select: { id: true },
-    where: scopedWhere(organizationId, { ...also, id }),
-  });
-  if (!row) {
-    throw new BadRequestException(`${label} ${id} ${NOT_IN_ORGANIZATION}`);
-  }
+function notInOrganization(label: string, id: string): BadRequestException {
+  return new BadRequestException(`${label} ${id} ${NOT_IN_ORGANIZATION}`);
 }
 
 /**
@@ -149,30 +134,31 @@ export const assertPostReferencesInOrganization = traced(
       );
     }
     if (references.brandId) {
-      await assertOwnedRow(
-        (args) => client.brand.findFirst(args),
-        organizationId,
-        'Brand',
-        references.brandId,
-      );
+      const brand = await client.brand.findFirst({
+        select: { id: true },
+        where: scopedWhere(organizationId, { id: references.brandId }),
+      });
+      if (!brand) throw notInOrganization('Brand', references.brandId);
     }
     if (references.credentialId) {
-      await assertOwnedRow(
-        (args) => client.credential.findFirst(args),
-        organizationId,
-        'Credential',
-        references.credentialId,
+      const credential = await client.credential.findFirst({
+        select: { id: true },
         // A credential publishes for one brand, so it must be the post's.
-        references.brandId ? { brandId: references.brandId } : {},
-      );
+        where: scopedWhere(organizationId, {
+          id: references.credentialId,
+          ...(references.brandId ? { brandId: references.brandId } : {}),
+        }),
+      });
+      if (!credential) {
+        throw notInOrganization('Credential', references.credentialId);
+      }
     }
     if (references.contentRunId) {
-      await assertOwnedRow(
-        (args) => client.contentRun.findFirst(args),
-        organizationId,
-        'Content run',
-        references.contentRunId,
-      );
+      const run = await client.contentRun.findFirst({
+        select: { id: true },
+        where: scopedWhere(organizationId, { id: references.contentRunId }),
+      });
+      if (!run) throw notInOrganization('Content run', references.contentRunId);
     }
   },
 );
