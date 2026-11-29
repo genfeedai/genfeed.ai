@@ -207,7 +207,7 @@ describe('SelfHostedSeedService', () => {
         defaultModel: LOWEST_COST_AGENT_CHAT_MODEL_KEY,
         defaultVideoModel: LOWEST_COST_VIDEO_MODEL_KEY,
       },
-      where: { id: 'setting_default' },
+      where: { id: 'setting_default', organizationId },
     });
     expect(prisma.brand.update).toHaveBeenCalledWith({
       data: {

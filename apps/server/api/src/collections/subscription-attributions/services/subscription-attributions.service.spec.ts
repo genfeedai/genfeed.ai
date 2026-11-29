@@ -287,7 +287,10 @@ describe('SubscriptionAttributionsService', () => {
       const updateArgs = delegate.update.mock.calls[0] as [
         { data: Record<string, unknown>; where: { id: string } },
       ];
-      expect(updateArgs[0].where).toEqual({ id: 'attr_existing' });
+      expect(updateArgs[0].where).toEqual({
+        id: 'attr_existing',
+        organizationId: ORGANIZATION_ID,
+      });
       // Unchanged DTO fields fall back to the stored attribution values.
       expect(updateArgs[0].data).toEqual(
         expect.objectContaining({
@@ -373,7 +376,9 @@ describe('SubscriptionAttributionsService', () => {
 
       expect(delegate.findUnique).toHaveBeenCalledTimes(2);
       expect(delegate.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'attr_winner' } }),
+        expect.objectContaining({
+          where: { id: 'attr_winner', organizationId: ORGANIZATION_ID },
+        }),
       );
       expect(result).toMatchObject({
         amount: 99,

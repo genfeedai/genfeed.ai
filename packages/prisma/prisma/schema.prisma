@@ -1571,6 +1571,7 @@ model SavedAd {
   sourceRecordId  String?
   channel         String       @default("all")
   credentialId    String?
+  credential      Credential?  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "saved_ads_credential_org_fkey")
   adAccountId     String?
   loginCustomerId String?
   advertiserId    String?
@@ -2168,6 +2169,8 @@ model PlatformSetting {
 
 model Credential {
   postExposureObservations PostExposureObservation[]
+  savedAds SavedAd[]
+  contentLearningOperations ContentLearningOperation[]
   @@unique([id, organizationId, brandId], map: "credentials_id_exposure_scope_key")
 contentLearningScopeStates ContentLearningScopeState[]
 contentLearningExperiments ContentLearningExperiment[]
@@ -2261,6 +2264,7 @@ contentLearningPolicyVersions ContentLearningPolicyVersion[]
   campaignPaidActivations CampaignPaidActivation[]
   socialWarmupEnrollments SocialWarmupEnrollment[]
 
+  @@unique([id, organizationId], map: "credentials_id_organizationId_key")
   @@index([oauthTokenHash])
   @@index([organizationId, brandId, isDeleted, warmupState], map: "credentials_warmup_state_idx")
   @@index([brandId, platform, isDeleted, isConnected, createdAt], map: "credentials_brand_platform_connected_idx")
@@ -2281,7 +2285,7 @@ model SocialWarmupEnrollment {
   brandId          String
   brand            Brand                       @relation(fields: [brandId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   credentialId     String
-  credential       Credential                  @relation(fields: [credentialId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  credential       Credential                  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_warmup_enrollments_credential_org_fkey")
   blueprintId      String
   blueprintVersion Int
   startedAt        DateTime                    @default(now())
@@ -3149,7 +3153,7 @@ learningCheckpoints ContentLearningCheckpoint[]
   entityNewsletter    Newsletter?        @relation("post_entity_newsletter", fields: [entityNewsletterId], references: [id])
   entityModel         PostEntityModel?
   credentialId        String?
-  credential          Credential?        @relation(fields: [credentialId], references: [id])
+  credential          Credential?        @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "posts_credential_org_fkey")
   // Drifted enum collapsed to String: code enum (@genfeedai/contracts) uses lowercase
   // values; Prisma enum used UPPERCASE labels — mismatch was both a TS error and a
   // runtime Postgres "invalid input value for enum" rejection. String stores the
@@ -3533,7 +3537,7 @@ model CampaignPaidActivation {
   userId                String
   user                  User         @relation(fields: [userId], references: [id])
   credentialId          String
-  credential            Credential   @relation(fields: [credentialId], references: [id])
+  credential            Credential   @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "campaign_paid_activations_credential_org_fkey")
   adAccountId           String
   platform              String
   postIds               String[]     @default([])
@@ -3607,7 +3611,7 @@ model PostingCadence {
   brandId           String
   brand             Brand             @relation(fields: [brandId], references: [id])
   credentialId      String
-  credential        Credential        @relation(fields: [credentialId], references: [id])
+  credential        Credential        @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "posting_cadences_credential_org_fkey")
   label             String?
   format            String
   intervalMinutes   Int
@@ -3640,7 +3644,7 @@ model SlotReservation {
   cadenceId         String?
   cadence           PostingCadence? @relation(fields: [cadenceId], references: [id])
   credentialId      String
-  credential        Credential      @relation(fields: [credentialId], references: [id])
+  credential        Credential      @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "slot_reservations_credential_org_fkey")
   format            String
   instant           DateTime
   timezone          String          @default("UTC")
@@ -3681,7 +3685,7 @@ model PostAnalytics {
   totalSharesIncrement   Int                @default(0)
   totalSavesIncrement    Int                @default(0)
   credentialId           String?
-  credential             Credential?        @relation(fields: [credentialId], references: [id])
+  credential             Credential?        @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "post_analytics_credential_org_fkey")
   impressions            Int?
   reach                  Int?
   clicks                 Int?
@@ -3723,7 +3727,7 @@ model AccountAnalyticsSnapshot {
   brandId            String
   brand              Brand              @relation(fields: [brandId], references: [id])
   credentialId       String
-  credential         Credential         @relation(fields: [credentialId], references: [id])
+  credential         Credential         @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "account_analytics_snapshots_credential_org_fkey")
   platform           CredentialPlatform
   date               DateTime
   followers          Int?
@@ -5543,7 +5547,7 @@ model SocialConversation {
   brandId                String?
   brand                  Brand?       @relation(fields: [brandId], references: [id])
   credentialId           String?
-  credential             Credential?  @relation(fields: [credentialId], references: [id])
+  credential             Credential?  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_conversations_credential_org_fkey")
   postId                 String?
   post                   Post?        @relation(fields: [postId], references: [id])
   platform               String
@@ -5604,7 +5608,7 @@ model SocialMessage {
   brandId                    String?
   brand                      Brand?             @relation(fields: [brandId], references: [id])
   credentialId               String?
-  credential                 Credential?        @relation(fields: [credentialId], references: [id])
+  credential                 Credential?        @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_messages_credential_org_fkey")
   postId                     String?
   post                       Post?              @relation(fields: [postId], references: [id])
   platform                   String
@@ -6645,7 +6649,7 @@ model MonitoredAccount {
   userId         String
   user           User            @relation(fields: [userId], references: [id])
   credentialId   String?
-  credential     Credential?     @relation(fields: [credentialId], references: [id])
+  credential     Credential?     @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "monitored_accounts_credential_org_fkey")
   botConfigId    String?
   botConfig      ReplyBotConfig? @relation(fields: [botConfigId], references: [id])
   config         Json            @default("{}")
@@ -6671,7 +6675,7 @@ model SocialSource {
   userId             String
   user               User         @relation(fields: [userId], references: [id])
   credentialId       String?
-  credential         Credential?  @relation(fields: [credentialId], references: [id])
+  credential         Credential?  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_sources_credential_org_fkey")
   platform           String
   sourceType         String       @default("account")
   externalId         String?
@@ -7307,7 +7311,7 @@ model AdBulkUploadJob {
   brandId        String?
   brand          Brand?       @relation(fields: [brandId], references: [id])
   credentialId   String?
-  credential     Credential?  @relation(fields: [credentialId], references: [id])
+  credential     Credential?  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "ad_bulk_upload_jobs_credential_org_fkey")
   data           Json         @default("{}")
   isDeleted      Boolean      @default(false)
   createdAt      DateTime     @default(now())
@@ -7380,7 +7384,7 @@ model AdPerformance {
   brandId                   String?
   brand                     Brand?       @relation(fields: [brandId], references: [id])
   credentialId              String?
-  credential                Credential?  @relation(fields: [credentialId], references: [id])
+  credential                Credential?  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "ad_performance_credential_org_fkey")
   data                      Json         @default("{}")
   date                      DateTime?
   granularity               String?
@@ -7435,7 +7439,7 @@ model AdWatchedAdvertiser {
   brandId                 String?
   brand                   Brand?       @relation(fields: [brandId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   credentialId            String?
-  credential              Credential?  @relation(fields: [credentialId], references: [id])
+  credential              Credential?  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "ad_watched_advertisers_credential_org_fkey")
   platform                String       @default("x")
   advertiserHandle        String
   advertiserName          String?
@@ -7643,7 +7647,7 @@ model OutreachCampaign {
   brandId        String?
   brand          Brand?       @relation(fields: [brandId], references: [id])
   credentialId   String?
-  credential     Credential?  @relation(fields: [credentialId], references: [id])
+  credential     Credential?  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "outreach_campaigns_credential_org_fkey")
   // Drifted enum collapsed to String (lowercase canonical value). See Post.platform note.
   status         String       @default("draft")
   config         Json         @default("{}")
@@ -9844,7 +9848,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String
 brand Brand @relation(fields: [brandId], references: [id])
 credentialId String
-credential Credential @relation(fields: [credentialId], references: [id])
+credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_accounts_credential_org_fkey")
 @@index([organizationId, brandId, credentialId, isDeleted])
 mode String @default("shadow")
 revision Int @default(0)
@@ -9876,7 +9880,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String
 brand Brand @relation(fields: [brandId], references: [id])
 credentialId String
-credential Credential @relation(fields: [credentialId], references: [id])
+credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_consents_credential_org_fkey")
 @@index([organizationId, brandId, credentialId, isDeleted])
 accountId String
 version Int
@@ -9905,7 +9909,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String
 brand Brand @relation(fields: [brandId], references: [id])
 credentialId String
-credential Credential @relation(fields: [credentialId], references: [id])
+credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_decisions_credential_org_fkey")
 @@index([organizationId, brandId, credentialId, isDeleted])
 requestKey String
 destinationKey String
@@ -9964,7 +9968,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String
 brand Brand @relation(fields: [brandId], references: [id])
 credentialId String
-credential Credential @relation(fields: [credentialId], references: [id])
+credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_checkpoints_credential_org_fkey")
 @@index([organizationId, brandId, credentialId, isDeleted])
 postId String
 post Post @relation(fields: [postId], references: [id])
@@ -10000,7 +10004,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String
 brand Brand @relation(fields: [brandId], references: [id])
 credentialId String
-credential Credential @relation(fields: [credentialId], references: [id])
+credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_baselines_credential_org_fkey")
 @@index([organizationId, brandId, credentialId, isDeleted])
 fingerprint String @unique
 scopeKey String
@@ -10034,7 +10038,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String
 brand Brand @relation(fields: [brandId], references: [id])
 credentialId String
-credential Credential @relation(fields: [credentialId], references: [id])
+credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_rewards_credential_org_fkey")
 @@index([organizationId, brandId, credentialId, isDeleted])
 decisionId String
 version Int
@@ -10068,7 +10072,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String
 brand Brand @relation(fields: [brandId], references: [id])
 credentialId String
-credential Credential @relation(fields: [credentialId], references: [id])
+credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_policy_versions_credential_org_fkey")
 @@index([organizationId, brandId, credentialId, isDeleted])
 scopeKey String
 cellDescriptor Json?
@@ -10227,6 +10231,7 @@ updatedAt DateTime @updatedAt
 organizationId String?
 brandId String?
 credentialId String?
+credential Credential? @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_operations_credential_org_fkey")
 scope String
 actorId String
 actor User @relation(fields: [actorId], references: [id])
@@ -10275,7 +10280,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String?
 brand Brand? @relation(fields: [brandId], references: [id])
 credentialId String?
-credential Credential? @relation(fields: [credentialId], references: [id])
+credential Credential? @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_experiments_credential_org_fkey")
 kind String
 cellKey String
 candidatePolicyId String?
@@ -10314,7 +10319,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String
 brand Brand @relation(fields: [brandId], references: [id])
 credentialId String
-credential Credential @relation(fields: [credentialId], references: [id])
+credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_enrollments_credential_org_fkey")
 experimentId String
 experiment ContentLearningExperiment @relation(fields: [experimentId], references: [id])
 accountEpoch Int
@@ -10347,7 +10352,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String
 brand Brand @relation(fields: [brandId], references: [id])
 credentialId String
-credential Credential @relation(fields: [credentialId], references: [id])
+credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_opportunities_credential_org_fkey")
 experimentId String
 experiment ContentLearningExperiment @relation(fields: [experimentId], references: [id])
 enrollmentId String
@@ -10392,7 +10397,7 @@ organization Organization @relation(fields: [organizationId], references: [id])
 brandId String?
 brand Brand? @relation(fields: [brandId], references: [id])
 credentialId String?
-credential Credential? @relation(fields: [credentialId], references: [id])
+credential Credential? @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_experiment_events_credential_org_fkey")
 experimentId String
 experiment ContentLearningExperiment @relation(fields: [experimentId], references: [id])
 opportunityId String?
@@ -10423,7 +10428,7 @@ model ContentLearningScopeState {
  brandId String
  brand Brand @relation(fields: [brandId], references: [id], onDelete: Restrict)
  credentialId String
- credential Credential @relation(fields: [credentialId], references: [id], onDelete: Restrict)
+ credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "content_learning_scope_states_credential_org_fkey")
  scopeKey String
  epoch Int
  revision Int @default(0)
@@ -10637,7 +10642,7 @@ model SourcePostNativeAction {
   postId String
   post SourcePost @relation(fields: [postId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_post_scope_fkey")
   credentialId String
-  credential Credential @relation(fields: [credentialId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_credential_fkey")
+  credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_credential_org_fkey")
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_user_fkey")
   action String

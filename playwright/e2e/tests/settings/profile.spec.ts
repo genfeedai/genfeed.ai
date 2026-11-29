@@ -9,11 +9,10 @@ import { selectVisibleRadixOption } from '../../utils/radix-select';
 /**
  * E2E Tests for Personal Settings
  *
- * Personal settings (settings-profile-page.tsx) shows the signed-in identity
- * read-only — name and email come from the auth session, with no editable
- * name/bio form or avatar upload (read-only since the page entered this
- * monorepo in 2df1de337) — plus persisted preferences: language, appearance
- * and the default Agent mode. All API calls are mocked.
+ * Personal settings (settings-profile-page.tsx) shows the signed-in identity —
+ * an editable account name and the email, both from the auth session, with no
+ * bio form or avatar upload — plus persisted preferences: language,
+ * appearance and the default Agent mode. All API calls are mocked.
  *
  * The auth fixture signs in "Test User" <test@genfeed.ai>.
  */
@@ -96,7 +95,7 @@ test.describe('Personal Settings', () => {
   });
 
   test.describe('Profile Identity', () => {
-    test('displays the signed-in name and email read-only', async ({
+    test('shows the signed-in name in an editable field and the email as text', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
@@ -105,14 +104,14 @@ test.describe('Personal Settings', () => {
 
       await expect(settingsPage.profileSection).toBeVisible();
       await expect(
-        settingsPage.canvas.getByText(USER_NAME, { exact: true }),
-      ).toBeVisible();
+        settingsPage.canvas.getByRole('textbox', { name: 'Name' }),
+      ).toHaveValue(USER_NAME);
       await expect(
         settingsPage.canvas.getByText(USER_EMAIL, { exact: true }),
       ).toBeVisible();
-      // Identity is owned by the auth provider: the page offers no text
-      // field to edit it.
-      await expect(settingsPage.canvas.getByRole('textbox')).toHaveCount(0);
+      // The email is owned by the auth provider: the only text field on the
+      // page is the account name.
+      await expect(settingsPage.canvas.getByRole('textbox')).toHaveCount(1);
     });
 
     test('shows the account avatar in the sidebar account menu', async ({

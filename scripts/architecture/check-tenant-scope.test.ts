@@ -199,6 +199,66 @@ describe('check-tenant-scope', () => {
     ]);
   });
 
+  it('requires only the organization on a model that is deleted for real', () => {
+    writeFixture(
+      'apps/server/api/src/audit.service.ts',
+      `
+        export async function audit(prisma: unknown): Promise<void> {
+          await prisma.auditLog.findMany({ where: { id: 'log-1' } });
+          await prisma.auditLog.deleteMany({
+            where: { id: 'log-2', organizationId: 'org-1' },
+          });
+        }
+      `,
+    );
+
+    const result = runTenantScopeCheck({ rootDir: testDir });
+
+    expect(
+      result.findings.map(({ delegate, method, reason }) => ({
+        delegate,
+        method,
+        reason,
+      })),
+    ).toEqual([
+      {
+        delegate: 'auditLog',
+        method: 'findMany',
+        reason: 'missing-organization-id',
+      },
+    ]);
+  });
+
+  it('accepts a compound unique selector that names the organization', () => {
+    writeFixture(
+      'apps/server/api/src/compound.service.ts',
+      `
+        export async function compound(prisma: unknown): Promise<void> {
+          await prisma.post.findFirst({
+            where: {
+              isDeleted: false,
+              organizationId_slug: { organizationId: 'org-1', slug: 'a' },
+            },
+          });
+          await prisma.post.findFirst({
+            where: {
+              isDeleted: false,
+              organizationId_slug: { slug: 'a' },
+            },
+          });
+        }
+      `,
+    );
+
+    const result = runTenantScopeCheck({ rootDir: testDir });
+
+    expect(
+      result.findings.map(({ line, reason }) => ({ line, reason })),
+    ).toEqual([
+      { line: expect.any(Number), reason: 'missing-organization-id' },
+    ]);
+  });
+
   it('accepts canonical scopedWhere and locally resolvable objects', () => {
     writeFixture(
       'apps/server/api/src/safe.service.ts',

@@ -209,6 +209,7 @@ export class ReleaseRecurrenceMaterializerService {
     const nextRepeatCount = repeatCount + 1;
     const occurrenceAt = new Date(occurrenceAtValue);
     const occurrenceKey = this.occurrenceKey(rootReleaseId, nextRepeatCount);
+    // tenant-scope-ignore: the idempotency key is unique per organization across deleted groups too, so the lookup must see deleted rows
     const existing = await tx.postGroup.findFirst({
       select: { id: true },
       where: {
@@ -219,7 +220,6 @@ export class ReleaseRecurrenceMaterializerService {
     if (existing) {
       return { occurrenceId: existing.id, status: 'reused' };
     }
-
     const followingPreview = previewRecurrenceOccurrences({
       anchorAt,
       limit: 1,

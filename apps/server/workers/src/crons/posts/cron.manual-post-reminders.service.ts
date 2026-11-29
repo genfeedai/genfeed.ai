@@ -55,6 +55,7 @@ export class CronManualPostRemindersService {
       // first batch on every sweep.
       let cursorId: string | undefined;
       for (;;) {
+        // tenant-scope-ignore: cross-organization reminder sweep; each reminder is sent with the post own organization
         const posts = await this.prisma.post.findMany({
           ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
           orderBy: { id: 'asc' },

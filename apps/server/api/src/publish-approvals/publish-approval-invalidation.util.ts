@@ -23,7 +23,11 @@ export const invalidateObservedApproval = traced(
     try {
       await tx.publishApproval.update({
         data,
-        where: { id: observed.id, status: codec.parseStatus(observed.status) },
+        where: {
+          id: observed.id,
+          organizationId: observed.organizationId,
+          status: codec.parseStatus(observed.status),
+        },
       });
     } catch (error: unknown) {
       // P2025: the status guard matched no row, so the approval moved on.

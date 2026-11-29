@@ -312,7 +312,11 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
             activityCompletedAt: new Date(),
             lastError: Prisma.JsonNull,
           },
-          where: { activityCompletedAt: null, id: finalization.id },
+          where: {
+            activityCompletedAt: null,
+            id: finalization.id,
+            organizationId,
+          },
         });
       }
       if (!finalization.recurrenceCompletedAt) {
@@ -328,12 +332,16 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
             lastError: Prisma.JsonNull,
             recurrenceCompletedAt: new Date(),
           },
-          where: { id: finalization.id, recurrenceCompletedAt: null },
+          where: {
+            id: finalization.id,
+            organizationId,
+            recurrenceCompletedAt: null,
+          },
         });
       }
       await this.prisma.postPublishFinalization.updateMany({
         data: { completedAt: new Date(), lastError: Prisma.JsonNull },
-        where: { completedAt: null, id: finalization.id },
+        where: { completedAt: null, id: finalization.id, organizationId },
       });
       return true;
     } catch (error: unknown) {
@@ -346,7 +354,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
             }),
           },
         },
-        where: { id: finalization.id },
+        where: { id: finalization.id, organizationId },
       });
       throw error;
     }

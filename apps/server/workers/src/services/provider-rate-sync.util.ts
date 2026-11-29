@@ -139,6 +139,7 @@ export async function markRateReview(
   version: string,
   now: Date,
 ): Promise<void> {
+  // tenant-scope-ignore: provider model rows are platform catalog data matched by the id just read in this sync, not tenant data
   await prisma.model.update({
     data: {
       pendingProviderContractVersion: version,

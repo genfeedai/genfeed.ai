@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
-import type { PublishResult } from '@api/index';
+import { type PublishResult, scopedWhere } from '@api/index';
 import {
   PostProviderPublishReceiptStatus,
   TargetExecutionState,
@@ -204,8 +204,9 @@ export async function inspectProviderPublishAttempt(
   post: PostEntity,
   now: Date = new Date(),
 ): Promise<ProviderPublishAttemptState> {
+  const scope = occurrenceScope(post);
   const row = await prisma.postProviderPublishReceipt.findFirst({
-    where: { ...occurrenceScope(post), isDeleted: false },
+    where: scopedWhere(scope.organizationId, { ...scope }),
     select: {
       attemptStartedAt: true,
       attemptToken: true,
@@ -263,9 +264,8 @@ export async function claimProviderPublishAttempt(
   const { organizationId, postId } = occurrenceScope(post);
   const attemptToken = randomUUID();
   const claimed = await prisma.postProviderPublishReceipt.updateMany({
-    where: {
+    where: scopedWhere(organizationId, {
       id: observed.receiptId,
-      organizationId,
       postId,
       attemptToken: observed.attemptToken,
       // An attempt accepted meanwhile keeps its token; the status check stops
@@ -278,8 +278,7 @@ export async function claimProviderPublishAttempt(
             },
           }
         : {}),
-      isDeleted: false,
-    },
+    }),
     data: {
       attemptStartedAt: now,
       attemptToken,

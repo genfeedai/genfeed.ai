@@ -188,6 +188,7 @@ export class OAuthEnterpriseAuthService {
     audTenant?: string;
     issuer: string;
   }): Promise<string> {
+    // tenant-scope-ignore: resolves the organization from the trusted issuer; the audience tenant narrows it when present
     const configs = await this.prisma.mcpEnterpriseAuthConfig.findMany({
       select: { organizationId: true },
       take: 2,

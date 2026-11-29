@@ -203,6 +203,7 @@ export class CronTrendsService implements OnModuleInit {
           },
         },
       }),
+      // tenant-scope-ignore: trend preferences are read for every organization to plan one platform-wide search
       this.prisma.trendPreferences.findMany({
         select: { brandId: true, config: true, organizationId: true },
         where: { brandId: { not: null }, isDeleted: false },

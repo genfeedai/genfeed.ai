@@ -491,7 +491,7 @@ export class AvatarTwinsService {
             ? { defaultVoiceRef: Prisma.DbNull }
             : {}),
         },
-        where: { id: settings.id },
+        where: { id: settings.id, organizationId: actor.organizationId },
       });
   }
 

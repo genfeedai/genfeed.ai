@@ -191,6 +191,7 @@ export class ReplicateModelContractSyncService {
     if (reviewed) {
       // Reviewed rates exist but this refresh produced none we can read.
       const code = `rates_unavailable:${candidate.billingFailure ?? 'no_billing_observation'}`;
+      // tenant-scope-ignore: provider model rows are platform catalog data matched by the id just read in this sync, not tenant data
       await prisma.model.update({
         data: {
           providerSyncFailedAt: now,
@@ -218,6 +219,7 @@ export class ReplicateModelContractSyncService {
       return { drifted: false, quarantined: false, version: contract.version };
     }
 
+    // tenant-scope-ignore: provider model rows are platform catalog data matched by the id just read in this sync, not tenant data
     await prisma.model.update({
       data: {
         pendingProviderContractVersion: candidate.version,
@@ -289,6 +291,7 @@ export class ReplicateModelContractSyncService {
 
   /** The reviewed rates were confirmed by this refresh. */
   private async markFresh(modelId: string, now: Date): Promise<void> {
+    // tenant-scope-ignore: provider model rows are platform catalog data matched by the id just read in this sync, not tenant data
     await this.modelsService.prisma.model.update({
       data: {
         pendingProviderContractVersion: null,

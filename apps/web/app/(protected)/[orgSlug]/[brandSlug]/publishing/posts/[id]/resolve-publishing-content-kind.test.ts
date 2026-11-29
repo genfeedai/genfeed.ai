@@ -5,7 +5,14 @@ import {
   resolveNonPostContentKindFromId,
 } from './resolve-publishing-content-kind';
 
-function mockLookup(result: 'ok' | 'miss'): {
+function notFound(): Error {
+  const error = new Error('not found');
+  error.name = 'ServiceOperationError';
+  Object.assign(error, { status: 404 });
+  return error;
+}
+
+function mockLookup(result: 'ok' | 'miss' | 'fail'): {
   findOne: Mock<ContentLookup['findOne']>;
 } {
   return {
@@ -13,7 +20,7 @@ function mockLookup(result: 'ok' | 'miss'): {
       if (result === 'ok') {
         return { id: 'x' };
       }
-      throw new Error('not found');
+      throw result === 'miss' ? notFound() : new Error('network down');
     }),
   };
 }
@@ -60,5 +67,17 @@ describe('resolveNonPostContentKindFromId', () => {
       newsletters: mockLookup('miss'),
     });
     expect(kind).toBeNull();
+  });
+
+  it('throws on a failed read instead of reporting the id as unknown', async () => {
+    const newsletters = mockLookup('ok');
+
+    await expect(
+      resolveNonPostContentKindFromId('article-1', {
+        articles: mockLookup('fail'),
+        newsletters,
+      }),
+    ).rejects.toThrow('network down');
+    expect(newsletters.findOne).not.toHaveBeenCalled();
   });
 });

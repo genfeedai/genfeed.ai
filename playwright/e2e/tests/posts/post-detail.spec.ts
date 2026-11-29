@@ -54,10 +54,18 @@ test.describe('Post Detail — /publishing/posts/[id]', () => {
       },
     );
 
-    // Mock posts list endpoint
+    // Mock posts list endpoint. It is registered after the detail mock, so it
+    // runs first for every post URL: a read of one post goes on to the detail
+    // mock above, or it would get a collection and fail to parse.
     await authenticatedPage.route(
       '**/api.genfeed.ai/**/posts**',
       async (route) => {
+        if (
+          new URL(route.request().url()).pathname.endsWith(`/posts/${post.id}`)
+        ) {
+          await route.fallback();
+          return;
+        }
         if (route.request().method() === 'GET') {
           await route.fulfill({
             body: JSON.stringify({
@@ -106,10 +114,9 @@ test.describe('Post Detail — /publishing/posts/[id]', () => {
     const postReads: string[] = [];
     authenticatedPage.on('request', (request) => {
       const { pathname } = new URL(request.url());
-      if (
-        request.method() === 'GET' &&
-        pathname.endsWith(`/posts/${post.id}`)
-      ) {
+      // The API read only: the page navigation to /publishing/posts/<id> also
+      // ends in /posts/<id> and is not a read of the post.
+      if (request.method() === 'GET' && pathname === `/v1/posts/${post.id}`) {
         postReads.push(pathname);
       }
     });

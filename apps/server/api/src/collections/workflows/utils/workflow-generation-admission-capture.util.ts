@@ -161,6 +161,7 @@ export async function captureWorkflowGenerationAdmissionSource(
   tx: Prisma.TransactionClient,
   input: WorkflowGenerationAdmissionCaptureInput,
 ): Promise<WorkflowGenerationAdmissionSourceV1 | null> {
+  // tenant-scope-ignore: the platform system workflow belongs to another organization; the owner is compared with input.organizationId right after the read
   const version = await tx.workflowVersion.findFirst({
     select: {
       contentHash: true,
