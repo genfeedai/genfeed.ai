@@ -138,6 +138,21 @@ describe('OrganizationAutomationOverviewPage', () => {
     expect(screen.queryByRole('link', { name: 'Workflows' })).toBeNull();
   });
 
+  it('shows each brand with its avatar, initials when it has no logo', () => {
+    mocks.brandState.brands = [
+      { id: 'brand_1', label: 'Moonrise', slug: 'moonrise' },
+      { id: 'brand_2', label: 'Solar', slug: 'solar' },
+    ];
+
+    render(<OrganizationAutomationOverviewPage />);
+
+    const [moonrise, solar] = screen.getAllByTestId(
+      'organization-automation-brand-card',
+    );
+    expect(moonrise.querySelector('[data-shape]')).toHaveTextContent('M');
+    expect(solar.querySelector('[data-shape]')).toHaveTextContent('S');
+  });
+
   it('keeps the automation surfaces in a closed overflow menu', () => {
     mocks.brandState.brands = [
       { id: 'brand_1', label: 'Moonrise', slug: 'moonrise' },

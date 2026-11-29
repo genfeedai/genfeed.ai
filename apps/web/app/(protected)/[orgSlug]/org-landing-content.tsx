@@ -21,28 +21,25 @@ import {
   resolveForcedOnboardingHref,
 } from '@genfeedai/contracts/constants';
 import type { IUser } from '@genfeedai/contracts/interfaces';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useAccessState } from '@providers/access-state/access-state.provider';
-import Card from '@ui/card/Card';
 import CollectionView from '@ui/collection/CollectionView';
 import Container from '@ui/layout/container/Container';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
-import DateText from '@ui/time/DateText';
 import { Building2, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Fragment, useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useHomeApp } from '@/components/shell/use-home-app';
-import type {
-  OrgLandingBrandFact,
-  OrgLandingBrandFactsProps,
-  OrgLandingBrandItemProps,
-} from '@/props/pages/org-landing.props';
+import {
+  BrandFacts,
+  BrandPickerCard,
+} from '@/features/brands/components/picker/BrandPickerCard';
+import type { OrgLandingBrandItemProps } from '@/props/pages/org-landing.props';
 
 /** Up to this many brands the picker shows logo cards; above it, a list. There is no switch. */
 const ORG_LANDING_GRID_BRAND_LIMIT = 6;
@@ -53,74 +50,6 @@ function hasCompletedOnboarding(user: IUser): boolean {
   return (
     user.isOnboardingCompleted === true ||
     ONBOARDING_STEPS.every((step) => completedSteps.includes(step))
-  );
-}
-
-/** One line of known facts; empty fields are left out, never placeholders. */
-function BrandFacts({ brand, className }: OrgLandingBrandFactsProps) {
-  const translate = useTranslations('pages.organizationLanding');
-  const facts: OrgLandingBrandFact[] = [];
-
-  if (brand.slug) {
-    facts.push({ id: 'slug', node: `@${brand.slug}` });
-  }
-
-  if (brand.totalCredentials > 0) {
-    facts.push({
-      id: 'platforms',
-      node: translate('platformCount', { count: brand.totalCredentials }),
-    });
-  }
-
-  if (brand.createdAt) {
-    facts.push({
-      id: 'created',
-      node: <DateText hasTime={false} value={brand.createdAt} />,
-    });
-  }
-
-  if (facts.length === 0) {
-    return null;
-  }
-
-  return (
-    <p
-      className={cn(
-        'min-w-0 truncate text-xs text-muted-foreground',
-        className,
-      )}
-      data-testid="org-brand-facts"
-    >
-      {facts.map((fact, index) => (
-        <Fragment key={fact.id}>
-          {index > 0 ? <span aria-hidden="true"> · </span> : null}
-          {fact.node}
-        </Fragment>
-      ))}
-    </p>
-  );
-}
-
-function BrandCard({ brand, href }: OrgLandingBrandItemProps) {
-  return (
-    <Link className="block h-full" data-testid="org-brand-card" href={href}>
-      <Card isInteractive className="h-full">
-        <div className="flex items-center gap-3">
-          <BrandAvatar
-            alt={brand.label}
-            name={brand.label}
-            size="lg"
-            src={brand.logoUrl}
-          />
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate text-sm font-semibold text-foreground">
-              {brand.label}
-            </h3>
-            <BrandFacts brand={brand} className="mt-0.5" />
-          </div>
-        </div>
-      </Card>
-    </Link>
   );
 }
 
@@ -272,7 +201,11 @@ export default function OrgLandingContent() {
           items={brands}
           maxColumns={3}
           renderGridItem={(brand) => (
-            <BrandCard brand={brand} href={getBrandHomeHref(brand.slug)} />
+            <BrandPickerCard
+              brand={brand}
+              data-testid="org-brand-card"
+              href={getBrandHomeHref(brand.slug)}
+            />
           )}
           renderListItem={(brand) => (
             <BrandRow brand={brand} href={getBrandHomeHref(brand.slug)} />
