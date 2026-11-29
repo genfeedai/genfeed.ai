@@ -97,6 +97,19 @@ export interface ContentCalendarProps<T extends CalendarItem> {
   description?: string;
   onEventClick: (item: T) => void;
   /**
+   * Goes straight to the item's own page (the post detail). Offered as an arrow
+   * on the slot and on double-click, for the items `canOpenEvent` accepts.
+   */
+  onEventOpen?: (item: T) => void;
+  /** Which items have a page `onEventOpen` can go to. */
+  canOpenEvent?: (item: T) => boolean;
+  /**
+   * What the operator sees while hovering a slot: the media and caption that
+   * will go live. Return `null` for items with nothing to preview. Rendered by
+   * the host so the calendar stays free of data fetching.
+   */
+  renderEventPreview?: (item: T) => ReactNode;
+  /**
    * Called when pointer or keyboard focus reaches an event, before it is
    * clicked, so the caller can prepare the page the click will open.
    */

@@ -23,3 +23,37 @@ describe('calendar.css', () => {
     );
   });
 });
+
+describe('calendar.css slot chip', () => {
+  const ruleFor = (selector: string): string => {
+    const start = calendarCss.indexOf(`${selector} {`);
+    return start < 0
+      ? ''
+      : calendarCss.slice(start, calendarCss.indexOf('}', start));
+  };
+
+  it('fills the slot with the platform color and its readable text color', () => {
+    const rule = ruleFor('.gen-calendar-event-host--chip');
+
+    expect(rule).toContain('background: var(--gen-event-color) !important');
+    expect(rule).toContain('color: var(--gen-event-foreground) !important');
+  });
+
+  it('stripes a failed slot so the failure does not depend on hue', () => {
+    expect(
+      ruleFor('.gen-calendar-event-host--chip.gen-calendar-event-host--failed'),
+    ).toContain('repeating-linear-gradient');
+  });
+
+  it('keeps cadence ghosts dashed and uncolored', () => {
+    expect(calendarCss).toMatch(
+      /gen-calendar-event-host--chip\.gen-calendar-event-host--missing,[\s\S]*?border: 1px dashed/,
+    );
+  });
+
+  it('shows the status word only where the slot is wide enough', () => {
+    expect(calendarCss).toMatch(
+      /@container \(min-width: 11rem\)\s*\{\s*\.gen-calendar-event-host--chip \.gen-calendar-event-badge/,
+    );
+  });
+});

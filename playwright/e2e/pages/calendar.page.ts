@@ -130,8 +130,8 @@ export class CalendarPage {
     this.postDetailsViewButton = postHeaderActions.getByRole('button', {
       name: 'Settings',
     });
-    this.viewDetailsButton = page.getByRole('menuitem', {
-      name: 'Open editor',
+    this.viewDetailsButton = page.getByRole('link', {
+      name: 'Open post',
     });
   }
 
@@ -239,9 +239,16 @@ export class CalendarPage {
     await this.postModal.waitFor({ state: 'hidden' });
   }
 
+  /** The sidebar's "Open post" button goes to the post's own page. */
   async clickViewDetails(): Promise<void> {
-    await this.postMoreActionsButton.click();
     await this.viewDetailsButton.first().click();
+  }
+
+  /** The arrow a slot shows on hover goes to the post without the sidebar. */
+  async openPostFromEvent(title: string): Promise<void> {
+    const event = this.getEventByText(title);
+    await event.hover();
+    await event.getByRole('button', { name: 'Open post' }).click();
   }
 
   /** Swaps the sidebar from the post preview to its details and channels. */

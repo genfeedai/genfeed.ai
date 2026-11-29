@@ -658,15 +658,13 @@ describe('ReleaseDetailDrawer', () => {
     expect(history).toHaveTextContent('Retry 1');
   });
 
-  it('offers Open editor from the more-actions menu', async () => {
-    const user = userEvent.setup();
+  it('offers Open post as a button beside the view switcher', () => {
     renderDrawer({}, null, 'preview');
 
-    await user.click(screen.getByRole('button', { name: 'More actions' }));
-
-    expect(
-      await screen.findByRole('menuitem', { name: 'Open editor' }),
-    ).toHaveAttribute('href', '/acme/main/publishing/posts/target-1');
+    expect(screen.getByRole('link', { name: 'Open post' })).toHaveAttribute(
+      'href',
+      '/acme/main/publishing/posts/target-1',
+    );
   });
 
   it('says a published post published and never shows a schedule', () => {

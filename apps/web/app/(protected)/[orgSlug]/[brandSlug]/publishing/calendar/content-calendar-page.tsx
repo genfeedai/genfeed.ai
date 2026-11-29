@@ -17,6 +17,7 @@ import {
   createArtifactEditorRoute,
 } from '@genfeedai/contracts/constants';
 import type { ICalendarSlot } from '@genfeedai/contracts/interfaces';
+import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { openModal } from '@helpers/ui/modal/modal.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -40,6 +41,7 @@ import CalendarRepublishDialog, {
   CALENDAR_MOVE_ACTION,
   CALENDAR_REPUBLISH_ACTION,
 } from '@/features/posts/shared/calendar-republish-dialog';
+import { releaseTargets } from '@/features/posts/shared/release-status.helpers';
 import { useCalendarWeekRange } from '@/hooks/utils/use-calendar-week-range/use-calendar-week-range';
 import type {
   CalendarToolbar,
@@ -48,6 +50,7 @@ import type {
 import type { ReleaseCalendarFilters as ReleaseFilters } from '@/props/publisher/release-calendar.props';
 import CadenceFormSheet from './cadence-form-sheet';
 import { isMissingCalendarSlot } from './calendar-day-aggregate';
+import CalendarEventPreview from './calendar-event-preview';
 import CalendarSlotPanel from './calendar-slot-panel';
 import { buildContentCalendarItems } from './content-calendar-items';
 import EvergreenSeriesControls from './evergreen-series-controls';
@@ -218,6 +221,7 @@ export default function ContentCalendarPage({
     getEventActions,
     getEventAccounts,
     getEventChannels,
+    canOpenEvent,
     isItemDraggable,
   } = useCalendarEventPresentation({
     credentials,
@@ -304,6 +308,25 @@ export default function ContentCalendarPage({
     },
     [getIntentProps, href],
   );
+
+  // The calendar's arrow and double-click go straight to the post, the same
+  // page the sidebar's "Open post" button opens.
+  const handleEventOpen = useCallback(
+    (item: ContentCalendarItem) => {
+      if (item.itemType !== 'release') {
+        return;
+      }
+      const targetId = releaseTargets(item.release)[0]?.id ?? item.release.id;
+      push(href(getPublishingPostHref(targetId)));
+    },
+    [href, push],
+  );
+
+  const renderEventPreview = useCallback((item: ContentCalendarItem) => {
+    return item.itemType === 'release' ? (
+      <CalendarEventPreview release={item.release} />
+    ) : null;
+  }, []);
 
   const handleDatesChange = useCallback(
     (start: Date, end: Date) => {
@@ -508,6 +531,9 @@ export default function ContentCalendarPage({
       embedded={embedded}
       items={calendarItems}
       onEventClick={handleEventClick}
+      onEventOpen={handleEventOpen}
+      canOpenEvent={canOpenEvent}
+      renderEventPreview={renderEventPreview}
       onEventIntent={handleEventIntent}
       onDateClick={handleDateClick}
       onDatesChange={handleDatesChange}
