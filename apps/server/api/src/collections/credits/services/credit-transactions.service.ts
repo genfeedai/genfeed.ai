@@ -75,8 +75,14 @@ export class CreditTransactionsService extends BaseService<
     return Number.isNaN(parsed.getTime()) ? undefined : parsed;
   }
 
-  private readBalanceValue(balance?: { balance?: number } | null): number {
-    return typeof balance?.balance === 'number' ? balance.balance : 0;
+  /** Spendable credits (settled minus held), the figure every surface shows. */
+  private readBalanceValue(
+    balance?: { balance?: number; heldAmount?: number } | null,
+  ): number {
+    const settled = typeof balance?.balance === 'number' ? balance.balance : 0;
+    const held =
+      typeof balance?.heldAmount === 'number' ? balance.heldAmount : 0;
+    return settled - held;
   }
 
   protected override normalizeDocument(

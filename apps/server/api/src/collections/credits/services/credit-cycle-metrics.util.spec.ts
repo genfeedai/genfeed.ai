@@ -12,7 +12,7 @@ describe('computeCycleCredits', () => {
         { amount: 300, balanceAfter: 8700, category: 'refund' },
         { amount: 20, balanceAfter: 8700, category: 'byok-usage' },
       ]),
-    ).toEqual({ cycleTotal: 10_200, cycleUsed: 1_200 });
+    ).toEqual({ cycleTotal: 9_900, cycleUsed: 1_200 });
   });
 
   it('does not count a referral reward reversal as usage', () => {
@@ -54,5 +54,35 @@ describe('computeCycleCredits', () => {
         { amount: 40, balanceAfter: 40, category: 'refund' },
       ]).cycleUsed,
     ).toBe(0);
+  });
+
+  it('keeps total minus used equal to the balance the wallet holds', () => {
+    const base = 5_900;
+    const ledger = [
+      { amount: base, balanceAfter: base, category: 'reset' },
+      { amount: 2_000, balanceAfter: 3_900, category: 'deduct' },
+      { amount: 22, balanceAfter: 3_922, category: 'refund' },
+      { amount: 100, balanceAfter: 3_822, category: 'transfer-out' },
+      { amount: 300, balanceAfter: 3_522, category: 'expire' },
+      {
+        amount: 50,
+        balanceAfter: 3_472,
+        category: 'deduct',
+        referenceType: REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE,
+      },
+    ];
+    const { cycleTotal, cycleUsed } = computeCycleCredits(0, ledger);
+
+    expect(cycleTotal - cycleUsed).toBe(ledger[ledger.length - 1].balanceAfter);
+  });
+
+  it('counts a refund of a spend from before the cycle as credits received', () => {
+    const { cycleTotal, cycleUsed } = computeCycleCredits(0, [
+      { amount: 1_000, balanceAfter: 1_000, category: 'reset' },
+      { amount: 40, balanceAfter: 1_040, category: 'refund' },
+    ]);
+
+    expect(cycleUsed).toBe(0);
+    expect(cycleTotal).toBe(1_040);
   });
 });

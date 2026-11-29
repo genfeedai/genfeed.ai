@@ -5,6 +5,7 @@ import {
   formatCreditBalanceExact,
   formatCreditCost,
   formatCreditCostEstimate,
+  formatCreditsUsed,
   isCompactCreditBalance,
 } from './credit-display.constant';
 
@@ -49,6 +50,22 @@ describe('formatCreditBalance', () => {
     expect(isCompactCreditBalance(99_999.9)).toBe(false);
     expect(isCompactCreditBalance(100_000)).toBe(true);
     expect(formatCreditBalanceExact(1_299_999.7)).toBe('1,299,999');
+  });
+});
+
+describe('formatCreditsUsed', () => {
+  it('rounds spend up so total minus balance equals used', () => {
+    expect(formatCreditsUsed(1816.04)).toBe('1,817');
+    expect(formatCreditsUsed(1434.8)).toBe('1,435');
+    expect(
+      Number(formatCreditBalanceExact(2526).replace(',', '')) -
+        Number(formatCreditBalanceExact(709.96)),
+    ).toBe(Number(formatCreditsUsed(2526 - 709.96).replace(',', '')));
+  });
+
+  it('ignores float noise and treats missing values as zero', () => {
+    expect(formatCreditsUsed(9.000000000000002)).toBe('9');
+    expect(formatCreditsUsed(null)).toBe('0');
   });
 });
 

@@ -85,10 +85,6 @@
       "label": "Low-credits notice",
       "description": "Show the credits pill in the topbar when a credit balance runs low."
     },
-    "release_playground": {
-      "label": "Release Playground",
-      "description": "Generate and refine images, videos, audio and text in the web app."
-    },
     "release_storyboard": {
       "label": "Release Storyboard",
       "description": "Plan and create stories in the web app."

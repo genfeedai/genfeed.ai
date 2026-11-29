@@ -568,7 +568,7 @@ describe('SettingsSubscriptionPage', () => {
 
     render(<SettingsSubscriptionPage />);
 
-    expect(screen.getByText('1,434.8')).toBeInTheDocument();
+    expect(screen.getByText('1,435')).toBeInTheDocument();
     expect(screen.queryByText('9,000')).not.toBeInTheDocument();
   });
 
@@ -645,7 +645,7 @@ describe('SettingsSubscriptionPage', () => {
 
     render(<SettingsSubscriptionPage />);
 
-    expect(screen.getByText(/1,434\.8\s+used/)).toBeInTheDocument();
+    expect(screen.getByText(/1,435\s+used/)).toBeInTheDocument();
     expect(screen.getByText(/77\s+used/)).toBeInTheDocument();
   });
 

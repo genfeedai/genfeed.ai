@@ -10,6 +10,10 @@ import {
   SubscriptionTier,
 } from '@genfeedai/contracts';
 import {
+  formatCreditBalanceExact,
+  formatCreditsUsed,
+} from '@genfeedai/contracts/constants';
+import {
   getPlanEntitlementForTier,
   getPlanLabel,
   type PlanTier,
@@ -62,8 +66,12 @@ function getApiAccessLabel(
   return entitlement.apiRateLimit === null ? 'Custom' : 'Included';
 }
 
+/**
+ * Whole credits, rounded down, like the account menu and the Credits page. A
+ * balance of 709.96 reads 709 on every surface, never 710 on one of them.
+ */
 function formatCredits(value: number): string {
-  return value.toLocaleString('en-US', { maximumFractionDigits: 1 });
+  return formatCreditBalanceExact(value);
 }
 
 function StatCell({ label, value }: SubscriptionStatCellProps) {
@@ -121,7 +129,7 @@ function SettingsSubscriptionContent() {
   // a failed credits request shows no figure instead of that one.
   const cycleUsed = creditsBreakdown?.cycleUsed;
   const formatOwnUsage = (allTimeUsage: number) =>
-    creditsError ? '—' : formatCredits(cycleUsed ?? allTimeUsage);
+    creditsError ? '—' : formatCreditsUsed(cycleUsed ?? allTimeUsage);
 
   const isPlanLoading = !isReady || isLoading;
   // Provisioning creates an INCOMPLETE row before Stripe checkout. Free is
@@ -278,7 +286,7 @@ function SettingsSubscriptionContent() {
                   <Text as="p" size="sm" color="muted" className="tabular-nums">
                     {link.organizationId === organizationId
                       ? formatOwnUsage(link.usage)
-                      : formatCredits(link.usage)}{' '}
+                      : formatCreditsUsed(link.usage)}{' '}
                     used
                   </Text>
                 </div>

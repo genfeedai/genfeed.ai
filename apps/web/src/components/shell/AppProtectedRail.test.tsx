@@ -350,7 +350,7 @@ describe('AppProtectedRail', () => {
         pinnedAppIds: ['playground'],
         releaseVisibility: expect.objectContaining({ agent: false }),
         modulePreferences: expect.objectContaining({
-          playground: false,
+          playground: true,
           storyboard: false,
           publishing: true,
           analytics: true,
@@ -377,7 +377,7 @@ describe('AppProtectedRail', () => {
       expect.objectContaining({
         installedAppIds: ['playground', 'turbo'],
         moduleAccess: expect.objectContaining({
-          playground: { isAllowed: false, reason: 'unreleased' },
+          playground: { isAllowed: true, reason: null },
           clipper: { isAllowed: false, reason: 'unreleased' },
         }),
       }),
@@ -404,7 +404,6 @@ describe('AppProtectedRail', () => {
       expect.objectContaining({
         releaseVisibility: expect.objectContaining({
           agent: true,
-          playground: true,
           storyboard: true,
         }),
         moduleAccess: expect.objectContaining({
