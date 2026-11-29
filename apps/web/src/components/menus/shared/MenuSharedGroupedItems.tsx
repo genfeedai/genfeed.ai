@@ -30,9 +30,6 @@ export default function MenuSharedGroupedItems({
     <>
       {groups.map((group, groupIndex) => (
         <div key={group.group || `ungrouped-${groupIndex}`}>
-          {group.items[0]?.hasDividerAbove && (
-            <div className="my-2 border-t border-border" />
-          )}
           <CollapsibleGroup
             label={group.group}
             isDrillDown={group.items[0]?.drillDown === true}

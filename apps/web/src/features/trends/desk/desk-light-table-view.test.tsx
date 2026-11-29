@@ -72,14 +72,20 @@ vi.mock('@/features/research/remix/DiscoveryRemixProvider', () => ({
 
 vi.mock('@/components/analytics/trends/social-media-player', () => ({
   default: ({
+    sourcePostId,
+    trendReferenceId,
     trendVideoId,
     sourceUrl,
   }: {
+    sourcePostId?: string | null;
+    trendReferenceId?: string | null;
     trendVideoId?: string | null;
     sourceUrl?: string | null;
   }) => (
     <p>
-      Player for {trendVideoId ?? 'no trend video'} at {sourceUrl}
+      Player for{' '}
+      {trendVideoId ?? trendReferenceId ?? sourcePostId ?? 'no trend video'} at{' '}
+      {sourceUrl}
     </p>
   ),
 }));
@@ -465,6 +471,55 @@ describe('DeskLightTableView', () => {
       ),
     ).toBeInTheDocument();
     expect(document.querySelectorAll('iframe')).toHaveLength(0);
+  });
+
+  it('opens a Discovery trend video by its source reference, which carries no trend video id', () => {
+    const base = buildItem({ key: 'trend:tiktok-1' });
+    if (base.raw.kind !== 'trend') throw new Error('expected a trend item');
+    const video: DiscoveryDeskItem = {
+      ...base,
+      contentType: 'video',
+      platform: 'tiktok',
+      raw: {
+        ...base.raw,
+        item: { ...base.raw.item, sourceReferenceId: 'reference-9' },
+      },
+      sourceUrl: 'https://www.tiktok.com/@creator/video/9',
+      thumbnailUrl: 'https://cdn.example.com/cover.jpg',
+      title: 'Trend clip',
+    };
+    renderView({ items: [video] });
+
+    fireEvent.click(screen.getByRole('button', { name: /Trend clip/ }));
+
+    expect(
+      screen.getByText(
+        'Player for reference-9 at https://www.tiktok.com/@creator/video/9',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("opens a followed creator's video by the post id", () => {
+    const base = buildItem({ key: 'source_post:post-4' });
+    const video: DiscoveryDeskItem = {
+      ...base,
+      contentType: 'video',
+      id: 'post-4',
+      kind: 'source_post',
+      platform: 'tiktok',
+      sourceUrl: 'https://www.tiktok.com/@creator/video/4',
+      thumbnailUrl: 'https://cdn.example.com/cover.jpg',
+      title: 'Followed clip',
+    };
+    renderView({ items: [video] });
+
+    fireEvent.click(screen.getByRole('button', { name: /Followed clip/ }));
+
+    expect(
+      screen.getByText(
+        'Player for post-4 at https://www.tiktok.com/@creator/video/4',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('keeps Remix visible but disabled when the item cannot be remixed', () => {

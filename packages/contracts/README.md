@@ -51,7 +51,7 @@ table and `exports` disagree, `exports` wins.
 
 ## Shared interfaces
 
-`CLAUDE.md` requires shared interfaces in `packages/contracts/src/interfaces/`
+`AGENTS.md` requires shared interfaces in `packages/contracts/src/interfaces/`
 or `packages/props/` (no inline interfaces in components). `CONTRIBUTING.md`
 also asks contributors not to introduce inline shortcut interfaces under
 TypeScript strict mode.
