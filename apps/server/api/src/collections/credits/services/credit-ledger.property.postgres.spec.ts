@@ -847,6 +847,31 @@ describe.skipIf(!connectionString)(
       });
     });
 
+    it('moves a balance by a fractional amount', async () => {
+      const runId = randomUUID();
+      const real: Real = {
+        ...build(),
+        db: database(),
+        funder: await seedWorkspace('funder', runId, FUNDER_BALANCE),
+        runId,
+        sequence: { next: () => 1 },
+        subject: await seedWorkspace('subject', runId, OPENING_BALANCE),
+      };
+
+      await real.credits.deductCreditsFromOrganization(
+        real.subject.organizationId,
+        real.subject.userId,
+        0.5,
+        'Fractional spend',
+        ActivitySource.SCRIPT,
+        { idempotencyKey: `${runId}-fraction` },
+      );
+
+      expect(await readWallet(real)).toMatchObject({
+        balance: OPENING_BALANCE - 0.5,
+      });
+    });
+
     // A failure prints the seed and the shortest sequence that breaks a rule.
     it('keeps every rule for a fixed seed', { timeout: 600_000 }, async () => {
       await fc.assert(sequenceProperty, {

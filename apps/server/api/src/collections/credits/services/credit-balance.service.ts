@@ -460,6 +460,10 @@ export class CreditBalanceService {
     const consumed = input.trackEarnedSpend
       ? Prisma.sql`GREATEST(0, "earnedBalance" - ${nextEarned})`
       : Prisma.sql`0`;
+    // Decided here, not by the database: a bound number compared with 0 is
+    // typed as an integer there, and credit amounts can carry decimals.
+    const raisesAvailable =
+      balanceDelta - heldDelta >= 0 ? Prisma.sql`TRUE` : Prisma.sql`FALSE`;
     const rows = await client.$queryRaw<
       Array<{ spentAfter: number; spentBefore: number }>
     >(
@@ -486,7 +490,7 @@ export class CreditBalanceService {
           AND "heldAmount" + ${heldDelta} >= 0
           AND (
             ("balance" + ${balanceDelta}) - ("heldAmount" + ${heldDelta}) >= ${-maxOverdraftCredits}
-            OR ${balanceDelta - heldDelta} >= 0
+            OR ${raisesAvailable}
           )
         RETURNING previous."spentBefore", wallet."earnedSpent" AS "spentAfter"
       `,
