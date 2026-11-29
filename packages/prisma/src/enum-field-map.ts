@@ -2560,6 +2560,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'beforeRevision',
       'brandId',
       'createdAt',
+      'credential',
       'credentialId',
       'error',
       'id',
@@ -2577,6 +2578,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     enumFields: {},
     relationIdFields: {
       actor: 'actorId',
+      credential: 'credentialId',
     },
   },
   ContentLearningOpportunity: {
@@ -3284,6 +3286,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'contentLearningEnrollments',
       'contentLearningExperimentEvents',
       'contentLearningExperiments',
+      'contentLearningOperations',
       'contentLearningOpportunitys',
       'contentLearningPolicyVersions',
       'contentLearningRewards',
@@ -3297,6 +3300,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'postExposureObservations',
       'postingCadences',
       'posts',
+      'savedAds',
       'slotReservations',
       'socialConversations',
       'socialMessages',
@@ -7662,6 +7666,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'capturedAt',
       'channel',
       'createdAt',
+      'credential',
       'credentialId',
       'cta',
       'explanation',
@@ -7692,6 +7697,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
+      credential: 'credentialId',
       organization: 'organizationId',
       user: 'userId',
     },
