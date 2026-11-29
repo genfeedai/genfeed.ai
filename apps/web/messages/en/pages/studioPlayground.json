@@ -174,7 +174,6 @@
     "retry": "Retry history",
     "retrying": "Retrying history…"
   },
-  "inspectPrompt": "View prompt",
   "continuation": {
     "replaceTitle": "Replace your draft?",
     "replaceMessage": "This action prepares a draft from the selected asset. Your current prompt and references will be replaced.",
@@ -186,8 +185,7 @@
     "effectiveRecipe": "Effective recipe",
     "sourceUnavailable": "This source is unavailable. Choose a completed image from this brand.",
     "variationSource": "Variation · {name}",
-    "animateSource": "Animate · {name}",
-    "unnamedSource": "Selected image"
+    "animateSource": "Animate · {name}"
   },
   "inspector": {
     "actions": "Asset actions",
@@ -288,7 +286,6 @@
     "title": "Saved Looks"
   },
   "seedanceReferenceConflict": "Seedance uses frames or a video reference, not both",
-  "selectGenerationAria": "Inspect {type} generation: {prompt}",
   "sourceAsset": "Source",
   "sourceAssetAria": "Show the source of this {type}",
   "startFrame": "Start Frame",

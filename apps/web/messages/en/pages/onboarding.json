@@ -191,17 +191,13 @@
     "review": {
       "title": "Your first posts",
       "description": "Drafted from {brand}. Nothing is published until you connect an account and approve it.",
-      "descriptionNoBrand": "Nothing is published until you connect an account and approve it.",
       "round": "Round {round} of {max}",
-      "looksRight": "Looks right, continue",
       "notRight": "This doesn't look right",
       "unavailable": "We couldn't draft posts right now. You can continue and create them in your workspace.",
       "partial": "Some posts couldn’t be created. Your other drafts are saved.",
       "imageFailed": "Image unavailable. Your text drafts are saved.",
-      "continueAnyway": "Continue to my workspace",
       "schedule": "Connect and schedule {count, plural, one {# post} other {# posts}}",
       "generic": "We didn't have much to go on, so these are generic. Say what's wrong and we'll redo them.",
-      "skipScheduling": "Skip scheduling, continue",
       "imagePending": "Creating your image…",
       "imageUnavailable": "Image unavailable. Your draft is saved.",
       "imageNeedsCredits": "This image needs credits. Your draft is saved. Add credits in billing once your workspace is set up.",
@@ -353,7 +349,6 @@
     "prompt": {
       "title": "Now go to your agent",
       "description": "Paste this into {client}. What it makes shows up in your workspace.",
-      "agentFallback": "your agent",
       "copy": "Copy first prompt",
       "textWithImages": "Look at my Genfeed brand and this week’s trends. Draft three posts for {brand}, generate an image for each, and save them for my review. Do not publish them.",
       "credits": {
