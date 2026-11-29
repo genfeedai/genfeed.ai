@@ -78,6 +78,10 @@ vi.mock('../../../[brandSlug]/publishing/publishing-list-page', () => ({
   },
 }));
 
+vi.mock('@/features/posts/library/publishing-content-library', () => ({
+  default: () => <div data-testid="posts-library" />,
+}));
+
 vi.mock('../../../[brandSlug]/publishing/publishing-layout-content', () => ({
   default: ({ children }: { children: ReactNode }) => (
     <section data-testid="posts-layout-content">{children}</section>
@@ -223,24 +227,20 @@ describe('OrgPublishingSurface', () => {
     expect(screen.getByTestId('publishing-overview-page')).toBeInTheDocument();
   });
 
-  it('renders the canonical org posts list', async () => {
-    const searchParams = Promise.resolve({ page: '2' });
+  it('renders the Posts library, with row thumbnails and hover previews, at the org posts route', async () => {
     const element = await OrgPublishingSurface({
       params: Promise.resolve({
         orgSlug: 'acme',
         segments: ['posts'],
       }),
-      searchParams,
+      searchParams: Promise.resolve({ page: '2' }),
     });
 
     render(element);
 
     expect(screen.getByTestId('posts-layout-content')).toBeInTheDocument();
-    expect(screen.getByTestId('posts-list-page')).toBeInTheDocument();
-    expect(renderPostsListPageMock).toHaveBeenCalledWith({
-      scope: PageScope.ORGANIZATION,
-      searchParams,
-    });
+    expect(screen.getByTestId('posts-library')).toBeInTheDocument();
+    expect(screen.queryByTestId('posts-list-page')).not.toBeInTheDocument();
   });
 
   it('renders the org calendar at its own route', async () => {
