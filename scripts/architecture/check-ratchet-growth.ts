@@ -420,6 +420,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     name: 'id-only relations between organization-scoped models',
   },
   {
+    entryKeys: stringListEntryKeys,
+    file: 'apps/server/api/src/helpers/validation/foreign-id-fields/foreign-id-fields.baseline.ts',
+    instead:
+      'cover the id field with an ownership test and list it in foreign-id-fields.covered.ts instead of baselining it',
+    name: 'write DTO id fields without an ownership test',
+  },
+  {
     entryKeys: testOnlyFileEntryKeys,
     file: 'scripts/architecture/dead-code-test-only.baseline.json',
     instead:
