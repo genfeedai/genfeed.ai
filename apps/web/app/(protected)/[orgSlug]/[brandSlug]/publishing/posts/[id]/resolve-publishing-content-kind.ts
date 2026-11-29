@@ -1,4 +1,5 @@
 import type { ArtifactEditorType } from '@genfeedai/contracts/constants';
+import { isServiceOperationError } from '@services/core/operation-error';
 import type { ContentLookup } from '@/features/posts/props/publishing-content-editor-page.props';
 
 export type { ContentLookup } from '@/features/posts/props/publishing-content-editor-page.props';
@@ -16,6 +17,10 @@ export type PublishingContentKind = ArtifactEditorType;
  * request. Only when no post owns the id does this look further: article, then
  * newsletter, stopping at the first hit. A collision across tables keeps
  * resolving to the earliest kind in that order.
+ *
+ * Only a 404 means "not this table". Any other failure (a 5xx, a dropped
+ * connection, a 403) is thrown, so the desk reports a load error instead of
+ * claiming that an id it could not check does not exist.
  */
 export async function resolveNonPostContentKindFromId(
   contentId: string,
@@ -37,8 +42,11 @@ export async function resolveNonPostContentKindFromId(
     try {
       await service.findOne(contentId, {}, signal);
       return kind;
-    } catch {
-      // Not this table. Try the next one.
+    } catch (error: unknown) {
+      if (isServiceOperationError(error) && error.status === 404) {
+        continue;
+      }
+      throw error;
     }
   }
 
