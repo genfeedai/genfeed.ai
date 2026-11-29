@@ -116,6 +116,7 @@ import AgentThreadsPanel from './AgentThreadsPanel';
 import { useAgentDockBridge } from './use-agent-dock-bridge';
 import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
+import { useCloseDetailsWithoutSelection } from './use-close-details-without-selection';
 import { useIsCompactViewport } from './use-compact-viewport';
 import { useConversationScopeControls } from './use-conversation-scope-controls';
 import WorkspaceAgentContext from './WorkspaceAgentContext';
@@ -844,28 +845,7 @@ function UniversalWorkspaceShellContent({
     ],
   );
 
-  // A panel left on the Context tab closes when the page has nothing to show
-  // there: with no selection the topbar offers no Context toggle, so the panel
-  // would stay open with no control to close it. The Chat tab keeps its own toggle.
-  // use-effect-audit: ignore closes the panel when its Context tab loses its selection
-  useEffect(() => {
-    if (
-      !hasContextView &&
-      isAgentDockHost &&
-      isAgentDockOpen &&
-      !isNotificationsOpen &&
-      panelTabPreference === 'details'
-    ) {
-      closeAgentDock?.();
-    }
-  }, [
-    closeAgentDock,
-    hasContextView,
-    isAgentDockHost,
-    isAgentDockOpen,
-    isNotificationsOpen,
-    panelTabPreference,
-  ]);
+  useCloseDetailsWithoutSelection(panelControls);
 
   const { hasOpenedAgentDock } = useAgentDockBridge({
     agentDock,
