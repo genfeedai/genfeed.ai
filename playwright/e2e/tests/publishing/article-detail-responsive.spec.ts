@@ -21,7 +21,11 @@ for (const viewport of [
       ),
       async (route) => {
         await route.fulfill({
-          body: JSON.stringify({ errors: [{ detail: 'Not a post' }] }),
+          body: JSON.stringify({
+            errors: [
+              { detail: 'Not a post', status: '404', title: 'Not Found' },
+            ],
+          }),
           contentType: 'application/json',
           status: 404,
         });
