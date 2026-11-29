@@ -799,6 +799,54 @@ describe.skipIf(!connectionString)(
       });
     });
 
+    it('lets a grant and a release through while the holds exceed the balance', async () => {
+      const runId = randomUUID();
+      const real: Real = {
+        ...build(),
+        db: database(),
+        funder: await seedWorkspace('funder', runId, FUNDER_BALANCE),
+        runId,
+        sequence: { next: () => 1 },
+        subject: await seedWorkspace('subject', runId, OPENING_BALANCE),
+      };
+      const hold = await real.credits.reserveCredits({
+        actorUserId: real.subject.userId,
+        amount: 150,
+        description: 'Video generation',
+        idempotencyKey: `${runId}-hold`,
+        organizationId: real.subject.organizationId,
+        source: ActivitySource.SCRIPT,
+        workloadId: `${runId}-hold`,
+        workloadType: 'credit-ledger-property',
+      });
+      await real.credits.resetOrganizationCredits(
+        real.subject.organizationId,
+        100,
+        'renewal',
+        'Plan renewal',
+      );
+
+      // Available is -50 here. A write that raises it, never lowers it, so the
+      // overdraft floor must not refuse it: found by the random seed 600962907.
+      await real.credits.addOrganizationCreditsWithExpiration(
+        real.subject.organizationId,
+        1,
+        GRANT_SOURCES[0],
+        'Grant while short',
+        REFUND_EXPIRY,
+        { idempotencyKey: `${runId}-grant` },
+      );
+      await real.credits.releaseReservation({
+        organizationId: real.subject.organizationId,
+        reservationId: hold.id,
+      });
+
+      expect(await readWallet(real)).toMatchObject({
+        balance: 101,
+        heldAmount: 0,
+      });
+    });
+
     // A failure prints the seed and the shortest sequence that breaks a rule.
     it('keeps every rule for a fixed seed', { timeout: 600_000 }, async () => {
       await fc.assert(sequenceProperty, {
