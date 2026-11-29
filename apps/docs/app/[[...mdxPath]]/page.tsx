@@ -1,6 +1,10 @@
 import { generateStaticParamsFor, importPage } from 'nextra/pages';
 import { useMDXComponents as getMDXComponents } from '../../mdx-components';
-import { withPageSeoMetadata } from '../seo';
+import {
+  buildDocsArticleJsonLd,
+  stringifyJsonLd,
+  withPageSeoMetadata,
+} from '../seo';
 
 export const generateStaticParams = generateStaticParamsFor('mdxPath');
 
@@ -20,8 +24,19 @@ export default async function Page(props: {
   const params = await props.params;
   const result = await importPage(params.mdxPath);
   const { default: MDXContent, ...rest } = result;
+  const articleJsonLd = buildDocsArticleJsonLd(
+    withPageSeoMetadata(result.metadata, params.mdxPath),
+    params.mdxPath,
+  );
   return (
     <Wrapper {...rest}>
+      {articleJsonLd ? (
+        <script
+          type="application/ld+json"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD built from the page's own metadata and escaped by stringifyJsonLd
+          dangerouslySetInnerHTML={{ __html: stringifyJsonLd(articleJsonLd) }}
+        />
+      ) : null}
       <MDXContent {...props} params={params} />
     </Wrapper>
   );

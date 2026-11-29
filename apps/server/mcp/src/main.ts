@@ -17,9 +17,11 @@ import {
 import { LoggerService } from '@libs/logger/logger.service';
 import { AppModule } from '@mcp/app.module';
 import { ConfigService } from '@mcp/config/config.service';
+import { resolveBrowserRedirect } from '@mcp/mcp/browser-redirect';
 import { resolveClientLogo } from '@mcp/mcp/client-logos';
 import {
   getPublicMcpUrl,
+  getPublicWebsiteUrl,
   renderSetupPage,
   resolvePublicMcpResource,
   resolveSetupPageTab,
@@ -113,6 +115,20 @@ async function main(): Promise<void> {
           res.status(500).json({ error: 'Internal server error' });
         }
       });
+    },
+  );
+
+  // A browser that follows a link to the endpoint gets the page that explains
+  // the connection; an MCP client falls through to its 401 challenge.
+  expressApp.get(
+    ['/mcp', '/mcp/claude'],
+    (req: Request, res: Response, next: NextFunction) => {
+      const destination = resolveBrowserRedirect(req, getPublicWebsiteUrl());
+      if (destination) {
+        res.redirect(308, destination);
+        return;
+      }
+      next();
     },
   );
 
