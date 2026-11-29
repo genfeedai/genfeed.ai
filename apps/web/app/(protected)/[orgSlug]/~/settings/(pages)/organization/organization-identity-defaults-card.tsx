@@ -22,10 +22,8 @@ import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
-import Card from '@ui/card/Card';
 import SelectedAvatarPreview from '@ui/display/selected-avatar-preview/SelectedAvatarPreview';
 import { Button } from '@ui/primitives/button';
-import { Label } from '@ui/primitives/label';
 import {
   Select,
   SelectContent,
@@ -33,6 +31,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { getIngredientDisplayLabel } from '@utils/media/ingredient-type.util';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -217,13 +217,15 @@ export default function OrganizationIdentityDefaultsCard() {
   ]);
 
   return (
-    <Card
-      label={translate('organizationLabel')}
+    <SettingsSection
       data-testid="org-identity-defaults-card"
+      title={translate('organizationLabel')}
     >
-      <div className="space-y-3">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="org-default-avatar">{translate('avatarLabel')}</Label>
+      <div className="flex flex-col gap-3">
+        <SettingsRow
+          htmlFor="org-default-avatar"
+          label={translate('avatarLabel')}
+        >
           <Select
             disabled={isLoadingAvatars}
             onValueChange={(value) =>
@@ -268,6 +270,8 @@ export default function OrganizationIdentityDefaultsCard() {
               ))}
             </SelectContent>
           </Select>
+        </SettingsRow>
+        <div className="flex flex-col gap-2">
           {selectedAvatar ? (
             <SelectedAvatarPreview
               description={translate('avatarDescription')}
@@ -281,20 +285,19 @@ export default function OrganizationIdentityDefaultsCard() {
               title={
                 getIngredientDisplayLabel(selectedAvatar) || 'Selected avatar'
               }
-              wrapperClassName="mt-3"
             />
           ) : null}
           {!isLoadingAvatars && avatars.length === 0 ? (
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {translate('noAvatars')}
             </p>
           ) : null}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="org-default-voice-ref">
-            {translate('voiceLabel')}
-          </Label>
+        <SettingsRow
+          htmlFor="org-default-voice-ref"
+          label={translate('voiceLabel')}
+        >
           <Select
             disabled={isLoadingCatalog}
             onValueChange={(value) =>
@@ -324,7 +327,7 @@ export default function OrganizationIdentityDefaultsCard() {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </SettingsRow>
 
         {heygen.error ? (
           <p role="status" className="text-xs text-muted-foreground">
@@ -396,6 +399,6 @@ export default function OrganizationIdentityDefaultsCard() {
           </Button>
         </div>
       </div>
-    </Card>
+    </SettingsSection>
   );
 }

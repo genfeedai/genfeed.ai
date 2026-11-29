@@ -62,7 +62,7 @@ const PUBLISH_APPROVAL_MATERIAL_FIELDS = POST_PUBLISH_GUARDED_KEYS;
 export type PostPatchServiceContext = {
   findOne: (params: Record<string, unknown>) => Promise<PostDocument | null>;
   logger: Pick<LoggerService, 'log'>;
-  prisma: Pick<PrismaService, 'credential' | 'post'> & PostReferenceClient;
+  prisma: Pick<PrismaService, 'post'> & PostReferenceClient;
   transaction?: Prisma.TransactionClient;
   organizationId: string;
   childIds?: readonly string[];
@@ -240,7 +240,12 @@ export async function preparePostPatchWrite(
   await assertPostReferencesInOrganization(
     context.prisma,
     context.organizationId,
-    { ingredients, personaId: dto.personaId, tags },
+    {
+      contentRunId: dto.contentRunId,
+      ingredients,
+      personaId: dto.personaId,
+      tags,
+    },
   );
   const dtoRecord = dto as unknown as Record<string, unknown>;
 

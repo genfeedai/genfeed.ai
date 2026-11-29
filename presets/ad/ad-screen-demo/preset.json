@@ -1,7 +1,7 @@
 {
   "key": "ad-screen-demo",
   "label": "Screen demo",
-  "description": "A narrated screen demonstration. Reference audio steers the voice. There is no unchanged-audio guarantee.",
+  "description": "A narrated screen demonstration: a voiceover walks through the screen content you provide.",
   "speaking": true,
   "sections": [
     {

@@ -77,6 +77,7 @@ describe('SourcePostsService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    sourcePost.findMany.mockResolvedValue([]);
     service = new SourcePostsService(
       {
         ingredient,
@@ -466,6 +467,48 @@ describe('SourcePostsService', () => {
       'Rejected collected posts without stable external identifiers',
       { rejectedCount: 2, sourceId: 'source-1' },
     );
+  });
+
+  it('puts a saved playback copy back when a recollection replaces the post', async () => {
+    const copy = {
+      playbackExpiresAtMs: Date.now() + 60_000,
+      playbackKey: 'assets/trend-playback/post-1-1.mp4',
+      playbackUrl: 'https://cdn.test/assets/trend-playback/post-1-1.mp4',
+    };
+    sourcePost.findMany.mockResolvedValue([
+      { externalId: 'post-1', raw: { provider: 'old', ...copy } },
+      { externalId: 'post-2', raw: { provider: 'old' } },
+    ]);
+    sourcePost.upsert.mockResolvedValue({ externalId: 'post-1', id: 'sp-1' });
+
+    await service.upsertCollectedPosts(
+      {
+        brandId: 'brand-1',
+        handle: 'creator',
+        id: 'source-1',
+        organizationId: 'org-1',
+        platform: SocialSourcePlatform.TIKTOK,
+        userId: 'user-1',
+      },
+      ['post-1', 'post-2'].map((externalId) => ({
+        brandId: 'brand-1',
+        contentType: 'video',
+        externalId,
+        organizationId: 'org-1',
+        platform: SocialSourcePlatform.TIKTOK,
+        raw: { provider: 'new' },
+        sourceId: 'source-1',
+      })),
+    );
+
+    const rawByPost = sourcePost.upsert.mock.calls.map(([args]) => [
+      args.where.sourceId_externalId.externalId,
+      args.update.raw,
+    ]);
+    expect(rawByPost).toEqual([
+      ['post-1', { provider: 'new', ...copy }],
+      ['post-2', { provider: 'new' }],
+    ]);
   });
 
   it('builds a weekly corpus scoped by organization and brand', async () => {

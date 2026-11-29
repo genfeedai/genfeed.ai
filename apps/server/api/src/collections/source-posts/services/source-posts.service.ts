@@ -9,6 +9,10 @@ import {
   replacePostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { SourcePostDocument } from '@api/collections/source-posts/schemas/source-post.schema';
+import {
+  readPlaybackFields,
+  type TrendPlaybackFields,
+} from '@api/collections/trends/services/modules/trend-playback.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import type { SourceCollectResult } from '@api/services/source-collector/source-collector.types';
@@ -268,6 +272,8 @@ export class SourcePostsService {
     const collected: SourcePostDocument[] = [];
     let rejectedCount = 0;
 
+    const savedCopies = await this.readSavedPlaybackCopies(source, posts);
+
     for (const post of posts) {
       const externalId =
         typeof post.externalId === 'string' ? post.externalId.trim() : '';
@@ -277,6 +283,10 @@ export class SourcePostsService {
       }
 
       const postData = this.buildCollectedPostData(post, source);
+      const savedCopy = savedCopies.get(externalId);
+      if (savedCopy) {
+        postData.raw = { ...postData.raw, ...savedCopy };
+      }
       // tenant-scope-ignore: sourceId is tenant-owned and globally unique; isDeleted is omitted so recollection reactivates a matching tombstoned post.
       const saved = await this.db.sourcePost.upsert({
         create: {
@@ -397,6 +407,43 @@ export class SourcePostsService {
         organizationId: source.organizationId,
       });
     }
+  }
+
+  /**
+   * A recollection replaces a post's `raw`, which also holds the saved playback
+   * copy of a TikTok or Instagram clip. Read the live ones first so the upsert
+   * can put them back; otherwise the stored clip loses the row that expires it.
+   */
+  private async readSavedPlaybackCopies(
+    source: SourceRecord,
+    posts: SourcePostCreateInput[],
+  ): Promise<Map<string, TrendPlaybackFields>> {
+    const externalIds = posts
+      .map((post) =>
+        typeof post.externalId === 'string' ? post.externalId.trim() : '',
+      )
+      .filter(Boolean);
+    if (externalIds.length === 0) {
+      return new Map();
+    }
+    // tenant-scope-ignore: scoped by organization, brand and source; isDeleted is omitted so recollection of a tombstoned post keeps its copy.
+    const rows = await this.db.sourcePost.findMany({
+      select: { externalId: true, raw: true },
+      where: {
+        brandId: source.brandId,
+        externalId: { in: externalIds },
+        organizationId: source.organizationId,
+        sourceId: source.id,
+      },
+    });
+    const copies = new Map<string, TrendPlaybackFields>();
+    for (const row of rows) {
+      const fields = readPlaybackFields(row.raw);
+      if (fields) {
+        copies.set(row.externalId, fields);
+      }
+    }
+    return copies;
   }
 
   private buildCollectedPostData(

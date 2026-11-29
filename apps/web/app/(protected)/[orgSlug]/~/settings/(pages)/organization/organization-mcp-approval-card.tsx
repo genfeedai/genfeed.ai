@@ -3,8 +3,9 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { MemberRole } from '@genfeedai/contracts';
 import { logger } from '@services/core/logger.service';
-import Card from '@ui/card/Card';
 import { Switch } from '@ui/primitives/switch';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
@@ -46,26 +47,31 @@ export default function OrganizationMcpApprovalCard() {
   }
 
   return (
-    <Card label={translate('title')}>
-      {!canManage ? (
-        <p className="text-xs text-muted-foreground">
-          {translate('adminOnly')}
-        </p>
-      ) : null}
-      <Switch
-        aria-label={translate('label')}
-        data-agent-confirm={translate('confirm')}
-        description={translate('switchDescription')}
-        isChecked={isRequired}
-        isDisabled={!canManage || !isAvailable || isPending}
+    <SettingsSection
+      description={!canManage ? translate('adminOnly') : undefined}
+      title={translate('title')}
+    >
+      <SettingsRow
+        description={
+          <>
+            {translate('switchDescription')}
+            {!isRequired ? (
+              <span className="mt-1 block">{translate('risk')}</span>
+            ) : null}
+          </>
+        }
         label={translate('label')}
-        onCheckedChange={(isEnabled) => {
-          void change(isEnabled);
-        }}
-      />
-      {!isRequired ? (
-        <p className="text-xs text-muted-foreground">{translate('risk')}</p>
-      ) : null}
+      >
+        <Switch
+          aria-label={translate('label')}
+          data-agent-confirm={translate('confirm')}
+          isChecked={isRequired}
+          isDisabled={!canManage || !isAvailable || isPending}
+          onCheckedChange={(isEnabled) => {
+            void change(isEnabled);
+          }}
+        />
+      </SettingsRow>
       {isLoading ? (
         <p role="status" className="text-xs text-muted-foreground">
           {translate('loading')}
@@ -86,6 +92,6 @@ export default function OrganizationMcpApprovalCard() {
           {notice}
         </p>
       ) : null}
-    </Card>
+    </SettingsSection>
   );
 }

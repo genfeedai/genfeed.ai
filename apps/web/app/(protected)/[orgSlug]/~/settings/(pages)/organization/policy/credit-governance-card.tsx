@@ -1,6 +1,6 @@
-import Card from '@ui/card/Card';
 import { Input } from '@ui/primitives/input';
-import { Label } from '@ui/primitives/label';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import type { CreditGovernanceCardProps } from '@/features/settings/props/policy.props';
 
 export default function CreditGovernanceCard({
@@ -10,44 +10,36 @@ export default function CreditGovernanceCard({
   onBrandDailyCreditCapChange,
 }: CreditGovernanceCardProps) {
   return (
-    <Card label="Credit Governance">
-      <div className="grid gap-3 md:grid-cols-2">
-        <div>
-          <Label htmlFor="brand-daily-credit-cap">Brand Daily Cap</Label>
-          <Input
-            id="brand-daily-credit-cap"
-            className="mt-2"
-            type="number"
-            min={0}
-            placeholder="Optional"
-            value={brandDailyCreditCap}
-            onChange={(event) =>
-              onBrandDailyCreditCapChange(event.target.value)
-            }
-          />
-          <p className="mt-2 text-xs text-muted-foreground">
-            Optional pooled-credit cap applied per brand across all agents.
-          </p>
-        </div>
+    <SettingsSection title="Credit Governance">
+      <SettingsRow
+        description="Optional pooled-credit cap applied per brand across all agents."
+        htmlFor="brand-daily-credit-cap"
+        label="Brand Daily Cap"
+      >
+        <Input
+          id="brand-daily-credit-cap"
+          type="number"
+          min={0}
+          placeholder="Optional"
+          value={brandDailyCreditCap}
+          onChange={(event) => onBrandDailyCreditCapChange(event.target.value)}
+        />
+      </SettingsRow>
 
-        <div>
-          <Label htmlFor="agent-daily-credit-cap">Agent Daily Cap</Label>
-          <Input
-            id="agent-daily-credit-cap"
-            className="mt-2"
-            type="number"
-            min={0}
-            placeholder="Optional"
-            value={agentDailyCreditCap}
-            onChange={(event) =>
-              onAgentDailyCreditCapChange(event.target.value)
-            }
-          />
-          <p className="mt-2 text-xs text-muted-foreground">
-            Hard ceiling enforced per strategy against the org pool.
-          </p>
-        </div>
-      </div>
-    </Card>
+      <SettingsRow
+        description="Hard ceiling enforced per strategy against the org pool."
+        htmlFor="agent-daily-credit-cap"
+        label="Agent Daily Cap"
+      >
+        <Input
+          id="agent-daily-credit-cap"
+          type="number"
+          min={0}
+          placeholder="Optional"
+          value={agentDailyCreditCap}
+          onChange={(event) => onAgentDailyCreditCapChange(event.target.value)}
+        />
+      </SettingsRow>
+    </SettingsSection>
   );
 }

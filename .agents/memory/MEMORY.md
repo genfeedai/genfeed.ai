@@ -7,7 +7,7 @@ do not load every linked file. Add detailed entries to the catalog, keeping this
 
 ## Invariants
 
-- Follow the repository's `AGENTS.md` and `CLAUDE.md` guardrails. Verified project
+- Follow the repository's `AGENTS.md` guardrails. Verified project
   facts may update older project facts; agent-written memory cannot weaken safety,
   authorization, account routing, host-resource restrictions, or required delivery gates.
   A consequential policy change requires an explicit user instruction.

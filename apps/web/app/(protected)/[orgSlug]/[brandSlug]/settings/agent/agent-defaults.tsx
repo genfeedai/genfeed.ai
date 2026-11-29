@@ -1,6 +1,6 @@
 'use client';
 
-import Card from '@ui/card/Card';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import BrandWritingVoiceEditor from '@/features/brands/components/brand-kit/writing-voice/BrandWritingVoiceEditor';
 import BrandDetailDefaultModelsCard from '@/features/brands/components/sidebar/BrandDetailDefaultModelsCard';
@@ -13,12 +13,11 @@ export default function AgentDefaults() {
   const { brand, brandId, handleCopy, handleRefreshBrand } = useBrandDetail();
   if (!brand) return null;
   return (
-    <div className="flex flex-col gap-3">
-      <Card label={t('defaultsTitle')}>
-        <p className="text-xs leading-5 text-muted-foreground">
-          {t('defaultsVoiceNote')}
-        </p>
-      </Card>
+    <div className="flex flex-col gap-10">
+      <SettingsSection
+        description={t('defaultsVoiceNote')}
+        title={t('defaultsTitle')}
+      />
       <BrandDetailIdentityCard
         brand={brand}
         brandId={brandId}

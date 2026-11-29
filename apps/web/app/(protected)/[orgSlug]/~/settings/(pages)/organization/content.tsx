@@ -7,7 +7,6 @@ import {
   getSelectableLocales,
   LOCALE_LABELS,
 } from '@genfeedai/contracts/constants';
-import Card from '@ui/card/Card';
 import {
   Select,
   SelectContent,
@@ -16,6 +15,9 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import Spinner from '@ui/primitives/spinner';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
+import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import OrganizationGenerationDefaultsCard from './organization-generation-defaults-card';
@@ -30,6 +32,7 @@ const SELECTABLE_LOCALES = getSelectableLocales(
 );
 
 export default function SettingsOrganizationPage() {
+  const translate = useTranslations('common.settings.organizationLanguage');
   const { organizationId, isReady } = useBrand();
   const { settings, updateSettings } = useOrganization();
   const [isSaving, setIsSaving] = useState(false);
@@ -63,31 +66,33 @@ export default function SettingsOrganizationPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-10">
       <OrganizationIdentityCard organizationId={organizationId} />
 
-      <Card label="Language">
-        <Select
-          disabled={isSaving}
-          onValueChange={handleDefaultLocaleChange}
-          value={defaultLocale}
-        >
-          <SelectTrigger
-            id="org-default-locale"
-            className="w-full"
-            data-testid="org-default-locale-trigger"
+      <SettingsSection title={translate('title')}>
+        <SettingsRow htmlFor="org-default-locale" label={translate('label')}>
+          <Select
+            disabled={isSaving}
+            onValueChange={handleDefaultLocaleChange}
+            value={defaultLocale}
           >
-            <SelectValue placeholder="Select a language" />
-          </SelectTrigger>
-          <SelectContent>
-            {SELECTABLE_LOCALES.map((locale) => (
-              <SelectItem key={locale} value={locale}>
-                {LOCALE_LABELS[locale]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Card>
+            <SelectTrigger
+              id="org-default-locale"
+              className="w-full"
+              data-testid="org-default-locale-trigger"
+            >
+              <SelectValue placeholder={translate('placeholder')} />
+            </SelectTrigger>
+            <SelectContent>
+              {SELECTABLE_LOCALES.map((locale) => (
+                <SelectItem key={locale} value={locale}>
+                  {LOCALE_LABELS[locale]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+      </SettingsSection>
 
       <OrganizationIdentityDefaultsCard />
       <OrganizationGenerationDefaultsCard />

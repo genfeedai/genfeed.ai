@@ -3,7 +3,6 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import type { BrandWritingVoiceEditorProps } from '@props/pages/brand-detail.props';
-import Card from '@ui/card/Card';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
@@ -12,7 +11,6 @@ import {
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
 import { EditableText } from '@ui/primitives/editable-text';
-import { Label } from '@ui/primitives/label';
 import {
   Select,
   SelectContent,
@@ -20,6 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -89,11 +89,11 @@ export default function BrandWritingVoiceEditor({
   const showsVoiceHeading = !section || section === 'voice';
 
   return (
-    <div className="mx-auto flex min-w-0 flex-col gap-3">
+    <div className="mx-auto flex min-w-0 flex-col gap-10">
       {section !== 'agent' && (
-        <Card
-          label={showsVoiceHeading ? 'Brand voice' : undefined}
-          headerAction={
+        <SettingsSection
+          title={showsVoiceHeading ? 'Brand voice' : ''}
+          action={
             <div className="flex shrink-0 items-center gap-2">
               <Button
                 size={ButtonSize.SM}
@@ -131,12 +131,12 @@ export default function BrandWritingVoiceEditor({
               </Alert>
             ) : null}
           </div>
-        </Card>
+        </SettingsSection>
       )}
 
       {(!section || section === 'agent') && (
-        <div className="grid gap-3 md:grid-cols-2">
-          <Card label="Persona">
+        <>
+          <SettingsSection title="Persona">
             <EditableText
               ariaLabel="Persona"
               className="w-full"
@@ -147,9 +147,12 @@ export default function BrandWritingVoiceEditor({
               placeholder="What should this brand's agents optimize for?"
               value={form.persona}
             />
-          </Card>
+          </SettingsSection>
 
-          <Card label="Content model">
+          <SettingsSection
+            description="Auto inherits the organization content model. Override only when this brand needs a different baseline."
+            title="Content model"
+          >
             <Select
               value={form.defaultModel || AUTO_MODEL_SELECT_VALUE}
               onValueChange={(value) =>
@@ -175,16 +178,12 @@ export default function BrandWritingVoiceEditor({
                 ))}
               </SelectContent>
             </Select>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Auto inherits the organization content model. Override only when
-              this brand needs a different baseline.
-            </p>
-          </Card>
-        </div>
+          </SettingsSection>
+        </>
       )}
 
       {(!section || section === 'voice') && (
-        <Card label="Voice fields">
+        <SettingsSection title="Voice fields">
           <AgentProfileVoiceFields
             voiceCanonicalSource={form.voiceCanonicalSource}
             voiceTone={form.voiceTone}
@@ -202,101 +201,93 @@ export default function BrandWritingVoiceEditor({
             onCanonicalSourceChange={handleCanonicalSourceChange}
             onFieldSave={handleFieldSave}
           />
-        </Card>
+        </SettingsSection>
       )}
 
       {(!section || section === 'strategy') && (
-        <Card label="Strategy">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="brand-agent-content-types">Content Types</Label>
-              <EditableText
-                ariaLabel="Content Types"
-                displayClassName="text-sm"
-                isDisabled={isGenerating}
-                onSave={(value) =>
-                  handleFieldSave('strategyContentTypes', value)
-                }
-                placeholder="thread, short video, article"
-                value={form.strategyContentTypes}
-              />
-            </div>
+        <SettingsSection title="Strategy">
+          <SettingsRow
+            htmlFor="brand-agent-content-types"
+            label="Content Types"
+          >
+            <EditableText
+              ariaLabel="Content Types"
+              displayClassName="text-sm"
+              isDisabled={isGenerating}
+              onSave={(value) => handleFieldSave('strategyContentTypes', value)}
+              placeholder="thread, short video, article"
+              value={form.strategyContentTypes}
+            />
+          </SettingsRow>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="brand-agent-platforms">Target Platforms</Label>
-              <EditableText
-                ariaLabel="Target Platforms"
-                displayClassName="text-sm"
-                isDisabled={isGenerating}
-                onSave={(value) => handleFieldSave('strategyPlatforms', value)}
-                placeholder="twitter, linkedin, youtube"
-                value={form.strategyPlatforms}
-              />
-            </div>
+          <SettingsRow htmlFor="brand-agent-platforms" label="Target Platforms">
+            <EditableText
+              ariaLabel="Target Platforms"
+              displayClassName="text-sm"
+              isDisabled={isGenerating}
+              onSave={(value) => handleFieldSave('strategyPlatforms', value)}
+              placeholder="twitter, linkedin, youtube"
+              value={form.strategyPlatforms}
+            />
+          </SettingsRow>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="brand-agent-frequency">Frequency</Label>
-              <EditableText
-                ariaLabel="Frequency"
-                displayClassName="text-sm"
-                isDisabled={isGenerating}
-                onSave={(value) => handleFieldSave('frequency', value)}
-                placeholder="daily"
-                value={form.frequency}
-              />
-            </div>
+          <SettingsRow htmlFor="brand-agent-frequency" label="Frequency">
+            <EditableText
+              ariaLabel="Frequency"
+              displayClassName="text-sm"
+              isDisabled={isGenerating}
+              onSave={(value) => handleFieldSave('frequency', value)}
+              placeholder="daily"
+              value={form.frequency}
+            />
+          </SettingsRow>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="brand-agent-goals">Goals</Label>
-              <EditableText
-                ariaLabel="Goals"
-                displayClassName="text-sm"
-                isDisabled={isGenerating}
-                onSave={(value) => handleFieldSave('strategyGoals', value)}
-                placeholder="awareness, lead gen"
-                value={form.strategyGoals}
-              />
-            </div>
+          <SettingsRow htmlFor="brand-agent-goals" label="Goals">
+            <EditableText
+              ariaLabel="Goals"
+              displayClassName="text-sm"
+              isDisabled={isGenerating}
+              onSave={(value) => handleFieldSave('strategyGoals', value)}
+              placeholder="awareness, lead gen"
+              value={form.strategyGoals}
+            />
+          </SettingsRow>
 
-            <div className="md:col-span-2">
-              <p className="mb-1 text-sm font-medium">
-                {translate('topics.label')}
-              </p>
-              <EditableText
-                ariaLabel={translate('topics.label')}
-                displayClassName="text-sm"
-                isDisabled={isGenerating}
-                onSave={(value) => handleFieldSave('strategyTopics', value)}
-                placeholder={translate('topics.placeholder')}
-                value={form.strategyTopics}
-              />
-            </div>
-          </div>
-        </Card>
+          <SettingsRow isStacked label={translate('topics.label')}>
+            <EditableText
+              ariaLabel={translate('topics.label')}
+              displayClassName="text-sm"
+              isDisabled={isGenerating}
+              onSave={(value) => handleFieldSave('strategyTopics', value)}
+              placeholder={translate('topics.placeholder')}
+              value={form.strategyTopics}
+            />
+          </SettingsRow>
+        </SettingsSection>
       )}
 
       {(!section || section === 'agent') && (
-        <Card label={translate('prompting.title')}>
+        <SettingsSection title={translate('prompting.title')}>
           <AgentProfilePromptingFields
             conversationStarters={form.promptingStarters}
             isDisabled={isGenerating}
             onSave={handlePromptingSave}
             seeds={form.promptingSeeds}
           />
-        </Card>
+        </SettingsSection>
       )}
 
       {section !== 'agent' && (
         <Collapsible>
           <CollapsibleTrigger>Platform overrides</CollapsibleTrigger>
           <CollapsibleContent>
-            <Card label="Platform overrides">
-              <div className="grid gap-4 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)] lg:items-start">
-                <div className="space-y-3">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="brand-agent-platform-override-select">
-                      Platform
-                    </Label>
+            <SettingsSection title="Platform overrides">
+              <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-3">
+                  <SettingsRow
+                    htmlFor="brand-agent-platform-override-select"
+                    label="Platform"
+                  >
                     <Select
                       value={selectedPlatform}
                       onValueChange={setSelectedPlatform}
@@ -346,7 +337,7 @@ export default function BrandWritingVoiceEditor({
                         })}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </SettingsRow>
                   <p className="text-xs text-muted-foreground">
                     {isSelectedConfigured
                       ? `${selectedPlatformOption?.label ?? 'This channel'} has overrides.`
@@ -376,7 +367,7 @@ export default function BrandWritingVoiceEditor({
                   />
                 ) : null}
               </div>
-            </Card>
+            </SettingsSection>
           </CollapsibleContent>
         </Collapsible>
       )}

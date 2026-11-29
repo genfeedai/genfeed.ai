@@ -2,15 +2,15 @@
   "files": [
     {
       "path": "ad/ad-screen-demo/preset.json",
-      "sha256": "3d70a59864a145e69506290cdfc585e2867501b5c50ddef4c3e06968785f92d1"
+      "sha256": "126f2609c6b9e6acabfeeb279610fc3ff67a6bea32175357a8debcc5a4b1da3b"
     },
     {
       "path": "ad/ad-talking-head/preset.json",
-      "sha256": "e04f3decd05d0cefd18faec15e7494c47ee7ce7897f275c7d41ed74d69c9d575"
+      "sha256": "674401e1b5f6d50a8dbed32521fe938208de1e8d07643ab98ac41d8595e2f072"
     },
     {
       "path": "ad/ad-ugc-selfie/preset.json",
-      "sha256": "158d40abbe74eeedbdbd25ad775878881d1fc3d0c873ce7b17a2c615c523122a"
+      "sha256": "cc6f0b350493d018fe17311c1b72a447c6deb834a04a35fb6fe86f53e9ca4a80"
     },
     {
       "path": "b2b/b2b-ad-variation/preset.json",
@@ -86,7 +86,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "62d964f872942a4919ee54ecb42333db93b525e2",
-  "sourceCommittedAt": "2026-11-27T09:53:49.000Z",
+  "sourceCommit": "39654122a91570f7394c7090c85ae1f4e9d7e71e",
+  "sourceCommittedAt": "2026-11-29T08:36:09.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
