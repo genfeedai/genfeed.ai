@@ -141,6 +141,7 @@ const postingCadencesService = {
 };
 
 const calendarRenderProps: Array<{
+  canOpenEvent?: (item: CalendarItemShape) => boolean;
   emptyState?: ReactNode;
   getEventAccounts: (item: CalendarItemShape) => CalendarEventAccount[];
   getEventActions: (item: CalendarItemShape) => CalendarEventAction[];
@@ -151,8 +152,10 @@ const calendarRenderProps: Array<{
   isLoading: boolean;
   items: CalendarItemShape[];
   onEventDrop: (change: CalendarEventDrop<CalendarItemShape>) => void;
+  onEventOpen?: (item: CalendarItemShape) => void;
   onViewChange?: (view: CalendarViewKey) => void;
   preferredTimes: Array<{ hour: number; minute: number }>;
+  renderEventPreview?: (item: CalendarItemShape) => ReactNode;
   timezone: string;
 }> = [];
 
@@ -253,6 +256,7 @@ vi.mock(
       getEventActions,
       getEventBadge,
       getEventChannels,
+      canOpenEvent,
       getEventColor,
       isItemDraggable,
       isLoading,
@@ -260,6 +264,8 @@ vi.mock(
       modal,
       onEventClick,
       onEventDrop,
+      onEventOpen,
+      renderEventPreview,
       onEventIntent,
       onViewChange,
       preferredTimes,
@@ -275,9 +281,12 @@ vi.mock(
       isLoading?: boolean;
       items: CalendarItemShape[];
       modal: ReactNode;
+      canOpenEvent?: (item: CalendarItemShape) => boolean;
       onEventClick: (item: CalendarItemShape) => void;
       onEventDrop: (change: CalendarEventDrop<CalendarItemShape>) => void;
       onEventIntent?: (item: CalendarItemShape) => void;
+      onEventOpen?: (item: CalendarItemShape) => void;
+      renderEventPreview?: (item: CalendarItemShape) => ReactNode;
       onViewChange?: (view: CalendarViewKey) => void;
       preferredTimes?: Array<{ hour: number; minute: number }>;
       timezone?: string;
@@ -288,12 +297,15 @@ vi.mock(
         getEventActions: getEventActions ?? (() => []),
         getEventBadge,
         getEventChannels,
+        canOpenEvent,
         getEventColor,
         isItemDraggable,
         isLoading: Boolean(isLoading),
         items,
         onEventDrop,
+        onEventOpen,
         onViewChange,
+        renderEventPreview,
         preferredTimes: preferredTimes ?? [],
         timezone: timezone ?? 'UTC',
       });
@@ -309,6 +321,11 @@ vi.mock(
               >
                 {`open:${item.id}`}
               </button>
+              {onEventOpen && canOpenEvent?.(item) ? (
+                <button type="button" onClick={() => onEventOpen(item)}>
+                  {`post:${item.id}`}
+                </button>
+              ) : null}
               {(getEventActions?.(item) ?? []).map((action) => (
                 <button
                   key={`${item.id}:${action.id}`}
@@ -631,6 +648,41 @@ describe('ContentCalendarPage', () => {
     expect(pushMock).not.toHaveBeenCalled();
   });
 
+  it('goes straight to the post detail page from a release slot', async () => {
+    await renderLoaded();
+
+    fireEvent.click(screen.getByRole('button', { name: 'post:release-1' }));
+
+    expect(pushMock).toHaveBeenCalledWith(
+      '/acme-org/acme-creator/publishing/posts/target-1',
+    );
+    // The sidebar keeps its own selection: going to the post is a separate act.
+    expect(screen.getByTestId('drawer-release')).toHaveTextContent('closed');
+  });
+
+  it('offers the post page and the hover preview for releases only', async () => {
+    findArticlesMock.mockResolvedValue([
+      {
+        createdAt: '2026-12-11T10:00:00.000Z',
+        id: 'article-9',
+        label: 'Launch essay',
+        status: 'draft',
+      },
+    ]);
+    findReleasesMock.mockResolvedValue([release()]);
+
+    await renderLoaded();
+
+    const { canOpenEvent, items, renderEventPreview } = latestCalendarProps();
+    const article = items.find((item) => item.id === 'article-9');
+    const post = items.find((item) => item.id === 'release-1');
+
+    expect(canOpenEvent?.(post as CalendarItemShape)).toBe(true);
+    expect(canOpenEvent?.(article as CalendarItemShape)).toBe(false);
+    expect(renderEventPreview?.(article as CalendarItemShape)).toBeNull();
+    expect(renderEventPreview?.(post as CalendarItemShape)).not.toBeNull();
+  });
+
   it('gives a recurring post its series controls inside the drawer', async () => {
     findReleasesMock.mockResolvedValue([
       release({
@@ -757,7 +809,7 @@ describe('ContentCalendarPage', () => {
     ).toBeNull();
   });
 
-  it('colors tagged releases and articles from the first tag on day week and month', async () => {
+  it('colors releases by platform and articles from the first tag on day week and month', async () => {
     findArticlesMock.mockResolvedValue([
       {
         createdAt: '2026-03-11T10:00:00.000Z',
@@ -785,8 +837,11 @@ describe('ContentCalendarPage', () => {
     );
     const taggedArticle = items.find((item) => item.id === 'article-9');
 
-    expect(getEventColor(taggedRelease as CalendarItemShape)).toBe('#ef4444');
-    // Untagged posts wear the colour of the platform they go to (Instagram).
+    // A post wears the colour of the platform it goes to (Instagram), tagged
+    // or not: the colour says where it goes.
+    expect(getEventColor(taggedRelease as CalendarItemShape)).toBe(
+      PLATFORM_COLORS.instagram.base,
+    );
     expect(getEventColor(untaggedRelease as CalendarItemShape)).toBe(
       PLATFORM_COLORS.instagram.base,
     );

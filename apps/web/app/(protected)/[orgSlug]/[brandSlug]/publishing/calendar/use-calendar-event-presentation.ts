@@ -24,7 +24,6 @@ import type {
   CalendarEventChannel,
 } from '@/props/components/calendar.props';
 import {
-  CALENDAR_DEFAULT_EVENT_COLOR,
   CALENDAR_SLOT_EVENT_COLOR,
   getContentCalendarEventColor,
 } from './calendar-item-color.helper';
@@ -39,22 +38,20 @@ export function useCalendarEventPresentation({
       return CALENDAR_SLOT_EVENT_COLOR;
     }
 
-    const tagged = getContentCalendarEventColor(item);
-    if (
-      item.itemType !== 'release' ||
-      tagged !== CALENDAR_DEFAULT_EVENT_COLOR
-    ) {
-      return tagged;
+    if (item.itemType !== 'release') {
+      return getContentCalendarEventColor(item);
     }
 
-    // An untagged post wears the colour of the platform it goes to.
+    // A post wears the color of the platform it goes to, whatever its tags:
+    // the color says where it goes. A tag color is only the fallback for a
+    // release whose platform has no color.
     const firstTarget = releaseTargets(item.release)[0];
     const platformId = firstTarget
       ? (parsePlatform(firstTarget.platform) ?? firstTarget.platform)
       : null;
     return (
       (platformId && PLATFORM_COLORS[platformId as PlatformId]?.base) ||
-      CALENDAR_DEFAULT_EVENT_COLOR
+      getContentCalendarEventColor(item)
     );
   }, []);
 
@@ -175,6 +172,13 @@ export function useCalendarEventPresentation({
     [credentials],
   );
 
+  /** Only a post has a page of its own to go to straight from the calendar. */
+  const canOpenEvent = useCallback(
+    (item: ContentCalendarItem): boolean =>
+      item.itemType === 'release' && releaseTargets(item.release).length > 0,
+    [],
+  );
+
   const isItemDraggable = useCallback(
     (item: ContentCalendarItem): boolean =>
       item.itemType === 'release' && isReleaseDraggable(item.release),
@@ -187,6 +191,7 @@ export function useCalendarEventPresentation({
     getEventActions,
     getEventAccounts,
     getEventChannels,
+    canOpenEvent,
     isItemDraggable,
   };
 }

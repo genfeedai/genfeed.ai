@@ -35,6 +35,7 @@ import type {
   CalendarViewKey,
   ContentCalendarProps,
 } from '@/props/components/calendar.props';
+import { readableTextColor } from './event-contrast';
 import 'fullcalendar/skeleton.css';
 import classicThemePlugin from 'fullcalendar/themes/classic';
 import 'fullcalendar/themes/classic/palette.css';
@@ -42,6 +43,7 @@ import 'fullcalendar/themes/classic/theme.css';
 import { useTranslations } from 'next-intl';
 import {
   type CSSProperties,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
@@ -49,6 +51,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 
 interface FullCalendarHostProps {
@@ -96,6 +99,66 @@ const VIEW_KEYS: Record<string, CalendarViewKey> = {
 
 const DEFAULT_VIEWS: CalendarViewKey[] = ['day', 'week', 'month', 'list'];
 const DAY_VIEW_ID = VIEW_IDS.day;
+
+/** Pointer rests this long on a slot before its preview opens. */
+const PREVIEW_DELAY_MS = 250;
+const PREVIEW_WIDTH = 288;
+const PREVIEW_GAP = 8;
+
+const OPEN_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
+
+interface EventPreviewAnchor<T> {
+  item: T;
+  rect: DOMRect;
+}
+
+/** Beside the slot, on the side with room; the popover keeps itself in the window. */
+function EventPreviewPopover({
+  anchorRect,
+  children,
+}: {
+  anchorRect: DOMRect;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const fitsRight =
+    anchorRect.right + PREVIEW_GAP + PREVIEW_WIDTH <= window.innerWidth;
+  const left = fitsRight
+    ? anchorRect.right + PREVIEW_GAP
+    : Math.max(PREVIEW_GAP, anchorRect.left - PREVIEW_GAP - PREVIEW_WIDTH);
+
+  // use-effect-audit: ignore measures the popover and keeps it in the window
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    const place = () => {
+      const maxTop = window.innerHeight - element.offsetHeight - PREVIEW_GAP;
+      element.style.top = `${Math.max(PREVIEW_GAP, Math.min(anchorRect.top, maxTop))}px`;
+    };
+    place();
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [anchorRect]);
+
+  return (
+    <div
+      className="pointer-events-none fixed z-50 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
+      data-testid="calendar-event-preview"
+      ref={ref}
+      role="tooltip"
+      style={{ left, top: anchorRect.top, width: PREVIEW_WIDTH }}
+    >
+      {children}
+    </div>
+  );
+}
 
 function localDateKey(instant: Date, timezone: string): string | null {
   try {
@@ -336,6 +399,9 @@ function FullCalendarHost({ options, calendarRef }: FullCalendarHostProps) {
 export default function ContentCalendarView<T extends CalendarItem>({
   items,
   onEventClick,
+  onEventOpen,
+  canOpenEvent,
+  renderEventPreview,
   onEventIntent,
   onDatesChange,
   getEventColor,
@@ -377,10 +443,27 @@ export default function ContentCalendarView<T extends CalendarItem>({
    */
   const viewIdRef = useRef<string>(toViewId(initialView));
   const iconSpriteRef = useRef<HTMLDivElement | null>(null);
+  const [previewAnchor, setPreviewAnchor] =
+    useState<EventPreviewAnchor<T> | null>(null);
+  const previewTimerRef = useRef<number | null>(null);
   const actionRootsRef = useRef(new WeakMap<HTMLElement, Root>());
   const accountRootsRef = useRef(new WeakMap<HTMLElement, Root>());
 
   const isDragEnabled = Boolean(isItemDraggable && onEventDrop);
+  const previewContent =
+    previewAnchor && renderEventPreview
+      ? renderEventPreview(previewAnchor.item)
+      : null;
+
+  // use-effect-audit: ignore clears the hover timer when the calendar unmounts
+  useEffect(
+    () => () => {
+      if (previewTimerRef.current !== null) {
+        window.clearTimeout(previewTimerRef.current);
+      }
+    },
+    [],
+  );
 
   /**
    * Every platform the current items publish to. Rendered once into a hidden
@@ -450,7 +533,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
       const target = info.jsEvent?.target;
       if (
         target instanceof Element &&
-        target.closest('.gen-calendar-event-actions')
+        (target.closest('.gen-calendar-event-actions') ||
+          target.closest('.gen-calendar-event-open'))
       ) {
         return;
       }
@@ -481,9 +565,52 @@ export default function ContentCalendarView<T extends CalendarItem>({
         info.el.addEventListener('focusin', prepare);
       }
 
-      // The accounts an event goes to sit at its start as profile pictures
-      // with their platform badge, drawn by the shared avatar stack. List rows
-      // keep their own cells.
+      const isChip = !info.view.type.startsWith('list');
+      if (item && isChip) {
+        // A slot is solid in its platform color; the chip styles read these.
+        const color = getEventColor(item);
+        info.el.classList.add('gen-calendar-event-host--chip');
+        info.el.style.setProperty('--gen-event-color', color);
+        info.el.style.setProperty(
+          '--gen-event-foreground',
+          readableTextColor(color),
+        );
+      }
+
+      if (item && isChip && !info.event.extendedProps.isDisabled) {
+        if (onEventOpen && canOpenEvent?.(item)) {
+          info.el.addEventListener('dblclick', () => onEventOpen(item));
+        }
+        if (renderEventPreview) {
+          const clearTimer = () => {
+            if (previewTimerRef.current !== null) {
+              window.clearTimeout(previewTimerRef.current);
+              previewTimerRef.current = null;
+            }
+          };
+          info.el.addEventListener('pointerenter', () => {
+            clearTimer();
+            previewTimerRef.current = window.setTimeout(() => {
+              setPreviewAnchor({
+                item,
+                rect: info.el.getBoundingClientRect(),
+              });
+            }, PREVIEW_DELAY_MS);
+          });
+          const hidePreview = () => {
+            clearTimer();
+            setPreviewAnchor(null);
+          };
+          info.el.addEventListener('pointerleave', hidePreview);
+          // A click or the start of a drag is the operator acting on the slot.
+          info.el.addEventListener('pointerdown', hidePreview);
+        }
+      }
+
+      // The brand the event posts as sits at its start as the account's
+      // profile picture, drawn by the shared avatar stack; the platform is the
+      // slot color, so there is no platform badge. A release to several
+      // accounts shows the first and a "+N". List rows keep their own cells.
       accountRootsRef.current.get(info.el)?.unmount();
       info.el.querySelector('.gen-calendar-event-accounts-root')?.remove();
       accountRootsRef.current.delete(info.el);
@@ -498,9 +625,10 @@ export default function ContentCalendarView<T extends CalendarItem>({
         const accountsRoot = createRoot(accountsMount);
         accountsRoot.render(
           <ConnectedAccountStack
+            hasBadge={!isChip}
             isInteractive={false}
             items={accounts}
-            max={2}
+            max={isChip ? 1 : 2}
             size="xs"
           />,
         );
@@ -552,12 +680,16 @@ export default function ContentCalendarView<T extends CalendarItem>({
       actionRootsRef.current.set(info.el, root);
     },
     [
+      canOpenEvent,
       getEventAccounts,
       getEventActions,
       getEventBadge,
       getEventChannels,
+      getEventColor,
       onEventClick,
       onEventIntent,
+      onEventOpen,
+      renderEventPreview,
     ],
   );
 
@@ -618,9 +750,13 @@ export default function ContentCalendarView<T extends CalendarItem>({
         return true;
       }
 
+      const accountCount =
+        item && getEventAccounts && !info.view.type.startsWith('list')
+          ? getEventAccounts(item).length
+          : 0;
       const container = document.createElement('div');
       container.className = hasAccounts
-        ? 'gen-calendar-event gen-calendar-event--with-accounts'
+        ? `gen-calendar-event gen-calendar-event--with-accounts${accountCount > 1 ? ' gen-calendar-event--with-overflow' : ''}`
         : 'gen-calendar-event';
 
       // List views render the time in their own cell, so repeating it here would
@@ -696,9 +832,37 @@ export default function ContentCalendarView<T extends CalendarItem>({
         container.appendChild(badgeNode);
       }
 
+      if (
+        item &&
+        onEventOpen &&
+        canOpenEvent?.(item) &&
+        !info.view.type.startsWith('list')
+      ) {
+        const openLabel = translate('openPost');
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'gen-calendar-event-open';
+        open.title = openLabel;
+        open.setAttribute('aria-label', openLabel);
+        open.innerHTML = OPEN_ICON_SVG;
+        open.addEventListener('click', (event) => {
+          event.stopPropagation();
+          onEventOpen(item);
+        });
+        container.appendChild(open);
+      }
+
       return { domNodes: [container] };
     },
-    [getEventAccounts, getEventBadge, getEventChannels, getEventIndicators],
+    [
+      canOpenEvent,
+      getEventAccounts,
+      getEventBadge,
+      getEventChannels,
+      getEventIndicators,
+      onEventOpen,
+      translate,
+    ],
   );
 
   const handleDatesSet = useCallback(
@@ -911,6 +1075,15 @@ export default function ContentCalendarView<T extends CalendarItem>({
           )}
         </Card>
       </div>
+
+      {previewContent && previewAnchor
+        ? createPortal(
+            <EventPreviewPopover anchorRect={previewAnchor.rect}>
+              {previewContent}
+            </EventPreviewPopover>,
+            document.body,
+          )
+        : null}
 
       {modal}
     </>

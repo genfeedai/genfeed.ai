@@ -168,6 +168,8 @@
     }
   },
   "calendar": {
+    "openPost": "Open post",
+    "previewSlides": "{count, plural, one {# slide} other {# slides}}",
     "briefOverride": "Brief override",
     "optionalPrompt": "Optional prompt",
     "bulkGenerate": "Generate missing ({count})",
@@ -280,7 +282,7 @@
     },
     "editPost": "Edit caption and media",
     "editPostHint": "Opens the full editor. Schedule, campaign and channels are below.",
-    "openEditor": "Open editor",
+    "openPost": "Open post",
     "pausedHold": "This post is paused, so the publisher will not send it at the scheduled time.",
     "resume": "Resume post",
     "engagement": {
