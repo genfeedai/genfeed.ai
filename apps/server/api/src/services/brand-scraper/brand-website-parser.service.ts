@@ -25,6 +25,28 @@ const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const HEX_COLORS_PATTERN = /#(?:[0-9a-fA-F]{3}){1,2}\b/g;
 const RGB_COLORS_PATTERN =
   /rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*[\d.]+)?\s*\)/g;
+const CSS_COLOR_VALUE =
+  '(#(?:[0-9a-fA-F]{3}){1,2}\\b|rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*[\\d.]+)?\\s*\\))';
+// A design token the site declares as its own colour: `--primary: #020617`.
+// `-foreground` and `-hover` style variants never match, only the bare names.
+const BRAND_TOKEN_DECLARATION_PATTERN = new RegExp(
+  `--((?:color-)?(?:primary|brand|accent|secondary)(?:-color)?)\\s*:\\s*${CSS_COLOR_VALUE}`,
+  'gi',
+);
+const ACCENT_TOKEN_PATTERN = /^(?:color-)?(?:accent|secondary)(?:-color)?$/;
+const PRIMARY_TOKEN_PATTERN = /^(?:color-)?(?:primary|brand)(?:-color)?$/;
+const SHORT_HEX_PATTERN = /^#[0-9a-f]{3}$/;
+const MIN_BRAND_COLOR_SATURATION = 0.25;
+const MIN_BRAND_COLOR_LIGHTNESS = 0.12;
+const MAX_BRAND_COLOR_LIGHTNESS = 0.88;
+const RGB_CHANNELS_PATTERN = /\d{1,3}/g;
+// A logo is small and named for what it is. A hero poster or product shot in
+// the page header is neither, and a `next/image` URL hides the file name in
+// its `url` parameter.
+const NON_LOGO_FILE_PATTERN =
+  /(?:hero|poster|banner|screenshot|cover|background|backdrop|preview|og-?image|product|thumbnail)/iu;
+const MAX_LOGO_DECLARED_DIMENSION = 600;
+const MAX_LOGO_REQUESTED_WIDTH = 1000;
 const SENSITIVE_QUERY_PARAM_PATTERN =
   /^(token|access_token|api_key|apikey|key|signature|sig|credential|authorization|auth|password|secret)$/i;
 const SIGNED_URL_PARAM_PREFIX_PATTERN =
@@ -33,7 +55,11 @@ const WHITESPACE_RUN_PATTERN = /\s+/;
 const CSS_INJECTION_CHARS_PATTERN = /[(){}]|\/\*/;
 const QUOTED_VALUE_PATTERN = /^(['"])(.*)\1$/;
 const GENERIC_FONT_FAMILY_PATTERN =
-  /^(system-ui|sans-serif|serif|monospace|cursive|fantasy|ui-serif|ui-sans-serif|ui-monospace|ui-rounded|emoji|math|fangsong|inherit|initial|unset|revert|revert-layer)$/i;
+  /^(-apple-system|blinkmacsystemfont|segoe ui|segoe ui emoji|segoe ui symbol|apple color emoji|noto color emoji|system-ui|sans-serif|serif|monospace|cursive|fantasy|ui-serif|ui-sans-serif|ui-monospace|ui-rounded|emoji|math|fangsong|inherit|initial|unset|revert|revert-layer)$/i;
+// A browser's default stack (`-apple-system, BlinkMacSystemFont, "Segoe UI",
+// Roboto, ...`) names fonts the site never chose, so none of it is a brand font.
+const SYSTEM_FONT_STACK_PATTERN =
+  /^(?:var\([^,)]+,\s*)?["']?(?:-apple-system|blinkmacsystemfont|system-ui|ui-sans-serif)/i;
 const FONT_NAME_UNSAFE_CHARS_PATTERN = /['";:]/;
 const BLOCK_COMMENTS_PATTERN = /\/\*[\s\S]*?\*\//g;
 const FONT_FACE_RULES_PATTERN = /@font-face\s*\{([^{}]*)\}/gi;
@@ -133,7 +159,15 @@ export class BrandWebsiteParserService {
       .trim();
 
     const valuePropositions = this.extractValuePropositions(bodyText);
-    const aboutText = this.extractAboutText(bodyText);
+    // The company's own one-line statement of what it is for: its about
+    // copy, else its structured-data description, else an Open Graph
+    // description that says something other than the meta description.
+    const aboutText =
+      this.extractAboutText(bodyText) ??
+      this.extractStructuredDescription($) ??
+      (ogDescription && ogDescription !== description
+        ? ogDescription
+        : undefined);
 
     const icons = this.extractIconsFromDom($, sourceUrl);
     // On a social profile page `og:image` is the profile picture: it is the
@@ -358,12 +392,111 @@ export class BrandWebsiteParserService {
       .sort((a, b) => b[1] - a[1])
       .map(([color]) => color);
 
+    // The colours the site names as its own beat the ones it merely uses a
+    // lot: a Tailwind site repeats its slate and blue defaults far more often
+    // than its brand colour.
+    const declared = this.extractDeclaredBrandColors(allCss);
+    const primary = declared.primary ?? sorted[0];
+    const secondary =
+      declared.secondary ??
+      sorted.find((color) => color !== primary && this.isBrandColor(color)) ??
+      sorted.find((color) => color !== primary);
+    const accent = [
+      ...declared.accents,
+      ...sorted.filter((color) => this.isBrandColor(color)),
+      ...sorted,
+    ].filter(
+      (color, index, all) =>
+        color !== primary &&
+        color !== secondary &&
+        all.indexOf(color) === index,
+    );
+
     return {
-      accent: sorted.slice(2, 6),
+      accent: accent.slice(0, 4),
       background: undefined,
-      primary: sorted[0],
-      secondary: sorted[1],
+      primary,
+      secondary,
     };
+  }
+
+  /**
+   * Brand colours from the site's own CSS custom properties (`--primary`,
+   * `--brand`, `--accent`, `--secondary`). The first declaration of a name
+   * wins: it is the `:root` value, ahead of a dark-mode override.
+   */
+  private extractDeclaredBrandColors(css: string): {
+    accents: string[];
+    primary?: string;
+    secondary?: string;
+  } {
+    const tokens = new Map<string, string>();
+    for (const match of css.matchAll(BRAND_TOKEN_DECLARATION_PATTERN)) {
+      const name = match[1].toLowerCase();
+      const color = match[2].toLowerCase().replace(WHITESPACE_RUNS_PATTERN, '');
+      if (!tokens.has(name)) tokens.set(name, this.expandShortHex(color));
+    }
+    // A bare `--accent` is what the site's components use; `--color-accent`
+    // is usually the framework theme default it overrides, so it ranks last.
+    const named = (pattern: RegExp): string[] =>
+      [...tokens]
+        .filter(([name]) => pattern.test(name))
+        .sort(
+          ([a], [b]) =>
+            Number(a.startsWith('color-')) - Number(b.startsWith('color-')),
+        )
+        .map(([, c]) => c);
+    const primary = named(PRIMARY_TOKEN_PATTERN)[0];
+    const others = named(ACCENT_TOKEN_PATTERN).filter(
+      (color) => color !== primary,
+    );
+    // An accent is the colour that stands out: prefer a saturated one over
+    // the grey a design system often assigns to `--secondary`.
+    const secondary =
+      others.find((color) => this.isBrandColor(color)) ?? others[0];
+    return {
+      accents: others.filter((color) => color !== secondary),
+      primary,
+      secondary,
+    };
+  }
+
+  private expandShortHex(color: string): string {
+    return SHORT_HEX_PATTERN.test(color)
+      ? `#${[...color.slice(1)].map((c) => c + c).join('')}`
+      : color;
+  }
+
+  /** Not a grey, not near-white and not near-black: a colour someone chose. */
+  private isBrandColor(color: string): boolean {
+    const channels = this.readRgbChannels(color);
+    if (!channels) return false;
+    const [r, g, b] = channels.map((channel) => channel / 255);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const lightness = (max + min) / 2;
+    if (lightness < MIN_BRAND_COLOR_LIGHTNESS) return false;
+    if (lightness > MAX_BRAND_COLOR_LIGHTNESS) return false;
+    const delta = max - min;
+    if (delta === 0) return false;
+    const saturation = delta / (1 - Math.abs(2 * lightness - 1));
+    return saturation >= MIN_BRAND_COLOR_SATURATION;
+  }
+
+  private readRgbChannels(color: string): [number, number, number] | undefined {
+    if (color.startsWith('#')) {
+      const hex = this.expandShortHex(color);
+      if (hex.length !== 7) return undefined;
+      return [
+        Number.parseInt(hex.slice(1, 3), 16),
+        Number.parseInt(hex.slice(3, 5), 16),
+        Number.parseInt(hex.slice(5, 7), 16),
+      ];
+    }
+    const channels = color.match(RGB_CHANNELS_PATTERN)?.map(Number);
+    return channels && channels.length >= 3
+      ? [channels[0], channels[1], channels[2]]
+      : undefined;
   }
 
   /** Provenance is separate from the URL used for guarded fetching. */
@@ -453,6 +586,7 @@ export class BrandWebsiteParserService {
       weight?: string,
       style?: string,
     ): void => {
+      if (SYSTEM_FONT_STACK_PATTERN.test(value.trim())) return;
       for (const part of value.split(',')) {
         const raw = part.trim();
         if (raw.includes('\\') || CSS_INJECTION_CHARS_PATTERN.test(raw)) {
@@ -574,6 +708,32 @@ export class BrandWebsiteParserService {
     return [...new Set(headings)].slice(0, 10);
   }
 
+  /** `description` of an Organization, WebSite or software entry in JSON-LD. */
+  private extractStructuredDescription(
+    $: cheerio.CheerioAPI,
+  ): string | undefined {
+    for (const element of $('script[type="application/ld+json"]').toArray()) {
+      try {
+        const parsed: unknown = JSON.parse($(element).text());
+        const entries = Array.isArray(parsed) ? parsed : [parsed];
+        for (const entry of entries.flatMap((item) =>
+          item && typeof item === 'object' && '@graph' in item
+            ? (item as { '@graph': unknown[] })['@graph']
+            : [item],
+        )) {
+          if (!entry || typeof entry !== 'object') continue;
+          const { description } = entry as { description?: unknown };
+          if (typeof description === 'string' && description.trim()) {
+            return description.replace(WHITESPACE_RUNS_PATTERN, ' ').trim();
+          }
+        }
+      } catch {
+        // Malformed structured data is skipped; the page text still applies.
+      }
+    }
+    return undefined;
+  }
+
   /**
    * Extract logo URL from DOM
    */
@@ -587,13 +747,24 @@ export class BrandWebsiteParserService {
       'img[id*="logo"]',
       'img[alt*="logo"]',
       'a[class*="logo"] img',
-      'header img:first-of-type',
       '.logo img',
       '#logo img',
+      // The link home in the site chrome is where a brand puts its mark.
+      'nav a[href="/"] img',
+      'header a[href="/"] img',
+      // Any other first image of a header is only a logo if it looks like
+      // one: on many sites it is the hero poster.
+      'header img:first-of-type',
     ];
 
     for (const selector of logoSelectors) {
-      const owned = this.firstOwnedImage($, selector, sourceUrl);
+      const isWeak = selector === 'header img:first-of-type';
+      const owned = this.firstOwnedImage(
+        $,
+        selector,
+        sourceUrl,
+        isWeak ? (url, node) => this.looksLikeLogo($, node, url) : undefined,
+      );
       if (owned) {
         return owned;
       }
@@ -787,6 +958,7 @@ export class BrandWebsiteParserService {
     $: cheerio.CheerioAPI,
     selector: string,
     sourceUrl: string,
+    accepts?: (url: string, node: ParsedDomNode) => boolean,
   ): string | undefined {
     for (const element of $(selector).toArray()) {
       if (this.isThirdPartyMark($, element)) {
@@ -794,15 +966,52 @@ export class BrandWebsiteParserService {
       }
       const source = readImageSource($, element);
       if (source) {
-        return this.resolveUrl(
+        const url = this.resolveUrl(
           source.isSrcSet
             ? this.extractSrcFromSrcSet(source.value)
             : source.value,
           sourceUrl,
         );
+        if (accepts && !accepts(url, element)) continue;
+        return url;
       }
     }
     return undefined;
+  }
+
+  /**
+   * Whether an image picked only for sitting in a header is plausibly the
+   * brand mark: small, and not a poster, product shot or banner. Unwraps a
+   * `next/image` style URL, whose real file name is in its `url` parameter.
+   */
+  private looksLikeLogo(
+    $: cheerio.CheerioAPI,
+    node: ParsedDomNode,
+    url: string,
+  ): boolean {
+    const element = $(node);
+    for (const attribute of ['width', 'height']) {
+      const declared = Number.parseInt(element.attr(attribute) ?? '', 10);
+      if (declared > MAX_LOGO_DECLARED_DIMENSION) return false;
+    }
+    try {
+      const parsed = new URL(url);
+      const requestedWidth = Number.parseInt(
+        parsed.searchParams.get('w') ?? '',
+        10,
+      );
+      if (requestedWidth > MAX_LOGO_REQUESTED_WIDTH) return false;
+      const target = parsed.searchParams.get('url') ?? parsed.pathname;
+      const fileName = target.slice(target.lastIndexOf('/') + 1);
+      if (NON_LOGO_FILE_PATTERN.test(fileName)) return false;
+      return !NON_LOGO_FILE_PATTERN.test(
+        [element.attr('class'), element.attr('id'), element.attr('alt')]
+          .filter(Boolean)
+          .join(' '),
+      );
+    } catch {
+      return false;
+    }
   }
 
   private isThirdPartyAssetUrl(url: string): boolean {

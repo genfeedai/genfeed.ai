@@ -515,4 +515,130 @@ describe('BrandWebsiteParserService storefront images', () => {
       'https://acme.example/pricing',
     ]);
   });
+
+  describe('brand colours', () => {
+    it("prefers the site's declared tokens over the most frequent colours", () => {
+      const parsed = service.parseHtml(
+        '<head><style>:root{--primary:#020617;--primary-foreground:#fff;--accent:#1f7a4d;--secondary:#e2e8f0}.dark{--primary:#fff}</style></head><body><div style="color:#eff6ff"></div><div style="color:#eff6ff"></div><div style="color:#eff6ff"></div></body>',
+        'https://acme.example',
+      );
+
+      expect(parsed.colors.primary).toBe('#020617');
+      expect(parsed.colors.secondary).toBe('#1f7a4d');
+    });
+
+    it('ranks a bare token above the framework theme default', () => {
+      const parsed = service.parseHtml(
+        '<head><style>@theme{--color-accent:#2563eb}:root{--accent:#1f7a4d;--primary:#020617}</style></head>',
+        'https://acme.example',
+      );
+
+      expect(parsed.colors.secondary).toBe('#1f7a4d');
+    });
+
+    it('takes a saturated accent over a grey secondary token', () => {
+      const parsed = service.parseHtml(
+        '<head><style>:root{--primary:#ecebe7;--secondary:#1c1c1f;--accent:#ffb46b}</style></head>',
+        'https://acme.example',
+      );
+
+      expect(parsed.colors).toMatchObject({
+        primary: '#ecebe7',
+        secondary: '#ffb46b',
+      });
+    });
+
+    it('expands a three digit token and reads an rgb token', () => {
+      const parsed = service.parseHtml(
+        '<head><style>:root{--brand:#f80;--accent:rgb(31, 122, 77)}</style></head>',
+        'https://acme.example',
+      );
+
+      expect(parsed.colors).toMatchObject({
+        primary: '#ff8800',
+        secondary: 'rgb(31,122,77)',
+      });
+    });
+
+    it('falls back to a saturated colour when no token is declared', () => {
+      const parsed = service.parseHtml(
+        '<head><style>a{color:#334155}b{color:#334155}i{color:#334155}u{color:#2563eb}</style></head>',
+        'https://acme.example',
+      );
+
+      expect(parsed.colors.primary).toBe('#334155');
+      expect(parsed.colors.secondary).toBe('#2563eb');
+    });
+  });
+
+  describe('logo', () => {
+    it('does not take a hero poster in the page header for the logo', () => {
+      const parsed = service.parseHtml(
+        `<head><link rel="apple-touch-icon" href="/apple-touch-icon.png"></head>
+        <body><nav><a href="/"><svg></svg></a></nav>
+        <header><img src="/_next/image?url=https%3A%2F%2Fcdn.acme.example%2Fvideos%2Fproduct-ui-poster.jpg&w=3840&q=75" alt="Product"></header></body>`,
+        'https://acme.example',
+      );
+
+      expect(parsed.logoUrl).toBe('https://acme.example/apple-touch-icon.png');
+    });
+
+    it('takes the image in the link home of the site navigation', () => {
+      const parsed = service.parseHtml(
+        '<body><nav><a href="/"><img src="/brand/mark.png" width="32" height="32" alt="Acme"></a></nav></body>',
+        'https://acme.example',
+      );
+
+      expect(parsed.logoUrl).toBe('https://acme.example/brand/mark.png');
+    });
+
+    it('still takes a small header image that looks like a logo', () => {
+      const parsed = service.parseHtml(
+        '<body><header><img src="/img/acme.png" width="120" height="40" alt="Acme"></header></body>',
+        'https://acme.example',
+      );
+
+      expect(parsed.logoUrl).toBe('https://acme.example/img/acme.png');
+    });
+  });
+
+  describe('company purpose', () => {
+    it('reads the structured data description when the page has no about copy', () => {
+      const parsed = service.parseHtml(
+        '<head><script type="application/ld+json">{"@graph":[{"@type":"Organization","description":"Connected recruiting software for agencies."}]}</script></head>',
+        'https://acme.example',
+      );
+
+      expect(parsed.aboutText).toBe(
+        'Connected recruiting software for agencies.',
+      );
+    });
+
+    it('uses an Open Graph description that differs from the meta description', () => {
+      const parsed = service.parseHtml(
+        '<head><meta name="description" content="Short pitch"><meta property="og:description" content="What Acme is for, in full."></head>',
+        'https://acme.example',
+      );
+
+      expect(parsed.aboutText).toBe('What Acme is for, in full.');
+    });
+  });
+
+  it('names the brand font and not the system fonts behind it', () => {
+    const parsed = service.parseHtml(
+      '<head><style>body{font-family:Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}</style></head>',
+      'https://acme.example',
+    );
+
+    expect(parsed.fonts).toEqual(['Geist']);
+  });
+
+  it('ignores a whole default font stack declared through a variable', () => {
+    const parsed = service.parseHtml(
+      '<head><style>:root{--default-font-family:var(--x,-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial)}html{font-family:var(--default-font-family,-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif)}</style></head>',
+      'https://acme.example',
+    );
+
+    expect(parsed.fonts).toEqual([]);
+  });
 });
