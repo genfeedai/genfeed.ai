@@ -4,7 +4,6 @@ import { parseUserInput } from 'better-auth/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   applyEmailVerificationPolicy,
-  assertImpersonationTargetHasWorkspace,
   assertSignupMagicLinkCanCreateUser,
   buildBetterAuthAdminOptions,
   buildBetterAuthAdvancedOptions,
@@ -21,12 +20,15 @@ import {
   resolveBetterAuthJwtIsSuperAdmin,
   resolveBetterAuthJwtOrganizationId,
   SIGN_UP_MAGIC_LINK_EXISTING_USER_MESSAGE,
-  UNCLAIMED_WORKSPACE_IMPERSONATION_MESSAGE,
 } from './better-auth.factory';
 import type {
   IBetterAuthRateLimitStore,
   ICreateBetterAuthOptions,
 } from './better-auth.types';
+import {
+  assertImpersonationTargetHasWorkspace,
+  UNCLAIMED_WORKSPACE_IMPERSONATION_MESSAGE,
+} from './better-auth-impersonation.util';
 import {
   createFakeRateLimitRedis,
   type IFakeRateLimitRedis,

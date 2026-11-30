@@ -4,13 +4,9 @@ import { isDisposableEmail } from '@api/auth/shared/signup-email-policy.util';
 import { type DashOptions, dash } from '@better-auth/infra';
 import { PlatformRole } from '@genfeedai/contracts';
 import type { IBetterAuthJwtUserPayloadSource } from '@genfeedai/contracts/interfaces';
-import { traced } from '@libs/tracing/traced';
 import { APIError, type BetterAuthOptions, betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
-import {
-  createAuthMiddleware,
-  getAuthoritativeSessionFromCtx,
-} from 'better-auth/api';
+import { createAuthMiddleware } from 'better-auth/api';
 import {
   type AdminOptions,
   admin,
@@ -29,6 +25,10 @@ import type {
   ICreateBetterAuthOptions,
 } from './better-auth.types';
 import { isPlatformSuperAdmin } from './better-auth-access.util';
+import {
+  assertImpersonationTargetHasWorkspace,
+  isSuperAdminCaller,
+} from './better-auth-impersonation.util';
 import { betterAuthUserAdditionalFields } from './better-auth-user-fields';
 import { desktopSession } from './plugins/desktop-session.plugin';
 
@@ -48,9 +48,6 @@ const BETTER_AUTH_MAGIC_LINK_EXPIRES_IN_SECONDS = 300;
 const SIGN_UP_MAGIC_LINK_INTENT = 'signup';
 const ADMIN_CREATE_USER_PATH = '/admin/create-user';
 const ADMIN_IMPERSONATE_USER_PATH = '/admin/impersonate-user';
-
-export const UNCLAIMED_WORKSPACE_IMPERSONATION_MESSAGE =
-  'This user has not accepted their prepared workspace invitation yet, so there is no workspace to view as them.';
 
 type BetterAuthDatabaseHooks = NonNullable<BetterAuthOptions['databaseHooks']>;
 type BetterAuthMagicLinkDependencies = Pick<
@@ -681,61 +678,6 @@ export async function resolveBetterAuthJwtIsSuperAdmin(
 }
 
 /**
- * Refuse to impersonate a user whose prepared workspace is still unclaimed.
- *
- * Such a user has no membership by design (`UserSetupService` refuses to
- * provision a fallback workspace until the invitation is accepted), so the
- * impersonated session resolves no account identity and every API call answers
- * 401 behind a blank page. Failing the impersonation request says why instead.
- */
-export const assertImpersonationTargetHasWorkspace = traced(
-  'assertImpersonationTargetHasWorkspace',
-  async (
-    prisma: ICreateBetterAuthOptions['prisma'],
-    userId: string | undefined,
-  ): Promise<void> => {
-    if (!userId) {
-      return;
-    }
-
-    const activeWorkspace = await prisma.organization.findFirst({
-      select: { id: true },
-      where: {
-        isDeleted: false,
-        members: {
-          some: { isActive: true, isDeleted: false, userId },
-        },
-      },
-    });
-    if (activeWorkspace) {
-      return;
-    }
-
-    const pendingHandoff = await prisma.organization.findFirst({
-      select: { id: true },
-      where: {
-        isDeleted: false,
-        isProactiveOnboarding: true,
-        userId,
-        warmupAccounts: {
-          some: {
-            customerUserId: userId,
-            isDeleted: false,
-            status: { not: 'CLAIMED' },
-          },
-        },
-      },
-    });
-    if (pendingHandoff) {
-      throw APIError.from('BAD_REQUEST', {
-        code: 'WORKSPACE_INVITATION_PENDING',
-        message: UNCLAIMED_WORKSPACE_IMPERSONATION_MESSAGE,
-      });
-    }
-  },
-);
-
-/**
  * Point Better Auth's email-verification options at the operator's current
  * platform setting (#5407).
  *
@@ -755,16 +697,6 @@ export function applyEmailVerificationPolicy(
     options.emailVerification.sendOnSignIn = isRequired;
     options.emailVerification.sendOnSignUp = isRequired;
   }
-}
-
-async function isSuperAdminCaller(
-  ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0],
-): Promise<boolean> {
-  const session = await getAuthoritativeSessionFromCtx(ctx);
-  const user = session?.user as
-    | { platformRole?: unknown; role?: unknown }
-    | undefined;
-  return isPlatformSuperAdmin(user?.platformRole ?? user?.role);
 }
 
 /**
