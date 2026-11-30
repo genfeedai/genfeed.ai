@@ -4,7 +4,7 @@ import type {
   SchedulerPostTarget,
   SchedulerTx,
 } from '@api/collections/post-groups/services/post-group.types';
-import { approveEditedTarget } from '@api/collections/post-groups/services/post-group-approvals.util';
+import { reapproveEditedTarget } from '@api/collections/post-groups/services/post-group-approvals.util';
 import { syncReleaseAttachmentPosts } from '@api/collections/post-groups/services/post-group-attachment-sync';
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
@@ -491,20 +491,20 @@ export async function updatePostGroupTarget(
     input.timezone !== undefined ||
     input.visibility !== undefined
   ) {
-    await dependencies.publishApprovalsService.invalidatePost(
-      params.organizationId,
-      params.targetId,
-      'Channel destination settings or protected schedule intent changed.',
-      params.userId,
+    await reapproveEditedTarget(
+      {
+        postLifecycleService: dependencies.postLifecycleService,
+        publishApprovalsService: dependencies.publishApprovalsService,
+      },
+      {
+        groupId,
+        manualRetry: Boolean(result.manualRetryApproval),
+        organizationId: params.organizationId,
+        release: result.release,
+        targetId: params.targetId,
+        userId: params.userId,
+      },
     );
-    await approveEditedTarget(dependencies.publishApprovalsService, {
-      groupId,
-      manualRetry: Boolean(result.manualRetryApproval),
-      organizationId: params.organizationId,
-      release: result.release,
-      targetId: params.targetId,
-      userId: params.userId,
-    });
   }
   if (result.manualRetryApproval) {
     const approval = result.manualRetryApproval;

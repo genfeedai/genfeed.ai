@@ -1,4 +1,5 @@
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
+import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
@@ -57,7 +58,7 @@ export const invalidateReleaseApprovals = traced(
  * it the post stays "scheduled" and valid, then is refused when it is due. A
  * manual retry already carries its own approval.
  */
-export const approveEditedTarget = traced(
+const approveEditedTarget = traced(
   'approveEditedTarget',
   async (
     approvals: Pick<PublishApprovalsService, 'createForCurrentPost'>,
@@ -107,5 +108,63 @@ export const scheduleFailedTargets = traced(
       }
     }
     return current;
+  },
+);
+
+/**
+ * The edit of a scheduled target is already committed when its approval is
+ * dropped and re-created. A failure in either leaves the target scheduled with
+ * no approval, to be refused when due, so it is paused (only from scheduled,
+ * as a failed release approval pauses its targets) and the failure is
+ * answered.
+ */
+export const reapproveEditedTarget = traced(
+  'reapproveEditedTarget',
+  async (
+    dependencies: {
+      postLifecycleService: Pick<PostLifecycleService, 'transition'>;
+      publishApprovalsService: Pick<
+        PublishApprovalsService,
+        'createForCurrentPost' | 'invalidatePost'
+      >;
+    },
+    params: {
+      groupId: string;
+      manualRetry: boolean;
+      organizationId: string;
+      release: IReleaseGroup;
+      targetId: string;
+      userId: string;
+    },
+  ): Promise<void> => {
+    try {
+      await dependencies.publishApprovalsService.invalidatePost(
+        params.organizationId,
+        params.targetId,
+        'Channel destination settings or protected schedule intent changed.',
+        params.userId,
+      );
+      await approveEditedTarget(dependencies.publishApprovalsService, params);
+    } catch (error: unknown) {
+      const edited = params.release.targets?.find(
+        (target) => target.id === params.targetId,
+      );
+      if (edited?.executionState === TargetExecutionState.SCHEDULED) {
+        try {
+          await dependencies.postLifecycleService.transition({
+            actorId: params.userId,
+            groupId: params.groupId,
+            guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
+            nextState: TargetExecutionState.PAUSED,
+            organizationId: params.organizationId,
+            postId: params.targetId,
+            reason: 'Re-approval of the edited channel target failed',
+          });
+        } catch {
+          // A pause that fails too must not hide what failed first.
+        }
+      }
+      throw error;
+    }
   },
 );

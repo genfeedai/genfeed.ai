@@ -795,6 +795,68 @@ describe('updatePostGroupTarget approval invalidation', () => {
     );
   });
 
+  it('pauses the target and answers the failure when re-approval fails', async () => {
+    const transition = vi.fn().mockResolvedValue({ kind: 'applied' });
+    dependencies.postLifecycleService = {
+      transition,
+    } as unknown as PostLifecycleService;
+    hydrateWithDerivedStatus.mockResolvedValue({
+      ...makeRelease(releaseId),
+      targets: [
+        { executionState: TargetExecutionState.SCHEDULED, id: 'target-1' },
+      ],
+    });
+    createForCurrentPost.mockRejectedValue(new Error('approval refused'));
+
+    await expect(
+      updatePostGroupTarget(
+        {
+          body: { settings: { placement: 'feed' } },
+          groupId: releaseId,
+          organizationId: 'org-1',
+          targetId: 'target-1',
+          userId: 'user-1',
+        },
+        dependencies,
+      ),
+    ).rejects.toThrow('approval refused');
+
+    expect(transition).toHaveBeenCalledWith(
+      expect.objectContaining({
+        guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
+        nextState: TargetExecutionState.PAUSED,
+        organizationId: 'org-1',
+        postId: 'target-1',
+      }),
+    );
+  });
+
+  it('still answers the approval failure when the pause fails too', async () => {
+    dependencies.postLifecycleService = {
+      transition: vi.fn().mockRejectedValue(new Error('pause failed')),
+    } as unknown as PostLifecycleService;
+    hydrateWithDerivedStatus.mockResolvedValue({
+      ...makeRelease(releaseId),
+      targets: [
+        { executionState: TargetExecutionState.SCHEDULED, id: 'target-1' },
+      ],
+    });
+    invalidatePost.mockRejectedValue(new Error('invalidate refused'));
+
+    await expect(
+      updatePostGroupTarget(
+        {
+          body: { settings: { placement: 'feed' } },
+          groupId: releaseId,
+          organizationId: 'org-1',
+          targetId: 'target-1',
+          userId: 'user-1',
+        },
+        dependencies,
+      ),
+    ).rejects.toThrow('invalidate refused');
+  });
+
   it('does not approve an edited target that is not scheduled', async () => {
     hydrateWithDerivedStatus.mockResolvedValue({
       ...makeRelease(releaseId),
