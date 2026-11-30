@@ -90,7 +90,9 @@ async function makeService() {
     findFirst: vi
       .fn<() => Promise<FixturePost | null>>()
       .mockResolvedValue(null),
-    findMany: vi.fn(async () => {
+    findMany: vi.fn(async (args?: { where?: Record<string, unknown> }) => {
+      // Thread adoption reads orphaned replies; none exist in these fixtures.
+      if (args?.where && 'parentId' in args.where) return [];
       events.push('read');
       return rows;
     }),

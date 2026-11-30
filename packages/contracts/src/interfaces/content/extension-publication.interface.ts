@@ -78,4 +78,13 @@ export interface TrackPostLinkInput {
 
 export interface PublicationCaptureOptions {
   origin: 'link';
+  /**
+   * Where the publication sits in its conversation, read from the provider
+   * (never from the caller). A reply or thread post is recorded under the
+   * post it belongs to instead of standing alone in the posts list.
+   */
+  thread?: {
+    conversationExternalId?: string;
+    repliedToExternalId?: string;
+  };
 }
