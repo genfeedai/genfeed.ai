@@ -197,6 +197,18 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     expect(mispricedFreeRows).toEqual([]);
   });
 
+  it('states hasAudioToggle false for grok-imagine-video so the sync clears a stored true', () => {
+    // The catalog sync skips a field the entry omits; the production row was
+    // seeded with true, and an omitted flag left it there, which made the
+    // model's resolution rates impossible to approve.
+    const entry = getModelCatalogForDeployment(true).find(
+      (candidate) =>
+        candidate.key === MODEL_KEYS.REPLICATE_XAI_GROK_IMAGINE_VIDEO,
+    );
+
+    expect(entry?.hasAudioToggle).toBe(false);
+  });
+
   it('keeps FLUX.1 Schnell explicit-only in production and enables it for development', () => {
     const key = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL;
     expect(
