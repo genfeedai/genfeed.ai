@@ -109,6 +109,8 @@ export function upgradeSameHostHttp(url: string, base: string): string {
 const NON_LOGO_FILE_PATTERN =
   /(?:hero|poster|banner|screenshot|cover|background|backdrop|preview|og-?image|product|thumbnail)/iu;
 const MAX_LOGO_DECLARED_DIMENSION = 600;
+const STYLE_WIDTH_PATTERN = /(?:^|;)\s*width\s*:\s*(\d+)px/i;
+const STYLE_HEIGHT_PATTERN = /(?:^|;)\s*height\s*:\s*(\d+)px/i;
 const MAX_LOGO_REQUESTED_WIDTH = 1000;
 
 /**
@@ -122,9 +124,14 @@ export function looksLikeLogoImage(
   url: string,
 ): boolean {
   const element = $(node);
-  for (const attribute of ['width', 'height']) {
-    const declared = Number.parseInt(element.attr(attribute) ?? '', 10);
-    if (declared > MAX_LOGO_DECLARED_DIMENSION) return false;
+  const style = element.attr('style') ?? '';
+  const declaredSizes = [
+    element.attr('width') ?? style.match(STYLE_WIDTH_PATTERN)?.[1],
+    element.attr('height') ?? style.match(STYLE_HEIGHT_PATTERN)?.[1],
+  ];
+  for (const size of declaredSizes) {
+    if (Number.parseInt(size ?? '', 10) > MAX_LOGO_DECLARED_DIMENSION)
+      return false;
   }
   try {
     const parsed = new URL(url);

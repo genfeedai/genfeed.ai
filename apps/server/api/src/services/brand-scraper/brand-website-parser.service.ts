@@ -1,4 +1,11 @@
-import { pickBrandColors } from '@api/services/brand-scraper/brand-color.util';
+import {
+  normalizeCssColor,
+  pickBrandColors,
+} from '@api/services/brand-scraper/brand-color.util';
+import {
+  isDefaultFontStack,
+  isDefaultStackFallback,
+} from '@api/services/brand-scraper/brand-font.util';
 import {
   isLogoImage,
   isShopifyStorefront,
@@ -37,10 +44,6 @@ const CSS_INJECTION_CHARS_PATTERN = /[(){}]|\/\*/;
 const QUOTED_VALUE_PATTERN = /^(['"])(.*)\1$/;
 const GENERIC_FONT_FAMILY_PATTERN =
   /^(-apple-system|blinkmacsystemfont|segoe ui|segoe ui emoji|segoe ui symbol|apple color emoji|noto color emoji|system-ui|sans-serif|serif|monospace|cursive|fantasy|ui-serif|ui-sans-serif|ui-monospace|ui-rounded|emoji|math|fangsong|inherit|initial|unset|revert|revert-layer)$/i;
-// A browser's default stack (`-apple-system, BlinkMacSystemFont, "Segoe UI",
-// Roboto, ...`) names fonts the site never chose, so none of it is a brand font.
-const SYSTEM_FONT_STACK_PATTERN =
-  /^(?:var\([^,)]+,\s*)?["']?(?:-apple-system|blinkmacsystemfont|system-ui|ui-sans-serif)/i;
 const FONT_NAME_UNSAFE_CHARS_PATTERN = /['";:]/;
 const BLOCK_COMMENTS_PATTERN = /\/\*[\s\S]*?\*\//g;
 const FONT_FACE_RULES_PATTERN = /@font-face\s*\{([^{}]*)\}/gi;
@@ -312,7 +315,7 @@ export class BrandWebsiteParserService {
     const colorCounts = new Map<string, number>();
 
     const addColor = (color: string, weight = 1): void => {
-      const normalized = color.toLowerCase().trim();
+      const normalized = normalizeCssColor(color);
       if (
         ['#000', '#000000', '#fff', '#ffffff', 'transparent', '#0000'].includes(
           normalized,
@@ -463,7 +466,7 @@ export class BrandWebsiteParserService {
       weight?: string,
       style?: string,
     ): void => {
-      if (SYSTEM_FONT_STACK_PATTERN.test(value.trim())) return;
+      const isDefaultStack = isDefaultFontStack(value);
       for (const part of value.split(',')) {
         const raw = part.trim();
         if (raw.includes('\\') || CSS_INJECTION_CHARS_PATTERN.test(raw)) {
@@ -475,6 +478,7 @@ export class BrandWebsiteParserService {
         }
         const family = raw.replace(QUOTED_VALUE_PATTERN, '$2').trim();
         if (!family || GENERIC_FONT_FAMILY_PATTERN.test(family)) continue;
+        if (isDefaultStack && isDefaultStackFallback(family)) continue;
         if (
           family.length > 512 ||
           FONT_NAME_UNSAFE_CHARS_PATTERN.test(family)
