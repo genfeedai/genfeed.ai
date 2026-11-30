@@ -182,6 +182,11 @@ export interface IPostPublishedNotificationPayload {
   organizationLabel?: string;
   /** The live post on the platform; the card links to it. */
   url?: string;
+  /**
+   * Still of the post's first image, or the cover of its first video. Must
+   * load without a session: Discord fetches it when the card is sent.
+   */
+  imageUrl?: string;
 }
 
 export interface IVercelNotificationPayload {

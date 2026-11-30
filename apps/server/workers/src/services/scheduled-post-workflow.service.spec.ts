@@ -47,6 +47,9 @@ function createHarness() {
       userId: 'user-1',
     }),
   };
+  const emailMediaUrls = {
+    previewUrl: vi.fn().mockReturnValue(null),
+  };
   const executionGuard = {
     assertAgentPublishingScope: vi.fn().mockResolvedValue(undefined),
     assertPublishVersionPin: vi.fn().mockResolvedValue(undefined),
@@ -74,7 +77,9 @@ function createHarness() {
     organization: {
       findFirst: vi.fn().mockResolvedValue({ label: 'Genfeed' }),
     },
+    ingredient: { findFirst: vi.fn().mockResolvedValue(null) },
     post: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    postIngredient: { findFirst: vi.fn().mockResolvedValue(null) },
     postProviderPublishReceipt: {
       findFirst: vi.fn().mockResolvedValue(null),
     },
@@ -108,6 +113,7 @@ function createHarness() {
     activitiesService as never,
     deliveryService as never,
     discoveryService as never,
+    emailMediaUrls as never,
     executionGuard as never,
     logger as never,
     postFailureService as never,
@@ -122,6 +128,7 @@ function createHarness() {
     activitiesService,
     deliveryService,
     discoveryService,
+    emailMediaUrls,
     logger,
     prisma,
     publishApprovalsService,
@@ -239,6 +246,99 @@ describe('ScheduledPostWorkflowService', () => {
         },
       },
     ]);
+  });
+
+  describe('operator card picture', () => {
+    const PREVIEW = 'https://api.genfeed.ai/v1/email-media/token';
+
+    async function publishedPayload(harness: ReturnType<typeof createHarness>) {
+      await finalize(
+        harness.registeredActions,
+        TargetExecutionState.PUBLISHED,
+        {
+          platform: 'instagram',
+          url: 'https://www.instagram.com/p/abc/',
+        },
+      );
+      const [input] = harness.activitiesService.dispatch.mock.calls[0] ?? [];
+      return input.messages[0].message.payload;
+    }
+
+    it('shows the first attached media, a video by its cover', async () => {
+      const harness = createHarness();
+      const ingredient = { category: 'VIDEO', id: 'vid-1' };
+      harness.prisma.postIngredient.findFirst.mockResolvedValue({ ingredient });
+      harness.emailMediaUrls.previewUrl.mockReturnValue(PREVIEW);
+
+      const payload = await publishedPayload(harness);
+
+      expect(payload.imageUrl).toBe(PREVIEW);
+      expect(harness.prisma.postIngredient.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: { position: 'asc' },
+          where: expect.objectContaining({
+            organizationId: 'org-1',
+            postId: 'post-1',
+          }),
+        }),
+      );
+      expect(harness.emailMediaUrls.previewUrl).toHaveBeenCalledWith(
+        ingredient,
+        'org-1',
+      );
+    });
+
+    it('falls back to the post entity media when no gallery is linked', async () => {
+      const harness = createHarness();
+      harness.discoveryService.findPost.mockResolvedValue({
+        brandId: 'brand-1',
+        credentialId: 'credential-1',
+        description: 'Hello',
+        entityIngredientId: 'img-9',
+        id: 'post-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      });
+      harness.prisma.ingredient.findFirst.mockResolvedValue({
+        category: 'IMAGE',
+        id: 'img-9',
+      });
+      harness.emailMediaUrls.previewUrl.mockReturnValue(PREVIEW);
+
+      const payload = await publishedPayload(harness);
+
+      expect(payload.imageUrl).toBe(PREVIEW);
+      expect(harness.prisma.ingredient.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'img-9',
+            organizationId: 'org-1',
+          }),
+        }),
+      );
+    });
+
+    it('sends a text post without a picture', async () => {
+      const harness = createHarness();
+
+      const payload = await publishedPayload(harness);
+
+      expect(payload.imageUrl).toBeUndefined();
+      expect(harness.emailMediaUrls.previewUrl).not.toHaveBeenCalled();
+    });
+
+    it('still sends the card when the media lookup fails', async () => {
+      const harness = createHarness();
+      harness.prisma.postIngredient.findFirst.mockRejectedValue(
+        new Error('db down'),
+      );
+
+      const payload = await publishedPayload(harness);
+
+      expect(payload.imageUrl).toBeUndefined();
+      expect(payload.platform).toBe('instagram');
+      expect(harness.logger.warn).toHaveBeenCalled();
+    });
   });
 
   it('still repeats the post when the operator card cannot be recorded', async () => {

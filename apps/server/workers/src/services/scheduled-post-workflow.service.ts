@@ -18,6 +18,7 @@ import {
   scopedWhere,
 } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
   ActivityEntityModel,
@@ -56,6 +57,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
     private readonly activityRecorder: ActivityRecorderService,
     private readonly deliveryService: ScheduledPostDeliveryService,
     private readonly discoveryService: ScheduledPostDiscoveryService,
+    private readonly emailMediaUrls: EmailMediaUrlService,
     private readonly executionGuard: ScheduledPostExecutionGuardService,
     private readonly logger: LoggerService,
     private readonly postFailureService: ScheduledPostFailureService,
@@ -401,7 +403,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
       const organizationId = readPostString(post, ['organizationId']);
       const brandId = readPostString(post, ['brandId']);
       const credentialId = readPostString(post, ['credentialId']);
-      const [brand, organization, credential] = await Promise.all([
+      const [brand, organization, credential, imageUrl] = await Promise.all([
         organizationId && brandId
           ? this.prisma.brand.findFirst({
               select: { label: true },
@@ -420,6 +422,9 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
               where: scopedWhere(organizationId, { id: credentialId }),
             })
           : null,
+        organizationId
+          ? this.publishedMediaPreviewUrl(post, organizationId)
+          : undefined,
       ]);
       await this.activityRecorder.dispatch({
         deduplicationKey: `message.post-published/${postId}`,
@@ -437,6 +442,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
                 caption:
                   htmlToText(readPostString(post, ['description'])) ||
                   undefined,
+                imageUrl,
                 organizationLabel: organization?.label,
                 platform: result.platform,
                 postId,
@@ -459,6 +465,46 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
         },
       );
       Sentry.captureException(error, { extra: { postId } });
+    }
+  }
+
+  /**
+   * A link Discord can load for what the post put out: the first image, or the
+   * cover of the first video. Library media sits behind short-lived signed
+   * grants, so the card carries the same stable preview link the recap email
+   * uses. Best effort: a post without media, or a lookup that fails, still
+   * gets its card, only without a picture.
+   */
+  private async publishedMediaPreviewUrl(
+    post: PostEntity,
+    organizationId: string,
+  ): Promise<string | undefined> {
+    try {
+      const link = await this.prisma.postIngredient.findFirst({
+        orderBy: { position: 'asc' },
+        select: { ingredient: { select: { category: true, id: true } } },
+        where: scopedWhere(organizationId, { postId: post.id }),
+      });
+      const entityIngredientId = readPostString(post, ['entityIngredientId']);
+      const ingredient =
+        link?.ingredient ??
+        (entityIngredientId
+          ? await this.prisma.ingredient.findFirst({
+              select: { category: true, id: true },
+              where: scopedWhere(organizationId, { id: entityIngredientId }),
+            })
+          : null);
+      return (
+        (ingredient &&
+          this.emailMediaUrls.previewUrl(ingredient, organizationId)) ||
+        undefined
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `${ScheduledPostWorkflowService.name} operator post card image skipped`,
+        { error: getErrorMessage(error), postId: post.id.toString() },
+      );
+      return undefined;
     }
   }
 
