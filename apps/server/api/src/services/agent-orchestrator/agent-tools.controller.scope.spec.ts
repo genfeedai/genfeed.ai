@@ -697,7 +697,10 @@ describe('POST /agent-tools/record_external_publication/execute', () => {
   it('records and replays through the actual controller, handler and scoped persistence method', async () => {
     const rows: unknown[] = [];
     const post = {
-      findMany: vi.fn(async () => rows),
+      findMany: vi.fn(async (args?: { where?: Record<string, unknown> }) =>
+        // Thread adoption reads orphaned replies; none exist here.
+        args?.where && 'parentId' in args.where ? [] : rows,
+      ),
       create: vi.fn(async ({ data }: Prisma.PostCreateArgs) => {
         const captured = { ...data, id: 'http-captured' };
         rows.push(captured);

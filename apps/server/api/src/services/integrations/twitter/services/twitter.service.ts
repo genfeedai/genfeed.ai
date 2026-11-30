@@ -779,9 +779,11 @@ export class TwitterService {
   ): Promise<{
     authorId?: string;
     authorUsername?: string;
+    conversationId?: string;
     createdAt?: string;
     id: string;
     likeCount?: number;
+    repliedToId?: string;
     replyCount?: number;
     retweetCount?: number;
     text: string;
@@ -804,7 +806,14 @@ export class TwitterService {
       }
 
       const response = await client.v2.singleTweet(tweetId, {
-        'tweet.fields': ['created_at', 'public_metrics', 'author_id', 'text'],
+        'tweet.fields': [
+          'created_at',
+          'public_metrics',
+          'author_id',
+          'text',
+          'conversation_id',
+          'referenced_tweets',
+        ],
         expansions: ['author_id'],
         'user.fields': ['username', 'name'],
       });
@@ -823,9 +832,13 @@ export class TwitterService {
       return {
         authorId: tweet.author_id,
         authorUsername: username,
+        conversationId: tweet.conversation_id,
         createdAt: tweet.created_at,
         id: tweet.id,
         likeCount: metrics?.like_count,
+        repliedToId: tweet.referenced_tweets?.find(
+          (reference) => reference.type === 'replied_to',
+        )?.id,
         replyCount: metrics?.reply_count,
         retweetCount: metrics?.retweet_count,
         text: tweet.text,

@@ -34,7 +34,9 @@ async function fixture() {
     brand: { findFirst: vi.fn().mockResolvedValue({ id: scope.brandId }) },
     credential: { findMany: vi.fn().mockResolvedValue([credential]) },
     post: {
-      findMany: vi.fn(async () => rows),
+      findMany: vi.fn(async (args?: { where?: Record<string, unknown> }) =>
+        args?.where && 'parentId' in args.where ? [] : rows,
+      ),
       create: vi.fn(
         async ({ data }: { data: Prisma.PostUncheckedCreateInput }) => {
           const row = { id: testId('post'), ...data };
@@ -124,6 +126,38 @@ describe('post link import', () => {
         }),
       }),
     );
+  });
+  it('records where an X reply sits in its conversation, as the provider reports it', async () => {
+    const f = await fixture();
+    f.twitter.getTweetById.mockResolvedValue({
+      id: '123',
+      authorId: 'alice-id',
+      authorUsername: 'alice',
+      conversationId: '100',
+      repliedToId: '122',
+      text: 'Reply in a thread',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      url: input.url,
+    });
+    Object.assign(f.tx.post, {
+      aggregate: vi.fn().mockResolvedValue({ _max: { order: 0 } }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'root', parentId: null }),
+      update: vi.fn(),
+    });
+    await f.service.trackLink(input, scope);
+    expect(f.tx.post.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        parentId: 'root',
+        targetSettings: expect.objectContaining({
+          extensionCapture: expect.objectContaining({
+            thread: {
+              conversationExternalId: '100',
+              repliedToExternalId: '122',
+            },
+          }),
+        }),
+      }),
+    });
   });
   it('falls back from a failed brand credential read to the app client', async () => {
     const f = await fixture();

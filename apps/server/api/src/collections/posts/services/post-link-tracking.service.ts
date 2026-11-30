@@ -13,6 +13,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   ExtensionPublicationCaptureInput,
   ExtensionPublicationCaptureScope,
+  PublicationCaptureOptions,
   TrackPostLinkInput,
 } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
 import { CredentialPlatform } from '@genfeedai/prisma';
@@ -73,6 +74,7 @@ export class PostLinkTrackingService {
       description: '',
       publicationDate: new Date().toISOString(),
     };
+    let thread: PublicationCaptureOptions['thread'];
     if (normalized.platform === 'twitter') {
       if (!normalized.externalId)
         throw new BadRequestException('Invalid X post link');
@@ -114,6 +116,13 @@ export class PostLinkTrackingService {
         throw new BadRequestException(
           "Couldn't read that X post's author or publication date",
         );
+      thread = {
+        conversationExternalId:
+          tweet.conversationId && tweet.conversationId !== tweet.id
+            ? tweet.conversationId
+            : undefined,
+        repliedToExternalId: tweet.repliedToId,
+      };
       capture.description = tweet.text;
       capture.publicationDate = tweet.createdAt;
       capture.author = {
@@ -151,6 +160,7 @@ export class PostLinkTrackingService {
     }
     return recordExternalPublicationWrite(this.prisma, capture, scope, {
       origin: 'link',
+      ...(thread ? { thread } : {}),
     });
   }
 

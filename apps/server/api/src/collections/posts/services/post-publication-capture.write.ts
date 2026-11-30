@@ -31,6 +31,8 @@ import {
 
 const DIGITS_ONLY_PATTERN = /^\d+$/;
 const LEADING_AT_SIGN_PATTERN = /^@/;
+/** A thread is a handful of posts; this only bounds a malformed one. */
+const THREAD_POST_LIMIT = 500;
 
 export async function recordExternalPublicationWrite(
   prisma: PrismaService,
@@ -163,9 +165,31 @@ async function recordExternalPublicationInTransaction(
         'The reported identity belongs to a post in another lifecycle state',
       );
     }
+    // Tracking a link again repairs a post recorded before its thread was
+    // known: it moves under the post it replies to.
+    const rootId = existing[0].parentId
+      ? null
+      : await findThreadRootId(tx, capture, scope, options);
+    if (rootId && rootId !== existing[0].id) {
+      const ownReplies = await tx.post.findMany({
+        select: { id: true },
+        take: THREAD_POST_LIMIT,
+        where: scopedWhere(scope.organizationId, {
+          isDeleted: false,
+          parentId: existing[0].id,
+        }),
+      });
+      await appendToThread(tx, scope.organizationId, rootId, [
+        existing[0].id,
+        ...ownReplies.map((reply) => reply.id),
+      ]);
+      await adoptThreadReplies(tx, capture, scope, existing[0], rootId);
+      return extensionPublicationCaptureResult(existing[0], false);
+    }
     return extensionPublicationCaptureResult(existing[0], false);
   }
   const credentialId = await findCaptureCredentialId(tx, capture, scope);
+  const rootId = await findThreadRootId(tx, capture, scope, options);
   const data = buildCapturedPostData(
     capture,
     scope,
@@ -173,10 +197,123 @@ async function recordExternalPublicationInTransaction(
     credentialId,
     options,
   );
-  return extensionPublicationCaptureResult(
-    await tx.post.create({ data }),
-    true,
-  );
+  const created = await tx.post.create({
+    data: rootId ? { ...data, parentId: rootId } : data,
+  });
+  if (rootId)
+    await appendToThread(tx, scope.organizationId, rootId, [created.id]);
+  await adoptThreadReplies(tx, capture, scope, created, rootId ?? created.id);
+  return extensionPublicationCaptureResult(created, true);
+}
+
+/**
+ * The root post of the thread a captured X post belongs to, when that thread
+ * is already recorded. The post it replies to wins; the conversation head is
+ * the fallback for a reply to someone else's reply. A thread is one level deep:
+ * every reply points at the root.
+ */
+async function findThreadRootId(
+  tx: Prisma.TransactionClient,
+  capture: ExtensionPublicationCaptureInput,
+  scope: ExtensionPublicationCaptureScope,
+  options?: PublicationCaptureOptions,
+): Promise<string | null> {
+  const candidates = [
+    options?.thread?.repliedToExternalId,
+    options?.thread?.conversationExternalId,
+  ].filter((id): id is string => Boolean(id));
+  for (const externalId of candidates) {
+    const parent = await tx.post.findFirst({
+      where: scopedWhere(scope.organizationId, {
+        brandId: scope.brandId,
+        externalId,
+        isDeleted: false,
+        platform: capture.platform,
+      }),
+      select: { id: true, parentId: true },
+    });
+    if (parent) return parent.parentId ?? parent.id;
+  }
+  return null;
+}
+
+/** Puts posts at the end of a thread, oldest publication first. */
+async function appendToThread(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  rootId: string,
+  postIds: readonly string[],
+): Promise<void> {
+  const [last, posts] = await Promise.all([
+    tx.post.aggregate({
+      _max: { order: true },
+      where: scopedWhere(organizationId, {
+        isDeleted: false,
+        parentId: rootId,
+      }),
+    }),
+    tx.post.findMany({
+      orderBy: [{ publishedAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+      where: scopedWhere(organizationId, { id: { in: [...postIds] } }),
+    }),
+  ]);
+  let order = (last._max.order ?? 0) + 1;
+  for (const post of posts) {
+    await tx.post.update({
+      data: { order, parentId: rootId },
+      where: scopedWhere(organizationId, { id: post.id }),
+    });
+    order += 1;
+  }
+}
+
+/**
+ * Replies tracked before the post they answer: once that post is recorded
+ * they move under its thread root, together with any replies of their own.
+ */
+async function adoptThreadReplies(
+  tx: Prisma.TransactionClient,
+  capture: ExtensionPublicationCaptureInput,
+  scope: ExtensionPublicationCaptureScope,
+  post: { externalId: string | null; id: string },
+  rootId: string,
+): Promise<void> {
+  const externalId = post.externalId;
+  if (!externalId) return;
+  const marker = (key: 'conversationExternalId' | 'repliedToExternalId') => ({
+    targetSettings: {
+      equals: externalId,
+      path: ['extensionCapture', 'thread', key],
+    },
+  });
+  const orphans = await tx.post.findMany({
+    select: { id: true },
+    take: THREAD_POST_LIMIT,
+    where: scopedWhere(scope.organizationId, {
+      OR: [marker('repliedToExternalId'), marker('conversationExternalId')],
+      brandId: scope.brandId,
+      id: { not: rootId },
+      isDeleted: false,
+      parentId: null,
+      platform: capture.platform,
+    }),
+  });
+  if (orphans.length === 0) return;
+  const orphanIds = orphans.map((orphan) => orphan.id);
+  // Replies of an adopted post would otherwise sit two levels down.
+  const nested = await tx.post.findMany({
+    select: { id: true },
+    take: THREAD_POST_LIMIT,
+    where: scopedWhere(scope.organizationId, {
+      isDeleted: false,
+      parentId: { in: orphanIds },
+    }),
+  });
+  await appendToThread(tx, scope.organizationId, rootId, [
+    ...orphanIds,
+    ...nested.map((child) => child.id),
+  ]);
 }
 
 async function findCaptureCredentialId(
@@ -281,6 +418,7 @@ function buildCapturedPostData(
           ? { ...normalized.urlIdentity }
           : null,
         author: capture.author ? { ...capture.author } : null,
+        ...(options?.thread ? { thread: { ...options.thread } } : {}),
         evidence:
           options?.origin === 'link'
             ? capture.platform === 'linkedin'
