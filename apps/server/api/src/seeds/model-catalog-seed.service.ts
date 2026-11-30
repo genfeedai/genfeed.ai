@@ -364,38 +364,22 @@ export class ModelCatalogSeedService {
       draftModelKeys: [...(entry.draftModelKeys ?? [])],
       ...(entry.durations ? { durations: [...entry.durations] } : {}),
       ...(entry.externalId ? { externalId: entry.externalId } : {}),
-      ...(entry.hasAudioToggle != null
-        ? { hasAudioToggle: entry.hasAudioToggle }
-        : {}),
-      ...(entry.hasDurationEditing != null
-        ? { hasDurationEditing: entry.hasDurationEditing }
-        : {}),
-      ...(entry.hasEndFrame != null ? { hasEndFrame: entry.hasEndFrame } : {}),
-      ...(entry.hasInterpolation != null
-        ? { hasInterpolation: entry.hasInterpolation }
-        : {}),
-      ...(entry.hasNativeExtend != null
-        ? { hasNativeExtend: entry.hasNativeExtend }
-        : {}),
-      ...(entry.hasResolutionOptions != null
-        ? { hasResolutionOptions: entry.hasResolutionOptions }
-        : {}),
-      ...(entry.hasSpeech != null ? { hasSpeech: entry.hasSpeech } : {}),
-      ...(entry.hasVideoReferences != null
-        ? { hasVideoReferences: entry.hasVideoReferences }
-        : {}),
+      // Capability flags are always written: one the catalog stops stating is
+      // cleared to null (unset), not left on the row as a stale `true`.
+      hasAudioToggle: entry.hasAudioToggle ?? null,
+      hasDurationEditing: entry.hasDurationEditing ?? null,
+      hasEndFrame: entry.hasEndFrame ?? null,
+      hasInterpolation: entry.hasInterpolation ?? null,
+      hasNativeExtend: entry.hasNativeExtend ?? null,
+      hasResolutionOptions: entry.hasResolutionOptions ?? null,
+      hasSpeech: entry.hasSpeech ?? null,
+      hasVideoReferences: entry.hasVideoReferences ?? null,
       ...(entry.inputCostPerMillionTokens != null
         ? { inputCostPerMillionTokens: entry.inputCostPerMillionTokens }
         : {}),
-      ...(entry.isBatchSupported != null
-        ? { isBatchSupported: entry.isBatchSupported }
-        : {}),
-      ...(entry.isImagenModel != null
-        ? { isImagenModel: entry.isImagenModel }
-        : {}),
-      ...(entry.isReferencesMandatory != null
-        ? { isReferencesMandatory: entry.isReferencesMandatory }
-        : {}),
+      isBatchSupported: entry.isBatchSupported ?? null,
+      isImagenModel: entry.isImagenModel ?? null,
+      isReferencesMandatory: entry.isReferencesMandatory ?? null,
       ...(entry.maxOutputs != null ? { maxOutputs: entry.maxOutputs } : {}),
       ...(entry.maxReferences != null
         ? { maxReferences: entry.maxReferences }
@@ -412,9 +396,7 @@ export class ModelCatalogSeedService {
       ...(entry.supportsFeatures
         ? { supportsFeatures: [...entry.supportsFeatures] }
         : {}),
-      ...(entry.usesOrientation != null
-        ? { usesOrientation: entry.usesOrientation }
-        : {}),
+      usesOrientation: entry.usesOrientation ?? null,
     };
   }
 
