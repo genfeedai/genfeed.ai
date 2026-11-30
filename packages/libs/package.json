@@ -11,7 +11,7 @@
     "@nestjs/platform-express": "12.6.3",
     "@nestjs/platform-socket.io": "12.6.3",
     "@nestjs/websockets": "12.6.3",
-    "@sentry/nestjs": "11.19.0",
+    "@sentry/nestjs": "11.21.0",
     "@socket.io/redis-adapter": "8.3.0",
     "bullmq": "6.7.10",
     "dotenv": "18.0.10",
