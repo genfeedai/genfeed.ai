@@ -975,7 +975,10 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       defaultDuration: 5,
       durations: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
       // No audio toggle: Replicate's schema (2026-11-29) has no audio input, so
-      // a toggle would be a pricing selector the provider never prices.
+      // a toggle would be a pricing selector the provider never prices. Stated
+      // as false, not left out: the catalog sync skips a field the entry omits,
+      // so an omitted flag would leave `true` on the production row.
+      hasAudioToggle: false,
       hasDurationEditing: true,
       hasResolutionOptions: true,
       hasSpeech: true,
