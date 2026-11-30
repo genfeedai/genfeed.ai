@@ -38,12 +38,18 @@ gtag('set','ads_data_redaction',true);
 (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','${DATA_LAYER_NAME}','${containerId}');`;
 }
 
-export function buildGoogleTagManagerNoscriptUrl(containerId: string): string {
+/**
+ * Google's `<noscript>` iframe, verbatim. The iframe is `display:none`, so it
+ * is outside the accessibility tree and carries no visible copy.
+ */
+export function buildGoogleTagManagerNoscriptMarkup(
+  containerId: string,
+): string {
   if (!GOOGLE_TAG_MANAGER_ID_PATTERN.test(containerId)) {
     throw new Error(`Invalid Google Tag Manager container id: ${containerId}`);
   }
 
-  return `https://www.googletagmanager.com/ns.html?id=${containerId}`;
+  return `<iframe src="https://www.googletagmanager.com/ns.html?id=${containerId}" height="0" width="0" style="display:none;visibility:hidden"></iframe>`;
 }
 
 /**

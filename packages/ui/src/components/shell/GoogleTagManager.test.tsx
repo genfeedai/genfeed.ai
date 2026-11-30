@@ -17,7 +17,7 @@ describe('GoogleTagManager', () => {
     );
 
     expect(markup).toContain(
-      '<noscript><iframe height="0" src="https://www.googletagmanager.com/ns.html?id=GTM-ABC123"',
+      '<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-ABC123" height="0" width="0"',
     );
   });
 

@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  buildGoogleTagManagerNoscriptUrl,
+  buildGoogleTagManagerNoscriptMarkup,
   buildGoogleTagManagerScript,
   GOOGLE_TAG_MANAGER_ID,
   pushGoogleTagManagerEvent,
@@ -62,7 +62,7 @@ describe('buildGoogleTagManagerScript', () => {
     expect(() => buildGoogleTagManagerScript("GTM-1');alert(1);//")).toThrow(
       'Invalid Google Tag Manager container id',
     );
-    expect(() => buildGoogleTagManagerNoscriptUrl('G-ABC')).toThrow(
+    expect(() => buildGoogleTagManagerNoscriptMarkup('G-ABC')).toThrow(
       'Invalid Google Tag Manager container id',
     );
   });

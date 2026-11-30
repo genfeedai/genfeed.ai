@@ -1,6 +1,6 @@
 import { isSaaS } from '@genfeedai/config/deployment';
 import GoogleTagManagerScript from './GoogleTagManagerScript';
-import { buildGoogleTagManagerNoscriptUrl } from './google-tag-manager';
+import { buildGoogleTagManagerNoscriptMarkup } from './google-tag-manager';
 
 interface GoogleTagManagerProps {
   containerId: string;
@@ -18,15 +18,12 @@ export default function GoogleTagManager({
     <>
       <GoogleTagManagerScript containerId={containerId} />
       {isSaaS() ? (
-        <noscript>
-          <iframe
-            height="0"
-            src={buildGoogleTagManagerNoscriptUrl(containerId)}
-            style={{ display: 'none', visibility: 'hidden' }}
-            title="Google Tag Manager"
-            width="0"
-          />
-        </noscript>
+        <noscript
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: Google's own noscript markup, built from a validated container id
+          dangerouslySetInnerHTML={{
+            __html: buildGoogleTagManagerNoscriptMarkup(containerId),
+          }}
+        />
       ) : null}
     </>
   );
