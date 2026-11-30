@@ -591,14 +591,15 @@ describe('xai/grok-imagine-video resolution-priced rates', () => {
 
   it('is catalogued with a resolution option and no audio toggle', () => {
     expect(entry).toMatchObject({ hasResolutionOptions: true });
-    expect(entry?.hasAudioToggle).toBeFalsy();
+    expect(entry?.hasAudioToggle).toBe(false);
   });
 
   it('prices every resolution the page lists, so the rates can be approved', () => {
     expect(
       attentionFor({
-        hasAudioToggle: entry?.hasAudioToggle ?? false,
-        hasResolutionOptions: entry?.hasResolutionOptions ?? false,
+        // The row the sync writes: a flag the catalog states, else null.
+        hasAudioToggle: entry?.hasAudioToggle ?? null,
+        hasResolutionOptions: entry?.hasResolutionOptions ?? null,
       }),
     ).toEqual([]);
   });
