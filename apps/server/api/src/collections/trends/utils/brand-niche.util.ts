@@ -140,6 +140,19 @@ export function countNicheTermMatches(
   return matchedNicheTerms(video, terms).length;
 }
 
+/** Whether a trend's topic or hashtags mention at least one of the terms. */
+export function trendMatchesNiche(
+  trend: { metadata?: { hashtags?: string[] }; topic: string },
+  terms: string[],
+): boolean {
+  return (
+    countNicheTermMatches(
+      { hashtags: trend.metadata?.hashtags, title: trend.topic },
+      terms,
+    ) > 0
+  );
+}
+
 /**
  * Relevance first, engagement second. Callers decide what is eligible; this
  * only orders. A video that came back from searching

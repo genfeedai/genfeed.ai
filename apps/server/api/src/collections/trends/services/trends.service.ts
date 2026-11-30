@@ -61,6 +61,12 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
+export interface BrandNicheTrends {
+  brand: { id: string; label: string };
+  terms: string[];
+  trends: TrendEntity[];
+}
+
 /**
  * Orchestrates trend retrieval, access control, and discovery, delegating the
  * source-item subsystem, preview persistence, and read queries to focused
@@ -773,6 +779,82 @@ export class TrendsService {
       return true;
     });
     return rankBrandVideos(merged, queries).slice(0, options?.limit ?? 12);
+  }
+
+  /**
+   * The niche terms of one brand (keywords, hashtags, categories, else the
+   * leading words of its description), the same ones the Trends page matches
+   * on. Empty when the brand is missing or has set nothing to match.
+   */
+  async getBrandNicheTerms(
+    organizationId: string,
+    brandId: string,
+  ): Promise<string[]> {
+    return (await this.readBrandNiche(organizationId, brandId))?.terms ?? [];
+  }
+
+  /** The organization's brands, so a caller with no brand can pick or ask. */
+  async listBrandChoices(
+    organizationId: string,
+  ): Promise<Array<{ id: string; label: string }>> {
+    const brands = await this.brandsService.find({
+      isDeleted: false,
+      organizationId,
+    });
+    return brands.map((brand) => ({
+      id: String(brand.id),
+      label: brand.label || String(brand.id),
+    }));
+  }
+
+  /**
+   * Cached trends of one brand's niche, read through the same filter as the
+   * Trends page. A brand with no niche terms, or no match, gets an empty list,
+   * never the shared market feed. Null when the brand is not in the
+   * organization.
+   */
+  async getBrandNicheTrends(
+    organizationId: string,
+    brandId: string,
+    platforms: string[],
+  ): Promise<BrandNicheTrends | null> {
+    const niche = await this.readBrandNiche(organizationId, brandId);
+    if (!niche) return null;
+    if (niche.terms.length === 0) return { ...niche, trends: [] };
+
+    const reads = await Promise.all(
+      platforms.map((platform) =>
+        this.getTrendsWithAccessControl(organizationId, brandId, platform, {
+          allowFetchIfMissing: false,
+          relevance: 'brand',
+        }),
+      ),
+    );
+    return { ...niche, trends: reads.flatMap((read) => read.trends) };
+  }
+
+  private async readBrandNiche(
+    organizationId: string,
+    brandId: string,
+  ): Promise<{ brand: { id: string; label: string }; terms: string[] } | null> {
+    const [brand, preferences] = await Promise.all([
+      this.brandsService.findOne({
+        id: brandId,
+        isDeleted: false,
+        organizationId,
+      }),
+      this.trendPreferencesService.getPreferences(organizationId, brandId),
+    ]);
+    if (!brand) return null;
+    return {
+      brand: { id: String(brand.id), label: brand.label || String(brand.id) },
+      terms: buildBrandNicheQueries({
+        categories: preferences?.categories,
+        description: brand.description,
+        hashtags: preferences?.hashtags,
+        keywords: preferences?.keywords,
+      }),
+    };
   }
 
   /**

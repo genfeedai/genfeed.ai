@@ -102,6 +102,7 @@ describe('AgentStrategyAutopilotService', () => {
       record: vi.fn().mockResolvedValue({ id: 'activity-id' }),
     };
     const trendsService = {
+      getBrandNicheTerms: vi.fn().mockResolvedValue([]),
       getTrends: vi.fn().mockResolvedValue([]),
       fetchAndCachePlatformTrends: vi.fn().mockResolvedValue([]),
     };
@@ -2210,6 +2211,97 @@ describe('AgentStrategyAutopilotService', () => {
       expect.objectContaining({ sourceType: 'evergreen' }),
     );
   });
+  describe('trend watcher niche filter', () => {
+    const watcherStrategy = {
+      ...baseStrategy,
+      opportunitySources: {
+        ...baseStrategy.opportunitySources,
+        evergreenCadenceEnabled: false,
+        trendWatchersEnabled: true,
+      },
+      platforms: ['twitter'],
+      postsPerWeek: 0,
+    };
+    const trendRows = [
+      { id: 't1', topic: 'Spanish election results', viralityScore: 99 },
+      { id: 't2', topic: 'NFL playoff picture', viralityScore: 97 },
+      { id: 't3', topic: 'AI video tools are changing ads', viralityScore: 40 },
+      {
+        id: 't4',
+        metadata: { hashtags: ['contentmarketing'] },
+        topic: 'Weekend roundup',
+        viralityScore: 30,
+      },
+    ];
+    const queuedTrendIds = (deps: ReturnType<typeof createService>) =>
+      deps.opportunitiesService.createIfMissing.mock.calls
+        .map(([input]) => input)
+        .filter((input) => input.sourceType === 'trend')
+        .map((input) => input.sourceRef);
+
+    it('queues only the trends that match the brand niche', async () => {
+      const deps = createService();
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      deps.trendsService.getBrandNicheTerms.mockResolvedValue([
+        'ai video',
+        'content marketing',
+      ]);
+      deps.trendsService.getTrends.mockResolvedValue(trendRows);
+
+      await deps.planningService.refreshOpportunities({
+        ...watcherStrategy,
+        topics: [],
+      } as never);
+
+      expect(queuedTrendIds(deps)).toEqual(['t3', 't4']);
+    });
+
+    it('queues a trend that matches a topic of the agent when the brand has no niche', async () => {
+      const deps = createService();
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      deps.trendsService.getBrandNicheTerms.mockResolvedValue([]);
+      deps.trendsService.getTrends.mockResolvedValue(trendRows);
+
+      await deps.planningService.refreshOpportunities({
+        ...watcherStrategy,
+        topics: ['NFL'],
+      } as never);
+
+      expect(queuedTrendIds(deps)).toEqual(['t2']);
+    });
+
+    it('queues nothing, and does not read trends, when neither the brand nor the agent has a niche', async () => {
+      const deps = createService();
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      deps.trendsService.getBrandNicheTerms.mockResolvedValue([]);
+      deps.trendsService.getTrends.mockResolvedValue(trendRows);
+
+      await deps.planningService.refreshOpportunities({
+        ...watcherStrategy,
+        topics: [],
+      } as never);
+
+      expect(queuedTrendIds(deps)).toEqual([]);
+      expect(deps.trendsService.getTrends).not.toHaveBeenCalled();
+    });
+
+    it('queues no off-topic trend after a refresh either', async () => {
+      const deps = createService();
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      deps.trendsService.getBrandNicheTerms.mockResolvedValue(['ai video']);
+      deps.trendsService.fetchAndCachePlatformTrends.mockResolvedValue(
+        trendRows.slice(0, 2),
+      );
+
+      await deps.planningService.refreshOpportunities(
+        { ...watcherStrategy, topics: [] } as never,
+        true,
+      );
+
+      expect(queuedTrendIds(deps)).toEqual([]);
+    });
+  });
+
   it.each([
     [undefined, ['instagram']],
     [0, ['twitter']],

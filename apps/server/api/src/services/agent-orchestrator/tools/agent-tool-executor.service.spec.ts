@@ -480,7 +480,9 @@ describe('AgentToolExecutorService', () => {
       findOneSelect: delegateFindOneSelect(),
     };
     const trendsService = {
+      getBrandNicheTrends: vi.fn().mockResolvedValue(null),
       getTrends: vi.fn().mockResolvedValue([]),
+      listBrandChoices: vi.fn().mockResolvedValue([]),
     };
     const aiActionsService = {
       execute: vi.fn().mockResolvedValue({
@@ -5270,7 +5272,9 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 2,
       newestUpdatedAt: updatedAt.toISOString(),
+      note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       outliers: [],
+      relevance: 'market',
       timeframe: '24h',
       trends: [
         {
@@ -5341,7 +5345,9 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 0,
       newestUpdatedAt: null,
+      note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       outliers: [],
+      relevance: 'market',
       timeframe: '24h',
       trends: [],
     });
@@ -5385,7 +5391,9 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 0,
       newestUpdatedAt: null,
+      note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       outliers: [],
+      relevance: 'market',
       timeframe: '24h',
       trends: [],
     });
@@ -6509,7 +6517,9 @@ describe('AgentToolExecutorService', () => {
       new AgentConnectionToolHandler(credentialsService as never),
       new AgentTrendsToolHandler(
         {
+          getBrandNicheTrends: vi.fn().mockResolvedValue(null),
           getTrends: vi.fn().mockResolvedValue([]),
+          listBrandChoices: vi.fn().mockResolvedValue([]),
         } as never,
         { listOutliers: vi.fn().mockResolvedValue([]) } as never,
       ),

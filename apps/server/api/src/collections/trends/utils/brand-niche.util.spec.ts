@@ -5,6 +5,7 @@ import {
   isWithinTimeframe,
   matchedNicheTerms,
   rankBrandVideos,
+  trendMatchesNiche,
 } from '@api/collections/trends/utils/brand-niche.util';
 import { Timeframe } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
@@ -66,6 +67,27 @@ describe('brand niche util', () => {
       expect(
         countNicheTermMatches({ title: 'a quick maintain tip' }, ['ai']),
       ).toBe(0);
+    });
+  });
+
+  describe('trendMatchesNiche', () => {
+    it('matches a trend by its topic or its hashtags', () => {
+      expect(
+        trendMatchesNiche({ topic: 'AI video tools launch' }, ['ai video']),
+      ).toBe(true);
+      expect(
+        trendMatchesNiche(
+          { metadata: { hashtags: ['#contentmarketing'] }, topic: 'Roundup' },
+          ['content marketing'],
+        ),
+      ).toBe(true);
+    });
+
+    it('does not match a trend about something else, or any trend without terms', () => {
+      expect(
+        trendMatchesNiche({ topic: 'NFL playoff picture' }, ['ai video']),
+      ).toBe(false);
+      expect(trendMatchesNiche({ topic: 'AI video tools' }, [])).toBe(false);
     });
   });
 

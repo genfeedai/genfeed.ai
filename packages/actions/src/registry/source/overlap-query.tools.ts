@@ -79,13 +79,25 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      "Get trending topics and content ideas based on current trends across social media and news. Also returns the outlier library: public TikTok and Instagram videos that beat their creator's typical post, with the multiple, a link and the date the counts were read. Outliers ignore timeframe.",
+      "Get trending topics and content ideas for the brand's niche (its keywords, hashtags, categories or description), across social media and news. A brand with no niche, or no match, gets an empty list and a note saying what to fill in, never the shared market feed; pass relevance=market for that feed. Also returns the outlier library: public TikTok and Instagram videos that beat their creator's typical post, with the multiple, a link and the date the counts were read. Outliers ignore timeframe.",
     name: 'get_trends',
     parameters: {
       properties: {
+        brandId: {
+          description:
+            "Brand whose niche to read. Omit to use the thread's brand, or the organization's only brand; with several brands and no thread brand, the call asks for one.",
+          type: 'string',
+        },
         platform: {
           description:
             'Limit to one platform (instagram, linkedin, pinterest, reddit, tiktok, twitter, youtube). Omit to get trends from every platform.',
+          type: 'string',
+        },
+        relevance: {
+          default: 'brand',
+          description:
+            "brand (default) returns only trends that match the brand's niche. market returns the shared feed every brand sees, whatever the niche.",
+          enum: ['brand', 'market'],
           type: 'string',
         },
         timeframe: {

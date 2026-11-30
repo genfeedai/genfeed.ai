@@ -1,6 +1,9 @@
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import { TREND_REFRESH_DATASETS } from '@api/collections/trends/services/modules/trend-refresh-health.service';
-import { TrendsService } from '@api/collections/trends/services/trends.service';
+import {
+  type BrandNicheTrends,
+  TrendsService,
+} from '@api/collections/trends/services/trends.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { formatPlatformLabel, Platform } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
@@ -16,6 +19,10 @@ type TrendsTimeframe = keyof typeof TIMEFRAME_HOURS;
 const TREND_PLATFORMS = TREND_REFRESH_DATASETS.filter(
   ({ dataset }) => dataset === 'trends',
 ).map(({ platform }) => platform);
+
+type TrendsScope =
+  | { read: BrandNicheTrends; relevance: 'brand' }
+  | { relevance: 'market'; withoutBrand?: true };
 
 function readTrendsTimeframe(value: unknown): TrendsTimeframe {
   return typeof value === 'string' && value in TIMEFRAME_HOURS
@@ -78,20 +85,31 @@ export class AgentTrendsToolHandler {
         ? params.platform.trim().toLowerCase()
         : undefined;
     const timeframe = readTrendsTimeframe(params.timeframe);
+    const platforms = platform ? [platform] : TREND_PLATFORMS;
+
+    const scope = await this.resolveRelevance(params, ctx, platforms);
+    if ('error' in scope) {
+      return { creditsUsed: 0, error: scope.error, success: false };
+    }
 
     // Without a platform the cached corpus is read per platform. One merged
     // read ranks by virality score, which is not comparable across platforms,
     // so a single platform could fill the whole answer.
-    const platforms = platform ? [platform] : TREND_PLATFORMS;
-    const cached = (
-      await Promise.all(
-        platforms.map((value) =>
-          this.trendsService.getTrends(ctx.organizationId, undefined, value, {
-            allowFetchIfMissing: false,
-          }),
-        ),
-      )
-    ).flat();
+    const cached =
+      scope.relevance === 'brand'
+        ? scope.read.trends
+        : (
+            await Promise.all(
+              platforms.map((value) =>
+                this.trendsService.getTrends(
+                  ctx.organizationId,
+                  undefined,
+                  value,
+                  { allowFetchIfMissing: false },
+                ),
+              ),
+            )
+          ).flat();
 
     const windowStart = Date.now() - TIMEFRAME_HOURS[timeframe] * 3_600_000;
     const dated = cached.map((trend) => ({
@@ -114,13 +132,19 @@ export class AgentTrendsToolHandler {
         .at(-1) ?? null;
 
     const outliers = await this.listOutliers(platform);
+    const note = this.describeRelevance(scope, inWindow.length, timeframe);
 
     return {
       creditsUsed: 0,
       data: {
+        ...(scope.relevance === 'brand'
+          ? { brand: scope.read.brand, nicheTerms: scope.read.terms }
+          : {}),
         count: inWindow.length,
         newestUpdatedAt,
+        ...(note ? { note } : {}),
         outliers,
+        relevance: scope.relevance,
         timeframe,
         trends,
       },
@@ -131,10 +155,72 @@ export class AgentTrendsToolHandler {
           inWindow.length === 0 && newestUpdatedAt
             ? { newestUpdatedAt, timeframe }
             : undefined,
+          scope.relevance === 'brand' ? scope.read.brand.label : undefined,
         ),
       ],
       success: true,
     };
+  }
+
+  /**
+   * Brand relevance is the default: the trends of the brand's own niche, read
+   * through the filter the Trends page uses. The brand is the one named, the
+   * one of the thread, or the organization's only brand. `relevance: market`
+   * asks for the shared feed.
+   */
+  private async resolveRelevance(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+    platforms: string[],
+  ): Promise<TrendsScope | { error: string }> {
+    if (params.relevance === 'market') return { relevance: 'market' };
+
+    const named =
+      (typeof params.brandId === 'string' && params.brandId.trim()) ||
+      ctx.brandId;
+    let brandId = named || undefined;
+    if (!brandId) {
+      const brands = await this.trendsService.listBrandChoices(
+        ctx.organizationId,
+      );
+      if (brands.length > 1) {
+        return {
+          error: `Trends follow a brand's niche. Pass brandId: ${brands
+            .map((brand) => `${brand.label} (${brand.id})`)
+            .join('; ')}. Pass relevance=market for the shared market feed.`,
+        };
+      }
+      brandId = brands[0]?.id;
+    }
+    if (!brandId) return { relevance: 'market', withoutBrand: true };
+
+    const read = await this.trendsService.getBrandNicheTrends(
+      ctx.organizationId,
+      brandId,
+      platforms,
+    );
+    if (!read) return { error: 'Brand not found in this organization.' };
+    return { read, relevance: 'brand' };
+  }
+
+  private describeRelevance(
+    scope: TrendsScope,
+    inWindow: number,
+    timeframe: TrendsTimeframe,
+  ): string | undefined {
+    if (scope.relevance === 'market') {
+      return scope.withoutBrand
+        ? 'The organization has no brand, so this is the shared market feed, not a niche.'
+        : 'Shared market feed, the same for every brand. Leave relevance out for the brand niche.';
+    }
+    const { brand, terms } = scope.read;
+    if (terms.length === 0) {
+      return `${brand.label} has no niche to match. Add keywords, hashtags or categories in its Trends preferences (or a brand description), or pass relevance=market for the shared market feed.`;
+    }
+    if (inWindow === 0) {
+      return `No cached trend in the last ${timeframe} matches ${brand.label}'s niche (${terms.join(', ')}). Pass relevance=market for the shared market feed.`;
+    }
+    return undefined;
   }
 
   /**
@@ -171,6 +257,7 @@ export class AgentTrendsToolHandler {
     platform: string | undefined,
     trends: Record<string, unknown>[],
     staleCorpus?: { newestUpdatedAt: string; timeframe: string },
+    brandLabel?: string,
   ) {
     const platformLabel = formatPlatformLabel(platform);
     const trendCount = trends.length;
@@ -178,10 +265,15 @@ export class AgentTrendsToolHandler {
       trendCount === 0
         ? `${platformLabel ? `${platformLabel} trends` : 'Trends'} unavailable`
         : `${platformLabel ? `${platformLabel} trends` : 'Trends'} loaded`;
+    const source = brandLabel
+      ? `the cached corpus that match ${brandLabel}'s niche`
+      : 'the cached corpus';
     const summaryText =
       trendCount === 0
-        ? `No ${platformLabel ? `${platformLabel} trends` : 'trends'} are available in the cached corpus right now. Open Discovery trends to confirm source coverage before retrying this task.`
-        : `Loaded ${trendCount} ${platformLabel ? `${platformLabel} ` : ''}trend${trendCount === 1 ? '' : 's'} from the cached corpus. Open Discovery trends to review the strongest hooks and decide what to remix.`;
+        ? brandLabel
+          ? `No ${platformLabel ? `${platformLabel} trends` : 'trends'} in the cached corpus match ${brandLabel}'s niche right now. Open Discovery trends to review the brand's niche keywords.`
+          : `No ${platformLabel ? `${platformLabel} trends` : 'trends'} are available in the cached corpus right now. Open Discovery trends to confirm source coverage before retrying this task.`
+        : `Loaded ${trendCount} ${platformLabel ? `${platformLabel} ` : ''}trend${trendCount === 1 ? '' : 's'} from ${source}. Open Discovery trends to review the strongest hooks and decide what to remix.`;
 
     const outcomeBullets =
       trendCount === 0
