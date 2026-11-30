@@ -139,11 +139,11 @@ describe('post link import', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       url: input.url,
     });
-    f.tx.post.findFirst = vi
-      .fn()
-      .mockResolvedValue({ id: 'root', parentId: null });
-    f.tx.post.aggregate = vi.fn().mockResolvedValue({ _max: { order: 0 } });
-    f.tx.post.update = vi.fn();
+    Object.assign(f.tx.post, {
+      aggregate: vi.fn().mockResolvedValue({ _max: { order: 0 } }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'root', parentId: null }),
+      update: vi.fn(),
+    });
     await f.service.trackLink(input, scope);
     expect(f.tx.post.create).toHaveBeenCalledWith({
       data: expect.objectContaining({

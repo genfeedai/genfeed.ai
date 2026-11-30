@@ -181,10 +181,7 @@ async function recordExternalPublicationInTransaction(
         ...ownReplies.map((reply) => reply.id),
       ]);
       await adoptThreadReplies(tx, capture, scope, existing[0], rootId);
-      return extensionPublicationCaptureResult(
-        { ...existing[0], parentId: rootId },
-        false,
-      );
+      return extensionPublicationCaptureResult(existing[0], false);
     }
     return extensionPublicationCaptureResult(existing[0], false);
   }
@@ -279,10 +276,11 @@ async function adoptThreadReplies(
   post: { externalId: string | null; id: string },
   rootId: string,
 ): Promise<void> {
-  if (!post.externalId) return;
+  const externalId = post.externalId;
+  if (!externalId) return;
   const marker = (key: 'conversationExternalId' | 'repliedToExternalId') => ({
     targetSettings: {
-      equals: post.externalId,
+      equals: externalId,
       path: ['extensionCapture', 'thread', key],
     },
   });
