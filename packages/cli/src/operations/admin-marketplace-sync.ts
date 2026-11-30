@@ -211,6 +211,7 @@ export function buildWorkflowListings(
 }
 
 interface SkillMetadata {
+  cover?: unknown;
   description?: unknown;
   name?: unknown;
   tags?: unknown;
@@ -265,12 +266,15 @@ async function buildSkillListing(
   if (!files.some((file) => file.path === SKILL_FILE_NAME)) {
     throw new Error(`${SKILL_FILE_NAME} is missing`);
   }
+  const cover = typeof metadata.cover === 'string' && metadata.cover ? metadata.cover : undefined;
   const draft: ListingDraft = {
+    ...(cover ? { thumbnail: cover } : {}),
     description: `${description}\n\nA free Genfeed skill from the open-source skills repository (module: ${moduleName}). It works in any agent that reads Agent Skills.`,
     downloadData: { description, files, slug },
     packageSlug: slug,
     packageSource: SKILL_LISTING_SOURCE,
     previewData: {
+      ...(cover ? { aspectRatio: COVER_ASPECT_RATIO } : {}),
       fileCount: files.length,
       module: moduleName,
       triggers: readStrings(metadata.triggers),
