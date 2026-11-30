@@ -91,6 +91,7 @@ function workflowPath(key: string): string {
 export function renderGenerated(
   keys: readonly string[],
   commit: string,
+  committedAt: string,
   readWorkflow: (path: string) => string,
 ): string {
   const items = keys.map((key) => {
@@ -109,6 +110,9 @@ export function renderGenerated(
     '// Do not edit. Change the workflow in that repository, then run `bun run workflows:sync`.',
     '',
     "import type { WorkflowCatalogWorkflow } from './workflow-catalog.constant';",
+    '',
+    // What the running build carries, so an admin refresh can tell a newer commit from an older one.
+    `export const WORKFLOW_CATALOG_SOURCE = { commit: '${commit}', committedAt: '${committedAt}' } as const;`,
     '',
     // One workflow per line: the readable source is workflows/<key>/workflow.json.
     'export const WORKFLOW_CATALOG_DATA: readonly WorkflowCatalogWorkflow[] = [',
@@ -160,8 +164,11 @@ export function checkPins(): void {
       throw new Error(`${file.path} was edited after it was pinned`);
   }
 
-  const generated = renderGenerated(keys, lock.sourceCommit, (path) =>
-    readFileSync(join(PINNED_DIRECTORY, path), 'utf8'),
+  const generated = renderGenerated(
+    keys,
+    lock.sourceCommit,
+    lock.sourceCommittedAt,
+    (path) => readFileSync(join(PINNED_DIRECTORY, path), 'utf8'),
   );
   if (readFileSync(GENERATED_FILE, 'utf8') !== generated)
     throw new Error(
@@ -186,7 +193,7 @@ export function syncWorkflows(source: string, commit: string): number {
   }
   // Everything that can fail is computed before the first write, so a bad
   // workflow leaves the previous pins, lock and generated file untouched.
-  const generated = renderGenerated(keys, commit, (path) =>
+  const generated = renderGenerated(keys, commit, sourceCommittedAt, (path) =>
     (files.get(path) as Buffer).toString('utf8'),
   );
 

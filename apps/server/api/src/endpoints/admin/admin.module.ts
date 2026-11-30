@@ -24,6 +24,7 @@ import { AdminSystemNotificationsModule } from '@api/endpoints/admin/system-noti
 import { AdminUnitEconomicsModule } from '@api/endpoints/admin/unit-economics/unit-economics.module';
 import { AdminWaitlistModule } from '@api/endpoints/admin/waitlist/waitlist.module';
 import { AdminWarmupAccountsModule } from '@api/endpoints/admin/warmup-accounts/warmup-accounts.module';
+import { AdminWorkflowSyncModule } from '@api/endpoints/admin/workflow-sync/workflow-sync.module';
 import { Module } from '@nestjs/common';
 
 @Module({
@@ -44,6 +45,7 @@ import { Module } from '@nestjs/common';
     AdminSystemEmailsModule,
     AdminSeedsModule,
     AdminSkillSyncModule,
+    AdminWorkflowSyncModule,
     AdminSystemBrandModule,
     AdminOrganizationApiKeysModule,
     AdminOrganizationAppsReportModule,
