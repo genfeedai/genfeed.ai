@@ -5262,7 +5262,7 @@ describe('AgentToolExecutorService', () => {
 
     expect(result.success).toBe(true);
     expect(trendsService.getTrends).toHaveBeenCalledWith(
-      testId('org'),
+      undefined,
       undefined,
       'tiktok',
       { allowFetchIfMissing: false },
@@ -5336,7 +5336,7 @@ describe('AgentToolExecutorService', () => {
     expect(result.success).toBe(true);
     expect(trendsService.getTrends).toHaveBeenCalledTimes(1);
     expect(trendsService.getTrends).toHaveBeenCalledWith(
-      testId('org'),
+      undefined,
       undefined,
       'youtube',
       { allowFetchIfMissing: false },
@@ -5382,7 +5382,7 @@ describe('AgentToolExecutorService', () => {
     expect(result.success).toBe(true);
     expect(trendsService.getTrends).toHaveBeenCalledTimes(1);
     expect(trendsService.getTrends).toHaveBeenCalledWith(
-      testId('org'),
+      undefined,
       undefined,
       'tiktok',
       { allowFetchIfMissing: false },

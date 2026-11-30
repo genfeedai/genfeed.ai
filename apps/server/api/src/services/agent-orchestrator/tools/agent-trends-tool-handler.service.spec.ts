@@ -304,6 +304,9 @@ describe('AgentTrendsToolHandler', () => {
       expect((result.data as { note: string }).note).toContain(
         "Acme's niche (ai video)",
       );
+      expect((result.data as { note: string }).note).toContain(
+        'keywords, hashtags or categories',
+      );
     });
 
     it('returns the shared market feed when relevance is market', async () => {
@@ -319,7 +322,7 @@ describe('AgentTrendsToolHandler', () => {
       expect(handler.read).not.toHaveBeenCalled();
       expect(handler.getTrendsWithAccessControl).not.toHaveBeenCalled();
       expect(handler.readTrends).toHaveBeenCalledWith(
-        'org-1',
+        undefined,
         undefined,
         'twitter',
         { allowFetchIfMissing: false },
@@ -328,6 +331,31 @@ describe('AgentTrendsToolHandler', () => {
         relevance: 'market',
         trends: [{ id: 'mk1' }],
       });
+    });
+
+    it('reads the market feed without the organization, so its own rows never count as market', async () => {
+      const handler = handlerWith({});
+      handler.readTrends.mockImplementation(
+        async (
+          organizationId: string | undefined,
+          _brand: unknown,
+          platform: string,
+        ) =>
+          organizationId
+            ? [trendRow('org-row', platform, 99, 1)]
+            : [trendRow('global-row', platform, 50, 1)],
+      );
+
+      const result = await handler.getTrends(
+        { platform: 'twitter', relevance: 'market' },
+        brandCtx,
+      );
+
+      expect(
+        (result.data as { trends: { id: string }[] }).trends.map(
+          (trend) => trend.id,
+        ),
+      ).toEqual(['global-row']);
     });
 
     it('fails for a brand that is not in the organization', async () => {

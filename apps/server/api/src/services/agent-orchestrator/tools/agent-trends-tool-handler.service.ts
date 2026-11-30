@@ -107,12 +107,9 @@ export class AgentTrendsToolHandler {
         : (
             await Promise.all(
               platforms.map((value) =>
-                this.trendsService.getTrends(
-                  ctx.organizationId,
-                  undefined,
-                  value,
-                  { allowFetchIfMissing: false },
-                ),
+                this.trendsService.getTrends(undefined, undefined, value, {
+                  allowFetchIfMissing: false,
+                }),
               ),
             )
           ).flat();
@@ -236,7 +233,7 @@ export class AgentTrendsToolHandler {
       return `${brand.label} has no niche to match. Add keywords, hashtags or categories in its Trends preferences (or a brand description), or pass relevance=market for the shared market feed.`;
     }
     if (inWindow === 0) {
-      return `No cached trend in the last ${timeframe} matches ${brand.label}'s niche (${terms.join(', ')}). Pass relevance=market for the shared market feed.`;
+      return `No cached trend in the last ${timeframe} matches ${brand.label}'s niche (${terms.join(', ')}). Add or change its keywords, hashtags or categories in its Trends preferences to widen the niche, or pass relevance=market for the shared market feed.`;
     }
     return undefined;
   }
