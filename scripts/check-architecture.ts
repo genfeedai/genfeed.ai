@@ -26,6 +26,10 @@ const checks = [
     name: 'Bull Board queue parity',
   },
   {
+    command: ['bun', 'run', 'scripts/architecture/check-no-claude-md.ts'],
+    name: 'No CLAUDE.md',
+  },
+  {
     command: [
       'bun',
       'run',

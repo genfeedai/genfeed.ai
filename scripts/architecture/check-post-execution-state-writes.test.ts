@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyAllowances,
   findPostStateWrites,
+  staleAllowances,
 } from './check-post-execution-state-writes';
 
 function lines(source: string): number[] {
@@ -94,5 +95,35 @@ const b = { targetExecutionState: 'failed' };`,
     ]);
 
     expect(applyAllowances(writes, [])).toHaveLength(1);
+  });
+
+  it('reports an allowance above the writes a file has, or for a file with none', () => {
+    const writes = findPostStateWrites([
+      {
+        file: 'apps/server/api/src/a.service.ts',
+        source: `const a = { targetExecutionState: 'published' };`,
+      },
+    ]);
+
+    expect(
+      staleAllowances(writes, [
+        { count: 1, file: 'apps/server/api/src/a.service.ts' },
+      ]),
+    ).toEqual([]);
+    expect(
+      staleAllowances(writes, [
+        { count: 3, file: 'apps/server/api/src/a.service.ts' },
+        { count: 1, file: 'apps/server/api/src/gone.service.ts' },
+      ]).map(({ file, message }) => [file, message]),
+    ).toEqual([
+      [
+        'apps/server/api/src/a.service.ts',
+        'allows 3 write(s) but the file has 1; lower it in scripts/architecture/post-execution-state-writes.baseline.ts',
+      ],
+      [
+        'apps/server/api/src/gone.service.ts',
+        'allows 1 write(s) but the file has 0; remove its entry from scripts/architecture/post-execution-state-writes.baseline.ts',
+      ],
+    ]);
   });
 });
