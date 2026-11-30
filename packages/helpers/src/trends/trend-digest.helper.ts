@@ -479,8 +479,9 @@ export function buildTrendDigestHtml(
     );
   }
 
+  // The lead card's "Create this post" is the one primary action. The shell's
+  // footer already links back to the app, so no second button goes under it.
   return buildSystemEmailHtml({
-    action: appUrl ? { label: 'Open Genfeed', url: appUrl } : undefined,
     appUrl,
     bodyHtml: sections.join(''),
     preheader: lead ? (lead.angle ?? lead.topic) : intro,
