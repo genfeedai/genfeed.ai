@@ -29,6 +29,7 @@ import {
   SERVER_TOKENS,
 } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   createTestBrand,
@@ -346,6 +347,11 @@ export async function createIsolatedPublishHarness(): Promise<IsolatedPublishHar
         },
       },
       ScheduledPostDiscoveryService,
+      {
+        // The operator card's picture is not under test; no media, no link.
+        provide: EmailMediaUrlService,
+        useValue: { previewUrl: () => null },
+      },
       ScheduledPostExecutionGuardService,
       ScheduledPostWorkflowService,
       {
