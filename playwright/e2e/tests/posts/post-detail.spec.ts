@@ -260,8 +260,12 @@ test.describe('Content desk — an id nothing owns', () => {
     });
 
     // A clean 404 on every table the desk probes (post, article, newsletter).
+    // Scoped to the API host: the page's own URL ends in `/posts/<id>` too, and
+    // an unscoped pattern answered the navigation with the 404 body.
     await authenticatedPage.route(
-      new RegExp(`/(posts|articles|newsletters)/${missingId}`),
+      new RegExp(
+        `api\\.genfeed\\.ai/.*/(posts|articles|newsletters)/${missingId}`,
+      ),
       async (route) => {
         if (route.request().method() !== 'GET') {
           await route.continue();
