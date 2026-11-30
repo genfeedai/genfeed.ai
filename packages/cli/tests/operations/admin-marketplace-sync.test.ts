@@ -497,6 +497,24 @@ describe('operations/admin-marketplace-sync', () => {
       expect(skipped).toEqual([
         { reason: 'metadata.json has no description', slug: 'ads/broken-skill' },
       ]);
+      expect(drafts[0]).not.toHaveProperty('thumbnail');
+      expect(drafts[0].previewData).not.toHaveProperty('aspectRatio');
+    });
+
+    it('uses a skill cover as the card picture, 4:5 like a preset cover', async () => {
+      const root = await mkdtemp(path.join(tmpdir(), 'skills-'));
+      const cover = 'https://cdn.genfeed.ai/assets/cards/skills/x.webp';
+      await writeSkill(root, 'x', 'x-post', {
+        cover,
+        description: 'Write a single X post.',
+        name: 'x-post',
+      });
+
+      const { drafts } = await readSkillListings(root);
+
+      expect(drafts[0].thumbnail).toBe(cover);
+      expect(drafts[0].previewData).toMatchObject({ aspectRatio: '4:5', module: 'x' });
+      expect(drafts[0]).not.toHaveProperty('previewImages');
     });
   });
 });
