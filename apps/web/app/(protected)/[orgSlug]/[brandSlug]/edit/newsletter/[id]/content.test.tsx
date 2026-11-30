@@ -224,7 +224,10 @@ describe('NewsletterEditorContent', () => {
       wrapper: queryClientWrapper(),
     });
 
-    expect(await screen.findByText('Newsletter not found')).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: 'Newsletter not found' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     expect(mocks.error).toHaveBeenCalledWith('Failed to load newsletter');
   });
 
@@ -252,7 +255,7 @@ describe('NewsletterEditorContent', () => {
       expect(screen.getByPlaceholderText('Newsletter label')).toHaveValue(
         'Issue 1',
       );
-      expect(screen.queryByText('Loading newsletter…')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('skeleton-card')).not.toBeInTheDocument();
     });
 
     it('never shows one issue’s cached copy for another issue', async () => {
@@ -269,7 +272,7 @@ describe('NewsletterEditorContent', () => {
         wrapper: queryClientWrapper(client),
       });
 
-      expect(screen.getByText('Loading newsletter…')).toBeVisible();
+      expect(screen.getByTestId('skeleton-card')).toBeVisible();
       expect(
         screen.queryByRole('heading', { level: 1, name: 'Issue 1' }),
       ).not.toBeInTheDocument();

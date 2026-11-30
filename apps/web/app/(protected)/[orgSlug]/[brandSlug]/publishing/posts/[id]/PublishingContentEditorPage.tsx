@@ -1,19 +1,21 @@
 'use client';
 import ArticleEditorContent from '@app/(protected)/[orgSlug]/[brandSlug]/edit/article/[id]/content';
-import ArtifactEditorShell from '@app/(protected)/[orgSlug]/[brandSlug]/edit/artifact-editor-shell';
 import NewsletterEditorContent from '@app/(protected)/[orgSlug]/[brandSlug]/edit/newsletter/[id]/content';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { PageScope } from '@genfeedai/contracts';
-import type { ArtifactEditorType } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  type ArtifactEditorType,
+} from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { ArticlesService } from '@services/content/articles.service';
 import { NewslettersService } from '@services/content/newsletters.service';
 import { useQuery } from '@tanstack/react-query';
-import { SkeletonCard } from '@ui/display/skeleton/skeleton';
-import { EmptyState } from '@ui/primitives/empty-state';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import PostDetailSkeleton from '@/features/posts/detail/components/PostDetailSkeleton';
+import PostDetailUnavailable from '@/features/posts/detail/components/PostDetailUnavailable';
 import PostDetail from '@/features/posts/detail/post-detail';
 import { usePostDetailQuery } from '@/features/posts/hooks/use-post-detail/use-post-detail-query';
 import type { PublishingContentEditorPageProps } from '@/features/posts/props/publishing-content-editor-page.props';
@@ -36,6 +38,8 @@ export default function PublishingContentEditorPage({
   contentId,
 }: PublishingContentEditorPageProps): ReactElement {
   const { isReady } = useBrand();
+  const { href } = useOrgUrl();
+  const postsListHref = href(APP_ROUTES.PUBLISHING.POSTS);
   const translate = useTranslations('pages.posts.desk');
   const getArticlesService = useAuthedService((token: string) =>
     ArticlesService.getInstance(token),
@@ -75,22 +79,15 @@ export default function PublishingContentEditorPage({
     return <PublishingContentEditorByKind contentId={contentId} kind="post" />;
   }
 
-  if (postQuery.isPending) {
+  const unavailableWrapper = 'container mx-auto flex flex-1 flex-col p-6';
+
+  // No header strip in any of these states: the page body carries the state
+  // alone, like every other record page.
+  if (postQuery.isPending || !isReady || otherKindQuery.isLoading) {
     return (
-      <div className="container mx-auto flex flex-1 flex-col p-6">
+      <div className={unavailableWrapper}>
         <PostDetailSkeleton />
       </div>
-    );
-  }
-
-  if (!isReady || otherKindQuery.isLoading) {
-    return (
-      <ArtifactEditorShell
-        artifactLabel="Content"
-        title={translate('loadingTitle')}
-      >
-        <SkeletonCard />
-      </ArtifactEditorShell>
     );
   }
 
@@ -106,23 +103,31 @@ export default function PublishingContentEditorPage({
       );
     }
     return (
-      <ArtifactEditorShell
-        artifactLabel="Content"
-        title={translate('loadErrorTitle')}
-      >
-        <EmptyState title={translate('loadErrorBody')} />
-      </ArtifactEditorShell>
+      <div className={unavailableWrapper}>
+        <PostDetailUnavailable
+          description={translate('loadErrorDescription')}
+          kind="error"
+          onRetry={() => {
+            if (postQuery.isError) void postQuery.refetch();
+            if (otherKindQuery.isError) void otherKindQuery.refetch();
+          }}
+          postsListHref={postsListHref}
+          title={translate('loadErrorTitle')}
+        />
+      </div>
     );
   }
 
   if (!otherKindQuery.data) {
     return (
-      <ArtifactEditorShell
-        artifactLabel="Content"
-        title={translate('missingTitle')}
-      >
-        <EmptyState title={translate('missingBody')} />
-      </ArtifactEditorShell>
+      <div className={unavailableWrapper}>
+        <PostDetailUnavailable
+          description={translate('missingDescription')}
+          kind="not-found"
+          postsListHref={postsListHref}
+          title={translate('missingTitle')}
+        />
+      </div>
     );
   }
 

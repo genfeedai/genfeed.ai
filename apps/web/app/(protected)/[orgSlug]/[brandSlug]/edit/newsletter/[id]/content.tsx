@@ -1,9 +1,12 @@
 'use client';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { formatNewsletterStatusLabel } from '@helpers/content/newsletters.helper';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { Badge } from '@ui/primitives/badge';
-import { EmptyState } from '@ui/primitives/empty-state';
+import { useTranslations } from 'next-intl';
 import NewsletterSendCard from '@/features/newsletter/send/NewsletterSendCard';
+import PostDetailUnavailable from '@/features/posts/detail/components/PostDetailUnavailable';
 import type { ArtifactEditorPageProps } from '@/props/content/artifact-editor.props';
 import ArtifactEditorShell from '../../artifact-editor-shell';
 import NewsletterContextReview from '../newsletter-context-review';
@@ -33,19 +36,27 @@ export default function NewsletterEditorContent({
     loadingAction,
     newsletter,
   } = useNewsletterEditor(artifactId);
+  const { href } = useOrgUrl();
+  const translate = useTranslations('pages.posts.desk');
 
   if (!newsletter) {
-    return (
-      <ArtifactEditorShell
-        artifactLabel="Newsletter"
-        title={isLoading ? 'Loading newsletter…' : 'Newsletter not found'}
-      >
-        {isLoading ? (
+    if (isLoading) {
+      return (
+        <div className="container mx-auto flex flex-1 flex-col p-6">
           <SkeletonCard />
-        ) : (
-          <EmptyState title="This newsletter is unavailable. It may have been archived or removed." />
-        )}
-      </ArtifactEditorShell>
+        </div>
+      );
+    }
+
+    return (
+      <div className="container mx-auto flex flex-1 flex-col p-6">
+        <PostDetailUnavailable
+          description={translate('newsletterMissingDescription')}
+          kind="not-found"
+          postsListHref={href(APP_ROUTES.PUBLISHING.POSTS)}
+          title={translate('newsletterMissingTitle')}
+        />
+      </div>
     );
   }
 

@@ -12,6 +12,9 @@ export interface PostDetailUnavailableProps {
   kind: 'not-found' | 'error';
   postsListHref: string;
   onRetry?: () => void;
+  /** Replaces the post wording when the page is not about a post (the content desk). */
+  title?: string;
+  description?: string;
 }
 
 /**
@@ -22,6 +25,8 @@ export default function PostDetailUnavailable({
   kind,
   postsListHref,
   onRetry,
+  title,
+  description,
 }: PostDetailUnavailableProps) {
   const translate = useTranslations('pages.posts.detail');
   const isError = kind === 'error';
@@ -52,15 +57,17 @@ export default function PostDetailUnavailable({
           </div>
         }
         description={
-          isError
+          description ??
+          (isError
             ? translate('unavailable.errorDescription')
-            : translate('unavailable.description')
+            : translate('unavailable.description'))
         }
         icon={isError ? TriangleAlert : FileQuestion}
         title={
-          isError
+          title ??
+          (isError
             ? translate('unavailable.errorTitle')
-            : translate('unavailable.title')
+            : translate('unavailable.title'))
         }
       />
     </div>

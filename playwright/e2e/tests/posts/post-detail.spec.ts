@@ -250,6 +250,61 @@ test.describe('Post Detail — /publishing/posts/[id]', () => {
   });
 });
 
+test.describe('Content desk — an id nothing owns', () => {
+  const missingId = '000000000000000000000000';
+
+  test.beforeEach(async ({ authenticatedPage }) => {
+    await mockActiveSubscription(authenticatedPage, {
+      credits: 1000,
+      plan: 'pro',
+    });
+
+    // A clean 404 on every table the desk probes (post, article, newsletter).
+    await authenticatedPage.route(
+      new RegExp(`/(posts|articles|newsletters)/${missingId}`),
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.continue();
+          return;
+        }
+        await route.fulfill({
+          body: JSON.stringify({
+            errors: [{ status: '404', title: 'Not found' }],
+          }),
+          contentType: 'application/json',
+          status: 404,
+        });
+      },
+    );
+  });
+
+  test('should show the not found state in the page body, with no header strip', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+
+    await postsPage.gotoPostDetail(missingId);
+
+    const unavailable = authenticatedPage.getByTestId(
+      'post-detail-unavailable',
+    );
+    await expect(unavailable).toBeVisible({ timeout: 15000 });
+    await expect(
+      unavailable.getByRole('heading', { name: 'Content not found' }),
+    ).toBeVisible();
+    await expect(
+      unavailable.getByRole('link', { name: 'Back to posts' }),
+    ).toBeVisible();
+    // The editor header strip used to repeat the title as a page heading.
+    await expect(
+      authenticatedPage.getByRole('heading', {
+        level: 1,
+        name: 'Content not found',
+      }),
+    ).toHaveCount(0);
+  });
+});
+
 test.describe('Post Detail — Unauthenticated Access', () => {
   test('should redirect post detail page to login', async ({
     unauthenticatedPage,
