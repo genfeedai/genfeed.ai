@@ -7,7 +7,10 @@ import type { IBetterAuthJwtUserPayloadSource } from '@genfeedai/contracts/inter
 import { traced } from '@libs/tracing/traced';
 import { APIError, type BetterAuthOptions, betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
-import { createAuthMiddleware } from 'better-auth/api';
+import {
+  createAuthMiddleware,
+  getAuthoritativeSessionFromCtx,
+} from 'better-auth/api';
 import {
   type AdminOptions,
   admin,
@@ -754,11 +757,23 @@ export function applyEmailVerificationPolicy(
   }
 }
 
+async function isSuperAdminCaller(
+  ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0],
+): Promise<boolean> {
+  const session = await getAuthoritativeSessionFromCtx(ctx);
+  const user = session?.user as
+    | { platformRole?: unknown; role?: unknown }
+    | undefined;
+  return isPlatformSuperAdmin(user?.platformRole ?? user?.role);
+}
+
 /**
  * A global `hooks.before` middleware ahead of every auth endpoint. It applies
  * the email-verification policy (the resolver is the platform-settings cache,
  * so this costs no query on the hot path) and, for the admin impersonation
- * endpoint only, refuses a target whose workspace is still unclaimed.
+ * endpoint only, refuses a target whose workspace is still unclaimed (only
+ * when the caller is a signed-in superadmin; the endpoint answers everyone
+ * else itself).
  */
 export function buildAuthBeforeHook({
   prisma,
@@ -767,7 +782,14 @@ export function buildAuthBeforeHook({
   resolveIsEmailVerificationRequired: () => Promise<boolean>;
 }) {
   return createAuthMiddleware(async (ctx) => {
-    if (ctx.path === ADMIN_IMPERSONATE_USER_PATH) {
+    // A global hook runs before the endpoint's own admin check, so the target
+    // is only looked up for a signed-in superadmin. Anyone else falls through
+    // to the endpoint's 401 or 403, with no database work and no answer that
+    // tells whether a user id has an unclaimed workspace.
+    if (
+      ctx.path === ADMIN_IMPERSONATE_USER_PATH &&
+      (await isSuperAdminCaller(ctx))
+    ) {
       await assertImpersonationTargetHasWorkspace(
         prisma,
         getString((ctx.body as { userId?: unknown } | null)?.userId),
