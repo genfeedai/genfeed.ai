@@ -97,10 +97,11 @@ export type InstagramTrialGraduationStrategy =
 /**
  * The catalog entry for Trial Reels. A Trial Reel is shown to non-followers
  * only; it becomes a normal Reel when someone graduates it in the Instagram
- * app (`manual`) or when Instagram sees it perform well (`auto`).
+ * app (`manual`) or when Instagram sees it perform well (`auto`). It has no
+ * default: an absent value is the same as `off`, so a target that never set it
+ * stores nothing.
  */
 export const INSTAGRAM_TRIAL_REEL_SETTING: ChannelSettingDefinition = {
-  defaultValue: 'off',
   description:
     'Publishes the Reel as a Trial Reel, shown to people who do not follow the account. Only applies to Reels with the Reel placement.',
   key: INSTAGRAM_TRIAL_REEL_SETTING_KEY,

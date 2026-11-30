@@ -1251,10 +1251,15 @@ describe('Instagram Trial Reel setting', () => {
       settings,
     });
 
-  test('is off unless the target turns it on', () => {
+  test('is absent unless the target turns it on', () => {
     expect(
       resolveChannelTargetSettings(CredentialPlatform.INSTAGRAM, {}),
-    ).toMatchObject({ trialReel: 'off' });
+    ).not.toHaveProperty('trialReel');
+    expect(
+      resolveChannelTargetSettings(CredentialPlatform.INSTAGRAM, {
+        trialReel: 'auto',
+      }),
+    ).toMatchObject({ trialReel: 'auto' });
   });
 
   test.each(['manual', 'auto'])('accepts %s on a Reel', (trialReel) => {
