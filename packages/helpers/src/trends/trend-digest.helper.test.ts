@@ -271,8 +271,20 @@ describe('buildTrendDigestHtml', () => {
     );
 
     expect(withUrl).toContain('href="https://app.genfeed.ai"');
-    expect(withUrl).toContain('Open Genfeed');
+    expect(withUrl).toContain('Open Genfeed</a>');
     expect(withoutUrl).not.toContain('<a href=');
+  });
+
+  it("has one primary button, the lead card's Create this post", () => {
+    const html = buildTrendDigestHtml([leadTrend, postTrend], {
+      appUrl: 'https://app.genfeed.ai',
+      minViralScore: 70,
+    });
+
+    expect(html.match(/Create this post/g)).toHaveLength(1);
+    // "Open Genfeed" survives only as the footer text link, never a button.
+    expect(html.match(/Open Genfeed/g)).toHaveLength(1);
+    expect(html).not.toMatch(/<a [^>]*padding:1[01]px 16px[^>]*>Open Genfeed/);
   });
 
   it('renders an empty digest without crashing', () => {
