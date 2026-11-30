@@ -421,6 +421,7 @@ export class ProactiveAgentRuntimeFixture {
       this.activity as never,
       delivery as never,
       new ScheduledPostDiscoveryService(posts),
+      { previewUrl: () => null } as never,
       new ScheduledPostExecutionGuardService(artifacts, {} as never),
       this.logger as never,
       {} as never,

@@ -953,6 +953,33 @@ describe('DiscordService', () => {
       ]);
     });
 
+    it('shows the post media as the card image', async () => {
+      const { service } = await createService();
+
+      await service.sendPostPublishedNotification({
+        imageUrl: 'https://api.genfeed.ai/v1/email-media/token',
+        platform: 'instagram',
+        postId: 'post-1',
+      });
+
+      const embed = lastSendPayload().embeds?.[0] as IDiscordEmbed;
+      expect(embed.image).toEqual({
+        url: 'https://api.genfeed.ai/v1/email-media/token',
+      });
+    });
+
+    it('drops an image link that is not http(s), which Discord would reject', async () => {
+      const { service } = await createService();
+
+      await service.sendPostPublishedNotification({
+        imageUrl: 'data:image/png;base64,AAAA',
+        platform: 'instagram',
+        postId: 'post-1',
+      });
+
+      expect(lastSendPayload().embeds?.[0]).not.toHaveProperty('image');
+    });
+
     it('sends no link when the provider url is not http(s)', async () => {
       const { service } = await createService();
 

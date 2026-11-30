@@ -19,6 +19,7 @@ import {
 import { BrandPublishPolicyModule } from '@api/services/brand-publish-policy/brand-publish-policy.module';
 import { BrandPublishPolicyService } from '@api/services/brand-publish-policy/brand-publish-policy.service';
 import { BrandedPublishHoldService } from '@api/services/branded-text-generation/branded-publish-hold.service';
+import { EmailMediaModule } from '@api/services/email-media/email-media.module';
 import { PublishersModule } from '@api/services/integrations/publishers/publishers.module';
 import { MediaAssessmentModule } from '@api/services/media-assessment/media-assessment.module';
 import { MediaAssessmentService } from '@api/services/media-assessment/media-assessment.service';
@@ -56,6 +57,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
     forwardRef(() => CredentialsModule),
     forwardRef(() => CreditsModule),
     CronCredentialsModule,
+    EmailMediaModule,
     forwardRef(() => OrganizationsModule),
     forwardRef(() => PostsModule),
     forwardRef(() => WebhookClientModule),

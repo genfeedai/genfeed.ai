@@ -519,6 +519,8 @@ export class DiscordService {
         await this.sendOperatorCard(webhookClient, {
           action: postUrl ? { label: 'View Post', url: postUrl } : undefined,
           color: 0x22c55e,
+          // The post's own media, so the card shows what went out.
+          imageUrl: readHttpUrl(post.imageUrl),
           fields: [
             { name: 'Platform', value: post.platform },
             { name: 'Account', value: post.accountHandle ?? '' },
