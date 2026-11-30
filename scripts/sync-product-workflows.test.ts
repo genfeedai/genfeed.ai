@@ -28,9 +28,17 @@ const WORKFLOW = {
 };
 
 const render = (workflow: unknown, keys = ['one-image']): string =>
-  renderGenerated(keys, 'a'.repeat(40), () => JSON.stringify(workflow));
+  renderGenerated(keys, 'a'.repeat(40), '2026-11-29T10:05:44.000Z', () =>
+    JSON.stringify(workflow),
+  );
 
 describe('renderGenerated', () => {
+  it('records the commit and its date, so an admin refresh can tell newer from older', () => {
+    expect(render(WORKFLOW)).toContain(
+      `export const WORKFLOW_CATALOG_SOURCE = { commit: '${'a'.repeat(40)}', committedAt: '2026-11-29T10:05:44.000Z' } as const;`,
+    );
+  });
+
   it('writes one workflow per line, in the order of the keys', () => {
     const generated = render(WORKFLOW);
 

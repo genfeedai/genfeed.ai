@@ -9678,6 +9678,21 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       promotedByUser: 'promotedByUserId',
     },
   },
+  WorkflowCatalogPin: {
+    allFields: [
+      'commit',
+      'committedAt',
+      'createdAt',
+      'id',
+      'key',
+      'repository',
+      'updatedAt',
+      'workflows',
+    ],
+    listFields: [],
+    enumFields: {},
+    relationIdFields: {},
+  },
   WorkflowExecution: {
     allFields: [
       'campaignId',

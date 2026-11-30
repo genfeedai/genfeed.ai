@@ -5,7 +5,9 @@ import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@api/collections/workflows/templ
 import { SOURCE_MAINTENANCE_WORKFLOW_TEMPLATE } from '@api/collections/workflows/templates/source-maintenance-workflow.template';
 import { loadCatalogWorkflowTemplates } from '@api/collections/workflows/templates/workflow-catalog';
 import { withExampleOutputs } from '@api/collections/workflows/templates/workflow-template-example-outputs';
+import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
 import type { WorkflowTemplateExampleOutput } from '@genfeedai/contracts/interfaces';
+import type { Logger } from '@nestjs/common';
 
 type RoutineReviewDefaults = {
   autoApproveIfNoResponse: boolean;
@@ -144,3 +146,33 @@ function withShowcaseRanks(
 
 export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> =
   withShowcaseRanks(withExampleOutputs(WORKFLOW_TEMPLATE_CATALOG));
+
+/**
+ * The templates a set of catalog workflows would become, built the way the list
+ * is built: refused ones left out, code-owned ids never taken over, showcase
+ * ranks and example outputs applied. Changes nothing.
+ */
+export function previewCatalogWorkflowTemplates(
+  workflows: readonly WorkflowCatalogWorkflow[],
+  logger?: Pick<Logger, 'warn'>,
+): Record<string, WorkflowTemplate> {
+  const loaded = loadCatalogWorkflowTemplates(workflows, logger);
+  for (const templateId of Object.keys(CODE_OWNED_WORKFLOW_TEMPLATES)) {
+    delete loaded[templateId];
+  }
+  return withShowcaseRanks(withExampleOutputs(loaded));
+}
+
+/**
+ * Puts refreshed catalog workflows into the running list, replacing the ones
+ * with the same id. The list is one shared object that every reader holds, so
+ * it is updated in place. Returns the ids that were taken.
+ */
+export function applyCatalogWorkflowTemplates(
+  workflows: readonly WorkflowCatalogWorkflow[],
+  logger?: Pick<Logger, 'warn'>,
+): string[] {
+  const templates = previewCatalogWorkflowTemplates(workflows, logger);
+  Object.assign(WORKFLOW_TEMPLATES, templates);
+  return Object.keys(templates);
+}

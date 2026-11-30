@@ -2049,6 +2049,25 @@ model OrganizationSetting {
   @@map("organization_settings")
 }
 
+/// The default workflows an admin refresh applied on top of the catalog pin
+/// built into the release (genfeedai/catalog, `workflows/`). One row, key
+/// "default". Platform-wide, so it has no organization. A row older than the
+/// pin of the running build is ignored, so a release always wins over a stale
+/// refresh.
+model WorkflowCatalogPin {
+  id          String   @id @default(cuid())
+  key         String   @unique @default("default")
+  repository  String
+  commit      String
+  committedAt DateTime
+  /// The refreshed workflows, in the catalog's `workflow.json` format.
+  workflows   Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("workflow_catalog_pins")
+}
+
 // Platform-wide operator settings (singleton).
 // Cross-client business/infra knobs configured from the top-level /admin
 // operator area — distinct from per-user Setting and per-org
