@@ -3,6 +3,7 @@ import { PersonasService } from '@api/collections/personas/services/personas.ser
 import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
+import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 
 vi.mock('@libs/utils/caller/caller.util', () => ({
@@ -191,6 +192,10 @@ describe('VideosLipSyncController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [VideosLipSyncController],
       providers: [
+        {
+          provide: AuthorizedMediaUrlService,
+          useValue: { issueServerPublish: vi.fn() },
+        },
         { provide: GenerationQuoteGroupService, useValue: {} },
         { provide: AvatarVideoBillingService, useValue: avatarBilling },
         { provide: ByokService, useValue: byokService },
