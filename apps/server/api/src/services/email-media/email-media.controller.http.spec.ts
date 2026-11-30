@@ -52,7 +52,7 @@ describe('email media route', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers['content-type']).toContain('image/jpeg');
-    expect(response.headers['cache-control']).toBe('public, max-age=86400');
+    expect(response.headers['cache-control']).toBe('private, max-age=86400');
     expect(response.headers['cross-origin-resource-policy']).toBe(
       'cross-origin',
     );

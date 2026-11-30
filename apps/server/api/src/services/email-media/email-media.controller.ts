@@ -22,10 +22,12 @@ export class EmailMediaController {
     // A mail client loads this from another origin; the API default is same-origin only.
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     if (preview) {
-      // The bytes do not change for a claim, so a mail client's image proxy may keep them.
+      // The bytes do not change for a claim, so the reader's own client may
+      // keep them. Never `public`: a shared cache would go on serving an asset
+      // the organization deleted until the entry expired.
       res
         .status(200)
-        .setHeader('Cache-Control', 'public, max-age=86400')
+        .setHeader('Cache-Control', 'private, max-age=86400')
         .setHeader('Content-Type', preview.contentType)
         .send(preview.body);
       return;
