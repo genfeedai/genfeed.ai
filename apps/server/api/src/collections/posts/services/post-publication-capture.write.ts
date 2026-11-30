@@ -31,6 +31,8 @@ import {
 
 const DIGITS_ONLY_PATTERN = /^\d+$/;
 const LEADING_AT_SIGN_PATTERN = /^@/;
+/** A thread is a handful of posts; this only bounds a malformed one. */
+const THREAD_POST_LIMIT = 500;
 
 export async function recordExternalPublicationWrite(
   prisma: PrismaService,
@@ -171,6 +173,7 @@ async function recordExternalPublicationInTransaction(
     if (rootId && rootId !== existing[0].id) {
       const ownReplies = await tx.post.findMany({
         select: { id: true },
+        take: THREAD_POST_LIMIT,
         where: scopedWhere(scope.organizationId, {
           isDeleted: false,
           parentId: existing[0].id,
@@ -286,6 +289,7 @@ async function adoptThreadReplies(
   });
   const orphans = await tx.post.findMany({
     select: { id: true },
+    take: THREAD_POST_LIMIT,
     where: scopedWhere(scope.organizationId, {
       OR: [marker('repliedToExternalId'), marker('conversationExternalId')],
       brandId: scope.brandId,
@@ -300,6 +304,7 @@ async function adoptThreadReplies(
   // Replies of an adopted post would otherwise sit two levels down.
   const nested = await tx.post.findMany({
     select: { id: true },
+    take: THREAD_POST_LIMIT,
     where: scopedWhere(scope.organizationId, {
       isDeleted: false,
       parentId: { in: orphanIds },
