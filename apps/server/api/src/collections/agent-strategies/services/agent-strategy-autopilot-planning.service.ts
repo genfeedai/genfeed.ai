@@ -20,7 +20,9 @@ import {
   resolveEffectivePostsPerWeek,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
+import { TrendBrandNicheService } from '@api/collections/trends/services/modules/trend-brand-niche.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
+import { trendMatchesNiche } from '@api/collections/trends/utils/brand-niche.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -44,6 +46,7 @@ export class AgentStrategyAutopilotPlanningService {
   constructor(
     private readonly opportunitiesService: AgentStrategyOpportunitiesService,
     private readonly trendsService: TrendsService,
+    private readonly brandNiche: TrendBrandNicheService,
     private readonly performanceService: AgentStrategyAutopilotPerformanceService,
     private readonly logger: LoggerService,
   ) {}
@@ -155,6 +158,21 @@ export class AgentStrategyAutopilotPlanningService {
     if (!strategy.opportunitySources?.trendWatchersEnabled || !strategyBrandId)
       return;
 
+    // A trend is queued only when it matches the brand's niche or a topic of
+    // the agent. The shared chart is mostly news and sport, so a trend that
+    // matches neither is dropped instead of being scored lower.
+    const nicheTerms = [
+      ...(await this.brandNiche.terms(strategyOrganizationId, strategyBrandId)),
+      ...(strategy.topics ?? []),
+    ];
+    if (nicheTerms.length === 0) {
+      this.logger.log(
+        'Autopilot trend watcher skipped: neither the brand nor the agent has a niche or topic to match',
+        { strategyId },
+      );
+      return;
+    }
+
     for (const platform of platforms.slice(0, 3)) {
       const trends = refreshTrends
         ? await this.trendsService
@@ -182,7 +200,10 @@ export class AgentStrategyAutopilotPlanningService {
             { allowFetchIfMissing: false },
           );
 
-      for (const trend of trends.slice(0, 3)) {
+      const onTopic = trends.filter((trend) =>
+        trendMatchesNiche(trend, nicheTerms),
+      );
+      for (const trend of onTopic.slice(0, 3)) {
         await this.opportunitiesService.createIfMissing({
           brandId: strategyBrandId,
           decisionReason: 'Trend watcher matched a current platform trend.',

@@ -1020,6 +1020,7 @@ describe('AgentToolExecutorService', () => {
     );
     const trendsHandler = new AgentTrendsToolHandler(
       trendsService as never,
+      { listChoices: vi.fn().mockResolvedValue([]) } as never,
       {
         listOutliers: vi.fn().mockResolvedValue([]),
       } as never,
@@ -5261,7 +5262,7 @@ describe('AgentToolExecutorService', () => {
 
     expect(result.success).toBe(true);
     expect(trendsService.getTrends).toHaveBeenCalledWith(
-      testId('org'),
+      undefined,
       undefined,
       'tiktok',
       { allowFetchIfMissing: false },
@@ -5270,7 +5271,9 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 2,
       newestUpdatedAt: updatedAt.toISOString(),
+      note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       outliers: [],
+      relevance: 'market',
       timeframe: '24h',
       trends: [
         {
@@ -5333,7 +5336,7 @@ describe('AgentToolExecutorService', () => {
     expect(result.success).toBe(true);
     expect(trendsService.getTrends).toHaveBeenCalledTimes(1);
     expect(trendsService.getTrends).toHaveBeenCalledWith(
-      testId('org'),
+      undefined,
       undefined,
       'youtube',
       { allowFetchIfMissing: false },
@@ -5341,7 +5344,9 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 0,
       newestUpdatedAt: null,
+      note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       outliers: [],
+      relevance: 'market',
       timeframe: '24h',
       trends: [],
     });
@@ -5377,7 +5382,7 @@ describe('AgentToolExecutorService', () => {
     expect(result.success).toBe(true);
     expect(trendsService.getTrends).toHaveBeenCalledTimes(1);
     expect(trendsService.getTrends).toHaveBeenCalledWith(
-      testId('org'),
+      undefined,
       undefined,
       'tiktok',
       { allowFetchIfMissing: false },
@@ -5385,7 +5390,9 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 0,
       newestUpdatedAt: null,
+      note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       outliers: [],
+      relevance: 'market',
       timeframe: '24h',
       trends: [],
     });
@@ -6511,6 +6518,7 @@ describe('AgentToolExecutorService', () => {
         {
           getTrends: vi.fn().mockResolvedValue([]),
         } as never,
+        { listChoices: vi.fn().mockResolvedValue([]) } as never,
         { listOutliers: vi.fn().mockResolvedValue([]) } as never,
       ),
       new AgentProactiveToolHandler(
