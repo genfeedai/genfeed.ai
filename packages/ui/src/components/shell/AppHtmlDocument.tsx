@@ -5,6 +5,7 @@ import {
 } from '@ui/shell/resource-hints';
 import { ThemeDocumentBootstrapScript } from '@ui/theme/ThemeBootstrapScript';
 import type { ReactNode } from 'react';
+import GoogleTagManager from './GoogleTagManager';
 
 export interface AppHtmlDocumentProps {
   children: ReactNode;
@@ -16,6 +17,8 @@ export interface AppHtmlDocumentProps {
   /** Origins to resolve early without holding a socket open. */
   dnsPrefetch?: readonly string[];
   head?: ReactNode;
+  /** Google Tag Manager container to install on Genfeed Cloud hosts. */
+  googleTagManagerId?: string;
   lang?: string;
   /**
    * Set false for a surface React owns end to end. Browser page translation
@@ -33,6 +36,7 @@ export default function AppHtmlDocument({
   preconnect = PRECONNECT_ORIGINS,
   dnsPrefetch = DNS_PREFETCH_ORIGINS,
   head,
+  googleTagManagerId,
   lang = 'en',
   isTranslatable = true,
 }: AppHtmlDocumentProps) {
@@ -77,6 +81,9 @@ export default function AppHtmlDocument({
       </head>
       {/* The runtime bootstrap may add gf-desktop-shell before hydration. */}
       <body className={bodyClassName} suppressHydrationWarning>
+        {googleTagManagerId ? (
+          <GoogleTagManager containerId={googleTagManagerId} />
+        ) : null}
         {children}
       </body>
     </html>

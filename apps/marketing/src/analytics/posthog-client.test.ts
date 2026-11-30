@@ -64,6 +64,7 @@ function dispatchTrackedCta(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.dataLayer = [];
   stubImmediateIdleCallback();
   vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_testkey');
 });
@@ -259,6 +260,29 @@ describe('tracked CTA bridge', () => {
     );
 
     expect(mocks.posthogCapture).not.toHaveBeenCalled();
+  });
+
+  it('pushes sign-up and booking conversions to the data layer for GTM', async () => {
+    const client = await loadClient();
+    client.initWebsiteAnalytics();
+    await flushInit();
+
+    dispatchTrackedCta('hero_cta_click', { action: 'start_free_hero' });
+    dispatchTrackedCta('hero_cta_click', { action: 'book_demo_hero' });
+    dispatchTrackedCta('pricing_cta_click', { action: 'view_plans' });
+
+    expect(window.dataLayer).toEqual([
+      {
+        action: 'start_free_hero',
+        event: 'start_signup',
+        trackingName: 'hero_cta_click',
+      },
+      {
+        action: 'book_demo_hero',
+        event: 'book_call',
+        trackingName: 'hero_cta_click',
+      },
+    ]);
   });
 
   it('captures nothing when analytics is disabled', async () => {

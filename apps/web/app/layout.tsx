@@ -10,6 +10,7 @@ import { metadata as metadataHelper } from '@helpers/media/metadata/metadata.hel
 import { DEFAULT_LOCALE } from '@helpers/ui/locale/locale.helper';
 import type { LayoutProps } from '@props/layout/layout.props';
 import AppHtmlDocument from '@ui/shell/AppHtmlDocument';
+import { GOOGLE_TAG_MANAGER_ID } from '@ui/shell/google-tag-manager';
 import { createAppMetadata, createPwaMetadata } from '@ui/shell/metadata';
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: LayoutProps) {
       bodyClassName="gf-app gf-studio-app"
       lang={DEFAULT_LOCALE}
       isTranslatable={false}
+      googleTagManagerId={GOOGLE_TAG_MANAGER_ID}
       head={
         <>
           <RuntimeConfigScript source={createRuntimeConfigScript()} />

@@ -1,6 +1,6 @@
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import AppHtmlDocument from './AppHtmlDocument';
 
 function executeDocumentBootstrap(
@@ -34,6 +34,8 @@ function executeDocumentBootstrap(
 
   return dom;
 }
+
+vi.mock('@genfeedai/config/deployment', () => ({ isSaaS: () => true }));
 
 describe('AppHtmlDocument', () => {
   it('opts the document out of browser page translation only when asked', () => {
@@ -148,5 +150,31 @@ describe('AppHtmlDocument', () => {
 
     expect(dom.window.localStorage.getItem('theme')).toBe('system');
     expect(dom.window.document.documentElement.dataset.theme).toBe('light');
+  });
+
+  it('puts the Google Tag Manager noscript right after the opening body tag', () => {
+    const markup = renderToStaticMarkup(
+      <AppHtmlDocument
+        fontVariables="font-test"
+        googleTagManagerId="GTM-ABC123"
+        initialTheme="system"
+      >
+        <main>Content</main>
+      </AppHtmlDocument>,
+    );
+
+    expect(markup).toMatch(
+      /<body[^>]*><noscript><iframe[^>]*ns\.html\?id=GTM-ABC123[^>]*><\/iframe><\/noscript><main>/,
+    );
+  });
+
+  it('installs no tag manager unless a container is given', () => {
+    const markup = renderToStaticMarkup(
+      <AppHtmlDocument fontVariables="font-test" initialTheme="system">
+        <main>Content</main>
+      </AppHtmlDocument>,
+    );
+
+    expect(markup).not.toContain('googletagmanager');
   });
 });
