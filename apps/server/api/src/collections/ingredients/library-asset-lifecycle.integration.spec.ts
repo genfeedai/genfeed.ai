@@ -576,6 +576,7 @@ describe('Library asset lifecycle', () => {
         removeByIngredient: vi.fn().mockResolvedValue(undefined),
       } as never,
       { generateVideo: vi.fn() } as never,
+      { projectIngredients: vi.fn() } as never,
     );
     gifsController = new GifsController(
       gifsService,
