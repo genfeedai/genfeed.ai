@@ -1,11 +1,21 @@
 import {
+  normalizeCssColor,
+  pickBrandColors,
+} from '@api/services/brand-scraper/brand-color.util';
+import {
+  isDefaultFontStack,
+  isDefaultStackFallback,
+} from '@api/services/brand-scraper/brand-font.util';
+import {
   isLogoImage,
   isShopifyStorefront,
+  looksLikeLogoImage,
   type ParsedDomNode,
   readImageSource,
   upgradeSameHostHttp,
 } from '@api/services/brand-scraper/brand-image-source.util';
 import { BRAND_SOCIAL_HOSTS } from '@api/services/brand-scraper/brand-social-hosts.constant';
+import { extractStructuredDescription } from '@api/services/brand-scraper/brand-structured-data.util';
 import { pickSupportingPageUrls } from '@api/services/brand-scraper/brand-supporting-pages.util';
 import type {
   WebsiteScrapingResult,
@@ -33,7 +43,7 @@ const WHITESPACE_RUN_PATTERN = /\s+/;
 const CSS_INJECTION_CHARS_PATTERN = /[(){}]|\/\*/;
 const QUOTED_VALUE_PATTERN = /^(['"])(.*)\1$/;
 const GENERIC_FONT_FAMILY_PATTERN =
-  /^(system-ui|sans-serif|serif|monospace|cursive|fantasy|ui-serif|ui-sans-serif|ui-monospace|ui-rounded|emoji|math|fangsong|inherit|initial|unset|revert|revert-layer)$/i;
+  /^(-apple-system|blinkmacsystemfont|segoe ui|segoe ui emoji|segoe ui symbol|apple color emoji|noto color emoji|system-ui|sans-serif|serif|monospace|cursive|fantasy|ui-serif|ui-sans-serif|ui-monospace|ui-rounded|emoji|math|fangsong|inherit|initial|unset|revert|revert-layer)$/i;
 const FONT_NAME_UNSAFE_CHARS_PATTERN = /['";:]/;
 const BLOCK_COMMENTS_PATTERN = /\/\*[\s\S]*?\*\//g;
 const FONT_FACE_RULES_PATTERN = /@font-face\s*\{([^{}]*)\}/gi;
@@ -133,7 +143,15 @@ export class BrandWebsiteParserService {
       .trim();
 
     const valuePropositions = this.extractValuePropositions(bodyText);
-    const aboutText = this.extractAboutText(bodyText);
+    // The company's own one-line statement of what it is for: its about
+    // copy, else its structured-data description, else an Open Graph
+    // description that says something other than the meta description.
+    const aboutText =
+      this.extractAboutText(bodyText) ??
+      extractStructuredDescription($) ??
+      (ogDescription && ogDescription !== description
+        ? ogDescription
+        : undefined);
 
     const icons = this.extractIconsFromDom($, sourceUrl);
     // On a social profile page `og:image` is the profile picture: it is the
@@ -297,7 +315,7 @@ export class BrandWebsiteParserService {
     const colorCounts = new Map<string, number>();
 
     const addColor = (color: string, weight = 1): void => {
-      const normalized = color.toLowerCase().trim();
+      const normalized = normalizeCssColor(color);
       if (
         ['#000', '#000000', '#fff', '#ffffff', 'transparent', '#0000'].includes(
           normalized,
@@ -358,12 +376,7 @@ export class BrandWebsiteParserService {
       .sort((a, b) => b[1] - a[1])
       .map(([color]) => color);
 
-    return {
-      accent: sorted.slice(2, 6),
-      background: undefined,
-      primary: sorted[0],
-      secondary: sorted[1],
-    };
+    return { ...pickBrandColors(allCss, sorted), background: undefined };
   }
 
   /** Provenance is separate from the URL used for guarded fetching. */
@@ -453,6 +466,7 @@ export class BrandWebsiteParserService {
       weight?: string,
       style?: string,
     ): void => {
+      const isDefaultStack = isDefaultFontStack(value);
       for (const part of value.split(',')) {
         const raw = part.trim();
         if (raw.includes('\\') || CSS_INJECTION_CHARS_PATTERN.test(raw)) {
@@ -464,6 +478,7 @@ export class BrandWebsiteParserService {
         }
         const family = raw.replace(QUOTED_VALUE_PATTERN, '$2').trim();
         if (!family || GENERIC_FONT_FAMILY_PATTERN.test(family)) continue;
+        if (isDefaultStack && isDefaultStackFallback(family)) continue;
         if (
           family.length > 512 ||
           FONT_NAME_UNSAFE_CHARS_PATTERN.test(family)
@@ -587,13 +602,24 @@ export class BrandWebsiteParserService {
       'img[id*="logo"]',
       'img[alt*="logo"]',
       'a[class*="logo"] img',
-      'header img:first-of-type',
       '.logo img',
       '#logo img',
+      // The link home in the site chrome is where a brand puts its mark.
+      'nav a[href="/"] img',
+      'header a[href="/"] img',
+      // Any other first image of a header is only a logo if it looks like
+      // one: on many sites it is the hero poster.
+      'header img:first-of-type',
     ];
 
     for (const selector of logoSelectors) {
-      const owned = this.firstOwnedImage($, selector, sourceUrl);
+      const isWeak = selector === 'header img:first-of-type';
+      const owned = this.firstOwnedImage(
+        $,
+        selector,
+        sourceUrl,
+        isWeak ? (url, node) => looksLikeLogoImage($, node, url) : undefined,
+      );
       if (owned) {
         return owned;
       }
@@ -787,6 +813,7 @@ export class BrandWebsiteParserService {
     $: cheerio.CheerioAPI,
     selector: string,
     sourceUrl: string,
+    accepts?: (url: string, node: ParsedDomNode) => boolean,
   ): string | undefined {
     for (const element of $(selector).toArray()) {
       if (this.isThirdPartyMark($, element)) {
@@ -794,12 +821,14 @@ export class BrandWebsiteParserService {
       }
       const source = readImageSource($, element);
       if (source) {
-        return this.resolveUrl(
+        const url = this.resolveUrl(
           source.isSrcSet
             ? this.extractSrcFromSrcSet(source.value)
             : source.value,
           sourceUrl,
         );
+        if (accepts && !accepts(url, element)) continue;
+        return url;
       }
     }
     return undefined;
