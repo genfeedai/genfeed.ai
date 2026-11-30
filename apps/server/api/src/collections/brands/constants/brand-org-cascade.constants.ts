@@ -1221,4 +1221,9 @@ export const AUDITOR_IGNORED_TABLES: readonly string[] = [
   'persona_availability_audits',
   'persona_grants',
   'referral_codes',
+  // Retired by #11717: no model reads it, but the table (with brand and
+  // organization columns) stays until the guarded drop ships, and its old rows
+  // are dead data that must not block a relocation. Delete this line in the
+  // migration that drops the table.
+  'watchlists',
 ];
