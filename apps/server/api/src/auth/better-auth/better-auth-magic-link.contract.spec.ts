@@ -1,3 +1,4 @@
+import { buildBrowserAuthCallbackURL } from '@genfeedai/auth-client/callback';
 import { betterAuth } from 'better-auth';
 import { type MemoryDB, memoryAdapter } from 'better-auth/adapters/memory';
 import { magicLink } from 'better-auth/plugins';
@@ -157,6 +158,30 @@ describe('Better Auth magic-link lifecycle contract', () => {
     expect(responseBody).not.toContain(delivered.token);
     expect(response.headers.get('location')).toBeNull();
     expect(JSON.stringify(harness.database)).not.toContain(delivered.token);
+  });
+
+  it('returns a brand-new account to the OAuth consent screen the link was requested from (#11795)', async () => {
+    const harness = createMagicLinkContractHarness();
+    const consent =
+      '/oauth/consent?client_id=c1&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&state=s1&code_challenge=x1&code_challenge_method=S256';
+
+    await harness.request('/sign-in/magic-link', {
+      body: JSON.stringify({
+        callbackURL: buildBrowserAuthCallbackURL(consent, AUTH_BASE_URL),
+        email: TEST_EMAIL,
+      }),
+      headers: { 'content-type': 'application/json' },
+      method: 'POST',
+    });
+    const emailed = new URL(harness.getDeliveredMagicLink().url);
+    const verified = await harness.request(
+      `/magic-link/verify${emailed.search}`,
+    );
+
+    expect(verified.status).toBe(302);
+    const landed = new URL(verified.headers.get('location') ?? '');
+    expect(landed.pathname).toBe('/');
+    expect(landed.searchParams.get('callbackUrl')).toBe(consent);
   });
 
   it('returns an error instead of success when the delivery callback rejects', async () => {

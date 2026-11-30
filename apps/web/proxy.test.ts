@@ -811,6 +811,50 @@ describe('proxy', () => {
     );
   });
 
+  it('returns a brand-new magic-link account on / to the OAuth consent screen', async () => {
+    fetchMock.mockImplementation(async (input: string | URL) => {
+      const url = String(input);
+
+      if (url.endsWith('/auth/token')) {
+        return new Response(JSON.stringify({ token: BEARER_TOKEN }), {
+          status: 200,
+        });
+      }
+
+      if (url.endsWith('/auth/bootstrap')) {
+        return new Response(
+          JSON.stringify({
+            access: { brandId: 'brand_1', isOnboardingCompleted: false },
+            brands: [{ id: 'brand_1', slug: 'default' }],
+            currentUser: {
+              id: 'user_1',
+              isOnboardingCompleted: false,
+              onboardingStepsCompleted: [],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+
+      return new Response('not found', { status: 404 });
+    });
+
+    const { default: proxy } = await import('./proxy');
+    const consent =
+      '/oauth/consent?client_id=c1&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&state=s1';
+
+    const response = await proxy(
+      makeSignedInRequest('/', {
+        search: `?callbackUrl=${encodeURIComponent(consent)}`,
+      }),
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(
+      `http://localhost:3000${consent}`,
+    );
+  });
+
   describe('Playwright bypass', () => {
     beforeEach(() => {
       vi.stubEnv('PLAYWRIGHT_TEST', 'true');
