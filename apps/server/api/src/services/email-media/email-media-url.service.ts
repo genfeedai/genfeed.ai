@@ -6,8 +6,10 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
+import { LoggerService } from '@libs/logger/logger.service';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
+import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
 import sharp from 'sharp';
@@ -33,6 +35,10 @@ const EMAIL_PREVIEW_JPEG_QUALITY = 78;
 const EMAIL_PREVIEW_BACKGROUND = '#161616';
 const SOURCE_FETCH_TIMEOUT_MS = 8_000;
 const SOURCE_MAX_BYTES = 40 * 1024 * 1024;
+/** Decoded size cap, so a small file that expands to a huge raster is refused. */
+const SOURCE_MAX_PIXELS = 100_000_000;
+/** Rendered previews kept per instance; each is tens of kilobytes. */
+const PREVIEW_CACHE_ENTRIES = 256;
 
 export interface EmailMediaPreview {
   body: Buffer;
@@ -69,7 +75,20 @@ export class EmailMediaUrlService {
     private readonly config: ConfigService,
     private readonly prisma: PrismaService,
     private readonly urls: MediaUrlService,
+    private readonly logger: LoggerService,
   ) {}
+
+  /**
+   * Rendered previews by ingredient and source object, newest last, so the
+   * fetch and the re-encode happen once per instance for a still. The claim
+   * and the live ingredient lookup run before it is read, so a deleted asset
+   * never reaches it.
+   */
+  private readonly previews = new Map<string, EmailMediaPreview>();
+  private readonly rendering = new Map<
+    string,
+    Promise<EmailMediaPreview | null>
+  >();
 
   /**
    * The URL an email puts in an `<img>` for an image or video; `null` for other
@@ -105,6 +124,13 @@ export class EmailMediaUrlService {
 
   /** The signed CDN URL a valid claim stands for; throws when it stands for none. */
   async resolve(token: string, now = Date.now()): Promise<string> {
+    return (await this.lookup(token, now)).sourceUrl;
+  }
+
+  private async lookup(
+    token: string,
+    now: number,
+  ): Promise<{ cacheKey: string; ingredientId: string; sourceUrl: string }> {
     const claim = this.verify(token, now);
     if (!claim) throw new NotFoundException('Preview is unavailable');
     const ingredient = await runWithTenantContext(
@@ -123,14 +149,17 @@ export class EmailMediaUrlService {
     if (!ingredient) throw new NotFoundException('Preview is unavailable');
     // A key the media policy would refuse to sign is no preview either.
     try {
-      return this.urls.buildUrl(
-        requireStoredMediaKey({
-          s3Key:
-            ingredient.category === IngredientCategory.VIDEO
-              ? `${THUMBNAIL_STORAGE_PREFIX}${ingredient.id}`
-              : ingredient.s3Key,
-        }),
-      );
+      const key = requireStoredMediaKey({
+        s3Key:
+          ingredient.category === IngredientCategory.VIDEO
+            ? `${THUMBNAIL_STORAGE_PREFIX}${ingredient.id}`
+            : ingredient.s3Key,
+      });
+      return {
+        cacheKey: `${ingredient.id}:${key}`,
+        ingredientId: ingredient.id,
+        sourceUrl: this.urls.buildUrl(key),
+      };
     } catch {
       throw new NotFoundException('Preview is unavailable');
     }
@@ -146,14 +175,49 @@ export class EmailMediaUrlService {
     token: string,
     now = Date.now(),
   ): Promise<{ preview: EmailMediaPreview | null; sourceUrl: string }> {
-    const sourceUrl = await this.resolve(token, now);
+    const { cacheKey, ingredientId, sourceUrl } = await this.lookup(token, now);
+    const cached = this.previews.get(cacheKey);
+    if (cached) {
+      // Touch it, so the entry that goes first is the one read longest ago.
+      this.previews.delete(cacheKey);
+      this.previews.set(cacheKey, cached);
+      return { preview: cached, sourceUrl };
+    }
+    let rendering = this.rendering.get(cacheKey);
+    if (!rendering) {
+      rendering = this.render(sourceUrl, ingredientId).finally(() =>
+        this.rendering.delete(cacheKey),
+      );
+      this.rendering.set(cacheKey, rendering);
+    }
+    const preview = await rendering;
+    if (preview) this.remember(cacheKey, preview);
+    return { preview, sourceUrl };
+  }
+
+  private remember(cacheKey: string, preview: EmailMediaPreview): void {
+    this.previews.delete(cacheKey);
+    this.previews.set(cacheKey, preview);
+    for (const oldest of this.previews.keys()) {
+      if (this.previews.size <= PREVIEW_CACHE_ENTRIES) break;
+      this.previews.delete(oldest);
+    }
+  }
+
+  private async render(
+    sourceUrl: string,
+    ingredientId: string,
+  ): Promise<EmailMediaPreview | null> {
     try {
       const { data } = await axios.get<ArrayBuffer>(sourceUrl, {
         maxContentLength: SOURCE_MAX_BYTES,
+        maxRedirects: 0,
         responseType: 'arraybuffer',
         timeout: SOURCE_FETCH_TIMEOUT_MS,
       });
-      const body = await sharp(Buffer.from(data))
+      const body = await sharp(Buffer.from(data), {
+        limitInputPixels: SOURCE_MAX_PIXELS,
+      })
         .rotate()
         .resize({
           fit: 'inside',
@@ -164,9 +228,13 @@ export class EmailMediaUrlService {
         .flatten({ background: EMAIL_PREVIEW_BACKGROUND })
         .jpeg({ mozjpeg: true, quality: EMAIL_PREVIEW_JPEG_QUALITY })
         .toBuffer();
-      return { preview: { body, contentType: 'image/jpeg' }, sourceUrl };
-    } catch {
-      return { preview: null, sourceUrl };
+      return { body, contentType: 'image/jpeg' };
+    } catch (error: unknown) {
+      this.logger.warn(
+        `${EmailMediaUrlService.name} could not render a preview, sending the reader to the original`,
+        { error: getErrorMessage(error), ingredientId },
+      );
+      return null;
     }
   }
 
