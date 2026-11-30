@@ -196,6 +196,8 @@ export class PublicPostsController {
       ],
       isDeleted: false,
       isHiddenFromProfile: false,
+      // A first comment is a child row of its post, never a card of its own.
+      parentId: null,
       ...PUBLIC_BRAND_FILTER,
     };
 
@@ -343,6 +345,7 @@ export class PublicPostsController {
         ],
         id: postId,
         isHiddenFromProfile: false,
+        parentId: null,
         ...PUBLIC_BRAND_FILTER,
         // A creator page names its brand, so another creator's post id
         // answers 404 under the wrong handle.
