@@ -6,7 +6,10 @@
 
 import { CredentialPlatform } from '../..';
 import type { ChannelValidationIssue } from './channel-setting-validation.contract';
-import { validateInstagramAudioSettings } from './instagram-publishing.contract';
+import {
+  validateInstagramAudioSettings,
+  validateInstagramTrialReelSetting,
+} from './instagram-publishing.contract';
 import { validateXQuotedPost } from './x-quote-post.contract';
 
 /** The parts of a validated target that provider rules read. */
@@ -34,6 +37,15 @@ export function validateProviderConstraints(
       return audioIssues.map((message) => ({
         code: 'channel_target.instagram_invalid_audio',
         field: 'settings',
+        message,
+        severity: 'error' as const,
+      }));
+    }
+    const trialIssues = validateInstagramTrialReelSetting(input.settings ?? {});
+    if (trialIssues.length > 0) {
+      return trialIssues.map((message) => ({
+        code: 'channel_target.instagram_invalid_trial_reel',
+        field: 'settings.trialReel',
         message,
         severity: 'error' as const,
       }));

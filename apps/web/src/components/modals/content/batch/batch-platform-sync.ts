@@ -113,6 +113,7 @@ export function syncPlatformConfigs(input: {
       overrideSchedule: kept?.overrideSchedule ?? false,
       platform,
       reelAudio: kept?.reelAudio,
+      trialReel: kept?.trialReel,
       targetExecutionState:
         kept?.targetExecutionState ?? TargetExecutionState.SCHEDULED,
       visibility: kept?.visibility ?? defaultPlatformVisibility(platform),

@@ -400,6 +400,7 @@ describe('InstagramPublisherService', () => {
           mockCredential.id,
           false, // isAiGenerated
           undefined, // audio
+          undefined, // trial graduation
         );
       });
 
@@ -428,6 +429,7 @@ describe('InstagramPublisherService', () => {
           mockCredential.id,
           false, // isAiGenerated
           undefined, // audio
+          undefined, // trial graduation
         );
       });
 
@@ -457,6 +459,7 @@ describe('InstagramPublisherService', () => {
           mockCredential.id,
           false,
           undefined, // audio
+          undefined, // trial graduation
         );
       });
 
@@ -483,6 +486,7 @@ describe('InstagramPublisherService', () => {
           mockCredential.id,
           false, // isAiGenerated
           undefined, // audio
+          undefined, // trial graduation
         );
       });
 
@@ -511,6 +515,7 @@ describe('InstagramPublisherService', () => {
           mockCredential.id,
           false, // isAiGenerated
           undefined, // audio
+          undefined, // trial graduation
         );
       });
     });
@@ -642,6 +647,51 @@ describe('InstagramPublisherService', () => {
         );
 
         expect(instagramService.uploadReel.mock.calls[0][9]).toBeUndefined();
+      });
+    });
+
+    describe('Trial Reel', () => {
+      beforeEach(() => {
+        instagramService.uploadReel.mockResolvedValue({
+          mediaId: 'm3',
+          shortcode: 'S3',
+        });
+      });
+
+      it.each([
+        ['manual', 'MANUAL'],
+        ['auto', 'SS_PERFORMANCE'],
+      ])('passes the %s setting as %s', async (setting, strategy) => {
+        await service.publish(
+          createPublishContext(mockVideoPost, {
+            placement: 'reel',
+            trialReel: setting,
+          }),
+        );
+
+        expect(instagramService.uploadReel.mock.calls[0][10]).toBe(strategy);
+      });
+
+      it('passes no trial when the setting is off', async () => {
+        await service.publish(
+          createPublishContext(mockVideoPost, {
+            placement: 'reel',
+            trialReel: 'off',
+          }),
+        );
+
+        expect(instagramService.uploadReel.mock.calls[0][10]).toBeUndefined();
+      });
+
+      it('never publishes a feed placement as a trial', async () => {
+        await service.publish(
+          createPublishContext(mockVideoPost, {
+            placement: 'feed',
+            trialReel: 'manual',
+          }),
+        );
+
+        expect(instagramService.uploadReel.mock.calls[0][10]).toBeUndefined();
       });
     });
 

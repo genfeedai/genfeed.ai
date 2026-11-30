@@ -28,9 +28,12 @@ import {
   INSTAGRAM_AI_GENERATED_SETTING_KEY,
   INSTAGRAM_AUDIO_ID_SETTING_KEY,
   INSTAGRAM_AUDIO_VOLUME_SETTING_KEY,
+  INSTAGRAM_TRIAL_REEL_SETTING_KEY,
   INSTAGRAM_VIDEO_VOLUME_SETTING_KEY,
   type InstagramAudioConfiguration,
   type InstagramContainerRequest,
+  type InstagramTrialGraduationStrategy,
+  readInstagramTrialGraduation,
 } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -261,6 +264,7 @@ export class InstagramPublisherService extends BasePublisherService {
           credential.id,
           isAiGenerated,
           this.readAudioConfiguration(context),
+          this.readTrialGraduation(context),
         );
         externalId = reelResult.mediaId;
         externalShortcode = reelResult.shortcode;
@@ -433,6 +437,7 @@ export class InstagramPublisherService extends BasePublisherService {
           ? false
           : (context.post.isShareToFeedSelected ?? true),
       kind: 'reel',
+      trialGraduation: this.readTrialGraduation(context),
       videoUrl: mediaInfo.mediaUrls[0],
     };
   }
@@ -454,6 +459,25 @@ export class InstagramPublisherService extends BasePublisherService {
       return 'https://www.instagram.com/';
     }
     return `https://www.instagram.com/stories/${encodeURIComponent(handle)}/${encodeURIComponent(mediaId)}/`;
+  }
+
+  /**
+   * The Trial Reel strategy, or none for a normal Reel. It applies only to the
+   * Reel placement, the one the target validation accepts it on, so a feed
+   * placement left over from an older target never goes out as a trial.
+   */
+  private readTrialGraduation(
+    context: PublishContext,
+  ): InstagramTrialGraduationStrategy | undefined {
+    if (readChannelSettingString(context.settings, 'placement') !== 'reel') {
+      return undefined;
+    }
+    return readInstagramTrialGraduation(
+      readChannelSettingString(
+        context.settings,
+        INSTAGRAM_TRIAL_REEL_SETTING_KEY,
+      ),
+    );
   }
 
   /** The Reel's music from the target settings, or none when no track is set. */

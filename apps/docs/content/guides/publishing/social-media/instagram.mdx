@@ -100,6 +100,15 @@ Instagram returns only music it authorises for third-party use; Genfeed does
 not check whether that covers a brand's commercial posts, so confirm it with
 Instagram. Instagram cannot preview a Reel with music before it publishes.
 
+A Reel can go out as a **Trial Reel**, which Instagram shows only to people who
+do not follow the account. Set the post's `trialReel` setting to `manual` (you
+graduate it to a normal Reel in the Instagram app) or `auto` (Instagram
+graduates it when it performs well); the default is `off`. It needs the `reel`
+placement, so a feed post, a story, a carousel or a Reel that also goes to the
+feed with the setting on is refused when you schedule it. In the composer, choose
+**Reel only** and pick the Trial Reel option. If Instagram refuses the trial,
+the publish fails with that error instead of posting the Reel to followers.
+
 Instagram's own media rules (image format, file size, Reel length, aspect
 ratio) are in Meta's
 [content publishing reference](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media).

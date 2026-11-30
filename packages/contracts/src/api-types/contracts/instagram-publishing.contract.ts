@@ -80,6 +80,39 @@ export const INSTAGRAM_VIDEO_VOLUME_SETTING: ChannelSettingDefinition = {
   type: 'number',
 };
 
+/** Instagram target setting that publishes a Reel as a Trial Reel. */
+export const INSTAGRAM_TRIAL_REEL_SETTING_KEY = 'trialReel';
+
+/**
+ * How a Trial Reel graduates to a normal Reel, as the setting value and as
+ * the `graduation_strategy` Instagram expects in `trial_params`.
+ */
+export const INSTAGRAM_TRIAL_REEL_GRADUATION = {
+  auto: 'SS_PERFORMANCE',
+  manual: 'MANUAL',
+} as const;
+export type InstagramTrialGraduationStrategy =
+  (typeof INSTAGRAM_TRIAL_REEL_GRADUATION)[keyof typeof INSTAGRAM_TRIAL_REEL_GRADUATION];
+
+/**
+ * The catalog entry for Trial Reels. A Trial Reel is shown to non-followers
+ * only; it becomes a normal Reel when someone graduates it in the Instagram
+ * app (`manual`) or when Instagram sees it perform well (`auto`).
+ */
+export const INSTAGRAM_TRIAL_REEL_SETTING: ChannelSettingDefinition = {
+  defaultValue: 'off',
+  description:
+    'Publishes the Reel as a Trial Reel, shown to people who do not follow the account. Only applies to Reels with the Reel placement.',
+  key: INSTAGRAM_TRIAL_REEL_SETTING_KEY,
+  label: 'Trial Reel',
+  options: [
+    { label: 'Off', value: 'off' },
+    { label: 'Graduate by hand', value: 'manual' },
+    { label: 'Graduate when it performs well', value: 'auto' },
+  ],
+  type: 'select',
+};
+
 /** Every setting Instagram publishing adds to the catalog beyond `placement`. */
 export const INSTAGRAM_PUBLISHING_SETTINGS: ChannelSettingDefinition[] = [
   INSTAGRAM_AI_GENERATED_SETTING,
@@ -87,7 +120,20 @@ export const INSTAGRAM_PUBLISHING_SETTINGS: ChannelSettingDefinition[] = [
   INSTAGRAM_AUDIO_ID_SETTING,
   INSTAGRAM_AUDIO_VOLUME_SETTING,
   INSTAGRAM_VIDEO_VOLUME_SETTING,
+  INSTAGRAM_TRIAL_REEL_SETTING,
 ];
+
+/**
+ * The `graduation_strategy` a target's `trialReel` setting asks for, or
+ * `undefined` for off or any value the catalog does not list.
+ */
+export function readInstagramTrialGraduation(
+  value: unknown,
+): InstagramTrialGraduationStrategy | undefined {
+  return value === 'manual' || value === 'auto'
+    ? INSTAGRAM_TRIAL_REEL_GRADUATION[value]
+    : undefined;
+}
 
 /** The `audio_configuration` Instagram's Audio API takes on a Reel container. */
 export interface InstagramAudioConfiguration {
@@ -122,6 +168,8 @@ export type InstagramContainerRequest =
       coverImageUrl?: string;
       isAiGenerated: boolean;
       isShareToFeedSelected: boolean;
+      /** Publish as a Trial Reel with this graduation strategy. */
+      trialGraduation?: InstagramTrialGraduationStrategy;
       videoUrl: string;
     }
   | {
@@ -171,6 +219,24 @@ export function validateInstagramAudioSettings(
   }
 
   return issues;
+}
+
+/**
+ * Validates the Trial Reel setting. A Trial Reel is a Reel that skips
+ * the feed, so it needs the Reel placement; a story, a feed post or a carousel
+ * with the setting on is refused rather than published as a normal post.
+ */
+export function validateInstagramTrialReelSetting(
+  settings: Record<string, unknown>,
+): string[] {
+  if (
+    !readInstagramTrialGraduation(settings[INSTAGRAM_TRIAL_REEL_SETTING_KEY])
+  ) {
+    return [];
+  }
+  return settings.placement === 'reel'
+    ? []
+    : ['Instagram Trial Reels can only be published as a Reel.'];
 }
 
 /**

@@ -176,6 +176,8 @@ export interface IPostPlatformConfig {
   isStory?: boolean;
   /** Instagram only: the music attached to a Reel. */
   reelAudio?: InstagramReelAudioSelection;
+  /** Instagram only: publish a Reel as a Trial Reel, and how it graduates. */
+  trialReel?: 'manual' | 'auto';
   referenceState?: string;
   signatureIds?: string[];
 }

@@ -6,6 +6,7 @@ import { Label } from '@ui/primitives/label';
 import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
 import { useTranslations } from 'next-intl';
 import ModalPostPlatformInstagramMusic from './ModalPostPlatformInstagramMusic';
+import ModalPostPlatformInstagramTrial from './ModalPostPlatformInstagramTrial';
 
 type Props = {
   config: IPostPlatformConfig;
@@ -43,6 +44,7 @@ export default function ModalPostPlatformInstagram({
         isShareToFeedSelected: false,
         isStory: true,
         reelAudio: undefined,
+        trialReel: undefined,
       });
       return;
     }
@@ -53,17 +55,20 @@ export default function ModalPostPlatformInstagram({
         isShareToFeedSelected: false,
         isStory: false,
         reelAudio: undefined,
+        trialReel: undefined,
       });
       return;
     }
 
-    // Music needs the reel-only placement, so a Reel that also goes to the
-    // feed keeps none.
+    // Music and a Trial Reel need the reel-only placement, so a Reel that
+    // also goes to the feed keeps neither.
     updatePlatformConfig(config.credentialId, {
       category: PostCategory.VIDEO,
       isShareToFeedSelected: value === 'video-feed',
       isStory: false,
-      ...(value === 'video-feed' ? { reelAudio: undefined } : {}),
+      ...(value === 'video-feed'
+        ? { reelAudio: undefined, trialReel: undefined }
+        : {}),
     });
   }
 
@@ -123,12 +128,20 @@ export default function ModalPostPlatformInstagram({
       </RadioGroup>
 
       {radioValue === 'video-only' && (
-        <ModalPostPlatformInstagramMusic
-          config={config}
-          isEnabled={isEnabled}
-          isLoading={isLoading}
-          updatePlatformConfig={updatePlatformConfig}
-        />
+        <>
+          <ModalPostPlatformInstagramTrial
+            config={config}
+            isEnabled={isEnabled}
+            isLoading={isLoading}
+            updatePlatformConfig={updatePlatformConfig}
+          />
+          <ModalPostPlatformInstagramMusic
+            config={config}
+            isEnabled={isEnabled}
+            isLoading={isLoading}
+            updatePlatformConfig={updatePlatformConfig}
+          />
+        </>
       )}
     </div>
   );
