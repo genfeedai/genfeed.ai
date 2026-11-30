@@ -37,7 +37,6 @@ import {
   getAuthFlowHref,
   resolveOAuthLoginErrorMessage,
   toAbsoluteAuthCallbackURL,
-  toAbsoluteMagicLinkCallbackURL,
 } from '../auth-callback-url';
 import AuthShowcaseAside from '../auth-showcase-aside';
 import {
@@ -347,7 +346,7 @@ export default function LoginBetterAuth({
 
     try {
       const result = await signIn.magicLink({
-        callbackURL: toAbsoluteMagicLinkCallbackURL(callbackURL),
+        callbackURL: toAbsoluteAuthCallbackURL(callbackURL),
         email,
         fetchOptions: await getCaptchaFetchOptions(),
       });

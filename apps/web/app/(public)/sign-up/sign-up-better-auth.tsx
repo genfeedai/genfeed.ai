@@ -25,7 +25,6 @@ import {
 import {
   getAuthCallbackURL,
   toAbsoluteAuthCallbackURL,
-  toAbsoluteMagicLinkCallbackURL,
 } from '../auth-callback-url';
 import AuthShowcaseAside from '../auth-showcase-aside';
 import {
@@ -133,7 +132,7 @@ export default function SignUpBetterAuth({
         method: 'magic_link',
       });
       const result = await signIn.magicLink({
-        callbackURL: toAbsoluteMagicLinkCallbackURL(callbackURL),
+        callbackURL: authCallbackURL,
         email: normalizedEmail,
         fetchOptions: await getCaptchaFetchOptions(),
         metadata: SIGN_UP_MAGIC_LINK_METADATA,
