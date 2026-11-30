@@ -3,7 +3,7 @@
     "next": "16.4.6",
     "nextra": "4.6.1",
     "nextra-theme-docs": "4.6.1",
-    "posthog-js": "1.455.4",
+    "posthog-js": "1.456.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "swagger-ui-react": "5.36.0"
