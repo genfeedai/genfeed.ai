@@ -40,5 +40,15 @@
     "warming": "Warming"
   },
   "today": "Today",
-  "unresolved": "Unresolved checks"
+  "unresolved": "Unresolved checks",
+  "youtubeAnalytics": {
+    "averageViewed": "Average viewed",
+    "averageViewDuration": "Average view duration",
+    "ctr": "Impressions click-through rate",
+    "percentage": "{value}%",
+    "seconds": "{value} seconds",
+    "unavailable": "Unavailable",
+    "video": "Video {id}",
+    "views": "Views"
+  }
 }
