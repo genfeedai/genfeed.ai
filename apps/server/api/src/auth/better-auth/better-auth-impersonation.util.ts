@@ -65,12 +65,15 @@ export const assertImpersonationTargetHasWorkspace = traced(
   },
 );
 
-export async function isSuperAdminCaller(
-  ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0],
-): Promise<boolean> {
-  const session = await getAuthoritativeSessionFromCtx(ctx);
-  const user = session?.user as
-    | { platformRole?: unknown; role?: unknown }
-    | undefined;
-  return isPlatformSuperAdmin(user?.platformRole ?? user?.role);
-}
+export const isSuperAdminCaller = traced(
+  'isSuperAdminCaller',
+  async (
+    ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0],
+  ): Promise<boolean> => {
+    const session = await getAuthoritativeSessionFromCtx(ctx);
+    const user = session?.user as
+      | { platformRole?: unknown; role?: unknown }
+      | undefined;
+    return isPlatformSuperAdmin(user?.platformRole ?? user?.role);
+  },
+);
