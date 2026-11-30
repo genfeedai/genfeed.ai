@@ -28,7 +28,8 @@ function createGraphDouble(
     | 'alt_text'
     | 'audio_configuration'
     | 'cover_url'
-    | 'is_ai_generated' = 'is_ai_generated',
+    | 'is_ai_generated'
+    | 'trial_params' = 'is_ai_generated',
   audioCatalogue: unknown = { audio: [] },
   containerIdFor: (createIndex: number) => string = () => 'container-1',
 ) {
@@ -633,6 +634,66 @@ describe('InstagramPublishingService Reel music', () => {
     const graph = createGraphDouble({ status: 400 }, 'audio_configuration');
 
     await expect(reel(graph, { audio_id: '1234' })).rejects.toBeDefined();
+    expect(graph.publishCalls()).toHaveLength(0);
+  });
+});
+
+describe('InstagramPublishingService Trial Reels', () => {
+  const reel = (
+    graph: ReturnType<typeof createGraphDouble>,
+    trialGraduation?: 'MANUAL' | 'SS_PERFORMANCE',
+  ) =>
+    graph.service.uploadReel(
+      'org',
+      'brand',
+      'https://cdn.test/a.mp4',
+      'caption',
+      undefined,
+      undefined,
+      false,
+      undefined,
+      true,
+      undefined,
+      trialGraduation,
+    );
+
+  it.each(['MANUAL', 'SS_PERFORMANCE'] as const)(
+    'sends trial_params with the %s graduation strategy as a JSON string',
+    async (strategy) => {
+      const graph = createGraphDouble();
+      await reel(graph, strategy);
+
+      expect(graph.createCalls()[0].params).toMatchObject({
+        media_type: 'REELS',
+        trial_params: JSON.stringify({ graduation_strategy: strategy }),
+      });
+    },
+  );
+
+  it('sends no trial_params for a normal Reel', async () => {
+    const graph = createGraphDouble();
+    await reel(graph);
+
+    expect(graph.createCalls()[0].params).not.toHaveProperty('trial_params');
+  });
+
+  it('keeps the trial when only another optional field is refused', async () => {
+    const graph = createGraphDouble({ status: 400 }, 'is_ai_generated');
+    await reel(graph, 'MANUAL');
+
+    const creates = graph.createCalls();
+    expect(creates.length).toBeGreaterThan(1);
+    for (const create of creates) {
+      expect(create.params.trial_params).toBe(
+        JSON.stringify({ graduation_strategy: 'MANUAL' }),
+      );
+    }
+  });
+
+  it('fails instead of publishing to followers when the trial is refused', async () => {
+    const graph = createGraphDouble({ status: 400 }, 'trial_params');
+
+    await expect(reel(graph, 'MANUAL')).rejects.toBeDefined();
     expect(graph.publishCalls()).toHaveLength(0);
   });
 });

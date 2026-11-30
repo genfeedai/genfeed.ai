@@ -395,16 +395,24 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
                     { placement: 'story' },
                   ),
                 }
-              : config.reelAudio
+              : config.reelAudio || config.trialReel
                 ? {
                     targetSettings: resolveChannelTargetSettings(
                       config.platform,
                       {
-                        // Music is valid only on the reel-only placement.
+                        // Music and a Trial Reel are valid only on the
+                        // reel-only placement.
                         placement: 'reel',
-                        audioId: config.reelAudio.audioId,
-                        audioVolume: config.reelAudio.audioVolume,
-                        videoVolume: config.reelAudio.videoVolume,
+                        ...(config.reelAudio
+                          ? {
+                              audioId: config.reelAudio.audioId,
+                              audioVolume: config.reelAudio.audioVolume,
+                              videoVolume: config.reelAudio.videoVolume,
+                            }
+                          : {}),
+                        ...(config.trialReel
+                          ? { trialReel: config.trialReel }
+                          : {}),
                       },
                     ),
                   }

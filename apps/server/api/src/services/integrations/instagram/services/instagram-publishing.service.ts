@@ -12,6 +12,7 @@ import {
   type InstagramAudioTrack,
   type InstagramAudioType,
   type InstagramContainerRequest,
+  type InstagramTrialGraduationStrategy,
 } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import type {
   InstagramCredentialResponse,
@@ -90,6 +91,24 @@ function audioParams(
   return {
     audio_configuration: JSON.stringify({ ...audio, audio_id: audioId }),
   };
+}
+
+/**
+ * A Trial Reel as the `trial_params` container field, a JSON string. Like the
+ * music it is never dropped on a retry: a Reel that lost it would go out to
+ * every follower instead of only to non-followers, and that cannot be undone.
+ * If Instagram refuses it the publish fails and says so.
+ */
+function trialParams(
+  graduationStrategy?: InstagramTrialGraduationStrategy,
+): Record<string, string> {
+  return graduationStrategy
+    ? {
+        trial_params: JSON.stringify({
+          graduation_strategy: graduationStrategy,
+        }),
+      }
+    : {};
 }
 
 /** One `ig_audio` entry as a track, or `undefined` when it has no id. */
@@ -350,6 +369,7 @@ export class InstagramPublishingService {
     credentialId?: string,
     isAiGenerated = false,
     audio?: InstagramAudioConfiguration,
+    trialGraduation?: InstagramTrialGraduationStrategy,
   ): Promise<{ mediaId: string; shortcode: string }> {
     const url = `InstagramService ${CallerUtil.getCallerName()}`;
     const credential = await this.resolveCredential(
@@ -371,6 +391,7 @@ export class InstagramPublishingService {
           isAiGenerated,
           isShareToFeedSelected,
           kind: 'reel',
+          trialGraduation,
           videoUrl,
         },
       );
@@ -719,7 +740,10 @@ export class InstagramPublishingService {
           decorationAttempts(
             label,
             request.coverImageUrl ? { cover_url: request.coverImageUrl } : {},
-            audioParams(request.audio),
+            {
+              ...audioParams(request.audio),
+              ...trialParams(request.trialGraduation),
+            },
           ),
         );
         return response.data.id;
@@ -771,7 +795,7 @@ export class InstagramPublishingService {
    * Creates one media container. `attempts` are the optional fields that
    * decorate the post without being needed to publish it (the AI label, an
    * image's alt text and a Reel's cover), most decorated first, ending in none
-   * (a Reel's music rides along in every attempt). If Instagram
+   * (a Reel's music and its trial setting ride along in every attempt). If Instagram
    * refuses a request with a client error, the same container is created
    * again with the next attempt, because a missed label or alt text costs less
    * than a missed post. Nothing is published at this step, so a retry cannot

@@ -1242,6 +1242,54 @@ describe('Instagram AI label setting', () => {
   });
 });
 
+describe('Instagram Trial Reel setting', () => {
+  const target = (settings: Record<string, unknown>) =>
+    validateChannelTargetSettings({
+      media: [{ id: 'asset_1', kind: 'video' }],
+      platform: CredentialPlatform.INSTAGRAM,
+      publishMode: 'scheduled',
+      settings,
+    });
+
+  test('is absent unless the target turns it on', () => {
+    expect(
+      resolveChannelTargetSettings(CredentialPlatform.INSTAGRAM, {}),
+    ).not.toHaveProperty('trialReel');
+    expect(
+      resolveChannelTargetSettings(CredentialPlatform.INSTAGRAM, {
+        trialReel: 'auto',
+      }),
+    ).toMatchObject({ trialReel: 'auto' });
+  });
+
+  test.each(['manual', 'auto'])('accepts %s on a Reel', (trialReel) => {
+    expect(target({ placement: 'reel', trialReel }).errors).toEqual([]);
+  });
+
+  test.each(['feed', 'story'])(
+    'rejects a Trial Reel on the %s placement',
+    (placement) => {
+      expect(target({ placement, trialReel: 'manual' }).errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: 'channel_target.instagram_invalid_trial_reel',
+          }),
+        ]),
+      );
+    },
+  );
+
+  test('accepts the off setting on any placement', () => {
+    expect(target({ placement: 'feed', trialReel: 'off' }).errors).toEqual([]);
+  });
+
+  test('rejects a value that is not in the list', () => {
+    expect(
+      target({ placement: 'reel', trialReel: 'always' }).errors,
+    ).not.toEqual([]);
+  });
+});
+
 describe('Instagram Reel music settings', () => {
   const reel = (settings: Record<string, unknown>) =>
     validateChannelTargetSettings({

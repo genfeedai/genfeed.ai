@@ -91,6 +91,62 @@ describe('ModalPostPlatformInstagram', () => {
     expect(screen.queryByText('Reel music')).not.toBeInTheDocument();
   });
 
+  it('offers the Trial Reel choice for a Reel only, and sets it', () => {
+    const update = renderCard(config());
+
+    fireEvent.click(
+      screen.getByRole('radio', {
+        name: 'Trial Reel, graduates when it performs well',
+      }),
+    );
+
+    expect(update).toHaveBeenCalledWith('cred-1', { trialReel: 'auto' });
+  });
+
+  it('turns the Trial Reel off again', () => {
+    const update = renderCard(config({ trialReel: 'manual' }));
+
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Normal Reel, shown to followers' }),
+    );
+
+    expect(update).toHaveBeenCalledWith('cred-1', { trialReel: undefined });
+  });
+
+  it('offers no Trial Reel choice for a Reel that also goes to the feed or a Story', () => {
+    const { rerender } = render(
+      <ModalPostPlatformInstagram
+        config={config({ isShareToFeedSelected: true })}
+        isEnabled
+        isLoading={false}
+        updatePlatformConfig={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Trial Reel')).not.toBeInTheDocument();
+
+    rerender(
+      <ModalPostPlatformInstagram
+        config={config({ isStory: true })}
+        isEnabled
+        isLoading={false}
+        updatePlatformConfig={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Trial Reel')).not.toBeInTheDocument();
+  });
+
+  it('drops the Trial Reel when the person switches to Reel + Feed', () => {
+    const update = renderCard(config({ trialReel: 'manual' }));
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Reel + Feed' }));
+
+    expect(update).toHaveBeenCalledWith(
+      'cred-1',
+      expect.objectContaining({ trialReel: undefined }),
+    );
+    expect(update.mock.calls[0][1]).toHaveProperty('trialReel', undefined);
+  });
+
   it('drops the music when the person switches to Reel + Feed', () => {
     const update = renderCard(
       config({ reelAudio: { audioId: '1', title: 'Birthday Wish' } }),

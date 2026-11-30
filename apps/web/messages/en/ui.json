@@ -1280,6 +1280,12 @@
     "trending": "Trending music",
     "videoVolume": "Video sound volume"
   },
+  "instagramTrialReel": {
+    "auto": "Trial Reel, graduates when it performs well",
+    "heading": "Trial Reel",
+    "manual": "Trial Reel, I graduate it in Instagram",
+    "off": "Normal Reel, shown to followers"
+  },
   "modelSelectorFilters": {
     "capabilities": "Model capabilities",
     "categories": "Model categories"
