@@ -102,3 +102,46 @@ export function upgradeSameHostHttp(url: string, base: string): string {
   }
   return url;
 }
+
+// A logo is small and named for what it is. A hero poster or product shot in
+// the page header is neither, and a `next/image` URL hides the file name in
+// its `url` parameter.
+const NON_LOGO_FILE_PATTERN =
+  /(?:hero|poster|banner|screenshot|cover|background|backdrop|preview|og-?image|product|thumbnail)/iu;
+const MAX_LOGO_DECLARED_DIMENSION = 600;
+const MAX_LOGO_REQUESTED_WIDTH = 1000;
+
+/**
+ * Whether an image picked only for sitting in a header is plausibly the
+ * brand mark: small, and not a poster, product shot or banner. Unwraps a
+ * `next/image` style URL, whose real file name is in its `url` parameter.
+ */
+export function looksLikeLogoImage(
+  $: cheerio.CheerioAPI,
+  node: ParsedDomNode,
+  url: string,
+): boolean {
+  const element = $(node);
+  for (const attribute of ['width', 'height']) {
+    const declared = Number.parseInt(element.attr(attribute) ?? '', 10);
+    if (declared > MAX_LOGO_DECLARED_DIMENSION) return false;
+  }
+  try {
+    const parsed = new URL(url);
+    const requestedWidth = Number.parseInt(
+      parsed.searchParams.get('w') ?? '',
+      10,
+    );
+    if (requestedWidth > MAX_LOGO_REQUESTED_WIDTH) return false;
+    const target = parsed.searchParams.get('url') ?? parsed.pathname;
+    const fileName = target.slice(target.lastIndexOf('/') + 1);
+    if (NON_LOGO_FILE_PATTERN.test(fileName)) return false;
+    return !NON_LOGO_FILE_PATTERN.test(
+      [element.attr('class'), element.attr('id'), element.attr('alt')]
+        .filter(Boolean)
+        .join(' '),
+    );
+  } catch {
+    return false;
+  }
+}
