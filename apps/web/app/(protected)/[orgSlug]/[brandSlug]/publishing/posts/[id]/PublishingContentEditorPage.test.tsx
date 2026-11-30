@@ -4,7 +4,6 @@ import {
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
 import { render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PublishingContentEditorPage from './PublishingContentEditorPage';
 
@@ -31,11 +30,6 @@ interface PostDetailMockProps {
   postId: string;
   presentation?: string;
   scope: string;
-}
-
-interface ShellMockProps {
-  children: ReactNode;
-  title: string;
 }
 
 vi.mock(
@@ -68,13 +62,8 @@ vi.mock('@/features/posts/detail/post-detail', () => ({
   ),
 }));
 
-vi.mock('../../../edit/artifact-editor-shell', () => ({
-  default: ({ children, title }: ShellMockProps) => (
-    <div>
-      <h1>{title}</h1>
-      {children}
-    </div>
-  ),
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ href: (path: string) => `/acme/studio${path}` }),
 }));
 
 vi.mock('next-intl', async () => {
@@ -186,9 +175,21 @@ describe('PublishingContentEditorPage', () => {
     });
     expect(
       screen.getByText(
-        /no post, article, or newsletter with this id in this organization/i,
+        'It may have been deleted, or it belongs to another organization or brand.',
       ),
     ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to posts' })).toHaveAttribute(
+      'href',
+      '/acme/studio/publishing/posts',
+    );
+  });
+
+  it('shows no header strip in the not found state', async () => {
+    renderPage('missing');
+
+    await screen.findByTestId('post-detail-unavailable');
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(screen.queryByText('Content')).not.toBeInTheDocument();
   });
 
   it('opens a post without waiting for the brand scope', async () => {
@@ -208,7 +209,8 @@ describe('PublishingContentEditorPage', () => {
     await waitFor(() => {
       expect(mocks.postFindOne).toHaveBeenCalled();
     });
-    expect(screen.getByRole('heading', { name: 'Loading…' })).toBeVisible();
+    expect(await screen.findByTestId('post-detail-skeleton')).toBeVisible();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     expect(mocks.articleFindOne).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('heading', { name: 'Content not found' }),
@@ -231,7 +233,7 @@ describe('PublishingContentEditorPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: 'Could not load content' }),
+        screen.getByRole('heading', { name: "Couldn't load this content" }),
       ).toBeVisible();
     });
     expect(
@@ -246,7 +248,7 @@ describe('PublishingContentEditorPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: 'Could not load content' }),
+        screen.getByRole('heading', { name: "Couldn't load this content" }),
       ).toBeVisible();
     });
     expect(
