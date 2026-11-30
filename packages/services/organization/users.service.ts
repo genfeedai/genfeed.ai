@@ -291,9 +291,10 @@ export class UsersService extends BaseService<User> {
   }
 
   /**
-   * Superadmin marks a user's onboarding completed without the user walking the
-   * wizard. Only the completion flags change; credits and funnel events are not
-   * granted or captured.
+   * Marks a user's onboarding completed without the user walking the wizard.
+   * A superadmin may do it for anyone and a user for themself (the onboarding
+   * wizard calls the same route). Only the completion flags change; credits and
+   * funnel events are not granted or captured.
    */
   public async completeOnboarding(userId: string): Promise<IUser> {
     const options: AxiosRequestConfig & IHttpRequestOptions = {

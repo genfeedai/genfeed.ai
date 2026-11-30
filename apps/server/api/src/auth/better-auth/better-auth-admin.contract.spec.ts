@@ -2,9 +2,13 @@ import { betterAuth } from 'better-auth';
 import { type MemoryDB, memoryAdapter } from 'better-auth/adapters/memory';
 import { parseSetCookieHeader } from 'better-auth/cookies';
 import { admin } from 'better-auth/plugins';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BETTER_AUTH_BASE_PATH } from './better-auth.constants';
-import { buildBetterAuthAdminOptions } from './better-auth.factory';
+import {
+  buildAuthBeforeHook,
+  buildBetterAuthAdminOptions,
+} from './better-auth.factory';
+import type { ICreateBetterAuthOptions } from './better-auth.types';
 
 const AUTH_BASE_URL = 'https://api.genfeed.ai';
 const AUTH_SECRET =
@@ -51,6 +55,18 @@ function toCookieHeader(jar: Map<string, string>): string {
 }
 
 function createAdminContractHarness() {
+  // Users whose prepared workspace is unclaimed: the pending-handoff lookup
+  // finds a row for them, the active-membership lookup never does.
+  const pendingUserIds = new Set<string>();
+  const findOrganization = vi.fn(
+    async (args: { where: { userId?: string } }) =>
+      args.where.userId && pendingUserIds.has(args.where.userId)
+        ? { id: 'org_prepared' }
+        : null,
+  );
+  const prisma = {
+    organization: { findFirst: findOrganization },
+  } as unknown as ICreateBetterAuthOptions['prisma'];
   const database: MemoryDB = {
     account: [],
     session: [],
@@ -62,6 +78,12 @@ function createAdminContractHarness() {
     baseURL: AUTH_BASE_URL,
     database: memoryAdapter(database),
     emailAndPassword: { enabled: true },
+    hooks: {
+      before: buildAuthBeforeHook({
+        prisma,
+        resolveIsEmailVerificationRequired: async () => false,
+      }),
+    },
     plugins: [admin(buildBetterAuthAdminOptions())],
     rateLimit: { enabled: false },
     secret: AUTH_SECRET,
@@ -74,6 +96,10 @@ function createAdminContractHarness() {
 
   return {
     database,
+    findOrganization,
+    markWorkspacePending(userId: string): void {
+      pendingUserIds.add(userId);
+    },
     request,
     async signUp(
       email: string,
@@ -248,6 +274,58 @@ describe('Better Auth admin impersonation contract', () => {
     });
 
     expect(response.status).toBe(403);
+    expect(
+      (harness.database.session ?? []).some(
+        (session) => session.impersonatedBy,
+      ),
+    ).toBe(false);
+  });
+
+  it('answers an anonymous or non-superadmin caller 401 or 403 without looking the target up, whatever its workspace state', async () => {
+    const harness = createAdminContractHarness();
+    const regular = await harness.signUp('plain@example.com', 'Plain User');
+    const target = await harness.signUp('pending@example.com', 'Pending User');
+    harness.markWorkspacePending(target.userId);
+
+    const anonymous = await harness.request('/admin/impersonate-user', {
+      body: JSON.stringify({ userId: target.userId }),
+      headers: { 'content-type': 'application/json' },
+      method: 'POST',
+    });
+    const regularCaller = await harness.request('/admin/impersonate-user', {
+      body: JSON.stringify({ userId: target.userId }),
+      headers: {
+        'content-type': 'application/json',
+        cookie: toCookieHeader(regular.jar),
+      },
+      method: 'POST',
+    });
+
+    expect(anonymous.status).toBe(401);
+    expect(regularCaller.status).toBe(403);
+    expect(harness.findOrganization).not.toHaveBeenCalled();
+  });
+
+  it('refuses a superadmin impersonating a user whose workspace invitation is pending', async () => {
+    const harness = createAdminContractHarness();
+    const operator = await harness.signUp('boss@example.com', 'Boss');
+    const target = await harness.signUp('invited@example.com', 'Invited');
+    harness.promoteToSuperAdmin(operator.userId);
+    harness.markWorkspacePending(target.userId);
+
+    const response = await harness.request('/admin/impersonate-user', {
+      body: JSON.stringify({ userId: target.userId }),
+      headers: {
+        'content-type': 'application/json',
+        cookie: toCookieHeader(operator.jar),
+      },
+      method: 'POST',
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: 'WORKSPACE_INVITATION_PENDING',
+    });
     expect(
       (harness.database.session ?? []).some(
         (session) => session.impersonatedBy,
