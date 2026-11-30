@@ -75,6 +75,8 @@ const CREDIT_ALERT_COOLDOWN_MS = 7 * DAY_MS;
 const EMAIL_BODY_SLOT = '<!--genfeed-email-body-->';
 /** Previews in one recap or reminder: two rows of three. */
 const RECAP_PREVIEW_LIMIT = 6;
+/** One member's top-level posts in a week; far above what anyone publishes. */
+const RECAP_PUBLISHED_POST_LIMIT = 1000;
 const CREDIT_ALERT_TEMPLATE_KEYS = ['credit-low', 'credit-exhausted'] as const;
 @Traced()
 @Injectable()
@@ -539,6 +541,8 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
         ],
       }),
       select: { id: true },
+      orderBy: { id: 'asc' },
+      take: RECAP_PUBLISHED_POST_LIMIT,
     });
     return posts.map(({ id }) => id);
   }
