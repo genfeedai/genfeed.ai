@@ -344,11 +344,17 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
       ...articles.map((item) => `article:${item.id}`),
     ]).size;
     if (generated < (weekly ? 5 : 1)) return false;
-    const { published, publishedIds } = await this.resolvePublishedOutputs(
+    const { publishedIds } = await this.resolvePublishedOutputs(
       request.organizationId,
       scope,
       ingredients.map(({ id }) => id),
       articles.map(({ id }) => id),
+    );
+    const publishedPostIds = await this.postsPublishedInPeriod(
+      request.organizationId,
+      scope,
+      start,
+      end,
     );
     const creditUsageBuckets = await Promise.all(
       creditUsageSignBuckets().map((sign) =>
@@ -368,7 +374,7 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
     const creditsUsed = Math.max(0, netCreditUsage(creditUsageBuckets.flat()));
     const engagement = await this.recapEngagement(
       request.organizationId,
-      published.map(({ id }) => id),
+      publishedPostIds,
     );
     const { destinationUrl, missingConnection } =
       await this.resolveRecapDestination(
@@ -401,7 +407,7 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
       moreCount: Math.max(0, previews.length - RECAP_PREVIEW_LIMIT),
       period: weekly ? 'week' : 'day',
       periodRange: `${start.toISOString().slice(0, 10)} to ${new Date(end.getTime() - 1).toISOString().slice(0, 10)} (UTC)`,
-      published: publishedIds.size,
+      published: publishedPostIds.length,
       ready: ready.size,
       views: engagement?.views,
     });
@@ -413,7 +419,7 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
       key: `${weekly ? 'week' : 'day'}:${userId}:${start.toISOString()}`,
       subject: `Your Genfeed ${periodLabel}: ${generated} pieces created`,
       bodyHtml,
-      preheader: `${generated} created, ${publishedIds.size} published, ${formatCredits(creditsUsed)} credits used.`,
+      preheader: `${generated} created, ${publishedPostIds.length} published, ${formatCredits(creditsUsed)} credits used.`,
       destinationUrl,
       actionLabel: missingConnection
         ? 'Connect and publish'
@@ -509,6 +515,35 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
   }
 
   /**
+   * Posts that went out during the period, whatever they carry. "Published" in
+   * the recap answers "what did I put out this week", so a text post, a thread
+   * or a post of media made before the period counts; matching only the
+   * period's own outputs read 0 for a week of published posts. A thread's
+   * replies are children of its head post and are left out.
+   */
+  private async postsPublishedInPeriod(
+    organizationId: string,
+    scope: Record<string, unknown>,
+    start: Date,
+    end: Date,
+  ): Promise<string[]> {
+    const posts = await this.prisma.post.findMany({
+      where: scopedWhere(organizationId, {
+        ...scope,
+        ...postExecutionStateReadFilter(TargetExecutionState.PUBLISHED),
+        parentId: null,
+        // Some publishers stamp only `publicationDate` and leave `publishedAt` null.
+        OR: [
+          { publishedAt: { gte: start, lt: end } },
+          { publishedAt: null, publicationDate: { gte: start, lt: end } },
+        ],
+      }),
+      select: { id: true },
+    });
+    return posts.map(({ id }) => id);
+  }
+
+  /**
    * Which of the period's outputs already reached a published post. A post can
    * reference an output directly or through its ingredient join, so both are
    * folded into one set of `kind:id` keys.
@@ -518,7 +553,7 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
     scope: Record<string, unknown>,
     ingredientIds: string[],
     articleIds: string[],
-  ): Promise<{ published: Array<{ id: string }>; publishedIds: Set<string> }> {
+  ): Promise<{ publishedIds: Set<string> }> {
     const ownedIngredients = {
       id: { in: ingredientIds },
       organizationId,
@@ -556,7 +591,7 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
       for (const link of post.ingredientLinks)
         publishedIds.add(`ingredient:${link.ingredientId}`);
     }
-    return { published, publishedIds };
+    return { publishedIds };
   }
 
   /**

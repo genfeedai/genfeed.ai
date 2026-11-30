@@ -9,9 +9,35 @@ import { ConfigService } from '@libs/config/config.service';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
+import axios from 'axios';
+import sharp from 'sharp';
 
 /** An email is read for weeks; the link keeps working that long. */
 export const EMAIL_MEDIA_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+/**
+ * The API mounts every controller under this prefix (`setGlobalPrefix` in
+ * `main.ts`), so a link to `/email-media/...` is a 404 and every tile in the
+ * email breaks.
+ */
+export const EMAIL_MEDIA_ROUTE_PREFIX = 'v1';
+
+/**
+ * Longest edge of a preview. A tile shows at 152px and a hero at 496px; 640px
+ * is sharp on both at 1x and acceptable on a retina tile, and a JPEG of it is
+ * tens of kilobytes where a generated original is megabytes.
+ */
+export const EMAIL_PREVIEW_MAX_EDGE_PX = 640;
+const EMAIL_PREVIEW_JPEG_QUALITY = 78;
+/** Behind a transparent PNG; matches the tile panel in the email. */
+const EMAIL_PREVIEW_BACKGROUND = '#161616';
+const SOURCE_FETCH_TIMEOUT_MS = 8_000;
+const SOURCE_MAX_BYTES = 40 * 1024 * 1024;
+
+export interface EmailMediaPreview {
+  body: Buffer;
+  contentType: string;
+}
 
 const TOKEN_DOMAIN = 'genfeed-email-media-v1';
 const THUMBNAIL_STORAGE_PREFIX = 'ingredients/thumbnails/';
@@ -73,7 +99,7 @@ export class EmailMediaUrlService {
       o: organizationId,
     });
     return token
-      ? `${this.config.apiUrl}/email-media/${encodeURIComponent(token)}`
+      ? `${this.config.apiUrl}/${EMAIL_MEDIA_ROUTE_PREFIX}/email-media/${encodeURIComponent(token)}`
       : null;
   }
 
@@ -107,6 +133,40 @@ export class EmailMediaUrlService {
       );
     } catch {
       throw new NotFoundException('Preview is unavailable');
+    }
+  }
+
+  /**
+   * The still for a valid claim, resized for an email: the email links the
+   * image rather than carrying it, so what size costs is the recipient's load
+   * time. `null` when the source cannot be fetched or decoded; the caller then
+   * sends the reader to the signed original instead of a broken tile.
+   */
+  async renderPreview(
+    token: string,
+    now = Date.now(),
+  ): Promise<{ preview: EmailMediaPreview | null; sourceUrl: string }> {
+    const sourceUrl = await this.resolve(token, now);
+    try {
+      const { data } = await axios.get<ArrayBuffer>(sourceUrl, {
+        maxContentLength: SOURCE_MAX_BYTES,
+        responseType: 'arraybuffer',
+        timeout: SOURCE_FETCH_TIMEOUT_MS,
+      });
+      const body = await sharp(Buffer.from(data))
+        .rotate()
+        .resize({
+          fit: 'inside',
+          height: EMAIL_PREVIEW_MAX_EDGE_PX,
+          width: EMAIL_PREVIEW_MAX_EDGE_PX,
+          withoutEnlargement: true,
+        })
+        .flatten({ background: EMAIL_PREVIEW_BACKGROUND })
+        .jpeg({ mozjpeg: true, quality: EMAIL_PREVIEW_JPEG_QUALITY })
+        .toBuffer();
+      return { preview: { body, contentType: 'image/jpeg' }, sourceUrl };
+    } catch {
+      return { preview: null, sourceUrl };
     }
   }
 
