@@ -8,6 +8,7 @@ import { metadata as metadataHelper } from '@helpers/media/metadata/metadata.hel
 import type { LayoutProps } from '@props/layout/layout.props';
 import AppProviders from '@ui/providers/AppProviders';
 import AppHtmlDocument from '@ui/shell/AppHtmlDocument';
+import { GOOGLE_TAG_MANAGER_ID } from '@ui/shell/google-tag-manager';
 import { createAppMetadata } from '@ui/shell/metadata';
 import AgentConnectLauncher from '@web-components/agent-connect/AgentConnectLauncher';
 import type { Viewport } from 'next';
@@ -121,6 +122,7 @@ export default function RootLayout({ children }: LayoutProps) {
       fontVariables={fontVariables}
       bodyClassName="gf-app flex flex-col"
       head={layoutHead}
+      googleTagManagerId={GOOGLE_TAG_MANAGER_ID}
     >
       <AppProviders>
         {children}
