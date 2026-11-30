@@ -1,11 +1,16 @@
 import {
   EMAIL_MEDIA_TOKEN_TTL_MS,
+  EMAIL_PREVIEW_MAX_EDGE_PX,
   EmailMediaUrlService,
 } from '@api/services/email-media/email-media-url.service';
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
-import { describe, expect, it } from 'vitest';
+import axios from 'axios';
+import sharp from 'sharp';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('axios', () => ({ default: { get: vi.fn() } }));
 
 const NOW = Date.parse('2026-11-23T12:00:00Z');
 
@@ -66,15 +71,23 @@ const image: Row = {
 const video: Row = { ...image, category: 'VIDEO', id: 'vid-1', s3Key: null };
 
 function tokenOf(url: string | null): string {
-  return decodeURIComponent((url as string).split('/email-media/')[1]);
+  return decodeURIComponent((url as string).split('/v1/email-media/')[1]);
 }
 
+afterEach(() => vi.clearAllMocks());
+
 describe('EmailMediaUrlService', () => {
+  it('links under the API prefix, where the controller is mounted', () => {
+    const url = fixture([image]).previewUrl(image, 'org-1', NOW);
+
+    expect(url).toMatch(/^https:\/\/api\.genfeed\.ai\/v1\/email-media\/[^/]+$/);
+  });
+
   it('turns a link from an email into a freshly signed still of an image', async () => {
     const service = fixture([image]);
     const url = service.previewUrl(image, 'org-1', NOW);
 
-    expect(url).toMatch(/^https:\/\/api\.genfeed\.ai\/email-media\//);
+    expect(url).toMatch(/^https:\/\/api\.genfeed\.ai\/v1\/email-media\//);
     await expect(service.resolve(tokenOf(url), NOW)).resolves.toBe(
       'https://cdn.genfeed.ai/ingredients/images/img-1?Signature=fresh',
     );
@@ -166,5 +179,84 @@ describe('EmailMediaUrlService', () => {
     expect(
       fixture([image], { secret: undefined }).previewUrl(image, 'org-1'),
     ).toBe(null);
+  });
+
+  describe('renderPreview', () => {
+    async function original(width: number, height: number): Promise<Buffer> {
+      return sharp({
+        create: {
+          background: { b: 40, g: 120, r: 200 },
+          channels: 3,
+          height,
+          width,
+        },
+      })
+        .png()
+        .toBuffer();
+    }
+
+    it('shrinks a large original to an email-sized JPEG', async () => {
+      const source = await original(3000, 2000);
+      vi.mocked(axios.get).mockResolvedValue({ data: source });
+      const service = fixture([image]);
+
+      const { preview, sourceUrl } = await service.renderPreview(
+        tokenOf(service.previewUrl(image, 'org-1', NOW)),
+        NOW,
+      );
+
+      expect(sourceUrl).toBe(
+        'https://cdn.genfeed.ai/ingredients/images/img-1?Signature=fresh',
+      );
+      expect(axios.get).toHaveBeenCalledWith(sourceUrl, expect.anything());
+      expect(preview?.contentType).toBe('image/jpeg');
+      const metadata = await sharp(preview?.body).metadata();
+      expect(metadata.format).toBe('jpeg');
+      expect(metadata.width).toBe(EMAIL_PREVIEW_MAX_EDGE_PX);
+      expect(metadata.height).toBe(Math.round(EMAIL_PREVIEW_MAX_EDGE_PX / 1.5));
+      expect(preview?.body.byteLength).toBeLessThan(source.byteLength);
+    });
+
+    it('does not enlarge a small still', async () => {
+      vi.mocked(axios.get).mockResolvedValue({
+        data: await original(200, 100),
+      });
+      const service = fixture([video]);
+
+      const { preview, sourceUrl } = await service.renderPreview(
+        tokenOf(service.previewUrl(video, 'org-1', NOW)),
+        NOW,
+      );
+
+      expect(sourceUrl).toContain('/ingredients/thumbnails/vid-1');
+      const metadata = await sharp(preview?.body).metadata();
+      expect([metadata.width, metadata.height]).toEqual([200, 100]);
+    });
+
+    it('falls back to the signed original when the source cannot be read', async () => {
+      const service = fixture([image]);
+      const token = tokenOf(service.previewUrl(image, 'org-1', NOW));
+
+      vi.mocked(axios.get).mockRejectedValue(new Error('timeout'));
+      await expect(service.renderPreview(token, NOW)).resolves.toEqual({
+        preview: null,
+        sourceUrl:
+          'https://cdn.genfeed.ai/ingredients/images/img-1?Signature=fresh',
+      });
+
+      vi.mocked(axios.get).mockResolvedValue({
+        data: Buffer.from('not an image'),
+      });
+      await expect(service.renderPreview(token, NOW)).resolves.toMatchObject({
+        preview: null,
+      });
+    });
+
+    it('fetches nothing for a claim that is not valid', async () => {
+      await expect(
+        fixture([image]).renderPreview('not-a-token', NOW),
+      ).rejects.toThrow('Preview is unavailable');
+      expect(axios.get).not.toHaveBeenCalled();
+    });
   });
 });

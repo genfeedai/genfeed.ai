@@ -86,7 +86,7 @@ function fixture(
     {
       previewUrl: (asset: { id: string; category: string }) =>
         asset.category === 'IMAGE'
-          ? `https://api.genfeed.ai/email-media/token-${asset.id}`
+          ? `https://api.genfeed.ai/v1/email-media/token-${asset.id}`
           : null,
     } as unknown as EmailMediaUrlService,
   );
@@ -147,10 +147,65 @@ describe('system recap policy', () => {
     await service.recaps(request);
     const { html } = queueEmail.mock.calls[0][0];
     expect(html).toContain(
-      'src="https://api.genfeed.ai/email-media/token-asset-0"',
+      'src="https://api.genfeed.ai/v1/email-media/token-asset-0"',
     );
     expect(html).not.toContain('cdn.genfeed.ai/ingredients');
     expect(html).toContain('Created this week');
+  });
+  it("counts the posts published during the week, not only posts of the week's own outputs", async () => {
+    const { service, prisma, queueEmail } = fixture(5);
+    prisma.post.findMany.mockImplementation(
+      ({ where }: { where: { parentId?: null } }) =>
+        Promise.resolve(
+          // Three posts of older media or plain text; none carries this week's outputs.
+          where.parentId === null
+            ? [{ id: 'post-1' }, { id: 'post-2' }, { id: 'post-3' }]
+            : [],
+        ),
+    );
+    Object.assign(prisma, {
+      contentPerformance: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { comments: 1, likes: 5, postId: 'post-1', shares: 0, views: 100 },
+          ]),
+      },
+    });
+    await service.recaps(request);
+    const weeklyPostQuery = prisma.post.findMany.mock.calls
+      .map(([args]) => args.where)
+      .find((where) => where.parentId === null);
+    expect(weeklyPostQuery).toEqual(
+      expect.objectContaining({
+        organizationId: 'org-1',
+        userId: 'user-1',
+        targetExecutionState: 'published',
+        OR: [
+          {
+            publishedAt: {
+              gte: new Date('2026-09-07T00:00:00Z'),
+              lt: new Date('2026-09-14T00:00:00Z'),
+            },
+          },
+          {
+            publishedAt: null,
+            publicationDate: {
+              gte: new Date('2026-09-07T00:00:00Z'),
+              lt: new Date('2026-09-14T00:00:00Z'),
+            },
+          },
+        ],
+      }),
+    );
+    const weekly = queueEmail.mock.calls
+      .map(([input]) => input)
+      .find((input) => input.topic === 'content.weekly');
+    expect(weekly.html).toContain('5 created, 3 published');
+    expect(weekly.html).toContain('>3<');
+    expect(weekly.html).toContain('Performance of published pieces');
+    // Nothing linked those posts to this week's outputs, so all five still wait.
+    expect(weekly.html).toMatch(/>5<[\s\S]*Ready to publish/);
   });
   it('shows credits used with two decimals at most', async () => {
     const { service, prisma, queueEmail } = fixture(5);
