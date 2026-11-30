@@ -147,4 +147,29 @@ describe('CreditsMenuSection', () => {
     expect(screen.getByText('Balance unavailable')).toBeInTheDocument();
     expect(screen.queryByText(/plan used/)).not.toBeInTheDocument();
   });
+
+  it('treats a negative balance as empty, shows the debt and keeps Buy credits reachable', () => {
+    render(
+      <CreditsMenuSection
+        {...defaultProps}
+        balance={-50}
+        fullBalance="-50"
+        planLimit={100}
+        planUsagePercent={100}
+        planUsed={100}
+      />,
+    );
+
+    expect(screen.getByTestId('account-credits')).toHaveAttribute(
+      'data-severity',
+      'critical',
+    );
+    expect(screen.getByText('-50')).toBeInTheDocument();
+    expect(screen.getByText(/100 \/ 100 plan used/)).toBeInTheDocument();
+    expect(screen.queryByText(/extra/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('account-credits-buy')).toHaveAttribute(
+      'href',
+      '/test-org/~/settings/credits',
+    );
+  });
 });

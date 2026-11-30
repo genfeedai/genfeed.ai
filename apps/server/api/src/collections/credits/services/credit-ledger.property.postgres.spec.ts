@@ -73,8 +73,12 @@ type Model = {
   held: number;
   replays: Replay[];
   reservations: ModelReservation[];
-  /** A reset replaced the balance with less than the open holds (#11691). */
-  shortByReset: boolean;
+  /**
+   * How far under zero resets left the spendable credits (#11691): a reset
+   * replaces the balance even when it is less than the open holds. Nothing
+   * else lowers spendable credits, so it only shrinks until the next reset.
+   */
+  shortfall: number;
 };
 
 type Real = {
@@ -123,6 +127,8 @@ class Step implements fc.AsyncCommand<Model, Real, false> {
   async run(model: Model, real: Real): Promise<void> {
     await this.apply(model, real);
     await assertInvariants(model, real);
+    // Only a reset adds to the shortfall; every other step can only repay it.
+    model.shortfall = Math.min(model.shortfall, Math.max(0, -available(model)));
   }
 
   toString(): string {
@@ -205,14 +211,16 @@ async function assertInvariants(model: Model, real: Real): Promise<void> {
     balanceFromLedger(ledger),
   );
 
-  // Nothing is spendable below zero, except after a reset that left the
-  // balance under the open holds; earned credits sit inside the balance.
+  // Nothing is spendable below zero, except by what a reset took under the
+  // open holds. Settling such a hold takes the balance below zero too (the
+  // organization owes it), where the earned part, which sits inside the
+  // balance, stays at 0.
   expect(
-    wallet.balance - wallet.heldAmount >= 0 || model.shortByReset,
-    'spendable credits are never negative unless a reset made them so',
-  ).toBe(true);
+    wallet.balance - wallet.heldAmount,
+    'spendable credits are never negative beyond what a reset took',
+  ).toBeGreaterThanOrEqual(-model.shortfall);
   expect(wallet.earnedBalance).toBeGreaterThanOrEqual(0);
-  expect(wallet.earnedBalance).toBeLessThanOrEqual(wallet.balance);
+  expect(wallet.earnedBalance).toBeLessThanOrEqual(Math.max(0, wallet.balance));
 
   // The wallet is exactly what the rules say.
   expect(
@@ -487,11 +495,9 @@ const reset = (plan: number) =>
       // applies under open holds too (#11691): the holds stay, and the wallet
       // is short until they settle.
       const next = plan + model.earned;
-      if (next - model.held < 0) {
-        model.shortByReset = true;
-      }
       await run();
       model.balance = next;
+      model.shortfall = Math.max(0, model.held - next);
     },
   );
 
@@ -743,7 +749,7 @@ describe.skipIf(!connectionString)(
           held: 0,
           replays: [],
           reservations: [],
-          shortByReset: false,
+          shortfall: 0,
         };
         try {
           await fc.asyncModelRun(() => ({ model, real }), commands);
@@ -844,6 +850,90 @@ describe.skipIf(!connectionString)(
       expect(await readWallet(real)).toMatchObject({
         balance: 101,
         heldAmount: 0,
+      });
+    });
+
+    describe('a hold settled after a reset left the balance under it', () => {
+      async function settleAfterLowReset(
+        held: number,
+        plan: number,
+        actual: number,
+      ) {
+        const runId = randomUUID();
+        const real: Real = {
+          ...build(),
+          db: database(),
+          funder: await seedWorkspace('funder', runId, FUNDER_BALANCE),
+          runId,
+          sequence: { next: () => 1 },
+          subject: await seedWorkspace('subject', runId, OPENING_BALANCE),
+        };
+        const hold = await real.credits.reserveCredits({
+          actorUserId: real.subject.userId,
+          amount: held,
+          description: 'Video generation',
+          idempotencyKey: `${runId}-hold`,
+          organizationId: real.subject.organizationId,
+          source: ActivitySource.SCRIPT,
+          workloadId: `${runId}-hold`,
+          workloadType: 'credit-ledger-property',
+        });
+        await real.credits.resetOrganizationCredits(
+          real.subject.organizationId,
+          plan,
+          'renewal',
+          'Plan renewal',
+        );
+        await real.credits.settleReservation({
+          actorUserId: real.subject.userId,
+          actualAmount: actual,
+          description: 'Video generation',
+          organizationId: real.subject.organizationId,
+          reservationId: hold.id,
+        });
+        return real;
+      }
+
+      // Decided 2026-11-30 (#11770): the organization owes the difference. The
+      // earned part sits inside the balance only while it is positive.
+      it('settles in full and leaves the balance negative, the debt repaid first by what is bought next', async () => {
+        const real = await settleAfterLowReset(150, 100, 150);
+
+        expect(await readWallet(real)).toMatchObject({
+          balance: -50,
+          earnedBalance: 0,
+          heldAmount: 0,
+        });
+        await expect(
+          real.credits.getOrganizationCreditsBalance(
+            real.subject.organizationId,
+          ),
+        ).resolves.toBe(-50);
+
+        await real.credits.addOrganizationCreditsWithExpiration(
+          real.subject.organizationId,
+          80,
+          'top-up',
+          'Top-up while in debt',
+          REFUND_EXPIRY,
+          { idempotencyKey: `${real.runId}-top-up` },
+        );
+
+        expect(await readWallet(real)).toMatchObject({
+          balance: 30,
+          earnedBalance: 0,
+          heldAmount: 0,
+        });
+      });
+
+      it('settles half of a hold after a reset to nothing (the shrunk counterexample)', async () => {
+        const real = await settleAfterLowReset(2, 0, 1);
+
+        expect(await readWallet(real)).toMatchObject({
+          balance: -1,
+          earnedBalance: 0,
+          heldAmount: 0,
+        });
       });
     });
 
