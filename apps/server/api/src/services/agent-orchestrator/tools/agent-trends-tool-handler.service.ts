@@ -1,9 +1,10 @@
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
-import { TREND_REFRESH_DATASETS } from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import {
-  type BrandNicheTrends,
-  TrendsService,
-} from '@api/collections/trends/services/trends.service';
+  type BrandNiche,
+  TrendBrandNicheService,
+} from '@api/collections/trends/services/modules/trend-brand-niche.service';
+import { TREND_REFRESH_DATASETS } from '@api/collections/trends/services/modules/trend-refresh-health.service';
+import { TrendsService } from '@api/collections/trends/services/trends.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { formatPlatformLabel, Platform } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
@@ -20,8 +21,12 @@ const TREND_PLATFORMS = TREND_REFRESH_DATASETS.filter(
   ({ dataset }) => dataset === 'trends',
 ).map(({ platform }) => platform);
 
+type BrandNicheRead = BrandNiche & {
+  trends: Awaited<ReturnType<TrendsService['getTrends']>>;
+};
+
 type TrendsScope =
-  | { read: BrandNicheTrends; relevance: 'brand' }
+  | { read: BrandNicheRead; relevance: 'brand' }
   | { relevance: 'market'; withoutBrand?: true };
 
 function readTrendsTimeframe(value: unknown): TrendsTimeframe {
@@ -73,6 +78,7 @@ function readOutlierPlatform(
 export class AgentTrendsToolHandler {
   constructor(
     private readonly trendsService: TrendsService,
+    private readonly brandNiche: TrendBrandNicheService,
     private readonly outlierLibrary: OutlierLibraryService,
   ) {}
 
@@ -180,9 +186,7 @@ export class AgentTrendsToolHandler {
       ctx.brandId;
     let brandId = named || undefined;
     if (!brandId) {
-      const brands = await this.trendsService.listBrandChoices(
-        ctx.organizationId,
-      );
+      const brands = await this.brandNiche.listChoices(ctx.organizationId);
       if (brands.length > 1) {
         return {
           error: `Trends follow a brand's niche. Pass brandId: ${brands
@@ -194,12 +198,26 @@ export class AgentTrendsToolHandler {
     }
     if (!brandId) return { relevance: 'market', withoutBrand: true };
 
-    const read = await this.trendsService.getBrandNicheTrends(
-      ctx.organizationId,
-      brandId,
-      platforms,
-    );
-    if (!read) return { error: 'Brand not found in this organization.' };
+    const scopedBrandId: string = brandId;
+    const niche = await this.brandNiche.read(ctx.organizationId, scopedBrandId);
+    if (!niche) return { error: 'Brand not found in this organization.' };
+
+    // The Trends page's own read: matches the brand's niche or returns
+    // nothing, never the global chart. Nothing to match means nothing to read.
+    const reads =
+      niche.terms.length === 0
+        ? []
+        : await Promise.all(
+            platforms.map((platform) =>
+              this.trendsService.getTrendsWithAccessControl(
+                ctx.organizationId,
+                scopedBrandId,
+                platform,
+                { allowFetchIfMissing: false, relevance: 'brand' },
+              ),
+            ),
+          );
+    const read = { ...niche, trends: reads.flatMap((result) => result.trends) };
     return { read, relevance: 'brand' };
   }
 

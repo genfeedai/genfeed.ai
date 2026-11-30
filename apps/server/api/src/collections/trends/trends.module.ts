@@ -11,6 +11,7 @@ import { TrendsAnalyticsController } from '@api/collections/trends/controllers/t
 import { TrendsDiscoveryController } from '@api/collections/trends/controllers/trends-discovery.controller';
 import { TrendAnalysisService } from '@api/collections/trends/services/modules/trend-analysis.service';
 import { TrendBrandDigestService } from '@api/collections/trends/services/modules/trend-brand-digest.service';
+import { TrendBrandNicheService } from '@api/collections/trends/services/modules/trend-brand-niche.service';
 import { TrendBrandNicheVideoService } from '@api/collections/trends/services/modules/trend-brand-niche-video.service';
 import { TrendBrandReadService } from '@api/collections/trends/services/modules/trend-brand-read.service';
 import { TrendContentIdeasService } from '@api/collections/trends/services/modules/trend-content-ideas.service';
@@ -68,6 +69,7 @@ import { Module } from '@nestjs/common';
     TrendsController,
   ],
   exports: [
+    TrendBrandNicheService,
     TrendRefreshHealthService,
     TrendsService,
     TrendPreferencesService,
@@ -162,6 +164,7 @@ import { Module } from '@nestjs/common';
     TrendReferenceSyncService,
     TrendSourceItemsService,
     TrendSourcePreviewService,
+    TrendBrandNicheService,
     TrendBrandNicheVideoService,
     TrendBrandReadService,
     TrendBrandDigestService,

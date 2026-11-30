@@ -102,9 +102,11 @@ describe('AgentStrategyAutopilotService', () => {
       record: vi.fn().mockResolvedValue({ id: 'activity-id' }),
     };
     const trendsService = {
-      getBrandNicheTerms: vi.fn().mockResolvedValue([]),
       getTrends: vi.fn().mockResolvedValue([]),
       fetchAndCachePlatformTrends: vi.fn().mockResolvedValue([]),
+    };
+    const brandNiche = {
+      terms: vi.fn().mockResolvedValue([]),
     };
     const contentGatewayService = {
       processManualRequest: vi.fn(),
@@ -221,6 +223,7 @@ describe('AgentStrategyAutopilotService', () => {
     const planningService = new AgentStrategyAutopilotPlanningService(
       opportunitiesService as never,
       trendsService as never,
+      brandNiche as never,
       performanceService,
       logger as never,
     );
@@ -247,6 +250,7 @@ describe('AgentStrategyAutopilotService', () => {
 
     return {
       activitiesService,
+      brandNiche,
       contentPerformanceService,
       planningService,
       performanceService,
@@ -2242,7 +2246,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues only the trends that match the brand niche', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.trendsService.getBrandNicheTerms.mockResolvedValue([
+      deps.brandNiche.terms.mockResolvedValue([
         'ai video',
         'content marketing',
       ]);
@@ -2259,7 +2263,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues a trend that matches a topic of the agent when the brand has no niche', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.trendsService.getBrandNicheTerms.mockResolvedValue([]);
+      deps.brandNiche.terms.mockResolvedValue([]);
       deps.trendsService.getTrends.mockResolvedValue(trendRows);
 
       await deps.planningService.refreshOpportunities({
@@ -2273,7 +2277,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues nothing, and does not read trends, when neither the brand nor the agent has a niche', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.trendsService.getBrandNicheTerms.mockResolvedValue([]);
+      deps.brandNiche.terms.mockResolvedValue([]);
       deps.trendsService.getTrends.mockResolvedValue(trendRows);
 
       await deps.planningService.refreshOpportunities({
@@ -2288,7 +2292,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues no off-topic trend after a refresh either', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.trendsService.getBrandNicheTerms.mockResolvedValue(['ai video']);
+      deps.brandNiche.terms.mockResolvedValue(['ai video']);
       deps.trendsService.fetchAndCachePlatformTrends.mockResolvedValue(
         trendRows.slice(0, 2),
       );

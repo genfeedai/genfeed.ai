@@ -53,23 +53,30 @@ function handlerWith(
       async (_org: string, _brand: unknown, platform: string) =>
         rowsByPlatform[platform] ?? [],
     );
-  const getBrandNicheTrends = vi
+  const getTrendsWithAccessControl = vi
     .fn()
-    .mockResolvedValue(options.nicheRead ?? null);
-  const listBrandChoices = vi
+    .mockResolvedValue({ trends: options.nicheRead?.trends ?? [] });
+  const read = vi
     .fn()
-    .mockResolvedValue(options.brandChoices ?? []);
+    .mockResolvedValue(
+      options.nicheRead
+        ? { brand: options.nicheRead.brand, terms: options.nicheRead.terms }
+        : null,
+    );
+  const listChoices = vi.fn().mockResolvedValue(options.brandChoices ?? []);
   const handler = new AgentTrendsToolHandler(
-    { getBrandNicheTrends, getTrends, listBrandChoices } as never,
+    { getTrends, getTrendsWithAccessControl } as never,
+    { listChoices, read } as never,
     {
       listOutliers,
     } as never,
   );
   return {
-    getBrandNicheTrends,
     getTrends: handler.getTrends.bind(handler),
+    getTrendsWithAccessControl,
     handler,
-    listBrandChoices,
+    listChoices,
+    read,
     readTrends: getTrends,
   };
 }
@@ -205,10 +212,12 @@ describe('AgentTrendsToolHandler', () => {
 
       const result = await handler.getTrends({ platform: 'twitter' }, brandCtx);
 
-      expect(handler.getBrandNicheTrends).toHaveBeenCalledWith(
+      expect(handler.getTrendsWithAccessControl).toHaveBeenCalledTimes(1);
+      expect(handler.getTrendsWithAccessControl).toHaveBeenCalledWith(
         'org-1',
         'brand-1',
-        ['twitter'],
+        'twitter',
+        { allowFetchIfMissing: false, relevance: 'brand' },
       );
       expect(handler.readTrends).not.toHaveBeenCalled();
       expect(result.data).toMatchObject({
@@ -228,10 +237,12 @@ describe('AgentTrendsToolHandler', () => {
 
       await handler.getTrends({ brandId: 'brand-2' }, brandCtx);
 
-      expect(handler.getBrandNicheTrends).toHaveBeenCalledWith(
-        'org-1',
-        'brand-2',
-        expect.arrayContaining(['twitter', 'youtube']),
+      expect(handler.read).toHaveBeenCalledWith('org-1', 'brand-2');
+      const platforms = handler.getTrendsWithAccessControl.mock.calls.map(
+        (call) => call[2],
+      );
+      expect(platforms).toEqual(
+        expect.arrayContaining(['twitter', 'youtube', 'reddit']),
       );
     });
 
@@ -243,11 +254,7 @@ describe('AgentTrendsToolHandler', () => {
 
       await handler.getTrends({}, ctx);
 
-      expect(handler.getBrandNicheTrends).toHaveBeenCalledWith(
-        'org-1',
-        'brand-1',
-        expect.any(Array),
-      );
+      expect(handler.read).toHaveBeenCalledWith('org-1', 'brand-1');
     });
 
     it('asks for a brand when the organization has several and none is named', async () => {
@@ -261,6 +268,7 @@ describe('AgentTrendsToolHandler', () => {
       expect(result.error).toContain('Acme (brand-1)');
       expect(result.error).toContain('Beta (brand-2)');
       expect(handler.readTrends).not.toHaveBeenCalled();
+      expect(handler.read).not.toHaveBeenCalled();
     });
 
     it('names what to fill in when the brand has no niche, instead of the market feed', async () => {
@@ -281,6 +289,7 @@ describe('AgentTrendsToolHandler', () => {
       expect((result.data as { note: string }).note).toContain(
         'keywords, hashtags or categories',
       );
+      expect(handler.getTrendsWithAccessControl).not.toHaveBeenCalled();
       expect(handler.readTrends).not.toHaveBeenCalled();
     });
 
@@ -307,7 +316,8 @@ describe('AgentTrendsToolHandler', () => {
         brandCtx,
       );
 
-      expect(handler.getBrandNicheTrends).not.toHaveBeenCalled();
+      expect(handler.read).not.toHaveBeenCalled();
+      expect(handler.getTrendsWithAccessControl).not.toHaveBeenCalled();
       expect(handler.readTrends).toHaveBeenCalledWith(
         'org-1',
         undefined,

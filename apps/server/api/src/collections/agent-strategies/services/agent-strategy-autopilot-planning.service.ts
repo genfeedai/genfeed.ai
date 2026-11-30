@@ -20,6 +20,7 @@ import {
   resolveEffectivePostsPerWeek,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
+import { TrendBrandNicheService } from '@api/collections/trends/services/modules/trend-brand-niche.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import { trendMatchesNiche } from '@api/collections/trends/utils/brand-niche.util';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -45,6 +46,7 @@ export class AgentStrategyAutopilotPlanningService {
   constructor(
     private readonly opportunitiesService: AgentStrategyOpportunitiesService,
     private readonly trendsService: TrendsService,
+    private readonly brandNiche: TrendBrandNicheService,
     private readonly performanceService: AgentStrategyAutopilotPerformanceService,
     private readonly logger: LoggerService,
   ) {}
@@ -160,10 +162,7 @@ export class AgentStrategyAutopilotPlanningService {
     // the agent. The shared chart is mostly news and sport, so a trend that
     // matches neither is dropped instead of being scored lower.
     const nicheTerms = [
-      ...(await this.trendsService.getBrandNicheTerms(
-        strategyOrganizationId,
-        strategyBrandId,
-      )),
+      ...(await this.brandNiche.terms(strategyOrganizationId, strategyBrandId)),
       ...(strategy.topics ?? []),
     ];
     if (nicheTerms.length === 0) {

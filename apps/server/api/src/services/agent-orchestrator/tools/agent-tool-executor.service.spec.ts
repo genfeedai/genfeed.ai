@@ -480,9 +480,7 @@ describe('AgentToolExecutorService', () => {
       findOneSelect: delegateFindOneSelect(),
     };
     const trendsService = {
-      getBrandNicheTrends: vi.fn().mockResolvedValue(null),
       getTrends: vi.fn().mockResolvedValue([]),
-      listBrandChoices: vi.fn().mockResolvedValue([]),
     };
     const aiActionsService = {
       execute: vi.fn().mockResolvedValue({
@@ -1022,6 +1020,7 @@ describe('AgentToolExecutorService', () => {
     );
     const trendsHandler = new AgentTrendsToolHandler(
       trendsService as never,
+      { listChoices: vi.fn().mockResolvedValue([]) } as never,
       {
         listOutliers: vi.fn().mockResolvedValue([]),
       } as never,
@@ -6517,10 +6516,9 @@ describe('AgentToolExecutorService', () => {
       new AgentConnectionToolHandler(credentialsService as never),
       new AgentTrendsToolHandler(
         {
-          getBrandNicheTrends: vi.fn().mockResolvedValue(null),
           getTrends: vi.fn().mockResolvedValue([]),
-          listBrandChoices: vi.fn().mockResolvedValue([]),
         } as never,
+        { listChoices: vi.fn().mockResolvedValue([]) } as never,
         { listOutliers: vi.fn().mockResolvedValue([]) } as never,
       ),
       new AgentProactiveToolHandler(
