@@ -24,6 +24,7 @@ import {
   ActivityEntityModel,
   ActivityKey,
   ActivitySource,
+  IngredientCategory,
   PublishApprovalStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -50,6 +51,9 @@ type ScheduledPostClaim = {
   isAlreadyPublished: boolean;
   publishedResult: PublishResult;
 };
+
+/** A post links a handful of media; this only bounds the card's lookup. */
+const LINKED_MEDIA_LOOKUP_LIMIT = 50;
 
 @Injectable()
 export class ScheduledPostWorkflowService implements OnModuleInit {
@@ -480,14 +484,31 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
     organizationId: string,
   ): Promise<string | undefined> {
     try {
-      const link = await this.prisma.postIngredient.findFirst({
+      // `PostIngredient` has no `isDeleted` column, so the soft delete is asked
+      // of the ingredients the post links to, and only media a card can show.
+      const links = await this.prisma.postIngredient.findMany({
         orderBy: { position: 'asc' },
-        select: { ingredient: { select: { category: true, id: true } } },
-        where: scopedWhere(organizationId, { postId: post.id }),
+        select: { ingredientId: true },
+        take: LINKED_MEDIA_LOOKUP_LIMIT,
+        where: { organizationId, postId: post.id },
       });
+      const linked = links.length
+        ? await this.prisma.ingredient.findMany({
+            select: { category: true, id: true },
+            where: scopedWhere(organizationId, {
+              category: {
+                in: [IngredientCategory.IMAGE, IngredientCategory.VIDEO],
+              },
+              id: { in: links.map((link) => link.ingredientId) },
+            }),
+          })
+        : [];
+      const firstLinked = links
+        .map((link) => linked.find((row) => row.id === link.ingredientId))
+        .find((row) => row !== undefined);
       const entityIngredientId = readPostString(post, ['entityIngredientId']);
       const ingredient =
-        link?.ingredient ??
+        firstLinked ??
         (entityIngredientId
           ? await this.prisma.ingredient.findFirst({
               select: { category: true, id: true },
