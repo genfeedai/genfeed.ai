@@ -116,15 +116,13 @@ test.describe('Automation & Messages surfaces', () => {
       );
       // The page title is an sr-only h1 owned by SectionTopbar; the empty
       // state heading "No outreach sequences yet" also contains "Outreach
-      // sequences" as a substring, so scope to the topbar.
+      // sequences" as a substring, so match the exact level-1 title.
       await expect(
-        authenticatedPage
-          .getByRole('main')
-          .getByRole('heading', {
-            exact: true,
-            level: 1,
-            name: 'Outreach sequences',
-          }),
+        authenticatedPage.getByRole('main').getByRole('heading', {
+          exact: true,
+          level: 1,
+          name: 'Outreach sequences',
+        }),
       ).toBeVisible();
     });
   });

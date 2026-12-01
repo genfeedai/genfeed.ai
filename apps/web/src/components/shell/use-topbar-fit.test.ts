@@ -1,5 +1,5 @@
-import { fitTopbarBreadcrumb } from '@/components/shell/use-topbar-fit';
 import { describe, expect, it } from 'vitest';
+import { fitTopbarBreadcrumb } from '@/components/shell/use-topbar-fit';
 
 describe('fitTopbarBreadcrumb', () => {
   it.each([
@@ -9,10 +9,10 @@ describe('fitTopbarBreadcrumb', () => {
     { breadcrumb: 200, leading: 300, row: 1100, trailing: 500, fit: 'inline' },
     // The switchers and controls need the room.
     { breadcrumb: 200, leading: 300, row: 900, trailing: 500, fit: 'hidden' },
-  ] as const)('puts the breadcrumb at $fit in a $row px row', ({
-    fit,
-    ...widths
-  }) => {
-    expect(fitTopbarBreadcrumb(widths)).toBe(fit);
-  });
+  ] as const)(
+    'puts the breadcrumb at $fit in a $row px row',
+    ({ fit, ...widths }) => {
+      expect(fitTopbarBreadcrumb(widths)).toBe(fit);
+    },
+  );
 });
