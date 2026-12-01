@@ -1,0 +1,8 @@
+{
+  "key": "studio-edit-restyle",
+  "label": "Change style prompt",
+  "description": "Redraw the image as an illustration, same composition.",
+  "text": "Restyle this image as a clean, modern illustration. Keep the composition and subject recognizable.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-edit-restyle.webp",
+  "mediaType": "image-edit"
+}

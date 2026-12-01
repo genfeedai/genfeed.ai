@@ -13,6 +13,7 @@ import {
 import {
   applySyncPlan,
   buildPresetListings,
+  buildPromptListings,
   buildWorkflowListings,
   type ListingDraft,
   readSkillListings,
@@ -46,11 +47,17 @@ interface SyncOptions {
 }
 
 function parseSyncSelection(value: string): SyncSelection {
-  if (value === 'all' || value === 'presets' || value === 'skills' || value === 'workflows')
+  if (
+    value === 'all' ||
+    value === 'presets' ||
+    value === 'prompts' ||
+    value === 'skills' ||
+    value === 'workflows'
+  )
     return value;
   throw new GenfeedError(
     `Unknown selection "${value}"`,
-    'Use one of: all, presets, skills, workflows'
+    'Use one of: all, presets, prompts, skills, workflows'
   );
 }
 
@@ -81,6 +88,7 @@ async function runSync(options: SyncOptions, command: Command): Promise<void> {
   let skipped: SkippedSkill[] = [];
 
   if (options.only === 'all' || options.only === 'presets') drafts.push(...buildPresetListings());
+  if (options.only === 'all' || options.only === 'prompts') drafts.push(...buildPromptListings());
   if (options.only === 'all' || options.only === 'workflows') {
     drafts.push(...buildWorkflowListings());
   }
@@ -88,7 +96,7 @@ async function runSync(options: SyncOptions, command: Command): Promise<void> {
     if (!options.skillsDir) {
       throw new GenfeedError(
         'Skills need a checkout of genfeedai/skills',
-        'Pass --skills-dir <path>, or --only presets or --only workflows'
+        'Pass --skills-dir <path>, or --only presets, prompts or workflows'
       );
     }
     const skills = await readSkillListings(options.skillsDir);
@@ -136,7 +144,8 @@ async function runSync(options: SyncOptions, command: Command): Promise<void> {
     )
   );
   for (const entry of plan.entries) {
-    if (entry.draft.type === 'preset') print(`  ${formatMediaLine(entry.draft)}`);
+    if (entry.draft.type === 'preset' || entry.draft.type === 'prompt')
+      print(`  ${formatMediaLine(entry.draft)}`);
   }
   print(
     formatLabel(
@@ -272,9 +281,14 @@ export function createMarketplaceCommand(): Command {
     .addCommand(
       new Command('sync')
         .description(
-          'Create or update the free Genfeed preset, workflow and skill listings from their sources (preview unless --yes)'
+          'Create or update the free Genfeed preset, prompt, workflow and skill listings from their sources (preview unless --yes)'
         )
-        .option('--only <what>', 'all | presets | workflows | skills', parseSyncSelection, 'all')
+        .option(
+          '--only <what>',
+          'all | presets | prompts | workflows | skills',
+          parseSyncSelection,
+          'all'
+        )
         .option('--skills-dir <path>', 'A checkout of genfeedai/skills')
         .option('--yes', 'Write the changes to the store')
         .option('--json', 'Output as JSON')

@@ -573,6 +573,8 @@ jobs:
           bun run --cwd packages/mcp-kit build
       - name: Check pinned workflows catalog
         run: bun run check:workflows-pin
+      - name: Check pinned prompts catalog
+        run: bun run check:prompts-pin
       - name: Check skill trusted-builtin allowlist
         run: bun run check:skill-trusted-builtin-allowlist
       - name: Check env files and .env.example drift

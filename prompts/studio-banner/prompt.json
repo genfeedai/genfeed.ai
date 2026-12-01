@@ -1,0 +1,8 @@
+{
+  "key": "studio-banner",
+  "label": "Banner prompt",
+  "description": "A wide composition with space for your headline.",
+  "text": "Create a wide banner for your topic or brand.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-banner.webp",
+  "mediaType": "image"
+}

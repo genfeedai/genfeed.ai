@@ -1,0 +1,8 @@
+{
+  "key": "studio-profile-picture",
+  "label": "Profile picture prompt",
+  "description": "A clean portrait with room for a circular crop.",
+  "text": "Create a professional profile picture of your subject.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-profile-picture.webp",
+  "mediaType": "image"
+}

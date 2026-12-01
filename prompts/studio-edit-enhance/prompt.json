@@ -1,0 +1,8 @@
+{
+  "key": "studio-edit-enhance",
+  "label": "Enhance photo prompt",
+  "description": "Better light, color and sharpness, same subject.",
+  "text": "Improve the lighting, color balance and sharpness of this photo. Keep the subject, composition and details the same.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-edit-enhance.webp",
+  "mediaType": "image-edit"
+}
