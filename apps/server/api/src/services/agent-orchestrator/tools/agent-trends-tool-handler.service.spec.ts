@@ -76,6 +76,7 @@ function handlerWith(
     getTrendsWithAccessControl,
     handler,
     listChoices,
+    listOutliers,
     read,
     readTrends: getTrends,
   };
@@ -118,22 +119,18 @@ describe('AgentTrendsToolHandler', () => {
     ]);
   });
 
-  it('leaves YouTube out of the outlier list until its policy step is done', async () => {
-    const result = await handlerWith({}, [
-      OUTLIER_ROW,
-      { ...OUTLIER_ROW, id: 'o2', platform: 'youtube' },
-    ]).getTrends({}, ctx);
-    expect(
-      (result.data as { outliers: { id: string }[] }).outliers.map(
-        (row) => row.id,
-      ),
-    ).toEqual(['o1']);
+  it('asks for no outliers of a platform the library does not list, and for any listed one otherwise', async () => {
+    const { getTrends, listOutliers } = handlerWith({}, [OUTLIER_ROW]);
 
-    const youtube = await handlerWith({}, [OUTLIER_ROW]).getTrends(
-      { platform: 'youtube' },
-      ctx,
-    );
+    const youtube = await getTrends({ platform: 'youtube' }, ctx);
     expect((youtube.data as { outliers: unknown[] }).outliers).toEqual([]);
+    expect(listOutliers).not.toHaveBeenCalled();
+
+    await getTrends({}, ctx);
+    expect(listOutliers).toHaveBeenCalledWith({
+      limit: 10,
+      platform: undefined,
+    });
   });
 
   it('does not let one platform fill the answer when no platform is given', async () => {

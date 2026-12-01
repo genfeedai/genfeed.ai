@@ -6,15 +6,16 @@ import {
 import { TREND_REFRESH_DATASETS } from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
-import { formatPlatformLabel, Platform } from '@genfeedai/contracts';
-import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import { formatPlatformLabel } from '@genfeedai/contracts';
+import {
+  type AgentToolResult,
+  OUTLIER_LIBRARY_LISTED_PLATFORMS,
+} from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const MAX_TRENDS = 20;
 const MAX_OUTLIERS = 10;
-/** The outlier library lists these until YouTube's policy step is done (#11639). */
-const OUTLIER_PLATFORMS = [Platform.INSTAGRAM, Platform.TIKTOK] as const;
 const TIMEFRAME_HOURS = { '24h': 24, '30d': 720, '7d': 168 } as const;
 type TrendsTimeframe = keyof typeof TIMEFRAME_HOURS;
 const TREND_PLATFORMS = TREND_REFRESH_DATASETS.filter(
@@ -65,8 +66,8 @@ function interleaveByPlatform<T extends { platform: string; score?: number }>(
 
 function readOutlierPlatform(
   platform: string | undefined,
-): (typeof OUTLIER_PLATFORMS)[number] | undefined {
-  return OUTLIER_PLATFORMS.find((value) => value === platform);
+): (typeof OUTLIER_LIBRARY_LISTED_PLATFORMS)[number] | undefined {
+  return OUTLIER_LIBRARY_LISTED_PLATFORMS.find((value) => value === platform);
 }
 
 /**
@@ -249,23 +250,19 @@ export class AgentTrendsToolHandler {
       limit: MAX_OUTLIERS,
       platform: readOutlierPlatform(platform),
     });
-    return posts
-      .filter((post) =>
-        (OUTLIER_PLATFORMS as readonly string[]).includes(post.platform),
-      )
-      .map((post) => ({
-        caption: post.captionExcerpt,
-        countsReadAt: post.countsReadAt.toISOString(),
-        creator: post.creator.handle,
-        id: post.id,
-        multiple: post.outlierRatio,
-        platform: post.platform,
-        publishedAt: post.publishedAt.toISOString(),
-        tier: post.outlierTier,
-        typicalViews: post.medianViews,
-        url: post.url,
-        views: post.views,
-      }));
+    return posts.map((post) => ({
+      caption: post.captionExcerpt,
+      countsReadAt: post.countsReadAt.toISOString(),
+      creator: post.creator.handle,
+      id: post.id,
+      multiple: post.outlierRatio,
+      platform: post.platform,
+      publishedAt: post.publishedAt.toISOString(),
+      tier: post.outlierTier,
+      typicalViews: post.medianViews,
+      url: post.url,
+      views: post.views,
+    }));
   }
 
   buildTrendsSummaryCard(

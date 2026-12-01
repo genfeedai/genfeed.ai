@@ -1,8 +1,7 @@
 'use client';
 
 import {
-  OUTLIER_LIBRARY_PLATFORMS,
-  type OutlierLibraryPlatform,
+  OUTLIER_LIBRARY_LISTED_PLATFORMS,
   type OutlierLibraryPostResponse,
   type OutlierLibraryTier,
 } from '@genfeedai/contracts/interfaces';
@@ -35,9 +34,6 @@ import OutlierPostPlayer from '@/features/trends/outliers/outlier-post-player';
 import type { TrendsOutliersProps } from '@/features/trends/props/trends-outliers.props';
 
 const PAGE_SIZE = 100;
-/** YouTube joins once its platform policy step is done (#11639); until then it is left out. */
-const SHOWN_PLATFORMS: readonly OutlierLibraryPlatform[] =
-  OUTLIER_LIBRARY_PLATFORMS.filter((platform) => platform !== 'youtube');
 const TIERS: readonly OutlierLibraryTier[] = ['outlier', 'breakout'];
 const GROUP_VALUES = ['none', 'creator'] as const;
 const SOURCE_OPTIONS = ['trends', 'imported', 'following', 'outliers'] as const;
@@ -92,9 +88,9 @@ export default function TrendsOutliers({
   const [openId, setOpenId] = useState<string | null>(null);
   const [pageState, setPageState] = useState({ filterKey: '', page: 1 });
 
-  const platforms = readList(platformParam, SHOWN_PLATFORMS);
+  const platforms = readList(platformParam, OUTLIER_LIBRARY_LISTED_PLATFORMS);
   const tiers = readList(tierParam, TIERS);
-  const platform = onlyOne(platforms, SHOWN_PLATFORMS);
+  const platform = onlyOne(platforms, OUTLIER_LIBRARY_LISTED_PLATFORMS);
   const tier = onlyOne(tiers, TIERS);
   const query = search.trim();
   const filterKey = [platform ?? '', tier ?? '', query].join('|');
@@ -123,9 +119,7 @@ export default function TrendsOutliers({
   });
 
   const posts = useMemo(() => {
-    const rows = (postsQuery.data?.docs ?? []).filter((post) =>
-      (SHOWN_PLATFORMS as readonly string[]).includes(post.platform),
-    );
+    const rows = postsQuery.data?.docs ?? [];
     return group === 'creator'
       ? [...rows].sort(
           (left, right) =>
@@ -159,7 +153,7 @@ export default function TrendsOutliers({
       key: 'platform',
       label: translate('filters.platform'),
       onChange: (values) => setPlatformParam(values.join(',')),
-      options: SHOWN_PLATFORMS.map((value) => ({
+      options: OUTLIER_LIBRARY_LISTED_PLATFORMS.map((value) => ({
         icon: getPlatformIcon(value, 'size-4'),
         label: translate(`platforms.${value}`),
         value,

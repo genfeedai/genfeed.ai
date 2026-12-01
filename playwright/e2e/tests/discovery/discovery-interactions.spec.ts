@@ -181,6 +181,22 @@ test.describe('Discovery — deep interactions', () => {
     await expect(
       authenticatedPage.getByRole('button', { name: 'Remix for my brand' }),
     ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('link', { name: 'Open original' }),
+    ).toHaveAttribute(
+      'href',
+      'https://www.tiktok.com/@buildlog/video/7300000000000000000',
+    );
+
+    await authenticatedPage
+      .getByRole('row', { name: /Clip with a link that is not a web page/ })
+      .click();
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Remix for my brand' }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('link', { name: 'Open original' }),
+    ).toHaveCount(0);
 
     await assertNoErrorBoundaryFallback(authenticatedPage, `${BASE}/feed`);
   });
