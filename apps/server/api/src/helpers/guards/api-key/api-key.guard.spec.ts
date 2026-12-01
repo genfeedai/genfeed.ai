@@ -37,6 +37,7 @@ describe('ApiKeyAuthGuard', () => {
     isRevoked: false,
     key: 'hashed_key_value',
     keyFingerprint: null,
+    keyLastFour: null,
     label: 'Test API Key',
     lastUsedAt: null,
     lastUsedIp: null,
