@@ -93,8 +93,9 @@ export const HOME_OUTPUT_CAROUSEL_ASSETS: readonly HomeOutputAsset[] = [
 ] as const;
 
 /**
- * Real captures of the app, taken on one of our own brands by
- * `scripts/capture-home-screens.ts` (re-capture steps: docs/home-app-captures.md).
+ * Captures of the real app UI, rendered from the code with demo data (a
+ * fictional brand) by `bun run home:capture-screens`; re-capture steps are in
+ * docs/home-app-captures.md.
  * The website is dark only, so only the dark captures are shown. The files are
  * 2880x1800 (a 1440x900 viewport at 2x) and sit in `assets/site/home/app/`.
  */

@@ -752,6 +752,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
         item &&
         onEventOpen &&
         canOpenEvent?.(item) &&
+        !info.event.extendedProps.isDisabled &&
         !info.view.type.startsWith('list')
       ) {
         container.appendChild(

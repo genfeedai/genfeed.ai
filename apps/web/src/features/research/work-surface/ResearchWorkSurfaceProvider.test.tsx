@@ -276,6 +276,27 @@ describe('useResearchSearchParamState', () => {
     expect(mocks.replace).toHaveBeenCalledWith('/research', { scroll: false });
   });
 
+  it.each([
+    ['FR', 'FR'],
+    ['all', 'all'],
+    ['fr', 'all'],
+    ['zz9', 'all'],
+    ['xx', 'all'],
+  ])('reads country=%s as %s when a pattern is set', (raw, expected) => {
+    mocks.searchParamsString.value = `country=${raw}`;
+    const { result } = renderHook(
+      () =>
+        useResearchSearchParamState<string>({
+          defaultValue: 'all',
+          key: 'country',
+          pattern: /^(?:all|[A-Z]{2})$/,
+        }),
+      { wrapper },
+    );
+
+    expect(result.current[0]).toBe(raw === 'xx' ? 'all' : expected);
+  });
+
   it('uses local state without a provider', () => {
     const { result } = renderHook(() =>
       useResearchSearchParamState<string>({
