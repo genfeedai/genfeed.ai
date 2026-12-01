@@ -1,4 +1,4 @@
-import { brandPath } from '@e2e/utils/app-chrome';
+import { brandPath, openTopbarSearch } from '@e2e/utils/app-chrome';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
@@ -26,10 +26,21 @@ for (const viewport of [
       name: 'Primary workspace canvas',
       exact: true,
     });
-    const search = canvas.getByRole('textbox', { name: 'Search', exact: true });
+    // From md up the search sits behind the top bar's Search icon.
+    const isTopbar = viewport.width >= 768;
+    if (isTopbar) {
+      await openTopbarSearch(page);
+    }
+    const controls = isTopbar
+      ? page.getByTestId('section-topbar-search-field')
+      : canvas;
+    const search = controls.getByRole('textbox', {
+      name: 'Search',
+      exact: true,
+    });
     await search.fill('cobalt');
     await search.press('Enter');
-    const clear = canvas.getByRole('button', {
+    const clear = controls.getByRole('button', {
       name: 'Clear search',
       exact: true,
     });
@@ -53,7 +64,7 @@ for (const viewport of [
     const [searchBounds, clearBounds, filtersBounds] = await Promise.all([
       search.boundingBox(),
       clear.boundingBox(),
-      filtersTrigger(canvas).boundingBox(),
+      filtersTrigger(controls).boundingBox(),
     ]);
     const textInset = Number.parseFloat(
       await search.evaluate(
@@ -90,7 +101,7 @@ for (const viewport of [
       .poll(() => new URL(page.url()).searchParams.get('search'))
       .toBeNull();
     // Type is a facet of the shared Filters menu (#7567), a checkable row.
-    const type = await openFilterFacet(page, 'Type', canvas);
+    const type = await openFilterFacet(page, 'Type', controls);
     const image = type.getByRole('menuitemcheckbox', {
       name: 'Image',
       exact: true,
@@ -117,15 +128,30 @@ for (const viewport of [
     await page.keyboard.press('Enter');
     // The open menu hides the rest of the page from role queries.
     await page.keyboard.press('Escape');
+    // One type is its own Library page; the new page opens with the search
+    // closed.
+    await expect(page).toHaveURL(/\/library\/images/);
+    if (isTopbar) {
+      await openTopbarSearch(page);
+    }
     // What is applied is counted on the Filters trigger inside the search
     // field, not listed as chips outside it.
-    await expect(filtersTrigger(canvas)).toContainText('1');
+    await expect(filtersTrigger(controls)).toContainText('1');
     await expect(
-      canvas.getByRole('button', { name: 'Remove Image filter', exact: true }),
+      controls.getByRole('button', {
+        name: 'Remove Image filter',
+        exact: true,
+      }),
     ).toHaveCount(0);
-    await filtersTrigger(canvas).click();
+    await filtersTrigger(controls).click();
     await page.getByRole('menuitem', { name: 'Clear all filters' }).click();
-    await expect(filtersTrigger(canvas)).not.toContainText('1');
+    // No type is the whole Library again, a page that opens with the search
+    // closed.
+    await expect(page).not.toHaveURL(/\/library\/images/);
+    if (isTopbar) {
+      await openTopbarSearch(page);
+    }
+    await expect(filtersTrigger(controls)).not.toContainText('1');
 
     if (viewport.width < 768) {
       const open = page.getByRole('button', {
@@ -167,8 +193,11 @@ for (const viewport of [
         .toBe(initialBounds?.width);
     }
     await expect(clear).toHaveCount(0);
+    if (isTopbar) {
+      await openTopbarSearch(page);
+    }
     await expect(
-      canvas.getByRole('button', { name: 'Filters', exact: true }),
+      controls.getByRole('button', { name: 'Filters', exact: true }),
     ).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath('library-restored.png'),

@@ -265,7 +265,9 @@ test.describe('Routed organization context', () => {
     await expect(organizationSwitcher(authenticatedPage)).toHaveAccessibleName(
       'Switch organization, Alpha Organization',
     );
-    await expect(authenticatedPage.getByTestId('app-rail-mark')).toBeVisible();
+    await expect(
+      authenticatedPage.getByTestId('desktop-app-rail'),
+    ).toBeVisible();
     await authenticatedPage.waitForLoadState('networkidle');
     requestLog.length = 0;
 
@@ -283,7 +285,7 @@ test.describe('Routed organization context', () => {
         probe;
       // The very nodes on screen now must stay in the document: a shell that
       // is torn down and rebuilt within one commit is not "staying".
-      const rail = document.querySelector('[data-testid="app-rail-mark"]');
+      const rail = document.querySelector('[data-testid="desktop-app-rail"]');
       const topbar = document.querySelector('[data-testid="app-topbar-shell"]');
       document.addEventListener(
         'click',

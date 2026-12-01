@@ -72,10 +72,13 @@ export default function AdminContextSidebar() {
         data-motion="layout"
         inert={!isOpen}
         ref={railRef}
+        // Inside the shell's panel, under the top bar (insets set from `md`).
         style={{
-          bottom: 0,
-          right: 0,
-          top: 'var(--desktop-titlebar-height)',
+          borderBottomRightRadius: 'var(--shell-panel-radius, 0px)',
+          borderTopRightRadius: 'var(--shell-panel-radius, 0px)',
+          bottom: 'var(--shell-panel-bottom, 0px)',
+          right: 'var(--shell-panel-right, 0px)',
+          top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
           transition: `width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}`,
           width: isOpen ? ADMIN_SIDEBAR_WIDTH : 0,
         }}

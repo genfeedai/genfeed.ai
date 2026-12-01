@@ -7,6 +7,7 @@ import {
   mockOutlierLibrary,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { openTopbarSearch, revealTopbarRefresh } from '../../utils/app-chrome';
 import { chooseFilterOption } from '../../utils/filter-menu';
 import {
   assertNoErrorBoundaryFallback,
@@ -58,6 +59,7 @@ test.describe('Discovery — deep interactions', () => {
     authenticatedPage,
   }) => {
     await mockDiscoveryDeskFollowingFeed(authenticatedPage);
+    await authenticatedPage.clock.install();
 
     await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
 
@@ -68,6 +70,7 @@ test.describe('Discovery — deep interactions', () => {
       authenticatedPage.getByText('Creator collab teaser'),
     ).toBeVisible();
 
+    await openTopbarSearch(authenticatedPage);
     const search = authenticatedPage.getByPlaceholder('Search the Desk');
     await expect(search).toBeVisible();
     await search.fill('workflow');
@@ -80,10 +83,12 @@ test.describe('Discovery — deep interactions', () => {
     ).toBeHidden();
 
     await search.fill('');
+    await search.press('Escape');
     await expect(
       authenticatedPage.getByText('Creator collab teaser'),
     ).toBeVisible();
 
+    await revealTopbarRefresh(authenticatedPage);
     const refreshButton = authenticatedPage.getByRole('button', {
       name: 'Refresh',
     });
@@ -208,6 +213,7 @@ test.describe('Discovery — deep interactions', () => {
 
     await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
 
+    await openTopbarSearch(authenticatedPage);
     const filters = authenticatedPage.getByRole('button', { name: /^Filters/ });
     await filters.focus();
     await filters.press('Enter');
@@ -224,6 +230,7 @@ test.describe('Discovery — deep interactions', () => {
     authenticatedPage,
   }) => {
     await mockAdsResearchResults(authenticatedPage);
+    await authenticatedPage.clock.install();
 
     await assertRouteRenders(authenticatedPage, `${BASE}/ads`);
 
@@ -236,6 +243,7 @@ test.describe('Discovery — deep interactions', () => {
       authenticatedPage.getByTestId('ads-tile-public-ads-research-google-1'),
     ).toBeVisible();
 
+    await openTopbarSearch(authenticatedPage);
     const search = authenticatedPage.getByPlaceholder('Search ads');
     await expect(search).toBeVisible();
     await search.fill('winter');
@@ -249,7 +257,9 @@ test.describe('Discovery — deep interactions', () => {
       authenticatedPage.getByTestId('ads-tile-public-ads-research-google-1'),
     ).toBeHidden();
     await search.fill('');
+    await search.press('Escape');
 
+    await revealTopbarRefresh(authenticatedPage);
     const refreshButton = authenticatedPage.getByRole('button', {
       name: 'Refresh',
     });
@@ -304,6 +314,7 @@ test.describe('Discovery — deep interactions', () => {
     await expect(authenticatedPage.getByTestId('ads-wall')).toBeVisible();
     expect(discovery.requests).toHaveLength(0);
 
+    await openTopbarSearch(authenticatedPage);
     await authenticatedPage.getByPlaceholder('Search ads').fill('coffee');
 
     const competitorTile = authenticatedPage.getByTestId(

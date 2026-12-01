@@ -3,10 +3,26 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandOrganizationSlug } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
+import type { ICommand } from '@genfeedai/contracts/interfaces/ui/command-palette.interface';
 import { CommandPaletteService } from '@genfeedai/services/core/command-palette.service';
 import { registerDefaultCommands } from '@genfeedai/services/core/commands.registry';
 import { logger } from '@genfeedai/services/core/logger.service';
+import { Plus } from 'lucide-react';
 import { useEffect } from 'react';
+import { dispatchOpenTaskComposer } from '@/lib/workspace/task-composer-events';
+
+// The shell has no New task button: the palette is how a mouse or touch user
+// starts one (⌘⇧N works only in the desktop app, browsers keep it).
+const NEW_TASK_COMMAND: ICommand = {
+  action: dispatchOpenTaskComposer,
+  category: 'actions',
+  description: 'Write a task for the agent',
+  icon: Plus,
+  id: 'action-new-task',
+  keywords: ['task', 'new', 'create', 'agent'],
+  label: 'New task',
+  priority: 10,
+};
 
 export function useDefaultCommandsRegistration(): void {
   const { confirmedOrganizationSlug } = useRoutedOrganization();
@@ -24,7 +40,10 @@ export function useDefaultCommandsRegistration(): void {
     let registeredCommandIds: string[] = [];
 
     try {
-      registeredCommandIds = registerDefaultCommands({ brandSlug, orgSlug });
+      registeredCommandIds = [
+        ...registerDefaultCommands({ brandSlug, orgSlug }),
+        ...CommandPaletteService.registerCommands([NEW_TASK_COMMAND]),
+      ];
 
       logger.debug('Command palette initialized with default commands');
     } catch (error) {

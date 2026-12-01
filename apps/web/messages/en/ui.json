@@ -1342,5 +1342,8 @@
     "paymentLabel": "Payment",
     "submitLabel": "Add credit",
     "title": "Add credits"
+  },
+  "sectionTopbar": {
+    "search": "Search"
   }
 }

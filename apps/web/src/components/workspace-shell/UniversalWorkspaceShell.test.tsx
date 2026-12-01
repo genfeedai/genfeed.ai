@@ -845,7 +845,7 @@ describe('UniversalWorkspaceShell', () => {
     expect(aside).toHaveStyle({
       minWidth: '0px',
       width: '0px',
-      right: '0px',
+      right: 'var(--shell-panel-right, 0px)',
     });
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
@@ -890,17 +890,17 @@ describe('UniversalWorkspaceShell', () => {
 
     const layoutRoot = screen.getByTestId('layout-root');
     const aside = container.querySelector('#workspace-context-inspector');
-    // Open: flush against the page, its left border the divider, no rounding.
-    // The panel runs the full window height, beside the topbar.
+    // Open: inside the shell's panel under the top bar (the shell sets the
+    // insets), its left border the divider from the page.
     expect(
       layoutRoot.style.getPropertyValue('--workspace-inspector-width'),
     ).toBe('400px');
     expect(aside).toHaveClass('bg-background', 'border-l', 'border-border');
     expect(aside).not.toHaveClass('rounded-lg', 'rounded-l-none');
     expect(aside).toHaveStyle({
-      bottom: '0px',
-      right: '0px',
-      top: 'var(--desktop-titlebar-height)',
+      bottom: 'var(--shell-panel-bottom, 0px)',
+      right: 'var(--shell-panel-right, 0px)',
+      top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
       width: '400px',
     });
     expect(aside).toHaveAttribute('data-motion', 'layout');

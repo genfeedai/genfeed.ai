@@ -4,7 +4,7 @@ import {
   mockAutomationData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath } from '../../utils/app-chrome';
+import { brandPath, openTopbarSearch } from '../../utils/app-chrome';
 import {
   isPlaywrightAuthBypassed,
   PLAYWRIGHT_AUTH_BYPASS_SKIP,
@@ -87,6 +87,7 @@ test.describe('Workflow Execution Runs', () => {
 
     await expect(authenticatedPage.getByText('Caption draft')).toBeVisible();
 
+    await openTopbarSearch(authenticatedPage);
     await authenticatedPage
       .getByPlaceholder('Search workflow executions')
       .fill('trend');

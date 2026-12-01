@@ -1,24 +1,24 @@
 'use client';
 
-import SidebarLogoToggleButton from '@/components/menus/sidebar-logo-toggle/SidebarLogoToggleButton';
+import SidebarToggleButton from '@/components/shell/topbar-leading/SidebarToggleButton';
 
 type CollapsedSidebarToggleProps = {
   onClick: () => void;
 };
 
+/** A shell with neither a rail nor a top bar keeps a floating menu toggle. */
 export default function CollapsedSidebarToggle({
   onClick,
 }: CollapsedSidebarToggleProps) {
   return (
-    <SidebarLogoToggleButton
-      ariaLabel="Expand sidebar"
+    <div
       className="fixed z-[60] hidden md:flex"
-      direction="expand"
-      onClick={onClick}
       style={{
         left: 'calc(var(--desktop-rail-width, 0px) + 0.75rem)',
         top: 'calc(var(--desktop-titlebar-height) + 0.5rem)',
       }}
-    />
+    >
+      <SidebarToggleButton isCollapsed onToggle={onClick} />
+    </div>
   );
 }

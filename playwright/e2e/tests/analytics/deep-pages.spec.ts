@@ -17,7 +17,7 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { AnalyticsPage } from '../../pages/analytics.page';
-import { brandPath } from '../../utils/app-chrome';
+import { brandPath, openTopbarSearch } from '../../utils/app-chrome';
 import { filtersTrigger } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
@@ -520,6 +520,7 @@ test.describe('Analytics Deep Pages', () => {
       await analyticsPage.waitForPageLoad();
       await assertNoErrorBoundaryFallback(authenticatedPage, route);
 
+      await openTopbarSearch(authenticatedPage);
       const search = authenticatedPage.getByPlaceholder('Search posts...');
       await expect(search).toBeVisible();
       // The Filters menu sits inside the search field, not beside it.

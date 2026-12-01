@@ -1,6 +1,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Locator, Page } from '@playwright/test';
 import { brandPath, sidebarLocator } from '../utils/app-chrome';
+import { revealSearchFilters } from '../utils/filter-menu';
 
 /**
  * Page Object Model for the Analytics Page
@@ -67,9 +68,12 @@ export class AnalyticsPage {
     // Filters
     // The layout's `FormDateRangePicker` trigger, labelled with the selected
     // range (e.g. "Sep 20 - Sep 26, 2026").
-    this.dateRangeSelector = page.locator('main').getByRole('button', {
-      name: /^[A-Z][a-z]{2} \d{1,2}(, \d{4})? - [A-Z][a-z]{2} \d{1,2}, \d{4}$/,
-    });
+    // In the app top bar the picker reads as its preset ("Last 7 days").
+    this.dateRangeSelector = page
+      .getByTestId('section-topbar')
+      .getByRole('button', {
+        name: /^(Last \d+ days|This month|Last month|[A-Z][a-z]{2} \d{1,2}(, \d{4})? - [A-Z][a-z]{2} \d{1,2}, \d{4})$/,
+      });
 
     // Loading
     this.loadingSpinner = page.locator(
@@ -113,6 +117,7 @@ export class AnalyticsPage {
    * The menu closes once an option is picked.
    */
   async selectFilter(facet: string, option: string): Promise<void> {
+    await revealSearchFilters(this.page);
     await this.filtersButton.click();
     await this.page
       .getByRole('menuitem', { name: new RegExp(`^${facet}`) })
@@ -192,7 +197,9 @@ export class AnalyticsPage {
   /** Pick one of the date range picker's presets (7, 30 or 90 days). */
   async selectDateRangePreset(days: 7 | 30 | 90): Promise<void> {
     await this.dateRangeSelector.click();
+    // The trigger can read "Last 7 days" too: pick from the presets.
     await this.page
+      .getByRole('group', { name: 'Quick date ranges' })
       .getByRole('button', { exact: true, name: `Last ${days} days` })
       .click();
   }

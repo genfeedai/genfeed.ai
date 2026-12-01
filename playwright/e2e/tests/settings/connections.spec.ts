@@ -5,7 +5,12 @@ import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
 import { brandPath, orgPath, orgSettingsRoute } from '../../utils/app-chrome';
-import { chooseFilterOption, openFilterFacet } from '../../utils/filter-menu';
+import {
+  chooseFilterOption,
+  filtersTrigger,
+  openFilterFacet,
+  revealSearchFilters,
+} from '../../utils/filter-menu';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
@@ -33,23 +38,14 @@ async function chooseModelCategory(
   settingsPage: SettingsPage,
   name: RegExp,
 ): Promise<void> {
-  await chooseFilterOption(
-    settingsPage.page,
-    'Category',
-    name,
-    settingsPage.canvas,
-  );
+  await chooseFilterOption(settingsPage.page, 'Category', name);
 }
 
 async function expectModelCategoryChecked(
   settingsPage: SettingsPage,
   name: RegExp,
 ): Promise<void> {
-  const submenu = await openFilterFacet(
-    settingsPage.page,
-    'Category',
-    settingsPage.canvas,
-  );
+  const submenu = await openFilterFacet(settingsPage.page, 'Category');
   await expect(submenu.getByRole('menuitemradio', { name })).toHaveAttribute(
     'aria-checked',
     'true',
@@ -310,9 +306,8 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(MODELS_ROUTE);
 
       // Model type and category are facets of the one Filters menu.
-      await expect(
-        settingsPage.canvas.getByRole('button', { name: /^Filters/ }),
-      ).toBeVisible();
+      await revealSearchFilters(authenticatedPage);
+      await expect(filtersTrigger(authenticatedPage)).toBeVisible();
       await expect(settingsPage.canvas.getByRole('combobox')).toHaveCount(0);
       await expect(settingsPage.canvas.getByRole('tablist')).toHaveCount(0);
       await expect(
@@ -427,8 +422,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await expect(
         brandRow.getByRole('link', { name: 'Open Brand 1 settings' }),
       ).toBeVisible();
+      // The page's main action sits in the app top bar.
       await expect(
-        settingsPage.canvas.getByRole('button', {
+        authenticatedPage.getByTestId('section-topbar').getByRole('button', {
           exact: true,
           name: 'Add Brand',
         }),

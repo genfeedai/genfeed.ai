@@ -5,7 +5,7 @@ import {
   mockAnalyticsData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath } from '../../utils/app-chrome';
+import { brandPath, openTopbarSearch } from '../../utils/app-chrome';
 
 test.describe('Import published posts for analytics', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
@@ -176,6 +176,7 @@ test.describe('Import published posts for analytics', () => {
     await expect(
       page.getByRole('status').filter({ hasText: 'Already tracked' }),
     ).toBeVisible();
+    await openTopbarSearch(page);
     await page.getByPlaceholder('Search posts...').fill('existing-post');
     await expect(page).toHaveURL(/postId=existing-post/);
   });

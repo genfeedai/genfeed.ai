@@ -68,16 +68,16 @@ test.describe('Workspace overview — one placeholder layout', () => {
     await held.whenHeld;
     await expect(page.getByTestId('workspace-frame-skeleton')).toBeVisible();
     const placeholder = {
-      mark: await boxOf(page, 'workspace-frame-skeleton-mark'),
       panel: await boxOf(page, 'workspace-frame-skeleton-panel'),
       rail: await boxOf(page, 'workspace-frame-skeleton-rail'),
+      topbar: await boxOf(page, 'workspace-frame-skeleton-topbar'),
     };
 
     held.release();
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
     await expect(page.getByTestId('workspace-frame-skeleton')).toHaveCount(0);
 
-    expectSamePlace(placeholder.mark, await boxOf(page, 'app-rail-mark'));
+    expectSamePlace(placeholder.topbar, await boxOf(page, 'app-topbar-shell'));
     expectSamePlace(placeholder.rail, await boxOf(page, 'desktop-app-rail'));
     expectSamePlace(placeholder.panel, await boxOf(page, 'app-content-panel'));
     expect(

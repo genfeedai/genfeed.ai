@@ -9,7 +9,7 @@ import { Button } from '@ui/primitives/button';
 import { Menu, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Suspense } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import CloudSyncIndicator from '@/components/cloud-sync-indicator/CloudSyncIndicator';
 import { isPersonalSettingsPage } from '@/components/layouts/protected/app-protected-layout.settings-scope';
 import OrganizationSwitcher from '@/components/menus/organization-switcher/OrganizationSwitcher';
@@ -17,6 +17,7 @@ import AppProtectedBrandSwitcher from '@/components/shell/AppProtectedBrandSwitc
 import GenerationToasts from '@/components/shell/GenerationToasts';
 import TopbarAppsMenu from '@/components/shell/TopbarAppsMenu';
 import TopbarPanelToggles from '@/components/shell/TopbarPanelToggles';
+import { useTopbarFit } from '@/components/shell/use-topbar-fit';
 import TopbarBreadcrumbs from '@/components/topbars/breadcrumbs/TopbarBreadcrumbs';
 import CreditsLiveSync from '@/components/topbars/credits-bar/CreditsLiveSync';
 import TopbarCreditsStatus from '@/components/topbars/credits-bar/TopbarCreditsStatus';
@@ -55,6 +56,7 @@ function AppProtectedTopbarContent({
   isMenuOpen,
   onMenuToggle,
   orgSlug,
+  pageControlsRef,
 }: AppProtectedTopbarProps = {}) {
   const pathname = usePathname();
   // Settings routes (/:org/~/settings or /:org/:brand/settings) show
@@ -66,6 +68,25 @@ function AppProtectedTopbarContent({
   const { settings } = useBrand();
   const translateApps = useTranslations('common.apps');
 
+  const { breadcrumbRef, fit, leadingRef, rowRef, trailingRef } =
+    useTopbarFit();
+  // The page's controls render into this slot; a divider follows them.
+  const [hasPageControls, setHasPageControls] = useState(false);
+  const pageControlsSlotRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      pageControlsRef?.(element);
+      if (!element) {
+        return;
+      }
+      const sync = () => setHasPageControls(element.childElementCount > 0);
+      sync();
+      const observer = new MutationObserver(sync);
+      observer.observe(element, { childList: true });
+      return () => observer.disconnect();
+    },
+    [pageControlsRef],
+  );
+
   const ToggleIcon = isMenuOpen ? X : Menu;
   const isAdminChrome = chrome === 'admin';
   // Breadcrumb fallback label only (the app rail's active state is path-based).
@@ -74,17 +95,25 @@ function AppProtectedTopbarContent({
     : (currentApp ?? 'workspace');
   return (
     <header className="h-full w-full">
-      {/* One row, Vercel style: organization and brand on the leading edge,
-          the breadcrumb centred in the row from `lg` (below it, right after
-          the switchers) so the dropdowns have room, account controls on the
-          trailing edge. The Genfeed mark lives in the rail. Every control is
-          h-8, and the 8px side padding puts the first and last icon centres
-          24px from the edge, mirroring the rail. */}
+      {/* One row: organization and brand on the leading edge, the breadcrumb
+          centred when both sides fit around it (else right after the
+          switchers, else out of the row), then the page's controls, a
+          divider and the account controls on the trailing edge. Every
+          control is h-8. */}
       <div
         data-testid="app-protected-topbar-inner"
-        className="flex h-full w-full items-center gap-1 px-2 md:gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr]"
+        data-breadcrumb-fit={fit}
+        className={cn(
+          'relative flex h-full w-full items-center gap-1 px-2 md:gap-3',
+          fit === 'center' &&
+            'md:grid md:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]',
+        )}
+        ref={rowRef}
       >
-        <div className="flex min-w-0 items-center gap-1 md:gap-1.5">
+        <div
+          className="flex min-w-0 items-center gap-1 md:gap-1.5"
+          ref={leadingRef}
+        >
           {onMenuToggle ? (
             <Button
               type="button"
@@ -124,28 +153,56 @@ function AppProtectedTopbarContent({
 
         <div
           className={cn(
-            'min-w-0 flex-1 md:flex lg:flex-none lg:justify-center',
+            'min-w-0 flex-1 md:flex',
+            fit === 'center' && 'md:flex-none md:justify-center',
+            // Out of the row, but still measured so it can come back.
+            fit === 'hidden' &&
+              'md:pointer-events-none md:invisible md:absolute',
             !isAppsRoute && 'hidden',
           )}
           data-testid="app-protected-topbar-breadcrumb"
         >
-          {isAppsRoute ? (
-            <nav aria-label={translateApps('breadcrumbLabel')}>
-              <span className="text-sm font-semibold">
-                {translateApps('title')}
-              </span>
-            </nav>
-          ) : (
-            <TopbarBreadcrumbs
-              fallbackRootLabel={
-                TOPBAR_BREADCRUMB_ROOT_LABELS[breadcrumbFallbackApp]
-              }
-              rootLabel={isSettingsRoute ? 'Settings' : undefined}
-            />
-          )}
+          <div className="w-max min-w-0" ref={breadcrumbRef}>
+            {isAppsRoute ? (
+              <nav aria-label={translateApps('breadcrumbLabel')}>
+                <span className="text-sm font-semibold">
+                  {translateApps('title')}
+                </span>
+              </nav>
+            ) : (
+              <TopbarBreadcrumbs
+                fallbackRootLabel={
+                  TOPBAR_BREADCRUMB_ROOT_LABELS[breadcrumbFallbackApp]
+                }
+                rootLabel={isSettingsRoute ? 'Settings' : undefined}
+              />
+            )}
+          </div>
         </div>
 
-        <div className="flex min-w-0 shrink-0 items-center justify-end gap-1 md:gap-1.5 max-lg:ml-auto">
+        <div
+          className={cn(
+            'flex min-w-0 shrink-0 items-center justify-end gap-1 md:gap-1.5',
+            fit !== 'center' && 'ml-auto',
+          )}
+          ref={trailingRef}
+        >
+          {pageControlsRef ? (
+            <>
+              <div
+                className="flex items-center gap-1.5 empty:hidden"
+                data-testid="topbar-page-controls"
+                ref={pageControlsSlotRef}
+              />
+              {hasPageControls ? (
+                <span
+                  aria-hidden="true"
+                  className="mx-1 h-5 w-px shrink-0 bg-border"
+                  data-testid="topbar-page-controls-divider"
+                />
+              ) : null}
+            </>
+          ) : null}
           <div className="flex min-w-0 items-center gap-1 md:gap-1.5">
             {!isAdminChrome ? <CreditsLiveSync /> : null}
 
@@ -156,9 +213,10 @@ function AppProtectedTopbarContent({
           </div>
           {!isAdminChrome ? <GenerationToasts /> : null}
 
-          {/* Status only: it yields its slot to the agent toggle on phones. */}
+          {/* Status only: it yields its slot to the agent toggle on phones.
+              A box of its own, so the breadcrumb fit measures its width. */}
           {!isAdminChrome ? (
-            <span className="hidden sm:contents">
+            <span className="hidden sm:inline-flex">
               <CloudSyncIndicator />
             </span>
           ) : null}

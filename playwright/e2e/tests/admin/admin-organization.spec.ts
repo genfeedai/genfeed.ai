@@ -3,6 +3,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Locator, Page } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { openTopbarSearch, revealTopbarRefresh } from '../../utils/app-chrome';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
@@ -51,6 +52,7 @@ test.describe('Admin Organization', () => {
       ).toBeVisible();
 
       if (hasOrganizationsList) {
+        await openTopbarSearch(adminPage);
         await adminPage.getByRole('button', { name: /^Filters/ }).click();
         await expect(
           adminPage.getByRole('menuitem', { name: /^Type/ }),
@@ -215,6 +217,7 @@ test.describe('Admin Organization', () => {
     await expect(workRow.getByText('12')).toBeVisible();
     await expect(personalRow.getByText('Personal email')).toBeVisible();
     await expect(personalRow.getByText('Not set')).toBeVisible();
+    await openTopbarSearch(adminPage);
     await adminPage
       .getByRole('button', { exact: true, name: 'Filters' })
       .click();
@@ -331,6 +334,7 @@ test.describe('Admin Organization', () => {
     ).toBeVisible();
 
     // The concierge page is gone: concierge is a filter and a sidebar now.
+    await openTopbarSearch(adminPage);
     await adminPage
       .getByRole('button', { exact: true, name: 'Filters' })
       .click();
@@ -557,6 +561,7 @@ test.describe('Admin Organization', () => {
   });
 
   test('folders view stays interactive', async ({ adminPage }) => {
+    await adminPage.clock.install();
     await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.FOLDERS);
 
     // tryClick + "body is visible" never asserts anything real (any
@@ -565,6 +570,8 @@ test.describe('Admin Organization', () => {
     // hidden for PageScope.SUPERADMIN, which is what this route always
     // passes. Assert the click actually re-fetches, not just that some
     // button existed to click.
+    // In the top bar, Refresh shows once the list may be stale.
+    await revealTopbarRefresh(adminPage);
     const refreshButton = adminPage.getByRole('button', { name: 'Refresh' });
     await expect(refreshButton).toBeVisible();
 

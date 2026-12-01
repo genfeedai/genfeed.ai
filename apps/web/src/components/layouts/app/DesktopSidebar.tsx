@@ -24,17 +24,10 @@ type DesktopSidebarProps = {
   children: ReactNode;
   collapsedWidth?: number;
   /**
-   * In-flow column of the content shell, the full window height beside the
-   * rail, with a 48px header row level with the topbar. Without a rail it is
-   * fixed instead.
+   * In-flow column of the shell's panel, beside the page. Without a rail it
+   * is fixed instead.
    */
   embedded?: boolean;
-  /**
-   * The 48px top row of an embedded menu: level with the topbar and the rail's
-   * mark band, with the same bottom line. It holds the macOS window controls
-   * while the menu is open; empty otherwise.
-   */
-  header?: ReactNode;
   isCollapsed: boolean;
   isResizing?: boolean;
   onResizeKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void;
@@ -56,7 +49,6 @@ export default function DesktopSidebar({
   children,
   collapsedWidth = SIDEBAR_COLLAPSED_WIDTH,
   embedded = false,
-  header = null,
   isCollapsed,
   isResizing = false,
   onResizeKeyDown,
@@ -80,10 +72,11 @@ export default function DesktopSidebar({
       data-motion="allow"
       data-testid="desktop-sidebar-rail"
       className={cn(
-        // One step off the page (gray-100 on pure black). The right edge is
+        // The one tinted band of the shell (gray-200 light, card dark), so the
+        // menu reads apart from both the rail and the page. The right edge is
         // the divider, painted inside the clip so it rides the curtain and is
         // gone at width 0 instead of popping out as a border would.
-        'hidden flex-col overflow-hidden bg-gray-100 md:flex',
+        'hidden flex-col overflow-hidden bg-tertiary md:flex',
         'after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-10 after:w-px after:bg-border',
         embedded ? 'relative h-full min-h-0 shrink-0' : 'fixed bottom-0 z-30',
       )}
@@ -114,16 +107,6 @@ export default function DesktopSidebar({
           width: contentWidth,
         }}
       >
-        {embedded ? (
-          <div
-            className="flex h-[var(--shell-topbar-height)] shrink-0 items-center border-b border-border"
-            // Under the macOS traffic lights; it drags the window there.
-            data-desktop-drag="true"
-            data-testid="desktop-sidebar-header"
-          >
-            {header}
-          </div>
-        ) : null}
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </div>
       {canResize ? (

@@ -33,8 +33,8 @@ test.describe('Agents — Content Team', () => {
     // topbar and match exactly.
     await expect(
       authenticatedPage
-        .getByTestId('section-topbar')
-        .getByRole('heading', { name: 'Agents', exact: true }),
+        .getByRole('main')
+        .getByRole('heading', { exact: true, level: 1, name: 'Agents' }),
     ).toBeVisible();
     await expect(
       authenticatedPage.getByRole('button', {

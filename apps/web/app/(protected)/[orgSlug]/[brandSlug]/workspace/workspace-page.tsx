@@ -101,7 +101,6 @@ function WorkspacePageContentContent({
     setSelectedTaskId,
     setTaskComposerOpen,
     setWorkspaceTasks,
-    shouldShowComposer,
     shouldShowInbox,
     unreadInboxTasks,
     visibleInboxTasks,
@@ -226,7 +225,7 @@ function WorkspacePageContentContent({
   ]);
 
   // Order contract (SectionTopbar): Help, Refresh, ghost actions
-  // (Mark All Read), controls (Filters), primary action (New Task) last.
+  // (Mark All Read), then controls (Filters).
   const workspaceRefresh = useMemo(
     () => (
       <ButtonRefresh
@@ -256,21 +255,6 @@ function WorkspacePageContentContent({
         />
       ) : undefined,
     [isInboxSection, inboxRead, translate],
-  );
-
-  const workspaceHeaderActions = useMemo(
-    () =>
-      shouldShowComposer ? (
-        <Button
-          data-testid="workspace-new-task"
-          size={ButtonSize.SM}
-          variant={ButtonVariant.DEFAULT}
-          onClick={() => setTaskComposerOpen(true)}
-        >
-          New Task
-        </Button>
-      ) : undefined,
-    [setTaskComposerOpen, shouldShowComposer],
   );
 
   const inboxEmptyKey = section === 'inbox' ? inboxView : 'all';
@@ -365,14 +349,7 @@ function WorkspacePageContentContent({
       titleVisibility="sr-only"
       refresh={isOverviewSection ? undefined : workspaceRefresh}
       overflow={isOverviewSection ? undefined : workspaceOverflow}
-      right={
-        isOverviewSection ? undefined : (
-          <>
-            {inboxFilters}
-            {workspaceHeaderActions}
-          </>
-        )
-      }
+      right={isOverviewSection ? undefined : inboxFilters}
     >
       {inboxRead.state.isError || inboxRead.read.isError ? (
         <Alert variant="destructive" className="mb-4">

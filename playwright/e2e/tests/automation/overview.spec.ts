@@ -82,8 +82,8 @@ test.describe('Automation & Messages surfaces', () => {
       // a strict-mode violation.
       await expect(
         authenticatedPage
-          .getByTestId('section-topbar')
-          .getByRole('heading', { name: 'Programs', exact: true }),
+          .getByRole('main')
+          .getByRole('heading', { exact: true, level: 1, name: 'Programs' }),
       ).toBeVisible();
       // "Active Programs" is a stat in the summary strip (not a heading);
       // the listed programs sit under the "All programs" section.
@@ -116,11 +116,13 @@ test.describe('Automation & Messages surfaces', () => {
       );
       // The page title is an sr-only h1 owned by SectionTopbar; the empty
       // state heading "No outreach sequences yet" also contains "Outreach
-      // sequences" as a substring, so scope to the topbar.
+      // sequences" as a substring, so match the exact level-1 title.
       await expect(
-        authenticatedPage
-          .getByTestId('section-topbar')
-          .getByRole('heading', { name: 'Outreach sequences', exact: true }),
+        authenticatedPage.getByRole('main').getByRole('heading', {
+          exact: true,
+          level: 1,
+          name: 'Outreach sequences',
+        }),
       ).toBeVisible();
     });
   });

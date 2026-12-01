@@ -2,7 +2,7 @@ import { CommandPaletteProvider } from '@genfeedai/contexts/features/command-pal
 import type { TopbarProps } from '@genfeedai/props/navigation/topbar.props';
 import {
   fireEvent,
-  render,
+  render as renderWithoutPalette,
   screen,
   waitFor,
   within,
@@ -27,6 +27,11 @@ vi.mock('next/navigation', async (importOriginal) => ({
   usePathname: () => navigationState.pathname,
   useRouter: () => routerMock,
 }));
+
+// The top bar's Search opens the command palette.
+function render(ui: ReactElement) {
+  return renderWithoutPalette(ui, { wrapper: CommandPaletteProvider });
+}
 
 function MenuComponent(): ReactElement {
   return <div data-testid="menu-component">Menu</div>;
@@ -54,6 +59,10 @@ function MenuToggleTopbar({ onMenuToggle }: TopbarProps): ReactElement {
 
 function TopbarMock() {
   return <div data-testid="topbar-mock" />;
+}
+
+function SlotTopbar({ pageControlsRef }: TopbarProps): ReactElement {
+  return <div data-testid="topbar-page-controls" ref={pageControlsRef} />;
 }
 
 describe('AppLayout', () => {
@@ -186,8 +195,8 @@ describe('AppLayout', () => {
 
     const rail = screen.getByTestId('desktop-sidebar-rail');
     expect(rail).toBeInTheDocument();
-    // Chrome plane shared with the topbar. The right border is the page divider.
-    expect(rail).toHaveClass('bg-gray-100', 'after:bg-border');
+    // The shell's one tinted band; the right edge is the page divider.
+    expect(rail).toHaveClass('bg-tertiary', 'after:bg-border');
     expect(rail).toHaveClass('fixed', 'bottom-0');
     expect(rail).toHaveStyle({
       left: 'var(--desktop-rail-width, 0px)',
@@ -199,7 +208,6 @@ describe('AppLayout', () => {
       '--desktop-rail-width': '0px',
     });
   });
-
   it('marks the shell chrome only when a rail is present, for the desktop title bar', () => {
     const { rerender } = render(
       <AppLayout>
@@ -219,7 +227,7 @@ describe('AppLayout', () => {
     ).toHaveAttribute('data-shell-chrome', 'true');
   });
 
-  it('renders the app rail at the far left and offsets the shell by its width', () => {
+  it('renders the app rail at the far left, under the top bar, with no logo or border', () => {
     render(
       <AppLayout
         menuComponent={<MenuComponent />}
@@ -231,56 +239,38 @@ describe('AppLayout', () => {
     );
 
     const appRail = screen.getByTestId('desktop-app-rail');
-
     expect(appRail).toHaveClass(
       'fixed',
       'left-0',
-      'bottom-0',
       'w-[var(--desktop-rail-width)]',
-      // One step off the page, divided from it by a 1px right border.
-      'bg-gray-100',
-      'border-r',
-      'border-border',
     );
-    expect(appRail).not.toHaveClass('bg-foreground/5');
-    expect(appRail).toHaveStyle({ top: 'var(--desktop-titlebar-height)' });
-    expect(appRail).not.toHaveClass('pt-[var(--shell-topbar-height)]');
-    const mark = screen.getByTestId('app-rail-mark');
-    const collapse = screen.getByRole('button', { name: 'Collapse sidebar' });
-    expect(mark).toHaveClass('border-b', 'border-border');
-    expect(mark).toContainElement(collapse);
-    expect(collapse.querySelector('img')?.getAttribute('src')).toContain(
-      'logo.svg',
-    );
-    expect(appRail).toContainElement(mark);
-    expect(screen.getByTestId('app-topbar-shell')).not.toContainElement(
-      collapse,
-    );
-    expect(
-      mark.compareDocumentPosition(screen.getAllByTestId('rail-component')[0]) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    // On the window's own background: the panel beside it has the only edge.
+    expect(appRail).not.toHaveClass('border-r');
+    expect(appRail).not.toHaveClass('bg-gray-100');
+    expect(appRail).toHaveStyle({
+      top: 'calc(var(--desktop-titlebar-height) + var(--shell-topbar-offset, 0px))',
+    });
+    expect(appRail.querySelector('img')).toBeNull();
     expect(appRail).toContainElement(
       screen.getAllByTestId('rail-component')[0],
     );
+    // The menu toggle and Search open the top bar, outside the rail.
+    const topbar = screen.getByTestId('app-topbar-shell');
+    const collapse = screen.getByRole('button', { name: 'Collapse sidebar' });
+    expect(topbar).toContainElement(collapse);
+    expect(appRail).not.toContainElement(collapse);
+    expect(
+      within(topbar).getByRole('button', { name: 'Search' }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('app-content-shell').parentElement).toHaveStyle({
       '--desktop-rail-width': '48px',
       '--shell-topbar-height': '48px',
     });
-    // Desktop: the topbar sits on the page plane with a bottom line, outside
-    // the page block.
-    expect(screen.getByTestId('app-topbar-shell')).toHaveClass(
-      'fixed',
-      'bg-background',
-      'border-b',
-      'md:static',
-    );
     expect(screen.getByTestId('app-content-panel')).not.toContainElement(
-      screen.getByTestId('app-topbar-shell'),
+      topbar,
     );
   });
-
-  it('keeps the menu and page in one flush block under a chrome topbar', () => {
+  it('puts the menu and page in one rounded panel under a full-width top bar', () => {
     render(
       <AppLayout
         menuComponent={<MenuComponent />}
@@ -296,79 +286,73 @@ describe('AppLayout', () => {
     const panel = screen.getByTestId('app-content-panel');
     const mainContent = screen.getByTestId('app-main-content');
     const sidebar = screen.getByTestId('desktop-sidebar-rail');
+    const topbar = screen.getByTestId('app-topbar-shell');
 
     expect(layoutRoot).toHaveClass(
       'bg-background',
       '[--shell-topbar-offset:var(--shell-topbar-height)]',
     );
-    expect(layoutRoot).not.toHaveClass('bg-gray-100');
-    // Shell starts after the rail. The topbar and the block each reserve the
-    // inspector's width, so the panel can run the full window height.
     expect(contentShell).toHaveClass(
-      'md:pl-[var(--desktop-rail-width)]',
       'md:pt-[var(--desktop-titlebar-height)]',
       'md:h-dvh',
       'md:overflow-hidden',
     );
-    expect(contentShell).not.toHaveClass(
-      'md:pr-[var(--workspace-inspector-width,0px)]',
-    );
-    expect(contentShell).not.toHaveClass(
-      'md:pl-[calc(var(--desktop-rail-width)+var(--desktop-sidebar-width))]',
-    );
-    // Menu and page share one flush block: no inset, border or rounding. The
-    // topbar stays outside it.
+    // One rounded, bordered panel holds the menu and the page.
     expect(panel).toHaveClass(
-      'bg-background',
-      'md:mr-[var(--workspace-inspector-width,0px)]',
       'md:flex-row',
       'md:overflow-hidden',
-    );
-    expect(panel).not.toHaveClass(
-      'md:rounded-lg',
+      'md:rounded-xl',
       'md:border',
-      'md:mb-[var(--shell-inset)]',
-      'md:mr-[var(--shell-inset)]',
     );
-    expect(panel).toHaveAttribute('data-motion', 'layout');
-    expect(panel.style.transition).toContain('margin-right');
-    // The menu is a column of the content shell, the full window height beside
-    // the rail: not inside the page block, and not under the topbar.
-    expect(contentShell).toContainElement(sidebar);
-    expect(panel).not.toContainElement(sidebar);
-    expect(
-      screen.getByTestId('app-topbar-shell').compareDocumentPosition(sidebar) &
-        Node.DOCUMENT_POSITION_PRECEDING,
-    ).toBeTruthy();
-    expect(contentShell).toHaveClass('md:flex-row');
-    expect(sidebar).toHaveClass('relative', 'bg-gray-100', 'after:bg-border');
+    expect(panel).toContainElement(sidebar);
+    expect(panel).toContainElement(mainContent);
+    expect(sidebar).toHaveClass('relative', 'bg-tertiary');
     expect(sidebar).not.toHaveClass('fixed');
-    // Its first row is the topbar's height, with the same bottom line.
-    expect(screen.getByTestId('desktop-sidebar-header')).toHaveClass(
-      'h-[var(--shell-topbar-height)]',
-      'border-b',
+    // The panel starts after the rail, with an 8px gutter right and below.
+    expect(panel.parentElement).toHaveClass(
+      'md:pl-[var(--desktop-rail-width)]',
+      'md:pr-2',
+      'md:pb-2',
     );
-    expect(panel).not.toContainElement(screen.getByTestId('app-topbar-shell'));
-    expect(contentShell).toContainElement(
-      screen.getByTestId('app-topbar-shell'),
-    );
-    // The topbar ends at the panel's left edge, with a bottom line.
-    const topbar = screen.getByTestId('app-topbar-shell');
-    expect(topbar).toHaveClass(
-      'bg-background',
-      'border-b',
-      'md:mr-[var(--workspace-inspector-width,0px)]',
-    );
-    expect(topbar).not.toHaveClass('md:border-b-0');
-    expect(topbar.style.transition).toContain('margin-right');
+    // The top bar runs the full window width, above the rail and the panel.
+    expect(panel).not.toContainElement(topbar);
+    expect(topbar).toHaveClass('md:static', 'md:border-b-0');
+    expect(
+      topbar.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The page keeps clear of the side panel fixed over the panel's right.
     expect(mainContent).toHaveClass(
+      'md:mr-[var(--workspace-inspector-width,0px)]',
       'md:overflow-y-auto',
-      'md:pt-0',
-      'pt-[calc(var(--desktop-titlebar-height)+var(--shell-topbar-height))]',
     );
+    expect(mainContent.style.transition).toContain('margin-right');
     expect(mainContent).toHaveAttribute('data-scroll-container', 'shell');
   });
 
+  it("renders a page's controls in the top bar instead of a bar of its own", () => {
+    render(
+      <AppLayout railComponent={<RailComponent />} topbarComponent={SlotTopbar}>
+        <Container
+          label="Inbox"
+          right={<button type="button">Filters</button>}
+          titleVisibility="sr-only"
+        >
+          <div>Rows</div>
+        </Container>
+      </AppLayout>,
+    );
+
+    const slot = screen.getByTestId('topbar-page-controls');
+    expect(
+      within(slot).getByRole('button', { name: 'Filters' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('app-main-content')).not.toContainElement(
+      screen.getByRole('button', { name: 'Filters' }),
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Inbox' }),
+    ).toHaveClass('sr-only');
+  });
   it('starts every route at the top of the panel scroll', () => {
     const { rerender } = render(
       <AppLayout railComponent={<RailComponent />}>
@@ -396,13 +380,14 @@ describe('AppLayout', () => {
     expect(scrollTop).toBe(0);
   });
 
-  it('keeps the app rail when the sidebar collapses', async () => {
+  it('keeps the app rail and the toggle in place when the sidebar collapses', async () => {
     window.localStorage.setItem('genfeed:sidebar:collapsed:auth', 'true');
 
     render(
       <AppLayout
         menuComponent={<MenuComponent />}
         railComponent={<RailComponent />}
+        topbarComponent={MenuToggleTopbar}
       >
         <div>Content</div>
       </AppLayout>,
@@ -413,17 +398,18 @@ describe('AppLayout', () => {
         width: '0px',
       });
     });
-    expect(screen.getByTestId('desktop-sidebar-rail')).not.toHaveClass(
-      'border-r',
-    );
-    const appRail = screen.getByTestId('desktop-app-rail');
+    expect(screen.getByTestId('desktop-app-rail')).toBeInTheDocument();
     const expand = screen.getByRole('button', { name: 'Expand sidebar' });
-    expect(appRail).toContainElement(expand);
-    expect(expand).not.toHaveStyle({
-      left: 'calc(var(--desktop-rail-width, 0px) + 0.75rem)',
-    });
-  });
+    expect(screen.getByTestId('topbar-leading-controls')).toContainElement(
+      expand,
+    );
 
+    // The collapsed state persists in storage; leave it as found.
+    fireEvent.click(expand);
+    expect(
+      screen.getByRole('button', { name: 'Collapse sidebar' }),
+    ).toBeInTheDocument();
+  });
   it('keeps the app rail on routes without a module sidebar', () => {
     render(
       <AppLayout railComponent={<RailComponent />}>
@@ -541,7 +527,7 @@ describe('AppLayout', () => {
     ).toHaveAttribute('data-workspace-shell', 'true');
   });
 
-  it('keeps one sidebar toggle at the same left anchor when collapsed', async () => {
+  it('keeps one floating sidebar toggle when a shell without a rail or top bar collapses', async () => {
     window.localStorage.setItem('genfeed:sidebar:collapsed:auth', 'true');
 
     render(
@@ -557,37 +543,16 @@ describe('AppLayout', () => {
       });
     });
 
-    const expandToggle = screen.getByRole('button', {
+    const expandToggles = screen.getAllByRole('button', {
       name: 'Expand sidebar',
     });
-
-    expect(expandToggle).toBeInTheDocument();
-    expect(
-      screen.getAllByRole('button', { name: 'Expand sidebar' }),
-    ).toHaveLength(1);
-    expect(expandToggle).toHaveClass('group');
-    expect(expandToggle).toHaveStyle({
+    expect(expandToggles).toHaveLength(1);
+    expect(expandToggles[0].parentElement).toHaveStyle({
       left: 'calc(var(--desktop-rail-width, 0px) + 0.75rem)',
     });
-    expect(expandToggle).not.toHaveClass('overflow-hidden');
-    expect(expandToggle.querySelectorAll('svg')).toHaveLength(1);
-    const logo = expandToggle.querySelector('img');
-    expect(logo?.getAttribute('src')).toContain('logo.svg');
-    expect(logo?.parentElement).toHaveClass(
-      'opacity-0',
-      '[@media(hover:hover)]:opacity-100',
-      '[@media(hover:hover)]:group-hover:opacity-0',
-    );
-    expect(expandToggle.querySelector('svg')?.parentElement).toHaveClass(
-      'opacity-100',
-      '[@media(hover:hover)]:opacity-0',
-      '[@media(hover:hover)]:group-hover:opacity-100',
-    );
-    expect(expandToggle.querySelector('svg')?.parentElement).not.toHaveClass(
-      'opacity-0',
-    );
+    expect(expandToggles[0].querySelector('img')).toBeNull();
 
-    fireEvent.click(expandToggle);
+    fireEvent.click(expandToggles[0]);
 
     await waitFor(() => {
       // Expanded width is a CSS var so drag can update without React re-renders.
@@ -600,7 +565,6 @@ describe('AppLayout', () => {
       screen.queryByRole('button', { name: 'Expand sidebar' }),
     ).not.toBeInTheDocument();
   });
-
   it('restores a persisted expanded sidebar width on first paint', async () => {
     window.localStorage.setItem('genfeed:sidebar:width', '340');
 
@@ -729,53 +693,7 @@ describe('AppLayout', () => {
   });
 });
 
-describe('AppLayout menu quick actions', () => {
-  function renderWithQuickActions() {
-    return render(
-      <CommandPaletteProvider>
-        <AppLayout
-          hasMenuQuickActions
-          menuComponent={<MenuComponent />}
-          railComponent={<RailComponent />}
-          topbarComponent={TopbarMock}
-        >
-          <div>Content</div>
-        </AppLayout>
-      </CommandPaletteProvider>,
-    );
-  }
-
-  it("puts New Task and Search in the menu's top row beside the rail mark", () => {
-    renderWithQuickActions();
-
-    const header = screen.getByTestId('desktop-sidebar-header');
-    expect(
-      within(header).getByRole('button', { name: 'Open new task modal' }),
-    ).toBeInTheDocument();
-    expect(
-      within(header).getByRole('button', { name: 'Search' }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('app-rail-mark')).toContainElement(
-      screen.getByRole('button', { name: 'Collapse sidebar' }),
-    );
-  });
-
-  it('leaves the top row empty without quick actions', () => {
-    render(
-      <AppLayout
-        menuComponent={<MenuComponent />}
-        railComponent={<RailComponent />}
-        topbarComponent={TopbarMock}
-      >
-        <div>Content</div>
-      </AppLayout>,
-    );
-
-    expect(screen.getByTestId('desktop-sidebar-header')).toBeEmptyDOMElement();
-  });
-});
-
-describe('AppLayout desktop titlebar', () => {
+describe('AppLayout top bar leading controls', () => {
   type DesktopGlobal = typeof globalThis & {
     __GENFEED_RUNTIME_CONFIG__?: { clientSurface?: 'desktop' | 'web' };
   };
@@ -798,18 +716,30 @@ describe('AppLayout desktop titlebar', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps the browser topbar free of window controls', () => {
+  it('starts the browser top bar with the menu toggle and Search, and no New Task', () => {
     renderChromeShell();
 
+    const leading = screen.getByTestId('topbar-leading-controls');
+    const collapse = within(leading).getByRole('button', {
+      name: 'Collapse sidebar',
+    });
+    const search = within(leading).getByRole('button', { name: 'Search' });
     expect(
-      screen.queryByTestId('desktop-titlebar-controls'),
+      collapse.compareDocumentPosition(search) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Back' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByTestId('app-rail-mark')).toContainElement(
-      screen.getByRole('button', { name: 'Collapse sidebar' }),
-    );
+    expect(
+      screen.queryByRole('button', { name: /new task/i }),
+    ).not.toBeInTheDocument();
+    expect(leading).toHaveStyle({
+      paddingLeft: 'max(0.5rem, var(--desktop-traffic-lights-inset))',
+    });
   });
 
-  it("puts the macOS window controls in the open menu's top row and moves them to the topbar when it collapses", () => {
+  it('puts back and forward after the toggle in the macOS app, past the traffic lights', () => {
     desktopGlobal.__GENFEED_RUNTIME_CONFIG__ = { clientSurface: 'desktop' };
     vi.stubGlobal('navigator', {
       platform: 'MacIntel',
@@ -825,92 +755,21 @@ describe('AppLayout desktop titlebar', () => {
       '--desktop-traffic-lights-inset': '76px',
     });
 
-    // The lights cover the rail's mark band, so the mark and the toggle sit in
-    // the menu's top row, which runs the full window height beside the rail.
-    const controls = screen.getByTestId('desktop-titlebar-controls');
-    expect(screen.getByTestId('desktop-sidebar-header')).toContainElement(
-      controls,
-    );
-    expect(screen.getByTestId('app-topbar-shell')).not.toContainElement(
-      controls,
-    );
-    expect(controls).toContainElement(
-      screen.getByRole('button', { name: 'Collapse sidebar' }),
-    );
-    expect(screen.getByTestId('app-rail-mark')).toBeEmptyDOMElement();
+    const leading = screen.getByTestId('topbar-leading-controls');
+    const buttons = within(leading).getAllByRole('button');
+    expect(buttons).toHaveLength(4);
+    expect(buttons[0]).toHaveAccessibleName('Collapse sidebar');
+    expect(buttons[1]).toHaveAccessibleName('Back');
+    expect(buttons[2]).toHaveAccessibleName('Forward');
+    expect(buttons[3]).toHaveAccessibleName('Search');
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
     expect(routerMock.back).toHaveBeenCalledTimes(1);
     expect(routerMock.forward).toHaveBeenCalledTimes(1);
-
-    // Collapsed, the menu has no top row: the controls move into the topbar.
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
-    const collapsedControls = screen.getByTestId('desktop-titlebar-controls');
-    expect(screen.getByTestId('app-topbar-shell')).toContainElement(
-      collapsedControls,
-    );
-    expect(screen.getByTestId('desktop-sidebar-header')).not.toContainElement(
-      collapsedControls,
-    );
-    expect(
-      within(collapsedControls).getByRole('button', { name: 'Expand sidebar' }),
-    ).toBeInTheDocument();
-
-    // The collapsed state persists in storage; leave it as found.
-    fireEvent.click(
-      within(collapsedControls).getByRole('button', { name: 'Expand sidebar' }),
-    );
   });
 
-  it('puts the quick actions after the window controls and keeps the rail divider off the traffic lights', () => {
-    desktopGlobal.__GENFEED_RUNTIME_CONFIG__ = { clientSurface: 'desktop' };
-    vi.stubGlobal('navigator', {
-      platform: 'MacIntel',
-      userAgentData: { platform: 'macOS' },
-    });
-
-    render(
-      <CommandPaletteProvider>
-        <AppLayout
-          hasMenuQuickActions
-          menuComponent={<MenuComponent />}
-          railComponent={<RailComponent />}
-          topbarComponent={MenuToggleTopbar}
-        >
-          <div>Content</div>
-        </AppLayout>
-      </CommandPaletteProvider>,
-    );
-
-    const header = screen.getByTestId('desktop-sidebar-header');
-    const controls = within(header).getByTestId('desktop-titlebar-controls');
-    const newTask = within(header).getByRole('button', {
-      name: 'Open new task modal',
-    });
-    const search = within(header).getByRole('button', { name: 'Search' });
-    expect(
-      controls.compareDocumentPosition(newTask) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      newTask.compareDocumentPosition(search) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-
-    // The divider starts below the band the lights cover.
-    const rail = screen.getByTestId('desktop-app-rail');
-    expect(rail).not.toHaveClass('border-r');
-    expect(rail.lastElementChild).toHaveClass('border-r');
-  });
-
-  it('keeps the full-height rail divider where no traffic lights float over the band', () => {
-    renderChromeShell();
-
-    expect(screen.getByTestId('desktop-app-rail')).toHaveClass('border-r');
-  });
-
-  it('keeps the sidebar toggle in the rail on a native window frame', () => {
+  it('keeps back and forward without a traffic-lights inset on a native window frame', () => {
     desktopGlobal.__GENFEED_RUNTIME_CONFIG__ = { clientSurface: 'desktop' };
     vi.stubGlobal('navigator', {
       platform: 'Win32',
@@ -925,12 +784,11 @@ describe('AppLayout desktop titlebar', () => {
       '--desktop-titlebar-height': '0px',
       '--desktop-traffic-lights-inset': '0px',
     });
-    const controls = screen.getByTestId('desktop-titlebar-controls');
-    expect(controls).toContainElement(
-      screen.getByRole('button', { name: 'Back' }),
-    );
-    expect(screen.getByTestId('app-rail-mark')).toContainElement(
-      screen.getByRole('button', { name: 'Collapse sidebar' }),
-    );
+    expect(
+      within(screen.getByTestId('topbar-leading-controls')).getByRole(
+        'button',
+        { name: 'Back' },
+      ),
+    ).toBeInTheDocument();
   });
 });
