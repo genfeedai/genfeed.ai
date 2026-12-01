@@ -107,4 +107,18 @@ describe('isDeliberateToolRejection for action contracts', () => {
   it('keeps an output violation a fault', () => {
     expect(isDeliberateToolRejection(contractError('output'))).toBe(false);
   });
+
+  it('treats the same input violation as handled when the graph runner wrapped it', () => {
+    const wrapped = new Error(
+      `Nodes failed: get_assets: ${contractError('input').message}`,
+    );
+    expect(isDeliberateToolRejection(wrapped)).toBe(true);
+  });
+
+  it('keeps a wrapped output violation a fault', () => {
+    const wrapped = new Error(
+      `Nodes failed: get_assets: ${contractError('output').message}`,
+    );
+    expect(isDeliberateToolRejection(wrapped)).toBe(false);
+  });
 });
