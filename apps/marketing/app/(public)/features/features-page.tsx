@@ -40,6 +40,7 @@ export default function FeaturesPage({
     <MarketingEntrance>
       <PageLayout
         compact
+        locale={locale}
         heroVisual={
           <AppProductScreenshot
             alt={copy.hero.alt}

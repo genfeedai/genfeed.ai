@@ -7,11 +7,13 @@ vi.mock('@web-components/PageLayout', () => ({
   default: ({
     children,
     description,
+    locale = 'en',
   }: {
     children: ReactNode;
     description: string;
+    locale?: string;
   }) => (
-    <div>
+    <div data-layout-locale={locale}>
       <p>{description}</p>
       {children}
     </div>
@@ -47,5 +49,11 @@ describe('FeaturesPage', () => {
       screen.getByRole('link', { name: 'Voir les modèles disponibles' }),
     ).toHaveAttribute('href', '/models');
     expect(screen.queryByText('Keep exploring')).toBeNull();
+  });
+
+  it('gives the page layout its language so the footer matches', () => {
+    const { container } = render(<FeaturesPage locale="de" />);
+
+    expect(container.querySelector('[data-layout-locale="de"]')).not.toBeNull();
   });
 });
