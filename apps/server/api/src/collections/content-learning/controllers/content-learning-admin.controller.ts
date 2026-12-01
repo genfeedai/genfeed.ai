@@ -1,6 +1,11 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { LearningMutationDto } from '@api/collections/content-learning/dto/learning-control.dto';
 import { LearningDatasetDto } from '@api/collections/content-learning/dto/learning-dataset.dto';
+import {
+  LearningPilotPreregisterDto,
+  LearningPilotStopDto,
+} from '@api/collections/content-learning/dto/learning-pilot.dto';
+import { LearningPilotTenantQueryDto } from '@api/collections/content-learning/dto/learning-pilot-query.dto';
 import { LearningPromptSlotOutcomeDto } from '@api/collections/content-learning/dto/learning-prompt-slot-outcome.dto';
 import { LearningQueryDto } from '@api/collections/content-learning/dto/learning-query.dto';
 import {
@@ -13,6 +18,7 @@ import {
 } from '@api/collections/content-learning/dto/learning-run.dto';
 import { LearningAccountService } from '@api/collections/content-learning/services/learning-account.service';
 import { LearningDatasetService } from '@api/collections/content-learning/services/learning-dataset.service';
+import { LearningPilotEnrollmentService } from '@api/collections/content-learning/services/learning-pilot-enrollment.service';
 import { LearningPromptSlotOutcomeService } from '@api/collections/content-learning/services/learning-prompt-slot-outcome.service';
 import { LearningReadService } from '@api/collections/content-learning/services/learning-read.service';
 import { LearningReleaseService } from '@api/collections/content-learning/services/learning-release.service';
@@ -67,6 +73,7 @@ export class ContentLearningAdminController {
     private readonly releases: LearningReleaseService,
     private readonly reads: LearningReadService,
     private readonly slotOutcomes: LearningPromptSlotOutcomeService,
+    private readonly pilots: LearningPilotEnrollmentService,
   ) {}
   @Get('accounts') async accounts(
     @Req() request: Request,
@@ -283,6 +290,53 @@ export class ContentLearningAdminController {
         ...body,
         reason: 'admin_emergency_pause',
       }),
+    );
+  }
+  /**
+   * Freezes a private pilot for one tenant account. The superadmin names the
+   * tenant in `?organizationId=`; the tenant-context interceptor pins the
+   * request to it, so nothing here reads across organizations.
+   */
+  @Post('experiments')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async preregisterExperiment(
+    @Req() request: Request,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: LearningPilotTenantQueryDto,
+    @Body() body: LearningPilotPreregisterDto,
+  ) {
+    return serializeSingle(
+      request,
+      ContentLearningOperationSerializer,
+      await this.pilots.preregister(
+        {
+          organizationId: query.organizationId,
+          actorId: user.userId ?? user.id,
+        },
+        body,
+      ),
+    );
+  }
+  @Post('experiments/:id/cancel')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async cancelExperiment(
+    @Req() request: Request,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Query() query: LearningPilotTenantQueryDto,
+    @Body() body: LearningPilotStopDto,
+  ) {
+    return serializeSingle(
+      request,
+      ContentLearningOperationSerializer,
+      await this.pilots.cancel(
+        {
+          organizationId: query.organizationId,
+          actorId: user.userId ?? user.id,
+        },
+        id,
+        body,
+      ),
     );
   }
   @Get('health') async health(

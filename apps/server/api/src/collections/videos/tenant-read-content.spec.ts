@@ -935,6 +935,7 @@ describe('owner credential and actual-member gates remain intact', () => {
       accounts as never,
       operations as never,
       {} as never,
+      {} as never,
     );
     await expect(
       c.accountsList(request, actor, { brandId: actor.brandId } as never),

@@ -68,6 +68,7 @@ function table(rows: LearningRow[]) {
 
 function makeController(
   slotOutcomes: Partial<LearningPromptSlotOutcomeService> = {},
+  pilots: unknown = {},
 ) {
   const prisma = {
     contentLearningAccount: table(learningRows()),
@@ -82,6 +83,7 @@ function makeController(
     {} as never,
     new LearningReadService(prisma as unknown as PrismaService, {} as never),
     slotOutcomes as LearningPromptSlotOutcomeService,
+    pilots as never,
   );
 }
 
@@ -176,4 +178,78 @@ describe('ContentLearningAdminController prompt slot report', () => {
       expect(requested).toEqual([]);
     },
   );
+});
+
+describe('ContentLearningAdminController pilot routes', () => {
+  const request = {} as Request;
+  const user = { id: 'db-user', userId: 'superadmin', organizationId: 'home' };
+  const tenant = { organizationId: '550e8400-e29b-41d4-a716-446655440002' };
+
+  function pilotController() {
+    const seen: Array<{ call: string; actor: unknown; rest: unknown[] }> = [];
+    const record =
+      (call: string) =>
+      async (actor: unknown, ...rest: unknown[]) => {
+        seen.push({ call, actor, rest });
+        return { id: 'operation' };
+      };
+    const controller = makeController(
+      {},
+      { preregister: record('preregister'), cancel: record('cancel') },
+    );
+    return { controller, seen };
+  }
+
+  it('preregisters for the tenant named in the query, acting as the superadmin', async () => {
+    const { controller, seen } = pilotController();
+    const body = {
+      cellKey: 'cell',
+      candidateId: 'policy',
+      controlId: 'baseline-v1',
+      startAt: '2026-12-02T00:00:00Z',
+      endAt: '2026-12-16T00:00:00Z',
+      approvedArmIds: ['baseline-v1', 'question-example-v1'],
+      requestId: '11111111-1111-4111-8111-111111111111',
+    };
+
+    await controller.preregisterExperiment(
+      request,
+      user as never,
+      tenant,
+      body,
+    );
+
+    expect(seen).toEqual([
+      {
+        call: 'preregister',
+        actor: { organizationId: tenant.organizationId, actorId: 'superadmin' },
+        rest: [body],
+      },
+    ]);
+  });
+
+  it('cancels a pilot of the tenant named in the query', async () => {
+    const { controller, seen } = pilotController();
+    const body = {
+      expectedRevision: 1,
+      reason: 'stop',
+      requestId: '11111111-1111-4111-8111-111111111111',
+    };
+
+    await controller.cancelExperiment(
+      request,
+      user as never,
+      'experiment',
+      tenant,
+      body,
+    );
+
+    expect(seen).toEqual([
+      {
+        call: 'cancel',
+        actor: { organizationId: tenant.organizationId, actorId: 'superadmin' },
+        rest: ['experiment', body],
+      },
+    ]);
+  });
 });

@@ -121,6 +121,7 @@ function buildController(data: Tables) {
       prisma as unknown as PrismaService,
       accounts as unknown as LearningAccountService,
     ),
+    {} as never,
   );
 }
 
@@ -197,5 +198,84 @@ describe('GET content-learning/posts/:postId/decision', () => {
     await expect(
       buildController(data).postDecision(request, user, 'post'),
     ).rejects.toThrow(message);
+  });
+});
+
+describe('content-learning pilot routes and brand-restricted keys', () => {
+  const credentialId = 'credential';
+  const body = {
+    noticeVersion: 'pilot-notice-1',
+    expectedRevision: 0,
+    requestId: '11111111-1111-4111-8111-111111111111',
+  };
+  const stop = {
+    expectedRevision: 1,
+    reason: 'stop',
+    requestId: '11111111-1111-4111-8111-111111111111',
+  };
+
+  function pilotController() {
+    const reached: string[] = [];
+    const pilots = {
+      list: async () => {
+        reached.push('list');
+        return [];
+      },
+      enroll: async () => {
+        reached.push('enroll');
+        return { id: 'operation' };
+      },
+      withdraw: async () => {
+        reached.push('withdraw');
+        return { id: 'operation' };
+      },
+    };
+    const accounts = { read: async () => ({ brandId: 'brand-a' }) };
+    const operations = { assertMember: async () => undefined };
+    const controller = new ContentLearningController(
+      accounts as unknown as LearningAccountService,
+      operations as unknown as LearningOperationService,
+      {} as never,
+      pilots as never,
+    );
+    return { controller, reached };
+  }
+  const key = (allowedBrandIds?: string[]) =>
+    ({ ...user, allowedBrandIds }) as AuthenticatedUser;
+
+  it.each([
+    [
+      'lists',
+      (c: ContentLearningController, u: AuthenticatedUser) =>
+        c.experiments(request, u, credentialId),
+    ],
+    [
+      'enrolls',
+      (c: ContentLearningController, u: AuthenticatedUser) =>
+        c.enrollExperiment(request, u, credentialId, 'experiment', body),
+    ],
+    [
+      'withdraws',
+      (c: ContentLearningController, u: AuthenticatedUser) =>
+        c.withdrawExperiment(request, u, credentialId, 'experiment', stop),
+    ],
+  ])('a key limited to another brand never %s', async (_label, call) => {
+    const { controller, reached } = pilotController();
+
+    await expect(call(controller, key(['brand-b']))).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(reached).toEqual([]);
+  });
+
+  it.each([
+    ['a key limited to the account’s brand', ['brand-a']],
+    ['an unrestricted caller', undefined],
+  ])('lets %s list the pilots', async (_label, allowedBrandIds) => {
+    const { controller, reached } = pilotController();
+
+    await controller.experiments(request, key(allowedBrandIds), credentialId);
+
+    expect(reached).toEqual(['list']);
   });
 });

@@ -7,6 +7,7 @@ import { LearningDependencyService } from '@api/collections/content-learning/ser
 import { LearningExperimentService } from '@api/collections/content-learning/services/learning-experiment.service';
 import { LearningExperimentEvidenceService } from '@api/collections/content-learning/services/learning-experiment-evidence.service';
 import { LearningOperationService } from '@api/collections/content-learning/services/learning-operation.service';
+import { LearningPilotEnrollmentService } from '@api/collections/content-learning/services/learning-pilot-enrollment.service';
 import { LearningPolicyService } from '@api/collections/content-learning/services/learning-policy.service';
 import { LearningPromptSlotOutcomeService } from '@api/collections/content-learning/services/learning-prompt-slot-outcome.service';
 import { LearningReleaseService } from '@api/collections/content-learning/services/learning-release.service';
@@ -26,6 +27,7 @@ import { Module } from '@nestjs/common';
     LearningCheckpointService,
     LearningBaselineMaterializationService,
     LearningRewardService,
+    LearningPilotEnrollmentService,
     LearningPolicyService,
     LearningPromptSlotOutcomeService,
     LearningDatasetService,
@@ -44,6 +46,7 @@ import { Module } from '@nestjs/common';
     LearningCheckpointService,
     LearningBaselineMaterializationService,
     LearningRewardService,
+    LearningPilotEnrollmentService,
     LearningPolicyService,
     LearningPromptSlotOutcomeService,
     LearningDatasetService,

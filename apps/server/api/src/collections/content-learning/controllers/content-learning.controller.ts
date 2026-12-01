@@ -5,10 +5,16 @@ import {
 } from '@api/collections/content-learning/dto/learning-consent.dto';
 import { LearningControlDto } from '@api/collections/content-learning/dto/learning-control.dto';
 import { LearningEligibilityDto } from '@api/collections/content-learning/dto/learning-eligibility.dto';
+import {
+  LearningPilotEnrollDto,
+  LearningPilotStopDto,
+} from '@api/collections/content-learning/dto/learning-pilot.dto';
 import { LearningQueryDto } from '@api/collections/content-learning/dto/learning-query.dto';
 import { LearningAccountService } from '@api/collections/content-learning/services/learning-account.service';
 import { LearningOperationService } from '@api/collections/content-learning/services/learning-operation.service';
+import { LearningPilotEnrollmentService } from '@api/collections/content-learning/services/learning-pilot-enrollment.service';
 import { LearningReadService } from '@api/collections/content-learning/services/learning-read.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -22,6 +28,7 @@ import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import {
   ContentLearningAccountSerializer,
   ContentLearningEvidenceSerializer,
+  ContentLearningExperimentSerializer,
   ContentLearningOperationSerializer,
   ContentLearningPolicySerializer,
 } from '@genfeedai/serializers';
@@ -54,7 +61,24 @@ export class ContentLearningController {
     private readonly accounts: LearningAccountService,
     private readonly operations: LearningOperationService,
     private readonly reads: LearningReadService,
+    private readonly pilots: LearningPilotEnrollmentService,
   ) {}
+  /** A brand-restricted key reaches only the pilots of its own brands' accounts. */
+  private async assertBrandAllowed(
+    user: AuthenticatedUser,
+    organizationId: string,
+    credentialId: string,
+  ) {
+    if (!user.allowedBrandIds) return;
+    const { brandId } = await this.accounts.read(organizationId, credentialId);
+    if (!user.allowedBrandIds.includes(brandId))
+      throw new NotFoundException('Account');
+  }
+  private async brandActor(user: AuthenticatedUser, credentialId: string) {
+    const actor = await this.actor(user);
+    await this.assertBrandAllowed(user, actor.organizationId, credentialId);
+    return actor;
+  }
   private async actor(user: AuthenticatedUser) {
     const actor = {
       organizationId: user.organizationId,
@@ -148,6 +172,62 @@ export class ContentLearningController {
       request,
       ContentLearningPolicySerializer,
       await this.reads.policy(actor.organizationId, id),
+    );
+  }
+  /** The account's private pilots and its own enrollment in each. */
+  @TenantReadPolicy('owner')
+  @Get('accounts/:credentialId/experiments')
+  async experiments(
+    @Req() request: Request,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('credentialId') credentialId: string,
+  ) {
+    const actor = await this.actor(user);
+    await this.assertBrandAllowed(user, actor.organizationId, credentialId);
+    return serializeCollection(request, ContentLearningExperimentSerializer, {
+      docs: await this.pilots.list(actor.organizationId, credentialId),
+    });
+  }
+  @Post('accounts/:credentialId/experiments/:experimentId/enroll')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @RolesDecorator(MemberRole.OWNER)
+  async enrollExperiment(
+    @Req() request: Request,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('credentialId') credentialId: string,
+    @Param('experimentId') experimentId: string,
+    @Body() body: LearningPilotEnrollDto,
+  ) {
+    return serializeSingle(
+      request,
+      ContentLearningOperationSerializer,
+      await this.pilots.enroll(
+        await this.brandActor(user, credentialId),
+        credentialId,
+        experimentId,
+        body,
+      ),
+    );
+  }
+  @Post('accounts/:credentialId/experiments/:experimentId/withdraw')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
+  async withdrawExperiment(
+    @Req() request: Request,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('credentialId') credentialId: string,
+    @Param('experimentId') experimentId: string,
+    @Body() body: LearningPilotStopDto,
+  ) {
+    return serializeSingle(
+      request,
+      ContentLearningOperationSerializer,
+      await this.pilots.withdraw(
+        await this.brandActor(user, credentialId),
+        credentialId,
+        experimentId,
+        body,
+      ),
     );
   }
   @Post('accounts/:credentialId/control')

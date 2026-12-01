@@ -10,6 +10,7 @@ import {
   learningHash,
   learningScopeKey,
 } from '@api/collections/content-learning/services/learning-operation.service';
+import { endAccountPilotsV1 } from '@api/collections/content-learning/services/learning-pilot-enrollment.service';
 import { LearningPolicyService } from '@api/collections/content-learning/services/learning-policy.service';
 import { LearningScopeStateService } from '@api/collections/content-learning/services/learning-scope-state.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -581,6 +582,8 @@ export class LearningAccountService {
             credentialId,
             account.epoch,
           );
+        if (body.action === 'disable' || body.action === 'reset')
+          await endAccountPilotsV1(tx, this.dependencies, actor, credentialId);
         if (body.action === 'reset')
           await tx.contentLearningPolicyVersion.updateMany({
             where: {
