@@ -32,12 +32,10 @@ import {
   retryKnowledgeCapture,
   setCaptureBrand,
 } from '~services/knowledge-capture.service';
-import { OUTLIER_BASELINE_EVENT } from '~services/outlier-baseline-event';
-import { handleOutlierBaselineMessage } from '~services/outlier-baseline-message';
 import {
-  handlePageLibraryMessage,
-  PAGE_LIBRARY_EVENTS,
-} from '~services/page-library-message';
+  handlePageRequestMessage,
+  PAGE_REQUEST_EVENTS,
+} from '~services/page-request-message';
 import {
   handlePublicationCaptureMessage,
   initializePublicationCapture,
@@ -411,12 +409,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     handleSourceRemixMessage(request, sendResponse);
     return true;
   }
-  if (request.event === OUTLIER_BASELINE_EVENT) {
-    handleOutlierBaselineMessage(request, sendResponse);
-    return true;
-  }
-  if (PAGE_LIBRARY_EVENTS.has(request.event)) {
-    handlePageLibraryMessage(request, sendResponse, fetchBlobAsDataUrl);
+  if (PAGE_REQUEST_EVENTS.has(request.event)) {
+    handlePageRequestMessage(request, sendResponse, fetchBlobAsDataUrl);
     return true;
   }
   switch (request.event) {
