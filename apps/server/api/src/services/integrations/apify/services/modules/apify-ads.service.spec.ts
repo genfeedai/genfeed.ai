@@ -20,10 +20,12 @@ const PASSTHROUGH_COLLECTION_ERROR_CODES = [
 describe('public archive transports', () => {
   function setup(rows: unknown[] = []) {
     const run = vi.fn().mockResolvedValue(rows);
+    const logger = { error: vi.fn() };
     return {
+      logger,
       run,
       service: new ApifyAdsService(
-        { error: vi.fn() } as unknown as LoggerService,
+        logger as unknown as LoggerService,
         { run } as unknown as ResearchCollectionRunner,
       ),
     };
@@ -128,6 +130,24 @@ describe('public archive transports', () => {
         organizationId: 'org',
       }),
     ).rejects.toThrow('paid_creative_source_unavailable');
+  });
+  it('logs the failing actor, error class and status, never the provider message', async () => {
+    const { service, run, logger } = setup([]);
+    run.mockRejectedValue(
+      Object.assign(new Error('token=abc123'), { statusCode: 402 }),
+    );
+    await expect(
+      service.fetchMetaAdLibraryCreatives({
+        query: 'coffee',
+        limit: 5,
+        organizationId: 'org',
+      }),
+    ).rejects.toThrow('paid_creative_source_unavailable');
+    expect(logger.error).toHaveBeenCalledWith(
+      'Paid creative source failed',
+      expect.objectContaining({ errorName: 'Error', statusCode: 402 }),
+    );
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain('abc123');
   });
   it.each(PASSTHROUGH_COLLECTION_ERROR_CODES)(
     'passes through %s instead of masking it as a source outage',
