@@ -301,6 +301,9 @@ describe('DateRangePicker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Last 30 days' }));
 
     expect(
+      screen.queryByRole('group', { name: 'Quick date ranges' }),
+    ).toBeNull();
+    expect(
       screen.getByRole('button', { name: 'Last 30 days' }),
     ).toBeInTheDocument();
   });
