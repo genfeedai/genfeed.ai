@@ -5,7 +5,6 @@ import {
   videoRetentionDays,
 } from '@genfeedai/contracts/constants';
 import {
-  formatResearchScanLimit,
   getPlanByTier,
   getPlanLabel,
   PAYG_POSTS_PER_DAY,

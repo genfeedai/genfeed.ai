@@ -11,29 +11,38 @@ import HomePricing from '@web-components/home/_pricing';
 import HomeProduct from '@web-components/home/_product';
 import HomeProviders from '@web-components/home/_providers';
 import HomeReveal from '@web-components/home/_reveal';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
 import type { ReactNode } from 'react';
 
 interface HomeContentProps {
+  /** The language of the page; English when absent. */
+  locale?: MarketingLocale;
   /** The real-posts section, which loads its data and so is passed in by the page. */
   proof?: ReactNode;
 }
 
-export default function HomeContent({ proof }: HomeContentProps) {
+export default function HomeContent({
+  locale = DEFAULT_MARKETING_LOCALE,
+  proof,
+}: HomeContentProps) {
   return (
     <HomeReveal>
-      <HomeHero />
-      <HomeProduct />
-      <HomeMarket />
-      <HomeLoop />
-      <HomeAgents />
-      <HomeHow />
-      <HomeAsks />
+      <HomeHero locale={locale} />
+      <HomeProduct locale={locale} />
+      <HomeMarket locale={locale} />
+      <HomeLoop locale={locale} />
+      <HomeAgents locale={locale} />
+      <HomeHow locale={locale} />
+      <HomeAsks locale={locale} />
       {proof}
-      <HomeProviders />
-      <HomePricing />
-      <HomeFaq />
-      <HomeCTA />
-      <HomeFooter />
+      <HomeProviders locale={locale} />
+      <HomePricing locale={locale} />
+      <HomeFaq locale={locale} />
+      <HomeCTA locale={locale} />
+      <HomeFooter locale={locale} />
     </HomeReveal>
   );
 }

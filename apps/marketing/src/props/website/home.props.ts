@@ -39,7 +39,10 @@ export interface HeroVideoProps {
  */
 export interface HomeOutputAsset {
   alt: string;
+  /** The English name of the format, which identifies the card in every language. */
   format: string;
+  /** The name shown on the card, in the page's language; the format when absent. */
+  label?: string;
   mp4?: string;
   poster: string;
   title: string;

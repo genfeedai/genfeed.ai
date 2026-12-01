@@ -1,5 +1,6 @@
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import type { HomeAppScreen, HomeOutputAsset } from '@props/website/home.props';
+import type { HomeCopy } from '@website-src/i18n/copy/home-types';
 
 // Homepage marketing media is served from the Genfeed CDN
 // (s3://cdn.genfeed.ai/assets/site/home/**), not committed to the
@@ -133,3 +134,30 @@ export const HOME_APP_SCREENS = {
     'Trends: the result of a niche scan',
   ),
 } as const;
+
+/** The rail's cards with their words in the page's language; the clips are the same. */
+export function localizeOutputAssets(
+  outputs: HomeCopy['outputs'],
+): readonly HomeOutputAsset[] {
+  return HOME_OUTPUT_CAROUSEL_ASSETS.map((asset, index) => ({
+    ...asset,
+    alt: outputs[index]?.alt ?? asset.alt,
+    label: outputs[index]?.label ?? asset.format,
+    title: outputs[index]?.title ?? asset.title,
+  }));
+}
+
+/** The app screenshots with their captions in the page's language. */
+export function localizeAppScreens(
+  screens: HomeCopy['screens'],
+): typeof HOME_APP_SCREENS {
+  return {
+    ads: { ...HOME_APP_SCREENS.ads, ...screens.ads },
+    postDraft: { ...HOME_APP_SCREENS.postDraft, ...screens.postDraft },
+    postScheduled: {
+      ...HOME_APP_SCREENS.postScheduled,
+      ...screens.postScheduled,
+    },
+    trends: { ...HOME_APP_SCREENS.trends, ...screens.trends },
+  };
+}

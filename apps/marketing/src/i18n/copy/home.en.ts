@@ -1,0 +1,261 @@
+import type { HomeCopy } from './home-types';
+
+export const HOME_COPY_EN: HomeCopy = {
+  agentFamilies: {
+    Claude: 'Chat, Cowork or Code',
+    'Gemini CLI': 'Install the CLI extension',
+    Grok: 'Chat or Grok Bot',
+    Hermes: 'Desktop or terminal',
+    'Meta Muse': 'Connect from a chat',
+    OpenAI: 'ChatGPT or Codex',
+    OpenClaw: 'Playbook and MCP setup',
+    Cursor: 'Connect in your editor',
+  },
+  agents: {
+    body: 'Add Genfeed over MCP and work where you already work. The dashboard is where you review drafts, publish and see what worked.',
+    title: 'Start in your agent',
+  },
+  asks: {
+    body: 'Start with a brief or a reference. Genfeed creates drafts using your brand context. Review them, then publish to your connected channels.',
+    cta: 'See what the agent does',
+    prompts: [
+      {
+        ask: 'Make me a TikTok slideshow about this product',
+        hrefLabel: 'For creators',
+        result: 'Six slide drafts, a hook, caption and CTA, ready for review.',
+      },
+      {
+        ask: 'Twenty ad variants for this client, 9:16 and 1:1',
+        hrefLabel: 'For agencies',
+        result:
+          'A batch in every ratio, on their brand, waiting in review before anything ships.',
+      },
+      {
+        ask: 'Turn this video into an article and post it',
+        hrefLabel: 'For founders',
+        result:
+          'An article draft in your voice and a generated cover, ready for review.',
+      },
+      {
+        ask: 'Run this persona for a month',
+        hrefLabel: 'For AI influencers',
+        result:
+          'A month of posts in one face and one voice, ready for review and scheduling.',
+      },
+      {
+        ask: 'Create five angles for this campaign',
+        hrefLabel: 'For marketers',
+        result:
+          'Five angles ready for review, with available performance data after publishing.',
+      },
+      {
+        ask: 'Shoot this product for every channel',
+        hrefLabel: 'For e-commerce',
+        result:
+          'Stills, video, and copy per platform, from the product you already sell.',
+      },
+    ],
+    title: 'Ask for the job, not the file',
+  },
+  cta: { title: 'Start with one brief' },
+  faq: { readAll: 'Read every answer', title: 'Questions' },
+  hero: {
+    body: 'Video, images, posts, articles, newsletters and voice. Briefed from your own agent, made on your brand, then published and tracked in one dashboard.',
+    connectAgent: 'Connect Agent',
+    eyebrow: 'The content studio for everything you publish',
+    signUp: 'Start creating',
+    title: 'From brief to feed',
+    videoAlt: 'Generated creator footage playing behind the Genfeed headline',
+  },
+  how: {
+    askMock: {
+      answer: 'Done. One article and five posts are waiting in your dashboard.',
+      badges: ['1 article', '5 posts', '1 cover image'],
+      prompt: 'Turn this video into an article and a week of posts.',
+    },
+    body: 'Your agent does the work. Brand memory, drafts and results live in one dashboard.',
+    connectMock: { connect: 'Connect', connected: 'Connected' },
+    eyebrow: 'How it works',
+    reviewRows: [
+      { label: 'Article', state: 'Needs review' },
+      { label: 'Newsletter', state: 'Needs review' },
+      { label: 'LinkedIn post', state: 'Scheduled' },
+      { label: 'Reel', state: 'Published' },
+    ],
+    steps: [
+      {
+        description:
+          'Add Genfeed to Claude, ChatGPT, Codex, Cursor or any MCP client. One sign-in.',
+        title: 'Connect',
+      },
+      {
+        description:
+          'Brief your agent in your own words, or drop in a reference. It works from your brand context.',
+        title: 'Ask',
+      },
+      {
+        description:
+          'Open the dashboard to approve drafts, publish to your channels and see what worked.',
+        title: 'Review',
+      },
+    ],
+    title: 'Connect, ask, review',
+  },
+  loop: {
+    body: 'A generator hands you a file. Genfeed runs the whole loop for all your content, so the next brief starts from what worked.',
+    eyebrow: 'What it manages',
+    steps: [
+      {
+        description:
+          'Start from what is working in your market, not a blank page.',
+        title: 'Trends',
+      },
+      {
+        description: 'Remix it into every format you publish, on your brand.',
+        title: 'Create',
+      },
+      {
+        description: 'Review, schedule and publish to your connected channels.',
+        title: 'Publish',
+      },
+      {
+        description:
+          'See which posts worked. Top posts become examples for the next brief.',
+        title: 'Analytics',
+      },
+    ],
+    title: 'It does not stop at the file',
+  },
+  market: {
+    body: 'See what is trending in your market and which ads your competitors keep running. Pick one, and Genfeed remixes it on your brand.',
+    everyAccountBody: (freeScans) =>
+      `The shared market trends feed, a trend scan and a competitor ad scan of your own (${freeScans} each), and saving and remixing what they find.`,
+    everyAccountTitle: 'Every account',
+    eyebrow: 'Before the brief',
+    planBody: (proScans, scaleScans) =>
+      `More scans: ${proScans} on Pro, ${scaleScans} on Scale. Watched competitors rescanned for you, and trend videos that play inside Genfeed.`,
+    planTitle: 'On a plan',
+    seePlans: 'See plans',
+    title: 'Start from what is already working',
+  },
+  meta: {
+    description:
+      'Genfeed is the content studio you run from your own agent. Video, images, posts, articles, newsletters and voice, made on your brand, published and tracked.',
+    title: 'Genfeed.ai | From brief to feed',
+  },
+  outputs: [
+    {
+      alt: 'Generated product photography for a launch campaign',
+      label: 'Images',
+      title: 'Product and campaign shots',
+    },
+    {
+      alt: 'Generated short-form video staged for a reels campaign',
+      label: 'Short-form video',
+      title: 'Reels, TikToks and Shorts',
+    },
+    {
+      alt: 'Generated ad creative for a paid campaign',
+      label: 'Ads',
+      title: 'Creative in every ratio',
+    },
+    {
+      alt: 'Generated editorial layout for a long-form article',
+      label: 'Articles & newsletters',
+      title: 'Long-form, written and laid out',
+    },
+    {
+      alt: 'Generated presenter clip for a spoken campaign asset',
+      label: 'Presenter video',
+      title: 'One face, one voice',
+    },
+    {
+      alt: 'Generated voice production for a podcast campaign',
+      label: 'Voice & audio',
+      title: 'Voice-overs and podcasts',
+    },
+  ],
+  priceLine: {
+    link: 'See pricing',
+    text: (planPrice, packPrice) =>
+      `Plans from ${planPrice} a month, or pay as you go from ${packPrice}.`,
+  },
+  pricing: {
+    subtitles: {
+      enterprise: 'We run it',
+      payg: 'Credits only',
+      pro: 'Creators',
+      scale: 'Agencies',
+    },
+    title: 'What it costs',
+    viewAll: 'View all plans',
+  },
+  product: {
+    ads: {
+      destination: 'Every ratio, ready for the ad account',
+      label: 'Ads',
+    },
+    articles: {
+      destination: 'Your blog',
+      headline: 'Why hydration starts before moisturizer',
+      label: 'Articles',
+    },
+    badge: '8 drafts ready for review',
+    body: 'Ask once and the whole campaign comes back: video, images, ads, posts, articles, newsletters and voice. On your brand, sized for each channel, ready for review.',
+    eyebrow: 'Not just video',
+    images: {
+      destination: 'Instagram, Pinterest, your store',
+      label: 'Images',
+    },
+    newsletters: {
+      destination: 'Your list',
+      label: 'Newsletters',
+      subject: 'The serum lands Friday',
+      subjectLabel: 'Subject',
+    },
+    posts: {
+      destination: 'X, LinkedIn, Threads',
+      label: 'Posts',
+      text: 'Your skin drinks first. Eight hours of hydration in one step. Out Friday.',
+    },
+    presenter: {
+      destination: 'One face, one voice',
+      label: 'Presenter video',
+    },
+    request: 'Launch the hydration serum this week.',
+    title: 'One agent for all your content',
+    video: {
+      destination: 'Reels, TikTok, Shorts',
+      label: 'Short-form video',
+    },
+    voice: {
+      destination: 'Voice-overs and podcasts',
+      label: 'Voice',
+    },
+    youAsked: 'You asked',
+  },
+  providers: {
+    body: (modelCount, providerCount) =>
+      `${modelCount} models from ${providerCount} providers are listed here. You do not need to pick one: Genfeed chooses the model that fits each brief. Subscription plans can bring their own provider keys.`,
+    cta: 'See all models',
+    title: 'Every model, no choosing',
+  },
+  screens: {
+    ads: {
+      alt: 'The Ads page of the Genfeed app: a wall of skincare ads from a scan, shown with demo data for a fictional brand.',
+      caption: 'Ads: what your competitors keep running',
+    },
+    postDraft: {
+      alt: 'A skincare serum post in the Genfeed app, still a draft, open in the editor, shown with demo data for a fictional brand.',
+      caption: 'A draft, written on your brand',
+    },
+    postScheduled: {
+      alt: 'A skincare serum post in the Genfeed app, scheduled to publish on a connected channel, shown with demo data for a fictional brand.',
+      caption: 'The same post, scheduled to publish',
+    },
+    trends: {
+      alt: 'The Trends page of the Genfeed app, showing the result of a niche scan, shown with demo data for a fictional skincare brand.',
+      caption: 'Trends: the result of a niche scan',
+    },
+  },
+};

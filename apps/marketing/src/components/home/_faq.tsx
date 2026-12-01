@@ -1,4 +1,3 @@
-import { FAQ_ITEMS_HOME } from '@data/faq.data';
 import {
   Accordion,
   AccordionContent,
@@ -6,10 +5,23 @@ import {
   AccordionTrigger,
 } from '@ui/primitives/accordion';
 import { Heading } from '@ui/typography/heading';
+import { getHomeCopy, getHomeFaqItems } from '@website-src/i18n/copy/home';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
+import { localizeHref } from '@website-src/i18n/marketing-locales';
 import Link from 'next/link';
 
 /** The questions a first visit ends on, answered from the same data as /faq. */
-export default function HomeFaq(): React.ReactElement {
+export default function HomeFaq({
+  locale = DEFAULT_MARKETING_LOCALE,
+}: {
+  locale?: MarketingLocale;
+}): React.ReactElement {
+  const copy = getHomeCopy(locale);
+  const items = getHomeFaqItems(locale);
+
   return (
     <section
       id="faq"
@@ -21,18 +33,18 @@ export default function HomeFaq(): React.ReactElement {
             as="h2"
             className="text-4xl font-semibold leading-tight tracking-[-0.02em] sm:text-5xl"
           >
-            Questions
+            {copy.faq.title}
           </Heading>
           <Link
             className="text-sm font-semibold text-foreground/80 underline underline-offset-4 transition-colors hover:text-foreground"
-            href="/faq"
+            href={localizeHref('/faq', locale)}
           >
-            Read every answer
+            {copy.faq.readAll}
           </Link>
         </div>
 
         <Accordion collapsible data-reveal="up" type="single">
-          {FAQ_ITEMS_HOME.map((item) => (
+          {items.map((item) => (
             <AccordionItem key={item.question} value={item.question}>
               <AccordionTrigger className="py-5 text-left text-base font-medium hover:no-underline">
                 {item.question}

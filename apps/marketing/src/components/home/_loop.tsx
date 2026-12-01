@@ -1,34 +1,26 @@
-import type { HowStep } from '@props/website/home.props';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
+import { getHomeCopy } from '@website-src/i18n/copy/home';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
 import HomeAppScreenFigure from './_app-screen';
-import { HOME_APP_SCREENS } from './_assets';
-
-const LOOP_STEPS: HowStep[] = [
-  {
-    description: 'Start from what is working in your market, not a blank page.',
-    title: 'Trends',
-  },
-  {
-    description: 'Remix it into every format you publish, on your brand.',
-    title: 'Create',
-  },
-  {
-    description: 'Review, schedule and publish to your connected channels.',
-    title: 'Publish',
-  },
-  {
-    description:
-      'See which posts worked. Top posts become examples for the next brief.',
-    title: 'Analytics',
-  },
-];
+import { localizeAppScreens } from './_assets';
 
 /**
  * The half of the product a generator does not have: what happens before the
  * brief and after the file.
  */
-export default function HomeLoop(): React.ReactElement {
+export default function HomeLoop({
+  locale = DEFAULT_MARKETING_LOCALE,
+}: {
+  locale?: MarketingLocale;
+}): React.ReactElement {
+  const copy = getHomeCopy(locale);
+
+  const screens = localizeAppScreens(copy.screens);
+
   return (
     <section
       id="loop"
@@ -37,18 +29,17 @@ export default function HomeLoop(): React.ReactElement {
       <div className="container mx-auto px-6">
         <div className="mb-10 flex max-w-3xl flex-col gap-4" data-reveal="up">
           <Text className="text-xs font-semibold uppercase tracking-label text-foreground/80">
-            What it manages
+            {copy.loop.eyebrow}
           </Text>
           <Heading
             id="home-loop-heading"
             as="h2"
             className="text-4xl font-semibold leading-tight tracking-[-0.02em] sm:text-5xl"
           >
-            It does not stop at the file
+            {copy.loop.title}
           </Heading>
           <Text className="max-w-2xl text-base leading-7 gen-text-muted">
-            A generator hands you a file. Genfeed runs the whole loop for all
-            your content, so the next brief starts from what worked.
+            {copy.loop.body}
           </Text>
         </div>
 
@@ -56,7 +47,7 @@ export default function HomeLoop(): React.ReactElement {
           aria-labelledby="home-loop-heading"
           className="grid grid-cols-1 gap-px bg-foreground/10 sm:grid-cols-2 lg:grid-cols-4"
         >
-          {LOOP_STEPS.map((step, index) => (
+          {copy.loop.steps.map((step, index) => (
             <li
               key={step.title}
               className="flex flex-col gap-3 bg-background p-8"
@@ -79,8 +70,8 @@ export default function HomeLoop(): React.ReactElement {
         </ol>
 
         <div className="mt-12 grid gap-6 lg:grid-cols-2">
-          <HomeAppScreenFigure screen={HOME_APP_SCREENS.postDraft} />
-          <HomeAppScreenFigure screen={HOME_APP_SCREENS.postScheduled} />
+          <HomeAppScreenFigure screen={screens.postDraft} />
+          <HomeAppScreenFigure screen={screens.postScheduled} />
         </div>
       </div>
     </section>
