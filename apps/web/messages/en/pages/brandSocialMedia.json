@@ -72,7 +72,7 @@
       "apiKeyLabel": "API key",
       "apiKeyPlaceholder": "Paste your dev.to API key",
       "connected": "dev.to connected",
-      "description": "Paste a dev.to API key. Articles from this brand publish to this author.",
+      "description": "Paste a dev.to API key. A key belongs to one dev.to author, and articles from this brand publish to that author. To publish from another author, add another key.",
       "submit": "Connect dev.to",
       "title": "Connect dev.to"
     },

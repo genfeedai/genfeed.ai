@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import ConnectorsShell from './connectors-shell';
+import ConnectorsShell, { ConnectorsSection } from './connectors-shell';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/acme/~/connectors/providers',
@@ -17,24 +17,14 @@ function BrokenSection(): never {
 }
 
 describe('ConnectorsShell', () => {
-  it('renders the section under the Connectors heading', () => {
+  it('renders the section as it is, with no page chrome of its own', () => {
     render(
       <ConnectorsShell>
         <p>Section body</p>
       </ConnectorsShell>,
     );
 
-    expect(screen.getByText('Connectors')).toBeInTheDocument();
     expect(screen.getByText('Section body')).toBeInTheDocument();
-  });
-
-  it('adds no empty sub-bar under the topbar', () => {
-    render(
-      <ConnectorsShell>
-        <p>Section body</p>
-      </ConnectorsShell>,
-    );
-
     expect(screen.queryByTestId('section-topbar')).not.toBeInTheDocument();
   });
 
@@ -50,5 +40,28 @@ describe('ConnectorsShell', () => {
     expect(
       screen.getByText('Your other Connectors sections still work.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('ConnectorsSection', () => {
+  it('renders the section under the Connectors heading', () => {
+    render(
+      <ConnectorsSection>
+        <p>Section body</p>
+      </ConnectorsSection>,
+    );
+
+    expect(screen.getByText('Connectors')).toBeInTheDocument();
+    expect(screen.getByText('Section body')).toBeInTheDocument();
+  });
+
+  it('adds no empty sub-bar under the topbar', () => {
+    render(
+      <ConnectorsSection>
+        <p>Section body</p>
+      </ConnectorsSection>,
+    );
+
+    expect(screen.queryByTestId('section-topbar')).not.toBeInTheDocument();
   });
 });

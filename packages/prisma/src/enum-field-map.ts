@@ -925,6 +925,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'isRevoked',
       'key',
       'keyFingerprint',
+      'keyLastFour',
       'label',
       'lastUsedAt',
       'lastUsedIp',

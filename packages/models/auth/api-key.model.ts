@@ -37,6 +37,7 @@ export class ApiKey {
   name?: string;
   description?: string;
   key?: string;
+  keyLastFour?: string | null;
   token?: string;
   scopes: string[];
   expiresAt?: string | null;
@@ -64,6 +65,7 @@ export class ApiKey {
     this.name = displayName;
     this.description = attrs.description;
     this.key = attrs.key;
+    this.keyLastFour = attrs.keyLastFour;
     this.token = attrs.token;
     this.scopes = attrs.scopes ?? [];
     this.expiresAt = toIsoDateString(attrs.expiresAt);
