@@ -52,6 +52,8 @@ type Handler = (
 ) => boolean | undefined;
 
 let handler: Handler;
+const pollIntervals: number[] = [];
+let intervalSpy: ReturnType<typeof vi.spyOn> | undefined;
 
 function ask(message: Record<string, unknown>): unknown {
   const respond = vi.fn();
@@ -66,6 +68,16 @@ function composer(): HTMLTextAreaElement {
 
 describe('content script text actions for the side panel', () => {
   beforeEach(async () => {
+    // The content script polls the URL on an interval it never stops; clear it
+    // after each test so a tick cannot fire once the jsdom window is gone.
+    const startInterval = window.setInterval.bind(window);
+    intervalSpy = vi
+      .spyOn(window, 'setInterval')
+      .mockImplementation(((...args: Parameters<typeof setInterval>) => {
+        const id = startInterval(...args) as unknown as number;
+        pollIntervals.push(id);
+        return id;
+      }) as typeof window.setInterval);
     vi.resetModules();
     document.body.innerHTML =
       '<textarea id="composer">Teh launch is live</textarea>';
@@ -77,6 +89,10 @@ describe('content script text actions for the side panel', () => {
   });
 
   afterEach(() => {
+    for (const id of pollIntervals.splice(0)) {
+      window.clearInterval(id);
+    }
+    intervalSpy?.mockRestore();
     document.body.innerHTML = '';
   });
 
