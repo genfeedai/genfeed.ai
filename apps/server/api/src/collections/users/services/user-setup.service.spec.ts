@@ -170,6 +170,13 @@ describe('UserSetupService', () => {
       await expect(service.initializeUserResources(userId)).rejects.toThrow(
         'Accept the prepared workspace invitation',
       );
+      expect(mockLogger.error).not.toHaveBeenCalled();
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('User setup refused'),
+        expect.objectContaining({
+          error: 'Accept the prepared workspace invitation before continuing',
+        }),
+      );
       expect(mockOrganizationsService.create).not.toHaveBeenCalled();
       expect(mockMembersService.create).not.toHaveBeenCalled();
       expect(
