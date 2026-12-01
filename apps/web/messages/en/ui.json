@@ -734,6 +734,13 @@
     "label": "Label as AI-generated",
     "hint": "On by default because what Genfeed publishes is generated in Genfeed. Turn it off for a real video or photo you uploaded."
   },
+  "consentBanner": {
+    "title": "Your privacy choice",
+    "description": "We use Google tags to measure our ads. Accept lets Google store ad cookies. Decline sets none, and the app works the same.",
+    "privacyLabel": "Privacy",
+    "acceptLabel": "Accept",
+    "declineLabel": "Decline"
+  },
   "tiktokPublishing": {
     "connectAccount": "Connect a TikTok account before posting.",
     "capabilitiesUnavailable": "TikTok posting capabilities are unavailable. Reconnect the account or try again later.",

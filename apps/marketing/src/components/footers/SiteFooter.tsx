@@ -13,6 +13,7 @@ import NewsletterSubscribeForm from '@web-components/newsletter/NewsletterSubscr
 import { Mail } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import PrivacyChoicesButton from './PrivacyChoicesButton';
 
 interface FooterLink {
   href: string;
@@ -190,6 +191,8 @@ export default function SiteFooter({
             <Link href="/privacy" className={LEGAL_LINK_CLASS}>
               Privacy
             </Link>
+
+            <PrivacyChoicesButton className={LEGAL_LINK_CLASS} />
 
             <Link href="/sitemap" className={LEGAL_LINK_CLASS}>
               {sitemapLabel}

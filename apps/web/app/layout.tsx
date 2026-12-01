@@ -16,6 +16,7 @@ import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import AnalyticsAnonymousSessionSync from '@/components/analytics/AnalyticsAnonymousSessionSync';
 import AppContextSync from '@/components/analytics/AppContextSync';
+import AppConsentManager from '@/components/consent/AppConsentManager';
 import DesktopDragStrip from '@/components/desktop/DesktopDragStrip';
 import AppProviders from '@/components/providers/AppProviders';
 import ServiceWorkerRegistrar from '@/components/pwa/ServiceWorkerRegistrar';
@@ -101,6 +102,7 @@ export default function RootLayout({ children }: LayoutProps) {
             <DesktopDragStrip />
           </Suspense>
           <DeploymentVersionWatcher />
+          <AppConsentManager />
           <ServiceWorkerRegistrar />
           {children}
         </AppProviders>
