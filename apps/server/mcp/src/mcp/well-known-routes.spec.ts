@@ -4,6 +4,8 @@ import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { MCP_BRAND_ICON_FILES } from '@mcp/mcp/brand-icons';
 import {
   MCP_SERVER_CARD_PATHS,
+  OPENAI_APPS_CHALLENGE_PATH,
+  OPENAI_APPS_CHALLENGE_TOKEN,
   registerWellKnownRoutes,
 } from '@mcp/mcp/well-known-routes';
 import express from 'express';
@@ -183,5 +185,15 @@ describe('registerWellKnownRoutes', () => {
     await expect(response.json()).resolves.toMatchObject({
       resource: 'https://mcp.genfeed.ai/mcp/admin',
     });
+  });
+
+  it('serves the OpenAI domain challenge as exactly the token in plain text, unauthenticated', async () => {
+    ({ baseUrl, server } = await listen());
+
+    const response = await fetch(`${baseUrl}${OPENAI_APPS_CHALLENGE_PATH}`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/plain');
+    expect(await response.text()).toBe(OPENAI_APPS_CHALLENGE_TOKEN);
   });
 });
