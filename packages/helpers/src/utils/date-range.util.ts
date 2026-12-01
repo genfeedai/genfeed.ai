@@ -61,6 +61,38 @@ export function getTrailingUtcDays(
   };
 }
 
+/**
+ * The current UTC month up to the last day a report may show (yesterday, or
+ * today with `includeToday`). On the first of the month, with yesterday as the
+ * last day, nothing of the month has passed yet, so there is no range.
+ */
+export function getMonthToDateUtc(
+  now: Date = new Date(),
+  { includeToday = false }: { includeToday?: boolean } = {},
+): { endDate: Date; startDate: Date } | null {
+  const startDate = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+  );
+  const { endDate } = getTrailingUtcDays(1, now, { includeToday });
+
+  return endDate.getTime() < startDate.getTime()
+    ? null
+    : { endDate, startDate };
+}
+
+/** The whole UTC month before the one `now` falls in. */
+export function getPreviousMonthUtc(now: Date = new Date()): {
+  endDate: Date;
+  startDate: Date;
+} {
+  return {
+    endDate: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0)),
+    startDate: new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1),
+    ),
+  };
+}
+
 export function getDefaultDateRange(): { startDate: string; endDate: string } {
   const { endDate, startDate } = getTrailingUtcDays(7);
 

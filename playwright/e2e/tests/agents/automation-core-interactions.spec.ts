@@ -127,8 +127,8 @@ test.describe('Automation — Core Interactions', () => {
     );
 
     await tryClick(authenticatedPage, 'button[role="tab"]');
-    await tryClick(authenticatedPage, 'button:has-text("30d")');
-    await tryClick(authenticatedPage, 'button:has-text("7d")');
+    await tryClick(authenticatedPage, 'button[aria-label="Last 30 days"]');
+    await tryClick(authenticatedPage, 'button[aria-label="Last 7 days"]');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);
