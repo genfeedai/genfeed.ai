@@ -244,6 +244,23 @@ describe('PublicPostsController', () => {
       expect(select).not.toHaveProperty('width');
     });
 
+    it('leaves deleted media out of the post list', async () => {
+      postsService.findAll.mockResolvedValue({
+        docs: [],
+      } as unknown as AggregatePaginateResult<PostDocument>);
+
+      await controller.findPublicPosts(mockRequest, createBaseQuery());
+
+      const { include } = postsService.findAll.mock.calls[0][0] as {
+        include: {
+          ingredientLinks: { where: { ingredient: { isDeleted: boolean } } };
+        };
+      };
+      expect(include.ingredientLinks.where).toEqual({
+        ingredient: { isDeleted: false },
+      });
+    });
+
     it('returns media dimensions from metadata and none when it is missing', async () => {
       postsService.findAll.mockResolvedValue({
         docs: [
@@ -666,7 +683,7 @@ describe('PublicPostsController', () => {
           isHiddenFromProfile: false,
           parentId: null,
         },
-        ['ingredients', 'brand'],
+        [{ path: 'ingredients', where: { isDeleted: false } }, 'brand'],
       );
       expect(result).toEqual({
         data: {
@@ -687,7 +704,7 @@ describe('PublicPostsController', () => {
 
       expect(postsService.findOne).toHaveBeenCalledWith(
         expect.objectContaining({ id: postId, isHiddenFromProfile: false }),
-        ['ingredients', 'brand'],
+        [{ path: 'ingredients', where: { isDeleted: false } }, 'brand'],
       );
     });
 
@@ -700,7 +717,7 @@ describe('PublicPostsController', () => {
 
       expect(postsService.findOne).toHaveBeenCalledWith(
         expect.objectContaining({ brandId, id: postId }),
-        ['ingredients', 'brand'],
+        [{ path: 'ingredients', where: { isDeleted: false } }, 'brand'],
       );
     });
 
@@ -767,7 +784,7 @@ describe('PublicPostsController', () => {
           isHiddenFromProfile: false,
           parentId: null,
         },
-        ['ingredients', 'brand'],
+        [{ path: 'ingredients', where: { isDeleted: false } }, 'brand'],
       );
       expect(returnNotFound).toHaveBeenCalledWith(
         'PublicPostsController',
