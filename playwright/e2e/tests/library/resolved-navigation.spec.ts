@@ -131,10 +131,10 @@ test('list to detail navigation preserves resolved record parameters', async ({
       });
     },
   );
-  await adminPage.goto(APP_ROUTES.ADMIN.BRANDS);
+  await adminPage.goto(APP_ROUTES.ADMIN.CUSTOMERS.BRANDS);
   // The period totals sit above the table.
   await expect(adminPage.getByTestId('metric-card-grid')).toBeVisible();
-  const destination = `${APP_ROUTES.ADMIN.BRANDS}/brand-1`;
+  const destination = `${APP_ROUTES.ADMIN.CUSTOMERS.BRANDS}/brand-1`;
   const link = adminPage.getByRole('link', {
     name: 'Open Brand 1 analytics',
     exact: true,

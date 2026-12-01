@@ -26,7 +26,7 @@ test.describe('Admin Content Management', () => {
       await admin.gotoAnalyticsAll();
 
       await admin.assertPageVisible();
-      await expect(adminPage).toHaveURL(/\/admin\/overview\/analytics\/all/);
+      await expect(adminPage).toHaveURL(/\/admin\/overview\/analytics(?:\?|$)/);
     });
   });
 
@@ -36,7 +36,7 @@ test.describe('Admin Content Management', () => {
     }) => {
       await mockOrganizationIdentityDefaults(adminPage);
 
-      await adminPage.goto(APP_ROUTES.ADMIN.CONTENT.VOICES);
+      await adminPage.goto(APP_ROUTES.ADMIN.CONTENT.VOICE_LIBRARY);
       const admin = new AdminPage(adminPage);
 
       await admin.assertPageVisible();

@@ -54,7 +54,7 @@ describe('ADMIN_MENU_ITEMS', () => {
       (item) => item.group === 'Catalog',
     ).map((item) => item.href);
 
-    expect(catalogHrefs).toContain('/admin/content/voices');
+    expect(catalogHrefs).toContain('/admin/content/voice-library');
     expect(
       ADMIN_MENU_ITEMS.some(
         (item) => item.group === 'Library' && item.label === 'Voice Library',
@@ -65,14 +65,14 @@ describe('ADMIN_MENU_ITEMS', () => {
   it('includes cross-org cloud management destinations', () => {
     const hrefs = ADMIN_MENU_ITEMS.map((item) => item.href);
 
-    expect(hrefs).toContain('/admin/organizations');
-    expect(hrefs).toContain('/admin/administration/learning');
-    expect(hrefs).toContain('/admin/content/voices');
-    expect(hrefs).toContain('/admin/users');
-    expect(hrefs).toContain('/admin/administration/subscriptions');
-    expect(hrefs).toContain('/admin/administration/emails');
-    expect(hrefs).toContain('/admin/overview/analytics/all');
-    expect(hrefs).toContain('/admin/overview/analytics/business');
+    expect(hrefs).toContain('/admin/customers/organizations');
+    expect(hrefs).toContain('/admin/automation/learning');
+    expect(hrefs).toContain('/admin/content/voice-library');
+    expect(hrefs).toContain('/admin/customers/users');
+    expect(hrefs).toContain('/admin/customers/subscriptions');
+    expect(hrefs).toContain('/admin/platform/system-emails');
+    expect(hrefs).toContain('/admin/overview/analytics');
+    expect(hrefs).toContain('/admin/overview/business');
     expect(hrefs).toContain('/admin/content/generations');
     expect(hrefs).toContain('/admin/automation/agents');
   });

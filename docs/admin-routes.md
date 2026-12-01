@@ -1,56 +1,31 @@
 # Admin route map
 
-The admin app mirrors the product app: a flat list at `/admin/<things>` and a
-detail at `/admin/<things>/:id`. Routes are hard cuts: a renamed route is
-deleted, not redirected.
+Admin URLs follow the sidebar rail. Clicking a rail shows its pages, and every
+one of those pages lives under that rail's segment: `/admin/<rail>/<page>`,
+with details at `/admin/<rail>/<page>/:id`. Routes are hard cuts: a renamed
+route is deleted, not redirected (decision 2026-12-01).
 
 ## Rules
 
 | Part | Rule | Example |
 | --- | --- | --- |
-| Id | A path segment, never a query param. | `/admin/organizations/:id` |
-| View | A type that changes what the list shows is a path segment, like `/library/videos` in the app. | `/admin/content/ingredients/videos`, `/admin/configuration/tags/:filter`, `/admin/automation/models/:type` |
-| Filter | Status, organization, brand, search and dates are query params, set from the shared Filters menu or the organization/brand picker. | `/admin/content/ingredients?organization=:id` |
-| Depth | No nesting by parent. The organization is a filter on a list, not a parent route. | `/admin/brands/:id`, not `/admin/organizations/:id/brands/:brandId` |
-| Tabs | A tab of one entity page is a query param. | `/admin/organizations/:id?tab=settings` |
+| Rail | The first segment after `/admin` is the rail: `overview`, `customers`, `content`, `automation`, `economics`, `platform`. A page never sits under a rail it is not listed in. | `/admin/platform/roles` |
+| Page | The page segment is the sidebar label in kebab case. Sidebar group headers never appear in a URL. | `/admin/customers/affiliate-rewards` |
+| Id | A path segment, never a query param. | `/admin/customers/organizations/:id` |
+| Filter | Same list, fewer rows: a query param. Scope, organization, brand, status, type, search and dates. | `/admin/automation/models?type=image`, `/admin/content/tags?filter=account` |
+| Page vs filter | Different data, columns or actions: a page with a path. | `/admin/overview/analytics` and `/admin/overview/business` |
+| Bare rail | `/admin/<rail>` opens the rail's first page. | `/admin/customers` opens organizations |
 
 `scripts/architecture/check-admin-route-convention.ts` (part of
 `bun run check:architecture`) fails on:
 
+- a page whose first segment is not a rail of `ROUTE_MANIFEST_ADMIN_CATEGORIES`;
 - a detail page (`[id]` or `[somethingId]`) with no list page in its parent
-  route (route groups like `(library)` are not URL segments);
+  route (route groups like `(settings)` are not URL segments);
 - an `APP_ROUTES.ADMIN` constant that carries `?id=`.
 
-It does not forbid query filters.
+## Known exception
 
-## Lists and details
-
-| List | Detail | Notes |
-| --- | --- | --- |
-| `/admin/organizations` | `/admin/organizations/:id` | Analytics tab (default) and `?tab=settings` |
-| `/admin/brands` | `/admin/brands/:id` | Platform view at `/admin/brands/:id/platforms/:platform` |
-| `/admin/users` | `/admin/users/:id` | |
-| `/admin/content/posts` | `/admin/content/posts/:id` | |
-| `/admin/content/templates` | `/admin/content/templates/:id` | |
-| `/admin/content/ingredients` | `/admin/content/ingredients/:type/:id` | The in-app `LibraryBrowser` across all organizations; `:type` is `images`, `videos`, `gifs`, `music` or `avatars`. Detail exists for `images` and `videos`. |
-| `/admin/automation/models` | `/admin/automation/models/:type/:modelId` | `:type` is a view of the list |
-| `/admin/automation/trainings` | `/admin/automation/trainings/:id` | `/admin/automation/trainings/:id/sources` for sources |
-
-## Lists with views
-
-| Route | Views |
-| --- | --- |
-| `/admin/configuration/tags` | `/admin/configuration/tags/:filter` |
-| `/admin/automation/models` | `/admin/automation/models/:type` |
-| `/admin/content/ingredients` | `/admin/content/ingredients/:type` |
-
-## Sections without a detail
-
-`/admin/overview` (with `/activities`, `/analytics/all`, `/analytics/business`),
-`/admin/economics` (`/overview`, `/costs`, `/organizations`, `/revenue`),
-`/admin/administration` (`/announcements`, `/learning`,
-`/referrals`, `/roles`, `/subscriptions`, `/emails`),
-`/admin/automation` (`/agents`, `/bots`, `/failures`, `/workflows`),
-`/admin/configuration` (`/elements/*`, `/fonts`, `/presets`),
-`/admin/content/generations`, `/admin/content/voices`, `/admin/folders`,
-`/admin/flags` and `/admin/settings/*`.
+`/admin/content/ingredients/:type` still carries the asset type in the path,
+because it shares the Library browser with the in-app `/library/images` routes.
+Both move to `?type=` together.

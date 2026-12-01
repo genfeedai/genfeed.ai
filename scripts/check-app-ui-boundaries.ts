@@ -34,15 +34,15 @@ const WRAPPER_ONLY_REEXPORT_PATTERN =
   /^\s*export\s+(?:\{[\s\S]*?\}|(?:type\s+)?\*\s+from)\s+['"]@ui\/.+['"];?\s*$/m;
 
 const LEGACY_BUTTON_IMPORT_ALLOWLIST = new Set([
-  'apps/web/app/(protected)/admin/administration/announcements/announcements-page.tsx',
-  'apps/web/app/(protected)/admin/administration/roles/roles-list.tsx',
-  'apps/web/app/(protected)/admin/administration/subscriptions/subscriptions-list.tsx',
+  'apps/web/app/(protected)/admin/platform/announcements/announcements-page.tsx',
+  'apps/web/app/(protected)/admin/platform/roles/roles-list.tsx',
+  'apps/web/app/(protected)/admin/customers/subscriptions/subscriptions-list.tsx',
   'apps/web/app/(protected)/admin/automation/bots/bots-page.tsx',
   'apps/web/app/(protected)/admin/automation/workflows/workflows-page.tsx',
-  'apps/web/app/(protected)/admin/content/voices/voices-library-page.tsx',
+  'apps/web/app/(protected)/admin/content/voice-library/voices-library-page.tsx',
   'apps/web/app/(protected)/admin/overview/activity-chart.tsx',
   'apps/web/app/(protected)/admin/overview/overview-page.tsx',
-  'apps/web/app/(protected)/admin/organizations/components/edit-setting-modal.tsx',
+  'apps/web/app/(protected)/admin/customers/organizations/components/edit-setting-modal.tsx',
   'apps/web/app/(onboarding)/onboarding/(wizard)/brand/brand-content.tsx',
   'apps/web/app/(onboarding)/onboarding/(wizard)/providers/providers-content.tsx',
   'apps/web/app/(onboarding)/onboarding/(wizard)/success/success-content.tsx',

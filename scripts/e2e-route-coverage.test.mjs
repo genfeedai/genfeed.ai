@@ -13,22 +13,22 @@ describe('e2e-route-coverage APP_ROUTES extraction', () => {
     const source = `
 export const APP_ROUTES = {
   ADMIN: {
-    CONFIGURATION: {
+    CONTENT: {
       ELEMENTS_CAMERA_MOVEMENTS:
-        '/admin/configuration/elements/camera-movements',
-      ELEMENTS_CAMERAS: '/admin/configuration/elements/cameras',
+        '/admin/content/elements/camera-movements',
+      ELEMENTS_CAMERAS: '/admin/content/elements/cameras',
     },
   },
 };
 `;
     const routes = readAppRouteConstants(source);
     assert.equal(
-      routes.get('APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_CAMERA_MOVEMENTS'),
-      '/admin/configuration/elements/camera-movements',
+      routes.get('APP_ROUTES.ADMIN.CONTENT.ELEMENTS_CAMERA_MOVEMENTS'),
+      '/admin/content/elements/camera-movements',
     );
     assert.equal(
-      routes.get('APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_CAMERAS'),
-      '/admin/configuration/elements/cameras',
+      routes.get('APP_ROUTES.ADMIN.CONTENT.ELEMENTS_CAMERAS'),
+      '/admin/content/elements/cameras',
     );
   });
 

@@ -1,9 +1,3 @@
-export interface TagsFilterPageProps {
-  params: Promise<{
-    filter: 'all' | 'default' | 'organization' | 'account';
-  }>;
-}
-
 export interface BrandPlatformHomePageProps {
   params: Promise<{
     brandSlug: string;

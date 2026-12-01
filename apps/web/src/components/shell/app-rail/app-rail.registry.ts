@@ -153,8 +153,8 @@ const ADMIN_RAIL_CATEGORY_ICONS: Readonly<
 /**
  * Admin chrome swaps the app loop for these: one icon per admin category, each
  * opening that category's pages in the sidebar (`category` on the matching
- * `ADMIN_MENU_ITEMS`). The longest root wins, so Organizations (an
- * `/admin/overview/analytics/...` URL) still lands in Customers.
+ * `ADMIN_MENU_ITEMS`). Every page of a category lives under its
+ * `/admin/<rail>` segment.
  */
 export const ADMIN_RAIL_CATEGORIES: readonly AppRailItemConfig[] =
   ROUTE_MANIFEST_ADMIN_CATEGORIES.map((category) => ({

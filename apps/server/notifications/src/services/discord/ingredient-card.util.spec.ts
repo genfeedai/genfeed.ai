@@ -77,12 +77,14 @@ describe('buildIngredientFields links', () => {
       {
         inline: false,
         name: 'User',
-        value: '[owner@example.com](https://app.genfeed.ai/admin/users/user_1)',
+        value:
+          '[owner@example.com](https://app.genfeed.ai/admin/customers/users/user_1)',
       },
       {
         inline: true,
         name: 'Brand',
-        value: '[Review brand](https://app.genfeed.ai/admin/brands/brand_1)',
+        value:
+          '[Review brand](https://app.genfeed.ai/admin/customers/brands/brand_1)',
       },
     ]);
   });

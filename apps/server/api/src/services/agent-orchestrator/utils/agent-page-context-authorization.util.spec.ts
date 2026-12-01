@@ -60,7 +60,7 @@ describe('agent page-context authorization', () => {
     ).toBe(false);
     expect(
       isAuthorizedAnalyticsQueryReference(
-        { ...analyticsReference(), route: '/admin/overview/analytics/all' },
+        { ...analyticsReference(), route: '/admin/overview/analytics' },
         scope,
       ),
     ).toBe(false);

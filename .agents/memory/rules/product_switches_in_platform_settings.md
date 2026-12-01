@@ -15,7 +15,7 @@ paths:
 Enabling a feature, a rollout mode (`off | shadow | live`), a confidence
 threshold or any other operator decision about product behaviour is a typed
 column on the `PlatformSetting` singleton, edited at
-`/admin/settings` (superadmin + IP allowlist).
+`/admin/platform` (superadmin + IP allowlist).
 
 **Why:** an env switch changes only with a deploy by someone holding AWS/SSM
 access; a kill switch that needs a deploy is not a kill switch.
@@ -32,7 +32,7 @@ access; a kill switch that needs a deploy is not a kill switch.
   its infrastructure allow-list.
 - Module and feature on/off flags are the `flags` JSON on the same row
   (`PLATFORM_MODULE_FLAG_KEYS`, `PLATFORM_FEATURE_FLAG_KEYS`), edited at
-  `/admin/flags/modules|features`, default on. Gate a controller with
+  `/admin/platform/flags/modules|features`, default on. Gate a controller with
   `@FeatureFlag('<key>')` (global guard → 404, superadmins pass); the app shell
   gates rail and routes from the same flags. Never evaluate product flags in
   PostHog and never add an env JSON of flag values (`*FEATURE_FLAG*` keys fail

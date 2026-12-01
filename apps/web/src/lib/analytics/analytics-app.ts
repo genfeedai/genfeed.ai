@@ -25,45 +25,20 @@ export const ANALYTICS_APP_PATH_ROOTS: readonly AppRailPathRoots[] = [
   { activePathRoots: ['/automation'], id: 'automation' },
   { activePathRoots: ['/messages'], id: 'messages' },
   {
-    activePathRoots: [APP_ROUTES.ADMIN.ROOT, '/admin/overview'],
+    activePathRoots: [APP_ROUTES.ADMIN.ROOT, APP_ROUTES.ADMIN.OVERVIEW.ROOT],
     id: 'admin-overview',
   },
+  { activePathRoots: [APP_ROUTES.ADMIN.CUSTOMERS.ROOT], id: 'admin-customers' },
+  { activePathRoots: [APP_ROUTES.ADMIN.CONTENT.ROOT], id: 'admin-content' },
   {
-    activePathRoots: [
-      APP_ROUTES.ADMIN.ORGANIZATIONS,
-      APP_ROUTES.ADMIN.BRANDS,
-      APP_ROUTES.ADMIN.USERS,
-      APP_ROUTES.ADMIN.ADMINISTRATION.SUBSCRIPTIONS,
-      APP_ROUTES.ADMIN.ADMINISTRATION.REFERRALS,
-    ],
-    id: 'admin-customers',
-  },
-  {
-    activePathRoots: [
-      '/admin/content',
-      '/admin/configuration',
-      APP_ROUTES.ADMIN.FOLDERS,
-    ],
-    id: 'admin-content',
-  },
-  {
-    activePathRoots: [
-      '/admin/automation',
-      APP_ROUTES.ADMIN.ADMINISTRATION.LEARNING,
-    ],
+    activePathRoots: [APP_ROUTES.ADMIN.AUTOMATION.ROOT],
     id: 'admin-automation',
   },
-  { activePathRoots: ['/admin/economics'], id: 'admin-economics' },
   {
-    activePathRoots: [
-      APP_ROUTES.ADMIN.SETTINGS.ROOT,
-      APP_ROUTES.ADMIN.FLAGS,
-      APP_ROUTES.ADMIN.ADMINISTRATION.ROLES,
-      APP_ROUTES.ADMIN.ADMINISTRATION.ANNOUNCEMENTS,
-      APP_ROUTES.ADMIN.ADMINISTRATION.SYSTEM_EMAILS,
-    ],
-    id: 'admin-platform',
+    activePathRoots: [APP_ROUTES.ADMIN.ECONOMICS.ROOT],
+    id: 'admin-economics',
   },
+  { activePathRoots: [APP_ROUTES.ADMIN.PLATFORM.ROOT], id: 'admin-platform' },
 ];
 
 const ANALYTICS_APP_SETTINGS = 'settings';

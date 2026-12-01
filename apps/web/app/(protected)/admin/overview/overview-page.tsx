@@ -60,13 +60,13 @@ function OrganizationsLeaderboard({ data, isLoading }: LeaderboardCardProps) {
     <LeaderboardCard
       isLoading={isLoading}
       title="Top organizations"
-      viewAllHref={APP_ROUTES.ADMIN.ORGANIZATIONS}
+      viewAllHref={APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}
     >
       <AppTable<LeaderboardCardProps['data'][number]>
         columns={[
           rankColumn((item) => item.rank),
           entityColumn('Organization', (item) => ({
-            href: `${APP_ROUTES.ADMIN.ORGANIZATIONS}/${item.organization.id}`,
+            href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${item.organization.id}`,
             name: item.organization.name,
             src: item.organization.logo,
           })),

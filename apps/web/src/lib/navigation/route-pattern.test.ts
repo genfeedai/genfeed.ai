@@ -26,7 +26,10 @@ describe('toRoutePattern', () => {
     ],
     ['/acme/~/library', '/:orgSlug/~/library'],
     ['/acme', '/:orgSlug'],
-    [`/admin/organizations/${RECORD_ID}`, '/admin/organizations/:id'],
+    [
+      `/admin/customers/organizations/${RECORD_ID}`,
+      '/admin/customers/organizations/:id',
+    ],
   ])('maps %s to %s', (url, expected) => {
     expect(toRoutePattern(url, BASE)).toBe(expected);
   });

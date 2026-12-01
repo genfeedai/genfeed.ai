@@ -23,7 +23,7 @@ describe('resolveAnalyticsApp', () => {
     ['/acme/default/publishing/calendar', 'publishing'],
     ['/acme/default/library/assets', 'library'],
     ['/acme/default/workspace/overview', 'workspace'],
-    ['/admin/organizations', 'admin-customers'],
+    ['/admin/customers/organizations', 'admin-customers'],
     ['/admin/unclaimed-page', 'admin-overview'],
     ['/settings/profile', 'settings'],
     ['/acme/~/settings/brands', 'settings'],

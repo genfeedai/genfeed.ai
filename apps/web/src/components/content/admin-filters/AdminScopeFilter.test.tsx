@@ -27,7 +27,7 @@ vi.mock('next-intl', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin/configuration/elements/cameras',
+  usePathname: () => '/admin/content/elements/cameras',
   useRouter: () => ({ replace: mocks.replace }),
   useSearchParams: () => new URLSearchParams(mocks.query),
 }));
@@ -118,7 +118,7 @@ describe('AdminScopedFilterMenu', () => {
     );
 
     expect(mocks.replace).toHaveBeenCalledExactlyOnceWith(
-      '/admin/configuration/elements/cameras?organization=org-2&q=wide',
+      '/admin/content/elements/cameras?organization=org-2&q=wide',
       { scroll: false },
     );
   });
@@ -133,7 +133,7 @@ describe('AdminScopedFilterMenu', () => {
     );
 
     expect(mocks.replace).toHaveBeenCalledExactlyOnceWith(
-      '/admin/configuration/elements/cameras?organization=org-1&brand=brand-2&q=wide',
+      '/admin/content/elements/cameras?organization=org-1&brand=brand-2&q=wide',
       { scroll: false },
     );
   });
@@ -164,7 +164,7 @@ describe('AdminScopedFilterMenu', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       expect(mocks.replace).toHaveBeenCalledExactlyOnceWith(
-        '/admin/configuration/elements/cameras?q=wide',
+        '/admin/content/elements/cameras?q=wide',
         { scroll: false },
       ),
     );

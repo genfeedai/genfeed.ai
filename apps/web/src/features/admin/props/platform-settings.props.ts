@@ -7,7 +7,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { ReactNode } from 'react';
 
-/** Pages of /admin/settings; every page's fields save on change. */
+/** Pages of /admin/platform; every page's fields save on change. */
 export type PlatformSettingsTab =
   | 'billing'
   | 'ai'
@@ -51,7 +51,7 @@ export type PlatformNumericFeatureSettingKey = {
     : never;
 }[keyof IPlatformFeatureSettings];
 
-/** The product feature switches of one /admin/settings page (#5407). */
+/** The product feature switches of one /admin/platform page (#5407). */
 export interface PlatformFeatureSettingsFieldsProps {
   /** Catalog models an operator can pick for brand OCR and brand detection. */
   brandVisionModels: IBrandVisionModelOptions;
@@ -97,7 +97,7 @@ export interface PlatformModeSettingFieldProps<
   value: TMode;
 }
 
-/** The margin multipliers an operator edits as percentages on /admin/settings/billing. */
+/** The margin multipliers an operator edits as percentages on /admin/platform/billing. */
 interface PlatformMarginFieldsState {
   /** Why the typed percentage cannot be saved yet. */
   agentChatError?: string;
@@ -116,7 +116,7 @@ interface PlatformMarginFieldsState {
 }
 
 /**
- * The platform settings every /admin/settings page edits. The settings layout
+ * The platform settings every /admin/platform page edits. The settings layout
  * owns the one copy and writes it a moment after each edit.
  */
 export interface PlatformSettingsContextValue {

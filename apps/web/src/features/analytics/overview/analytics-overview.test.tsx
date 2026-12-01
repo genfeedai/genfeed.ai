@@ -493,13 +493,16 @@ describe('AnalyticsOverview', () => {
 
   it('preserves superadmin destinations despite a selected brand payload', () => {
     const markup = renderToStaticMarkup(
-      <AnalyticsOverview scope={PageScope.SUPERADMIN} basePath="/admin" />,
+      <AnalyticsOverview
+        scope={PageScope.SUPERADMIN}
+        basePath="/admin/customers"
+      />,
     );
     expect(markup).toContain('/acme/~/connectors/providers');
     expect(markup).not.toContain('/acme/brand/settings/profile');
     expect(markup).not.toContain('/acme/brand-x/publishing');
     expect(markup).toContain('href="/publishing');
-    expect(markup).toContain('/admin/brands');
+    expect(markup).toContain('/admin/customers/brands');
   });
 
   it('offers brand selection instead of provider settings in organization scope', () => {

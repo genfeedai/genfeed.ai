@@ -88,7 +88,7 @@ describe('useOrgUrl', () => {
 
   it('falls back to brand context slugs when route params are missing', () => {
     mockUseParams.mockReturnValue({});
-    mockUsePathname.mockReturnValue('/admin/organizations');
+    mockUsePathname.mockReturnValue('/admin/customers/organizations');
     const { result } = renderHook(() => useOrgUrl());
 
     expect(result.current.orgSlug).toBe('fallback-org');

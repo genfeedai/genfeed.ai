@@ -104,17 +104,17 @@ describe('operator-shell helpers', () => {
   it('never rewrites global admin / product roots as org/brand modules', () => {
     // Regression: segment[2] === "analytics" used to strip `/admin/overview`
     // and force brand Analytics shell chrome on the platform admin analytics.
-    expect(normalizeProtectedPathname('/admin/overview/analytics/all')).toBe(
-      '/admin/overview/analytics/all',
+    expect(normalizeProtectedPathname('/admin/overview/analytics')).toBe(
+      '/admin/overview/analytics',
     );
-    expect(
-      normalizeProtectedPathname('/admin/overview/analytics/business'),
-    ).toBe('/admin/overview/analytics/business');
+    expect(normalizeProtectedPathname('/admin/overview/business')).toBe(
+      '/admin/overview/business',
+    );
     expect(normalizeProtectedPathname('/admin/overview')).toBe(
       '/admin/overview',
     );
-    expect(normalizeProtectedPathname('/admin/configuration/elements')).toBe(
-      '/admin/configuration/elements',
+    expect(normalizeProtectedPathname('/admin/content/elements')).toBe(
+      '/admin/content/elements',
     );
     expect(normalizeProtectedPathname('/admin/automation/bots')).toBe(
       '/admin/automation/bots',

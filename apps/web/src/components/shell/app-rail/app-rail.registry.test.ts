@@ -110,7 +110,9 @@ describe('app rail registry', () => {
     expect(
       getActiveAppId(APP_RAIL_REGISTRY, '/settings/personal'),
     ).toBeUndefined();
-    expect(getActiveAppId([ADMIN_RAIL_APP], '/admin/users')).toBe('admin');
+    expect(getActiveAppId([ADMIN_RAIL_APP], '/admin/customers/users')).toBe(
+      'admin',
+    );
   });
 
   it('maps a route to the module flag that gates it (#5468)', () => {
@@ -126,7 +128,7 @@ describe('app rail registry', () => {
     // Workspace is the home and has no flag; non-module routes have none.
     expect(getAppRailFlagKeyForPath('/acme/brand/workspace')).toBeUndefined();
     expect(getAppRailFlagKeyForPath('/settings/personal')).toBeUndefined();
-    expect(getAppRailFlagKeyForPath('/admin/users')).toBeUndefined();
+    expect(getAppRailFlagKeyForPath('/admin/customers/users')).toBeUndefined();
   });
 
   it('gives each Studio tool its own module switch, apart from the studio module', () => {
@@ -188,10 +190,10 @@ describe('app rail registry', () => {
     for (const path of [
       '/admin/content/ingredients/images/abc',
       '/admin/content/ingredients/videos/abc',
-      '/admin/folders',
-      '/admin/content/voices',
-      '/admin/configuration/tags',
-      '/admin/configuration/elements/moods',
+      '/admin/content/folders',
+      '/admin/content/voice-library',
+      '/admin/content/tags',
+      '/admin/content/elements/moods',
     ]) {
       expect(getActiveAppId(ADMIN_RAIL_CATEGORIES, path)).toBe('admin-content');
     }
@@ -211,26 +213,29 @@ describe('app rail registry', () => {
       'admin-content',
     );
     expect(
-      getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/administration/learning'),
+      getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/automation/learning'),
     ).toBe('admin-automation');
-    expect(getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/users/u1')).toBe(
-      'admin-customers',
-    );
     expect(
-      getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/organizations/org-1'),
+      getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/customers/users/u1'),
+    ).toBe('admin-customers');
+    expect(
+      getActiveAppId(
+        ADMIN_RAIL_CATEGORIES,
+        '/admin/customers/organizations/org-1',
+      ),
     ).toBe('admin-customers');
     expect(
       getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/economics/costs'),
     ).toBe('admin-economics');
-    expect(getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/flags')).toBe(
+    expect(getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/platform/flags')).toBe(
       'admin-platform',
     );
-    expect(getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/settings/ai')).toBe(
+    expect(getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/platform/ai')).toBe(
       'admin-platform',
     );
-    expect(
-      getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/administration/roles'),
-    ).toBe('admin-platform');
+    expect(getActiveAppId(ADMIN_RAIL_CATEGORIES, '/admin/platform/roles')).toBe(
+      'admin-platform',
+    );
   });
 
   describe('getRailAppRoute', () => {

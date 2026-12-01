@@ -58,7 +58,7 @@ export class AdminPage {
     );
     this.quickActionCards = page.locator(
       '[data-testid="quick-action"], .quick-action, ' +
-        'a[href="/admin/users"], a[href="/admin/content/templates"]',
+        'a[href="/admin/customers/users"], a[href="/admin/content/templates"]',
     );
     this.activityChart = page.locator(
       '[data-testid="activity-chart"], .recharts-wrapper, ' +
@@ -113,7 +113,7 @@ export class AdminPage {
   }
 
   async gotoUsers(): Promise<void> {
-    await this.page.goto(APP_ROUTES.ADMIN.USERS, {
+    await this.page.goto(APP_ROUTES.ADMIN.CUSTOMERS.USERS, {
       waitUntil: 'domcontentloaded',
     });
     await this.waitForPageLoad();
@@ -127,21 +127,21 @@ export class AdminPage {
   }
 
   async gotoAnalyticsAll(): Promise<void> {
-    await this.page.goto(APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_ALL, {
+    await this.page.goto(APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS, {
       waitUntil: 'domcontentloaded',
     });
     await this.waitForPageLoad();
   }
 
   async gotoAnalyticsBrands(): Promise<void> {
-    await this.page.goto(APP_ROUTES.ADMIN.BRANDS, {
+    await this.page.goto(APP_ROUTES.ADMIN.CUSTOMERS.BRANDS, {
       waitUntil: 'domcontentloaded',
     });
     await this.waitForPageLoad();
   }
 
   async gotoAnalyticsBusiness(): Promise<void> {
-    await this.page.goto(APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS, {
+    await this.page.goto(APP_ROUTES.ADMIN.OVERVIEW.BUSINESS, {
       waitUntil: 'domcontentloaded',
     });
     await this.waitForPageLoad();

@@ -23,12 +23,12 @@ test.describe('Admin Organization', () => {
   const routes = [
     {
       hasOrganizationsList: true,
-      route: APP_ROUTES.ADMIN.ORGANIZATIONS,
+      route: APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS,
       title: 'Organizations',
     },
     {
       hasOrganizationsList: false,
-      route: APP_ROUTES.ADMIN.FOLDERS,
+      route: APP_ROUTES.ADMIN.CONTENT.FOLDERS,
       title: 'Folders',
     },
   ];
@@ -66,10 +66,13 @@ test.describe('Admin Organization', () => {
   test('organization admin list href stays on the organizations page', async ({
     adminPage,
   }) => {
-    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.ORGANIZATIONS);
+    await assertRouteRenders(
+      adminPage,
+      APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS,
+    );
 
     expect(new URL(adminPage.url()).pathname).toBe(
-      APP_ROUTES.ADMIN.ORGANIZATIONS,
+      APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS,
     );
     // The organizations list itself, without the analytics tab bar.
     await expect(
@@ -127,7 +130,10 @@ test.describe('Admin Organization', () => {
       }),
     );
 
-    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.ORGANIZATIONS);
+    await assertRouteRenders(
+      adminPage,
+      APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS,
+    );
 
     const ownerLink = adminPage
       .getByRole('main')
@@ -207,7 +213,10 @@ test.describe('Admin Organization', () => {
       });
     });
 
-    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.ORGANIZATIONS);
+    await assertRouteRenders(
+      adminPage,
+      APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS,
+    );
 
     const main = adminPage.getByRole('main');
     const workRow = main.getByRole('row', { name: /Gateway Ventures/ });
@@ -323,7 +332,10 @@ test.describe('Admin Organization', () => {
       }),
     );
 
-    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.ORGANIZATIONS);
+    await assertRouteRenders(
+      adminPage,
+      APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS,
+    );
 
     const main = adminPage.getByRole('main');
     const conciergeRow = main.getByRole('row', { name: /Vitae/ });
@@ -358,20 +370,23 @@ test.describe('Admin Organization', () => {
     ).toBeVisible();
     await expect(
       sidebar.getByRole('link', { name: 'Open owner' }),
-    ).toHaveAttribute('href', /\/admin\/users\/user-e2e-3$/);
+    ).toHaveAttribute('href', /\/admin\/customers\/users\/user-e2e-3$/);
   });
 
   test('flags page points to per-organization release access', async ({
     adminPage,
   }) => {
-    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.FLAGS);
+    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.PLATFORM.FLAGS);
 
     const link = adminPage.getByRole('link', { name: 'Manage Organizations' });
-    await expect(link).toHaveAttribute('href', APP_ROUTES.ADMIN.ORGANIZATIONS);
+    await expect(link).toHaveAttribute(
+      'href',
+      APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS,
+    );
     await link.click();
 
     await expect(adminPage).toHaveURL(
-      new RegExp(`${APP_ROUTES.ADMIN.ORGANIZATIONS}$`),
+      new RegExp(`${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}$`),
     );
     await expect(organizationsListSurface(adminPage)).toBeVisible();
   });
@@ -379,7 +394,7 @@ test.describe('Admin Organization', () => {
   test('organization settings lists every app with one switch and keeps the tabs in the page', async ({
     adminPage,
   }) => {
-    const settingsRoute = `${APP_ROUTES.ADMIN.ORGANIZATIONS}/qa-org/settings`;
+    const settingsRoute = `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/qa-org/settings`;
     await assertRouteRenders(adminPage, settingsRoute);
 
     const main = adminPage.getByRole('main');
@@ -449,7 +464,7 @@ test.describe('Admin Organization', () => {
 
     await assertRouteRenders(
       adminPage,
-      `${APP_ROUTES.ADMIN.ORGANIZATIONS}/qa-org/library`,
+      `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/qa-org/library`,
     );
 
     const main = adminPage.getByRole('main');
@@ -531,7 +546,7 @@ test.describe('Admin Organization', () => {
 
     await assertRouteRenders(
       adminPage,
-      `${APP_ROUTES.ADMIN.ORGANIZATIONS}/qa-org/community`,
+      `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/qa-org/community`,
     );
 
     const main = adminPage.getByRole('main');
@@ -562,7 +577,7 @@ test.describe('Admin Organization', () => {
 
   test('folders view stays interactive', async ({ adminPage }) => {
     await adminPage.clock.install();
-    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.FOLDERS);
+    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.CONTENT.FOLDERS);
 
     // tryClick + "body is visible" never asserts anything real (any
     // non-blank page satisfies it). Refresh (folders-list.tsx) is the one
@@ -657,7 +672,7 @@ test.describe('Admin Organization', () => {
 
     await assertRouteRenders(
       adminPage,
-      `${APP_ROUTES.ADMIN.ORGANIZATIONS}/org-spend-1/spending`,
+      `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/org-spend-1/spending`,
     );
 
     await expect(
@@ -684,19 +699,25 @@ test.describe('Admin Organization', () => {
 
     await assertRouteRenders(
       adminPage,
-      APP_ROUTES.ADMIN.ECONOMICS.ORGANIZATIONS,
+      APP_ROUTES.ADMIN.ECONOMICS.UNIT_ECONOMICS,
     );
 
     const row = adminPage.getByRole('row', { name: /Acme Inc/ });
     await expect(
       row.getByRole('link', { name: 'Open spending for Acme Inc' }),
-    ).toHaveAttribute('href', '/admin/organizations/org-spend-1/spending');
+    ).toHaveAttribute(
+      'href',
+      '/admin/customers/organizations/org-spend-1/spending',
+    );
 
     await row.getByRole('cell').nth(1).click();
 
     await expect(
       adminPage.getByRole('link', { name: 'Open spending', exact: true }),
-    ).toHaveAttribute('href', '/admin/organizations/org-spend-1/spending');
+    ).toHaveAttribute(
+      'href',
+      '/admin/customers/organizations/org-spend-1/spending',
+    );
   });
 
   test('organization Learning tab shows the prompt slot report for that organization', async ({
@@ -752,7 +773,7 @@ test.describe('Admin Organization', () => {
 
     await assertRouteRenders(
       adminPage,
-      `${APP_ROUTES.ADMIN.ORGANIZATIONS}/org-learning-1/learning`,
+      `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/org-learning-1/learning`,
     );
 
     await expect(
