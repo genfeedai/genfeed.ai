@@ -346,6 +346,54 @@ describe('findRatchetGrowth', () => {
     ]);
   });
 
+  it('accepts entries that moved with a renamed file', () => {
+    expect(
+      findRatchetGrowth(
+        CROSS_ORG,
+        crossOrgBaseline([
+          ['apps/web/old/a.tsx', 10],
+          ['apps/web/old/a.tsx', 20],
+        ]),
+        crossOrgBaseline([
+          ['apps/web/new/a.tsx', 10],
+          ['apps/web/new/a.tsx', 20],
+        ]),
+        new Map([['apps/web/old/a.tsx', 'apps/web/new/a.tsx']]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('rejects an entry added to a renamed file beyond what it carried', () => {
+    const growth = findRatchetGrowth(
+      CROSS_ORG,
+      crossOrgBaseline([['apps/web/old/a.tsx', 10]]),
+      crossOrgBaseline([
+        ['apps/web/new/a.tsx', 10],
+        ['apps/web/new/a.tsx', 30],
+      ]),
+      new Map([['apps/web/old/a.tsx', 'apps/web/new/a.tsx']]),
+    );
+
+    expect(growth.map(({ added, key }) => ({ added, key }))).toEqual([
+      { added: 1, key: 'apps/web/new/a.tsx' },
+    ]);
+  });
+
+  it('renames the file part of a composite key', () => {
+    const growth = findRatchetGrowth(
+      TENANT_SCOPE,
+      tenantScopeBaseline([
+        { file: 'old/a.ts', fingerprint: 'f1', method: 'findMany' },
+      ]),
+      tenantScopeBaseline([
+        { file: 'new/a.ts', fingerprint: 'f1', method: 'findMany' },
+      ]),
+      new Map([['old/a.ts', 'new/a.ts']]),
+    );
+
+    expect(growth).toEqual([]);
+  });
+
   it('does not flag a baseline the base never had: it is being introduced', () => {
     expect(
       findRatchetGrowth(
@@ -409,6 +457,44 @@ describe('runRatchetGrowthCheck against git history', () => {
         sources: [CROSS_ORG],
       }).map(({ key }) => key),
     ).toEqual(['apps/server/api/src/new.ts']);
+  });
+
+  it('passes when an entry follows its file through a git rename', () => {
+    const rootDir = repoWithBaseline(
+      crossOrgBaseline([['apps/server/api/src/a.ts', 10]]),
+    );
+    const source = 'export function scoped(): string {\n  return "a";\n}\n';
+    mkdirSync(path.join(rootDir, 'apps/server/api/src'), { recursive: true });
+    writeFileSync(path.join(rootDir, 'apps/server/api/src/a.ts'), source);
+    git(rootDir, 'add', '.');
+    git(rootDir, 'commit', '-q', '-m', 'file');
+    git(rootDir, 'mv', 'apps/server/api/src/a.ts', 'apps/server/api/src/b.ts');
+    writeBaseline(
+      rootDir,
+      crossOrgBaseline([['apps/server/api/src/b.ts', 10]]),
+    );
+
+    expect(
+      runRatchetGrowthCheck({ base: 'master', rootDir, sources: [CROSS_ORG] }),
+    ).toEqual([]);
+  });
+
+  it('fails when an entry moves to a file git does not see as renamed', () => {
+    const rootDir = repoWithBaseline(
+      crossOrgBaseline([['apps/server/api/src/a.ts', 10]]),
+    );
+    writeBaseline(
+      rootDir,
+      crossOrgBaseline([['apps/server/api/src/b.ts', 10]]),
+    );
+
+    expect(
+      runRatchetGrowthCheck({
+        base: 'master',
+        rootDir,
+        sources: [CROSS_ORG],
+      }).map(({ key }) => key),
+    ).toEqual(['apps/server/api/src/b.ts']);
   });
 
   it('passes when the working tree only removes entries', () => {
