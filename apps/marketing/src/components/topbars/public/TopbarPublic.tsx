@@ -45,6 +45,8 @@ interface TopbarPublicProps {
   rightContent?: ReactNode;
   /** Account actions shown at the top of the mobile menu. */
   mobileActions?: ReactNode;
+  /** Where the logo goes; a translated page points it at its own home. */
+  logoHref?: string;
 }
 
 interface DropdownPosition {
@@ -123,6 +125,7 @@ export default function TopbarPublic({
   dropdowns = EMPTY_ARRAY,
   rightContent,
   mobileActions,
+  logoHref = '/',
 }: TopbarPublicProps): React.ReactElement {
   const pathname = usePathname();
   const copy = useChromeCopy().topbar;
@@ -243,7 +246,7 @@ export default function TopbarPublic({
         <div className="container mx-auto flex items-center justify-between h-20 px-6">
           {/* Left: Logo + Nav */}
           <div className="flex items-center gap-8 xl:gap-12">
-            <TopbarLogo logoHref="/" />
+            <TopbarLogo logoHref={logoHref} />
 
             {/* Desktop Navigation */}
             <nav className="hidden lg:block">

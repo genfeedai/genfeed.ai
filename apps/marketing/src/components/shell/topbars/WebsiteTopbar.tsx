@@ -18,7 +18,12 @@ import type {
   TopbarGroupKey,
   TopbarItemKey,
 } from '@website-src/i18n/copy/chrome-types';
-import { useChromeCopy } from '@website-src/i18n/locale-context';
+import type { MarketingLocale } from '@website-src/i18n/locale-codes';
+import {
+  useChromeCopy,
+  useMarketingLocale,
+} from '@website-src/i18n/locale-context';
+import { localizeHref } from '@website-src/i18n/locale-pages';
 import {
   Bot,
   Braces,
@@ -218,11 +223,12 @@ const SOLUTIONS_LINKS: TopbarLinkDefinition[] = [
 function localizeLinks(
   links: readonly TopbarLinkDefinition[],
   copy: TopbarCopy,
+  locale: MarketingLocale,
 ) {
   return links.map(({ group, href, icon, key }) => ({
     description: copy.items[key].description,
     group: copy.groups[group],
-    href,
+    href: localizeHref(href, locale),
     icon,
     label: copy.items[key].label,
   }));
@@ -234,6 +240,7 @@ export default function WebsiteTopbar({
   hasPresets?: boolean;
 }) {
   const copy = useChromeCopy().topbar;
+  const locale = useMarketingLocale();
   const isSignedIn = useDeferredIsSignedIn();
   const isHeroCtaRevealed = useHeroCtaRevealed();
 
@@ -280,36 +287,50 @@ export default function WebsiteTopbar({
 
   return (
     <TopbarPublic
+      logoHref={localizeHref('/', locale)}
       mobileActions={mobileActions}
       dropdowns={[
         {
-          footer: { ...copy.footers.agents, href: '/agent' },
-          items: localizeLinks(AGENT_LINKS, copy),
+          footer: {
+            ...copy.footers.agents,
+            href: localizeHref('/agent', locale),
+          },
+          items: localizeLinks(AGENT_LINKS, copy, locale),
           label: copy.menus.agents,
         },
         {
-          footer: { ...copy.footers.useCases, href: '/use-cases' },
-          items: localizeLinks(USE_CASE_LINKS, copy),
+          footer: {
+            ...copy.footers.useCases,
+            href: localizeHref('/use-cases', locale),
+          },
+          items: localizeLinks(USE_CASE_LINKS, copy, locale),
           label: copy.menus.useCases,
         },
         {
-          footer: { ...copy.footers.product, href: '/products' },
+          footer: {
+            ...copy.footers.product,
+            href: localizeHref('/products', locale),
+          },
           items: localizeLinks(
             hasPresets ? [...PRODUCT_LINKS, PRESETS_LINK] : PRODUCT_LINKS,
             copy,
+            locale,
           ),
           label: copy.menus.product,
         },
         {
-          footer: { ...copy.footers.solutions, href: '/pricing' },
-          items: localizeLinks(SOLUTIONS_LINKS, copy),
+          footer: {
+            ...copy.footers.solutions,
+            href: localizeHref('/pricing', locale),
+          },
+          items: localizeLinks(SOLUTIONS_LINKS, copy, locale),
           label: copy.menus.solutions,
         },
       ]}
       navLinks={[
-        { href: '/pricing', label: copy.nav.pricing },
-        { href: '/tools', label: copy.nav.freeTools },
-        { href: '/blog', label: copy.nav.blog },
+        { href: localizeHref('/pricing', locale), label: copy.nav.pricing },
+        { href: localizeHref('/tools', locale), label: copy.nav.freeTools },
+        { href: localizeHref('/blog', locale), label: copy.nav.blog },
       ]}
       rightContent={
         <div className="flex items-center gap-3 lg:gap-6">
