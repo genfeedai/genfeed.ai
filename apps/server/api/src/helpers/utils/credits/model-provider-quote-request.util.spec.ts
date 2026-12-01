@@ -56,6 +56,83 @@ describe('shared provider billable dimension normalization', () => {
       },
     });
   }
+  describe('Replicate reference video seconds', () => {
+    function h3Profile() {
+      return billableProfile({
+        provider: 'replicate',
+        rateVersion: 'test-v1',
+        requiredSelectorKeys: ['resolution'],
+        reviewedPricing: {
+          currency: 'USD',
+          reviewStatus: 'approved',
+          verifiedAt: '2026-12-01T00:00:00.000Z',
+          version: 'test-v1',
+          sourceUrl: 'https://replicate.com/minimax/h3',
+          rates: [
+            {
+              component: 'output',
+              isPerOutput: true,
+              unit: 'second',
+              unitPriceUsd: 0.08,
+              when: { resolution: '768P' },
+            },
+            {
+              component: 'input-second',
+              unit: 'input-second',
+              unitPriceUsd: 0.08,
+              when: { resolution: '768P' },
+            },
+          ],
+        },
+      });
+    }
+    const quote = (
+      input: Parameters<typeof normalizeModelProviderQuoteRequest>[2],
+    ) =>
+      quoteModelBillablePricing(
+        h3Profile(),
+        normalizeModelProviderQuoteRequest(h3Profile(), 'test/model', input),
+        1,
+        '2026-12-01T00:00:00.000Z',
+      );
+
+    it('bills no reference seconds for a request without reference videos', () => {
+      const result = quote({
+        providerInput: {
+          duration: 4,
+          reference_video_urls: [],
+          resolution: '768P',
+        },
+      });
+      if (result.status !== 'priced') throw new Error(result.reason);
+      expect(result.snapshot.providerCostUsd).toBeCloseTo(0.32, 10);
+    });
+
+    it('bills the measured reference seconds with the output seconds', () => {
+      const result = quote({
+        inputDuration: 15,
+        providerInput: {
+          duration: 4,
+          reference_video_urls: ['https://example.test/ref.mp4'],
+          resolution: '768P',
+        },
+      });
+      if (result.status !== 'priced') throw new Error(result.reason);
+      expect(result.snapshot.providerCostUsd).toBeCloseTo(1.52, 10);
+    });
+
+    it('does not price a request with reference videos and no measured seconds', () => {
+      const result = quote({
+        providerInput: {
+          duration: 4,
+          reference_video_urls: ['https://example.test/ref.mp4'],
+          resolution: '768P',
+        },
+      });
+      expect(result.status).not.toBe('priced');
+    });
+  });
+
   it('derives native Seedance dimensions and fixed frame rate from the final dispatch rather than the client canvas', () => {
     expect(
       normalizeModelProviderQuoteRequest(nativeProfile(), 'test/model', {

@@ -222,6 +222,74 @@ describe('mapReplicateBillingTiers', () => {
     });
   });
 
+  it('adds a reference video rate when the tier bills reference video input at the output price', () => {
+    expect(
+      mapReplicateBillingTiers(
+        [
+          {
+            criteria: [
+              {
+                subtype: 'string',
+                title: 'target resolution',
+                type: 'equals',
+                value: '768P',
+              },
+            ],
+            description:
+              '768P. Per second of output video and of reference video input',
+            prices: [
+              {
+                metric: 'video_output_duration_seconds',
+                price: '$0.08',
+                title: 'per second of output video',
+                type: 'per-unit',
+              },
+            ],
+          },
+        ],
+        { resolution: { enum: ['768P', '2K'], type: 'string' } },
+      ),
+    ).toMatchObject({
+      rates: [
+        {
+          component: 'output',
+          isPerOutput: true,
+          unit: 'second',
+          unitPriceUsd: 0.08,
+          when: { resolution: '768P' },
+        },
+        {
+          component: 'input-second',
+          unit: 'input-second',
+          unitPriceUsd: 0.08,
+          when: { resolution: '768P' },
+        },
+      ],
+      status: 'ok',
+    });
+  });
+
+  it('adds no reference video rate when the tier does not say it bills reference video', () => {
+    const mapped = mapReplicateBillingTiers(
+      [
+        {
+          criteria: [],
+          description: '768P output',
+          prices: [
+            {
+              metric: 'video_output_duration_seconds',
+              price: '$0.08',
+              title: 'per second of output video',
+              type: 'per-unit',
+            },
+          ],
+        },
+      ],
+      {},
+    );
+    expect(mapped.status === 'ok' ? mapped.rates : []).toHaveLength(1);
+  });
+
   it('maps flat per-run prices to one request rate beside the per-unit ones', () => {
     expect(
       mapReplicateBillingTiers(

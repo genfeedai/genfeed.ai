@@ -117,6 +117,8 @@ export interface ResolvedVideoGenerationRequest {
 
 export interface VideoGenerationContext extends ResolvedVideoGenerationRequest {
   nativeVideoReferences?: readonly SeedanceVideoReferenceEvidence[];
+  /** Stored duration of every reference video in the dispatch, in seconds. */
+  referenceVideoSeconds?: number;
   preparedFalDispatch?: PreparedFalVideoDispatch;
   generationHarness?: GenerationHarnessReceipt;
   abortSignal: AbortSignal;

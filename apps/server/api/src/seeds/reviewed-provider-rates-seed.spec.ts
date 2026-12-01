@@ -369,6 +369,8 @@ describe('reviewed provider rates seed', () => {
           profile,
           {
             duration: 5,
+            // No reference video: the dispatch quote carries zero input seconds.
+            inputDuration: 0,
             modelKey: 'minimax/h3',
             provider: 'replicate',
             selectors: { resolution },

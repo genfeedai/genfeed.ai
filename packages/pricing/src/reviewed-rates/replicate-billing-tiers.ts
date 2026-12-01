@@ -76,6 +76,8 @@ const HTML_TAGS_PATTERN = /<[^>]+>/g;
  * price through December 31, 2026"). Wording such as "launch pricing" or
  * "pass-through" is a normal price note and is not matched.
  */
+const REFERENCE_VIDEO_INPUT_PATTERN =
+  /per second of output video and of reference video input/i;
 const PROMOTION_PATTERN =
   /\b\d{1,3}\s*%\s*off\b|\blimited[- ]time (?:promo|offer|discount)/i;
 
@@ -577,6 +579,21 @@ export function mapReplicateBillingTiers(
         when: { ...when },
         ...(metric.isPerOutput ? { isPerOutput: true } : {}),
       });
+      // MiniMax H3 pages bill "per second of output video and of reference
+      // video input" under one output-seconds price: the reference seconds are
+      // a second rate at the same price.
+      if (
+        rawPrice.metric === 'video_output_duration_seconds' &&
+        typeof rawTier.description === 'string' &&
+        REFERENCE_VIDEO_INPUT_PATTERN.test(rawTier.description)
+      ) {
+        rates.push({
+          component: 'input-second',
+          unit: 'input-second',
+          unitPriceUsd,
+          when: { ...when },
+        });
+      }
     }
   }
   return {
