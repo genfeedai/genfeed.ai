@@ -378,6 +378,7 @@ export class OutlierLibraryService {
 
     if (baseline.status !== 'ready' || baseline.median === null) {
       // A worker whose claim moved on leaves the newer owner's timestamps alone.
+      // sql-risk-audit: ignore bulk-write-tenant-review -- Outlier creators are platform-wide rows with no tenant column; the write is keyed on one creator id.
       const touched = await this.prisma.outlierCreator.updateMany({
         data: { lastReadAt: now },
         where: { id: creatorId, ...(claimId ? { readClaimId: claimId } : {}) },

@@ -80,10 +80,6 @@ export class AccountAnalyticsSnapshotService {
           : AnalyticsMetricAvailability.UNAVAILABLE,
     };
 
-    const snapshotWhere = scopedWhere(input.organizationId, {
-      credentialId: input.credentialId,
-      date,
-    });
     const updateExisting = async (): Promise<boolean> => {
       const { count } = await this.prisma.accountAnalyticsSnapshot.updateMany({
         data: {
@@ -95,7 +91,10 @@ export class AccountAnalyticsSnapshotService {
             ? {}
             : { subscribers: input.subscribers }),
         },
-        where: snapshotWhere,
+        where: scopedWhere(input.organizationId, {
+          credentialId: input.credentialId,
+          date,
+        }),
       });
       return count > 0;
     };
