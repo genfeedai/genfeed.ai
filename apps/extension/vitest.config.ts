@@ -41,8 +41,9 @@ export default defineConfig({
         ),
         '@helpers': path.resolve(extensionAppDir, '../../packages/helpers/src'),
         '@hooks': path.resolve(extensionAppDir, './src/hooks'),
-        // The editor and prompt bars import each other through `@ui/prompt-*`
-        // and the shell constants through `@ui/constants`, which tsconfig
+        // The editor and prompt bars import each other through `@ui/prompt-*`,
+        // the search field its top bar form through `@ui/layout`, and the
+        // shell constants through `@ui/constants`, which tsconfig
         // resolves via its `components/*` fallback.
         '@ui/card': path.resolve(
           extensionAppDir,
@@ -59,6 +60,10 @@ export default defineConfig({
         '@ui/display': path.resolve(
           extensionAppDir,
           '../../packages/ui/src/components/display',
+        ),
+        '@ui/layout': path.resolve(
+          extensionAppDir,
+          '../../packages/ui/src/components/layout',
         ),
         '@ui/menus': path.resolve(
           extensionAppDir,
