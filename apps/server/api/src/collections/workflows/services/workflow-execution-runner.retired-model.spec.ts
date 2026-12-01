@@ -142,7 +142,7 @@ describe('WorkflowExecutionRunnerService retired model at run start', () => {
     isDeleted: false,
     key: 'vendor/model',
     label: 'Vendor Model',
-    lifecycle: ModelLifecycle.ACTIVE,
+    lifecycle: ModelLifecycle.AVAILABLE,
     organizationId: null,
     ...overrides,
   });
