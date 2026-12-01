@@ -191,9 +191,7 @@ export class SocialSourceOwnAccountResyncWorkflowService
       );
     }
 
-    let result: Awaited<
-      ReturnType<SocialSourcesService['resyncOwnAccount']>
-    >;
+    let result: Awaited<ReturnType<SocialSourcesService['resyncOwnAccount']>>;
     try {
       result = await this.socialSourcesService.resyncOwnAccount(source);
     } catch (error: unknown) {
