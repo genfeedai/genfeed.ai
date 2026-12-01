@@ -4,14 +4,7 @@ import {
   percentToMultiplier,
   sellPriceForOneDollar,
 } from '@genfeedai/pricing';
-
-/** Percent an operator would type for a multiplier, in the given input mode. */
-/** Translated validation messages for an operator-entered percent. */
-export interface MarginInputErrors {
-  marginTooHigh: string;
-  markupTooLow: string;
-  notANumber: string;
-}
+import type { MarginInputErrors } from '@/features/admin/props/platform-settings.props';
 
 /** The live readout only needs the multiplier, so it never shows a message. */
 const NO_MARGIN_INPUT_ERRORS: MarginInputErrors = {
@@ -20,6 +13,7 @@ const NO_MARGIN_INPUT_ERRORS: MarginInputErrors = {
   notANumber: '',
 };
 
+/** Percent an operator would type for a multiplier, in the given input mode. */
 export function percentInputFor(
   multiplier: number,
   mode: MarginInputMode,

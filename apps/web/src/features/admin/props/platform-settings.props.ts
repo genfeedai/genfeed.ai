@@ -132,3 +132,10 @@ export interface PlatformSettingsContextValue {
   refresh: () => Promise<void>;
   typedDecisionProvider: TypedDecisionProviderName;
 }
+
+/** Translated validation messages for an operator-entered percent. */
+export interface MarginInputErrors {
+  marginTooHigh: string;
+  markupTooLow: string;
+  notANumber: string;
+}

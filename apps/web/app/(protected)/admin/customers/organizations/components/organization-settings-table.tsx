@@ -15,13 +15,9 @@ import type {
   OrganizationSettingsTableProps,
   SelectedSetting,
   SettingGroup,
+  SettingGroupDefinition,
   SettingTableRow,
 } from '@/features/admin/props/organization-settings.props';
-
-interface SettingGroupDefinition {
-  id: string;
-  settings: Array<Pick<SettingGroup['settings'][number], 'key' | 'type'>>;
-}
 
 const SETTING_GROUPS: SettingGroupDefinition[] = [
   {

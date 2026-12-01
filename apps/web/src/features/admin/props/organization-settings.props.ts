@@ -48,3 +48,8 @@ export interface SelectedSetting {
   value: unknown;
   type: 'boolean' | 'number' | 'string' | 'array';
 }
+
+export interface SettingGroupDefinition {
+  id: string;
+  settings: Array<Pick<SettingGroup['settings'][number], 'key' | 'type'>>;
+}

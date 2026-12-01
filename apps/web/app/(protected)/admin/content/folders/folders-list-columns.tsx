@@ -2,14 +2,9 @@ import type { IFolder } from '@genfeedai/contracts/interfaces';
 import type { Folder } from '@models/content/folder.model';
 import type { TableColumn } from '@props/ui/display/table.props';
 import { Switch } from '@ui/primitives/switch';
+import type { FoldersColumnLabels } from '@/features/admin/props/folders.props';
 
 type OnToggleActive = (folder: IFolder) => void;
-
-interface FoldersColumnLabels {
-  active: string;
-  brand: string;
-  label: string;
-}
 
 export function buildFoldersColumns(
   onToggleActive: OnToggleActive,
