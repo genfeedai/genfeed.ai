@@ -5,7 +5,6 @@ import {
   hasMediaRecordAccess,
   MEDIA_DELIVERY_POLICY_VERSION,
   mediaSourceIdentity,
-  PLATFORM_PREVIEW_LAYERS,
   protectedPreviewCategory,
   requireStoredMediaKey,
 } from '@api/services/media-urls/media-delivery-policy.util';
@@ -27,6 +26,20 @@ import { isAxiosError } from 'axios';
 import type { Queue } from 'bullmq';
 
 const FAILED_RETRY_COOLDOWN_MS = 60_000;
+const FILE_EXTENSION_PATTERN = /\.([a-z0-9]{2,5})$/i;
+
+/** The stored original's own extension, or the category's usual one. */
+function publicCopyExtension(
+  source: { s3Key: string | null },
+  category: 'images' | 'videos',
+): string {
+  const extension = FILE_EXTENSION_PATTERN.exec(source.s3Key ?? '')?.[1];
+  return extension
+    ? extension.toLowerCase()
+    : category === 'images'
+      ? 'png'
+      : 'mp4';
+}
 const FILES_FAILURE_DETAIL_LIMIT = 300;
 
 /**
@@ -258,24 +271,13 @@ export class MediaDerivativePreparationService {
         organizationId: data.organizationId,
       },
     });
-    let watermarkExportPending = false;
     try {
-      watermarkExportPending = true;
-      const rendered = await this.files.watermarkExport({
-        category,
-        layers: PLATFORM_PREVIEW_LAYERS.map((layer) => ({ ...layer })),
-        storageKey: requireStoredMediaKey(source),
-      });
-      watermarkExportPending = false;
-      requireStoredMediaKey({ s3Key: rendered.storageKey });
-      if (
-        !rendered.storageKey.startsWith('exports/watermarked/') ||
-        rendered.storageKey === source.s3Key
-      ) {
-        throw new Error('Renderer returned an invalid protected variant');
-      }
-      const storageKey = `public/media/${data.organizationId}/${data.purpose}/${data.sourceIdentity}.${category === 'images' ? 'png' : 'mp4'}`;
-      await this.files.copyInS3(rendered.storageKey, storageKey);
+      // A public copy is the creator's picture as it was made. The platform no
+      // longer stamps its own mark on it (a brand's watermark stays an optional
+      // export), so the copy is a separate object under a random identity: the
+      // private original's key is never what the public reads.
+      const storageKey = `public/media/${data.organizationId}/${data.purpose}/${data.sourceIdentity}.${publicCopyExtension(source, category)}`;
+      await this.files.copyInS3(requireStoredMediaKey(source), storageKey);
       await this.prisma.mediaDeliveryVariant.updateMany({
         data: { failureCode: null, state: 'READY', storageKey },
         where: {
@@ -286,16 +288,10 @@ export class MediaDerivativePreparationService {
       });
     } catch (error: unknown) {
       const filesFailure = describeFilesFailure(error);
-      const unsupportedDimensions =
-        watermarkExportPending &&
-        filesFailure.filesStatus === 400 &&
-        filesFailure.filesReason === 'Unsupported media dimensions';
       await this.prisma.mediaDeliveryVariant.updateMany({
         data: {
-          failureCode: unsupportedDimensions
-            ? 'UNSUPPORTED_DIMENSIONS'
-            : 'PREPARATION_FAILED',
-          state: unsupportedDimensions ? 'UNSUPPORTED' : 'FAILED',
+          failureCode: 'PREPARATION_FAILED',
+          state: 'FAILED',
           storageKey: null,
         },
         where: {
@@ -304,8 +300,7 @@ export class MediaDerivativePreparationService {
           organizationId: data.organizationId,
         },
       });
-      if (unsupportedDimensions) return;
-      // A failed render leaves the asset without a preview and nothing else
+      // A failed copy leaves the asset without a preview and nothing else
       // records why: BullMQ drops the job (`removeOnFail`). Report it, or a
       // broken renderer shows up only as every tile reading "Preview unavailable".
       Sentry.captureException(error, {
