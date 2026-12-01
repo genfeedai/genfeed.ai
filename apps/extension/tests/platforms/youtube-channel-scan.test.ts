@@ -65,7 +65,7 @@ describe('parseRelativeAge', () => {
     expect(parseRelativeAge(text, NOW)).toBe(expected);
   });
 
-  it.each(['', '812K views', 'Premiered 3d', 'vor 3 Tagen'])(
+  it.each(['', '812K views', 'Premiered 3d', 'vor 3 Tagen', '3 days ago'])(
     'rejects %j',
     (text) => {
       expect(parseRelativeAge(text, NOW)).toBeNull();

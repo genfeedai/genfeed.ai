@@ -11,6 +11,8 @@ describe('useSettingsStore theme preference', () => {
       autoPost: false,
       isLoaded: false,
       localFallbackProviderId: null,
+      outlierMinTier: 'all',
+      showOutlierScores: true,
       settingsRevision: 0,
       theme: 'system',
       themeRevision: 0,
@@ -76,6 +78,15 @@ describe('useSettingsStore theme preference', () => {
         outlierMinTier: 'breakout',
         showOutlierScores: false,
       }),
+    });
+
+    useSettingsStore.getState().applyStoredSettings({
+      outlierMinTier: 'breakout',
+      showOutlierScores: false,
+    });
+    expect(useSettingsStore.getState()).toMatchObject({
+      outlierMinTier: 'breakout',
+      showOutlierScores: false,
     });
 
     useSettingsStore

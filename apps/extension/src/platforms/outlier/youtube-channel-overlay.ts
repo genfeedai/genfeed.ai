@@ -1,6 +1,6 @@
 import { GENFEED_HOST_ATTRIBUTE } from '~theme/content-theme';
 import { EXTENSION_SETTINGS_STORAGE_KEY } from '~theme/theme-storage';
-import { createOutlierBadge } from './outlier-badge';
+import { closeOutlierCard, createOutlierBadge } from './outlier-badge';
 import {
   DEFAULT_OUTLIER_SETTINGS,
   type OutlierSettings,
@@ -52,6 +52,7 @@ function isShown(score: ChannelVideoScore): boolean {
 }
 
 function removeBadges(): void {
+  closeOutlierCard();
   for (const host of document.querySelectorAll(`[${KEY_ATTRIBUTE}]`)) {
     host.remove();
   }
@@ -62,7 +63,15 @@ function placeBadge(score: ChannelVideoScore, creator: string): void {
   if (!thumbnail) {
     return;
   }
-  const key = `${score.state}:${score.ratio}:${score.video.views}`;
+  const key = [
+    score.state,
+    score.ratio,
+    score.video.views,
+    score.video.ageText,
+    score.baseline?.medianViews,
+    score.baseline?.sampleSize,
+    creator,
+  ].join(':');
   const existing = thumbnail.querySelector(`:scope > [${KEY_ATTRIBUTE}]`);
   if (existing?.getAttribute(KEY_ATTRIBUTE) === key) {
     return;
