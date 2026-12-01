@@ -161,6 +161,18 @@ describe('ApifySocialProvider', () => {
       { organizationId: undefined, origin: 'social-source' },
     );
   });
+  it('runs a platform system read on the platform token, with no hosted research scope', async () => {
+    vi.mocked(isSaaS).mockReturnValue(true);
+    apifyService.getTikTokUserVideos.mockResolvedValue([]);
+    await provider.collectTimeline(SocialSourcePlatform.TIKTOK, 'creator', {
+      platformSystemRead: true,
+    });
+    expect(apifyService.getTikTokUserVideos).toHaveBeenCalledWith(
+      'creator',
+      { limit: 25 },
+      undefined,
+    );
+  });
   it.each([
     [SocialSourcePlatform.INSTAGRAM, 'getInstagramPostByUrl'],
     [SocialSourcePlatform.TIKTOK, 'getTikTokVideoByUrl'],
