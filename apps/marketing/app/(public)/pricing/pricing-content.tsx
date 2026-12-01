@@ -45,11 +45,7 @@ import {
   DEFAULT_MARKETING_LOCALE,
   type MarketingLocale,
 } from '@website-src/i18n/locale-codes';
-import {
-  isLocalizedMarketingLocale,
-  isPageLocalized,
-  localizedPath,
-} from '@website-src/i18n/marketing-locales';
+import { localizeHref } from '@website-src/i18n/marketing-locales';
 import { CircleCheck } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -148,13 +144,6 @@ function getCardFeatures(
   return plan.includedCredits == null
     ? [...features]
     : [getPriceQualifier(plan, copy.plans), ...features];
-}
-
-/** A link on a translated page goes to its translation when it has one. */
-function localizeHref(href: string, locale: MarketingLocale): string {
-  return isLocalizedMarketingLocale(locale) && isPageLocalized(href, locale)
-    ? localizedPath(href, locale)
-    : href;
 }
 
 export default function PricingContent({

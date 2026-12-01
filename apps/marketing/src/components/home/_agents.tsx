@@ -5,6 +5,12 @@ import {
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import AgentClientLogo from '@web-components/content/AgentClientLogo';
+import { getHomeCopy } from '@website-src/i18n/copy/home';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
+import { localizeHref } from '@website-src/i18n/marketing-locales';
 import Link from 'next/link';
 
 /**
@@ -14,7 +20,13 @@ import Link from 'next/link';
  * install steps that differ per client. The list is derived from the same
  * families the connect dialog uses, so the two cannot drift apart.
  */
-export default function HomeAgents(): React.ReactElement {
+export default function HomeAgents({
+  locale = DEFAULT_MARKETING_LOCALE,
+}: {
+  locale?: MarketingLocale;
+}): React.ReactElement {
+  const copy = getHomeCopy(locale);
+
   return (
     <section
       id="agents"
@@ -27,11 +39,10 @@ export default function HomeAgents(): React.ReactElement {
             as="h2"
             className="text-4xl font-semibold leading-tight tracking-[-0.02em] sm:text-5xl"
           >
-            Start in your agent
+            {copy.agents.title}
           </Heading>
           <Text className="max-w-2xl text-base leading-7 gen-text-muted">
-            Add Genfeed over MCP and work where you already work. The dashboard
-            is where you review drafts, publish and see what worked.
+            {copy.agents.body}
           </Text>
         </div>
 
@@ -51,12 +62,12 @@ export default function HomeAgents(): React.ReactElement {
               <div className="flex min-w-0 flex-col gap-1">
                 <Link
                   className="text-sm font-semibold text-foreground after:absolute after:inset-0"
-                  href={`/${family.slugs[0]}`}
+                  href={localizeHref(`/${family.slugs[0]}`, locale)}
                 >
                   {family.name}
                 </Link>
                 <Text className="text-sm text-foreground/70">
-                  {family.description}
+                  {copy.agentFamilies[family.name] ?? family.description}
                 </Text>
               </div>
             </li>

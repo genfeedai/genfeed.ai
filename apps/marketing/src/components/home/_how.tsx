@@ -3,41 +3,27 @@ import {
   getAgentClient,
 } from '@data/agent-clients.data';
 import { CardGap, CardPadding, CardVariant } from '@genfeedai/contracts';
-import type { HomeReviewRow, HowStep } from '@props/website/home.props';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import AgentClientLogo from '@web-components/content/AgentClientLogo';
-
-const HOW_STEPS: HowStep[] = [
-  {
-    description:
-      'Add Genfeed to Claude, ChatGPT, Codex, Cursor or any MCP client. One sign-in.',
-    title: 'Connect',
-  },
-  {
-    description:
-      'Brief your agent in your own words, or drop in a reference. It works from your brand context.',
-    title: 'Ask',
-  },
-  {
-    description:
-      'Open the dashboard to approve drafts, publish to your channels and see what worked.',
-    title: 'Review',
-  },
-];
+import { getHomeCopy } from '@website-src/i18n/copy/home';
+import type { HomeCopy } from '@website-src/i18n/copy/home-types';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
 
 const CONNECT_FAMILIES = AGENT_CLIENT_FAMILIES.slice(0, 4);
 
-const REVIEW_ROWS: HomeReviewRow[] = [
-  { label: 'Article', state: 'Needs review', variant: 'outline' },
-  { label: 'Newsletter', state: 'Needs review', variant: 'outline' },
-  { label: 'LinkedIn post', state: 'Scheduled', variant: 'info' },
-  { label: 'Reel', state: 'Published', variant: 'success' },
-];
+const REVIEW_VARIANTS = ['outline', 'outline', 'info', 'success'] as const;
 
-function ConnectMock(): React.ReactElement {
+function ConnectMock({
+  copy,
+}: {
+  copy: HomeCopy['how']['connectMock'];
+}): React.ReactElement {
   return (
     <ul className="flex flex-col gap-2">
       {CONNECT_FAMILIES.map((family, index) => (
@@ -56,11 +42,11 @@ function ConnectMock(): React.ReactElement {
           </span>
           {index === 0 ? (
             <Badge casing="normal" variant="success">
-              Connected
+              {copy.connected}
             </Badge>
           ) : (
             <Badge casing="normal" variant="outline">
-              Connect
+              {copy.connect}
             </Badge>
           )}
         </Card>
@@ -69,36 +55,38 @@ function ConnectMock(): React.ReactElement {
   );
 }
 
-function AskMock(): React.ReactElement {
+function AskMock({
+  copy,
+}: {
+  copy: HomeCopy['how']['askMock'];
+}): React.ReactElement {
   return (
     <div className="flex flex-col gap-3">
       <Text className="ml-auto block max-w-[85%] rounded-md bg-foreground/10 px-3 py-2 text-sm text-foreground">
-        Turn this video into an article and a week of posts.
+        {copy.prompt}
       </Text>
       <Card className="max-w-[92%]" gap={CardGap.SM} padding={CardPadding.SM}>
-        <Text className="text-sm text-foreground/80">
-          Done. One article and five posts are waiting in your dashboard.
-        </Text>
+        <Text className="text-sm text-foreground/80">{copy.answer}</Text>
         <span className="flex flex-wrap gap-1.5">
-          <Badge casing="normal" variant="outline">
-            1 article
-          </Badge>
-          <Badge casing="normal" variant="outline">
-            5 posts
-          </Badge>
-          <Badge casing="normal" variant="outline">
-            1 cover image
-          </Badge>
+          {copy.badges.map((badge) => (
+            <Badge casing="normal" key={badge} variant="outline">
+              {badge}
+            </Badge>
+          ))}
         </span>
       </Card>
     </div>
   );
 }
 
-function ReviewMock(): React.ReactElement {
+function ReviewMock({
+  rows,
+}: {
+  rows: HomeCopy['how']['reviewRows'];
+}): React.ReactElement {
   return (
     <ul className="flex flex-col gap-2">
-      {REVIEW_ROWS.map((row) => (
+      {rows.map((row, index) => (
         <Card
           as="li"
           key={row.label}
@@ -106,7 +94,7 @@ function ReviewMock(): React.ReactElement {
           padding={CardPadding.SM}
         >
           <Text className="text-sm text-foreground">{row.label}</Text>
-          <Badge casing="normal" variant={row.variant}>
+          <Badge casing="normal" variant={REVIEW_VARIANTS[index]}>
             {row.state}
           </Badge>
         </Card>
@@ -115,13 +103,18 @@ function ReviewMock(): React.ReactElement {
   );
 }
 
-const STEP_MOCKS: readonly React.ReactElement[] = [
-  <ConnectMock key="connect" />,
-  <AskMock key="ask" />,
-  <ReviewMock key="review" />,
-];
+export default function HomeHow({
+  locale = DEFAULT_MARKETING_LOCALE,
+}: {
+  locale?: MarketingLocale;
+}): React.ReactElement {
+  const copy = getHomeCopy(locale).how;
+  const stepMocks: readonly React.ReactElement[] = [
+    <ConnectMock copy={copy.connectMock} key="connect" />,
+    <AskMock copy={copy.askMock} key="ask" />,
+    <ReviewMock key="review" rows={copy.reviewRows} />,
+  ];
 
-export default function HomeHow(): React.ReactElement {
   return (
     <section
       id="how"
@@ -130,18 +123,17 @@ export default function HomeHow(): React.ReactElement {
       <div className="container mx-auto px-6">
         <div className="flex flex-col mb-10 max-w-3xl gap-4" data-reveal="up">
           <Text className="text-xs font-semibold uppercase tracking-label text-foreground/80">
-            How it works
+            {copy.eyebrow}
           </Text>
           <Heading
             id="home-workflow-heading"
             as="h2"
             className="text-4xl font-semibold leading-tight tracking-[-0.02em] sm:text-5xl"
           >
-            Connect, ask, review
+            {copy.title}
           </Heading>
           <Text className="max-w-2xl text-base leading-7 gen-text-muted">
-            Your agent does the work. Brand memory, drafts and results live in
-            one dashboard.
+            {copy.body}
           </Text>
         </div>
 
@@ -149,7 +141,7 @@ export default function HomeHow(): React.ReactElement {
           aria-labelledby="home-workflow-heading"
           className="grid grid-cols-1 gap-4 lg:grid-cols-3"
         >
-          {HOW_STEPS.map((item, index) => (
+          {copy.steps.map((item, index) => (
             <li key={item.title} data-reveal="up">
               <Card className="h-full" padding={CardPadding.SM}>
                 <div className="flex h-full flex-col gap-5 p-3">
@@ -166,7 +158,7 @@ export default function HomeHow(): React.ReactElement {
                   </div>
                   <Card variant={CardVariant.INSET}>
                     <div aria-hidden="true" className="min-h-44">
-                      {STEP_MOCKS[index]}
+                      {stepMocks[index]}
                     </div>
                   </Card>
                   <Text className="text-sm leading-6 text-foreground/80">

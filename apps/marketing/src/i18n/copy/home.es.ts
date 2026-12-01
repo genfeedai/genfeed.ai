@@ -1,0 +1,265 @@
+import type { HomeCopy } from './home-types';
+
+export const HOME_COPY_ES: HomeCopy = {
+  agentFamilies: {
+    Claude: 'Chat, Cowork o Code',
+    'Gemini CLI': 'Instala la extensión de la CLI',
+    Grok: 'Chat o Grok Bot',
+    Hermes: 'Escritorio o terminal',
+    'Meta Muse': 'Conecta desde un chat',
+    OpenAI: 'ChatGPT o Codex',
+    OpenClaw: 'Playbook y configuración de MCP',
+    Cursor: 'Conecta en tu editor',
+  },
+  agents: {
+    body: 'Añade Genfeed por MCP y trabaja donde ya trabajas. El panel es donde revisas los borradores, publicas y ves qué funcionó.',
+    title: 'Empieza en tu agente',
+  },
+  asks: {
+    body: 'Empieza con un brief o una referencia. Genfeed crea borradores con el contexto de tu marca. Revísalos y publica en tus canales conectados.',
+    cta: 'Ver qué hace el agente',
+    prompts: [
+      {
+        ask: 'Hazme una presentación de TikTok sobre este producto',
+        hrefLabel: 'Para creadores',
+        result:
+          'Seis borradores de diapositivas, un gancho, un texto y una llamada a la acción, listos para revisar.',
+      },
+      {
+        ask: 'Veinte variantes de anuncio para este cliente, en 9:16 y 1:1',
+        hrefLabel: 'Para agencias',
+        result:
+          'Un lote en cada formato, con la marca del cliente, a la espera de revisión antes de publicar nada.',
+      },
+      {
+        ask: 'Convierte este vídeo en un artículo y publícalo',
+        hrefLabel: 'Para fundadores',
+        result:
+          'Un borrador de artículo con tu voz y una portada generada, listos para revisar.',
+      },
+      {
+        ask: 'Lleva este personaje durante un mes',
+        hrefLabel: 'Para influencers de IA',
+        result:
+          'Un mes de publicaciones con un solo rostro y una sola voz, listas para revisar y programar.',
+      },
+      {
+        ask: 'Crea cinco enfoques para esta campaña',
+        hrefLabel: 'Para marketers',
+        result:
+          'Cinco enfoques listos para revisar, con los datos de rendimiento disponibles tras publicar.',
+      },
+      {
+        ask: 'Fotografía este producto para todos los canales',
+        hrefLabel: 'Para e-commerce',
+        result:
+          'Fotos, vídeo y textos para cada plataforma, a partir del producto que ya vendes.',
+      },
+    ],
+    title: 'Pide el trabajo, no el archivo',
+  },
+  cta: { title: 'Empieza con un solo brief' },
+  faq: { readAll: 'Leer todas las respuestas', title: 'Preguntas' },
+  hero: {
+    body: 'Vídeo, imágenes, publicaciones, artículos, newsletters y voz. Encargado desde tu propio agente, creado con tu marca, y luego publicado y medido en un solo panel.',
+    connectAgent: 'Conectar un agente',
+    eyebrow: 'El estudio de contenido para todo lo que publicas',
+    signUp: 'Empezar',
+    title: 'Del brief al feed',
+    videoAlt:
+      'Imágenes de creador generadas que se reproducen detrás del titular de Genfeed',
+  },
+  how: {
+    askMock: {
+      answer:
+        'Hecho. Un artículo y cinco publicaciones te esperan en tu panel.',
+      badges: ['1 artículo', '5 publicaciones', '1 imagen de portada'],
+      prompt:
+        'Convierte este vídeo en un artículo y una semana de publicaciones.',
+    },
+    body: 'Tu agente hace el trabajo. La memoria de marca, los borradores y los resultados viven en un solo panel.',
+    connectMock: { connect: 'Conectar', connected: 'Conectado' },
+    eyebrow: 'Cómo funciona',
+    reviewRows: [
+      { label: 'Artículo', state: 'Por revisar' },
+      { label: 'Newsletter', state: 'Por revisar' },
+      { label: 'Publicación de LinkedIn', state: 'Programada' },
+      { label: 'Reel', state: 'Publicado' },
+    ],
+    steps: [
+      {
+        description:
+          'Añade Genfeed a Claude, ChatGPT, Codex, Cursor o cualquier cliente MCP. Un solo inicio de sesión.',
+        title: 'Conectar',
+      },
+      {
+        description:
+          'Dale el brief a tu agente con tus propias palabras, o suelta una referencia. Trabaja con el contexto de tu marca.',
+        title: 'Pedir',
+      },
+      {
+        description:
+          'Abre el panel para aprobar borradores, publicar en tus canales y ver qué funcionó.',
+        title: 'Revisar',
+      },
+    ],
+    title: 'Conecta, pide, revisa',
+  },
+  loop: {
+    body: 'Un generador te entrega un archivo. Genfeed gestiona todo el ciclo de todo tu contenido, para que el siguiente brief parta de lo que funcionó.',
+    eyebrow: 'Lo que gestiona',
+    steps: [
+      {
+        description:
+          'Parte de lo que funciona en tu mercado, no de una página en blanco.',
+        title: 'Tendencias',
+      },
+      {
+        description: 'Remézclalo en cada formato que publicas, con tu marca.',
+        title: 'Crear',
+      },
+      {
+        description: 'Revisa, programa y publica en tus canales conectados.',
+        title: 'Publicar',
+      },
+      {
+        description:
+          'Mira qué publicaciones funcionaron. Las mejores se convierten en ejemplos para el siguiente brief.',
+        title: 'Analítica',
+      },
+    ],
+    title: 'No se detiene en el archivo',
+  },
+  market: {
+    body: 'Mira qué está en tendencia en tu mercado y qué anuncios mantienen activos tus competidores. Elige uno y Genfeed lo remezcla con tu marca.',
+    everyAccountBody: (freeScans) =>
+      `El feed compartido de tendencias del mercado, un análisis de tendencias y un análisis de anuncios de la competencia propios (${freeScans} cada uno), y guardar y remezclar lo que encuentran.`,
+    everyAccountTitle: 'Todas las cuentas',
+    eyebrow: 'Antes del brief',
+    planBody: (proScans, scaleScans) =>
+      `Más análisis: ${proScans} con Pro, ${scaleScans} con Scale. Los competidores vigilados se reanalizan para ti, y los vídeos de tendencia se reproducen dentro de Genfeed.`,
+    planTitle: 'Con un plan',
+    seePlans: 'Ver planes',
+    title: 'Parte de lo que ya funciona',
+  },
+  meta: {
+    description:
+      'Genfeed es el estudio de contenido que manejas desde tu propio agente. Vídeo, imágenes, publicaciones, artículos, newsletters y voz, creados con tu marca, publicados y medidos.',
+    title: 'Genfeed.ai | Del brief al feed',
+  },
+  outputs: [
+    {
+      alt: 'Fotografía de producto generada para una campaña de lanzamiento',
+      label: 'Imágenes',
+      title: 'Imágenes de producto y de campaña',
+    },
+    {
+      alt: 'Vídeo corto generado, puesto en escena para una campaña de reels',
+      label: 'Vídeo corto',
+      title: 'Reels, TikToks y Shorts',
+    },
+    {
+      alt: 'Creatividad publicitaria generada para una campaña de pago',
+      label: 'Anuncios',
+      title: 'Creatividades en cada formato',
+    },
+    {
+      alt: 'Maquetación editorial generada para un artículo de formato largo',
+      label: 'Artículos y newsletters',
+      title: 'Formato largo, escrito y maquetado',
+    },
+    {
+      alt: 'Clip de presentador generado para una pieza hablada de la campaña',
+      label: 'Vídeo con presentador',
+      title: 'Un rostro, una voz',
+    },
+    {
+      alt: 'Producción de voz generada para una campaña de pódcast',
+      label: 'Voz y audio',
+      title: 'Locuciones y pódcasts',
+    },
+  ],
+  priceLine: {
+    link: 'Ver precios',
+    text: (planPrice, packPrice) =>
+      `Planes desde ${planPrice} al mes, o pago por uso desde ${packPrice}.`,
+  },
+  pricing: {
+    subtitles: {
+      enterprise: 'Lo hacemos nosotros',
+      payg: 'Solo créditos',
+      pro: 'Creadores',
+      scale: 'Agencias',
+    },
+    title: 'Cuánto cuesta',
+    viewAll: 'Ver todos los planes',
+  },
+  product: {
+    ads: {
+      destination: 'Cada formato, listo para la cuenta publicitaria',
+      label: 'Anuncios',
+    },
+    articles: {
+      destination: 'Tu blog',
+      headline: 'Por qué la hidratación empieza antes que la crema',
+      label: 'Artículos',
+    },
+    badge: '8 borradores listos para revisar',
+    body: 'Pide una vez y vuelve toda la campaña: vídeo, imágenes, anuncios, publicaciones, artículos, newsletters y voz. Con tu marca, a la medida de cada canal, lista para revisar.',
+    eyebrow: 'No solo vídeo',
+    images: {
+      destination: 'Instagram, Pinterest, tu tienda',
+      label: 'Imágenes',
+    },
+    newsletters: {
+      destination: 'Tu lista',
+      label: 'Newsletters',
+      subject: 'El sérum llega el viernes',
+      subjectLabel: 'Asunto',
+    },
+    posts: {
+      destination: 'X, LinkedIn, Threads',
+      label: 'Publicaciones',
+      text: 'Tu piel bebe primero. Ocho horas de hidratación en un solo paso. El viernes.',
+    },
+    presenter: {
+      destination: 'Un rostro, una voz',
+      label: 'Vídeo con presentador',
+    },
+    request: 'Lanza el sérum hidratante esta semana.',
+    title: 'Un agente para todo tu contenido',
+    video: {
+      destination: 'Reels, TikTok, Shorts',
+      label: 'Vídeo corto',
+    },
+    voice: {
+      destination: 'Locuciones y pódcasts',
+      label: 'Voz',
+    },
+    youAsked: 'Pediste',
+  },
+  providers: {
+    body: (modelCount, providerCount) =>
+      `Aquí figuran ${modelCount} modelos de ${providerCount} proveedores. No tienes que elegir uno: Genfeed escoge el modelo que encaja con cada brief. Los planes de suscripción pueden usar tus propias claves de proveedor.`,
+    cta: 'Ver todos los modelos',
+    title: 'Todos los modelos, sin elegir',
+  },
+  screens: {
+    ads: {
+      alt: 'La página Anuncios de la aplicación de Genfeed: un muro de anuncios de cuidado de la piel obtenido de un análisis, con datos de demostración de una marca ficticia.',
+      caption: 'Anuncios: lo que tus competidores mantienen activo',
+    },
+    postDraft: {
+      alt: 'Una publicación sobre un sérum de cuidado de la piel en la aplicación de Genfeed, todavía en borrador y abierta en el editor, con datos de demostración de una marca ficticia.',
+      caption: 'Un borrador, escrito con tu marca',
+    },
+    postScheduled: {
+      alt: 'Una publicación sobre un sérum de cuidado de la piel en la aplicación de Genfeed, programada para publicarse en un canal conectado, con datos de demostración de una marca ficticia.',
+      caption: 'La misma publicación, programada para publicarse',
+    },
+    trends: {
+      alt: 'La página Tendencias de la aplicación de Genfeed, con el resultado de un análisis de nicho, y datos de demostración de una marca ficticia de cuidado de la piel.',
+      caption: 'Tendencias: el resultado de un análisis de nicho',
+    },
+  },
+};

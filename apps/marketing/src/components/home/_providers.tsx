@@ -5,6 +5,12 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
+import { getHomeCopy } from '@website-src/i18n/copy/home';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
+import { localizeHref } from '@website-src/i18n/marketing-locales';
 import Link from 'next/link';
 
 const FEATURED_PROVIDER_COUNT = 5;
@@ -16,7 +22,12 @@ const FEATURED_PROVIDER_COUNT = 5;
  * value and names the providers with the most models, derived from the same
  * catalog (`MODEL_KEYS`) so counts and names can never drift from it.
  */
-export default function HomeProviders(): React.ReactElement {
+export default function HomeProviders({
+  locale = DEFAULT_MARKETING_LOCALE,
+}: {
+  locale?: MarketingLocale;
+}): React.ReactElement {
+  const copy = getHomeCopy(locale);
   const brands = getProviderBrands();
   const modelCount = brands.reduce(
     (total, brand) => total + brand.modelCount,
@@ -40,13 +51,10 @@ export default function HomeProviders(): React.ReactElement {
               as="h2"
               className="text-4xl font-semibold leading-tight tracking-[-0.02em] sm:text-5xl"
             >
-              Every model, no choosing
+              {copy.providers.title}
             </Heading>
             <Text className="max-w-2xl text-base leading-7 gen-text-muted">
-              {modelCount} models from {brands.length} providers are listed
-              here. You do not need to pick one: Genfeed chooses the model that
-              fits each brief. Subscription plans can bring their own provider
-              keys.
+              {copy.providers.body(modelCount, brands.length)}
             </Text>
           </div>
 
@@ -57,7 +65,9 @@ export default function HomeProviders(): React.ReactElement {
             trackingName="home_providers_click"
             variant={ButtonVariant.SECONDARY}
           >
-            <Link href="/models">See all models</Link>
+            <Link href={localizeHref('/models', locale)}>
+              {copy.providers.cta}
+            </Link>
           </ButtonTracked>
         </div>
 

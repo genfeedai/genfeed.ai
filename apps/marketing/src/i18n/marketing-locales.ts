@@ -52,6 +52,7 @@ export type LocalizedPages = Readonly<
  * Add a path in the same change that adds its translated page.
  */
 export const LOCALIZED_PAGES: LocalizedPages = {
+  '/': { locales: ['fr', 'de', 'es'], title: 'Home' },
   '/faq': { locales: ['fr', 'de', 'es'], title: 'FAQ' },
   '/pricing': { locales: ['fr', 'de', 'es'], title: 'Pricing' },
 };
@@ -95,6 +96,13 @@ export function localizedPath(path: string, locale: MarketingLocale): string {
     return normalized;
   }
   return normalized === '/' ? `/${locale}` : `/${locale}${normalized}`;
+}
+
+/** A link on a translated page goes to its translation when it has one. */
+export function localizeHref(href: string, locale: MarketingLocale): string {
+  return isLocalizedMarketingLocale(locale) && isPageLocalized(href, locale)
+    ? localizedPath(href, locale)
+    : href;
 }
 
 export function localizedUrl(path: string, locale: MarketingLocale): string {

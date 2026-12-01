@@ -8,15 +8,21 @@ import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import { HOME_OUTPUT_CAROUSEL_ASSETS } from '@web-components/home/_assets';
+import { localizeOutputAssets } from '@web-components/home/_assets';
+import { getHomeCopy } from '@website-src/i18n/copy/home';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
 import { Play } from 'lucide-react';
 import Image from 'next/image';
 
 /** The board draws the rail's own assets, so the two can never disagree. */
-function assetFor(format: string): HomeOutputAsset {
-  const asset = HOME_OUTPUT_CAROUSEL_ASSETS.find(
-    (item) => item.format === format,
-  );
+function assetFor(
+  assets: readonly HomeOutputAsset[],
+  format: string,
+): HomeOutputAsset {
+  const asset = assets.find((item) => item.format === format);
   if (!asset) throw new Error(`No homepage asset for "${format}"`);
   return asset;
 }
@@ -142,7 +148,14 @@ function Line({ width }: { width: string }): React.ReactElement {
  * produced, each drawn in its own shape (a clip, a post, an article, an email,
  * a waveform), says the same thing as a result the reader can picture.
  */
-export default function HomeProduct(): React.ReactElement {
+export default function HomeProduct({
+  locale = DEFAULT_MARKETING_LOCALE,
+}: {
+  locale?: MarketingLocale;
+}): React.ReactElement {
+  const { product } = getHomeCopy(locale);
+  const assets = localizeOutputAssets(getHomeCopy(locale).outputs);
+
   return (
     <section
       id="everything"
@@ -154,19 +167,17 @@ export default function HomeProduct(): React.ReactElement {
             className="text-xs font-semibold uppercase tracking-label text-foreground/80"
             data-testid="home-product-eyebrow"
           >
-            Not just video
+            {product.eyebrow}
           </Text>
           <Heading
             as="h2"
             className="text-5xl font-semibold leading-[0.98] tracking-[-0.02em] text-foreground sm:text-6xl"
             data-testid="home-product-heading"
           >
-            One agent for all your content
+            {product.title}
           </Heading>
           <Text className="max-w-2xl text-base leading-7 text-foreground/80 md:text-lg">
-            Ask once and the whole campaign comes back: video, images, ads,
-            posts, articles, newsletters and voice. On your brand, sized for
-            each channel, ready for review.
+            {product.body}
           </Text>
         </div>
 
@@ -180,85 +191,93 @@ export default function HomeProduct(): React.ReactElement {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-foreground/5 pb-4">
               <div>
                 <Text className="text-2xs font-semibold uppercase tracking-label text-foreground/60">
-                  You asked
+                  {product.youAsked}
                 </Text>
                 <Text className="mt-1 block text-sm text-foreground">
-                  &ldquo;Launch the hydration serum this week.&rdquo;
+                  &ldquo;{product.request}&rdquo;
                 </Text>
               </div>
               <Badge casing="normal" size="xl" variant="outline">
-                8 drafts ready for review
+                {product.badge}
               </Badge>
             </div>
 
             <ul className="mt-4 grid grid-flow-dense auto-rows-[13rem] grid-cols-2 gap-2 sm:gap-3 lg:auto-rows-[15rem] lg:grid-cols-4">
               <MediaPiece
-                asset={assetFor('Short-form video')}
+                asset={assetFor(assets, 'Short-form video')}
                 className="row-span-2"
-                destination="Reels, TikTok, Shorts"
+                destination={product.video.destination}
                 detail="0:24"
                 isPlayable
-                label="Short-form video"
+                label={product.video.label}
               />
 
-              <TextPiece destination="X, LinkedIn, Threads" label="Posts">
+              <TextPiece
+                destination={product.posts.destination}
+                label={product.posts.label}
+              >
                 <span className="flex items-center gap-2">
                   <span className="size-6 rounded-full bg-foreground/10" />
                   <Line width="5rem" />
                 </span>
                 <Text className="text-sm leading-6 text-foreground">
-                  Your skin drinks first. Eight hours of hydration in one step.
-                  Out Friday.
+                  {product.posts.text}
                 </Text>
               </TextPiece>
 
               <MediaPiece
-                asset={assetFor('Images')}
-                destination="Instagram, Pinterest, your store"
-                label="Images"
+                asset={assetFor(assets, 'Images')}
+                destination={product.images.destination}
+                label={product.images.label}
               />
 
               <MediaPiece
-                asset={assetFor('Presenter video')}
+                asset={assetFor(assets, 'Presenter video')}
                 className="row-span-2"
-                destination="One face, one voice"
+                destination={product.presenter.destination}
                 detail="0:38"
                 isPlayable
-                label="Presenter video"
+                label={product.presenter.label}
               />
 
-              <TextPiece destination="Your blog" label="Articles">
+              <TextPiece
+                destination={product.articles.destination}
+                label={product.articles.label}
+              >
                 <Text className="text-base font-semibold leading-snug text-foreground">
-                  Why hydration starts before moisturizer
+                  {product.articles.headline}
                 </Text>
                 <Line width="100%" />
                 <Line width="92%" />
                 <Line width="64%" />
               </TextPiece>
 
-              <TextPiece destination="Your list" label="Newsletters">
+              <TextPiece
+                destination={product.newsletters.destination}
+                label={product.newsletters.label}
+              >
                 <Text className="text-2xs font-semibold uppercase tracking-label text-foreground/60">
-                  Subject
+                  {product.newsletters.subjectLabel}
                 </Text>
                 <Text className="text-sm font-semibold text-foreground">
-                  The serum lands Friday
+                  {product.newsletters.subject}
                 </Text>
                 <Line width="100%" />
                 <Line width="78%" />
               </TextPiece>
 
               <MediaPiece
-                asset={assetFor('Ads')}
+                asset={assetFor(assets, 'Ads')}
                 className="col-span-2"
-                destination="Every ratio, ready for the ad account"
+                destination={product.ads.destination}
                 detail="9:16 · 1:1 · 16:9"
-                label="Ads"
+                label={product.ads.label}
               />
 
               <TextPiece
                 className="col-span-2"
-                destination="Voice-overs and podcasts"
-                label="Voice"
+                destination={product.voice.destination}
+                label={product.voice.label}
               >
                 <span className="flex h-20 items-center gap-1">
                   {WAVEFORM.map((height, index) => (

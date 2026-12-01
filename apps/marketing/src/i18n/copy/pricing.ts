@@ -52,7 +52,8 @@ function toScanToken(tier: SubscriptionTier): ScanLimitToken {
   return { hours, max: limit.maxScans, per: 'hours' };
 }
 
-function buildTokens(locale: MarketingLocale): PricingTokens {
+/** The plan numbers the pricing and home copy quote, formatted for one language. */
+export function getPricingTokens(locale: MarketingLocale): PricingTokens {
   const number = new Intl.NumberFormat(locale === 'en' ? 'en-US' : locale, {
     useGrouping: 'always',
   });
@@ -110,5 +111,5 @@ const BUILDERS: Readonly<Record<MarketingLocale, PricingCopyBuilder>> = {
 
 /** The words of /pricing in one language, with the plan numbers filled in. */
 export function getPricingCopy(locale: MarketingLocale): PricingPageCopy {
-  return BUILDERS[locale](buildTokens(locale));
+  return BUILDERS[locale](getPricingTokens(locale));
 }

@@ -1,8 +1,19 @@
 import PricingStrip from '@ui/marketing/PricingStrip';
 import { Heading } from '@ui/typography/heading';
+import { getHomeCopy } from '@website-src/i18n/copy/home';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
 
 /** The same four columns the pricing page sells, before the questions. */
-export default function HomePricing(): React.ReactElement {
+export default function HomePricing({
+  locale = DEFAULT_MARKETING_LOCALE,
+}: {
+  locale?: MarketingLocale;
+}): React.ReactElement {
+  const copy = getHomeCopy(locale);
+
   return (
     <section
       id="pricing"
@@ -14,9 +25,9 @@ export default function HomePricing(): React.ReactElement {
           className="mb-10 text-4xl font-semibold leading-tight tracking-[-0.02em] sm:text-5xl"
           data-reveal="up"
         >
-          What it costs
+          {copy.pricing.title}
         </Heading>
-        <PricingStrip className="mb-0" />
+        <PricingStrip className="mb-0" locale={locale} />
       </div>
     </section>
   );

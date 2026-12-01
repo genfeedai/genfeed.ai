@@ -7,6 +7,16 @@ import {
 import { cn } from '@helpers/formatting/cn/cn.util';
 import type { PricingStripProps } from '@props/website/pricing-strip.props';
 import { serviceOffering } from '@web-components/landing/service-offering.data';
+import { getHomeCopy } from '@website-src/i18n/copy/home';
+import {
+  getPricingCopy,
+  getPricingTokens,
+} from '@website-src/i18n/copy/pricing';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
+import { localizeHref } from '@website-src/i18n/marketing-locales';
 import Link from 'next/link';
 
 /**
@@ -15,49 +25,74 @@ import Link from 'next/link';
  */
 const FEATURED_TIER: PlanTier = 'pro';
 
-const PILLAR_COLUMNS: {
-  subtitle: string;
-  tier: PlanTier;
-}[] = [
-  { subtitle: 'Credits only', tier: 'payg' },
-  { subtitle: 'Creators', tier: 'pro' },
-  { subtitle: 'Agencies', tier: 'scale' },
-  { subtitle: 'We run it', tier: 'enterprise' },
-];
+const PILLAR_TIERS = ['payg', 'pro', 'scale', 'enterprise'] as const;
 
 /**
  * The fourth column is the done-for-you service, named and priced as the
  * pricing page names and prices it, not as the Enterprise plan.
  */
-function getColumnCopy(tier: PlanTier): { label: string; price: string } {
-  if (tier === 'enterprise') {
-    return {
-      label: serviceOffering.name,
-      price: `From ${formatPrice(serviceOffering.startingMonthlyPrice)}/mo`,
-    };
+function getColumnCopy(
+  tier: (typeof PILLAR_TIERS)[number],
+  locale: MarketingLocale,
+): { label: string; price: string; subtitle: string } {
+  const { subtitles } = getHomeCopy(locale).pricing;
+  const subtitle = subtitles[tier];
+
+  if (locale === DEFAULT_MARKETING_LOCALE) {
+    return tier === 'enterprise'
+      ? {
+          label: serviceOffering.name,
+          price: `From ${formatPrice(serviceOffering.startingMonthlyPrice)}/mo`,
+          subtitle,
+        }
+      : {
+          label: getPlanLabel(tier),
+          price: formatPlanPriceLabel(tier),
+          subtitle,
+        };
   }
 
-  return { label: getPlanLabel(tier), price: formatPlanPriceLabel(tier) };
+  const { plans, doneForYou } = getPricingCopy(locale);
+  const tokens = getPricingTokens(locale);
+  const price = {
+    enterprise: `${plans.from} ${tokens.usd(tokens.dfyMonthlyPrice)}${plans.perMonth}`,
+    payg: `${plans.from} ${tokens.usd(tokens.paygMinPurchase)}`,
+    pro: `${tokens.usd(tokens.proPrice)}${plans.perMonth}`,
+    scale: `${tokens.usd(tokens.scalePrice)}${plans.perMonth}`,
+  }[tier];
+  const label = {
+    enterprise: doneForYou.name,
+    payg: plans.paygName,
+    pro: tokens.proName,
+    scale: tokens.scaleName,
+  }[tier];
+
+  return { label, price, subtitle };
 }
 
-export default function PricingStrip({ className }: PricingStripProps) {
+export default function PricingStrip({
+  className,
+  locale = DEFAULT_MARKETING_LOCALE,
+}: PricingStripProps) {
+  const { viewAll } = getHomeCopy(locale).pricing;
+
   return (
     <div className={cn('mb-12 border border-foreground/5', className)}>
       <div className="grid grid-cols-1 gap-px md:grid-cols-4">
-        {PILLAR_COLUMNS.map((column) => {
-          const isFeatured = column.tier === FEATURED_TIER;
-          const { label, price } = getColumnCopy(column.tier);
+        {PILLAR_TIERS.map((tier) => {
+          const isFeatured = tier === FEATURED_TIER;
+          const { label, price, subtitle } = getColumnCopy(tier, locale);
 
           return (
             <div
-              key={column.tier}
+              key={tier}
               className={cn(
                 'px-6 py-5 text-center',
                 isFeatured && 'bg-[var(--gen-accent-bg)]',
               )}
             >
               <div className="mb-2 flex items-center justify-center gap-2 text-2xs font-semibold uppercase tracking-label text-foreground/50">
-                {column.subtitle}
+                {subtitle}
               </div>
 
               <div className="text-2xl font-semibold text-foreground">
@@ -72,10 +107,10 @@ export default function PricingStrip({ className }: PricingStripProps) {
 
       <div className="border-t border-foreground/5 py-3 text-center">
         <Link
-          href="/pricing"
+          href={localizeHref('/pricing', locale)}
           className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground/80"
         >
-          View all plans
+          {viewAll}
         </Link>
       </div>
     </div>

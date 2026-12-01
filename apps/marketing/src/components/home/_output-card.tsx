@@ -128,7 +128,7 @@ export default function HomeOutputCard({
             'text-2xs font-semibold uppercase tracking-label text-white/70' /* design-system-allow-content-color -- caption over video */
           }
         >
-          {asset.format}
+          {asset.label ?? asset.format}
         </Text>
         <Heading
           as="h2"
