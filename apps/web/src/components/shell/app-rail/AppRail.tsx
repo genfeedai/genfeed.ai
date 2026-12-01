@@ -38,6 +38,7 @@ import type {
 import { AppRailItemMenu } from './AppRailItemMenu';
 import { AppRailMore } from './AppRailMore';
 import { resolveAvailableRailApps } from './app-rail.availability';
+import { getRailVisibleCount } from './app-rail.fit';
 import { moveRailAppBy } from './app-rail.order';
 import { APP_RAIL_PREVIEWS } from './app-rail.previews';
 import {
@@ -53,6 +54,7 @@ import {
 import { useAppRailNavigation } from './use-app-rail-navigation';
 import { useAppRailPreview } from './use-app-rail-preview';
 import { useRailDragReorder } from './use-rail-drag-reorder';
+import { useElementHeight } from './use-rail-fit';
 
 // Only the desktop chord is shown: the browser owns ⌘1–9 for tab switching,
 // so the web "G then N" sequence stays a palette-only shortcut.
@@ -192,6 +194,8 @@ function AppRailItem({
 }
 
 const RAIL_FIRST_PREFETCH_DELAY_MS = 1_500;
+/** The app area's `p-2 pb-1`: 8px above the first item, 4px below the last. */
+const RAIL_AREA_PADDING_PX = 12;
 
 export function AppRail({
   badges,
@@ -227,6 +231,7 @@ export function AppRail({
   const t = useTranslations('common.appRail');
   const [navigationAnnouncement, setNavigationAnnouncement] = useState('');
   const navRef = useRef<HTMLElement>(null);
+  const appAreaRef = useRef<HTMLDivElement>(null);
   const [menuTarget, setMenuTarget] =
     useState<AppRailItemMenuProps['target']>(null);
   const apps = useMemo(() => {
@@ -389,15 +394,29 @@ export function AppRail({
     },
     [onRailAppOrderChange, onReorderEvent, railItemIds, railItems, surface, t],
   );
+  // A moved app that no longer fits the rail waits in More: focus follows it
+  // there instead of being lost with the unmounted link.
+  const focusItemOrMore = useCallback((item: AppRailNavigationItem) => {
+    requestAnimationFrame(() => {
+      const nav = navRef.current;
+      if (!nav) return;
+      (
+        nav.querySelector<HTMLElement>(
+          `[data-testid="app-rail-item-${item.app.id}"]`,
+        ) ?? nav.querySelector<HTMLElement>('[data-testid="app-rail-more"]')
+      )?.focus();
+    });
+  }, []);
   const moveItem = useCallback(
     (item: AppRailNavigationItem, delta: -1 | 1) => {
       const from = railItemIds.indexOf(item.app.id);
       const next = moveRailAppBy(railItemIds, item.app.id, delta);
       if (next !== railItemIds) {
         reorder(next, { id: item.app.id, position: from + delta + 1 });
+        focusItemOrMore(item);
       }
     },
-    [railItemIds, reorder],
+    [focusItemOrMore, railItemIds, reorder],
   );
   // After the menu closes, focus the item it acted on; one that left the rail
   // (unpinned) hands focus to its neighbour, then to the More button.
@@ -577,15 +596,26 @@ export function AppRail({
       </div>
     );
   }
-  const showMore = !isAdminChrome && moreItems.length > 0;
   const admin = items.find((item) => item.app.group === 'admin');
+  // The rail never scrolls: apps that do not fit its height wait in More, which
+  // takes the last slot. The padding is the app area's own (p-2 pb-1).
+  const appAreaHeight = useElementHeight(appAreaRef, !isAdminChrome);
+  const visibleRailCount = getRailVisibleCount({
+    availableHeight:
+      appAreaHeight === null ? null : appAreaHeight - RAIL_AREA_PADDING_PX,
+    hasMoreItems: moreItems.length > 0,
+    total: railItems.length,
+  });
+  const visibleRailItems = railItems.slice(0, visibleRailCount);
+  const overflowItems = [...railItems.slice(visibleRailCount), ...moreItems];
+  const showMore = !isAdminChrome && overflowItems.length > 0;
   return (
     <TooltipProvider delayDuration={300} skipDelayDuration={200}>
       <SidebarHighlightGroup>
         <nav
           ref={navRef}
           aria-label={t('apps')}
-          className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto p-2 [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden"
+          className="flex min-h-0 w-full flex-1 flex-col items-center"
           // Page menu: the one surface exempt from the product motion policy.
           data-motion="allow"
           data-testid="app-rail"
@@ -593,38 +623,48 @@ export function AppRail({
         >
           {header ? (
             <div
-              className="flex flex-col items-center gap-1 pb-1"
+              className="flex shrink-0 flex-col items-center gap-1 px-2 pt-2"
               data-testid="app-rail-header"
             >
               {header}
               <Separator className="mt-1 w-5" />
             </div>
           ) : null}
-          {railItems.length > 0 || showMore ? (
-            <div className="flex flex-col items-center gap-1">
-              {railItems.map(renderRailItem)}
-              {showMore ? (
-                <AppRailMore
-                  items={moreItems}
-                  onOpen={(item) => handleNavigate(item, 'click')}
-                  onTogglePin={onTogglePin}
-                />
-              ) : null}
-            </div>
-          ) : null}
-          {adminCategoryItems.length > 0 ? (
-            <div
-              className="flex flex-col items-center gap-1"
-              data-testid="app-rail-admin-categories"
-            >
-              {adminCategoryItems.map(renderItem)}
-            </div>
-          ) : null}
+          <div
+            className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto p-2 pb-1 [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden"
+            data-testid="app-rail-apps"
+            ref={appAreaRef}
+          >
+            {visibleRailItems.length > 0 || showMore ? (
+              <div className="flex flex-col items-center gap-1">
+                {visibleRailItems.map(renderRailItem)}
+                {showMore ? (
+                  <AppRailMore
+                    activeAppId={activeAppId}
+                    badges={badges}
+                    isPinned={(appId) => railItemIds.some((id) => id === appId)}
+                    items={overflowItems}
+                    onOpen={(item) => handleNavigate(item, 'click')}
+                    onTogglePin={onTogglePin}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            {adminCategoryItems.length > 0 ? (
+              <div
+                className="flex flex-col items-center gap-1"
+                data-testid="app-rail-admin-categories"
+              >
+                {adminCategoryItems.map(renderItem)}
+              </div>
+            ) : null}
+          </div>
           {admin || adminExitItem || footer ? (
             <div
-              className="mt-auto flex flex-col items-center gap-1 pt-2"
+              className="flex shrink-0 flex-col items-center gap-1 pb-2"
               data-testid="app-rail-bottom"
             >
+              <Separator className="mb-1 w-5" />
               {admin ? renderItem(admin) : null}
               {adminExitItem ? (
                 <div data-testid="app-rail-admin-exit">
