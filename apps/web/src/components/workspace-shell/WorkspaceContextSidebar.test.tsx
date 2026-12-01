@@ -105,7 +105,8 @@ describe('right sidebar single topbar guard', () => {
     'apps/web/src/components/workspace-shell/WorkspaceContextSidebar.tsx',
     // The dock panel's own collapse control, in its header.
     'apps/web/src/components/workspace-shell/WorkspacePanelHeader.tsx',
-    'apps/web/src/components/menus/sidebar-logo-toggle/SidebarLogoToggleButton.tsx',
+    // The top bar's menu toggle.
+    'apps/web/src/components/shell/topbar-leading/SidebarToggleButton.tsx',
     'apps/web/src/components/prompt-bars/components/essentials/PromptBarEssentials.tsx',
   ]);
 

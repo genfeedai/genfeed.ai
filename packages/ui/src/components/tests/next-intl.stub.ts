@@ -208,8 +208,6 @@ const UI_TEST_MESSAGES = {
     sidebar: {
       collapse: 'Collapse sidebar',
       expand: 'Expand sidebar',
-      newTask: 'New Task',
-      newTaskAriaLabel: 'Open new task modal',
       search: 'Search',
     },
     windowChrome: {
@@ -499,6 +497,9 @@ const UI_TEST_MESSAGES = {
     },
     viewMenu: {
       label: 'View',
+    },
+    sectionTopbar: {
+      search: 'Search',
     },
     threadList: {
       earlier: 'Earlier',

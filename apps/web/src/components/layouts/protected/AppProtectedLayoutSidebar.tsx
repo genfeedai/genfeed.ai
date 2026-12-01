@@ -3,19 +3,15 @@
 import { SettingsSurface } from '@genfeedai/contracts';
 import { APP_DISPLAY_LABELS } from '@genfeedai/contracts/constants';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
-import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { SIDEBAR_DEFAULT_WIDTH } from '@/components/layouts/app/app-layout.utils';
-import SidebarActionTrigger from '@/components/menus/sidebar-action-trigger/SidebarActionTrigger';
 import SidebarSearchTrigger from '@/components/menus/sidebar-search-trigger/SidebarSearchTrigger';
 import AppSidebar from '@/components/shell/menus/AppSidebar';
 import type { SettingsScope } from '@/config/settings-menu-items.config';
-import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import type {
   MenuSharedProps,
   SidebarNavPanel,
 } from '@/props/navigation/menu.props';
-import { useOpenTaskComposer } from './useOpenTaskComposer';
 
 type AppSidebarSurface = {
   active: boolean;
@@ -103,31 +99,16 @@ export default function AppProtectedLayoutSidebar({
   navPanel,
 }: Props) {
   const translate = useTranslations('common.sidebar');
-  const openTaskComposer = useOpenTaskComposer();
-  // Browsers reserve ⌘⇧N (incognito window), so only the desktop app has it.
-  const isDesktop = useIsDesktopClient();
-  const newItemShortcut = isDesktop ? '⌘⇧N' : undefined;
   const sidebarStateProps = {
     isCollapsed,
     onClose,
     onToggleCollapse,
   };
 
-  // The desktop menu has these in the strip above it (`SidebarStripActions`).
-  // Only the mobile drawer, which has no strip, keeps them as rows; it is the
-  // copy the shell hands an `onClose`.
+  // The desktop top bar has Search at its start; the mobile drawer, the copy
+  // the shell hands an `onClose`, keeps it as a row.
   const renderQuickActions = () => (
-    <>
-      <SidebarActionTrigger
-        ariaLabel={translate('newTaskAriaLabel')}
-        icon={<Plus className="size-4 flex-shrink-0" />}
-        label={translate('newTask')}
-        onClick={openTaskComposer}
-        shortcut={newItemShortcut}
-        testId="sidebar-primary-action"
-      />
-      <SidebarSearchTrigger label={translate('search')} />
-    </>
+    <SidebarSearchTrigger label={translate('search')} />
   );
 
   // A module owns the nav column by handing the shell a panel: the surface

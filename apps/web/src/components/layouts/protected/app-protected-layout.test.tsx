@@ -25,8 +25,6 @@ import AppProtectedLayout from './app-protected-layout';
 import { useAppProtectedLayout } from './useAppProtectedLayout';
 
 const SIDEBAR_TRANSLATIONS: Record<string, string> = {
-  newTask: 'New Task',
-  newTaskAriaLabel: 'Open new task modal',
   search: 'Search',
   workspace: 'Workspace',
 };
@@ -258,17 +256,6 @@ vi.mock(
         onClick={commandPaletteOpenSpy}
       >
         Search
-      </button>
-    ),
-  }),
-);
-
-vi.mock(
-  '@/components/menus/sidebar-action-trigger/SidebarActionTrigger',
-  () => ({
-    default: ({ label, onClick }: { label: string; onClick?: () => void }) => (
-      <button type="button" onClick={onClick}>
-        {label}
       </button>
     ),
   }),
@@ -770,7 +757,6 @@ describe('AppProtectedLayout', () => {
     expect(appLayoutSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         bannerComponent: expect.anything(),
-        hasMenuQuickActions: true,
       }),
     );
     expect(appSidebarSpy).toHaveBeenCalledWith(
@@ -895,20 +881,17 @@ describe('AppProtectedLayout', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('keeps the workspace quick actions on non-conversation routes', () => {
+  it('keeps Search as the only workspace quick action on non-conversation routes', () => {
     render(
       <AppProtectedLayout>
         <div>Protected content</div>
       </AppProtectedLayout>,
     );
 
-    mockRouter.push.mockClear();
-    dispatchOpenTaskComposerSpy.mockClear();
-    const newTask = screen.getByRole('button', { name: 'New Task' });
-    fireEvent.click(newTask);
-    expect(dispatchOpenTaskComposerSpy).toHaveBeenCalledTimes(1);
-    expect(mockRouter.push).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'New Task' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /New Thread/ }),
     ).not.toBeInTheDocument();
@@ -1368,9 +1351,6 @@ describe('AppProtectedLayout', () => {
     expect(
       lastSidebarProps?.items.filter((item: MenuItemConfig) => item.isPrimary),
     ).toEqual([]);
-    expect(
-      screen.getByRole('button', { name: 'New Task' }),
-    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument();
   });
 
@@ -1414,7 +1394,7 @@ describe('AppProtectedLayout', () => {
     expect(screen.queryByTestId('agent-thread-list')).not.toBeInTheDocument();
   });
 
-  it('keeps the sidebar quick actions on non-workspace section surfaces', () => {
+  it('keeps the sidebar Search on non-workspace section surfaces', () => {
     mockPathname.value = '/org-123/brand-123/automation/workflows';
 
     render(
@@ -1423,9 +1403,6 @@ describe('AppProtectedLayout', () => {
       </AppProtectedLayout>,
     );
 
-    expect(
-      screen.getByRole('button', { name: 'New Task' }),
-    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument();
   });
 
@@ -1610,7 +1587,7 @@ describe('AppProtectedLayout', () => {
     );
   });
 
-  it('mounts the same New Task + shared command palette search trigger on the settings sidebar in the mobile drawer as everywhere else', () => {
+  it('mounts the same shared command palette search trigger on the settings sidebar in the mobile drawer as everywhere else', () => {
     render(
       <AppProtectedLayoutSidebar
         currentApp="workspace"
@@ -1639,12 +1616,9 @@ describe('AppProtectedLayout', () => {
       />,
     );
 
-    // No settings-only search dropdown (#4660) — settings gets the same
-    // primary action + shared ⌘K palette trigger as every other surface.
+    // No settings-only search dropdown (#4660): settings gets the same
+    // shared ⌘K palette trigger as every other surface.
     expect(screen.queryByTestId('settings-search')).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'New Task' }),
-    ).toBeInTheDocument();
     expect(screen.getByTestId('sidebar-search-trigger')).toBeInTheDocument();
     expect(appSidebarSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1653,7 +1627,7 @@ describe('AppProtectedLayout', () => {
     );
   });
 
-  it('leaves the quick actions to the strip above the desktop menu', () => {
+  it('leaves Search to the top bar on the desktop menu', () => {
     appSidebarSpy.mockClear();
     render(
       <AppProtectedLayoutSidebar
@@ -1682,9 +1656,6 @@ describe('AppProtectedLayout', () => {
       />,
     );
 
-    expect(
-      screen.queryByRole('button', { name: 'New Task' }),
-    ).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('sidebar-search-trigger'),
     ).not.toBeInTheDocument();

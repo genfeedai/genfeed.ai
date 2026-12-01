@@ -341,7 +341,8 @@
     "title": "Prompt enhancement"
   },
   "dateRangePicker": {
-    "quickRanges": "Quick date ranges"
+    "quickRanges": "Quick date ranges",
+    "lastDays": "Last {count} days"
   },
   "modelForm": {
     "cancel": "Cancel",
@@ -1322,5 +1323,8 @@
     "paymentLabel": "Payment",
     "submitLabel": "Add credit",
     "title": "Add credits"
+  },
+  "sectionTopbar": {
+    "search": "Search"
   }
 }

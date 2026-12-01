@@ -106,3 +106,17 @@ export async function expectNoAccountCredits(page: Page): Promise<void> {
     await expect(page.getByTestId('mobile-app-rail')).toHaveCount(0);
   }
 }
+
+/**
+ * A page's Refresh sits in the app top bar and shows only once the list may be
+ * stale, two minutes after it loaded. Call `page.clock.install()` before the
+ * page loads, then this to move past that point.
+ */
+export async function revealTopbarRefresh(page: Page): Promise<void> {
+  await page.clock.fastForward('02:00');
+}
+
+/** Opens the page's search field from the Search icon in the app top bar. */
+export async function openTopbarSearch(page: Page): Promise<void> {
+  await page.getByTestId('section-topbar-search').click();
+}

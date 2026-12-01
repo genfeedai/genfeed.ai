@@ -1361,10 +1361,10 @@ function UniversalWorkspaceShellContent({
             </section>
           </div>
 
-          {/* The side panel runs the full window height, flush against the
-              topbar and the page (its left border is the divider). Its first
-              row is level with the topbar's. It clips its contents as it
-              closes. */}
+          {/* The side panel sits inside the shell's panel, at its right side
+              under the top bar (the shell sets the insets from `md`); its
+              left border is the divider from the page. It clips its contents
+              as it closes. */}
           <aside
             // Nothing open: the empty, zero-width column is not a landmark.
             aria-hidden={isPanelOpen ? undefined : true}
@@ -1378,10 +1378,12 @@ function UniversalWorkspaceShellContent({
             inert={!isPanelOpen}
             ref={inspectorRef}
             style={{
-              bottom: 0,
+              borderBottomRightRadius: 'var(--shell-panel-radius, 0px)',
+              borderTopRightRadius: 'var(--shell-panel-radius, 0px)',
+              bottom: 'var(--shell-panel-bottom, 0px)',
               minWidth: inspectorRailWidth,
-              right: 0,
-              top: 'var(--desktop-titlebar-height)',
+              right: 'var(--shell-panel-right, 0px)',
+              top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
               transition: isInspectorResizing
                 ? 'none'
                 : `width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}, min-width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}`,

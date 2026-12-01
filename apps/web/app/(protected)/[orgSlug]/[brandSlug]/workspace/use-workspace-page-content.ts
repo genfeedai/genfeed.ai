@@ -465,7 +465,6 @@ export function useWorkspacePageContent({
   const isOverviewSection = section === 'overview';
   const isInboxSection = section === 'inbox';
   const sectionCopy = useWorkspaceSectionCopy()[section];
-  const shouldShowComposer = false;
   const shouldShowInbox = section === 'overview' || section === 'inbox';
   const shouldShowSectionSnapshot = section === 'inbox';
 
@@ -501,7 +500,6 @@ export function useWorkspacePageContent({
     setSelectedTaskId,
     setTaskComposerOpen,
     setWorkspaceTasks,
-    shouldShowComposer,
     shouldShowInbox,
     shouldShowSectionSnapshot,
     summaryItems,

@@ -44,12 +44,13 @@ test.describe('Workspace', () => {
     await expect(
       authenticatedPage.getByRole('link', { name: 'Activity' }).first(),
     ).toBeVisible();
+    // The shell has no New Task button; ⌘⇧N opens the composer.
     await expect(
-      authenticatedPage.getByText(/New Task/i).first(),
-    ).toBeVisible();
+      authenticatedPage.getByRole('button', { name: 'New Task' }),
+    ).toHaveCount(0);
   });
 
-  test('sidebar primary action opens the task composer', async ({
+  test('the ⌘⇧N shortcut opens the task composer', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(APP_ROUTES.WORKSPACE.INBOX, {
@@ -59,11 +60,7 @@ test.describe('Workspace', () => {
     await expect(
       authenticatedPage.getByRole('link', { name: 'Inbox' }).first(),
     ).toBeVisible();
-    const primaryAction = authenticatedPage
-      .getByTestId('desktop-sidebar-rail')
-      .getByTestId('sidebar-primary-action');
-    await expect(primaryAction).toBeVisible();
-    await primaryAction.click();
+    await authenticatedPage.keyboard.press('ControlOrMeta+Shift+N');
 
     const dialog = authenticatedPage.getByRole('dialog');
     await expect(dialog).toBeVisible();

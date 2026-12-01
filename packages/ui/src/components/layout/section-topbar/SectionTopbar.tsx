@@ -4,7 +4,10 @@ import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { SectionTopbarProps } from '@genfeedai/props/ui/layout/section-topbar.props';
 import { useOutputPaneHeader } from '@ui/layout/agent-output-layout/output-pane-header.context';
+import { useTopbarSlot } from '@ui/primitives/topbar-slot.context';
 import { createPortal } from 'react-dom';
+import TopbarRefresh from './TopbarRefresh';
+import TopbarSearch from './TopbarSearch';
 
 /**
  * SectionTopbar — the shared sub-topbar for app section pages.
@@ -20,6 +23,12 @@ import { createPortal } from 'react-dom';
  *   title is chrome-only; tabs + actions share one dense row
  * - when title is visible: title row (Refresh, ghost actions, controls),
  *   then the tab strip under it
+ *
+ * From `md` up the shell's top bar provides a slot ({@link useTopbarSlot}):
+ * the bar's controls render there instead, in the same order, so the page has
+ * no bar of its own. In the top bar the search is an icon that opens the
+ * field, Refresh shows only once the list may be stale, and every control is
+ * the bar's 32px high.
  *
  * Prefer this over hand-rolled toolbars. Pages may render it directly, or let
  * {@link Container} emit it from `headerTabs` / promoted body `tabs` / `right`.
@@ -38,6 +47,7 @@ export default function SectionTopbar({
 }: SectionTopbarProps) {
   const { hasCanonicalBreadcrumb } = useSidebarNavigation();
   const outputPaneHeader = useOutputPaneHeader();
+  const topbarSlot = useTopbarSlot();
   const hasVisibleTitle =
     titleVisibility === 'visible'
       ? true
@@ -123,6 +133,48 @@ export default function SectionTopbar({
           </div>
           {outputPaneHeader.slot
             ? createPortal(controls, outputPaneHeader.slot)
+            : null}
+        </>
+      );
+    }
+
+    // The shell's top bar has a slot for the page's controls: render them
+    // there and paint no bar. Until the slot mounts there is nothing to paint.
+    if (topbarSlot) {
+      return (
+        <>
+          <h1 className="sr-only">{title}</h1>
+          {topbarSlot.element
+            ? createPortal(
+                <div
+                  className="flex items-center gap-1.5"
+                  data-testid="section-topbar"
+                >
+                  {hasLeading ? <TopbarSearch>{leading}</TopbarSearch> : null}
+                  {hasActions || hasTabs ? (
+                    <div
+                      // Controls take the bar's 32px height, like its icons.
+                      className="flex items-center gap-1.5 [&_button]:h-8"
+                      data-testid="section-topbar-actions"
+                    >
+                      <div
+                        className="flex shrink-0 items-center gap-1.5 empty:hidden"
+                        data-testid="section-topbar-icon-actions"
+                      >
+                        {overflow}
+                        {refresh ? (
+                          <TopbarRefresh>{refresh}</TopbarRefresh>
+                        ) : null}
+                      </div>
+                      {hasTabs ? (
+                        <div data-testid="section-topbar-tabs">{tabs}</div>
+                      ) : null}
+                      {actions}
+                    </div>
+                  ) : null}
+                </div>,
+                topbarSlot.element,
+              )
             : null}
         </>
       );

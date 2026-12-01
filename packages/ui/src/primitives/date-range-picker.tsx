@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant, Timeframe } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, Timeframe } from '@genfeedai/contracts';
 import type { DateRange as AnalyticsDateRange } from '@genfeedai/contracts/interfaces/utils/date.interface';
 import { cn } from '@genfeedai/helpers';
 import {
@@ -18,6 +18,7 @@ import {
   fieldControlPopoverClassName,
 } from './field-control';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
+import { useTopbarSlot } from './topbar-slot.context';
 
 const PRESET_OPTIONS = [Timeframe.D7, Timeframe.D30, Timeframe.D90] as const;
 
@@ -96,6 +97,9 @@ export default function DateRangePicker({
   value,
 }: DateRangePickerProps) {
   const translate = useTranslations('ui.dateRangePicker');
+  // In the app's top bar the trigger is a ghost button like Filters, the bar's
+  // 32px high, and names its preset ("Last 7 days").
+  const isInTopbar = Boolean(useTopbarSlot());
   const valueStartTime = value?.startDate?.getTime() ?? null;
   const valueEndTime = value?.endDate?.getTime() ?? null;
   const [selectedPreset, setSelectedPreset] = useState<
@@ -202,17 +206,31 @@ export default function DateRangePicker({
     <div className={cn('flex items-center', className)}>
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
-          <Button
-            variant={ButtonVariant.UNSTYLED}
-            className={cn(
-              fieldControlClassName,
-              'w-60 justify-start font-normal text-left',
-              !dateRange && 'text-muted-foreground',
-            )}
-          >
-            <CalendarIcon className="mr-2 size-4 shrink-0 text-muted-foreground" />
-            {formatSelectedDateRange(dateRange)}
-          </Button>
+          {isInTopbar ? (
+            <Button
+              className="font-normal normal-case"
+              icon={<CalendarIcon aria-hidden="true" className="size-3.5" />}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            >
+              {selectedPreset === 'custom'
+                ? formatSelectedDateRange(dateRange)
+                : translate('lastDays', { count: PRESET_DAYS[selectedPreset] })}
+            </Button>
+          ) : (
+            <Button
+              variant={ButtonVariant.UNSTYLED}
+              className={cn(
+                fieldControlClassName,
+                'w-60 justify-start font-normal text-left',
+                !dateRange && 'text-muted-foreground',
+              )}
+            >
+              <CalendarIcon className="mr-2 size-4 shrink-0 text-muted-foreground" />
+              {formatSelectedDateRange(dateRange)}
+            </Button>
+          )}
         </PopoverTrigger>
         <PopoverContent
           className={cn('w-auto p-0', fieldControlPopoverClassName)}

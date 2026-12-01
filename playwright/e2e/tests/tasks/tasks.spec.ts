@@ -458,8 +458,6 @@ test.describe('Tasks', () => {
     await authenticatedPage.goto(tasksUrl, { waitUntil: 'domcontentloaded' });
     await assertNoErrorBoundaryFallback(authenticatedPage, tasksUrl);
 
-    // Scoped: the app rail also exposes a global "New Task" shortcut
-    // (`sidebar-primary-action`) with the same accessible name.
     const toolbar = authenticatedPage.getByTestId('container-header-actions');
     await toolbar.getByRole('button', { name: 'New Task' }).click();
     const dialog = authenticatedPage.getByRole('dialog');

@@ -171,11 +171,7 @@ test.describe('Workspace — deep interactions', () => {
     ).toHaveCount(0);
     await expect(contextSidebar).toHaveCount(0);
 
-    const primaryAction = authenticatedPage
-      .getByTestId('desktop-sidebar-rail')
-      .getByTestId('sidebar-primary-action');
-    await expect(primaryAction).toBeVisible();
-    await primaryAction.click();
+    await authenticatedPage.keyboard.press('ControlOrMeta+Shift+N');
     const dialog = authenticatedPage.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(

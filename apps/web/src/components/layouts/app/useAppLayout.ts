@@ -12,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { useDesktopWindowChrome } from '@/hooks/ui/use-desktop-window-chrome/use-desktop-window-chrome';
 import type { AppLayoutProps } from '@/props/layout/app-layout.props';
@@ -31,6 +32,26 @@ import {
 const SIDEBAR_COLLAPSED_WIDTH = 0;
 /** Tailwind `md`: the width where the inline rail replaces the drawer. */
 const DESKTOP_NAVIGATION_QUERY = '(min-width: 768px)';
+
+function subscribeDesktopNavigation(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') {
+    return () => undefined;
+  }
+  const query = window.matchMedia(DESKTOP_NAVIGATION_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+function getIsDesktopNavigation(): boolean {
+  return typeof window.matchMedia === 'function'
+    ? window.matchMedia(DESKTOP_NAVIGATION_QUERY).matches
+    : true;
+}
+
+/** Server render assumes the desktop layout; phones correct it on hydration. */
+function getServerIsDesktopNavigation(): boolean {
+  return true;
+}
 /** Window chrome: one 32px control with equal 8px padding on each side. */
 const SHELL_CONTROL_SIZE = 32;
 const SHELL_CONTROL_INSET = 8;
@@ -195,6 +216,13 @@ export function useAppLayout({
   }, [handleCloseSidebar]);
 
   const hasMobileNavigation = Boolean(menuComponent || railComponent);
+  // From `md` the rail and menu render inline and the top bar holds each
+  // page's controls; below it the drawer and the page's own bar take over.
+  const isDesktopNavigation = useSyncExternalStore(
+    subscribeDesktopNavigation,
+    getIsDesktopNavigation,
+    getServerIsDesktopNavigation,
+  );
 
   // The drawer is phone-only: close it when the viewport grows to the desktop
   // layout, where the rail and sidebar render inline.
@@ -442,6 +470,7 @@ export function useAppLayout({
     hasMobileNavigation,
     isDesktop: windowChrome.isDesktop,
     isDesktopCollapsed,
+    isDesktopNavigation,
     isSidebarOpen,
     isSidebarResizing,
     isTopbarTitlebar,
