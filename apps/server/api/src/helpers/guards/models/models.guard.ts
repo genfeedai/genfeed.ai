@@ -61,16 +61,24 @@ export class ModelsGuard implements CanActivate {
       return true;
     }
 
-    // Allow dynamic provider destinations or version ids to bypass static validation
+    const organizationId = readRequestOrganizationId(request);
+
+    // Dynamic provider destinations and version ids skip the catalog checks,
+    // but a destination the catalog carries as retired is still a retired
+    // choice and stops here.
     if (
       isFalDestination(modelKey) ||
       isReplicateDestination(modelKey) ||
       isReplicateVersionId(modelKey)
     ) {
+      if (organizationId) {
+        await this.modelRegistrationService.assertNotRetired(
+          modelKey,
+          organizationId,
+        );
+      }
       return true;
     }
-
-    const organizationId = readRequestOrganizationId(request);
 
     if (!organizationId) {
       throw new ForbiddenException('Organization context is required');

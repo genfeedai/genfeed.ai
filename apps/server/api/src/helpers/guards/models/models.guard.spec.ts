@@ -15,6 +15,7 @@ describe('ModelsGuard', () => {
   let guard: ModelsGuard;
   let reflector: Reflector;
   let modelRegistrationService: {
+    assertNotRetired: ReturnType<typeof vi.fn>;
     validateModelForOrg: ReturnType<typeof vi.fn>;
   };
 
@@ -37,6 +38,7 @@ describe('ModelsGuard', () => {
   beforeEach(() => {
     reflector = new Reflector();
     modelRegistrationService = {
+      assertNotRetired: vi.fn().mockResolvedValue(undefined),
       validateModelForOrg: vi.fn().mockResolvedValue({
         _id: objectId,
         category: ModelCategory.IMAGE,
@@ -265,6 +267,22 @@ describe('ModelsGuard', () => {
     const result = await guard.canActivate(ctx);
     expect(result).toBe(true);
     expect(modelRegistrationService.validateModelForOrg).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a Replicate destination', 'owner/model:abc123'],
+    ['a fal destination', 'fal-ai/flux-2-pro'],
+  ])('stops %s the catalog carries as Retired', async (_name, model) => {
+    modelRegistrationService.assertNotRetired.mockRejectedValue(
+      new ForbiddenException('The model was retired'),
+    );
+    vi.spyOn(reflector, 'get').mockReturnValue({
+      category: ModelCategory.IMAGE,
+    });
+
+    await expect(guard.canActivate(createContext({ model }))).rejects.toThrow(
+      'The model was retired',
+    );
   });
 
   it('uses custom fieldName from options', async () => {

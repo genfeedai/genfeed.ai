@@ -177,6 +177,33 @@ describe('ModelRegistrationService.validateModelForOrg', () => {
   });
 });
 
+describe('ModelRegistrationService.assertNotRetired', () => {
+  it('stops a catalog model that is Retired', async () => {
+    const { modelsService, service } = makeService();
+    modelsService.findOne.mockResolvedValueOnce(
+      makeModel({ label: 'Old Flux', lifecycle: ModelLifecycle.RETIRED }),
+    );
+
+    await expect(
+      service.assertNotRetired(modelKey, organizationId),
+    ).rejects.toThrow(
+      'The model Old Flux was retired. Pick a new model, then run it again.',
+    );
+  });
+
+  it.each([
+    ['a model that is not Retired', makeModel()],
+    ['a key the catalog does not carry', null],
+  ])('lets %s through', async (_name, row) => {
+    const { modelsService, service } = makeService();
+    modelsService.findOne.mockResolvedValue(row);
+
+    await expect(
+      service.assertNotRetired(modelKey, organizationId),
+    ).resolves.toBeUndefined();
+  });
+});
+
 describe('ModelRegistrationService.listCallableGenerationModels', () => {
   const schnellKey = 'black-forest-labs/flux-schnell';
 

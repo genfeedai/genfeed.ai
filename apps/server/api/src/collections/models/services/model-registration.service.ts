@@ -83,6 +83,22 @@ export class ModelRegistrationService {
   }
 
   /**
+   * Stops a retired catalog model by its key. A key the registry does not carry
+   * passes: a provider destination or version id outside the catalog is not a
+   * choice this service can judge. Every other gate stays with
+   * {@link validateModelForOrg}.
+   */
+  async assertNotRetired(
+    modelKey: string,
+    organizationId: string,
+  ): Promise<void> {
+    const model = await this.findVisibleModel(modelKey, organizationId);
+    if (model?.lifecycle === ModelLifecycle.RETIRED) {
+      throw new RetiredModelException(modelKey, model.label);
+    }
+  }
+
+  /**
    * Catalog keys this account can pass to generate or transform_media.
    * Same gates as the organization model list: allowlist (id or key),
    * active, not retired, not unpriceable, platform rows plus this org.
