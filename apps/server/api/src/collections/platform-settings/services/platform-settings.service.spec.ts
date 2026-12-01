@@ -901,5 +901,48 @@ describe('PlatformSettingsService', () => {
         DEFAULT_AGENT_CHAT_MARGIN_MULTIPLIER,
       );
     });
+
+    it('reads the persisted margins again after the boot read failed', async () => {
+      vi.useFakeTimers();
+      try {
+        const getSingleton = vi.spyOn(service, 'getSingleton');
+        getSingleton.mockRejectedValueOnce(new Error('pool timeout'));
+        getSingleton.mockResolvedValueOnce({
+          marginMultiplierAgentChat: 2.4,
+          marginMultiplierGeneration: 1.7,
+        } as never);
+
+        await service.onModuleInit();
+        expect(getRuntimeMarginMultiplier()).toBe(
+          DEFAULT_GENERATION_MARGIN_MULTIPLIER,
+        );
+
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(getRuntimeMarginMultiplier()).toBe(1.7);
+        expect(getRuntimeAgentChatMarginMultiplier()).toBe(2.4);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops retrying the boot read after three failed attempts', async () => {
+      vi.useFakeTimers();
+      try {
+        const getSingleton = vi
+          .spyOn(service, 'getSingleton')
+          .mockRejectedValue(new Error('db down'));
+
+        await service.onModuleInit();
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+        expect(getSingleton).toHaveBeenCalledTimes(4);
+        expect(getRuntimeMarginMultiplier()).toBe(
+          DEFAULT_GENERATION_MARGIN_MULTIPLIER,
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
