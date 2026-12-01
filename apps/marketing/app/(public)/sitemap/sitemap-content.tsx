@@ -1,5 +1,10 @@
 import { hasPresetPages } from '@data/presets.data';
 import PageLayout from '@web-components/PageLayout';
+import {
+  LOCALIZED_PAGES,
+  localizedPath,
+  MARKETING_LOCALE_LABELS,
+} from '@website-src/i18n/marketing-locales';
 import Link from 'next/link';
 
 type DirectoryLink = {
@@ -98,6 +103,17 @@ export const SITE_DIRECTORY: readonly DirectorySection[] = [
       { href: '/contact', label: 'Contact' },
     ],
     title: 'Resources and company',
+  },
+  {
+    // One link per translated page and language, so a translation has an
+    // internal link until the pages carry a language switcher.
+    links: Object.entries(LOCALIZED_PAGES).flatMap(([path, page]) =>
+      page.locales.map((locale) => ({
+        href: localizedPath(path, locale),
+        label: `${page.title}: ${MARKETING_LOCALE_LABELS[locale]}`,
+      })),
+    ),
+    title: 'Languages',
   },
 ];
 

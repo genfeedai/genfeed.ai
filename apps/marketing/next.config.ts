@@ -9,6 +9,7 @@ import {
   X_PLAYER_CARD_PATH,
   X_PLAYER_FRAME_ANCESTORS,
 } from './src/data/x-player-card';
+import { LOCALE_REDIRECTS, LOCALE_REWRITES } from './src/i18n/locale-routes';
 
 const websiteDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -105,10 +106,12 @@ const config = createAppNextConfig({
       },
       ...CREATOR_ARTICLE_MARKDOWN_REWRITES,
       ...CREATOR_PROFILE_REWRITES,
+      ...LOCALE_REWRITES,
     ],
     fallback: [],
   }),
   redirects: async () => [
+    ...LOCALE_REDIRECTS,
     {
       destination: 'https://api.genfeed.ai/v1/openapi.json',
       permanent: false,

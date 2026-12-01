@@ -61,6 +61,30 @@ describe('website sitemap', () => {
     expect(revalidate).toBe(900);
   });
 
+  it('lists each language version of a translated page with its hreflang set', async () => {
+    findAllPublicArticles.mockRejectedValue(new Error('API unavailable'));
+
+    const routes = await sitemap();
+    const faq = routes.find((route) => route.url === 'https://genfeed.ai/faq');
+    const frenchFaq = routes.find(
+      (route) => route.url === 'https://genfeed.ai/fr/faq',
+    );
+
+    expect(faq?.alternates?.languages).toEqual({
+      de: 'https://genfeed.ai/de/faq',
+      en: 'https://genfeed.ai/faq',
+      es: 'https://genfeed.ai/es/faq',
+      fr: 'https://genfeed.ai/fr/faq',
+      'x-default': 'https://genfeed.ai/faq',
+    });
+    expect(frenchFaq?.alternates?.languages).toEqual(
+      faq?.alternates?.languages,
+    );
+    expect(
+      routes.find((route) => route.url === 'https://genfeed.ai/fr/pricing'),
+    ).toBeUndefined();
+  });
+
   it('keeps every launch article discoverable when the article API is unavailable', async () => {
     findAllPublicArticles.mockRejectedValue(new Error('API unavailable'));
 

@@ -8,10 +8,10 @@ import { metadata as metadataHelper } from '@helpers/media/metadata/metadata.hel
 import type { LayoutProps } from '@props/layout/layout.props';
 import AppProviders from '@ui/providers/AppProviders';
 import AppHtmlDocument from '@ui/shell/AppHtmlDocument';
-import ConsentManager from '@ui/shell/ConsentManager';
 import { GOOGLE_TAG_MANAGER_ID } from '@ui/shell/google-tag-manager';
 import { createAppMetadata } from '@ui/shell/metadata';
 import AgentConnectLauncher from '@web-components/agent-connect/AgentConnectLauncher';
+import LocalizedConsentManager from '@web-components/shell/LocalizedConsentManager';
 import type { Viewport } from 'next';
 
 const { name, description, url, cards } = metadataHelper;
@@ -58,16 +58,6 @@ export const metadata = createAppMetadata({
   },
   title: name,
 });
-
-const CONSENT_COPY = {
-  acceptLabel: 'Accept',
-  declineLabel: 'Decline',
-  description:
-    'We use Google tags to measure our ads. Accept lets Google store ad cookies. Decline sets none, and the site works the same.',
-  privacyHref: '/privacy',
-  privacyLabel: 'Privacy',
-  title: 'Your privacy choice',
-};
 
 const organizationJsonLd = {
   '@context': 'https://schema.org',
@@ -138,7 +128,7 @@ export default function RootLayout({ children }: LayoutProps) {
       <AppProviders>
         {children}
         <AgentConnectLauncher />
-        <ConsentManager {...CONSENT_COPY} />
+        <LocalizedConsentManager />
       </AppProviders>
     </AppHtmlDocument>
   );

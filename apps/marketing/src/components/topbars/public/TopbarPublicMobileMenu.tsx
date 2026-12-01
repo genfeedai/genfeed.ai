@@ -3,6 +3,8 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { getChromeCopy } from '@website-src/i18n/copy/chrome';
+import { useMarketingLocale } from '@website-src/i18n/locale-context';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
@@ -60,6 +62,8 @@ export default function TopbarPublicMobileMenu({
   pathname,
   onClose,
 }: TopbarPublicMobileMenuProps): React.ReactElement | null {
+  const copy = getChromeCopy(useMarketingLocale()).topbar;
+
   if (!mounted || !isMobileMenuOpen) {
     return null;
   }
@@ -76,7 +80,7 @@ export default function TopbarPublicMobileMenu({
           'absolute inset-0 bg-black/80 backdrop-blur-sm' /* design-system-allow-content-color -- navigation scrim; ui-guard-allow:overlay -- scrim of the header dropdown above */
         }
         onClick={onClose}
-        ariaLabel="Close menu"
+        ariaLabel={copy.closeMenu}
         withWrapper={false}
       />
 
@@ -84,7 +88,7 @@ export default function TopbarPublicMobileMenu({
         className="relative z-10 mt-20 max-h-[calc(100dvh-5rem)] w-full overflow-y-auto overscroll-contain border-b border-border bg-background"
         id={id}
       >
-        <nav aria-label="Main" className="container mx-auto p-6">
+        <nav aria-label={copy.mainNavigation} className="container mx-auto p-6">
           {actions ? <div className="mb-6">{actions}</div> : null}
 
           <ul className="space-y-6">
