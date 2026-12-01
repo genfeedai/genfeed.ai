@@ -659,6 +659,8 @@ export class OutlierLibraryService {
         sampleSize: { gte: OUTLIER_BASELINE_MIN_SAMPLE },
         status: 'active',
       },
+      // One row per wanted handle: the request is capped at that many.
+      take: OUTLIER_BASELINE_LOOKUP_MAX_HANDLES,
     });
     return rows.flatMap((row) =>
       row.medianViews === null || row.lastReadAt === null
