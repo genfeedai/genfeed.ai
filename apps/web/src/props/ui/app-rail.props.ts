@@ -115,7 +115,13 @@ export interface AppRailProps {
 }
 
 export interface AppRailMoreProps {
-  /** Apps the member can open that are not on the rail. */
+  /** The open app: the More button takes the active fill while it waits inside the menu. */
+  activeAppId?: string | null;
+  /** Count pills keyed by app id, so an unread count is not lost behind More. */
+  badges?: AppRailProps['badges'];
+  /** Apps that already hold a rail slot: they need no pin. */
+  isPinned?: (appId: string) => boolean;
+  /** Apps the member can open that do not fit on the rail, or are not on it. */
   items: readonly AppRailNavigationItem[];
   onOpen: (item: AppRailNavigationItem) => void;
   onTogglePin?: (appId: string) => void;

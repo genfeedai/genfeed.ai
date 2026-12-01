@@ -350,6 +350,41 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
+  test('app rail moves the apps that do not fit a short window into More and keeps Settings visible', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ height: 440, width: 1280 });
+    await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await settle(authenticatedPage);
+
+    const desktopRail = authenticatedPage.getByTestId('desktop-app-rail');
+    const rail = desktopRail.getByRole('navigation', { name: 'Apps' });
+    await expect(rail).toBeVisible({ timeout: 10_000 });
+
+    // The rail has no scrollbar to hide: what does not fit waits in More.
+    const more = rail.getByTestId('app-rail-more');
+    await expect(more).toBeVisible();
+    await expect(
+      rail.locator(
+        '[data-testid^="app-rail-item-"]:not([data-testid="app-rail-item-admin"])',
+      ),
+    ).not.toHaveCount(7);
+    await expect(
+      desktopRail
+        .getByTestId('app-rail-account')
+        .getByRole('link', { name: 'Settings' }),
+    ).toBeVisible();
+
+    await more.click();
+    await expect(
+      authenticatedPage.getByTestId('app-rail-more-item-playground'),
+    ).toBeVisible();
+
+    await assertHealthy(authenticatedPage);
+  });
+
   test('app rail keeps one active highlight that follows the clicked app', async ({
     authenticatedPage,
   }) => {

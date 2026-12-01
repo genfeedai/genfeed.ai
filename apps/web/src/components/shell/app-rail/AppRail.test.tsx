@@ -2003,6 +2003,131 @@ describe('AppRail', () => {
       expect(screen.queryByTestId('app-rail-more')).toBeNull();
     });
 
+    describe('when the rail is shorter than its apps', () => {
+      const originalClientHeight = Object.getOwnPropertyDescriptor(
+        HTMLElement.prototype,
+        'clientHeight',
+      );
+
+      function setAppAreaHeight(height: number) {
+        vi.stubGlobal(
+          'ResizeObserver',
+          class {
+            disconnect() {}
+            observe() {}
+            unobserve() {}
+          },
+        );
+        Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+          configurable: true,
+          get(this: HTMLElement) {
+            return this.dataset.testid === 'app-rail-apps' ? height : 0;
+          },
+        });
+      }
+
+      afterEach(() => {
+        vi.unstubAllGlobals();
+        if (originalClientHeight) {
+          Object.defineProperty(
+            HTMLElement.prototype,
+            'clientHeight',
+            originalClientHeight,
+          );
+        }
+      });
+
+      // The app area's 12px padding plus ten 32px slots with 4px gaps.
+      const TEN_SLOTS = 12 + 10 * 36 - 4;
+
+      it('keeps what fits and puts the rest in More, with no scrollbar to hide', () => {
+        setAppAreaHeight(TEN_SLOTS);
+        render(
+          <AppRail
+            orgSlug="acme"
+            installedAppIds={[...LAUNCHER_APP_IDS]}
+            pinnedAppIds={[...LAUNCHER_APP_IDS]}
+          />,
+        );
+
+        expect(screen.getAllByTestId(/^app-rail-item-/)).toHaveLength(9);
+        fireEvent.click(screen.getByTestId('app-rail-more'));
+        // A pinned app has its slot on the rail: it only waits in More, no pin.
+        expect(screen.getByTestId('app-rail-more-item-clipper')).toBeVisible();
+        expect(screen.queryByTestId('app-rail-more-pin-clipper')).toBeNull();
+        expect(screen.queryByTestId('app-rail-more-item-workspace')).toBeNull();
+      });
+
+      it('shows every app when the height fits them all', () => {
+        setAppAreaHeight(2000);
+        render(
+          <AppRail
+            orgSlug="acme"
+            installedAppIds={['playground']}
+            pinnedAppIds={['playground']}
+          />,
+        );
+
+        expect(screen.queryByTestId('app-rail-more')).toBeNull();
+        expect(screen.getAllByTestId(/^app-rail-item-/)).toHaveLength(7);
+      });
+
+      it('marks More active while the open app waits inside it', () => {
+        setAppAreaHeight(TEN_SLOTS);
+        render(
+          <AppRail
+            currentPath="/acme/~/automation"
+            orgSlug="acme"
+            installedAppIds={[...LAUNCHER_APP_IDS]}
+            pinnedAppIds={[...LAUNCHER_APP_IDS]}
+          />,
+        );
+
+        expect(screen.getByTestId('app-rail-more')).toHaveAttribute(
+          'data-active',
+          'true',
+        );
+      });
+
+      it('keeps an unread count visible on More and on its row', () => {
+        setAppAreaHeight(TEN_SLOTS);
+        render(
+          <AppRail
+            badges={{ messages: { count: 3, label: '3 unread' } }}
+            orgSlug="acme"
+            installedAppIds={[...LAUNCHER_APP_IDS]}
+            pinnedAppIds={[...LAUNCHER_APP_IDS]}
+          />,
+        );
+
+        expect(screen.getByTestId('app-rail-more-unread')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('app-rail-more'));
+        expect(
+          screen.getByTestId('app-rail-more-item-messages'),
+        ).toHaveAccessibleName('Messages, 3 unread');
+        expect(
+          screen.getByTestId('app-rail-more-badge-messages'),
+        ).toHaveTextContent('3');
+      });
+
+      it('keeps the account group outside the app area', () => {
+        setAppAreaHeight(TEN_SLOTS);
+        render(
+          <AppRail
+            footer={<div data-testid="footer-probe" />}
+            orgSlug="acme"
+          />,
+        );
+
+        expect(
+          screen
+            .getByTestId('app-rail-bottom')
+            .closest('[data-testid="app-rail-apps"]'),
+        ).toBeNull();
+        expect(screen.getByTestId('footer-probe')).toBeInTheDocument();
+      });
+    });
+
     it('moves an app by dragging it onto another slot', () => {
       const onRailAppOrderChange = vi.fn();
       render(
