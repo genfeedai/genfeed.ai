@@ -32,7 +32,7 @@ export class SettingsPage {
   readonly agentModeTrigger: Locator;
   readonly accountMenuAvatar: Locator;
 
-  // API keys (organization/api-keys/content.tsx)
+  // API keys (connectors/api-keys/content.tsx)
   readonly generateApiKeyButton: Locator;
 
   // Organization identity defaults
@@ -70,9 +70,10 @@ export class SettingsPage {
       .getByRole('button', { name: 'Open account menu' })
       .locator('img');
 
-    this.generateApiKeyButton = this.canvas.getByRole('button', {
-      name: 'Create Key',
-    });
+    // The empty list repeats the action, so take the first.
+    this.generateApiKeyButton = this.canvas
+      .getByRole('button', { exact: true, name: 'Create key' })
+      .first();
 
     this.orgIdentityCard = page.getByTestId('org-identity-defaults-card');
     this.orgDefaultAvatarTrigger = page.getByTestId(

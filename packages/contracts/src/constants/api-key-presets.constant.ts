@@ -162,3 +162,6 @@ export type ApiKeyScopePresetValue =
 export const SELF_SERVICE_API_KEY_SCOPES: readonly string[] = Array.from(
   new Set(Object.values(API_KEY_SCOPE_PRESETS).flat()),
 );
+
+/** Active Genfeed API keys one user may hold in an organization. */
+export const MAX_ACTIVE_API_KEYS_PER_USER = 10;

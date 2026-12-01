@@ -346,6 +346,7 @@ export class ApiKeysService extends BaseService<
       isRevoked: false,
       key: hashedKey,
       keyFingerprint,
+      keyLastFour: plainKey.slice(-4),
       metadata: this.buildApiKeyMetadata(
         createApiKeyDto,
         keyFingerprint,

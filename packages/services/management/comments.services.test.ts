@@ -69,6 +69,19 @@ describe('TaskCommentsService', () => {
     expect(result.body).toBe('Nice');
   });
 
+  it('addComment sends the mentioned teammates when there are any', async () => {
+    http.post.mockResolvedValue(
+      axiosResponse(resourceDocument({ body: '@Marco' }, { id: 'comment_2' })),
+    );
+
+    await service.addComment('@Marco', ['user_marco']);
+
+    expect(http.post).toHaveBeenCalledWith('', {
+      body: '@Marco',
+      mentionedUserIds: ['user_marco'],
+    });
+  });
+
   it('deleteComment DELETEs the comment', async () => {
     http.delete.mockResolvedValue(axiosResponse(undefined));
 

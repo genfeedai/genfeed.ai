@@ -1080,7 +1080,7 @@ describe('AppProtectedLayout', () => {
   );
 
   it.each([
-    ['/org-123/~/connectors/api-keys', 'Connectors', 'API keys'],
+    ['/org-123/~/connectors/api-keys', 'Connectors', 'Genfeed API keys'],
     ['/org-123/brand-123/discovery/ads', 'Discovery', 'Ads'],
     ['/org-123/brand-123/library', 'Library', 'Overview'],
     ['/org-123/brand-123/library/videos', 'Library', 'Assets'],

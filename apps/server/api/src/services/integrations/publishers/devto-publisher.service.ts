@@ -5,6 +5,7 @@ import { BasePublisherService } from '@api/services/integrations/publishers/base
 import {
   htmlToDevtoMarkdown,
   readDevtoCanonicalUrl,
+  readDevtoOrganizationId,
   readDevtoTags,
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
 import type {
@@ -19,6 +20,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import {
   DEVTO_CANONICAL_URL_SETTING_KEY,
+  DEVTO_ORGANIZATION_ID_SETTING_KEY,
   DEVTO_SAVE_AS_DRAFT_SETTING_KEY,
   DEVTO_SERIES_SETTING_KEY,
   DEVTO_TAGS_SETTING_KEY,
@@ -163,12 +165,25 @@ export class DevtoPublisherService extends BasePublisherService {
         );
       }
 
+      const organization = readDevtoOrganizationId(
+        context.settings?.[DEVTO_ORGANIZATION_ID_SETTING_KEY],
+      );
+      if ('error' in organization) {
+        return this.createFailedResult(
+          this.platform,
+          organization.error,
+          undefined,
+          PublishErrorKind.CONTENT_REJECTED,
+        );
+      }
+
       const published = !this.isDraftDelivery(context);
       const article = await this.devtoService.createArticle(
         EncryptionUtil.decrypt(credential.accessToken),
         {
           bodyMarkdown,
           canonicalUrl: canonical.url,
+          organizationId: organization.organizationId,
           published,
           series: readChannelSettingString(
             context.settings,

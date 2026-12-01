@@ -1,6 +1,7 @@
 import {
   htmlToDevtoMarkdown,
   readDevtoCanonicalUrl,
+  readDevtoOrganizationId,
   readDevtoTags,
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
 
@@ -75,6 +76,34 @@ describe('readDevtoCanonicalUrl', () => {
     (value) => {
       expect(readDevtoCanonicalUrl(value)).toEqual({
         error: 'Dev.to canonical URL must be a valid https URL',
+      });
+    },
+  );
+});
+
+describe('readDevtoOrganizationId', () => {
+  it('publishes as the author when no organization is set', () => {
+    expect(readDevtoOrganizationId(undefined)).toEqual({
+      organizationId: undefined,
+    });
+    expect(readDevtoOrganizationId('')).toEqual({ organizationId: undefined });
+  });
+
+  it.each([
+    [16610, 16610],
+    ['16610', 16610],
+    [' 16610 ', 16610],
+  ])('reads %p as organization %p', (value, expected) => {
+    expect(readDevtoOrganizationId(value)).toEqual({
+      organizationId: expected,
+    });
+  });
+
+  it.each([0, -1, 1.5, 'genfeedai', '16610abc', true, Number.NaN])(
+    'reports %p instead of publishing on the personal profile',
+    (value) => {
+      expect(readDevtoOrganizationId(value)).toEqual({
+        error: 'Dev.to organization id must be a positive whole number',
       });
     },
   );

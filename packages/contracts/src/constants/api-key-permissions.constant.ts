@@ -227,6 +227,32 @@ export function resolveApiKeyPermissionScopes(
   return [...scopes];
 }
 
+/**
+ * The scope list after one resource moves to `level`. Only that resource's
+ * scopes change: every other scope stays, including ones the registry does not
+ * map (a privileged scope an admin minted), so editing one row never widens or
+ * drops the rest of the key. An unknown resource id changes nothing.
+ */
+export function applyApiKeyPermissionLevel(
+  scopes: readonly string[],
+  resourceId: string,
+  level: ApiKeyPermissionLevel,
+): string[] {
+  for (const group of API_KEY_PERMISSION_GROUPS) {
+    const resource = group.resources.find((entry) => entry.id === resourceId);
+    if (!resource) continue;
+    if (!resource.levels.includes(level)) return [...scopes];
+    const own = new Set([...resource.readScopes, ...resource.writeScopes]);
+    return [
+      ...new Set([
+        ...scopes.filter((scope) => !own.has(scope)),
+        ...scopesForLevel(resource, level),
+      ]),
+    ];
+  }
+  return [...scopes];
+}
+
 /** Whether a resource id names a registry resource that offers `level`. */
 export function isApiKeyPermissionLevelOffered(
   resourceId: string,

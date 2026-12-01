@@ -6,6 +6,7 @@ export const apiKeyFullAttributes = createEntityAttributes([
   'defaultBrand',
 
   'key',
+  'keyLastFour',
   'label',
   'description',
   'scopes',

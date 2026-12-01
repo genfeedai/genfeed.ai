@@ -63,7 +63,7 @@ export default function UnitEconomicsReport() {
       icon={Scale}
       onRefresh={() => refetch()}
       isRefreshing={isFetching && !isLoading}
-      filters={
+      dateRange={
         <EconomicsPeriodFilter
           onChange={handlePeriodChange}
           value={periodDays}

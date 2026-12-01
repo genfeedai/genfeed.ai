@@ -14,7 +14,7 @@ import {
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
- * E2E Tests for Organization Settings, API Keys, Models, Scenes and Brands
+ * E2E Tests for Organization Settings, Genfeed API keys, Models, Scenes and Brands
  *
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
@@ -103,8 +103,8 @@ test.describe('Settings Connections & Sub-Pages', () => {
     });
   });
 
-  test.describe('API Keys Page', () => {
-    test('shows the key creation form and the empty key list', async ({
+  test.describe('Genfeed API keys page', () => {
+    test('shows the empty list with a Create key action', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
@@ -112,19 +112,14 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.goToApiKeys();
 
-      await expect(
-        settingsPage.canvas.getByRole('heading', {
-          exact: true,
-          name: 'API keys',
-        }),
-      ).toBeVisible();
+      await expect(settingsPage.canvas.getByText('No keys yet')).toBeVisible();
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
       await expect(
-        settingsPage.canvas.getByText('No active Genfeed API keys.'),
+        settingsPage.canvas.getByText('0 of 10 keys', { exact: true }),
       ).toBeVisible();
     });
 
-    test('lists existing keys with rotate and revoke actions', async ({
+    test('lists a key with its last 4 characters and never the key', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
@@ -132,6 +127,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
         keys: [
           {
             isRevoked: false,
+            keyLastFour: 'x9Lm',
             label: 'Test API Key',
             lastUsedAt: null,
             scopes: ['videos:read'],
@@ -142,27 +138,48 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.goToApiKeys();
 
+      const row = settingsPage.canvas.getByRole('row', {
+        name: /Test API Key/,
+      });
+      await expect(row).toBeVisible();
+      await expect(row.getByText('gf_••••x9Lm')).toBeVisible();
+      await expect(row.getByText('Never', { exact: true })).toBeVisible();
+      await expect(settingsPage.canvas.getByText('No keys yet')).toHaveCount(0);
+    });
+
+    test('opens a key in the side panel with Rotate and Revoke', async ({
+      authenticatedPage,
+    }) => {
+      const settingsPage = new SettingsPage(authenticatedPage);
+      await mockApiKeyList(authenticatedPage, {
+        keys: [
+          {
+            isRevoked: false,
+            keyLastFour: 'x9Lm',
+            label: 'Test API Key',
+            lastUsedAt: null,
+            scopes: ['videos:read'],
+          },
+        ],
+        status: 200,
+      });
+
+      await settingsPage.goToApiKeys();
+      await settingsPage.canvas
+        .getByText('Test API Key', { exact: true })
+        .click();
+
+      const panel = authenticatedPage.getByTestId('api-key-panel');
+      await expect(panel.getByTestId('api-key-tail')).toHaveText('gf_••••x9Lm');
       await expect(
-        settingsPage.canvas.getByText('Test API Key', { exact: true }),
+        panel.getByRole('radiogroup', { exact: true, name: 'Videos' }),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByText('Last used: Never'),
+        panel.getByRole('button', { exact: true, name: 'Rotate' }),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('button', {
-          exact: true,
-          name: 'Rotate',
-        }),
+        panel.getByRole('button', { exact: true, name: 'Revoke' }),
       ).toBeVisible();
-      await expect(
-        settingsPage.canvas.getByRole('button', {
-          exact: true,
-          name: 'Revoke',
-        }),
-      ).toBeVisible();
-      await expect(
-        settingsPage.canvas.getByText('No active Genfeed API keys.'),
-      ).toHaveCount(0);
     });
 
     test('shows a load error when the key list request fails', async ({
@@ -173,19 +190,16 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.goToApiKeys();
 
-      await expect(
-        settingsPage.canvas.getByText("Couldn't load API keys"),
-      ).toBeVisible();
       // Creating a key stays available after a failed load.
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
     });
 
-    test('creates a key with the levels chosen in the grouped editor', async ({
+    test('creates a key in steps and shows it once', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
       await mockApiKeyList(authenticatedPage, { keys: [], status: 200 });
-      const createdBodies: Array<{ scopes?: string[] }> = [];
+      const createdBodies: Array<{ label?: string; scopes?: string[] }> = [];
       await authenticatedPage.route(API_KEYS_PATTERN, async (route: Route) => {
         if (route.request().method() !== 'POST') {
           await route.fallback();
@@ -212,30 +226,38 @@ test.describe('Settings Connections & Sub-Pages', () => {
       });
 
       await settingsPage.goToApiKeys();
+      await settingsPage.generateApiKeyButton.click();
 
-      const canvas = settingsPage.canvas;
-      await canvas
+      const dialog = authenticatedPage.getByRole('dialog');
+      // Name, then Content with the presets, then Publishing, then Scope.
+      await dialog.getByLabel('Key name').fill('MCP Server');
+      await dialog.getByRole('button', { name: 'Continue' }).click();
+      await dialog
         .getByRole('radiogroup', { name: 'Scope preset' })
-        .getByRole('radio', { name: 'Read' })
+        .getByRole('radio', { name: 'Read only' })
         .click();
-      await canvas
+      await dialog
         .getByRole('radiogroup', { exact: true, name: 'Videos' })
         .getByRole('radio', { name: 'None' })
         .click();
-      await canvas
+      await dialog
         .getByRole('radiogroup', { exact: true, name: 'Images' })
         .getByRole('radio', { name: 'Write' })
         .click();
       await expect(
-        canvas
+        dialog
           .getByRole('radiogroup', { name: 'Brands and brand context' })
           .getByRole('radio'),
       ).toHaveText(['None', 'Read']);
+      await dialog.getByRole('button', { name: 'Continue' }).click();
+      await dialog.getByRole('button', { name: 'Continue' }).click();
+      await dialog.getByRole('button', { name: 'Create key' }).click();
 
-      await settingsPage.generateApiKeyButton.click();
-
-      await expect(canvas.getByText('gf_test_e2e_created')).toBeVisible();
+      await expect(authenticatedPage.getByTestId('api-key-secret')).toHaveText(
+        'gf_test_e2e_created',
+      );
       expect(createdBodies).toHaveLength(1);
+      expect(createdBodies[0]?.label).toBe('MCP Server');
       expect(createdBodies[0]?.scopes).toEqual([
         'images:read',
         'images:create',
@@ -249,6 +271,11 @@ test.describe('Settings Connections & Sub-Pages', () => {
         'analytics:read',
         'credits:read',
       ]);
+
+      await authenticatedPage.getByRole('button', { name: 'Done' }).click();
+      await expect(authenticatedPage.getByTestId('api-key-secret')).toHaveCount(
+        0,
+      );
     });
 
     test('is reachable from the Connectors sidebar', async ({
@@ -259,7 +286,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(CONNECTORS_ROUTE);
       await authenticatedPage
-        .getByRole('link', { exact: true, name: 'API keys' })
+        .getByRole('link', { exact: true, name: 'Genfeed API keys' })
         .first()
         .click();
 

@@ -2,6 +2,14 @@ import { BaseService } from '@services/core/base.service';
 
 export interface CreateTaskCommentInput {
   body: string;
+  /** Canonical user ids of the teammates the comment mentions. */
+  mentionedUserIds?: string[];
+}
+
+/** A teammate a comment mentions, with the name the server resolved. */
+export interface TaskCommentMention {
+  id: string;
+  name: string;
 }
 
 export class TaskComment {
@@ -11,6 +19,8 @@ export class TaskComment {
   authorUserId?: string;
   authorAgentId?: string;
   body!: string;
+  mentionedUserIds?: string[];
+  mentions?: TaskCommentMention[];
   isDeleted!: boolean;
   createdAt!: string;
   updatedAt!: string;
@@ -48,8 +58,16 @@ export class TaskCommentsService extends BaseService<
     return this.findAll({}, signal);
   }
 
-  async addComment(body: string): Promise<TaskComment> {
-    return this.post({ body });
+  async addComment(
+    body: string,
+    mentionedUserIds: readonly string[] = [],
+  ): Promise<TaskComment> {
+    return this.post({
+      body,
+      ...(mentionedUserIds.length > 0
+        ? { mentionedUserIds: [...mentionedUserIds] }
+        : {}),
+    });
   }
 
   async deleteComment(commentId: string): Promise<void> {

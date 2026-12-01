@@ -228,7 +228,7 @@ export default function EconomicsCostsReport() {
       icon={Layers}
       onRefresh={() => refetch()}
       isRefreshing={isFetching && !isLoading}
-      filters={
+      dateRange={
         <EconomicsPeriodFilter value={periodDays} onChange={setPeriodDays} />
       }
     >

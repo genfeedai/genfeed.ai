@@ -9,6 +9,8 @@ export interface IApiKeyAttributes {
   name?: string;
   description?: string;
   key?: string;
+  /** The last 4 characters of the key; null for a key made before they were kept. */
+  keyLastFour?: string | null;
   token?: string;
 
   scopes?: string[];

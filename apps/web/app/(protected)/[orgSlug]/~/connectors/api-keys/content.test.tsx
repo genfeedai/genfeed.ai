@@ -3,10 +3,13 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
+import {
+  ContextSidebarProvider,
+  useContextSidebar,
+} from '@contexts/ui/context-sidebar-context';
 import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
-import type { AutoPaginationProps } from '@props/ui/navigation/pagination.props';
+import { ApiKey } from '@genfeedai/models/auth/api-key.model';
 import '@testing-library/jest-dom/vitest';
-import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   act,
@@ -16,8 +19,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import SettingsApiKeysPage from './content';
 
 vi.mock('next-intl', async () => {
@@ -26,38 +29,32 @@ vi.mock('next-intl', async () => {
 });
 
 const mocks = vi.hoisted(() => ({
-  authedServices: new WeakMap<
-    (token: string) => unknown,
-    () => Promise<unknown>
-  >(),
-  createApiKey: vi.fn(),
-  desktop: false,
   authEnabled: true,
-  sessionId: 'session-1',
-  routeSlug: 'test-org',
-  confirmedSlug: 'test-org',
-  confirmedId: 'org-1',
-  confirmed: true,
-  status: 'matched',
-  tokenWait: null as Promise<void> | null,
-  cancelPendingRequests: vi.fn(),
   boundFactory: vi.fn(),
+  cancelPendingRequests: vi.fn(),
+  confirmed: true,
+  confirmedId: 'org-1',
+  confirmedSlug: 'test-org',
+  createApiKey: vi.fn(),
   findAllApiKeys: vi.fn(),
-  searchParams: new URLSearchParams(),
-  getApiKeysService: vi.fn(),
-  getByokAllProviders: vi.fn(),
-  getOrganizationsService: vi.fn(),
   isReady: true,
   isSelfHosted: false,
   loggerError: vi.fn(),
   notificationsError: vi.fn(),
   notificationsSuccess: vi.fn(),
+  openConfirm: vi.fn(),
   organizationId: 'org-1',
-  removeByokProviderKey: vi.fn(),
+  patchApiKey: vi.fn(),
   revokeApiKey: vi.fn(),
   rotateApiKey: vi.fn(),
-  saveByokProviderKey: vi.fn(),
-  validateByokProviderKey: vi.fn(),
+  routeSlug: 'test-org',
+  sessionId: 'session-1',
+  status: 'matched',
+  tokenWait: null as Promise<void> | null,
+  authedServices: new WeakMap<
+    (token: string) => unknown,
+    () => Promise<unknown>
+  >(),
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -93,43 +90,40 @@ vi.mock('@genfeedai/auth-client', () => ({
 }));
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({
+    orgId: mocks.confirmedId,
     sessionId: mocks.sessionId,
     userId: 'user-1',
-    orgId: mocks.confirmedId,
   }),
 }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ orgSlug: mocks.routeSlug }),
   usePathname: () => '/acme/~/connectors/api-keys',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => mocks.searchParams,
-}));
-
-vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
-    <nav aria-label="pagination">
-      {totals?.totalDocs} keys / {totals?.totalPages} pages
-    </nav>
-  ),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock(
   '@genfeedai/contexts/user/organization-context/organization-context',
   () => ({
     useRoutedOrganization: () => ({
-      status: mocks.status,
-      isRouteConfirmed: mocks.confirmed,
       confirmedOrganizationId: mocks.confirmedId,
       confirmedOrganizationSlug: mocks.confirmedSlug,
+      isRouteConfirmed: mocks.confirmed,
+      status: mocks.status,
     }),
   }),
 );
-
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({
+    useConfirmModal: () => ({
+      closeConfirm: vi.fn(),
+      openConfirm: mocks.openConfirm,
+    }),
+  }),
+);
 vi.mock('@services/core/logger.service', () => ({
-  logger: {
-    error: mocks.loggerError,
-  },
+  logger: { error: mocks.loggerError },
 }));
-
 vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: {
     getInstance: () => ({
@@ -138,227 +132,109 @@ vi.mock('@services/core/notifications.service', () => ({
     }),
   },
 }));
+vi.mock('@services/management/api-keys.service', () => {
+  const service = () => ({
+    cancelPendingRequests: mocks.cancelPendingRequests,
+    createApiKey: mocks.createApiKey,
+    findAllPage: mocks.findAllApiKeys,
+    patch: mocks.patchApiKey,
+    revokeApiKey: mocks.revokeApiKey,
+    rotateApiKey: mocks.rotateApiKey,
+  });
 
-vi.mock('@services/organization/organizations.service', () => ({
-  OrganizationsService: {
-    getInstance: () => ({
-      getByokAllProviders: mocks.getByokAllProviders,
-      removeByokProviderKey: mocks.removeByokProviderKey,
-      saveByokProviderKey: mocks.saveByokProviderKey,
-      validateByokProviderKey: mocks.validateByokProviderKey,
-    }),
-  },
-}));
-
-vi.mock('@services/management/api-keys.service', () => ({
-  ApiKeysService: {
-    forOrganization: (token: string, organizationId: string) => {
-      mocks.boundFactory(token, organizationId);
-      return {
-        cancelPendingRequests: mocks.cancelPendingRequests,
-        createApiKey: mocks.createApiKey,
-        findAllPage: mocks.findAllApiKeys,
-        revokeApiKey: mocks.revokeApiKey,
-        rotateApiKey: mocks.rotateApiKey,
-      };
+  return {
+    ApiKeysService: {
+      forOrganization: (token: string, organizationId: string) => {
+        mocks.boundFactory(token, organizationId);
+        return service();
+      },
+      getInstance: () => service(),
     },
-    getInstance: () => ({
-      cancelPendingRequests: mocks.cancelPendingRequests,
-      createApiKey: mocks.createApiKey,
-      findAllPage: mocks.findAllApiKeys,
-      revokeApiKey: mocks.revokeApiKey,
-      rotateApiKey: mocks.rotateApiKey,
-    }),
-  },
-}));
-
-vi.mock('lucide-react', () => ({
-  ChevronDown: () => <span data-testid="hi-chevron-down" />,
-  ChevronRight: () => <span data-testid="hi-chevron-right" />,
-  Clipboard: () => <span data-testid="hi-clipboard-document" />,
-  Plus: () => <span data-testid="hi-plus" />,
-  RefreshCw: () => <span data-testid="hi-arrow-path" />,
-  Trash2: () => <span data-testid="hi-trash" />,
-  TriangleAlert: () => <span data-testid="hi-triangle-alert" />,
-}));
-
-vi.mock('@ui/primitives/select', () => ({
-  SelectField: ({
-    children,
-    label,
-    onChange,
-    value,
-  }: {
-    children: ReactNode;
-    label?: string;
-    onChange?: (event: { target: { value: string } }) => void;
-    value?: string;
-  }) => (
-    <label>
-      {label}
-      <select
-        value={value ?? ''}
-        onChange={(event) => onChange?.({ target: event.target })}
-      >
-        {children}
-      </select>
-    </label>
-  ),
-}));
-
-vi.mock('@ui/card/Card', () => ({
-  default: ({
-    bodyClassName,
-    children,
-    className,
-    description,
-    headerAction,
-    label,
-    ...props
-  }: {
-    bodyClassName?: string;
-    children: ReactNode;
-    className?: string;
-    description?: string;
-    headerAction?: ReactNode;
-    label?: string;
-  } & React.HTMLAttributes<HTMLElement>) => (
-    <section className={className} {...props}>
-      {(label || description || headerAction) && (
-        <div>
-          {label ? <h3>{label}</h3> : null}
-          {description ? <p>{description}</p> : null}
-          {headerAction}
-        </div>
-      )}
-      <div className={bodyClassName}>{children}</div>
-    </section>
-  ),
-}));
-
-function resolveButtonLabel(children: ReactNode): string {
-  if (typeof children === 'string') return children;
-  if (Array.isArray(children)) {
-    return children
-      .map(resolveButtonLabel)
-      .filter((label) => label !== 'Icon Button')
-      .join(' ');
-  }
-  if (children != null) return 'Icon Button';
-  return '';
-}
-
-vi.mock('@ui/primitives/button', () => ({
-  Button: ({
-    asChild,
-    children,
-    className: _className,
-    isDisabled,
-    onClick,
-    variant: _variant,
-    ...buttonProps
-  }: {
-    asChild?: boolean;
-    children?: ReactNode;
-    className?: string;
-    isDisabled?: boolean;
-    onClick?: () => void;
-    variant?: unknown;
-  } & React.ButtonHTMLAttributes<HTMLButtonElement>) => {
-    if (asChild) {
-      return <>{children}</>;
-    }
-
-    return (
-      <button
-        type="button"
-        disabled={isDisabled}
-        onClick={onClick}
-        {...buttonProps}
-      >
-        {resolveButtonLabel(children)}
-      </button>
-    );
-  },
-}));
-
-vi.mock('@ui/primitives/checkbox', () => ({
-  Checkbox: ({
-    isChecked,
-    label,
-    onCheckedChange,
-  }: {
-    isChecked?: boolean;
-    label?: ReactNode;
-    onCheckedChange?: (checked: boolean) => void;
-  }) => (
-    <label>
-      <input
-        type="checkbox"
-        checked={isChecked}
-        onChange={(event) => onCheckedChange?.(event.target.checked)}
-      />
-      {label}
-    </label>
-  ),
-}));
-
-vi.mock('@ui/primitives/input', () => ({
-  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => (
-    <input {...props} />
-  ),
-}));
-
+  };
+});
 vi.mock('@genfeedai/config/deployment', () => ({
-  isDesktopClient: () => mocks.desktop,
+  isDesktopClient: () => false,
   isSelfHostedDeployment: () => mocks.isSelfHosted,
 }));
 
-function renderPage(client: QueryClient = createTestQueryClient()) {
-  return render(<SettingsApiKeysPage />, {
-    wrapper: queryClientWrapper(client),
-  });
-}
+const NOW = Date.now();
+const daysAgo = (days: number) =>
+  new Date(NOW - days * 86_400_000).toISOString();
 
-function providerStatuses() {
+function apiKeys() {
   return [
-    {
-      description: 'Hosted OpenAI fallback remains available.',
-      docsUrl: 'https://platform.openai.com',
-      hasKey: false,
-      isEnabled: false,
-      label: 'OpenAI',
-      provider: 'openai',
-      requiresSecret: false,
-    },
-    {
-      description: 'Replicate model access.',
-      docsUrl: 'https://replicate.com',
-      hasKey: true,
-      isEnabled: true,
-      label: 'Replicate',
-      maskedKey: 'r8_****1234',
-      provider: 'replicate',
-      requiresSecret: true,
-    },
-  ];
-}
-
-function productApiKeys() {
-  return [
-    {
-      id: 'key-1',
-      label: 'MCP Key',
+    new ApiKey({
+      createdAt: daysAgo(18),
+      id: 'key-weekly',
+      keyLastFour: 'x9Lm',
+      label: 'Weekly batch',
+      lastUsedAt: daysAgo(3),
+      metadata: { allowedBrandIds: ['brand-acme'] },
+      scopes: ['videos:read', 'videos:create', 'images:read'],
+    }),
+    new ApiKey({
+      createdAt: daysAgo(80),
+      id: 'key-legacy',
+      keyLastFour: null,
+      label: 'Analytics export',
       lastUsedAt: null,
-      scopes: ['videos:read', 'analytics:read'],
-    },
+      scopes: ['analytics:read'],
+    }),
+    new ApiKey({
+      createdAt: daysAgo(120),
+      expiresAt: daysAgo(31),
+      id: 'key-expired',
+      keyLastFour: 'Zp40',
+      label: 'Old CI key',
+      lastUsedAt: daysAgo(40),
+      scopes: ['videos:read'],
+    }),
   ];
+}
+
+/** The row panel opens in the context sidebar, so the page needs one beside it. */
+function SidebarHost() {
+  const sidebar = useContextSidebar();
+  if (!sidebar?.selection) return null;
+  return (
+    <WorkspaceContextSidebarRail contextSidebar={sidebar} isTopbarHosted />
+  );
+}
+
+function renderPage(client: QueryClient = createTestQueryClient()) {
+  const Wrapper = queryClientWrapper(client);
+  // A new element each time, or React skips the render and nothing re-reads
+  // the mocked organization.
+  const tree = () => (
+    <Wrapper>
+      <ContextSidebarProvider>
+        <SettingsApiKeysPage />
+        <SidebarHost />
+      </ContextSidebarProvider>
+    </Wrapper>
+  );
+  const view = render(tree());
+  return { ...view, rerenderPage: () => view.rerender(tree()) };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, reject, resolve };
+}
+
+async function openPanel(label: string) {
+  fireEvent.click(await screen.findByText(label));
+  return screen.findByTestId('api-key-panel');
 }
 
 describe('SettingsApiKeysPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.desktop = false;
     mocks.authEnabled = true;
     mocks.sessionId = 'session-1';
     mocks.routeSlug = mocks.confirmedSlug = 'test-org';
@@ -369,749 +245,496 @@ describe('SettingsApiKeysPage', () => {
     mocks.isReady = true;
     mocks.isSelfHosted = false;
     mocks.organizationId = 'org-1';
-    mocks.getByokAllProviders.mockResolvedValue(providerStatuses());
-    mocks.searchParams = new URLSearchParams();
-    mocks.findAllApiKeys.mockResolvedValue(paginatedResponse(productApiKeys()));
+    mocks.findAllApiKeys.mockResolvedValue(paginatedResponse(apiKeys()));
     mocks.createApiKey.mockResolvedValue({
-      id: 'key-2',
-      key: 'gf_test_created',
-      label: 'MCP Server',
+      id: 'key-new',
+      key: 'gf_test_FULLSECRETVALUE',
+      label: 'Cursor on laptop',
+      scopes: ['videos:read'],
+    });
+    mocks.rotateApiKey.mockResolvedValue({
+      id: 'key-rotated',
+      key: 'gf_test_ROTATEDSECRET',
+      keyLastFour: 'ECRET',
+      label: 'Weekly batch',
       scopes: ['videos:read'],
     });
     mocks.revokeApiKey.mockResolvedValue({
-      id: 'key-1',
+      id: 'key-expired',
       isRevoked: true,
-      label: 'MCP Key',
     });
-    mocks.rotateApiKey.mockResolvedValue({
-      id: 'key-3',
-      key: 'gf_test_rotated',
-      label: 'MCP Key',
-      scopes: ['videos:read'],
-    });
-    mocks.getApiKeysService.mockResolvedValue({
-      createApiKey: mocks.createApiKey,
-      findAllPage: mocks.findAllApiKeys,
-      revokeApiKey: mocks.revokeApiKey,
-      rotateApiKey: mocks.rotateApiKey,
-    });
-    mocks.getOrganizationsService.mockResolvedValue({
-      getByokAllProviders: mocks.getByokAllProviders,
-      removeByokProviderKey: mocks.removeByokProviderKey,
-      saveByokProviderKey: mocks.saveByokProviderKey,
-      validateByokProviderKey: mocks.validateByokProviderKey,
-    });
-    mocks.removeByokProviderKey.mockResolvedValue({});
-    mocks.saveByokProviderKey.mockResolvedValue({});
-    mocks.validateByokProviderKey.mockResolvedValue({ isValid: true });
+    mocks.patchApiKey.mockResolvedValue({ id: 'key-weekly' });
   });
 
-  it.each(['selected', 'slug', 'confirmation', 'status'])(
-    'blocks a %s mismatch and loads after reconciliation',
-    async (mismatch) => {
-      if (mismatch === 'selected') mocks.organizationId = 'org-other';
-      if (mismatch === 'slug') mocks.routeSlug = 'other';
-      if (mismatch === 'confirmation') mocks.confirmed = false;
-      if (mismatch === 'status') mocks.status = 'reconciling';
+  describe('scoping', () => {
+    it.each(['selected', 'slug', 'confirmation', 'status'])(
+      'blocks a %s mismatch and loads after reconciliation',
+      async (mismatch) => {
+        if (mismatch === 'selected') mocks.organizationId = 'org-other';
+        if (mismatch === 'slug') mocks.routeSlug = 'other';
+        if (mismatch === 'confirmation') mocks.confirmed = false;
+        if (mismatch === 'status') mocks.status = 'reconciling';
+        const view = renderPage();
+        await act(async () => {});
+        expect(mocks.findAllApiKeys).not.toHaveBeenCalled();
+        expect(
+          screen.queryByRole('button', { name: 'Create key' }),
+        ).not.toBeInTheDocument();
+        mocks.organizationId = 'org-1';
+        mocks.routeSlug = 'test-org';
+        mocks.confirmed = true;
+        mocks.status = 'matched';
+        view.rerenderPage();
+        await screen.findByText('Weekly batch');
+        expect(mocks.boundFactory).toHaveBeenCalledWith('test-token', 'org-1');
+      },
+    );
+
+    it('only bypasses confirmation for keyless self-hosting', async () => {
+      mocks.isSelfHosted = true;
+      mocks.confirmed = false;
       const view = renderPage();
       await act(async () => {});
       expect(mocks.findAllApiKeys).not.toHaveBeenCalled();
-      expect(
-        screen.queryByRole('button', { name: 'Create Key' }),
-      ).not.toBeInTheDocument();
-      mocks.organizationId = 'org-1';
-      mocks.routeSlug = 'test-org';
-      mocks.confirmed = true;
-      mocks.status = 'matched';
-      view.rerender(<SettingsApiKeysPage />);
-      await screen.findByText('MCP Key');
-      expect(mocks.boundFactory).toHaveBeenCalledWith('test-token', 'org-1');
-    },
-  );
-
-  it('only bypasses confirmation for keyless self-hosting', async () => {
-    mocks.isSelfHosted = true;
-    mocks.confirmed = false;
-    const view = renderPage();
-    await act(async () => {});
-    expect(mocks.findAllApiKeys).not.toHaveBeenCalled();
-    mocks.authEnabled = false;
-    view.rerender(<SettingsApiKeysPage />);
-    await screen.findByText('MCP Key');
-    expect(mocks.boundFactory).not.toHaveBeenCalled();
-  });
-
-  it.each(['loaded', 'deferred'])(
-    'does not cancel shared keyless services after %s acquisition and unmount',
-    async (phase) => {
-      mocks.isSelfHosted = true;
       mocks.authEnabled = false;
-      mocks.confirmed = false;
-      const token = deferred<void>();
-      if (phase === 'deferred') mocks.tokenWait = token.promise;
-      const view = renderPage();
-      if (phase === 'loaded') await screen.findByText('MCP Key');
-      view.unmount();
-      if (phase === 'deferred') await act(async () => token.resolve());
-      expect(mocks.cancelPendingRequests).not.toHaveBeenCalled();
-      expect(mocks.notificationsError).not.toHaveBeenCalled();
-      expect(mocks.findAllApiKeys).toHaveBeenCalledTimes(
-        phase === 'loaded' ? 1 : 0,
-      );
-    },
-  );
+      view.rerenderPage();
+      await screen.findByText('Weekly batch');
+      expect(mocks.boundFactory).not.toHaveBeenCalled();
+    });
 
-  it('does not dispatch after deferred token acquisition outlives the scope', async () => {
-    const token = deferred<void>();
-    mocks.tokenWait = token.promise;
-    const view = renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Key' }));
-    mocks.confirmed = false;
-    view.rerender(<SettingsApiKeysPage />);
-    await act(async () => token.resolve());
-    expect(mocks.findAllApiKeys).not.toHaveBeenCalled();
-    expect(mocks.createApiKey).not.toHaveBeenCalled();
-    expect(mocks.notificationsError).not.toHaveBeenCalled();
-  });
-
-  it.each(['initial', 'refresh'])(
-    'ignores stale %s results through A to B to A',
-    async (kind) => {
+    it('ignores a stale list that lands after switching organization and back', async () => {
       const pending = deferred<IPaginatedResponse<unknown>>();
-      if (kind === 'initial')
-        mocks.findAllApiKeys.mockReturnValueOnce(pending.promise);
+      mocks.findAllApiKeys.mockReturnValueOnce(pending.promise);
       const view = renderPage();
-      if (kind === 'refresh') {
-        await screen.findByText('MCP Key');
-        mocks.findAllApiKeys.mockReturnValueOnce(pending.promise);
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Refresh Genfeed API keys' }),
-        );
-      }
       await waitFor(() => expect(mocks.findAllApiKeys).toHaveBeenCalled());
       mocks.organizationId = mocks.confirmedId = 'org-2';
       mocks.routeSlug = mocks.confirmedSlug = 'second';
-      view.rerender(<SettingsApiKeysPage />);
-      await screen.findByText('MCP Key');
+      view.rerenderPage();
+      await screen.findByText('Weekly batch');
       mocks.organizationId = mocks.confirmedId = 'org-1';
       mocks.routeSlug = mocks.confirmedSlug = 'test-org';
-      view.rerender(<SettingsApiKeysPage />);
-      await screen.findByText('MCP Key');
+      view.rerenderPage();
+      await screen.findByText('Weekly batch');
       await act(async () =>
         pending.resolve(
-          paginatedResponse([{ id: 'stale', label: 'STALE SECRET' }]),
+          paginatedResponse([new ApiKey({ id: 'stale', label: 'STALE KEY' })]),
         ),
       );
-      expect(screen.queryByText('STALE SECRET')).not.toBeInTheDocument();
+      expect(screen.queryByText('STALE KEY')).not.toBeInTheDocument();
       expect(mocks.notificationsError).not.toHaveBeenCalled();
-    },
-  );
+    });
 
-  it.each(['Create Key', 'Rotate', 'Revoke'])(
-    'makes %s continuations inert after switching, including rejection',
-    async (action) => {
-      const pending = deferred<unknown>();
-      const method =
-        action === 'Create Key'
-          ? mocks.createApiKey
-          : action === 'Rotate'
-            ? mocks.rotateApiKey
-            : mocks.revokeApiKey;
-      method.mockReturnValueOnce(pending.promise);
+    it('does not dispatch a rotate that waited for a token across an organization switch', async () => {
       const view = renderPage();
-      await screen.findByText('MCP Key');
-      fireEvent.click(screen.getByRole('button', { name: action }));
-      await waitFor(() => expect(method).toHaveBeenCalled());
-      mocks.organizationId = mocks.confirmedId = 'org-2';
-      mocks.routeSlug = mocks.confirmedSlug = 'second';
-      view.rerender(<SettingsApiKeysPage />);
-      await screen.findByText('MCP Key');
-      const fetchCount = mocks.findAllApiKeys.mock.calls.length;
-      await act(async () =>
-        pending.resolve({ id: 'old', key: 'STALE SECRET' }),
+      await openPanel('Weekly batch');
+      fireEvent.click(screen.getByRole('button', { name: 'Rotate' }));
+      const token = deferred<void>();
+      mocks.tokenWait = token.promise;
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Rotate key' }),
       );
-      expect(mocks.findAllApiKeys).toHaveBeenCalledTimes(fetchCount);
-      expect(screen.queryByText('STALE SECRET')).not.toBeInTheDocument();
-      expect(mocks.notificationsSuccess).not.toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: action })).toBeEnabled();
-      const failure = deferred<unknown>();
-      method.mockReturnValueOnce(failure.promise);
-      fireEvent.click(screen.getByRole('button', { name: action }));
-      await waitFor(() => expect(method).toHaveBeenCalledTimes(2));
-      view.unmount();
-      await act(async () => failure.reject(new Error('old scope failed')));
-      expect(mocks.notificationsError).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(['Create Key', 'Rotate', 'Revoke'])(
-    'does not dispatch %s after token resolution following identity replacement',
-    async (action) => {
-      const view = renderPage();
-      await screen.findByText('MCP Key');
-      const pending = deferred<void>();
-      mocks.tokenWait = pending.promise;
-      fireEvent.click(screen.getByRole('button', { name: action }));
       mocks.sessionId = 'session-2';
       mocks.tokenWait = null;
-      view.rerender(<SettingsApiKeysPage />);
-      await screen.findByText('MCP Key');
-      await act(async () => pending.resolve());
-      expect(mocks.createApiKey).not.toHaveBeenCalled();
+      view.rerenderPage();
+      await screen.findAllByText('Weekly batch');
+      await act(async () => token.resolve());
       expect(mocks.rotateApiKey).not.toHaveBeenCalled();
-      expect(mocks.revokeApiKey).not.toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: action })).toBeEnabled();
-    },
-  );
-
-  it.each(['Create Key', 'Rotate', 'Revoke'])(
-    'ignores %s completion after A to B to A without clearing new busy state',
-    async (action) => {
-      const method =
-        action === 'Create Key'
-          ? mocks.createApiKey
-          : action === 'Rotate'
-            ? mocks.rotateApiKey
-            : mocks.revokeApiKey;
-      const old = deferred<unknown>();
-      method.mockReturnValueOnce(old.promise);
-      const view = renderPage();
-      await screen.findByText('MCP Key');
-      fireEvent.click(screen.getByRole('button', { name: action }));
-      await waitFor(() => expect(method).toHaveBeenCalledTimes(1));
-      mocks.organizationId = mocks.confirmedId = 'org-2';
-      mocks.routeSlug = mocks.confirmedSlug = 'second';
-      view.rerender(<SettingsApiKeysPage />);
-      await screen.findByText('MCP Key');
-      mocks.organizationId = mocks.confirmedId = 'org-1';
-      mocks.routeSlug = mocks.confirmedSlug = 'test-org';
-      view.rerender(<SettingsApiKeysPage />);
-      await screen.findByText('MCP Key');
-      const current = deferred<unknown>();
-      method.mockReturnValueOnce(current.promise);
-      fireEvent.click(screen.getByRole('button', { name: action }));
-      await waitFor(() => expect(method).toHaveBeenCalledTimes(2));
-      await act(async () => old.resolve({ id: 'old', key: 'STALE SECRET' }));
-      expect(screen.queryByText('STALE SECRET')).not.toBeInTheDocument();
       expect(mocks.notificationsSuccess).not.toHaveBeenCalled();
-      expect(
-        screen.getByRole('button', {
-          name: action === 'Create Key' ? 'Creating…' : action,
-        }),
-      ).toBeDisabled();
-      view.unmount();
-      await act(async () =>
-        current.resolve({ id: 'current', key: 'UNMOUNTED SECRET' }),
+    });
+  });
+
+  describe('the list', () => {
+    it('shows the last 4 characters of each key and never a key', async () => {
+      renderPage();
+
+      expect(await screen.findByText('gf_••••x9Lm')).toBeInTheDocument();
+      expect(screen.getByText('gf_••••Zp40')).toBeInTheDocument();
+      // A key made before the last 4 were kept has none to show.
+      expect(screen.getByText('gf_••••••••')).toBeInTheDocument();
+      expect(screen.queryByText(/FULLSECRET/)).not.toBeInTheDocument();
+    });
+
+    it('counts keys against the cap and reads the whole list in one request', async () => {
+      renderPage();
+
+      expect(await screen.findByText('3 of 10 keys')).toBeInTheDocument();
+      expect(mocks.findAllApiKeys).toHaveBeenCalledWith(
+        { limit: 100, page: 1 },
+        expect.any(AbortSignal),
       );
-      expect(mocks.notificationsSuccess).not.toHaveBeenCalled();
-    },
-  );
+    });
 
-  it.each(['initial', 'refresh'])(
-    'suppresses stale %s errors after identity replacement',
-    async (kind) => {
-      const pending = deferred<IPaginatedResponse<unknown>>();
-      if (kind === 'initial')
-        mocks.findAllApiKeys.mockReturnValueOnce(pending.promise);
-      const view = renderPage();
-      if (kind === 'refresh') {
-        await screen.findByText('MCP Key');
-        mocks.findAllApiKeys.mockReturnValueOnce(pending.promise);
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Refresh Genfeed API keys' }),
-        );
-      }
-      await waitFor(() =>
-        expect(mocks.findAllApiKeys).toHaveBeenCalledTimes(
-          kind === 'initial' ? 1 : 2,
+    it('disables Create at the cap and says why', async () => {
+      mocks.findAllApiKeys.mockResolvedValue(
+        paginatedResponse(
+          Array.from(
+            { length: 10 },
+            (_, index) =>
+              new ApiKey({
+                id: `key-${index}`,
+                label: `Key ${index}`,
+                scopes: ['videos:read'],
+              }),
+          ),
         ),
       );
-      mocks.sessionId = 'session-2';
-      view.rerender(<SettingsApiKeysPage />);
-      await screen.findByText('MCP Key');
-      await act(async () => pending.reject(new Error('stale request failed')));
-      expect(
-        screen.queryByText("Couldn't load API keys"),
-      ).not.toBeInTheDocument();
-      expect(mocks.notificationsError).not.toHaveBeenCalled();
-      expect(mocks.loggerError).not.toHaveBeenCalled();
-    },
-  );
+      renderPage();
 
-  it.each(['initial', 'Create Key', 'Rotate', 'Revoke'])(
-    'silently handles dispatch cancellation during %s before React reconciliation',
-    async (operation) => {
-      const cancellation = { isCancelled: true, silent: true };
-      if (operation === 'initial')
-        mocks.findAllApiKeys.mockRejectedValueOnce(cancellation);
-      const view = renderPage();
-      if (operation !== 'initial') {
-        await screen.findByText('MCP Key');
-        const method =
-          operation === 'Create Key'
-            ? mocks.createApiKey
-            : operation === 'Rotate'
-              ? mocks.rotateApiKey
-              : mocks.revokeApiKey;
-        method.mockRejectedValueOnce(cancellation);
-        fireEvent.click(screen.getByRole('button', { name: operation }));
-        await waitFor(() => expect(method).toHaveBeenCalled());
+      expect(
+        await screen.findByText('10 of 10 keys. Revoke one to create another.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Create key' })).toBeDisabled();
+    });
+
+    it('shows an expired key as expired', async () => {
+      renderPage();
+
+      const row = (await screen.findByText('Old CI key')).closest('tr');
+      expect(row).not.toBeNull();
+      expect(
+        within(row as HTMLElement).getByText('Expired'),
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe('creating a key', () => {
+    it('walks four steps, then shows the key once', async () => {
+      renderPage();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Create key' }),
+      );
+
+      const continueButton = () =>
+        screen.getByRole('button', { name: 'Continue' });
+      expect(continueButton()).toBeDisabled();
+      fireEvent.change(screen.getByLabelText(/Key name/), {
+        target: { value: 'Cursor on laptop' },
+      });
+      fireEvent.click(continueButton());
+      // Content step: the presets and the content permissions.
+      expect(await screen.findByText('Scope preset')).toBeInTheDocument();
+      expect(screen.getByText('Videos')).toBeInTheDocument();
+      expect(screen.queryByText('Direct publishing')).not.toBeInTheDocument();
+      fireEvent.click(continueButton());
+      // Publishing step.
+      expect(await screen.findByText('Direct publishing')).toBeInTheDocument();
+      expect(screen.queryByText('Videos')).not.toBeInTheDocument();
+      fireEvent.click(continueButton());
+      // Scope step: brand access and limits.
+      expect(await screen.findByLabelText('Rate limit')).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Rate limit'), {
+        target: { value: '30' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(await screen.findByTestId('api-key-secret')).toHaveTextContent(
+        'gf_test_FULLSECRETVALUE',
+      );
+      expect(mocks.createApiKey).toHaveBeenCalledWith(
+        expect.objectContaining({
+          label: 'Cursor on laptop',
+          rateLimit: 30,
+          scopes: expect.arrayContaining(['videos:read', 'posts:draft']),
+        }),
+      );
+      expect(
+        screen.getByText(/only time the full key is shown/),
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      expect(screen.queryByTestId('api-key-secret')).not.toBeInTheDocument();
+      expect(screen.queryByText(/FULLSECRET/)).not.toBeInTheDocument();
+    });
+
+    it('limits the key to the one brand chosen', async () => {
+      renderPage();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Create key' }),
+      );
+      fireEvent.change(screen.getByLabelText(/Key name/), {
+        target: { value: 'Acme only' },
+      });
+      for (let step = 0; step < 3; step += 1) {
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Continue' }),
+        );
       }
-      await act(async () => {});
-      expect(mocks.notificationsError).not.toHaveBeenCalled();
-      expect(mocks.loggerError).not.toHaveBeenCalled();
-      expect(
-        screen.queryByText("Couldn't load API keys"),
-      ).not.toBeInTheDocument();
-      view.unmount();
-    },
-  );
+      fireEvent.click(await screen.findByRole('combobox'));
+      fireEvent.click(await screen.findByRole('option', { name: 'Only Acme' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
 
-  it('loads Genfeed API keys without provider tabs', async () => {
-    renderPage();
-
-    expect(await screen.findByText('API keys')).toBeInTheDocument();
-    expect(await screen.findByText('MCP Key')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('tab', { name: 'Genfeed keys' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('tab', { name: 'Provider keys' }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText('OpenAI')).not.toBeInTheDocument();
-    expect(mocks.findAllApiKeys).toHaveBeenCalledWith(
-      { limit: ITEMS_PER_PAGE, page: 1 },
-      expect.any(AbortSignal),
-    );
-    expect(
-      screen.getByRole('navigation', { name: 'pagination' }),
-    ).toBeVisible();
-  });
-
-  it('requests the server page named in the URL', async () => {
-    mocks.searchParams = new URLSearchParams('page=3');
-    renderPage();
-
-    await screen.findByText('MCP Key');
-    expect(mocks.findAllApiKeys).toHaveBeenCalledWith(
-      { limit: ITEMS_PER_PAGE, page: 3 },
-      expect.any(AbortSignal),
-    );
-  });
-
-  it('switches scope presets and reflects the active preset', async () => {
-    renderPage();
-
-    await screen.findByText('MCP Key');
-
-    const presets = within(
-      screen.getByRole('radiogroup', { name: 'Scope preset' }),
-    );
-    const mcp = presets.getByRole('radio', { name: 'MCP' });
-    const read = presets.getByRole('radio', { name: 'Read' });
-    const content = presets.getByRole('radio', { name: 'Content' });
-
-    expect(mcp).toHaveAttribute('aria-checked', 'true');
-    expect(read).toHaveAttribute('aria-checked', 'false');
-
-    fireEvent.click(read);
-    expect(read).toHaveAttribute('aria-checked', 'true');
-    expect(mcp).toHaveAttribute('aria-checked', 'false');
-
-    fireEvent.click(content);
-    expect(content).toHaveAttribute('aria-checked', 'true');
-    expect(read).toHaveAttribute('aria-checked', 'false');
-  });
-
-  it('fills the permission editor from the chosen preset', async () => {
-    renderPage();
-
-    await screen.findByText('MCP Key');
-    const presets = within(
-      screen.getByRole('radiogroup', { name: 'Scope preset' }),
-    );
-    fireEvent.click(presets.getByRole('radio', { name: 'Read' }));
-
-    expect(
-      within(screen.getByRole('radiogroup', { name: 'Videos' })).getByRole(
-        'radio',
-        {
-          name: 'Read',
-        },
-      ),
-    ).toHaveAttribute('aria-checked', 'true');
-    expect(
-      within(screen.getByRole('radiogroup', { name: 'Post drafts' })).getByRole(
-        'radio',
-        { name: 'None' },
-      ),
-    ).toHaveAttribute('aria-checked', 'true');
-  });
-
-  it('offers Brands at None or Read only, never Write', async () => {
-    renderPage();
-
-    await screen.findByText('MCP Key');
-    const brands = within(
-      screen.getByRole('radiogroup', { name: 'Brands and brand context' }),
-    );
-
-    expect(
-      brands.getAllByRole('radio').map((radio) => radio.textContent),
-    ).toEqual(['None', 'Read']);
-  });
-
-  it('creates a key with the scopes of the chosen levels', async () => {
-    renderPage();
-
-    await screen.findByText('MCP Key');
-    const presets = within(
-      screen.getByRole('radiogroup', { name: 'Scope preset' }),
-    );
-    fireEvent.click(presets.getByRole('radio', { name: 'Read' }));
-    fireEvent.click(
-      within(screen.getByRole('radiogroup', { name: 'Videos' })).getByRole(
-        'radio',
-        {
-          name: 'None',
-        },
-      ),
-    );
-    fireEvent.click(
-      within(screen.getByRole('radiogroup', { name: 'Images' })).getByRole(
-        'radio',
-        {
-          name: 'Write',
-        },
-      ),
-    );
-    expect(presets.getByRole('radio', { name: 'Read' })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Create Key' }));
-
-    await waitFor(() => {
-      expect(mocks.createApiKey).toHaveBeenCalledTimes(1);
+      await screen.findByTestId('api-key-secret');
+      expect(mocks.createApiKey).toHaveBeenCalledWith(
+        expect.objectContaining({
+          allowedBrandIds: ['brand-acme'],
+          defaultBrandId: 'brand-acme',
+        }),
+      );
     });
-    expect(mocks.createApiKey.mock.calls[0][0].scopes).toEqual([
-      'images:read',
-      'images:create',
-      'images:update',
-      'images:delete',
-      'prompts:read',
-      'articles:read',
-      'posts:read',
-      'credentials:read',
-      'brands:read',
-      'analytics:read',
-      'credits:read',
-    ]);
-  });
 
-  it('limits a new key to the one brand chosen', async () => {
-    renderPage();
-
-    await screen.findByText('MCP Key');
-    fireEvent.change(screen.getByLabelText('Brand access'), {
-      target: { value: 'brand-acme' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Create Key' }));
-
-    await waitFor(() => {
-      expect(mocks.createApiKey).toHaveBeenCalledTimes(1);
-    });
-    expect(mocks.createApiKey.mock.calls[0][0]).toMatchObject({
-      allowedBrandIds: ['brand-acme'],
-      defaultBrandId: 'brand-acme',
-    });
-  });
-
-  it('creates a key for every brand unless one is chosen', async () => {
-    renderPage();
-
-    await screen.findByText('MCP Key');
-    expect(screen.getByLabelText('Brand access')).toHaveValue('');
-    fireEvent.click(screen.getByRole('button', { name: 'Create Key' }));
-
-    await waitFor(() => {
-      expect(mocks.createApiKey).toHaveBeenCalledTimes(1);
-    });
-    expect(mocks.createApiKey.mock.calls[0][0]).not.toHaveProperty(
-      'allowedBrandIds',
-    );
-  });
-
-  it('shows which brand a limited key reaches', async () => {
-    mocks.findAllApiKeys.mockResolvedValue(
-      paginatedResponse([
-        {
-          id: 'key-3',
-          label: 'Zen partner',
-          lastUsedAt: null,
-          metadata: { allowedBrandIds: ['brand-zen'] },
-          scopes: ['images:read'],
-        },
-      ]),
-    );
-    renderPage();
-
-    expect(await screen.findByText('Limited to: Zen')).toBeInTheDocument();
-  });
-
-  it('does not let a stale list overwrite a key created during the initial load', async () => {
-    let resolveInitialLoad: (value: unknown) => void = () => undefined;
-    mocks.findAllApiKeys
-      .mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            resolveInitialLoad = resolve;
-          }),
-      )
-      .mockResolvedValueOnce(
-        paginatedResponse([
+    it('tells the person when the key limit refuses the request', async () => {
+      mocks.createApiKey.mockRejectedValueOnce(
+        Object.assign(
+          new Error('You have reached the maximum number of API keys (10).'),
           {
-            id: 'key-2',
-            label: 'Created During Load',
-            lastUsedAt: null,
-            scopes: ['videos:read'],
+            category: 'API Key Limit Reached',
+            name: 'ServiceOperationError',
+            status: 400,
           },
+        ),
+      );
+      renderPage();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Create key' }),
+      );
+      fireEvent.change(screen.getByLabelText(/Key name/), {
+        target: { value: 'One too many' },
+      });
+      for (let step = 0; step < 3; step += 1) {
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Continue' }),
+        );
+      }
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Create key' }),
+      );
+
+      await waitFor(() =>
+        expect(mocks.notificationsError).toHaveBeenCalledWith(
+          'You have reached the maximum number of API keys (10).',
+        ),
+      );
+      expect(screen.queryByTestId('api-key-secret')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the key panel', () => {
+    it('shows the last 4 characters and nothing more of the key', async () => {
+      renderPage();
+      const panel = await openPanel('Weekly batch');
+
+      expect(within(panel).getByTestId('api-key-tail')).toHaveTextContent(
+        'gf_••••x9Lm',
+      );
+      expect(
+        within(panel).getByText(
+          'The full key is shown once, when it is created or rotated.',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('points a key without a stored tail at Rotate', async () => {
+      renderPage();
+      const panel = await openPanel('Analytics export');
+
+      expect(
+        within(panel).getByText(
+          'Made before Genfeed kept the last 4 characters. Rotate it to see them.',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('saves one changed permission and keeps every other scope', async () => {
+      renderPage();
+      const panel = await openPanel('Weekly batch');
+
+      const images = within(panel).getByRole('radiogroup', { name: 'Images' });
+      fireEvent.click(within(images).getByRole('radio', { name: 'None' }));
+
+      await waitFor(() =>
+        expect(mocks.patchApiKey).toHaveBeenCalledWith('key-weekly', {
+          scopes: ['videos:read', 'videos:create'],
+        }),
+      );
+    });
+
+    it('refuses to take away a key’s last permission', async () => {
+      renderPage();
+      const panel = await openPanel('Analytics export');
+
+      const analytics = within(panel).getByRole('radiogroup', {
+        name: 'Analytics',
+      });
+      fireEvent.click(within(analytics).getByRole('radio', { name: 'None' }));
+
+      await waitFor(() =>
+        expect(mocks.notificationsError).toHaveBeenCalledWith(
+          'A key needs at least one permission. Revoke it instead.',
+        ),
+      );
+      expect(mocks.patchApiKey).not.toHaveBeenCalled();
+    });
+
+    it('puts the toggle back when the save fails', async () => {
+      mocks.patchApiKey.mockRejectedValueOnce(new Error('nope'));
+      renderPage();
+      const panel = await openPanel('Weekly batch');
+
+      const images = within(panel).getByRole('radiogroup', { name: 'Images' });
+      fireEvent.click(within(images).getByRole('radio', { name: 'None' }));
+
+      await waitFor(() =>
+        expect(mocks.notificationsError).toHaveBeenCalledWith(
+          'Failed to save the permissions',
+        ),
+      );
+      await waitFor(() =>
+        expect(
+          within(
+            within(screen.getByTestId('api-key-panel')).getByRole(
+              'radiogroup',
+              {
+                name: 'Images',
+              },
+            ),
+          ).getByRole('radio', { name: 'Read' }),
+        ).toBeChecked(),
+      );
+    });
+  });
+
+  describe('rotating', () => {
+    it('asks first, then shows the new key once and the new tail after', async () => {
+      renderPage();
+      await openPanel('Weekly batch');
+      fireEvent.click(screen.getByRole('button', { name: 'Rotate' }));
+
+      expect(
+        await screen.findByText('Rotate Weekly batch?'),
+      ).toBeInTheDocument();
+      expect(mocks.rotateApiKey).not.toHaveBeenCalled();
+      expect(
+        screen.getByText(/The key ending x9Lm stops working at once/),
+      ).toBeInTheDocument();
+
+      mocks.findAllApiKeys.mockResolvedValue(
+        paginatedResponse([
+          new ApiKey({
+            createdAt: daysAgo(0),
+            id: 'key-rotated',
+            keyLastFour: 'ECRET',
+            label: 'Weekly batch',
+            scopes: ['videos:read'],
+          }),
         ]),
       );
+      fireEvent.click(screen.getByRole('button', { name: 'Rotate key' }));
 
-    renderPage();
-
-    expect(await screen.findByText('Loading keys…')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Key' }));
-
-    await waitFor(() => {
-      expect(mocks.createApiKey).toHaveBeenCalled();
-    });
-    expect(await screen.findByText('gf_test_created')).toBeInTheDocument();
-    expect(await screen.findByText('Created During Load')).toBeInTheDocument();
-
-    await act(async () => resolveInitialLoad(paginatedResponse([])));
-
-    await waitFor(() => {
-      expect(screen.getByText('Created During Load')).toBeInTheDocument();
-    });
-    expect(
-      screen.queryByText('No active Genfeed API keys.'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('creates a key from an empty list using the default name', async () => {
-    mocks.findAllApiKeys.mockResolvedValue(paginatedResponse([]));
-    renderPage();
-
-    expect(
-      await screen.findByText('No active Genfeed API keys.'),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Create Key' }));
-
-    await waitFor(() => {
-      expect(mocks.createApiKey).toHaveBeenCalledWith(
-        expect.objectContaining({
-          label: 'MCP Server',
-          scopes: expect.arrayContaining(['videos:read', 'analytics:read']),
-        }),
+      expect(await screen.findByTestId('api-key-secret')).toHaveTextContent(
+        'gf_test_ROTATEDSECRET',
       );
-    });
-    expect(screen.getByText('gf_test_created')).toBeInTheDocument();
-  });
+      expect(mocks.rotateApiKey).toHaveBeenCalledWith('key-weekly');
 
-  it('creates a Genfeed API key and shows the plain key once', async () => {
-    renderPage();
-
-    await screen.findByText('MCP Key');
-    fireEvent.change(screen.getByPlaceholderText('MCP Server'), {
-      target: { value: 'Automation MCP' },
-    });
-    fireEvent.change(screen.getByPlaceholderText('Used by local MCP server'), {
-      target: { value: 'Used by CI' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Create Key' }));
-
-    await waitFor(() => {
-      expect(mocks.createApiKey).toHaveBeenCalledWith(
-        expect.objectContaining({
-          description: 'Used by CI',
-          label: 'Automation MCP',
-          scopes: expect.arrayContaining(['videos:read', 'analytics:read']),
-        }),
-      );
-      expect(mocks.notificationsSuccess).toHaveBeenCalledWith(
-        'API key created',
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      expect(screen.queryByText(/ROTATEDSECRET/)).not.toBeInTheDocument();
+      expect(await screen.findByText('gf_••••ECRET')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('gf_test_created')).toBeInTheDocument();
-  });
-
-  it.each([
-    ['key', { key: 'gf_test_issued_secret' }],
-    ['token', { key: undefined, token: 'gf_test_issued_secret' }],
-  ])(
-    'never keeps a secret issued as %s in the key list cache',
-    async (_field, issued) => {
-      mocks.createApiKey.mockResolvedValue({
-        id: 'key-issued',
-        label: 'Issued key',
-        ...issued,
-      });
-      const client = createTestQueryClient();
-      renderPage(client);
-      await screen.findByText('MCP Key');
-      mocks.findAllApiKeys.mockReturnValue(new Promise(() => undefined));
-
-      fireEvent.click(screen.getByRole('button', { name: 'Create Key' }));
+    it('offers no rotation for a key that already expired', async () => {
+      renderPage();
+      await openPanel('Old CI key');
+      fireEvent.click(screen.getByRole('button', { name: 'Rotate' }));
 
       expect(
-        await screen.findByText('gf_test_issued_secret'),
+        await screen.findByText(/a rotated key keeps that date/),
       ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Rotate key' })).toBeDisabled();
+    });
+  });
+
+  describe('revoking', () => {
+    it('asks before it revokes, and revokes the key on confirm', async () => {
+      renderPage();
+      await openPanel('Old CI key');
+      fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+
+      expect(mocks.revokeApiKey).not.toHaveBeenCalled();
+      expect(mocks.openConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          confirmLabel: 'Revoke',
+          label: 'Revoke Old CI key?',
+        }),
+      );
+
+      mocks.findAllApiKeys.mockResolvedValue(
+        paginatedResponse(apiKeys().slice(0, 2)),
+      );
+      await act(async () => {
+        await mocks.openConfirm.mock.calls[0][0].onConfirm();
+      });
+
+      expect(mocks.revokeApiKey).toHaveBeenCalledWith('key-expired');
+      await waitFor(() =>
+        expect(screen.queryByText('Old CI key')).not.toBeInTheDocument(),
+      );
+    });
+  });
+
+  describe('cleaning up', () => {
+    it('offers the keys nobody uses and revokes the ones left ticked', async () => {
+      renderPage();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Clean up (2)' }),
+      );
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('Analytics export')).toBeInTheDocument();
+      expect(within(dialog).getByText('Old CI key')).toBeInTheDocument();
       expect(
-        JSON.stringify(client.getQueriesData({ queryKey: [] })),
-      ).not.toContain('gf_test_issued_secret');
-    },
-  );
+        within(dialog).queryByText('Weekly batch'),
+      ).not.toBeInTheDocument();
+      expect(
+        within(dialog).getByText(/Never used, created 80 days ago/),
+      ).toBeInTheDocument();
 
-  it('keeps Create Key enabled while the key list is loading', async () => {
-    mocks.findAllApiKeys.mockImplementation(() => new Promise(() => undefined));
-    renderPage();
+      // Leave the expired key out.
+      const [, expiredBox] = within(dialog).getAllByRole('checkbox');
+      fireEvent.click(expiredBox);
+      mocks.findAllApiKeys.mockResolvedValue(
+        paginatedResponse([apiKeys()[0], apiKeys()[2]]),
+      );
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Revoke 1 key' }),
+      );
 
-    expect(await screen.findByText('Loading keys…')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create Key' })).toBeEnabled();
+      await waitFor(() =>
+        expect(mocks.revokeApiKey).toHaveBeenCalledWith('key-legacy'),
+      );
+      expect(mocks.revokeApiKey).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a revoke that failed and keeps that key', async () => {
+      mocks.revokeApiKey.mockRejectedValueOnce(new Error('nope'));
+      renderPage();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Clean up (2)' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Revoke 2 keys' }),
+      );
+
+      await waitFor(() =>
+        expect(mocks.notificationsError).toHaveBeenCalledWith(
+          '1 key could not be revoked',
+        ),
+      );
+    });
   });
 
-  it('enables Create Key when the Scale org has no keys', async () => {
-    mocks.findAllApiKeys.mockResolvedValue(paginatedResponse([]));
+  it('shows a load error without disabling Create', async () => {
+    mocks.findAllApiKeys.mockRejectedValue(new Error('boom'));
     renderPage();
 
-    expect(
-      await screen.findByText('No active Genfeed API keys.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create Key' })).toBeEnabled();
-    expect(
-      screen.getByRole('button', { name: 'Refresh Genfeed API keys' }),
-    ).toBeEnabled();
-  });
-
-  it('shows list-load error UI without disabling Create Key', async () => {
-    mocks.findAllApiKeys.mockRejectedValue(new Error('keys unavailable'));
-    renderPage();
-
-    expect(
-      await screen.findByText("Couldn't load API keys"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Failed to load API keys. You can still create a new key, or refresh the list.',
+    await waitFor(() =>
+      expect(mocks.notificationsError).toHaveBeenCalledWith(
+        'Failed to load API keys',
       ),
-    ).toBeInTheDocument();
-    expect(mocks.notificationsError).toHaveBeenCalledWith(
-      'Failed to load API keys',
     );
-    expect(screen.getByRole('button', { name: 'Create Key' })).toBeEnabled();
-    expect(
-      screen.getByRole('button', { name: 'Refresh Genfeed API keys' }),
-    ).toBeEnabled();
-  });
-
-  it('rotates and revokes Genfeed API keys', async () => {
-    renderPage();
-
-    await screen.findByText('MCP Key');
-    fireEvent.click(screen.getByRole('button', { name: 'Rotate' }));
-
-    await waitFor(() => {
-      expect(mocks.rotateApiKey).toHaveBeenCalledWith('key-1');
-      expect(mocks.notificationsSuccess).toHaveBeenCalledWith(
-        'API key rotated',
-      );
-    });
-    expect(screen.getByText('gf_test_rotated')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
-
-    await waitFor(() => {
-      expect(mocks.revokeApiKey).toHaveBeenCalledWith('key-1');
-      expect(mocks.notificationsSuccess).toHaveBeenCalledWith(
-        'API key revoked',
-      );
-    });
-  });
-  it('takes a revoked key off the list even when the refresh fails', async () => {
-    renderPage();
-    await screen.findByText('MCP Key');
-
-    mocks.findAllApiKeys.mockRejectedValue(new Error('offline'));
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
-
-    await waitFor(() => {
-      expect(screen.queryByText('MCP Key')).not.toBeInTheDocument();
-    });
-  });
-
-  it('keeps server page totals with the API keys', async () => {
-    mocks.findAllApiKeys.mockResolvedValue(
-      paginatedResponse(productApiKeys(), { totalDocs: 61, totalPages: 5 }),
-    );
-    renderPage();
-    await screen.findByText('MCP Key');
-    expect(
-      screen.getByRole('navigation', { name: 'pagination' }),
-    ).toHaveTextContent('61 keys / 5 pages');
-  });
-
-  it('paints the cached key list at once when coming back', async () => {
-    const client = createTestQueryClient();
-    const firstVisit = renderPage(client);
-    expect(await screen.findByText('MCP Key')).toBeInTheDocument();
-    firstVisit.unmount();
-
-    mocks.findAllApiKeys.mockReturnValue(new Promise(() => undefined));
-    renderPage(client);
-
-    expect(screen.getByText('MCP Key')).toBeInTheDocument();
-    expect(screen.queryByText('Loading keys…')).not.toBeInTheDocument();
-  });
-
-  it('never shows one organization’s keys under another', async () => {
-    const client = createTestQueryClient();
-    const firstVisit = renderPage(client);
-    expect(await screen.findByText('MCP Key')).toBeInTheDocument();
-    firstVisit.unmount();
-
-    mocks.organizationId = mocks.confirmedId = 'org-2';
-    mocks.routeSlug = mocks.confirmedSlug = 'second';
-    mocks.findAllApiKeys.mockReturnValue(new Promise(() => undefined));
-    renderPage(client);
-
-    expect(await screen.findByText('Loading keys…')).toBeInTheDocument();
-    expect(screen.queryByText('MCP Key')).not.toBeInTheDocument();
-  });
-
-  it('never caches a newly issued key: it is gone when coming back', async () => {
-    const client = createTestQueryClient();
-    const firstVisit = renderPage(client);
-    await screen.findByText('MCP Key');
-    fireEvent.click(screen.getByRole('button', { name: 'Create Key' }));
-    expect(await screen.findByText('gf_test_created')).toBeInTheDocument();
-    firstVisit.unmount();
-
-    renderPage(client);
-
-    expect(screen.getByText('MCP Key')).toBeInTheDocument();
-    expect(screen.queryByText('gf_test_created')).not.toBeInTheDocument();
+    for (const button of screen.getAllByRole('button', {
+      name: 'Create key',
+    })) {
+      expect(button).toBeEnabled();
+    }
   });
 });
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}

@@ -7,8 +7,8 @@ describe('CONNECTORS_MENU_ITEMS', () => {
       CONNECTORS_MENU_ITEMS.map((item) => [item.group, item.label, item.href]),
     ).toEqual([
       ['', 'Agents', '/connectors/agents'],
-      ['', 'AI providers', '/connectors/providers'],
-      ['', 'API keys', '/connectors/api-keys'],
+      ['', 'Provider keys', '/connectors/providers'],
+      ['', 'Genfeed API keys', '/connectors/api-keys'],
       ['', 'Webhooks', '/connectors/webhooks'],
     ]);
   });

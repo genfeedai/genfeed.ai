@@ -3,52 +3,43 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client';
 import { isSelfHostedDeployment } from '@genfeedai/config/deployment';
+import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
-  API_KEY_PERMISSION_GROUPS,
-  API_KEY_SCOPE_PRESETS,
-  EMPTY_PAGE_TOTALS,
-  ITEMS_PER_PAGE,
+  applyApiKeyPermissionLevel,
+  MAX_ACTIVE_API_KEYS_PER_USER,
   readApiKeyAllowedBrandIds,
   resolveApiKeyPermissionLevels,
   resolveApiKeyPermissionScopes,
 } from '@genfeedai/contracts/constants';
 import type {
   ApiKeyPermissionLevel,
-  ApiKeyPermissionLevels,
   IPagedItems,
 } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
 import type { ApiKey } from '@genfeedai/models/auth/api-key.model';
+import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { usePagedAuthedQuery } from '@hooks/auth/use-paged-authed-query/use-paged-authed-query';
 import { useRefreshScope } from '@hooks/auth/use-refresh-scope/use-refresh-scope';
-import { ClipboardService } from '@services/core/clipboard.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { isCancelledRequest } from '@services/core/operation-error';
 import { ApiKeysService } from '@services/management/api-keys.service';
 import { useQueryClient } from '@tanstack/react-query';
-import Card from '@ui/card/Card';
-import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
-import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
+import SearchField from '@ui/content/search-field/SearchField';
+import AppTable from '@ui/display/table/Table';
+import Container from '@ui/layout/container/Container';
+import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { Input } from '@ui/primitives/input';
-import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
-import { SelectField } from '@ui/primitives/select';
 import Spinner from '@ui/primitives/spinner';
-import {
-  Clipboard,
-  Plus,
-  RefreshCw,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
+import { Brush, Key, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
@@ -57,64 +48,34 @@ import type {
   ProductPlainKey,
 } from '@/features/settings/props/api-keys-content.props';
 import { organizationApiKeysQueryKey } from '@/lib/constants/api-keys-query-keys';
+import ApiKeyCleanupDialog from './api-key-cleanup-dialog';
+import ApiKeyCreateDialog from './api-key-create-dialog';
 import { isApiKeyLimitReached } from './api-key-create-error';
-import ApiKeyPermissionEditor from './api-key-permission-editor';
+import ApiKeyPanel from './api-key-panel';
+import ApiKeyRevealDialog from './api-key-reveal-dialog';
+import ApiKeyRotateDialog from './api-key-rotate-dialog';
+import {
+  type ApiKeyStatus,
+  countGrantedResources,
+  formatApiKeyTail,
+  getApiKeyStaleReason,
+  getApiKeyStatus,
+  matchApiKeyPreset,
+} from './api-keys.util';
 
-// Presets fill the editor: each resource takes the level that covers the
-// preset's scopes, and the key gets the scopes of those levels.
-const PRODUCT_API_KEY_PRESETS = [
-  {
-    labelKey: 'presets.mcp',
-    levels: resolveApiKeyPermissionLevels(API_KEY_SCOPE_PRESETS.mcp),
-  },
-  {
-    labelKey: 'presets.read',
-    levels: resolveApiKeyPermissionLevels(API_KEY_SCOPE_PRESETS.read),
-  },
-  {
-    labelKey: 'presets.content',
-    levels: resolveApiKeyPermissionLevels(API_KEY_SCOPE_PRESETS.content),
-  },
-] as const;
-
-const PERMISSION_RESOURCE_IDS = API_KEY_PERMISSION_GROUPS.flatMap((group) =>
-  group.resources.map((resource) => resource.id),
-);
-
-const SECONDARY_BUTTON_VARIANT = ButtonVariant.SECONDARY;
-
-function levelsMatch(
-  selected: ApiKeyPermissionLevels,
-  preset: ApiKeyPermissionLevels,
-): boolean {
-  return PERMISSION_RESOURCE_IDS.every(
-    (id) => (selected[id] ?? 'none') === (preset[id] ?? 'none'),
-  );
-}
-
-function createInitialProductApiKeyForm(label: string): ProductApiKeyForm {
-  return {
-    allowedIps: '',
-    brandId: '',
-    description: '',
-    expiresAt: '',
-    label,
-    permissionLevels: PRODUCT_API_KEY_PRESETS[0].levels,
-    rateLimit: '',
-  };
-}
-
-function formatBrandLabels(
-  brandIds: readonly string[],
-  brands: readonly { id: string; label: string }[],
-): string {
-  return brandIds
-    .map(
-      (brandId) =>
-        brands.find((brand) => brand.id === brandId)?.label ?? brandId,
-    )
-    .join(', ');
-}
+const STATUS_VARIANT = {
+  active: 'success',
+  expired: 'destructive',
+  expiring: 'warning',
+} as const;
+const STATUS_VALUES: readonly ApiKeyStatus[] = [
+  'active',
+  'expiring',
+  'expired',
+];
+const EMPTY_API_KEYS: ApiKey[] = [];
+// The cap is 10 active keys per user, so one request holds the whole list.
+const API_KEYS_PAGE_SIZE = 100;
 
 function parseCommaSeparated(value: string): string[] | undefined {
   const items = value
@@ -138,15 +99,6 @@ function parseExpiresAt(value: string): string | undefined {
   return date.toISOString();
 }
 
-function formatLastUsed(
-  value: string | null | undefined,
-  neverLabel: string,
-): string {
-  return formatShortDate(value) || neverLabel;
-}
-
-const EMPTY_API_KEYS: ApiKey[] = [];
-
 function apiKeysQueryKey(
   organizationId: string,
   isKeylessSelfHosted: boolean,
@@ -161,6 +113,25 @@ function apiKeysQueryKey(
 
 function getVisibleKey(apiKey: ApiKey): string | undefined {
   return apiKey.key ?? apiKey.token;
+}
+
+function resolveLevels(apiKey: ApiKey) {
+  return resolveApiKeyPermissionLevels(apiKey.scopes);
+}
+
+function formatBrandsText(
+  apiKey: ApiKey,
+  brands: readonly { id: string; label: string }[],
+  allBrandsLabel: string,
+): string {
+  const brandIds = readApiKeyAllowedBrandIds(apiKey.metadata);
+  if (!brandIds) {
+    return allBrandsLabel;
+  }
+
+  return brandIds
+    .map((id) => brands.find((brand) => brand.id === id)?.label ?? id)
+    .join(', ');
 }
 
 export default function SettingsApiKeysPage() {
@@ -208,20 +179,26 @@ function AuthorizedApiKeysContent({
 }: AuthorizedApiKeysContentProps) {
   const translate = useTranslations('common.settings.apiKeys');
   const { brands, isReady } = useBrand();
-  const searchParams = useSearchParams();
-  const currentPage = Number(searchParams.get('page')) || 1;
-  const defaultKeyName = translate('fields.keyNamePlaceholder');
+  const { openConfirm } = useConfirmModal();
   const loadErrorMessage = translate('errors.load');
 
-  const [productForm, setProductForm] = useState<ProductApiKeyForm>(() =>
-    createInitialProductApiKeyForm(defaultKeyName),
-  );
-  const [productPlainKey, setProductPlainKey] =
-    useState<ProductPlainKey | null>(null);
-  const [isCreatingProductKey, setIsCreatingProductKey] = useState(false);
-  const [mutatingProductKeyId, setMutatingProductKeyId] = useState<
-    string | null
+  const [plainKey, setPlainKey] = useState<ProductPlainKey | null>(null);
+  const [dialog, setDialog] = useState<
+    | { type: 'create' }
+    | { type: 'rotate'; apiKey: ApiKey }
+    | { type: 'cleanup' }
+    | null
   >(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isCleaning, setIsCleaning] = useState(false);
+  const [mutatingKeyId, setMutatingKeyId] = useState<string | null>(null);
+  // The table keeps a record open after a reload drops it from the rows. A
+  // revoked or rotated key is gone for good, so the table starts over to close
+  // its panel instead of leaving Rotate and Revoke on a dead key.
+  const [tableGeneration, setTableGeneration] = useState(0);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [accessFilter, setAccessFilter] = useState<string[]>([]);
   const queryClient = useQueryClient();
   const getApiKeysService = useAuthedService(
     useCallback(
@@ -270,125 +247,90 @@ function AuthorizedApiKeysContent({
     [getApiKeysService, isKeylessSelfHosted],
   );
 
-  const selectedScopes = useMemo(
-    () => resolveApiKeyPermissionScopes(productForm.permissionLevels),
-    [productForm.permissionLevels],
-  );
-
-  // The key list (labels, scopes, last use; never a secret) reads through
-  // React Query, so coming back to the page paints the cached list at once and
-  // refreshes it in the background. A key shown once after create or rotate
-  // stays in local state only and is never cached.
+  // The key list (labels, scopes, last use, the last 4 characters; never the
+  // key) reads through React Query, so coming back to the page paints the
+  // cached list at once and refreshes it in the background. A key shown once
+  // after create or rotate stays in local state only and is never cached.
   const { sessionId } = useAuthIdentity();
   const scopeKey = apiKeysQueryKey(
     organizationId,
     isKeylessSelfHosted,
     sessionId,
   );
-  const productKeysQuery = usePagedAuthedQuery<ApiKeysService, ApiKey>({
+  const keysQuery = usePagedAuthedQuery<ApiKeysService, ApiKey>({
     enabled: isReady,
     keepPreviousDataWithin: scopeKey,
     queryFn: async (service, signal) => {
       // A read superseded while it waited for its token never dispatches.
       signal.throwIfAborted();
       return service.findAllPage(
-        { limit: ITEMS_PER_PAGE, page: currentPage },
+        { limit: API_KEYS_PAGE_SIZE, page: 1 },
         signal,
       );
     },
-    queryKey: [...scopeKey, { page: currentPage }],
+    queryKey: [...scopeKey, { page: 1 }],
     service: (token: string) =>
       isKeylessSelfHosted
         ? ApiKeysService.getInstance(token)
         : ApiKeysService.forOrganization(token, organizationId),
   });
-  const productKeysPage = productKeysQuery.data;
-  const productApiKeys = productKeysPage?.items ?? EMPTY_API_KEYS;
-  const isProductLoading = productKeysQuery.isPending;
-  const productKeysError = productKeysQuery.error;
-  // A cancelled request is silent control flow, and a failed background
-  // refresh keeps the cached list on screen.
-  const hasProductKeysLoadError =
-    Boolean(productKeysError) &&
-    !isCancelledRequest(productKeysError) &&
-    !productKeysPage;
+  const keysPage = keysQuery.data;
+  const apiKeys = keysPage?.items ?? EMPTY_API_KEYS;
+  const keysError = keysQuery.error;
 
   // use-effect-audit: ignore reports a failed load to the logger or a notification
   useEffect(() => {
-    if (!productKeysError || isCancelledRequest(productKeysError)) return;
-    logger.error('Failed to fetch Genfeed API keys', productKeysError);
+    if (!keysError || isCancelledRequest(keysError)) return;
+    logger.error('Failed to fetch Genfeed API keys', keysError);
     NotificationsService.getInstance().error(loadErrorMessage);
-  }, [loadErrorMessage, productKeysError]);
+  }, [loadErrorMessage, keysError]);
 
   // A read still in flight (even the first one) is cancelled first, so a list
   // read before a create or revoke can never land after it. The Connect
   // Genfeed key list shares the prefix and refreshes with it.
-  const refreshProductApiKeys = useRefreshScope(
+  const refreshApiKeys = useRefreshScope(
     organizationApiKeysQueryKey(organizationId),
   );
 
-  const handleProductFormChange = (
-    field: keyof Omit<ProductApiKeyForm, 'permissionLevels'>,
-    value: string,
-  ) => {
-    setProductForm((current) => ({ ...current, [field]: value }));
-  };
-
-  const handleLevelChange = (
-    resourceId: string,
-    level: ApiKeyPermissionLevel,
-  ) => {
-    setProductForm((current) => ({
-      ...current,
-      permissionLevels: { ...current.permissionLevels, [resourceId]: level },
-    }));
-  };
-
-  const handlePresetSelect = (levels: ApiKeyPermissionLevels) => {
-    setProductForm((current) =>
-      levelsMatch(current.permissionLevels, levels)
-        ? current
-        : { ...current, permissionLevels: levels },
-    );
-  };
-
-  const handleCreateProductKey = async () => {
+  const handleCreate = async (form: ProductApiKeyForm) => {
     const isCurrent = currentOperation();
     if (!isCurrent()) return;
-    const label = productForm.label.trim() || defaultKeyName;
-    if (selectedScopes.length === 0) {
-      return;
-    }
+    const scopes = resolveApiKeyPermissionScopes(form.permissionLevels);
+    if (scopes.length === 0) return;
 
-    setIsCreatingProductKey(true);
+    setIsCreating(true);
     try {
       const service = await acquireService(isCurrent);
       if (!service || !isCurrent()) return;
       const apiKey = await service.createApiKey({
-        allowedIps: parseCommaSeparated(productForm.allowedIps),
-        description: productForm.description.trim() || undefined,
-        expiresAt: parseExpiresAt(productForm.expiresAt),
-        label,
-        rateLimit: productForm.rateLimit
-          ? Number.parseInt(productForm.rateLimit, 10)
+        allowedIps: parseCommaSeparated(form.allowedIps),
+        description: form.description.trim() || undefined,
+        expiresAt: parseExpiresAt(form.expiresAt),
+        label: form.label.trim(),
+        rateLimit: form.rateLimit
+          ? Number.parseInt(form.rateLimit, 10)
           : undefined,
-        scopes: selectedScopes,
-        ...(productForm.brandId
+        scopes,
+        ...(form.brandId
           ? {
-              allowedBrandIds: [productForm.brandId],
-              defaultBrandId: productForm.brandId,
+              allowedBrandIds: [form.brandId],
+              defaultBrandId: form.brandId,
             }
           : {}),
       });
       if (!isCurrent()) return;
       const key = getVisibleKey(apiKey);
 
+      setDialog(null);
       if (key) {
-        setProductPlainKey({ key, label: apiKey.label ?? label });
+        setPlainKey({
+          key,
+          label: apiKey.label ?? form.label.trim(),
+          title: translate('reveal.created'),
+        });
       }
 
-      setProductForm(createInitialProductApiKeyForm(defaultKeyName));
-      await refreshProductApiKeys();
+      await refreshApiKeys();
       if (!isCurrent()) return;
       NotificationsService.getInstance().success(translate('success.created'));
     } catch (error) {
@@ -400,23 +342,14 @@ function AuthorizedApiKeysContent({
       logger.error('Failed to create Genfeed API key', error);
       NotificationsService.getInstance().error(translate('errors.create'));
     } finally {
-      if (isCurrent()) setIsCreatingProductKey(false);
+      if (isCurrent()) setIsCreating(false);
     }
   };
 
-  const handleCopyProductKey = async (key: string) => {
+  const handleRotate = async (apiKey: ApiKey) => {
     const isCurrent = currentOperation();
     if (!isCurrent()) return;
-    await ClipboardService.getInstance().copyToClipboard(key, {
-      errorMessage: translate('errors.copy'),
-      successMessage: translate('success.copied'),
-    });
-  };
-
-  const handleRotateProductKey = async (apiKey: ApiKey) => {
-    const isCurrent = currentOperation();
-    if (!isCurrent()) return;
-    setMutatingProductKeyId(apiKey.id);
+    setMutatingKeyId(apiKey.id);
     try {
       const service = await acquireService(isCurrent);
       if (!service || !isCurrent()) return;
@@ -424,15 +357,17 @@ function AuthorizedApiKeysContent({
       if (!isCurrent()) return;
       const key = getVisibleKey(rotatedKey);
 
+      setDialog(null);
+      setTableGeneration((generation) => generation + 1);
       if (key) {
-        setProductPlainKey({
+        setPlainKey({
           key,
-          label:
-            rotatedKey.label ?? apiKey.label ?? translate('plainKey.rotated'),
+          label: rotatedKey.label ?? apiKey.label ?? translate('list.untitled'),
+          title: translate('reveal.rotated'),
         });
       }
 
-      await refreshProductApiKeys();
+      await refreshApiKeys();
       if (!isCurrent()) return;
       NotificationsService.getInstance().success(translate('success.rotated'));
     } catch (error) {
@@ -440,30 +375,34 @@ function AuthorizedApiKeysContent({
       logger.error('Failed to rotate Genfeed API key', error);
       NotificationsService.getInstance().error(translate('errors.rotate'));
     } finally {
-      if (isCurrent()) setMutatingProductKeyId(null);
+      if (isCurrent()) setMutatingKeyId(null);
     }
   };
 
-  const handleRevokeProductKey = async (apiKey: ApiKey) => {
+  const removeFromCache = (ids: readonly string[]) =>
+    // Off the cached pages at once: if the refresh fails, a revoked row must
+    // not stay on screen with working Rotate and Revoke buttons.
+    updateCachedQueries<IPagedItems<ApiKey>>(
+      queryClient,
+      { queryKey: scopeKey },
+      (current) => ({
+        ...current,
+        items: current.items.filter((item) => !ids.includes(item.id)),
+      }),
+    );
+
+  const handleRevoke = async (apiKey: ApiKey) => {
     const isCurrent = currentOperation();
     if (!isCurrent()) return;
-    setMutatingProductKeyId(apiKey.id);
+    setMutatingKeyId(apiKey.id);
     try {
       const service = await acquireService(isCurrent);
       if (!service || !isCurrent()) return;
       await service.revokeApiKey(apiKey.id);
       if (!isCurrent()) return;
-      // Off the cached pages at once: if the refresh fails, the revoked row
-      // must not stay on screen with working Rotate and Revoke buttons.
-      await updateCachedQueries<IPagedItems<ApiKey>>(
-        queryClient,
-        { queryKey: scopeKey },
-        (current) => ({
-          ...current,
-          items: current.items.filter((item) => item.id !== apiKey.id),
-        }),
-      );
-      await refreshProductApiKeys();
+      setTableGeneration((generation) => generation + 1);
+      await removeFromCache([apiKey.id]);
+      await refreshApiKeys();
       if (!isCurrent()) return;
       NotificationsService.getInstance().success(translate('success.revoked'));
     } catch (error) {
@@ -471,275 +410,360 @@ function AuthorizedApiKeysContent({
       logger.error('Failed to revoke Genfeed API key', error);
       NotificationsService.getInstance().error(translate('errors.revoke'));
     } finally {
-      if (isCurrent()) setMutatingProductKeyId(null);
+      if (isCurrent()) setMutatingKeyId(null);
     }
   };
 
+  const confirmRevoke = (apiKey: ApiKey) => {
+    const label = apiKey.label ?? translate('list.untitled');
+    openConfirm({
+      confirmLabel: translate('actions.revoke'),
+      isError: true,
+      label: translate('revoke.title', { label }),
+      message: translate('revoke.message'),
+      onConfirm: () => handleRevoke(apiKey),
+    });
+  };
+
+  // The API revokes one key per call; a failed one stays in the list.
+  const handleRevokeMany = async (ids: string[]) => {
+    const isCurrent = currentOperation();
+    if (!isCurrent() || ids.length === 0) return;
+    setIsCleaning(true);
+    try {
+      const service = await acquireService(isCurrent);
+      if (!service || !isCurrent()) return;
+      const results = await Promise.allSettled(
+        ids.map((id) => service.revokeApiKey(id)),
+      );
+      if (!isCurrent()) return;
+      const revokedIds = ids.filter(
+        (_, index) => results[index].status === 'fulfilled',
+      );
+      await removeFromCache(revokedIds);
+      setDialog(null);
+      setTableGeneration((generation) => generation + 1);
+      await refreshApiKeys();
+      if (!isCurrent()) return;
+      if (revokedIds.length === ids.length) {
+        NotificationsService.getInstance().success(
+          translate('success.revokedMany', { count: revokedIds.length }),
+        );
+      } else {
+        logger.error('Failed to revoke some Genfeed API keys', results);
+        NotificationsService.getInstance().error(
+          translate('errors.revokeSome', {
+            failed: ids.length - revokedIds.length,
+          }),
+        );
+      }
+    } catch (error) {
+      if (!isCurrent() || isCancelledRequest(error)) return;
+      logger.error('Failed to revoke Genfeed API keys', error);
+      NotificationsService.getInstance().error(translate('errors.revoke'));
+    } finally {
+      if (isCurrent()) setIsCleaning(false);
+    }
+  };
+
+  // One toggle changes one resource. Every other scope is kept as it is, so an
+  // edit never widens a key or drops a privileged scope an admin gave it.
+  const handleLevelChange = async (
+    apiKey: ApiKey,
+    resourceId: string,
+    level: ApiKeyPermissionLevel,
+  ): Promise<boolean> => {
+    const isCurrent = currentOperation();
+    if (!isCurrent()) return false;
+    const scopes = applyApiKeyPermissionLevel(apiKey.scopes, resourceId, level);
+    if (scopes.length === 0) {
+      NotificationsService.getInstance().error(
+        translate('errors.noPermission'),
+      );
+      return false;
+    }
+
+    try {
+      const service = await acquireService(isCurrent);
+      if (!service || !isCurrent()) return false;
+      await service.patch(apiKey.id, { scopes });
+      if (!isCurrent()) return false;
+      await refreshApiKeys();
+      return true;
+    } catch (error) {
+      if (!isCurrent() || isCancelledRequest(error)) return false;
+      logger.error('Failed to update Genfeed API key permissions', error);
+      NotificationsService.getInstance().error(translate('errors.update'));
+      return false;
+    }
+  };
+
+  const rows = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return apiKeys.filter((apiKey) => {
+      if (
+        needle &&
+        !`${apiKey.label ?? ''} ${apiKey.description ?? ''}`
+          .toLowerCase()
+          .includes(needle)
+      ) {
+        return false;
+      }
+      if (
+        statusFilter.length > 0 &&
+        !statusFilter.includes(getApiKeyStatus(apiKey))
+      ) {
+        return false;
+      }
+      if (accessFilter.length > 0) {
+        const preset = matchApiKeyPreset(resolveLevels(apiKey)) ?? 'custom';
+        if (!accessFilter.includes(preset)) return false;
+      }
+      return true;
+    });
+  }, [accessFilter, apiKeys, search, statusFilter]);
+
+  if (!isReady) {
+    return (
+      <div className="flex min-h-40 items-center justify-center">
+        <Spinner className="size-6 text-primary" />
+      </div>
+    );
+  }
+
+  const isFull = apiKeys.length >= MAX_ACTIVE_API_KEYS_PER_USER;
+  const staleCount = apiKeys.filter(
+    (apiKey) => getApiKeyStaleReason(apiKey) !== null,
+  ).length;
+
+  const facets: FilterMenuFacet[] = [
+    {
+      key: 'status',
+      label: translate('columns.status'),
+      onChange: setStatusFilter,
+      options: STATUS_VALUES.map((value) => ({
+        label: translate(`status.${value}`),
+        value,
+      })),
+      selection: 'multiple',
+      values: statusFilter,
+    },
+    {
+      key: 'access',
+      label: translate('columns.access'),
+      onChange: setAccessFilter,
+      options: (['mcp', 'content', 'read', 'custom'] as const).map((value) => ({
+        label:
+          value === 'custom'
+            ? translate('presets.customFilter')
+            : translate(`presets.${value}`),
+        value,
+      })),
+      selection: 'multiple',
+      values: accessFilter,
+    },
+  ];
+
   return (
-    <div className="space-y-4 pb-10">
-      <h1 className="sr-only">{translate('title')}</h1>
-
-      {isReady ? (
-        <Card
-          label={translate('card.title')}
-          headerAction={
-            <Button
-              variant={SECONDARY_BUTTON_VARIANT}
-              onClick={() => {
-                void refreshProductApiKeys();
-              }}
-              isDisabled={productKeysQuery.isFetching}
-              aria-label={translate('actions.refreshAria')}
-            >
-              <RefreshCw className="size-4" />
-            </Button>
-          }
+    <Container
+      icon={Key}
+      label={translate('title')}
+      leading={
+        <SearchField
+          ariaLabel={translate('actions.search')}
+          onSearch={setSearch}
+          placeholder={translate('actions.search')}
+          value={search}
         >
-          {productPlainKey ? (
-            <div className="mt-4 border-t border-border pt-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium">{productPlainKey.label}</p>
-                  <p className="mt-1 font-mono text-xs break-all">
-                    {productPlainKey.key}
-                  </p>
-                </div>
-                <Button
-                  variant={SECONDARY_BUTTON_VARIANT}
-                  onClick={() => handleCopyProductKey(productPlainKey.key)}
-                >
-                  <Clipboard className="size-4" />
-                  {translate('actions.copy')}
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground mt-2">
-                {translate('plainKey.notice')}
-              </p>
-            </div>
-          ) : null}
-
-          <div className="mt-5 grid gap-3 md:grid-cols-2">
-            <div>
-              <span className="text-xs text-muted-foreground mb-1 block">
-                {translate('fields.keyName')}
+          <FilterMenu
+            facets={facets}
+            isAttached
+            onClear={() => {
+              setStatusFilter([]);
+              setAccessFilter([]);
+            }}
+          />
+        </SearchField>
+      }
+      moduleChrome
+      refresh={
+        <ButtonRefresh
+          isRefreshing={keysQuery.isFetching}
+          onClick={() => {
+            void refreshApiKeys();
+          }}
+        />
+      }
+      right={
+        <>
+          <Button
+            icon={<Brush className="size-4" />}
+            label={
+              staleCount > 0
+                ? translate('actions.cleanUpCount', { count: staleCount })
+                : translate('actions.cleanUp')
+            }
+            onClick={() => setDialog({ type: 'cleanup' })}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.SECONDARY}
+          />
+          <Button
+            icon={<Plus className="size-4" />}
+            isDisabled={isFull}
+            label={translate('actions.create')}
+            onClick={() => setDialog({ type: 'create' })}
+            size={ButtonSize.SM}
+          />
+        </>
+      }
+      titleVisibility="sr-only"
+    >
+      <AppTable<ApiKey>
+        key={tableGeneration}
+        columns={[
+          {
+            header: translate('columns.name'),
+            key: 'label',
+            render: (apiKey) => (
+              <span className="font-medium">
+                {apiKey.label ?? translate('list.untitled')}
               </span>
-              <Input
-                value={productForm.label}
-                onChange={(event) =>
-                  handleProductFormChange('label', event.target.value)
-                }
-                placeholder={translate('fields.keyNamePlaceholder')}
-              />
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground mb-1 block">
-                {translate('fields.expires')}
+            ),
+            sortValue: (apiKey) => apiKey.label ?? '',
+            subtext: (apiKey) => apiKey.description,
+          },
+          {
+            header: translate('columns.key'),
+            key: 'keyLastFour',
+            render: (apiKey) => (
+              <code className="font-mono text-xs text-muted-foreground">
+                {formatApiKeyTail(apiKey.keyLastFour)}
+              </code>
+            ),
+            sortable: false,
+          },
+          {
+            header: translate('columns.access'),
+            key: 'scopes',
+            render: (apiKey) => {
+              const levels = resolveLevels(apiKey);
+              const preset = matchApiKeyPreset(levels);
+              return (
+                <Badge variant="secondary">
+                  {preset
+                    ? translate(`presets.${preset}`)
+                    : translate('presets.custom', {
+                        count: countGrantedResources(levels),
+                      })}
+                </Badge>
+              );
+            },
+            sortable: false,
+          },
+          {
+            header: translate('columns.lastUsed'),
+            key: 'lastUsedAt',
+            render: (apiKey) => (
+              <span className="text-sm">
+                {formatShortDate(apiKey.lastUsedAt) || translate('list.never')}
               </span>
-              <Input
-                type="date"
-                value={productForm.expiresAt}
-                onChange={(event) =>
-                  handleProductFormChange('expiresAt', event.target.value)
-                }
-              />
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground mb-1 block">
-                {translate('fields.rateLimit')}
-              </span>
-              <Input
-                type="number"
-                min="1"
-                value={productForm.rateLimit}
-                onChange={(event) =>
-                  handleProductFormChange('rateLimit', event.target.value)
-                }
-                placeholder={translate('fields.rateLimitPlaceholder')}
-              />
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground mb-1 block">
-                {translate('fields.allowedIps')}
-              </span>
-              <Input
-                value={productForm.allowedIps}
-                onChange={(event) =>
-                  handleProductFormChange('allowedIps', event.target.value)
-                }
-                placeholder={translate('fields.allowedIpsPlaceholder')}
-              />
-            </div>
-            {brands.length > 1 ? (
-              <div className="md:col-span-2">
-                <SelectField
-                  label={translate('fields.brandAccess')}
-                  name="api-key-brand-access"
-                  value={productForm.brandId}
-                  onChange={(event) =>
-                    handleProductFormChange('brandId', event.target.value)
-                  }
-                >
-                  <option value="">{translate('fields.allBrands')}</option>
-                  {brands.map((brand) => (
-                    <option key={brand.id} value={brand.id}>
-                      {translate('fields.onlyBrand', { brand: brand.label })}
-                    </option>
-                  ))}
-                </SelectField>
-              </div>
-            ) : null}
-            <div className="md:col-span-2">
-              <span className="text-xs text-muted-foreground mb-1 block">
-                {translate('fields.description')}
-              </span>
-              <Input
-                value={productForm.description}
-                onChange={(event) =>
-                  handleProductFormChange('description', event.target.value)
-                }
-                placeholder={translate('fields.descriptionPlaceholder')}
-              />
-            </div>
-          </div>
-
-          <div className="mt-4 space-y-3">
-            <div>
-              <span className="mb-1.5 block text-xs text-muted-foreground">
-                {translate('fields.scopePreset')}
-              </span>
-              <OptionTileGroup
-                ariaLabel={translate('fields.scopePreset')}
-                columns={3}
-                onValueChange={(labelKey) => {
-                  const preset = PRODUCT_API_KEY_PRESETS.find(
-                    (entry) => entry.labelKey === labelKey,
-                  );
-                  if (preset) {
-                    handlePresetSelect(preset.levels);
-                  }
-                }}
-                value={
-                  PRODUCT_API_KEY_PRESETS.find((preset) =>
-                    levelsMatch(productForm.permissionLevels, preset.levels),
-                  )?.labelKey
-                }
-              >
-                {PRODUCT_API_KEY_PRESETS.map((preset) => (
-                  <OptionTile
-                    key={preset.labelKey}
-                    layout="stack"
-                    size="sm"
-                    title={translate(preset.labelKey)}
-                    value={preset.labelKey}
-                  />
-                ))}
-              </OptionTileGroup>
-            </div>
-            <ApiKeyPermissionEditor
-              levels={productForm.permissionLevels}
+            ),
+            sortable: false,
+          },
+          {
+            header: translate('columns.status'),
+            key: 'status',
+            render: (apiKey) => {
+              const status = getApiKeyStatus(apiKey);
+              return (
+                <Badge variant={STATUS_VARIANT[status]}>
+                  {translate(`status.${status}`)}
+                </Badge>
+              );
+            },
+            sortable: false,
+          },
+        ]}
+        empty={{
+          action: {
+            label: translate('actions.create'),
+            onClick: () => setDialog({ type: 'create' }),
+          },
+          description: translate('empty.description'),
+          icon: Key,
+          title: translate(
+            apiKeys.length === 0 ? 'empty.title' : 'empty.noMatch',
+          ),
+        }}
+        getRowKey={(apiKey) => apiKey.id}
+        isLoading={keysQuery.isPending}
+        items={rows}
+        rowSidebar={{
+          getId: (apiKey) => apiKey.id,
+          getSubtitle: (apiKey) =>
+            formatBrandsText(apiKey, brands, translate('fields.allBrands')),
+          getTitle: (apiKey) => apiKey.label ?? translate('list.untitled'),
+          kind: 'record',
+          // Keyed on the saved scopes, so a refetch resets the panel's toggles.
+          render: (apiKey) => (
+            <ApiKeyPanel
+              apiKey={apiKey}
+              brands={brands}
+              isMutating={mutatingKeyId === apiKey.id}
+              key={`${apiKey.id}:${[...apiKey.scopes].sort().join(',')}`}
               onLevelChange={handleLevelChange}
+              onRevoke={confirmRevoke}
+              onRotate={(target) =>
+                setDialog({ apiKey: target, type: 'rotate' })
+              }
             />
-          </div>
+          ),
+        }}
+      />
+      <p className="mt-4 text-xs text-muted-foreground">
+        {isFull
+          ? translate('list.countFull', {
+              count: apiKeys.length,
+              max: MAX_ACTIVE_API_KEYS_PER_USER,
+            })
+          : translate('list.count', {
+              count: apiKeys.length,
+              max: MAX_ACTIVE_API_KEYS_PER_USER,
+            })}
+      </p>
 
-          <div className="mt-4 flex justify-end">
-            <Button
-              onClick={handleCreateProductKey}
-              isDisabled={isCreatingProductKey || selectedScopes.length === 0}
-            >
-              <Plus className="size-4" />
-              {isCreatingProductKey
-                ? translate('actions.creating')
-                : translate('actions.create')}
-            </Button>
-          </div>
-
-          <div className="mt-5 border-t border-border pt-4">
-            {isProductLoading ? (
-              <p className="text-sm text-muted-foreground">
-                {translate('list.loading')}
-              </p>
-            ) : hasProductKeysLoadError ? (
-              <Alert
-                variant="destructive"
-                icon={<TriangleAlert className="size-4" aria-hidden="true" />}
-              >
-                <AlertTitle>{translate('errors.loadTitle')}</AlertTitle>
-                <AlertDescription>
-                  {translate('errors.loadDescription')}
-                </AlertDescription>
-              </Alert>
-            ) : productApiKeys.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {translate('empty')}
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {productApiKeys.map((apiKey) => (
-                  <div
-                    key={apiKey.id}
-                    className="flex flex-col gap-3 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium">
-                        {apiKey.label ?? translate('list.untitled')}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {translate('list.lastUsed', {
-                          value: formatLastUsed(
-                            apiKey.lastUsedAt,
-                            translate('list.never'),
-                          ),
-                        })}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {(apiKey.scopes ?? []).join(', ') ||
-                          translate('list.noScopes')}
-                      </p>
-                      {readApiKeyAllowedBrandIds(apiKey.metadata) ? (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {translate('list.limitedTo', {
-                            brands: formatBrandLabels(
-                              readApiKeyAllowedBrandIds(apiKey.metadata) ?? [],
-                              brands,
-                            ),
-                          })}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant={SECONDARY_BUTTON_VARIANT}
-                        onClick={() => handleRotateProductKey(apiKey)}
-                        isDisabled={mutatingProductKeyId === apiKey.id}
-                      >
-                        <RefreshCw className="size-4" />
-                        {translate('actions.rotate')}
-                      </Button>
-                      <Button
-                        variant={SECONDARY_BUTTON_VARIANT}
-                        onClick={() => handleRevokeProductKey(apiKey)}
-                        isDisabled={mutatingProductKeyId === apiKey.id}
-                      >
-                        <Trash2 className="size-4" />
-                        {translate('actions.revoke')}
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-                <AutoPagination
-                  showTotal
-                  totalLabel="keys"
-                  totals={productKeysPage?.totals ?? EMPTY_PAGE_TOTALS}
-                />
-              </div>
-            )}
-          </div>
-        </Card>
-      ) : (
-        <div className="flex min-h-40 items-center justify-center">
-          <Spinner className="size-6 text-primary" />
-        </div>
-      )}
-    </div>
+      {dialog?.type === 'create' ? (
+        <ApiKeyCreateDialog
+          brands={brands}
+          isCreating={isCreating}
+          onClose={() => setDialog(null)}
+          onCreate={handleCreate}
+        />
+      ) : null}
+      {dialog?.type === 'rotate' ? (
+        <ApiKeyRotateDialog
+          apiKey={dialog.apiKey}
+          isRotating={mutatingKeyId === dialog.apiKey.id}
+          onCancel={() => setDialog(null)}
+          onConfirm={() => void handleRotate(dialog.apiKey)}
+        />
+      ) : null}
+      {dialog?.type === 'cleanup' ? (
+        <ApiKeyCleanupDialog
+          apiKeys={apiKeys}
+          isRevoking={isCleaning}
+          onClose={() => setDialog(null)}
+          onRevoke={(ids) => void handleRevokeMany(ids)}
+        />
+      ) : null}
+      {plainKey ? (
+        <ApiKeyRevealDialog
+          label={plainKey.label}
+          onClose={() => setPlainKey(null)}
+          secret={plainKey.key}
+          title={plainKey.title}
+        />
+      ) : null}
+    </Container>
   );
 }

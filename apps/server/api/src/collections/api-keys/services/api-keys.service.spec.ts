@@ -325,6 +325,25 @@ describe('ApiKeysService', () => {
       );
     });
 
+    it('keeps the last 4 characters of the key it returns, never the key itself', async () => {
+      const service = createValidationHarness();
+
+      const { plainKey } = await service.createWithKey({
+        category: ApiKeyCategory.GENFEEDAI,
+        label: 'k',
+        organizationId: 'org-1',
+        scopes: ['videos:read'],
+        userId: 'user-1',
+      });
+
+      expect(service.create).toHaveBeenCalledWith(
+        expect.objectContaining({ keyLastFour: plainKey.slice(-4) }),
+      );
+      expect(service.create).not.toHaveBeenCalledWith(
+        expect.objectContaining({ key: plainKey }),
+      );
+    });
+
     it('signs action origin only when requested by a trusted issuance path', async () => {
       const service = createValidationHarness();
 

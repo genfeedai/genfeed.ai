@@ -100,4 +100,15 @@ test.describe('Admin economics costs', () => {
     await expect(page.getByText(/BYOK calls are free/)).toHaveCount(0);
     await expect(page.getByRole('row', { name: /VIDEO/ })).toContainText('-');
   });
+
+  test('shows the report period in the page controls, not in a Filters menu', async ({
+    adminPage: page,
+  }) => {
+    await page.goto(APP_ROUTES.ADMIN.ECONOMICS.COSTS);
+
+    await expect(
+      page.getByRole('combobox', { name: 'Report period' }),
+    ).toContainText('Last 30 days');
+    await expect(page.getByRole('button', { name: /^Filters/ })).toHaveCount(0);
+  });
 });

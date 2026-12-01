@@ -694,25 +694,58 @@
     },
     "apiKeys": {
       "actions": {
+        "back": "Back",
+        "cancel": "Cancel",
+        "cleanUp": "Clean up",
+        "cleanUpCount": "Clean up ({count})",
+        "continue": "Continue",
         "copy": "Copy",
-        "create": "Create Key",
-        "creating": "Creating…",
-        "refreshAria": "Refresh Genfeed API keys",
+        "create": "Create key",
+        "done": "Done",
         "revoke": "Revoke",
-        "rotate": "Rotate"
+        "rotate": "Rotate",
+        "search": "Search keys"
       },
-      "card": {
-        "title": "API keys"
+      "cleanup": {
+        "description": "Keys that expired, were never used, or have been idle for 30 days. A revoked key stops working at once and cannot come back.",
+        "expired": "Expired {date}",
+        "idle": "Not used for {days} days",
+        "neverUsed": "Never used, created {days} days ago",
+        "nothing": "Every key is in use. Nothing to clean up.",
+        "revoke": "Revoke {count, plural, one {# key} other {# keys}}",
+        "title": "Clean up keys"
       },
-      "empty": "No active Genfeed API keys.",
+      "columns": {
+        "access": "Access",
+        "key": "Key",
+        "lastUsed": "Last used",
+        "name": "Name",
+        "status": "Status"
+      },
+      "create": {
+        "description": "For an agent or app that calls Genfeed.",
+        "steps": {
+          "content": "Content",
+          "name": "Name",
+          "publishing": "Publishing",
+          "scope": "Scope"
+        },
+        "title": "Create Genfeed key"
+      },
+      "empty": {
+        "description": "A key lets an agent or app call Genfeed.",
+        "noMatch": "No keys match",
+        "title": "No keys yet"
+      },
       "errors": {
         "copy": "Failed to copy API key",
         "create": "Failed to create API key",
         "load": "Failed to load API keys",
-        "loadDescription": "Failed to load API keys. You can still create a new key, or refresh the list.",
-        "loadTitle": "Couldn't load API keys",
+        "noPermission": "A key needs at least one permission. Revoke it instead.",
         "revoke": "Failed to revoke API key",
-        "rotate": "Failed to rotate API key"
+        "revokeSome": "{failed, plural, one {# key} other {# keys}} could not be revoked",
+        "rotate": "Failed to rotate API key",
+        "update": "Failed to save the permissions"
       },
       "fields": {
         "allBrands": "All brands",
@@ -730,12 +763,19 @@
         "scopePreset": "Scope preset"
       },
       "list": {
-        "lastUsed": "Last used: {value}",
-        "limitedTo": "Limited to: {brands}",
-        "loading": "Loading keys…",
+        "count": "{count} of {max} keys",
+        "countFull": "{count} of {max} keys. Revoke one to create another.",
         "never": "Never",
-        "noScopes": "No scopes",
         "untitled": "Untitled key"
+      },
+      "panel": {
+        "brands": "Brands",
+        "created": "Created",
+        "key": "Key",
+        "noTail": "Made before Genfeed kept the last 4 characters. Rotate it to see them.",
+        "perMinute": "{count} / min",
+        "permissions": "Permissions",
+        "shownOnce": "The full key is shown once, when it is created or rotated."
       },
       "permissions": {
         "groups": {
@@ -767,22 +807,45 @@
           "videos": "Videos"
         }
       },
-      "plainKey": {
-        "notice": "Store this key now. It will not be shown again.",
-        "rotated": "Rotated key"
-      },
       "presets": {
         "content": "Content",
+        "contentHint": "Create and draft",
+        "custom": "Custom · {count}",
+        "customFilter": "Custom",
         "mcp": "MCP",
-        "read": "Read"
+        "mcpHint": "For AI agents",
+        "read": "Read only",
+        "readHint": "Look, never change"
+      },
+      "reveal": {
+        "created": "Key created",
+        "notice": "This is the only time the full key is shown. After you close this, Genfeed shows only its last 4 characters.",
+        "rotated": "Key rotated"
+      },
+      "revoke": {
+        "message": "Anything using this key stops working at once. This cannot be undone.",
+        "title": "Revoke {label}?"
+      },
+      "rotate": {
+        "confirm": "Rotate key",
+        "description": "The key ending {lastFour} stops working at once. You get a new key with the same name, permissions and limits, shown once.",
+        "descriptionNoTail": "This key stops working at once. You get a new key with the same name, permissions and limits, shown once.",
+        "expired": "This key expired on {date} and a rotated key keeps that date, so the new one would be expired too. Revoke it and create a new key instead.",
+        "title": "Rotate {label}?"
+      },
+      "status": {
+        "active": "Active",
+        "expired": "Expired",
+        "expiring": "Expiring"
       },
       "success": {
         "copied": "API key copied",
         "created": "API key created",
         "revoked": "API key revoked",
+        "revokedMany": "{count, plural, one {# key} other {# keys}} revoked",
         "rotated": "API key rotated"
       },
-      "title": "API Keys"
+      "title": "Genfeed API keys"
     },
     "brandMove": {
       "cancel": "Cancel",

@@ -54,5 +54,14 @@
     "taskTitlePlaceholder": "Task title",
     "descriptionPlaceholder": "Optional description",
     "search": "Search tasks"
+  },
+  "composer": {
+    "label": "Write a comment",
+    "placeholder": "Write a comment. Type @ to mention a teammate.",
+    "hint": "Enter to post, Shift+Enter for a new line",
+    "mention": "Mention",
+    "submit": "Comment",
+    "agent": "Agent",
+    "teammate": "Teammate"
   }
 }

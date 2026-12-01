@@ -13,12 +13,31 @@ import { useTranslations } from 'next-intl';
  * selected, at `/:org/:brand/connectors/*`. The sections are rows in the
  * Connectors sidebar, never a tab strip or a menu in the page. A section that
  * fails to load shows its own error and leaves the sidebar, and so the other
- * sections, usable. No sub-bar: no section has controls to put in one, and an
- * empty bar under the topbar is just a line.
+ * sections, usable.
+ *
+ * The shell adds no page chrome of its own: a section with controls (the
+ * Genfeed API keys list has search, filters and Create in the sub-bar) owns its
+ * `Container`, and the others wrap themselves in `ConnectorsSection`.
  */
 export default function ConnectorsShell({ children }: LayoutProps) {
   const translate = useTranslations('pages.connectors');
   const pathname = usePathname();
+
+  return (
+    <ErrorBoundary
+      description={translate('sectionErrorDescription')}
+      key={pathname}
+      presentation="inline"
+      title={translate('sectionErrorTitle')}
+    >
+      {children}
+    </ErrorBoundary>
+  );
+}
+
+/** A section with no controls: a padded body and a screen-reader title, no sub-bar (an empty bar under the topbar is just a line). */
+export function ConnectorsSection({ children }: LayoutProps) {
+  const translate = useTranslations('pages.connectors');
 
   return (
     <Container
@@ -27,14 +46,7 @@ export default function ConnectorsShell({ children }: LayoutProps) {
       moduleChrome={false}
       titleVisibility="sr-only"
     >
-      <ErrorBoundary
-        description={translate('sectionErrorDescription')}
-        key={pathname}
-        presentation="inline"
-        title={translate('sectionErrorTitle')}
-      >
-        {children}
-      </ErrorBoundary>
+      {children}
     </Container>
   );
 }

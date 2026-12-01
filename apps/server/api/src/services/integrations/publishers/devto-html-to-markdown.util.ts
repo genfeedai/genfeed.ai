@@ -81,6 +81,32 @@ export function readDevtoCanonicalUrl(
   return { error: 'Dev.to canonical URL must be a valid https URL' };
 }
 
+const WHOLE_NUMBER_PATTERN = /^\d+$/;
+
+/**
+ * The organization id channel setting. Dev.to takes a positive integer id.
+ * MCP and API callers may send it as a numeric string, so both are read. A
+ * value that is not a positive whole number is reported, never dropped, so an
+ * article meant for an organization is not published on the personal profile.
+ */
+export function readDevtoOrganizationId(
+  value: unknown,
+): { organizationId: number | undefined } | { error: string } {
+  if (value === undefined || value === null || value === '') {
+    return { organizationId: undefined };
+  }
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && WHOLE_NUMBER_PATTERN.test(value.trim())
+        ? Number(value.trim())
+        : Number.NaN;
+  if (Number.isSafeInteger(parsed) && parsed > 0) {
+    return { organizationId: parsed };
+  }
+  return { error: 'Dev.to organization id must be a positive whole number' };
+}
+
 function stripHtmlOutsideFences(markdown: string): string {
   return markdown
     .split(FENCED_CODE_BLOCKS_PATTERN)
