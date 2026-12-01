@@ -9,7 +9,7 @@ import { chooseFilterOption, openFilterFacet } from '../../utils/filter-menu';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
- * E2E Tests for Organization Settings, API Keys, Models, Scenes and Brands
+ * E2E Tests for Organization Settings, Genfeed API keys, Models, Scenes and Brands
  *
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
