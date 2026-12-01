@@ -939,6 +939,57 @@ describe('ScheduledPostDeliveryService', () => {
     ).not.toHaveBeenCalled();
   });
 
+  it('applies a recorded accepted publish to a post that never took it', async () => {
+    mocks.prisma.postProviderPublishReceipt.findFirst.mockResolvedValue(
+      receiptRow({ result: acceptedTweet, status: 'accepted' }),
+    );
+
+    const result = await service.persistRecordedAcceptedPublish(
+      createScheduledPost() as never,
+      'execution-2',
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({ externalId: 'tweet-1', success: true }),
+    );
+    expect(mocks.prisma.post.updateMany).toHaveBeenCalledWith({
+      data: { workflowExecutionId: 'execution-2' },
+      where: expect.objectContaining({
+        externalId: null,
+        id: 'post-1',
+        organizationId: 'org-1',
+      }),
+    });
+    expect(
+      mocks.schedulerPublishStateService.transitionPost,
+    ).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        executionState: TargetExecutionState.PUBLISHED,
+        externalId: 'tweet-1',
+        workflowExecutionId: 'execution-2',
+      }),
+      undefined,
+      expect.objectContaining({ expectedWorkflowExecutionId: 'execution-2' }),
+      expect.anything(),
+    );
+  });
+
+  it('leaves a post alone when no accepted publish is recorded', async () => {
+    mocks.prisma.postProviderPublishReceipt.findFirst.mockResolvedValue(null);
+
+    const result = await service.persistRecordedAcceptedPublish(
+      createScheduledPost() as never,
+      'execution-2',
+    );
+
+    expect(result).toBeNull();
+    expect(mocks.prisma.post.updateMany).not.toHaveBeenCalled();
+    expect(
+      mocks.schedulerPublishStateService.transitionPost,
+    ).not.toHaveBeenCalled();
+  });
+
   it('replays an accepted occurrence even when quota is now exhausted', async () => {
     const publish = mockSuccessfulPublisher(mocks);
     mocks.quotaService.checkQuota.mockResolvedValue({

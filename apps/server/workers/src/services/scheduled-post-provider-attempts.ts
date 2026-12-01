@@ -1,10 +1,11 @@
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
-import type { PublishResult } from '@api/index';
+import { type PublishResult, scopedWhere } from '@api/index';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { createFailedPublishResult } from '@workers/crons/posts/post-publish-error.util';
+import { readPostString } from '@workers/services/scheduled-post.utils';
 import type { PreparedPostDelivery } from '@workers/services/scheduled-post-delivery.types';
 import {
   acceptProviderPublishAttempt,
@@ -39,6 +40,36 @@ export class ScheduledPostProviderAttempts {
     private readonly prisma: PrismaService,
     private readonly logger: LoggerService,
   ) {}
+
+  /** The occurrence's recorded attempt, without reserving or changing it. */
+  inspect(post: PostEntity): Promise<ProviderPublishAttemptState> {
+    return inspectProviderPublishAttempt(this.prisma, post);
+  }
+
+  /**
+   * An already-published claim does not link the post to this run, and the
+   * transition that applies a recorded result is guarded by the run id: link
+   * it first, while the post still has no provider id.
+   */
+  async linkRecordedPublish(
+    post: PostEntity,
+    attempt: Extract<ProviderPublishAttemptState, { kind: 'replay' }>,
+    workflowExecutionId: string,
+  ): Promise<void> {
+    await this.prisma.post.updateMany({
+      data: { workflowExecutionId },
+      where: scopedWhere(readPostString(post, ['organizationId']) ?? '', {
+        externalId: null,
+        id: post.id.toString(),
+        isDeleted: false,
+      }),
+    });
+    this.logger.warn('Applying a recorded provider publish to its post', {
+      externalId: attempt.result.externalId,
+      postId: post.id.toString(),
+      receiptId: attempt.receiptId,
+    });
+  }
 
   reserve(
     post: PostEntity,

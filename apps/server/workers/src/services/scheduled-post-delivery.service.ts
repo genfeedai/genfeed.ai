@@ -43,7 +43,6 @@ import { SCHEDULED_POST_RETRY_BACKOFF_SECONDS } from '@workers/services/schedule
 import {
   readPostString,
   resolveAppliedVisibility,
-  resolveUnverifiedDeferral,
 } from '@workers/services/scheduled-post.utils';
 import { loadScheduledActionPost } from '@workers/services/scheduled-post-action-load.util';
 import { ScheduledPostChannelRecoveryService } from '@workers/services/scheduled-post-channel-recovery.service';
@@ -79,6 +78,7 @@ import {
   decideRetry,
   type RetryPlan,
 } from '@workers/services/scheduled-post-retry-state.util';
+import { deferUnverifiedDelivery } from '@workers/services/scheduled-post-unverified-deferral';
 import { ScheduledPostXBilling } from '@workers/services/scheduled-post-x-billing';
 import {
   queueLearningPublicationRefreshV1,
@@ -392,6 +392,30 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     }
   }
 
+  /**
+   * A provider that accepted the publish left its receipt, but the post never
+   * took it (the write after the provider call failed, and the approval was
+   * already PUBLISHED, so no later delivery ran). Apply the recorded result to
+   * the post instead of failing or deferring it, so a publish the provider
+   * accepted is never lost. Null when no accepted result is recorded.
+   */
+  async persistRecordedAcceptedPublish(
+    post: PostEntity,
+    workflowExecutionId: string,
+  ): Promise<PublishResult | null> {
+    const attempt = await this.attempts.inspect(post);
+    if (attempt.kind !== 'replay') return null;
+    await this.attempts.linkRecordedPublish(post, attempt, workflowExecutionId);
+    return this.persistAcceptedPublish(
+      post,
+      attempt,
+      attempt.result,
+      null,
+      workflowExecutionId,
+      `${this.constructorName} persistRecordedAcceptedPublish`,
+    );
+  }
+
   async failTerminalValidation(
     post: PostEntity,
     error: unknown,
@@ -454,56 +478,24 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     return createFailedPublishResult('', errorMessage);
   }
 
-  /**
-   * The provider outcome is unknown and cannot be verified yet. The occurrence
-   * stays PUBLISHING for reconciliation with its own verification backoff;
-   * this never touches the publish retry budget and never ends FAILED. Past
-   * the verification window the error turns into an explicit operator-visible
-   * `publish_outcome_unverified`, and verification continues at a slow backoff.
-   */
-  private async deferUnverifiedPublish(
+  /** Keeps an unverifiable provider outcome PUBLISHING (see the deferral). */
+  private deferUnverifiedPublish(
     post: PostEntity,
     attemptStartedAt: Date,
     workflowExecutionId: string,
   ): Promise<PublishResult> {
-    const now = new Date();
-    const { backoffSeconds, code, isWindowExpired, message } =
-      resolveUnverifiedDeferral(attemptStartedAt, now);
-
-    this.logger.warn(`${this.constructorName} deferring unverified publish`, {
-      code,
-      postId: post.id,
-      retryCount: post.retryCount || 0,
-    });
-    // Discovery re-queues PUBLISHING posts once lastAttemptAt is older than the
-    // retry backoff; date it ahead so the verification backoff applies instead.
-    const persisted = await this.persistPublishState(
+    return deferUnverifiedDelivery(
+      {
+        logger: this.logger,
+        logPrefix: this.constructorName,
+        notifyUnverified: (target, startedAt) =>
+          this.postFailureService.notifyPublishUnverified(target, startedAt),
+        persistPublishState: (...args) => this.persistPublishState(...args),
+      },
       post,
-      {
-        error: createChannelTargetError(code, message, true),
-        executionState: TargetExecutionState.PUBLISHING,
-        lastAttemptAt: new Date(
-          now.getTime() +
-            (backoffSeconds - SCHEDULED_POST_RETRY_BACKOFF_SECONDS) * 1000,
-        ),
-        workflowExecutionId,
-      },
-      message,
-      {
-        expectedWorkflowExecutionId: workflowExecutionId,
-        priorExecutionStates: [TargetExecutionState.PUBLISHING],
-      },
+      attemptStartedAt,
+      workflowExecutionId,
     );
-    if (isWindowExpired && persisted) {
-      await this.postFailureService.notifyPublishUnverified(
-        post,
-        attemptStartedAt,
-      );
-    }
-    return {
-      ...createFailedPublishResult('', message),
-      executionState: TargetExecutionState.PUBLISHING,
-    };
   }
 
   private async callProvider(
