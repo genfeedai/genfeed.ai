@@ -50,6 +50,8 @@ describe('signup-email-policy.util', () => {
       expect(isDisposableEmail('x@mailinator.com')).toBe(true);
       expect(isDisposableEmail('x@Yopmail.com')).toBe(true);
       expect(isDisposableEmail('x@inbox.mailinator.com')).toBe(true);
+      // A throwaway inbox seen on a real signup (#11455).
+      expect(isDisposableEmail('x@cwsgear.com')).toBe(true);
     });
 
     it('does not flag ordinary providers', () => {

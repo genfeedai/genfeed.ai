@@ -175,6 +175,25 @@ describe('YoutubePublicProvider', () => {
     });
   });
 
+  it('treats a missing uploads playlist as an empty timeline, but not any other 404', async () => {
+    const notFound = (reason: string) =>
+      throwError(() => ({
+        response: { data: { error: { errors: [{ reason }] } }, status: 404 },
+      }));
+    http.get
+      .mockReturnValueOnce(channelPage())
+      .mockReturnValueOnce(notFound('playlistNotFound'));
+    expect(await collect()).toMatchObject({
+      posts: [],
+      provider: 'app-api-key',
+    });
+
+    http.get
+      .mockReturnValueOnce(channelPage())
+      .mockReturnValueOnce(notFound('forbidden'));
+    await expect(collect()).rejects.toThrow('YouTube public API unavailable');
+  });
+
   it('honors sinceId even if that video cannot be hydrated', async () => {
     http.get
       .mockReturnValueOnce(channelPage())
