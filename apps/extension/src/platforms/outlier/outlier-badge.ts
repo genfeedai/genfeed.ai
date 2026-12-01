@@ -1,0 +1,277 @@
+import type { OutlierMultiple } from '@genfeedai/helpers';
+import { formatOutlierMultiple } from '@genfeedai/helpers/formatting/format/format.helper';
+import { createShadowHost, GENFEED_FONT_STACK } from '~platforms/ui/tokens';
+
+const CARD_WIDTH_PX = 296;
+const CARD_GAP_PX = 6;
+const VIEWPORT_MARGIN_PX = 8;
+const CARD_HEIGHT_PX = 300;
+const NEW_POST_HOURS = 48;
+
+const TREND_ICON = `<svg stroke="currentColor" fill="none" stroke-width="2.4" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg>`;
+
+const TIER_TOKENS_CSS = `
+  :host { --amber: #f59e0b; --amber-text: #1f1300; --hot-from: #f97316; --hot-to: #ef4444; }
+`;
+
+const BADGE_CSS = `${TIER_TOKENS_CSS}
+  :host { all: initial; display: inline-flex; font-family: ${GENFEED_FONT_STACK}; }
+  .pill {
+    box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px;
+    height: 22px; margin: 0; padding: 0 8px 0 6px; border-radius: 9999px;
+    border: 0; background: rgba(15, 20, 25, 0.78); color: #fff;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+    font: 700 12px/1 ${GENFEED_FONT_STACK}; font-variant-numeric: tabular-nums;
+    cursor: pointer; white-space: nowrap; transition: filter 0.15s;
+  }
+  .pill:hover { filter: brightness(1.12); }
+  .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pill svg { display: block; width: 13px; height: 13px; flex: none; }
+  .pill[data-tier="outlier"] { background: var(--amber); color: var(--amber-text); }
+  .pill[data-tier="breakout"] { background: linear-gradient(135deg, var(--hot-from), var(--hot-to)); }
+  .pill[data-state="new"], .pill[data-state="nodata"] { font-weight: 600; }
+`;
+
+const CARD_CSS = `${TIER_TOKENS_CSS}
+  :host { all: initial; position: fixed; z-index: 2147483647; font-family: ${GENFEED_FONT_STACK}; }
+  .card {
+    box-sizing: border-box; width: ${CARD_WIDTH_PX}px; padding: 14px 16px 16px;
+    border-radius: 16px; border: 1px solid var(--border); background: var(--card);
+    color: var(--text); box-shadow: var(--shadow); font-size: 14px; line-height: 20px;
+  }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .big { font-size: 30px; line-height: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .tier { padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--border); background: var(--hover); font-size: 12px; font-weight: 700; }
+  .tier[data-tier="outlier"] { background: var(--amber); color: var(--amber-text); border-color: transparent; }
+  .tier[data-tier="breakout"] { background: linear-gradient(135deg, var(--hot-from), var(--hot-to)); color: #fff; border-color: transparent; }
+  .sub { margin: 2px 0 12px; color: var(--muted); font-size: 13px; }
+  .scale { position: relative; height: 8px; border-radius: 9999px; background: linear-gradient(90deg, var(--border) 0 47.7%, var(--amber) 47.7% 100%); }
+  .dot { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--text); background: var(--card); }
+  .ticks { position: relative; height: 16px; margin-top: 6px; color: var(--muted); font-size: 11px; font-weight: 600; }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  .ticks span:first-child { transform: none; }
+  .ticks span:last-child { transform: translateX(-100%); }
+  .rows { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--border); }
+  .rows dt { color: var(--muted); }
+  .rows dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .note { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 16px; }
+`;
+
+export type OutlierBadgeScore = OutlierMultiple & {
+  /** The creator's typical post this was scored against. */
+  baseline: { medianViews: number; sampleSize: number } | null;
+};
+
+export interface OutlierBadgeInput {
+  /** What the page says about the age, such as "3d ago". */
+  ageText: string;
+  creator: string;
+  score: OutlierBadgeScore;
+  views: number;
+}
+
+const TIER_LABEL = {
+  above: 'Above typical',
+  below: 'Below typical',
+  breakout: 'Breakout',
+  outlier: 'Outlier',
+} as const;
+
+/** Views the way YouTube writes them: 420K, 1.2M. */
+function formatViews(views: number): string {
+  if (views >= 1_000_000) {
+    return `${Number((views / 1_000_000).toFixed(1))}M`;
+  }
+  return views >= 1000 ? `${Math.round(views / 1000)}K` : String(views);
+}
+
+function pillText({ ratio, state }: OutlierMultiple): string {
+  if (state === 'new') {
+    return 'New';
+  }
+  return state === 'nodata' ? '—' : formatOutlierMultiple(ratio);
+}
+
+function pillLabel(score: OutlierMultiple): string {
+  if (score.state === 'new') {
+    return 'Genfeed outlier score: too new to score';
+  }
+  if (score.state === 'nodata') {
+    return 'Genfeed outlier score: not enough videos to score';
+  }
+  return `Genfeed outlier score: ${formatOutlierMultiple(score.ratio)} the typical video of this channel`;
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+  return node;
+}
+
+function scaleNode(ratio: number): HTMLElement {
+  const wrap = element('div');
+  const scale = element('div', 'scale');
+  scale.setAttribute('role', 'img');
+  scale.setAttribute(
+    'aria-label',
+    `${formatOutlierMultiple(ratio)} on a scale from 1x to 10x and up`,
+  );
+  const dot = element('div', 'dot');
+  dot.style.left = `${Math.min(1, Math.max(0, Math.log10(Math.max(ratio, 1)))) * 100}%`;
+  scale.append(dot);
+  const ticks = element('div', 'ticks');
+  ticks.setAttribute('aria-hidden', 'true');
+  for (const [text, left] of [
+    ['1x', '0'],
+    ['3x', '47.7%'],
+    ['10x+', '100%'],
+  ]) {
+    const tick = element('span', undefined, text);
+    tick.style.left = left;
+    ticks.append(tick);
+  }
+  wrap.append(scale, ticks);
+  return wrap;
+}
+
+function rows(entries: [string, string][]): HTMLElement {
+  const list = element('dl', 'rows');
+  for (const [term, detail] of entries) {
+    list.append(
+      element('dt', undefined, term),
+      element('dd', undefined, detail),
+    );
+  }
+  return list;
+}
+
+/** The card behind a badge: the multiple, where it sits on 1x to 10x+, and what it was scored against. */
+export function buildOutlierCard(input: OutlierBadgeInput): HTMLElement {
+  const { ageText, creator, score, views } = input;
+  const card = element('div', 'card');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-label', 'Outlier score');
+  const head = element('div', 'head');
+  const big = element('span', 'big', pillText(score));
+  head.append(big);
+  const sub = element('p', 'sub');
+  if (score.state === 'ready' && score.ratio !== null && score.tier) {
+    const tier = element('span', 'tier', TIER_LABEL[score.tier]);
+    tier.dataset.tier = score.tier;
+    head.append(tier);
+    sub.textContent =
+      score.ratio >= 1
+        ? `${formatOutlierMultiple(score.ratio)} the typical video of ${creator}`
+        : `Below the typical video of ${creator}`;
+    card.append(head, sub, scaleNode(score.ratio));
+    if (score.baseline) {
+      card.append(
+        rows([
+          ['This video', `${formatViews(views)} views`],
+          ['Typical video', `${formatViews(score.baseline.medianViews)} views`],
+          ['Baseline', `median of ${score.baseline.sampleSize}`],
+          ['Posted', ageText],
+        ]),
+      );
+    }
+  } else if (score.state === 'new') {
+    sub.textContent = `Genfeed scores a video once it is ${NEW_POST_HOURS} hours old, so early views are not compared with videos that have finished growing.`;
+    card.append(head, sub);
+  } else {
+    sub.textContent = `Not enough videos to score. Genfeed needs at least 5 videos of ${creator} older than ${NEW_POST_HOURS} hours on this page. Scroll down to load more.`;
+    card.append(head, sub);
+  }
+  card.append(
+    element(
+      'p',
+      'note',
+      'Calculated by Genfeed from the numbers on this page, not provided by YouTube.',
+    ),
+  );
+  return card;
+}
+
+let openCard: HTMLElement | null = null;
+let stopListening: (() => void) | null = null;
+
+export function closeOutlierCard(): void {
+  openCard?.remove();
+  openCard = null;
+  stopListening?.();
+  stopListening = null;
+}
+
+function showCard(input: OutlierBadgeInput, anchor: DOMRect): void {
+  closeOutlierCard();
+  const { host, root } = createShadowHost({ css: CARD_CSS });
+  root.append(buildOutlierCard(input));
+  const left = Math.min(
+    Math.max(VIEWPORT_MARGIN_PX, anchor.left),
+    window.innerWidth - CARD_WIDTH_PX - VIEWPORT_MARGIN_PX,
+  );
+  const below = anchor.bottom + CARD_GAP_PX;
+  const top =
+    below + CARD_HEIGHT_PX > window.innerHeight
+      ? Math.max(VIEWPORT_MARGIN_PX, anchor.top - CARD_GAP_PX - CARD_HEIGHT_PX)
+      : below;
+  host.style.left = `${left}px`;
+  host.style.top = `${top}px`;
+  document.body.append(host);
+  openCard = host;
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      closeOutlierCard();
+    }
+  };
+  const onPointer = (event: Event): void => {
+    if (!event.composedPath().includes(host)) {
+      closeOutlierCard();
+    }
+  };
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('pointerdown', onPointer, true);
+  window.addEventListener('scroll', closeOutlierCard, {
+    once: true,
+    passive: true,
+  });
+  stopListening = () => {
+    window.removeEventListener('keydown', onKey);
+    window.removeEventListener('pointerdown', onPointer, true);
+    window.removeEventListener('scroll', closeOutlierCard);
+  };
+}
+
+/** A pill that opens its card; the host is positioned by the caller. */
+export function createOutlierBadge(input: OutlierBadgeInput): HTMLDivElement {
+  const { host, root } = createShadowHost({ css: BADGE_CSS });
+  const pill = element('button', 'pill');
+  pill.type = 'button';
+  pill.dataset.state = input.score.state;
+  if (input.score.tier) {
+    pill.dataset.tier = input.score.tier;
+  }
+  pill.setAttribute('aria-label', pillLabel(input.score));
+  if (input.score.state === 'ready') {
+    const icon = element('span');
+    icon.style.display = 'inline-flex';
+    icon.innerHTML = TREND_ICON;
+    pill.append(icon);
+  }
+  pill.append(element('span', undefined, pillText(input.score)));
+  pill.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    showCard(input, pill.getBoundingClientRect());
+  });
+  root.append(pill);
+  return host;
+}

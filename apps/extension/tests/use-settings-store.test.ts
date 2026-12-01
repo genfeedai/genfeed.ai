@@ -61,7 +61,29 @@ describe('useSettingsStore theme preference', () => {
         localFallbackProviderId: null,
         theme: 'dark',
         recordOwnPublications: true,
+        outlierMinTier: 'all',
+        showOutlierScores: true,
       },
+    });
+  });
+
+  it('persists the outlier score choices and reads them back', () => {
+    useSettingsStore.getState().setShowOutlierScores(false);
+    useSettingsStore.getState().setOutlierMinTier('breakout');
+
+    expect(chrome.storage.local.set).toHaveBeenLastCalledWith({
+      'genfeed-settings': expect.objectContaining({
+        outlierMinTier: 'breakout',
+        showOutlierScores: false,
+      }),
+    });
+
+    useSettingsStore
+      .getState()
+      .applyStoredSettings({ outlierMinTier: 'nonsense' });
+    expect(useSettingsStore.getState()).toMatchObject({
+      outlierMinTier: 'all',
+      showOutlierScores: true,
     });
   });
 

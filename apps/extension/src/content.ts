@@ -19,6 +19,7 @@ import {
   meaningfulMutations,
   observeAddedElements,
 } from '~platforms/mutation-filter';
+import { syncYoutubeOutlierOverlay } from '~platforms/outlier/youtube-channel-overlay';
 import { readPagePost } from '~platforms/page-post';
 import { extractPostContext } from '~platforms/post-context';
 import {
@@ -214,6 +215,7 @@ function synchronizePublicationObserver(): void {
 
 function checkAndReinitialize(): void {
   window.dispatchEvent(new Event('genfeed-publication-navigation'));
+  syncYoutubeOutlierOverlay();
   synchronizePublicationObserver();
   const newPlatform = getCurrentPlatform();
   // Re-initialize if platform changed or if we need to re-check
@@ -503,6 +505,7 @@ window.addEventListener('pageshow', (event) => {
 watchContentTheme();
 setupNavigationListeners();
 initializePlatformIntegration();
+syncYoutubeOutlierOverlay();
 
 notifyPlatformDetected();
 notifyWhenPostRenders();
