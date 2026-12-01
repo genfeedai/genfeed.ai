@@ -6,13 +6,15 @@ import {
   creatorInvitePath,
   creatorPostPath,
   creatorProfilePath,
-  creatorTabPath,
+  creatorProfileTypePath,
 } from './creator-paths.constant';
 
 describe('creator-paths.constant', () => {
-  it('builds the profile and tab paths under @handle', () => {
+  it('builds the profile path and a narrowed wall as a query under @handle', () => {
     expect(creatorProfilePath('genfeedai')).toBe('/@genfeedai');
-    expect(creatorTabPath('genfeedai', 'videos')).toBe('/@genfeedai/videos');
+    expect(creatorProfileTypePath('genfeedai', 'videos')).toBe(
+      '/@genfeedai?type=videos',
+    );
   });
 
   it('nests articles and their previews under the handle', () => {

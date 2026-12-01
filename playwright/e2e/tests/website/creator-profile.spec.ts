@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
 test.describe('Creator profile: unknown handle', () => {
   for (const path of [
     '/@no-such-creator-handle',
-    '/@no-such-creator-handle/posts',
+    '/@no-such-creator-handle?type=posts',
     '/@no-such-creator-handle/articles/no-such-article',
   ]) {
     test(`${path} shows the not found page`, async ({ page }) => {

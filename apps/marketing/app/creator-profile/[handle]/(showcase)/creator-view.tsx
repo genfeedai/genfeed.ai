@@ -3,19 +3,13 @@ import { buildModelCredits } from '@data/model-credits';
 import {
   type CreatorProfileTab,
   creatorProfilePath,
-  creatorTabPath,
 } from '@genfeedai/contracts/constants';
-import type {
-  CreatorProfileView,
-  CreatorTabCounts,
-} from '@props/content/creator.props';
 import { getPublicModels } from '@public/models/models-loader';
 import { EnvironmentService } from '@services/core/environment.service';
 import Pagination from '@ui/navigation/pagination/Pagination';
-import CreatorArticleGrid from '@web-components/creator/CreatorArticleGrid';
+import { EmptyState } from '@ui/primitives/empty-state';
+import CreatorFeed from '@web-components/creator/CreatorFeed';
 import CreatorProfileLayout from '@web-components/creator/CreatorProfileLayout';
-import CreatorSection from '@web-components/creator/CreatorSection';
-import CreatorWall from '@web-components/creator/CreatorWall';
 import CreatorWallFilter from '@web-components/creator/CreatorWallFilter';
 import ProfileEmptyState from '@web-components/profile/ProfileEmptyState';
 import ProfileImages from '@web-components/profile/ProfileImages';
@@ -23,32 +17,23 @@ import ProfileVideos from '@web-components/profile/ProfileVideos';
 import { notFound } from 'next/navigation';
 import '@styles/masonry.css';
 import {
-  CREATOR_OVERVIEW_PAGE_SIZE,
-  CREATOR_TAB_PAGE_SIZE,
+  CREATOR_PAGE_SIZE,
   type CreatorProfileData,
-  type CreatorShowcase,
-  getCreatorPlatformPosts,
+  type CreatorWallPage,
+  creatorWallPageCount,
   getCreatorProfileData,
+  getCreatorWall,
   resolveCreatorPlatform,
+  resolveCreatorType,
 } from './creator-loader';
 
-/** Catalog labels for the models behind the showcase's images and videos. */
+/** Catalog labels for the models behind a page of images or videos. */
 async function loadModelCredits(
-  showcase: CreatorShowcase,
+  wall: CreatorWallPage,
 ): Promise<Record<string, string>> {
-  return buildModelCredits(await getPublicModels(), [
-    ...showcase.images.items,
-    ...showcase.videos.items,
-  ]);
-}
-
-export function countShowcase(showcase: CreatorShowcase): CreatorTabCounts {
-  return {
-    articles: showcase.articles.total,
-    images: showcase.images.total,
-    posts: showcase.posts.total,
-    videos: showcase.videos.total,
-  };
+  return wall.kind === 'feed'
+    ? {}
+    : buildModelCredits(await getPublicModels(), wall.items);
 }
 
 function ProfileJsonLd({
@@ -78,13 +63,24 @@ function ProfileJsonLd({
   return <script type="application/ld+json">{stringifyJsonLd(jsonLd)}</script>;
 }
 
-/** The "All" view: the newest few of every kind of public work. */
-export async function CreatorOverview({
+/**
+ * A creator's profile: one wall, newest first, that a `?type=` narrows to one
+ * kind of work. The page reads its query, so it renders per request.
+ */
+export async function CreatorProfile({
   handle,
+  page,
+  platform,
+  type,
 }: {
   handle: string;
+  page: number;
+  /** The raw `?platform=`; only the Posts view reads it. */
+  platform?: string;
+  /** The raw `?type=`. */
+  type?: string;
 }): Promise<React.ReactElement> {
-  const data = await getCreatorProfileData(handle, CREATOR_OVERVIEW_PAGE_SIZE);
+  const data = await getCreatorProfileData(handle);
 
   // An unknown or non-public handle answers a real 404, the same in both
   // cases, so a visitor cannot tell a private profile from a missing one.
@@ -92,17 +88,47 @@ export async function CreatorOverview({
     notFound();
   }
 
-  const { brand, reach, showcase } = data;
+  const { brand, counts, reach } = data;
   const canonicalHandle = brand.slug || handle;
-  const counts = countShowcase(showcase);
-  const modelCredits = await loadModelCredits(showcase);
+  const active: CreatorProfileTab | null = resolveCreatorType(type, counts);
+  const activePlatform =
+    active === 'posts' ? resolveCreatorPlatform(platform, brand) : null;
   const isEmpty = Object.values(counts).every((count) => count === 0);
+  const total = active ? counts[active] : counts.posts + counts.articles;
+  // The mixed wall stops where the merge can still read both lists.
+  const lastPage = active
+    ? Math.max(1, Math.ceil(total / CREATOR_PAGE_SIZE))
+    : creatorWallPageCount(total);
+  const requested = Math.min(page, lastPage);
+  let wall = await getCreatorWall(
+    brand.id,
+    counts,
+    active,
+    requested,
+    activePlatform,
+  );
+  // A platform filter narrows the list below what the counts say, so a page
+  // past its end is read again from the last one.
+  if (requested > wall.totalPages) {
+    wall = await getCreatorWall(
+      brand.id,
+      counts,
+      active,
+      wall.totalPages,
+      activePlatform,
+    );
+  }
+  const modelCredits = await loadModelCredits(wall);
+  const hrefParams = {
+    ...(active ? { type: active } : {}),
+    ...(activePlatform ? { platform: activePlatform } : {}),
+  };
 
   return (
     <>
       <ProfileJsonLd data={data} handle={canonicalHandle} />
       <CreatorProfileLayout
-        active={null}
+        active={active}
         brand={brand}
         counts={counts}
         handle={canonicalHandle}
@@ -111,122 +137,8 @@ export async function CreatorOverview({
         {isEmpty ? (
           <ProfileEmptyState handle={canonicalHandle} />
         ) : (
-          <div className="space-y-12">
-            <CreatorSection
-              href={creatorTabPath(canonicalHandle, 'posts')}
-              title="Posts"
-              total={counts.posts}
-            >
-              <CreatorWall
-                brand={brand}
-                handle={canonicalHandle}
-                posts={showcase.posts.items}
-              />
-            </CreatorSection>
-            <CreatorSection
-              href={creatorTabPath(canonicalHandle, 'articles')}
-              title="Articles"
-              total={counts.articles}
-            >
-              <CreatorArticleGrid
-                articles={showcase.articles.items}
-                handle={canonicalHandle}
-              />
-            </CreatorSection>
-            <CreatorSection
-              href={creatorTabPath(canonicalHandle, 'videos')}
-              title="Videos"
-              total={counts.videos}
-            >
-              <ProfileVideos
-                modelCredits={modelCredits}
-                videos={showcase.videos.items}
-              />
-            </CreatorSection>
-            <CreatorSection
-              href={creatorTabPath(canonicalHandle, 'images')}
-              title="Images"
-              total={counts.images}
-            >
-              <ProfileImages
-                images={showcase.images.items}
-                modelCredits={modelCredits}
-              />
-            </CreatorSection>
-          </div>
-        )}
-      </CreatorProfileLayout>
-    </>
-  );
-}
-
-/** One kind of public work, a page at a time. */
-export async function CreatorTab({
-  handle,
-  page,
-  platform,
-  tab,
-}: {
-  handle: string;
-  page: number;
-  /** The raw `?platform=`; only the posts tab reads it. */
-  platform?: string;
-  tab: CreatorProfileTab;
-}): Promise<React.ReactElement> {
-  const data = await getCreatorProfileData(handle, CREATOR_TAB_PAGE_SIZE, page);
-
-  if (!data) {
-    notFound();
-  }
-
-  const { brand, reach, showcase } = data;
-  const canonicalHandle = brand.slug || handle;
-  const counts = countShowcase(showcase);
-  const modelCredits = await loadModelCredits(showcase);
-  const activePlatform =
-    tab === 'posts' ? resolveCreatorPlatform(platform, brand) : null;
-  const postsPage = activePlatform
-    ? await getCreatorPlatformPosts(
-        brand.id,
-        CREATOR_TAB_PAGE_SIZE,
-        page,
-        activePlatform,
-      )
-    : showcase.posts;
-  const tabPage = tab === 'posts' ? postsPage : showcase[tab];
-
-  return (
-    <CreatorProfileLayout
-      active={tab satisfies CreatorProfileView}
-      brand={brand}
-      counts={counts}
-      handle={canonicalHandle}
-      reach={reach}
-    >
-      {tabPage.total === 0 && !activePlatform ? (
-        <ProfileEmptyState handle={canonicalHandle} />
-      ) : (
-        <>
-          {tab === 'articles' ? (
-            <CreatorArticleGrid
-              articles={showcase.articles.items}
-              handle={canonicalHandle}
-            />
-          ) : null}
-          {tab === 'videos' ? (
-            <ProfileVideos
-              modelCredits={modelCredits}
-              videos={showcase.videos.items}
-            />
-          ) : null}
-          {tab === 'images' ? (
-            <ProfileImages
-              images={showcase.images.items}
-              modelCredits={modelCredits}
-            />
-          ) : null}
-          {tab === 'posts' ? (
-            <div className="space-y-5">
+          <div className="space-y-5">
+            {active === 'posts' ? (
               <CreatorWallFilter
                 active={activePlatform}
                 handle={canonicalHandle}
@@ -236,22 +148,41 @@ export async function CreatorTab({
                   ),
                 ]}
               />
-              <CreatorWall
+            ) : null}
+            {wall.kind === 'feed' && wall.items.length > 0 ? (
+              <CreatorFeed
                 brand={brand}
                 handle={canonicalHandle}
-                posts={postsPage.items}
+                items={wall.items}
               />
-            </div>
-          ) : null}
-          <Pagination
-            currentPage={tabPage.page}
-            hrefParams={
-              activePlatform ? { platform: activePlatform } : undefined
-            }
-            totalPages={tabPage.totalPages}
-          />
-        </>
-      )}
-    </CreatorProfileLayout>
+            ) : null}
+            {wall.kind === 'feed' && wall.items.length === 0 ? (
+              <EmptyState
+                description={
+                  activePlatform
+                    ? 'No posts on this platform yet.'
+                    : 'Switch to Images or Videos to see their work.'
+                }
+                surface="card"
+                title="Nothing to show here"
+              />
+            ) : null}
+            {wall.kind === 'videos' ? (
+              <ProfileVideos modelCredits={modelCredits} videos={wall.items} />
+            ) : null}
+            {wall.kind === 'images' ? (
+              <ProfileImages images={wall.items} modelCredits={modelCredits} />
+            ) : null}
+            <Pagination
+              currentPage={wall.page}
+              hrefParams={
+                Object.keys(hrefParams).length > 0 ? hrefParams : undefined
+              }
+              totalPages={wall.totalPages}
+            />
+          </div>
+        )}
+      </CreatorProfileLayout>
+    </>
   );
 }

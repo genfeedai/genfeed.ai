@@ -19,6 +19,9 @@ const CreatorsPage = await import('./creators/page');
 const ProfilePage = await import(
   '../../creator-profile/[handle]/(showcase)/page'
 );
+const WallPage = await import(
+  '../../creator-profile/[handle]/(showcase)/wall/page'
+);
 
 // An operator's feature or unpublish clears the API's cache. These pages
 // render from it on every visit, so the change shows on the next load without
@@ -37,9 +40,15 @@ describe('community pages', () => {
 
 // A profile build makes seven API calls and crawlers walk the profile index,
 // so the page is rendered once per window and served from the route cache.
+// A narrowed view reads the query, so it is rewritten to a page that cannot be
+// cached and the bare profile stays in the cache.
 describe('creator profile page', () => {
   it('is cached for five minutes, not rendered on every visit', () => {
     expect(ProfilePage.revalidate).toBe(300);
     expect('dynamic' in ProfilePage).toBe(false);
+  });
+
+  it('keeps the query-driven wall out of that cache', () => {
+    expect('revalidate' in WallPage).toBe(false);
   });
 });

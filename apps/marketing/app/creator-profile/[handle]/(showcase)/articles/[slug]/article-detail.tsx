@@ -3,7 +3,7 @@ import { CardPadding } from '@genfeedai/contracts';
 import {
   creatorArticlePath,
   creatorProfilePath,
-  creatorTabPath,
+  creatorProfileTypePath,
   GENFEED_BRAND_HANDLE,
 } from '@genfeedai/contracts/constants';
 import type { IconType } from '@genfeedai/contracts/interfaces/ui/icon.interface';
@@ -254,7 +254,7 @@ export default function ArticleDetail({
             <span aria-hidden="true">/</span>
             <Link
               className="shrink-0 hover:text-foreground"
-              href={creatorTabPath(handle, 'articles')}
+              href={creatorProfileTypePath(handle, 'articles')}
             >
               articles
             </Link>

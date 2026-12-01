@@ -121,7 +121,7 @@ describe('community page', () => {
     expect(within(hero).getByText('video tile')).toBeInTheDocument();
     expect(within(hero).getByRole('link', { name: 'Watch' })).toHaveAttribute(
       'href',
-      '/@shayla/videos',
+      '/@shayla?type=videos',
     );
     expect(
       within(hero)

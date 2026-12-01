@@ -16,6 +16,12 @@ export interface UnderlineNavItem {
    * round trip; a modified click or a new tab still follows `href`.
    */
   onSelect?: () => void;
+  /**
+   * `false` keeps the page where it is when the link navigates. Next scrolls a
+   * changed page to its top by default, which throws a reader who switched a
+   * section back out of the content they were reading.
+   */
+  scroll?: boolean;
 }
 
 export interface UnderlineNavProps {
@@ -37,7 +43,7 @@ function UnderlineNav({ ariaLabel, items }: UnderlineNavProps) {
       aria-label={ariaLabel}
       className="flex gap-1 overflow-x-auto border-b border-foreground/10"
     >
-      {items.map(({ badge, href, isActive, label, onSelect }) => (
+      {items.map(({ badge, href, isActive, label, onSelect, scroll }) => (
         <Link
           aria-current={isActive ? 'page' : undefined}
           className={cn(
@@ -48,6 +54,7 @@ function UnderlineNav({ ariaLabel, items }: UnderlineNavProps) {
           )}
           href={href}
           key={href}
+          scroll={scroll}
           onClick={(event) => {
             const isPlainClick =
               event.button === 0 &&

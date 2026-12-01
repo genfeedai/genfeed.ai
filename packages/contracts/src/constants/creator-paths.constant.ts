@@ -5,7 +5,7 @@
  */
 export const GENFEED_BRAND_HANDLE = 'genfeedai';
 
-/** In the order the profile's menu shows them. */
+/** The kinds of work a profile's wall can be narrowed to, in menu order. */
 export const CREATOR_PROFILE_TABS = [
   'posts',
   'images',
@@ -19,12 +19,19 @@ export function creatorProfilePath(handle: string): string {
   return `/@${handle}`;
 }
 
-export function creatorTabPath(handle: string, tab: CreatorProfileTab): string {
-  return `${creatorProfilePath(handle)}/${tab}`;
+/**
+ * The profile's wall narrowed to one kind of work. The wall is one page: the
+ * kind is a query parameter, never a path of its own.
+ */
+export function creatorProfileTypePath(
+  handle: string,
+  tab: CreatorProfileTab,
+): string {
+  return `${creatorProfilePath(handle)}?type=${tab}`;
 }
 
 export function creatorArticlePath(handle: string, slug: string): string {
-  return `${creatorTabPath(handle, 'articles')}/${slug}`;
+  return `${creatorProfilePath(handle)}/articles/${slug}`;
 }
 
 export function creatorArticlePreviewPath(
@@ -35,7 +42,7 @@ export function creatorArticlePreviewPath(
 }
 
 export function creatorPostPath(handle: string, postId: string): string {
-  return `${creatorTabPath(handle, 'posts')}/${encodeURIComponent(postId)}`;
+  return `${creatorProfilePath(handle)}/posts/${encodeURIComponent(postId)}`;
 }
 
 export function creatorInvitePath(handle: string, token: string): string {

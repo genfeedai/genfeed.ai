@@ -85,7 +85,7 @@ describe('ArticleDetail', () => {
     slug: 'how-to-launch-an-open-source-product-on-show-hn-and-product-hunt',
   } as Article;
 
-  it('links the creator and the articles tab in the breadcrumb', () => {
+  it('links the creator and their articles in the breadcrumb', () => {
     render(
       <ArticleDetail article={article} handle="genfeedai" isPreview={false} />,
     );
@@ -96,7 +96,7 @@ describe('ArticleDetail', () => {
     ).toHaveAttribute('href', '/@genfeedai');
     expect(
       within(breadcrumb).getByRole('link', { name: 'articles' }),
-    ).toHaveAttribute('href', '/@genfeedai/articles');
+    ).toHaveAttribute('href', '/@genfeedai?type=articles');
   });
 
   it('outlines the sections beside the body, below the public topbar', () => {
