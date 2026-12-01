@@ -1,3 +1,4 @@
+import { ArticleGenerationType } from '@api/collections/articles/dto/generate-articles.dto';
 import type { ArticleDocument } from '@api/collections/articles/schemas/article.schema';
 import { ArticleReviewService } from '@api/collections/articles/services/article-review.service';
 import type { ArticleTextGenerationService } from '@api/collections/articles/services/article-text-generation.service';
@@ -54,5 +55,43 @@ describe('ArticleReviewService', () => {
     expect(onBilling).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 3, modelKey: 'review-model' }),
     );
+  });
+  it('keeps only title, summary and content when the revision is not valid JSON', async () => {
+    const textGeneration = {
+      generateTextWithModel: vi.fn().mockResolvedValue({
+        charge: { amount: 1 },
+        output: 'Here is the revised article, no JSON.',
+      }),
+    } as unknown as ArticleTextGenerationService;
+    const service = new ArticleReviewService(textGeneration);
+    // The workflow passes the whole stored draft, slug and tags included.
+    const storedDraft = {
+      content: 'Body',
+      label: 'Title',
+      slug: 'title',
+      summary: 'Summary',
+      tags: ['a'],
+    };
+
+    const result = await service.reviseDraft({
+      draft: storedDraft,
+      modelConfig: { updateModel: 'update-model' },
+      organizationId: 'org_1',
+      prompt: 'Write it',
+      review: {
+        issues: [],
+        revisionInstructions: '',
+        score: 50,
+        strengths: [],
+        summary: '',
+      },
+      type: ArticleGenerationType.STANDARD,
+    });
+
+    expect(result.updated).toStrictEqual({
+      content: 'Body',
+      label: 'Title',
+      summary: 'Summary',
+    });
   });
 });
