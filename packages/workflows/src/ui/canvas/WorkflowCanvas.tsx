@@ -40,6 +40,7 @@ import { MultiSelectToolbar } from '../components/MultiSelectToolbar';
 import { useAddCatalogNode } from '../hooks/useAddCatalogNode';
 import { useCanvasKeyboardShortcuts } from '../hooks/useCanvasKeyboardShortcuts';
 import { useContextMenu } from '../hooks/useContextMenu';
+import { useFitUntilTouched } from '../hooks/useFitUntilTouched';
 import {
   createIdLookup,
   filterItemsByIdLookup,
@@ -823,9 +824,31 @@ export function WorkflowCanvas({
     unlockAllNodes,
   });
 
+  const fitViewOptions = hasBottomBar ? FIT_VIEW_ABOVE_BOTTOM_BAR : undefined;
+  const { markTouched, markTouchedOnUserMove, refitAfterResize } =
+    useFitUntilTouched(fitViewOptions);
+
   const handleNodesChange = useCallback(
-    (changes: NodeChangeset<WorkflowNode>) => onNodesChange(changes.toArray()),
-    [onNodesChange],
+    (changes: NodeChangeset<WorkflowNode>) => {
+      const nodeChanges = changes.toArray();
+      onNodesChange(nodeChanges);
+      refitAfterResize(nodeChanges);
+    },
+    [onNodesChange, refitAfterResize],
+  );
+  const handleCanvasPointerDown = useCallback(
+    (event: React.PointerEvent) => {
+      markTouched();
+      handleTriggerPointerDown(event);
+    },
+    [handleTriggerPointerDown, markTouched],
+  );
+  const handleCanvasMoveStart = useCallback(
+    (event: MouseEvent | TouchEvent | null) => {
+      markTouchedOnUserMove(event);
+      handleMoveStart();
+    },
+    [handleMoveStart, markTouchedOnUserMove],
   );
   const handleEdgesChange = useCallback(
     (changes: EdgeChangeset<WorkflowEdge>) => onEdgesChange(changes.toArray()),
@@ -840,7 +863,7 @@ export function WorkflowCanvas({
           className="size-full relative"
           onDrop={handleDrop}
           onDragOver={handleDragOver}
-          onPointerDown={handleTriggerPointerDown}
+          onPointerDown={handleCanvasPointerDown}
         >
           <ReactFlow<WorkflowNode, WorkflowEdge>
             nodes={nodes}
@@ -864,9 +887,7 @@ export function WorkflowCanvas({
             nodeTypes={nodeTypesProp ?? defaultNodeTypes}
             edgeTypes={edgeTypesMap}
             fitView
-            fitViewOptions={
-              hasBottomBar ? FIT_VIEW_ABOVE_BOTTOM_BAR : undefined
-            }
+            fitViewOptions={fitViewOptions}
             snapToGrid
             snapGrid={[16, 16]}
             minZoom={0.1}
@@ -876,7 +897,7 @@ export function WorkflowCanvas({
             selectionMode={SelectionMode.Partial}
             selectionOnDrag
             panOnDrag={[1, 2]}
-            onMoveStart={handleMoveStart}
+            onMoveStart={handleCanvasMoveStart}
             onMoveEnd={handleMoveEnd}
             deleteKeyCode={['Backspace', 'Delete']}
             defaultEdgeOptions={{
