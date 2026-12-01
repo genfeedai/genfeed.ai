@@ -4,6 +4,7 @@ import { BrandSelector } from '~components/settings/BrandSelector';
 import { ConnectedAccounts } from '~components/settings/ConnectedAccounts';
 import { LocalFallbackSettings } from '~components/settings/LocalFallbackSettings';
 import { OrganizationSelector } from '~components/settings/OrganizationSelector';
+import { OutlierScoreSettings } from '~components/settings/OutlierScoreSettings';
 import { PublicationRecordingSettings } from '~components/settings/PublicationRecordingSettings';
 import { ThemeSelector } from '~components/settings/ThemeSelector';
 import { useSettingsStore } from '~store/use-settings-store';
@@ -46,6 +47,7 @@ export function SettingsPanel(): ReactElement {
             <div className="space-y-3">
               <ThemeSelector />
               <AutoFillToggle />
+              <OutlierScoreSettings />
               <PublicationRecordingSettings />
               <LocalFallbackSettings />
             </div>
