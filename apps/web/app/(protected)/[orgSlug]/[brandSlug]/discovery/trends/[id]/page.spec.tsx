@@ -4,10 +4,7 @@ import * as PageModule from '@app/(protected)/[orgSlug]/[brandSlug]/discovery/tr
 import { runPageModuleTests } from '@shared/pages/pageTestUtils';
 import { describe, expect, it } from 'vitest';
 
-runPageModuleTests(
-  'app/(protected)/discovery/trends/[id]/page',
-  PageModule,
-);
+runPageModuleTests('app/(protected)/discovery/trends/[id]/page', PageModule);
 
 describe('synchronous route shell', () => {
   it('renders the client route without awaiting URL props', () => {

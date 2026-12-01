@@ -4,7 +4,10 @@ import * as PageModule from '@app/(protected)/[orgSlug]/~/settings/models/traini
 import { runPageModuleTests } from '@shared/pages/pageTestUtils';
 import { describe, expect, it } from 'vitest';
 
-runPageModuleTests('app/(protected)/settings/models/trainings/page', PageModule);
+runPageModuleTests(
+  'app/(protected)/settings/models/trainings/page',
+  PageModule,
+);
 
 describe('synchronous route shell', () => {
   it('renders the trainings view without awaiting URL props', () => {
@@ -17,6 +20,8 @@ describe('synchronous route shell', () => {
     );
     expect(source).toMatch(/export default function/);
     expect(source).not.toMatch(/await (params|searchParams)/);
-    expect(source).toContain('<ModelsTypePageClientContent type="trainings" />');
+    expect(source).toContain(
+      '<ModelsTypePageClientContent type="trainings" />',
+    );
   });
 });
