@@ -16,19 +16,19 @@ test.describe('Admin Configuration', () => {
   test.setTimeout(90_000);
 
   const routes = [
-    APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_BLACKLISTS,
-    APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_CAMERA_MOVEMENTS,
-    APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_CAMERAS,
-    APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_LENSES,
-    APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_LIGHTINGS,
-    APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_MOODS,
-    APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_SCENES,
-    APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_SOUNDS,
-    APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_STYLES,
-    APP_ROUTES.ADMIN.CONFIGURATION.FONT_FAMILIES,
-    APP_ROUTES.ADMIN.CONFIGURATION.PRESETS,
-    APP_ROUTES.ADMIN.CONFIGURATION.TAGS,
-    `${APP_ROUTES.ADMIN.CONFIGURATION.TAGS}/default`,
+    APP_ROUTES.ADMIN.CONTENT.ELEMENTS_BLACKLISTS,
+    APP_ROUTES.ADMIN.CONTENT.ELEMENTS_CAMERA_MOVEMENTS,
+    APP_ROUTES.ADMIN.CONTENT.ELEMENTS_CAMERAS,
+    APP_ROUTES.ADMIN.CONTENT.ELEMENTS_LENSES,
+    APP_ROUTES.ADMIN.CONTENT.ELEMENTS_LIGHTINGS,
+    APP_ROUTES.ADMIN.CONTENT.ELEMENTS_MOODS,
+    APP_ROUTES.ADMIN.CONTENT.ELEMENTS_SCENES,
+    APP_ROUTES.ADMIN.CONTENT.ELEMENTS_SOUNDS,
+    APP_ROUTES.ADMIN.CONTENT.ELEMENTS_STYLES,
+    APP_ROUTES.ADMIN.CONTENT.FONT_FAMILIES,
+    APP_ROUTES.ADMIN.CONTENT.PRESETS,
+    APP_ROUTES.ADMIN.CONTENT.TAGS,
+    `${APP_ROUTES.ADMIN.CONTENT.TAGS}/default`,
   ];
 
   for (const route of routes) {
@@ -38,7 +38,7 @@ test.describe('Admin Configuration', () => {
   }
 
   test('presets list stays interactive', async ({ adminPage }) => {
-    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.CONFIGURATION.PRESETS);
+    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.CONTENT.PRESETS);
     await tryClick(adminPage, 'button');
     await expect(adminPage.locator('body')).toBeVisible();
   });
@@ -46,7 +46,7 @@ test.describe('Admin Configuration', () => {
   test('element list stays interactive', async ({ adminPage }) => {
     await assertRouteRenders(
       adminPage,
-      APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_CAMERAS,
+      APP_ROUTES.ADMIN.CONTENT.ELEMENTS_CAMERAS,
     );
     await tryClick(adminPage, 'button');
     await expect(adminPage.locator('body')).toBeVisible();
@@ -57,7 +57,7 @@ test.describe('Admin Configuration', () => {
   }) => {
     await assertRouteRenders(
       adminPage,
-      APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_SOUNDS,
+      APP_ROUTES.ADMIN.CONTENT.ELEMENTS_SOUNDS,
     );
     await openTopbarSearch(adminPage);
     const search = adminPage.getByPlaceholder(/^Search/);
@@ -111,10 +111,7 @@ test.describe('Admin Configuration', () => {
       },
     );
 
-    await assertRouteRenders(
-      adminPage,
-      APP_ROUTES.ADMIN.CONFIGURATION.FONT_FAMILIES,
-    );
+    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.CONTENT.FONT_FAMILIES);
     await adminPage.getByRole('row', { name: /Geist/ }).click();
 
     await expect(adminPage.getByRole('button', { name: 'Edit' })).toHaveCount(

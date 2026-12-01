@@ -115,7 +115,7 @@ describe('ImpersonationBanner', () => {
 
     await waitFor(() => {
       expect(mocks.stopImpersonating).toHaveBeenCalledTimes(1);
-      expect(locationAssign).toHaveBeenCalledWith('/admin/users');
+      expect(locationAssign).toHaveBeenCalledWith('/admin/customers/users');
     });
   });
 

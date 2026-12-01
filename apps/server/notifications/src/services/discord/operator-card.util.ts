@@ -80,7 +80,7 @@ export function adminUserUrl(
   userId: string,
 ): string | null {
   return appUrl
-    ? `${appUrl}${APP_ROUTES.ADMIN.USERS}/${encodeURIComponent(userId)}`
+    ? `${appUrl}${APP_ROUTES.ADMIN.CUSTOMERS.USERS}/${encodeURIComponent(userId)}`
     : null;
 }
 
@@ -90,7 +90,7 @@ export function adminBrandUrl(
   brandId: string,
 ): string | null {
   return appUrl
-    ? `${appUrl}${APP_ROUTES.ADMIN.BRANDS}/${encodeURIComponent(brandId)}`
+    ? `${appUrl}${APP_ROUTES.ADMIN.CUSTOMERS.BRANDS}/${encodeURIComponent(brandId)}`
     : null;
 }
 
@@ -100,7 +100,7 @@ export function adminOrganizationUrl(
   organizationId: string,
 ): string | null {
   return appUrl
-    ? `${appUrl}${APP_ROUTES.ADMIN.ORGANIZATIONS}/${encodeURIComponent(organizationId)}`
+    ? `${appUrl}${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${encodeURIComponent(organizationId)}`
     : null;
 }
 

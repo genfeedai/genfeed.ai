@@ -284,7 +284,7 @@ describe('routes.constant', () => {
       brandSlug: '',
       orgSlug: 'demo',
     });
-    expect(parseScopedAppPath('/admin/organizations')).toEqual({
+    expect(parseScopedAppPath('/admin/customers/organizations')).toEqual({
       brandSlug: '',
       orgSlug: '',
     });

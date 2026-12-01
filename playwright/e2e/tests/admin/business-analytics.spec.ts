@@ -22,7 +22,7 @@ function kpi(page: Page, section: string, label: string): Locator {
 /**
  * E2E Tests for Admin Business Analytics Dashboard
  *
- * Covers the /admin/overview/analytics/business route.
+ * Covers the /admin/overview/business route.
  * Verifies KPI sections, daily charts, comparison cards,
  * projections, and top-organization leader tables.
  * All API calls are mocked.
@@ -41,7 +41,7 @@ test.describe('Admin Business Analytics', () => {
     await expect(adminPage).toHaveURL(/admin\/overview\/analytics\/business/);
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
     await expect(
       adminPage.getByText('No business analytics data available.'),
@@ -55,7 +55,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.waitForPageLoad();
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
 
     // KPI section values from `mockBusinessAnalytics` — the section title
@@ -80,7 +80,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.waitForPageLoad();
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
 
     await expect(kpi(adminPage, 'Credits', 'Credits Sold')).toContainText(
@@ -100,7 +100,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.waitForPageLoad();
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
 
     const section = 'Ingredients Generated';
@@ -115,7 +115,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.waitForPageLoad();
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
 
     // One bar per day of the fixture's 30-day series (bar values are
@@ -136,7 +136,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.waitForPageLoad();
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
 
     const chart = adminPage
@@ -157,7 +157,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.waitForPageLoad();
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
 
     await expect(
@@ -188,7 +188,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.waitForPageLoad();
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
 
     await expect(
@@ -213,7 +213,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.waitForPageLoad();
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
 
     await expect(
@@ -238,7 +238,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.waitForPageLoad();
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
 
     // Each leader row pairs a mocked org with its formatted metric. The
@@ -259,13 +259,13 @@ test.describe('Admin Business Analytics', () => {
   }) => {
     const admin = new AdminPage(adminPage);
     // Open analytics first, then follow the sidebar's Business entry.
-    await adminPage.goto(APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_ALL, {
+    await adminPage.goto(APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS, {
       waitUntil: 'domcontentloaded',
     });
     await admin.waitForPageLoad();
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_ALL,
+      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS,
     );
 
     await expect(adminPage.getByRole('main').getByRole('tab')).toHaveCount(0);
@@ -280,7 +280,7 @@ test.describe('Admin Business Analytics', () => {
     await expect(adminPage).toHaveURL(/admin\/overview\/analytics\/business/);
     await assertNoErrorBoundaryFallback(
       adminPage,
-      APP_ROUTES.ADMIN.OVERVIEW.ANALYTICS_BUSINESS,
+      APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
     );
     await expect(kpi(adminPage, 'Revenue', 'Today')).toContainText('$1,234');
   });

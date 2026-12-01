@@ -20,7 +20,7 @@ describe('TableOrganizationCell', () => {
     render(
       <TableOrganizationCell
         fallback="org-1"
-        href="/admin/organizations/org-1"
+        href="/admin/customers/organizations/org-1"
         linkLabel="Open organization Acme Studio"
         name="Acme Studio"
       />,
@@ -28,6 +28,6 @@ describe('TableOrganizationCell', () => {
 
     expect(
       screen.getByRole('link', { name: 'Open organization Acme Studio' }),
-    ).toHaveAttribute('href', '/admin/organizations/org-1');
+    ).toHaveAttribute('href', '/admin/customers/organizations/org-1');
   });
 });

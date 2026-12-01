@@ -79,10 +79,10 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-task-brand-mention-list.tsx": {
       "unstyled-look": 1
     },
-    "apps/web/app/(protected)/admin/administration/announcements/announcement-compose-form.tsx": {
+    "apps/web/app/(protected)/admin/platform/announcements/announcement-compose-form.tsx": {
       "button-restyle": 1
     },
-    "apps/web/app/(protected)/admin/users/user-details.tsx": {
+    "apps/web/app/(protected)/admin/customers/users/user-details.tsx": {
       "unstyled-look": 1
     },
     "apps/web/app/(protected)/routed-organization-boundary.tsx": {

@@ -89,11 +89,11 @@ describe('Admin overview page', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View all' })).toHaveAttribute(
       'href',
-      '/admin/organizations',
+      '/admin/customers/organizations',
     );
     expect(screen.getByRole('link', { name: /Acme Inc/ })).toHaveAttribute(
       'href',
-      '/admin/organizations/org-1',
+      '/admin/customers/organizations/org-1',
     );
   });
 });

@@ -12,12 +12,12 @@ test.describe('Admin navigation', () => {
     { id: 'admin-overview', path: APP_ROUTES.ADMIN.OVERVIEW.ROOT },
     {
       id: 'admin-customers',
-      path: APP_ROUTES.ADMIN.USERS,
+      path: APP_ROUTES.ADMIN.CUSTOMERS.USERS,
     },
     { id: 'admin-content', path: APP_ROUTES.ADMIN.CONTENT.POSTS },
     { id: 'admin-automation', path: APP_ROUTES.ADMIN.AUTOMATION.MODELS },
     { id: 'admin-economics', path: APP_ROUTES.ADMIN.ECONOMICS.REVENUE },
-    { id: 'admin-platform', path: APP_ROUTES.ADMIN.SETTINGS.BILLING },
+    { id: 'admin-platform', path: APP_ROUTES.ADMIN.PLATFORM.BILLING },
   ];
 
   for (const { id, path } of categories) {

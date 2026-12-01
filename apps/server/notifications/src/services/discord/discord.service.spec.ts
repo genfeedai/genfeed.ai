@@ -1075,7 +1075,7 @@ describe('DiscordService', () => {
 
       expect(buttonOf(lastSendPayload())).toMatchObject({
         label: 'View in Admin',
-        url: 'https://app.genfeed.ai/admin/organizations/o-1',
+        url: 'https://app.genfeed.ai/admin/customers/organizations/o-1',
       });
     });
 
@@ -1162,11 +1162,11 @@ describe('DiscordService', () => {
         ],
         thumbnail: { url: 'https://cdn/avatar-user.png' },
         title: 'New User Signed Up',
-        url: 'https://app.genfeed.ai/admin/users/u-1',
+        url: 'https://app.genfeed.ai/admin/customers/users/u-1',
       });
       expect(buttonOf(payload)).toMatchObject({
         label: 'View in Admin',
-        url: 'https://app.genfeed.ai/admin/users/u-1',
+        url: 'https://app.genfeed.ai/admin/customers/users/u-1',
       });
     });
 
@@ -1471,7 +1471,7 @@ describe('DiscordService', () => {
       };
       expect(row.toJSON().components[0]).toMatchObject({
         label: 'View in Admin',
-        url: 'https://app.genfeed.ai/admin/organizations/org-1',
+        url: 'https://app.genfeed.ai/admin/customers/organizations/org-1',
       });
     });
 

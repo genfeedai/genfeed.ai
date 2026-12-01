@@ -173,7 +173,7 @@ export function normalizeProtectedPathname(
   const parts = rawPathname.split('/').filter(Boolean);
 
   // Platform / product roots keep their full path. Without this,
-  // `/admin/overview/analytics/all` collapses to `/analytics/all` and the
+  // `/admin/overview/analytics` collapses to `/analytics` and the
   // shell swaps the Admin control plane for brand Analytics chrome.
   if (parts[0] && RESERVED_GLOBAL_ROOT_SEGMENTS.has(parts[0])) {
     return `/${parts.join('/')}`;

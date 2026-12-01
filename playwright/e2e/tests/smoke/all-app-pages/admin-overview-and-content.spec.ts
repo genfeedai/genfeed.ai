@@ -8,25 +8,23 @@ test.describe('All App Pages', () => {
   test.setTimeout(900_000);
   useMockApiServer();
 
-  test('admin accounts overview pages render', async ({ adminPage }) => {
-    await sweepAdminBucket(adminPage, 'admin accounts overview');
+  test('admin customers overview pages render', async ({ adminPage }) => {
+    await sweepAdminBucket(adminPage, 'admin customers overview');
   });
 
-  test('admin administration automation pages render', async ({
-    adminPage,
-  }) => {
-    await sweepAdminBucket(adminPage, 'admin administration automation');
+  test('admin automation pages render', async ({ adminPage }) => {
+    await sweepAdminBucket(adminPage, 'admin automation');
   });
 
-  test('admin configuration pages render', async ({ adminPage }) => {
-    await sweepAdminBucket(adminPage, 'admin configuration');
+  test('admin catalog pages render', async ({ adminPage }) => {
+    await sweepAdminBucket(adminPage, 'admin catalog');
   });
 
   test('admin content pages render', async ({ adminPage }) => {
     await sweepAdminBucket(adminPage, 'admin content');
   });
 
-  test('admin settings pages render', async ({ adminPage }) => {
-    await sweepAdminBucket(adminPage, 'admin settings');
+  test('admin platform pages render', async ({ adminPage }) => {
+    await sweepAdminBucket(adminPage, 'admin platform');
   });
 });

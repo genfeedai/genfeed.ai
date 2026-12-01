@@ -26,7 +26,9 @@ describe('normalizeAnalyticsPathname', () => {
     expect(normalizeAnalyticsPathname('/settings/profile')).toBe(
       '/settings/profile',
     );
-    expect(normalizeAnalyticsPathname('/admin/users')).toBe('/admin/users');
+    expect(normalizeAnalyticsPathname('/admin/customers/users')).toBe(
+      '/admin/customers/users',
+    );
     expect(normalizeAnalyticsPathname('/onboarding/welcome')).toBe(
       '/onboarding/welcome',
     );

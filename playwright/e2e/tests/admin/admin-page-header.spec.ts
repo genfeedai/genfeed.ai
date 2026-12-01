@@ -34,7 +34,7 @@ test.describe('Admin page header', () => {
 
   for (const route of [
     APP_ROUTES.ADMIN.AUTOMATION.TRAININGS,
-    APP_ROUTES.ADMIN.CONFIGURATION.PRESETS,
+    APP_ROUTES.ADMIN.CONTENT.PRESETS,
   ]) {
     test(`${route} offers the organization as a Filters facet`, async ({
       adminPage,
@@ -82,7 +82,10 @@ test.describe('Admin page header', () => {
   test('the organizations list puts the date range right before the primary action', async ({
     adminPage,
   }) => {
-    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.ORGANIZATIONS);
+    await assertRouteRenders(
+      adminPage,
+      APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS,
+    );
 
     const actions = adminPage.getByTestId('section-topbar-actions');
     const dateRange = actions.getByRole('button', { name: DATE_RANGE_NAME });

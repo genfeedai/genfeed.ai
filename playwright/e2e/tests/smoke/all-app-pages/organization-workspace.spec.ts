@@ -26,7 +26,7 @@ test.describe('All App Pages', () => {
     await sweepAdminBucket(adminPage, 'admin flags');
   });
 
-  test('admin library media pages render', async ({ adminPage }) => {
-    await sweepAdminBucket(adminPage, 'admin library media');
+  test('admin folders pages render', async ({ adminPage }) => {
+    await sweepAdminBucket(adminPage, 'admin folders');
   });
 });

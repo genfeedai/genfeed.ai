@@ -13,12 +13,12 @@ test.describe('Admin Administration', () => {
   test.setTimeout(60_000);
 
   const routes = [
-    APP_ROUTES.ADMIN.ADMINISTRATION.ANNOUNCEMENTS,
-    APP_ROUTES.ADMIN.ADMINISTRATION.REFERRALS,
-    APP_ROUTES.ADMIN.USERS,
-    APP_ROUTES.ADMIN.ADMINISTRATION.ROLES,
-    APP_ROUTES.ADMIN.ADMINISTRATION.SUBSCRIPTIONS,
-    APP_ROUTES.ADMIN.ADMINISTRATION.SYSTEM_EMAILS,
+    APP_ROUTES.ADMIN.PLATFORM.ANNOUNCEMENTS,
+    APP_ROUTES.ADMIN.CUSTOMERS.AFFILIATE_REWARDS,
+    APP_ROUTES.ADMIN.CUSTOMERS.USERS,
+    APP_ROUTES.ADMIN.PLATFORM.ROLES,
+    APP_ROUTES.ADMIN.CUSTOMERS.SUBSCRIPTIONS,
+    APP_ROUTES.ADMIN.PLATFORM.SYSTEM_EMAILS,
   ];
 
   for (const route of routes) {
@@ -51,7 +51,10 @@ test.describe('Admin Administration', () => {
           }),
     );
 
-    await assertRouteRenders(adminPage, `${APP_ROUTES.ADMIN.USERS}/user-e2e-1`);
+    await assertRouteRenders(
+      adminPage,
+      `${APP_ROUTES.ADMIN.CUSTOMERS.USERS}/user-e2e-1`,
+    );
 
     const status = adminPage.getByRole('main').getByText('In progress');
     await expect(status).toBeVisible();
@@ -61,14 +64,14 @@ test.describe('Admin Administration', () => {
   test('announcements view stays interactive', async ({ adminPage }) => {
     await assertRouteRenders(
       adminPage,
-      APP_ROUTES.ADMIN.ADMINISTRATION.ANNOUNCEMENTS,
+      APP_ROUTES.ADMIN.PLATFORM.ANNOUNCEMENTS,
     );
     await tryClick(adminPage, 'button');
     await expect(adminPage.locator('body')).toBeVisible();
   });
 
   test('roles view stays interactive', async ({ adminPage }) => {
-    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.ADMINISTRATION.ROLES);
+    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.PLATFORM.ROLES);
     await tryClick(adminPage, '[role="tab"]');
     await tryClick(adminPage, 'button');
     await expect(adminPage.locator('body')).toBeVisible();

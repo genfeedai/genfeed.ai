@@ -1,6 +1,6 @@
 'use client';
 
-import AdminModelsPageContent from '@app/(protected)/admin/automation/models/[type]/admin-models-page-content';
+import AdminModelsPageContent from '@app/(protected)/admin/automation/models/admin-models-page-content';
 import { useSearchParams } from 'next/navigation';
 import { resolveAdminModelType } from '@/features/models/props/models.props';
 

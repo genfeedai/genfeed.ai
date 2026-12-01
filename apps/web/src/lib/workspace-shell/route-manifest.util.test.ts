@@ -45,7 +45,7 @@ const THROWAWAY_URL = '/:orgSlug/:brandSlug/workspace/throwaway';
 
 /** Roots and prefixes in `APP_ROUTES` that are not pages of their own. */
 const NOT_PAGE_ROUTES = new Set([
-  '/admin/configuration/elements',
+  '/admin/content/elements',
   '/admin/overview/analytics',
   '/discovery',
   '/library/shelf',

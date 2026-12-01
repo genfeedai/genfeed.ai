@@ -231,7 +231,7 @@ describe('workspace shell trusted registry', () => {
     ['/:orgSlug/:brandSlug/settings/publishing', 'canvas'],
     ['/:orgSlug/:brandSlug/platforms/:platform', 'canvas'],
     ['/:orgSlug/~/settings/subscription', 'canvas'],
-    ['/admin/users', 'canvas'],
+    ['/admin/customers/users', 'canvas'],
   ] as const)('classifies %s as %s', (pattern, mode) => {
     expect(
       resolveWorkspaceShellRoute(materializeRoutePattern(pattern))?.mode,
@@ -356,7 +356,7 @@ describe('workspace shell trusted registry', () => {
       resolveWorkspaceShellRoute('/acme/moonrise/analytics/trends'),
     ).toBeNull();
     expect(
-      resolveWorkspaceShellRoute('/admin/overview/analytics/business'),
+      resolveWorkspaceShellRoute('/admin/overview/business'),
     ).toMatchObject({ productClass: 'visual-data' });
 
     for (const pathname of [

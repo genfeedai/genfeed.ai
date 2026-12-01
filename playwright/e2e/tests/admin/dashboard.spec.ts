@@ -74,7 +74,7 @@ test.describe('Admin Dashboard', () => {
 
     await expect(
       adminPage.getByRole('link', { name: 'View all' }),
-    ).toHaveAttribute('href', /\/admin\/organizations/);
+    ).toHaveAttribute('href', /\/admin\/customers\/organizations/);
   });
 
   test('should not show eyebrow labels above section titles', async ({

@@ -178,33 +178,47 @@ export const protectedRouteBuckets: RouteBucket[] = [
   ),
 ];
 
+const ADMIN_CATALOG_ROUTE =
+  /^\/admin\/content\/(elements|font-families|presets|tags|voice-library)(\/|$)/;
+const ADMIN_FOLDERS_ROUTE = /^\/admin\/content\/folders(\/|$)/;
+
+/** One bucket per admin rail; Content and Platform are split for run time. */
 export const adminRouteBuckets: RouteBucket[] = [
   routeBucket('admin core', adminRoutes, (route) =>
     /^\/admin(\/agent(\/|$)|$)/.test(route),
   ),
-  routeBucket('admin administration automation', adminRoutes, (route) =>
-    /^\/admin\/(administration|automation)(\/|$)/.test(route),
+  routeBucket('admin automation', adminRoutes, (route) =>
+    /^\/admin\/automation(\/|$)/.test(route),
   ),
-  routeBucket('admin configuration', adminRoutes, (route) =>
-    route.startsWith('/admin/configuration'),
+  routeBucket('admin catalog', adminRoutes, (route) =>
+    ADMIN_CATALOG_ROUTE.test(route),
   ),
-  routeBucket('admin content', adminRoutes, (route) =>
-    route.startsWith('/admin/content'),
+  routeBucket(
+    'admin content',
+    adminRoutes,
+    (route) =>
+      /^\/admin\/content(\/|$)/.test(route) &&
+      !ADMIN_CATALOG_ROUTE.test(route) &&
+      !ADMIN_FOLDERS_ROUTE.test(route),
   ),
   routeBucket('admin economics', adminRoutes, (route) =>
     route.startsWith('/admin/economics'),
   ),
   routeBucket('admin flags', adminRoutes, (route) =>
-    route.startsWith('/admin/flags'),
+    route.startsWith('/admin/platform/flags'),
   ),
-  routeBucket('admin library media', adminRoutes, (route) =>
-    /^\/admin\/(folders|library)(\/|$)/.test(route),
+  routeBucket('admin folders', adminRoutes, (route) =>
+    ADMIN_FOLDERS_ROUTE.test(route),
   ),
-  routeBucket('admin accounts overview', adminRoutes, (route) =>
-    /^\/admin\/(brands|organizations|overview|users)(\/|$)/.test(route),
+  routeBucket('admin customers overview', adminRoutes, (route) =>
+    /^\/admin\/(customers|overview)(\/|$)/.test(route),
   ),
-  routeBucket('admin settings', adminRoutes, (route) =>
-    route.startsWith('/admin/settings'),
+  routeBucket(
+    'admin platform',
+    adminRoutes,
+    (route) =>
+      /^\/admin\/platform(\/|$)/.test(route) &&
+      !route.startsWith('/admin/platform/flags'),
   ),
 ];
 

@@ -1,10 +1,13 @@
 /**
  * Admin route convention guard (#8564).
  *
- * The admin app mirrors the product app: a flat list at `/admin/<things>` and
- * a detail at `/admin/<things>/:id`. Two things quietly break that and still
- * compile, so this guard fails on them:
+ * Admin URLs follow the sidebar rail: a list at `/admin/<rail>/<things>` and a
+ * detail at `/admin/<rail>/<things>/:id`. Three things quietly break that and
+ * still compile, so this guard fails on them:
  *
+ * 0. A page outside a rail. The first segment after `/admin` must be a rail
+ *    of `ROUTE_MANIFEST_ADMIN_CATEGORIES`, so clicking a rail shows pages that
+ *    all share its URL prefix.
  * 1. A detail page with no list. `.../[id]/page.tsx` (or `[fooId]`) needs a
  *    `page.tsx` in its parent directory, otherwise the detail has no list to
  *    come back to and the entity is only reachable by a hand-typed id.
@@ -17,6 +20,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globSync } from 'glob';
+import { ROUTE_MANIFEST_ADMIN_CATEGORIES } from '../../packages/contracts/src/constants/route-manifest.constant';
 
 const ROUTE_GROUP_SEGMENT_PATTERN = /^\(.*\)$/u;
 
@@ -26,12 +30,22 @@ const ROUTES_FILE = 'packages/contracts/src/constants/routes.constant.ts';
 const ID_SEGMENT_PATTERN = /^\[(?:id|[A-Za-z]+Id)\]$/u;
 const ADMIN_ROUTE_QUERY_ID_PATTERN = /'\/admin[^']*[?&]id=[^']*'/gu;
 
+const ADMIN_CATEGORY_PREFIX_PATTERN = /^admin-/u;
+
+/** `admin-customers` → `customers`: the URL segment each rail owns. */
+const ADMIN_RAIL_SEGMENTS: readonly string[] =
+  ROUTE_MANIFEST_ADMIN_CATEGORIES.map((category) =>
+    category.id.replace(ADMIN_CATEGORY_PREFIX_PATTERN, ''),
+  );
+
 export type AdminRouteConventionViolation =
+  | { kind: 'page-outside-rail'; page: string; rails: readonly string[] }
   | { kind: 'detail-without-list'; page: string; expectedList: string }
   | { kind: 'query-id-route'; file: string; line: number; match: string };
 
 export type AdminRouteConventionOptions = {
   rootDir?: string;
+  rails?: readonly string[];
 };
 
 /** `a/(group)/[id]/page.tsx` serves `a/[id]`: route groups are not URL segments. */
@@ -43,11 +57,35 @@ function routeOf(page: string): string[] {
     .filter((segment) => !ROUTE_GROUP_SEGMENT_PATTERN.test(segment));
 }
 
-function checkDetailPages(rootDir: string): AdminRouteConventionViolation[] {
-  const pages = globSync('**/page.tsx', {
+function listAdminPages(rootDir: string): string[] {
+  return globSync('**/page.tsx', {
     cwd: path.join(rootDir, ADMIN_PAGES_DIR),
     nodir: true,
   }).sort((left, right) => left.localeCompare(right));
+}
+
+function checkRailPages(
+  rootDir: string,
+  rails: readonly string[],
+): AdminRouteConventionViolation[] {
+  return listAdminPages(rootDir).flatMap((page) => {
+    const first = routeOf(page)[0];
+    if (first === undefined || rails.includes(first)) {
+      return [];
+    }
+
+    return [
+      {
+        kind: 'page-outside-rail' as const,
+        page: `${ADMIN_PAGES_DIR}/${page.replaceAll('\\', '/')}`,
+        rails,
+      },
+    ];
+  });
+}
+
+function checkDetailPages(rootDir: string): AdminRouteConventionViolation[] {
+  const pages = listAdminPages(rootDir);
   const routes = new Set(pages.map((page) => routeOf(page).join('/')));
 
   return pages.flatMap((page) => {
@@ -87,8 +125,13 @@ export function checkAdminRouteConvention(
   options: AdminRouteConventionOptions = {},
 ): AdminRouteConventionViolation[] {
   const rootDir = options.rootDir ?? process.cwd();
+  const rails = options.rails ?? ADMIN_RAIL_SEGMENTS;
 
-  return [...checkDetailPages(rootDir), ...checkQueryIdRoutes(rootDir)];
+  return [
+    ...checkRailPages(rootDir, rails),
+    ...checkDetailPages(rootDir),
+    ...checkQueryIdRoutes(rootDir),
+  ];
 }
 
 if (import.meta.main) {
@@ -98,11 +141,14 @@ if (import.meta.main) {
     console.error(
       'Admin route convention violations (see docs/admin-routes.md):\n' +
         violations
-          .map((violation) =>
-            violation.kind === 'detail-without-list'
+          .map((violation) => {
+            if (violation.kind === 'page-outside-rail') {
+              return `- ${violation.page}: first segment is not a rail (${violation.rails.join(', ')})`;
+            }
+            return violation.kind === 'detail-without-list'
               ? `- ${violation.page}: detail page has no list page at ${violation.expectedList}`
-              : `- ${violation.file}:${violation.line}: id in the query string ${violation.match}; the id is a path segment`,
-          )
+              : `- ${violation.file}:${violation.line}: id in the query string ${violation.match}; the id is a path segment`;
+          })
           .join('\n'),
     );
     process.exit(1);

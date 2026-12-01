@@ -77,6 +77,11 @@ describe('app next.config', () => {
     '/admin/automation/models/image',
     '/admin/content/ingredients/images',
     '/admin/configuration/tags/account',
+    '/admin/overview/analytics/all',
+    '/admin/administration/roles',
+    '/admin/organizations',
+    '/admin/settings/billing',
+    '/admin/content/tags/account',
   ])('does not redirect the retired route %s (hard cut)', async (source) => {
     const response = await unstable_getResponseFromNextConfig({
       url: `https://example.com${source}`,

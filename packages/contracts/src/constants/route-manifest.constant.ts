@@ -151,8 +151,8 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
 ];
 
 /**
- * Admin rail icons. The longest root wins, so Organizations (an
- * `/admin/overview/analytics/...` URL) still lands in Customers.
+ * Admin rail icons. Each rail owns one URL segment, `/admin/<rail>`, and every
+ * page of the rail lives under it, so a page's rail is a prefix match.
  */
 export const ROUTE_MANIFEST_ADMIN_CATEGORIES: readonly RouteManifestAdminCategory[] =
   [
@@ -163,31 +163,19 @@ export const ROUTE_MANIFEST_ADMIN_CATEGORIES: readonly RouteManifestAdminCategor
       labelKey: 'adminOverview',
     },
     {
-      activePathRoots: [
-        '/admin/organizations',
-        '/admin/brands',
-        '/admin/users',
-        '/admin/administration/subscriptions',
-        '/admin/administration/referrals',
-      ],
-      homePath: '/admin/organizations',
+      activePathRoots: ['/admin/customers'],
+      homePath: '/admin/customers/organizations',
       id: 'admin-customers',
       labelKey: 'adminCustomers',
     },
     {
-      // Folders sit outside `/admin/content` but belong with it; unclaimed, the
-      // sidebar falls back to listing every admin page.
-      activePathRoots: [
-        '/admin/content',
-        '/admin/configuration',
-        '/admin/folders',
-      ],
+      activePathRoots: ['/admin/content'],
       homePath: '/admin/content/posts',
       id: 'admin-content',
       labelKey: 'adminContent',
     },
     {
-      activePathRoots: ['/admin/automation', '/admin/administration/learning'],
+      activePathRoots: ['/admin/automation'],
       homePath: '/admin/automation/models',
       id: 'admin-automation',
       labelKey: 'adminAutomation',
@@ -199,14 +187,8 @@ export const ROUTE_MANIFEST_ADMIN_CATEGORIES: readonly RouteManifestAdminCategor
       labelKey: 'adminEconomics',
     },
     {
-      activePathRoots: [
-        '/admin/settings',
-        '/admin/flags',
-        '/admin/administration/roles',
-        '/admin/administration/announcements',
-        '/admin/administration/emails',
-      ],
-      homePath: '/admin/settings/billing',
+      activePathRoots: ['/admin/platform'],
+      homePath: '/admin/platform/billing',
       id: 'admin-platform',
       labelKey: 'adminPlatform',
     },
@@ -228,12 +210,12 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/overview/analytics/all',
+    path: '/admin/overview/analytics',
     productClass: 'visual-data',
     menu: { id: 'analytics', label: 'Analytics', category: 'admin-overview' },
   },
   {
-    path: '/admin/overview/analytics/business',
+    path: '/admin/overview/business',
     productClass: 'visual-data',
     menu: { id: 'business', label: 'Business', category: 'admin-overview' },
   },
@@ -242,27 +224,30 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     menu: { id: 'activities', label: 'Activities', category: 'admin-overview' },
   },
   {
-    path: '/admin/organizations',
+    path: '/admin/customers/organizations',
     subpaths: [
-      { path: '/admin/organizations/:id', title: 'Organization Details' },
       {
-        path: '/admin/organizations/:id/community',
+        path: '/admin/customers/organizations/:id',
+        title: 'Organization Details',
+      },
+      {
+        path: '/admin/customers/organizations/:id/community',
         title: 'Organization Community',
       },
       {
-        path: '/admin/organizations/:id/learning',
+        path: '/admin/customers/organizations/:id/learning',
         title: 'Organization Learning',
       },
       {
-        path: '/admin/organizations/:id/library',
+        path: '/admin/customers/organizations/:id/library',
         title: 'Organization Library',
       },
       {
-        path: '/admin/organizations/:id/settings',
+        path: '/admin/customers/organizations/:id/settings',
         title: 'Organization Settings',
       },
       {
-        path: '/admin/organizations/:id/spending',
+        path: '/admin/customers/organizations/:id/spending',
         title: 'Organization Spending',
       },
     ],
@@ -274,11 +259,14 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/brands',
+    path: '/admin/customers/brands',
     productClass: 'visual-data',
     subpaths: [
-      { path: '/admin/brands/:id', title: 'Brand Details' },
-      { path: '/admin/brands/:id/platforms/:platform', title: ':platform' },
+      { path: '/admin/customers/brands/:id', title: 'Brand Details' },
+      {
+        path: '/admin/customers/brands/:id/platforms/:platform',
+        title: ':platform',
+      },
     ],
     menu: {
       id: 'brands',
@@ -288,8 +276,8 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/users',
-    subpaths: [{ path: '/admin/users/:id', title: 'User' }],
+    path: '/admin/customers/users',
+    subpaths: [{ path: '/admin/customers/users/:id', title: 'User' }],
     menu: {
       id: 'users',
       label: 'Users',
@@ -298,7 +286,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/administration/subscriptions',
+    path: '/admin/customers/subscriptions',
     menu: {
       id: 'subscriptions',
       label: 'Subscriptions',
@@ -307,7 +295,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/administration/referrals',
+    path: '/admin/customers/affiliate-rewards',
     menu: {
       id: 'affiliate-rewards',
       label: 'Affiliate Rewards',
@@ -351,7 +339,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/folders',
+    path: '/admin/content/folders',
     menu: {
       id: 'folders',
       label: 'Folders',
@@ -370,7 +358,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/configuration/presets',
+    path: '/admin/content/presets',
     menu: {
       id: 'presets',
       label: 'Presets',
@@ -379,27 +367,27 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/configuration/elements/blacklists',
+    path: '/admin/content/elements/blacklists',
     subpaths: [
-      '/admin/configuration/elements/camera-movements',
-      '/admin/configuration/elements/cameras',
-      '/admin/configuration/elements/lenses',
-      '/admin/configuration/elements/lightings',
-      '/admin/configuration/elements/moods',
-      '/admin/configuration/elements/scenes',
-      '/admin/configuration/elements/sounds',
-      '/admin/configuration/elements/styles',
+      '/admin/content/elements/camera-movements',
+      '/admin/content/elements/cameras',
+      '/admin/content/elements/lenses',
+      '/admin/content/elements/lightings',
+      '/admin/content/elements/moods',
+      '/admin/content/elements/scenes',
+      '/admin/content/elements/sounds',
+      '/admin/content/elements/styles',
     ],
     menu: {
       id: 'elements',
       label: 'Elements',
       category: 'admin-content',
       group: 'Catalog',
-      matchPaths: ['/admin/configuration/elements'],
+      matchPaths: ['/admin/content/elements'],
     },
   },
   {
-    path: '/admin/configuration/fonts',
+    path: '/admin/content/font-families',
     menu: {
       id: 'font-families',
       label: 'Font Families',
@@ -408,7 +396,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/content/voices',
+    path: '/admin/content/voice-library',
     menu: {
       id: 'voice-library',
       label: 'Voice Library',
@@ -417,10 +405,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/configuration/tags',
-    subpaths: [
-      { path: '/admin/configuration/tags/:filter', title: ':filter Tags' },
-    ],
+    path: '/admin/content/tags',
     menu: {
       id: 'tags',
       label: 'Tags',
@@ -431,11 +416,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
   {
     path: '/admin/automation/models',
     subpaths: [
-      { path: '/admin/automation/models/:type', title: ':type Models' },
-      {
-        path: '/admin/automation/models/:type/:modelId',
-        title: 'Model Details',
-      },
+      { path: '/admin/automation/models/:modelId', title: 'Model Details' },
     ],
     menu: {
       id: 'models',
@@ -461,7 +442,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/administration/learning',
+    path: '/admin/automation/learning',
     menu: {
       id: 'learning',
       label: 'Learning',
@@ -497,7 +478,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/automation/failures',
+    path: '/admin/automation/agent-failures',
     menu: {
       id: 'agent-failures',
       label: 'Agent Failures',
@@ -518,7 +499,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     menu: { id: 'costs', label: 'Costs', category: 'admin-economics' },
   },
   {
-    path: '/admin/economics/organizations',
+    path: '/admin/economics/unit-economics',
     menu: {
       id: 'unit-economics',
       label: 'Unit Economics',
@@ -526,7 +507,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/settings/billing',
+    path: '/admin/platform/billing',
     menu: {
       id: 'billing',
       label: 'Billing',
@@ -535,7 +516,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/settings/ai',
+    path: '/admin/platform/ai',
     title: 'AI',
     menu: {
       id: 'ai',
@@ -545,7 +526,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/settings/agent',
+    path: '/admin/platform/agent',
     menu: {
       id: 'agent',
       label: 'Agent',
@@ -554,7 +535,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/settings/media',
+    path: '/admin/platform/media',
     menu: {
       id: 'media',
       label: 'Media',
@@ -563,7 +544,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/settings/providers',
+    path: '/admin/platform/providers',
     menu: {
       id: 'providers',
       label: 'Providers',
@@ -572,7 +553,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/settings/accounts',
+    path: '/admin/platform/accounts',
     menu: {
       id: 'accounts',
       label: 'Accounts',
@@ -581,7 +562,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/administration/roles',
+    path: '/admin/platform/roles',
     menu: {
       id: 'roles',
       label: 'Roles',
@@ -590,7 +571,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/flags',
+    path: '/admin/platform/flags',
     menu: {
       id: 'flags',
       label: 'Flags',
@@ -599,7 +580,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/administration/announcements',
+    path: '/admin/platform/announcements',
     menu: {
       id: 'announcements',
       label: 'Announcements',
@@ -608,7 +589,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/administration/emails',
+    path: '/admin/platform/system-emails',
     menu: {
       id: 'system-emails',
       label: 'System Emails',
@@ -617,7 +598,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   {
-    path: '/admin/settings/notifications',
+    path: '/admin/platform/notifications',
     menu: {
       id: 'notifications',
       label: 'Notifications',
@@ -626,9 +607,11 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
     },
   },
   { path: '/admin', title: 'Overview' },
-  { path: '/admin/administration' },
+  { path: '/admin/customers' },
+  { path: '/admin/content' },
+  { path: '/admin/automation' },
   { path: '/admin/economics' },
-  { path: '/admin/settings' },
+  { path: '/admin/platform' },
 ];
 
 /**
