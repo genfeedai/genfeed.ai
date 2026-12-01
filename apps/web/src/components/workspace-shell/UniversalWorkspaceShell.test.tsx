@@ -1911,6 +1911,42 @@ describe('UniversalWorkspaceShell', () => {
       expect(screen.getByRole('region', { name: 'Agent' })).toBeVisible();
     });
 
+    it('brings Chat forward from open and the shortcut after the page loses its selection', async () => {
+      navigation.pathname = '/acme/moonrise/workspace';
+      const tree = (hasSelection: boolean) => (
+        <ContextSidebarProvider>
+          <AgentDockProvider>
+            <UniversalWorkspaceShell agentApiService={agentApiService}>
+              <DockProbe onDock={recordDock} />
+              {hasSelection ? <DockSelectionSurface /> : null}
+            </UniversalWorkspaceShell>
+          </AgentDockProvider>
+        </ContextSidebarProvider>
+      );
+      const { rerender } = render(tree(true));
+      await waitFor(() => expect(dock?.isAvailable).toBe(true));
+      act(() => dock?.open());
+      showPanelView(dock, 'details');
+      rerender(tree(false));
+      await waitFor(() => expect(dock?.panel?.activeView).toBeNull());
+
+      // A sent message opens the dock: the reply must be on screen.
+      act(() => dock?.open());
+      expect(dock?.panel?.activeView).toBe('agent');
+
+      rerender(tree(true));
+      showPanelView(dock, 'details');
+      rerender(tree(false));
+      await waitFor(() => expect(dock?.panel?.activeView).toBeNull());
+
+      // One press of the shortcut opens Chat, not two.
+      act(() => {
+        fireEvent.keyDown(window, { key: 'j', metaKey: true });
+      });
+      expect(dock?.panel?.activeView).toBe('agent');
+      expect(screen.getByRole('region', { name: 'Agent' })).toBeVisible();
+    });
+
     it('keeps the chat open when the page loses its selection', async () => {
       navigation.pathname = '/acme/moonrise/workspace';
       const { rerender } = render(

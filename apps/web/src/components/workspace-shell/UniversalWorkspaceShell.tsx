@@ -831,6 +831,7 @@ function UniversalWorkspaceShellContent({
         : null,
       canShowContext: hasContextView,
       close: handleClosePanel,
+      isOpenButHidden: isAgentDockStored && !isAgentDockOpen,
       selectView: handleSelectPanelTab,
     }),
     [
@@ -838,6 +839,8 @@ function UniversalWorkspaceShellContent({
       handleClosePanel,
       handleSelectPanelTab,
       hasContextView,
+      isAgentDockOpen,
+      isAgentDockStored,
       isAgentOutputSurface,
       isNotificationsOpen,
       isPanelVisible,
