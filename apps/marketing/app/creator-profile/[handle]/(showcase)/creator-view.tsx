@@ -7,6 +7,7 @@ import {
 import { getPublicModels } from '@public/models/models-loader';
 import { EnvironmentService } from '@services/core/environment.service';
 import Pagination from '@ui/navigation/pagination/Pagination';
+import { EmptyState } from '@ui/primitives/empty-state';
 import CreatorFeed from '@web-components/creator/CreatorFeed';
 import CreatorProfileLayout from '@web-components/creator/CreatorProfileLayout';
 import CreatorWallFilter from '@web-components/creator/CreatorWallFilter';
@@ -98,13 +99,25 @@ export async function CreatorProfile({
   const lastPage = active
     ? Math.max(1, Math.ceil(total / CREATOR_PAGE_SIZE))
     : creatorWallPageCount(total);
-  const wall = await getCreatorWall(
+  const requested = Math.min(page, lastPage);
+  let wall = await getCreatorWall(
     brand.id,
     counts,
     active,
-    Math.min(page, lastPage),
+    requested,
     activePlatform,
   );
+  // A platform filter narrows the list below what the counts say, so a page
+  // past its end is read again from the last one.
+  if (requested > wall.totalPages) {
+    wall = await getCreatorWall(
+      brand.id,
+      counts,
+      active,
+      wall.totalPages,
+      activePlatform,
+    );
+  }
   const modelCredits = await loadModelCredits(wall);
   const hrefParams = {
     ...(active ? { type: active } : {}),
@@ -136,11 +149,22 @@ export async function CreatorProfile({
                 ]}
               />
             ) : null}
-            {wall.kind === 'feed' ? (
+            {wall.kind === 'feed' && wall.items.length > 0 ? (
               <CreatorFeed
                 brand={brand}
                 handle={canonicalHandle}
                 items={wall.items}
+              />
+            ) : null}
+            {wall.kind === 'feed' && wall.items.length === 0 ? (
+              <EmptyState
+                description={
+                  activePlatform
+                    ? 'No posts on this platform yet.'
+                    : 'Switch to Images or Videos to see their work.'
+                }
+                surface="card"
+                title="Nothing to show here"
               />
             ) : null}
             {wall.kind === 'videos' ? (
@@ -154,7 +178,7 @@ export async function CreatorProfile({
               hrefParams={
                 Object.keys(hrefParams).length > 0 ? hrefParams : undefined
               }
-              totalPages={lastPage}
+              totalPages={wall.totalPages}
             />
           </div>
         )}

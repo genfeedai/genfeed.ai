@@ -424,6 +424,21 @@ describe('CreatorProfile', () => {
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible();
   });
 
+  it('says so, and keeps the tabs, when the wall has no posts or articles to show', async () => {
+    findPublicArticlesPage.mockResolvedValue(EMPTY);
+    findPublicPostsPage.mockResolvedValue(EMPTY);
+    findPublicImagesPage.mockResolvedValue(page([], 4));
+
+    render(await CreatorProfile({ handle: 'acme', page: 1 }));
+
+    expect(screen.getByText('Nothing to show here')).toBeVisible();
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'Profile sections' }),
+      ).getByRole('link', { name: 'Images 4' }),
+    ).toBeVisible();
+  });
+
   it('shows only articles when the wall is narrowed to them', async () => {
     render(await CreatorProfile({ handle: 'acme', page: 1, type: 'articles' }));
 

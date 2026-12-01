@@ -63,7 +63,11 @@ export default function CreatorWallFilter({
       <nav aria-label="Filter posts by platform" className="sr-only">
         <ul>
           <li>
-            <Link aria-current={active ? undefined : 'page'} href={base}>
+            <Link
+              aria-current={active ? undefined : 'page'}
+              href={base}
+              scroll={false}
+            >
               All platforms
             </Link>
           </li>
@@ -72,6 +76,7 @@ export default function CreatorWallFilter({
               <Link
                 aria-current={active === platform ? 'page' : undefined}
                 href={`${base}&platform=${platform}`}
+                scroll={false}
               >
                 {formatPlatformLabel(platform) ?? platform}
               </Link>
