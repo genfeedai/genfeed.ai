@@ -63,6 +63,7 @@ const CLOSED_STATUSES: string[] = [
   ExperimentStatus.INVALIDATED,
 ];
 const COHORT_FRACTIONS = [1, 0.25, 0.05];
+const LIST_LIMIT = 50;
 
 export interface LearningPilotPreregisterInput {
   cellKey: string;
@@ -211,10 +212,12 @@ export class LearningPilotEnrollmentService {
     actor: LearningActor,
     input: LearningPilotPreregisterInput,
   ) {
+    // The future-start rule runs inside the transaction, after a committed
+    // receipt has been replayed, so a retry after startAt still answers.
     const window = learningPilotWindowV1(
       input.startAt,
       input.endAt,
-      new Date(),
+      new Date(0),
     );
     if (input.controlId !== LEARNING_PILOT_CONTROL_ARM)
       throw new BadRequestException(
@@ -252,6 +255,10 @@ export class LearningPilotEnrollmentService {
           'The candidate policy is not in the account’s current epoch',
         );
       await this.assertNoOverlap(tx, organizationId, candidate, window);
+      if (window.startAt.getTime() <= Date.now())
+        throw new BadRequestException(
+          'A pilot must be preregistered before it starts',
+        );
       const seed = randomBytes(32).toString('hex');
       const spec = buildLearningPilotSpecV1({
         candidate,
@@ -433,31 +440,58 @@ export class LearningPilotEnrollmentService {
     );
   }
 
-  /** The account's pilots with its own enrollment in each. Never the seed. */
+  /**
+   * The account's pilots with its own enrollment in each, never the seed.
+   * Pilots still open for the account come first, then the latest by start,
+   * so a run of future pilots cannot hide the one open now. The enrollment
+   * rides on the same read as its pilot, so the two never disagree.
+   */
   async list(organizationId: string, credentialId: string) {
-    const experiments = await this.prisma.contentLearningExperiment.findMany({
-      where: scopedWhere(organizationId, { credentialId, kind: PRIVATE_PILOT }),
-      orderBy: [{ startAt: 'desc' }, { id: 'asc' }],
-      take: 50,
-    });
-    // sql-risk-audit: ignore unbounded-read -- one account's enrollment per listed pilot, and at most 50 pilots are listed
-    const enrollments = experiments.length
-      ? await this.prisma.contentLearningEnrollment.findMany({
+    const include = {
+      enrollments: {
+        where: scopedWhere(organizationId, { credentialId }),
+        take: 1,
+      },
+    } as const;
+    const where = { credentialId, kind: PRIVATE_PILOT };
+    // One repeatable-read snapshot, so a pilot sealed between the reads
+    // cannot show as preregistered beside the enrollment that sealed it.
+    const [open, latest] = await this.prisma.$transaction(
+      async (tx) => [
+        await tx.contentLearningExperiment.findMany({
           where: scopedWhere(organizationId, {
-            credentialId,
-            experimentId: { in: experiments.map(({ id }) => id) },
+            ...where,
+            status: { in: OPEN_STATUSES },
+            endAt: { gt: new Date() },
           }),
-        })
-      : [];
-    const byExperiment = new Map(
-      enrollments.map((row) => [row.experimentId, row]),
+          orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+          take: LIST_LIMIT,
+          include,
+        }),
+        await tx.contentLearningExperiment.findMany({
+          where: scopedWhere(organizationId, where),
+          orderBy: [{ startAt: 'desc' }, { id: 'asc' }],
+          take: LIST_LIMIT,
+          include,
+        }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
     );
-    return experiments.map(
-      ({ encryptedSeed: _seed, actorUserId: _actor, ...experiment }) => ({
-        ...experiment,
-        enrollment: enrollmentView(byExperiment.get(experiment.id)),
-      }),
-    );
+    const seen = new Set<string>();
+    return [...open, ...latest]
+      .filter(({ id }) => !seen.has(id) && seen.add(id))
+      .slice(0, LIST_LIMIT)
+      .map(
+        ({
+          encryptedSeed: _seed,
+          actorUserId: _actor,
+          enrollments,
+          ...experiment
+        }) => ({
+          ...experiment,
+          enrollment: enrollmentView(enrollments[0]),
+        }),
+      );
   }
 
   private async enrollAccount(
@@ -467,7 +501,6 @@ export class LearningPilotEnrollmentService {
     consent: { noticeVersion: string; operationId: string },
   ) {
     const { organizationId } = account;
-    const now = new Date();
     const experiment = await this.lockedExperiment(
       tx,
       organizationId,
@@ -484,8 +517,6 @@ export class LearningPilotEnrollmentService {
       experiment.sealedAt
     )
       throw new ConflictException('The pilot is not open for enrollment');
-    if (now.getTime() >= experiment.endAt.getTime())
-      throw new ConflictException('The pilot window has ended');
     if (account.mode === ContentLearningMode.DISABLED || account.failureReason)
       throw new ConflictException(
         'Learning must be enabled and healthy before enrolling',
@@ -501,6 +532,24 @@ export class LearningPilotEnrollmentService {
     )
       throw new ConflictException(
         'The pilot spec or its evidence is no longer valid',
+      );
+    // Read after the lock and the evidence check, so a wait that crossed endAt
+    // cannot record consent for an expired pilot.
+    const now = new Date();
+    if (now.getTime() >= experiment.endAt.getTime())
+      throw new ConflictException('The pilot window has ended');
+    const candidate = experiment.candidatePolicyId
+      ? await tx.contentLearningPolicyVersion.findFirst({
+          where: scopedWhere(organizationId, {
+            id: experiment.candidatePolicyId,
+            epoch: account.epoch,
+          }),
+          select: { id: true },
+        })
+      : null;
+    if (!candidate)
+      throw new ConflictException(
+        'The pilot’s candidate policy is not in the account’s current epoch',
       );
     const spec = readRecord(experiment.spec);
     const seed = learningPilotCommittedSeedV1(

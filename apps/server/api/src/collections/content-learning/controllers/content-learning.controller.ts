@@ -14,6 +14,7 @@ import { LearningAccountService } from '@api/collections/content-learning/servic
 import { LearningOperationService } from '@api/collections/content-learning/services/learning-operation.service';
 import { LearningPilotEnrollmentService } from '@api/collections/content-learning/services/learning-pilot-enrollment.service';
 import { LearningReadService } from '@api/collections/content-learning/services/learning-read.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -62,6 +63,22 @@ export class ContentLearningController {
     private readonly reads: LearningReadService,
     private readonly pilots: LearningPilotEnrollmentService,
   ) {}
+  /** A brand-restricted key reaches only the pilots of its own brands' accounts. */
+  private async assertBrandAllowed(
+    user: AuthenticatedUser,
+    organizationId: string,
+    credentialId: string,
+  ) {
+    if (!user.allowedBrandIds) return;
+    const { brandId } = await this.accounts.read(organizationId, credentialId);
+    if (!user.allowedBrandIds.includes(brandId))
+      throw new NotFoundException('Account');
+  }
+  private async brandActor(user: AuthenticatedUser, credentialId: string) {
+    const actor = await this.actor(user);
+    await this.assertBrandAllowed(user, actor.organizationId, credentialId);
+    return actor;
+  }
   private async actor(user: AuthenticatedUser) {
     const actor = {
       organizationId: user.organizationId,
@@ -166,6 +183,7 @@ export class ContentLearningController {
     @Param('credentialId') credentialId: string,
   ) {
     const actor = await this.actor(user);
+    await this.assertBrandAllowed(user, actor.organizationId, credentialId);
     return serializeCollection(request, ContentLearningExperimentSerializer, {
       docs: await this.pilots.list(actor.organizationId, credentialId),
     });
@@ -184,7 +202,7 @@ export class ContentLearningController {
       request,
       ContentLearningOperationSerializer,
       await this.pilots.enroll(
-        await this.actor(user),
+        await this.brandActor(user, credentialId),
         credentialId,
         experimentId,
         body,
@@ -205,7 +223,7 @@ export class ContentLearningController {
       request,
       ContentLearningOperationSerializer,
       await this.pilots.withdraw(
-        await this.actor(user),
+        await this.brandActor(user, credentialId),
         credentialId,
         experimentId,
         body,

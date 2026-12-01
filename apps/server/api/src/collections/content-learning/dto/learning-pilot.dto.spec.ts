@@ -43,6 +43,12 @@ describe('learning pilot DTOs', () => {
       'approvedArmIds',
     ],
     ['a window date that is not a date', { startAt: 'tomorrow' }, 'startAt'],
+    [
+      'a start time without an offset',
+      { startAt: '2026-12-02T00:00:00' },
+      'startAt',
+    ],
+    ['an end time without an offset', { endAt: '2026-12-16' }, 'endAt'],
     ['a request key that is not a UUID', { requestId: 'one' }, 'requestId'],
   ])('refuses a preregistration with %s', async (_label, patch, field) => {
     expect(
@@ -51,6 +57,16 @@ describe('learning pilot DTOs', () => {
         ...patch,
       }),
     ).toEqual([field]);
+  });
+
+  it('accepts window times with an explicit numeric offset', async () => {
+    expect(
+      await failedFields(LearningPilotPreregisterDto, {
+        ...preregistration,
+        startAt: '2026-12-02T09:00:00+02:00',
+        endAt: '2026-12-16T09:00:00-0500',
+      }),
+    ).toEqual([]);
   });
 
   it('requires a notice version, an expected revision and a request key to enroll', async () => {

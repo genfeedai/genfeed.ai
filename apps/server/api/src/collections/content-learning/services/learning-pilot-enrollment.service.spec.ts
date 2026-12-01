@@ -82,8 +82,35 @@ function table(rows: Row[], defaults: () => Where = () => ({})) {
     },
     findFirst: async ({ where }: { where: Where }) =>
       rows.find((row) => matches(row, where)) ?? null,
-    findMany: async ({ where }: { where: Where }) =>
-      rows.filter((row) => matches(row, where)),
+    findMany: async ({
+      where,
+      orderBy,
+      take,
+    }: {
+      where: Where;
+      orderBy?:
+        | Record<string, 'asc' | 'desc'>
+        | Array<Record<string, 'asc' | 'desc'>>;
+      take?: number;
+    }) => {
+      const found = rows.filter((row) => matches(row, where));
+      for (const order of [...[orderBy ?? []].flat()].reverse()) {
+        const [field, direction] = Object.entries(order)[0];
+        found.sort((a, b) => {
+          const left =
+            a[field] instanceof Date
+              ? (a[field] as Date).getTime()
+              : String(a[field]);
+          const right =
+            b[field] instanceof Date
+              ? (b[field] as Date).getTime()
+              : String(b[field]);
+          const sign = left < right ? -1 : left > right ? 1 : 0;
+          return direction === 'desc' ? -sign : sign;
+        });
+      }
+      return found.slice(0, take ?? found.length);
+    },
     updateMany: async ({ where, data }: { where: Where; data: Where }) => {
       const targets = rows.filter((row) => matches(row, where));
       for (const row of targets) applyData(row, data);
@@ -166,8 +193,36 @@ async function build() {
       descriptorHash: learningHash(learningDescriptorTuple(descriptor)),
     },
   ]);
-  const experiments = table([], () => ({ sealedAt: null, revision: 0 }));
+  const experimentRows = table([], () => ({ sealedAt: null, revision: 0 }));
   const enrollments = table([], () => ({ withdrawnAt: null }));
+  const experiments = {
+    ...experimentRows,
+    findMany: async (args: {
+      where: Where;
+      orderBy?:
+        | Record<string, 'asc' | 'desc'>
+        | Array<Record<string, 'asc' | 'desc'>>;
+      take?: number;
+      include?: { enrollments: { where: Where; take?: number } };
+    }) => {
+      const found = await experimentRows.findMany(args);
+      const wanted = args.include?.enrollments;
+      return found.map((row) => ({
+        ...row,
+        ...(wanted
+          ? {
+              enrollments: enrollments.rows
+                .filter(
+                  (entry) =>
+                    entry.experimentId === row.id &&
+                    matches(entry, wanted.where),
+                )
+                .slice(0, wanted.take),
+            }
+          : {}),
+      }));
+    },
+  };
   const events = table([]);
   const operations = table([]);
   const tx = {
@@ -321,6 +376,34 @@ describe('LearningPilotEnrollmentService', () => {
         ),
       ).rejects.toThrow('before it starts');
       expect(w.experiments.rows).toHaveLength(0);
+    });
+
+    it('replays a committed preregistration after the pilot has started', async () => {
+      const w = await build();
+      const input = preregistration();
+      const first = await w.service.preregister(SUPERADMIN, input);
+      vi.setSystemTime(new Date(NOW.getTime() + 2 * DAY));
+
+      const again = await w.service.preregister(SUPERADMIN, input);
+
+      expect(again.id).toBe(first.id);
+      expect(w.experiments.rows).toHaveLength(1);
+    });
+
+    it('still refuses a new request for a window that has already started', async () => {
+      const w = await build();
+      const input = preregistration();
+      await w.service.preregister(SUPERADMIN, input);
+      vi.setSystemTime(new Date(NOW.getTime() + 2 * DAY));
+
+      await expect(
+        w.service.preregister(SUPERADMIN, {
+          ...input,
+          ...window(0.2, 0.7),
+          requestId: requestId(),
+        }),
+      ).rejects.toThrow('before it starts');
+      expect(w.experiments.rows).toHaveLength(1);
     });
 
     it('refuses a control other than the built-in baseline', async () => {
@@ -507,6 +590,17 @@ describe('LearningPilotEnrollmentService', () => {
       await expect(
         w.service.enroll(OWNER, 'credential', w.experimentId, enrollment()),
       ).rejects.toThrow('window has ended');
+    });
+
+    it('refuses a pilot whose candidate policy predates an account reset', async () => {
+      const w = await preregistered();
+      w.accounts.rows[0].epoch = 2;
+
+      await expect(
+        w.service.enroll(OWNER, 'credential', w.experimentId, enrollment()),
+      ).rejects.toThrow('not in the account’s current epoch');
+      expect(w.enrollments.rows).toHaveLength(0);
+      expect(w.experiments.rows[0].status).toBe(ExperimentStatus.PREREGISTERED);
     });
 
     it('refuses a pilot whose frozen spec was altered', async () => {
@@ -701,6 +795,50 @@ describe('LearningPilotEnrollmentService', () => {
         withdrawnAt: null,
       });
     });
+  });
+});
+
+describe('LearningPilotEnrollmentService.list', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the pilot open now reachable behind fifty later ones', async () => {
+    const w = await build();
+    await w.service.preregister(SUPERADMIN, preregistration());
+    const open = w.experiments.rows[0];
+    for (let index = 0; index < 51; index++)
+      w.experiments.rows.push({
+        ...open,
+        id: `future-${index}`,
+        status: ExperimentStatus.PREREGISTERED,
+        startAt: new Date(NOW.getTime() + (30 + index) * DAY),
+        endAt: new Date(NOW.getTime() + (31 + index) * DAY),
+      });
+
+    const listed = await w.service.list('org', 'credential');
+
+    expect(listed).toHaveLength(50);
+    expect(listed[0].id).toBe(open.id);
+  });
+
+  it('shows the enrollment that sealed the pilot together with the sealed status', async () => {
+    const w = await build();
+    await w.service.preregister(SUPERADMIN, preregistration());
+    await w.service.enroll(OWNER, 'credential', w.experiments.rows[0].id, {
+      noticeVersion: 'pilot-notice-1',
+      expectedRevision: 0,
+      requestId: requestId(),
+    });
+
+    const [pilot] = await w.service.list('org', 'credential');
+
+    expect(pilot.status).toBe(ExperimentStatus.SEALED);
+    expect(pilot.enrollment).toMatchObject({ included: true });
   });
 });
 
