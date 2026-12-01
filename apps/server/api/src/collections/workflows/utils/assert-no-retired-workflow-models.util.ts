@@ -2,6 +2,7 @@ import { RetiredModelException } from '@api/helpers/exceptions/retired-model/ret
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelLifecycle } from '@genfeedai/contracts';
 import type { ExecutableNode } from '@genfeedai/workflows/engine';
+import { traced } from '@libs/tracing/traced';
 
 function readNodeModelKey(node: ExecutableNode): string | null {
   const config = node.config as Record<string, unknown>;
@@ -24,35 +25,39 @@ function readNodeModelKey(node: ExecutableNode): string | null {
  * fails naming that model until the user picks another one. A legacy model
  * still runs. A key that resolves to no model row is left to the node.
  */
-export async function assertNoRetiredWorkflowModels(
-  prisma: PrismaService,
-  organizationId: string,
-  nodes: readonly ExecutableNode[],
-): Promise<void> {
-  const keys = [
-    ...new Set(
-      nodes.flatMap((node) => {
-        const key = readNodeModelKey(node);
-        return key ? [key] : [];
-      }),
-    ),
-  ];
-  if (keys.length === 0) {
-    return;
-  }
+export const assertNoRetiredWorkflowModels = traced(
+  'assertNoRetiredWorkflowModels',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    nodes: readonly ExecutableNode[],
+  ): Promise<void> => {
+    const keys = [
+      ...new Set(
+        nodes.flatMap((node) => {
+          const key = readNodeModelKey(node);
+          return key ? [key] : [];
+        }),
+      ),
+    ];
+    if (keys.length === 0) {
+      return;
+    }
 
-  const retired = await prisma.model.findMany({
-    orderBy: { key: 'asc' },
-    select: { key: true, label: true },
-    where: {
-      isDeleted: false,
-      key: { in: keys },
-      lifecycle: ModelLifecycle.RETIRED,
-      OR: [{ organizationId }, { organizationId: null }],
-    },
-  });
-  const [first] = retired;
-  if (first) {
-    throw new RetiredModelException(first.key, first.label);
-  }
-}
+    const retired = await prisma.model.findMany({
+      orderBy: { key: 'asc' },
+      select: { key: true, label: true },
+      take: 1,
+      where: {
+        isDeleted: false,
+        key: { in: keys },
+        lifecycle: ModelLifecycle.RETIRED,
+        OR: [{ organizationId }, { organizationId: null }],
+      },
+    });
+    const [first] = retired;
+    if (first) {
+      throw new RetiredModelException(first.key, first.label);
+    }
+  },
+);
