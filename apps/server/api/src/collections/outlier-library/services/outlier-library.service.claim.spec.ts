@@ -28,13 +28,11 @@ function makeService(options: { claimHeld: boolean }) {
       }),
     ),
     outlierCreator: {
-      findFirst: vi
-        .fn()
-        .mockResolvedValue({
-          id: 'creator-1',
-          platform: 'x',
-          status: 'active',
-        }),
+      findFirst: vi.fn().mockResolvedValue({
+        id: 'creator-1',
+        platform: 'x',
+        status: 'active',
+      }),
       updateMany: creatorUpdateMany,
     },
     outlierPost: { count: vi.fn().mockResolvedValue(0) },
