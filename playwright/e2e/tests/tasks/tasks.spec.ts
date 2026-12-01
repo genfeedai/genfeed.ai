@@ -586,7 +586,7 @@ test.describe('Tasks', () => {
       name: 'Write a comment',
     });
     await expect(
-      authenticatedPage.getByRole('button', { name: 'Comment' }),
+      authenticatedPage.getByRole('button', { name: 'Comment', exact: true }),
     ).toBeDisabled();
     await composer.click();
     await authenticatedPage.keyboard.type('@Mar');
@@ -603,7 +603,9 @@ test.describe('Tasks', () => {
           request.method() === 'POST' &&
           request.url().includes('/tasks/task-101/comments'),
       ),
-      authenticatedPage.getByRole('button', { name: 'Comment' }).click(),
+      authenticatedPage
+        .getByRole('button', { name: 'Comment', exact: true })
+        .click(),
     ]);
     expect(commentRequest.postDataJSON()).toMatchObject({
       body: '@Marco Rossi added an E2E regression path for the tasks area.',
