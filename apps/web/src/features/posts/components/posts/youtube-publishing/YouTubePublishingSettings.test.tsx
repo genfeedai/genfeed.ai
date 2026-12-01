@@ -12,6 +12,14 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
 });
+const { playlistQueryClient } = await vi.hoisted(async () => {
+  const { QueryClient } = await import('@tanstack/react-query');
+  return {
+    playlistQueryClient: new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    }),
+  };
+});
 const {
   updateTarget,
   ensureFromPost,
@@ -38,6 +46,29 @@ vi.mock('@genfeedai/hooks/auth/use-authed-service/use-authed-service', () => ({
       getYouTubePlaylists,
     }),
 }));
+vi.mock('@hooks/auth/use-authed-query/use-authed-query', async () => {
+  const { useQuery } = await import('@tanstack/react-query');
+  return {
+    useAuthedQuery: ({
+      queryFn,
+      queryKey,
+      service: _service,
+      ...options
+    }: {
+      queryFn: (service: unknown, signal: AbortSignal) => Promise<unknown>;
+      queryKey: unknown[];
+      service: unknown;
+    }) =>
+      useQuery(
+        {
+          ...options,
+          queryFn: ({ signal }) => queryFn({ getYouTubePlaylists }, signal),
+          queryKey,
+        },
+        playlistQueryClient,
+      ),
+  };
+});
 vi.mock('@genfeedai/services/external/services.service', () => ({
   ServicesService: class ServicesService {},
 }));
@@ -59,6 +90,7 @@ const post = {
 describe('YouTube publishing settings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    playlistQueryClient.clear();
     updateTarget.mockResolvedValue({});
     ensureFromPost.mockResolvedValue({ id: 'created-group' });
     getYouTubePlaylists.mockResolvedValue([
@@ -76,9 +108,9 @@ describe('YouTube publishing settings', () => {
 
   it('requires an explicit privacy selection', () => {
     render(<YouTubePublishingSettings post={post} />);
-    expect(screen.getByRole('combobox', { name: 'Privacy' })).toHaveTextContent(
-      'Choose privacy',
-    );
+    expect(
+      screen.getByRole('combobox', { name: 'youtubePrivacy' }),
+    ).toHaveTextContent('Choose privacy');
     expect(
       screen.getByRole('button', { name: 'Save YouTube settings' }),
     ).toBeDisabled();
@@ -86,9 +118,9 @@ describe('YouTube publishing settings', () => {
 
   it('adopts refreshed settings for the same post', async () => {
     const { rerender } = render(<YouTubePublishingSettings post={post} />);
-    expect(screen.getByRole('combobox', { name: 'Privacy' })).toHaveTextContent(
-      'Choose privacy',
-    );
+    expect(
+      screen.getByRole('combobox', { name: 'youtubePrivacy' }),
+    ).toHaveTextContent('Choose privacy');
 
     rerender(
       <YouTubePublishingSettings
@@ -101,7 +133,7 @@ describe('YouTube publishing settings', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole('combobox', { name: 'Privacy' }),
+        screen.getByRole('combobox', { name: 'youtubePrivacy' }),
       ).toHaveTextContent('Unlisted'),
     );
     expect(
@@ -111,7 +143,7 @@ describe('YouTube publishing settings', () => {
 
   it('preserves edited privacy while adopting refreshed untouched settings', async () => {
     const { rerender } = render(<YouTubePublishingSettings post={post} />);
-    fireEvent.click(screen.getByRole('combobox', { name: 'Privacy' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'youtubePrivacy' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Private' }));
     rerender(
       <YouTubePublishingSettings
@@ -121,9 +153,9 @@ describe('YouTube publishing settings', () => {
         }}
       />,
     );
-    expect(screen.getByRole('combobox', { name: 'Privacy' })).toHaveTextContent(
-      'Private',
-    );
+    expect(
+      screen.getByRole('combobox', { name: 'youtubePrivacy' }),
+    ).toHaveTextContent('Private');
     expect(
       screen.getByRole('checkbox', { name: 'Made for kids' }),
     ).toBeChecked();
@@ -142,7 +174,7 @@ describe('YouTube publishing settings', () => {
     );
     await waitFor(() =>
       expect(
-        screen.getByRole('combobox', { name: 'Privacy' }),
+        screen.getByRole('combobox', { name: 'youtubePrivacy' }),
       ).toHaveTextContent('Unlisted'),
     );
     expect(
@@ -238,7 +270,7 @@ describe('YouTube publishing settings', () => {
     async (label, visibility) => {
       const onSaved = vi.fn();
       render(<YouTubePublishingSettings post={post} onSaved={onSaved} />);
-      fireEvent.click(screen.getByRole('combobox', { name: 'Privacy' }));
+      fireEvent.click(screen.getByRole('combobox', { name: 'youtubePrivacy' }));
       fireEvent.click(await screen.findByRole('option', { name: label }));
       fireEvent.click(
         screen.getByRole('button', { name: 'Save YouTube settings' }),
@@ -304,9 +336,9 @@ describe('YouTube publishing settings', () => {
       />,
     );
 
-    expect(screen.getByRole('combobox', { name: 'Privacy' })).toHaveTextContent(
-      'Private',
-    );
+    expect(
+      screen.getByRole('combobox', { name: 'youtubePrivacy' }),
+    ).toHaveTextContent('Private');
   });
 
   it('shows a known canonical audience when provider privacy is absent', () => {
@@ -316,9 +348,9 @@ describe('YouTube publishing settings', () => {
       />,
     );
 
-    expect(screen.getByRole('combobox', { name: 'Privacy' })).toHaveTextContent(
-      'Unlisted',
-    );
+    expect(
+      screen.getByRole('combobox', { name: 'youtubePrivacy' }),
+    ).toHaveTextContent('Unlisted');
   });
 
   it('keeps privacy unset when neither stored value is a known audience', () => {
@@ -334,9 +366,9 @@ describe('YouTube publishing settings', () => {
       />,
     );
 
-    expect(screen.getByRole('combobox', { name: 'Privacy' })).toHaveTextContent(
-      'Choose privacy',
-    );
+    expect(
+      screen.getByRole('combobox', { name: 'youtubePrivacy' }),
+    ).toHaveTextContent('Choose privacy');
     expect(
       screen.getByRole('button', { name: 'Save YouTube settings' }),
     ).toBeDisabled();
@@ -467,7 +499,7 @@ describe('YouTube publishing settings', () => {
           expect.any(AbortSignal),
         ),
       );
-      const field = screen.getByRole('combobox', { name: 'Playlist' });
+      const field = screen.getByRole('combobox', { name: 'youtubePlaylist' });
       await waitFor(() => expect(field).toBeEnabled());
       expect(field).toHaveTextContent('No playlist');
 
@@ -481,7 +513,7 @@ describe('YouTube publishing settings', () => {
 
       await waitFor(() =>
         expect(updateTarget).toHaveBeenCalledWith(
-          'group-1',
+          'created-group',
           'post-1',
           expect.objectContaining({
             settings: expect.objectContaining({ playlistId: 'PL-verify' }),
@@ -504,7 +536,7 @@ describe('YouTube publishing settings', () => {
           }
         />,
       );
-      const field = screen.getByRole('combobox', { name: 'Playlist' });
+      const field = screen.getByRole('combobox', { name: 'youtubePlaylist' });
       await waitFor(() => expect(field).toHaveTextContent('Product demos'));
 
       fireEvent.click(field);
@@ -526,7 +558,7 @@ describe('YouTube publishing settings', () => {
 
       expect(await screen.findByText(/no playlists yet/i)).toBeInTheDocument();
       expect(
-        screen.getByRole('combobox', { name: 'Playlist' }),
+        screen.getByRole('combobox', { name: 'youtubePlaylist' }),
       ).toHaveTextContent('No playlist');
     });
 
@@ -549,7 +581,7 @@ describe('YouTube publishing settings', () => {
       expect(
         await screen.findByText(/Could not load your YouTube playlists/),
       ).toBeInTheDocument();
-      const field = screen.getByRole('combobox', { name: 'Playlist' });
+      const field = screen.getByRole('combobox', { name: 'youtubePlaylist' });
       expect(field).toBeDisabled();
       expect(field).toHaveTextContent('Saved playlist (unchanged)');
 
@@ -564,11 +596,11 @@ describe('YouTube publishing settings', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
       await waitFor(() =>
         expect(
-          screen.getByRole('combobox', { name: 'Playlist' }),
+          screen.getByRole('combobox', { name: 'youtubePlaylist' }),
         ).toBeEnabled(),
       );
       expect(
-        screen.getByRole('combobox', { name: 'Playlist' }),
+        screen.getByRole('combobox', { name: 'youtubePlaylist' }),
       ).toHaveTextContent('Product demos');
     });
   });

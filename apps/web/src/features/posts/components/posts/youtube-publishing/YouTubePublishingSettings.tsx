@@ -18,6 +18,7 @@ import {
   type YouTubePlaylistOption,
 } from '@genfeedai/services/external/services.service';
 import { VideosService } from '@genfeedai/services/ingredients/videos.service';
+import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
@@ -30,6 +31,11 @@ import AiGeneratedLabelField from '@/features/posts/components/posts/ai-generate
 import type { YouTubePublishingSettingsProps } from '@/features/posts/props/youtube-publishing.props';
 
 const COVER_WIDTH = 1080;
+const EMPTY_PLAYLISTS: YouTubePlaylistOption[] = [];
+
+function createYouTubeService(token: string): ServicesService {
+  return new ServicesService('youtube', token);
+}
 
 function readSetting(
   settings: Record<string, unknown> | null | undefined,
@@ -102,17 +108,32 @@ export default function YouTubePublishingSettings({
     if (playlistId === syncedPlaylistId) setPlaylistId(savedPlaylistId);
     setSyncedPlaylistId(savedPlaylistId);
   }
-  const [playlists, setPlaylists] = useState<{
-    attempt: number;
-    items: YouTubePlaylistOption[];
-    status: 'loading' | 'ready' | 'error';
-  }>({ attempt: 0, items: [], status: 'loading' });
-  const playlistAttempt = playlists.attempt;
+  const brandId = post.brand?.id;
+  const credentialId = post.credentialId ?? post.credential?.id;
+  const hasPlaylistChannel = Boolean(brandId && credentialId);
+  const playlistQuery = useAuthedQuery({
+    enabled: hasPlaylistChannel,
+    queryFn: (service, signal) =>
+      service.getYouTubePlaylists(brandId ?? '', credentialId ?? '', signal),
+    queryKey: ['youtube-playlists', brandId, credentialId],
+    retry: false,
+    service: createYouTubeService,
+  });
+  const playlistItems = playlistQuery.data ?? EMPTY_PLAYLISTS;
+  const playlistStatus: 'loading' | 'ready' | 'error' = !hasPlaylistChannel
+    ? 'error'
+    : playlistQuery.isFetching && !playlistQuery.data
+      ? 'loading'
+      : playlistQuery.isError
+        ? 'error'
+        : playlistQuery.data
+          ? 'ready'
+          : 'loading';
   // Plain <option> children only: SelectField does not read fragments.
   const playlistOptions: { label: string; value: string }[] =
-    playlists.status === 'loading'
+    playlistStatus === 'loading'
       ? [{ label: translate('playlistLoading'), value: savedPlaylistId }]
-      : playlists.status === 'error'
+      : playlistStatus === 'error'
         ? [
             {
               label: savedPlaylistId
@@ -124,7 +145,7 @@ export default function YouTubePublishingSettings({
         : [
             { label: translate('noPlaylist'), value: '' },
             ...(savedPlaylistId &&
-            !playlists.items.some((item) => item.id === savedPlaylistId)
+            !playlistItems.some((item) => item.id === savedPlaylistId)
               ? [
                   {
                     label: translate('playlistMissing'),
@@ -132,7 +153,7 @@ export default function YouTubePublishingSettings({
                   },
                 ]
               : []),
-            ...playlists.items.map((item) => ({
+            ...playlistItems.map((item) => ({
               label: item.title,
               value: item.id,
             })),
@@ -145,14 +166,9 @@ export default function YouTubePublishingSettings({
   const getVideosService = useAuthedService((token) =>
     VideosService.getInstance(token),
   );
-  const getYouTubeService = useAuthedService(
-    (token) => new ServicesService('youtube', token),
-  );
   const selectedVisibility = Object.values(PostVisibility).find(
     (value) => value === privacy,
   );
-  const brandId = post.brand?.id;
-  const credentialId = post.credentialId ?? post.credential?.id;
   const videoId = post.ingredients?.find(
     (ingredient) => ingredient.category === IngredientCategory.VIDEO,
   )?.id;
@@ -185,37 +201,6 @@ export default function YouTubePublishingSettings({
   useEffect(() => {
     return () => renderController.current?.abort();
   }, []);
-
-  // use-effect-audit: ignore abortable request; playlistAttempt re-runs it for "Try again"
-  useEffect(() => {
-    if (!brandId || !credentialId) {
-      setPlaylists((current) => ({ ...current, items: [], status: 'error' }));
-      return;
-    }
-    const controller = new AbortController();
-    // Each "Try again" bumps the attempt, which starts this load over.
-    setPlaylists({ attempt: playlistAttempt, items: [], status: 'loading' });
-    void (async () => {
-      try {
-        const service = await getYouTubeService();
-        const items = await service.getYouTubePlaylists(
-          brandId,
-          credentialId,
-          controller.signal,
-        );
-        if (!controller.signal.aborted)
-          setPlaylists((current) => ({ ...current, items, status: 'ready' }));
-      } catch {
-        if (!controller.signal.aborted)
-          setPlaylists((current) => ({
-            ...current,
-            items: [],
-            status: 'error',
-          }));
-      }
-    })();
-    return () => controller.abort();
-  }, [brandId, credentialId, getYouTubeService, playlistAttempt]);
 
   // use-effect-audit: ignore releases the object URL when the cover changes or unmounts
   useEffect(() => {
@@ -276,7 +261,7 @@ export default function YouTubePublishingSettings({
           [YOUTUBE_AI_GENERATED_SETTING_KEY]: isAiGenerated,
           madeForKids,
           // While the list is unavailable the saved choice is kept as it is.
-          ...(playlists.status === 'ready'
+          ...(playlistStatus === 'ready'
             ? { playlistId: playlistId || undefined }
             : {}),
           privacyStatus: selectedVisibility,
@@ -334,20 +319,20 @@ export default function YouTubePublishingSettings({
       <FormControl
         label={translate('playlist')}
         helpText={
-          playlists.status === 'ready' && playlists.items.length === 0
+          playlistStatus === 'ready' && playlistItems.length === 0
             ? translate('playlistEmpty')
             : translate('playlistHelp')
         }
         error={
-          playlists.status === 'error'
+          playlistStatus === 'error'
             ? translate('playlistLoadFailed')
             : undefined
         }
       >
         <SelectField
           name="youtubePlaylist"
-          value={playlists.status === 'ready' ? playlistId : savedPlaylistId}
-          isDisabled={isSaving || playlists.status !== 'ready'}
+          value={playlistStatus === 'ready' ? playlistId : savedPlaylistId}
+          isDisabled={isSaving || playlistStatus !== 'ready'}
           onChange={(event) => setPlaylistId(event.target.value)}
         >
           {playlistOptions.map((option) => (
@@ -357,16 +342,11 @@ export default function YouTubePublishingSettings({
           ))}
         </SelectField>
       </FormControl>
-      {playlists.status === 'error' ? (
+      {playlistStatus === 'error' ? (
         <Button
           label={translate('playlistRetry')}
           variant={ButtonVariant.SECONDARY}
-          onClick={() =>
-            setPlaylists((current) => ({
-              ...current,
-              attempt: current.attempt + 1,
-            }))
-          }
+          onClick={() => void playlistQuery.refetch()}
         />
       ) : null}
       <Checkbox

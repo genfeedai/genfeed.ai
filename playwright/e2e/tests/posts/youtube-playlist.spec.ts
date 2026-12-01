@@ -63,7 +63,9 @@ test.describe('Posts — YouTube playlist', () => {
     await postsPage.gotoPostDetail(postId);
 
     const settings = authenticatedPage.getByTestId('inspector-youtube');
-    const playlist = settings.getByRole('combobox', { name: 'Playlist' });
+    const playlist = settings.getByRole('combobox', {
+      name: 'youtubePlaylist',
+    });
     await expect(playlist).toBeEnabled({ timeout: 15000 });
     await expect(playlist).toHaveText(/No playlist/i);
 
@@ -125,7 +127,7 @@ test.describe('Posts — YouTube playlist', () => {
       settings.getByText(/Could not load your YouTube playlists/),
     ).toBeVisible({ timeout: 15000 });
     await expect(
-      settings.getByRole('combobox', { name: 'Playlist' }),
+      settings.getByRole('combobox', { name: 'youtubePlaylist' }),
     ).toBeDisabled();
     await expect(
       settings.getByRole('button', { name: 'Try again' }),
