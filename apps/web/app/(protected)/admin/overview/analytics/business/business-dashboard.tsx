@@ -14,7 +14,17 @@ import Loading from '@ui/loading/default/Loading';
 import { Alert } from '@ui/primitives/alert';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
-import { Banknote, Box, CreditCard, Image, Sparkles } from 'lucide-react';
+import {
+  AudioLines,
+  Banknote,
+  Box,
+  CreditCard,
+  FileText,
+  Image,
+  Music,
+  Sparkles,
+  Video,
+} from 'lucide-react';
 import type {
   ComparisonCardProps,
   DailySeriesChartProps,
@@ -37,6 +47,14 @@ function _formatPercent(value: number): string {
   return `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`;
 }
 
+const CATEGORY_ICONS: Record<string, typeof Box> = {
+  AUDIO: AudioLines,
+  IMAGE: Image,
+  MUSIC: Music,
+  TEXT: FileText,
+  VIDEO: Video,
+};
+
 function LeaderTable({
   title,
   leaders,
@@ -44,8 +62,7 @@ function LeaderTable({
   valueLabel,
 }: LeaderTableProps) {
   return (
-    <Card gap={CardGap.NONE}>
-      <h3 className="mb-3 text-sm font-semibold text-foreground">{title}</h3>
+    <Card gap={CardGap.NONE} label={title}>
       {leaders.length === 0 ? (
         <EmptyState title="No data available" />
       ) : (
@@ -89,8 +106,7 @@ function ComparisonCard({
   difference,
 }: ComparisonCardProps) {
   return (
-    <Card gap={CardGap.NONE}>
-      <h3 className="mb-3 text-sm font-semibold text-foreground">{title}</h3>
+    <Card gap={CardGap.NONE} label={title}>
       <div className="flex items-end justify-between gap-4">
         <div>
           <p className="text-xs text-muted-foreground">{leftLabel}</p>
@@ -121,8 +137,7 @@ function DailySeriesChart({
 }: DailySeriesChartProps) {
   if (data.length === 0) {
     return (
-      <Card gap={CardGap.NONE}>
-        <h3 className="mb-3 text-sm font-semibold text-foreground">{title}</h3>
+      <Card gap={CardGap.NONE} label={title}>
         <EmptyState title="No data available" />
       </Card>
     );
@@ -132,8 +147,7 @@ function DailySeriesChart({
   const maxValue = Math.max(...values, 1);
 
   return (
-    <Card gap={CardGap.NONE}>
-      <h3 className="mb-3 text-sm font-semibold text-foreground">{title}</h3>
+    <Card gap={CardGap.NONE} label={title}>
       <div className="flex h-32 items-end gap-px">
         {data.map((point) => {
           const value = (point[valueKey] as number) ?? 0;
@@ -167,10 +181,7 @@ function DailySeriesChart({
 function ProjectionCard({ projections }: ProjectionCardProps) {
   if (projections.insufficientData) {
     return (
-      <Card gap={CardGap.NONE}>
-        <h3 className="mb-2 text-sm font-semibold text-foreground">
-          30-Day Projections
-        </h3>
+      <Card gap={CardGap.NONE} label="30-Day Projections">
         <p className="text-sm text-muted-foreground">
           Insufficient data for projections. At least 2 weeks of history
           required.
@@ -180,13 +191,11 @@ function ProjectionCard({ projections }: ProjectionCardProps) {
   }
 
   return (
-    <Card gap={CardGap.NONE}>
-      <h3 className="mb-1 text-sm font-semibold text-foreground">
-        30-Day Projections
-      </h3>
-      <p className="mb-3 text-2xs text-muted-foreground uppercase tracking-label">
-        Estimates based on recent weekly growth
-      </p>
+    <Card
+      gap={CardGap.NONE}
+      label="30-Day Projections"
+      description="Estimates based on recent weekly growth"
+    >
       <div className="grid grid-cols-3 gap-4">
         <div>
           <p className="text-xs text-muted-foreground">Revenue</p>
@@ -327,29 +336,20 @@ export default function BusinessDashboard() {
 
       {data ? (
         <>
-          {/* Category Breakdown */}
+          {/* Category Breakdown: the shared KPI tiles */}
           {data.ingredients.categoryBreakdown.length > 0 && (
-            <Card gap={CardGap.NONE}>
-              <h3 className="mb-3 text-sm font-semibold text-foreground">
-                Ingredient Category Breakdown
-              </h3>
-              <div className="flex flex-wrap gap-3">
-                {data.ingredients.categoryBreakdown.map((item) => (
-                  <div
-                    key={item.category}
-                    className="flex items-center gap-2 rounded bg-muted px-3 py-2"
-                  >
-                    <Image className="size-4 text-muted-foreground" />
-                    <span className="text-sm font-medium capitalize text-foreground">
-                      {item.category.toLowerCase()}
-                    </span>
-                    <span className="text-sm tabular-nums text-muted-foreground">
-                      {formatCompactNumberIntl(item.count)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Card>
+            <KPISection
+              title="Ingredient Categories"
+              size="sm"
+              gridCols={{ desktop: 5, mobile: 1 }}
+              items={data.ingredients.categoryBreakdown.map((item) => ({
+                icon: CATEGORY_ICONS[item.category.toUpperCase()] ?? Box,
+                label:
+                  item.category.charAt(0) +
+                  item.category.slice(1).toLowerCase(),
+                value: formatCompactNumberIntl(item.count),
+              }))}
+            />
           )}
 
           {/* Daily Series Charts */}

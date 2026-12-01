@@ -58,4 +58,20 @@ describe('BrandAvatar', () => {
 
     expect(container.firstElementChild?.getAttribute('data-size')).toBe('3xl');
   });
+
+  it('tints the initials by name, so two logo-less brands do not look alike', () => {
+    render(
+      <>
+        <BrandAvatar name="Example Coffee" />
+        <BrandAvatar name="Sample Labs" />
+        <BrandAvatar name="Example Coffee" />
+      </>,
+    );
+
+    const tileColor = (text: string, index = 0) =>
+      screen.getAllByText(text)[index]?.style.backgroundColor;
+
+    expect(tileColor('EC', 0)).toBe(tileColor('EC', 1));
+    expect(tileColor('EC')).not.toBe(tileColor('SL'));
+  });
 });

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import OverviewPage from './overview-page';
@@ -23,7 +23,14 @@ vi.mock('@/hooks/data/analytics/use-admin-stats/use-admin-stats', () => ({
     isError: false,
     isLoading: false,
     isRefreshing: false,
-    leaderboard: [],
+    leaderboard: [
+      {
+        growth: 100,
+        organization: { id: 'org-1', logo: '', name: 'Acme Inc' },
+        rank: 1,
+        totalPosts: 8,
+      },
+    ],
     refresh: vi.fn(),
     stats: {
       activeBots: 0,
@@ -42,59 +49,51 @@ vi.mock('@/hooks/data/analytics/use-admin-stats/use-admin-stats', () => ({
 }));
 
 describe('Admin overview page', () => {
-  it('opens each admin section from a quick action card that says what it holds', () => {
+  it.each([
+    ['Total Users', '93'],
+    ['Organizations', '88'],
+    ['Active Brands', '111'],
+    ['Subscriptions', '3'],
+    ['Total Posts', '140'],
+    ['Pending Posts', '1'],
+    ['Active Workflows', '146'],
+    ['AI Models', '307'],
+  ])('shows %s as a tile in the one stats grid', (label, value) => {
     render(<OverviewPage />);
 
-    const quickActions = screen.getByTestId('admin-overview-quick-actions');
+    const tile = screen.getByText(label).closest('[data-testid="metric-card"]');
 
-    expect(
-      within(quickActions).getByRole('link', { name: 'Manage Users' }),
-    ).toHaveAttribute('href', '/admin/users');
-    expect(
-      within(quickActions).getByRole('link', { name: 'View Posts' }),
-    ).toHaveAttribute('href', '/admin/content/posts');
-    expect(
-      within(quickActions).getByText('Review accounts, roles and access.'),
-    ).toBeInTheDocument();
-    expect(
-      within(quickActions).getByText('Browse posts across every organization.'),
-    ).toBeInTheDocument();
+    expect(tile).toHaveTextContent(value);
   });
 
   it.each([
+    'Quick Stats',
+    'Quick Actions',
+    'Running Bots',
+    'Recent Activities',
     'Operational Snapshot',
     'Command Deck',
     'Performance Trend',
     'Volume Ranking',
-  ])('does not show the %s eyebrow above a section title', (eyebrow) => {
+  ])('does not show %s', (text) => {
     render(<OverviewPage />);
 
-    expect(screen.queryByText(eyebrow)).not.toBeInTheDocument();
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
   });
 
-  it('keeps the section titles themselves', () => {
+  it('puts the Top organizations title and View all above the list', () => {
     render(<OverviewPage />);
 
     expect(
-      screen.getByRole('heading', { name: 'Quick Stats' }),
+      screen.getByRole('heading', { name: 'Top organizations' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Quick Actions' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Top Organizations' }),
-    ).toBeInTheDocument();
-  });
-
-  it('puts View All Entities in the Top Organizations header, not under the list', () => {
-    render(<OverviewPage />);
-
-    const header = screen
-      .getByRole('heading', { name: 'Top Organizations' })
-      .closest('div[class*="justify-between"]') as HTMLElement;
-
-    expect(
-      within(header).getByRole('link', { name: 'View All Entities' }),
-    ).toHaveAttribute('href', '/admin/organizations');
+    expect(screen.getByRole('link', { name: 'View all' })).toHaveAttribute(
+      'href',
+      '/admin/organizations',
+    );
+    expect(screen.getByRole('link', { name: /Acme Inc/ })).toHaveAttribute(
+      'href',
+      '/admin/organizations/org-1',
+    );
   });
 });

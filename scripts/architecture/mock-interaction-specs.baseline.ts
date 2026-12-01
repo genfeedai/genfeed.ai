@@ -73,7 +73,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/bots/services/bots-livestream-delivery.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-from-url.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-lifecycle.service.spec.ts',
-  // keep: The writes are the behaviour: which patches and links reach persistence, scoped to the brand and organization.
+  // convert: The patches and links that reach persistence, scoped to the brand and organization, belong in a real-database test; target: brand-persistence.service.postgres.spec.ts.
   'apps/server/api/src/collections/brands/services/brand-persistence.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-relocation.service.spec.ts',
   'apps/server/api/src/collections/campaigns/services/campaign-planning.service.spec.ts',
@@ -115,7 +115,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/listening-topics/services/listening-topics.service.spec.ts',
   'apps/server/api/src/collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
   'apps/server/api/src/collections/mcp-approvals/services/mcp-approvals.service.spec.ts',
-  // keep: Tenancy guard: the member lookup is scoped to the caller's organization and excludes soft-deleted rows.
+  // convert: The member lookup scoped to the caller's organization that excludes soft-deleted rows is tenancy, so it needs a real-database test; target: members.controller.postgres.spec.ts.
   'apps/server/api/src/collections/members/controllers/members.controller.spec.ts',
   'apps/server/api/src/collections/musics/services/music-generation.service.spec.ts',
   'apps/server/api/src/collections/optimizers/services/optimizers-cadence-budget.spec.ts',
@@ -128,7 +128,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts',
   'apps/server/api/src/collections/post-groups/services/post-groups.service.spec.ts',
   'apps/server/api/src/collections/posts/services/post-generation.service.spec.ts',
-  // keep: Spend and persistence: what is charged, patched and published for each child post is the behaviour.
+  // convert: What is charged, patched and published for each child post is credit and persistence behaviour, so it needs a real-database test; target: post-thread-generation.service.postgres.spec.ts.
   'apps/server/api/src/collections/posts/services/post-thread-generation.service.spec.ts',
   'apps/server/api/src/collections/prompts/services/prompt-transformation.service.spec.ts',
   'apps/server/api/src/collections/publish-approvals/services/publish-approvals.service.spec.ts',
@@ -180,7 +180,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/workflows/system-workflow-runner.service.spec.ts',
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-preparation.service.spec.ts',
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-workspace.spec.ts',
-  // keep: Credit hold, release and settlement and the completion publish are the behaviour; the spec pins their order against late, cancelled and expired generations.
+  // convert: Credit hold, release and settlement against late, cancelled and expired generations is a claim protocol, so it needs an interleaving model; target: webhooks.service.model.spec.ts.
   'apps/server/api/src/endpoints/webhooks/webhooks.service.spec.ts',
   'apps/server/api/src/helpers/decorators/log/log-method.decorator.spec.ts',
   'apps/server/api/src/helpers/filters/http-exception/http-exception.filter.spec.ts',
@@ -218,7 +218,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/uploads/presigned-upload.service.spec.ts',
   'apps/server/api/src/services/video-completion/video-completion.service.spec.ts',
   'apps/server/api/src/shared/services/base/base.service.spec.ts',
-  // keep: The documents written for a generation are the behaviour: canonical ownership ids and the soft delete on failure.
+  // convert: The documents written for a generation, with their canonical ownership ids and the soft delete on failure, are persistence, so they need a real-database test; target: shared.service.postgres.spec.ts.
   'apps/server/api/src/shared/services/shared/shared.service.spec.ts',
   'apps/server/discord/src/services/__tests__/discord-bot-manager.service.spec.ts',
   'apps/server/discord/src/services/discord-bot-manager.commands.spec.ts',

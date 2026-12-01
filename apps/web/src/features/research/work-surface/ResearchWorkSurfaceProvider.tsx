@@ -258,11 +258,14 @@ export function useResearchSearchParamState<Value extends string>({
   defaultValue,
   key,
   maxLength = 160,
+  pattern,
 }: {
   readonly allowedValues?: readonly Value[];
   readonly defaultValue: Value;
   readonly key: string;
   readonly maxLength?: number;
+  /** The whole value must match, for a free-form value with a fixed shape. */
+  readonly pattern?: RegExp;
 }): readonly [Value, (value: Value) => void] {
   const surface = useOptionalResearchWorkSurface();
   const updateSearchParams = surface?.updateSearchParams;
@@ -271,6 +274,7 @@ export function useResearchSearchParamState<Value extends string>({
   const isValid = Boolean(
     rawValue !== null &&
       rawValue.length <= maxLength &&
+      (!pattern || pattern.test(rawValue)) &&
       (!allowedValues || allowedValues.includes(rawValue as Value)),
   );
   const value = surface

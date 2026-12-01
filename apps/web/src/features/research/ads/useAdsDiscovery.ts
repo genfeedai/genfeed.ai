@@ -23,6 +23,8 @@ import {
 } from './ads-discovery.constants';
 
 const ALL_COUNTRIES = 'all';
+// `all`, or a two-letter country code the archives use.
+const COUNTRY_PARAM_PATTERN = /^(?:all|[A-Z]{2})$/;
 const DISCOVERY_LIMIT = 24;
 const DISCOVERY_STALE_MS = 5 * 60 * 1000;
 
@@ -86,7 +88,7 @@ export function useAdsDiscovery({
   const [storedCountry, setCountry] = useResearchSearchParamState<string>({
     defaultValue: ALL_COUNTRIES,
     key: 'country',
-    maxLength: 2,
+    pattern: COUNTRY_PARAM_PATTERN,
   });
 
   const provider: AdsDiscoveryProvider | null = getDiscoveryProvider(

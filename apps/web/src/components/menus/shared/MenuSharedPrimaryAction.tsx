@@ -2,8 +2,10 @@
 
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Kbd } from '@genfeedai/ui';
 import { Button } from '@ui/primitives/button';
+import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import MenuItem from '@/components/menus/item/MenuItem';
@@ -42,7 +44,10 @@ export default function MenuSharedPrimaryAction({
             data-testid="sidebar-primary-action"
             href={primaryActionHref ?? config.primaryAction.href}
             onClick={handleLinkClick}
-            className="flex h-9 w-full items-center gap-3 rounded-md shadow-border bg-card px-3 py-1.5 text-left text-xs font-semibold transition-colors hover:shadow-border-strong hover:bg-tertiary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className={cn(
+              'flex h-9 w-full items-center gap-3 rounded-md shadow-border bg-card px-3 py-1.5 text-left text-xs font-semibold transition-colors hover:shadow-border-strong hover:bg-tertiary',
+              SHELL_CHROME_FOCUS_CLASS,
+            )}
             data-tone="accent"
           >
             {config.primaryAction.icon ? (
@@ -74,7 +79,10 @@ export default function MenuSharedPrimaryAction({
               handleLinkClick();
               config.primaryAction?.onClick?.();
             }}
-            className="flex h-9 w-full items-center gap-3 rounded-md shadow-border bg-card px-3 py-1.5 text-left text-xs font-semibold transition-colors hover:shadow-border-strong hover:bg-tertiary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className={cn(
+              'flex h-9 w-full items-center gap-3 rounded-md shadow-border bg-card px-3 py-1.5 text-left text-xs font-semibold transition-colors hover:shadow-border-strong hover:bg-tertiary',
+              SHELL_CHROME_FOCUS_CLASS,
+            )}
             data-tone="accent"
           >
             {config.primaryAction.icon ? (

@@ -9,6 +9,7 @@ import {
   type CrunVideoQuoteIntent,
   crunVideoQuoteIntentSchema,
 } from '@api/collections/videos/dto/create-crun-video-quote.dto';
+import { buildCrunVideoProviderInput } from '@api/services/integrations/crun/crun-provider-input.util';
 import {
   authorizeCrunSelection,
   type CrunPreparedResult,
@@ -28,10 +29,6 @@ import type {
   CrunQuoteReasonCode,
   CrunVideoQuoteControls,
 } from '@genfeedai/contracts/interfaces';
-import {
-  normalizeCrunVideoDraft,
-  projectCrunInputControls,
-} from '@genfeedai/helpers';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -101,29 +98,12 @@ export class CrunVideoInputService {
     if (typeof built.input.prompt !== 'string') {
       throw new BadRequestException({ code: 'CRUN_INVALID_INPUT' });
     }
-    const normalized = normalizeCrunVideoDraft(
-      projectCrunInputControls(contract),
-      {
-        modelKey: intent.model,
-        contractVersion: controls.contractVersion,
-        prompt: built.input.prompt,
-        duration: controls.duration,
-        ...(references[0] ? { startFrameId: references[0] } : {}),
-        ...(references[1] ? { endFrameId: references[1] } : {}),
-        ...(controls.aspectRatio ? { aspectRatio: controls.aspectRatio } : {}),
-        ...(controls.resolution ? { resolution: controls.resolution } : {}),
-        ...(controls.negativePrompt
-          ? { negativePrompt: controls.negativePrompt }
-          : {}),
-        ...(controls.guidanceScale !== undefined
-          ? { guidanceScale: controls.guidanceScale }
-          : {}),
-        ...(controls.translatePrompt !== undefined
-          ? { translatePrompt: controls.translatePrompt }
-          : {}),
-      },
-      'url',
-    );
+    const normalized = buildCrunVideoProviderInput(contract, {
+      controls,
+      modelKey: intent.model,
+      prompt: built.input.prompt,
+      references,
+    });
     if (!normalized.isValid)
       throw new BadRequestException({
         code: 'CRUN_INVALID_INPUT',

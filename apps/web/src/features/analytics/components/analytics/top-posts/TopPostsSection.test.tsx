@@ -4,6 +4,12 @@ import { render, screen } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@/../tests/next-intl.stub');
+
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('@genfeedai/services/core/environment.service', () => ({
   EnvironmentService: {
     assetsEndpoint: 'https://assets.example.com',
@@ -36,7 +42,7 @@ describe('TopPostsSection', () => {
   it('renders the empty state copy when no posts exist', () => {
     render(<TopPostsSection posts={[]} />);
 
-    expect(screen.getByText('Top Posts')).toBeInTheDocument();
+    expect(screen.getByText('Top posts')).toBeInTheDocument();
     expect(
       screen.getByText('No posts found for this period'),
     ).toBeInTheDocument();
@@ -45,7 +51,7 @@ describe('TopPostsSection', () => {
   it('uses one card skeleton before posts arrive', () => {
     render(<TopPostsSection posts={[]} isLoading />);
     expect(screen.getByRole('status')).toHaveAccessibleName(
-      'Loading Top Posts',
+      'Loading Top posts',
     );
     expect(screen.getByRole('status').childElementCount).toBe(0);
     expect(

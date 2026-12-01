@@ -1,25 +1,37 @@
+import type { CacheService } from '@api/services/cache/cache.service';
 import { buildCrunContract } from '@api/services/integrations/crun/contracts/crun-contract-import.service';
 import {
   CRUN_IMAGE_MANIFEST,
   CRUN_VIDEO_MANIFEST,
   type CrunManifestEntry,
 } from '@api/services/integrations/crun/contracts/crun-manifest';
+import { CrunClient } from '@api/services/integrations/crun/crun-client.service';
+import {
+  buildCrunImageProviderInput,
+  buildCrunVideoProviderInput,
+} from '@api/services/integrations/crun/crun-provider-input.util';
+import type {
+  CrunProviderRequest,
+  CrunResolvedCredential,
+} from '@api/services/integrations/crun/crun-task.schema';
 import type {
   CrunInputField,
   CrunInputValue,
   CrunModelInputContract,
+  CrunVideoQuoteControls,
 } from '@genfeedai/contracts/interfaces';
-import { normalizeCrunInput } from '@genfeedai/helpers/crun-input-contract.helper';
 import * as fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 /**
- * The request built for a Crun model is valid for every option its recorded
- * contract offers (#11699). For each reviewed model the generator draws every
- * kind of value the contract allows, and the properties state what must hold:
- * the request passes the provider's own request schema, and no option the
- * caller set is silently dropped.
+ * The body sent to Crun is valid for every option the app lets a caller set
+ * (#11699, #11831). The generator draws the controls the quote intent carries
+ * (aspect ratio, resolution, duration, reference frames and the rest), the
+ * real input builders turn them into a provider request, and the real
+ * `CrunClient.createTask` puts it on the wire. The properties read the JSON
+ * body the provider would receive: it passes the provider's own request
+ * schema, and no option the caller set is missing from it.
  */
 
 const FIXED = { numRuns: 300, seed: 11699 };
@@ -29,6 +41,35 @@ const MANIFEST = [
   ...CRUN_IMAGE_MANIFEST,
   ...CRUN_VIDEO_MANIFEST,
 ] as readonly CrunManifestEntry[];
+
+const credential: CrunResolvedCredential = {
+  apiKey: 'fixture-key',
+  credentialSource: 'hosted',
+  credentialId: null,
+  credentialFingerprint: 'a'.repeat(64),
+};
+
+/** The control the app sends for each provider field it can set. */
+const CONTROL_FIELDS = {
+  aspectRatio: 'aspect_ratio',
+  duration: 'duration',
+  guidanceScale: 'cfg_scale',
+  negativePrompt: 'negative_prompt',
+  outputFormat: 'output_format',
+  resolution: 'resolution',
+  translatePrompt: 'translate_prompt',
+} as const;
+
+type ControlName = keyof typeof CONTROL_FIELDS;
+type Controls = Partial<Record<ControlName, CrunInputValue>>;
+
+interface AppRequest {
+  controls: Controls;
+  prompt: string;
+  references: string[];
+}
+
+type Wire = Record<string, CrunInputValue>;
 
 /** The request body schema the provider recorded for CreateTask. */
 function providerRequestSchema(entry: CrunManifestEntry) {
@@ -76,18 +117,6 @@ function valueArbitrary(
         min: field.minimum ?? 0,
         noNaN: true,
       });
-    case 'array':
-      return fc
-        .array(
-          fc
-            .integer({ max: 9_999, min: 0 })
-            .map((n) => `https://example.com/reference-${n}.jpg`),
-          {
-            maxLength: field.maxItems ?? 3,
-            minLength: Math.max(field.minItems ?? 1, 1),
-          },
-        )
-        .map((urls) => urls as string[]);
     default:
       return fc.string({
         maxLength: Math.min(field.maxLength ?? 60, 60),
@@ -97,53 +126,182 @@ function valueArbitrary(
   }
 }
 
-/** Every required field plus any subset of the optional ones. */
-function inputArbitrary(
+/** Reference URLs, as the reference resolver returns them. */
+function referencesArbitrary(
   contract: CrunModelInputContract,
-): fc.Arbitrary<Record<string, CrunInputValue>> {
-  // A text-only video model refuses reference images; that rule is stated in
-  // the contract helper, so the generator leaves the field out.
-  const textOnly = contract.endpoint === 'google/veo3-1-fast-t2v';
-  const names = Object.keys(contract.fields).filter(
-    (name) => !(textOnly && name === 'img_urls'),
-  );
+): fc.Arbitrary<string[]> {
+  const field = contract.fields.img_urls;
+  if (!field || contract.videoRules?.referenceMode === 'none')
+    return fc.constant([]);
+  // A video takes a start frame and an end frame; an image takes the field's own limit.
+  const maxItems =
+    contract.mediaKind === 'video' ? 2 : Math.min(field.maxItems ?? 3, 3);
+  return fc
+    .uniqueArray(fc.integer({ max: 9_999, min: 0 }), {
+      maxLength: maxItems,
+      minLength: 0,
+    })
+    .map((numbers) =>
+      numbers.map((n) => `https://example.com/reference-${n}.jpg`),
+    );
+}
 
+/** Every control the contract has a field for: required ones always, optional ones in any subset. */
+function appRequestArbitrary(
+  contract: CrunModelInputContract,
+): fc.Arbitrary<AppRequest> {
+  const names = (Object.keys(CONTROL_FIELDS) as ControlName[]).filter(
+    (name) => contract.fields[CONTROL_FIELDS[name]],
+  );
   return fc
     .tuple(
-      ...names.map((name) =>
-        fc.record({
-          include: fc.boolean(),
-          value: valueArbitrary(
-            contract.fields[name] as CrunInputField,
-            name === 'duration'
-              ? contract.videoRules?.availableDurations
-              : undefined,
-          ),
+      fc.string({ maxLength: 60, minLength: 1, unit: 'grapheme-ascii' }),
+      referencesArbitrary(contract),
+      fc.tuple(
+        ...names.map((name) => {
+          const field = contract.fields[CONTROL_FIELDS[name]] as CrunInputField;
+          return fc.record({
+            include: fc.boolean(),
+            value: valueArbitrary(
+              field,
+              name === 'duration'
+                ? contract.videoRules?.availableDurations
+                : undefined,
+            ),
+          });
         }),
       ),
     )
-    .map((drawn) =>
-      Object.fromEntries(
+    .map(([prompt, references, drawn]) => ({
+      controls: Object.fromEntries(
         names.flatMap((name, index) =>
-          contract.fields[name]?.isRequired || drawn[index]?.include
+          contract.fields[CONTROL_FIELDS[name]]?.isRequired ||
+          drawn[index]?.include
             ? [[name, drawn[index]?.value as CrunInputValue]]
             : [],
         ),
       ),
-    );
+      // The builder trims nothing but the video prompt; a letter-only prompt keeps both equal.
+      prompt: prompt.replace(/\s/g, 'a'),
+      references,
+    }));
 }
 
-function hasReference(
+/** The provider request the app builds for one caller request. */
+function buildRequest(
   contract: CrunModelInputContract,
-  values: Record<string, CrunInputValue>,
+  app: AppRequest,
+): CrunProviderRequest | null {
+  const built =
+    contract.mediaKind === 'image'
+      ? buildCrunImageProviderInput(contract, {
+          controls: app.controls as never,
+          prompt: app.prompt,
+          references: app.references,
+        })
+      : buildCrunVideoProviderInput(contract, {
+          controls: {
+            contractVersion: contract.version,
+            ...app.controls,
+          } as CrunVideoQuoteControls,
+          modelKey: `crun/${contract.endpoint}`,
+          prompt: app.prompt,
+          references: app.references,
+        });
+  return built.isValid
+    ? { input: built.input, model: contract.endpoint }
+    : null;
+}
+
+/** Sends the request through the client and returns the JSON body the provider would receive. */
+async function sentBody(
+  client: CrunClient,
+  request: CrunProviderRequest,
+): Promise<{ input: Wire; model: string }> {
+  let body = '';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: { body: string }) => {
+      body = init.body;
+      return new Response(
+        JSON.stringify({ code: 200, message: 'ok', data: { task_id: 'task' } }),
+        { status: 200 },
+      );
+    }),
+  );
+  await client.createTask(credential, request);
+  return JSON.parse(body) as { input: Wire; model: string };
+}
+
+const transport = new CrunClient({
+  claimCrunRequestSlot: async () => ({ isAdmitted: true, retryAfterMs: 0 }),
+} as unknown as CacheService);
+
+/** A client that loses the first optional option on the way to the provider. */
+class OptionDroppingClient extends CrunClient {
+  constructor(private readonly contract: CrunModelInputContract) {
+    super({
+      claimCrunRequestSlot: async () => ({ isAdmitted: true, retryAfterMs: 0 }),
+    } as unknown as CacheService);
+  }
+
+  override createTask(
+    resolved: CrunResolvedCredential,
+    request: CrunProviderRequest,
+  ) {
+    const dropped = Object.keys(request.input).find(
+      (name) => name !== 'prompt' && !this.contract.fields[name]?.isRequired,
+    );
+    if (!dropped) return super.createTask(resolved, request);
+    const { [dropped]: _omitted, ...input } = request.input;
+    return super.createTask(resolved, { ...request, input });
+  }
+}
+
+/** The caller's request names an auto aspect ratio the contract only allows with a reference. */
+function isRefusedByContract(
+  contract: CrunModelInputContract,
+  app: AppRequest,
 ): boolean {
-  return Object.keys(contract.referenceRoles).some(
-    (name) => Array.isArray(values[name]) && values[name].length > 0,
+  return (
+    contract.isAutoAspectReferenceRequired &&
+    app.controls.aspectRatio === 'auto' &&
+    app.references.length === 0
   );
 }
 
+/** What the wire body must carry for what the caller set; null when it carries it all. */
+function missingFromBody(
+  contract: CrunModelInputContract,
+  app: AppRequest,
+  body: { input: Wire },
+): string | null {
+  const expected: Wire = { prompt: app.prompt };
+  for (const [name, value] of Object.entries(app.controls)) {
+    // The contract states the one exception: the aspect ratio is ignored when
+    // a start frame is given.
+    if (
+      name === 'aspectRatio' &&
+      app.references.length > 0 &&
+      contract.videoRules?.omitAspectRatioWithReferences
+    )
+      continue;
+    expected[CONTROL_FIELDS[name as ControlName]] = value as CrunInputValue;
+  }
+  if (app.references.length > 0 && contract.fields.img_urls)
+    expected.img_urls = app.references;
+  Object.assign(expected, contract.serverOverrides);
+
+  for (const [name, value] of Object.entries(expected))
+    if (JSON.stringify(body.input[name]) !== JSON.stringify(value))
+      return `${name}: sent ${JSON.stringify(body.input[name])}, expected ${JSON.stringify(value)}`;
+  return null;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
 describe.each(MANIFEST.map((entry) => [entry.endpoint, entry] as const))(
-  'Crun request for %s',
+  'Crun request body for %s',
   (_endpoint, entry) => {
     const contract = buildCrunContract(entry);
     const providerSchema = providerRequestSchema(entry);
@@ -152,93 +310,54 @@ describe.each(MANIFEST.map((entry) => [entry.endpoint, entry] as const))(
       ['a fixed seed', FIXED],
       ['a random seed', RANDOM],
     ])('(%s)', (_name, params) => {
-      it('passes the provider request schema for every option the contract offers', () => {
-        fc.assert(
-          fc.property(inputArbitrary(contract), (values) => {
-            fc.pre(
-              !(
-                contract.isAutoAspectReferenceRequired &&
-                values.aspect_ratio === 'auto' &&
-                !hasReference(contract, values)
-              ),
-            );
-            const result = normalizeCrunInput(contract, values);
-            expect(result, JSON.stringify(values)).toMatchObject({
-              isValid: true,
-            });
-            if (!result.isValid) return;
+      it('passes the provider request schema for every option the app offers', async () => {
+        await fc.assert(
+          fc.asyncProperty(appRequestArbitrary(contract), async (app) => {
+            fc.pre(!isRefusedByContract(contract, app));
+            const request = buildRequest(contract, app);
+            expect(request, JSON.stringify(app)).not.toBeNull();
+            if (!request) return;
 
-            const request = { input: result.input, model: contract.endpoint };
-            const parsed = providerSchema.safeParse(request);
+            const body = await sentBody(transport, request);
+            const parsed = providerSchema.safeParse(body);
             expect(
               parsed.success,
-              `${JSON.stringify(request)} ${parsed.success ? '' : parsed.error.message}`,
+              `${JSON.stringify(body)} ${parsed.success ? '' : parsed.error.message}`,
             ).toBe(true);
           }),
           params,
         );
       });
 
-      it('drops no option the caller set', () => {
-        fc.assert(
-          fc.property(inputArbitrary(contract), (values) => {
-            fc.pre(
-              !(
-                contract.isAutoAspectReferenceRequired &&
-                values.aspect_ratio === 'auto' &&
-                !hasReference(contract, values)
-              ),
-            );
-            const result = normalizeCrunInput(contract, values);
-            if (!result.isValid) return;
+      it('sends every option the caller set', async () => {
+        await fc.assert(
+          fc.asyncProperty(appRequestArbitrary(contract), async (app) => {
+            fc.pre(!isRefusedByContract(contract, app));
+            const request = buildRequest(contract, app);
+            if (!request) return;
 
-            const references = hasReference(contract, values);
-            for (const [name, value] of Object.entries(values)) {
-              // The contract states these two exceptions: the aspect ratio is
-              // ignored when a start frame is given, and an empty list is not
-              // forwarded.
-              if (
-                name === 'aspect_ratio' &&
-                references &&
-                contract.videoRules?.omitAspectRatioWithReferences
-              )
-                continue;
-              expect(
-                result.input[name],
-                `${name} in ${JSON.stringify(values)}`,
-              ).toEqual(value);
-            }
-            for (const [name, value] of Object.entries(
-              contract.serverOverrides,
-            )) {
-              expect(result.input[name], name).toEqual(value);
-            }
+            const body = await sentBody(transport, request);
+            expect(
+              missingFromBody(contract, app, body),
+              JSON.stringify(app),
+            ).toBeNull();
           }),
           params,
         );
       });
     });
 
-    it('would catch an option dropped on the way to the provider', () => {
-      const outcome = fc.check(
-        fc.property(inputArbitrary(contract), (values) => {
-          const optional = Object.keys(values).filter(
-            (name) => !contract.fields[name]?.isRequired,
+    it('would catch an option lost between the builder and the provider', async () => {
+      const outcome = await fc.check(
+        fc.asyncProperty(appRequestArbitrary(contract), async (app) => {
+          fc.pre(!isRefusedByContract(contract, app));
+          const request = buildRequest(contract, app);
+          if (!request) return true;
+          const body = await sentBody(
+            new OptionDroppingClient(contract),
+            request,
           );
-          fc.pre(optional.length > 0);
-          const result = normalizeCrunInput(contract, values);
-          if (!result.isValid) return true;
-          const dropped = { ...result.input };
-          delete dropped[optional[0] as string];
-
-          const references = hasReference(contract, values);
-          return Object.entries(values).every(
-            ([name, value]) =>
-              (name === 'aspect_ratio' &&
-                references &&
-                contract.videoRules?.omitAspectRatioWithReferences) ||
-              JSON.stringify(dropped[name]) === JSON.stringify(value),
-          );
+          return missingFromBody(contract, app, body) === null;
         }),
         { seed: 11699 },
       );

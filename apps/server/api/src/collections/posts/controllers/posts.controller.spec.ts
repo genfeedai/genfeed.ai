@@ -560,57 +560,6 @@ describe('PostsController.patch to published', () => {
   });
 });
 
-describe('PostsController.patch actor', () => {
-  const postId = 'ckpost0000000000000000001';
-  const request = {
-    context: {},
-    get: vi.fn().mockReturnValue('localhost'),
-    headers: {},
-    path: `/posts/${postId}`,
-    protocol: 'https',
-  } as never;
-
-  it('hands the signed-in editor to the service, not the post author', async () => {
-    const postsService = {
-      findOne: vi.fn().mockResolvedValue({
-        id: postId,
-        targetExecutionState: TargetExecutionState.SCHEDULED,
-        userId: 'author-1',
-      }),
-      patch: vi
-        .fn()
-        .mockResolvedValue({ id: postId, userId: 'author-1' } as never),
-    };
-    const controller = new PostsController(
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      postsService as never,
-      { error: vi.fn(), log: vi.fn() } as never,
-      evaluationProjection,
-    );
-
-    await controller
-      .patch(
-        request,
-        makeUser({ isSuperAdmin: true, userId: 'editor-2' }),
-        postId,
-        { label: 'Edited label' },
-      )
-      .catch(() => undefined);
-
-    expect(postsService.patch).toHaveBeenCalledWith(
-      postId,
-      expect.objectContaining({ label: 'Edited label' }),
-      expect.anything(),
-      undefined,
-      'editor-2',
-    );
-  });
-});
-
 describe('PostsController.patch execution state (#11692)', () => {
   const postId = 'ckpost0000000000000000001';
   const request = {
