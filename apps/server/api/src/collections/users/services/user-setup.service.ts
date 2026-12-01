@@ -238,6 +238,16 @@ export class UserSetupService {
         userSettings,
       };
     } catch (error: unknown) {
+      // A prepared workspace waiting for its invitation to be accepted is a
+      // deliberate refusal, not a setup failure: report it quietly.
+      if (error instanceof ForbiddenException) {
+        this.logger.warn(`User setup refused for user ${userId}`, {
+          context: this.context,
+          error: error.message,
+          userId: userId.toString(),
+        });
+        throw error;
+      }
       // CASCADING FAILURE: Log error and rethrow
       this.logger.error(`CRITICAL: User setup failed for user ${userId}`, {
         brandCreated: !!brand,
