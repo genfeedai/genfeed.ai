@@ -28,4 +28,24 @@ describe('FeaturesPage', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('reads in French with links to the pages that exist in French', () => {
+    render(<FeaturesPage locale="fr" />);
+
+    expect(
+      screen.getByText(/Briefez Genfeed depuis l’agent/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: 'Travaillez là où vous travaillez déjà',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Voir les offres' }),
+    ).toHaveAttribute('href', '/fr/pricing');
+    expect(
+      screen.getByRole('link', { name: 'Voir les modèles disponibles' }),
+    ).toHaveAttribute('href', '/models');
+    expect(screen.queryByText('Keep exploring')).toBeNull();
+  });
 });

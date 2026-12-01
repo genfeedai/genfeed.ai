@@ -7,6 +7,7 @@ import {
 } from '../locale-codes';
 import { getChromeCopy } from './chrome';
 import { getFaqCategories, getFaqPageCopy } from './faq';
+import { getFeaturesCopy } from './features';
 import { getHomeCopy } from './home';
 import { getPricingCopy } from './pricing';
 
@@ -19,7 +20,12 @@ import { getPricingCopy } from './pricing';
  * Numbers are masked: a price or a limit comes from the pricing package and is
  * the same in every language, so repricing a plan is not a copy change.
  */
-export type SourceNamespace = 'chrome' | 'faq' | 'home' | 'pricing';
+export type SourceNamespace =
+  | 'chrome'
+  | 'faq'
+  | 'features'
+  | 'home'
+  | 'pricing';
 
 export type SourcePins = Record<
   SourceNamespace,
@@ -29,6 +35,7 @@ export type SourcePins = Record<
 export const SOURCE_NAMESPACES: readonly SourceNamespace[] = [
   'chrome',
   'faq',
+  'features',
   'home',
   'pricing',
 ];
@@ -70,6 +77,8 @@ function englishSource(namespace: SourceNamespace): unknown {
       return getChromeCopy('en');
     case 'faq':
       return [getFaqPageCopy('en'), getFaqCategories('en')];
+    case 'features':
+      return getFeaturesCopy('en');
     case 'home':
       return getHomeCopy('en');
     case 'pricing':
