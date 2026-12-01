@@ -6,8 +6,12 @@ import {
   IngredientStatus,
   PostStatus,
   StatusDomain,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
-import { mapPostStatusToCanonicalWrite } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import {
+  canTransitionPostExecutionState,
+  mapPostStatusToCanonicalWrite,
+} from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { LIBRARY_ASSETS_REFRESH_EVENT } from '@genfeedai/contracts/constants';
 import type {
   IArticle,
@@ -62,22 +66,29 @@ const ARTICLE_STATUS_OPTIONS = [
   ArticleStatus.ARCHIVED,
 ];
 
-// Only the publisher moves a post to published, once the channel accepted it;
-// the API refuses an edit that does. This dropdown lists the states an edit can set.
-const POST_STATUS_OPTIONS = [PostStatus.DRAFT, PostStatus.SCHEDULED];
+// Every status an edit could ask for. Which of them the dropdown offers is
+// decided by the API's own transition table (`POST_EXECUTION_TRANSITIONS`), so a
+// published post only lists its visibility options and a draft never lists a
+// state only the publisher can set.
+const POST_STATUS_CANDIDATES = [
+  PostStatus.DRAFT,
+  PostStatus.SCHEDULED,
+  PostStatus.PUBLIC,
+  PostStatus.PRIVATE,
+  PostStatus.UNLISTED,
+];
 
-// A post that is already published keeps its visibility choices.
-const PUBLISHED_POST_STATUS_OPTIONS = [
-  ...POST_STATUS_OPTIONS,
-  PostStatus.PUBLIC,
-  PostStatus.PRIVATE,
-  PostStatus.UNLISTED,
-];
-const PUBLISHED_POST_STATUSES: string[] = [
-  PostStatus.PUBLIC,
-  PostStatus.PRIVATE,
-  PostStatus.UNLISTED,
-];
+function getPostStatusOptions(currentStatus: string): PostStatus[] {
+  const from =
+    mapPostStatusToCanonicalWrite(currentStatus).targetExecutionState ??
+    TargetExecutionState.DRAFT;
+  return POST_STATUS_CANDIDATES.filter((candidate) => {
+    const to = mapPostStatusToCanonicalWrite(candidate).targetExecutionState;
+    return (
+      to !== undefined && canTransitionPostExecutionState(from, to, 'editor')
+    );
+  });
+}
 
 const INGREDIENT_STATUS_OPTIONS = [
   IngredientStatus.GENERATED,
@@ -193,9 +204,7 @@ export default function DropdownStatus({
       return ARTICLE_STATUS_OPTIONS;
     }
     if (isPost) {
-      return PUBLISHED_POST_STATUSES.includes(String(entity.status))
-        ? PUBLISHED_POST_STATUS_OPTIONS
-        : POST_STATUS_OPTIONS;
+      return getPostStatusOptions(String(entity.status));
     }
     if (entity.status === IngredientStatus.PROCESSING) {
       return INGREDIENT_PROCESSING_OPTIONS;

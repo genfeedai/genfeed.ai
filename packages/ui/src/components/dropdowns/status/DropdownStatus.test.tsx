@@ -178,7 +178,7 @@ describe('DropdownStatus', () => {
     ).toEqual(['Draft', 'Scheduled']);
   });
 
-  it('keeps the visibility choices of a post that is already published', async () => {
+  it('offers only the visibility choices of a post that is already published', async () => {
     render(
       <DropdownStatus
         entity={
@@ -198,6 +198,6 @@ describe('DropdownStatus', () => {
 
     expect(
       screen.getAllByRole('option').map((option) => option.textContent),
-    ).toEqual(['Draft', 'Scheduled', 'Public', 'Private', 'Unlisted']);
+    ).toEqual(['Public', 'Private', 'Unlisted']);
   });
 });

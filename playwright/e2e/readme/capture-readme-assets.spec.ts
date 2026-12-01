@@ -49,8 +49,8 @@ function orgPath(routePath: string): string {
  *   with `bun run website:capture-products`.
  * - `home`: the four homepage app screens (Trends, Ads wall, a draft and a
  *   scheduled post) at 2x into apps/marketing/.home-screens/, shown on the
- *   marketing homepage as demo data. Run: `bun run capture:home-screens`
- *   from apps/marketing.
+ *   marketing homepage as demo data. Run: `bun run home:capture-screens`
+ *   from the repository root.
  *
  * Not collected by CI e2e (lives outside playwright/e2e/tests/).
  */

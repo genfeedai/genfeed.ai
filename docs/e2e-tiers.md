@@ -93,6 +93,13 @@ If a match is a false positive, add the commit trailer
 `E2E-Spec-Impact: none - <why the specs are unaffected>` to any commit in the
 pull request.
 
+`scripts/ci/e2e-spec-references.mjs` covers what that check cannot see. It lists,
+in the Static Checks job summary, every file under `playwright/` that mentions a
+route (`apps/web/app` page, layout or route file), a test id or an API path the
+pull request changed, and says whether the PR touched that file. It never fails.
+Read the list before marking the PR ready: #11778 and #11783 each broke a spec
+they did not touch.
+
 ## Playwright full-tier quarantines
 
 Machine-readable list: `scripts/playwright-e2e-tiers.manifest.mjs`.

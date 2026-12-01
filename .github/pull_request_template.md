@@ -40,6 +40,7 @@ Full contract: CONTRIBUTING.md → Pull-request contract.
 - [ ] The title is a Conventional Commits subject and describes the whole squash.
 - [ ] I reviewed the final diff for unrelated changes.
 - [ ] I ran the relevant focused checks or documented why they were left to CI.
+- [ ] A UI, route or API change updates the Playwright specs it affects in this PR (the Static Checks summary lists the specs that mention a changed route, test id or endpoint). Leave this unticked on a PR that only repairs specs, and say so in Scope.
 - [ ] I updated relevant documentation or explained why no documentation change is needed.
 - [ ] I documented migrations, release steps, or external configuration changes, or marked them not applicable. Breaking changes for self-hosters name their Upgrade note.
 - [ ] I did not include secrets, credentials, personal data, customer data, or generated build output.

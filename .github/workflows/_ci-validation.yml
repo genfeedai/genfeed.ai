@@ -549,6 +549,12 @@ jobs:
       - name: Check e2e specs follow UI changes
         if: github.event_name == 'pull_request'
         run: node scripts/ci/e2e-spec-impact.mjs --base "${CI_BASE_SHA}"
+      # Lists the Playwright files that mention a route, test id or API endpoint
+      # this PR changed, in the job summary. It never fails; Playwright stays out
+      # of the required PR checks.
+      - name: List e2e specs that reference changed routes, test ids and endpoints
+        if: github.event_name == 'pull_request'
+        run: node scripts/ci/e2e-spec-references.mjs --base "${CI_BASE_SHA}"
       # A pull request that changes what a published package ships must move
       # its version, or the release lanes plan nothing and npm falls behind
       # master (#11467). Reads the diff and the npm registry.

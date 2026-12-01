@@ -873,6 +873,42 @@ describe('ContentCalendarView', () => {
       expect(inList.querySelector('.gen-calendar-event-open')).toBeNull();
     });
 
+    it('has no arrow and no double-click for a disabled item', async () => {
+      const item = makeItem({ isDisabled: true });
+      const onEventOpen = vi.fn();
+      const el = document.createElement('div');
+
+      render(
+        <ContentCalendarView
+          items={[item]}
+          onEventClick={vi.fn()}
+          onEventOpen={onEventOpen}
+          canOpenEvent={() => true}
+          onDatesChange={vi.fn()}
+          getEventColor={() => '#8b5cf6'}
+        />,
+      );
+      await waitFor(() => {
+        expect(calendarMocks.instances).toHaveLength(1);
+      });
+
+      const node = expectDomNode(renderEventContent(item));
+      expect(node.querySelector('.gen-calendar-event-open')).toBeNull();
+      act(() => {
+        (
+          latestOptions() as CalendarOptions & {
+            eventDidMount?: (info: MountInfo) => void;
+          }
+        ).eventDidMount?.({
+          el,
+          event: { extendedProps: { isDisabled: true, item } },
+          view: { type: 'timeGridWeek' },
+        });
+      });
+      el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(onEventOpen).not.toHaveBeenCalled();
+    });
+
     it('has no arrow and no double-click for an item with no page', async () => {
       const item = makeItem();
       const onEventOpen = vi.fn();
@@ -1013,12 +1049,13 @@ function renderEventContent(
   item: CalendarItem,
   { timeText = '09:00', viewType = 'timeGridWeek' } = {},
 ): unknown {
+  const isDisabled = item.isDisabled;
   const generator = latestOptions().eventContent as unknown as (
     arg: unknown,
   ) => unknown;
 
   return generator({
-    event: { extendedProps: { item }, title: item.title },
+    event: { extendedProps: { isDisabled, item }, title: item.title },
     timeText,
     view: { type: viewType },
   });
