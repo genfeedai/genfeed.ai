@@ -4,7 +4,7 @@ import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { ChevronDown, ChevronsDown, MessageCircle } from 'lucide-react';
 import { useAgentThreadMembers } from '@/components/workspace-shell/use-agent-thread-members';
-import TaskCommentComposer from '@/features/tasks/components/task-comment-composer';
+import LazyTaskCommentComposer from '@/features/tasks/components/lazy-task-comment-composer';
 import type { IssueCommentsCardProps } from '@/features/tasks/props/issue-comments-card.props';
 import { CommentItem } from './comment-item';
 
@@ -83,7 +83,7 @@ export default function IssueCommentsCard({
       ) : (
         <EmptyState title="No comments yet" />
       )}
-      <TaskCommentComposer
+      <LazyTaskCommentComposer
         isSubmitting={isSubmitting}
         onSubmit={onAddComment}
       />
