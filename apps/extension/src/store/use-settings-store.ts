@@ -8,6 +8,7 @@ import type {
   SettingsState,
 } from '@genfeedai/contracts/interfaces/extension/extension-settings.interface';
 import { create } from 'zustand';
+import { readOutlierSettings } from '~platforms/outlier/outlier-settings';
 import {
   EXTENSION_SETTINGS_STORAGE_KEY,
   readStoredTheme,
@@ -37,7 +38,13 @@ function normalizeSettings(settings: unknown): PersistedExtensionSettings {
       ? candidate.localFallbackProviderId
       : null,
     theme: readStoredTheme(candidate),
+    ...outlierFields(candidate),
   };
+}
+
+function outlierFields(candidate: Record<string, unknown>) {
+  const { minTier, showOutlierScores } = readOutlierSettings(candidate);
+  return { outlierMinTier: minTier, showOutlierScores };
 }
 
 function persistSettings(settings: PersistedExtensionSettings): void {
@@ -53,8 +60,12 @@ function currentPersistedSettings(): PersistedExtensionSettings {
     localFallbackProviderId,
     theme,
     recordOwnPublications,
+    outlierMinTier,
+    showOutlierScores,
   } = useSettingsStore.getState();
   return {
+    outlierMinTier,
+    showOutlierScores,
     autoFill,
     autoPost,
     localFallbackProviderId,
@@ -66,6 +77,8 @@ function currentPersistedSettings(): PersistedExtensionSettings {
 export const useSettingsStore = create<SettingsState & SettingsActions>(
   (set, get) => ({
     recordOwnPublications: true,
+    outlierMinTier: 'all',
+    showOutlierScores: true,
     autoFill: false,
     autoPost: false,
     isLoaded: false,
@@ -120,6 +133,22 @@ export const useSettingsStore = create<SettingsState & SettingsActions>(
       }));
       persistSettings(currentPersistedSettings());
     },
+    setShowOutlierScores: (showOutlierScores) => {
+      set((state) => ({
+        settingsRevision: state.settingsRevision + 1,
+        showOutlierScores,
+      }));
+      persistSettings(currentPersistedSettings());
+    },
+
+    setOutlierMinTier: (outlierMinTier) => {
+      set((state) => ({
+        outlierMinTier,
+        settingsRevision: state.settingsRevision + 1,
+      }));
+      persistSettings(currentPersistedSettings());
+    },
+
     setAutoFill: (autoFill) => {
       set((state) => ({
         autoFill,
