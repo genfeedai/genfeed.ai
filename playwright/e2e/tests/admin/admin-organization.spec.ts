@@ -357,14 +357,12 @@ test.describe('Admin Organization', () => {
     ).toHaveAttribute('href', /\/admin\/users\/user-e2e-3$/);
   });
 
-  test('flags releases card points to per-organization release access', async ({
+  test('flags page points to per-organization release access', async ({
     adminPage,
   }) => {
     await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.FLAGS);
 
-    const link = adminPage
-      .getByRole('main')
-      .getByRole('link', { name: 'Set release preview per organization' });
+    const link = adminPage.getByRole('link', { name: 'Manage Organizations' });
     await expect(link).toHaveAttribute('href', APP_ROUTES.ADMIN.ORGANIZATIONS);
     await link.click();
 

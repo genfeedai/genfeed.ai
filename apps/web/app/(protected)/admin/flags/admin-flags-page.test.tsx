@@ -2,18 +2,18 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
-import {
-  DEFAULT_PLATFORM_FLAGS,
-  PLATFORM_FLAG_KEYS,
-} from '@genfeedai/contracts/constants';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminFlagsPage from './admin-flags-page';
 
 const mocks = vi.hoisted(() => ({
   error: vi.fn(),
+  access: 'all',
+  getReport: vi.fn(),
   getSettings: vi.fn(),
+  setAccess: vi.fn(),
   success: vi.fn(),
   search: '',
   setSearch: vi.fn(),
@@ -28,6 +28,7 @@ vi.mock('@/lib/platform-flags/platform-flags-sync', () => ({
 
 const getPlatformSettingsService = vi.hoisted(() =>
   vi.fn(async () => ({
+    getReport: mocks.getReport,
     getSettings: mocks.getSettings,
     updateSettings: mocks.updateSettings,
   })),
@@ -40,6 +41,13 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => getPlatformSettingsService,
+}));
+
+vi.mock('./use-admin-flag-access-param', () => ({
+  useAdminFlagAccessParam: () => ({
+    access: mocks.access,
+    setAccess: mocks.setAccess,
+  }),
 }));
 
 vi.mock('@/components/content/admin-filters/useAdminSearchParam', () => ({
@@ -79,12 +87,6 @@ vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: { getInstance: () => notificationsServiceInstance },
 }));
 
-vi.mock('@ui/display/skeleton/skeleton', () => ({
-  SkeletonCard: ({ label }: { label: string }) => (
-    <div aria-label={label} role="status" />
-  ),
-}));
-
 vi.mock('@ui/layout/container/Container', () => ({
   default: ({ children, label }: { children: ReactNode; label: string }) => (
     <section aria-label={label}>{children}</section>
@@ -101,58 +103,108 @@ vi.mock('@ui/primitives/alert', () => ({
   AlertTitle: ({ children }: { children: ReactNode }) => <p>{children}</p>,
 }));
 
-vi.mock('@ui/typography/heading', () => ({
-  Heading: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
-}));
+const REPORT = {
+  organizations: [
+    {
+      id: 'org-1',
+      isReleasePreviewEnabled: true,
+      label: 'Preview Org',
+      releasedItemIds: [],
+    },
+    {
+      id: 'org-2',
+      isReleasePreviewEnabled: false,
+      label: 'Opened Org',
+      releasedItemIds: ['turbo'],
+    },
+  ],
+  pagination: { limit: 100, page: 1, pages: 1, total: 42 },
+};
 
-vi.mock('@ui/primitives/switch', () => ({
-  Switch: ({
-    'aria-label': ariaLabel,
-    description,
-    isChecked,
-    isDisabled,
-    onCheckedChange,
-  }: {
-    'aria-label'?: string;
-    description?: string;
-    isChecked?: boolean;
-    isDisabled?: boolean;
-    onCheckedChange?: (isChecked: boolean) => void;
-  }) => (
-    <button
-      aria-checked={isChecked}
-      aria-description={description}
-      aria-label={ariaLabel}
-      disabled={isDisabled}
-      onClick={() => onCheckedChange?.(!isChecked)}
-      role="switch"
-      type="button"
-    />
-  ),
-}));
-
-/** One module card on the page. */
-const CARD = '[data-testid^="flag-card-"]';
+/** The Off, Preview, Released control of one flag. */
+function accessOf(name: string) {
+  return screen.getByRole('radiogroup', { name });
+}
 
 describe('AdminFlagsPage (#5468)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.search = '';
+    mocks.access = 'all';
+    mocks.getReport.mockResolvedValue(REPORT);
     mocks.getSettings.mockResolvedValue({ flags: { analytics: false } });
     mocks.updateSettings.mockResolvedValue({
       flags: { analytics: false, studio: false },
     });
   });
 
-  it('narrows the cards to the flags that match the search', async () => {
+  it('lists every module with one Off, Preview or Released choice', async () => {
+    mocks.getSettings.mockResolvedValue({
+      flags: { analytics: false, release_turbo: true },
+    });
+    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
+
+    await screen.findByRole('radiogroup', { name: 'Analytics' });
+    expect(
+      within(accessOf('Analytics')).getByRole('radio', { name: 'Off' }),
+    ).toBeChecked();
+    expect(
+      within(accessOf('Turbo')).getByRole('radio', { name: 'Released' }),
+    ).toBeChecked();
+    expect(
+      within(accessOf('Motion')).getByRole('radio', { name: 'Preview' }),
+    ).toBeChecked();
+    expect(
+      within(accessOf('Studio')).getByRole('radio', { name: 'Released' }),
+    ).toBeChecked();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('keeps a release item with no module on its own row, Preview until released', async () => {
+    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
+
+    await screen.findByRole('radiogroup', { name: 'Campaigns' });
+    expect(
+      within(accessOf('Campaigns')).getByRole('radio', { name: 'Preview' }),
+    ).toBeChecked();
+    expect(
+      within(accessOf('Campaigns')).getByRole('radio', { name: 'Off' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('disables the choices a flag cannot take', async () => {
+    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
+
+    await screen.findByRole('radiogroup', { name: 'Studio' });
+    expect(
+      within(accessOf('Studio')).getByRole('radio', { name: 'Preview' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(accessOf('Turbo')).getByRole('radio', { name: 'Preview' }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('narrows the rows to the flags that match the search', async () => {
     mocks.search = 'analytics';
     render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
 
     expect(
-      await screen.findByRole('switch', { name: 'Analytics' }),
+      await screen.findByRole('radiogroup', { name: 'Analytics' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('switch', { name: 'Studio' }),
+      screen.queryByRole('radiogroup', { name: 'Studio' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('narrows the rows to one access level from the filter', async () => {
+    mocks.access = 'off';
+    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
+
+    expect(
+      await screen.findByRole('radiogroup', { name: 'Analytics' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('radiogroup', { name: 'Studio' }),
     ).not.toBeInTheDocument();
   });
 
@@ -163,150 +215,59 @@ describe('AdminFlagsPage (#5468)', () => {
     expect(
       await screen.findByText('No flags match your search'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-  });
-
-  it('lists every flag on one page with its stored state', async () => {
-    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
-
-    expect(
-      await screen.findByRole('switch', { name: 'Analytics' }),
-    ).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('switch', { name: 'Studio' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    expect(screen.getAllByRole('switch')).toHaveLength(
-      PLATFORM_FLAG_KEYS.length,
-    );
-    expect(
-      screen.getByRole('heading', { name: 'Modules' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Platform' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Releases' }),
-    ).toBeInTheDocument();
-  });
-
-  it('links the releases section to per-organization release access', async () => {
-    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
-
-    expect(
-      await screen.findByRole('link', {
-        name: 'Set release preview per organization',
-      }),
-    ).toHaveAttribute('href', '/admin/organizations');
-  });
-
-  it('lists releases off until an operator releases them', async () => {
-    mocks.getSettings.mockResolvedValue({ flags: { release_turbo: true } });
-    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
-
-    expect(
-      await screen.findByRole('switch', { name: 'Release Turbo' }),
-    ).toHaveAttribute('aria-checked', 'true');
-    expect(
-      screen.getByRole('switch', { name: 'Release Motion' }),
-    ).toHaveAttribute('aria-checked', 'false');
-    expect(
-      screen.getByRole('switch', { name: 'Release Campaigns' }),
-    ).toHaveAttribute('aria-checked', 'false');
-  });
-
-  it('gives each app its own card, with its features inside', async () => {
-    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
-
-    const studioSwitch = await screen.findByRole('switch', { name: 'Studio' });
-    expect(studioSwitch.closest(CARD)).toHaveAttribute(
-      'data-testid',
-      'flag-card-studio',
-    );
-    for (const [name, key] of [
-      ['Motion', 'motion'],
-      ['Storyboard', 'storyboard'],
-      ['Clipper', 'clipper'],
-      ['Turbo', 'turbo'],
-      ['Editor', 'editor'],
-    ]) {
-      expect(
-        screen.getByRole('switch', { name }).closest(CARD),
-      ).toHaveAttribute('data-testid', `flag-card-${key}`);
-    }
-    expect(
-      screen.getByRole('switch', { name: 'Turbo ideas' }).closest(CARD),
-    ).toHaveAttribute('data-testid', 'flag-card-turbo');
-    expect(
-      screen.getByRole('switch', { name: 'Library canvas' }).closest(CARD),
-    ).toHaveAttribute('data-testid', 'flag-card-library');
-    expect(
-      screen.getByRole('switch', { name: 'Replies' }).closest(CARD),
-    ).toHaveAttribute('data-testid', 'flag-card-messages');
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
   });
 
   it('names the switched-off flag that keeps a nested row off', async () => {
     mocks.getSettings.mockResolvedValue({ flags: { turbo: false } });
     render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
 
-    const turboIdeas = await screen.findByRole('switch', {
-      name: 'Turbo ideas',
-    });
-    expect(turboIdeas).toBeDisabled();
-    expect(turboIdeas.getAttribute('aria-description')).toContain(
-      'Off while Turbo is off.',
+    await screen.findByRole('radiogroup', { name: 'Turbo ideas' });
+    expect(
+      within(accessOf('Turbo ideas')).getByRole('radio', { name: 'Off' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText(/Off while Turbo is off\./)).toBeInTheDocument();
+    expect(
+      within(accessOf('Motion')).getByRole('radio', { name: 'Off' }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('releases a module by turning it on and releasing it in one save', async () => {
+    const user = userEvent.setup();
+    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
+
+    await screen.findByRole('radiogroup', { name: 'Turbo' });
+    await user.click(
+      within(accessOf('Turbo')).getByRole('radio', { name: 'Released' }),
     );
-    expect(screen.getByRole('switch', { name: 'Motion' })).toBeEnabled();
-  });
 
-  it('lists every Studio app as its own switch', async () => {
-    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
-
-    for (const name of ['Motion', 'Storyboard', 'Clipper', 'Turbo', 'Editor']) {
-      expect(await screen.findByRole('switch', { name })).toBeInTheDocument();
-    }
-  });
-
-  it('disables nested switches while their parent is off', async () => {
-    mocks.getSettings.mockResolvedValue({
-      flags: { library: false, library_canvas: true },
-    });
-    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
-
-    const canvas = await screen.findByRole('switch', {
-      name: 'Library canvas',
-    });
-    expect(canvas).toBeDisabled();
-    expect(canvas).toHaveAttribute('aria-checked', 'true');
-    expect(canvas.getAttribute('aria-description')).toContain(
-      'Off while Library is off.',
+    await waitFor(() =>
+      expect(mocks.updateSettings).toHaveBeenCalledWith({
+        flags: { release_turbo: true, turbo: true },
+      }),
     );
-    expect(screen.getByRole('switch', { name: 'Turbo ideas' })).toBeEnabled();
-    expect(screen.getByRole('switch', { name: 'Motion' })).toBeEnabled();
-    expect(screen.getByRole('switch', { name: 'Agent' })).toBeEnabled();
+    expect(mocks.success).not.toHaveBeenCalled();
+    expect(notifyPlatformFlagsChanged).toHaveBeenCalledTimes(1);
   });
 
-  it('saves only the switched flag, at once', async () => {
+  it('switches a module off without touching its release', async () => {
+    const user = userEvent.setup();
     render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Studio' }));
+    await screen.findByRole('radiogroup', { name: 'Studio' });
+    await user.click(
+      within(accessOf('Studio')).getByRole('radio', { name: 'Off' }),
+    );
 
     await waitFor(() =>
       expect(mocks.updateSettings).toHaveBeenCalledWith({
         flags: { studio: false },
       }),
     );
-    await waitFor(() =>
-      expect(screen.getByRole('switch', { name: 'Studio' })).toHaveAttribute(
-        'aria-checked',
-        'false',
-      ),
-    );
-    expect(mocks.success).not.toHaveBeenCalled();
-    expect(notifyPlatformFlagsChanged).toHaveBeenCalledTimes(1);
   });
 
-  it('locks every switch while one save is in flight', async () => {
+  it('locks every choice while one save is in flight', async () => {
+    const user = userEvent.setup();
     let finishSave: (value: { flags: Record<string, boolean> }) => void = () =>
       undefined;
     mocks.updateSettings.mockReturnValue(
@@ -316,95 +277,116 @@ describe('AdminFlagsPage (#5468)', () => {
     );
     render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Studio' }));
+    await screen.findByRole('radiogroup', { name: 'Studio' });
+    await user.click(
+      within(accessOf('Studio')).getByRole('radio', { name: 'Off' }),
+    );
 
-    await waitFor(() => {
-      for (const toggle of screen.getAllByRole('switch')) {
-        expect(toggle).toBeDisabled();
-      }
-    });
+    await waitFor(() =>
+      expect(
+        within(accessOf('Agent')).getByRole('radio', { name: 'Off' }),
+      ).toHaveAttribute('aria-disabled', 'true'),
+    );
 
     finishSave({ flags: { studio: false } });
 
     await waitFor(() =>
-      expect(screen.getByRole('switch', { name: 'Agent' })).toBeEnabled(),
+      expect(
+        within(accessOf('Agent')).getByRole('radio', { name: 'Off' }),
+      ).not.toHaveAttribute('aria-disabled', 'true'),
     );
   });
 
-  it('reverts the switch when the save fails', async () => {
+  it('reverts the choice when the save fails', async () => {
+    const user = userEvent.setup();
     mocks.updateSettings.mockRejectedValue(new Error('boom'));
     render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Studio' }));
+    await screen.findByRole('radiogroup', { name: 'Studio' });
+    await user.click(
+      within(accessOf('Studio')).getByRole('radio', { name: 'Off' }),
+    );
 
     await waitFor(() => expect(mocks.error).toHaveBeenCalled());
     expect(notifyPlatformFlagsChanged).not.toHaveBeenCalled();
-    expect(screen.getByRole('switch', { name: 'Studio' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    expect(
+      within(accessOf('Studio')).getByRole('radio', { name: 'Released' }),
+    ).toBeChecked();
   });
 
-  it('shows the load failure instead of default switches', async () => {
+  it('shows the load failure instead of default choices', async () => {
     mocks.getSettings.mockRejectedValue(new Error('boom'));
     render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Flags could not be loaded',
     );
-    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+    expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
     expect(mocks.error).not.toHaveBeenCalled();
   });
 
-  it('shows every module and feature on, and every release off, before an operator changed any', async () => {
+  it('shows every module released and every release item in preview before an operator changed any', async () => {
     mocks.getSettings.mockResolvedValue({ flags: {} });
     render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
 
-    await screen.findByRole('switch', { name: 'Library canvas' });
-    for (const toggle of screen.getAllByRole('switch')) {
-      const isRelease = toggle
-        .getAttribute('aria-label')
-        ?.startsWith('Release ');
-      expect(toggle).toHaveAttribute(
-        'aria-checked',
-        isRelease ? 'false' : 'true',
-      );
-    }
-    expect(DEFAULT_PLATFORM_FLAGS.library_canvas).toBe(true);
+    await screen.findByRole('radiogroup', { name: 'Library canvas' });
+    expect(
+      within(accessOf('Library canvas')).getByRole('radio', {
+        name: 'Released',
+      }),
+    ).toBeChecked();
+    expect(
+      within(accessOf('Agent')).getByRole('radio', { name: 'Preview' }),
+    ).toBeChecked();
   });
 
-  it('shows placeholder cards inside the final sections until the flags land', async () => {
-    mocks.getSettings.mockReturnValue(new Promise(() => {}));
+  it('lists who sees each flag: every org when released, the preview orgs before', async () => {
+    const user = userEvent.setup();
+    mocks.getSettings.mockResolvedValue({ flags: {} });
     render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
 
+    await screen.findByRole('radiogroup', { name: 'Studio' });
     expect(
-      screen.getByRole('heading', { name: 'Modules' }),
+      await screen.findByRole('button', { name: 'Studio: Every org · 42' }),
     ).toBeInTheDocument();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Turbo: 2 orgs' }),
+    );
+    expect(await screen.findByText('Preview Org')).toBeInTheDocument();
+    expect(screen.getByText('Release preview')).toBeInTheDocument();
+    expect(screen.getByText('Opened Org')).toBeInTheDocument();
+    expect(screen.getByText('Opened for this org')).toBeInTheDocument();
     expect(
-      screen.getAllByRole('status', { name: 'Loading flag' }).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+      screen.getAllByRole('link', { name: 'Manage Organizations' })[0],
+    ).toHaveAttribute('href', '/admin/organizations');
   });
 
-  it('paints the stored switches at once when coming back to the page', async () => {
+  it('says no one sees a flag that is off, and still works when the organizations do not load', async () => {
+    mocks.getReport.mockRejectedValue(new Error('no report'));
+    render(<AdminFlagsPage />, { wrapper: queryClientWrapper() });
+
+    await screen.findByRole('radiogroup', { name: 'Analytics' });
+    expect(screen.getAllByText('No one').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('-').length).toBeGreaterThan(0);
+    expect(
+      within(accessOf('Studio')).getByRole('radio', { name: 'Off' }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('paints the stored choices at once when coming back to the page', async () => {
     const client = createTestQueryClient();
     const firstVisit = render(<AdminFlagsPage />, {
       wrapper: queryClientWrapper(client),
     });
-    expect(
-      await screen.findByRole('switch', { name: 'Analytics' }),
-    ).toHaveAttribute('aria-checked', 'false');
+    await screen.findByRole('radiogroup', { name: 'Analytics' });
     firstVisit.unmount();
 
     mocks.getSettings.mockReturnValue(new Promise(() => {}));
     render(<AdminFlagsPage />, { wrapper: queryClientWrapper(client) });
 
-    expect(screen.getByRole('switch', { name: 'Analytics' })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    );
     expect(
-      screen.queryByRole('status', { name: 'Loading flag' }),
-    ).not.toBeInTheDocument();
+      within(accessOf('Analytics')).getByRole('radio', { name: 'Off' }),
+    ).toBeChecked();
   });
 });
