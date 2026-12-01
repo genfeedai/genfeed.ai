@@ -26,6 +26,16 @@ export interface PaidCreativeFetchParams {
   query: string;
 }
 
+function readErrorStatusCode(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const { statusCode, status } = error as {
+    status?: unknown;
+    statusCode?: unknown;
+  };
+  const code = statusCode ?? status;
+  return typeof code === 'number' ? code : undefined;
+}
+
 @Traced()
 @Injectable()
 export class ApifyAdsService {
@@ -236,7 +246,13 @@ export class ApifyAdsService {
           throw error;
         }
       }
-      this.loggerService.error('Paid creative source failed', { actor });
+      // Only the error class and an HTTP status: a provider message can carry
+      // request details, and the cause was invisible in the Sentry group.
+      this.loggerService.error('Paid creative source failed', {
+        actor,
+        errorName: error instanceof Error ? error.name : typeof error,
+        statusCode: readErrorStatusCode(error),
+      });
       throw new ServiceUnavailableException('paid_creative_source_unavailable');
     }
   }
