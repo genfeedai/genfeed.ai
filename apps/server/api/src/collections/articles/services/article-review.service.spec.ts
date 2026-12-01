@@ -85,7 +85,7 @@ describe('ArticleReviewService', () => {
         strengths: [],
         summary: '',
       },
-      type: ArticleGenerationType.ARTICLE,
+      type: ArticleGenerationType.STANDARD,
     });
 
     expect(result.updated).toStrictEqual({
