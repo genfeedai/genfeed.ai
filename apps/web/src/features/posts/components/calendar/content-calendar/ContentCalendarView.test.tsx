@@ -886,6 +886,7 @@ describe('ContentCalendarView', () => {
           canOpenEvent={() => true}
           onDatesChange={vi.fn()}
           getEventColor={() => '#8b5cf6'}
+          getEventBadge={() => ({ label: 'Failed', tone: 'danger' })}
         />,
       );
       await waitFor(() => {
