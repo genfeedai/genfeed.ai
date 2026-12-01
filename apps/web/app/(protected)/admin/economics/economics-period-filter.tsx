@@ -1,14 +1,12 @@
 'use client';
 
-import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
+import { OptionSelect } from '@ui/primitives/option-select';
+import { CalendarDays } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { EconomicsPeriodFilterProps } from '@/features/admin/props/economics.props';
-import {
-  DEFAULT_ECONOMICS_PERIOD_DAYS,
-  ECONOMICS_PERIOD_DAYS,
-} from './economics-report.util';
+import { ECONOMICS_PERIOD_DAYS } from './economics-report.util';
 
-/** The reporting window, as the one facet of the shared Filters menu. */
+/** The reporting window, shown in the page controls as the page's date range. */
 export default function EconomicsPeriodFilter({
   onChange,
   value,
@@ -16,22 +14,16 @@ export default function EconomicsPeriodFilter({
   const translate = useTranslations('pages.adminEconomics');
 
   return (
-    <FilterMenu
-      facets={[
-        {
-          defaultValue: DEFAULT_ECONOMICS_PERIOD_DAYS,
-          key: 'period',
-          label: translate('periodLabel'),
-          onChange,
-          options: ECONOMICS_PERIOD_DAYS.map((days) => ({
-            label: translate('period', { days }),
-            value: String(days),
-          })),
-          selection: 'single',
-          value,
-        },
-      ]}
-      onClear={() => onChange(DEFAULT_ECONOMICS_PERIOD_DAYS)}
+    <OptionSelect
+      ariaLabel={translate('periodLabel')}
+      icon={<CalendarDays />}
+      isSearchable={false}
+      onValueChange={onChange}
+      options={ECONOMICS_PERIOD_DAYS.map((days) => ({
+        label: translate('period', { days }),
+        value: String(days),
+      }))}
+      value={value}
     />
   );
 }

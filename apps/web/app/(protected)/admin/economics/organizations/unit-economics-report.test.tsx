@@ -191,11 +191,10 @@ describe('UnitEconomicsReport', () => {
     expect(
       screen.getByRole('columnheader', { name: /Organization/ }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(
-      await screen.findByRole('menuitem', { name: /^Report period/ }),
+      screen.getByRole('combobox', { name: 'Report period' }),
     ).toHaveTextContent('Last 30 days');
-    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
 
     const paidRow = screen.getByText('Paid Org').closest('tr');
     expect(paidRow).not.toBeNull();

@@ -184,7 +184,7 @@ export default function EconomicsRevenueReport() {
       icon={TrendingUp}
       onRefresh={() => refetch()}
       isRefreshing={isFetching && !isLoading}
-      filters={
+      dateRange={
         <EconomicsPeriodFilter value={periodDays} onChange={setPeriodDays} />
       }
     >
