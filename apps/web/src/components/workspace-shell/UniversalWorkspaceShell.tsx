@@ -118,6 +118,7 @@ import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
 import { useIsCompactViewport } from './use-compact-viewport';
 import { useConversationScopeControls } from './use-conversation-scope-controls';
+import { useOutputContextOpen } from './use-output-context-open';
 import WorkspaceAgentContext from './WorkspaceAgentContext';
 import { WorkspaceContextSidebarDrawerBody } from './WorkspaceContextSidebar';
 import WorkspaceOverlayHost from './WorkspaceOverlayHost';
@@ -731,23 +732,9 @@ function UniversalWorkspaceShellContent({
     }
   }, [isAgentDockHost, isCompactViewport, isMobileContextOpen, openAgentDock]);
 
-  // On a split page the topbar's Context icon swaps the output pane to Context
-  // instead of opening a rail; a new route starts back on the output.
-  const [outputContextPath, setOutputContextPath] = useState<string | null>(
-    null,
-  );
-  const isOutputContextOpen = outputContextPath === normalizedPathname;
-  // Losing the selection closes the output pane's Context, so it does not
-  // reopen on its own when the page selects something again.
-  useResetOnChange([hasContextView], () => {
-    if (!hasContextView) {
-      setOutputContextPath(null);
-    }
-  });
-  const setIsOutputContextOpen = useCallback(
-    (isOpen: boolean) =>
-      setOutputContextPath(isOpen ? normalizedPathname : null),
-    [normalizedPathname],
+  const [isOutputContextOpen, setIsOutputContextOpen] = useOutputContextOpen(
+    normalizedPathname,
+    hasContextView,
   );
 
   const handleSelectPanelTab = useCallback(
