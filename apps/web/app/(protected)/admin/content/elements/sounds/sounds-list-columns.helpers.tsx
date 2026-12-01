@@ -9,6 +9,7 @@ import {
 } from './sounds-list-columns';
 
 export function buildSoundsColumns({
+  columnLabels,
   updatingIds,
   scope,
   onToggleActive,
@@ -18,14 +19,14 @@ export function buildSoundsColumns({
 }: BuildSoundsColumnsParams): TableColumn<Sound>[] {
   return [
     {
-      header: 'Label',
+      header: columnLabels.label,
       key: 'label',
       sortable: true,
       subtext: (sound: Sound) => sound.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: columnLabels.key,
       key: 'key',
       sortable: true,
     },
@@ -44,12 +45,12 @@ export function buildSoundsColumns({
       render: (sound: Sound) => sound.sortOrder ?? 0,
     },
     {
-      header: 'Category',
+      header: columnLabels.category,
       key: 'category',
       render: (sound: Sound) => <SoundCategoryCell sound={sound} />,
     },
     {
-      header: 'Active',
+      header: columnLabels.active,
       key: 'isActive',
       render: (sound: Sound) => (
         <SoundActiveCell
@@ -61,7 +62,7 @@ export function buildSoundsColumns({
       ),
     },
     {
-      header: 'Default',
+      header: columnLabels.default,
       key: 'isDefault',
       render: (sound: Sound) => (
         <SoundDefaultCell

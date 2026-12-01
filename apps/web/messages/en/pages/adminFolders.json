@@ -1,0 +1,25 @@
+{
+  "title": "Folders",
+  "add": "Folder",
+  "empty": "No folders found",
+  "columns": { "label": "Label", "brand": "Brand", "active": "Active" },
+  "sort": {
+    "default": "Default Sort",
+    "labelAsc": "Label (A-Z)",
+    "labelDesc": "Label (Z-A)",
+    "newest": "Newest First",
+    "oldest": "Oldest First"
+  },
+  "actions": { "delete": "Delete" },
+  "confirmDelete": {
+    "title": "Delete Folder",
+    "message": "Are you sure you want to delete \"{label}\"? This action cannot be undone."
+  },
+  "notifications": {
+    "loadFailed": "Failed to load folders",
+    "statusFailed": "Failed to update folder status",
+    "updateFailed": "Failed to update folder",
+    "deleted": "Folder deleted",
+    "deleteFailed": "Failed to delete folder"
+  }
+}

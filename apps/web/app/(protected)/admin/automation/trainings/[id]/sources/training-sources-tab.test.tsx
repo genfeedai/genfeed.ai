@@ -6,6 +6,11 @@ import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TrainingSourcesTab from './training-sources-tab';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 const mocks = vi.hoisted(() => ({
   getTrainingSources: vi.fn(),
   searchParams: new URLSearchParams(),

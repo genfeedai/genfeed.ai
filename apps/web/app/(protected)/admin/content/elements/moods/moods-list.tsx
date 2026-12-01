@@ -27,6 +27,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, useCallback } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
 import { LazyElementCreateModal } from '@/components/lazy/modal/LazyModal';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useListParentBridge } from '@/hooks/ui/use-list-parent-bridge/use-list-parent-bridge';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -43,6 +44,7 @@ function MoodsListContent({
   onRefreshingChange,
   onRefresh,
 }: IElementContentProps): ReactNode {
+  const elementCopy = useElementCopy('mood');
   const notificationsService = NotificationsService.getInstance();
   const { openConfirm } = useConfirmModal();
   const searchParams = useSearchParams();
@@ -108,20 +110,20 @@ function MoodsListContent({
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load moods'),
+    notify: () => notificationsService.error(elementCopy.loadFailed),
   });
 
   const scopeTranslate = useTranslations('ui.elementPlatformFields');
   const columns: TableColumn<ElementMood>[] = [
     {
-      header: 'Label',
+      header: elementCopy.columns.label,
       key: 'label',
       sortable: true,
       subtext: (mood: ElementMood) => mood.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: elementCopy.columns.key,
       key: 'key',
       sortable: true,
     },
@@ -154,20 +156,18 @@ function MoodsListContent({
     try {
       const service = await getMoodsService();
       await service.delete(mood.id);
-      notificationsService.success('Mood deleted');
+      notificationsService.success(elementCopy.deleted);
       void refreshMoods();
     } catch (error) {
       logger.error('Failed to delete mood', error);
-      notificationsService.error('Failed to delete mood');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   }
 
   function handleConfirmDelete(mood: ElementMood): void {
     openConfirm({
-      confirmLabel: 'Delete',
+      ...elementCopy.confirmDelete(mood.label),
       isError: true,
-      label: 'Delete Mood',
-      message: `Are you sure you want to delete "${mood.label}"? This action cannot be undone.`,
       onConfirm: () => handleDelete(mood),
     });
   }
@@ -178,13 +178,13 @@ function MoodsListContent({
           {
             icon: <Trash2 />,
             onClick: handleConfirmDelete,
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
 
   const saveMood = useInlineRecordSave<Partial<IElementMood>>({
-    errorMessage: 'Failed to update mood',
+    errorMessage: elementCopy.updateFailed,
     onSaved: () => {
       void refreshMoods();
     },
@@ -210,7 +210,7 @@ function MoodsListContent({
         isLoading={isLoading}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No moods found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       {scope === PageScope.SUPERADMIN && (
@@ -223,7 +223,7 @@ function MoodsListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="moods"
+          totalLabel={elementCopy.plural}
           totals={moodsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

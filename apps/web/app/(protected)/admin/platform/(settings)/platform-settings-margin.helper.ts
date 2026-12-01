@@ -4,6 +4,14 @@ import {
   percentToMultiplier,
   sellPriceForOneDollar,
 } from '@genfeedai/pricing';
+import type { MarginInputErrors } from '@/features/admin/props/platform-settings.props';
+
+/** The live readout only needs the multiplier, so it never shows a message. */
+const NO_MARGIN_INPUT_ERRORS: MarginInputErrors = {
+  marginTooHigh: '',
+  markupTooLow: '',
+  notANumber: '',
+};
 
 /** Percent an operator would type for a multiplier, in the given input mode. */
 export function percentInputFor(
@@ -34,16 +42,17 @@ function isFieldDirty(
 function resolvePercentInput(
   rawValue: string,
   mode: MarginInputMode,
+  errors: MarginInputErrors,
 ): { error: string } | { multiplier: number } {
   const parsed = Number.parseFloat(rawValue);
   if (!Number.isFinite(parsed)) {
-    return { error: 'Enter a number' };
+    return { error: errors.notANumber };
   }
   if (mode === 'MARGIN' && parsed >= 100) {
-    return { error: 'Margin percent must be less than 100' };
+    return { error: errors.marginTooHigh };
   }
   if (mode === 'MARKUP' && parsed <= -100) {
-    return { error: 'Markup percent must be greater than -100' };
+    return { error: errors.markupTooLow };
   }
   return { multiplier: percentToMultiplier(parsed, mode) };
 }
@@ -58,11 +67,12 @@ export function resolveFieldMultiplier(
   text: string,
   mode: MarginInputMode,
   committedMultiplier: number,
+  errors: MarginInputErrors,
 ): { error: string } | { multiplier: number } {
   if (!isFieldDirty(text, committedMultiplier, mode)) {
     return { multiplier: committedMultiplier };
   }
-  return resolvePercentInput(text, mode);
+  return resolvePercentInput(text, mode, errors);
 }
 
 /** Live multiplier for the readout below a field: the edited value while typing, else the committed one. */
@@ -71,7 +81,12 @@ export function liveMultiplierFor(
   mode: MarginInputMode,
   committedMultiplier: number,
 ): number {
-  const resolved = resolveFieldMultiplier(text, mode, committedMultiplier);
+  const resolved = resolveFieldMultiplier(
+    text,
+    mode,
+    committedMultiplier,
+    NO_MARGIN_INPUT_ERRORS,
+  );
   return 'multiplier' in resolved ? resolved.multiplier : committedMultiplier;
 }
 

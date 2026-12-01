@@ -16,11 +16,25 @@ import { Button } from '@ui/primitives/button';
 import { ELEMENT_LABELS } from '@ui-constants/element.constant';
 import { Plus, Tag } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import FiltersButton from '@/components/content/filters-button/FiltersButton';
 import FiltersSearch from '@/components/content/filters-button/FiltersSearch';
 
+const ELEMENT_COPY_KEYS: Record<string, string> = {
+  blacklists: 'blacklists',
+  'camera-movements': 'cameraMovements',
+  cameras: 'cameras',
+  lenses: 'lenses',
+  lightings: 'lightings',
+  moods: 'moods',
+  scenes: 'scenes',
+  sounds: 'sounds',
+  styles: 'styles',
+};
+
 function ElementsLayoutContent({ children }: LayoutProps) {
+  const translate = useTranslations('pages.adminElements.layout');
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -35,13 +49,25 @@ function ElementsLayoutContent({ children }: LayoutProps) {
     switch (elementType) {
       case 'blacklists':
         return {
-          addButtonLabel: 'Blacklist',
+          addButtonLabel: translate('add.blacklists'),
           filterOptions: {
             type: [
-              { label: 'Video', value: IngredientCategory.VIDEO },
-              { label: 'Image', value: IngredientCategory.IMAGE },
-              { label: 'Text/Voice', value: IngredientCategory.VOICE },
-              { label: 'Music', value: IngredientCategory.MUSIC },
+              {
+                label: translate('categories.video'),
+                value: IngredientCategory.VIDEO,
+              },
+              {
+                label: translate('categories.image'),
+                value: IngredientCategory.IMAGE,
+              },
+              {
+                label: translate('categories.textVoice'),
+                value: IngredientCategory.VOICE,
+              },
+              {
+                label: translate('categories.music'),
+                value: IngredientCategory.MUSIC,
+              },
             ],
           },
           modalId: ModalEnum.BLACKLIST,
@@ -49,62 +75,74 @@ function ElementsLayoutContent({ children }: LayoutProps) {
         };
       case 'cameras':
         return {
-          addButtonLabel: 'Camera',
+          addButtonLabel: translate('add.cameras'),
           filterOptions: {},
           modalId: ModalEnum.CAMERA,
           visibleFilters: { search: true },
         };
       case 'lenses':
         return {
-          addButtonLabel: 'Lens',
+          addButtonLabel: translate('add.lenses'),
           filterOptions: {},
           modalId: ModalEnum.LENS,
           visibleFilters: { search: true },
         };
       case 'lightings':
         return {
-          addButtonLabel: 'Lighting',
+          addButtonLabel: translate('add.lightings'),
           filterOptions: {},
           modalId: ModalEnum.LIGHTING,
           visibleFilters: { search: true },
         };
       case 'camera-movements':
         return {
-          addButtonLabel: 'Camera Movement',
+          addButtonLabel: translate('add.cameraMovements'),
           filterOptions: {},
           modalId: ModalEnum.CAMERA_MOVEMENT,
           visibleFilters: { search: true },
         };
       case 'moods':
         return {
-          addButtonLabel: 'Mood',
+          addButtonLabel: translate('add.moods'),
           filterOptions: {},
           modalId: ModalEnum.MOOD,
           visibleFilters: { search: true },
         };
       case 'scenes':
         return {
-          addButtonLabel: 'Scene',
+          addButtonLabel: translate('add.scenes'),
           filterOptions: {},
           modalId: ModalEnum.SCENE,
           visibleFilters: { search: true },
         };
       case 'styles':
         return {
-          addButtonLabel: 'Style',
+          addButtonLabel: translate('add.styles'),
           filterOptions: {},
           modalId: ModalEnum.STYLE,
           visibleFilters: { search: true },
         };
       case 'sounds':
         return {
-          addButtonLabel: 'Sound',
+          addButtonLabel: translate('add.sounds'),
           filterOptions: {
             type: [
-              { label: 'Video', value: IngredientCategory.VIDEO },
-              { label: 'Image', value: IngredientCategory.IMAGE },
-              { label: 'Voice', value: IngredientCategory.VOICE },
-              { label: 'Music', value: IngredientCategory.MUSIC },
+              {
+                label: translate('categories.video'),
+                value: IngredientCategory.VIDEO,
+              },
+              {
+                label: translate('categories.image'),
+                value: IngredientCategory.IMAGE,
+              },
+              {
+                label: translate('categories.voice'),
+                value: IngredientCategory.VOICE,
+              },
+              {
+                label: translate('categories.music'),
+                value: IngredientCategory.MUSIC,
+              },
             ],
           },
           modalId: ModalEnum.SOUND,
@@ -118,12 +156,18 @@ function ElementsLayoutContent({ children }: LayoutProps) {
           visibleFilters: { search: true },
         };
     }
-  }, [elementType]);
+  }, [elementType, translate]);
 
-  const currentElement = ELEMENT_LABELS[elementType] || {
-    description: 'Manage platform elements',
-    label: 'Elements',
-  };
+  const copyKey = ELEMENT_COPY_KEYS[elementType];
+  const currentElement = copyKey
+    ? {
+        description: translate(`tabs.${copyKey}.description`),
+        label: translate(`tabs.${copyKey}.label`),
+      }
+    : {
+        description: translate('description'),
+        label: translate('title'),
+      };
 
   const handleFiltersChange = (nextFilters: IFiltersState) => {
     setFilters(nextFilters);
@@ -146,10 +190,11 @@ function ElementsLayoutContent({ children }: LayoutProps) {
         tabs: Object.keys(ELEMENT_LABELS).reduce<
           Array<{ href: string; label: string }>
         >((tabs, type) => {
-          if (type !== 'font-families') {
+          const tabCopyKey = ELEMENT_COPY_KEYS[type];
+          if (tabCopyKey) {
             tabs.push({
               href: `${APP_ROUTES.ADMIN.CONTENT.ELEMENTS}/${type}`,
-              label: ELEMENT_LABELS[type].label,
+              label: translate(`tabs.${tabCopyKey}.label`),
             });
           }
           return tabs;

@@ -1,6 +1,7 @@
 import { Badge } from '@ui/primitives/badge';
 import DateText from '@ui/time/DateText';
 import { Text } from '@ui/typography/text';
+import { useTranslations } from 'next-intl';
 import type { TemplateSidebarProps as Props } from '@/features/admin/props/templates.props';
 import { DetailCard, MetadataRow } from './template-detail-helpers';
 
@@ -10,26 +11,32 @@ export default function TemplateSidebar({
   createdAt,
   updatedAt,
 }: Props) {
+  const translate = useTranslations('pages.adminTemplates');
+
   return (
     <div className="flex flex-col gap-6">
-      <DetailCard title="Metadata">
+      <DetailCard title={translate('sidebar.metadata')}>
         <div className="flex flex-col gap-2 text-sm">
           {metadata?.version && (
-            <MetadataRow label="Version">{metadata.version}</MetadataRow>
+            <MetadataRow label={translate('sidebar.version')}>
+              {metadata.version}
+            </MetadataRow>
           )}
           {metadata?.author && (
-            <MetadataRow label="Author">{metadata.author}</MetadataRow>
+            <MetadataRow label={translate('sidebar.author')}>
+              {metadata.author}
+            </MetadataRow>
           )}
           {metadata?.estimatedTime && (
-            <MetadataRow label="Estimated Time">
-              {metadata.estimatedTime} minutes
+            <MetadataRow label={translate('sidebar.estimatedTime')}>
+              {translate('sidebar.minutes', { count: metadata.estimatedTime })}
             </MetadataRow>
           )}
           {metadata?.requiredFeatures &&
             metadata.requiredFeatures.length > 0 && (
               <div>
                 <Text size="sm" weight="medium">
-                  Required Features:{' '}
+                  {translate('sidebar.requiredFeatures')}{' '}
                 </Text>
                 <div className="flex flex-wrap gap-2 mt-1">
                   {metadata.requiredFeatures.map((feature) => (
@@ -44,7 +51,7 @@ export default function TemplateSidebar({
             metadata.compatiblePlatforms.length > 0 && (
               <div>
                 <Text size="sm" weight="medium">
-                  Compatible Platforms:{' '}
+                  {translate('sidebar.compatiblePlatforms')}{' '}
                 </Text>
                 <div className="flex flex-wrap gap-2 mt-1">
                   {metadata.compatiblePlatforms.map((platform) => (
@@ -58,48 +65,50 @@ export default function TemplateSidebar({
         </div>
       </DetailCard>
 
-      <DetailCard title="Performance">
+      <DetailCard title={translate('sidebar.performance')}>
         <div className="flex flex-col gap-2 text-sm">
           {performance?.usageCount !== undefined && (
-            <MetadataRow label="Usage Count">
+            <MetadataRow label={translate('sidebar.usageCount')}>
               {performance.usageCount}
             </MetadataRow>
           )}
           {performance?.rating !== undefined && (
-            <MetadataRow label="Rating">
+            <MetadataRow label={translate('sidebar.rating')}>
               {performance.rating.toFixed(1)} / 5.0
             </MetadataRow>
           )}
           {performance?.reviews !== undefined && (
-            <MetadataRow label="Reviews">{performance.reviews}</MetadataRow>
+            <MetadataRow label={translate('sidebar.reviews')}>
+              {performance.reviews}
+            </MetadataRow>
           )}
           {performance?.avgEngagement !== undefined && (
-            <MetadataRow label="Avg Engagement">
+            <MetadataRow label={translate('sidebar.avgEngagement')}>
               {performance.avgEngagement.toFixed(1)}
             </MetadataRow>
           )}
           {performance?.avgReach !== undefined && (
-            <MetadataRow label="Avg Reach">
+            <MetadataRow label={translate('sidebar.avgReach')}>
               {performance.avgReach.toFixed(1)}
             </MetadataRow>
           )}
           {performance?.successRate !== undefined && (
-            <MetadataRow label="Success Rate">
+            <MetadataRow label={translate('sidebar.successRate')}>
               {(performance.successRate * 100).toFixed(1)}%
             </MetadataRow>
           )}
         </div>
       </DetailCard>
 
-      <DetailCard title="Timestamps">
+      <DetailCard title={translate('sidebar.timestamps')}>
         <div className="flex flex-col gap-2 text-sm">
           {createdAt && (
-            <MetadataRow label="Created">
+            <MetadataRow label={translate('sidebar.created')}>
               <DateText value={createdAt} />
             </MetadataRow>
           )}
           {updatedAt && (
-            <MetadataRow label="Updated">
+            <MetadataRow label={translate('sidebar.updated')}>
               <DateText value={updatedAt} />
             </MetadataRow>
           )}

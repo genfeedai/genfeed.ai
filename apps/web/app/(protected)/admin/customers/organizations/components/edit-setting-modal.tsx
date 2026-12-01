@@ -7,6 +7,7 @@ import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Switch } from '@ui/primitives/switch';
+import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import type {
   EditSettingModalProps,
@@ -24,6 +25,10 @@ function SettingInput({
   onBooleanToggle,
   onScalarChange,
 }: SettingInputProps) {
+  const translate = useTranslations(
+    'pages.adminOrganizationReleases.editModal',
+  );
+
   switch (type) {
     case 'boolean':
       return (
@@ -67,7 +72,7 @@ function SettingInput({
       return (
         <Field label={label}>
           <div className="text-sm text-foreground/70">
-            Array editing not yet implemented. Please use the API directly.
+            {translate('arrayUnsupported')}
           </div>
         </Field>
       );
@@ -81,6 +86,9 @@ export function EditSettingModal({
   onSave,
   onCancel,
 }: EditSettingModalProps) {
+  const translate = useTranslations(
+    'pages.adminOrganizationReleases.editModal',
+  );
   const [editedValue, setEditedValue] = useState<unknown>(value);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -117,7 +125,7 @@ export function EditSettingModal({
   }, []);
 
   return (
-    <Modal id={ModalEnum.EDIT_SETTING} title={`Edit ${label}`}>
+    <Modal id={ModalEnum.EDIT_SETTING} title={translate('title', { label })}>
       <div className="space-y-4">
         <SettingInput
           label={label}
@@ -130,13 +138,13 @@ export function EditSettingModal({
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.SECONDARY}
             onClick={closeEditModal}
             isDisabled={isSaving}
           />
           <Button
-            label="Save"
+            label={translate('save')}
             variant={ButtonVariant.DEFAULT}
             onClick={handleSave}
             isLoading={isSaving}

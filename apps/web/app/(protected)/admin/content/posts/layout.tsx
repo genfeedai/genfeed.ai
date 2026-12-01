@@ -8,6 +8,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import { Newspaper } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Suspense, useCallback, useMemo, useReducer } from 'react';
 import type {
@@ -72,6 +73,7 @@ function postsLayoutReducer(
 }
 
 function PostsLayoutContent({ children }: { children: ReactNode }) {
+  const translate = useTranslations('pages.adminContent.posts');
   const { refresh } = useRouter();
   const pathname = usePathname();
 
@@ -170,7 +172,7 @@ function PostsLayoutContent({ children }: { children: ReactNode }) {
   return (
     <PostsLayoutContext.Provider value={mainContextValue}>
       <AdminPageShell
-        title="Posts"
+        title={translate('title')}
         icon={Newspaper}
         search={leadingNode}
         onRefresh={handleRefresh}

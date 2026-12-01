@@ -38,6 +38,7 @@ import { Suspense, useState } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
 import AdminScopeFilter from '@/components/content/admin-filters/AdminScopeFilter';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useListParentBridge } from '@/hooks/ui/use-list-parent-bridge/use-list-parent-bridge';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -96,6 +97,7 @@ function PresetsListContent({
   onLoadingChange,
   onRefreshingChange,
 }: IElementContentProps) {
+  const elementCopy = useElementCopy('preset');
   const { isSignedIn } = useAuthIdentity();
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
@@ -174,7 +176,7 @@ function PresetsListContent({
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load presets'),
+    notify: () => notificationsService.error(elementCopy.loadFailed),
   });
 
   useListParentBridge({
@@ -199,7 +201,7 @@ function PresetsListContent({
       refreshPresets();
     } catch (error) {
       logger.error(`${url} failed`, error);
-      notificationsService.error('Failed to update preset');
+      notificationsService.error(elementCopy.updateFailed);
     } finally {
       setIsTogglingActive(false);
     }
@@ -209,45 +211,45 @@ function PresetsListContent({
     try {
       const service = await getPresetsService();
       await service.delete(preset.id);
-      notificationsService.success('Preset deleted');
+      notificationsService.success(elementCopy.deleted);
 
       refreshPresets();
     } catch (error) {
       logger.error('Failed to delete preset', error);
-      notificationsService.error('Failed to delete preset');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   };
 
   const columns: TableColumn<Preset>[] = [
     {
-      header: 'Label',
+      header: elementCopy.columns.label,
       key: 'label',
       render: (preset: Preset) => <PresetLabelCell preset={preset} />,
       subtext: (preset: Preset) => preset.description,
     },
     {
-      header: 'Key',
+      header: elementCopy.columns.key,
       key: 'key',
       render: (preset: Preset) => <PresetKeyCell preset={preset} />,
     },
     {
-      header: 'Organization',
+      header: elementCopy.columns.organization,
       key: 'organization',
       render: (preset: Preset) => <PresetOrganizationCell preset={preset} />,
     },
     {
-      header: 'Category',
+      header: elementCopy.columns.category,
       key: 'category',
       sortable: true,
       render: (preset: Preset) => <PresetCategoryCell preset={preset} />,
     },
     {
-      header: 'Default Values',
+      header: elementCopy.columns.defaultValues,
       key: 'defaults',
       render: (preset: Preset) => <PresetDefaultsCell preset={preset} />,
     },
     {
-      header: 'Active',
+      header: elementCopy.columns.active,
       key: 'isActive',
       sortable: true,
       render: (preset: Preset) => (
@@ -267,20 +269,18 @@ function PresetsListContent({
             icon: <Trash2 />,
             onClick: (preset: Preset) => {
               openConfirm({
-                confirmLabel: 'Delete',
+                ...elementCopy.confirmDelete(preset.label),
                 isError: true,
-                label: 'Delete Preset',
-                message: `Are you sure you want to delete "${preset.label}"? This action cannot be undone.`,
                 onConfirm: () => handleDelete(preset),
               });
             },
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
 
   const savePreset = useInlineRecordSave<Partial<Preset>>({
-    errorMessage: 'Failed to update preset',
+    errorMessage: elementCopy.updateFailed,
     onSaved: () => refreshPresets(),
     save: async (id, patch) => (await getPresetsService()).patch(id, patch),
   });
@@ -394,7 +394,7 @@ function PresetsListContent({
 
   return (
     <AdminPageShell
-      title="Presets"
+      title={elementCopy.titlePlural}
       search={
         <SearchField
           ariaLabel={searchT('presets')}
@@ -412,7 +412,7 @@ function PresetsListContent({
       primaryAction={
         scope === PageScope.SUPERADMIN ? (
           <Button
-            label="Preset"
+            label={elementCopy.title}
             icon={<Plus />}
             variant={ButtonVariant.DEFAULT}
             onClick={() => openModal(ModalEnum.PRESET)}
@@ -430,7 +430,7 @@ function PresetsListContent({
         sortKey={sortKey}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No presets found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       <PresetsListModals scope={scope} onConfirm={() => refreshPresets()} />
@@ -438,7 +438,7 @@ function PresetsListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="presets"
+          totalLabel={elementCopy.plural}
           totals={presetsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

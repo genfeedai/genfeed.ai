@@ -55,6 +55,7 @@ const EMPTY_REWARDS: IReferralAdminReward[] = [];
 
 export default function ReferralRewardsList() {
   const translate = useTranslations('common.referrals');
+  const rewardsT = useTranslations('pages.adminCustomers.affiliateRewards');
   const referralT = useTranslations('ui.rowSidebar.referral');
   const currentPage = Number(useSearchParams().get('page')) || 1;
   const searchT = useTranslations('common.adminSearch');
@@ -90,7 +91,7 @@ export default function ReferralRewardsList() {
 
   const columns: TableColumn<IReferralAdminReward>[] = [
     {
-      header: 'Status',
+      header: rewardsT('columns.status'),
       key: 'status',
       sortable: true,
       render: (reward) => (
@@ -100,40 +101,44 @@ export default function ReferralRewardsList() {
       ),
     },
     {
-      header: 'Reward',
+      header: rewardsT('columns.reward'),
       key: 'rewardCredits',
       render: (reward) =>
-        `${(reward.rewardCredits - reward.reversedCredits).toLocaleString('en-US')} credits`,
+        rewardsT('credits', {
+          count: (reward.rewardCredits - reward.reversedCredits).toLocaleString(
+            'en-US',
+          ),
+        }),
     },
     {
-      header: 'Purchase',
+      header: rewardsT('columns.purchase'),
       key: 'netAmountCents',
       sortable: true,
       render: (reward) => `$${(reward.netAmountCents / 100).toFixed(2)}`,
     },
     {
-      header: 'Referrer account',
+      header: rewardsT('columns.referrerAccount'),
       key: 'referrerBillingAccountId',
       render: (reward) => compactId(reward.referrerBillingAccountId),
     },
     {
-      header: 'Referred account',
+      header: rewardsT('columns.referredAccount'),
       key: 'referredBillingAccountId',
       render: (reward) => compactId(reward.referredBillingAccountId),
     },
     {
-      header: 'Checkout',
+      header: rewardsT('columns.checkout'),
       key: 'stripeCheckoutSessionId',
       render: (reward) => compactId(reward.stripeCheckoutSessionId),
     },
     {
-      header: 'Eligible',
+      header: rewardsT('columns.eligible'),
       key: 'eligibleAt',
       sortable: true,
       render: (reward) => <TableDateCell value={reward.eligibleAt} />,
     },
     {
-      header: 'Attempts',
+      header: rewardsT('columns.attempts'),
       key: 'attemptCount',
       sortable: true,
       render: (reward) => reward.attemptCount.toLocaleString('en-US'),
@@ -203,7 +208,7 @@ export default function ReferralRewardsList() {
 
   return (
     <AdminPageShell
-      title="Affiliate Rewards"
+      title={rewardsT('title')}
       icon={Gift}
       search={
         <SearchField
@@ -245,14 +250,14 @@ export default function ReferralRewardsList() {
           sortKey={sortKey}
           getRowKey={(reward) => reward.id}
           rowSidebar={rowSidebar}
-          emptyLabel="No referral rewards found"
+          emptyLabel={rewardsT('empty')}
         />
       )}
       {error ? null : (
         <div className="mt-4">
           <AutoPagination
             showTotal
-            totalLabel="rewards"
+            totalLabel={rewardsT('totalLabel')}
             totals={data?.totals ?? EMPTY_PAGE_TOTALS}
           />
         </div>

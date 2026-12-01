@@ -16,6 +16,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
 import type { TagsListProps } from '@/features/admin/props/tags-list.props';
@@ -49,6 +50,7 @@ export function useTagsList({
   externalFilters,
   refreshTrigger,
 }: TagsListProps) {
+  const translate = useTranslations('pages.adminContent.tags');
   const { brandId, organizationId } = useBrand();
 
   const getTagsService = useAuthedService((token: string) =>
@@ -204,9 +206,9 @@ export function useTagsList({
   useEffect(() => {
     if (tagsError) {
       logger.error('Failed to load tags', tagsError);
-      notificationsService.error('Failed to load tags');
+      notificationsService.error(translate('notifications.loadFailed'));
     }
-  }, [tagsError, notificationsService]);
+  }, [tagsError, notificationsService, translate]);
 
   const filteredAndSortedTags = (tags ?? []).filter((t) => {
     switch (filter) {
@@ -230,7 +232,9 @@ export function useTagsList({
         const service = await getTagsService();
         await service.patch(tag.id, { isActive: newValue });
         notificationsService.success(
-          `Tag ${newValue ? 'activated' : 'deactivated'}`,
+          translate(
+            newValue ? 'notifications.activated' : 'notifications.deactivated',
+          ),
         );
         queryClient.setQueryData<IPaginatedResponse<ITag> | null>(
           tagsQueryKey,
@@ -246,10 +250,16 @@ export function useTagsList({
         );
       } catch (error) {
         logger.error('Failed to update tag status', error);
-        notificationsService.error('Failed to update tag status');
+        notificationsService.error(translate('notifications.statusFailed'));
       }
     },
-    [getTagsService, notificationsService, queryClient, tagsQueryKey],
+    [
+      getTagsService,
+      notificationsService,
+      queryClient,
+      tagsQueryKey,
+      translate,
+    ],
   );
 
   const canEditTag = useCallback(
@@ -263,7 +273,7 @@ export function useTagsList({
   );
 
   const saveTag = useInlineRecordSave<Partial<ITag>>({
-    errorMessage: 'Failed to update tag',
+    errorMessage: translate('notifications.updateFailed'),
     onSaved: refresh,
     save: async (id, patch) => (await getTagsService()).patch(id, patch),
   });
@@ -275,27 +285,27 @@ export function useTagsList({
         const service = await getTagsService();
         const data = await service.delete(tag.id);
         logger.info(`${url} success`, data);
-        notificationsService.success('Tag deleted successfully');
+        notificationsService.success(translate('notifications.deleted'));
         await refresh();
       } catch (error) {
         logger.error('Failed to delete tag', error);
-        notificationsService.error('Failed to delete tag');
+        notificationsService.error(translate('notifications.deleteFailed'));
       }
     },
-    [getTagsService, notificationsService, refresh],
+    [getTagsService, notificationsService, refresh, translate],
   );
 
   const openDeleteConfirm = useCallback(
     (tag: ITag) => {
       openConfirm({
-        confirmLabel: 'Delete',
+        confirmLabel: translate('actions.delete'),
         isError: true,
-        label: 'Delete Tag',
-        message: `Are you sure you want to delete the tag "${tag.label}"? This action cannot be undone.`,
+        label: translate('confirmDelete.title'),
+        message: translate('confirmDelete.message', { label: tag.label }),
         onConfirm: () => handleDeleteTag(tag),
       });
     },
-    [openConfirm, handleDeleteTag],
+    [openConfirm, handleDeleteTag, translate],
   );
 
   return {

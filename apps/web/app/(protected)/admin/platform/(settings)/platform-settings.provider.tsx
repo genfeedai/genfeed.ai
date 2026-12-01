@@ -21,6 +21,7 @@ import { AdminPlatformSettingsService } from '@services/admin/platform-settings.
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import {
   createContext,
@@ -115,6 +116,7 @@ export default function PlatformSettingsProvider({
   const isSaveRunningRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveRef = useRef<() => Promise<void>>(async () => undefined);
+  const translate = useTranslations('pages.platformSettings');
   const notificationsService = NotificationsService.getInstance();
   const getPlatformSettingsService = useAuthedService((token: string) =>
     AdminPlatformSettingsService.getInstance(token),
@@ -208,7 +210,7 @@ export default function PlatformSettingsProvider({
       } catch (error) {
         if (!signal.aborted) {
           logger.error('Failed to load platform settings', error);
-          notificationsService.error('Failed to load platform settings');
+          notificationsService.error(translate('errors.loadFailed'));
         }
       } finally {
         if (!signal.aborted) {
@@ -217,7 +219,7 @@ export default function PlatformSettingsProvider({
         }
       }
     },
-    [applyMargins, getPlatformSettingsService, notificationsService],
+    [applyMargins, getPlatformSettingsService, notificationsService, translate],
   );
 
   // use-effect-audit: ignore abortable work
@@ -273,15 +275,22 @@ export default function PlatformSettingsProvider({
     markEdited();
   }
 
+  const marginErrors = {
+    marginTooHigh: translate('errors.marginTooHigh'),
+    markupTooLow: translate('errors.markupTooLow'),
+    notANumber: translate('errors.notANumber'),
+  };
   const generationResolved = resolveFieldMultiplier(
     generationPercentInput,
     marginInputMode,
     generationMultiplier,
+    marginErrors,
   );
   const agentChatResolved = resolveFieldMultiplier(
     agentChatPercentInput,
     marginInputMode,
     agentChatMultiplier,
+    marginErrors,
   );
 
   /**
@@ -335,7 +344,7 @@ export default function PlatformSettingsProvider({
       // decisions or moderation); that reason is the whole point of the
       // message, so surface it rather than "failed".
       notificationsService.error(
-        getJsonApiErrorMessage(error, 'Failed to save platform settings'),
+        getJsonApiErrorMessage(error, translate('errors.saveFailed')),
       );
     } finally {
       isSaveRunningRef.current = false;

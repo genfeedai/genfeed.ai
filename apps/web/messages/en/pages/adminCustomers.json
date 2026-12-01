@@ -1,0 +1,18 @@
+{
+  "affiliateRewards": {
+    "title": "Affiliate Rewards",
+    "empty": "No referral rewards found",
+    "totalLabel": "rewards",
+    "credits": "{count} credits",
+    "columns": {
+      "status": "Status",
+      "reward": "Reward",
+      "purchase": "Purchase",
+      "referrerAccount": "Referrer account",
+      "referredAccount": "Referred account",
+      "checkout": "Checkout",
+      "eligible": "Eligible",
+      "attempts": "Attempts"
+    }
+  }
+}

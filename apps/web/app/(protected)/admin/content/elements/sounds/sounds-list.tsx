@@ -23,6 +23,7 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useState } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useListParentBridge } from '@/hooks/ui/use-list-parent-bridge/use-list-parent-bridge';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -42,6 +43,7 @@ function SoundsListContent({
   onRefreshingChange,
   onRefresh,
 }: IElementContentProps) {
+  const elementCopy = useElementCopy('sound');
   const notificationsService = NotificationsService.getInstance();
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
@@ -135,7 +137,7 @@ function SoundsListContent({
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load sounds'),
+    notify: () => notificationsService.error(elementCopy.loadFailed),
   });
 
   useListParentBridge({
@@ -152,11 +154,11 @@ function SoundsListContent({
     try {
       const service = await getSoundsService();
       await service.patch(sound.id, { isActive: !sound.isActive });
-      notificationsService.success('Sound updated');
+      notificationsService.success(elementCopy.updated);
       void refreshSounds();
     } catch (error) {
       logger.error('Failed to update sound', error);
-      notificationsService.error('Failed to update sound');
+      notificationsService.error(elementCopy.updateFailed);
     } finally {
       markUpdating(sound.id, false);
     }
@@ -167,11 +169,11 @@ function SoundsListContent({
     try {
       const service = await getSoundsService();
       await service.patch(sound.id, { isDefault: !sound.isDefault });
-      notificationsService.success('Sound updated');
+      notificationsService.success(elementCopy.updated);
       void refreshSounds();
     } catch (error) {
       logger.error('Failed to update sound', error);
-      notificationsService.error('Failed to update sound');
+      notificationsService.error(elementCopy.updateFailed);
     } finally {
       markUpdating(sound.id, false);
     }
@@ -181,16 +183,17 @@ function SoundsListContent({
     try {
       const service = await getSoundsService();
       await service.delete(sound.id);
-      notificationsService.success('Sound deleted');
+      notificationsService.success(elementCopy.deleted);
       void refreshSounds();
     } catch (error) {
       logger.error('Failed to delete sound', error);
-      notificationsService.error('Failed to delete sound');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   };
 
   const scopeTranslate = useTranslations('ui.elementPlatformFields');
   const columns = buildSoundsColumns({
+    columnLabels: elementCopy.columns,
     updatingIds,
     scope,
     onToggleActive: handleToggleActive,
@@ -206,20 +209,18 @@ function SoundsListContent({
             icon: <Trash2 />,
             onClick: (sound: Sound) => {
               openConfirm({
-                confirmLabel: 'Delete',
+                ...elementCopy.confirmDelete(sound.label),
                 isError: true,
-                label: 'Delete Sound',
-                message: `Are you sure you want to delete "${sound.label}"? This action cannot be undone.`,
                 onConfirm: () => handleDelete(sound),
               });
             },
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
 
   const saveSound = useInlineRecordSave<Partial<Sound> & { key?: string }>({
-    errorMessage: 'Failed to update sound',
+    errorMessage: elementCopy.updateFailed,
     onSaved: () => {
       void refreshSounds();
     },
@@ -326,7 +327,7 @@ function SoundsListContent({
         isLoading={isLoading}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No sounds found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       <SoundsListModals
@@ -339,7 +340,7 @@ function SoundsListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="sounds"
+          totalLabel={elementCopy.plural}
           totals={soundsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

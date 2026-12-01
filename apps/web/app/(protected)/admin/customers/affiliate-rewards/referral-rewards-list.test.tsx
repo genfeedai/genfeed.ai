@@ -29,15 +29,10 @@ vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
   ),
 }));
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) =>
-    ({
-      adminLoadErrorDescription:
-        'Financial reward records could not be loaded.',
-      loadErrorTitle: 'Affiliate rewards unavailable',
-      retry: 'Retry',
-    })[key] ?? key,
-}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
   useAuthIdentity: (await import('@app-tests/query-client.harness'))

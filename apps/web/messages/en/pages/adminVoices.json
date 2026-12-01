@@ -32,5 +32,8 @@
     "status": "Status",
     "preview": "Preview",
     "actions": "Actions"
-  }
+  },
+  "libraryTitle": "Voice Library",
+  "syncError": "Failed to sync voice catalog",
+  "updateError": "Failed to update voice"
 }

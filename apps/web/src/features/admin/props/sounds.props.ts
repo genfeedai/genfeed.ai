@@ -2,6 +2,13 @@ import type { ContentScope } from '@genfeedai/contracts/interfaces';
 import type { Sound } from '@models/ingredients/sound.model';
 
 export interface BuildSoundsColumnsParams {
+  columnLabels: {
+    active: string;
+    category: string;
+    default: string;
+    key: string;
+    label: string;
+  };
   updatingIds: Set<string>;
   scope: ContentScope;
   onToggleActive: (sound: Sound) => void;

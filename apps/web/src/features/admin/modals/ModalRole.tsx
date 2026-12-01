@@ -22,6 +22,7 @@ import { useCrudModal } from '@/hooks/ui/use-crud-modal/use-crud-modal';
 
 export default function ModalRole({ onConfirm }: ModalRoleProps) {
   const t = useTranslations('ui.createModal');
+  const fieldsT = useTranslations('ui.roleModal');
   const { form, formRef, isSubmitting, onSubmit, closeModal } = useCrudModal<
     IRole,
     RoleSchema
@@ -67,45 +68,45 @@ export default function ModalRole({ onConfirm }: ModalRoleProps) {
           </Alert>
         )}
 
-        <FormControl label="Label">
+        <FormControl label={fieldsT('label')}>
           <Input
             type="text"
             {...form.register('label')}
             name="label"
             onChange={updateRoleField}
-            placeholder="Enter display label"
+            placeholder={fieldsT('labelPlaceholder')}
             required
             disabled={isSubmitting}
           />
         </FormControl>
 
-        <FormControl label="Key">
+        <FormControl label={fieldsT('key')}>
           <Input
             type="text"
             {...form.register('key')}
             name="key"
             onChange={updateRoleField}
-            placeholder="lowercase-with-hyphens"
+            placeholder={fieldsT('keyPlaceholder')}
             required
             disabled={isSubmitting}
           />
           <p className="text-xs text-foreground/70 mt-1">
-            Unique identifier (lowercase, alphanumeric with hyphens)
+            {fieldsT('keyHint')}
           </p>
         </FormControl>
 
-        <FormControl label="Primary Color">
+        <FormControl label={fieldsT('primaryColor')}>
           <Input
             type="text"
             {...form.register('primaryColor')}
             name="primaryColor"
             onChange={updateRoleField}
-            placeholder="#000000 or color name"
+            placeholder={fieldsT('primaryColorPlaceholder')}
             required
             disabled={isSubmitting}
           />
           <p className="text-xs text-foreground/70 mt-1">
-            Hex color code or color name for role badge
+            {fieldsT('primaryColorHint')}
           </p>
         </FormControl>
 
@@ -117,7 +118,7 @@ export default function ModalRole({ onConfirm }: ModalRoleProps) {
             disabled={isSubmitting}
           >
             {isSubmitting ? <Spinner /> : null}
-            Cancel
+            {t('cancel')}
           </Button>
 
           <Button
@@ -126,7 +127,7 @@ export default function ModalRole({ onConfirm }: ModalRoleProps) {
             disabled={isSubmitting || !form.formState.isValid}
           >
             {isSubmitting ? <Spinner /> : null}
-            Create
+            {t('create')}
           </Button>
         </ModalActions>
       </Form>
