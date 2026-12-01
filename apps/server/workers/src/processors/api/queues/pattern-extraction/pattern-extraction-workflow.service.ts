@@ -3,6 +3,10 @@ import { CreativePatternsService } from '@api/collections/creative-patterns/crea
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import type { SystemWorkflowActionRequest } from '@api/collections/workflows/system-workflow-runner.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import {
+  isSerializationFailure,
+  retryTransactionStart,
+} from '@api/collections/workflows/utils/serializable-retry.util';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { Prisma } from '@genfeedai/prisma';
@@ -74,7 +78,8 @@ type FingerprintContribution = {
   scoreSum: number;
 };
 
-const MAX_PROMOTION_TRANSACTION_ATTEMPTS = 3;
+const MAX_PROMOTION_TRANSACTION_ATTEMPTS = 5;
+const PROMOTION_RETRY_BACKOFF_MS = 50;
 
 @Injectable()
 export class PatternExtractionWorkflowService implements OnModuleInit {
@@ -351,10 +356,12 @@ export class PatternExtractionWorkflowService implements OnModuleInit {
       attempt += 1
     ) {
       try {
-        return await this.persistCandidateTransaction(
-          candidate,
-          fingerprintHash,
-          organizationHash,
+        return await retryTransactionStart(() =>
+          this.persistCandidateTransaction(
+            candidate,
+            fingerprintHash,
+            organizationHash,
+          ),
         );
       } catch (error: unknown) {
         if (
@@ -366,6 +373,13 @@ export class PatternExtractionWorkflowService implements OnModuleInit {
         this.logger.warn(
           `${this.logContext} retrying concurrent fingerprint promotion`,
           { attempt, fingerprintHash },
+        );
+        // Jitter so two aborted fingerprints do not collide again on the same tick.
+        await new Promise((resolve) =>
+          setTimeout(
+            resolve,
+            PROMOTION_RETRY_BACKOFF_MS * attempt * (1 + Math.random()),
+          ),
         );
       }
     }
@@ -687,10 +701,14 @@ export class PatternExtractionWorkflowService implements OnModuleInit {
   }
 
   private isRetryableConcurrencyFailure(error: unknown): boolean {
-    if (!error || typeof error !== 'object' || !('code' in error)) {
+    if (!error || typeof error !== 'object') {
       return false;
     }
-    const code = (error as { code?: unknown }).code;
-    return code === 'P2002' || code === 'P2034';
+    // The driver adapter reports a serialization abort as a DriverAdapterError
+    // named TransactionWriteConflict with no `code`.
+    return (
+      (error as { code?: unknown }).code === 'P2002' ||
+      isSerializationFailure(error)
+    );
   }
 }
