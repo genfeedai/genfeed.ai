@@ -77,22 +77,14 @@ describe('OutlierCreatorReaderService', () => {
     ]);
   });
 
-  it('reads TikTok under the platform outlier organization so the paid research check has an owner', async () => {
+  it('reads TikTok as a platform system read, with no organization to gate it', async () => {
     const { service, tiktokContexts } = reader({ account: true });
 
     await service.read({ handle: 'dancer', platform: Platform.TIKTOK });
 
     expect(tiktokContexts).toEqual([
-      expect.objectContaining({ organizationId: 'org' }),
+      { limit: expect.any(Number), platformSystemRead: true },
     ]);
-  });
-
-  it('sends no organization when the platform outlier organization is not set', async () => {
-    const { service, tiktokContexts } = reader({});
-
-    await service.read({ handle: 'dancer', platform: Platform.TIKTOK });
-
-    expect(tiktokContexts).toEqual([{ limit: expect.any(Number) }]);
   });
 
   it('waits on Instagram until the reader account is set, and never reads YouTube yet', async () => {
