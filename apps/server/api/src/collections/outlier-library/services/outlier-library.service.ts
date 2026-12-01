@@ -1,6 +1,7 @@
 import { outlierBlockKey } from '@api/collections/outlier-library/outlier-creator-block.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_LIBRARY_PLATFORMS,
   type OutlierLibraryCreatorInput,
   type OutlierLibraryListQuery,
@@ -60,7 +61,11 @@ function listedWhere(query: OutlierLibraryListQuery) {
           ],
         }
       : {}),
-    ...(query.platform ? { platform: query.platform } : {}),
+    platform: {
+      in: OUTLIER_LIBRARY_LISTED_PLATFORMS.filter(
+        (platform) => !query.platform || platform === query.platform,
+      ),
+    },
     ...(query.tier ? { outlierTier: query.tier } : {}),
   };
 }
@@ -89,6 +94,16 @@ function toExcerpt(caption: string | null | undefined): string | null {
   return text.length > MAX_CAPTION_EXCERPT
     ? `${text.slice(0, MAX_CAPTION_EXCERPT - 1)}…`
     : text;
+}
+
+/** A stored link is opened by a person, so only http(s) is kept. */
+function isHttpUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 function isLibraryPlatform(value: string): value is OutlierLibraryPlatform {
@@ -384,7 +399,7 @@ export class OutlierLibraryService {
       if (!result?.tier || result.ratio === null || input.views === null) {
         continue;
       }
-      if (isBoughtReach(input)) {
+      if (isBoughtReach(input) || !isHttpUrl(input.url)) {
         continue;
       }
       listed.push({ input, ratio: result.ratio, tier: result.tier });

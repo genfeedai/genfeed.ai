@@ -163,11 +163,27 @@ describe('TrendsOutliers', () => {
     );
   });
 
-  it('leaves YouTube posts out until its policy step is done', () => {
-    mocks.posts = [post('a'), post('yt', { platform: Platform.YOUTUBE })];
+  it('never sends a platform the library does not list to the server', () => {
+    mocks.params = { platform: 'youtube' };
     render(<TrendsOutliers onSourceChange={vi.fn()} />);
 
-    expect(screen.queryByText('Caption yt')).not.toBeInTheDocument();
-    expect(screen.getByText('Caption a')).toBeInTheDocument();
+    expect(mocks.listPosts).toHaveBeenCalledWith(
+      { limit: 100, page: 1 },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('shows what the server returned and hides the original link when the stored link is not a web page', () => {
+    mocks.posts = [post('bad', { url: 'javascript:alert(1)' })];
+    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('row', { name: /Caption bad/ }));
+
+    expect(
+      screen.getByRole('button', { name: 'Remix for my brand' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Open original' }),
+    ).not.toBeInTheDocument();
   });
 });
