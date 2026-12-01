@@ -85,8 +85,9 @@ describe('workspace surface launcher', () => {
     expect(
       resolveWorkspaceSurfaceLaunch({
         currentHref: '/acme/moonrise/agent/thread-1',
-        destinationHref: '/acme/moonrise/library/images?folder=launch#asset-1',
+        destinationHref:
+          '/acme/moonrise/library/assets?type=image&folder=launch#asset-1',
       }).href,
-    ).toBe('/acme/moonrise/library/images?folder=launch#asset-1');
+    ).toBe('/acme/moonrise/library/assets?type=image&folder=launch#asset-1');
   });
 });

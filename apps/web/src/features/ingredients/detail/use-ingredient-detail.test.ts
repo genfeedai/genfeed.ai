@@ -206,7 +206,7 @@ describe('useIngredientDetail loading', () => {
       'Failed to load ingredient',
     );
     expect(mocks.router.push).toHaveBeenCalledWith(
-      '/admin/content/ingredients/images',
+      '/admin/content/ingredients?type=image',
     );
   });
 
@@ -244,7 +244,7 @@ describe('useIngredientDetail loading', () => {
 
     onSeeDetails?.({ category: 'IMAGE', id: 'child-1' });
     expect(mocks.router.push).toHaveBeenCalledWith(
-      '/admin/content/ingredients/images/child-1',
+      '/admin/content/ingredients/child-1?type=image',
     );
     expect(mocks.openIngredientSidebar).not.toHaveBeenCalled();
 

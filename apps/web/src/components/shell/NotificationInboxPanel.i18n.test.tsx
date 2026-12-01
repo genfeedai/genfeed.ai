@@ -20,7 +20,7 @@ vi.mock('@/components/shell/use-notification-inbox', () => ({
                 occurredAt: '2026-11-04T09:00:00Z',
                 readAt: null,
                 outcome: 'failed',
-                sourceHref: '/acme/brand/library/music',
+                sourceHref: '/acme/brand/library/assets?type=audio',
                 failure: null,
                 activity: {
                   key: ActivityKey.MUSIC_FAILED,

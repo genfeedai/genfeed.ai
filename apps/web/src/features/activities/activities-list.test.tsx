@@ -513,7 +513,10 @@ describe('ActivitiesList', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /open failed to generate/i }),
-    ).toHaveAttribute('href', '/acme/news/library/images?asset=ing-9');
+    ).toHaveAttribute(
+      'href',
+      '/acme/news/library/assets?type=image&asset=ing-9',
+    );
   });
 
   it('opens a disconnected social account on the brand Profile', () => {
@@ -575,7 +578,7 @@ describe('ActivitiesList', () => {
       const panel = await within(rail).findByTestId('activity-detail-panel');
       expect(within(panel).getByRole('link', { name: 'Open' })).toHaveAttribute(
         'href',
-        '/acme/news/library/images?asset=ing-9',
+        '/acme/news/library/assets?type=image&asset=ing-9',
       );
       expect(
         screen.getAllByRole('link', { name: /failed to generate/i })[0],

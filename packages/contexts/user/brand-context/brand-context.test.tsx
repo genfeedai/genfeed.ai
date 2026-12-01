@@ -498,7 +498,7 @@ describe('BrandProvider', () => {
 
   it('prefers the pathname brand over a stale JWT brand when layout params are missing', async () => {
     useParamsMock.mockReturnValue({});
-    usePathnameMock.mockReturnValue('/demo/FUDNEWS/library/images');
+    usePathnameMock.mockReturnValue('/demo/FUDNEWS/library/assets');
     const patchMeBrand = vi.fn().mockResolvedValue({});
     useAuthedServiceMock.mockResolvedValue({
       findAllMeBrands: vi.fn().mockResolvedValue([]),

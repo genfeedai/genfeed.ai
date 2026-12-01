@@ -142,9 +142,11 @@ test.describe('Library', () => {
     await assertRouteRenders(authenticatedPage, shelfRoute);
     await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
 
-    expect(new URL(authenticatedPage.url()).pathname).toBe(
+    const actual = new URL(authenticatedPage.url());
+    expect(actual.pathname).toBe(
       new URL(shelfRoute, 'http://localhost').pathname,
     );
+    expect(actual.searchParams.get('shelf')).toBe(LibraryShelf.NEEDS_REVIEW);
     await expect(authenticatedPage.locator('[data-nextjs-dialog]')).toHaveCount(
       0,
     );
@@ -164,7 +166,7 @@ test.describe('Library', () => {
     expect(url.searchParams.get('categories')).toBe('VIDEO');
   });
 
-  test('serves Recent, Starred, and Trash as their own destinations', async ({
+  test('serves Recent and Starred as filters and Trash as a page', async ({
     authenticatedPage,
   }) => {
     for (const route of [
@@ -181,10 +183,10 @@ test.describe('Library', () => {
     }
   });
 
-  test('serves type routes as their own destinations', async ({
+  test('serves a type as ?type= on All assets', async ({
     authenticatedPage,
   }) => {
-    // The route seeds its type preset into the library read.
+    // `?type=video` seeds that type's categories into the library read.
     const videosRead = waitForIngredientsRead(authenticatedPage, [
       IngredientCategory.VIDEO,
       IngredientCategory.VIDEO_EDIT,
@@ -195,11 +197,12 @@ test.describe('Library', () => {
     );
     await videosRead;
 
-    // The type is the path (#8067), not a `categories` query param.
+    // One type is `?type=` on All assets, not a `categories` list.
     const actual = new URL(authenticatedPage.url());
     expect(actual.pathname).toBe(
-      new URL(brandRoute(APP_ROUTES.LIBRARY.VIDEOS), actual).pathname,
+      new URL(brandRoute(APP_ROUTES.LIBRARY.ASSETS), actual).pathname,
     );
+    expect(actual.searchParams.get('type')).toBe('video');
     expect(actual.searchParams.getAll('categories')).toEqual([]);
     await expect(
       authenticatedPage.getByRole('link', { name: 'Assets', exact: true }),

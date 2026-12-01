@@ -119,8 +119,8 @@ describe('BotCallbackResponderService', () => {
   });
 
   it.each([
-    ['image', 'https://app.genfeed.ai/library/images?asset=ing-1'],
-    ['video', 'https://app.genfeed.ai/library/videos?asset=ing-1'],
+    ['image', 'https://app.genfeed.ai/library/assets?type=image&asset=ing-1'],
+    ['video', 'https://app.genfeed.ai/library/assets?type=video&asset=ing-1'],
   ] as const)(
     'answers the interaction with the finished %s and its app link',
     async (mediaType, viewUrl) => {

@@ -490,7 +490,7 @@ describe('MenuShared', () => {
         {
           drillDown: true,
           group: 'Library',
-          href: '/library/videos',
+          href: '/library/assets?type=video',
           label: 'Library',
         },
       ],

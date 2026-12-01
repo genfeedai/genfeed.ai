@@ -49,7 +49,7 @@ export function useIngredientsFilters({
   const { filters, query, setQuery, setIsRefreshing, onRefresh } =
     useIngredientsContext();
 
-  // Route segments are lowercase plurals (`/library/videos`), so the singular is
+  // List types are lowercase plurals (`videos`), so the singular is
   // `video` — which stopped matching `IngredientCategory.VIDEO` when the enum was
   // harmonized to Prisma's SCREAMING_SNAKE labels (#2473). Normalize once here so
   // downstream comparisons and the `category` query param both see a real member;

@@ -9,7 +9,7 @@
 - Type: `voices`
 - Tabs: hidden
 
-This keeps the page title, description, refresh action, and filter entrypoint aligned with `/library/videos`, `/library/images`, `/library/gifs`, and `/library/music`.
+This keeps the page title, description, refresh action, and filter entrypoint aligned with `/library/assets?type=video`, `/library/assets?type=image`, `/library/assets?type=gif`, and `/library/assets?type=audio`.
 
 ## Page Responsibilities
 

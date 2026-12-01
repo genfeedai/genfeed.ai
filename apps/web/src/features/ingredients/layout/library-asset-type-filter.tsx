@@ -1,6 +1,6 @@
 'use client';
 
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { APP_ROUTES, LIBRARY_QUERY_KEYS } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { OptionSelect } from '@ui/primitives/option-select';
 import {
@@ -68,9 +68,22 @@ const TYPE_SPECIFIC_QUERY_KEYS = [
   'status',
 ] as const;
 
-function getCurrentType(pathname: string): string {
-  const routeType = pathname.split('/').filter(Boolean).at(-1) ?? 'videos';
-  return routeType === 'musics' ? 'music' : routeType;
+/** The option whose route matches this path and `?type=`, else Videos. */
+function getCurrentType(
+  pathname: string,
+  searchParams: URLSearchParams,
+): string {
+  const segment = pathname.split('/').filter(Boolean).at(-1);
+  const type = searchParams.get(LIBRARY_QUERY_KEYS.TYPE);
+  const match = Object.entries(LIBRARY_ROUTE_BY_TYPE).find(([, route]) => {
+    const [routePath, routeSearch = ''] = route.split('?');
+    return (
+      routePath.split('/').at(-1) === segment &&
+      new URLSearchParams(routeSearch).get(LIBRARY_QUERY_KEYS.TYPE) === type
+    );
+  });
+
+  return match?.[0] ?? 'videos';
 }
 
 export default function LibraryAssetTypeFilter() {
@@ -78,7 +91,10 @@ export default function LibraryAssetTypeFilter() {
   const searchParams = useSearchParams();
   const { replace } = useRouter();
   const { href } = useOrgUrl();
-  const currentType = getCurrentType(pathname);
+  const currentType = getCurrentType(
+    pathname,
+    new URLSearchParams(searchParams.toString()),
+  );
 
   const handleTypeChange = (nextType: string) => {
     if (!(nextType in LIBRARY_ROUTE_BY_TYPE) || nextType === currentType) {
@@ -94,9 +110,10 @@ export default function LibraryAssetTypeFilter() {
       LIBRARY_ROUTE_BY_TYPE[
         nextType as keyof typeof LIBRARY_ROUTE_BY_TYPE
       ].split('?');
-    nextSearchParams.delete('categories');
+    nextSearchParams.delete(LIBRARY_QUERY_KEYS.CATEGORIES);
+    nextSearchParams.delete(LIBRARY_QUERY_KEYS.TYPE);
     new URLSearchParams(presetSearch).forEach((value, key) => {
-      nextSearchParams.append(key, value);
+      nextSearchParams.set(key, value);
     });
     const nextQuery = nextSearchParams.toString();
 

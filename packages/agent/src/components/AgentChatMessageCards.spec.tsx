@@ -436,7 +436,7 @@ describe('ContentPreviewCard', () => {
           assetId: IMAGE_ID,
           ctas: [
             {
-              href: '/default/default/library/images',
+              href: '/default/default/library/assets?type=image',
               label: 'View Library',
             },
           ],
@@ -449,7 +449,7 @@ describe('ContentPreviewCard', () => {
 
     expect(screen.getByRole('link', { name: 'View Library' })).toHaveAttribute(
       'href',
-      `/default/default/library/images?asset=${IMAGE_ID}`,
+      `/default/default/library/assets?type=image&asset=${IMAGE_ID}`,
     );
   });
 });

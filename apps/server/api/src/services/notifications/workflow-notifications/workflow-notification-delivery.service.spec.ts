@@ -1140,7 +1140,7 @@ describe('channel message delivery (#5197)', () => {
           ingredientId: 'ingredient-1',
           kind: 'collaboration',
           label: 'Spring teaser',
-          sourcePath: '/acme/main/library/images?asset=ingredient-1',
+          sourcePath: '/acme/main/library/assets?type=image&asset=ingredient-1',
           summary: 'Riley asked you to review “Spring teaser”.',
           version: 1,
         },
@@ -1199,7 +1199,7 @@ describe('channel message delivery (#5197)', () => {
           text: [
             'Review requested: Spring teaser',
             'Riley asked you to review “Spring teaser”.',
-            'https://app.genfeed.test/acme/main/library/images?asset=ingredient-1',
+            'https://app.genfeed.test/acme/main/library/assets?type=image&asset=ingredient-1',
           ].join('\n'),
           to: 'reviewer@example.com',
         }),

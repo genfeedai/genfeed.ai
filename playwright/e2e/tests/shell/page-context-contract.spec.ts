@@ -40,7 +40,7 @@ const CONTRACTS: PageContextContract[] = [
     breadcrumbLabels: ['Overview'],
   },
   {
-    route: `${BRAND_BASE}/library/images`,
+    route: `${BRAND_BASE}/library/assets?type=image`,
     currentApp: 'library',
     sectionLabel: 'Library',
     sidebarLabels: ['Library', 'Assets'],

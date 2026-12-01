@@ -111,7 +111,7 @@ test.describe('Library video — Repost variant', () => {
     authenticatedPage: page,
   }) => {
     const { bodies } = await mockLibrary(page);
-    await page.goto(`${brandPath(APP_ROUTES.LIBRARY.VIDEOS)}?view=grid`, {
+    await page.goto(`${brandPath(APP_ROUTES.LIBRARY.VIDEOS)}&view=grid`, {
       waitUntil: 'domcontentloaded',
     });
 
@@ -153,7 +153,7 @@ test.describe('Library video — Repost variant', () => {
     authenticatedPage: page,
   }) => {
     const { bodies } = await mockLibrary(page);
-    await page.goto(`${brandPath(APP_ROUTES.LIBRARY.VIDEOS)}?view=grid`, {
+    await page.goto(`${brandPath(APP_ROUTES.LIBRARY.VIDEOS)}&view=grid`, {
       waitUntil: 'domcontentloaded',
     });
 

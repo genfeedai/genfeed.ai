@@ -164,7 +164,7 @@ describe('NotificationInboxPanel', () => {
         ...item,
         topic: 'workflow.status',
         outcome: 'completed',
-        sourceHref: '/acme/brand/library/images?asset=img-1',
+        sourceHref: '/acme/brand/library/assets?type=image&asset=img-1',
         sourceLabel: null,
         failure: null,
       },
@@ -172,7 +172,10 @@ describe('NotificationInboxPanel', () => {
     open();
     expect(
       screen.getByRole('link', { name: /Workflow completed/ }),
-    ).toHaveAttribute('href', '/acme/brand/library/images?asset=img-1');
+    ).toHaveAttribute(
+      'href',
+      '/acme/brand/library/assets?type=image&asset=img-1',
+    );
     expect(
       screen.queryByRole('button', { name: 'Mark read' }),
     ).toBeInTheDocument();

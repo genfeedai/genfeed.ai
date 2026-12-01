@@ -129,7 +129,7 @@ describe('IngredientAlternativesCard', () => {
     );
     expect(screen.getByText('Open in Library')).toHaveAttribute(
       'href',
-      '/default/default/library/images?asset=gen-1',
+      '/default/default/library/assets?type=image&asset=gen-1',
     );
   });
 

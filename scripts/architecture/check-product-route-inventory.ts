@@ -94,7 +94,6 @@ export const ORGANIZATION_CATCH_ALL_EXPANSIONS = Object.freeze([
   '/:orgSlug/~/library',
   '/:orgSlug/~/library/voices/record',
   '/:orgSlug/~/library/:type',
-  '/:orgSlug/~/library/shelf/:shelf',
   '/:orgSlug/~/editor',
   '/:orgSlug/~/editor/projects',
   '/:orgSlug/~/editor/:id',

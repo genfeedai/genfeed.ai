@@ -35,7 +35,7 @@ const sources: AgentWorkObjectCollection = {
       title: 'Interview source',
       duration: 42,
       url: 'https://media.example/source.mp4',
-      href: '/library/videos?asset=source-1',
+      href: '/library/assets?type=video&asset=source-1',
     },
   ],
 };
@@ -64,7 +64,7 @@ describe('session work context', () => {
     });
     expect(link).toHaveAttribute(
       'href',
-      '/acme/brand/library/videos?asset=source-1',
+      '/acme/brand/library/assets?type=video&asset=source-1',
     );
     expect(getWorkObjects).toHaveBeenCalledWith(
       'thread-1',

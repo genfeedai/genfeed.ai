@@ -1,5 +1,4 @@
 import { IngredientCategory } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 import {
   LIBRARY_SORT_OPTIONS,
@@ -39,32 +38,21 @@ describe('LIBRARY_TYPE_CHIPS', () => {
 });
 
 describe('LIBRARY_TYPE_PRESETS', () => {
-  it('seeds each type route from exactly one chip group', () => {
-    for (const preset of Object.values(LIBRARY_TYPE_PRESETS)) {
-      const chip = LIBRARY_TYPE_CHIPS.find(
-        (entry) =>
-          entry.categories.length === preset.categories.length &&
-          entry.categories.every((category) =>
-            preset.categories.includes(category),
-          ),
-      );
+  it.each([
+    ['audio', 'Music'],
+    ['avatar', 'Avatars'],
+    ['gif', 'GIFs'],
+    ['image', 'Images'],
+    ['video', 'Videos'],
+  ] as const)('names ?type=%s like the chip with that id', (key, label) => {
+    const chip = LIBRARY_TYPE_CHIPS.find((entry) => entry.id === key);
 
-      // A preset that spans half a chip would render its own chip as inactive
-      // the moment the page loads.
-      expect(chip).toBeDefined();
-    }
-  });
-
-  it('is keyed by live library routes', () => {
-    expect(Object.keys(LIBRARY_TYPE_PRESETS).sort()).toEqual(
-      [
-        APP_ROUTES.LIBRARY.AVATARS,
-        APP_ROUTES.LIBRARY.GIFS,
-        APP_ROUTES.LIBRARY.IMAGES,
-        APP_ROUTES.LIBRARY.MUSIC,
-        APP_ROUTES.LIBRARY.VIDEOS,
-      ].sort(),
-    );
+    // A preset that spans half a chip would render its own chip as inactive
+    // the moment the page loads.
+    expect(LIBRARY_TYPE_PRESETS[key]).toEqual({
+      categories: chip?.categories,
+      label,
+    });
   });
 });
 

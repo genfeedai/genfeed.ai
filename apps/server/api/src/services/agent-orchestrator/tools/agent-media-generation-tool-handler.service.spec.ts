@@ -1411,7 +1411,7 @@ describe('AgentMediaGenerationToolHandler generateImage', () => {
         expect.objectContaining({
           assetId: 'ingredient-1',
           primaryCta: {
-            href: '/library/images?asset=ingredient-1',
+            href: '/library/assets?type=image&asset=ingredient-1',
             label: 'View Library',
           },
         }),

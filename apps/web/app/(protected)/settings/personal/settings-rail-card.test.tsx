@@ -6,7 +6,7 @@ import '@testing-library/jest-dom/vitest';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
-    '../../../../../../../tests/next-intl.stub'
+    '../../../../tests/next-intl.stub'
   );
 
   return { useTranslations: translateFromCatalog };

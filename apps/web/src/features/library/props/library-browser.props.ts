@@ -12,13 +12,12 @@ import type { ITag } from '@genfeedai/contracts/interfaces';
 import type { ReactNode } from 'react';
 
 /**
- * One browser, every Library destination.
+ * One browser, every Library page.
  *
- * The three axes never collapse into one another: `place` and `shelf` come from
- * the URL, `seededCategories` seeds the type axis for the legacy per-type deep
- * links (`/library/videos`), and the folder axis arrives as `?folder=`. Shelf
- * and Trash are the toolbar status filter. A caller sets at most one of
- * `place` / `shelf` as the default when the URL omits them.
+ * The page hands in `place` (All assets or Trash). Type (`?type=`), Starred
+ * (`?starred=true`), Recent (`?sort=recent`), shelf (`?shelf=`) and folder
+ * (`?folder=`) are query filters on top. Shelf and Trash are the toolbar status
+ * filter.
  */
 
 /** A library shelf, or Trash. `null` from the status control means All. */
@@ -29,10 +28,8 @@ export type LibraryBrowserStatus = LibraryShelf | 'trash';
  */
 export type LibraryBrowserPlace = LibraryPlace.RECENT | LibraryPlace.STARRED;
 export interface LibraryBrowserProps {
-  place?: LibraryPlace;
-  shelf?: LibraryShelf;
-  /** Type chips pre-selected by a type-seeded route. The operator can clear them. */
-  seededCategories?: readonly IngredientCategory[];
+  /** The page's own place: All assets or Trash. */
+  place?: LibraryPlace.ASSETS | LibraryPlace.TRASH;
   /**
    * Origins a route lists when the URL names none (`/library/imported`). Without
    * it the unfiltered browser lists generated output only.
@@ -43,16 +40,16 @@ export interface LibraryBrowserProps {
    * every matching image, so a search shows the slides loose again.
    */
   isStacked?: boolean;
-  /** Header copy for a seeded route. Ignored when `shelf` is set. */
+  /** Header copy for a page that seeds a filter. Ignored on a shelf. */
   preset?: LibraryBrowserPreset;
   scope?: PageScope.BRAND | PageScope.ORGANIZATION | PageScope.SUPERADMIN;
   children?: ReactNode;
 }
 
 /**
- * Header copy for a type-seeded preset route (`/library/videos`). A preset is
- * still the one browser — the copy just names the preset instead of claiming
- * the operator is looking at everything.
+ * Header copy for a page that seeds a filter (`/library/imported`). It is
+ * still the one browser; the copy just names the page instead of claiming the
+ * operator is looking at everything.
  */
 interface LibraryBrowserPreset {
   label: string;

@@ -4011,7 +4011,7 @@ export async function mockLibraryData(page: Page): Promise<void> {
 
   // The Library browser filters on one unified `/ingredients` endpoint and puts
   // the asset type on the query string (`categories=MUSIC`). A fixture that
-  // answered every request with the same photo made `/library/music` render an
+  // answered every request with the same photo made `/library/assets?type=audio` render an
   // image row, so honour the category axis the way the API does.
   const libraryIngredients = [
     {

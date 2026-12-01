@@ -215,7 +215,6 @@ export interface IngredientTabsCaptionsProps {
  */
 export interface IngredientDetailPageProps {
   params: Promise<{
-    type: string;
     id: string;
   }>;
 }

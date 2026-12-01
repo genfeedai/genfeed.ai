@@ -415,7 +415,7 @@ describe('DiscordService', () => {
         { attachment: Buffer.from('media'), name: 'ing-1.png' },
       ]);
       expect(embed.url).toBe(
-        'https://app.genfeed.ai/admin/content/ingredients/images/ing-1',
+        'https://app.genfeed.ai/admin/content/ingredients/ing-1?type=image',
       );
       expect(embed.fields.map((field) => field.name)).toEqual([
         'Prompt',
@@ -444,7 +444,7 @@ describe('DiscordService', () => {
 
       const embed = lastSendPayload().embeds?.[0] as { url: string };
       expect(embed.url).toBe(
-        'https://app.genfeed.ai/genfeed-review/review/library/music?asset=ing-music-1',
+        'https://app.genfeed.ai/genfeed-review/review/library/assets?type=audio&asset=ing-music-1',
       );
     });
 

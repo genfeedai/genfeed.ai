@@ -1,18 +1,33 @@
 'use client';
 
 import { CardVariant } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  LIBRARY_QUERY_KEYS,
+  parseLibraryTypeKey,
+} from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { UserRound } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
-/** The way into recording a digital twin, shown above the avatar list. */
+/**
+ * The way into recording a digital twin, shown above the Library while it lists
+ * avatars (`?type=avatar`).
+ */
 export default function AvatarTwinEntry() {
   const translate = useTranslations('pages.library.avatarTwin.entry');
   const { href } = useOrgUrl();
+  const searchParams = useSearchParams();
+
+  if (
+    parseLibraryTypeKey(searchParams?.get(LIBRARY_QUERY_KEYS.TYPE)) !== 'avatar'
+  ) {
+    return null;
+  }
 
   return (
     <Card

@@ -549,7 +549,7 @@ describe('IngredientInspectorRail', () => {
 
     rerender(
       <IngredientInspectorRail
-        detailHref="/admin/content/ingredients/images/asset-1"
+        detailHref="/admin/content/ingredients/asset-1?type=image"
         ingredient={ingredient}
       />,
     );
@@ -557,7 +557,7 @@ describe('IngredientInspectorRail', () => {
     expect(details).toBeEnabled();
     fireEvent.click(details);
     expect(push).toHaveBeenCalledWith(
-      '/admin/content/ingredients/images/asset-1',
+      '/admin/content/ingredients/asset-1?type=image',
     );
   });
 

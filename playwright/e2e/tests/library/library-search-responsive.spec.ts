@@ -128,9 +128,10 @@ for (const viewport of [
     await page.keyboard.press('Enter');
     // The open menu hides the rest of the page from role queries.
     await page.keyboard.press('Escape');
-    // One type is its own Library page; the new page opens with the search
-    // closed.
-    await expect(page).toHaveURL(/\/library\/images/);
+    // One type is a filter on the same page: `?type=image`.
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('type'))
+      .toBe('image');
     if (isTopbar) {
       await openTopbarSearch(page);
     }
@@ -145,9 +146,10 @@ for (const viewport of [
     ).toHaveCount(0);
     await filtersTrigger(controls).click();
     await page.getByRole('menuitem', { name: 'Clear all filters' }).click();
-    // No type is the whole Library again, a page that opens with the search
-    // closed.
-    await expect(page).not.toHaveURL(/\/library\/images/);
+    // No type is the whole Library again.
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('type'))
+      .toBeNull();
     if (isTopbar) {
       await openTopbarSearch(page);
     }

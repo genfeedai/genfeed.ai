@@ -12,13 +12,13 @@ describe('conversation scope location', () => {
       buildConversationScopeHref({
         brandSlug: 'brand-b',
         organizationSlug: 'acme',
-        pathname: '/acme/brand-a/library/images',
+        pathname: '/acme/brand-a/library/assets',
         searchParams: new URLSearchParams(
           'thread=thread-1&overlay=asset&overlayRef=asset%3A1&filter=recent',
         ),
         threadId: 'thread-1',
       }),
-    ).toBe('/acme/brand-b/library/images?thread=thread-1&filter=recent');
+    ).toBe('/acme/brand-b/library/assets?thread=thread-1&filter=recent');
   });
 
   it('keeps thread ids in conversation paths instead of duplicating query state', () => {

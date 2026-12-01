@@ -969,7 +969,7 @@ describe('IngredientsListContent inspector handoff', () => {
     const name = screen.getByRole('link', { name: 'Avatar Source' });
     expect(name).toHaveAttribute(
       'href',
-      '/admin/content/ingredients/images/avatar-source-1',
+      '/admin/content/ingredients/avatar-source-1?type=image',
     );
     fireEvent.click(name);
     expect(setSelectedAsset).not.toHaveBeenCalled();

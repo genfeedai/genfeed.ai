@@ -14,11 +14,11 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/acme/moonrise/library/videos',
+  usePathname: () => '/acme/moonrise/library/assets',
   useRouter: () => ({ replace: replaceMock }),
   useSearchParams: () =>
     new URLSearchParams(
-      'folder=folder-1&status=generated&format=portrait&taskId=task-1',
+      'type=video&folder=folder-1&status=generated&format=portrait&taskId=task-1',
     ),
 }));
 
@@ -27,7 +27,7 @@ describe('LibraryAssetTypeFilter', () => {
     replaceMock.mockClear();
   });
 
-  it('treats the route type as a filter and keeps cross-type context', async () => {
+  it('treats ?type= as a filter and keeps cross-type context', async () => {
     const user = userEvent.setup();
     render(<LibraryAssetTypeFilter />);
 
@@ -52,7 +52,7 @@ describe('LibraryAssetTypeFilter', () => {
     await user.click(screen.getByRole('option', { name: 'Images' }));
 
     expect(replaceMock).toHaveBeenCalledWith(
-      '/acme/moonrise/library/images?folder=folder-1&taskId=task-1',
+      '/acme/moonrise/library/assets?folder=folder-1&taskId=task-1&type=image',
       { scroll: false },
     );
   });

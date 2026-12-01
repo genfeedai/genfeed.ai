@@ -276,7 +276,7 @@ describe('routes.constant', () => {
       brandSlug: '',
       orgSlug: 'demo',
     });
-    expect(parseScopedAppPath('/demo/FUDNEWS/library/images')).toEqual({
+    expect(parseScopedAppPath('/demo/FUDNEWS/library/assets')).toEqual({
       brandSlug: 'FUDNEWS',
       orgSlug: 'demo',
     });

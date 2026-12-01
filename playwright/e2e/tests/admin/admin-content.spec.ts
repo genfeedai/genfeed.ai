@@ -10,7 +10,7 @@ test.describe('Admin Content', () => {
     `${APP_ROUTES.ADMIN.CONTENT.POSTS}/mock-id`,
     APP_ROUTES.ADMIN.CONTENT.GENERATIONS,
     APP_ROUTES.ADMIN.CONTENT.INGREDIENTS,
-    `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/images`,
+    `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}?type=image`,
   ];
 
   for (const route of routes) {

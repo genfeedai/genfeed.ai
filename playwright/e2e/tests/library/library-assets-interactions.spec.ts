@@ -80,7 +80,10 @@ test.describe('Library assets — deep interactions', () => {
   test('gifs: grid filters, sort, detail, and create flow', async ({
     authenticatedPage,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${BRAND}/library/gifs`);
+    await assertRouteRenders(
+      authenticatedPage,
+      `${BRAND}/library/assets?type=gif`,
+    );
 
     await exerciseFilters(authenticatedPage);
     await exerciseDetailAndCreate(authenticatedPage);
@@ -92,7 +95,10 @@ test.describe('Library assets — deep interactions', () => {
   test('videos: filters, search, detail, and create flow', async ({
     authenticatedPage,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${BRAND}/library/videos`);
+    await assertRouteRenders(
+      authenticatedPage,
+      `${BRAND}/library/assets?type=video`,
+    );
 
     await exerciseFilters(authenticatedPage);
     await exerciseDetailAndCreate(authenticatedPage);

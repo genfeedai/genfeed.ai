@@ -90,7 +90,7 @@ describe('workspace shell trusted registry', () => {
     ['/acme/moonrise', 'Workspace', 'Overview'],
     ['/acme/moonrise/library', 'Library', 'Overview'],
     ['/acme/moonrise/library/imported', 'Library', 'Imported'],
-    ['/acme/moonrise/library/videos', 'Library', 'Assets'],
+    ['/acme/moonrise/library/assets?type=video', 'Library', 'Assets'],
     ['/acme/moonrise/library/voices', 'Library', 'Assets'],
     ['/acme/moonrise/playground', 'Playground', 'Canvas'],
     ['/acme/moonrise/motion', 'Motion', 'Projects'],
@@ -105,11 +105,7 @@ describe('workspace shell trusted registry', () => {
     ['/acme/~/editor', 'Editor', 'Projects'],
     ['/acme/~/apps', 'Apps', 'Apps'],
     ['/acme/moonrise/discovery/trends', 'Discovery', 'Trends'],
-    [
-      '/acme/moonrise/discovery/trends/trend-1',
-      'Discovery',
-      'Trend Detail',
-    ],
+    ['/acme/moonrise/discovery/trends/trend-1', 'Discovery', 'Trend Detail'],
     ['/acme/moonrise/automation/workflows', 'Automation', 'Workflows'],
     ['/acme/moonrise/automation/workflows/new', 'Automation', 'New Workflow'],
     [
@@ -360,7 +356,7 @@ describe('workspace shell trusted registry', () => {
     ).toMatchObject({ productClass: 'visual-data' });
 
     for (const pathname of [
-      '/acme/moonrise/library/images',
+      '/acme/moonrise/library/assets?type=image',
       '/acme/moonrise/publishing/campaigns',
       '/acme/moonrise/publishing/posts',
       '/acme/~/publishing/posts',
@@ -461,7 +457,7 @@ describe('workspace shell trusted registry', () => {
   });
 
   it.each([
-    '/acme/~/library/shelf/approved',
+    '/acme/~/library/assets?shelf=approved',
     '/acme/~/publishing/posts/post-1',
   ])('registers the organization collection surface %s', (pathname) => {
     expect(resolveWorkspaceShellRoute(pathname)).toMatchObject({

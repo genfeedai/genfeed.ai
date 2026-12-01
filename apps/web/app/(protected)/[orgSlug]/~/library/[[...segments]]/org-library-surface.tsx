@@ -3,11 +3,7 @@ import LibraryCaptionsPage from '@app/(protected)/[orgSlug]/[brandSlug]/library/
 import ImportedLibrary from '@app/(protected)/[orgSlug]/[brandSlug]/library/imported/imported-library';
 import LibraryCharactersPage from '@app/(protected)/[orgSlug]/[brandSlug]/library/references/content';
 import LibraryVoicesPage from '@app/(protected)/[orgSlug]/[brandSlug]/library/voices/library-voices-page';
-import {
-  LibraryPlace,
-  PageScope,
-  parseLibraryShelf,
-} from '@genfeedai/contracts';
+import { LibraryPlace, PageScope } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createOrganizationAppRoute,
@@ -16,47 +12,28 @@ import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import IngredientsList from '@/features/ingredients/list/ingredients-list';
 import LibraryBrowser from '@/features/library/browser/library-browser';
-import { LIBRARY_TYPE_PRESETS } from '@/features/library/browser/library-browser.config';
 import LibraryOverview from '@/features/library/overview/library-overview';
 import VoiceStudio from '@/features/voice-studio/voice-studio';
 import type { OrgRootAppEntryPageProps } from '@/props/layout/org-root-app-page.props';
 
-const ORG_LIBRARY_PRESET_ROUTE_BY_SEGMENT: Readonly<Record<string, string>> = {
-  avatars: APP_ROUTES.LIBRARY.AVATARS,
-  gifs: APP_ROUTES.LIBRARY.GIFS,
-  images: APP_ROUTES.LIBRARY.IMAGES,
-  music: APP_ROUTES.LIBRARY.MUSIC,
-  videos: APP_ROUTES.LIBRARY.VIDEOS,
+/** The organization Library pages that list assets. */
+const ORG_LIBRARY_BROWSER_PLACES: Readonly<
+  Record<string, LibraryPlace.ASSETS | LibraryPlace.TRASH>
+> = {
+  assets: LibraryPlace.ASSETS,
+  trash: LibraryPlace.TRASH,
 };
 
 function OrgLibraryBrowserPage({ segments }: { segments: string[] }) {
-  const [destination, shelfSegment] = segments;
-  const place = Object.values(LibraryPlace).find(
-    (candidate) => candidate === destination,
-  );
-  const shelf =
-    destination === APP_ROUTES.LIBRARY.SHELF.split('/').at(-1)
-      ? parseLibraryShelf(shelfSegment)
-      : undefined;
-  const presetRoute = ORG_LIBRARY_PRESET_ROUTE_BY_SEGMENT[destination];
-  const preset = presetRoute ? LIBRARY_TYPE_PRESETS[presetRoute] : undefined;
+  const place =
+    segments.length === 1 ? ORG_LIBRARY_BROWSER_PLACES[segments[0]] : undefined;
 
-  if (destination === 'shelf' && !shelf) {
-    notFound();
-  }
-
-  if (!place && !shelf && !preset) {
+  if (!place) {
     notFound();
   }
 
   return (
-    <LibraryBrowser
-      place={place}
-      preset={preset}
-      scope={PageScope.ORGANIZATION}
-      seededCategories={preset?.categories}
-      shelf={shelf}
-    >
+    <LibraryBrowser place={place} scope={PageScope.ORGANIZATION}>
       <Suspense fallback={null}>
         {place === LibraryPlace.ASSETS ? <AssetDeepLink /> : null}
         <IngredientsList

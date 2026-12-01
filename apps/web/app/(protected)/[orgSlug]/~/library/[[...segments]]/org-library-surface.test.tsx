@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import {
-  type LibraryPlace,
-  LibraryShelf,
-  PageScope,
-} from '@genfeedai/contracts';
+import { type LibraryPlace, PageScope } from '@genfeedai/contracts';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,21 +63,15 @@ vi.mock('@/features/library/browser/library-browser', () => ({
   default: ({
     children,
     place,
-    preset,
     scope,
-    shelf,
   }: {
     children: ReactNode;
     place?: LibraryPlace;
-    preset?: { label: string };
     scope: PageScope;
-    shelf?: LibraryShelf;
   }) => (
     <section
       data-place={place}
-      data-preset={preset?.label}
       data-scope={scope}
-      data-shelf={shelf}
       data-testid="library-browser"
     >
       {children}
@@ -110,33 +100,44 @@ describe('OrgLibrarySurface', () => {
     vi.clearAllMocks();
   });
 
-  it('renders org shelves through the same Library browser as brand shelves', async () => {
-    const element = await OrgLibrarySurface({
-      params: Promise.resolve({
-        orgSlug: 'acme',
-        segments: ['shelf', 'unsorted'],
-      }),
-    });
+  it.each([
+    ['assets', 'assets'],
+    ['trash', 'trash'],
+  ])(
+    'renders the org %s page through the same Library browser as the brand one',
+    async (segment, place) => {
+      const element = await OrgLibrarySurface({
+        params: Promise.resolve({ orgSlug: 'acme', segments: [segment] }),
+      });
 
-    render(element);
+      render(element);
 
-    expect(screen.getByTestId('library-browser')).toHaveAttribute(
-      'data-scope',
-      PageScope.ORGANIZATION,
-    );
-    expect(screen.getByTestId('library-browser')).toHaveAttribute(
-      'data-shelf',
-      LibraryShelf.UNSORTED,
-    );
-    expect(screen.getByTestId('ingredients-list')).toHaveAttribute(
-      'data-type',
-      'ingredients',
-    );
-    expect(screen.getByTestId('ingredients-list')).toHaveAttribute(
-      'data-folder-navigation',
-      'shell',
-    );
-  });
+      expect(screen.getByTestId('library-browser')).toHaveAttribute(
+        'data-scope',
+        PageScope.ORGANIZATION,
+      );
+      expect(screen.getByTestId('library-browser')).toHaveAttribute(
+        'data-place',
+        place,
+      );
+      expect(screen.getByTestId('ingredients-list')).toHaveAttribute(
+        'data-folder-navigation',
+        'shell',
+      );
+    },
+  );
+
+  it.each([[['images']], [['starred']], [['recent']], [['shelf', 'unsorted']]])(
+    'has no page for %j: type, Starred, Recent and shelves are filters on assets',
+    async (segments) => {
+      const element = await OrgLibrarySurface({
+        params: Promise.resolve({ orgSlug: 'acme', segments }),
+      });
+
+      expect(() => render(element)).toThrow('NEXT_NOT_FOUND');
+      expect(screen.queryByTestId('library-browser')).not.toBeInTheDocument();
+    },
+  );
 
   it.each([
     { place: 'trash' },
@@ -171,26 +172,6 @@ describe('OrgLibrarySurface', () => {
     render(element);
 
     expect(screen.getByTestId('library-browser')).toBeInTheDocument();
-  });
-
-  it('renders org type routes as presets over the unified browser', async () => {
-    const element = await OrgLibrarySurface({
-      params: Promise.resolve({
-        orgSlug: 'acme',
-        segments: ['images'],
-      }),
-    });
-
-    render(element);
-
-    expect(screen.getByTestId('library-browser')).toHaveAttribute(
-      'data-preset',
-      'Images',
-    );
-    expect(screen.getByTestId('ingredients-list')).toHaveAttribute(
-      'data-type',
-      'ingredients',
-    );
   });
 
   it('reuses the brand voice library component with organization scope', async () => {
