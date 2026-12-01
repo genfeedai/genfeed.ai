@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { recordExternalPublicationWrite } from '@api/collections/posts/services/post-publication-capture.write';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { PostVisibility, TargetExecutionState } from '@genfeedai/contracts';
+import { projectLegacyPostStatus } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { ExtensionPublicationCaptureInput } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
-import { CredentialPlatform, PrismaClient } from '@genfeedai/prisma';
+import {
+  CredentialPlatform,
+  PostCategory,
+  PrismaClient,
+} from '@genfeedai/prisma';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -82,6 +88,14 @@ describe.skipIf(!connectionString)(
         capture(tweetId, tenant.brandId, minute),
         tenant,
         { origin: 'link', ...(thread ? { thread } : {}) },
+      );
+    }
+    /** The extension and agent path: it reports no conversation ids. */
+    async function captureFromExtension(tweetId: string, minute: number) {
+      return recordExternalPublicationWrite(
+        db() as unknown as PrismaService,
+        capture(tweetId, brandId, minute),
+        scope,
       );
     }
     async function parentOf(postId: string) {
@@ -195,6 +209,92 @@ describe.skipIf(!connectionString)(
       expect(await parentOf(reply.postId)).toMatchObject({
         parentId: head.postId,
       });
+    });
+
+    it('remembers the thread of a reply re-tracked before its head, and moves it under the head once that is tracked', async () => {
+      const reply = await track('8002', 1);
+      const again = await track('8002', 1, {
+        conversationExternalId: '8001',
+        repliedToExternalId: '8001',
+      });
+      expect(again).toMatchObject({ created: false, postId: reply.postId });
+      expect(await parentOf(reply.postId)).toMatchObject({ parentId: null });
+
+      const head = await track('8001', 0);
+
+      expect(await parentOf(reply.postId)).toEqual({
+        order: 1,
+        parentId: head.postId,
+      });
+    });
+
+    it('keeps the first thread position when the same reply is tracked again', async () => {
+      const reply = await track('8102', 1, { repliedToExternalId: '8101' });
+      await track('8102', 1, { conversationExternalId: '8101' });
+
+      const head = await track('8101', 0);
+
+      expect(await parentOf(reply.postId)).toMatchObject({
+        parentId: head.postId,
+      });
+    });
+
+    it('records a reply reported by the extension, then files it under its head when its link is tracked', async () => {
+      const head = await track('9001', 0);
+      const reply = await captureFromExtension('9002', 1);
+      expect(reply.created).toBe(true);
+      expect(await parentOf(reply.postId)).toMatchObject({ parentId: null });
+
+      const tracked = await track('9002', 1, { repliedToExternalId: '9001' });
+
+      expect(tracked).toMatchObject({ created: false, postId: reply.postId });
+      expect(await parentOf(reply.postId)).toMatchObject({
+        parentId: head.postId,
+      });
+    });
+
+    it('adopts a reply reported by the extension once its head is tracked', async () => {
+      const reply = await captureFromExtension('9102', 1);
+      await track('9102', 1, {
+        conversationExternalId: '9101',
+        repliedToExternalId: '9101',
+      });
+
+      const head = await track('9101', 0);
+
+      expect(await parentOf(reply.postId)).toMatchObject({
+        parentId: head.postId,
+      });
+    });
+
+    it('never gives a post without a capture record a partial one', async () => {
+      const native = await db().post.create({
+        data: {
+          brandId,
+          category: PostCategory.TEXT,
+          description: 'published by Genfeed',
+          externalId: '9202',
+          isDeleted: false,
+          organizationId,
+          platform: 'twitter',
+          publishedAt: new Date(Date.UTC(2026, 9, 27, 13, 1)),
+          status: projectLegacyPostStatus(
+            TargetExecutionState.PUBLISHED,
+            PostVisibility.PUBLIC,
+          ),
+          targetExecutionState: TargetExecutionState.PUBLISHED,
+          url: 'https://x.com/genfeedai/status/9202',
+          userId,
+        },
+      });
+
+      await track('9202', 1, { repliedToExternalId: '9201' });
+
+      const row = await db().post.findUniqueOrThrow({
+        select: { targetSettings: true },
+        where: { id: native.id },
+      });
+      expect(row.targetSettings).toEqual({});
     });
 
     it('keeps one level: a reply tracked under a reply joins that reply’s root', async () => {

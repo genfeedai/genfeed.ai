@@ -411,6 +411,9 @@ export class PostsService extends BaseService<
     input: ExtensionPublicationCaptureInput,
     scope: ExtensionPublicationCaptureScope,
   ): Promise<ExtensionPublicationCaptureResult> {
+    // The extension and agent path reports no conversation ids: thread
+    // position is read from the provider, never from the caller, so a reply
+    // reported here stands alone until its link is tracked.
     const result = await recordExternalPublicationWrite(
       this.prisma,
       input,
