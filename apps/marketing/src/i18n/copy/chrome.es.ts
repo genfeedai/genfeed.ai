@@ -224,7 +224,7 @@ export const CHROME_COPY_ES: ChromeCopy = {
         label: 'Turbo',
       },
     },
-    logIn: 'Iniciar sesión',
+    logIn: 'Entrar',
     mainNavigation: 'Principal',
     menus: {
       agents: 'Agentes',
@@ -234,11 +234,11 @@ export const CHROME_COPY_ES: ChromeCopy = {
     },
     nav: {
       blog: 'Blog',
-      freeTools: 'Herramientas gratuitas',
+      freeTools: 'Herramientas',
       pricing: 'Precios',
     },
     openGenfeed: 'Abrir Genfeed',
     openMenu: 'Abrir el menú',
-    startCreating: 'Empezar a crear',
+    startCreating: 'Empezar',
   },
 };
