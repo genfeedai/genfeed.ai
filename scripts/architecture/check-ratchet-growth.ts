@@ -6,7 +6,8 @@
  * code, so a PR can go green by appending its own violation. This guard
  * compares the baselines on this branch with the ones on the base commit and
  * fails when an entry appears that the base did not already carry. Shrinking
- * and relocating (a line number moving inside the same file) stay green.
+ * and relocating (a line number moving inside the same file, or a file git
+ * sees as renamed taking its own entries along) stay green.
  *
  *   bun run check:ratchet-growth [--base <ref>]
  *
@@ -473,18 +474,37 @@ function countKeys(keys: readonly string[]): Map<string, number> {
   return counts;
 }
 
-/** Entries present more often in `head` than in `base`; none when the base has no such baseline yet. */
+/**
+ * A base key as it reads after the renames: each `|`-separated part that is a
+ * renamed file takes the new path, so a moved file keeps exactly the entries
+ * it already had.
+ */
+function renamedKey(key: string, renames: ReadonlyMap<string, string>): string {
+  return key
+    .split('|')
+    .map((part) => renames.get(part) ?? part)
+    .join('|');
+}
+
+/**
+ * Entries present more often in `head` than in `base`; none when the base has
+ * no such baseline yet. `renames` maps an old file path to the path git sees
+ * it renamed to.
+ */
 export function findRatchetGrowth(
   source: RatchetSource,
   baseContent: string | null,
   headContent: string,
+  renames: ReadonlyMap<string, string> = new Map(),
 ): RatchetGrowth[] {
   // A ratchet the base never had cannot have grown: it is being introduced.
   if (baseContent === null) {
     return [];
   }
 
-  const baseCounts = countKeys(source.entryKeys(baseContent));
+  const baseCounts = countKeys(
+    source.entryKeys(baseContent).map((key) => renamedKey(key, renames)),
+  );
   const headCounts = countKeys(source.entryKeys(headContent));
   const growth: RatchetGrowth[] = [];
 
@@ -526,6 +546,36 @@ export function readFileAtRef(
   }
 }
 
+/**
+ * Files git sees as renamed between `ref` and the working tree, old path to
+ * new path. A move git does not pair (the content changed too much) is left
+ * out, so its entries still count as new.
+ */
+export function readRenamesSinceRef(
+  rootDir: string,
+  ref: string,
+): Map<string, string> {
+  const output = execFileSync(
+    'git',
+    ['diff', '--name-status', '-M', '--diff-filter=R', '-z', ref],
+    {
+      cwd: rootDir,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+  // -z prints `R<score>\0<old>\0<new>\0` for each rename.
+  const fields = output.split('\0');
+  const renames = new Map<string, string>();
+
+  for (let index = 0; index + 2 < fields.length; index += 3) {
+    renames.set(fields[index + 1], fields[index + 2]);
+  }
+
+  return renames;
+}
+
 export type RatchetGrowthOptions = {
   base: string;
   rootDir?: string;
@@ -536,12 +586,18 @@ export function runRatchetGrowthCheck(
   options: RatchetGrowthOptions,
 ): RatchetGrowth[] {
   const rootDir = path.resolve(options.rootDir ?? process.cwd());
+  const sources = options.sources ?? RATCHET_SOURCES;
+  const baseContents = sources.map((source) =>
+    readFileAtRef(rootDir, options.base, source.file),
+  );
+  const renames = readRenamesSinceRef(rootDir, options.base);
 
-  return (options.sources ?? RATCHET_SOURCES).flatMap((source) =>
+  return sources.flatMap((source, index) =>
     findRatchetGrowth(
       source,
-      readFileAtRef(rootDir, options.base, source.file),
+      baseContents[index],
       readFileSync(path.join(rootDir, source.file), 'utf8'),
+      renames,
     ),
   );
 }
