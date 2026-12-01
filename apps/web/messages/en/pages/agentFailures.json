@@ -10,6 +10,8 @@
   "empty": "No agent failures found",
   "noError": "No error details recorded",
   "recoveryFallback": "Review the execution details before retrying.",
+  "openOrganization": "Open organization {name}",
+  "openOrganizationShort": "Open organization",
   "previous": "Previous",
   "next": "Next",
   "columns": {
@@ -54,9 +56,7 @@
     "reopen": "Reopen",
     "createIssue": "Create GitHub issue",
     "copy": "Copy details",
-    "copied": "Copied",
-    "showDetails": "Show details",
-    "hideDetails": "Hide details"
+    "copied": "Copied"
   },
   "actionError": "Could not update this failure.",
   "fullError": "Full error",

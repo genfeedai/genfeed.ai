@@ -3,6 +3,10 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
+import {
+  ContextSidebarOutlet,
+  ContextSidebarProvider,
+} from '@contexts/ui/context-sidebar-context';
 import { AgentFailureReason } from '@genfeedai/contracts';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -72,6 +76,15 @@ vi.mock('@services/core/notifications.service', () => ({
 vi.mock('@ui/loading/fallback/LazyLoadingFallback', () => ({
   default: () => 'Loading failures',
 }));
+
+function PageWithSidebar() {
+  return (
+    <ContextSidebarProvider>
+      <ContextSidebarOutlet testId="rail" />
+      <AgentFailuresPage />
+    </ContextSidebarProvider>
+  );
+}
 
 describe('AgentFailuresPage', () => {
   it('provides an English label for every failure reason', () => {
@@ -177,7 +190,6 @@ describe('AgentFailuresPage', () => {
     expect(
       screen.getAllByText('Provider request abc timed out after 60 seconds.'),
     ).toHaveLength(20);
-    expect(screen.getAllByText('Open')).toHaveLength(20);
     expect(screen.queryByText('Retry the run.')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() =>
@@ -204,7 +216,7 @@ describe('AgentFailuresPage', () => {
     );
     const user = userEvent.setup();
     render(<AgentFailuresPage />, { wrapper: queryClientWrapper() });
-    await screen.findByText('run-19');
+    await screen.findAllByText('org-1');
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByText('No agent failures found');
     await selectFilterOption(user, 'Failure reason', 'Timeout');
@@ -230,7 +242,7 @@ describe('AgentFailuresPage', () => {
     );
     const user = userEvent.setup();
     render(<AgentFailuresPage />, { wrapper: queryClientWrapper() });
-    await screen.findByText('run-19');
+    await screen.findAllByText('org-1');
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByText('No agent failures found');
 
@@ -252,7 +264,31 @@ describe('AgentFailuresPage', () => {
     );
   });
 
-  it('shows the organization name and keeps the full error behind a toggle', async () => {
+  it('shows the organization as a tile with its name, never its id', async () => {
+    mocks.list.mockResolvedValueOnce([
+      {
+        id: 'run-1',
+        organization: { id: 'org-1', label: 'Acme Studio' },
+        organizationId: 'org-1',
+        workflowId: 'workflow-1',
+        createdAt: '2026-09-01T12:00:00Z',
+        error: 'Nodes failed: prepare-turn: request.threadId is required',
+      },
+    ]);
+    render(<AgentFailuresPage />, { wrapper: queryClientWrapper() });
+
+    expect(await screen.findByText('Acme Studio')).toBeInTheDocument();
+    expect(screen.getByText('AS')).toBeInTheDocument();
+    expect(screen.queryByText('org-1')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Open organization Acme Studio' }),
+    ).toHaveAttribute('href', '/admin/organizations/org-1');
+    expect(
+      screen.getByText('request.threadId is required'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the run id and the full error in the row sidebar', async () => {
     mocks.list.mockResolvedValueOnce([
       {
         id: 'run-1',
@@ -265,20 +301,42 @@ describe('AgentFailuresPage', () => {
       },
     ]);
     const user = userEvent.setup();
-    render(<AgentFailuresPage />, { wrapper: queryClientWrapper() });
-    expect(await screen.findByText('Acme Studio')).toBeInTheDocument();
-    expect(
-      screen.getByText('request.threadId is required'),
-    ).toBeInTheDocument();
+    render(<PageWithSidebar />, { wrapper: queryClientWrapper() });
+    await screen.findByText('Acme Studio');
+    expect(screen.queryByText('run-1')).not.toBeInTheDocument();
     expect(screen.queryByText('Full error')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Show details' }));
-    expect(screen.getByText('Full error')).toBeInTheDocument();
+
+    await user.click(screen.getByText('request.threadId is required'));
+
+    const rail = screen.getByTestId('rail');
+    expect(rail).toHaveTextContent('run-1');
+    expect(rail).toHaveTextContent('Full error');
+    expect(rail).toHaveTextContent(
+      'Nodes failed: prepare-turn: request.threadId is required',
+    );
+    expect(rail).toHaveTextContent('Retry the run.');
+  });
+
+  it('shows the status column only when the list mixes open and resolved runs', async () => {
+    const run = {
+      id: 'run-1',
+      organizationId: 'org-1',
+      workflowId: 'workflow-1',
+      createdAt: '2026-09-01T12:00:00Z',
+    };
+    mocks.list.mockResolvedValue([run]);
+    const user = userEvent.setup();
+    render(<AgentFailuresPage />, { wrapper: queryClientWrapper() });
+    await screen.findByText('org-1');
     expect(
-      screen.getByText(
-        'Nodes failed: prepare-turn: request.threadId is required',
-      ),
+      screen.queryByRole('columnheader', { name: /Status/ }),
+    ).not.toBeInTheDocument();
+
+    await selectFilterOption(user, 'Status', 'All statuses');
+
+    expect(
+      await screen.findByRole('columnheader', { name: /Status/ }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Retry the run.')).toBeInTheDocument();
   });
 
   it('marks a failure resolved and drops it from the open list', async () => {
@@ -296,7 +354,7 @@ describe('AgentFailuresPage', () => {
     });
     const user = userEvent.setup();
     render(<AgentFailuresPage />, { wrapper: queryClientWrapper() });
-    await screen.findByText('run-1');
+    await screen.findByText('org-1');
     await user.click(screen.getByRole('button', { name: 'Mark resolved' }));
     await waitFor(() =>
       expect(mocks.setResolved).toHaveBeenCalledWith('run-1', true),
@@ -318,14 +376,14 @@ describe('AgentFailuresPage', () => {
     mocks.setResolved.mockRejectedValue(new Error('offline'));
     const user = userEvent.setup();
     render(<AgentFailuresPage />, { wrapper: queryClientWrapper() });
-    await screen.findByText('run-1');
+    await screen.findByText('org-1');
     await user.click(screen.getByRole('button', { name: 'Mark resolved' }));
     await waitFor(() =>
       expect(mocks.notifyError).toHaveBeenCalledWith(
         'Could not update this failure.',
       ),
     );
-    expect(screen.getByText('run-1')).toBeInTheDocument();
+    expect(screen.getByText('org-1')).toBeInTheDocument();
   });
 
   it('opens a prefilled GitHub issue for a failure', async () => {
@@ -342,7 +400,7 @@ describe('AgentFailuresPage', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const user = userEvent.setup();
     render(<AgentFailuresPage />, { wrapper: queryClientWrapper() });
-    await screen.findByText('run-1');
+    await screen.findByText('Acme Studio');
     await user.click(
       screen.getByRole('button', { name: 'Create GitHub issue' }),
     );
