@@ -20,7 +20,8 @@ export function buildCrunImageProviderInput(
   contract: CrunModelInputContract,
   request: {
     controls: CrunImageProviderControls;
-    prompt: string;
+    /** Whatever the prompt builder returned; the contract rejects a non-string. */
+    prompt: unknown;
     references: readonly string[];
   },
 ): CrunNormalizedInput {
