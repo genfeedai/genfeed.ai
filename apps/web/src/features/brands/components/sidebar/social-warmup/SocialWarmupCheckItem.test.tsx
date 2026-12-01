@@ -4,8 +4,14 @@ import {
   SocialWarmupSignalSource,
   SocialWarmupSignalStatus,
 } from '@genfeedai/contracts';
-import { TIKTOK_SOCIAL_WARMUP_BLUEPRINT } from '@genfeedai/contracts/api-types/contracts/social-warmup-blueprint.contract';
-import type { ISocialWarmupEnrollment } from '@genfeedai/contracts/interfaces';
+import {
+  TIKTOK_SOCIAL_WARMUP_BLUEPRINT,
+  YOUTUBE_SOCIAL_WARMUP_BLUEPRINT,
+} from '@genfeedai/contracts/api-types/contracts/social-warmup-blueprint.contract';
+import type {
+  ISocialWarmupEnrollment,
+  ISocialWarmupSignal,
+} from '@genfeedai/contracts/interfaces';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -232,5 +238,113 @@ describe('SocialWarmupCheckItem', () => {
         name: getCheck('use-native-app-manually').title,
       }),
     ).toBeDisabled();
+  });
+});
+
+describe('YouTube analytics evidence', () => {
+  function renderAnalytics(
+    evidence: ISocialWarmupSignal['evidence'],
+    status = SocialWarmupSignalStatus.AVAILABLE,
+  ) {
+    const check = collectSocialWarmupChecks(
+      YOUTUBE_SOCIAL_WARMUP_BLUEPRINT,
+    ).find((item) => item.id === 'snapshot-owned-video-analytics');
+    if (!check) throw new Error('YouTube analytics check is missing');
+    const enrollment = createEnrollment({
+      blueprintId: YOUTUBE_SOCIAL_WARMUP_BLUEPRINT.id,
+      blueprintVersion: YOUTUBE_SOCIAL_WARMUP_BLUEPRINT.version,
+      signals: [
+        {
+          brandId: 'brand-1',
+          createdAt: '2026-11-30T21:40:00.000Z',
+          enrollmentId: 'enrollment-1',
+          evidence,
+          id: 'youtube-analytics-signal',
+          isDeleted: false,
+          key: 'owned-video-analytics-snapshot',
+          observedAt: '2026-11-30T21:40:00.000Z',
+          organizationId: 'org-1',
+          source: SocialWarmupSignalSource.PLATFORM,
+          status,
+          updatedAt: '2026-11-30T21:40:00.000Z',
+        },
+      ],
+    });
+    return render(
+      <SocialWarmupCheckItem
+        check={resolveWarmupCheck(
+          check,
+          enrollment,
+          CredentialPlatform.YOUTUBE,
+        )}
+        focusedCheckId={check.id}
+        onComplete={vi.fn()}
+        onReopen={vi.fn()}
+        platformLabel="YouTube"
+      />,
+    );
+  }
+
+  it('shows real returned viewing metrics and keeps missing CTR unavailable', () => {
+    renderAnalytics({
+      value: {
+        videos: [
+          {
+            id: 'owned-video-1',
+            views: 6,
+            averageViewDurationSeconds: 6,
+            averageViewPercentage: 114.41,
+          },
+        ],
+      },
+    });
+    expect(screen.getByText('Video owned-video-1')).toBeInTheDocument();
+    expect(screen.getByText('6')).toBeInTheDocument();
+    expect(screen.getByText('6 seconds')).toBeInTheDocument();
+    expect(screen.getByText('114.41%')).toBeInTheDocument();
+    expect(
+      screen.getByText('Impressions click-through rate'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Unavailable')).toBeInTheDocument();
+    expect(
+      screen.getByRole('switch', { name: 'Snapshot owned-video analytics' }),
+    ).toBeDisabled();
+  });
+
+  it('preserves reported zero values', () => {
+    renderAnalytics({
+      value: {
+        videos: [
+          {
+            id: 'owned-video-2',
+            views: 0,
+            averageViewDurationSeconds: 0,
+            averageViewPercentage: 0,
+            impressionsClickThroughRate: 0,
+          },
+        ],
+      },
+    });
+    expect(screen.getByText('0 seconds')).toBeInTheDocument();
+    expect(screen.getByText('0%')).toBeInTheDocument();
+    expect(screen.getAllByText('0')).toHaveLength(2);
+    expect(screen.queryByText('Unavailable')).toBeNull();
+  });
+
+  it('does not present old values as authorized when permission is limited', () => {
+    renderAnalytics(
+      { value: { videos: [{ id: 'old-video', views: 6 }] } },
+      SocialWarmupSignalStatus.PERMISSION_LIMITED,
+    );
+    expect(screen.queryByText('Video old-video')).toBeNull();
+    expect(screen.getByText(/permission is limited/i)).toBeInTheDocument();
+  });
+
+  it('ignores malformed provider evidence instead of rendering it', () => {
+    renderAnalytics({
+      value: { videos: [{ id: 'bad-video', views: 'not-a-number' }] },
+    });
+    expect(screen.queryByText('Video bad-video')).toBeNull();
+    expect(screen.queryByText('not-a-number')).toBeNull();
   });
 });
