@@ -13,6 +13,10 @@ import { saveDownloadBlob } from '@genfeedai/helpers/media/download/download.hel
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { ReleaseGroupsService } from '@genfeedai/services/content/release-groups.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
+import {
+  ServicesService,
+  type YouTubePlaylistOption,
+} from '@genfeedai/services/external/services.service';
 import { VideosService } from '@genfeedai/services/ingredients/videos.service';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
@@ -91,6 +95,48 @@ export default function YouTubePublishingSettings({
       privacy: savedPrivacy,
     });
   }
+  const savedPlaylistId = readSetting(post.targetSettings, 'playlistId');
+  const [playlistId, setPlaylistId] = useState(savedPlaylistId);
+  const [syncedPlaylistId, setSyncedPlaylistId] = useState(savedPlaylistId);
+  if (syncedPlaylistId !== savedPlaylistId) {
+    if (playlistId === syncedPlaylistId) setPlaylistId(savedPlaylistId);
+    setSyncedPlaylistId(savedPlaylistId);
+  }
+  const [playlists, setPlaylists] = useState<{
+    attempt: number;
+    items: YouTubePlaylistOption[];
+    status: 'loading' | 'ready' | 'error';
+  }>({ attempt: 0, items: [], status: 'loading' });
+  const playlistAttempt = playlists.attempt;
+  // Plain <option> children only: SelectField does not read fragments.
+  const playlistOptions: { label: string; value: string }[] =
+    playlists.status === 'loading'
+      ? [{ label: translate('playlistLoading'), value: savedPlaylistId }]
+      : playlists.status === 'error'
+        ? [
+            {
+              label: savedPlaylistId
+                ? translate('playlistSavedUnchanged')
+                : translate('playlistUnavailable'),
+              value: savedPlaylistId,
+            },
+          ]
+        : [
+            { label: translate('noPlaylist'), value: '' },
+            ...(savedPlaylistId &&
+            !playlists.items.some((item) => item.id === savedPlaylistId)
+              ? [
+                  {
+                    label: translate('playlistMissing'),
+                    value: savedPlaylistId,
+                  },
+                ]
+              : []),
+            ...playlists.items.map((item) => ({
+              label: item.title,
+              value: item.id,
+            })),
+          ];
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const getReleasesService = useAuthedService((token) =>
@@ -99,10 +145,14 @@ export default function YouTubePublishingSettings({
   const getVideosService = useAuthedService((token) =>
     VideosService.getInstance(token),
   );
+  const getYouTubeService = useAuthedService(
+    (token) => new ServicesService('youtube', token),
+  );
   const selectedVisibility = Object.values(PostVisibility).find(
     (value) => value === privacy,
   );
   const brandId = post.brand?.id;
+  const credentialId = post.credentialId ?? post.credential?.id;
   const videoId = post.ingredients?.find(
     (ingredient) => ingredient.category === IngredientCategory.VIDEO,
   )?.id;
@@ -135,6 +185,37 @@ export default function YouTubePublishingSettings({
   useEffect(() => {
     return () => renderController.current?.abort();
   }, []);
+
+  // use-effect-audit: ignore abortable request; playlistAttempt re-runs it for "Try again"
+  useEffect(() => {
+    if (!brandId || !credentialId) {
+      setPlaylists((current) => ({ ...current, items: [], status: 'error' }));
+      return;
+    }
+    const controller = new AbortController();
+    // Each "Try again" bumps the attempt, which starts this load over.
+    setPlaylists({ attempt: playlistAttempt, items: [], status: 'loading' });
+    void (async () => {
+      try {
+        const service = await getYouTubeService();
+        const items = await service.getYouTubePlaylists(
+          brandId,
+          credentialId,
+          controller.signal,
+        );
+        if (!controller.signal.aborted)
+          setPlaylists((current) => ({ ...current, items, status: 'ready' }));
+      } catch {
+        if (!controller.signal.aborted)
+          setPlaylists((current) => ({
+            ...current,
+            items: [],
+            status: 'error',
+          }));
+      }
+    })();
+    return () => controller.abort();
+  }, [brandId, credentialId, getYouTubeService, playlistAttempt]);
 
   // use-effect-audit: ignore releases the object URL when the cover changes or unmounts
   useEffect(() => {
@@ -194,6 +275,10 @@ export default function YouTubePublishingSettings({
           ...post.targetSettings,
           [YOUTUBE_AI_GENERATED_SETTING_KEY]: isAiGenerated,
           madeForKids,
+          // While the list is unavailable the saved choice is kept as it is.
+          ...(playlists.status === 'ready'
+            ? { playlistId: playlistId || undefined }
+            : {}),
           privacyStatus: selectedVisibility,
           thumbnailFrameSeconds: coverFrame.trim() || undefined,
           thumbnailText: coverText.trim() || undefined,
@@ -246,6 +331,44 @@ export default function YouTubePublishingSettings({
           <option value={PostVisibility.PUBLIC}>{translate('public')}</option>
         </SelectField>
       </FormControl>
+      <FormControl
+        label={translate('playlist')}
+        helpText={
+          playlists.status === 'ready' && playlists.items.length === 0
+            ? translate('playlistEmpty')
+            : translate('playlistHelp')
+        }
+        error={
+          playlists.status === 'error'
+            ? translate('playlistLoadFailed')
+            : undefined
+        }
+      >
+        <SelectField
+          name="youtubePlaylist"
+          value={playlists.status === 'ready' ? playlistId : savedPlaylistId}
+          isDisabled={isSaving || playlists.status !== 'ready'}
+          onChange={(event) => setPlaylistId(event.target.value)}
+        >
+          {playlistOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
+      </FormControl>
+      {playlists.status === 'error' ? (
+        <Button
+          label={translate('playlistRetry')}
+          variant={ButtonVariant.SECONDARY}
+          onClick={() =>
+            setPlaylists((current) => ({
+              ...current,
+              attempt: current.attempt + 1,
+            }))
+          }
+        />
+      ) : null}
       <Checkbox
         label={translate('madeForKids')}
         isChecked={madeForKids}

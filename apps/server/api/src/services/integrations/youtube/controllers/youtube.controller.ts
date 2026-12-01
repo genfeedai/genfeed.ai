@@ -257,10 +257,10 @@ export class YoutubeController {
       };
     } catch (error: unknown) {
       const isDenied = isYoutubePermissionDeniedError(error);
-      this.loggerService.warn(
-        `${this.constructorName} playlists unavailable`,
-        { credentialId: credential.id, isDenied },
-      );
+      this.loggerService.warn(`${this.constructorName} playlists unavailable`, {
+        credentialId: credential.id,
+        isDenied,
+      });
       throw new HttpException(
         {
           detail: isDenied

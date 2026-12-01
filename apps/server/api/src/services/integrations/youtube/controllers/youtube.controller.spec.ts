@@ -157,9 +157,11 @@ describe('YoutubeController', () => {
         title: 'Test Video',
         viewCount: '1000',
       }),
-      listOwnedPlaylists: vi.fn().mockResolvedValue([
-        { id: 'PL1', itemCount: 3, privacyStatus: 'public', title: 'Demos' },
-      ]),
+      listOwnedPlaylists: vi
+        .fn()
+        .mockResolvedValue([
+          { id: 'PL1', itemCount: 3, privacyStatus: 'public', title: 'Demos' },
+        ]),
     };
     youtubeAuthorizedSignalsService = {
       refresh: vi.fn().mockResolvedValue({ state: 'full' }),
