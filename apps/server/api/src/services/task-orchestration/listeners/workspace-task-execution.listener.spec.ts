@@ -12,7 +12,7 @@ describe('WorkspaceTaskExecutionListener', () => {
     const taskOrchestrator = {
       handleExecutionCompletion: vi.fn().mockResolvedValue(undefined),
     };
-    const logger = { error: vi.fn() };
+    const logger = { error: vi.fn(), warn: vi.fn() };
     return {
       listener: new WorkspaceTaskExecutionListener(
         taskOrchestrator as never,
@@ -52,6 +52,23 @@ describe('WorkspaceTaskExecutionListener', () => {
       }),
     ).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalledOnce();
+  });
+
+  it('reports a transient database failure as a warning, because recovery replays it', async () => {
+    const { listener, logger, taskOrchestrator } = makeListener();
+    taskOrchestrator.handleExecutionCompletion.mockRejectedValue(
+      new Error('timeout exceeded when trying to connect'),
+    );
+
+    await expect(
+      listener.handleExecutionTerminal({
+        executionId: 'execution-1',
+        organizationId: 'org-1',
+        status: 'completed',
+      }),
+    ).resolves.toBeUndefined();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledOnce();
   });
 
   it('receives a terminal event emitted by another provider in the same process (cancel through the API)', async () => {
