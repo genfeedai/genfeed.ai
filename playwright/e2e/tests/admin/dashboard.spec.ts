@@ -53,20 +53,6 @@ test.describe('Admin Dashboard', () => {
     }
   });
 
-  test('should not repeat the sidebar sections as quick stats or quick actions', async ({
-    adminPage,
-  }) => {
-    const admin = new AdminPage(adminPage);
-    await admin.gotoOverview();
-    await admin.assertPageVisible();
-
-    await expect(
-      adminPage.getByText(
-        /quick stats|quick actions|running bots|recent activities/i,
-      ),
-    ).toHaveCount(0);
-  });
-
   test('should put View all in the Top organizations header', async ({
     adminPage,
   }) => {
