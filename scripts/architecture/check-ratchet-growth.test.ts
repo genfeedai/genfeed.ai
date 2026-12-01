@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,6 +22,7 @@ import {
   tenantScopeEntryKeys,
   typeAssertionEntryKeys,
   untranslatedStringEntryKeys,
+  unusedMessageKeyEntryKeys,
 } from './check-ratchet-growth';
 
 const CROSS_ORG = RATCHET_SOURCES[0];
@@ -455,5 +462,24 @@ describe('boot heap budget baseline', () => {
   it('accepts a lowered or unchanged budget', () => {
     expect(findRatchetGrowth(source, baseline(200), baseline(180))).toEqual([]);
     expect(findRatchetGrowth(source, baseline(200), baseline(200))).toEqual([]);
+  });
+});
+
+describe('baseline registration', () => {
+  it('registers every baseline file under scripts/architecture as a ratchet source', () => {
+    const registered = new Set(RATCHET_SOURCES.map(({ file }) => file));
+    const unregistered = readdirSync(path.join(__dirname))
+      .filter((name) => /\.baseline\.(json|ts)$/.test(name))
+      .map((name) => `scripts/architecture/${name}`)
+      .filter((file) => !registered.has(file));
+
+    expect(unregistered).toEqual([]);
+  });
+
+  it('counts each unused message key once', () => {
+    expect(
+      unusedMessageKeyEntryKeys(JSON.stringify({ keys: ['a.b', 'c'] })),
+    ).toEqual(['a.b', 'c']);
+    expect(unusedMessageKeyEntryKeys(JSON.stringify({ keys: [] }))).toEqual([]);
   });
 });
