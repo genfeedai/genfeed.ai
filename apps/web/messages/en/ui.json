@@ -341,7 +341,18 @@
     "title": "Prompt enhancement"
   },
   "dateRangePicker": {
-    "quickRanges": "Quick date ranges"
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "dayCount": "{count, plural, one {# day} other {# days}}",
+    "endField": "End",
+    "lastMonth": "Last month",
+    "lastNDays": "Last {count} days",
+    "monthToDate": "This month",
+    "pickEnd": "Pick end",
+    "pickLastDay": "Pick the last day",
+    "quickRanges": "Quick date ranges",
+    "selectDates": "Select dates",
+    "startField": "Start"
   },
   "modelForm": {
     "cancel": "Cancel",

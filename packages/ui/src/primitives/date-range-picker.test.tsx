@@ -68,11 +68,13 @@ describe('DateRangePicker', () => {
       vi.useRealTimers();
     });
 
-    it('stays open after the first day and applies the range on the second', () => {
-      vi.useFakeTimers({
-        now: new Date('2026-11-02T12:00:00Z'),
-        toFake: ['Date'],
-      });
+    const NOVEMBER_2 = {
+      now: new Date('2026-11-02T12:00:00Z'),
+      toFake: ['Date'] as 'Date'[],
+    };
+
+    it('applies a custom range on Apply, not on the second day', () => {
+      vi.useFakeTimers(NOVEMBER_2);
       const onChange = vi.fn();
       render(<DateRangePicker onChange={onChange} />);
 
@@ -80,11 +82,15 @@ describe('DateRangePicker', () => {
       fireEvent.click(screen.getByRole('button', { name: /October 5th/ }));
 
       expect(onChange).not.toHaveBeenCalled();
-      expect(
-        screen.getByRole('group', { name: 'Quick date ranges' }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+      expect(screen.getByText('Pick the last day')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /October 9th/ }));
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByText('5 days')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
       expect(onChange).toHaveBeenCalledTimes(1);
       const range = onChange.mock.calls[0][0];
@@ -99,20 +105,151 @@ describe('DateRangePicker', () => {
     });
 
     it('orders the range when the second day is earlier than the first', () => {
-      vi.useFakeTimers({
-        now: new Date('2026-11-02T12:00:00Z'),
-        toFake: ['Date'],
-      });
+      vi.useFakeTimers(NOVEMBER_2);
       const onChange = vi.fn();
       render(<DateRangePicker onChange={onChange} />);
 
       fireEvent.click(screen.getByRole('button'));
       fireEvent.click(screen.getByRole('button', { name: /October 20th/ }));
       fireEvent.click(screen.getByRole('button', { name: /October 12th/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
       const range = onChange.mock.calls[0][0];
       expect(range.startDate.toISOString()).toBe('2026-10-12T00:00:00.000Z');
       expect(range.endDate.toISOString()).toBe('2026-10-20T00:00:00.000Z');
+    });
+
+    it('discards a picked range on Cancel', () => {
+      vi.useFakeTimers(NOVEMBER_2);
+      const onChange = vi.fn();
+      render(<DateRangePicker onChange={onChange} />);
+
+      fireEvent.click(screen.getByRole('button'));
+      fireEvent.click(screen.getByRole('button', { name: /October 5th/ }));
+      fireEvent.click(screen.getByRole('button', { name: /October 9th/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('button')).toHaveTextContent(
+        'Oct 26 - Nov 1, 2026',
+      );
+    });
+
+    it('marks every day of the picked range as selected, not only its ends', () => {
+      vi.useFakeTimers(NOVEMBER_2);
+      render(<DateRangePicker />);
+
+      fireEvent.click(screen.getByRole('button'));
+      fireEvent.click(screen.getByRole('button', { name: /October 5th/ }));
+      fireEvent.click(screen.getByRole('button', { name: /October 9th/ }));
+
+      const cell = (day: number) =>
+        screen
+          .getByRole('button', { name: new RegExp(`October ${day}`) })
+          .closest('td');
+      expect(cell(5)).toHaveAttribute('aria-selected', 'true');
+      expect(cell(6)).toHaveAttribute('aria-selected', 'true');
+      expect(cell(7)).toHaveAttribute('aria-selected', 'true');
+      expect(cell(8)).toHaveAttribute('aria-selected', 'true');
+      expect(cell(9)).toHaveAttribute('aria-selected', 'true');
+      expect(cell(4)).not.toHaveAttribute('aria-selected');
+      expect(cell(10)).not.toHaveAttribute('aria-selected');
+      // The band must not use the popover's own surface colour.
+      expect(cell(7)).toHaveClass('bg-accent');
+      expect(cell(7)?.className).not.toContain('bg-muted');
+    });
+
+    it('draws only the first day while the second is still to be picked', () => {
+      vi.useFakeTimers(NOVEMBER_2);
+      render(<DateRangePicker />);
+
+      fireEvent.click(screen.getByRole('button'));
+      fireEvent.click(screen.getByRole('button', { name: /October 5th/ }));
+
+      const selected = document.querySelectorAll('td[aria-selected="true"]');
+      expect(selected).toHaveLength(1);
+    });
+
+    it('previews the range under the pointer while the second day is picked', () => {
+      vi.useFakeTimers(NOVEMBER_2);
+      render(<DateRangePicker />);
+
+      fireEvent.click(screen.getByRole('button'));
+      fireEvent.click(screen.getByRole('button', { name: /October 5th/ }));
+      fireEvent.mouseEnter(screen.getByRole('button', { name: /October 8th/ }));
+
+      const previewed = (day: number) =>
+        screen
+          .getByRole('button', { name: new RegExp(`October ${day}`) })
+          .closest('td');
+      expect(previewed(6)).toHaveClass('bg-accent/50');
+      expect(previewed(8)).toHaveClass('bg-accent/50');
+      expect(previewed(9)).not.toHaveClass('bg-accent/50');
+    });
+  });
+
+  describe('named ranges', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('offers this month and last month', () => {
+      vi.useFakeTimers({
+        now: new Date('2026-11-18T12:00:00Z'),
+        toFake: ['Date'],
+      });
+      const onChange = vi.fn();
+      render(<DateRangePicker onChange={onChange} />);
+
+      fireEvent.click(screen.getByRole('button'));
+      fireEvent.click(screen.getByRole('button', { name: 'This month' }));
+      expect(onChange.mock.calls[0][0].startDate.toISOString()).toBe(
+        '2026-11-01T00:00:00.000Z',
+      );
+      expect(onChange.mock.calls[0][0].endDate.toISOString()).toBe(
+        '2026-11-17T00:00:00.000Z',
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /Nov 1 - Nov 17/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Last month' }));
+      expect(onChange.mock.calls[1][0].startDate.toISOString()).toBe(
+        '2026-10-01T00:00:00.000Z',
+      );
+      expect(onChange.mock.calls[1][0].endDate.toISOString()).toBe(
+        '2026-10-31T00:00:00.000Z',
+      );
+    });
+
+    it('hides this month on the first of the month, when no day of it has passed', () => {
+      vi.useFakeTimers({
+        now: new Date('2026-12-01T12:00:00Z'),
+        toFake: ['Date'],
+      });
+      render(<DateRangePicker />);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(screen.queryByRole('button', { name: 'This month' })).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Last month' }),
+      ).toBeInTheDocument();
+    });
+
+    it('marks the preset whose range is shown', () => {
+      vi.useFakeTimers({
+        now: new Date('2026-11-18T12:00:00Z'),
+        toFake: ['Date'],
+      });
+      render(<DateRangePicker />);
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(screen.getByRole('button', { name: 'Last 7 days' })).toHaveClass(
+        'bg-accent',
+      );
+      expect(
+        screen.getByRole('button', { name: 'Last 30 days' }),
+      ).not.toHaveClass('bg-accent');
     });
   });
 
