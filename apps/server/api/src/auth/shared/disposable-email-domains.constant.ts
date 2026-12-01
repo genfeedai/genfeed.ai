@@ -16,6 +16,7 @@ export const DISPOSABLE_EMAIL_DOMAINS: ReadonlySet<string> = new Set([
   'chacuo.net',
   'cock.li',
   'crazymailing.com',
+  'cwsgear.com',
   'dayrep.com',
   'discard.email',
   'discardmail.com',
