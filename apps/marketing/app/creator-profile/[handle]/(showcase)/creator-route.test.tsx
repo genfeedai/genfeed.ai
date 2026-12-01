@@ -43,6 +43,8 @@ vi.mock('@services/core/logger.service', () => ({
 const { default: CreatorProfilePage, generateMetadata } = await import(
   './page'
 );
+const { default: CreatorWallPage, generateMetadata: generateWallMetadata } =
+  await import('./wall/page');
 const {
   creatorWallPageCount,
   getCreatorProfileData,
@@ -284,7 +286,6 @@ describe('generateMetadata', () => {
   it('shares the profile card under the @handle URL', async () => {
     const meta = await generateMetadata({
       params: Promise.resolve({ handle: 'acme' }),
-      searchParams: Promise.resolve({}),
     });
 
     expect(meta.title).toBe('Acme Studio (@acme) | Genfeed.ai');
@@ -304,7 +305,7 @@ describe('generateMetadata', () => {
   });
 
   it('titles a narrowed wall by its kind but names the profile as canonical and keeps it out of the index', async () => {
-    const meta = await generateMetadata({
+    const meta = await generateWallMetadata({
       params: Promise.resolve({ handle: 'acme' }),
       searchParams: Promise.resolve({ type: 'articles' }),
     });
@@ -315,7 +316,7 @@ describe('generateMetadata', () => {
   });
 
   it('keeps a later page of the wall out of the index', async () => {
-    const meta = await generateMetadata({
+    const meta = await generateWallMetadata({
       params: Promise.resolve({ handle: 'acme' }),
       searchParams: Promise.resolve({ page: '2' }),
     });
@@ -331,7 +332,6 @@ describe('generateMetadata', () => {
 
     const meta = await generateMetadata({
       params: Promise.resolve({ handle: 'indexed' }),
-      searchParams: Promise.resolve({}),
     });
 
     expect(meta.robots).toBeUndefined();
@@ -344,7 +344,6 @@ describe('generateMetadata', () => {
 
     const meta = await generateMetadata({
       params: Promise.resolve({ handle: 'empty' }),
-      searchParams: Promise.resolve({}),
     });
 
     expect(meta.robots).toEqual({ follow: true, index: false });
@@ -358,7 +357,6 @@ describe('generateMetadata', () => {
 
     const meta = await generateMetadata({
       params: Promise.resolve({ handle: 'flaky' }),
-      searchParams: Promise.resolve({}),
     });
 
     expect(meta.robots).toBeUndefined();
@@ -369,7 +367,6 @@ describe('generateMetadata', () => {
 
     const meta = await generateMetadata({
       params: Promise.resolve({ handle: 'meta-unknown' }),
-      searchParams: Promise.resolve({}),
     });
 
     expect(meta.robots).toEqual({ follow: false, index: false });
@@ -381,7 +378,6 @@ describe('generateMetadata', () => {
 
     const meta = await generateMetadata({
       params: Promise.resolve({ handle: 'unreachable' }),
-      searchParams: Promise.resolve({}),
     });
 
     expect(meta.title).toBe('@unreachable | Genfeed.ai');
@@ -456,11 +452,32 @@ describe('CreatorProfile', () => {
     findPublicProfileBySlug.mockResolvedValue(null);
     const element = (await CreatorProfilePage({
       params: Promise.resolve({ handle: 'route-missing' }),
-      searchParams: Promise.resolve({}),
     })) as ReactElement<{ handle: string }>;
 
     await expect(
       CreatorProfile({ handle: element.props.handle, page: 1 }),
+    ).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+  });
+
+  it('renders a narrowed wall from the query it was reached with', async () => {
+    const element = (await CreatorWallPage({
+      params: Promise.resolve({ handle: 'acme' }),
+      searchParams: Promise.resolve({ page: '2', type: 'articles' }),
+    })) as ReactElement<{ handle: string; page: number; type: string }>;
+
+    expect(element.props).toMatchObject({
+      handle: 'acme',
+      page: 2,
+      type: 'articles',
+    });
+  });
+
+  it('is not a page without a query, because the profile itself is at the handle', async () => {
+    await expect(
+      CreatorWallPage({
+        params: Promise.resolve({ handle: 'acme' }),
+        searchParams: Promise.resolve({}),
+      }),
     ).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
   });
 });

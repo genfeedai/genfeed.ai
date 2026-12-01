@@ -268,6 +268,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/creator-profile/:handle/articles/:slug/preview',
     '/creator-profile/:handle/invite/:token',
     '/creator-profile/:handle/posts/:id',
+    '/creator-profile/:handle/wall',
     '/newsletter',
     '/newsletter/:id',
     '/posts',
