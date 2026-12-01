@@ -17,7 +17,7 @@ import { PostsPage } from '../../pages/posts.page';
 test.describe('Posts — YouTube playlist', () => {
   const postId = 'yt-playlist-001';
   const youtubePost = generateMockPost({
-    brand: { id: 'brand-yt-1' },
+    brandId: 'brand-yt-1',
     category: 'video',
     credentialId: 'credential-yt-1',
     id: postId,

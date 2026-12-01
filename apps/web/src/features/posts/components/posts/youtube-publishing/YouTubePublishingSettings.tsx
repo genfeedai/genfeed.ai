@@ -108,7 +108,9 @@ export default function YouTubePublishingSettings({
     if (playlistId === syncedPlaylistId) setPlaylistId(savedPlaylistId);
     setSyncedPlaylistId(savedPlaylistId);
   }
-  const brandId = post.brand?.id;
+  // The post detail read sends `brandId`; `brand` is only populated on reads
+  // that include it, and is otherwise just the id.
+  const brandId = post.brandId ?? post.brand?.id;
   const credentialId = post.credentialId ?? post.credential?.id;
   const hasPlaylistChannel = Boolean(brandId && credentialId);
   const playlistQuery = useAuthedQuery({
