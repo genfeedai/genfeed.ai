@@ -228,8 +228,9 @@ describe('runCheckProductRouteInventory', () => {
     // /agent/[id]?view=full. Library gained the digital twin page. The lead
     // invite moved from the app's /preview/[token] to the website's
     // /@handle/invite/[token]. The voice studio is also served at the
-    // organization level by the catch-all. Creator profiles, their tabs and
-    // their articles live under /creator-profile/[handle] (served at /@handle),
+    // organization level by the catch-all. Creator profiles and their
+    // articles live under /creator-profile/[handle] (served at /@handle; the
+    // content type is a ?type= tab on the one wall, not a route),
     // and the website gained /community. Newsletter added its audience,
     // settings and analytics pages, and the website its /newsletter archive.
     // Creator payments added the earnings settings page and the support page
@@ -248,8 +249,8 @@ describe('runCheckProductRouteInventory', () => {
       issues: [],
       protectedPageCount: 253,
       protectedRouteCount: 277,
-      publicRouteCount: 129,
-      websitePublicRouteCount: 104,
+      publicRouteCount: 125,
+      websitePublicRouteCount: 100,
     });
   });
 });
