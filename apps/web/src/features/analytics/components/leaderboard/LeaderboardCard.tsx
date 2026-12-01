@@ -2,6 +2,7 @@ import { ButtonSize, ButtonVariant, CardVariant } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
 interface LeaderboardCardProps {
@@ -25,6 +26,8 @@ export default function LeaderboardCard({
   title,
   viewAllHref,
 }: LeaderboardCardProps) {
+  const translate = useTranslations('common');
+
   return (
     <Card
       className={className ?? 'h-full'}
@@ -35,7 +38,7 @@ export default function LeaderboardCard({
             size={ButtonSize.XS}
             variant={ButtonVariant.SECONDARY}
           >
-            <Link href={viewAllHref}>View all</Link>
+            <Link href={viewAllHref}>{translate('actions.viewAll')}</Link>
           </Button>
         ) : undefined
       }

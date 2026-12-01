@@ -23,22 +23,20 @@ function hueOf(name: string): number {
 }
 
 /**
- * Initials on a soft tint of the name's hue. The text takes a darker shade in
- * light mode and a lighter one in dark mode, so it reads on both.
+ * Initials on a soft tint of the name's hue. The text mixes the hue into the
+ * theme's foreground, so it is darker in light mode and lighter in dark mode
+ * without a per-theme override.
  */
-function TintedInitials({ name }: { name?: string | null }) {
+function NameTile({ name }: { name?: string | null }) {
   const hue = hueOf(name ?? '');
 
   return (
     <span
-      className="flex size-full items-center justify-center text-(--avatar-ink-light) dark:text-(--avatar-ink-dark)"
-      style={
-        {
-          '--avatar-ink-dark': `hsl(${hue} 80% 70%)`,
-          '--avatar-ink-light': `hsl(${hue} 65% 32%)`,
-          backgroundColor: `hsl(${hue} 60% 45% / 0.22)`,
-        } as React.CSSProperties
-      }
+      className="flex size-full items-center justify-center"
+      style={{
+        backgroundColor: `hsl(${hue} 60% 45% / 0.22)`,
+        color: `color-mix(in oklab, hsl(${hue} 75% 50%) 60%, var(--color-foreground))`,
+      }}
     >
       {getInitials(name)}
     </span>
@@ -57,7 +55,7 @@ function BrandAvatar({ name, size = 'lg', ...props }: BrandAvatarProps) {
   return (
     <Avatar
       {...props}
-      fallback={<TintedInitials name={name} />}
+      fallback={<NameTile name={name} />}
       isFramed
       name={name}
       shape="square"

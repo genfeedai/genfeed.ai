@@ -55,6 +55,8 @@ function formatNumber(num: number | undefined): string {
 // ActivityChart is lazy-loaded via dynamic import (see top of file)
 
 function OrganizationsLeaderboard({ data, isLoading }: LeaderboardCardProps) {
+  const translate = useTranslations('common');
+
   return (
     <LeaderboardCard
       isLoading={isLoading}
@@ -69,7 +71,10 @@ function OrganizationsLeaderboard({ data, isLoading }: LeaderboardCardProps) {
             name: item.organization.name,
             src: item.organization.logo,
           })),
-          postsColumn((item) => item.totalPosts),
+          postsColumn(
+            translate('leaderboard.posts'),
+            (item) => item.totalPosts,
+          ),
           {
             className: 'text-right',
             header: 'Growth',

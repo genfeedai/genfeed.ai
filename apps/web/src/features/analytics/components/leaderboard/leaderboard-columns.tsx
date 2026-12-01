@@ -40,10 +40,13 @@ export function entityColumn<T>(
   };
 }
 
-export function postsColumn<T>(read: (item: T) => number): TableColumn<T> {
+export function postsColumn<T>(
+  label: string,
+  read: (item: T) => number,
+): TableColumn<T> {
   return {
     className: 'text-right',
-    header: <AnalyticsMetricLabel metric="posts">Posts</AnalyticsMetricLabel>,
+    header: <AnalyticsMetricLabel metric="posts">{label}</AnalyticsMetricLabel>,
     key: 'totalPosts',
     render: (item) => (
       <span className="font-mono">{read(item).toLocaleString('en-US')}</span>

@@ -1,7 +1,13 @@
 import LeaderboardCard from '@/features/analytics/components/leaderboard/LeaderboardCard';
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@/../tests/next-intl.stub');
+
+  return { useTranslations: translateFromCatalog };
+});
 
 describe('LeaderboardCard', () => {
   it('puts the title and View all link above the listing', () => {

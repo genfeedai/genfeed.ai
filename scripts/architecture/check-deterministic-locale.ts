@@ -125,7 +125,7 @@ export const IMPLICIT_LOCALE_ALLOWANCES: ImplicitLocaleAllowance[] = [
   legacyUiAllowance(
     'apps/web/app/(protected)/admin/overview/overview-page.tsx',
     'to-locale-string',
-    2,
+    1,
   ),
   legacyUiAllowance(
     'apps/web/src/features/research/ads/ads-metric.helpers.ts',

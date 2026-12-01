@@ -62,6 +62,7 @@ export default function AnalyticsOverviewLeaderboards({
   topPosts,
 }: AnalyticsOverviewLeaderboardsProps) {
   const { href } = useOrgUrl();
+  const leaderboardT = useTranslations('common.leaderboard');
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const summaryT = useTranslations('ui.rowSidebar.analytics');
@@ -77,9 +78,9 @@ export default function AnalyticsOverviewLeaderboards({
         name: item.organization.name,
         src: item.organization.logo,
       })),
-      postsColumn((item) => item.totalPosts),
+      postsColumn(leaderboardT('posts'), (item) => item.totalPosts),
     ],
-    [scopedBasePath],
+    [leaderboardT, scopedBasePath],
   );
 
   const brandsColumns: TableColumn<IBrandWithStats>[] = useMemo(
@@ -93,9 +94,9 @@ export default function AnalyticsOverviewLeaderboards({
         name: item.name,
         src: item.logo,
       })),
-      postsColumn((item) => item.totalPosts),
+      postsColumn(leaderboardT('posts'), (item) => item.totalPosts),
     ],
-    [brandsLeaderboard, scopedBasePath],
+    [brandsLeaderboard, leaderboardT, scopedBasePath],
   );
 
   return (
