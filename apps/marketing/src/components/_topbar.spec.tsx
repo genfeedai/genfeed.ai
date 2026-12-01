@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import WebsiteTopbar from '@web-components/shell/topbars/WebsiteTopbar';
+import { getChromeCopy } from '@website-src/i18n/copy/chrome';
+import { MarketingLocaleProvider } from '@website-src/i18n/locale-context';
 
 vi.mock(
   '@web-hooks/auth/use-deferred-is-signed-in/use-deferred-is-signed-in',
@@ -250,6 +252,23 @@ describe('WebsiteTopbar', () => {
         .filter((link) => link.getAttribute('hreflang') !== null)
         .map((link) => link.getAttribute('href')),
     ).toEqual(['/', '/fr', '/de', '/es']);
+  });
+
+  it('points a French top bar at the pages that exist in French', () => {
+    render(
+      <MarketingLocaleProvider chrome={getChromeCopy('fr')} locale="fr">
+        <WebsiteTopbar />
+      </MarketingLocaleProvider>,
+    );
+
+    const hrefs = screen
+      .getAllByRole('link', { hidden: true })
+      .map((link) => link.getAttribute('href'));
+
+    expect(hrefs).toContain('/fr');
+    expect(hrefs).toContain('/fr/pricing');
+    expect(hrefs).not.toContain('/pricing');
+    expect(hrefs).toContain('/tools');
   });
 
   it('does not expose a marketing-site appearance control', () => {

@@ -15,6 +15,7 @@ import {
   DEFAULT_MARKETING_LOCALE,
   type MarketingLocale,
 } from '@website-src/i18n/locale-codes';
+import { localizeHref } from '@website-src/i18n/locale-pages';
 import { Mail } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -149,7 +150,7 @@ export default function SiteFooter({
                   {section.links.map((link) => (
                     <li key={link.href}>
                       <Link
-                        href={link.href}
+                        href={localizeHref(link.href, locale)}
                         {...(link.external && {
                           rel: 'noopener noreferrer',
                           target: '_blank',
@@ -177,7 +178,7 @@ export default function SiteFooter({
                   source="footer"
                 />
                 <Link
-                  href="/newsletter"
+                  href={localizeHref('/newsletter', locale)}
                   className="mt-3 inline-flex text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
                 >
                   {copy.pastIssues}
@@ -194,17 +195,26 @@ export default function SiteFooter({
           </p>
 
           <div className="flex flex-col md:flex-row md:gap-6">
-            <Link href="/terms" className={LEGAL_LINK_CLASS}>
+            <Link
+              href={localizeHref('/terms', locale)}
+              className={LEGAL_LINK_CLASS}
+            >
               {copy.terms}
             </Link>
 
-            <Link href="/privacy" className={LEGAL_LINK_CLASS}>
+            <Link
+              href={localizeHref('/privacy', locale)}
+              className={LEGAL_LINK_CLASS}
+            >
               {copy.privacy}
             </Link>
 
             <PrivacyChoicesButton className={LEGAL_LINK_CLASS} />
 
-            <Link href="/sitemap" className={LEGAL_LINK_CLASS}>
+            <Link
+              href={localizeHref('/sitemap', locale)}
+              className={LEGAL_LINK_CLASS}
+            >
               {sitemapLabel ?? copy.sitemap}
             </Link>
           </div>

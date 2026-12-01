@@ -101,6 +101,18 @@ describe('Footer Component', () => {
     expect(hrefs).not.toContain('/privacy');
   });
 
+  it('sends a French footer to the pages that exist in French', () => {
+    render(<HomeFooter locale="fr" />);
+
+    const hrefs = screen
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'));
+
+    expect(hrefs).toContain('/fr/pricing');
+    expect(hrefs).not.toContain('/pricing');
+    expect(hrefs).toContain('/models');
+  });
+
   it('renders every section destination as a real link', () => {
     render(<HomeFooter />);
 
