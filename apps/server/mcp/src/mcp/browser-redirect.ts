@@ -1,4 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import type { NextFunction, Request, Response } from 'express';
 
 /**
  * The MCP endpoints answer 401 to anything without a token, so a person who
@@ -42,4 +43,28 @@ export function resolveBrowserRedirect(
     return null;
   }
   return `${websiteUrl.replace(TRAILING_SLASHES_PATTERN, '')}${target}`;
+}
+
+/**
+ * The same URL answers a redirect or the MCP challenge depending on these
+ * request headers, so a cache must key on them, and never store either answer.
+ */
+const BROWSER_REDIRECT_VARY = ['Accept', 'Authorization', 'Mcp-Session-Id'];
+
+/**
+ * Express middleware for GET of the MCP endpoints. A `302` is used rather than
+ * a `308` because a permanent redirect is cacheable by default and a cache
+ * could replay it to an MCP client.
+ */
+export function createBrowserRedirectMiddleware(getWebsiteUrl: () => string) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.vary(BROWSER_REDIRECT_VARY.join(', '));
+    const destination = resolveBrowserRedirect(req, getWebsiteUrl());
+    if (destination) {
+      res.redirect(302, destination);
+      return;
+    }
+    next();
+  };
 }

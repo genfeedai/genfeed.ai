@@ -1,4 +1,8 @@
-import { resolveBrowserRedirect } from '@mcp/mcp/browser-redirect';
+import {
+  createBrowserRedirectMiddleware,
+  resolveBrowserRedirect,
+} from '@mcp/mcp/browser-redirect';
+import type { NextFunction, Request, Response } from 'express';
 
 const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,*/*;q=0.8';
 const SITE = 'https://genfeed.ai';
@@ -51,5 +55,42 @@ describe('resolveBrowserRedirect', () => {
         'https://genfeed.ai/',
       ),
     ).toBe('https://genfeed.ai/mcp');
+  });
+});
+
+describe('createBrowserRedirectMiddleware', () => {
+  function run(headers: Record<string, string>) {
+    const res = {
+      redirect: vi.fn(),
+      setHeader: vi.fn(),
+      vary: vi.fn(),
+    };
+    const next = vi.fn();
+    createBrowserRedirectMiddleware(() => SITE)(
+      { headers, path: '/mcp' } as unknown as Request,
+      res as unknown as Response,
+      next as NextFunction,
+    );
+    return { next, res };
+  }
+
+  it('answers a browser with a 302 that no cache may store', () => {
+    const { next, res } = run({ accept: BROWSER_ACCEPT });
+    expect(res.redirect).toHaveBeenCalledWith(302, 'https://genfeed.ai/mcp');
+    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+    expect(res.vary).toHaveBeenCalledWith(
+      'Accept, Authorization, Mcp-Session-Id',
+    );
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('hands an MCP client on with the same headers, so no cache replays the redirect', () => {
+    const { next, res } = run({ accept: 'text/event-stream' });
+    expect(res.redirect).not.toHaveBeenCalled();
+    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+    expect(res.vary).toHaveBeenCalledWith(
+      'Accept, Authorization, Mcp-Session-Id',
+    );
+    expect(next).toHaveBeenCalledOnce();
   });
 });

@@ -17,7 +17,7 @@ import {
 import { LoggerService } from '@libs/logger/logger.service';
 import { AppModule } from '@mcp/app.module';
 import { ConfigService } from '@mcp/config/config.service';
-import { resolveBrowserRedirect } from '@mcp/mcp/browser-redirect';
+import { createBrowserRedirectMiddleware } from '@mcp/mcp/browser-redirect';
 import { resolveClientLogo } from '@mcp/mcp/client-logos';
 import {
   getPublicMcpUrl,
@@ -122,14 +122,7 @@ async function main(): Promise<void> {
   // the connection; an MCP client falls through to its 401 challenge.
   expressApp.get(
     ['/mcp', '/mcp/claude'],
-    (req: Request, res: Response, next: NextFunction) => {
-      const destination = resolveBrowserRedirect(req, getPublicWebsiteUrl());
-      if (destination) {
-        res.redirect(308, destination);
-        return;
-      }
-      next();
-    },
+    createBrowserRedirectMiddleware(getPublicWebsiteUrl),
   );
 
   expressApp.get(
