@@ -7,6 +7,8 @@ const CONTRACT_AFTER_DIRECTIVE_PATTERN =
   /^--\s*genfeed-contract-after:\s*(\S+)\s*$/;
 const BLOCK_COMMENTS_PATTERN = /\/\*[\s\S]*?\*\//g;
 const LINE_COMMENTS_PATTERN = /\/\/[^\n]*/g;
+const VALIDATE_AFTER_DIRECTIVE_PATTERN =
+  /^--\s*genfeed-validate-after:\s*(\S+)\s*$/;
 const PRISMA_MODEL_BLOCKS_PATTERN = /^\s*model\s+(\w+)\s*\{([\s\S]*?)^\s*\}/gm;
 const PRISMA_IGNORE_MODEL_PATTERN = /@@ignore\b/;
 const PRISMA_MAP_TABLE_PATTERN = /@@map\("([^"]+)"\)/;
@@ -237,6 +239,95 @@ export function destructiveOperations(sql) {
   return { operations, markers };
 }
 
+// A key added NOT VALID checks new writes only; `VALIDATE CONSTRAINT` then fails on
+// any old row that breaks it. A database that holds one cannot finish the upgrade,
+// and Prisma refuses every later deploy until it is resolved by hand. So the
+// validation ships in a later release than the key, after the key has been
+// enforcing writes in a published release (self-hosted upgrades list the rows first:
+// packages/prisma/prisma/preflight/validated-keys.mjs).
+export function constraintActions(sql) {
+  const { tokens, comments } = sqlTokens(sql);
+  const keyword = (i, value) =>
+    tokens[i]?.kind === 'word' && tokens[i].value.toUpperCase() === value;
+  const name = (i) => {
+    const token = tokens[i];
+    if (!token || !['word', 'identifier'].includes(token.kind))
+      throw new Error('Unsupported constraint SQL identifier');
+    return token.kind === 'word' ? token.value.toLowerCase() : token.value;
+  };
+  const validated = [];
+  const notValid = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (!keyword(i, 'ALTER') || !keyword(i + 1, 'TABLE')) continue;
+    let index = i + 2;
+    if (keyword(index, 'IF') && keyword(index + 1, 'EXISTS')) index += 2;
+    if (keyword(index, 'ONLY')) index++;
+    let table = name(index++);
+    if (tokens[index]?.value === '.') {
+      if (table !== 'public')
+        throw new Error('Contract guard supports only the public schema');
+      table = name(++index);
+      index++;
+    }
+    let depth = 0;
+    let action = index;
+    for (let j = index; j <= tokens.length; j++) {
+      const token = tokens[j];
+      const isEnd =
+        !token ||
+        (depth === 0 && token.kind === 'symbol' && token.value === ';');
+      const isSplit =
+        depth === 0 && token?.kind === 'symbol' && token.value === ',';
+      if (token?.kind === 'symbol' && token.value === '(') depth++;
+      if (token?.kind === 'symbol' && token.value === ')') depth--;
+      if (!isEnd && !isSplit) continue;
+      if (keyword(action, 'VALIDATE') && keyword(action + 1, 'CONSTRAINT')) {
+        validated.push({ table, constraint: name(action + 2) });
+      }
+      if (keyword(action, 'ADD') && keyword(action + 1, 'CONSTRAINT')) {
+        for (let k = action + 2; k < j; k++) {
+          if (keyword(k, 'NOT') && keyword(k + 1, 'VALID')) {
+            notValid.push({ table, constraint: name(action + 2) });
+            break;
+          }
+        }
+      }
+      action = j + 1;
+      if (isEnd) break;
+    }
+  }
+  const markers = comments.flatMap((comment) => {
+    const match = comment.match(VALIDATE_AFTER_DIRECTIVE_PATTERN);
+    return match ? [match[1]] : [];
+  });
+  return { validated, notValid, markers };
+}
+
+// `releaseNotValid` is the list a published release added NOT VALID; omit it to
+// check the marker alone.
+export function validateValidation(sql, releaseNotValid) {
+  const { validated, markers } = constraintActions(sql);
+  if (!validated.length) return null;
+  if (markers.length !== 1 || !RELEASE.test(markers[0])) {
+    throw new Error(
+      'VALIDATE CONSTRAINT requires exactly one -- genfeed-validate-after: vX.Y.Z marker naming the release that already holds the NOT VALID key',
+    );
+  }
+  if (releaseNotValid !== undefined) {
+    const held = new Set(
+      releaseNotValid.map(({ table, constraint }) => `${table}.${constraint}`),
+    );
+    for (const { table, constraint } of validated) {
+      if (!held.has(`${table}.${constraint}`)) {
+        throw new Error(
+          `${markers[0]} does not add ${table}.${constraint} NOT VALID; validate a key in a later release than the one that adds it`,
+        );
+      }
+    }
+  }
+  return markers[0];
+}
+
 export function prismaTables(schema) {
   const tables = new Map();
   const clean = schema
@@ -337,36 +428,73 @@ export function checkMigrations({
     MIGRATIONS,
   ]);
   const verified = new Map();
+  const published = new Set();
+  const assertPublished = (tag) => {
+    if (published.has(tag)) return;
+    const release_ = JSON.parse(
+      release('gh', ['api', `repos/${repository}/releases/tags/${tag}`], {
+        cwd,
+        encoding: 'utf8',
+      }),
+    );
+    if (
+      release_.draft ||
+      release_.prerelease ||
+      release_.tag_name !== tag ||
+      !release_.published_at
+    )
+      throw new Error(`${tag} must be a published stable release`);
+    runGit([
+      'merge-base',
+      '--is-ancestor',
+      `refs/tags/${tag}^{commit}`,
+      baseSha,
+    ]);
+    published.add(tag);
+  };
+  // Constraints a published release added NOT VALID, read from its migrations.
+  const releaseNotValid = new Map();
+  const notValidIn = (tag) => {
+    if (releaseNotValid.has(tag)) return releaseNotValid.get(tag);
+    let files = '';
+    try {
+      files = runGit([
+        'grep',
+        '--files-with-matches',
+        '--ignore-case',
+        '--fixed-strings',
+        'not valid',
+        `refs/tags/${tag}`,
+        '--',
+        MIGRATIONS,
+      ]);
+    } catch (error) {
+      // git grep exits 1 when nothing matches: the release added no such key.
+      if (error.status !== 1) throw error;
+    }
+    const held = files
+      .split('\n')
+      .filter((entry) => entry.endsWith('/migration.sql'))
+      .flatMap((entry) => constraintActions(runGit(['show', entry])).notValid);
+    releaseNotValid.set(tag, held);
+    return held;
+  };
   for (const row of changed.split('\n').filter(Boolean)) {
     const [status, file] = row.split('\t');
     if (!file?.endsWith('/migration.sql')) continue;
     if (status !== 'A')
       throw new Error(`Applied migration SQL is immutable: ${file}`);
     const sql = read(`${cwd}/${file}`, 'utf8');
+    const validateTag = validateValidation(sql);
+    if (validateTag) {
+      assertPublished(validateTag);
+      validateValidation(sql, notValidIn(validateTag));
+    }
     const tag = validateContract(sql);
     if (!tag) continue;
-    if (!verified.has(tag)) {
-      const published = JSON.parse(
-        release('gh', ['api', `repos/${repository}/releases/tags/${tag}`], {
-          cwd,
-          encoding: 'utf8',
-        }),
-      );
-      if (
-        published.draft ||
-        published.prerelease ||
-        published.tag_name !== tag ||
-        !published.published_at
-      )
-        throw new Error(`${tag} must be a published stable release`);
-      runGit([
-        'merge-base',
-        '--is-ancestor',
-        `refs/tags/${tag}^{commit}`,
-        baseSha,
-      ]);
+    assertPublished(tag);
+    if (!verified.has(tag))
       verified.set(tag, runGit(['show', `refs/tags/${tag}:${SCHEMA}`]));
-    }
     validateContract(sql, verified.get(tag));
   }
   return changed.split('\n').filter(Boolean).length;

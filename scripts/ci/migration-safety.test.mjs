@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   checkMigrations,
+  constraintActions,
   destructiveOperations,
   prismaEnums,
   prismaTables,
   sqlTokens,
   validateContract,
+  validateValidation,
 } from './migration-safety.mjs';
 
 const marker = '-- genfeed-contract-after: v0.2.0\n';
@@ -325,5 +327,128 @@ test('sqlTokens output is stable for mixed token kinds', () => {
       { value: ';', kind: 'symbol' },
       { value: ';', kind: 'symbol' },
     ],
+  );
+});
+
+const validateMarker = '-- genfeed-validate-after: v0.2.0\n';
+const addKeys = `
+  ALTER TABLE "links"
+    ADD CONSTRAINT "links_post_org_fkey" FOREIGN KEY ("postId", "organizationId")
+      REFERENCES "posts" ("id", "organizationId") NOT VALID,
+    ADD CONSTRAINT "links_media_fkey" FOREIGN KEY ("mediaId")
+      REFERENCES "media" ("id");
+  ALTER TABLE "other" ADD CONSTRAINT "other_check" CHECK ("n" > 0) NOT VALID;
+`;
+
+test('reads the keys a migration adds NOT VALID and the ones it validates', () => {
+  const added = constraintActions(addKeys);
+  assert.deepEqual(added.notValid, [
+    { table: 'links', constraint: 'links_post_org_fkey' },
+    { table: 'other', constraint: 'other_check' },
+  ]);
+  const validated = constraintActions(`${validateMarker}
+    ALTER TABLE IF EXISTS ONLY public."links" VALIDATE CONSTRAINT "links_post_org_fkey";
+    -- ALTER TABLE "decoy" VALIDATE CONSTRAINT "decoy_fkey";
+    DO $$ BEGIN ALTER TABLE "other" VALIDATE CONSTRAINT other_check; END $$;
+  `);
+  assert.deepEqual(validated.validated, [
+    { table: 'links', constraint: 'links_post_org_fkey' },
+    { table: 'other', constraint: 'other_check' },
+  ]);
+  assert.deepEqual(validated.markers, ['v0.2.0']);
+});
+
+test('a validation needs exactly one release marker', () => {
+  const sql = 'ALTER TABLE "links" VALIDATE CONSTRAINT "links_post_org_fkey";';
+  assert.equal(validateValidation('SELECT 1;'), null);
+  assert.equal(validateValidation(validateMarker + sql), 'v0.2.0');
+  for (const unmarked of [
+    sql,
+    validateMarker + validateMarker + sql,
+    `-- genfeed-validate-after: v0.2.0-rc.1\n${sql}`,
+    `-- genfeed-contract-after: v0.2.0\n${sql}`,
+  ]) {
+    assert.throws(() => validateValidation(unmarked), /validate-after/);
+  }
+});
+
+test('a key is validated only when the named release already holds it NOT VALID', () => {
+  const sql = `${validateMarker}ALTER TABLE "links" VALIDATE CONSTRAINT "links_post_org_fkey";`;
+  const held = [{ table: 'links', constraint: 'links_post_org_fkey' }];
+  assert.equal(validateValidation(sql, held), 'v0.2.0');
+  assert.throws(
+    () => validateValidation(sql, []),
+    /does not add links.links_post_org_fkey NOT VALID/,
+  );
+  assert.throws(
+    () =>
+      validateValidation(sql, [
+        { table: 'other', constraint: 'links_post_org_fkey' },
+      ]),
+    /does not add/,
+  );
+});
+
+function validationFixture({ sql, released = addKeys, grepStatus } = {}) {
+  const calls = [];
+  const file =
+    'packages/prisma/prisma/migrations/20261201000000_validate/migration.sql';
+  const git = (_, args) => {
+    calls.push(args);
+    if (args[0] === 'rev-parse') return 'a'.repeat(40);
+    if (args[0] === 'diff') return `A\t${file}\n`;
+    if (args[0] === 'merge-base') return '';
+    if (args[0] === 'grep') {
+      if (grepStatus)
+        throw Object.assign(new Error('no match'), { status: grepStatus });
+      return 'refs/tags/v0.2.0:packages/prisma/prisma/migrations/20261128000000_add/migration.sql';
+    }
+    if (args[0] === 'show') return released;
+    throw new Error(`unexpected git ${args}`);
+  };
+  return {
+    calls,
+    run: () =>
+      checkMigrations({
+        base: 'HEAD^1',
+        cwd: '/fixture',
+        git,
+        read: () => sql,
+        release: () =>
+          JSON.stringify({
+            tag_name: 'v0.2.0',
+            published_at: '2026-10-01',
+            draft: false,
+            prerelease: false,
+          }),
+      }),
+  };
+}
+
+test('the migration check rejects a validation in the release that adds its key', () => {
+  const sql = `${validateMarker}ALTER TABLE "links" VALIDATE CONSTRAINT "links_post_org_fkey";`;
+  assert.equal(validationFixture({ sql }).run(), 1);
+  // The release holds no NOT VALID key at all: git grep finds no file.
+  assert.throws(
+    validationFixture({ sql, grepStatus: 1 }).run,
+    /does not add links.links_post_org_fkey NOT VALID/,
+  );
+  // The release adds the key valid, so the validation has nothing to wait for.
+  assert.throws(
+    validationFixture({
+      sql,
+      released:
+        'ALTER TABLE "links" ADD CONSTRAINT "links_post_org_fkey" FOREIGN KEY ("a") REFERENCES "b" ("id");',
+    }).run,
+    /does not add/,
+  );
+  // Another git failure is not read as "no key".
+  assert.throws(validationFixture({ sql, grepStatus: 128 }).run, /no match/);
+  // An unmarked validation fails before any release lookup.
+  assert.throws(
+    validationFixture({
+      sql: 'ALTER TABLE "links" VALIDATE CONSTRAINT "links_post_org_fkey";',
+    }).run,
+    /validate-after/,
   );
 });

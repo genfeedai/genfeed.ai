@@ -95,6 +95,17 @@ echo "[entrypoint] Running Prisma migrations..."
 MIGRATE_RETRIES=5
 MIGRATE_DELAY=5
 for i in $(seq 1 $MIGRATE_RETRIES); do
+  # A key that a pending migration validates fails the whole upgrade when one old
+  # row breaks it, and Prisma then refuses every later deploy. List those rows
+  # first. Exit 2 means rows break a key: stop, retrying cannot repair data. Any
+  # other failure of the check itself (database still starting) is not a finding;
+  # `migrate deploy` below decides.
+  PREFLIGHT_STATUS=0
+  (cd packages/prisma && node prisma/preflight/validated-keys.mjs) || PREFLIGHT_STATUS=$?
+  if [ "$PREFLIGHT_STATUS" -eq 2 ]; then
+    echo "[entrypoint] FATAL: existing rows break a key the upgrade validates. Nothing was changed. Repair them: docs/deployment-data-upgrades.md" >&2
+    exit 1
+  fi
   # `bun x` (not `bunx`): some runtime images ship only the `bun` binary, and a
   # bare `bunx` first-arg falls through to the node entrypoint as `node bunx`
   # (MODULE_NOT_FOUND). Mirrors the ECS migrate task + deploy-common.sh.

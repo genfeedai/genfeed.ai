@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import {
   destructiveOperations,
   validateContract,
+  validateValidation,
 } from './migration-safety.mjs';
 
 const MIGRATIONS = 'packages/prisma/prisma/migrations';
@@ -54,6 +55,7 @@ export function checkMigrationFiles({ files, read }) {
       // destructive operations without exactly one contract marker.
       destructiveOperations(sql);
       validateContract(sql);
+      validateValidation(sql);
     } catch (error) {
       failures.push({ file, message: error.message });
     }

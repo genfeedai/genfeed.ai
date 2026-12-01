@@ -19,6 +19,8 @@ bun run db:validate   # validate the schema
 bun run db:migrate    # apply migrations (prisma migrate deploy)
 ```
 
+A `VALIDATE CONSTRAINT` never ships in the release that adds its `NOT VALID` key, and self-hosted upgrades list the rows that break a pending key first: see [Deployment data upgrades](../../docs/deployment-data-upgrades.md#a-key-that-a-migration-validates).
+
 Run `db:generate` after any schema change and commit the resulting `src/enum-field-map.ts`. It always generates, whatever the stamp says.
 
 ## Tests
