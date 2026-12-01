@@ -77,6 +77,23 @@ read-only on 2026-11-29 and holds none; a self-hosted database may.
    `cd packages/prisma && bun x prisma migrate resolve --rolled-back 20261129150000_validate_organization_scope_keys`
    and start the new version again. Every migration before it stays applied.
 
+### Upgrading to v0.3.11 from v0.3.10 or earlier
+
+v0.3.11 drops the `watchlists` and `goals` tables (migration
+`20261130235000_drop_retired_watchlists_goals`). No application code has read or written
+either table since v0.3.10. The migration refuses to drop a table that still holds rows, so
+the upgrade stops with `Refusing to drop "watchlists"` or `Refusing to drop "goals"`.
+Hosted production holds neither; a self-hosted database may.
+
+1. Back up the database, then stop the Genfeed container.
+2. Export the rows you want to keep, for example
+   `\copy (SELECT * FROM "watchlists") TO 'watchlists.csv' CSV HEADER` in `psql`. What
+   happens to those rows is your decision: the new version has no feature that uses them.
+3. Delete the rows you no longer need (`DELETE FROM "watchlists"; DELETE FROM "goals";`).
+4. Prisma records the migration as failed and blocks the deploy. Run
+   `cd packages/prisma && bun x prisma migrate resolve --rolled-back 20261130235000_drop_retired_watchlists_goals`
+   and start the new version again. Every migration before it stays applied.
+
 ## Credential encryption v1
 
 Keep credential encryption **after all services reach steady state** with
