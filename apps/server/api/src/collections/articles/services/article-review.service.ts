@@ -273,6 +273,14 @@ Return strict JSON only:
     raw: string,
     fallback: { label: string; summary: string; content: string },
   ): { label: string; summary: string; content: string } {
+    // The fallback is the whole draft (it also carries slug and tags). The
+    // revision contract allows only these three fields, so copy them out
+    // instead of returning the draft itself.
+    const unchanged = {
+      content: fallback.content,
+      label: fallback.label,
+      summary: fallback.summary,
+    };
     try {
       const parsed = JSON.parse(raw) as Partial<{
         label: string;
@@ -280,12 +288,12 @@ Return strict JSON only:
         content: string;
       }>;
       return {
-        content: String(parsed.content || fallback.content),
-        label: String(parsed.label || fallback.label),
-        summary: String(parsed.summary || fallback.summary),
+        content: String(parsed.content || unchanged.content),
+        label: String(parsed.label || unchanged.label),
+        summary: String(parsed.summary || unchanged.summary),
       };
     } catch {
-      return fallback;
+      return unchanged;
     }
   }
 }
