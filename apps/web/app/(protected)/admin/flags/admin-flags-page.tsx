@@ -4,11 +4,6 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   DEFAULT_PLATFORM_FLAGS,
-  getPlatformFlagChildren,
-  PLATFORM_FLAG_KEYS,
-  PLATFORM_FLAG_PARENTS,
-  PLATFORM_MODULE_FLAG_KEYS,
-  PLATFORM_RELEASE_FLAG_KEYS,
   type PlatformFlagKey,
   parsePlatformFlags,
   resolvePlatformFlags,
@@ -16,76 +11,64 @@ import {
 import type { IPlatformFlags } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { AdminOrganizationAppsReportService } from '@services/admin/organization-apps-report.service';
 import { AdminPlatformSettingsService } from '@services/admin/platform-settings.service';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
 import SearchField from '@ui/content/search-field/SearchField';
-import { SkeletonCard } from '@ui/display/skeleton/skeleton';
+import Table from '@ui/display/table/Table';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
+import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { Heading } from '@ui/typography/heading';
-import { Text } from '@ui/typography/text';
 import { ToggleRight } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
+import type {
+  AdminFlagAccess,
+  AdminFlagRow,
+} from '@/features/admin/props/admin-flags.props';
 import { notifyPlatformFlagsChanged } from '@/lib/platform-flags/platform-flags-sync';
-import AdminFlagCard from './admin-flag-card';
+import AdminFlagAccessControl from './admin-flag-access-control';
+import { buildAdminFlagAudience } from './admin-flag-audience';
+import AdminFlagName from './admin-flag-name';
+import {
+  accessOf,
+  buildAdminFlagRows,
+  seenByAccessOf,
+} from './admin-flag-rows';
+import AdminFlagSeenBy from './admin-flag-seen-by';
+import { useAdminFlagAccessParam } from './use-admin-flag-access-param';
 
 const PLATFORM_FLAGS_KEY = ['admin', 'platform-flags'] as const;
+const ORGANIZATION_APPS_KEY = ['admin', 'organization-apps-report'] as const;
 
-const MODULE_FLAG_KEY_SET = new Set<PlatformFlagKey>(PLATFORM_MODULE_FLAG_KEYS);
-const RELEASE_FLAG_KEY_SET = new Set<PlatformFlagKey>(
-  PLATFORM_RELEASE_FLAG_KEYS,
-);
-
-/** Top-level flags, one card each; nested flags list inside their card. */
-const TOP_LEVEL_FLAG_KEYS = PLATFORM_FLAG_KEYS.filter(
-  (key) => PLATFORM_FLAG_PARENTS[key] === undefined,
-);
-
-const FLAG_SECTIONS = [
-  {
-    id: 'modules',
-    keys: TOP_LEVEL_FLAG_KEYS.filter((key) => MODULE_FLAG_KEY_SET.has(key)),
-  },
-  {
-    id: 'platform',
-    keys: TOP_LEVEL_FLAG_KEYS.filter(
-      (key) => !MODULE_FLAG_KEY_SET.has(key) && !RELEASE_FLAG_KEY_SET.has(key),
-    ),
-  },
-  {
-    id: 'releases',
-    keys: TOP_LEVEL_FLAG_KEYS.filter((key) => RELEASE_FLAG_KEY_SET.has(key)),
-  },
-] as const;
-
-/** Every flag nested under `key`, depth first, flattened into one list. */
-function nestedFlagKeysOf(key: PlatformFlagKey): PlatformFlagKey[] {
-  return getPlatformFlagChildren(key).flatMap((child) => [
-    child,
-    ...nestedFlagKeysOf(child),
-  ]);
-}
+const FLAG_ROWS = buildAdminFlagRows();
+const ACCESS_FILTERS: readonly AdminFlagAccess[] = [
+  'off',
+  'preview',
+  'released',
+];
 
 /**
- * Admin → Flags (#5468): every platform-wide on/off switch on one page —
- * one card per module with its surfaces and features listed inside, then
- * shell-wide features, then what is released to every cloud organization. Each switch saves at once, like a PostHog toggle, with no success
- * toast (the switch is the confirmation); every switch is locked until the save
- * lands. The API and every app shell pick the change up within the settings
- * cache TTL.
+ * Admin → Flags (#5468): every platform-wide switch as one row. A module and
+ * its release switch share a row with one choice, Off, Preview or Released,
+ * and the Seen by column lists the organizations that see it. Each change saves
+ * at once, like a PostHog toggle, with no success toast (the control is the
+ * confirmation); every control is locked until the save lands. The API and
+ * every app shell pick the change up within the settings cache TTL.
  */
 export default function AdminFlagsPage() {
   const translate = useTranslations('pages.adminFlags');
   const notificationsService = NotificationsService.getInstance();
   const { search, setSearch } = useAdminSearchParam();
+  const { access: accessFilter, setAccess: setAccessFilter } =
+    useAdminFlagAccessParam();
   const getPlatformSettingsService = useAuthedService((token: string) =>
     AdminPlatformSettingsService.getInstance(token),
   );
@@ -107,6 +90,24 @@ export default function AdminFlagsPage() {
     queryKey: PLATFORM_FLAGS_KEY,
     service: (token: string) => AdminPlatformSettingsService.getInstance(token),
   });
+  // The organizations behind Seen by. A failed read leaves the column blank;
+  // it never blocks the switches.
+  const audienceQuery = useAuthedQuery({
+    queryFn: async (service, signal) => {
+      try {
+        return await service.getReport(signal);
+      } catch (error) {
+        if (!signal.aborted) {
+          logger.error('Failed to load organization apps report', error);
+        }
+        throw error;
+      }
+    },
+    queryKey: ORGANIZATION_APPS_KEY,
+    retry: false,
+    service: (token: string) =>
+      AdminOrganizationAppsReportService.getInstance(token),
+  });
   const {
     error: loadError,
     isError,
@@ -116,13 +117,13 @@ export default function AdminFlagsPage() {
   } = flagsQuery;
   const flags = flagsQuery.data ?? DEFAULT_PLATFORM_FLAGS;
   // Never show the defaults as if they were stored: on a failed read the
-  // switches stay hidden and the API's reason (e.g. the admin IP allowlist)
+  // controls stay hidden and the API's reason (e.g. the admin IP allowlist)
   // shows.
   const loadErrorMessage = isError
     ? getJsonApiErrorMessage(loadError, translate('loadErrorFallback'))
     : null;
   const isRefreshing = isFetching && !isLoading;
-  const [savingKey, setSavingKey] = useState<PlatformFlagKey | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const setCachedFlags = useCallback(
     (next: IPlatformFlags) => {
@@ -135,22 +136,21 @@ export default function AdminFlagsPage() {
   );
 
   const handleRefresh = useCallback(async () => {
-    await refetch();
-  }, [refetch]);
+    await Promise.all([refetch(), audienceQuery.refetch()]);
+  }, [audienceQuery, refetch]);
 
-  async function handleToggle(
-    key: PlatformFlagKey,
-    isOn: boolean,
+  async function handleChange(
+    patch: Partial<Record<PlatformFlagKey, boolean>>,
   ): Promise<void> {
     const previous = flags;
-    // A refresh still in flight must not land over the optimistic switch.
+    // A refresh still in flight must not land over the optimistic change.
     await queryClient.cancelQueries({ queryKey: PLATFORM_FLAGS_KEY });
-    setCachedFlags({ ...flags, [key]: isOn });
-    setSavingKey(key);
+    setCachedFlags({ ...flags, ...patch });
+    setIsSaving(true);
 
     try {
       const service = await getPlatformSettingsService();
-      const updated = await service.updateSettings({ flags: { [key]: isOn } });
+      const updated = await service.updateSettings({ flags: patch });
       setCachedFlags(parsePlatformFlags(updated.flags));
       // Open shells in this browser re-read the flags now; others within a minute.
       notifyPlatformFlagsChanged();
@@ -161,30 +161,34 @@ export default function AdminFlagsPage() {
         getJsonApiErrorMessage(error, translate('saveError')),
       );
     } finally {
-      setSavingKey(null);
+      setIsSaving(false);
     }
   }
 
   const effectiveFlags = resolvePlatformFlags(flags);
 
-  // Flags are a fixed catalog, so the search narrows the cards in memory: a
-  // card stays when its own flag or any flag nested in it matches.
-  const searchTerm = search.trim().toLowerCase();
-  function isFlagMatching(key: PlatformFlagKey): boolean {
-    return [
-      key,
-      translate(`flags.${key}.label`),
-      translate(`flags.${key}.description`),
-    ].some((text) => text.toLowerCase().includes(searchTerm));
-  }
-  const visibleSections = FLAG_SECTIONS.map((section) => ({
-    ...section,
-    keys: searchTerm
-      ? section.keys.filter((key) =>
-          [key, ...nestedFlagKeysOf(key)].some(isFlagMatching),
-        )
-      : section.keys,
-  })).filter((section) => section.keys.length > 0);
+  // Flags are a fixed catalog, so the search and the access filter narrow the
+  // rows in memory.
+  const rows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return FLAG_ROWS.filter((row) => {
+      const isTextMatch =
+        term === '' ||
+        [row.enabledKey, row.releaseKey, row.flagKey].some(
+          (key) =>
+            key !== undefined &&
+            [
+              key,
+              translate(`flags.${key}.label`),
+              translate(`flags.${key}.description`),
+            ].some((text) => text.toLowerCase().includes(term)),
+        );
+      return (
+        isTextMatch &&
+        (accessFilter === 'all' || accessOf(row, flags) === accessFilter)
+      );
+    });
+  }, [accessFilter, flags, search, translate]);
 
   function renderContent(): ReactElement {
     if (loadErrorMessage) {
@@ -196,66 +200,60 @@ export default function AdminFlagsPage() {
       );
     }
 
-    if (visibleSections.length === 0) {
-      return (
-        <Text as="p" color="muted" size="sm">
-          {translate('searchEmpty')}
-        </Text>
-      );
-    }
-
     return (
-      <div aria-busy={isLoading} className="flex flex-col gap-10">
-        {visibleSections.map((section) => (
-          <section key={section.id} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <Heading size="md">
-                {translate(`sections.${section.id}.title`)}
-              </Heading>
-              <Text as="p" color="muted" size="sm">
-                {translate(`sections.${section.id}.description`)}
-              </Text>
-              {section.id === 'releases' ? (
-                <div>
-                  <Button
-                    asChild
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.SECONDARY}
-                  >
-                    <Link href={APP_ROUTES.ADMIN.ORGANIZATIONS}>
-                      {translate('sections.releases.organizationsLink')}
-                    </Link>
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-            {/* Columns pack cards of different heights with no empty rows. */}
-            <div className="gap-4 lg:columns-2 2xl:columns-3">
-              {section.keys.map((key) => (
-                <div key={key} className="mb-4 break-inside-avoid">
-                  {/* Loading keeps the final sections and columns: only the
-                      cards are placeholders, so nothing jumps when they land. */}
-                  {isLoading ? (
-                    <SkeletonCard
-                      label={translate('loadingFlag')}
-                      showImage={false}
-                    />
-                  ) : (
-                    <AdminFlagCard
-                      flagKey={key}
-                      nestedKeys={nestedFlagKeysOf(key)}
-                      flags={flags}
-                      effectiveFlags={effectiveFlags}
-                      isSaving={savingKey !== null}
-                      onToggle={handleToggle}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
+      <Table<AdminFlagRow>
+        ariaLabel={translate('title')}
+        columns={[
+          {
+            header: translate('columns.flag'),
+            key: 'flagKey',
+            render: (row) => (
+              <AdminFlagName
+                effectiveFlags={effectiveFlags}
+                flags={flags}
+                row={row}
+              />
+            ),
+            sortable: false,
+          },
+          {
+            className: 'w-64',
+            header: translate('columns.access'),
+            key: 'enabledKey',
+            render: (row) => (
+              <AdminFlagAccessControl
+                flags={flags}
+                isSaving={isSaving}
+                onChange={handleChange}
+                row={row}
+              />
+            ),
+            sortable: false,
+          },
+          {
+            className: 'w-56',
+            header: translate('columns.seenBy'),
+            key: 'releaseKey',
+            render: (row) => (
+              <AdminFlagSeenBy
+                access={seenByAccessOf(row, flags, effectiveFlags)}
+                audience={
+                  audienceQuery.data
+                    ? buildAdminFlagAudience(audienceQuery.data, row)
+                    : null
+                }
+                row={row}
+              />
+            ),
+            sortable: false,
+          },
+        ]}
+        emptyLabel={translate('searchEmpty')}
+        framed={false}
+        getRowKey={(row) => row.flagKey}
+        isLoading={isLoading}
+        items={isLoading ? [] : rows}
+      />
     );
   }
 
@@ -269,7 +267,37 @@ export default function AdminFlagsPage() {
           onSearch={setSearch}
           placeholder={translate('search')}
           value={search}
-        />
+        >
+          <FilterMenu
+            isAttached
+            facets={[
+              {
+                defaultValue: 'all',
+                key: 'access',
+                label: translate('columns.access'),
+                onChange: (value) =>
+                  setAccessFilter(value as AdminFlagAccess | 'all'),
+                options: [
+                  { label: translate('filterAll'), value: 'all' },
+                  ...ACCESS_FILTERS.map((access) => ({
+                    label: translate(`access.${access}`),
+                    value: access,
+                  })),
+                ],
+                selection: 'single',
+                value: accessFilter,
+              },
+            ]}
+            onClear={() => setAccessFilter('all')}
+          />
+        </SearchField>
+      }
+      secondaryActions={
+        <Button asChild size={ButtonSize.SM} variant={ButtonVariant.SECONDARY}>
+          <Link href={APP_ROUTES.ADMIN.ORGANIZATIONS}>
+            {translate('manageOrganizations')}
+          </Link>
+        </Button>
       }
       onRefresh={handleRefresh}
       isRefreshing={isRefreshing}

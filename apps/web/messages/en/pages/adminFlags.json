@@ -1,21 +1,5 @@
 {
   "title": "Flags",
-  "description": "Switch product modules, apps and platform features on or off for every organization. Off hides it from the nav and its pages, and its API answers 404. A nested flag only applies while its parent is on. Superadmins keep access for inspection. Releases decide which cloud organizations see each module or page.",
-  "sections": {
-    "modules": {
-      "title": "Modules",
-      "description": "Each card is one module in the app rail. Its switch gates the whole module; the rows inside switch its features one by one."
-    },
-    "platform": {
-      "title": "Platform",
-      "description": "Features across the app shell, independent of any module."
-    },
-    "releases": {
-      "title": "Releases",
-      "description": "On: live for every cloud organization. Off: only organizations with release preview turned on, or with this app opened for them individually, see it. Both are set per organization. Self-hosted always sees everything. New items start off.",
-      "organizationsLink": "Set release preview per organization"
-    }
-  },
   "flags": {
     "agent": {
       "label": "Agent",
@@ -85,89 +69,72 @@
       "label": "Low-credits notice",
       "description": "Show the credits pill in the topbar when a credit balance runs low."
     },
-    "release_storyboard": {
-      "label": "Release Storyboard",
-      "description": "Plan and create stories in the web app."
-    },
-    "release_agent": {
-      "label": "Release Agent",
-      "description": "The full-page agent app. The agent sidebar stays on every page."
-    },
-    "release_publishing": {
-      "label": "Release Publishing",
-      "description": "Scheduling and publishing posts."
-    },
-    "release_analytics": {
-      "label": "Release Analytics",
-      "description": "Performance and insights for published content."
-    },
-    "release_turbo": {
-      "label": "Release Turbo",
-      "description": "Bulk content production."
-    },
-    "release_motion": {
-      "label": "Release Motion",
-      "description": "Animated visuals authored as code."
-    },
-    "release_clipper": {
-      "label": "Release Clipper",
-      "description": "Highlights cut from long videos and audio."
-    },
-    "release_editor": {
-      "label": "Release Editor",
-      "description": "Timeline editing for video projects."
-    },
-    "release_automation": {
-      "label": "Release Automation",
-      "description": "Workflows, agents and recurring programs."
-    },
-    "release_messages": {
-      "label": "Release Messages",
-      "description": "One inbox for DMs, replies and comments."
-    },
-    "release_discovery": {
-      "label": "Release Discovery",
-      "description": "Trends, tracked sources and ads research."
-    },
     "release_campaigns": {
-      "label": "Release Campaigns",
+      "label": "Campaigns",
       "description": "Campaign planning in Publishing."
     },
     "release_analytics_brands": {
-      "label": "Release Analytics Brands",
+      "label": "Brands",
       "description": "Brand comparison page in Analytics."
     },
     "release_analytics_streaks": {
-      "label": "Release Analytics Streaks",
+      "label": "Streaks",
       "description": "Posting streaks page in Analytics."
     },
     "release_analytics_insights": {
-      "label": "Release Analytics Insights",
+      "label": "Insights",
       "description": "Insights page in Analytics."
     },
     "release_analytics_hooks": {
-      "label": "Release Analytics Hooks",
+      "label": "Hooks",
       "description": "Hook performance page in Analytics."
     },
     "release_analytics_outliers": {
-      "label": "Release Analytics Outliers",
+      "label": "Outliers",
       "description": "Outlier posts page in Analytics."
     },
     "release_analytics_breakouts": {
-      "label": "Release Analytics Breakouts",
+      "label": "Breakouts",
       "description": "Breakout posts page in Analytics."
     },
     "release_analytics_performance_lab": {
-      "label": "Release Analytics Performance Lab",
+      "label": "Performance Lab",
       "description": "Pattern mining page in Analytics."
     }
   },
   "inactiveUnderParent": "Off while {parent} is off.",
   "needsParent": "Needs {parent}.",
   "loadErrorTitle": "Flags could not be loaded",
-  "loadingFlag": "Loading flag",
   "loadErrorFallback": "The platform settings API did not answer. Check your administrator access and allowed IP address, then reload.",
   "saveError": "Failed to save the flag",
   "search": "Search flags",
-  "searchEmpty": "No flags match your search"
+  "searchEmpty": "No flags match your search",
+  "columns": {
+    "flag": "Flag",
+    "access": "Access",
+    "seenBy": "Seen by"
+  },
+  "access": {
+    "off": "Off",
+    "preview": "Preview",
+    "released": "Released",
+    "unavailable": {
+      "off": "Always on",
+      "preview": "Has no preview stage"
+    }
+  },
+  "filterAll": "All",
+  "seenBy": {
+    "noOne": "No one",
+    "everyOrganization": "Every org · {count}",
+    "organizations": "{count, plural, one {# org} other {# orgs}}",
+    "releasedTitle": "Every cloud organization ({count}) and self-hosted",
+    "previewTitle": "Preview organizations",
+    "nobodyInPreview": "No organization has preview yet",
+    "reason": {
+      "preview": "Release preview",
+      "opened": "Opened for this org"
+    }
+  },
+  "manageOrganizations": "Manage Organizations"
 }
