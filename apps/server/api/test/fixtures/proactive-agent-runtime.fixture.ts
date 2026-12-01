@@ -416,6 +416,7 @@ export class ProactiveAgentRuntimeFixture {
     const delivery = {
       failTerminalValidation: vi.fn(async () => ({ success: false })),
       deliverPost: vi.fn(),
+      persistRecordedAcceptedPublish: vi.fn(async () => null),
     };
     const publishing = new ScheduledPostWorkflowService(
       this.activity as never,

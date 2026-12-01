@@ -167,6 +167,18 @@ export class IsolatedFakePublisher {
     };
   }
 
+  /**
+   * As the real delivery with no provider receipt on file: nothing recorded
+   * means nothing to apply, so the caller falls through to failing the post.
+   * This harness never writes a receipt.
+   */
+  async persistRecordedAcceptedPublish(
+    _post: PostEntity,
+    _workflowExecutionId: string,
+  ): Promise<PublishResult | null> {
+    return null;
+  }
+
   async failTerminalValidation(
     post: PostEntity,
     error: unknown,
