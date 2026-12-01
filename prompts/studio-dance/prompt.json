@@ -4,5 +4,28 @@
   "description": "A full-body performance with room to move.",
   "text": "Create a short dance performance featuring your subject.",
   "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-dance.webp",
-  "mediaType": "video"
+  "mediaType": "video",
+  "examples": [
+    {
+      "url": "https://cdn.genfeed.ai/assets/prompts/studio-dance/chrome-robot.mp4",
+      "posterUrl": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jf9kk014g0gmnlh0gqa5g.jpg",
+      "alt": "A chrome robot dancing in a neon-lit parking garage",
+      "aspectRatio": "9:16",
+      "mediaType": "video"
+    },
+    {
+      "url": "https://cdn.genfeed.ai/assets/prompts/studio-dance/retriever.mp4",
+      "posterUrl": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jfa74014k0gmnw17h95ge.jpg",
+      "alt": "A golden retriever dancing in a sunny kitchen",
+      "aspectRatio": "9:16",
+      "mediaType": "video"
+    },
+    {
+      "url": "https://cdn.genfeed.ai/assets/prompts/studio-dance/flamenco.mp4",
+      "posterUrl": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jfbdw014s0gmnvmtl1pm3.jpg",
+      "alt": "A flamenco dancer on a whitewashed rooftop at sunset",
+      "aspectRatio": "9:16",
+      "mediaType": "video"
+    }
+  ]
 }

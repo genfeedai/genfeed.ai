@@ -4,5 +4,28 @@
   "description": "A playful animated scene with clear movement.",
   "text": "Animate your subject in a short playful scene.",
   "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-animation.webp",
-  "mediaType": "video"
+  "mediaType": "video",
+  "examples": [
+    {
+      "url": "https://cdn.genfeed.ai/assets/prompts/studio-animation/paper-fox.mp4",
+      "posterUrl": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jf7r101440gmnknbkoef8.jpg",
+      "alt": "A paper-folded fox exploring a tiny cardboard city",
+      "aspectRatio": "9:16",
+      "mediaType": "video"
+    },
+    {
+      "url": "https://cdn.genfeed.ai/assets/prompts/studio-animation/coffee-cup.mp4",
+      "posterUrl": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jf8cl01480gmn545edgjb.jpg",
+      "alt": "A cartoon coffee cup that wakes up and stretches",
+      "aspectRatio": "9:16",
+      "mediaType": "video"
+    },
+    {
+      "url": "https://cdn.genfeed.ai/assets/prompts/studio-animation/clay-astronaut.mp4",
+      "posterUrl": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jf8yk014c0gmnl5v82lg8.jpg",
+      "alt": "A clay astronaut planting a flag on a cheese moon",
+      "aspectRatio": "9:16",
+      "mediaType": "video"
+    }
+  ]
 }
