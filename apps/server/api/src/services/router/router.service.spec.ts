@@ -1771,7 +1771,30 @@ describe('RouterService', () => {
         key: 'eligible-default',
         source: 'registry-default',
       });
-      expect(modelsService.findOne).not.toHaveBeenCalled();
+    });
+
+    it('stops with a clear error when a Retired candidate is outside the eligible keys', async () => {
+      modelsService.findAllActive.mockResolvedValue([
+        createMockModel({ isDefault: true, key: 'eligible-default' }),
+      ]);
+      modelsService.findOne.mockResolvedValueOnce(
+        createMockModel({
+          isActive: false,
+          key: 'retired-model',
+          label: 'Retired Model',
+          lifecycle: ModelLifecycle.RETIRED,
+        }),
+      );
+
+      await expect(
+        service.resolveModelKey({
+          candidates: ['retired-model'],
+          category: ModelCategory.IMAGE,
+          eligibleModelKeys: ['eligible-default'],
+        }),
+      ).rejects.toThrow(
+        'The model Retired Model was retired. Pick a new model, then run it again.',
+      );
     });
 
     it('should honour the first candidate the registry carries', async () => {
