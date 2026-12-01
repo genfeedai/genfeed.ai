@@ -86,10 +86,7 @@ async function setup() {
     readSources: vi.fn().mockResolvedValue([source]),
   };
   const files = {
-    watermarkExport: vi
-      .fn()
-      .mockResolvedValue({ storageKey: 'exports/watermarked/prepared.png' }),
-    copyInS3: vi.fn(),
+    copyInS3: vi.fn().mockResolvedValue(undefined),
   };
   const queue = { add: vi.fn() };
   const module = await Test.createTestingModule({
@@ -120,7 +117,7 @@ describe('protected derivative preparation', () => {
     await service.process(data);
     expect(prisma.mediaDeliveryVariant.upsert).not.toHaveBeenCalled();
     expect(queue.add).not.toHaveBeenCalled();
-    expect(files.watermarkExport).not.toHaveBeenCalled();
+    expect(files.copyInS3).not.toHaveBeenCalled();
   });
   it('supports explicit prewarming before delivery activation', async () => {
     const { service, config, queue } = await setup();
@@ -152,7 +149,7 @@ describe('protected derivative preparation', () => {
       expect.objectContaining({
         create: expect.objectContaining({
           sourceIdentity: data.sourceIdentity,
-          policyVersion: 1,
+          policyVersion: 2,
           purpose: 'public-share',
           sourceKey: source.s3Key,
         }),
@@ -165,7 +162,7 @@ describe('protected derivative preparation', () => {
         jobId: `media-delivery-${testId('variant', 1)}`,
       }),
     );
-    expect(files.watermarkExport).not.toHaveBeenCalled();
+    expect(files.copyInS3).not.toHaveBeenCalled();
   });
 
   it('queues a failed preview again on request, but not within the cooldown', async () => {
@@ -201,56 +198,8 @@ describe('protected derivative preparation', () => {
       await service.enqueue(data.organizationId, source.id, 'public-share');
       await service.process(data);
       expect(queue.add).not.toHaveBeenCalled();
-      expect(files.watermarkExport).not.toHaveBeenCalled();
-      expect(prisma.mediaDeliveryVariant.updateMany).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    { message: 'Unsupported media dimensions' },
-    'Unsupported media dimensions',
-  ])(
-    'keeps an explicit unsupported-dimensions refusal terminal',
-    async (body) => {
-      const { service, prisma, files, queue } = await setup();
-      files.watermarkExport.mockRejectedValue(filesFailure(400, body));
-
-      await expect(service.process(data)).resolves.toBeUndefined();
-      expect(prisma.mediaDeliveryVariant.updateMany).toHaveBeenLastCalledWith({
-        data: {
-          failureCode: 'UNSUPPORTED_DIMENSIONS',
-          state: 'UNSUPPORTED',
-          storageKey: null,
-        },
-        where: {
-          ingredientId: source.id,
-          isDeleted: false,
-          organizationId: data.organizationId,
-          policyVersion: 1,
-          purpose: 'public-share',
-          sourceIdentity: data.sourceIdentity,
-        },
-      });
-      expect(Sentry.captureException).not.toHaveBeenCalled();
       expect(files.copyInS3).not.toHaveBeenCalled();
-
-      prisma.mediaDeliveryVariant.upsert.mockResolvedValue({
-        id: testId('variant', 1),
-        state: 'UNSUPPORTED',
-      });
-      prisma.mediaDeliveryVariant.findFirst.mockResolvedValue({
-        state: 'UNSUPPORTED',
-      });
-      const writes = prisma.mediaDeliveryVariant.updateMany.mock.calls.length;
-      for (let access = 0; access < 2; access += 1) {
-        await service.enqueue(data.organizationId, source.id, 'public-share');
-        await service.process(data);
-      }
-      expect(queue.add).not.toHaveBeenCalled();
-      expect(files.watermarkExport).toHaveBeenCalledOnce();
-      expect(prisma.mediaDeliveryVariant.updateMany).toHaveBeenCalledTimes(
-        writes,
-      );
+      expect(prisma.mediaDeliveryVariant.updateMany).not.toHaveBeenCalled();
     },
   );
 
@@ -275,21 +224,14 @@ describe('protected derivative preparation', () => {
 
   it.each([
     filesFailure(400, { message: 'Invalid stored object key' }),
-    filesFailure(400, {
-      message: 'Unsupported media dimensions: extra detail',
-    }),
-    filesFailure(400, { message: ['Unsupported media dimensions'] }),
     filesFailure(401, { message: 'Unauthorized' }),
-    filesFailure(403, { message: 'Forbidden' }),
     filesFailure(404, { message: 'Stored object not found' }),
-    filesFailure(429, { message: 'Watermark rendering is busy' }),
-    filesFailure(500, { message: 'Unsupported media dimensions' }),
-    filesFailure(503, { message: 'Renderer unavailable' }),
+    filesFailure(503, { message: 'Storage unavailable' }),
     new AxiosError('Connection reset', 'ECONNRESET'),
-    new Error('Unsupported media dimensions'),
-  ])('preserves failure handling for other errors: %s', async (error) => {
+    new Error('copy failed'),
+  ])('marks the variant failed and reports a copy error: %s', async (error) => {
     const { service, prisma, files } = await setup();
-    files.watermarkExport.mockRejectedValue(error);
+    files.copyInS3.mockRejectedValue(error);
     await expect(service.process(data)).rejects.toBe(error);
     expect(prisma.mediaDeliveryVariant.updateMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -306,41 +248,12 @@ describe('protected derivative preparation', () => {
     );
   });
 
-  it('does not classify a storage-copy error as a renderer refusal', async () => {
-    const { service, issuer, prisma, files } = await setup();
-    issuer.hasPublicPermission.mockResolvedValue(true);
-    const error = filesFailure(400, {
-      message: 'Unsupported media dimensions',
-    });
-    files.copyInS3.mockRejectedValue(error);
-    await expect(
-      service.process({ ...data, purpose: 'public-share' }),
-    ).rejects.toBe(error);
-    expect(prisma.mediaDeliveryVariant.updateMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        data: {
-          failureCode: 'PREPARATION_FAILED',
-          state: 'FAILED',
-          storageKey: null,
-        },
-      }),
-    );
-    expect(Sentry.captureException).toHaveBeenCalledWith(
-      error,
-      expect.objectContaining({ tags: { queue: 'media-delivery' } }),
-    );
-  });
-
-  it('renders a platform-protected separate object and stores only canonical variant identity', async () => {
+  it('copies the picture to a separate public object with no platform mark', async () => {
     const { service, prisma, files } = await setup();
     await service.process(data);
-    expect(files.watermarkExport).toHaveBeenCalledWith({
-      category: 'images',
-      storageKey: source.s3Key,
-      layers: [{ text: 'Genfeed.ai', position: 'bottom-right', opacity: 0.85 }],
-    });
+    expect(files.copyInS3).toHaveBeenCalledOnce();
     expect(files.copyInS3).toHaveBeenCalledWith(
-      'exports/watermarked/prepared.png',
+      source.s3Key,
       `public/media/${data.organizationId}/public-share/${data.sourceIdentity}.png`,
     );
     expect(prisma.mediaDeliveryVariant.updateMany).toHaveBeenLastCalledWith({
@@ -353,55 +266,41 @@ describe('protected derivative preparation', () => {
         ingredientId: source.id,
         isDeleted: false,
         organizationId: data.organizationId,
-        policyVersion: 1,
+        policyVersion: 2,
         purpose: 'public-share',
         sourceIdentity: data.sourceIdentity,
       },
     });
   });
 
-  it('rechecks source revision/permission after delay and never substitutes original bytes', async () => {
+  it('keeps the original extension on the public copy', async () => {
+    const { service, issuer, files } = await setup();
+    const jpeg = { ...source, s3Key: 'ingredients/images/random-source.JPG' };
+    issuer.readSources.mockResolvedValue([jpeg]);
+    await service.process({
+      ...data,
+      sourceIdentity: mediaSourceIdentity(jpeg),
+    });
+    expect(files.copyInS3).toHaveBeenCalledWith(
+      jpeg.s3Key,
+      `public/media/${data.organizationId}/public-share/${mediaSourceIdentity(jpeg)}.jpg`,
+    );
+  });
+
+  it('rechecks source revision/permission after delay and copies nothing for a stale source or a withdrawn permission', async () => {
     const { service, issuer, files } = await setup();
     issuer.readSources.mockResolvedValue([{ ...source, version: 2 }]);
     await service.process(data);
-    expect(files.watermarkExport).not.toHaveBeenCalled();
+    expect(files.copyInS3).not.toHaveBeenCalled();
     issuer.readSources.mockResolvedValue([source]);
     issuer.hasPublicPermission.mockResolvedValue(false);
     await service.process(data);
-    expect(files.watermarkExport).not.toHaveBeenCalled();
+    expect(files.copyInS3).not.toHaveBeenCalled();
   });
 
-  it('fails closed when preparation fails or the renderer returns an original', async () => {
-    const { service, prisma, files } = await setup();
-    files.watermarkExport.mockResolvedValue({
-      storageKey: source.s3Key as string,
-    });
-    await expect(service.process(data)).rejects.toThrow(
-      'invalid protected variant',
-    );
-    expect(prisma.mediaDeliveryVariant.updateMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        data: {
-          failureCode: 'PREPARATION_FAILED',
-          state: 'FAILED',
-          storageKey: null,
-        },
-      }),
-    );
-    expect(Sentry.captureException).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: expect.stringContaining('invalid protected variant'),
-      }),
-      expect.objectContaining({
-        extra: expect.objectContaining({ ingredientId: source.id }),
-        tags: { queue: 'media-delivery' },
-      }),
-    );
-  });
-
-  it('reports the files service status and reason when a render is refused', async () => {
+  it('reports the files service status and reason when a copy is refused', async () => {
     const { service, files } = await setup();
-    files.watermarkExport.mockRejectedValue(
+    files.copyInS3.mockRejectedValue(
       new AxiosError(
         'Request failed with status code 400',
         'ERR_BAD_REQUEST',
@@ -432,9 +331,7 @@ describe('protected derivative preparation', () => {
   it('scopes every variant bulk write to the job organization and live rows', async () => {
     const { service, prisma, files } = await setup();
     await service.process(data);
-    files.watermarkExport.mockResolvedValue({
-      storageKey: source.s3Key as string,
-    });
+    files.copyInS3.mockRejectedValue(new Error('copy failed'));
     await expect(service.process(data)).rejects.toThrow();
     const calls = prisma.mediaDeliveryVariant.updateMany.mock.calls;
     expect(calls.length).toBeGreaterThanOrEqual(3);

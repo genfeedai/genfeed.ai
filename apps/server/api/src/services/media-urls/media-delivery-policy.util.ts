@@ -7,10 +7,12 @@ import { ForbiddenException } from '@nestjs/common';
 
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 
-export const MEDIA_DELIVERY_POLICY_VERSION = 1;
-export const PLATFORM_PREVIEW_LAYERS = [
-  { text: 'Genfeed.ai', position: 'bottom-right', opacity: 0.85 },
-] as const;
+/**
+ * Version 2: public copies carry no platform mark. A variant is keyed by this
+ * number, so the version-1 copies (stamped "Genfeed.ai") are never served
+ * again and each picture is copied clean the next time it is read.
+ */
+export const MEDIA_DELIVERY_POLICY_VERSION = 2;
 
 export const MEDIA_DELIVERY_SOURCE_SELECT = {
   brandId: true,
