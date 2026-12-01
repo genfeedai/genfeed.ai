@@ -180,6 +180,26 @@ describe('DevtoPublisherService', () => {
     );
   });
 
+  it('passes the organization id channel setting to Dev.to', async () => {
+    await service.publish(makeContext({ settings: { organizationId: 16610 } }));
+
+    expect(devtoService.createArticle).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ organizationId: 16610 }),
+    );
+  });
+
+  it('rejects an organization id that is not a number instead of publishing on the personal profile', async () => {
+    const result = await service.publish(
+      makeContext({ settings: { organizationId: 'genfeedai' } }),
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/organization id/);
+    expect(result.errorKind).toBe(PublishErrorKind.CONTENT_REJECTED);
+    expect(devtoService.createArticle).not.toHaveBeenCalled();
+  });
+
   it('rejects a canonical URL that is not https instead of publishing a Dev.to original', async () => {
     const result = await service.publish(
       makeContext({ settings: { canonicalUrl: 'genfeed.ai/articles/x' } }),

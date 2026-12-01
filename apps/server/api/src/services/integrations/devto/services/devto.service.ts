@@ -45,6 +45,8 @@ export interface DevtoCreateArticleInput {
   bodyMarkdown: string;
   /** https URL of the original, when the article was first published elsewhere. */
   canonicalUrl?: string;
+  /** Dev.to organization the article is published under, when set. */
+  organizationId?: number;
   published: boolean;
   series?: string;
   tags: string[];
@@ -130,7 +132,7 @@ export class DevtoService {
   /**
    * Create a dev.to article for an API key the publisher already decrypted
    * from `PublishContext.credential`. `published: false` stores a draft.
-   * `canonical_url` and `series` are sent only when the caller supplies them;
+   * `canonical_url`, `series` and `organization_id` are sent only when the caller supplies them;
    * without a canonical URL dev.to is the original.
    */
   async createArticle(
@@ -151,6 +153,9 @@ export class DevtoService {
     }
     if (input.series) {
       article.series = input.series;
+    }
+    if (input.organizationId) {
+      article.organization_id = input.organizationId;
     }
 
     try {
