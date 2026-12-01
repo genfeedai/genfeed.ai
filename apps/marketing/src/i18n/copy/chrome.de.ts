@@ -1,14 +1,6 @@
 import type { ChromeCopy } from './chrome-types';
 
 export const CHROME_COPY_DE: ChromeCopy = {
-  consent: {
-    acceptLabel: 'Akzeptieren',
-    declineLabel: 'Ablehnen',
-    description:
-      'Wir verwenden Google-Tags, um unsere Werbung zu messen. Wenn Sie akzeptieren, darf Google Werbe-Cookies speichern. Wenn Sie ablehnen, werden keine gesetzt, und die Website funktioniert genauso.',
-    privacyLabel: 'Datenschutz',
-    title: 'Ihre Datenschutzentscheidung',
-  },
   footer: {
     copyright: 'ALLE RECHTE VORBEHALTEN.',
     emailAddress: 'E-Mail-Adresse',

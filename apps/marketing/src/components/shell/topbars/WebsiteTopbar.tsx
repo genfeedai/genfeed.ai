@@ -12,13 +12,12 @@ import {
   useHeroCtaRevealed,
 } from '@web-components/topbars/public/useHeroCtaRevealed';
 import { useDeferredIsSignedIn } from '@web-hooks/auth/use-deferred-is-signed-in/use-deferred-is-signed-in';
-import { getChromeCopy } from '@website-src/i18n/copy/chrome';
 import type {
   TopbarCopy,
   TopbarGroupKey,
   TopbarItemKey,
 } from '@website-src/i18n/copy/chrome-types';
-import { useMarketingLocale } from '@website-src/i18n/locale-context';
+import { useChromeCopy } from '@website-src/i18n/locale-context';
 import {
   Bot,
   Braces,
@@ -233,7 +232,7 @@ export default function WebsiteTopbar({
 }: {
   hasPresets?: boolean;
 }) {
-  const copy = getChromeCopy(useMarketingLocale()).topbar;
+  const copy = useChromeCopy().topbar;
   const isSignedIn = useDeferredIsSignedIn();
   const isHeroCtaRevealed = useHeroCtaRevealed();
 

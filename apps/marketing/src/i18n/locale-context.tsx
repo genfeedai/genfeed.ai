@@ -2,23 +2,36 @@
 
 import { usePathname } from 'next/navigation';
 import { createContext, type ReactNode, useContext } from 'react';
+import { CHROME_COPY_EN } from './copy/chrome.en';
+import type { ChromeCopy } from './copy/chrome-types';
 import {
   DEFAULT_MARKETING_LOCALE,
   isLocalizedMarketingLocale,
   type MarketingLocale,
 } from './marketing-locales';
 
-const MarketingLocaleContext = createContext<MarketingLocale | null>(null);
+interface MarketingLocaleValue {
+  chrome: ChromeCopy;
+  locale: MarketingLocale;
+}
 
+const MarketingLocaleContext = createContext<MarketingLocaleValue | null>(null);
+
+/**
+ * `chrome` is handed in by the server layout of a translated page, so the
+ * words of languages the visitor is not reading never reach the browser.
+ */
 export function MarketingLocaleProvider({
   children,
+  chrome,
   locale,
 }: {
   children: ReactNode;
+  chrome: ChromeCopy;
   locale: MarketingLocale;
 }) {
   return (
-    <MarketingLocaleContext.Provider value={locale}>
+    <MarketingLocaleContext.Provider value={{ chrome, locale }}>
       {children}
     </MarketingLocaleContext.Provider>
   );
@@ -40,5 +53,10 @@ export function useMarketingLocale(): MarketingLocale {
   const fromProvider = useContext(MarketingLocaleContext);
   const pathname = usePathname();
 
-  return fromProvider ?? localeFromPathname(pathname);
+  return fromProvider?.locale ?? localeFromPathname(pathname);
+}
+
+/** The top bar and footer words of the page being rendered; English outside a translated page. */
+export function useChromeCopy(): ChromeCopy {
+  return useContext(MarketingLocaleContext)?.chrome ?? CHROME_COPY_EN;
 }

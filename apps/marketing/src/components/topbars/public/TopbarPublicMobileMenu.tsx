@@ -3,8 +3,7 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
-import { getChromeCopy } from '@website-src/i18n/copy/chrome';
-import { useMarketingLocale } from '@website-src/i18n/locale-context';
+import { useChromeCopy } from '@website-src/i18n/locale-context';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
@@ -62,7 +61,7 @@ export default function TopbarPublicMobileMenu({
   pathname,
   onClose,
 }: TopbarPublicMobileMenuProps): React.ReactElement | null {
-  const copy = getChromeCopy(useMarketingLocale()).topbar;
+  const copy = useChromeCopy().topbar;
 
   if (!mounted || !isMobileMenuOpen) {
     return null;

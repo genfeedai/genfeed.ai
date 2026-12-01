@@ -1,14 +1,6 @@
 import type { ChromeCopy } from './chrome-types';
 
 export const CHROME_COPY_EN: ChromeCopy = {
-  consent: {
-    acceptLabel: 'Accept',
-    declineLabel: 'Decline',
-    description:
-      'We use Google tags to measure our ads. Accept lets Google store ad cookies. Decline sets none, and the site works the same.',
-    privacyLabel: 'Privacy',
-    title: 'Your privacy choice',
-  },
   footer: {
     copyright: 'ALL RIGHTS RESERVED.',
     emailAddress: 'Email address',

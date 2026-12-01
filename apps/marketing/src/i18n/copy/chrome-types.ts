@@ -127,7 +127,6 @@ export interface ConsentCopy {
 }
 
 export interface ChromeCopy {
-  consent: ConsentCopy;
   footer: FooterCopy;
   topbar: TopbarCopy;
 }

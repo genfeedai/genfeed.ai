@@ -1,4 +1,5 @@
 import PublicLayout from '@public/layout';
+import { getChromeCopy } from '@website-src/i18n/copy/chrome';
 import { MarketingLocaleProvider } from '@website-src/i18n/locale-context';
 import { isLocalizedMarketingLocale } from '@website-src/i18n/marketing-locales';
 import { notFound } from 'next/navigation';
@@ -24,7 +25,7 @@ export default async function LocaleLayout({
   }
 
   return (
-    <MarketingLocaleProvider locale={locale}>
+    <MarketingLocaleProvider chrome={getChromeCopy(locale)} locale={locale}>
       <div className="contents" lang={locale}>
         <PublicLayout>{children}</PublicLayout>
       </div>

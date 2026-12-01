@@ -4,8 +4,7 @@ import { isSaaS } from '@genfeedai/config/deployment';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import { CONSENT_REOPEN_EVENT } from '@ui/shell/consent';
-import { getChromeCopy } from '@website-src/i18n/copy/chrome';
-import { useMarketingLocale } from '@website-src/i18n/locale-context';
+import { useChromeCopy } from '@website-src/i18n/locale-context';
 import { useSyncExternalStore } from 'react';
 
 interface PrivacyChoicesButtonProps {
@@ -20,7 +19,7 @@ export default function PrivacyChoicesButton({
   className,
 }: PrivacyChoicesButtonProps) {
   const isCloud = useSyncExternalStore(subscribe, isSaaS, getServerSnapshot);
-  const copy = getChromeCopy(useMarketingLocale()).footer;
+  const copy = useChromeCopy().footer;
 
   if (!isCloud) {
     return null;

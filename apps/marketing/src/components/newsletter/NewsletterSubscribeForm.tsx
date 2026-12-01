@@ -6,8 +6,7 @@ import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { Text } from '@ui/typography/text';
-import { getChromeCopy } from '@website-src/i18n/copy/chrome';
-import { useMarketingLocale } from '@website-src/i18n/locale-context';
+import { useChromeCopy } from '@website-src/i18n/locale-context';
 import { type FormEvent, useState } from 'react';
 import { loadPublicService } from '../../api/load-public-service';
 
@@ -30,7 +29,7 @@ export default function NewsletterSubscribeForm({
   sourceRef,
   title,
 }: NewsletterSubscribeFormProps) {
-  const copy = getChromeCopy(useMarketingLocale()).footer;
+  const copy = useChromeCopy().footer;
   const [email, setEmail] = useState('');
   const [state, setState] = useState<SubscribeState>('idle');
 
