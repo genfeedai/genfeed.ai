@@ -141,7 +141,7 @@ export default function EconomicsOverviewReport() {
       icon={Gauge}
       onRefresh={() => refetch()}
       isRefreshing={isFetching && !isLoading}
-      filters={
+      dateRange={
         <EconomicsPeriodFilter value={periodDays} onChange={setPeriodDays} />
       }
     >

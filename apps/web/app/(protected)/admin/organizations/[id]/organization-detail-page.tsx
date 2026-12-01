@@ -110,21 +110,21 @@ function OrganizationDetailPageContent({
         isSettingsTab ||
         isLearningTab ||
         isLibraryTab ||
+        isCommunityTab ||
+        isSpendingTab
+          ? undefined
+          : toolbarNode
+      }
+      dateRange={
+        isSettingsTab ||
+        isLearningTab ||
+        isLibraryTab ||
         isCommunityTab ? undefined : isSpendingTab ? (
           <EconomicsPeriodFilter
             onChange={handleSpendingPeriodChange}
             value={spendingPeriodDays}
           />
         ) : (
-          toolbarNode
-        )
-      }
-      dateRange={
-        isSettingsTab ||
-        isLearningTab ||
-        isLibraryTab ||
-        isCommunityTab ||
-        isSpendingTab ? undefined : (
           <DateRangePicker
             onChange={setDateRange}
             defaultPreset={Timeframe.D7}
