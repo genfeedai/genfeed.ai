@@ -4,5 +4,25 @@
   "description": "A bold focal point that reads at small sizes.",
   "text": "Create a YouTube thumbnail for your video topic.",
   "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-youtube-thumbnail.webp",
-  "mediaType": "image"
+  "mediaType": "image",
+  "examples": [
+    {
+      "url": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jc96o011z0gmnvv8tfg16.jpg",
+      "alt": "A YouTube thumbnail for a video about building a SaaS product in a weekend",
+      "aspectRatio": "1:1",
+      "mediaType": "image"
+    },
+    {
+      "url": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jcnaf01250gmnkncls3kq.jpg",
+      "alt": "A YouTube thumbnail for a video about a daily cold plunge routine",
+      "aspectRatio": "1:1",
+      "mediaType": "image"
+    },
+    {
+      "url": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jcnyq01290gmnhxqg4ykr.jpg",
+      "alt": "A YouTube thumbnail for a video about editing YouTube videos twice as fast",
+      "aspectRatio": "1:1",
+      "mediaType": "image"
+    }
+  ]
 }
