@@ -41,6 +41,9 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 
+/** Waits before each re-read after the boot read failed; one entry per retry. */
+const BOOT_HYDRATION_RETRY_DELAYS_MS = [5_000, 30_000, 120_000] as const;
+
 type InternalCreatePlatformSettingPayload = CreatePlatformSettingDto & {
   key: typeof PLATFORM_SETTING_KEY;
 };
@@ -178,8 +181,43 @@ export class PlatformSettingsService
       );
       setRuntimeMarginMultiplier(DEFAULT_GENERATION_MARGIN_MULTIPLIER);
       setRuntimeAgentChatMarginMultiplier(DEFAULT_AGENT_CHAT_MARGIN_MULTIPLIER);
+      this.scheduleBootHydrationRetry(1);
     }
     await this.subscribeToMarginUpdates();
+  }
+
+  /**
+   * A boot read that fails (the database still starting, a pool timeout) left
+   * the defaults in place until another task announced a margin change, which
+   * may never happen. Read again a few times, further apart each time, and keep
+   * the defaults if every read fails.
+   */
+  private scheduleBootHydrationRetry(attempt: number): void {
+    if (attempt > BOOT_HYDRATION_RETRY_DELAYS_MS.length) return;
+    const timer = setTimeout(
+      () => {
+        void this.hydrateAfterBootFailure(attempt);
+      },
+      BOOT_HYDRATION_RETRY_DELAYS_MS[attempt - 1],
+    );
+    timer.unref?.();
+  }
+
+  private async hydrateAfterBootFailure(attempt: number): Promise<void> {
+    const generation = this.featureSettingsGeneration;
+    try {
+      const settings = await this.getSingleton();
+      if (generation !== this.featureSettingsGeneration) return;
+      setRuntimeMarginMultiplier(settings.marginMultiplierGeneration);
+      setRuntimeAgentChatMarginMultiplier(settings.marginMultiplierAgentChat);
+      this.cacheFeatureSettings(parsePlatformFeatureSettings(settings));
+    } catch (error) {
+      this.logger?.warn('Margin multiplier boot retry failed', {
+        attempt,
+        error,
+      });
+      this.scheduleBootHydrationRetry(attempt + 1);
+    }
   }
 
   /**
