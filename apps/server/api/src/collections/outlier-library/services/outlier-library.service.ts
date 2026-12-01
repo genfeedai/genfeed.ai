@@ -1,9 +1,12 @@
 import { outlierBlockKey } from '@api/collections/outlier-library/outlier-creator-block.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  OUTLIER_BASELINE_LOOKUP_MAX_HANDLES,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_LIBRARY_PLATFORMS,
+  type OutlierCreatorBaseline,
   type OutlierLibraryCreatorInput,
+  type OutlierLibraryListedPlatform,
   type OutlierLibraryListQuery,
   type OutlierLibraryPlatform,
   type OutlierLibraryPostInput,
@@ -39,6 +42,8 @@ const OUTLIER_CREATOR_MISSED_READS_LIMIT = 2;
 const OUTLIER_DROPPED_POST_PURGE_DAYS = 7;
 const DROP_BATCH = 1_000;
 const MAX_LIST_LIMIT = 100;
+/** Fewest matured posts a creator's typical post is trusted from. */
+const OUTLIER_BASELINE_MIN_SAMPLE = 5;
 
 function listedWhere(query: OutlierLibraryListQuery) {
   const search = query.search?.trim();
@@ -610,5 +615,64 @@ export class OutlierLibraryService {
       this.prisma.outlierPost.count({ where: listedWhere(query) }),
     ]);
     return { docs, limit, page, totalDocs };
+  }
+
+  /**
+   * The typical post of each named creator, for the extension to score the
+   * posts it sees (#11888). Only readable creators on a listed platform with
+   * a ready baseline come back; a creator who asked to be removed never does.
+   */
+  async listCreatorBaselines(
+    platform: OutlierLibraryListedPlatform,
+    handles: readonly string[],
+  ): Promise<OutlierCreatorBaseline[]> {
+    if (!OUTLIER_LIBRARY_LISTED_PLATFORMS.includes(platform)) {
+      return [];
+    }
+    const wanted = [
+      ...new Set(
+        handles
+          .map((handle) => handle.trim().replace(LEADING_AT, ''))
+          .filter(Boolean),
+      ),
+    ].slice(0, OUTLIER_BASELINE_LOOKUP_MAX_HANDLES);
+    if (wanted.length === 0) {
+      return [];
+    }
+    const rows = await this.prisma.outlierCreator.findMany({
+      select: {
+        displayName: true,
+        handle: true,
+        lastReadAt: true,
+        medianViews: true,
+        platform: true,
+        sampleSize: true,
+      },
+      where: {
+        isDeleted: false,
+        lastReadAt: { not: null },
+        medianViews: { not: null },
+        OR: wanted.map((handle) => ({
+          handle: { equals: handle, mode: 'insensitive' as const },
+        })),
+        platform,
+        sampleSize: { gte: OUTLIER_BASELINE_MIN_SAMPLE },
+        status: 'active',
+      },
+    });
+    return rows.flatMap((row) =>
+      row.medianViews === null || row.lastReadAt === null
+        ? []
+        : [
+            {
+              displayName: row.displayName,
+              handle: row.handle,
+              medianViews: row.medianViews,
+              platform: row.platform as OutlierLibraryListedPlatform,
+              readAt: row.lastReadAt.toISOString(),
+              sampleSize: row.sampleSize,
+            },
+          ],
+    );
   }
 }

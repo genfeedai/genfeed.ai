@@ -121,3 +121,21 @@ export interface OutlierLibraryListParams {
   search?: string;
   tier?: OutlierLibraryTier;
 }
+
+/** Most creators one baseline lookup may name. */
+export const OUTLIER_BASELINE_LOOKUP_MAX_HANDLES = 50;
+
+/**
+ * A creator's typical post, as the extension reads it to score the posts it
+ * sees (#11888). Only creators with a ready baseline are returned.
+ */
+export interface OutlierCreatorBaseline {
+  platform: OutlierLibraryListedPlatform;
+  handle: string;
+  displayName: string | null;
+  /** Median views of the creator's latest matured posts. */
+  medianViews: number;
+  sampleSize: number;
+  /** ISO time of the read the median comes from. */
+  readAt: string;
+}

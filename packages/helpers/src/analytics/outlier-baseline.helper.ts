@@ -8,6 +8,12 @@ import type {
   OutlierBaselineScope,
 } from '@genfeedai/contracts/interfaces';
 import { isValidTimestampMs } from '../utils/date-range.util';
+import {
+  BREAKOUT_THRESHOLD,
+  OUTLIER_MATURITY_MS,
+  OUTLIER_MIN_SAMPLE_SIZE,
+  OUTLIER_THRESHOLD,
+} from './outlier-multiple.helper';
 
 const SCOPE_FIELDS = [
   'organizationId',
@@ -20,10 +26,10 @@ function resolveOptions(
   options: OutlierBaselineInput['options'],
 ): OutlierBaselineOptions {
   const resolved = {
-    breakoutThreshold: options?.breakoutThreshold ?? 10,
-    maturityMs: options?.maturityMs ?? 48 * 60 * 60 * 1000,
-    minimumSampleSize: options?.minimumSampleSize ?? 5,
-    outlierThreshold: options?.outlierThreshold ?? 3,
+    breakoutThreshold: options?.breakoutThreshold ?? BREAKOUT_THRESHOLD,
+    maturityMs: options?.maturityMs ?? OUTLIER_MATURITY_MS,
+    minimumSampleSize: options?.minimumSampleSize ?? OUTLIER_MIN_SAMPLE_SIZE,
+    outlierThreshold: options?.outlierThreshold ?? OUTLIER_THRESHOLD,
     windowSize: options?.windowSize ?? 20,
   };
   const {

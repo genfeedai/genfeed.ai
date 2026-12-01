@@ -1,5 +1,8 @@
 import 'reflect-metadata';
-import { OutlierLibraryQueryDto } from '@api/collections/outlier-library/dto/outlier-library-query.dto';
+import {
+  OutlierBaselineLookupDto,
+  OutlierLibraryQueryDto,
+} from '@api/collections/outlier-library/dto/outlier-library-query.dto';
 import { ValidationPipe } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -34,4 +37,35 @@ describe('outlier library list query', () => {
     expect(
       await validate(plainToInstance(OutlierLibraryQueryDto, {})),
     ).toHaveLength(0));
+});
+
+describe('outlier baseline lookup query (#11888)', () => {
+  const pipe = new ValidationPipe({ transform: true });
+  const read = (value: object) =>
+    pipe.transform(value, {
+      metatype: OutlierBaselineLookupDto,
+      type: 'query',
+    });
+
+  it('reads comma separated handles into a list, without @ or repeats', async () => {
+    expect(
+      await read({
+        handles: '@chef.ro, shay.la,chef.ro,,',
+        platform: 'tiktok',
+      }),
+    ).toMatchObject({ handles: ['chef.ro', 'shay.la'], platform: 'tiktok' });
+  });
+
+  it.each([
+    { handles: 'a', platform: 'youtube' },
+    { handles: '', platform: 'tiktok' },
+    { platform: 'tiktok' },
+    {
+      handles: Array.from({ length: 51 }, (_, i) => `h${i}`).join(','),
+      platform: 'tiktok',
+    },
+    { handles: 'x'.repeat(101), platform: 'tiktok' },
+  ])('rejects %j', async (input) => {
+    await expect(read(input)).rejects.toBeDefined();
+  });
 });

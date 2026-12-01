@@ -1,4 +1,7 @@
-import { OutlierLibraryQueryDto } from '@api/collections/outlier-library/dto/outlier-library-query.dto';
+import {
+  OutlierBaselineLookupDto,
+  OutlierLibraryQueryDto,
+} from '@api/collections/outlier-library/dto/outlier-library-query.dto';
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
@@ -29,5 +32,21 @@ export class OutlierLibraryController {
       OutlierLibraryPostSerializer,
       await this.library.listOutlierPage(query),
     );
+  }
+
+  /**
+   * Typical post of each named creator, for the extension's outlier badge
+   * (#11888). Reads library creators, so it is the same for every organization.
+   */
+  @TenantReadPolicy('selected')
+  @ApiKeyReadAccess()
+  @Get('baselines')
+  async baselines(@Query() query: OutlierBaselineLookupDto) {
+    return {
+      data: await this.library.listCreatorBaselines(
+        query.platform,
+        query.handles,
+      ),
+    };
   }
 }
