@@ -14,7 +14,7 @@
     },
     {
       "path": "studio-animation/prompt.json",
-      "sha256": "9db9468eac154bcbc90f7e69a290eb8e30c0dfb0ff949e96931a02604419f5ff"
+      "sha256": "7fff5c9b7d3b8579845ec8680af6f8e12d5381c72254a710770a58314de2520c"
     },
     {
       "path": "studio-banner/prompt.json",
@@ -22,7 +22,7 @@
     },
     {
       "path": "studio-dance/prompt.json",
-      "sha256": "2a45e42194c1ed77e9effae7e70abfab22d030cf28288dbb243442ceb7054025"
+      "sha256": "a801b50c4dbce3ea0c4e5dc3fe17a6be926d40e25bc5b154247485a5dd662a97"
     },
     {
       "path": "studio-edit-enhance/prompt.json",
@@ -42,7 +42,7 @@
     },
     {
       "path": "studio-meme/prompt.json",
-      "sha256": "e6eb5522f4f614570d5521863a703c3a3c97527598a529b4abf49f12c1332edf"
+      "sha256": "734f2e2c097f276004c828b59e8cdd40d5ef86ab4fb1843f6816a40fd4634a7b"
     },
     {
       "path": "studio-profile-picture/prompt.json",
@@ -54,7 +54,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "1a68a0743df8276393376d587fcd0db5e37f6a2c",
-  "sourceCommittedAt": "2026-12-01T10:13:18.000Z",
+  "sourceCommit": "99dae4d3fa2fe12f4a625032f19b12a29ef100b2",
+  "sourceCommittedAt": "2026-12-01T20:23:11.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
