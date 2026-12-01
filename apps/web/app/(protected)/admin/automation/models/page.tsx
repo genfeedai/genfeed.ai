@@ -1,8 +1,8 @@
 import FilteredListRoute from '@app/(protected)/admin/automation/models/FilteredListRoute';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Models');
+export const generateMetadata = createAdminPageMetadata('models');
 
 export default function FilteredListPage() {
   return (

@@ -7,9 +7,23 @@ type GenerationKind = 'generation' | 'prompt';
 
 export type GenerationMediaKind = 'image' | 'video' | 'audio' | 'none';
 
+export type GenerationDirectiveKind =
+  | 'enhancement'
+  | 'brandMode'
+  | 'source'
+  | 'brand'
+  | 'brandRevision'
+  | 'packs'
+  | 'knowledgeSources';
+
+export interface GenerationDirective {
+  kind: GenerationDirectiveKind;
+  value: string;
+}
+
 export interface GenerationView {
-  /** Brand harness lines applied to the prompt, already readable. */
-  directives: string[];
+  /** Brand harness lines applied to the prompt; the panel translates the kind. */
+  directives: GenerationDirective[];
   /** The compiled prompt actually sent to the model; long on branded runs. */
   compiled: string;
   createdAt?: string;

@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import AdminFlagsPage from '@protected/platform/flags/admin-flags-page';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Flags');
+export const generateMetadata = createAdminPageMetadata('flags');
 
 export default function AdminFlagsRoutePage() {
   return (

@@ -1,8 +1,8 @@
 import IngredientsListRoute from '@app/(protected)/admin/content/ingredients/[type]/IngredientsListRoute';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Assets');
+export const generateMetadata = createAdminPageMetadata('assets');
 
 export default function IngredientsRootPage() {
   return (

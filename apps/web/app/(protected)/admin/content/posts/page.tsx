@@ -1,8 +1,8 @@
 import AdminPostsRoute from '@app/(protected)/admin/content/posts/AdminPostsRoute';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Posts');
+export const generateMetadata = createAdminPageMetadata('posts');
 
 export default function AdminPostsPage() {
   return (

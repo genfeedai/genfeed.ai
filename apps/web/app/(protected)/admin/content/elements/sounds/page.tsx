@@ -1,7 +1,7 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 import SoundsPageContent from './sounds-page-content';
 
-export const generateMetadata = createPageMetadata('Sounds');
+export const generateMetadata = createAdminPageMetadata('sounds');
 
 export default function SoundsPage() {
   return <SoundsPageContent />;

@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import LearningPage from '@protected/automation/learning/learning-page';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Learning');
+export const generateMetadata = createAdminPageMetadata('learning');
 
 export default function LearningRoutePage() {
   return (

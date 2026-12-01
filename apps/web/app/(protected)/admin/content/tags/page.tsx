@@ -1,8 +1,8 @@
 import FilteredListRoute from '@app/(protected)/admin/content/tags/FilteredListRoute';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Tags');
+export const generateMetadata = createAdminPageMetadata('tags');
 
 export default function FilteredListPage() {
   return (

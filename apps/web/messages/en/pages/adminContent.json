@@ -35,5 +35,15 @@
       "deleted": "Tag deleted successfully",
       "deleteFailed": "Failed to delete tag"
     }
+  },
+  "presets": {
+    "system": "System",
+    "organization": "Organization",
+    "invalidDuration": "Invalid duration",
+    "defaults": {
+      "aspect": "Aspect: {value}",
+      "duration": "Duration: {value}s",
+      "style": "Style: {value}"
+    }
   }
 }

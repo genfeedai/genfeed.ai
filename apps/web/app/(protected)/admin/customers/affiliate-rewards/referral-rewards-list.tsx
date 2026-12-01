@@ -1,6 +1,5 @@
 'use client';
 
-import { ReferralRewardStatus } from '@genfeedai/contracts';
 import {
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
@@ -25,15 +24,6 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
-
-const REFERRAL_REWARD_STATUS_LABELS: Record<ReferralRewardStatus, string> = {
-  [ReferralRewardStatus.CANCELLED]: 'Cancelled',
-  [ReferralRewardStatus.FAILED]: 'Failed',
-  [ReferralRewardStatus.GRANTED]: 'Granted',
-  [ReferralRewardStatus.PENDING]: 'Pending',
-  [ReferralRewardStatus.PROCESSING]: 'Processing',
-  [ReferralRewardStatus.REVERSED]: 'Reversed',
-};
 
 // The account and checkout columns show shortened ids, which have no order
 // worth sorting by, and Reward is net of reversals, which the API cannot order.
@@ -96,7 +86,7 @@ export default function ReferralRewardsList() {
       sortable: true,
       render: (reward) => (
         <Badge status={reward.status.toLowerCase()}>
-          {REFERRAL_REWARD_STATUS_LABELS[reward.status]}
+          {rewardsT(`statuses.${reward.status}`)}
         </Badge>
       ),
     },
@@ -155,7 +145,7 @@ export default function ReferralRewardsList() {
   const rowSidebar = createSummaryRowSidebar<IReferralAdminReward>({
     getBadges: (reward) => (
       <Badge status={reward.status.toLowerCase()}>
-        {REFERRAL_REWARD_STATUS_LABELS[reward.status]}
+        {rewardsT(`statuses.${reward.status}`)}
       </Badge>
     ),
     getFacts: (reward) => [

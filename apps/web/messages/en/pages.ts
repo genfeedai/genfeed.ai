@@ -19,6 +19,7 @@ import adminOrganizations from './pages/adminOrganizations.json';
 import adminOverview from './pages/adminOverview.json';
 import adminPlatform from './pages/adminPlatform.json';
 import adminTemplates from './pages/adminTemplates.json';
+import adminTitles from './pages/adminTitles.json';
 import adminTrainings from './pages/adminTrainings.json';
 import adminUsers from './pages/adminUsers.json';
 import adminVoices from './pages/adminVoices.json';
@@ -105,6 +106,7 @@ const pages = {
   adminOverview,
   adminPlatform,
   adminTemplates,
+  adminTitles,
   adminTrainings,
   adminUsers,
   adminVoices,

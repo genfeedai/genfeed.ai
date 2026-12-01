@@ -2,14 +2,19 @@ import { PageScope } from '@genfeedai/contracts';
 import type { ISound } from '@genfeedai/contracts/interfaces';
 import { Badge } from '@ui/primitives/badge';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { useTranslations } from 'next-intl';
 import type {
   SoundCellProps,
   SoundCheckboxCellProps,
 } from '@/features/admin/props/sounds.props';
 
 export function SoundCategoryCell({ sound }: SoundCellProps) {
+  const translate = useTranslations('pages.adminElements.sounds');
+
   return (
-    <Badge variant="outline">{(sound as ISound).category ?? 'Undefined'}</Badge>
+    <Badge variant="outline">
+      {(sound as ISound).category ?? translate('categoryUndefined')}
+    </Badge>
   );
 }
 

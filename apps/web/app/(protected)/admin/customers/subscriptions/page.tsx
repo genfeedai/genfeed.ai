@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import SubscriptionsList from '@protected/customers/subscriptions/subscriptions-list';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Subscriptions');
+export const generateMetadata = createAdminPageMetadata('subscriptions');
 
 export default function SubscriptionsPage() {
   return (

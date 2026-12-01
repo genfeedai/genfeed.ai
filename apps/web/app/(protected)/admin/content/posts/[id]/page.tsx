@@ -1,7 +1,7 @@
 import PostDetailRoute from '@app/(protected)/admin/content/posts/[id]/PostDetailRoute';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Post Performance');
+export const generateMetadata = createAdminPageMetadata('postPerformance');
 
 export default function PostDetailPage() {
   return <PostDetailRoute />;

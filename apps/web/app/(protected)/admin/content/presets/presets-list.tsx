@@ -102,6 +102,7 @@ function PresetsListContent({
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const presetFieldsT = useTranslations('ui.presetFields');
+  const presetsT = useTranslations('pages.adminContent.presets');
   const notificationsService = NotificationsService.getInstance();
   const { openConfirm } = useConfirmModal();
 
@@ -348,7 +349,7 @@ function PresetsListContent({
               onSave: (value) => {
                 const duration = Number(value);
                 if (!Number.isFinite(duration) || duration <= 0) {
-                  throw new Error('Invalid duration');
+                  throw new Error(presetsT('invalidDuration'));
                 }
                 return savePreset(preset.id, { duration });
               },

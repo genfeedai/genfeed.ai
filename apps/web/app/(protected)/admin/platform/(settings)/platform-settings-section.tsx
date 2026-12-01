@@ -1,12 +1,8 @@
 'use client';
 
-import {
-  MARGIN_INPUT_MODE_LABELS,
-  MARGIN_INPUT_MODES,
-} from '@genfeedai/contracts';
+import { MARGIN_INPUT_MODES } from '@genfeedai/contracts';
 import {
   parseTypedDecisionProvider,
-  TYPED_DECISION_PROVIDER_LABELS,
   TYPED_DECISION_PROVIDER_NAMES,
 } from '@genfeedai/contracts/constants';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
@@ -48,7 +44,7 @@ function BillingMargins() {
           <SelectContent>
             {MARGIN_INPUT_MODES.map((mode) => (
               <SelectItem key={mode} value={mode}>
-                {MARGIN_INPUT_MODE_LABELS[mode]}
+                {translate(`margins.modeLabels.${mode}`)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -56,7 +52,7 @@ function BillingMargins() {
       </Field>
 
       <Field
-        label={`Generation ${margins.modeUnit} (%)`}
+        label={translate(`margins.generationLabel.${margins.modeUnit}`)}
         htmlFor="platform-margin-multiplier-generation"
         helpText={margins.generationReadout}
         error={margins.generationError}
@@ -73,7 +69,7 @@ function BillingMargins() {
       </Field>
 
       <Field
-        label={`Agent chat ${margins.modeUnit} (%)`}
+        label={translate(`margins.agentChatLabel.${margins.modeUnit}`)}
         htmlFor="platform-margin-multiplier-agent-chat"
         helpText={margins.agentChatReadout}
         error={margins.agentChatError}
@@ -125,7 +121,7 @@ function TypedDecisions() {
             <SelectContent>
               {TYPED_DECISION_PROVIDER_NAMES.map((provider) => (
                 <SelectItem key={provider} value={provider}>
-                  {TYPED_DECISION_PROVIDER_LABELS[provider]}
+                  {translate(`typedDecisionProviders.${provider}`)}
                 </SelectItem>
               ))}
             </SelectContent>

@@ -275,6 +275,11 @@ export default function PlatformSettingsProvider({
     markEdited();
   }
 
+  const formatReadout = (values: {
+    margin: number;
+    markup: number;
+    sell: string;
+  }) => translate('margins.readout', values);
   const marginErrors = {
     marginTooHigh: translate('errors.marginTooHigh'),
     markupTooLow: translate('errors.markupTooLow'),
@@ -371,6 +376,7 @@ export default function PlatformSettingsProvider({
           marginInputMode,
           agentChatMultiplier,
         ),
+        formatReadout,
       ),
       generationError:
         'error' in generationResolved ? generationResolved.error : undefined,
@@ -381,6 +387,7 @@ export default function PlatformSettingsProvider({
           marginInputMode,
           generationMultiplier,
         ),
+        formatReadout,
       ),
       marginInputMode,
       modeUnit: marginInputMode === 'MARKUP' ? 'markup' : 'margin',

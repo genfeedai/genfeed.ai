@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import BotsPage from '@protected/automation/bots/bots-page';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Bots');
+export const generateMetadata = createAdminPageMetadata('bots');
 
 export default function BotsPageWrapper() {
   return (

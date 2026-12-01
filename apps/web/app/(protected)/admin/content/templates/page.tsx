@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import TemplatesPage from '@protected/content/templates/templates-page';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Templates');
+export const generateMetadata = createAdminPageMetadata('templates');
 
 export default function TemplatesPageWrapper() {
   return (
