@@ -41,20 +41,21 @@ const OPTIONS = [
   { href: '/fr/pricing', label: 'Français', locale: 'fr' },
 ] as const;
 
-function openMenu() {
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Language' }), {
+async function openMenu() {
+  fireEvent.keyDown(await screen.findByRole('button', { name: 'Language' }), {
     key: 'Enter',
   });
 }
 
 describe('LanguageSwitcher', () => {
-  it('opens a list of links to each version of the page', () => {
+  it('opens a list of links to each version of the page', async () => {
     render(
       <LanguageSwitcher ariaLabel="Language" current="en" options={OPTIONS} />,
     );
 
+    await screen.findByRole('button', { name: 'Language' });
     expect(screen.queryByRole('menuitem', { name: 'Français' })).toBeNull();
-    openMenu();
+    await openMenu();
 
     expect(screen.getByRole('menuitem', { name: 'Français' })).toHaveAttribute(
       'href',
@@ -66,18 +67,18 @@ describe('LanguageSwitcher', () => {
     );
   });
 
-  it('closes on Escape', () => {
+  it('closes on Escape', async () => {
     render(
       <LanguageSwitcher ariaLabel="Language" current="en" options={OPTIONS} />,
     );
-    openMenu();
+    await openMenu();
 
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
 
     expect(screen.queryByRole('menuitem', { name: 'Français' })).toBeNull();
   });
 
-  it('tells the page which language was picked', () => {
+  it('tells the page which language was picked', async () => {
     const onSelect = vi.fn();
     render(
       <LanguageSwitcher
@@ -87,7 +88,7 @@ describe('LanguageSwitcher', () => {
         options={OPTIONS}
       />,
     );
-    openMenu();
+    await openMenu();
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Français' }));
 

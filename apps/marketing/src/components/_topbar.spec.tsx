@@ -237,10 +237,10 @@ describe('WebsiteTopbar', () => {
     expect(header).toContainElement(playground);
   });
 
-  it('offers the languages the page exists in', () => {
+  it('offers the languages the page exists in', async () => {
     render(<WebsiteTopbar />);
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Language' }), {
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Language' }), {
       key: 'Enter',
     });
 

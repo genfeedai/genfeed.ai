@@ -1,17 +1,10 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { Button } from '@ui/primitives/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@ui/primitives/dropdown-menu';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import type { LanguageVersion } from '@website-src/i18n/locale-pages';
-import { Check, ChevronDown, Globe } from 'lucide-react';
+import { Check } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 
 interface LanguageSwitcherProps {
@@ -26,6 +19,12 @@ interface LanguageSwitcherProps {
   /** `menu` is a button with a list under it; `inline` is the list itself. */
   variant?: 'inline' | 'menu';
 }
+
+const LazyLanguageMenu = dynamic(() => import('./LanguageMenu'), {
+  // Holds the trigger's place so the top bar does not shift when the chunk arrives.
+  loading: () => <span aria-hidden="true" className="inline-block h-9 w-16" />,
+  ssr: false,
+});
 
 /**
  * Lists only the languages the page being read exists in, each a plain link to
@@ -44,40 +43,36 @@ export default function LanguageSwitcher({
     return null;
   }
 
-  const renderLink = (option: LanguageVersion, isInMenu: boolean) => {
-    const isCurrent = option.locale === current;
-    const link = (
-      <Link
-        aria-current={isCurrent ? 'true' : undefined}
-        className={cn(
-          'flex items-center justify-between gap-6 text-sm transition-colors',
-          isInMenu ? 'w-full' : 'px-3 py-2 hover:bg-foreground/5',
-          isCurrent ? 'font-semibold text-foreground' : 'text-foreground/70',
-        )}
-        href={option.href}
-        hrefLang={option.locale}
-        lang={option.locale}
-        onClick={() => onSelect?.(option.locale)}
-      >
-        {option.label}
-        {isCurrent ? <Check aria-hidden="true" className="size-4" /> : null}
-      </Link>
-    );
-
-    return isInMenu ? (
-      <DropdownMenuItem asChild key={option.locale}>
-        {link}
-      </DropdownMenuItem>
-    ) : (
-      <li key={option.locale}>{link}</li>
-    );
-  };
-
   if (variant === 'inline') {
     return (
       <nav aria-label={ariaLabel} className={className}>
         <ul className="flex flex-wrap gap-x-2">
-          {options.map((option) => renderLink(option, false))}
+          {options.map((option) => {
+            const isCurrent = option.locale === current;
+
+            return (
+              <li key={option.locale}>
+                <Link
+                  aria-current={isCurrent ? 'true' : undefined}
+                  className={cn(
+                    'flex items-center justify-between gap-6 px-3 py-2 text-sm transition-colors hover:bg-foreground/5',
+                    isCurrent
+                      ? 'font-semibold text-foreground'
+                      : 'text-foreground/70',
+                  )}
+                  href={option.href}
+                  hrefLang={option.locale}
+                  lang={option.locale}
+                  onClick={() => onSelect?.(option.locale)}
+                >
+                  {option.label}
+                  {isCurrent ? (
+                    <Check aria-hidden="true" className="size-4" />
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </nav>
     );
@@ -85,27 +80,12 @@ export default function LanguageSwitcher({
 
   return (
     <div className={className}>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            ariaLabel={ariaLabel}
-            className="group inline-flex items-center gap-1.5 py-2 text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground"
-            type="button"
-            variant={ButtonVariant.UNSTYLED}
-            withWrapper={false}
-          >
-            <Globe aria-hidden="true" className="size-4" />
-            {current}
-            <ChevronDown
-              aria-hidden="true"
-              className="size-3.5 transition-transform duration-300 ease-out group-data-[state=open]:rotate-180"
-            />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          {options.map((option) => renderLink(option, true))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <LazyLanguageMenu
+        ariaLabel={ariaLabel}
+        current={current}
+        onSelect={onSelect}
+        options={options}
+      />
     </div>
   );
 }
