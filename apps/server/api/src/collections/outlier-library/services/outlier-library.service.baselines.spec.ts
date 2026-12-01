@@ -1,5 +1,6 @@
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { Platform } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 const READ_AT = new Date('2026-11-28T00:00:00.000Z');
@@ -13,7 +14,11 @@ function serviceWith(rows: unknown[]) {
 describe('OutlierLibraryService.listCreatorBaselines (#11888)', () => {
   it('asks only for readable creators with a ready baseline on that platform', async () => {
     const { findMany, service } = serviceWith([]);
-    await service.listCreatorBaselines('tiktok', ['@Chef.Ro', 'chef.ro', ' ']);
+    await service.listCreatorBaselines(Platform.TIKTOK, [
+      '@Chef.Ro',
+      'chef.ro',
+      ' ',
+    ]);
     const { where } = findMany.mock.calls[0][0];
     expect(where).toMatchObject({
       isDeleted: false,
@@ -32,16 +37,19 @@ describe('OutlierLibraryService.listCreatorBaselines (#11888)', () => {
   it('does not query for a platform that is not listed, such as YouTube (#11639)', async () => {
     const { findMany, service } = serviceWith([]);
     expect(
-      await service.listCreatorBaselines('youtube' as 'tiktok', ['mara']),
+      await service.listCreatorBaselines(
+        Platform.YOUTUBE as unknown as Platform.TIKTOK,
+        ['mara'],
+      ),
     ).toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
   });
 
   it('does not query with no handle', async () => {
     const { findMany, service } = serviceWith([]);
-    expect(await service.listCreatorBaselines('instagram', ['@', ''])).toEqual(
-      [],
-    );
+    expect(
+      await service.listCreatorBaselines(Platform.INSTAGRAM, ['@', '']),
+    ).toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
   });
 
@@ -64,7 +72,9 @@ describe('OutlierLibraryService.listCreatorBaselines (#11888)', () => {
         sampleSize: 20,
       },
     ]);
-    expect(await service.listCreatorBaselines('tiktok', ['chef.ro'])).toEqual([
+    expect(
+      await service.listCreatorBaselines(Platform.TIKTOK, ['chef.ro']),
+    ).toEqual([
       {
         displayName: 'Chef Ro',
         handle: 'chef.ro',
