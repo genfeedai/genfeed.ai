@@ -1,19 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getRailSlotCount, getRailVisibleCount } from './app-rail.fit';
-
-describe('getRailSlotCount', () => {
-  it('counts 32px items with a 4px gap', () => {
-    expect(getRailSlotCount(32)).toBe(1);
-    expect(getRailSlotCount(67)).toBe(1);
-    expect(getRailSlotCount(68)).toBe(2);
-    expect(getRailSlotCount(356)).toBe(10);
-  });
-
-  it('is zero below one item', () => {
-    expect(getRailSlotCount(0)).toBe(0);
-    expect(getRailSlotCount(-40)).toBe(0);
-  });
-});
+import { getRailVisibleCount } from './app-rail.fit';
 
 describe('getRailVisibleCount', () => {
   it('shows every app until the height is measured', () => {
@@ -62,6 +48,24 @@ describe('getRailVisibleCount', () => {
         total: 14,
       }),
     ).toBe(13);
+  });
+
+  it('counts 32px items with a 4px gap', () => {
+    // 67px holds one item, 68px holds two (one app plus More).
+    expect(
+      getRailVisibleCount({
+        availableHeight: 67,
+        hasMoreItems: false,
+        total: 14,
+      }),
+    ).toBe(0);
+    expect(
+      getRailVisibleCount({
+        availableHeight: 68,
+        hasMoreItems: false,
+        total: 14,
+      }),
+    ).toBe(1);
   });
 
   it('never shows more apps than there are, and never fewer than none', () => {

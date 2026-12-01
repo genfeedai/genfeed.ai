@@ -1,9 +1,9 @@
 /** A rail item is a 32px square (`size-8`) and the rail stacks them with a 4px gap (`gap-1`). */
-export const RAIL_ITEM_SIZE_PX = 32;
-export const RAIL_ITEM_GAP_PX = 4;
+const RAIL_ITEM_SIZE_PX = 32;
+const RAIL_ITEM_GAP_PX = 4;
 
 /** Rail items that fit in `availableHeight` pixels. */
-export function getRailSlotCount(availableHeight: number): number {
+function getRailSlotCount(availableHeight: number): number {
   return Math.max(
     0,
     Math.floor(
