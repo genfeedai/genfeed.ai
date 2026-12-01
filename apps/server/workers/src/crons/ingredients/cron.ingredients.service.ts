@@ -69,12 +69,14 @@ interface TimedOutIngredientDoc {
 }
 
 const UNKNOWN_CAUSE_TAG = 'unknown';
+const PROCESSING_TIMEOUT_MS = 30 * 60 * 1000;
+const IMAGE_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_REPORTED_IDS = 10;
 
 /**
  * Cron service for handling ingredient processing timeouts
  * Checks for ingredients stuck in PROCESSING status for more than 30 minutes
- * and marks them as FAILED
+ * (10 for an image) and marks them as FAILED
  */
 @Injectable()
 export class CronIngredientsService {
@@ -129,9 +131,9 @@ export class CronIngredientsService {
   ) {}
 
   /**
-   * Check for stuck processing ingredients every hour
+   * Check for stuck processing ingredients every 10 minutes
    * Finds ingredients with PROCESSING status created more than 30 minutes ago
-   * and marks them as FAILED
+   * (10 minutes for an image) and marks them as FAILED
    *
    * Uses distributed locking to prevent race conditions across multiple instances
    */
@@ -283,7 +285,16 @@ export class CronIngredientsService {
         include: { metadata: true },
         where: {
           NOT: CINEMA_STUDIO_REQUEST_FILTER,
-          createdAt: { lt: new Date(Date.now() - 30 * 60 * 1000) },
+          OR: [
+            // An image comes back in seconds to a couple of minutes, so one
+            // that has not by now is not coming: fail it fast so a caller
+            // polling for the result gets an error, not an endless wait.
+            {
+              category: IngredientCategory.IMAGE,
+              createdAt: { lt: new Date(Date.now() - IMAGE_TIMEOUT_MS) },
+            },
+            { createdAt: { lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS) } },
+          ],
           isDeleted: false,
           status: IngredientStatus.PROCESSING,
         },

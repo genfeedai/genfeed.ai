@@ -170,6 +170,14 @@ describe('CronIngredientsService', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             isDeleted: false,
+            // An image is failed after 10 minutes, anything else after 30.
+            OR: [
+              {
+                category: IngredientCategory.IMAGE,
+                createdAt: { lt: expect.any(Date) },
+              },
+              { createdAt: { lt: expect.any(Date) } },
+            ],
             status: IngredientStatus.PROCESSING,
           }),
         }),
@@ -178,6 +186,15 @@ describe('CronIngredientsService', () => {
           pagination: false,
         }),
       );
+      const [{ where }] = ingredientsService.findAll.mock
+        .calls[0] as unknown as [
+        { where: { OR: Array<{ createdAt: { lt: Date } }> } },
+      ];
+      const [imageCutoff, otherCutoff] = where.OR.map(
+        (clause) => Date.now() - clause.createdAt.lt.getTime(),
+      );
+      expect(Math.round(imageCutoff / 60_000)).toBe(10);
+      expect(Math.round(otherCutoff / 60_000)).toBe(30);
 
       expect(ingredientsService.patchAll).toHaveBeenCalledWith(
         expect.objectContaining({
