@@ -5,6 +5,7 @@ import {
   LOCALIZED_MARKETING_LOCALES,
   type LocalizedMarketingLocale,
 } from '../locale-codes';
+import { getAgentCopy } from './agent';
 import { getChromeCopy } from './chrome';
 import { getFaqCategories, getFaqPageCopy } from './faq';
 import { getFeaturesCopy } from './features';
@@ -21,6 +22,7 @@ import { getPricingCopy } from './pricing';
  * the same in every language, so repricing a plan is not a copy change.
  */
 export type SourceNamespace =
+  | 'agent'
   | 'chrome'
   | 'faq'
   | 'features'
@@ -33,6 +35,7 @@ export type SourcePins = Record<
 >;
 
 export const SOURCE_NAMESPACES: readonly SourceNamespace[] = [
+  'agent',
   'chrome',
   'faq',
   'features',
@@ -73,6 +76,8 @@ function canonical(value: unknown): unknown {
 
 function englishSource(namespace: SourceNamespace): unknown {
   switch (namespace) {
+    case 'agent':
+      return getAgentCopy('en');
     case 'chrome':
       return getChromeCopy('en');
     case 'faq':
