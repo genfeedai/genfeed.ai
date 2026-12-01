@@ -42,6 +42,8 @@ export interface IPost extends IBaseEntity {
   userId?: string;
   organization: IOrganization;
   organizationId?: string;
+  /** The brand's id as the API sends it; `brand` is only populated on some reads. */
+  brandId?: string;
   brand: IBrand;
   platform?: CredentialPlatform;
   externalId?: string;

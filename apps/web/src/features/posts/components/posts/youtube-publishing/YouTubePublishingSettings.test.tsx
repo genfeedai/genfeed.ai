@@ -484,7 +484,7 @@ describe('YouTube publishing settings', () => {
   describe('playlist', () => {
     const connectedPost = {
       ...post,
-      brand: { id: 'brand-1' },
+      brandId: 'brand-1',
       credentialId: 'credential-1',
       targetSettings: { madeForKids: false, privacyStatus: 'unlisted' },
     } as unknown as IPost;
@@ -550,6 +550,28 @@ describe('YouTube publishing settings', () => {
       await waitFor(() => expect(updateTarget).toHaveBeenCalled());
       const settings = updateTarget.mock.calls[0]?.[2]?.settings;
       expect(settings?.playlistId).toBeUndefined();
+    });
+
+    it('reads the channel from the brand object when the post has no brand id', async () => {
+      render(
+        <YouTubePublishingSettings
+          post={
+            {
+              ...connectedPost,
+              brand: { id: 'brand-9' },
+              brandId: undefined,
+            } as unknown as IPost
+          }
+        />,
+      );
+
+      await waitFor(() =>
+        expect(getYouTubePlaylists).toHaveBeenCalledWith(
+          'brand-9',
+          'credential-1',
+          expect.any(AbortSignal),
+        ),
+      );
     });
 
     it('says so when the channel has no playlists', async () => {
