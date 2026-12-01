@@ -1,4 +1,7 @@
-import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
+import {
+  CredentialRefreshRejectedException,
+  CredentialRefreshTargetMissingException,
+} from '@api/collections/credentials/credential-refresh-rejected.exception';
 import type { ServerCredentialStore } from '@api/index';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
@@ -197,6 +200,29 @@ describe('CronCredentialsService.refreshExpiringTokens', () => {
     expect(summaries).toEqual([{ failures: 1, successes: 0, total: 1 }]);
     expect(warnings).toEqual([
       expect.stringContaining('requires channel reconnection'),
+    ]);
+    expect(reportedErrors).toEqual([]);
+  });
+
+  it('skips a credential removed after it was queued, without a worker error', async () => {
+    credentials = [
+      credential('cred-gone', { platform: 'YOUTUBE' }),
+      credential('cred-yt', { platform: 'YOUTUBE' }),
+    ];
+    refreshFailures.set(
+      'cred-gone',
+      new CredentialRefreshTargetMissingException(
+        'Youtube credential not found',
+      ),
+    );
+
+    await service.refreshExpiringTokens();
+
+    expect(refreshed).toEqual([
+      { args: ['org-1', 'brand-1', 'cred-yt'], refresher: 'youtube' },
+    ]);
+    expect(warnings).toEqual([
+      expect.stringContaining('credential no longer exists, skipped'),
     ]);
     expect(reportedErrors).toEqual([]);
   });

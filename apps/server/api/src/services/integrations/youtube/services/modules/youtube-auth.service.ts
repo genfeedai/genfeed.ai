@@ -1,5 +1,8 @@
 import type { CredentialPatch } from '@api/collections/credentials/credential.types';
-import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
+import {
+  CredentialRefreshRejectedException,
+  CredentialRefreshTargetMissingException,
+} from '@api/collections/credentials/credential-refresh-rejected.exception';
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
@@ -47,7 +50,9 @@ export class YoutubeAuthService {
     });
 
     if (!credentials) {
-      throw new Error('Youtube credential not found');
+      throw new CredentialRefreshTargetMissingException(
+        'Youtube credential not found',
+      );
     }
 
     if (!credentials.refreshToken) {
