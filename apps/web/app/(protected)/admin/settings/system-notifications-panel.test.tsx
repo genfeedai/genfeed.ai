@@ -13,6 +13,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SystemNotificationsPanel from './system-notifications-panel';
@@ -52,6 +53,18 @@ vi.mock('next-intl', async () => {
 function render(ui: ReactElement, client?: QueryClient) {
   return renderWithoutClient(ui, { wrapper: queryClientWrapper(client) });
 }
+/** Pick an action from the "..." menu of the saved destination `label`. */
+async function chooseDestinationAction(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  action: string,
+): Promise<void> {
+  await user.click(
+    await screen.findByRole('button', { name: `Actions for ${label}` }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name: action }));
+}
+
 const overview: ISystemNotificationOverview = {
   id: 'system-notifications',
   configuration: {
@@ -148,8 +161,9 @@ describe('admin notification destinations', () => {
     await waitFor(() => expect(mocks.error).toHaveBeenCalled());
   });
   it('preserves the encrypted webhook when changing only a destination name', async () => {
+    const user = userEvent.setup();
     render(<SystemNotificationsPanel />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await chooseDestinationAction(user, 'Signup alerts', 'Edit');
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'New channel name' },
     });
@@ -178,8 +192,9 @@ describe('admin notification destinations', () => {
     );
   });
   it('tests a saved destination and retries only the selected failed delivery', async () => {
+    const user = userEvent.setup();
     render(<SystemNotificationsPanel />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Send test' }));
+    await chooseDestinationAction(user, 'Signup alerts', 'Send test');
     await waitFor(() => expect(mocks.test).toHaveBeenCalledWith('d1'));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled(),
@@ -219,8 +234,9 @@ describe('admin notification destinations', () => {
       destinations: [{ ...overview.destinations[0], label: 'Renamed alerts' }],
     });
     const client = createTestQueryClient();
+    const user = userEvent.setup();
     const first = render(<SystemNotificationsPanel />, client);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await chooseDestinationAction(user, 'Signup alerts', 'Edit');
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Renamed alerts' },
     });
@@ -244,8 +260,9 @@ describe('admin notification destinations', () => {
       destinations: [{ ...overview.destinations[0], label: 'Renamed alerts' }],
     });
     const client = createTestQueryClient();
+    const user = userEvent.setup();
     render(<SystemNotificationsPanel />, client);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await chooseDestinationAction(user, 'Signup alerts', 'Edit');
 
     // A refresh starts before the save and answers after it, with the old name.
     let answerRefresh: (value: ISystemNotificationOverview) => void = () => {};

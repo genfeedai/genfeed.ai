@@ -207,6 +207,19 @@ describe('PublicPostsController', () => {
       expect(queryRaw).not.toHaveBeenCalled();
     });
 
+    it('lists top-level posts only, never the first-comment rows of a post', async () => {
+      postsService.findAll.mockResolvedValue({
+        docs: [],
+      } as unknown as AggregatePaginateResult<PostDocument>);
+
+      await controller.findPublicPosts(mockRequest, createBaseQuery());
+
+      const { where } = postsService.findAll.mock.calls[0][0] as {
+        where: Record<string, unknown>;
+      };
+      expect(where.parentId).toBeNull();
+    });
+
     it('reads frame size from the media metadata, not the Ingredient row', async () => {
       postsService.findAll.mockResolvedValue({
         docs: [],
@@ -444,6 +457,7 @@ describe('PublicPostsController', () => {
         brand: { is: { isDeleted: false, scope: 'PUBLIC' } },
         isDeleted: false,
         isHiddenFromProfile: false,
+        parentId: null,
       });
       expect(callArgs.where.scope).toBeUndefined();
     });
@@ -541,6 +555,18 @@ describe('PublicPostsController', () => {
   });
 
   describe('getPostMetadata', () => {
+    it('does not answer for a first-comment row of a post', async () => {
+      const postId = testId('post');
+      postsService.findOne.mockResolvedValue(null as never);
+
+      await controller.getPostMetadata(mockRequest, postId);
+
+      const [where] = postsService.findOne.mock.calls[0] as [
+        Record<string, unknown>,
+      ];
+      expect(where.parentId).toBeNull();
+    });
+
     it('links a Genfeed profile post to its copies on the networks', async () => {
       const postId = testId('post');
       const brandId = testId('brand');
@@ -638,6 +664,7 @@ describe('PublicPostsController', () => {
           brand: { is: { isDeleted: false, scope: 'PUBLIC' } },
           id: postId,
           isHiddenFromProfile: false,
+          parentId: null,
         },
         ['ingredients', 'brand'],
       );
@@ -738,6 +765,7 @@ describe('PublicPostsController', () => {
           brand: { is: { isDeleted: false, scope: 'PUBLIC' } },
           id: postId,
           isHiddenFromProfile: false,
+          parentId: null,
         },
         ['ingredients', 'brand'],
       );

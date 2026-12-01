@@ -138,9 +138,9 @@ describe.skipIf(!connectionString)(
         platform: Platform.INSTAGRAM,
       });
       const second = await service.trackCreator({
-        externalId: 'yt-second',
+        externalId: 'tt-second',
         handle: 'second',
-        platform: Platform.YOUTUBE,
+        platform: Platform.TIKTOK,
       });
 
       const firstRead = await service.recordRead(
@@ -192,7 +192,7 @@ describe.skipIf(!connectionString)(
       });
 
       expect(
-        (await service.listOutliers({ platform: Platform.YOUTUBE })).map(
+        (await service.listOutliers({ platform: Platform.TIKTOK })).map(
           (row) => row.externalId,
         ),
       ).toEqual(['second-win']);
@@ -209,7 +209,7 @@ describe.skipIf(!connectionString)(
       ]);
       expect(
         await service.listOutlierPage({
-          platform: Platform.YOUTUBE,
+          platform: Platform.TIKTOK,
           tier: 'outlier',
         }),
       ).toMatchObject({ page: 1, totalDocs: 1 });
@@ -231,11 +231,11 @@ describe.skipIf(!connectionString)(
         [...ordinaryPosts('drop'), post('drop-win', 3, 5_000)],
         NOW,
       );
-      expect(
-        (await service.listOutliers({ platform: Platform.TIKTOK })).map(
-          (row) => row.externalId,
-        ),
-      ).toEqual(['drop-win']);
+      const listedOf = async () =>
+        (await service.listOutliers({ platform: Platform.TIKTOK }))
+          .filter((row) => row.creator.id === creator)
+          .map((row) => row.externalId);
+      expect(await listedOf()).toEqual(['drop-win']);
 
       await service.recordRead(
         creator,
@@ -243,16 +243,14 @@ describe.skipIf(!connectionString)(
         daysAgo(-1),
       );
 
-      expect(await service.listOutliers({ platform: Platform.TIKTOK })).toEqual(
-        [],
-      );
+      expect(await listedOf()).toEqual([]);
     });
 
     it('keeps the last good list when a read returns too few posts to know a typical one', async () => {
       const creator = await service.trackCreator({
-        externalId: 'yt-thin',
+        externalId: 'tt-thin',
         handle: 'thin',
-        platform: Platform.YOUTUBE,
+        platform: Platform.TIKTOK,
       });
       await service.recordRead(
         creator,
@@ -267,7 +265,7 @@ describe.skipIf(!connectionString)(
         status: 'insufficient_data',
       });
       expect(
-        (await service.listOutliers({ platform: Platform.YOUTUBE })).map(
+        (await service.listOutliers({ platform: Platform.TIKTOK })).map(
           (row) => row.externalId,
         ),
       ).toContain('thin-win');
@@ -280,9 +278,9 @@ describe.skipIf(!connectionString)(
 
     it('never lists or reads a creator who asked to be removed, and does not reactivate them', async () => {
       const creator = await service.trackCreator({
-        externalId: 'yt-gone',
+        externalId: 'tt-gone',
         handle: 'gone',
-        platform: Platform.YOUTUBE,
+        platform: Platform.TIKTOK,
       });
       await service.recordRead(
         creator,
@@ -291,13 +289,13 @@ describe.skipIf(!connectionString)(
       );
       await service.removeCreator({
         handle: 'gone',
-        platform: Platform.YOUTUBE,
+        platform: Platform.TIKTOK,
       });
 
       const again = await service.trackCreator({
-        externalId: 'yt-gone',
+        externalId: 'tt-gone',
         handle: 'gone',
-        platform: Platform.YOUTUBE,
+        platform: Platform.TIKTOK,
       });
 
       expect(again).toBe(creator);
@@ -439,6 +437,47 @@ describe.skipIf(!connectionString)(
           where: { externalId: { in: ['rs-win', 'rl-win'] } },
         }),
       ).toBe(0);
+    });
+
+    it('never lists a YouTube post or a post whose link is not http(s)', async () => {
+      const youtube = await service.trackCreator({
+        externalId: 'yt-hidden',
+        handle: 'hidden',
+        platform: Platform.YOUTUBE,
+      });
+      const tiktok = await service.trackCreator({
+        externalId: 'tt-links',
+        handle: 'links',
+        platform: Platform.TIKTOK,
+      });
+      await service.recordRead(
+        youtube,
+        [...ordinaryPosts('yth'), post('yth-win', 3, 20_000)],
+        NOW,
+      );
+      await service.recordRead(
+        tiktok,
+        [
+          ...ordinaryPosts('lnk'),
+          post('lnk-ok', 3, 9_000),
+          post('lnk-script', 3, 9_500, { url: 'javascript:alert(1)' }),
+          post('lnk-bare', 3, 9_600, { url: 'not a url' }),
+        ],
+        NOW,
+      );
+
+      const listedOf = async (creatorId: string) =>
+        (await service.listOutliers({ limit: 100 }))
+          .filter((row) => row.creator.id === creatorId)
+          .map((row) => row.externalId);
+      expect(await listedOf(tiktok)).toEqual(['lnk-ok']);
+      expect(await listedOf(youtube)).toEqual([]);
+      expect(
+        await service.listOutliers({ platform: Platform.YOUTUBE }),
+      ).toEqual([]);
+      expect(
+        await service.listOutlierPage({ platform: Platform.YOUTUBE }),
+      ).toMatchObject({ docs: [], totalDocs: 0 });
     });
   },
 );

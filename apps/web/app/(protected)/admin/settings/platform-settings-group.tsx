@@ -6,7 +6,8 @@ import type { PlatformSettingsGroupProps } from '@/features/admin/props/platform
 /**
  * A titled stack of fields inside one platform settings tab. The title names
  * the region, so the fields inside keep short labels ("Mode", "Min
- * confidence") without losing their context.
+ * confidence") without losing their context. The page flows its groups into
+ * columns, so a group stays whole and carries its own space below it.
  */
 export default function PlatformSettingsGroup({
   children,
@@ -18,7 +19,7 @@ export default function PlatformSettingsGroup({
   return (
     <section
       aria-labelledby={title ? titleId : undefined}
-      className="flex flex-col gap-4"
+      className="flex break-inside-avoid flex-col gap-4 pb-8"
     >
       {title || description ? (
         <div className="flex flex-col gap-1">

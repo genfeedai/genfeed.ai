@@ -7,6 +7,7 @@ vi.mock('./system-notifications-panel', () => ({
 
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -304,10 +305,24 @@ function PlatformSettingsPage() {
   );
 }
 
+/** Wait for the stored settings to replace the loading skeleton. */
+async function waitForLoaded(): Promise<void> {
+  await waitFor(() =>
+    expect(screen.queryByTestId('skeleton')).not.toBeInTheDocument(),
+  );
+}
+
 /** Open a settings page once the settings have loaded. */
 async function openTab(name: string): Promise<void> {
-  await screen.findByRole('button', { name: /save settings/i });
+  await waitForLoaded();
   fireEvent.click(screen.getByRole('tab', { name }));
+}
+
+/** Change the generation margin, the smallest edit that saves. */
+function editGenerationMargin(value = '75'): void {
+  fireEvent.change(screen.getByLabelText('Generation margin (%)'), {
+    target: { value },
+  });
 }
 
 const OCR_OPTION = {
@@ -376,16 +391,14 @@ describe('Platform settings', () => {
     );
   });
 
-  it('submits an edited generation multiplier and refreshes the input values', async () => {
+  it('saves an edited generation multiplier on its own and refreshes the input values', async () => {
     render(<PlatformSettingsPage />);
 
     const input = await screen.findByLabelText('Generation margin (%)');
     fireEvent.change(input, { target: { value: '75' } });
-    fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
 
-    await waitFor(() => {
-      expect(mocks.success).toHaveBeenCalledWith('Platform settings saved');
-    });
+    await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalledTimes(1));
+    expect(mocks.success).not.toHaveBeenCalled();
     // 75% margin => multiplier 1 / (1 - 0.75) = 4; the untouched agent-chat
     // field submits its committed multiplier verbatim, not a re-parsed one.
     expect(mocks.updateSettings).toHaveBeenCalledWith({
@@ -410,8 +423,6 @@ describe('Platform settings', () => {
     expect(screen.getByLabelText('Generation markup (%)')).toHaveValue(233);
     expect(screen.getByLabelText('Agent chat markup (%)')).toHaveValue(70);
 
-    fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
-
     await waitFor(() => {
       expect(mocks.updateSettings).toHaveBeenCalledWith({
         marginInputMode: 'MARKUP',
@@ -429,11 +440,8 @@ describe('Platform settings', () => {
     await openTab('AI');
     const select = screen.getByTestId('platform-typed-decision-provider');
     fireEvent.change(select, { target: { value: 'none' } });
-    fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
 
-    await waitFor(() => {
-      expect(mocks.success).toHaveBeenCalledWith('Platform settings saved');
-    });
+    await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalledTimes(1));
     expect(mocks.updateSettings).toHaveBeenCalledWith({
       marginInputMode: 'MARGIN',
       marginMultiplierAgentChat: 1.7,
@@ -460,8 +468,8 @@ describe('Platform settings', () => {
     });
     render(<PlatformSettingsPage />);
 
-    await screen.findByRole('button', { name: /save settings/i });
-    fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
+    await waitForLoaded();
+    editGenerationMargin();
 
     await waitFor(() => {
       expect(mocks.error).toHaveBeenCalledWith(
@@ -470,30 +478,81 @@ describe('Platform settings', () => {
     });
   });
 
-  it('blocks an invalid margin percent before saving', async () => {
+  it('holds an invalid margin percent back and saves it once it is valid', async () => {
     render(<PlatformSettingsPage />);
 
     const input = await screen.findByLabelText('Generation margin (%)');
 
     fireEvent.change(input, { target: { value: 'not-a-number' } });
-    fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
-    expect(mocks.warning).toHaveBeenCalledWith(
-      'Generation margin: Enter a number',
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a number');
 
     fireEvent.change(input, { target: { value: '100' } });
-    fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
-    expect(mocks.warning).toHaveBeenCalledWith(
-      'Generation margin: Margin percent must be less than 100',
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Margin percent must be less than 100',
     );
-    expect(mocks.updateSettings).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: '75' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalledTimes(1));
+    expect(mocks.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ marginMultiplierGeneration: 4 }),
+    );
+    expect(mocks.warning).not.toHaveBeenCalled();
+  });
+
+  it('writes a burst of edits once, with every change in it', async () => {
+    render(<PlatformSettingsPage />);
+
+    await waitForLoaded();
+    editGenerationMargin('71');
+    editGenerationMargin('72');
+    editGenerationMargin('75');
+
+    await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalledTimes(1));
+    expect(mocks.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ marginMultiplierGeneration: 4 }),
+    );
+  });
+
+  it('writes an edit made during a save afterwards, without undoing it', async () => {
+    let finishFirstSave: (value: unknown) => void = () => undefined;
+    mocks.updateSettings.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishFirstSave = resolve;
+      }),
+    );
+    render(<PlatformSettingsPage />);
+
+    await waitForLoaded();
+    editGenerationMargin('75');
+    await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalledTimes(1));
+
+    editGenerationMargin('60');
+    await act(async () => {
+      finishFirstSave({
+        id: 'platform-settings',
+        marginInputMode: 'MARGIN',
+        marginMultiplierAgentChat: 1.7,
+        marginMultiplierGeneration: 4,
+        typedDecisionProvider: 'jev',
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    // The first answer (75%) arrived after the 60% edit and must not replace it.
+    expect(screen.getByLabelText('Generation margin (%)')).toHaveValue(60);
+
+    await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalledTimes(2));
+    expect(mocks.updateSettings.mock.calls[1]?.[0]).toMatchObject({
+      marginMultiplierGeneration: 2.5,
+    });
   });
 
   describe('pages', () => {
     it('opens on Billing and shows one settings page at a time', async () => {
       render(<PlatformSettingsPage />);
 
-      await screen.findByRole('button', { name: /save settings/i });
+      await waitForLoaded();
       expect(screen.getByRole('tab', { name: 'Billing' })).toHaveAttribute(
         'aria-current',
         'page',
@@ -512,15 +571,12 @@ describe('Platform settings', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('puts Save in the subbar, after refresh', async () => {
+    it('has only refresh in the subbar, since every edit saves itself', async () => {
       render(<PlatformSettingsPage />);
 
       const subbar = await screen.findByTestId('subbar');
       const buttons = within(subbar).getAllByRole('button');
-      expect(buttons.map((button) => button.textContent)).toEqual([
-        'Refresh',
-        'Save settings',
-      ]);
+      expect(buttons.map((button) => button.textContent)).toEqual(['Refresh']);
     });
 
     it('reloads the settings on refresh', async () => {
@@ -547,28 +603,15 @@ describe('Platform settings', () => {
       fireEvent.change(screen.getByLabelText('Generation margin (%)'), {
         target: { value: '75' },
       });
-      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
 
       await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalled());
+      expect(mocks.updateSettings).toHaveBeenCalledTimes(1);
       const [payload] = mocks.updateSettings.mock.calls[0] ?? [];
       expect(payload).toMatchObject({
         isMediaPerceptionEnabled: false,
         marginMultiplierGeneration: 4,
       });
       expect(payload?.systemEventsEnabledAt).toEqual(expect.any(String));
-    });
-
-    it('opens Billing when a save is refused over an invalid margin', async () => {
-      render(<PlatformSettingsPage />);
-
-      fireEvent.change(await screen.findByLabelText('Generation margin (%)'), {
-        target: { value: '100' },
-      });
-      fireEvent.click(screen.getByRole('tab', { name: 'Agent' }));
-      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
-
-      expect(mocks.updateSettings).not.toHaveBeenCalled();
-      expect(mocks.push).toHaveBeenCalledWith('/admin/settings/billing');
     });
 
     it('drops an invalid entry when its page is left, so it never blocks a save elsewhere', async () => {
@@ -582,7 +625,7 @@ describe('Platform settings', () => {
         'Enter a number from 0 to 1',
       );
       fireEvent.click(screen.getByRole('tab', { name: 'Billing' }));
-      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
+      editGenerationMargin();
 
       await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalled());
       const [payload] = mocks.updateSettings.mock.calls[0] ?? [];
@@ -594,7 +637,7 @@ describe('Platform settings', () => {
     it('keeps destinations and Discord channels together under Notifications', async () => {
       render(<PlatformSettingsPage />);
 
-      await screen.findByRole('button', { name: /save settings/i });
+      await waitForLoaded();
       expect(
         screen.queryByTestId('system-notifications-panel'),
       ).not.toBeInTheDocument();
@@ -606,7 +649,6 @@ describe('Platform settings', () => {
       fireEvent.change(fieldIn('Discord channels', 'Deployments'), {
         target: { value: '123' },
       });
-      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
 
       await waitFor(() =>
         expect(mocks.updateSettings).toHaveBeenCalledWith(
@@ -674,7 +716,10 @@ describe('Platform settings', () => {
       expect(toggle).not.toBeChecked();
       expect(screen.getByText(/RESEND_API_KEY/)).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
+      // Saving another setting never rewrites the stored verification value.
+      fireEvent.click(
+        screen.getByRole('switch', { name: /record system events/i }),
+      );
       await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalled());
       expect(mocks.updateSettings).toHaveBeenCalledWith(
         expect.objectContaining({ isEmailVerificationRequired: true }),
@@ -738,7 +783,6 @@ describe('Platform settings', () => {
       fireEvent.change(fieldIn('Reply-bot intent', 'Min confidence'), {
         target: { value: '0.7' },
       });
-      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
 
       await waitFor(() => {
         expect(mocks.updateSettings).toHaveBeenCalledWith(
@@ -755,9 +799,8 @@ describe('Platform settings', () => {
     it('never resends the flags edited on Admin → Flags (#5468)', async () => {
       render(<PlatformSettingsPage />);
 
-      fireEvent.click(
-        await screen.findByRole('button', { name: /save settings/i }),
-      );
+      await waitForLoaded();
+      editGenerationMargin();
 
       await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalled());
       expect(mocks.updateSettings.mock.calls[0]?.[0]).not.toHaveProperty(
@@ -776,9 +819,8 @@ describe('Platform settings', () => {
       });
       render(<PlatformSettingsPage />);
 
-      fireEvent.click(
-        await screen.findByRole('button', { name: /save settings/i }),
-      );
+      await waitForLoaded();
+      editGenerationMargin();
 
       await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalled());
       expect(mocks.updateSettings.mock.calls[0]?.[0]).not.toHaveProperty(
@@ -797,7 +839,7 @@ describe('Platform settings', () => {
       expect(options).toEqual(['off', 'shadow']);
     });
 
-    it('blocks saving while a switch value is invalid', async () => {
+    it('holds saving back while a switch value is invalid', async () => {
       render(<PlatformSettingsPage />);
 
       await openTab('AI');
@@ -807,21 +849,36 @@ describe('Platform settings', () => {
       expect(
         screen.getByText('Enter a number from 0 to 1'),
       ).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
-
-      expect(mocks.warning).toHaveBeenCalledWith(
-        'Fix the highlighted feature switch values before saving',
-      );
-      expect(mocks.updateSettings).not.toHaveBeenCalled();
 
       fireEvent.change(input, { target: { value: '0.9' } });
-      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
 
       await waitFor(() => {
         expect(mocks.updateSettings).toHaveBeenCalledWith(
           expect.objectContaining({ untrustedContentMinConfidence: 0.9 }),
         );
       });
+      expect(mocks.updateSettings).toHaveBeenCalledTimes(1);
+      expect(mocks.warning).not.toHaveBeenCalled();
+    });
+
+    it('writes the edits an invalid entry held back once its page is left', async () => {
+      render(<PlatformSettingsPage />);
+
+      await openTab('Media');
+      fireEvent.click(
+        screen.getByRole('switch', { name: /media perception/i }),
+      );
+      fireEvent.click(screen.getByRole('tab', { name: 'AI' }));
+      fireEvent.change(fieldIn('Untrusted content', 'Min confidence'), {
+        target: { value: '1.5' },
+      });
+      fireEvent.click(screen.getByRole('tab', { name: 'Billing' }));
+
+      await waitFor(() =>
+        expect(mocks.updateSettings).toHaveBeenCalledWith(
+          expect.objectContaining({ isMediaPerceptionEnabled: false }),
+        ),
+      );
     });
 
     it('starts system-event recording now when switched on', async () => {
@@ -832,7 +889,6 @@ describe('Platform settings', () => {
       fireEvent.click(
         screen.getByRole('switch', { name: /record system events/i }),
       );
-      fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
 
       await waitFor(() => {
         expect(mocks.updateSettings).toHaveBeenCalled();
@@ -891,7 +947,6 @@ describe('Platform settings', () => {
             target: { value: '__none__' },
           },
         );
-        fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
 
         await waitFor(() => {
           expect(mocks.updateSettings).toHaveBeenCalledWith(

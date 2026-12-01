@@ -1,5 +1,5 @@
 import type { WorkflowTemplate } from '@api/collections/workflows/templates/workflow-templates';
-import { getActionDefinition } from '@genfeedai/actions';
+import { KNOWN_ACTION_IDS } from '@genfeedai/actions';
 import {
   type WorkflowCatalogWorkflow,
   workflowCatalogProblems,
@@ -7,22 +7,10 @@ import {
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { Logger } from '@nestjs/common';
 
-/** The id of every action the running app can execute. */
-function isKnownAction(actionId: string): boolean {
-  return getActionDefinition(actionId) !== undefined;
-}
-
 /** Why a pinned catalog workflow is refused. An empty list means the app can run it. */
 export function catalogWorkflowProblems(workflow: unknown): string[] {
-  const problems = workflowCatalogProblems(workflow);
-  if (problems.length > 0) return problems;
-  return (workflow as WorkflowCatalogWorkflow).nodes.flatMap((node) => {
-    const actionId = node.data.config.actionId;
-    return node.type === 'genfeedAction' &&
-      typeof actionId === 'string' &&
-      !isKnownAction(actionId)
-      ? [`node "${node.id}" names the unknown action "${actionId}"`]
-      : [];
+  return workflowCatalogProblems(workflow, {
+    knownActionIds: KNOWN_ACTION_IDS,
   });
 }
 

@@ -1,18 +1,15 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
 import type { LayoutProps } from '@props/layout/layout.props';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
-import { Button } from '@ui/primitives/button';
-import { CircleCheck, Settings } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import PlatformSettingsProvider, {
   usePlatformSettings,
 } from './platform-settings.provider';
 
 function PlatformSettingsShell({ children }: LayoutProps) {
-  const { isLoading, isRefreshing, isSaving, refresh, save } =
-    usePlatformSettings();
+  const { isRefreshing, refresh } = usePlatformSettings();
   const translate = useTranslations('pages.platformSettings');
 
   return (
@@ -23,19 +20,6 @@ function PlatformSettingsShell({ children }: LayoutProps) {
         void refresh();
       }}
       isRefreshing={isRefreshing}
-      primaryAction={
-        <Button
-          variant={ButtonVariant.DEFAULT}
-          icon={<CircleCheck />}
-          isDisabled={isLoading}
-          isLoading={isSaving}
-          onClick={() => {
-            void save();
-          }}
-        >
-          {translate(isSaving ? 'savingButton' : 'saveButton')}
-        </Button>
-      }
     >
       {children}
     </AdminPageShell>

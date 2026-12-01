@@ -1,17 +1,17 @@
 import { OutlierPaginationDto } from '@api/collections/outliers/dto/outlier-query.dto';
 import {
-  OUTLIER_LIBRARY_PLATFORMS,
-  type OutlierLibraryPlatform,
+  OUTLIER_LIBRARY_LISTED_PLATFORMS,
+  type OutlierLibraryListedPlatform,
   type OutlierLibraryTier,
 } from '@genfeedai/contracts/interfaces';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class OutlierLibraryQueryDto extends OutlierPaginationDto {
-  @ApiProperty({ enum: OUTLIER_LIBRARY_PLATFORMS, required: false })
+  @ApiProperty({ enum: OUTLIER_LIBRARY_LISTED_PLATFORMS, required: false })
   @IsOptional()
-  @IsIn(OUTLIER_LIBRARY_PLATFORMS)
-  platform?: OutlierLibraryPlatform;
+  @IsIn(OUTLIER_LIBRARY_LISTED_PLATFORMS)
+  platform?: OutlierLibraryListedPlatform;
 
   @ApiProperty({ maxLength: 100, required: false })
   @IsOptional()
