@@ -186,7 +186,8 @@ describe('CronIngredientsService', () => {
           pagination: false,
         }),
       );
-      const [{ where }] = ingredientsService.findAll.mock.calls[0] as [
+      const [{ where }] = ingredientsService.findAll.mock
+        .calls[0] as unknown as [
         { where: { OR: Array<{ createdAt: { lt: Date } }> } },
       ];
       const [imageCutoff, otherCutoff] = where.OR.map(
