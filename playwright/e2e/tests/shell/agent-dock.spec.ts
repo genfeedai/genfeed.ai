@@ -10,7 +10,7 @@ import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 /**
  * Product-page agent chrome is the Agent tab of the right-hand side panel. The
- * panel runs the full window height beside the page; the topbar toggle and
+ * panel sits beside the page, under the one top bar; the topbar toggle and
  * ⌘J / Ctrl+J open and close it. `/agent` is the conversation itself, so the
  * panel closes and the topbar toggle is hidden there. The panel stays a side
  * panel down to `md`; only on phones is the agent a bottom sheet.
@@ -65,9 +65,8 @@ test.describe('Agent dock', () => {
       await expect(
         dock.getByRole('textbox', { name: 'Conversation prompt' }),
       ).toBeVisible();
-      // The panel is a flush, full-height column: it starts at the top of the
-      // window, ends at the bottom, sits beside the page and the topbar, and
-      // the topbar stops at the panel's left edge.
+      // The panel shares the shell's one panel with the page: it sits beside
+      // the canvas, starts and ends with it, and the top bar spans above both.
       const canvas = page.getByRole('region', {
         name: 'Primary workspace canvas',
       });
@@ -79,15 +78,22 @@ test.describe('Agent dock', () => {
       expect(panelBox?.x ?? 0).toBeGreaterThanOrEqual(
         (canvasBox?.x ?? 0) + (canvasBox?.width ?? 0) - 1,
       );
-      expect(Math.abs(panelBox?.y ?? 0)).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs((panelBox?.y ?? 0) - (canvasBox?.y ?? 0)),
+      ).toBeLessThanOrEqual(1);
       expect(
         Math.abs(
-          (topbarBox?.x ?? 0) + (topbarBox?.width ?? 0) - (panelBox?.x ?? 0),
+          (panelBox?.y ?? 0) +
+            (panelBox?.height ?? 0) -
+            ((canvasBox?.y ?? 0) + (canvasBox?.height ?? 0)),
         ),
       ).toBeLessThanOrEqual(1);
       expect(
-        Math.abs((panelBox?.y ?? 0) + (panelBox?.height ?? 0) - 900),
-      ).toBeLessThanOrEqual(1);
+        (topbarBox?.y ?? 0) + (topbarBox?.height ?? 0),
+      ).toBeLessThanOrEqual((panelBox?.y ?? 0) + 1);
+      expect(
+        (topbarBox?.x ?? 0) + (topbarBox?.width ?? 0),
+      ).toBeGreaterThanOrEqual((panelBox?.x ?? 0) + (panelBox?.width ?? 0) - 1);
 
       await page.keyboard.press(shortcut);
       await expect(dock).toHaveCount(0);
