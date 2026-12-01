@@ -244,11 +244,14 @@ describe('runCheckProductRouteInventory', () => {
     // Following and Trend Turnover pages (four routes across brand and org),
     // and its per-platform trend pages: the platform is a Filters facet on Trends.
     // Desktop local mode and its /desktop/local page were removed.
+    // Library types, Starred, Recent and shelves became filters on All
+    // assets, the org-scoped copies of personal settings went, settings
+    // models and admin ingredients take `?type=`.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
-      protectedPageCount: 253,
-      protectedRouteCount: 277,
+      protectedPageCount: 241,
+      protectedRouteCount: 264,
       publicRouteCount: 126,
       websitePublicRouteCount: 101,
     });
