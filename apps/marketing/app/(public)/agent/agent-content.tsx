@@ -46,6 +46,7 @@ export default function AgentContent({
     <MarketingEntrance>
       <PageLayout
         compact
+        locale={locale}
         description={copy.hero.description}
         heroActions={
           <AgentFirstActions
