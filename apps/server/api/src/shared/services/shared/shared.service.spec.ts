@@ -19,7 +19,7 @@ describe('SharedService', () => {
   let service: SharedService;
   let ingredientsService: Pick<
     IngredientsService,
-    'create' | 'findOne' | 'patch'
+    'create' | 'findByIds' | 'findOne' | 'patch'
   >;
   let metadataService: Pick<MetadataService, 'create' | 'patch'>;
   let promptsService: Pick<PromptsService, 'patch'>;
@@ -45,6 +45,9 @@ describe('SharedService', () => {
   beforeEach(async () => {
     ingredientsService = {
       create: vi.fn(),
+      findByIds: vi
+        .fn()
+        .mockImplementation(async (ids: string[]) => ids.map((id) => ({ id }))),
       findOne: vi.fn(),
       patch: vi.fn(),
     } as unknown as typeof ingredientsService;
@@ -265,6 +268,26 @@ describe('SharedService', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
+      expect(metadataService.create).not.toHaveBeenCalled();
+      expect(ingredientsService.create).not.toHaveBeenCalled();
+    });
+
+    it('names a reference that is not an ingredient of the organization, before writing', async () => {
+      const missing = '550e8400-e29b-41d4-a716-4466554400aa';
+      vi.mocked(ingredientsService.findByIds).mockResolvedValue([]);
+
+      await expect(
+        service.createMediaDocuments(mockUser, {
+          origin: IngredientOrigin.GENERATED,
+          category: IngredientCategory.IMAGE,
+          sourceIds: [missing],
+        }),
+      ).rejects.toThrow(`Reference media not found: ${missing}`);
+
+      expect(ingredientsService.findByIds).toHaveBeenCalledWith(
+        [missing],
+        owner.organizationId,
+      );
       expect(metadataService.create).not.toHaveBeenCalled();
       expect(ingredientsService.create).not.toHaveBeenCalled();
     });

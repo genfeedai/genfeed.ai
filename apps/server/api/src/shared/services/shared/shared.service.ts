@@ -280,6 +280,7 @@ export class SharedService {
     const parentId = normalizeId(input.parentId, 'parentId');
     const sourceIds = normalizeIds(input.sourceIds, 'sourceIds');
     const tagIds = normalizeIds(input.tagIds, 'tagIds');
+    await this.assertSourcesExist(sourceIds, ownership.organizationId);
     const metadataData = await this.metadataService.create(
       buildMetadataCreateDto(input, promptId, tagIds),
     );
@@ -316,6 +317,32 @@ export class SharedService {
     }
 
     return { ingredientData, metadataData };
+  }
+
+  /**
+   * A source that is not an ingredient of this organization fails the create as
+   * Prisma P2025 ("Expected 1 records to be connected, found only 0"), which
+   * reaches the caller as a server fault. Say which reference is missing, before
+   * any row is written.
+   */
+  private async assertSourcesExist(
+    sourceIds: string[],
+    organizationId: string | undefined,
+  ): Promise<void> {
+    if (sourceIds.length === 0 || !organizationId) {
+      return;
+    }
+    const found = await this.ingredientsService.findByIds(
+      sourceIds,
+      organizationId,
+    );
+    const foundIds = new Set(found.map((ingredient) => ingredient.id));
+    const missing = sourceIds.filter((id) => !foundIds.has(id));
+    if (missing.length > 0) {
+      throw new BadRequestException(
+        `Reference media not found: ${missing.join(', ')}`,
+      );
+    }
   }
 
   public async updateDocuments(
