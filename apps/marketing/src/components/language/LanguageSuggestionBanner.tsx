@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import type { LanguageSuggestionCopy } from '@website-src/i18n/copy/language';
 import { X } from 'lucide-react';
@@ -45,10 +45,10 @@ export default function LanguageSuggestionBanner({
         </Link>
         <Button
           ariaLabel={copy.dismiss}
-          className="inline-flex size-8 items-center justify-center text-foreground/60 transition-colors hover:text-foreground"
           onClick={onDismiss}
+          size={ButtonSize.ICON}
           type="button"
-          variant={ButtonVariant.UNSTYLED}
+          variant={ButtonVariant.GHOST}
         >
           <X aria-hidden="true" className="size-4" />
         </Button>

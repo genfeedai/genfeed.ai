@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import {
@@ -36,16 +36,16 @@ export default function LanguageMenu({
       <DropdownMenuTrigger asChild>
         <Button
           ariaLabel={ariaLabel}
-          className="group inline-flex items-center gap-1.5 py-2 text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground"
+          size={ButtonSize.SM}
           type="button"
-          variant={ButtonVariant.UNSTYLED}
+          variant={ButtonVariant.GHOST}
           withWrapper={false}
         >
           <Globe aria-hidden="true" className="size-4" />
-          {current}
+          {current.toUpperCase()}
           <ChevronDown
             aria-hidden="true"
-            className="size-3.5 transition-transform duration-300 ease-out group-data-[state=open]:rotate-180"
+            className="size-3.5 transition-transform duration-300 ease-out [[data-state=open]_&]:rotate-180"
           />
         </Button>
       </DropdownMenuTrigger>
