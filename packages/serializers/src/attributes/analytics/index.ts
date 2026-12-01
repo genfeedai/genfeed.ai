@@ -5,6 +5,7 @@ export * from '@serializers/attributes/analytics/saved-ad.attributes';
 export * from './content-learning-account.attributes';
 export * from './content-learning-dataset.attributes';
 export * from './content-learning-evidence.attributes';
+export * from './content-learning-experiment.attributes';
 export * from './content-learning-operation.attributes';
 export * from './content-learning-policy.attributes';
 export * from './content-learning-release.attributes';

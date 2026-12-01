@@ -121,6 +121,7 @@ function buildController(data: Tables) {
       prisma as unknown as PrismaService,
       accounts as unknown as LearningAccountService,
     ),
+    {} as never,
   );
 }
 

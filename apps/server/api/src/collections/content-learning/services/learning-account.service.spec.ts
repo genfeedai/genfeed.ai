@@ -60,6 +60,25 @@ function fixture() {
     descriptorHash,
     cellDescriptor: descriptor,
   };
+  const enrollments: Array<{
+    id: string;
+    brandId: string;
+    credentialId: string;
+    experimentId: string;
+    accountEpoch: number;
+    consentNoticeVersion: string;
+    withdrawnAt: Date | null;
+  }> = [
+    {
+      id: 'enrollment',
+      brandId: 'brand',
+      credentialId: 'credential',
+      experimentId: 'experiment',
+      accountEpoch: 1,
+      consentNoticeVersion: 'pilot-notice-1',
+      withdrawnAt: null,
+    },
+  ];
   const tx = {
     $queryRaw: vi.fn().mockResolvedValue([]),
     $transaction: vi.fn(),
@@ -100,6 +119,24 @@ function fixture() {
       findFirst: vi.fn().mockResolvedValue(policy),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    contentLearningEnrollment: {
+      findMany: vi
+        .fn()
+        .mockImplementation(() =>
+          enrollments.filter((row) => row.withdrawnAt === null),
+        ),
+      updateMany: vi.fn().mockImplementation(({ where }) => {
+        const row = enrollments.find((entry) => entry.id === where.id);
+        if (!row || row.withdrawnAt !== null) return { count: 0 };
+        row.withdrawnAt = new Date();
+        return { count: 1 };
+      }),
+    },
+    contentLearningExperimentEvent: {
+      create: vi
+        .fn()
+        .mockImplementation(({ data }) => ({ id: `event-${data.eventKey}` })),
+    },
     contentLearningConsent: {
       findFirst: vi.fn().mockResolvedValue(null),
       create: vi
@@ -118,6 +155,8 @@ function fixture() {
   const dependencies = {
       valid: vi.fn().mockResolvedValue(true),
       invalidate: vi.fn(),
+      resolve: vi.fn().mockImplementation(async (kind, id) => ({ kind, id })),
+      link: vi.fn(),
     },
     scopes = new LearningScopeStateService(
       root as unknown as PrismaService,
@@ -142,6 +181,7 @@ function fixture() {
   return {
     tx,
     root,
+    enrollments,
     dependencies,
     account,
     scope,
@@ -153,6 +193,32 @@ function fixture() {
     descriptorHash,
   };
 }
+describe('learning pilot enrollments follow the account controls', () => {
+  it.each(['disable', 'reset'])(
+    '%s withdraws the open pilot enrollment',
+    async (action) => {
+      const f = fixture();
+      await f.control(action);
+      expect(f.enrollments[0].withdrawnAt).toBeInstanceOf(Date);
+      expect(f.tx.contentLearningExperimentEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            kind: 'withdrawal',
+            enrollmentId: 'enrollment',
+          }),
+        }),
+      );
+    },
+  );
+  it.each(['pause', 'resume', 'shadow'])(
+    '%s keeps the pilot enrollment',
+    async (action) => {
+      const f = fixture();
+      await f.control(action);
+      expect(f.enrollments[0].withdrawnAt).toBeNull();
+    },
+  );
+});
 describe('scoped rollback pins and control epochs', () => {
   it('pins rollback in the mutation transaction and resume retains the pin', async () => {
     const f = fixture();

@@ -160,6 +160,7 @@ describe('content-learning cross-organization paths (CLOUD tenant guard)', () =>
         {} as never,
       ),
       {} as never,
+      {} as never,
     );
 
     await expect(
