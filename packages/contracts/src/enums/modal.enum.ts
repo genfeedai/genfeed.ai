@@ -52,7 +52,6 @@ export enum ModalEnum {
   TRAINING_UPLOAD = 'modal-training-new',
   UPLOAD = 'modal-upload',
   UPGRADE_PROMPT = 'modal-upgrade-prompt',
-  WATCHLIST = 'modal-watchlist',
   WORKFLOW = 'modal-workflow',
   EDIT_SETTING = 'modal-edit-setting',
 }
