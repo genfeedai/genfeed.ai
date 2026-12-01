@@ -41,7 +41,7 @@ export default function CreatorTabs({
   ];
 
   return (
-    <div className="sticky top-14 z-20 -mx-4 bg-background/95 px-4 backdrop-blur lg:-mx-6 lg:px-6">
+    <div className="sticky top-14 z-20 -mx-4 bg-background/90 px-4 backdrop-blur lg:-mx-6 lg:px-6">
       <UnderlineNav
         ariaLabel="Profile sections"
         items={tabs.map((tab) => ({

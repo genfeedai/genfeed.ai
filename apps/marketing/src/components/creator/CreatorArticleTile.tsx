@@ -9,7 +9,7 @@ import ArticleCover from './article-cover';
 // The title sits on the article's own cover, so it stays light on dark in both
 // themes, the same as the caption on a post tile.
 const CAPTION_CLASS =
-  'bg-gradient-to-t from-black/85 via-black/40 to-transparent text-white' /* design-system-allow-content-color -- overlay on the article's cover */;
+  'bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white' /* design-system-allow-content-color -- overlay on the article's cover */;
 
 /**
  * An article on the wall: its cover as a tile the size of a post's, the title
