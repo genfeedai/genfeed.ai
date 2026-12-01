@@ -1,3 +1,5 @@
+import { CONSENT_COOKIE_NAME, CONSENT_REGION_COUNTRIES } from './consent';
+
 /**
  * Google Tag Manager for the hosted Genfeed Cloud sites (genfeed.ai and
  * app.genfeed.ai), used to measure Google Ads campaigns.
@@ -32,7 +34,9 @@ export function buildGoogleTagManagerScript(containerId: string): string {
 
   return `window.${DATA_LAYER_NAME}=window.${DATA_LAYER_NAME}||[];
 function gtag(){${DATA_LAYER_NAME}.push(arguments);}
-gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});
+gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',region:${JSON.stringify(CONSENT_REGION_COUNTRIES)}});
+gtag('consent','default',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted'});
+try{var m=document.cookie.match(/(?:^|; )${CONSENT_COOKIE_NAME}=(granted|denied)(?:;|$)/);if(m){gtag('consent','update',{ad_storage:m[1],ad_user_data:m[1],ad_personalization:m[1],analytics_storage:m[1]});}}catch(e){}
 gtag('set','url_passthrough',true);
 gtag('set','ads_data_redaction',true);
 (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','${DATA_LAYER_NAME}','${containerId}');`;

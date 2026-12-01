@@ -160,7 +160,7 @@ const privacyRights = [
   },
   {
     description:
-      'We use cookies and similar technologies to enhance your experience, analyze usage, and assist in our marketing efforts. You can control cookies through your browser settings.',
+      'Genfeed measures its ads with Google tags. For visitors in the EU, the UK and Switzerland these tags set no cookies until you press Accept in the banner. Everywhere else they run by default. Press Decline to refuse, or use Privacy choices in the footer to change your answer at any time; your answer is kept in one cookie named genfeed_consent for a year. Our own analytics are cookieless. You can also control cookies through your browser settings.',
     icon: Cookie,
     shortLabel: 'Cookies',
     title: 'Cookie policy',

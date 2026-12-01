@@ -1313,7 +1313,9 @@ async function routeRequest(req: NextRequest): Promise<NextResponse> {
   // These same-origin API routes must reach their route/rewrite without
   // entering app-page auth or workspace slug routing.
   if (
-    ['/api/version', '/api/csp-report', '/v1'].includes(req.nextUrl.pathname) ||
+    ['/api/version', '/api/csp-report', '/api/consent-region', '/v1'].includes(
+      req.nextUrl.pathname,
+    ) ||
     req.nextUrl.pathname.startsWith('/v1/')
   ) {
     return NextResponse.next();

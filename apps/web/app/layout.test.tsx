@@ -98,6 +98,10 @@ vi.mock('@/components/analytics/AnalyticsAnonymousSessionSync', () => ({
   default: () => <div data-testid="analytics-anonymous-session-sync" />,
 }));
 
+vi.mock('@/components/consent/AppConsentManager', () => ({
+  default: () => <div data-testid="app-consent-manager" />,
+}));
+
 vi.mock('@ui/shell/metadata', () => ({
   // Passing the overrides straight through lets the assertions below read the
   // real exported `metadata`. `clearMocks: true` wipes call history between
