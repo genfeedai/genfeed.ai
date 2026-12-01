@@ -111,6 +111,23 @@ describe('DevtoService', () => {
       );
       expect(loggerMock.error).toHaveBeenCalled();
     });
+
+    it('logs a key dev.to refuses as a warning, not a fault', async () => {
+      httpGetMock.mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('Unauthorized'), {
+            isAxiosError: true,
+            response: { status: 401 },
+          }),
+        ),
+      );
+
+      await expect(service.getCurrentUser('revoked-key')).rejects.toThrow(
+        'Unauthorized',
+      );
+      expect(loggerMock.warn).toHaveBeenCalled();
+      expect(loggerMock.error).not.toHaveBeenCalled();
+    });
   });
 
   describe('createArticle', () => {

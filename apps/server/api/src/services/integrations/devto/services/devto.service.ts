@@ -1,9 +1,11 @@
+import { classifyApiKeyConnectError } from '@api/services/integrations/_shared/api-key-connect-error.util';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import {
   DEVTO_VERIFICATION_PAGE_SIZE,
   parseDevtoVerificationPage,
 } from '@api/services/integrations/publishers/publisher-devto-verification-pages.util';
 import { PROVIDER_VERIFICATION_REQUEST_TIMEOUT_MS } from '@api/services/integrations/publishers/publisher-verification.util';
+import { ApiKeyConnectErrorCode } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -87,11 +89,21 @@ export class DevtoService {
       });
       return response.data;
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, {
+      const context = {
         error:
           (error as { response?: { data?: unknown } })?.response?.data ||
           (error as Error)?.message,
-      });
+      };
+      // A key dev.to refuses is the user's to replace; the connect route
+      // already answers it as a 400. Only other failures are faults.
+      if (
+        classifyApiKeyConnectError(error) ===
+        ApiKeyConnectErrorCode.KEY_REJECTED
+      ) {
+        this.loggerService.warn(`${url} key rejected`, context);
+      } else {
+        this.loggerService.error(`${url} failed`, context);
+      }
       throw error;
     }
   }
