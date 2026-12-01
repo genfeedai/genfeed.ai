@@ -7,7 +7,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { ReactNode } from 'react';
 
-/** Pages of /admin/settings; every page's fields save together. */
+/** Pages of /admin/settings; every page's fields save on change. */
 export type PlatformSettingsTab =
   | 'billing'
   | 'ai'
@@ -57,9 +57,9 @@ export interface PlatformFeatureSettingsFieldsProps {
   brandVisionModels: IBrandVisionModelOptions;
   /** The deployment has an email provider; email verification needs one. */
   isEmailDeliveryConfigured: boolean;
-  isDisabled: boolean;
+  isDisabled?: boolean;
   onChange: (next: IPlatformFeatureSettings) => void;
-  /** Reports each numeric field's validity so the page can block a save. */
+  /** Reports each numeric field's validity so the page holds a save back. */
   onValidityChange: (fieldId: string, isValid: boolean) => void;
   section: PlatformSettingsTab;
   settings: IPlatformFeatureSettings;
@@ -73,7 +73,7 @@ export interface PlatformFeatureSettingsFieldsProps {
 export interface PlatformNumberSettingFieldProps {
   helpText?: string;
   id: string;
-  isDisabled: boolean;
+  isDisabled?: boolean;
   isInteger?: boolean;
   isOptional?: boolean;
   label: string;
@@ -90,7 +90,7 @@ export interface PlatformModeSettingFieldProps<
 > {
   helpText?: string;
   id: string;
-  isDisabled: boolean;
+  isDisabled?: boolean;
   label: string;
   modes: readonly TMode[];
   onChange: (mode: TMode) => void;
@@ -99,8 +99,12 @@ export interface PlatformModeSettingFieldProps<
 
 /** The margin multipliers an operator edits as percentages on /admin/settings/billing. */
 interface PlatformMarginFieldsState {
+  /** Why the typed percentage cannot be saved yet. */
+  agentChatError?: string;
   agentChatPercentInput: string;
   agentChatReadout: string;
+  /** Why the typed percentage cannot be saved yet. */
+  generationError?: string;
   generationPercentInput: string;
   generationReadout: string;
   marginInputMode: MarginInputMode;
@@ -113,7 +117,7 @@ interface PlatformMarginFieldsState {
 
 /**
  * The platform settings every /admin/settings page edits. The settings layout
- * owns the one copy, so a single Save writes every page's fields together.
+ * owns the one copy and writes it a moment after each edit.
  */
 export interface PlatformSettingsContextValue {
   brandVisionModels: IBrandVisionModelOptions;
@@ -121,12 +125,10 @@ export interface PlatformSettingsContextValue {
   isEmailDeliveryConfigured: boolean;
   isLoading: boolean;
   isRefreshing: boolean;
-  isSaving: boolean;
   margins: PlatformMarginFieldsState;
   onFeatureFieldValidityChange: (fieldId: string, isValid: boolean) => void;
   onFeatureSettingsChange: (next: IPlatformFeatureSettings) => void;
   onTypedDecisionProviderChange: (provider: TypedDecisionProviderName) => void;
   refresh: () => Promise<void>;
-  save: () => Promise<void>;
   typedDecisionProvider: TypedDecisionProviderName;
 }

@@ -10,7 +10,6 @@
     "confidenceHelp": "Minimum confidence between 0 and 1. Lower answers keep the deterministic path.",
     "invalidNumber": "Enter a number from {min} to {max}",
     "invalidInteger": "Enter a whole number from {min} to {max}",
-    "invalidSubmit": "Fix the highlighted feature switch values before saving",
     "media": {
       "heading": "Perception",
       "perceptionLabel": "Media perception",
@@ -156,7 +155,7 @@
     "discordBotUnavailable": "The Discord bot is not connected, so signup, studio and revenue alerts are not delivered. Check DISCORD_BOT_TOKEN on the notifications service.",
     "discordChannelsMissing": "Discord alerts for these channels are skipped until a channel ID is set in the Discord settings: {channels}.",
     "discordChannelTests": "Discord channel tests",
-    "discordChannelTestsHelp": "Posts a test message through the bot to the channel ID saved in the Discord channels settings. Save the settings first.",
+    "discordChannelTestsHelp": "Posts a test message through the bot to the channel ID saved in the Discord channels settings.",
     "discordChannelTest": "Test {channel}",
     "discordChannelTestSent": "Test message posted to the {channel} channel",
     "discordChannels": {
@@ -195,15 +194,14 @@
     "eventFailed": "Event processing failed",
     "attempts": "{count} attempts",
     "retry": "Retry",
-    "retryScheduled": "Retry scheduled"
+    "retryScheduled": "Retry scheduled",
+    "destinations": "Destinations",
+    "destinationActions": "Actions for {label}"
   },
   "title": "Platform settings",
   "marginsHeading": "Margins",
   "marginInputModeLabel": "Margin input mode",
   "marginInputModeHelp": "Changes how the two margin fields below are typed and read. Billing always stores and applies the multiplier — this never changes a price.",
-  "saveHint": "Saves every settings page at once. Changes apply to every server within 15 seconds, with no deploy.",
-  "saveButton": "Save settings",
-  "savingButton": "Saving",
   "typedDecisionsHeading": "Typed decisions",
   "typedDecisionsHelp": "Each decision below runs Off, Shadow or Live. Min confidence is 0 to 1; a lower answer keeps the deterministic path."
 }
