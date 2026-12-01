@@ -9,6 +9,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import type { CharacterAdmission } from '@api/collections/personas/utils/character-admission.util';
+import { buildCrunImageProviderInput } from '@api/services/integrations/crun/crun-provider-input.util';
 import {
   authorizeCrunSelection,
   type CrunPreparedResult,
@@ -27,7 +28,6 @@ import type {
   CrunModelInputContract,
   CrunQuoteReasonCode,
 } from '@genfeedai/contracts/interfaces';
-import { normalizeCrunInput } from '@genfeedai/helpers';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -88,18 +88,10 @@ export class CrunImageInputService {
       },
       user.organizationId,
     );
-    const normalized = normalizeCrunInput(contract, {
+    const normalized = buildCrunImageProviderInput(contract, {
+      controls: intent.crunControls,
       prompt: built.input.prompt,
-      ...(references.length ? { img_urls: references } : {}),
-      ...(intent.crunControls.aspectRatio
-        ? { aspect_ratio: intent.crunControls.aspectRatio }
-        : {}),
-      ...(intent.crunControls.resolution
-        ? { resolution: intent.crunControls.resolution }
-        : {}),
-      ...(intent.crunControls.outputFormat
-        ? { output_format: intent.crunControls.outputFormat }
-        : {}),
+      references,
     });
     if (!normalized.isValid)
       throw new BadRequestException({
