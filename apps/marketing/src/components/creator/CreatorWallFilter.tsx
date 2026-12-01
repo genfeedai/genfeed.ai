@@ -5,7 +5,7 @@ import {
   ButtonVariant,
   formatPlatformLabel,
 } from '@genfeedai/contracts';
-import { creatorTabPath } from '@genfeedai/contracts/constants';
+import { creatorProfileTypePath } from '@genfeedai/contracts/constants';
 import { getPlatformIconComponent } from '@genfeedai/helpers/ui/platform-icon/platform-icon.helper';
 import type { CreatorWallFilterProps } from '@props/content/creator.props';
 import { Button } from '@ui/primitives/button';
@@ -56,7 +56,7 @@ export default function CreatorWallFilter({
     return null;
   }
 
-  const base = creatorTabPath(handle, 'posts');
+  const base = creatorProfileTypePath(handle, 'posts');
 
   return (
     <div className="flex justify-end">
@@ -71,7 +71,7 @@ export default function CreatorWallFilter({
             <li key={platform}>
               <Link
                 aria-current={active === platform ? 'page' : undefined}
-                href={`${base}?platform=${platform}`}
+                href={`${base}&platform=${platform}`}
               >
                 {formatPlatformLabel(platform) ?? platform}
               </Link>
@@ -88,7 +88,9 @@ export default function CreatorWallFilter({
             key: 'platform',
             label: 'Platform',
             onChange: (platform) =>
-              router.push(platform ? `${base}?platform=${platform}` : base),
+              router.push(platform ? `${base}&platform=${platform}` : base, {
+                scroll: false,
+              }),
             options: platforms.map((platform) => {
               const Icon = getPlatformIconComponent(platform);
 
@@ -108,7 +110,7 @@ export default function CreatorWallFilter({
           count === 1 ? '1 active filter' : `${count} active filters`
         }
         label="Filters"
-        onClear={() => router.push(base)}
+        onClear={() => router.push(base, { scroll: false })}
       />
     </div>
   );

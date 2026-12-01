@@ -2,7 +2,7 @@ import {
   CREATOR_PROFILE_TABS,
   type CreatorProfileTab,
   creatorProfilePath,
-  creatorTabPath,
+  creatorProfileTypePath,
 } from '@genfeedai/contracts/constants';
 import type { CreatorTabsProps } from '@props/content/creator.props';
 import { UnderlineNav } from '@ui/primitives/underline-nav';
@@ -15,8 +15,10 @@ const TAB_LABELS: Record<CreatorProfileTab, string> = {
 };
 
 /**
- * The profile's sections as plain links, so each one is its own crawlable
- * URL. A section with nothing in it is left out.
+ * What the wall shows: everything, or one kind of work. Each choice is the
+ * same page with a `?type=` query, so every one stays a plain, crawlable link,
+ * and none moves the reader: the strip is pinned under the top bar and a click
+ * keeps the page where it is. A kind with nothing in it is left out.
  */
 export default function CreatorTabs({
   active,
@@ -28,28 +30,31 @@ export default function CreatorTabs({
       count: null,
       href: creatorProfilePath(handle),
       key: null,
-      label: 'Overview',
+      label: 'All',
     },
     ...CREATOR_PROFILE_TABS.filter((tab) => counts[tab] > 0).map((tab) => ({
       count: counts[tab],
-      href: creatorTabPath(handle, tab),
+      href: creatorProfileTypePath(handle, tab),
       key: tab,
       label: TAB_LABELS[tab],
     })),
   ];
 
   return (
-    <UnderlineNav
-      ariaLabel="Profile sections"
-      items={tabs.map((tab) => ({
-        badge:
-          tab.count === null ? null : (
-            <span className="text-foreground/40">{tab.count}</span>
-          ),
-        href: tab.href,
-        isActive: tab.key === active,
-        label: tab.label,
-      }))}
-    />
+    <div className="sticky top-14 z-20 -mx-4 bg-background/95 px-4 backdrop-blur lg:-mx-6 lg:px-6">
+      <UnderlineNav
+        ariaLabel="Profile sections"
+        items={tabs.map((tab) => ({
+          badge:
+            tab.count === null ? null : (
+              <span className="text-foreground/40">{tab.count}</span>
+            ),
+          href: tab.href,
+          isActive: tab.key === active,
+          label: tab.label,
+          scroll: false,
+        }))}
+      />
+    </div>
   );
 }

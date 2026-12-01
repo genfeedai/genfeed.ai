@@ -11,7 +11,7 @@ import { trackRecreation } from '@data/public-views';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   creatorProfilePath,
-  creatorTabPath,
+  creatorProfileTypePath,
 } from '@genfeedai/contracts/constants';
 import type { IImage, IVideo } from '@genfeedai/contracts/interfaces';
 import type { CommunityFeaturedHeroProps } from '@props/content/creator.props';
@@ -96,7 +96,12 @@ export default function CommunityFeaturedHero({
             variant={ButtonVariant.SECONDARY}
             withWrapper={false}
           >
-            <Link href={creatorTabPath(handle, isVideo ? 'videos' : 'images')}>
+            <Link
+              href={creatorProfileTypePath(
+                handle,
+                isVideo ? 'videos' : 'images',
+              )}
+            >
               {isVideo ? <Play aria-hidden="true" className="size-4" /> : null}
               {isVideo ? 'Watch' : 'View'}
             </Link>

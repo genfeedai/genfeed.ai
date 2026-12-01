@@ -58,7 +58,9 @@ describe('CreatorWallFilter', () => {
       await screen.findByRole('menuitemradio', { name: 'TikTok' }),
     );
 
-    expect(push).toHaveBeenCalledWith('/@shayla/posts?platform=tiktok');
+    expect(push).toHaveBeenCalledWith('/@shayla?type=posts&platform=tiktok', {
+      scroll: false,
+    });
   });
 
   it('marks the active platform', async () => {
@@ -91,7 +93,7 @@ describe('CreatorWallFilter', () => {
     await openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Clear filters' }));
 
-    expect(push).toHaveBeenCalledWith('/@shayla/posts');
+    expect(push).toHaveBeenCalledWith('/@shayla?type=posts', { scroll: false });
   });
 
   it('puts a link for the every post and each platform in the server HTML', () => {
@@ -107,9 +109,9 @@ describe('CreatorWallFilter', () => {
     ].map(([, href, label]) => [href, label]);
 
     expect(links).toEqual([
-      ['/@shayla/posts', 'All platforms'],
-      ['/@shayla/posts?platform=instagram', 'Instagram'],
-      ['/@shayla/posts?platform=tiktok', 'TikTok'],
+      ['/@shayla?type=posts', 'All platforms'],
+      ['/@shayla?type=posts&amp;platform=instagram', 'Instagram'],
+      ['/@shayla?type=posts&amp;platform=tiktok', 'TikTok'],
     ]);
     expect(html).toMatch(/aria-current="page"[^>]*>TikTok</);
   });

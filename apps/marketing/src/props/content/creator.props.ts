@@ -34,8 +34,8 @@ export interface CreatorRouteProps {
   params: Promise<CreatorRouteParams>;
 }
 
-export interface CreatorTabRouteProps extends CreatorRouteProps {
-  searchParams: Promise<{ page?: string; platform?: string }>;
+export interface CreatorProfileRouteProps extends CreatorRouteProps {
+  searchParams: Promise<{ page?: string; platform?: string; type?: string }>;
 }
 
 export interface CreatorPostRouteProps {
@@ -151,11 +151,21 @@ export interface CreatorPostMediaProps {
   rendition?: { handle: string; postId: string };
 }
 
-export interface CreatorWallProps {
+/** One tile of the wall: a post or an article, with the date it went out. */
+export type CreatorFeedItem =
+  | { article: Article; at: string; kind: 'article' }
+  | { at: string; kind: 'post'; post: Post };
+
+export interface CreatorFeedProps {
   /** The creator's picture, worn by text-only tiles as the account's avatar. */
   brand: Brand;
   handle: string;
-  posts: Post[];
+  items: CreatorFeedItem[];
+}
+
+export interface CreatorArticleTileProps {
+  article: Article;
+  handle: string;
 }
 
 export interface CreatorWallTileProps {

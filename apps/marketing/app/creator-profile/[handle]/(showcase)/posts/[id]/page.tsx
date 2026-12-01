@@ -4,7 +4,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import {
   creatorPostPath,
   creatorProfilePath,
-  creatorTabPath,
+  creatorProfileTypePath,
 } from '@genfeedai/contracts/constants';
 import {
   getPostMedia,
@@ -172,7 +172,7 @@ export default async function CreatorPostPage({
           <span aria-hidden="true">/</span>
           <Link
             className="hover:text-foreground"
-            href={creatorTabPath(handle, 'posts')}
+            href={creatorProfileTypePath(handle, 'posts')}
           >
             posts
           </Link>
