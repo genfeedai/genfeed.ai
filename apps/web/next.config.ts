@@ -133,6 +133,14 @@ const selfHostedOrgRewrites = IS_LOCAL_APP_SHELL
  * `bareRootRedirect` of the app's route manifest entry). Covers unscoped,
  * brand-scoped, and org-scoped (`~/`) routes.
  */
+/**
+ * Org segment of a brand-scoped redirect source. `v1` is the API prefix and
+ * `admin` the platform admin root, never organizations: without the guard
+ * `/v1/<segment>/library` and `/admin/overview/analytics` match
+ * `/:orgSlug/:brandSlug/<app>` and are redirected away.
+ */
+const GUARDED_ORG_SLUG = ':orgSlug((?!(?:v1|admin)(?:/|$))[^/]+)';
+
 function appHomeRedirects(appRoot: string, homePath: string) {
   return [
     {
@@ -143,13 +151,7 @@ function appHomeRedirects(appRoot: string, homePath: string) {
     {
       destination: createBrandAppRoute(':orgSlug', ':brandSlug', homePath),
       permanent: true,
-      // `v1` is the API prefix, never an organization: without the guard this
-      // rule also matches `/v1/<segment>/library` and redirects the API call.
-      source: createBrandAppRoute(
-        ':orgSlug((?!v1(?:/|$))[^/]+)',
-        ':brandSlug',
-        appRoot,
-      ),
+      source: createBrandAppRoute(GUARDED_ORG_SLUG, ':brandSlug', appRoot),
     },
     {
       destination: createOrganizationAppRoute(':orgSlug', homePath),
@@ -282,9 +284,8 @@ const config = createAppNextConfig({
         APP_ROUTES.CONNECTORS.AGENTS,
       ),
       permanent: false,
-      // `v1` is the API prefix, never an organization (see appHomeRedirects).
       source: createBrandAppRoute(
-        ':orgSlug((?!v1(?:/|$))[^/]+)',
+        GUARDED_ORG_SLUG,
         ':brandSlug',
         APP_ROUTES.CONNECTORS.ROOT,
       ),

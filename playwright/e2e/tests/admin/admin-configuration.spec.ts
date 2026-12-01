@@ -28,7 +28,7 @@ test.describe('Admin Configuration', () => {
     APP_ROUTES.ADMIN.CONTENT.FONT_FAMILIES,
     APP_ROUTES.ADMIN.CONTENT.PRESETS,
     APP_ROUTES.ADMIN.CONTENT.TAGS,
-    `${APP_ROUTES.ADMIN.CONTENT.TAGS}/default`,
+    `${APP_ROUTES.ADMIN.CONTENT.TAGS}?filter=default`,
   ];
 
   for (const route of routes) {

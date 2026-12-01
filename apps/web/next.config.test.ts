@@ -18,10 +18,10 @@ const appDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appDir, '../..');
 
 /**
- * Org segment of the brand-scoped app-home redirects: `v1` is the API prefix,
- * never an organization, so `/v1/<segment>/library` must not be redirected.
+ * Org segment of the brand-scoped app-home redirects: `v1` is the API prefix
+ * and `admin` the platform admin root, never organizations.
  */
-const GUARDED_ORG_SLUG = ':orgSlug((?!v1(?:/|$))[^/]+)';
+const GUARDED_ORG_SLUG = ':orgSlug((?!(?:v1|admin)(?:/|$))[^/]+)';
 
 describe('app next.config', () => {
   it.each([
@@ -196,14 +196,31 @@ describe('app next.config', () => {
     expect(redirects?.some((redirect) => redirect.source === '/')).toBe(false);
   });
 
-  it('never redirects /v1 API paths shaped like a brand-scoped app home', async () => {
-    const redirects = await config.redirects?.();
-    const sources = redirects?.map((redirect) => redirect.source) ?? [];
+  it.each([
+    // The API prefix would otherwise match `/:orgSlug/:brandSlug/library`.
+    '/v1/tags/library',
+    // The admin analytics page would otherwise match
+    // `/:orgSlug/:brandSlug/analytics` and land on `/admin/overview/analytics/overview`.
+    '/admin/overview/analytics',
+  ])(
+    'never redirects %s, which only looks like a brand app home',
+    async (source) => {
+      const response = await unstable_getResponseFromNextConfig({
+        url: `https://example.com${source}`,
+        nextConfig: { redirects: config.redirects },
+      });
+      expect(response.headers.get('location')).toBeNull();
+    },
+  );
 
-    // `/v1/tags/library` would otherwise match `/:orgSlug/:brandSlug/library`.
-    expect(sources).not.toContain('/:orgSlug/:brandSlug/library');
-    expect(sources).toContain(
-      '/:orgSlug((?!v1(?:/|$))[^/]+)/:brandSlug/library',
+  it('still redirects a real brand app home to its overview', async () => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: 'https://example.com/acme/brand/analytics',
+      nextConfig: { redirects: config.redirects },
+    });
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(
+      'https://example.com/acme/brand/analytics/overview',
     );
   });
 
