@@ -20,7 +20,44 @@ describe('normalizeErrorMessageForFingerprint', () => {
   });
 });
 
+function upstreamError(status: number): Error {
+  return Object.assign(new Error(`Request failed with status code ${status}`), {
+    isAxiosError: true,
+    response: { status },
+  });
+}
+
 describe('buildLoggedErrorReport', () => {
+  it.each([400, 403, 404, 410, 422, 429])(
+    'does not report a provider %i answered to a user call',
+    (status) => {
+      expect(
+        buildLoggedErrorReport({
+          message: 'GoogleAdsService listAds failed',
+          trace: upstreamError(status),
+        }),
+      ).toBeNull();
+      expect(
+        buildLoggedErrorReport({
+          message: 'GoogleAdsService listAds failed',
+          trace: { error: upstreamError(status) },
+        }),
+      ).toBeNull();
+    },
+  );
+
+  it.each([401, 402, 500, 503])(
+    'still reports a provider %i (our key, our credits or their outage)',
+    (status) => {
+      expect(
+        buildLoggedErrorReport({
+          message: 'GoogleAdsService refreshToken failed',
+          trace: upstreamError(status),
+        }),
+      ).not.toBeNull();
+    },
+  );
+
   it('groups by normalised message and tags the service', () => {
     const trace = new Error('401 Unauthorized');
 

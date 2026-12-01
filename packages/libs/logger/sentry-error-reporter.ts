@@ -51,6 +51,38 @@ function readHttpExceptionStatus(value: unknown): number | null {
 }
 
 /**
+ * A provider that answers one of these to a user's call (a Google Ads account
+ * the user cannot read, an Instagram media that is gone, a rate limit) is a
+ * condition of that account, and the call site rethrows it to a caller that
+ * handles it. 401, 402 and 5xx stay reported: a revoked platform key, spent
+ * credits and a provider outage are ours to see.
+ */
+const HANDLED_UPSTREAM_STATUSES = new Set([400, 403, 404, 410, 422, 429]);
+
+function readUpstreamResponseStatus(value: unknown): number | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as {
+    isAxiosError?: unknown;
+    response?: { status?: unknown };
+  };
+  if (candidate.isAxiosError !== true) return null;
+  const status = candidate.response?.status;
+  return typeof status === 'number' ? status : null;
+}
+
+function readHandledUpstreamStatus(trace: unknown): number | null {
+  const direct = readUpstreamResponseStatus(trace);
+  const status =
+    direct ??
+    (trace && typeof trace === 'object' && 'error' in trace
+      ? readUpstreamResponseStatus((trace as { error: unknown }).error)
+      : null);
+  return status !== null && HANDLED_UPSTREAM_STATUSES.has(status)
+    ? status
+    : null;
+}
+
+/**
  * Callers pass the caught exception either as the trace or, far more often, as
  * the `error` field of a context object (`logger.error(msg, { error, id })`).
  * Both carry the same HTTP status.
@@ -77,6 +109,7 @@ export function buildLoggedErrorReport(
 
   const status = readHttpStatus(input.trace);
   if (status !== null && status < 500) return null;
+  if (readHandledUpstreamStatus(input.trace) !== null) return null;
 
   const error =
     input.trace instanceof Error ? input.trace : new Error(input.message);
