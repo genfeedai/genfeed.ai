@@ -118,6 +118,7 @@ import {
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
+  BadRequestException,
   Inject,
   Injectable,
   type OnModuleInit,
@@ -834,6 +835,10 @@ export class AgentToolExecutorService implements OnModuleInit {
     const scope = context.validatedScope;
     if (!scope) return;
 
+    // The three refusals below are the model's call to correct (a brand it was
+    // not given, a missing brand), so they are 400s: logged as a handled
+    // rejection, not reported as a server fault.
+
     // A newly created brand can be polled without rebinding the current thread.
     // Both the current and requested brands were authorized above.
     if (
@@ -841,19 +846,19 @@ export class AgentToolExecutorService implements OnModuleInit {
       parameterBrandId &&
       parameterBrandId !== scope.brandId
     ) {
-      throw new Error(
+      throw new BadRequestException(
         'Tool brand parameters must match the validated thread brand scope.',
       );
     }
 
     if (context.brandId && context.brandId !== scope.brandId) {
-      throw new Error(
+      throw new BadRequestException(
         'Tool execution context disagrees with the validated thread brand scope.',
       );
     }
 
     if (!scope.brandId && isBrandRequiredTool(toolName, parameters)) {
-      throw new Error(
+      throw new BadRequestException(
         `An explicit thread brand context is required for ${toolName}.`,
       );
     }
