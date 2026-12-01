@@ -24,7 +24,7 @@ export const CONNECTORS_MENU_ITEMS: MenuItemConfig[] = [
   {
     group: '',
     href: APP_ROUTES.CONNECTORS.PROVIDERS,
-    label: 'AI providers',
+    label: 'Provider keys',
     matchPaths: [APP_ROUTES.CONNECTORS.PROVIDERS],
     outline: PlugZap,
     solid: PlugZap,
@@ -32,7 +32,7 @@ export const CONNECTORS_MENU_ITEMS: MenuItemConfig[] = [
   {
     group: '',
     href: APP_ROUTES.CONNECTORS.API_KEYS,
-    label: 'API keys',
+    label: 'Genfeed API keys',
     matchPaths: [APP_ROUTES.CONNECTORS.API_KEYS],
     outline: Key,
     solid: Key,

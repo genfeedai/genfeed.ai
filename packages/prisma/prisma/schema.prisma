@@ -2404,6 +2404,9 @@ model ApiKey {
   rateLimit      Int?
   allowedIps     String[]       @default([])
   keyFingerprint String?
+  // The last 4 characters of the key, kept so a person can tell keys apart.
+  // The key itself is only stored hashed. Null on keys made before this column.
+  keyLastFour    String?
   metadata       Json?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt

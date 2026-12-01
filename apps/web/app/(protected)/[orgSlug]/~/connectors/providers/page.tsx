@@ -1,8 +1,13 @@
 import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
+import { ConnectorsSection } from '../connectors-shell';
 import SettingsIntegrationsPage from './content';
 
-export const generateMetadata = createPageMetadata('AI providers');
+export const generateMetadata = createPageMetadata('Provider keys');
 
 export default function ConnectorsProvidersRoute() {
-  return <SettingsIntegrationsPage />;
+  return (
+    <ConnectorsSection>
+      <SettingsIntegrationsPage />
+    </ConnectorsSection>
+  );
 }

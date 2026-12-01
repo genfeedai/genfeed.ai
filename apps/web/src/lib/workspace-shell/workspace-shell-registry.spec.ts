@@ -82,7 +82,7 @@ describe('workspace shell trusted registry', () => {
   });
 
   it.each([
-    ['/acme/~/connectors/api-keys', 'Connectors', 'API keys'],
+    ['/acme/~/connectors/api-keys', 'Connectors', 'Genfeed API keys'],
     ['/acme/~/automation', 'Automation', 'Overview'],
     ['/acme/moonrise/discovery/feed', 'Discovery', 'Feed'],
     ['/acme/moonrise/discovery/ads', 'Discovery', 'Ads'],
@@ -500,7 +500,7 @@ describe('workspace shell trusted registry', () => {
     expect(
       resolveWorkspaceShellRoute('/acme/~/connectors/providers'),
     ).toMatchObject({
-      breadcrumb: { leafLabel: 'AI providers', rootLabel: 'Connectors' },
+      breadcrumb: { leafLabel: 'Provider keys', rootLabel: 'Connectors' },
       surfaceKey: 'connectors',
     });
     expect(resolveWorkspaceShellRoute('/acme/~/connect/social')).toMatchObject({

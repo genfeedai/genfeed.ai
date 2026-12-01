@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   API_KEY_PERMISSION_GROUPS,
+  applyApiKeyPermissionLevel,
   getSelfServiceApiKeyPermissionLevels,
   isApiKeyPermissionLevelOffered,
   PARTNER_API_KEY_PERMISSION_LEVELS,
@@ -130,5 +131,53 @@ describe('API key permission registry', () => {
     ['nonexistent', 'read', false],
   ] as const)('reports whether %s offers %s', (id, level, expected) => {
     expect(isApiKeyPermissionLevelOffered(id, level)).toBe(expected);
+  });
+});
+
+describe('applyApiKeyPermissionLevel', () => {
+  it('moves only the named resource and keeps every other scope', () => {
+    const scopes = ['videos:read', 'videos:create', 'images:read', 'admin'];
+
+    expect(
+      applyApiKeyPermissionLevel(scopes, 'images', 'write').sort(),
+    ).toEqual(
+      [
+        'admin',
+        'images:create',
+        'images:delete',
+        'images:read',
+        'images:update',
+        'videos:create',
+        'videos:read',
+      ].sort(),
+    );
+  });
+
+  it('does not widen a resource the edit did not touch', () => {
+    const scopes = ['videos:read', 'videos:create', 'images:read'];
+
+    expect(applyApiKeyPermissionLevel(scopes, 'images', 'none')).toEqual([
+      'videos:read',
+      'videos:create',
+    ]);
+  });
+
+  it('drops write scopes when a resource moves down to read', () => {
+    expect(
+      applyApiKeyPermissionLevel(
+        ['videos:read', 'videos:create', 'videos:update', 'videos:delete'],
+        'videos',
+        'read',
+      ),
+    ).toEqual(['videos:read']);
+  });
+
+  it('leaves the scopes alone for a level the resource does not offer or an unknown id', () => {
+    expect(
+      applyApiKeyPermissionLevel(['posts:read'], 'posts', 'write'),
+    ).toEqual(['posts:read']);
+    expect(applyApiKeyPermissionLevel(['posts:read'], 'nope', 'read')).toEqual([
+      'posts:read',
+    ]);
   });
 });

@@ -37,6 +37,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   apiKeyAllowedBrandsMetadata,
+  MAX_ACTIVE_API_KEYS_PER_USER,
   readApiKeyAllowedBrandIds,
 } from '@genfeedai/contracts/constants';
 import { ApiKeyFullSerializer, ApiKeySerializer } from '@genfeedai/serializers';
@@ -151,10 +152,10 @@ export class ApiKeysController {
       { limit: 100, page: 1 },
     );
 
-    if (existingKeys.docs.length >= 10) {
+    if (existingKeys.docs.length >= MAX_ACTIVE_API_KEYS_PER_USER) {
       throw new HttpException(
         {
-          detail: 'You have reached the maximum number of API keys (10).',
+          detail: `You have reached the maximum number of API keys (${MAX_ACTIVE_API_KEYS_PER_USER}).`,
           title: 'API Key Limit Reached',
         },
         HttpStatus.BAD_REQUEST,
