@@ -116,9 +116,9 @@ import AgentThreadsPanel from './AgentThreadsPanel';
 import { useAgentDockBridge } from './use-agent-dock-bridge';
 import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
-import { useCloseDetailsWithoutSelection } from './use-close-details-without-selection';
 import { useIsCompactViewport } from './use-compact-viewport';
 import { useConversationScopeControls } from './use-conversation-scope-controls';
+import { useOutputContextOpen } from './use-output-context-open';
 import WorkspaceAgentContext from './WorkspaceAgentContext';
 import { WorkspaceContextSidebarDrawerBody } from './WorkspaceContextSidebar';
 import WorkspaceOverlayHost from './WorkspaceOverlayHost';
@@ -212,6 +212,9 @@ function UniversalWorkspaceShellContent({
     ? contextSidebar
     : null;
   const isInspectorOpen = activeContextSidebar?.isOpen ?? false;
+  // Context is offered only while the page has a selection to show; with none,
+  // the toggle would open an empty panel.
+  const hasContextView = Boolean(activeContextSidebar);
   const agentDock = useAgentDock();
   const isCompactViewport = useIsCompactViewport();
   // `null` keeps the inspector sized to its own content (clamped by the CSS
@@ -663,7 +666,15 @@ function UniversalWorkspaceShellContent({
   );
   const closeAgentDock = agentDock?.close;
   const openAgentDock = agentDock?.open;
-  const isAgentDockOpen = agentDock?.isOpen ?? false;
+  const isAgentDockStored = agentDock?.isOpen ?? false;
+  const [panelTabPreference, setPanelTabPreference] =
+    useState<WorkspacePanelTab>('agent');
+  // A dock left on the Context tab shows nothing once the page loses its
+  // selection, and the topbar offers no Context toggle to close it with. The
+  // panel counts as closed then; the stored state is reset the next time the
+  // dock opens (below).
+  const isAgentDockOpen =
+    isAgentDockStored && !(panelTabPreference === 'details' && !hasContextView);
   // On phones (below `md`) the agent is a bottom sheet, so only the rail counts here.
   const isAgentPanelOpen =
     isAgentDockHost && isAgentDockOpen && !isCompactViewport;
@@ -677,8 +688,6 @@ function UniversalWorkspaceShellContent({
   const isPanelOpen =
     isNotificationsOpen ||
     (!isAgentOutputSurface && (isInspectorOpen || isAgentPanelOpen));
-  const [panelTabPreference, setPanelTabPreference] =
-    useState<WorkspacePanelTab>('agent');
   const requestedPanelTabRef = useRef<WorkspacePanelTab | null>(null);
   const isMobileContextOpen = activeContextSidebar?.isMobileOpen ?? false;
   const activePanelTab: WorkspacePanelTab = isNotificationsOpen
@@ -707,14 +716,14 @@ function UniversalWorkspaceShellContent({
   });
 
   useEffect(() => {
-    if (isAgentDockOpen) {
+    if (isAgentDockStored) {
       setPanelTabPreference(
         requestedPanelTabRef.current ??
           (isCompactViewport && isMobileContextOpen ? 'details' : 'agent'),
       );
       requestedPanelTabRef.current = null;
     }
-  }, [isAgentDockOpen, isCompactViewport, isMobileContextOpen]);
+  }, [isAgentDockStored, isCompactViewport, isMobileContextOpen]);
 
   // use-effect-audit: ignore opens the agent dock on compact viewports
   useEffect(() => {
@@ -723,16 +732,9 @@ function UniversalWorkspaceShellContent({
     }
   }, [isAgentDockHost, isCompactViewport, isMobileContextOpen, openAgentDock]);
 
-  // On a split page the topbar's Context icon swaps the output pane to Context
-  // instead of opening a rail; a new route starts back on the output.
-  const [outputContextPath, setOutputContextPath] = useState<string | null>(
-    null,
-  );
-  const isOutputContextOpen = outputContextPath === normalizedPathname;
-  const setIsOutputContextOpen = useCallback(
-    (isOpen: boolean) =>
-      setOutputContextPath(isOpen ? normalizedPathname : null),
-    [normalizedPathname],
+  const [isOutputContextOpen, setIsOutputContextOpen] = useOutputContextOpen(
+    normalizedPathname,
+    hasContextView,
   );
 
   const handleSelectPanelTab = useCallback(
@@ -752,7 +754,7 @@ function UniversalWorkspaceShellContent({
         return;
       }
       if (isAgentDockHost) {
-        requestedPanelTabRef.current = isAgentDockOpen ? null : tab;
+        requestedPanelTabRef.current = isAgentDockStored ? null : tab;
         openAgentDock?.();
       }
       if (
@@ -766,7 +768,7 @@ function UniversalWorkspaceShellContent({
       activeContextSidebar,
       closeAgentDock,
       isAgentDockHost,
-      isAgentDockOpen,
+      isAgentDockStored,
       isAgentOutputSurface,
       isCompactViewport,
       isInspectorOpen,
@@ -820,9 +822,6 @@ function UniversalWorkspaceShellContent({
       : (isAgentDockHost && isAgentDockOpen) ||
         (isInspectorOpen && !isCompactViewport) ||
         isMobileContextOpen);
-  // Context is offered only while the page has a selection to show; with none,
-  // the toggle would open an empty panel.
-  const hasContextView = Boolean(activeContextSidebar);
   const panelControls = useMemo<WorkspacePanelControls>(
     () => ({
       activeView: isPanelVisible
@@ -832,6 +831,7 @@ function UniversalWorkspaceShellContent({
         : null,
       canShowContext: hasContextView,
       close: handleClosePanel,
+      isOpenButHidden: isAgentDockStored && !isAgentDockOpen,
       selectView: handleSelectPanelTab,
     }),
     [
@@ -839,13 +839,13 @@ function UniversalWorkspaceShellContent({
       handleClosePanel,
       handleSelectPanelTab,
       hasContextView,
+      isAgentDockOpen,
+      isAgentDockStored,
       isAgentOutputSurface,
       isNotificationsOpen,
       isPanelVisible,
     ],
   );
-
-  useCloseDetailsWithoutSelection(panelControls);
 
   const { hasOpenedAgentDock } = useAgentDockBridge({
     agentDock,

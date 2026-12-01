@@ -337,6 +337,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     name: 'useEffect calls',
   },
   {
+    entryKeys: useEffectBaselineEntryKeys,
+    file: 'scripts/architecture/use-effect-ignored.baseline.json',
+    instead:
+      'derive the value during render or run it in the event handler instead of another useEffect under `use-effect-audit: ignore`',
+    name: 'useEffect calls under an audit ignore',
+  },
+  {
     entryKeys: runtimeComplexityEntryKeys,
     file: 'scripts/architecture/runtime-complexity.baseline.json',
     instead:

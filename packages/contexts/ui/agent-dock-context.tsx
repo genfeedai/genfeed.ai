@@ -77,6 +77,9 @@ export function AgentDockProvider({ children }: AgentDockProviderProps) {
   const [hasRestored, setHasRestored] = useState(false);
   const [panel, setPanel] = useState<WorkspacePanelControls | null>(null);
   const attachHandlerRef = useRef<AgentDockAttachHandler | null>(null);
+  const panelRef = useRef(panel);
+  const isBringingChatForwardRef = useRef(false);
+  panelRef.current = panel;
 
   // Restore after mount so the server render and first paint agree.
   // use-effect-audit: ignore reads browser storage after mount so server and client markup match
@@ -95,9 +98,34 @@ export function AgentDockProvider({ children }: AgentDockProviderProps) {
     }
   }, [hasRestored, isOpen]);
 
-  const open = useCallback(() => setIsOpen(true), []);
+  // The dock is open but the shell shows nothing (a Context tab whose page lost
+  // its selection): opening or toggling brings Chat forward, so a sent message's
+  // reply is on screen and ⌘J does not first close a hidden dock. The shell's
+  // own `selectView` calls `open`, hence the re-entrancy guard.
+  const bringChatForward = useCallback((): boolean => {
+    const controls = panelRef.current;
+    if (!controls?.isOpenButHidden || isBringingChatForwardRef.current) {
+      return false;
+    }
+    isBringingChatForwardRef.current = true;
+    try {
+      controls.selectView('agent');
+    } finally {
+      isBringingChatForwardRef.current = false;
+    }
+    return true;
+  }, []);
+  const open = useCallback(() => {
+    if (!bringChatForward()) {
+      setIsOpen(true);
+    }
+  }, [bringChatForward]);
   const close = useCallback(() => setIsOpen(false), []);
-  const toggle = useCallback(() => setIsOpen((current) => !current), []);
+  const toggle = useCallback(() => {
+    if (!bringChatForward()) {
+      setIsOpen((current) => !current);
+    }
+  }, [bringChatForward]);
 
   const registerPanel = useCallback(
     (controls: WorkspacePanelControls | null) => setPanel(controls),
@@ -143,12 +171,12 @@ export function AgentDockProvider({ children }: AgentDockProviderProps) {
       }
 
       event.preventDefault();
-      setIsOpen((current) => !current);
+      toggle();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAvailable]);
+  }, [isAvailable, toggle]);
 
   const value = useMemo<AgentDockContextValue>(
     () => ({

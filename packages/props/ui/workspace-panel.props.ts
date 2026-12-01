@@ -21,6 +21,11 @@ export interface WorkspacePanelControls {
   /** Context always has something to show where the agent hosts the panel. */
   readonly canShowContext: boolean;
   readonly close: () => void;
+  /**
+   * The dock is open but the panel shows nothing (its Context tab lost the
+   * page's selection). Opening or toggling the dock then brings Chat forward.
+   */
+  readonly isOpenButHidden?: boolean;
   readonly selectView: (view: WorkspacePanelTab) => void;
 }
 
