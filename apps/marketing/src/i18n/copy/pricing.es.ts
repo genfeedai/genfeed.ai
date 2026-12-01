@@ -47,7 +47,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
         playTrends: 'Reproducir vídeos de tendencia en Genfeed',
         postsPerDay: 'Publicaciones al día, por cuenta',
         quality: 'Todos los niveles de calidad, Ultra incluido',
-        rescan: 'Competidores vigilados reanalizados por ti',
+        rescan: 'Competidores vigilados reanalizados para ti',
         saveRemix: 'Guardar y remezclar lo que encuentra un análisis',
         seats: 'Plazas',
         storage: 'Almacenamiento de vídeos sin publicar',
@@ -196,7 +196,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       pro: [
         `Análisis de tendencias de tu nicho: ${scanLimit(t.scans.pro)}`,
         `Análisis de anuncios de la competencia: ${scanLimit(t.scans.pro)}`,
-        'Competidores vigilados reanalizados por ti',
+        'Competidores vigilados reanalizados para ti',
         'Reproduce vídeos de tendencia en Genfeed',
         'Bandeja de entrada y flujos de trabajo',
         `${t.postsMin} a ${t.postsMax} publicaciones al día por cuenta`,

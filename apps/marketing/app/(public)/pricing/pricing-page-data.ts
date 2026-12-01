@@ -94,7 +94,7 @@ export function buildPricingJsonLd(
           return {
             '@type': 'Offer',
             description: copy.jsonLd.offers[plan.tier as PlanTier],
-            name: plan.label,
+            name: plan.tier === 'payg' ? copy.plans.paygName : plan.label,
             price,
             priceCurrency: 'USD',
             // A UnitPriceSpecification carries its own price: without one,
