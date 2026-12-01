@@ -397,8 +397,12 @@ test.describe('Admin Organization', () => {
       main.getByRole('heading', { exact: true, name: 'Apps' }),
     ).toBeVisible();
     await expect(main.getByRole('switch', { name: 'Motion' })).toBeVisible();
-    await expect(main.getByRole('switch', { name: 'Campaigns' })).toBeVisible();
-    await expect(main.getByRole('switch', { name: 'Brands' })).toBeVisible();
+    await expect(
+      main.getByRole('switch', { exact: true, name: 'Campaigns' }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole('switch', { exact: true, name: 'Brands' }),
+    ).toBeVisible();
     await expect(main.getByText(/release analytics_/)).toHaveCount(0);
     await expect(main.getByText(/^show /)).toHaveCount(0);
 
