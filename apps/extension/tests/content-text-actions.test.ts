@@ -71,13 +71,13 @@ describe('content script text actions for the side panel', () => {
     // The content script polls the URL on an interval it never stops; clear it
     // after each test so a tick cannot fire once the jsdom window is gone.
     const startInterval = window.setInterval.bind(window);
-    intervalSpy = vi
-      .spyOn(window, 'setInterval')
-      .mockImplementation(((...args: Parameters<typeof setInterval>) => {
-        const id = startInterval(...args) as unknown as number;
-        pollIntervals.push(id);
-        return id;
-      }) as typeof window.setInterval);
+    intervalSpy = vi.spyOn(window, 'setInterval').mockImplementation(((
+      ...args: Parameters<typeof setInterval>
+    ) => {
+      const id = startInterval(...args) as unknown as number;
+      pollIntervals.push(id);
+      return id;
+    }) as typeof window.setInterval);
     vi.resetModules();
     document.body.innerHTML =
       '<textarea id="composer">Teh launch is live</textarea>';
