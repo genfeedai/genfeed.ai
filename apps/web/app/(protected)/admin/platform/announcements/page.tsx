@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import AnnouncementsPage from '@protected/platform/announcements/announcements-page';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Announcements');
+export const generateMetadata = createAdminPageMetadata('announcements');
 
 export default function AnnouncementsRoutePage() {
   return (

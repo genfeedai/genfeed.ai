@@ -128,7 +128,7 @@ function VoicesLibraryPageContent() {
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: hasError,
-    notify: () => notifications.error('Failed to load voice catalog'),
+    notify: () => notifications.error(t('loadError')),
   });
 
   const handleSync = useCallback(
@@ -149,13 +149,13 @@ function VoicesLibraryPageContent() {
         await loadVoices();
       } catch (error) {
         logger.error('POST /voices/import failed', error);
-        notifications.error('Failed to sync voice catalog');
+        notifications.error(t('syncError'));
       } finally {
         setSyncingProvider(null);
         setIsSyncingAll(false);
       }
     },
-    [getVoicesService, loadVoices, notifications],
+    [getVoicesService, loadVoices, notifications, t],
   );
 
   const handleToggle = useCallback(
@@ -185,17 +185,17 @@ function VoicesLibraryPageContent() {
         );
       } catch (error) {
         logger.error(`PATCH /voices/catalog/${voice.id} failed`, error);
-        notifications.error('Failed to update voice');
+        notifications.error(t('updateError'));
       } finally {
         setTogglingKey(null);
       }
     },
-    [getVoicesService, notifications, queryClient],
+    [getVoicesService, notifications, queryClient, t],
   );
 
   return (
     <AdminPageShell
-      title="Voice Library"
+      title={t('libraryTitle')}
       icon={Volume2}
       onRefresh={() => void loadVoices()}
       isRefreshing={isRefreshing}

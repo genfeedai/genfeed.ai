@@ -1,7 +1,7 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 import TrainingSourcesTab from './training-sources-tab';
 
-export const generateMetadata = createPageMetadata('Training Sources');
+export const generateMetadata = createAdminPageMetadata('trainingSources');
 
 export default function TrainingSourcesPage() {
   return <TrainingSourcesTab />;

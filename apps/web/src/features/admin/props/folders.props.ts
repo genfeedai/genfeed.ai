@@ -23,3 +23,9 @@ export type FoldersListAction =
       type: 'SET_FILTERS_AND_QUERY';
       payload: { filters: IFiltersState; query: IFilters };
     };
+
+export interface FoldersColumnLabels {
+  active: string;
+  brand: string;
+  label: string;
+}

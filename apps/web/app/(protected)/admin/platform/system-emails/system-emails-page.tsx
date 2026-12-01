@@ -66,6 +66,7 @@ const EMPTY_EMAILS: LifecycleSystemEmailDefinition[] = [];
 
 export default function SystemEmailsPage() {
   const searchT = useTranslations('common.adminSearch');
+  const translate = useTranslations('pages.adminPlatform.systemEmails');
   const { search, setSearch } = useAdminSearchParam();
   const range = useSystemEmailRange();
 
@@ -109,12 +110,12 @@ export default function SystemEmailsPage() {
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load system emails'),
+    notify: () => notificationsService.error(translate('loadFailed')),
   });
 
   return (
     <AdminPageShell
-      title="System emails"
+      title={translate('title')}
       icon={Mail}
       search={
         <SearchField
@@ -143,11 +144,7 @@ export default function SystemEmailsPage() {
         >
           {visibleEmails.length === 0 ? (
             <EmptyState
-              title={
-                search
-                  ? 'No system emails match your search'
-                  : 'No system emails registered'
-              }
+              title={search ? translate('emptySearch') : translate('empty')}
             />
           ) : (
             <Card>
@@ -180,7 +177,7 @@ export default function SystemEmailsPage() {
                       <DefinitionList columns={3} variant="metrics">
                         <DefinitionRow>
                           <DefinitionTerm variant="label">
-                            Trigger
+                            {translate('labels.trigger')}
                           </DefinitionTerm>
                           <DefinitionDetail className="mt-1">
                             {email.trigger}
@@ -188,7 +185,7 @@ export default function SystemEmailsPage() {
                         </DefinitionRow>
                         <DefinitionRow>
                           <DefinitionTerm variant="label">
-                            Schedule
+                            {translate('labels.schedule')}
                           </DefinitionTerm>
                           <DefinitionDetail className="mt-1">
                             {email.schedule}
@@ -196,7 +193,7 @@ export default function SystemEmailsPage() {
                         </DefinitionRow>
                         <DefinitionRow>
                           <DefinitionTerm variant="label">
-                            Audience
+                            {translate('labels.audience')}
                           </DefinitionTerm>
                           <DefinitionDetail className="mt-1">
                             {email.audience}
@@ -208,7 +205,7 @@ export default function SystemEmailsPage() {
                         <DefinitionList variant="properties">
                           <DefinitionRow>
                             <DefinitionTerm variant="label">
-                              Subject
+                              {translate('labels.subject')}
                             </DefinitionTerm>
                             <DefinitionDetail className="font-medium text-foreground">
                               {email.subject}
@@ -216,7 +213,7 @@ export default function SystemEmailsPage() {
                           </DefinitionRow>
                           <DefinitionRow>
                             <DefinitionTerm variant="label">
-                              Preheader
+                              {translate('labels.preheader')}
                             </DefinitionTerm>
                             <DefinitionDetail>
                               {email.preheader}
@@ -224,12 +221,14 @@ export default function SystemEmailsPage() {
                           </DefinitionRow>
                           <DefinitionRow>
                             <DefinitionTerm variant="label">
-                              Title
+                              {translate('labels.title')}
                             </DefinitionTerm>
                             <DefinitionDetail>{email.title}</DefinitionDetail>
                           </DefinitionRow>
                           <DefinitionRow>
-                            <DefinitionTerm variant="label">CTA</DefinitionTerm>
+                            <DefinitionTerm variant="label">
+                              {translate('labels.cta')}
+                            </DefinitionTerm>
                             <DefinitionDetail>
                               {resolvePreviewAction(email)}
                             </DefinitionDetail>
@@ -239,7 +238,7 @@ export default function SystemEmailsPage() {
 
                       <section className="space-y-2">
                         <h4 className="text-sm font-semibold text-foreground">
-                          Body copy
+                          {translate('labels.bodyCopy')}
                         </h4>
                         <div className="space-y-2">
                           {renderLifecycleSystemEmailParagraphs(
@@ -258,7 +257,7 @@ export default function SystemEmailsPage() {
 
                       <section className="space-y-2">
                         <h4 className="text-sm font-semibold text-foreground">
-                          Skip rules
+                          {translate('labels.skipRules')}
                         </h4>
                         <ul className="grid gap-2 md:grid-cols-2">
                           {email.skipRules.map((rule) => (

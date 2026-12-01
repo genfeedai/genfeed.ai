@@ -27,6 +27,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, useCallback, useEffect } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
 import { LazyElementCreateModal } from '@/components/lazy/modal/LazyModal';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useListParentBridge } from '@/hooks/ui/use-list-parent-bridge/use-list-parent-bridge';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -42,6 +43,7 @@ function ScenesListContent({
   onRefreshingChange,
   onRefresh,
 }: IElementContentProps): ReactNode {
+  const elementCopy = useElementCopy('scene');
   const notificationsService = NotificationsService.getInstance();
   const { openConfirm } = useConfirmModal();
   const searchParams = useSearchParams();
@@ -107,20 +109,20 @@ function ScenesListContent({
       return;
     }
     logger.error('GET /scenes failed', loadError);
-    NotificationsService.getInstance().error('Failed to load scenes');
-  }, [loadError]);
+    NotificationsService.getInstance().error(elementCopy.loadFailed);
+  }, [loadError, elementCopy.loadFailed]);
 
   const scopeTranslate = useTranslations('ui.elementPlatformFields');
   const columns: TableColumn<ElementScene>[] = [
     {
-      header: 'Label',
+      header: elementCopy.columns.label,
       key: 'label',
       sortable: true,
       subtext: (scene: ElementScene) => scene.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: elementCopy.columns.key,
       key: 'key',
       sortable: true,
     },
@@ -153,20 +155,18 @@ function ScenesListContent({
     try {
       const service = await getScenesService();
       await service.delete(scene.id);
-      notificationsService.success('Scene deleted');
+      notificationsService.success(elementCopy.deleted);
       void refreshScenes();
     } catch (error) {
       logger.error('Failed to delete scene', error);
-      notificationsService.error('Failed to delete scene');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   }
 
   function handleConfirmDelete(scene: ElementScene): void {
     openConfirm({
-      confirmLabel: 'Delete',
+      ...elementCopy.confirmDelete(scene.label),
       isError: true,
-      label: 'Delete Scene',
-      message: `Are you sure you want to delete "${scene.label}"? This action cannot be undone.`,
       onConfirm: () => handleDelete(scene),
     });
   }
@@ -177,13 +177,13 @@ function ScenesListContent({
           {
             icon: <Trash2 />,
             onClick: handleConfirmDelete,
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
 
   const saveScene = useInlineRecordSave<Partial<IElementScene>>({
-    errorMessage: 'Failed to update scene',
+    errorMessage: elementCopy.updateFailed,
     onSaved: () => {
       void refreshScenes();
     },
@@ -209,7 +209,7 @@ function ScenesListContent({
         isLoading={isLoading}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No scenes found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       {scope === PageScope.SUPERADMIN && (
@@ -224,7 +224,7 @@ function ScenesListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="scenes"
+          totalLabel={elementCopy.plural}
           totals={scenesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

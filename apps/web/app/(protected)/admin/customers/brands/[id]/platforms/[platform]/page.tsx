@@ -1,8 +1,8 @@
 import AdminAnalyticsBrandPlatformDetailRoute from '@app/(protected)/admin/customers/brands/[id]/platforms/[platform]/AdminAnalyticsBrandPlatformDetailRoute';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Platform Analytics');
+export const generateMetadata = createAdminPageMetadata('platformAnalytics');
 
 export default function AdminAnalyticsBrandPlatformDetailPage() {
   return (

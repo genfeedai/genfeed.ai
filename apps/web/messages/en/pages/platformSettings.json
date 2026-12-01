@@ -203,5 +203,31 @@
   "marginInputModeLabel": "Margin input mode",
   "marginInputModeHelp": "Changes how the two margin fields below are typed and read. Billing always stores and applies the multiplier — this never changes a price.",
   "typedDecisionsHeading": "Typed decisions",
-  "typedDecisionsHelp": "Each decision below runs Off, Shadow or Live. Min confidence is 0 to 1; a lower answer keeps the deterministic path."
+  "typedDecisionsHelp": "Each decision below runs Off, Shadow or Live. Min confidence is 0 to 1; a lower answer keeps the deterministic path.",
+  "errors": {
+    "loadFailed": "Failed to load platform settings",
+    "saveFailed": "Failed to save platform settings",
+    "notANumber": "Enter a number",
+    "marginTooHigh": "Margin percent must be less than 100",
+    "markupTooLow": "Markup percent must be greater than -100"
+  },
+  "margins": {
+    "modeLabels": {
+      "MARGIN": "Margin % (of sell price)",
+      "MARKUP": "Markup % (on provider cost)"
+    },
+    "generationLabel": {
+      "margin": "Generation margin (%)",
+      "markup": "Generation markup (%)"
+    },
+    "agentChatLabel": {
+      "margin": "Agent chat margin (%)",
+      "markup": "Agent chat markup (%)"
+    },
+    "readout": "$1.00 provider → ${sell} sell · {margin}% margin · {markup}% markup"
+  },
+  "typedDecisionProviders": {
+    "jev": "Jev (TypeSafe AI)",
+    "none": "Off — deterministic paths only"
+  }
 }

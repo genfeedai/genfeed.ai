@@ -18,16 +18,20 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Image as LucideImage } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import IngredientsMediaGrid from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
 
 const EMPTY_IMAGES: Image[] = [];
+/** Marks where the trigger word sits in the translated hint. */
+const TRIGGER_PLACEHOLDER = '\uE000';
 
 export default function TrainingImagesTab({
   scope = PageScope.ORGANIZATION,
 }: {
   scope?: PageScope;
 }) {
+  const translate = useTranslations('pages.adminTrainings.imagesTab');
   const { training } = useTraining();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -75,19 +79,24 @@ export default function TrainingImagesTab({
   useEffect(() => {
     if (error) {
       logger.error('GET /trainings/:id/images failed', error);
-      notificationsService.error('Failed to fetch generated assets');
+      notificationsService.error(translate('fetchFailed'));
     }
-  }, [error, notificationsService]);
+  }, [error, notificationsService, translate]);
 
   if (error) {
-    return (
-      <EmptyState icon={LucideImage} title="Generated assets failed to load" />
-    );
+    return <EmptyState icon={LucideImage} title={translate('loadError')} />;
   }
 
   if (!hasTrainingModel) {
-    return <EmptyState icon={LucideImage} title="Training model unavailable" />;
+    return (
+      <EmptyState icon={LucideImage} title={translate('modelUnavailable')} />
+    );
   }
+
+  const [triggerHintBefore = '', triggerHintAfter = ''] = translate(
+    'triggerHint',
+    { trigger: TRIGGER_PLACEHOLDER },
+  ).split(TRIGGER_PLACEHOLDER);
 
   const content =
     isLoading && generatedAssets.length === 0 ? (
@@ -97,13 +106,14 @@ export default function TrainingImagesTab({
         description={
           training?.status === TrainingStatus.COMPLETED ? (
             <>
-              Use the trigger word <Code>{training.trigger}</Code> in your
-              prompts
+              {triggerHintBefore}
+              <Code>{training.trigger}</Code>
+              {triggerHintAfter}
             </>
           ) : undefined
         }
         icon={LucideImage}
-        title="No assets have been generated with this training model yet."
+        title={translate('empty')}
       />
     ) : (
       <IngredientsMediaGrid

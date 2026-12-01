@@ -5,6 +5,7 @@ import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
 import { Globe } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { AnnouncementComposeFormProps as Props } from '@/features/admin/props/announcements.props';
 
 const TWEET_MAX_CHARS = 280;
@@ -17,16 +18,19 @@ export default function AnnouncementComposeForm({
   onFieldChange,
   onSubmit,
 }: Props) {
+  const translate = useTranslations('pages.adminPlatform.announcements');
+
   return (
     <Form spacing="section" className="max-w-2xl" onSubmit={onSubmit}>
       <div className="flex flex-col gap-2">
         <Label htmlFor="announcement-body" className="text-foreground">
-          Body <span className="text-muted-foreground">*</span>
+          {translate('compose.body')}{' '}
+          <span className="text-muted-foreground">*</span>
         </Label>
         <Textarea
           id="announcement-body"
           className="w-full min-h-[160px] bg-background shadow-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-y focus:outline-none transition-colors"
-          placeholder="Write your announcement here — supports Markdown for Discord…"
+          placeholder={translate('compose.bodyPlaceholder')}
           value={form.body}
           onChange={(e) => onFieldChange('body', e.target.value)}
           disabled={isSubmitting}
@@ -36,14 +40,16 @@ export default function AnnouncementComposeForm({
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="announcement-tweet" className="text-foreground">
-          Tweet text{' '}
-          <span className="text-foreground/50">(optional, max 280)</span>
+          {translate('compose.tweetText')}{' '}
+          <span className="text-foreground/50">
+            {translate('compose.tweetHint', { max: TWEET_MAX_CHARS })}
+          </span>
         </Label>
         <div className="relative">
           <Textarea
             id="announcement-tweet"
             className="w-full min-h-[100px] bg-background shadow-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-y focus:outline-none transition-colors"
-            placeholder="Short version for Twitter/X…"
+            placeholder={translate('compose.tweetPlaceholder')}
             value={form.tweetText}
             onChange={(e) => onFieldChange('tweetText', e.target.value)}
             disabled={isSubmitting}
@@ -61,7 +67,8 @@ export default function AnnouncementComposeForm({
       {/* Channels */}
       <div className="flex flex-col gap-3">
         <span className="text-sm font-medium text-foreground">
-          Channels <span className="text-muted-foreground">*</span>
+          {translate('compose.channels')}{' '}
+          <span className="text-muted-foreground">*</span>
         </span>
 
         <span className="flex items-center gap-3 cursor-pointer select-none">
@@ -71,9 +78,11 @@ export default function AnnouncementComposeForm({
               onFieldChange('discordEnabled', checked === true)
             }
             disabled={isSubmitting}
-            aria-label="Publish announcement to Discord"
+            aria-label={translate('compose.publishToDiscord')}
           />
-          <span className="text-sm text-foreground">Discord</span>
+          <span className="text-sm text-foreground">
+            {translate('channels.discord')}
+          </span>
         </span>
 
         {form.discordEnabled && (
@@ -82,14 +91,14 @@ export default function AnnouncementComposeForm({
               htmlFor="discord-channel-id"
               className="text-xs text-foreground/60 font-normal"
             >
-              Discord channel ID{' '}
+              {translate('compose.discordChannelId')}{' '}
               <span className="text-muted-foreground">*</span>
             </Label>
             <Input
               id="discord-channel-id"
               type="text"
               className="w-full max-w-xs bg-background shadow-border px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none transition-colors"
-              placeholder="e.g. 1234567890"
+              placeholder={translate('compose.discordChannelPlaceholder')}
               value={form.discordChannelId}
               onChange={(e) =>
                 onFieldChange('discordChannelId', e.target.value)
@@ -107,9 +116,11 @@ export default function AnnouncementComposeForm({
               onFieldChange('twitterEnabled', checked === true)
             }
             disabled={isSubmitting}
-            aria-label="Publish announcement to Twitter/X"
+            aria-label={translate('compose.publishToTwitter')}
           />
-          <span className="text-sm text-foreground">Twitter/X</span>
+          <span className="text-sm text-foreground">
+            {translate('channels.twitter')}
+          </span>
         </span>
       </div>
 
@@ -120,7 +131,9 @@ export default function AnnouncementComposeForm({
         className="flex items-center gap-2"
       >
         <Globe className="size-4" />
-        {isSubmitting ? 'Publishing…' : 'Publish'}
+        {isSubmitting
+          ? translate('compose.publishing')
+          : translate('compose.publish')}
       </Button>
     </Form>
   );

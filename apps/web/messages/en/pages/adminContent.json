@@ -1,0 +1,49 @@
+{
+  "posts": {
+    "title": "Posts"
+  },
+  "tags": {
+    "title": "Tags",
+    "add": "Tag",
+    "tabs": {
+      "all": "All",
+      "default": "Default",
+      "organization": "Organization",
+      "account": "Account"
+    },
+    "columns": {
+      "label": "Label",
+      "key": "Key",
+      "category": "Category",
+      "organization": "Organization",
+      "account": "Account",
+      "active": "Active"
+    },
+    "actions": {
+      "delete": "Delete"
+    },
+    "confirmDelete": {
+      "title": "Delete Tag",
+      "message": "Are you sure you want to delete the tag \"{label}\"? This action cannot be undone."
+    },
+    "notifications": {
+      "loadFailed": "Failed to load tags",
+      "activated": "Tag activated",
+      "deactivated": "Tag deactivated",
+      "statusFailed": "Failed to update tag status",
+      "updateFailed": "Failed to update tag",
+      "deleted": "Tag deleted successfully",
+      "deleteFailed": "Failed to delete tag"
+    }
+  },
+  "presets": {
+    "system": "System",
+    "organization": "Organization",
+    "invalidDuration": "Invalid duration",
+    "defaults": {
+      "aspect": "Aspect: {value}",
+      "duration": "Duration: {value}s",
+      "style": "Style: {value}"
+    }
+  }
+}

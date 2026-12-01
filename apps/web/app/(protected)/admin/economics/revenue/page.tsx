@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import EconomicsRevenueReport from '@protected/economics/revenue/revenue-report';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Revenue');
+export const generateMetadata = createAdminPageMetadata('revenue');
 
 export default function EconomicsRevenuePage() {
   return (

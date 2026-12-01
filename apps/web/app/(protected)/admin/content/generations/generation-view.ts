@@ -1,5 +1,7 @@
 import { readRecordOrUndefined } from '@genfeedai/utils/data/extract.util';
 import type {
+  GenerationDirective,
+  GenerationDirectiveKind,
   GenerationMediaKind,
   GenerationView,
 } from '@/features/admin/props/generations.props';
@@ -75,24 +77,27 @@ function readMediaKind(category: string, url: string): GenerationMediaKind {
 }
 
 /**
- * Readable lines for the brand harness the platform applied to a prompt. The
- * receipt is stored JSON, so every field is optional.
+ * The brand harness the platform applied to a prompt, as label kind plus value
+ * so the panel can translate the label. The receipt is stored JSON, so every
+ * field is optional.
  */
-export function readDirectives(harness: unknown): string[] {
+export function readDirectives(harness: unknown): GenerationDirective[] {
   const receipt = readRecordOrUndefined(harness);
   if (!receipt) return [];
 
-  const lines: string[] = [];
-  const add = (label: string, value: unknown) => {
-    if (typeof value === 'string' && value) lines.push(`${label}: ${value}`);
-    else if (typeof value === 'number') lines.push(`${label}: ${value}`);
+  const lines: GenerationDirective[] = [];
+  const add = (kind: GenerationDirectiveKind, value: unknown) => {
+    if (typeof value === 'string' && value) lines.push({ kind, value });
+    else if (typeof value === 'number') {
+      lines.push({ kind, value: String(value) });
+    }
   };
 
-  add('Enhancement', receipt.status);
-  add('Brand mode', receipt.brandMode);
-  add('Source', receipt.source);
-  add('Brand', receipt.brandId);
-  add('Brand revision', receipt.brandRevisionVersion);
+  add('enhancement', receipt.status);
+  add('brandMode', receipt.brandMode);
+  add('source', receipt.source);
+  add('brand', receipt.brandId);
+  add('brandRevision', receipt.brandRevisionVersion);
 
   const packs = Array.isArray(receipt.appliedPacks) ? receipt.appliedPacks : [];
   const packLabels = packs
@@ -103,12 +108,16 @@ export function readDirectives(harness: unknown): string[] {
       return id ? (version ? `${id}@${version}` : id) : '';
     })
     .filter(Boolean);
-  if (packLabels.length > 0) lines.push(`Packs: ${packLabels.join(', ')}`);
+  if (packLabels.length > 0) {
+    lines.push({ kind: 'packs', value: packLabels.join(', ') });
+  }
 
   const knowledge = Array.isArray(receipt.knowledgeReceipts)
     ? receipt.knowledgeReceipts.length
     : 0;
-  if (knowledge > 0) lines.push(`Knowledge sources: ${knowledge}`);
+  if (knowledge > 0) {
+    lines.push({ kind: 'knowledgeSources', value: String(knowledge) });
+  }
 
   return lines;
 }

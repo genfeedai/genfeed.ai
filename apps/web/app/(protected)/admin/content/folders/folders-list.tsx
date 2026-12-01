@@ -42,13 +42,13 @@ import FoldersListModals from './folders-list-modals';
 
 const FOLDER_SORT_KEYS = ['label', 'isActive'] as const;
 
-const FOLDER_SORT_OPTIONS = [
-  { label: 'Default Sort', value: '' },
-  { label: 'Label (A-Z)', value: 'label: 1' },
-  { label: 'Label (Z-A)', value: 'label: -1' },
-  { label: 'Newest First', value: 'createdAt: -1' },
-  { label: 'Oldest First', value: 'createdAt: 1' },
-];
+const FOLDER_SORT_OPTION_VALUES = [
+  { key: 'default', value: '' },
+  { key: 'labelAsc', value: 'label: 1' },
+  { key: 'labelDesc', value: 'label: -1' },
+  { key: 'newest', value: 'createdAt: -1' },
+  { key: 'oldest', value: 'createdAt: 1' },
+] as const;
 
 function foldersListReducer(
   state: FoldersListState,
@@ -72,6 +72,15 @@ function foldersListReducer(
 
 function FoldersListContent({ scope = PageScope.BRAND }: ContentProps) {
   const fieldsT = useTranslations('ui.rowSidebar.fields');
+  const translate = useTranslations('pages.adminFolders');
+  const sortOptions = useMemo(
+    () =>
+      FOLDER_SORT_OPTION_VALUES.map((option) => ({
+        label: translate(`sort.${option.key}`),
+        value: option.value,
+      })),
+    [translate],
+  );
   const { isSignedIn } = useAuthIdentity();
   const notificationsService = NotificationsService.getInstance();
   const { openConfirm } = useConfirmModal();
@@ -161,9 +170,9 @@ function FoldersListContent({ scope = PageScope.BRAND }: ContentProps) {
   useEffect(() => {
     if (foldersError) {
       logger.error('GET /folders failed', foldersError);
-      notificationsService.error('Failed to load folders');
+      notificationsService.error(translate('notifications.loadFailed'));
     }
-  }, [foldersError, notificationsService]);
+  }, [foldersError, notificationsService, translate]);
 
   const handleToggleActive = useCallback(
     async (folder: IFolder) => {
@@ -176,10 +185,10 @@ function FoldersListContent({ scope = PageScope.BRAND }: ContentProps) {
         refreshFolders();
       } catch (error) {
         logger.error('Failed to update folder status', error);
-        notificationsService.error('Failed to update folder status');
+        notificationsService.error(translate('notifications.statusFailed'));
       }
     },
-    [getFoldersService, refreshFolders, notificationsService],
+    [getFoldersService, refreshFolders, notificationsService, translate],
   );
 
   const handleDelete = useCallback(
@@ -187,25 +196,30 @@ function FoldersListContent({ scope = PageScope.BRAND }: ContentProps) {
       try {
         const service = await getFoldersService();
         await service.delete(folder.id);
-        notificationsService.success('Folder deleted');
+        notificationsService.success(translate('notifications.deleted'));
         refreshFolders();
       } catch (error) {
         logger.error('Failed to delete folder', error);
-        notificationsService.error('Failed to delete folder');
+        notificationsService.error(translate('notifications.deleteFailed'));
       }
     },
-    [getFoldersService, notificationsService, refreshFolders],
+    [getFoldersService, notificationsService, refreshFolders, translate],
   );
 
   const saveFolder = useInlineRecordSave<Partial<IFolder>>({
-    errorMessage: 'Failed to update folder',
+    errorMessage: translate('notifications.updateFailed'),
     onSaved: () => refreshFolders(),
     save: async (id, patch) => (await getFoldersService()).patch(id, patch),
   });
 
   const columns = useMemo(
-    () => buildFoldersColumns(handleToggleActive),
-    [handleToggleActive],
+    () =>
+      buildFoldersColumns(handleToggleActive, {
+        active: translate('columns.active'),
+        brand: translate('columns.brand'),
+        label: translate('columns.label'),
+      }),
+    [handleToggleActive, translate],
   );
 
   const actions = useMemo(
@@ -214,17 +228,19 @@ function FoldersListContent({ scope = PageScope.BRAND }: ContentProps) {
         icon: <Trash2 />,
         onClick: (folder: Folder) => {
           openConfirm({
-            confirmLabel: 'Delete',
+            confirmLabel: translate('actions.delete'),
             isError: true,
-            label: 'Delete Folder',
-            message: `Are you sure you want to delete "${folder.label}"? This action cannot be undone.`,
+            label: translate('confirmDelete.title'),
+            message: translate('confirmDelete.message', {
+              label: folder.label,
+            }),
             onConfirm: () => handleDelete(folder),
           });
         },
-        tooltip: 'Delete',
+        tooltip: translate('actions.delete'),
       },
     ],
-    [openConfirm, handleDelete],
+    [openConfirm, handleDelete, translate],
   );
 
   const rowSidebar = useMemo(
@@ -285,11 +301,11 @@ function FoldersListContent({ scope = PageScope.BRAND }: ContentProps) {
 
   return (
     <Container
-      label="Folders"
+      label={translate('title')}
       icon={FolderOpen}
       leading={
         <FiltersSearch
-          filterOptions={{ sort: FOLDER_SORT_OPTIONS }}
+          filterOptions={{ sort: sortOptions }}
           filters={filters}
           hasAdminScope={scope === PageScope.SUPERADMIN}
           onFiltersChange={(f: IFiltersState, q: IFilters) => {
@@ -316,7 +332,7 @@ function FoldersListContent({ scope = PageScope.BRAND }: ContentProps) {
       right={
         scope !== PageScope.SUPERADMIN && (
           <Button
-            label="Folder"
+            label={translate('add')}
             icon={<Plus />}
             variant={ButtonVariant.DEFAULT}
             onClick={() => openModal(ModalEnum.FOLDER)}
@@ -334,7 +350,7 @@ function FoldersListContent({ scope = PageScope.BRAND }: ContentProps) {
         sortKey={sortKey}
         sortDirection={sortDirection}
         onSortChange={onSortChange}
-        emptyLabel="No folders found"
+        emptyLabel={translate('empty')}
       />
 
       <FoldersListModals

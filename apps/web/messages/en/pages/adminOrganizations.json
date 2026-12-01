@@ -106,5 +106,20 @@
     "unpublishMediaTitle": "Take this off community?",
     "unpublishNamed": "Take {name} off community",
     "unpublished": "Taken off community"
-  }
+  },
+  "analyticsList": {
+    "columns": {
+      "organization": "Organization",
+      "posts": "Posts",
+      "engagement": "Engagement",
+      "views": "Views",
+      "brands": "Brands",
+      "growth": "Growth",
+      "members": "Members"
+    },
+    "showingRange": "Showing {from} - {to} of {total}",
+    "pageOf": "Page {page} of {total}",
+    "unknown": "Unknown"
+  },
+  "emptyList": "No organizations found"
 }

@@ -34,6 +34,7 @@ import { useAdminOrgBrandParams } from '@/components/content/admin-filters/Admin
 import AdminScopeFilter from '@/components/content/admin-filters/AdminScopeFilter';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
 import { LazyElementCreateModal } from '@/components/lazy/modal/LazyModal';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
 import { useNotifyOnLoadError } from '@/hooks/utils/use-notify-on-load-error/use-notify-on-load-error';
@@ -45,6 +46,7 @@ const EMPTY_FONT_FAMILIES: FontFamily[] = [];
 function FontFamiliesListContent({
   scope = PageScope.BRAND,
 }: IElementContentProps) {
+  const elementCopy = useElementCopy('fontFamily');
   const notificationsService = NotificationsService.getInstance();
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const { openConfirm } = useConfirmModal();
@@ -64,14 +66,14 @@ function FontFamiliesListContent({
 
   const columns: TableColumn<FontFamily>[] = [
     {
-      header: 'Label',
+      header: elementCopy.columns.label,
       key: 'label',
       sortable: true,
       subtext: (fontFamily: FontFamily) => fontFamily.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: elementCopy.columns.key,
       key: 'key',
       sortable: true,
     },
@@ -84,14 +86,12 @@ function FontFamiliesListContent({
             icon: <Trash2 />,
             onClick: (fontFamily: FontFamily) => {
               openConfirm({
-                confirmLabel: 'Delete',
+                ...elementCopy.confirmDelete(fontFamily.label),
                 isError: true,
-                label: 'Delete Font Family',
-                message: `Are you sure you want to delete "${fontFamily.label}"? This action cannot be undone.`,
                 onConfirm: () => handleDelete(fontFamily),
               });
             },
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
@@ -144,23 +144,23 @@ function FontFamiliesListContent({
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load font families'),
+    notify: () => notificationsService.error(elementCopy.loadFailed),
   });
 
   const handleDelete = async (fontFamily: IFontFamily) => {
     try {
       const service = await getFontFamiliesService();
       await service.delete(fontFamily.id);
-      notificationsService.success('Font family deleted');
+      notificationsService.success(elementCopy.deleted);
       findAllFontFamilies();
     } catch (error) {
       logger.error('Failed to delete font family', error);
-      notificationsService.error('Failed to delete font family');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   };
 
   const saveFontFamily = useInlineRecordSave<Partial<IFontFamily>>({
-    errorMessage: 'Failed to update font family',
+    errorMessage: elementCopy.updateFailed,
     onSaved: () => findAllFontFamilies(),
     save: async (id, patch) =>
       (await getFontFamiliesService()).patch(id, patch),
@@ -226,7 +226,7 @@ function FontFamiliesListContent({
 
   return (
     <AdminPageShell
-      title="Font Families"
+      title={elementCopy.titlePlural}
       search={
         <SearchField
           ariaLabel={searchT('fontFamilies')}
@@ -244,7 +244,7 @@ function FontFamiliesListContent({
       primaryAction={
         scope === PageScope.SUPERADMIN ? (
           <Button
-            label="Font Family"
+            label={elementCopy.title}
             icon={<Plus />}
             variant={ButtonVariant.DEFAULT}
             onClick={() => openModal(ModalEnum.FONT_FAMILY)}
@@ -262,7 +262,7 @@ function FontFamiliesListContent({
         sortKey={sortKey}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No font families found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       {scope === PageScope.SUPERADMIN && (
@@ -275,7 +275,7 @@ function FontFamiliesListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="font families"
+          totalLabel={elementCopy.plural}
           totals={fontFamiliesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

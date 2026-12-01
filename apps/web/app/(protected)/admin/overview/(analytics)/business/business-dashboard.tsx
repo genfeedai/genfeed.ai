@@ -25,6 +25,7 @@ import {
   Sparkles,
   Video,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type {
   ComparisonCardProps,
   DailySeriesChartProps,
@@ -61,10 +62,12 @@ function LeaderTable({
   valueFormatter,
   valueLabel,
 }: LeaderTableProps) {
+  const translate = useTranslations('pages.adminOverview.business');
+
   return (
     <Card gap={CardGap.NONE} label={title}>
       {leaders.length === 0 ? (
-        <EmptyState title="No data available" />
+        <EmptyState title={translate('noData')} />
       ) : (
         <Table<LeaderTableProps['leaders'][number]>
           ariaLabel={title}
@@ -77,7 +80,7 @@ function LeaderTable({
             },
             {
               className: 'font-medium',
-              header: 'Organization',
+              header: translate('organization'),
               key: 'organizationName',
             },
             {
@@ -105,6 +108,8 @@ function ComparisonCard({
   rightValue,
   difference,
 }: ComparisonCardProps) {
+  const translate = useTranslations('pages.adminOverview.business');
+
   return (
     <Card gap={CardGap.NONE} label={title}>
       <div className="flex items-end justify-between gap-4">
@@ -114,7 +119,7 @@ function ComparisonCard({
             {leftValue}
           </p>
         </div>
-        <div className="text-muted-foreground">vs</div>
+        <div className="text-muted-foreground">{translate('versus')}</div>
         <div className="text-right">
           <p className="text-xs text-muted-foreground">{rightLabel}</p>
           <p className="text-lg font-semibold tabular-nums text-foreground">
@@ -135,10 +140,12 @@ function DailySeriesChart({
   valueKey,
   formatter,
 }: DailySeriesChartProps) {
+  const translate = useTranslations('pages.adminOverview.business');
+
   if (data.length === 0) {
     return (
       <Card gap={CardGap.NONE} label={title}>
-        <EmptyState title="No data available" />
+        <EmptyState title={translate('noData')} />
       </Card>
     );
   }
@@ -179,12 +186,13 @@ function DailySeriesChart({
 }
 
 function ProjectionCard({ projections }: ProjectionCardProps) {
+  const translate = useTranslations('pages.adminOverview.business');
+
   if (projections.insufficientData) {
     return (
-      <Card gap={CardGap.NONE} label="30-Day Projections">
+      <Card gap={CardGap.NONE} label={translate('projectionsTitle')}>
         <p className="text-sm text-muted-foreground">
-          Insufficient data for projections. At least 2 weeks of history
-          required.
+          {translate('projectionsInsufficient')}
         </p>
       </Card>
     );
@@ -193,12 +201,14 @@ function ProjectionCard({ projections }: ProjectionCardProps) {
   return (
     <Card
       gap={CardGap.NONE}
-      label="30-Day Projections"
-      description="Estimates based on recent weekly growth"
+      label={translate('projectionsTitle')}
+      description={translate('projectionsDescription')}
     >
       <div className="grid grid-cols-3 gap-4">
         <div>
-          <p className="text-xs text-muted-foreground">Revenue</p>
+          <p className="text-xs text-muted-foreground">
+            {translate('revenue')}
+          </p>
           <p className="text-lg font-semibold tabular-nums text-foreground">
             {projections.revenueNext30d !== null
               ? formatCurrency(projections.revenueNext30d)
@@ -206,7 +216,9 @@ function ProjectionCard({ projections }: ProjectionCardProps) {
           </p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground">Credits</p>
+          <p className="text-xs text-muted-foreground">
+            {translate('credits')}
+          </p>
           <p className="text-lg font-semibold tabular-nums text-foreground">
             {projections.creditsNext30d !== null
               ? formatCompactNumberIntl(projections.creditsNext30d)
@@ -214,7 +226,9 @@ function ProjectionCard({ projections }: ProjectionCardProps) {
           </p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground">Ingredients</p>
+          <p className="text-xs text-muted-foreground">
+            {translate('ingredients')}
+          </p>
           <p className="text-lg font-semibold tabular-nums text-foreground">
             {projections.ingredientsNext30d !== null
               ? formatCompactNumberIntl(projections.ingredientsNext30d)
@@ -227,6 +241,7 @@ function ProjectionCard({ projections }: ProjectionCardProps) {
 }
 
 export default function BusinessDashboard() {
+  const translate = useTranslations('pages.adminOverview.business');
   const getAnalyticsService = useAuthedService((token) =>
     AnalyticsService.getInstance(token),
   );
@@ -241,45 +256,39 @@ export default function BusinessDashboard() {
   });
 
   if (error && !data) {
-    return (
-      <Alert variant="destructive">
-        Failed to load business analytics. Please try again.
-      </Alert>
-    );
+    return <Alert variant="destructive">{translate('loadError')}</Alert>;
   }
 
   if (!isLoading && !data) {
-    return (
-      <Alert variant="warning">No business analytics data available.</Alert>
-    );
+    return <Alert variant="warning">{translate('empty')}</Alert>;
   }
 
   return (
     <div className="space-y-6">
       {/* Revenue KPIs */}
       <KPISection
-        title="Revenue"
+        title={translate('revenue')}
         items={[
           {
             icon: Banknote,
-            label: 'Today',
+            label: translate('today'),
             trend: data?.revenue.wowGrowth,
-            trendLabel: 'WoW',
+            trendLabel: translate('weekOverWeek'),
             value: formatCurrency(data?.revenue.today ?? 0),
           },
           {
             icon: Banknote,
-            label: 'Last 7 Days',
+            label: translate('last7Days'),
             value: formatCurrency(data?.revenue.last7d ?? 0),
           },
           {
             icon: Banknote,
-            label: 'Last 30 Days',
+            label: translate('last30Days'),
             value: formatCurrency(data?.revenue.last30d ?? 0),
           },
           {
             icon: Banknote,
-            label: 'Month to Date',
+            label: translate('monthToDate'),
             value: formatCurrency(data?.revenue.mtd ?? 0),
           },
         ]}
@@ -289,18 +298,18 @@ export default function BusinessDashboard() {
 
       {/* Credits KPIs */}
       <KPISection
-        title="Credits"
+        title={translate('credits')}
         items={[
           {
             icon: CreditCard,
-            label: 'Credits Sold',
+            label: translate('creditsSold'),
             trend: data?.credits.wowGrowth,
-            trendLabel: 'WoW',
+            trendLabel: translate('weekOverWeek'),
             value: formatCompactNumberIntl(data?.credits.sold ?? 0),
           },
           {
             icon: Sparkles,
-            label: 'Credits Consumed',
+            label: translate('creditsConsumed'),
             value: formatCompactNumberIntl(data?.credits.consumed ?? 0),
           },
         ]}
@@ -310,23 +319,23 @@ export default function BusinessDashboard() {
 
       {/* Ingredients KPIs */}
       <KPISection
-        title="Ingredients Generated"
+        title={translate('ingredientsGenerated')}
         items={[
           {
             icon: Box,
-            label: 'Today',
+            label: translate('today'),
             trend: data?.ingredients.wowGrowth,
-            trendLabel: 'WoW',
+            trendLabel: translate('weekOverWeek'),
             value: formatCompactNumberIntl(data?.ingredients.today ?? 0),
           },
           {
             icon: Box,
-            label: 'Last 7 Days',
+            label: translate('last7Days'),
             value: formatCompactNumberIntl(data?.ingredients.last7d ?? 0),
           },
           {
             icon: Box,
-            label: 'Last 30 Days',
+            label: translate('last30Days'),
             value: formatCompactNumberIntl(data?.ingredients.last30d ?? 0),
           },
         ]}
@@ -339,7 +348,7 @@ export default function BusinessDashboard() {
           {/* Category Breakdown: the shared KPI tiles */}
           {data.ingredients.categoryBreakdown.length > 0 && (
             <KPISection
-              title="Ingredient Categories"
+              title={translate('ingredientCategories')}
               size="sm"
               gridCols={{ desktop: 5, mobile: 1 }}
               items={data.ingredients.categoryBreakdown.map((item) => ({
@@ -355,13 +364,13 @@ export default function BusinessDashboard() {
           {/* Daily Series Charts */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <DailySeriesChart
-              title="Daily Revenue (30d)"
+              title={translate('dailyRevenue')}
               data={data.revenue.dailySeries}
               valueKey="amount"
               formatter={formatCurrency}
             />
             <DailySeriesChart
-              title="Daily Ingredients (30d)"
+              title={translate('dailyIngredients')}
               data={data.ingredients.dailySeries}
               valueKey="count"
               formatter={(v) => formatCompactNumberIntl(v)}
@@ -371,38 +380,38 @@ export default function BusinessDashboard() {
           {/* Comparison Cards */}
           <div>
             <h2 className="mb-4 text-xl font-semibold tracking-[-0.02em] text-foreground">
-              Comparisons
+              {translate('comparisons')}
             </h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <ComparisonCard
-                title="Cash In vs Usage Value"
-                leftLabel="Cash In"
+                title={translate('cashInVsUsage')}
+                leftLabel={translate('cashIn')}
                 leftValue={formatCurrency(
                   data.comparisons.cashInVsUsageValue.cashIn,
                 )}
-                rightLabel="Usage Value"
+                rightLabel={translate('usageValue')}
                 rightValue={formatCurrency(
                   data.comparisons.cashInVsUsageValue.usageValue,
                 )}
               />
               <ComparisonCard
-                title="Credits Sold vs Consumed"
-                leftLabel="Sold"
+                title={translate('soldVsConsumed')}
+                leftLabel={translate('sold')}
                 leftValue={formatCompactNumberIntl(
                   data.comparisons.soldVsConsumed.sold,
                 )}
-                rightLabel="Consumed"
+                rightLabel={translate('consumed')}
                 rightValue={formatCompactNumberIntl(
                   data.comparisons.soldVsConsumed.consumed,
                 )}
               />
               <ComparisonCard
-                title="Outstanding Prepaid"
-                leftLabel="Prepaid Balance"
+                title={translate('outstandingPrepaid')}
+                leftLabel={translate('prepaidBalance')}
                 leftValue={formatCurrency(data.comparisons.outstandingPrepaid)}
                 rightLabel=""
                 rightValue=""
-                difference="Credits sold but not yet consumed"
+                difference={translate('prepaidDifference')}
               />
             </div>
           </div>
@@ -410,7 +419,7 @@ export default function BusinessDashboard() {
           {/* Projections */}
           <div>
             <h2 className="mb-4 text-xl font-semibold tracking-[-0.02em] text-foreground">
-              Projections
+              {translate('projections')}
             </h2>
             <ProjectionCard projections={data.projections} />
           </div>
@@ -418,30 +427,30 @@ export default function BusinessDashboard() {
           {/* Leader Tables */}
           <div>
             <h2 className="mb-4 text-xl font-semibold tracking-[-0.02em] text-foreground">
-              Top Organizations
+              {translate('topOrganizations')}
             </h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <LeaderTable
-                title="By Revenue"
+                title={translate('byRevenue')}
                 leaders={data.leaders.byRevenue}
                 valueFormatter={(item) => formatCurrency(item.amount ?? 0)}
-                valueLabel="Revenue"
+                valueLabel={translate('revenue')}
               />
               <LeaderTable
-                title="By Credits Consumed"
+                title={translate('byCredits')}
                 leaders={data.leaders.byCredits}
                 valueFormatter={(item) =>
                   formatCompactNumberIntl(item.amount ?? 0)
                 }
-                valueLabel="Credits"
+                valueLabel={translate('credits')}
               />
               <LeaderTable
-                title="By Ingredients"
+                title={translate('byIngredients')}
                 leaders={data.leaders.byIngredients}
                 valueFormatter={(item) =>
                   formatCompactNumberIntl(item.count ?? 0)
                 }
-                valueLabel="Count"
+                valueLabel={translate('count')}
               />
             </div>
           </div>

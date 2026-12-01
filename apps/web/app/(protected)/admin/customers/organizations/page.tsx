@@ -1,8 +1,8 @@
 import AdminOrganizationsLanding from '@app/(protected)/admin/customers/organizations/admin-organizations-landing';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Organizations');
+export const generateMetadata = createAdminPageMetadata('organizations');
 
 export default function AdminOrganizationsPage() {
   return (

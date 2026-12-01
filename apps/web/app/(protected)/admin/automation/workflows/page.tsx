@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import dynamic from 'next/dynamic';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Workflows');
+export const generateMetadata = createAdminPageMetadata('workflows');
 const WorkflowsPage = dynamic(
   () => import('@protected/automation/workflows/workflows-page'),
 );

@@ -3,16 +3,23 @@ import accountHistoryImport from './pages/accountHistoryImport.json';
 import activities from './pages/activities.json';
 import adminAgents from './pages/adminAgents.json';
 import adminBots from './pages/adminBots.json';
+import adminContent from './pages/adminContent.json';
 import adminCreditHolds from './pages/adminCreditHolds.json';
+import adminCustomers from './pages/adminCustomers.json';
 import adminEconomics from './pages/adminEconomics.json';
+import adminElements from './pages/adminElements.json';
 import adminFlags from './pages/adminFlags.json';
+import adminFolders from './pages/adminFolders.json';
 import adminGenerations from './pages/adminGenerations.json';
 import adminLearning from './pages/adminLearning.json';
 import adminModelDetail from './pages/adminModelDetail.json';
 import adminModelPricing from './pages/adminModelPricing.json';
 import adminOrganizationReleases from './pages/adminOrganizationReleases.json';
 import adminOrganizations from './pages/adminOrganizations.json';
+import adminOverview from './pages/adminOverview.json';
+import adminPlatform from './pages/adminPlatform.json';
 import adminTemplates from './pages/adminTemplates.json';
+import adminTitles from './pages/adminTitles.json';
 import adminTrainings from './pages/adminTrainings.json';
 import adminUsers from './pages/adminUsers.json';
 import adminVoices from './pages/adminVoices.json';
@@ -83,16 +90,23 @@ const pages = {
   activities,
   adminAgents,
   adminBots,
+  adminContent,
   adminCreditHolds,
+  adminCustomers,
   adminEconomics,
+  adminElements,
   adminFlags,
+  adminFolders,
   adminLearning,
   adminGenerations,
   adminModelDetail,
   adminModelPricing,
   adminOrganizationReleases,
   adminOrganizations,
+  adminOverview,
+  adminPlatform,
   adminTemplates,
+  adminTitles,
   adminTrainings,
   adminUsers,
   adminVoices,

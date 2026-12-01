@@ -1,10 +1,10 @@
 import { PageScope } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
 import AnalyticsOverview from '@/features/analytics/overview/analytics-overview';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Analytics Overview');
+export const generateMetadata = createAdminPageMetadata('analyticsOverview');
 
 export default function AnalyticsOverviewPage() {
   return (

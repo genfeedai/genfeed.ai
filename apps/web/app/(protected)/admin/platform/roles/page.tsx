@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import RolesList from '@protected/platform/roles/roles-list';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Roles');
+export const generateMetadata = createAdminPageMetadata('roles');
 
 export default function RolesPage() {
   return (

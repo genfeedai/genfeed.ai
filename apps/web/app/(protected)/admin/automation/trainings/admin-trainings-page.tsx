@@ -18,6 +18,7 @@ export default function AdminTrainingsPage() {
   const refreshTrainingsRef = useRef<(() => Promise<void>) | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const searchT = useTranslations('common.adminSearch');
+  const translate = useTranslations('pages.adminTrainings');
   const { search, setSearch } = useAdminSearchParam();
 
   const handleRefreshRegister = useCallback(
@@ -42,7 +43,7 @@ export default function AdminTrainingsPage() {
 
   return (
     <AdminPageShell
-      title="Trainings"
+      title={translate('pageTitle')}
       icon={GraduationCap}
       search={
         <SearchField

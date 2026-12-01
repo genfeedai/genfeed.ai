@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import SystemEmailsPage from '@protected/platform/system-emails/system-emails-page';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('System emails');
+export const generateMetadata = createAdminPageMetadata('systemEmails');
 
 export default function SystemEmailsRoutePage() {
   return (

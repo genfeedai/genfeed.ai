@@ -1345,5 +1345,15 @@
   },
   "sectionTopbar": {
     "search": "Search"
+  },
+  "roleModal": {
+    "label": "Label",
+    "labelPlaceholder": "Enter display label",
+    "key": "Key",
+    "keyPlaceholder": "lowercase-with-hyphens",
+    "keyHint": "Unique identifier (lowercase, alphanumeric with hyphens)",
+    "primaryColor": "Primary Color",
+    "primaryColorPlaceholder": "#000000 or color name",
+    "primaryColorHint": "Hex color code or color name for role badge"
   }
 }

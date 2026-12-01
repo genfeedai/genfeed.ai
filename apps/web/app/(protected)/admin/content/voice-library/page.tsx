@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import VoicesLibraryPage from '@protected/content/voice-library/voices-library-page';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Voice Library');
+export const generateMetadata = createAdminPageMetadata('voiceLibrary');
 
 export default function AdminLibraryVoicesPage() {
   return (

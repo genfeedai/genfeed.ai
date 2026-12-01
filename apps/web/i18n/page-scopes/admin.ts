@@ -1,15 +1,21 @@
 import activities from '../../messages/en/pages/activities.json';
 import adminAgents from '../../messages/en/pages/adminAgents.json';
 import adminBots from '../../messages/en/pages/adminBots.json';
+import adminContent from '../../messages/en/pages/adminContent.json';
 import adminCreditHolds from '../../messages/en/pages/adminCreditHolds.json';
+import adminCustomers from '../../messages/en/pages/adminCustomers.json';
 import adminEconomics from '../../messages/en/pages/adminEconomics.json';
+import adminElements from '../../messages/en/pages/adminElements.json';
 import adminFlags from '../../messages/en/pages/adminFlags.json';
+import adminFolders from '../../messages/en/pages/adminFolders.json';
 import adminGenerations from '../../messages/en/pages/adminGenerations.json';
 import adminLearning from '../../messages/en/pages/adminLearning.json';
 import adminModelDetail from '../../messages/en/pages/adminModelDetail.json';
 import adminModelPricing from '../../messages/en/pages/adminModelPricing.json';
 import adminOrganizationReleases from '../../messages/en/pages/adminOrganizationReleases.json';
 import adminOrganizations from '../../messages/en/pages/adminOrganizations.json';
+import adminOverview from '../../messages/en/pages/adminOverview.json';
+import adminPlatform from '../../messages/en/pages/adminPlatform.json';
 import adminTemplates from '../../messages/en/pages/adminTemplates.json';
 import adminTrainings from '../../messages/en/pages/adminTrainings.json';
 import adminUsers from '../../messages/en/pages/adminUsers.json';
@@ -27,6 +33,12 @@ import unitEconomics from '../../messages/en/pages/unitEconomics.json';
 import warmupAccounts from '../../messages/en/pages/warmupAccounts.json';
 
 const messages = {
+  adminContent,
+  adminCustomers,
+  adminElements,
+  adminFolders,
+  adminOverview,
+  adminPlatform,
   activities,
   analytics: {
     accounts: analytics.accounts,

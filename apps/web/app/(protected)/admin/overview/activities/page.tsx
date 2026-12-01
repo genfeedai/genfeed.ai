@@ -1,9 +1,9 @@
 import { PageScope } from '@genfeedai/contracts';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
 import LocalizedActivitiesList from '@/components/activity/LocalizedActivitiesList';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Activities');
+export const generateMetadata = createAdminPageMetadata('activities');
 
 export default function ActivitiesPage() {
   return (

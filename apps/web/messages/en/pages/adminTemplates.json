@@ -25,5 +25,33 @@
   "detailAspectRatio": "Aspect Ratio",
   "detailDuration": "Duration",
   "detailSeconds": "{count} seconds",
-  "detailStructure": "Structure"
+  "detailStructure": "Structure",
+  "sidebar": {
+    "metadata": "Metadata",
+    "version": "Version",
+    "author": "Author",
+    "estimatedTime": "Estimated Time",
+    "minutes": "{count} minutes",
+    "requiredFeatures": "Required Features:",
+    "compatiblePlatforms": "Compatible Platforms:",
+    "performance": "Performance",
+    "usageCount": "Usage Count",
+    "rating": "Rating",
+    "reviews": "Reviews",
+    "avgEngagement": "Avg Engagement",
+    "avgReach": "Avg Reach",
+    "successRate": "Success Rate",
+    "timestamps": "Timestamps",
+    "created": "Created",
+    "updated": "Updated"
+  },
+  "variablesCard": {
+    "title": "Variables",
+    "required": "Required",
+    "defaultValue": "Default:",
+    "min": "Min:",
+    "max": "Max:",
+    "pattern": "Pattern:",
+    "options": "Options:"
+  }
 }

@@ -30,6 +30,49 @@
     "yes": "Yes",
     "no": "No",
     "none": "None",
-    "items": "{count, plural, one {# item} other {# items}}"
+    "items": "{count, plural, one {# item} other {# items}}",
+    "empty": "No settings found",
+    "ariaLabel": "Organization settings",
+    "groups": {
+      "features": "Features",
+      "limits": "Limits",
+      "notifications": "Notifications",
+      "integrations": "Integrations",
+      "verification": "Verification",
+      "content": "Content",
+      "configuration": "Configuration"
+    },
+    "settings": {
+      "isGenerateVideosEnabled": "Video Generation",
+      "isGenerateArticlesEnabled": "Article Generation",
+      "isGenerateImagesEnabled": "Image Generation",
+      "isGenerateMusicEnabled": "Music Generation",
+      "isAutoEvaluateEnabled": "Auto Evaluation",
+      "seatsLimit": "Seats Limit",
+      "brandsLimit": "Brands Limit",
+      "isNotificationsEmailEnabled": "Email Notifications",
+      "isNotificationsDiscordEnabled": "Discord Notifications",
+      "isNotificationsTelegramEnabled": "Telegram Notifications",
+      "isWhitelabelEnabled": "Whitelabel",
+      "isVoiceControlEnabled": "Voice Control",
+      "isWebhookEnabled": "Webhooks",
+      "webhookEndpoint": "Webhook Endpoint",
+      "webhookSecret": "Webhook Secret",
+      "isVerifyScriptEnabled": "Script Verification",
+      "isVerifyIngredientEnabled": "Ingredient Verification",
+      "isVerifyVideoEnabled": "Video Verification",
+      "isWatermarkEnabled": "Watermark",
+      "timezone": "Timezone",
+      "enabledModelIds": "Enabled Models"
+    }
+  },
+  "editModal": {
+    "title": "Edit {label}",
+    "arrayUnsupported": "Array editing not yet implemented. Please use the API directly.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "toggle": "Toggle {label}"
   }
 }

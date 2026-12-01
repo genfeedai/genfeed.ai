@@ -30,6 +30,7 @@ import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useState } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
 import { LazyModalBlacklist } from '@/components/lazy/modal/LazyModal';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useListParentBridge } from '@/hooks/ui/use-list-parent-bridge/use-list-parent-bridge';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -46,6 +47,7 @@ function BlacklistsListContent({
   onRefreshingChange,
   onRefresh,
 }: IElementContentProps) {
+  const elementCopy = useElementCopy('blacklist');
   const notificationsService = NotificationsService.getInstance();
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
@@ -89,23 +91,25 @@ function BlacklistsListContent({
 
   const columns: TableColumn<ElementBlacklist>[] = [
     {
-      header: 'Label',
+      header: elementCopy.columns.label,
       key: 'label',
       sortable: true,
       subtext: (blacklist: ElementBlacklist) => blacklist.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: elementCopy.columns.key,
       key: 'key',
       sortable: true,
     },
     {
-      header: 'Category',
+      header: elementCopy.columns.category,
       key: 'category',
       sortable: true,
       render: (blacklist: IElementBlacklist) => (
-        <Badge variant="outline">{blacklist.category ?? 'Undefined'}</Badge>
+        <Badge variant="outline">
+          {blacklist.category ?? elementCopy.columns.undefinedCategory}
+        </Badge>
       ),
     },
     {
@@ -119,7 +123,7 @@ function BlacklistsListContent({
       ),
     },
     {
-      header: 'Default',
+      header: elementCopy.columns.default,
       key: 'isDefault',
       render: (blacklist: ElementBlacklist) => (
         <Checkbox
@@ -143,14 +147,12 @@ function BlacklistsListContent({
             icon: <Trash2 />,
             onClick: (blacklist: ElementBlacklist) => {
               openConfirm({
-                confirmLabel: 'Delete',
+                ...elementCopy.confirmDelete(blacklist.label),
                 isError: true,
-                label: 'Delete Blacklist',
-                message: `Are you sure you want to delete "${blacklist.label}"? This action cannot be undone.`,
                 onConfirm: () => handleDelete(blacklist),
               });
             },
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
@@ -221,7 +223,7 @@ function BlacklistsListContent({
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load blacklists'),
+    notify: () => notificationsService.error(elementCopy.loadFailed),
   });
 
   useListParentBridge({
@@ -238,11 +240,11 @@ function BlacklistsListContent({
     try {
       const service = await getBlacklistsService();
       await service.patch(blacklist.id, { isDefault: !blacklist.isDefault });
-      notificationsService.success('Blacklist updated');
+      notificationsService.success(elementCopy.updated);
       void refreshBlacklists();
     } catch (error) {
       logger.error('Failed to update blacklist', error);
-      notificationsService.error('Failed to update blacklist');
+      notificationsService.error(elementCopy.updateFailed);
     } finally {
       markUpdating(blacklist.id, false);
     }
@@ -252,16 +254,16 @@ function BlacklistsListContent({
     try {
       const service = await getBlacklistsService();
       await service.delete(blacklist.id);
-      notificationsService.success('Blacklist deleted');
+      notificationsService.success(elementCopy.deleted);
       void refreshBlacklists();
     } catch (error) {
       logger.error('Failed to delete blacklist', error);
-      notificationsService.error('Failed to delete blacklist');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   };
 
   const saveBlacklist = useInlineRecordSave<Partial<ElementBlacklist>>({
-    errorMessage: 'Failed to update blacklist',
+    errorMessage: elementCopy.updateFailed,
     onSaved: () => {
       void refreshBlacklists();
     },
@@ -337,7 +339,7 @@ function BlacklistsListContent({
         isLoading={isLoading}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No blacklists found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       {scope === PageScope.SUPERADMIN && (
@@ -347,7 +349,7 @@ function BlacklistsListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="blacklists"
+          totalLabel={elementCopy.plural}
           totals={blacklistsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

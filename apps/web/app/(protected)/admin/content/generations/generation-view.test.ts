@@ -132,12 +132,12 @@ describe('readDirectives', () => {
         status: 'applied',
       }),
     ).toEqual([
-      'Enhancement: applied',
-      'Brand mode: strict',
-      'Source: brand',
-      'Brand: brand-1',
-      'Packs: tone@1.2.0',
-      'Knowledge sources: 2',
+      { kind: 'enhancement', value: 'applied' },
+      { kind: 'brandMode', value: 'strict' },
+      { kind: 'source', value: 'brand' },
+      { kind: 'brand', value: 'brand-1' },
+      { kind: 'packs', value: 'tone@1.2.0' },
+      { kind: 'knowledgeSources', value: '2' },
     ]);
   });
 

@@ -2,6 +2,7 @@ import type { IOrganization } from '@genfeedai/contracts/interfaces';
 import type { Preset } from '@models/elements/preset.model';
 import { Badge } from '@ui/primitives/badge';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { useTranslations } from 'next-intl';
 
 export function PresetLabelCell({ preset }: { preset: Preset }) {
   return (
@@ -17,12 +18,15 @@ export function PresetLabelCell({ preset }: { preset: Preset }) {
  * scalar `organizationId`.
  */
 export function PresetOrganizationCell({ preset }: { preset: Preset }) {
+  const translate = useTranslations('pages.adminContent.presets');
   const organization = preset.organization as IOrganization | undefined;
   const isSystemPreset = !preset.organizationId;
 
   return (
     <Badge variant={isSystemPreset ? 'outline' : 'default'}>
-      {isSystemPreset ? 'System' : organization?.label || 'Organization'}
+      {isSystemPreset
+        ? translate('system')
+        : organization?.label || translate('organization')}
     </Badge>
   );
 }
@@ -41,12 +45,15 @@ export function PresetCategoryCell({ preset }: { preset: Preset }) {
 
 /** The settings an operator scans for; the edit modal shows the full recipe. */
 export function PresetDefaultsCell({ preset }: { preset: Preset }) {
+  const translate = useTranslations('pages.adminContent.presets.defaults');
   const defaults = [
-    preset.aspectRatio ? `Aspect: ${preset.aspectRatio}` : null,
-    typeof preset.duration === 'number'
-      ? `Duration: ${preset.duration}s`
+    preset.aspectRatio
+      ? translate('aspect', { value: preset.aspectRatio })
       : null,
-    preset.style ? `Style: ${preset.style}` : null,
+    typeof preset.duration === 'number'
+      ? translate('duration', { value: preset.duration })
+      : null,
+    preset.style ? translate('style', { value: preset.style }) : null,
   ].filter((value): value is string => value !== null);
 
   return defaults.length > 0 ? (

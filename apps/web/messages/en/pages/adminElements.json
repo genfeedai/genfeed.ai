@@ -1,0 +1,170 @@
+{
+  "columns": {
+    "active": "Active",
+    "category": "Category",
+    "default": "Default",
+    "key": "Key",
+    "label": "Label",
+    "model": "Model",
+    "undefinedCategory": "Undefined",
+    "organization": "Organization",
+    "defaultValues": "Default Values"
+  },
+  "actions": {
+    "delete": "Delete"
+  },
+  "confirmDelete": {
+    "title": "Delete {title}",
+    "message": "Are you sure you want to delete \"{label}\"? This action cannot be undone."
+  },
+  "notifications": {
+    "loadFailed": "Failed to load {plural}",
+    "updated": "{sentence} updated",
+    "updateFailed": "Failed to update {lower}",
+    "deleted": "{sentence} deleted",
+    "deleteFailed": "Failed to delete {lower}"
+  },
+  "empty": "No {plural} found",
+  "entities": {
+    "blacklist": {
+      "title": "Blacklist",
+      "sentence": "Blacklist",
+      "lower": "blacklist",
+      "plural": "blacklists",
+      "titlePlural": "Blacklists"
+    },
+    "camera": {
+      "title": "Camera",
+      "sentence": "Camera",
+      "lower": "camera",
+      "plural": "cameras",
+      "titlePlural": "Cameras"
+    },
+    "cameraMovement": {
+      "title": "Camera Movement",
+      "sentence": "Camera movement",
+      "lower": "camera movement",
+      "plural": "camera movements",
+      "titlePlural": "Camera Movements"
+    },
+    "lens": {
+      "title": "Lens",
+      "sentence": "Lens",
+      "lower": "lens",
+      "plural": "lenses",
+      "titlePlural": "Lenses"
+    },
+    "lighting": {
+      "title": "Lighting",
+      "sentence": "Lighting",
+      "lower": "lighting",
+      "plural": "lightings",
+      "titlePlural": "Lightings"
+    },
+    "mood": {
+      "title": "Mood",
+      "sentence": "Mood",
+      "lower": "mood",
+      "plural": "moods",
+      "titlePlural": "Moods"
+    },
+    "scene": {
+      "title": "Scene",
+      "sentence": "Scene",
+      "lower": "scene",
+      "plural": "scenes",
+      "titlePlural": "Scenes"
+    },
+    "sound": {
+      "title": "Sound",
+      "sentence": "Sound",
+      "lower": "sound",
+      "plural": "sounds",
+      "titlePlural": "Sounds"
+    },
+    "style": {
+      "title": "Style",
+      "sentence": "Style",
+      "lower": "style",
+      "plural": "styles",
+      "titlePlural": "Styles"
+    },
+    "fontFamily": {
+      "title": "Font Family",
+      "sentence": "Font family",
+      "lower": "font family",
+      "plural": "font families",
+      "titlePlural": "Font Families"
+    },
+    "preset": {
+      "title": "Preset",
+      "sentence": "Preset",
+      "lower": "preset",
+      "plural": "presets",
+      "titlePlural": "Presets"
+    }
+  },
+  "layout": {
+    "title": "Elements",
+    "description": "Manage platform elements",
+    "categories": {
+      "video": "Video",
+      "image": "Image",
+      "textVoice": "Text/Voice",
+      "voice": "Voice",
+      "music": "Music"
+    },
+    "add": {
+      "blacklists": "Blacklist",
+      "cameras": "Camera",
+      "lenses": "Lens",
+      "lightings": "Lighting",
+      "cameraMovements": "Camera Movement",
+      "moods": "Mood",
+      "scenes": "Scene",
+      "styles": "Style",
+      "sounds": "Sound"
+    },
+    "tabs": {
+      "blacklists": {
+        "label": "Blacklists",
+        "description": "Manage restricted content and blocked elements"
+      },
+      "cameraMovements": {
+        "label": "Camera Movements",
+        "description": "Define camera motion patterns and movement styles for dynamic shots"
+      },
+      "cameras": {
+        "label": "Cameras",
+        "description": "Configure camera settings and perspectives for video generation"
+      },
+      "lenses": {
+        "label": "Lenses",
+        "description": "Manage lens types and focal lengths for video generation"
+      },
+      "lightings": {
+        "label": "Lightings",
+        "description": "Configure lighting setups and effects for scene ambiance"
+      },
+      "moods": {
+        "label": "Moods",
+        "description": "Manage emotional tones and atmospheres for your content"
+      },
+      "scenes": {
+        "label": "Scenes",
+        "description": "Create and organize scene templates for video production"
+      },
+      "sounds": {
+        "label": "Sounds",
+        "description": "Manage audio elements and sound effects for your content"
+      },
+      "styles": {
+        "label": "Styles",
+        "description": "Define visual styles and design patterns for consistent branding"
+      }
+    }
+  },
+  "sounds": {
+    "categoryUndefined": "Undefined"
+  }
+}

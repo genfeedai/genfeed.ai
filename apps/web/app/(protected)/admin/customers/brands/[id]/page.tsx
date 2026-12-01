@@ -1,8 +1,8 @@
 import BrandDetailRoute from '@app/(protected)/admin/customers/brands/[id]/BrandDetailRoute';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Brand Analytics');
+export const generateMetadata = createAdminPageMetadata('brandAnalytics');
 
 export default function BrandDetailPage() {
   return (

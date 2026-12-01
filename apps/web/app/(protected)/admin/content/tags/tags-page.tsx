@@ -5,6 +5,7 @@ import type { IFiltersState } from '@genfeedai/contracts/interfaces/utils/filter
 import { openModal } from '@helpers/ui/modal/modal.helper';
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import FiltersSearch from '@/components/content/filters-button/FiltersSearch';
 import type { ITagsPageProps } from '@/features/admin/props/tags.props';
@@ -17,6 +18,7 @@ function handleAddTag() {
 }
 
 export default function TagsPage({ scope, filter }: ITagsPageProps) {
+  const translate = useTranslations('pages.adminContent.tags');
   const [filters, setFilters] = useState<IFiltersState>({
     format: '',
     model: '',
@@ -63,7 +65,7 @@ export default function TagsPage({ scope, filter }: ITagsPageProps) {
             variant={ButtonVariant.DEFAULT}
             onClick={handleAddTag}
             icon={<Plus />}
-            label="Tag"
+            label={translate('add')}
           />
         ) : undefined
       }

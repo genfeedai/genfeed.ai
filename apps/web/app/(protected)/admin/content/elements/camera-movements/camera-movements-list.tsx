@@ -27,6 +27,7 @@ import { useTranslations } from 'next-intl';
 import { Suspense, useCallback } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
 import { LazyElementCreateModal } from '@/components/lazy/modal/LazyModal';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useListParentBridge } from '@/hooks/ui/use-list-parent-bridge/use-list-parent-bridge';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -43,6 +44,7 @@ function CameraMovementsListContent({
   onRefreshingChange,
   onRefresh,
 }: IElementContentProps) {
+  const elementCopy = useElementCopy('cameraMovement');
   const notificationsService = NotificationsService.getInstance();
   const { openConfirm } = useConfirmModal();
 
@@ -64,14 +66,14 @@ function CameraMovementsListContent({
   const scopeTranslate = useTranslations('ui.elementPlatformFields');
   const columns: TableColumn<ElementCameraMovement>[] = [
     {
-      header: 'Label',
+      header: elementCopy.columns.label,
       key: 'label',
       sortable: true,
       subtext: (movement: ElementCameraMovement) => movement.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: elementCopy.columns.key,
       key: 'key',
       sortable: true,
     },
@@ -94,14 +96,12 @@ function CameraMovementsListContent({
             icon: <Trash2 />,
             onClick: (movement: ElementCameraMovement) => {
               openConfirm({
-                confirmLabel: 'Delete',
+                ...elementCopy.confirmDelete(movement.label),
                 isError: true,
-                label: 'Delete Camera Movement',
-                message: `Are you sure you want to delete "${movement.label}"? This action cannot be undone.`,
                 onConfirm: () => handleDelete(movement),
               });
             },
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
@@ -168,7 +168,7 @@ function CameraMovementsListContent({
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load camera movements'),
+    notify: () => notificationsService.error(elementCopy.loadFailed),
   });
 
   useListParentBridge({
@@ -184,18 +184,18 @@ function CameraMovementsListContent({
     try {
       const service = await getCameraMovementsService();
       await service.delete(movement.id);
-      notificationsService.success('Camera movement deleted');
+      notificationsService.success(elementCopy.deleted);
       void refreshCameraMovements();
     } catch (error) {
       logger.error('Failed to delete camera movement', error);
-      notificationsService.error('Failed to delete camera movement');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   };
 
   const saveCameraMovement = useInlineRecordSave<
     Partial<IElementCameraMovement>
   >({
-    errorMessage: 'Failed to update camera movement',
+    errorMessage: elementCopy.updateFailed,
     onSaved: () => {
       void refreshCameraMovements();
     },
@@ -222,7 +222,7 @@ function CameraMovementsListContent({
         isLoading={isLoading}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No camera movements found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       {scope === PageScope.SUPERADMIN && (
@@ -235,7 +235,7 @@ function CameraMovementsListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="camera movements"
+          totalLabel={elementCopy.plural}
           totals={cameraMovementsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

@@ -1,7 +1,7 @@
 import TemplateDetailRoute from '@app/(protected)/admin/content/templates/[id]/TemplateDetailRoute';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Template Detail');
+export const generateMetadata = createAdminPageMetadata('templateDetail');
 
 export default function TemplateDetailPage() {
   return <TemplateDetailRoute />;

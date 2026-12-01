@@ -9,8 +9,10 @@ import type { LayoutProps } from '@props/layout/layout.props';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import DateRangePicker from '@ui/primitives/date-range-picker';
 import { ChartColumn } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 function AnalyticsLayoutContent({ children }: LayoutProps) {
+  const translate = useTranslations('pages.adminOverview.analytics');
   const {
     isRefreshing,
     searchNode,
@@ -21,7 +23,7 @@ function AnalyticsLayoutContent({ children }: LayoutProps) {
 
   return (
     <AdminPageShell
-      title="Analytics"
+      title={translate('title')}
       icon={ChartColumn}
       onRefresh={triggerRefresh}
       isRefreshing={isRefreshing}

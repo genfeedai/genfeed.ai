@@ -27,6 +27,7 @@ import { useTranslations } from 'next-intl';
 import { Suspense, useCallback } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
 import { LazyElementCreateModal } from '@/components/lazy/modal/LazyModal';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useListParentBridge } from '@/hooks/ui/use-list-parent-bridge/use-list-parent-bridge';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -42,6 +43,7 @@ function LensesListContent({
   onRefreshingChange,
   onRefresh,
 }: IElementContentProps) {
+  const elementCopy = useElementCopy('lens');
   const { isSignedIn } = useAuthIdentity();
   const notificationsService = NotificationsService.getInstance();
   const { openConfirm } = useConfirmModal();
@@ -120,20 +122,20 @@ function LensesListContent({
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load lenses'),
+    notify: () => notificationsService.error(elementCopy.loadFailed),
   });
 
   const scopeTranslate = useTranslations('ui.elementPlatformFields');
   const columns: TableColumn<ElementLens>[] = [
     {
-      header: 'Label',
+      header: elementCopy.columns.label,
       key: 'label',
       sortable: true,
       subtext: (lens: ElementLens) => lens.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: elementCopy.columns.key,
       key: 'key',
       sortable: true,
     },
@@ -156,14 +158,12 @@ function LensesListContent({
             icon: <Trash2 />,
             onClick: (lens: ElementLens) => {
               openConfirm({
-                confirmLabel: 'Delete',
+                ...elementCopy.confirmDelete(lens.label),
                 isError: true,
-                label: 'Delete Lens',
-                message: `Are you sure you want to delete "${lens.label}"? This action cannot be undone.`,
                 onConfirm: () => handleDelete(lens),
               });
             },
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
@@ -181,16 +181,16 @@ function LensesListContent({
     try {
       const service = await getLensesService();
       await service.delete(lens.id);
-      notificationsService.success('Lens deleted');
+      notificationsService.success(elementCopy.deleted);
       refreshLenses();
     } catch (error) {
       logger.error('Failed to delete lens', error);
-      notificationsService.error('Failed to delete lens');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   };
 
   const saveLens = useInlineRecordSave<Partial<IElementLens>>({
-    errorMessage: 'Failed to update lens',
+    errorMessage: elementCopy.updateFailed,
     onSaved: refreshLenses,
     save: async (id, patch) => (await getLensesService()).patch(id, patch),
   });
@@ -214,7 +214,7 @@ function LensesListContent({
         isLoading={isLoading}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No lenses found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       {scope === PageScope.SUPERADMIN && (
@@ -227,7 +227,7 @@ function LensesListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="lenses"
+          totalLabel={elementCopy.plural}
           totals={lensesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>
