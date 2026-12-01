@@ -52,7 +52,6 @@ export default function AdminFlagSeenBy({
       <PopoverTrigger asChild>
         <Button
           ariaLabel={`${translate(`flags.${row.flagKey}.label`)}: ${label}`}
-          className="justify-start gap-2"
           size={ButtonSize.SM}
           variant={ButtonVariant.GHOST}
           withWrapper={false}
