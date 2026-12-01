@@ -263,12 +263,18 @@ describe('useAdminStats', () => {
     });
   });
 
-  it('requests thirty days of activity when the 30 day range is chosen', async () => {
-    vi.setSystemTime(new Date('2026-10-18T12:00:00Z'));
-    const { result } = renderHook(() => useAdminStats('30d'), createHarness());
+  it('requests the picked date range of activity', async () => {
+    const { result } = renderHook(
+      () =>
+        useAdminStats({
+          endDate: new Date('2026-10-17T00:00:00Z'),
+          startDate: new Date('2026-09-18T00:00:00Z'),
+        }),
+      createHarness(),
+    );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(fixture.timeseries).toHaveBeenCalledWith('actor-a:session-a:org-a', {
-      endDate: '2026-10-18',
+      endDate: '2026-10-17',
       startDate: '2026-09-18',
     });
   });

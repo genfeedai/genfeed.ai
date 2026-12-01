@@ -53,6 +53,18 @@ test.describe('Admin Dashboard', () => {
     }
   });
 
+  test('should keep the date range out of the activity card', async ({
+    adminPage,
+  }) => {
+    const admin = new AdminPage(adminPage);
+    await admin.gotoOverview();
+    await admin.assertPageVisible();
+
+    await expect(
+      adminPage.getByTestId('activity-chart').getByRole('radio'),
+    ).toHaveCount(0);
+  });
+
   test('should put View all in the Top organizations header', async ({
     adminPage,
   }) => {

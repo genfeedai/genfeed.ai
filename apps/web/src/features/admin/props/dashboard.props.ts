@@ -1,13 +1,8 @@
-import type {
-  AdminActivityRange,
-  ITimeSeriesDataPoint,
-} from '@/hooks/data/analytics/use-admin-stats/use-admin-stats';
+import type { ITimeSeriesDataPoint } from '@/hooks/data/analytics/use-admin-stats/use-admin-stats';
 
 export interface ActivityChartProps {
   data: ITimeSeriesDataPoint[];
   isLoading: boolean;
-  onRangeChange: (range: AdminActivityRange) => void;
-  range: AdminActivityRange;
 }
 
 export interface LeaderboardCardProps {
