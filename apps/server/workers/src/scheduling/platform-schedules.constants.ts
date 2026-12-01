@@ -218,7 +218,7 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.INGREDIENT_PROCESSING_RECONCILE]: {
-    pattern: '0 * * * *',
+    pattern: '*/10 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.MEDIA_DELIVERY_RECOVERY]: {
