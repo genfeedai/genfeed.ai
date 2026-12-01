@@ -4,7 +4,6 @@ import { CardEmptySize, ComponentSize } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { ChartContainer, ChartTooltipContent, chartColorVar } from '@ui/charts';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
 import Spinner from '@ui/primitives/spinner';
 import { useTranslations } from 'next-intl';
 import {
@@ -37,13 +36,7 @@ function formatDate(value: string) {
   return dateFormatter.format(new Date(value));
 }
 
-export default function ActivityChart({
-  data,
-  isLoading,
-  onRangeChange,
-  range,
-}: ActivityChartProps) {
-  const selectionLabels = useTranslations('ui.selectionGroups');
+export default function ActivityChart({ data, isLoading }: ActivityChartProps) {
   const translate = useTranslations('common');
   const chartConfig = {
     likes: {
@@ -60,24 +53,6 @@ export default function ActivityChart({
   return (
     <Card
       className="h-full"
-      headerAction={
-        <SegmentedControl
-          ariaLabel={selectionLabels('activityRange')}
-          onValueChange={onRangeChange}
-          options={[
-            {
-              label: translate('adminDashboard.activityChart.range7'),
-              value: '7d',
-            },
-            {
-              label: translate('adminDashboard.activityChart.range30'),
-              value: '30d',
-            },
-          ]}
-          size="sm"
-          value={range}
-        />
-      }
       data-testid="activity-chart"
       description={translate('adminDashboard.activityChart.description')}
       label={translate('adminDashboard.activityChart.title')}

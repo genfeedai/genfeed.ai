@@ -1199,7 +1199,6 @@
     "failed": "Could not save the rule. Please try again."
   },
   "selectionGroups": {
-    "activityRange": "Activity range",
     "avatarProvider": "Avatar provider",
     "chooseAction": "Choose action",
     "creditAmount": "Credit amount",

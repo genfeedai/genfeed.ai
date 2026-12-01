@@ -1,7 +1,8 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, Timeframe } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { DateRange } from '@genfeedai/contracts/interfaces/utils/date.interface';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import type { KPICardProps } from '@props/ui/kpi/kpi-card.props';
 import AppTable from '@ui/display/table/Table';
@@ -10,6 +11,7 @@ import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import DateRangePicker from '@ui/primitives/date-range-picker';
 import { BLOCK_GAP_CLASS, BLOCK_STACK_CLASS } from '@ui/styles/block-spacing';
 import {
   Briefcase,
@@ -31,10 +33,7 @@ import {
   postsColumn,
   rankColumn,
 } from '@/features/analytics/components/leaderboard/leaderboard-columns';
-import {
-  type AdminActivityRange,
-  useAdminStats,
-} from '@/hooks/data/analytics/use-admin-stats/use-admin-stats';
+import { useAdminStats } from '@/hooks/data/analytics/use-admin-stats/use-admin-stats';
 
 // Lazy-load the chart component to avoid bundling recharts in the initial chunk
 const ActivityChart = dynamic(() => import('./activity-chart'), { ssr: false });
@@ -109,7 +108,7 @@ function OrganizationsLeaderboard({ data, isLoading }: LeaderboardCardProps) {
 
 export default function OverviewPage() {
   const translate = useTranslations('common');
-  const [activityRange, setActivityRange] = useState<AdminActivityRange>('7d');
+  const [dateRange, setDateRange] = useState<DateRange | null>(null);
   const {
     stats,
     leaderboard,
@@ -118,7 +117,7 @@ export default function OverviewPage() {
     isLoading,
     isRefreshing,
     refresh,
-  } = useAdminStats(activityRange);
+  } = useAdminStats(dateRange);
   const hasFailedStats = isError && !stats;
 
   // One grid: every platform count is the same tile. Totals only: the API has
@@ -167,6 +166,9 @@ export default function OverviewPage() {
   return (
     <AdminPageShell
       title="Dashboard"
+      dateRange={
+        <DateRangePicker onChange={setDateRange} defaultPreset={Timeframe.D7} />
+      }
       onRefresh={() => refresh()}
       isRefreshing={isRefreshing}
     >
@@ -194,12 +196,7 @@ export default function OverviewPage() {
         )}
 
         <div className={cn('grid grid-cols-1 lg:grid-cols-2', BLOCK_GAP_CLASS)}>
-          <ActivityChart
-            data={timeseries}
-            isLoading={isLoading}
-            onRangeChange={setActivityRange}
-            range={activityRange}
-          />
+          <ActivityChart data={timeseries} isLoading={isLoading} />
           <OrganizationsLeaderboard data={leaderboard} isLoading={isLoading} />
         </div>
       </div>
