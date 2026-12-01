@@ -3,10 +3,12 @@ import {
   isLocalizedMarketingLocale,
   isPageLocalized,
   languageAlternates,
+  languageVersions,
   localeAlternates,
   localesForPath,
   localizedPath,
   localizedUrl,
+  splitLocalePath,
   withLanguageVersions,
 } from './marketing-locales';
 
@@ -146,5 +148,45 @@ describe('withLanguageVersions', () => {
     const entries = [{ url: 'https://genfeed.ai/faq' }];
 
     expect(withLanguageVersions(entries, {})).toEqual(entries);
+  });
+});
+
+describe('splitLocalePath', () => {
+  it.each([
+    ['/pricing', 'en', '/pricing'],
+    ['/fr/pricing', 'fr', '/pricing'],
+    ['/de', 'de', '/'],
+    ['/', 'en', '/'],
+    ['/es/use-cases/creators', 'es', '/use-cases/creators'],
+    ['/frequently', 'en', '/frequently'],
+    [null, 'en', '/'],
+  ] as const)('reads %s as %s %s', (pathname, locale, path) => {
+    expect(splitLocalePath(pathname)).toEqual({ locale, path });
+  });
+});
+
+describe('languageVersions', () => {
+  it('lists English first, then each translation, with where it lives', () => {
+    expect(languageVersions('/pricing')).toEqual([
+      { href: '/pricing', label: 'English', locale: 'en' },
+      { href: '/fr/pricing', label: 'Français', locale: 'fr' },
+      { href: '/de/pricing', label: 'Deutsch', locale: 'de' },
+      { href: '/es/pricing', label: 'Español', locale: 'es' },
+    ]);
+  });
+
+  it('lists only English for a page with no translation', () => {
+    expect(languageVersions('/blog')).toEqual([
+      { href: '/blog', label: 'English', locale: 'en' },
+    ]);
+  });
+
+  it('puts the root at the language root', () => {
+    expect(languageVersions('/').map((version) => version.href)).toEqual([
+      '/',
+      '/fr',
+      '/de',
+      '/es',
+    ]);
   });
 });

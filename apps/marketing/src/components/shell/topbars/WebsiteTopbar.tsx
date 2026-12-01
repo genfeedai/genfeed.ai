@@ -6,6 +6,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import ConnectAgentButton from '@web-components/buttons/connect-agent/ConnectAgentButton';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
+import PageLanguageSwitcher from '@web-components/language/PageLanguageSwitcher';
 import TopbarPublic from '@web-components/topbars/public/TopbarPublic';
 import {
   HERO_CTA_PENDING_CLASS,
@@ -238,7 +239,7 @@ export default function WebsiteTopbar({
 
   // The desktop bar hides Log in and the agent action to fit, so on a phone they
   // live in the menu. Without them a returning visitor had no way to sign in.
-  const mobileActions = isSignedIn ? (
+  const accountActions = isSignedIn ? (
     <ButtonTracked
       asChild
       size={ButtonSize.PUBLIC}
@@ -269,6 +270,12 @@ export default function WebsiteTopbar({
         <a href={getAppLoginUrl()}>{copy.logIn}</a>
       </ButtonTracked>
     </div>
+  );
+  const mobileActions = (
+    <>
+      {accountActions}
+      <PageLanguageSwitcher className="mt-4" variant="inline" />
+    </>
   );
 
   return (
@@ -345,6 +352,7 @@ export default function WebsiteTopbar({
               {copy.app}
             </a>
           )}
+          <PageLanguageSwitcher className="hidden lg:block" />
         </div>
       }
     />

@@ -1,10 +1,11 @@
 import { metadata } from '@helpers/media/metadata/metadata.helper';
+import { DEFAULT_MARKETING_LOCALE, type MarketingLocale } from './locale-codes';
 import {
-  DEFAULT_MARKETING_LOCALE,
-  LOCALIZED_MARKETING_LOCALES,
-  type LocalizedMarketingLocale,
-  type MarketingLocale,
-} from './locale-codes';
+  LOCALIZED_PAGES,
+  type LocalizedPages,
+  localesForPath,
+  localizedPath,
+} from './locale-pages';
 
 export {
   DEFAULT_MARKETING_LOCALE,
@@ -13,6 +14,19 @@ export {
   type LocalizedMarketingLocale,
   type MarketingLocale,
 } from './locale-codes';
+export {
+  isLocalizedMarketingLocale,
+  isPageLocalized,
+  type LanguageVersion,
+  LOCALIZED_PAGES,
+  type LocalizedPages,
+  languageVersions,
+  localesForPath,
+  localizedPath,
+  localizeHref,
+  MARKETING_LOCALE_LABELS,
+  splitLocalePath,
+} from './locale-pages';
 
 /** `og:locale` value for each language. */
 export const MARKETING_OG_LOCALES: Readonly<Record<MarketingLocale, string>> = {
@@ -21,89 +35,6 @@ export const MARKETING_OG_LOCALES: Readonly<Record<MarketingLocale, string>> = {
   es: 'es_ES',
   fr: 'fr_FR',
 };
-
-/** Endonyms, for a language switcher and for `hreflang` link titles. */
-export const MARKETING_LOCALE_LABELS: Readonly<
-  Record<MarketingLocale, string>
-> = {
-  de: 'Deutsch',
-  en: 'English',
-  es: 'Español',
-  fr: 'Français',
-};
-
-export type LocalizedPages = Readonly<
-  Record<
-    string,
-    {
-      readonly locales: readonly LocalizedMarketingLocale[];
-      /** English name, for the site directory. */
-      readonly title: string;
-    }
-  >
->;
-
-/**
- * The pages that exist in another language, and which languages. Only a page
- * listed here is routable under a language prefix, linked with `hreflang` and
- * listed in the sitemap: a language version ships whole or not at all, never
- * as English text under a French URL.
- *
- * Add a path in the same change that adds its translated page.
- */
-export const LOCALIZED_PAGES: LocalizedPages = {
-  '/': { locales: ['fr', 'de', 'es'], title: 'Home' },
-  '/faq': { locales: ['fr', 'de', 'es'], title: 'FAQ' },
-  '/pricing': { locales: ['fr', 'de', 'es'], title: 'Pricing' },
-};
-
-export function isLocalizedMarketingLocale(
-  value: unknown,
-): value is LocalizedMarketingLocale {
-  return (
-    typeof value === 'string' &&
-    (LOCALIZED_MARKETING_LOCALES as readonly string[]).includes(value)
-  );
-}
-
-function normalizePath(path: string): string {
-  if (path === '' || path === '/') {
-    return '/';
-  }
-  return path.startsWith('/') ? path : `/${path}`;
-}
-
-/** The languages `path` exists in besides English. */
-export function localesForPath(
-  path: string,
-  pages: LocalizedPages = LOCALIZED_PAGES,
-): readonly LocalizedMarketingLocale[] {
-  return pages[normalizePath(path)]?.locales ?? [];
-}
-
-export function isPageLocalized(
-  path: string,
-  locale: LocalizedMarketingLocale,
-  pages: LocalizedPages = LOCALIZED_PAGES,
-): boolean {
-  return localesForPath(path, pages).includes(locale);
-}
-
-/** `/pricing` in English, `/fr/pricing` in French; the root is `/fr`. */
-export function localizedPath(path: string, locale: MarketingLocale): string {
-  const normalized = normalizePath(path);
-  if (locale === DEFAULT_MARKETING_LOCALE) {
-    return normalized;
-  }
-  return normalized === '/' ? `/${locale}` : `/${locale}${normalized}`;
-}
-
-/** A link on a translated page goes to its translation when it has one. */
-export function localizeHref(href: string, locale: MarketingLocale): string {
-  return isLocalizedMarketingLocale(locale) && isPageLocalized(href, locale)
-    ? localizedPath(href, locale)
-    : href;
-}
 
 export function localizedUrl(path: string, locale: MarketingLocale): string {
   return `${metadata.url}${localizedPath(path, locale) === '/' ? '' : localizedPath(path, locale)}`;
