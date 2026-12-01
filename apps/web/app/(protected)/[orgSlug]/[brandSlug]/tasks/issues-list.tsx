@@ -646,7 +646,6 @@ export default function IssuesList() {
                   {translate('descriptionLabel')}
                 </span>
                 <Textarea
-                  className="w-full rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
                   placeholder={translate('descriptionPlaceholder')}
                   rows={4}
                   value={createDescription}

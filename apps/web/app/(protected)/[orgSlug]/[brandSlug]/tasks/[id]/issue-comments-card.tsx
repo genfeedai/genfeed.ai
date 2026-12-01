@@ -2,8 +2,9 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Textarea } from '@ui/primitives/textarea';
 import { ChevronDown, ChevronsDown, MessageCircle } from 'lucide-react';
+import { useAgentThreadMembers } from '@/components/workspace-shell/use-agent-thread-members';
+import LazyTaskCommentComposer from '@/features/tasks/components/lazy-task-comment-composer';
 import type { IssueCommentsCardProps } from '@/features/tasks/props/issue-comments-card.props';
 import { CommentItem } from './comment-item';
 
@@ -12,15 +13,14 @@ export default function IssueCommentsCard({
   visibleComments,
   hiddenCommentCount,
   showAllComments,
-  commentBody,
   isSubmitting,
   lastCommentRef,
   visibleCommentCount,
   onShowAllComments,
   onScrollToLatest,
-  onCommentBodyChange,
   onAddComment,
 }: IssueCommentsCardProps) {
+  const { membersById } = useAgentThreadMembers();
   return (
     <Card>
       <div className="flex items-center justify-between border-b border-border px-4 py-2">
@@ -64,31 +64,29 @@ export default function IssueCommentsCard({
                   : undefined
               }
             >
-              <CommentItem comment={comment} />
+              <CommentItem
+                authorAvatarUrl={
+                  comment.authorUserId
+                    ? membersById.get(comment.authorUserId)?.avatarUrl
+                    : undefined
+                }
+                authorName={
+                  comment.authorUserId
+                    ? membersById.get(comment.authorUserId)?.name
+                    : undefined
+                }
+                comment={comment}
+              />
             </div>
           ))}
         </>
       ) : (
         <EmptyState title="No comments yet" />
       )}
-      <div className="border-t border-border p-4">
-        <Textarea
-          className="mb-2 w-full rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
-          onChange={(e) => onCommentBodyChange(e.target.value)}
-          placeholder="Write a comment..."
-          rows={3}
-          value={commentBody}
-        />
-        <Button
-          variant={ButtonVariant.SECONDARY}
-          size={ButtonSize.SM}
-          disabled={isSubmitting || !commentBody.trim()}
-          onClick={onAddComment}
-          type="button"
-        >
-          {isSubmitting ? 'Posting...' : 'Add Comment'}
-        </Button>
-      </div>
+      <LazyTaskCommentComposer
+        isSubmitting={isSubmitting}
+        onSubmit={onAddComment}
+      />
     </Card>
   );
 }

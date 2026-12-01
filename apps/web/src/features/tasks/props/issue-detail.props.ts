@@ -6,13 +6,11 @@ export type TaskCommentsServiceFactory = (
 ) => TaskCommentsService;
 
 export interface IssueDetailState {
-  commentBody: string;
   isSubmitting: boolean;
   showAllComments: boolean;
 }
 
 export type IssueDetailAction =
-  | { type: 'SET_COMMENT_BODY'; payload: string }
   | { type: 'SUBMIT_START' }
   | { type: 'SUBMIT_END' }
   | { type: 'SHOW_ALL_COMMENTS' };
