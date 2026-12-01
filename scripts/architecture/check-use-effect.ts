@@ -10,9 +10,15 @@
  * Two kinds are counted per production file, against `use-effect.baseline.json`:
  *
  *   use_effect                  every `useEffect(` / `React.useEffect(` call
+ *                               without an audit directive
  *   async_effect_without_abort  an effect callback that awaits, calls `.then`
  *                               or `fetch`, and never mentions AbortController,
  *                               AbortSignal or `signal` (AGENTS.md Enforced Rules)
+ *
+ * A third kind, against `use-effect-ignored.baseline.json`, counts the calls
+ * that carry the audit directive, so the directive cannot be used without limit:
+ *
+ *   ignored_use_effect          a `useEffect` call under `use-effect-audit: ignore`
  *
  * Counts may only go down. A new file, or a file whose count rises, fails. A
  * file whose count falls fails until its baseline entry is pruned in the same
@@ -25,7 +31,7 @@
  *
  * An effect that must exist (subscribing to a system outside React) carries
  * `// use-effect-audit: ignore <reason>` on the line above the call. The reason
- * is required and is not counted in either kind.
+ * is required. The call is counted as `ignored_use_effect`, never as the other two.
  *
  *   bun run check:use-effect
  *   bun run check:use-effect --update-baseline   # shrink only
@@ -40,6 +46,7 @@ import { parseSourceFile, scriptKindFor } from './parse-source-file';
 export const EFFECT_KINDS = [
   'use_effect',
   'async_effect_without_abort',
+  'ignored_use_effect',
 ] as const;
 
 export type EffectKind = (typeof EFFECT_KINDS)[number];
@@ -64,6 +71,11 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const BASELINE_PATH = path.join(
   ROOT,
   'scripts/architecture/use-effect.baseline.json',
+);
+
+const IGNORED_BASELINE_PATH = path.join(
+  ROOT,
+  'scripts/architecture/use-effect-ignored.baseline.json',
 );
 
 const INCLUDE_GLOBS = ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'];
@@ -201,7 +213,9 @@ export function findEffectFindings(
         sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
           .line + 1;
       const previous = lines[line - 2] ?? '';
-      if (!AUDIT_IGNORE_PATTERN.test(previous)) {
+      if (AUDIT_IGNORE_PATTERN.test(previous)) {
+        findings.push({ file, kind: 'ignored_use_effect', line });
+      } else {
         findings.push({ file, kind: 'use_effect', line });
         const callback = node.arguments[0];
         if (callback) {
@@ -238,6 +252,7 @@ export function scanEffects(
 export function toCounts(findings: readonly EffectFinding[]): EffectCounts {
   const counts: EffectCounts = {
     async_effect_without_abort: {},
+    ignored_use_effect: {},
     use_effect: {},
   };
   for (const finding of findings) {
@@ -258,6 +273,7 @@ export function readBaselineShape(raw: unknown): EffectCounts {
   const parsed = (raw ?? {}) as Partial<EffectCounts>;
   return {
     async_effect_without_abort: parsed.async_effect_without_abort ?? {},
+    ignored_use_effect: parsed.ignored_use_effect ?? {},
     use_effect: parsed.use_effect ?? {},
   };
 }
@@ -304,6 +320,8 @@ function total(counts: Record<string, number>): number {
 }
 
 const REMEDY: Record<EffectKind, string> = {
+  ignored_use_effect:
+    'remove the effect (derive the value during render, run the work in the event handler) instead of adding another `// use-effect-audit: ignore`; the directive is for subscribing to a system outside React only',
   async_effect_without_abort:
     'create an AbortController in the effect, pass its signal to the request and abort it in the cleanup',
   use_effect:
@@ -317,6 +335,7 @@ export function formatEffectSummary(
   let output = 'useEffect ratchet (production sources)\n';
   output += `  useEffect calls:                ${total(actual.use_effect)} across ${Object.keys(actual.use_effect).length} files\n`;
   output += `  async effects without an abort: ${total(actual.async_effect_without_abort)} across ${Object.keys(actual.async_effect_without_abort).length} files\n`;
+  output += `  effects under an audit ignore:  ${total(actual.ignored_use_effect)} across ${Object.keys(actual.ignored_use_effect).length} files\n`;
 
   if (violations.length === 0) {
     return `${output}  OK — every count is at its baseline.\n`;
@@ -346,11 +365,16 @@ export function useEffectBaselineEntryKeys(content: string): string[] {
   );
 }
 
+function readBaselineFile(file: string): Partial<EffectCounts> {
+  return JSON.parse(readFileSync(file, 'utf8')) as Partial<EffectCounts>;
+}
+
 function main(): void {
   const actual = toCounts(scanEffects());
-  const baseline = readBaselineShape(
-    JSON.parse(readFileSync(BASELINE_PATH, 'utf8')) as unknown,
-  );
+  const baseline = readBaselineShape({
+    ...readBaselineFile(BASELINE_PATH),
+    ...readBaselineFile(IGNORED_BASELINE_PATH),
+  });
   const violations = evaluateEffects(baseline, actual);
 
   if (process.argv.includes('--update-baseline')) {
@@ -361,13 +385,19 @@ function main(): void {
       process.stdout.write(formatEffectSummary(actual, grew));
       process.exit(1);
     }
+    const { ignored_use_effect: ignored, ...counted } = actual;
     writeFileSync(
       BASELINE_PATH,
-      `${JSON.stringify(actual, null, 2)}\n`,
+      `${JSON.stringify(counted, null, 2)}\n`,
+      'utf8',
+    );
+    writeFileSync(
+      IGNORED_BASELINE_PATH,
+      `${JSON.stringify({ ignored_use_effect: ignored }, null, 2)}\n`,
       'utf8',
     );
     process.stdout.write(
-      `Updated useEffect baseline (${total(actual.use_effect)} effects, ${total(actual.async_effect_without_abort)} async without abort).\n`,
+      `Updated useEffect baseline (${total(actual.use_effect)} effects, ${total(actual.async_effect_without_abort)} async without abort, ${total(ignored)} under an audit ignore).\n`,
     );
     return;
   }
