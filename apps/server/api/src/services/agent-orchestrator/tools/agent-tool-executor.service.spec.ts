@@ -6293,7 +6293,7 @@ describe('AgentToolExecutorService', () => {
   );
 
   it('preserves brand parameter isolation for other tools', async () => {
-    const { service } = createService();
+    const { loggerService, service } = createService();
     expect(
       await service.executeTool(
         'get_brand_completeness',
@@ -6305,6 +6305,8 @@ describe('AgentToolExecutorService', () => {
       error:
         'Tool brand parameters must match the validated thread brand scope.',
     });
+    // A brand the model was not given is its mistake to correct, not a fault.
+    expect(loggerService.error).not.toHaveBeenCalled();
   });
 
   describe('thread brand requirement for merged media tools', () => {
