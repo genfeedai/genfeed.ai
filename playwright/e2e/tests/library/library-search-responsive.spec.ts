@@ -128,6 +128,12 @@ for (const viewport of [
     await page.keyboard.press('Enter');
     // The open menu hides the rest of the page from role queries.
     await page.keyboard.press('Escape');
+    // One type is its own Library page; the new page opens with the search
+    // closed.
+    await expect(page).toHaveURL(/\/library\/images/);
+    if (isTopbar) {
+      await openTopbarSearch(page);
+    }
     // What is applied is counted on the Filters trigger inside the search
     // field, not listed as chips outside it.
     await expect(filtersTrigger(controls)).toContainText('1');
@@ -139,6 +145,12 @@ for (const viewport of [
     ).toHaveCount(0);
     await filtersTrigger(controls).click();
     await page.getByRole('menuitem', { name: 'Clear all filters' }).click();
+    // No type is the whole Library again, a page that opens with the search
+    // closed.
+    await expect(page).not.toHaveURL(/\/library\/images/);
+    if (isTopbar) {
+      await openTopbarSearch(page);
+    }
     await expect(filtersTrigger(controls)).not.toContainText('1');
 
     if (viewport.width < 768) {

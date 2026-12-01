@@ -225,7 +225,7 @@ function WorkspacePageContentContent({
   ]);
 
   // Order contract (SectionTopbar): Help, Refresh, ghost actions
-  // (Mark All Read), controls (Filters), primary action (New Task) last.
+  // (Mark All Read), then controls (Filters).
   const workspaceRefresh = useMemo(
     () => (
       <ButtonRefresh

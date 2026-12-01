@@ -84,7 +84,7 @@ export default function WorkspaceFrame({
           {hasSidebar ? (
             <div
               aria-hidden="true"
-              className="hidden shrink-0 flex-col gap-3 border-r border-border bg-gray-200 px-4 py-5 md:flex dark:bg-card"
+              className="hidden shrink-0 flex-col gap-3 border-r border-border bg-tertiary px-4 py-5 md:flex"
               data-testid="workspace-frame-skeleton-sidebar"
               style={{ width: SIDEBAR_DEFAULT_WIDTH }}
             >

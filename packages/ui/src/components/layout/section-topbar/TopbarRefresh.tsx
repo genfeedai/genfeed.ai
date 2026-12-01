@@ -1,7 +1,12 @@
 'use client';
 
 import { Badge } from '@ui/primitives/badge';
-import { type ReactNode, useEffect, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 /** A list this old may have newer rows. */
 export const TOPBAR_REFRESH_STALE_AFTER_MS = 2 * 60 * 1000;
@@ -19,30 +24,28 @@ type TopbarRefreshProps = {
  * back after being hidden that long. It carries a dot and hides once clicked.
  */
 export default function TopbarRefresh({ children }: TopbarRefreshProps) {
-  const [isStale, setIsStale] = useState(false);
   const [freshSince, setFreshSince] = useState(() => Date.now());
-
-  // use-effect-audit: ignore marks the list stale after a timer and on return to a hidden tab
-  useEffect(() => {
-    setIsStale(false);
-    const timer = window.setTimeout(
-      () => setIsStale(true),
-      TOPBAR_REFRESH_STALE_AFTER_MS,
-    );
-    const handleVisibility = () => {
-      if (
-        document.visibilityState === 'visible' &&
-        Date.now() - freshSince >= TOPBAR_REFRESH_STALE_AFTER_MS
-      ) {
-        setIsStale(true);
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [freshSince]);
+  // The clock is the store: re-read it when the stale time passes and when the
+  // window comes back.
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const timer = window.setTimeout(
+        onChange,
+        Math.max(0, freshSince + TOPBAR_REFRESH_STALE_AFTER_MS - Date.now()),
+      );
+      document.addEventListener('visibilitychange', onChange);
+      return () => {
+        window.clearTimeout(timer);
+        document.removeEventListener('visibilitychange', onChange);
+      };
+    },
+    [freshSince],
+  );
+  const isStale = useSyncExternalStore(
+    subscribe,
+    () => Date.now() - freshSince >= TOPBAR_REFRESH_STALE_AFTER_MS,
+    () => false,
+  );
 
   if (!isStale) {
     return null;

@@ -670,6 +670,8 @@ test.describe('Analytics Overview', () => {
 
       await authenticatedPage.goto(OVERVIEW_ROUTE);
       await analyticsPage.waitForPageLoad();
+      // The picker mirrors its default range into the URL once it mounts.
+      await expect(authenticatedPage).toHaveURL(/startDate=.+&endDate=/);
       const initialRange = dateParams(authenticatedPage.url());
 
       await analyticsPage.dateRangeSelector.click();

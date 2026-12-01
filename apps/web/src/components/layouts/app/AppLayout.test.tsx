@@ -196,7 +196,7 @@ describe('AppLayout', () => {
     const rail = screen.getByTestId('desktop-sidebar-rail');
     expect(rail).toBeInTheDocument();
     // The shell's one tinted band; the right edge is the page divider.
-    expect(rail).toHaveClass('bg-gray-200', 'dark:bg-card', 'after:bg-border');
+    expect(rail).toHaveClass('bg-tertiary', 'after:bg-border');
     expect(rail).toHaveClass('fixed', 'bottom-0');
     expect(rail).toHaveStyle({
       left: 'var(--desktop-rail-width, 0px)',
@@ -305,7 +305,7 @@ describe('AppLayout', () => {
     );
     expect(panel).toContainElement(sidebar);
     expect(panel).toContainElement(mainContent);
-    expect(sidebar).toHaveClass('relative', 'bg-gray-200', 'dark:bg-card');
+    expect(sidebar).toHaveClass('relative', 'bg-tertiary');
     expect(sidebar).not.toHaveClass('fixed');
     // The panel starts after the rail, with an 8px gutter right and below.
     expect(panel.parentElement).toHaveClass(

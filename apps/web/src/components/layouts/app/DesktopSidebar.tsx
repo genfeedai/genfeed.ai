@@ -76,7 +76,7 @@ export default function DesktopSidebar({
         // menu reads apart from both the rail and the page. The right edge is
         // the divider, painted inside the clip so it rides the curtain and is
         // gone at width 0 instead of popping out as a border would.
-        'hidden flex-col overflow-hidden bg-gray-200 md:flex dark:bg-card',
+        'hidden flex-col overflow-hidden bg-tertiary md:flex',
         'after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-10 after:w-px after:bg-border',
         embedded ? 'relative h-full min-h-0 shrink-0' : 'fixed bottom-0 z-30',
       )}

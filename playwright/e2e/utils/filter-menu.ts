@@ -17,7 +17,12 @@ export function filtersTrigger(scope: Page | Locator): Locator {
  * the Search icon in the app top bar: open it when the page has one.
  */
 export async function revealSearchFilters(page: Page): Promise<void> {
-  if (await page.getByTestId('section-topbar-search').isVisible()) {
+  const searchIcon = page
+    .getByTestId('section-topbar-search')
+    .filter({ visible: true });
+  // Wait for the page's controls, whichever form they take.
+  await expect(filtersTrigger(page).or(searchIcon).first()).toBeVisible();
+  if (await searchIcon.first().isVisible()) {
     await openTopbarSearch(page);
   }
 }

@@ -16,6 +16,7 @@ import { CalendarPage } from '../../pages/calendar.page';
 import { OverviewPage } from '../../pages/overview.page';
 import { PostsPage } from '../../pages/posts.page';
 import { StudioPage } from '../../pages/studio.page';
+import { filtersTrigger, revealSearchFilters } from '../../utils/filter-menu';
 
 const contentLoopPost = generateMockPost({
   createdAt: '2025-02-18T09:00:00.000Z',
@@ -163,7 +164,8 @@ test.describe('Core Content Loop', () => {
     // The review queue is batch-scoped: the Batch facet of the one Filters
     // menu is the surface's stable landmark (the old "Batch <id>" heading was
     // retired in #2572).
-    await authenticatedPage.getByRole('button', { name: /^Filters/ }).click();
+    await revealSearchFilters(authenticatedPage);
+    await filtersTrigger(authenticatedPage).click();
     await expect(
       authenticatedPage.getByRole('menuitem', { name: /^Batch/ }),
     ).toBeVisible();

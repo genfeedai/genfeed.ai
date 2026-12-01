@@ -117,10 +117,6 @@ test.describe('Workspace — deep interactions', () => {
       brandPath(APP_ROUTES.WORKSPACE.OVERVIEW),
     );
 
-    await expect(
-      authenticatedPage.getByTestId('workspace-new-task'),
-    ).toHaveCount(0);
-
     const openReview = authenticatedPage
       .getByTestId('operational-home-needs-you')
       .getByRole('link', { name: 'Attention queue' });

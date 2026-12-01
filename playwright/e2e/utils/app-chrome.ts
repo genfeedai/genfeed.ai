@@ -123,10 +123,16 @@ export async function revealTopbarRefresh(page: Page): Promise<void> {
  * Search icon in the app top bar. Opens it, unless it is open already.
  */
 export async function openTopbarSearch(page: Page): Promise<void> {
-  const field = page.getByTestId('section-topbar-search-field');
-  if (await field.isVisible()) {
-    return;
+  // The router keeps the previous page mounted but hidden, with its icon.
+  const icon = page
+    .getByTestId('section-topbar-search')
+    .filter({ visible: true });
+  // The icon's state, not the field: a closing field is still on screen.
+  if ((await icon.getAttribute('data-active')) !== 'true') {
+    await icon.click();
   }
-  await page.getByTestId('section-topbar-search').click();
-  await expect(field).toBeVisible();
+  await expect(icon).toHaveAttribute('data-active', 'true');
+  await expect(
+    page.getByTestId('section-topbar-search-field').filter({ visible: true }),
+  ).toBeVisible();
 }

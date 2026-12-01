@@ -130,9 +130,6 @@
     "apps/web/src/components/menus/sidebar-action-trigger/SidebarActionTrigger.tsx": {
       "unstyled-look": 1
     },
-    "apps/web/src/components/menus/sidebar-logo-toggle/SidebarLogoToggleButton.tsx": {
-      "button-restyle": 1
-    },
     "apps/web/src/components/menus/sidebar-nested/SidebarNested.tsx": {
       "unstyled-look": 1
     },

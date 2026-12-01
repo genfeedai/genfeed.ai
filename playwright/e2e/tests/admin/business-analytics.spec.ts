@@ -6,6 +6,7 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { AdminPage } from '../../pages/admin.page';
+import { filtersTrigger, revealSearchFilters } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 /** A KPI tile (`MetricCard`) in the given `KPISection`, by its label. */
@@ -289,8 +290,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.gotoAnalyticsBrands();
 
     await expect(adminPage.getByRole('main').getByRole('tab')).toHaveCount(0);
-    await expect(
-      adminPage.getByRole('button', { name: /^Filters/ }),
-    ).toBeVisible();
+    await revealSearchFilters(adminPage);
+    await expect(filtersTrigger(adminPage)).toBeVisible();
   });
 });

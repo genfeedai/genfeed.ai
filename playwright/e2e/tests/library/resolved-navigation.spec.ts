@@ -7,7 +7,11 @@ import {
   buildProtectedAppBootstrapPayload,
   generateMockBrand,
 } from '@e2e/utils/api-interceptor';
-import { filtersTrigger, openFilterFacet } from '@e2e/utils/filter-menu';
+import {
+  filtersTrigger,
+  openFilterFacet,
+  revealSearchFilters,
+} from '@e2e/utils/filter-menu';
 import {
   APP_ROUTES,
   createBrandAppRoute,
@@ -51,6 +55,7 @@ test('library list navigation preserves resolved tenant parameters', async ({
   );
   // #5502: Recent is the asset browser's Show filter, not a nav link.
   // It is the Show facet of the shared Filters menu (#7567).
+  await revealSearchFilters(authenticatedPage);
   await expect(filtersTrigger(authenticatedPage)).toBeVisible();
   await expectResolvedLinks(authenticatedPage);
   await test.step('navigate to the recent list', async () => {

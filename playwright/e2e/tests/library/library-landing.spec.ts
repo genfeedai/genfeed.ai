@@ -9,7 +9,7 @@ import {
   mockLibraryData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { openFilterFacet } from '../../utils/filter-menu';
+import { openFilterFacet, revealSearchFilters } from '../../utils/filter-menu';
 import { waitForIngredientsRead } from '../../utils/ingredients-requests';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
@@ -74,6 +74,7 @@ test.describe('Library', () => {
     await expect(rail.getByRole('link', { name: 'Unsorted' })).toHaveCount(0);
     // Status and Show stay on the assets page, as facets of the Filters menu
     // (#7567).
+    await revealSearchFilters(authenticatedPage);
     const filters = authenticatedPage.getByRole('button', {
       name: 'Filters',
       exact: true,

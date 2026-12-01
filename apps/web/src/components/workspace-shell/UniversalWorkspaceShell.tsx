@@ -1361,10 +1361,8 @@ function UniversalWorkspaceShellContent({
             </section>
           </div>
 
-          {/* The side panel sits inside the shell's panel, at its right side
-              under the top bar (the shell sets the insets from `md`); its
-              left border is the divider from the page. It clips its contents
-              as it closes. */}
+          {/* The side panel fills the right of the shell's panel (insets from
+              `md`), its left border the divider; it clips as it closes. */}
           <aside
             // Nothing open: the empty, zero-width column is not a landmark.
             aria-hidden={isPanelOpen ? undefined : true}
