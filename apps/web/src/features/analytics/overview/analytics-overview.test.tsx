@@ -298,7 +298,12 @@ vi.mock(
 );
 
 vi.mock('@ui/card/Card', () => ({
-  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  default: ({ children, label }: { children: ReactNode; label?: string }) => (
+    <div>
+      {label ? <h3>{label}</h3> : null}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@ui/display/table/Table', () => ({

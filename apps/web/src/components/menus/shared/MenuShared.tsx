@@ -4,6 +4,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { SidebarHighlightGroup } from '@ui/primitives/sidebar-active-highlight';
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
+import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -11,7 +12,6 @@ import { SIDEBAR_DEFAULT_WIDTH } from '@/components/layouts/app/app-layout.utils
 import MenuItem from '@/components/menus/item/MenuItem';
 import SidebarNested from '@/components/menus/sidebar-nested/SidebarNested';
 import type { MenuSharedProps } from '@/props/navigation/menu.props';
-
 import CollapsibleGroup from './CollapsibleGroup';
 import MenuSharedConversations from './MenuSharedConversations';
 import MenuSharedGroupedItems from './MenuSharedGroupedItems';
@@ -114,7 +114,7 @@ export default function MenuShared({
             className={cn(
               'group flex h-control-sm w-full items-center gap-2 rounded px-2.5 py-1 transition-colors duration-150',
               'text-foreground/80 hover:bg-foreground/5 hover:text-foreground',
-              'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              SHELL_CHROME_FOCUS_CLASS,
             )}
             aria-label={`Back to ${backLabel ?? 'previous page'}`}
           >

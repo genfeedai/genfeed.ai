@@ -100,6 +100,7 @@
     "delete": "Delete",
     "generateVoice": "Generate Voice",
     "retry": "Retry",
+    "viewAll": "View all",
     "rewriteWithAgent": "Rewrite",
     "save": "Save"
   },
@@ -174,6 +175,9 @@
     },
     "view": "View"
   },
+  "leaderboard": {
+    "posts": "Posts"
+  },
   "listSearch": {
     "captions": "Search captions",
     "scenes": "Search scenes"
@@ -189,24 +193,7 @@
       "title": "Platform Activity",
       "views": "Views"
     },
-    "loadFailed": "Could not load the platform stats. Try again.",
-    "quickActions": {
-      "elements": {
-        "cta": "View Elements",
-        "description": "Manage blacklisted terms and prompt elements.",
-        "label": "Elements"
-      },
-      "posts": {
-        "cta": "View Posts",
-        "description": "Browse posts across every organization.",
-        "label": "Posts"
-      },
-      "users": {
-        "cta": "Manage Users",
-        "description": "Review accounts, roles and access.",
-        "label": "Users"
-      }
-    }
+    "loadFailed": "Could not load the platform stats. Try again."
   },
   "adminSearch": {
     "announcements": "Search announcements",

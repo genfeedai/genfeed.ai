@@ -15,6 +15,8 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCallback, useMemo } from 'react';
 import { createWorkspaceLocalStorageCache } from '@/lib/device-stores/device-store-scope';
 
+/** Rows per listing: matches the ten tiles of Top posts, so the three cards line up. */
+const LEADERBOARD_LIMIT = 10;
 const LEADERBOARD_CACHE_TTL_MS = 15 * 60 * 1000;
 
 const ORGS_LEADERBOARD_CACHE =
@@ -102,7 +104,7 @@ export function useLeaderboards({
       try {
         const leaderboardQuery: ILeaderboardQueryParams = {
           endDate: endDateKey ?? undefined,
-          limit: 5,
+          limit: LEADERBOARD_LIMIT,
           sort: AnalyticsMetric.ENGAGEMENT,
           startDate: startDateKey ?? undefined,
         };

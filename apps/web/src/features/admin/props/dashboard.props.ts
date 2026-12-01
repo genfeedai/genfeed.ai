@@ -19,15 +19,3 @@ export interface LeaderboardCardProps {
   }[];
   isLoading: boolean;
 }
-
-export interface StatsGridProps {
-  stats: {
-    totalBrands: number;
-    pendingPosts: number;
-    activeWorkflows: number;
-    activeBots: number;
-    totalModels: number;
-    recentActivities: number;
-  };
-  isLoading: boolean;
-}

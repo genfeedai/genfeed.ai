@@ -4,6 +4,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { cn } from '@helpers/formatting/cn/cn.util';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
 import {
@@ -13,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
+import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { Building2, CircleQuestionMark, LogOut, Tag, User } from 'lucide-react';
 import Link from 'next/link';
 import AccountCredits from '@/components/topbars/credits-bar/AccountCredits';
@@ -72,7 +74,10 @@ export default function UserDropdown({
           variant={ButtonVariant.UNSTYLED}
           withWrapper={false}
           textTransform="none"
-          className="shrink-0 cursor-pointer rounded-full transition-opacity hover:opacity-90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className={cn(
+            'shrink-0 cursor-pointer rounded-full transition-opacity hover:opacity-90',
+            SHELL_CHROME_FOCUS_CLASS,
+          )}
           ariaLabel="Open account menu"
         >
           <Avatar alt={userName} name={userName} size="md" src={imageUrl} />

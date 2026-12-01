@@ -107,7 +107,7 @@ describe('useLeaderboards', () => {
     expect(result.current.leaderboardCachedAt).toBeNull();
     expect(mockGetOrganizationsLeaderboard).toHaveBeenCalledWith({
       endDate: '2025-01-07',
-      limit: 5,
+      limit: 10,
       sort: expect.any(String),
       startDate: '2025-01-01',
     });

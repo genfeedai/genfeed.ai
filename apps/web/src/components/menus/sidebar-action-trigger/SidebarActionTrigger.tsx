@@ -6,6 +6,7 @@ import { Kbd } from '@genfeedai/ui';
 import { useHoverAnimatedIcon } from '@ui/primitives/animated-icons/use-hover-animated-icon';
 import { Button } from '@ui/primitives/button';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
+import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import type { ReactElement, ReactNode } from 'react';
 
 interface SidebarActionTriggerProps {
@@ -43,7 +44,7 @@ export default function SidebarActionTrigger({
       className={cn(
         'group relative flex h-control-sm w-full flex-row items-center gap-2 rounded px-2.5 py-1 text-left text-foreground/80 transition-[background-color,color] duration-200',
         'hover:bg-foreground/5 hover:text-foreground',
-        'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+        SHELL_CHROME_FOCUS_CLASS,
         isDisabled && 'pointer-events-none opacity-40',
         className,
       )}

@@ -28,40 +28,32 @@ test.describe('Admin Dashboard', () => {
     await admin.assertPageVisible();
     await expect(adminPage).toHaveURL(/overview/);
     await expect(
-      adminPage.locator('[data-testid="admin-overview-stats"]'),
-    ).toBeVisible();
-    await expect(
-      adminPage.locator('[data-testid="admin-overview-quick-actions"]'),
-    ).toBeVisible();
-    await expect(
-      adminPage.locator('[data-testid="admin-overview-leaderboard"]'),
+      adminPage.getByRole('heading', { name: 'Top organizations' }),
     ).toBeVisible();
   });
 
-  test('should offer quick actions as cards that open their admin section', async ({
+  test('should show every platform count as a tile in one stats grid', async ({
     adminPage,
   }) => {
     const admin = new AdminPage(adminPage);
     await admin.gotoOverview();
     await admin.assertPageVisible();
 
-    const quickActions = adminPage.getByTestId('admin-overview-quick-actions');
-    await expect(quickActions).toBeVisible();
-    await expect(
-      quickActions.getByRole('link', { name: 'Manage Users' }),
-    ).toHaveAttribute('href', /\/admin\/users/);
-    await expect(
-      quickActions.getByRole('link', { name: 'View Elements' }),
-    ).toBeVisible();
-    await expect(
-      quickActions.getByRole('link', { name: 'View Posts' }),
-    ).toBeVisible();
-    await expect(
-      quickActions.getByText('Review accounts, roles and access.'),
-    ).toBeVisible();
+    for (const label of [
+      'Total Users',
+      'Organizations',
+      'Active Brands',
+      'Subscriptions',
+      'Total Posts',
+      'Pending Posts',
+      'Active Workflows',
+      'AI Models',
+    ]) {
+      await expect(adminPage.getByText(label, { exact: true })).toBeVisible();
+    }
   });
 
-  test('should keep quick action cards free of footer buttons', async ({
+  test('should put View all in the Top organizations header', async ({
     adminPage,
   }) => {
     const admin = new AdminPage(adminPage);
@@ -69,20 +61,7 @@ test.describe('Admin Dashboard', () => {
     await admin.assertPageVisible();
 
     await expect(
-      adminPage.getByTestId('admin-overview-quick-actions').getByRole('button'),
-    ).toHaveCount(0);
-  });
-
-  test('should put View All Entities in the Top Organizations header', async ({
-    adminPage,
-  }) => {
-    const admin = new AdminPage(adminPage);
-    await admin.gotoOverview();
-    await admin.assertPageVisible();
-
-    const leaderboard = adminPage.getByTestId('admin-overview-leaderboard');
-    await expect(
-      leaderboard.getByRole('link', { name: 'View All Entities' }),
+      adminPage.getByRole('link', { name: 'View all' }),
     ).toHaveAttribute('href', /\/admin\/organizations/);
   });
 
@@ -93,7 +72,6 @@ test.describe('Admin Dashboard', () => {
     await admin.gotoOverview();
     await admin.assertPageVisible();
 
-    await expect(adminPage.getByText('Quick Actions')).toBeVisible();
     await expect(
       adminPage.getByText(
         /operational snapshot|command deck|performance trend|volume ranking/i,
