@@ -4,6 +4,7 @@ import {
   type WorkflowExecutionTerminalEvent,
 } from '@api/collections/workflow-executions/constants/workflow-execution-events.constants';
 import { scopedWhere } from '@api/index';
+import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -61,6 +62,20 @@ export class AgentTransferExecutionListener {
         transferId: transfer.id,
       });
     } catch (error: unknown) {
+      // A dropped or exhausted connection is replayed by the stalled agent
+      // transfer recovery, so it is not a fault to page on.
+      if (isTransientDatabaseFailure(error)) {
+        this.logger.warn(
+          'Agent transfer settlement hit a transient database failure; recovery will replay it',
+          {
+            ...this.context,
+            error: error instanceof Error ? error.message : String(error),
+            executionId: event.executionId,
+            organizationId: event.organizationId,
+          },
+        );
+        return;
+      }
       this.logger.error('Failed to settle agent transfer for execution', {
         ...this.context,
         error,

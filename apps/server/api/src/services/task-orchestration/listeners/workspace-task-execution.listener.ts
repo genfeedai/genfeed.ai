@@ -3,6 +3,7 @@ import {
   type WorkflowExecutionTerminalEvent,
 } from '@api/collections/workflow-executions/constants/workflow-execution-events.constants';
 import { TaskOrchestratorService } from '@api/services/task-orchestration/task-orchestrator.service';
+import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -33,6 +34,20 @@ export class WorkspaceTaskExecutionListener {
         event.organizationId,
       );
     } catch (error: unknown) {
+      // A dropped or exhausted connection is replayed by the stalled rollup
+      // recovery, so it is not a fault to page on.
+      if (isTransientDatabaseFailure(error)) {
+        this.logger.warn(
+          'Workspace task rollup hit a transient database failure; recovery will replay it',
+          {
+            ...this.context,
+            error: error instanceof Error ? error.message : String(error),
+            executionId: event.executionId,
+            organizationId: event.organizationId,
+          },
+        );
+        return;
+      }
       this.logger.error('Failed to roll up workspace task for execution', {
         ...this.context,
         error,
