@@ -6,7 +6,7 @@ import { ActivityKey } from '@genfeedai/contracts';
 interface Where {
   AND?: Array<Where & { userId?: string }>;
   action?: { in: string[] };
-  entityId?: { in: string[] };
+  entityId?: string | { in: string[] };
   id?: { in: string[] };
   isDeleted: boolean;
   organizationId: string;
@@ -123,13 +123,16 @@ function prismaWith(events: ActivityDocument[]) {
       row.organizationId === where.organizationId) &&
     (where.userId === undefined || row.userId === where.userId) &&
     row.isDeleted !== true &&
-    (!where.entityId || where.entityId.in.includes(String(row.entityId))) &&
+    (!where.entityId ||
+      (typeof where.entityId === 'string'
+        ? where.entityId === String(row.entityId)
+        : where.entityId.in.includes(String(row.entityId)))) &&
     (!where.action || where.action.in.includes(String(row.action))) &&
     (!where.id || where.id.in.includes(String(row.id)));
   return {
     activity: {
-      findMany: async ({ where }: { where: Where }) =>
-        events.filter((row) => matches(where, row)),
+      findMany: async ({ take, where }: { take?: number; where: Where }) =>
+        events.filter((row) => matches(where, row)).slice(0, take),
     },
     post: {
       findMany: async ({ where }: { where: Where }) =>
@@ -157,6 +160,37 @@ const POST_ONE_EVENTS = [
 ];
 
 describe('collapsePostActivities', () => {
+  it('keeps a long trail on one post from starving the summary of another', async () => {
+    const longTrail = Array.from({ length: 1100 }, (_, index) =>
+      transition(
+        `long-${index}`,
+        'post-1',
+        'scheduled',
+        'publishing',
+        new Date(Date.UTC(2026, 10, 27, 12, 0, 0) - index * 1000).toISOString(),
+      ),
+    );
+    const shortTrail = [
+      transition(
+        'short-1',
+        'post-2',
+        'scheduled',
+        'publishing',
+        '2026-11-20T08:00:00.000Z',
+      ),
+    ];
+    const events = [...longTrail, ...shortTrail];
+
+    const result = await collapsePostActivities(prismaWith(events), [
+      longTrail[0] as ActivityDocument,
+      shortTrail[0] as ActivityDocument,
+    ]);
+
+    const shortRow = result.find((row) => row.id === 'short-1');
+    expect(shortRow?.postGroup?.eventIds).toEqual(['short-1']);
+    expect(shortRow?.postGroup?.steps).toHaveLength(1);
+  });
+
   it('shows a post once, with its trail, text, account and media', async () => {
     const other = event(
       'other-1',
