@@ -9,7 +9,9 @@ import { SocialSourceHistoryImportService } from '@api/collections/social-source
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import { isYoutubePermissionDeniedError } from '@api/services/integrations/youtube/services/modules/youtube-api-failure.util';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { YoutubeAuthorizedSignalsService } from '@api/services/integrations/youtube/services/youtube-authorized-signals.service';
 import {
@@ -37,6 +39,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -203,6 +206,71 @@ export class YoutubeController {
     }
 
     return serializeSingle(request, CredentialSerializer, credential);
+  }
+
+  /**
+   * Playlists owned by a connected channel, for the post's playlist picker.
+   *
+   * GET /services/youtube/playlists?brandId=…&credentialId=…
+   *
+   * The credential is resolved inside the organization the request is pinned
+   * to, so only a channel of this tenant can be read. An unreadable list is an
+   * error the picker shows; it is never answered as an empty list.
+   */
+  @Get('playlists')
+  async playlists(
+    @CurrentUser() user: User,
+    @Req() request: Request,
+    @Query('brandId') brandId: string,
+    @Query('credentialId') credentialId?: string,
+    @Query('organizationId') organizationId?: string,
+  ) {
+    const tenant = CollectionFilterUtil.resolveListOrganizationId(
+      { brandId, organizationId },
+      user,
+      request,
+    );
+    const credential = await this.credentialsService.resolveBrandAccount({
+      brandId,
+      credentialId,
+      organizationId: tenant.organizationId,
+      platform: CredentialPlatform.YOUTUBE,
+    });
+
+    if (!credential) {
+      throw new HttpException(
+        {
+          detail: 'YouTube channel not found for this brand',
+          title: 'Not Found',
+        },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    try {
+      return {
+        data: await this.youtubeService.listOwnedPlaylists(
+          tenant.organizationId,
+          brandId,
+          credential.id,
+        ),
+      };
+    } catch (error: unknown) {
+      const isDenied = isYoutubePermissionDeniedError(error);
+      this.loggerService.warn(
+        `${this.constructorName} playlists unavailable`,
+        { credentialId: credential.id, isDenied },
+      );
+      throw new HttpException(
+        {
+          detail: isDenied
+            ? 'YouTube did not allow reading this channel’s playlists. Reconnect YouTube and try again.'
+            : 'YouTube playlists could not be loaded. Try again in a moment.',
+          title: 'Playlists unavailable',
+        },
+        isDenied ? HttpStatus.FORBIDDEN : HttpStatus.BAD_GATEWAY,
+      );
+    }
   }
 
   @Get('trends')
