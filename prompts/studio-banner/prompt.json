@@ -4,5 +4,25 @@
   "description": "A wide composition with space for your headline.",
   "text": "Create a wide banner for your topic or brand.",
   "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-banner.webp",
-  "mediaType": "image"
+  "mediaType": "image",
+  "examples": [
+    {
+      "url": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jcon6012d0gmnaij9ghb0.jpg",
+      "alt": "A banner for an artisanal coffee roaster, with a wooden shop sign and baristas at work",
+      "aspectRatio": "1:1",
+      "mediaType": "image"
+    },
+    {
+      "url": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jcpj9012h0gmn613no1rd.jpg",
+      "alt": "A banner for a running club's autumn half marathon, with runners on a leaf-covered road",
+      "aspectRatio": "1:1",
+      "mediaType": "image"
+    },
+    {
+      "url": "https://cdn.genfeed.ai/assets/articles/ka4p0pcnf7urmc40ro1ui41s/cmx4jcq5g012l0gmn8yxd0rf8.jpg",
+      "alt": "A banner for a cozy indie farming game studio, with a farmer, a dog and a garden",
+      "aspectRatio": "1:1",
+      "mediaType": "image"
+    }
+  ]
 }
