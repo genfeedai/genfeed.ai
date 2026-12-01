@@ -1,3 +1,4 @@
+import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import type { ReactNode } from 'react';
 
 export interface PageLayoutProps {
@@ -9,6 +10,8 @@ export interface PageLayoutProps {
   heroProof?: ReactNode;
   heroVisual?: ReactNode;
   isHeroVisualStacked?: boolean;
+  /** Language of the footer around the page; the page words are its own. */
+  locale?: MarketingLocale;
   showFooter?: boolean;
   title: ReactNode;
   variant?: 'poster' | 'proof';

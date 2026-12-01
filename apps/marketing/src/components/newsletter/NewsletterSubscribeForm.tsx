@@ -6,6 +6,7 @@ import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { Text } from '@ui/typography/text';
+import { useChromeCopy } from '@website-src/i18n/locale-context';
 import { type FormEvent, useState } from 'react';
 import { loadPublicService } from '../../api/load-public-service';
 
@@ -28,6 +29,7 @@ export default function NewsletterSubscribeForm({
   sourceRef,
   title,
 }: NewsletterSubscribeFormProps) {
+  const copy = useChromeCopy().footer;
   const [email, setEmail] = useState('');
   const [state, setState] = useState<SubscribeState>('idle');
 
@@ -74,11 +76,11 @@ export default function NewsletterSubscribeForm({
       ) : null}
       {state === 'sent' ? (
         <Text as="p" className="text-sm text-foreground" role="status">
-          Check your inbox and confirm to finish subscribing.
+          {copy.subscribeSent}
         </Text>
       ) : (
         <Form
-          aria-label="Subscribe by email"
+          aria-label={copy.subscribeByEmail}
           className={
             isStacked
               ? 'flex flex-col gap-2'
@@ -88,7 +90,7 @@ export default function NewsletterSubscribeForm({
           onSubmit={(event) => void handleSubmit(event)}
         >
           <Input
-            aria-label="Email address"
+            aria-label={copy.emailAddress}
             autoComplete="email"
             maxLength={254}
             placeholder="you@example.com"
@@ -103,7 +105,7 @@ export default function NewsletterSubscribeForm({
           <Button
             isDisabled={!EMAIL_PATTERN.test(email.trim())}
             isLoading={state === 'sending'}
-            label="Subscribe"
+            label={copy.subscribe}
             size={ButtonSize.SM}
             type="submit"
             variant={ButtonVariant.DEFAULT}
@@ -112,7 +114,7 @@ export default function NewsletterSubscribeForm({
       )}
       {state === 'error' ? (
         <Text as="p" className="mt-2 text-sm text-destructive" role="alert">
-          That did not go through. Try again in a moment.
+          {copy.subscribeError}
         </Text>
       ) : null}
     </div>

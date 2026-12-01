@@ -12,6 +12,7 @@ export default function PageLayout({
   heroProof,
   heroVisual,
   isHeroVisualStacked,
+  locale,
   showFooter = true,
   title,
   variant = 'poster',
@@ -19,7 +20,7 @@ export default function PageLayout({
   const pageBody = (
     <>
       {children}
-      {showFooter ? <HomeFooter /> : null}
+      {showFooter ? <HomeFooter locale={locale} /> : null}
     </>
   );
 

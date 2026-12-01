@@ -10,6 +10,11 @@ import {
 } from '@genfeedai/helpers/ui/icons/brands';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import NewsletterSubscribeForm from '@web-components/newsletter/NewsletterSubscribeForm';
+import { getChromeCopy } from '@website-src/i18n/copy/chrome';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
 import { Mail } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -43,6 +48,8 @@ interface SiteFooterProps {
   variant?: FooterVariant;
   /** Bottom-bar sitemap directory link label */
   sitemapLabel?: string;
+  /** Language of the words the footer itself adds around its sections. */
+  locale?: MarketingLocale;
 }
 
 const DEFAULT_SOCIAL_LINKS: SocialLink[] = [
@@ -80,10 +87,13 @@ export default function SiteFooter({
   sections,
   socialLinks = DEFAULT_SOCIAL_LINKS,
   showNewsletter = false,
-  brandTagline = 'Genfeed drafts the posts, makes the images and video, and publishes on your schedule.',
+  brandTagline,
   variant = 'default',
-  sitemapLabel = 'Sitemap',
+  sitemapLabel,
+  locale = DEFAULT_MARKETING_LOCALE,
 }: SiteFooterProps): React.ReactElement {
+  const copy = getChromeCopy(locale).footer;
+
   return (
     <footer className={cn(VARIANT_CLASSES[variant], 'relative z-20 pt-14')}>
       <div className="container mx-auto px-6">
@@ -103,7 +113,7 @@ export default function SiteFooter({
             />
 
             <p className="mb-8 max-w-sm text-sm font-medium leading-6 text-muted-foreground">
-              {brandTagline}
+              {brandTagline ?? copy.tagline}
             </p>
 
             <div className="flex gap-1">
@@ -158,11 +168,11 @@ export default function SiteFooter({
               <div>
                 <h3 className="mb-4 flex items-center gap-2 text-xs font-semibold text-foreground">
                   <Mail className="size-4" />
-                  Newsletter
+                  {copy.newsletter}
                 </h3>
                 <NewsletterSubscribeForm
                   brandHandle={GENFEED_BRAND_HANDLE}
-                  description="What we shipped and what worked, by email."
+                  description={copy.newsletterDescription}
                   isStacked
                   source="footer"
                 />
@@ -170,7 +180,7 @@ export default function SiteFooter({
                   href="/newsletter"
                   className="mt-3 inline-flex text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
                 >
-                  Past issues
+                  {copy.pastIssues}
                 </Link>
               </div>
             )}
@@ -180,22 +190,22 @@ export default function SiteFooter({
         {/* Bottom Bar — on phones the legal links stack above the copyright */}
         <div className="flex flex-col-reverse items-start gap-4 border-t border-border py-6 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between">
           <p>
-            &copy; {new Date().getFullYear()} GENFEED.AI. ALL RIGHTS RESERVED.
+            &copy; {new Date().getFullYear()} GENFEED.AI. {copy.copyright}
           </p>
 
           <div className="flex flex-col md:flex-row md:gap-6">
             <Link href="/terms" className={LEGAL_LINK_CLASS}>
-              Terms
+              {copy.terms}
             </Link>
 
             <Link href="/privacy" className={LEGAL_LINK_CLASS}>
-              Privacy
+              {copy.privacy}
             </Link>
 
             <PrivacyChoicesButton className={LEGAL_LINK_CLASS} />
 
             <Link href="/sitemap" className={LEGAL_LINK_CLASS}>
-              {sitemapLabel}
+              {sitemapLabel ?? copy.sitemap}
             </Link>
           </div>
         </div>

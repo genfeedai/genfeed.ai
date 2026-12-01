@@ -46,3 +46,34 @@ describe('FAQContent jump links', () => {
     expect(target).toHaveAttribute('tabindex', '-1');
   });
 });
+
+describe('FAQContent in another language', () => {
+  it('words the page in French and keeps the anchors', () => {
+    render(<FAQContent locale="fr" />);
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Questions fréquentes' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Général/ })).toHaveAttribute(
+      'href',
+      '#general',
+    );
+    expect(document.getElementById('features-&-access')).toBeInTheDocument();
+  });
+
+  it('keeps the page in German and links its neighbours', () => {
+    render(<FAQContent locale="de" />);
+
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Häufig gestellte Fragen',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole('link', { name: /Preise/ })
+        .map((link) => link.getAttribute('href')),
+    ).toContain('/pricing');
+  });
+});

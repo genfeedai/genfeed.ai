@@ -21,6 +21,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import { releasePath } from '@public/changelog/release-notes';
 import { PublicService } from '@services/external/public.service';
+import { withLanguageVersions } from '@website-src/i18n/marketing-locales';
 import type { MetadataRoute } from 'next';
 
 /**
@@ -565,11 +566,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   const seen = new Set<string>();
-  return allRoutes.filter((route) => {
-    if (seen.has(route.url)) {
-      return false;
-    }
-    seen.add(route.url);
-    return true;
-  });
+  return withLanguageVersions(
+    allRoutes.filter((route) => {
+      if (seen.has(route.url)) {
+        return false;
+      }
+      seen.add(route.url);
+      return true;
+    }),
+  );
 }

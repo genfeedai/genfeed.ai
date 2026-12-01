@@ -12,6 +12,12 @@ import {
   useHeroCtaRevealed,
 } from '@web-components/topbars/public/useHeroCtaRevealed';
 import { useDeferredIsSignedIn } from '@web-hooks/auth/use-deferred-is-signed-in/use-deferred-is-signed-in';
+import type {
+  TopbarCopy,
+  TopbarGroupKey,
+  TopbarItemKey,
+} from '@website-src/i18n/copy/chrome-types';
+import { useChromeCopy } from '@website-src/i18n/locale-context';
 import {
   Bot,
   Braces,
@@ -26,6 +32,7 @@ import {
   Layers,
   LayoutTemplate,
   Library,
+  type LucideIcon,
   Megaphone,
   MessageSquare,
   MonitorDown,
@@ -45,286 +52,187 @@ import {
   Zap,
 } from 'lucide-react';
 
+interface TopbarLinkDefinition {
+  group: TopbarGroupKey;
+  href: string;
+  icon: LucideIcon;
+  key: TopbarItemKey;
+}
+
 /**
  * Who it is for. First in the bar: the question people arrive with is whether
  * this is built for someone like them, and they leave if nothing answers it.
  */
-const USE_CASE_LINKS = [
+const USE_CASE_LINKS: TopbarLinkDefinition[] = [
   {
-    description: 'Ship more without the edit backlog',
-    group: 'Solo',
+    group: 'solo',
     href: '/use-cases/creators',
     icon: Clapperboard,
-    label: 'Creators',
+    key: 'creators',
   },
+  { group: 'solo', href: '/use-cases/founders', icon: Rocket, key: 'founders' },
   {
-    description: 'Share what you ship, in your own voice',
-    group: 'Solo',
-    href: '/use-cases/founders',
-    icon: Rocket,
-    label: 'Founders',
-  },
-  {
-    description: 'One face and one voice across every post',
-    group: 'Solo',
+    group: 'solo',
     href: '/use-cases/ai-influencers',
     icon: UserRound,
-    label: 'AI influencers',
+    key: 'aiInfluencers',
   },
   {
-    description: 'Client workspaces, approvals, and bulk output',
-    group: 'Teams',
+    group: 'teams',
     href: '/use-cases/agencies',
     icon: Building2,
-    label: 'Agencies',
+    key: 'agencies',
   },
   {
-    description: 'Test messages fast, compare what worked',
-    group: 'Teams',
+    group: 'teams',
     href: '/use-cases/marketers',
     icon: Megaphone,
-    label: 'Marketers',
+    key: 'marketers',
   },
   {
-    description: 'Product content for every channel',
-    group: 'Commerce',
+    group: 'commerce',
     href: '/use-cases/ecommerce',
     icon: ShoppingBag,
-    label: 'E-Commerce',
+    key: 'ecommerce',
   },
 ];
 
-/**
- * What the platform is: one entry per app surface, in the order the app's rail
- * and Apps page group them. Every surface has a page at /products/<slug>.
- */
 /**
  * Where the work starts: the agent the visitor already has open. First in the
  * bar, because the homepage leads with "Connect Agent" and the menu under
  * it should not sell the app instead.
  */
-const AGENT_LINKS = [
+const AGENT_LINKS: TopbarLinkDefinition[] = [
+  { group: 'connectAnAgent', href: '/claude', icon: Bot, key: 'claude' },
   {
-    description: 'Chat, Cowork or Code',
-    group: 'Connect an agent',
-    href: '/claude',
-    icon: Bot,
-    label: 'Claude',
-  },
-  {
-    description: 'Connect from a chat',
-    group: 'Connect an agent',
+    group: 'connectAnAgent',
     href: '/chatgpt',
     icon: MessageSquare,
-    label: 'ChatGPT',
+    key: 'chatgpt',
   },
   {
-    description: 'Add it with one command',
-    group: 'Connect an agent',
+    group: 'connectAnAgent',
     href: '/codex',
     icon: SquareTerminal,
-    label: 'Codex',
+    key: 'codex',
   },
-  {
-    description: 'Connect in your editor',
-    group: 'Connect an agent',
-    href: '/cursor',
-    icon: Code,
-    label: 'Cursor',
-  },
-  {
-    description: 'Every client, MCP and the CLI',
-    group: 'Build on it',
-    href: '/agent',
-    icon: Plug,
-    label: 'All agents',
-  },
-  {
-    description: 'REST API, CLI and MCP from your code',
-    group: 'Build on it',
-    href: '/developers',
-    icon: Braces,
-    label: 'Developers',
-  },
-  {
-    description: 'Connect any MCP client',
-    group: 'Build on it',
-    href: '/mcp',
-    icon: Terminal,
-    label: 'MCP server',
-  },
-  {
-    description: 'Free skills for Claude Code, Codex and Cursor',
-    group: 'Build on it',
-    href: '/skills',
-    icon: Puzzle,
-    label: 'Agent skills',
-  },
+  { group: 'connectAnAgent', href: '/cursor', icon: Code, key: 'cursor' },
+  { group: 'buildOnIt', href: '/agent', icon: Plug, key: 'allAgents' },
+  { group: 'buildOnIt', href: '/developers', icon: Braces, key: 'developers' },
+  { group: 'buildOnIt', href: '/mcp', icon: Terminal, key: 'mcpServer' },
+  { group: 'buildOnIt', href: '/skills', icon: Puzzle, key: 'agentSkills' },
 ];
 
 /** Real examples of each preset. Linked only once a preset has an example to show. */
-const PRESETS_LINK = {
-  description: 'Real examples and the recipe to copy',
-  group: 'Create',
+const PRESETS_LINK: TopbarLinkDefinition = {
+  group: 'create',
   href: '/presets',
   icon: LayoutTemplate,
-  label: 'Presets',
+  key: 'presets',
 };
 
-const PRODUCT_LINKS = [
+/**
+ * What the platform is: one entry per app surface, in the order the app's rail
+ * and Apps page group them. Every surface has a page at /products/<slug>.
+ */
+const PRODUCT_LINKS: TopbarLinkDefinition[] = [
   {
-    description: 'Review, schedule, and publish everywhere',
-    group: 'Publish & measure',
+    group: 'publishMeasure',
     href: '/products/publishing',
     icon: Send,
-    label: 'Publishing',
+    key: 'publishing',
   },
   {
-    description: 'Review views and engagement',
-    group: 'Publish & measure',
+    group: 'publishMeasure',
     href: '/products/analytics',
     icon: ChartColumn,
-    label: 'Analytics',
+    key: 'analytics',
   },
   {
-    description: 'Find trends and content opportunities',
-    group: 'Publish & measure',
+    group: 'publishMeasure',
     href: '/products/discovery',
     icon: Compass,
-    label: 'Discovery',
+    key: 'discovery',
   },
   {
-    description: 'Read and reply in one inbox',
-    group: 'Publish & measure',
+    group: 'publishMeasure',
     href: '/products/messages',
     icon: MessageSquare,
-    label: 'Messages',
+    key: 'messages',
   },
   {
-    description: 'Every asset, saved once and reusable',
-    group: 'Operate',
+    group: 'operate',
     href: '/products/library',
     icon: Library,
-    label: 'Library',
+    key: 'library',
   },
+  { group: 'operate', href: '/products/agent', icon: Bot, key: 'agent' },
   {
-    description: 'Ask for the work. The agent does it',
-    group: 'Operate',
-    href: '/products/agent',
-    icon: Bot,
-    label: 'Agent',
-  },
-  {
-    description: 'Run workflows and recurring tasks',
-    group: 'Operate',
+    group: 'operate',
     href: '/products/automation',
     icon: Workflow,
-    label: 'Automation',
+    key: 'automation',
   },
+  { group: 'operate', href: '/models', icon: Cpu, key: 'models' },
+  { group: 'operate', href: '/desktop', icon: MonitorDown, key: 'desktop' },
+  { group: 'operate', href: '/features', icon: Layers, key: 'features' },
   {
-    description: 'Browse the live generation catalog',
-    group: 'Operate',
-    href: '/models',
-    icon: Cpu,
-    label: 'Models',
-  },
-  {
-    description: 'A native app with a local workspace',
-    group: 'Operate',
-    href: '/desktop',
-    icon: MonitorDown,
-    label: 'Desktop',
-  },
-  {
-    description: 'What Genfeed does, from your agent to analytics',
-    group: 'Operate',
-    href: '/features',
-    icon: Layers,
-    label: 'Features',
-  },
-  {
-    description: 'Generate images, video, audio and text',
-    group: 'Create',
+    group: 'create',
     href: '/products/playground',
     icon: Sparkles,
-    label: 'Playground',
+    key: 'playground',
   },
   {
-    description: 'Plan a story scene by scene, then generate it',
-    group: 'Create',
+    group: 'create',
     href: '/products/storyboard',
     icon: Clapperboard,
-    label: 'Storyboard',
+    key: 'storyboard',
   },
   {
-    description: 'Turn long videos into short clips',
-    group: 'Create',
+    group: 'create',
     href: '/products/clipper',
     icon: Scissors,
-    label: 'Clipper',
+    key: 'clipper',
   },
-  {
-    description: 'Animated titles, captions and graphics',
-    group: 'Create',
-    href: '/products/motion',
-    icon: Film,
-    label: 'Motion',
-  },
-  {
-    description: 'Create content in bulk from one brief',
-    group: 'Create',
-    href: '/products/turbo',
-    icon: Zap,
-    label: 'Turbo',
-  },
-  {
-    description: 'Assemble and finish video on a timeline',
-    group: 'Create',
-    href: '/products/editor',
-    icon: Video,
-    label: 'Editor',
-  },
+  { group: 'create', href: '/products/motion', icon: Film, key: 'motion' },
+  { group: 'create', href: '/products/turbo', icon: Zap, key: 'turbo' },
+  { group: 'create', href: '/products/editor', icon: Video, key: 'editor' },
 ];
 
 /**
  * How you buy it. Complementary to Product rather than a second copy of it:
  * these are the delivery shapes, from a shared workspace to us running it.
  */
-const SOLUTIONS_LINKS = [
+const SOLUTIONS_LINKS: TopbarLinkDefinition[] = [
+  { group: 'selfServe', href: '/cloud', icon: Users, key: 'teams' },
+  { group: 'automated', href: '/hire-agents', icon: Bot, key: 'hireAgents' },
   {
-    description: 'A shared studio with roles and approvals',
-    group: 'Self-serve',
-    href: '/cloud',
-    icon: Users,
-    label: 'Teams',
-  },
-  {
-    description: 'Agents that create and publish on a schedule',
-    group: 'Automated',
-    href: '/hire-agents',
-    icon: Bot,
-    label: 'Hire agents',
-  },
-  {
-    description: 'We run the content system for you',
-    group: 'Managed',
+    group: 'managed',
     href: '/done-for-you',
     icon: HeartHandshake,
-    label: 'Done for you',
+    key: 'doneForYou',
   },
 ];
 
-const NAV_LINKS = [
-  { href: '/pricing', label: 'Pricing' },
-  { href: '/tools', label: 'Free tools' },
-  { href: '/blog', label: 'Blog' },
-];
+function localizeLinks(
+  links: readonly TopbarLinkDefinition[],
+  copy: TopbarCopy,
+) {
+  return links.map(({ group, href, icon, key }) => ({
+    description: copy.items[key].description,
+    group: copy.groups[group],
+    href,
+    icon,
+    label: copy.items[key].label,
+  }));
+}
 
 export default function WebsiteTopbar({
   hasPresets = false,
 }: {
   hasPresets?: boolean;
 }) {
+  const copy = useChromeCopy().topbar;
   const isSignedIn = useDeferredIsSignedIn();
   const isHeroCtaRevealed = useHeroCtaRevealed();
 
@@ -338,13 +246,13 @@ export default function WebsiteTopbar({
       trackingData={{ action: 'open_app_mobile_menu' }}
       trackingName="topbar_cta_click"
     >
-      <a href={EnvironmentService.apps.app}>Open Genfeed</a>
+      <a href={EnvironmentService.apps.app}>{copy.openGenfeed}</a>
     </ButtonTracked>
   ) : (
     // Stacked, not side by side: the agent label is too wide for half a phone row.
     <div className="flex flex-col gap-3">
       <ConnectAgentButton
-        label="Connect Agent"
+        label={copy.connectAgent}
         variant={ButtonVariant.SECONDARY}
         className="h-12 w-full whitespace-nowrap text-sm uppercase"
         trackingAction="connect_agent_mobile_menu"
@@ -358,7 +266,7 @@ export default function WebsiteTopbar({
         trackingData={{ action: 'log_in_mobile_menu' }}
         trackingName="topbar_cta_click"
       >
-        <a href={getAppLoginUrl()}>Log in</a>
+        <a href={getAppLoginUrl()}>{copy.logIn}</a>
       </ButtonTracked>
     </div>
   );
@@ -368,44 +276,34 @@ export default function WebsiteTopbar({
       mobileActions={mobileActions}
       dropdowns={[
         {
-          footer: {
-            description:
-              'Add Genfeed over MCP and work where you already work.',
-            href: '/agent',
-            label: 'See every way to connect',
-          },
-          items: AGENT_LINKS,
-          label: 'Agents',
+          footer: { ...copy.footers.agents, href: '/agent' },
+          items: localizeLinks(AGENT_LINKS, copy),
+          label: copy.menus.agents,
         },
         {
-          footer: {
-            description: 'Every audience runs the same system, its own way.',
-            href: '/use-cases',
-            label: 'Browse all use cases',
-          },
-          items: USE_CASE_LINKS,
-          label: 'Use cases',
+          footer: { ...copy.footers.useCases, href: '/use-cases' },
+          items: localizeLinks(USE_CASE_LINKS, copy),
+          label: copy.menus.useCases,
         },
         {
-          footer: {
-            description: 'One content system from first brief to what worked.',
-            href: '/products',
-            label: 'Browse all products',
-          },
-          items: hasPresets ? [...PRODUCT_LINKS, PRESETS_LINK] : PRODUCT_LINKS,
-          label: 'Product',
+          footer: { ...copy.footers.product, href: '/products' },
+          items: localizeLinks(
+            hasPresets ? [...PRODUCT_LINKS, PRESETS_LINK] : PRODUCT_LINKS,
+            copy,
+          ),
+          label: copy.menus.product,
         },
         {
-          footer: {
-            description: 'Every path runs on the same platform and pricing.',
-            href: '/pricing',
-            label: 'Compare plans',
-          },
-          items: SOLUTIONS_LINKS,
-          label: 'Solutions',
+          footer: { ...copy.footers.solutions, href: '/pricing' },
+          items: localizeLinks(SOLUTIONS_LINKS, copy),
+          label: copy.menus.solutions,
         },
       ]}
-      navLinks={NAV_LINKS}
+      navLinks={[
+        { href: '/pricing', label: copy.nav.pricing },
+        { href: '/tools', label: copy.nav.freeTools },
+        { href: '/blog', label: copy.nav.blog },
+      ]}
       rightContent={
         <div className="flex items-center gap-3 lg:gap-6">
           {!isSignedIn ? (
@@ -420,10 +318,10 @@ export default function WebsiteTopbar({
                 href={getAppLoginUrl()}
                 className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground lg:block"
               >
-                Log in
+                {copy.logIn}
               </a>
               <ConnectAgentButton
-                label="Connect Agent"
+                label={copy.connectAgent}
                 variant={ButtonVariant.SECONDARY}
                 className="hidden h-9 px-5 text-sm uppercase 2xl:inline-flex"
                 trackingAction="connect_agent_topbar"
@@ -436,7 +334,7 @@ export default function WebsiteTopbar({
                 trackingData={{ action: 'start_free_topbar' }}
                 trackingName="topbar_cta_click"
               >
-                <a href={getAppSignUpUrl()}>Start creating</a>
+                <a href={getAppSignUpUrl()}>{copy.startCreating}</a>
               </ButtonTracked>
             </div>
           ) : (
@@ -444,7 +342,7 @@ export default function WebsiteTopbar({
               href={EnvironmentService.apps.app}
               className="text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground"
             >
-              App
+              {copy.app}
             </a>
           )}
         </div>

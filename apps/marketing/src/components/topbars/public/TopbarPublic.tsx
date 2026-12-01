@@ -5,6 +5,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useMounted } from '@ui/lib/hooks';
 import { Button } from '@ui/primitives/button';
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
+import { useChromeCopy } from '@website-src/i18n/locale-context';
 import { ChevronDown, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -124,6 +125,7 @@ export default function TopbarPublic({
   mobileActions,
 }: TopbarPublicProps): React.ReactElement {
   const pathname = usePathname();
+  const copy = useChromeCopy().topbar;
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [dropdownPosition, setDropdownPosition] = useState<DropdownPosition>({
     left: 0,
@@ -325,7 +327,7 @@ export default function TopbarPublic({
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 variant={ButtonVariant.UNSTYLED}
                 className="inline-flex size-11 items-center justify-center transition-colors hover:bg-foreground/5"
-                ariaLabel={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+                ariaLabel={isMobileMenuOpen ? copy.closeMenu : copy.openMenu}
                 aria-controls={MOBILE_MENU_ID}
                 aria-expanded={isMobileMenuOpen}
               >

@@ -1,6 +1,11 @@
 import { hasPresetPages } from '@data/presets.data';
 import type { FooterSection } from '@web-components/footers';
 import { SiteFooter } from '@web-components/footers';
+import { getChromeCopy } from '@website-src/i18n/copy/chrome';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
 
 /**
  * A navigation aid, not a sitemap: one destination per row, no duplicates, and
@@ -10,55 +15,74 @@ import { SiteFooter } from '@web-components/footers';
  * same heading at the top and the bottom of the site. The six personas stay in
  * the topbar's Use Cases menu; the footer points at their hub instead.
  */
-export const WEBSITE_SECTIONS: FooterSection[] = [
-  {
-    links: [
-      { href: '/products', label: 'Products' },
-      { href: '/products/publishing', label: 'Publishing' },
-      { href: '/models', label: 'Models' },
-      // Linked once a preset has an example to show: the page 404s before then.
-      ...(hasPresetPages() ? [{ href: '/presets', label: 'Presets' }] : []),
-      { href: '/integrations', label: 'Integrations' },
-      { href: '/tools', label: 'Free tools' },
-    ],
-    title: 'Product',
-  },
-  {
-    links: [
-      // First: the most asked-for destination on the site.
-      { href: '/pricing', label: 'Pricing' },
-      { href: '/use-cases', label: 'Use cases' },
-      { href: '/cloud', label: 'Teams' },
-      { href: '/hire-agents', label: 'Hire agents' },
-      { href: '/done-for-you', label: 'Done for you' },
-    ],
-    title: 'Solutions',
-  },
-  {
-    links: [
-      { href: '/developers', label: 'Developer hub' },
-      { href: 'https://docs.genfeed.ai', label: 'Docs' },
-      { href: '/mcp', label: 'MCP server' },
-      { href: '/agent', label: 'Connect Agent' },
-      { href: '/self-hosted', label: 'Self-host' },
-      { href: '/claude', label: 'Claude' },
-      { href: '/skills', label: 'Agent skills' },
-    ],
-    title: 'Developers',
-  },
-  {
-    links: [
-      { href: '/about', label: 'About' },
-      { href: '/affiliates', label: 'Affiliates' },
-      { href: '/blog', label: 'Blog' },
-      { href: '/contact', label: 'Contact' },
-    ],
-    title: 'Company',
-  },
-];
+export function getWebsiteSections(
+  locale: MarketingLocale = DEFAULT_MARKETING_LOCALE,
+): FooterSection[] {
+  const { links, sections } = getChromeCopy(locale).footer;
 
-export default function HomeFooter(): React.ReactElement {
+  return [
+    {
+      links: [
+        { href: '/products', label: links.products },
+        { href: '/products/publishing', label: links.publishing },
+        { href: '/models', label: links.models },
+        // Linked once a preset has an example to show: the page 404s before then.
+        ...(hasPresetPages()
+          ? [{ href: '/presets', label: links.presets }]
+          : []),
+        { href: '/integrations', label: links.integrations },
+        { href: '/tools', label: links.tools },
+      ],
+      title: sections.product,
+    },
+    {
+      links: [
+        // First: the most asked-for destination on the site.
+        { href: '/pricing', label: links.pricing },
+        { href: '/use-cases', label: links.useCases },
+        { href: '/cloud', label: links.cloud },
+        { href: '/hire-agents', label: links.hireAgents },
+        { href: '/done-for-you', label: links.doneForYou },
+      ],
+      title: sections.solutions,
+    },
+    {
+      links: [
+        { href: '/developers', label: links.developerHub },
+        { href: 'https://docs.genfeed.ai', label: links.docs },
+        { href: '/mcp', label: links.mcp },
+        { href: '/agent', label: links.agent },
+        { href: '/self-hosted', label: links.selfHost },
+        { href: '/claude', label: links.claude },
+        { href: '/skills', label: links.skills },
+      ],
+      title: sections.developers,
+    },
+    {
+      links: [
+        { href: '/about', label: links.about },
+        { href: '/affiliates', label: links.affiliates },
+        { href: '/blog', label: links.blog },
+        { href: '/contact', label: links.contact },
+      ],
+      title: sections.company,
+    },
+  ];
+}
+
+export const WEBSITE_SECTIONS: FooterSection[] = getWebsiteSections();
+
+export default function HomeFooter({
+  locale = DEFAULT_MARKETING_LOCALE,
+}: {
+  locale?: MarketingLocale;
+}): React.ReactElement {
   return (
-    <SiteFooter sections={WEBSITE_SECTIONS} showNewsletter variant="default" />
+    <SiteFooter
+      locale={locale}
+      sections={getWebsiteSections(locale)}
+      showNewsletter
+      variant="default"
+    />
   );
 }

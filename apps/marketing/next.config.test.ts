@@ -86,6 +86,14 @@ describe('website next.config', () => {
           destination: '/creator-profile/:handle/:path*',
           source: '/@:handle([a-z0-9]+(?:-[a-z0-9]+)*)/:path*',
         },
+        {
+          destination: '/locales/:locale',
+          source: '/:locale(fr|de|es)',
+        },
+        {
+          destination: '/locales/:locale/:path*',
+          source: '/:locale(fr|de|es)/:path*',
+        },
       ],
       fallback: [],
     });
@@ -114,6 +122,16 @@ describe('website next.config', () => {
       destination: 'https://api.genfeed.ai/v1/openapi.json',
       permanent: false,
       source: '/openapi.json',
+    });
+  });
+
+  it('sends the internal language folder to the public address', async () => {
+    const redirects = await config.redirects?.();
+
+    expect(redirects).toContainEqual({
+      destination: '/:locale/:path*',
+      permanent: true,
+      source: '/locales/:locale(fr|de|es)/:path*',
     });
   });
 

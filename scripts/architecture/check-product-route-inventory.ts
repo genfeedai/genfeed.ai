@@ -218,6 +218,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/integrations/:slug',
     '/launch-content',
     '/linkedin',
+    '/locales/:locale/faq',
     '/mcp/:channel',
     '/models',
     '/muse',
