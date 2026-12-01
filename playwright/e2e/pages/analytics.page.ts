@@ -1,6 +1,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Locator, Page } from '@playwright/test';
 import { brandPath, sidebarLocator } from '../utils/app-chrome';
+import { revealSearchFilters } from '../utils/filter-menu';
 
 /**
  * Page Object Model for the Analytics Page
@@ -113,6 +114,7 @@ export class AnalyticsPage {
    * The menu closes once an option is picked.
    */
   async selectFilter(facet: string, option: string): Promise<void> {
+    await revealSearchFilters(this.page);
     await this.filtersButton.click();
     await this.page
       .getByRole('menuitem', { name: new RegExp(`^${facet}`) })

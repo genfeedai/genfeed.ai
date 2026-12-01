@@ -1,6 +1,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { openTopbarSearch } from '../../utils/app-chrome';
 import { filtersTrigger } from '../../utils/filter-menu';
 import { assertRouteRenders, tryClick } from '../../utils/route-assertions';
 
@@ -58,6 +59,7 @@ test.describe('Admin Configuration', () => {
       adminPage,
       APP_ROUTES.ADMIN.CONFIGURATION.ELEMENTS_SOUNDS,
     );
+    await openTopbarSearch(adminPage);
     const search = adminPage.getByPlaceholder(/^Search/);
     await expect(search).toBeVisible();
 

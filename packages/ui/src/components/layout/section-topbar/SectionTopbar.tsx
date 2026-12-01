@@ -4,10 +4,12 @@ import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { SectionTopbarProps } from '@genfeedai/props/ui/layout/section-topbar.props';
 import { useOutputPaneHeader } from '@ui/layout/agent-output-layout/output-pane-header.context';
-import { useTopbarSlot } from '@ui/primitives/topbar-slot.context';
+import {
+  TopbarControlsContext,
+  useTopbarSlot,
+} from '@ui/primitives/topbar-slot.context';
 import { createPortal } from 'react-dom';
 import TopbarRefresh from './TopbarRefresh';
-import TopbarSearch from './TopbarSearch';
 
 /**
  * SectionTopbar — the shared sub-topbar for app section pages.
@@ -26,7 +28,7 @@ import TopbarSearch from './TopbarSearch';
  *
  * From `md` up the shell's top bar provides a slot ({@link useTopbarSlot}):
  * the bar's controls render there instead, in the same order, so the page has
- * no bar of its own. In the top bar the search is an icon that opens the
+ * no bar of its own. In the top bar a search field is an icon that opens the
  * field, Refresh shows only once the list may be stale, and every control is
  * the bar's 32px high.
  *
@@ -146,33 +148,42 @@ export default function SectionTopbar({
           <h1 className="sr-only">{title}</h1>
           {topbarSlot.element
             ? createPortal(
-                <div
-                  className="flex items-center gap-1.5"
-                  data-testid="section-topbar"
-                >
-                  {hasLeading ? <TopbarSearch>{leading}</TopbarSearch> : null}
-                  {hasActions || hasTabs ? (
-                    <div
-                      // Controls take the bar's 32px height, like its icons.
-                      className="flex items-center gap-1.5 [&_button]:h-8"
-                      data-testid="section-topbar-actions"
-                    >
+                <TopbarControlsContext.Provider value>
+                  <div
+                    className="flex items-center gap-1.5"
+                    data-testid="section-topbar"
+                  >
+                    {hasLeading ? (
                       <div
-                        className="flex shrink-0 items-center gap-1.5 empty:hidden"
-                        data-testid="section-topbar-icon-actions"
+                        className="flex items-center gap-1.5"
+                        data-testid="section-topbar-leading"
                       >
-                        {overflow}
-                        {refresh ? (
-                          <TopbarRefresh>{refresh}</TopbarRefresh>
-                        ) : null}
+                        {leading}
                       </div>
-                      {hasTabs ? (
-                        <div data-testid="section-topbar-tabs">{tabs}</div>
-                      ) : null}
-                      {actions}
-                    </div>
-                  ) : null}
-                </div>,
+                    ) : null}
+                    {hasActions || hasTabs ? (
+                      <div
+                        // Controls take the bar's 32px height, like its icons.
+                        className="flex items-center gap-1.5 [&_button]:h-8"
+                        data-testid="section-topbar-actions"
+                      >
+                        <div
+                          className="flex shrink-0 items-center gap-1.5 empty:hidden"
+                          data-testid="section-topbar-icon-actions"
+                        >
+                          {overflow}
+                          {refresh ? (
+                            <TopbarRefresh>{refresh}</TopbarRefresh>
+                          ) : null}
+                        </div>
+                        {hasTabs ? (
+                          <div data-testid="section-topbar-tabs">{tabs}</div>
+                        ) : null}
+                        {actions}
+                      </div>
+                    ) : null}
+                  </div>
+                </TopbarControlsContext.Provider>,
                 topbarSlot.element,
               )
             : null}

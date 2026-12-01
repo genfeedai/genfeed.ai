@@ -18,7 +18,7 @@ import {
   fieldControlPopoverClassName,
 } from './field-control';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
-import { useTopbarSlot } from './topbar-slot.context';
+import { useIsInTopbar } from './topbar-slot.context';
 
 const PRESET_OPTIONS = [Timeframe.D7, Timeframe.D30, Timeframe.D90] as const;
 
@@ -99,7 +99,7 @@ export default function DateRangePicker({
   const translate = useTranslations('ui.dateRangePicker');
   // In the app's top bar the trigger is a ghost button like Filters, the bar's
   // 32px high, and names its preset ("Last 7 days").
-  const isInTopbar = Boolean(useTopbarSlot());
+  const isInTopbar = useIsInTopbar();
   const valueStartTime = value?.startDate?.getTime() ?? null;
   const valueEndTime = value?.endDate?.getTime() ?? null;
   const [selectedPreset, setSelectedPreset] = useState<

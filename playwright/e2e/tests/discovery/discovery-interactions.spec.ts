@@ -7,10 +7,7 @@ import {
   mockOutlierLibrary,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import {
-  openTopbarSearch,
-  revealTopbarRefresh,
-} from '../../utils/app-chrome';
+import { openTopbarSearch, revealTopbarRefresh } from '../../utils/app-chrome';
 import { chooseFilterOption } from '../../utils/filter-menu';
 import {
   assertNoErrorBoundaryFallback,
@@ -216,6 +213,7 @@ test.describe('Discovery — deep interactions', () => {
 
     await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
 
+    await openTopbarSearch(authenticatedPage);
     const filters = authenticatedPage.getByRole('button', { name: /^Filters/ });
     await filters.focus();
     await filters.press('Enter');

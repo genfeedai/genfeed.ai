@@ -21,3 +21,15 @@ export const TopbarSlotContext = createContext<TopbarSlotValue | null>(null);
 export function useTopbarSlot(): TopbarSlotValue | null {
   return useContext(TopbarSlotContext);
 }
+
+/**
+ * True inside the controls a `SectionTopbar` renders in the top bar slot.
+ * Controls with a quieter top bar form read it: a search field becomes an icon
+ * that opens the field, and the date range a ghost "Last N days" button. The
+ * same controls elsewhere on the page keep their full form.
+ */
+export const TopbarControlsContext = createContext(false);
+
+export function useIsInTopbar(): boolean {
+  return useContext(TopbarControlsContext);
+}

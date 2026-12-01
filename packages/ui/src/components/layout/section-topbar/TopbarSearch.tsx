@@ -16,20 +16,13 @@ import {
 } from '@ui-constants/shell-chrome.constant';
 import { Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { isValidElement, type ReactNode, useState } from 'react';
-
-/** A search field passed with a non-empty `value` is filtering the page. */
-function hasActiveQuery(node: ReactNode): boolean {
-  if (!isValidElement<{ value?: unknown }>(node)) {
-    return false;
-  }
-  const { value } = node.props;
-  return typeof value === 'string' && value.trim() !== '';
-}
+import { type ReactNode, useState } from 'react';
 
 type TopbarSearchProps = {
   /** The page's search field (with its Filters inside, when it has them). */
   children: ReactNode;
+  /** A query is filtering the page: the icon carries a dot. */
+  isActive: boolean;
 };
 
 /**
@@ -37,7 +30,10 @@ type TopbarSearchProps = {
  * field under it. The field does not fit the bar's row beside the switchers
  * and the breadcrumb. A dot on the icon says a query is filtering the page.
  */
-export default function TopbarSearch({ children }: TopbarSearchProps) {
+export default function TopbarSearch({
+  children,
+  isActive,
+}: TopbarSearchProps) {
   const translate = useTranslations('ui.sectionTopbar');
   const [isOpen, setIsOpen] = useState(false);
   const label = translate('search');
@@ -60,7 +56,7 @@ export default function TopbarSearch({ children }: TopbarSearchProps) {
           withWrapper={false}
         >
           <Search aria-hidden="true" className={SHELL_ICON_CLASS} />
-          {hasActiveQuery(children) ? (
+          {isActive ? (
             <Badge
               aria-hidden="true"
               className="absolute right-1 top-1"
@@ -73,7 +69,7 @@ export default function TopbarSearch({ children }: TopbarSearchProps) {
       <PopoverContent
         align="end"
         className="w-auto p-1.5"
-        data-testid="section-topbar-leading"
+        data-testid="section-topbar-search-field"
       >
         {children}
       </PopoverContent>

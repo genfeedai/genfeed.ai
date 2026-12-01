@@ -58,8 +58,8 @@ test.describe('Core Automation Loop', () => {
     // title assertion to the topbar and match it exactly.
     await expect(
       automationPage
-        .getByTestId('section-topbar')
-        .getByRole('heading', { name: 'Workflows', exact: true }),
+        .getByRole('main')
+        .getByRole('heading', { exact: true, level: 1, name: 'Workflows' }),
     ).toBeVisible();
     await expect(
       automationPage.getByRole('heading', { name: 'All workflows' }),

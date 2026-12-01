@@ -9,7 +9,7 @@ import {
   vi,
 } from 'vitest';
 import DateRangePicker from './date-range-picker';
-import { TopbarSlotContext } from './topbar-slot.context';
+import { TopbarControlsContext } from './topbar-slot.context';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
@@ -155,9 +155,9 @@ describe('DateRangePicker', () => {
 
   it('reads as the chosen range on a quiet button in the top bar', () => {
     render(
-      <TopbarSlotContext.Provider value={{ element: null }}>
+      <TopbarControlsContext.Provider value>
         <DateRangePicker onChange={vi.fn()} />
-      </TopbarSlotContext.Provider>,
+      </TopbarControlsContext.Provider>,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Last 7 days' }));

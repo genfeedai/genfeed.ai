@@ -113,10 +113,20 @@ export async function expectNoAccountCredits(page: Page): Promise<void> {
  * page loads, then this to move past that point.
  */
 export async function revealTopbarRefresh(page: Page): Promise<void> {
+  // The page's controls must be mounted, so their two-minute timer is set.
+  await expect(page.getByTestId('section-topbar')).toBeAttached();
   await page.clock.fastForward('02:00');
 }
 
-/** Opens the page's search field from the Search icon in the app top bar. */
+/**
+ * From `md` up a page's search field (with its Filters inside) sits behind the
+ * Search icon in the app top bar. Opens it, unless it is open already.
+ */
 export async function openTopbarSearch(page: Page): Promise<void> {
+  const field = page.getByTestId('section-topbar-search-field');
+  if (await field.isVisible()) {
+    return;
+  }
   await page.getByTestId('section-topbar-search').click();
+  await expect(field).toBeVisible();
 }

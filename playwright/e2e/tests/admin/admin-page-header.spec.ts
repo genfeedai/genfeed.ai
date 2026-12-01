@@ -1,6 +1,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { openTopbarSearch } from '../../utils/app-chrome';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
@@ -12,14 +13,20 @@ import { assertRouteRenders } from '../../utils/route-assertions';
  * collections, so each page renders without bespoke mocks.
  */
 
+// In the top bar a preset range reads "Last 30 days"; a custom one its dates.
 const DATE_RANGE_NAME =
-  /^[A-Z][a-z]{2} \d{1,2}(, \d{4})? - [A-Z][a-z]{2} \d{1,2}, \d{4}$/;
+  /^(Last \d+ days|[A-Z][a-z]{2} \d{1,2}(, \d{4})? - [A-Z][a-z]{2} \d{1,2}, \d{4})$/;
+
+/** The Filters menu sits inside the page's search field. */
+function filtersButton(page: Page) {
+  return page
+    .getByTestId('section-topbar-search-field')
+    .getByRole('button', { name: /^Filters/ });
+}
 
 async function openFiltersMenu(page: Page): Promise<void> {
-  await page
-    .getByRole('main')
-    .getByRole('button', { name: /^Filters/ })
-    .click();
+  await openTopbarSearch(page);
+  await filtersButton(page).click();
 }
 
 test.describe('Admin page header', () => {
@@ -57,9 +64,8 @@ test.describe('Admin page header', () => {
       `${APP_ROUTES.ADMIN.AUTOMATION.TRAININGS}?organization=org-e2e-1`,
     );
 
-    await expect(
-      adminPage.getByRole('main').getByRole('button', { name: /^Filters/ }),
-    ).toContainText('1');
+    await openTopbarSearch(adminPage);
+    await expect(filtersButton(adminPage)).toContainText('1');
 
     await openFiltersMenu(adminPage);
     await expect(

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { openTopbarSearch } from './app-chrome';
 
 /**
  * The shared `FilterMenu` (#7567) is one "Filters" button whose facets are
@@ -9,6 +10,16 @@ import { expect, type Locator, type Page } from '@playwright/test';
  */
 export function filtersTrigger(scope: Page | Locator): Locator {
   return scope.getByRole('button', { name: /^Filters/ });
+}
+
+/**
+ * From `md` up a page's search field, with its Filters menu inside, sits behind
+ * the Search icon in the app top bar: open it when the page has one.
+ */
+export async function revealSearchFilters(page: Page): Promise<void> {
+  if (await page.getByTestId('section-topbar-search').isVisible()) {
+    await openTopbarSearch(page);
+  }
 }
 
 /**
@@ -26,6 +37,7 @@ export async function openFilterFacet(
   const name = new RegExp(`^${facet}`);
   const row = page.getByRole('menuitem', { name });
   if (!(await row.isVisible())) {
+    await revealSearchFilters(page);
     const trigger = filtersTrigger(scope);
     await expect(trigger).toBeVisible();
     await trigger.click();

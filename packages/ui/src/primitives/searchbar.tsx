@@ -44,6 +44,9 @@ export interface SearchbarProps {
   onSearch?: (value: string) => void;
   /** Delay before `onSearch` fires. Defaults to `SEARCHBAR_DEBOUNCE_MS`. */
   debounceMs?: number;
+  /** Fire a pending `onSearch` when the field unmounts instead of dropping
+   * it: for a field in a popover, which unmounts as soon as it closes. */
+  isCommittedOnUnmount?: boolean;
   placeholder?: string;
   ariaLabel?: string;
   name?: string;
@@ -70,6 +73,7 @@ export default function Searchbar({
   onChange,
   onSearch,
   debounceMs = SEARCHBAR_DEBOUNCE_MS,
+  isCommittedOnUnmount = false,
   placeholder = 'Search…',
   ariaLabel = 'Search',
   name = 'search',
@@ -95,6 +99,8 @@ export default function Searchbar({
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
+  // The draft a pending timer will commit.
+  const pendingValueRef = useRef<string | null>(null);
   const onSearchRef = useRef(onSearch);
   // use-effect-audit: ignore keeps refs to the latest callbacks and values
   useEffect(() => {
@@ -102,6 +108,7 @@ export default function Searchbar({
   }, [onSearch]);
 
   const cancelPending = useCallback(() => {
+    pendingValueRef.current = null;
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
       timeoutRef.current = undefined;
@@ -131,8 +138,18 @@ export default function Searchbar({
     }
   }, [committedValue, cancelPending]);
 
-  // use-effect-audit: ignore cancels the pending search timer on unmount
-  useEffect(() => cancelPending, [cancelPending]);
+  // use-effect-audit: ignore cancels (or commits) the pending search timer on unmount
+  useEffect(
+    () => () => {
+      const pendingValue = pendingValueRef.current;
+      if (isCommittedOnUnmount && pendingValue !== null) {
+        commit(pendingValue);
+        return;
+      }
+      cancelPending();
+    },
+    [cancelPending, commit, isCommittedOnUnmount],
+  );
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     onChange?.(event);
@@ -142,6 +159,7 @@ export default function Searchbar({
     const nextValue = event.target.value;
     setDraft(nextValue);
     cancelPending();
+    pendingValueRef.current = nextValue;
     timeoutRef.current = setTimeout(() => {
       timeoutRef.current = undefined;
       commit(nextValue);

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import SearchField from '@ui/content/search-field/SearchField';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import { TOPBAR_REFRESH_STALE_AFTER_MS } from '@ui/layout/section-topbar/TopbarRefresh';
 import { TopbarSlotContext } from '@ui/primitives/topbar-slot.context';
@@ -77,7 +78,7 @@ describe('SectionTopbar in the top bar slot', () => {
     renderInTopbar(
       <SectionTopbar
         title="Posts"
-        leading={<input aria-label="Search posts" />}
+        leading={<SearchField ariaLabel="Search posts" onSearch={vi.fn()} />}
       />,
       slot,
     );
@@ -89,6 +90,21 @@ describe('SectionTopbar in the top bar slot', () => {
     expect(
       screen.getByRole('textbox', { name: 'Search posts' }),
     ).toBeInTheDocument();
+  });
+
+  it('keeps leading controls that are not a search in the bar', () => {
+    renderInTopbar(
+      <SectionTopbar
+        title="Calendar"
+        leading={<button type="button">Previous period</button>}
+      />,
+      slot,
+    );
+
+    expect(slot).toContainElement(
+      screen.getByRole('button', { name: 'Previous period' }),
+    );
+    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
   });
 
   it('shows Refresh only once the list may be stale, and hides it after a click', () => {
