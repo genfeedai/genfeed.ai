@@ -53,6 +53,7 @@ export type LocalizedPages = Readonly<
  */
 export const LOCALIZED_PAGES: LocalizedPages = {
   '/faq': { locales: ['fr', 'de', 'es'], title: 'FAQ' },
+  '/pricing': { locales: ['fr', 'de', 'es'], title: 'Pricing' },
 };
 
 export function isLocalizedMarketingLocale(

@@ -12,13 +12,17 @@ import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
   path; a call exists only for done-for-you work, on the services pages.
 */
 export default function AgentFirstActions({
+  connectAgentLabel = 'Connect Agent',
   signUpHref = getAppSignUpUrl(),
   signUpLabel = SIGN_UP_LABEL,
   trackingName,
 }: AgentFirstActionsProps): React.ReactElement {
   return (
     <>
-      <ConnectAgentButton label="Connect Agent" trackingName={trackingName} />
+      <ConnectAgentButton
+        label={connectAgentLabel}
+        trackingName={trackingName}
+      />
       <ButtonTracked
         asChild
         size={ButtonSize.PUBLIC}

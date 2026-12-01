@@ -17,8 +17,11 @@ import {
   type TierLimit,
   type TierPlanEntitlement,
 } from '@genfeedai/pricing';
-import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper';
-import { serviceOffering } from '@web-components/landing/service-offering.data';
+import { getPricingCopy } from '@website-src/i18n/copy/pricing';
+import type {
+  PricingPageCopy,
+  ScanLimitToken,
+} from '@website-src/i18n/copy/pricing-types';
 
 /** Plans shown as columns of the compare table, in display order. */
 export const COMPARE_TIERS: readonly PlanTier[] = [
@@ -47,10 +50,14 @@ function entitlementOf(tier: PlanTier): TierPlanEntitlement {
   return TIER_PLAN_ENTITLEMENTS[ENTITLEMENT_TIER[tier]];
 }
 
-function formatLimit(limit: TierLimit): string {
+type CompareCopy = PricingPageCopy['compare'];
+
+const ENGLISH_COMPARE = getPricingCopy('en').compare;
+
+function formatLimit(limit: TierLimit, copy: CompareCopy): string {
   return limit === PLAN_LIMIT_UNLIMITED
-    ? 'Unlimited'
-    : formatNumberWithCommas(limit);
+    ? copy.words.unlimited
+    : copy.words.number(limit);
 }
 
 /** Cell value for an included feature; the table renders it as a labelled checkmark. */
@@ -60,18 +67,18 @@ function formatFlag(isIncluded: boolean): string {
   return isIncluded ? COMPARE_CHECKMARK : '—';
 }
 
-function formatApiRate(tier: PlanTier): string {
+function formatApiRate(tier: PlanTier, copy: CompareCopy): string {
   const { apiAccess, apiRateLimit } = entitlementOf(tier);
   if (!apiAccess) return '—';
   return apiRateLimit === null
-    ? 'Custom'
-    : `${formatNumberWithCommas(apiRateLimit)}/min`;
+    ? copy.words.custom
+    : copy.words.apiPerMinute(copy.words.number(apiRateLimit));
 }
 
-function formatMonthlyCredits(tier: PlanTier): string {
+function formatMonthlyCredits(tier: PlanTier, copy: CompareCopy): string {
   const { includedCredits, type } = getPlanByTier(tier);
-  if (includedCredits != null) return formatNumberWithCommas(includedCredits);
-  return type === 'enterprise' ? 'Custom' : '—';
+  if (includedCredits != null) return copy.words.number(includedCredits);
+  return type === 'enterprise' ? copy.words.custom : '—';
 }
 
 /** Whether a tier has a subscription (Pay As You Go does not). */
@@ -95,14 +102,30 @@ function unlocksModule(
 }
 
 /** Scans each library allows a tier: "1 a week", "5 a day", "Unlimited". */
-function formatScans(tier: PlanTier): string {
-  return formatResearchScanLimit(RESEARCH_SCAN_LIMITS[ENTITLEMENT_TIER[tier]]);
+function formatScans(tier: PlanTier, copy: CompareCopy): string {
+  const limit = RESEARCH_SCAN_LIMITS[ENTITLEMENT_TIER[tier]];
+  return copy.words.scans(toScanToken(limit));
 }
 
-function formatPostsPerDay(tier: PlanTier): string {
+function toScanToken(
+  limit: (typeof RESEARCH_SCAN_LIMITS)[SubscriptionTier],
+): ScanLimitToken {
+  if (limit === null) return null;
+  const hours = Math.round(limit.windowMs / 3_600_000);
+  if (limit.windowMs === 7 * 24 * 3_600_000) {
+    return { hours, max: limit.maxScans, per: 'week' };
+  }
+  if (limit.windowMs === 24 * 3_600_000) {
+    return { hours, max: limit.maxScans, per: 'day' };
+  }
+  return { hours, max: limit.maxScans, per: 'hours' };
+}
+
+function formatPostsPerDay(tier: PlanTier, copy: CompareCopy): string {
+  const [min, max] = PLAN_POSTS_PER_DAY_RANGE.split(' to ').map(Number);
   return hasPaidApps(tier)
-    ? PLAN_POSTS_PER_DAY_RANGE
-    : `${PAYG_POSTS_PER_DAY} after a top-up`;
+    ? copy.words.postsRange(min ?? 0, max ?? 0)
+    : copy.words.postsAfterTopUp(PAYG_POSTS_PER_DAY);
 }
 
 /**
@@ -110,61 +133,68 @@ function formatPostsPerDay(tier: PlanTier): string {
  * the per-tier entitlements, so repricing or changing a limit in
  * `@genfeedai/pricing` updates the table with it.
  */
-export function buildPricingCompareRows(): PricingCompareRow[] {
+export function buildPricingCompareRows(
+  copy: CompareCopy = ENGLISH_COMPARE,
+): PricingCompareRow[] {
   const cells = (read: (tier: PlanTier) => string) =>
     COMPARE_TIERS.map((tier) => read(tier));
+  const { labels, words } = copy;
 
   return [
     {
-      label: 'Included credits / month',
-      values: cells(formatMonthlyCredits),
+      label: labels.credits,
+      values: cells((tier) => formatMonthlyCredits(tier, copy)),
     },
     {
-      label: 'Seats',
-      values: cells((tier) => formatLimit(entitlementOf(tier).seatLimit)),
+      label: labels.seats,
+      values: cells((tier) => formatLimit(entitlementOf(tier).seatLimit, copy)),
     },
     {
-      label: 'Client workspaces',
+      label: labels.workspaces,
       values: cells((tier) =>
-        formatLimit(entitlementOf(tier).organizationLimit),
+        formatLimit(entitlementOf(tier).organizationLimit, copy),
       ),
     },
     {
-      label: 'Brands and channels',
-      values: cells((tier) => formatLimit(entitlementOf(tier).brandLimit)),
+      label: labels.brands,
+      values: cells((tier) =>
+        formatLimit(entitlementOf(tier).brandLimit, copy),
+      ),
     },
     {
-      label: 'Unposted video storage',
-      values: cells((tier) => `${videoRetentionDays(hasPaidApps(tier))} days`),
+      label: labels.storage,
+      values: cells((tier) =>
+        words.days(videoRetentionDays(hasPaidApps(tier))),
+      ),
     },
     {
       // The shared feed of what is trending is open to every account.
-      label: 'Market trends feed',
+      label: labels.trendsFeed,
       values: cells(() => formatFlag(true)),
     },
     {
-      label: 'Trend scans in your niche',
-      values: cells(formatScans),
+      label: labels.trendScans,
+      values: cells((tier) => formatScans(tier, copy)),
     },
     {
-      label: 'Competitor ad scans',
-      values: cells(formatScans),
+      label: labels.adScans,
+      values: cells((tier) => formatScans(tier, copy)),
     },
     {
       // Saving and remixing what a scan finds is open to every account.
-      label: 'Save and remix what a scan finds',
+      label: labels.saveRemix,
       values: cells(() => formatFlag(true)),
     },
     {
-      label: 'Watched competitors rescanned for you',
+      label: labels.rescan,
       values: cells((tier) => formatFlag(hasPaidApps(tier))),
     },
     {
-      label: 'Play trend videos in Genfeed',
+      label: labels.playTrends,
       values: cells((tier) => formatFlag(unlocksModule(tier, 'discovery'))),
     },
     {
-      label: 'Inbox and workflows',
+      label: labels.inbox,
       values: cells((tier) =>
         formatFlag(
           unlocksModule(tier, 'messages') && unlocksModule(tier, 'automation'),
@@ -172,33 +202,35 @@ export function buildPricingCompareRows(): PricingCompareRow[] {
       ),
     },
     {
-      label: 'Posts a day, per account',
-      values: cells(formatPostsPerDay),
+      label: labels.postsPerDay,
+      values: cells((tier) => formatPostsPerDay(tier, copy)),
     },
     {
-      label: 'Agent model',
-      values: cells((tier) => (hasPaidApps(tier) ? 'Your choice' : 'Default')),
-    },
-    {
-      label: 'Every quality level, Ultra included',
+      label: labels.agentModel,
       values: cells((tier) =>
-        hasPaidApps(tier) ? formatFlag(true) : 'After a top-up',
+        hasPaidApps(tier) ? words.yourChoice : words.default,
       ),
     },
     {
-      label: 'Brand model training',
+      label: labels.quality,
+      values: cells((tier) =>
+        hasPaidApps(tier) ? formatFlag(true) : words.afterTopUp,
+      ),
+    },
+    {
+      label: labels.training,
       values: cells((tier) => formatFlag(entitlementOf(tier).trainingAccess)),
     },
     {
-      label: 'API requests',
-      values: cells(formatApiRate),
+      label: labels.api,
+      values: cells((tier) => formatApiRate(tier, copy)),
     },
     {
-      label: 'Bring your own key',
+      label: labels.byok,
       values: cells((tier) => formatFlag(entitlementOf(tier).byokAccess)),
     },
     {
-      label: 'Content made for you',
+      label: labels.madeForYou,
       values: cells((tier) => formatFlag(tier === 'enterprise')),
     },
   ];
@@ -208,8 +240,12 @@ export function buildPricingCompareRows(): PricingCompareRow[] {
  * The fourth column is the done-for-you service, and the pricing card that sells
  * it carries the same name (`serviceOffering.name`), so a buyer sees one offer.
  */
-export function getCompareColumnLabels(): string[] {
-  return COMPARE_TIERS.map((tier) =>
-    tier === 'enterprise' ? serviceOffering.name : getPlanLabel(tier),
-  );
+export function getCompareColumnLabels(
+  copy: CompareCopy = ENGLISH_COMPARE,
+  paygLabel: string = getPlanLabel('payg'),
+): string[] {
+  return COMPARE_TIERS.map((tier) => {
+    if (tier === 'enterprise') return copy.columnLabel;
+    return tier === 'payg' ? paygLabel : getPlanLabel(tier);
+  });
 }
