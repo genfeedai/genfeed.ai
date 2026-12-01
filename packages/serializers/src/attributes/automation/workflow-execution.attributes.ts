@@ -4,6 +4,7 @@ export const workflowExecutionAttributes = createEntityAttributes([
   'workflowId',
   'workflow',
   'userId',
+  'organization',
   'organizationId',
   'status',
   'trigger',

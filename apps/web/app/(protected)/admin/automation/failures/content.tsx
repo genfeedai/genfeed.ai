@@ -5,7 +5,9 @@ import {
   ButtonSize,
   ButtonVariant,
 } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
+import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
@@ -15,8 +17,11 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
 import SearchField from '@ui/content/search-field/SearchField';
+import RowSidebarSection from '@ui/display/row-sidebar/RowSidebarSection';
+import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import Table from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
+import TableOrganizationCell from '@ui/display/table/TableOrganizationCell';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
@@ -24,13 +29,7 @@ import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import {
-  ChevronDown,
-  ChevronUp,
-  CircleCheck,
-  CirclePlus,
-  RotateCcw,
-} from 'lucide-react';
+import { CircleCheck, CirclePlus, RotateCcw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
@@ -51,9 +50,6 @@ export default function AgentFailuresPage() {
   );
   const [reason, setReason] = useState<AgentFailureReason>();
   const [resolution, setResolution] = useState<AgentFailureResolution>('open');
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
-    new Set(),
-  );
   const [pendingId, setPendingId] = useState<string>();
   const [copiedId, setCopiedId] = useState<string>();
   const [offset, setOffset] = useState(0);
@@ -111,14 +107,6 @@ export default function AgentFailuresPage() {
     setOffset(0);
   }
 
-  function toggleExpanded(id: string) {
-    setExpandedIds((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }
-
   async function setResolved(run: IWorkflowExecution, isResolved: boolean) {
     setPendingId(run.id);
     try {
@@ -165,17 +153,6 @@ export default function AgentFailuresPage() {
 
   const rowActions: TableAction<IWorkflowExecution>[] = [
     {
-      icon: (run) =>
-        expandedIds.has(run.id) ? <ChevronUp /> : <ChevronDown />,
-      onClick: (run) => toggleExpanded(run.id),
-      tooltip: (run) =>
-        translate(
-          expandedIds.has(run.id)
-            ? 'actions.hideDetails'
-            : 'actions.showDetails',
-        ),
-    },
-    {
       icon: (run) => (run.failureResolvedAt ? <RotateCcw /> : <CircleCheck />),
       isDisabled: (run) => pendingId === run.id,
       onClick: (run) => void setResolved(run, !run.failureResolvedAt),
@@ -191,18 +168,25 @@ export default function AgentFailuresPage() {
     },
   ];
 
+  // The status filter already says which rows are open or resolved, so the
+  // badge column only earns its width when the list mixes both.
   const columns: TableColumn<IWorkflowExecution>[] = [
-    {
-      className: 'font-mono text-xs',
-      header: translate('columns.run'),
-      key: 'id',
-    },
     {
       header: translate('columns.organization'),
       key: 'organizationId',
-      render: (run) => run.organization?.label ?? run.organizationId,
+      render: (run) => (
+        <TableOrganizationCell
+          fallback={run.organizationId}
+          href={`${APP_ROUTES.ADMIN.ORGANIZATIONS}/${run.organizationId}`}
+          linkLabel={translate('openOrganization', {
+            name: run.organization?.label ?? run.organizationId,
+          })}
+          name={run.organization?.label}
+        />
+      ),
     },
     {
+      className: 'whitespace-nowrap',
       header: translate('columns.workflow'),
       key: 'workflowId',
       render: (run) => run.workflow?.label ?? run.workflowId,
@@ -214,16 +198,23 @@ export default function AgentFailuresPage() {
         <TableDateCell value={run.completedAt ?? run.createdAt} />
       ),
     },
+    ...(resolution === 'all'
+      ? [
+          {
+            header: translate('columns.status'),
+            key: 'failureResolvedAt',
+            render: (run: IWorkflowExecution) => (
+              <Badge variant={run.failureResolvedAt ? 'success' : 'warning'}>
+                {translate(
+                  `statuses.${run.failureResolvedAt ? 'resolved' : 'open'}`,
+                )}
+              </Badge>
+            ),
+          },
+        ]
+      : []),
     {
-      header: translate('columns.status'),
-      key: 'failureResolvedAt',
-      render: (run) => (
-        <Badge variant={run.failureResolvedAt ? 'success' : 'warning'}>
-          {translate(`statuses.${run.failureResolvedAt ? 'resolved' : 'open'}`)}
-        </Badge>
-      ),
-    },
-    {
+      className: 'whitespace-nowrap',
       header: translate('columns.reason'),
       key: 'failureReason',
       render: (run) => (
@@ -235,15 +226,76 @@ export default function AgentFailuresPage() {
       ),
     },
     {
-      className: 'max-w-md',
+      className: 'w-full max-w-0',
       header: translate('columns.error'),
       key: 'error',
-      render: (run) =>
-        summarizeFailureError(run.error) ||
-        run.failure?.summary ||
-        translate('noError'),
+      render: (run) => (
+        <span className="block truncate">
+          {summarizeFailureError(run.error) ||
+            run.failure?.summary ||
+            translate('noError')}
+        </span>
+      ),
     },
   ];
+
+  const rowSidebar = createSummaryRowSidebar<IWorkflowExecution>({
+    getBadges: (run) => (
+      <>
+        <Badge variant={run.failureResolvedAt ? 'success' : 'warning'}>
+          {translate(`statuses.${run.failureResolvedAt ? 'resolved' : 'open'}`)}
+        </Badge>
+        <Badge variant="outline">
+          {translate(
+            `reasons.${run.failureReason ?? AgentFailureReason.UNKNOWN}`,
+          )}
+        </Badge>
+      </>
+    ),
+    getFacts: (run) => [
+      { id: 'run', label: translate('columns.run'), value: run.id },
+      {
+        id: 'workflow',
+        label: translate('columns.workflow'),
+        value: run.workflow?.label ?? run.workflowId,
+      },
+      {
+        id: 'failedAt',
+        label: translate('columns.failedAt'),
+        value: formatShortDate(run.completedAt ?? run.createdAt),
+      },
+    ],
+    getId: (run) => run.id,
+    getOpenHref: (run) =>
+      `${APP_ROUTES.ADMIN.ORGANIZATIONS}/${run.organizationId}`,
+    getSubtitle: (run) => run.workflow?.label ?? run.workflowId,
+    getTitle: (run) => run.organization?.label ?? run.organizationId,
+    kind: 'finding',
+    openLabel: translate('openOrganizationShort'),
+    renderExtra: (run) => (
+      <div className="flex flex-col gap-4 px-4 pb-4">
+        <RowSidebarSection title={translate('fullError')}>
+          <p className="whitespace-pre-wrap break-words font-mono text-xs">
+            {run.error ?? translate('noError')}
+          </p>
+        </RowSidebarSection>
+        <RowSidebarSection title={translate('recovery')}>
+          <p className="text-xs">
+            {run.failure?.recovery ?? translate('recoveryFallback')}
+          </p>
+        </RowSidebarSection>
+        <Button
+          className="self-start"
+          label={translate(
+            copiedId === run.id ? 'actions.copied' : 'actions.copy',
+          )}
+          onClick={() => void copyDetails(run)}
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+        />
+      </div>
+    ),
+  });
 
   return (
     <AdminPageShell
@@ -317,33 +369,7 @@ export default function AgentFailuresPage() {
             getRowKey={(run) => run.id}
             items={failures}
             actions={rowActions}
-            renderExpandedRow={(run) =>
-              expandedIds.has(run.id) ? (
-                <div>
-                  <p className="text-xs font-medium">
-                    {translate('fullError')}
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap break-words font-mono text-xs">
-                    {run.error ?? translate('noError')}
-                  </p>
-                  <p className="mt-3 text-xs font-medium">
-                    {translate('recovery')}
-                  </p>
-                  <p className="mt-1 text-xs">
-                    {run.failure?.recovery ?? translate('recoveryFallback')}
-                  </p>
-                  <Button
-                    className="mt-3"
-                    label={translate(
-                      copiedId === run.id ? 'actions.copied' : 'actions.copy',
-                    )}
-                    variant={ButtonVariant.SECONDARY}
-                    size={ButtonSize.SM}
-                    onClick={() => void copyDetails(run)}
-                  />
-                </div>
-              ) : undefined
-            }
+            rowSidebar={rowSidebar}
           />
         )}
         <Button

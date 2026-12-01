@@ -186,6 +186,15 @@ async function recordExternalPublicationInTransaction(
       await adoptThreadReplies(tx, capture, scope, existing[0], rootId);
       return extensionPublicationCaptureResult(existing[0], false);
     }
+    // No head is recorded yet: keep the position the provider reported, so
+    // this reply moves under its head once that is tracked.
+    if (!rootId && !existing[0].parentId && options?.thread)
+      await recordThreadMarkers(
+        tx,
+        scope.organizationId,
+        existing[0],
+        options.thread,
+      );
     return extensionPublicationCaptureResult(existing[0], false);
   }
   const credentialId = await findCaptureCredentialId(tx, capture, scope);
@@ -235,6 +244,50 @@ async function findThreadRootId(
     if (parent) return parent.parentId ?? parent.id;
   }
   return null;
+}
+
+/**
+ * Stores where a recorded capture sits in its conversation, where
+ * `adoptThreadReplies` looks for it. Only a post that carries an
+ * `extensionCapture` record is touched: the capture filters read that record,
+ * so a post published by Genfeed never gets a partial one.
+ */
+async function recordThreadMarkers(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  post: { id: string; targetSettings: Prisma.JsonValue },
+  thread: NonNullable<PublicationCaptureOptions['thread']>,
+): Promise<void> {
+  const settings = post.targetSettings;
+  if (!isJsonObject(settings)) return;
+  const capture = settings.extensionCapture;
+  if (!isJsonObject(capture)) return;
+  const reported = Object.fromEntries(
+    Object.entries(thread).filter(([, id]) => Boolean(id)),
+  );
+  const stored = isJsonObject(capture.thread) ? capture.thread : {};
+  const merged = { ...stored, ...reported };
+  // A head or a post outside any thread reports no ids: nothing to remember.
+  if (
+    Object.keys(reported).length === 0 ||
+    JSON.stringify(merged) === JSON.stringify(stored)
+  )
+    return;
+  await tx.post.update({
+    data: {
+      targetSettings: {
+        ...settings,
+        extensionCapture: { ...capture, thread: merged },
+      },
+    },
+    where: scopedWhere(organizationId, { id: post.id }),
+  });
+}
+
+function isJsonObject(
+  value: Prisma.JsonValue | undefined,
+): value is Prisma.JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Puts posts at the end of a thread, oldest publication first. */

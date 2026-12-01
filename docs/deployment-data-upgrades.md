@@ -22,6 +22,61 @@ dry-run, rollback/retry, concurrent runners, concurrent token refresh, soft-dele
 secrets, durable completion, and rerunning migrations. It retains synthetic evidence
 under `~/.codex/artifacts/`; it never reads production data.
 
+## A key that a migration validates
+
+A foreign key added `NOT VALID` checks new writes only; the migration that later runs
+`VALIDATE CONSTRAINT` fails on one old row that breaks it. Prisma runs a migration in
+one transaction, so nothing is half applied, but it records the migration as failed and
+refuses every later `migrate deploy` (`P3009`) until it is resolved.
+
+**Rule for new migrations.** A `VALIDATE CONSTRAINT` never ships in the release that
+adds its `NOT VALID` key. The validating migration carries
+`-- genfeed-validate-after: vX.Y.Z`, naming a published stable release whose migrations
+already add that key `NOT VALID`. `scripts/ci/check-migration-safety.mjs` fails an unmarked
+validation, and `scripts/ci/migration-safety.mjs` fails one whose release does not hold the
+key.
+
+**Self-hosted preflight.** `docker/selfhosted-entrypoint.sh` runs
+`packages/prisma/prisma/preflight/validated-keys.mjs` before every `prisma migrate deploy`.
+It reads the migrations in the image, takes each one the database has not finished
+applying, and for every foreign key it validates lists the rows that break it. It never
+writes. When rows break a key the container stops with `FATAL` before any migration runs,
+and nothing is changed. When the check itself cannot run, the upgrade goes on and
+`migrate deploy` decides. To run it by hand against the database in `DATABASE_URL`:
+
+```sh
+cd packages/prisma && node prisma/preflight/validated-keys.mjs
+```
+
+Exit code 0 means no row breaks a pending key, 2 means rows do, 1 means the check could
+not run.
+
+### Upgrading to v0.3.10 from v0.3.9 or earlier
+
+v0.3.10 adds the organization-scoped foreign keys `NOT VALID` and validates them in the
+same release (migrations `20261128030200`, `20261128040100`, `20261129130100`,
+`20261129140000`, then `20261129150000_validate_organization_scope_keys`). A database that
+holds a row linking across organizations fails the last one. It covers post media links,
+persona and article links, and credential links in 30 tables. Hosted production was checked
+read-only on 2026-11-29 and holds none; a self-hosted database may.
+
+1. Back up the database, then stop the Genfeed container (or leave it stopped when the
+   preflight stopped it).
+2. Run the preflight above, or read its output in the container log. Each broken key prints
+   its count, the first 20 rows (the key columns of the child row) and the `SELECT` that lists
+   all of them.
+3. Repair every listed row, in one of two ways, and never relax the key:
+   - the link is wrong: delete the child row, or point it at a parent of its own
+     organization (for example `UPDATE "posts" SET "credentialId" = NULL WHERE "id" = '<id>'`
+     when the column is optional);
+   - the organization column is wrong: set the child's `organizationId` to the organization of
+     the parent it names.
+4. Run the preflight again until it exits 0, then start the new version.
+5. Only when an earlier attempt already failed: Prisma records `20261129150000` as failed
+   and blocks the deploy. After step 4 run
+   `cd packages/prisma && bun x prisma migrate resolve --rolled-back 20261129150000_validate_organization_scope_keys`
+   and start the new version again. Every migration before it stays applied.
+
 ## Credential encryption v1
 
 Keep credential encryption **after all services reach steady state** with

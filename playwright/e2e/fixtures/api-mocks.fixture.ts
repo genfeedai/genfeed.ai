@@ -6043,8 +6043,8 @@ export async function mockDiscoveryDeskFollowingFeed(
 
 /**
  * The outlier library list (`GET /outlier-library`, #11643): one TikTok video
- * that beat its creator's typical post, in the JSON:API shape the serializer
- * returns.
+ * that beat its creator's typical post, and one whose stored link is not
+ * http(s), in the JSON:API shape the serializer returns.
  */
 export async function mockOutlierLibrary(page: Page): Promise<void> {
   const now = new Date().toISOString();
@@ -6075,8 +6075,33 @@ export async function mockOutlierLibrary(page: Page): Promise<void> {
         id: 'outlier-post-1',
         type: 'outlier-library-post',
       },
+      {
+        attributes: {
+          captionExcerpt: 'Clip with a link that is not a web page',
+          countsReadAt: now,
+          creator: {
+            displayName: null,
+            followersCount: null,
+            handle: 'oddlink',
+            id: 'outlier-creator-2',
+          },
+          externalId: '7300000000000000001',
+          format: null,
+          hashtags: [],
+          medianViews: 5_000,
+          outlierRatio: 3.1,
+          outlierTier: 'outlier',
+          platform: 'instagram',
+          publishedAt: now,
+          sampleSize: 20,
+          url: 'javascript:alert(1)',
+          views: 15_500,
+        },
+        id: 'outlier-post-2',
+        type: 'outlier-library-post',
+      },
     ],
-    links: { pagination: { limit: 100, page: 1, pages: 1, total: 1 } },
+    links: { pagination: { limit: 100, page: 1, pages: 1, total: 2 } },
   };
 
   await routeApiPattern(page, '/outlier-library**', async (route) => {

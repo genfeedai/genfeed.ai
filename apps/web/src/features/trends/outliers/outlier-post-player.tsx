@@ -10,6 +10,7 @@ import { ExternalLink, Sparkles } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import SocialMediaPlayer from '@/components/analytics/trends/social-media-player';
 import type { OutlierPostPlayerProps } from '@/features/trends/props/trends-outliers.props';
+import { getSafeExternalUrl } from '@/features/trends/shared/safe-external-url';
 
 /**
  * The video plays in its platform's own player, with the platform's branding
@@ -23,6 +24,7 @@ export default function OutlierPostPlayer({
 }: OutlierPostPlayerProps) {
   const translate = useTranslations('common.trends.outliers');
   const format = useFormatter();
+  const originalUrl = getSafeExternalUrl(post.url);
   const title =
     post.captionExcerpt ||
     translate('videoBy', {
@@ -66,17 +68,19 @@ export default function OutlierPostPlayer({
               variant={ButtonVariant.DEFAULT}
             />
           ) : null}
-          <Button
-            asChild
-            icon={<ExternalLink className="size-4" />}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            withWrapper={false}
-          >
-            <a href={post.url} rel="noopener noreferrer" target="_blank">
-              {translate('openOriginal')}
-            </a>
-          </Button>
+          {originalUrl ? (
+            <Button
+              asChild
+              icon={<ExternalLink className="size-4" />}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
+            >
+              <a href={originalUrl} rel="noopener noreferrer" target="_blank">
+                {translate('openOriginal')}
+              </a>
+            </Button>
+          ) : null}
         </div>
       </div>
     </div>

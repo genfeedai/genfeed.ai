@@ -9,6 +9,19 @@ export const OUTLIER_LIBRARY_PLATFORMS = [
 
 export type OutlierLibraryPlatform = (typeof OUTLIER_LIBRARY_PLATFORMS)[number];
 
+/**
+ * Platforms whose posts the library lists, to the app and to agents. YouTube
+ * is tracked and read but joins the list once its platform policy step is
+ * done (#11639).
+ */
+export const OUTLIER_LIBRARY_LISTED_PLATFORMS = [
+  Platform.INSTAGRAM,
+  Platform.TIKTOK,
+] as const satisfies readonly OutlierLibraryPlatform[];
+
+export type OutlierLibraryListedPlatform =
+  (typeof OUTLIER_LIBRARY_LISTED_PLATFORMS)[number];
+
 /** `removed` is a creator's removal request: never listed, never read again. */
 export const OUTLIER_CREATOR_STATUSES = [
   'active',
@@ -58,6 +71,7 @@ export interface OutlierLibraryReadResult {
 }
 
 export interface OutlierLibraryListQuery {
+  /** A platform that is not listed matches nothing. */
   platform?: OutlierLibraryPlatform;
   /** Matches a creator's handle or a post's caption, ignoring case. */
   search?: string;

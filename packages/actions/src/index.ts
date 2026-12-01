@@ -44,6 +44,7 @@ export {
   ALL_ACTIONS,
   createGenfeedActionNode,
   getActionDefinition,
+  KNOWN_ACTION_IDS,
 } from './registry/action-registry';
 export type {
   AgentActionClass,

@@ -2811,6 +2811,11 @@ const ACTIONS_BY_ID = new Map(
   ALL_ACTIONS.map((definition) => [definition.id, definition]),
 );
 
+/** The id of every action the running app can execute. */
+export const KNOWN_ACTION_IDS: ReadonlySet<string> = new Set(
+  ACTIONS_BY_ID.keys(),
+);
+
 export function getActionDefinition(
   actionId: string,
 ): GenfeedActionDefinition | undefined {
