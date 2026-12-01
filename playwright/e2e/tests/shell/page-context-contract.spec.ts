@@ -72,8 +72,8 @@ const CONTRACTS: PageContextContract[] = [
     currentApp: 'publishing',
     sectionLabel: 'Publishing',
     pageLabels: ['Not posted'],
-    // With the inspector open the Publishing toolbar collapses New post to
-    // its icon, so assert the button rather than its visible text.
+    // New post is a top bar control; it may show only its icon, so assert
+    // the button rather than its visible text.
     pageButtons: ['New post'],
   },
   {
@@ -218,11 +218,15 @@ test.describe('Shell page context contract', () => {
         ).toBeVisible();
       }
 
+      // A page's own buttons sit in its canvas or in its top bar controls.
+      const pageSurface = authenticatedPage
+        .getByRole('region', { name: 'Primary workspace canvas' })
+        .or(authenticatedPage.getByTestId('topbar-page-controls'));
       for (const name of contract.pageButtons ?? []) {
         await expect(
-          authenticatedPage
-            .getByRole('region', { name: 'Primary workspace canvas' })
+          pageSurface
             .getByRole('button', { exact: true, name })
+            .filter({ visible: true })
             .first(),
         ).toBeVisible();
       }
