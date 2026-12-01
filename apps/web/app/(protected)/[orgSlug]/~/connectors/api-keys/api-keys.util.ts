@@ -5,6 +5,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { ApiKeyPermissionLevels } from '@genfeedai/contracts/interfaces';
 import type { ApiKey } from '@genfeedai/models/auth/api-key.model';
+import type { ApiKeyStaleReason } from '@/features/settings/props/api-keys-content.props';
 
 const DAY_MS = 86_400_000;
 
@@ -83,11 +84,6 @@ export function getApiKeyStatus(
 
   return left < API_KEY_EXPIRING_DAYS * DAY_MS ? 'expiring' : 'active';
 }
-
-export type ApiKeyStaleReason =
-  | { kind: 'expired'; expiresAt: string }
-  | { kind: 'neverUsed'; days: number }
-  | { kind: 'idle'; days: number };
 
 /** Why a key is worth cleaning up (expired, never used, idle for 30 days), or null while it is in use. */
 export function getApiKeyStaleReason(

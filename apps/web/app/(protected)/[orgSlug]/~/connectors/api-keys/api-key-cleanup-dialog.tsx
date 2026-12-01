@@ -17,12 +17,11 @@ import {
 import { Label } from '@ui/primitives/label';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { ApiKeyCleanupDialogProps } from '@/features/settings/props/api-keys-content.props';
-import {
-  type ApiKeyStaleReason,
-  formatApiKeyTail,
-  getApiKeyStaleReason,
-} from './api-keys.util';
+import type {
+  ApiKeyCleanupDialogProps,
+  ApiKeyStaleReason,
+} from '@/features/settings/props/api-keys-content.props';
+import { formatApiKeyTail, getApiKeyStaleReason } from './api-keys.util';
 
 /**
  * Lists the keys nobody uses (expired, never used, idle for 30 days) so they

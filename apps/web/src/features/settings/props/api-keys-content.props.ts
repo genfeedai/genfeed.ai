@@ -22,6 +22,12 @@ export type ProductPlainKey = {
   title: string;
 };
 
+/** Why a key is worth cleaning up. */
+export type ApiKeyStaleReason =
+  | { kind: 'expired'; expiresAt: string }
+  | { kind: 'neverUsed'; days: number }
+  | { kind: 'idle'; days: number };
+
 export type AuthorizedApiKeysContentProps = {
   organizationId: string;
   isKeylessSelfHosted: boolean;
