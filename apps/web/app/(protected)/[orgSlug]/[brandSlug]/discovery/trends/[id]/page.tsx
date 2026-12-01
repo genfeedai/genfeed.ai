@@ -1,4 +1,4 @@
-import DiscoveryTrendDetailRoute from '@app/(protected)/[orgSlug]/[brandSlug]/discovery/trends/detail/[id]/DiscoveryTrendDetailRoute';
+import DiscoveryTrendDetailRoute from '@app/(protected)/[orgSlug]/[brandSlug]/discovery/trends/[id]/DiscoveryTrendDetailRoute';
 import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
 

@@ -384,7 +384,7 @@ describe('DiscoveryTrends', () => {
     // detail route before the click and cmd-click opens it in a new tab.
     expect(screen.getByRole('link', { name: 'Open AI video' })).toHaveAttribute(
       'href',
-      '/org-1/brand-1/discovery/trends/detail/trend-1',
+      '/org-1/brand-1/discovery/trends/trend-1',
     );
 
     // Brand relevance applies to public discovery evidence.

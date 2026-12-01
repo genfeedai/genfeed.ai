@@ -43,7 +43,7 @@ test.describe('Analytics — Trends (deep interactions)', () => {
 
   const routes = [
     `${BRAND}/discovery/trends`,
-    `${BRAND}/discovery/trends/detail/mock-id`,
+    `${BRAND}/discovery/trends/mock-id`,
     `${BRAND}/analytics/streaks`,
     `${BRAND}/analytics/hooks`,
   ];
@@ -69,7 +69,7 @@ test.describe('Analytics — Trends (deep interactions)', () => {
     // Open a trend → detail by following the first trend link or table row.
     const isOpened = await tryClick(
       authenticatedPage,
-      'a[href*="/discovery/trends/detail/"]',
+      'a[href*="/discovery/trends/"]',
     );
     if (!isOpened) {
       await tryClick(authenticatedPage, 'tbody tr');
@@ -84,7 +84,7 @@ test.describe('Analytics — Trends (deep interactions)', () => {
   }) => {
     await assertRouteRenders(
       authenticatedPage,
-      `${BRAND}/discovery/trends/detail/mock-id`,
+      `${BRAND}/discovery/trends/mock-id`,
     );
 
     await tryClick(authenticatedPage, '[role="tab"]');

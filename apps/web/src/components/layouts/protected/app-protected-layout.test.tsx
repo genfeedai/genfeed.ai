@@ -1087,7 +1087,7 @@ describe('AppProtectedLayout', () => {
     ['/org-123/brand-123/clipper', 'Clipper', 'Projects'],
     ['/org-123/brand-123/discovery/trends', 'Discovery', 'Trends'],
     [
-      '/org-123/brand-123/discovery/trends/detail/trend-1',
+      '/org-123/brand-123/discovery/trends/trend-1',
       'Discovery',
       'Trend Detail',
     ],

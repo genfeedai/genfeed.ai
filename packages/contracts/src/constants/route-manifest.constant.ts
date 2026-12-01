@@ -860,7 +860,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/discovery/trends', help: 'discoveryTrends' },
       { path: '/discovery/ads', help: 'discoveryAds' },
       {
-        path: '/discovery/trends/detail/:id',
+        path: '/discovery/trends/:id',
         scopes: ['brand'],
         title: 'Trend Detail',
       },
@@ -915,7 +915,8 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       '/settings/usage',
       '/settings/brands',
       '/settings/models',
-      { path: '/settings/models/:type', title: ':type' },
+      { path: '/settings/models/trainings', title: 'Trainings' },
+      { path: '/settings/models/custom', title: 'Custom Models' },
       '/settings/elements/scenes',
     ],
   },

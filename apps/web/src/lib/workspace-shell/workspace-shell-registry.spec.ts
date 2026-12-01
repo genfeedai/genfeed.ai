@@ -106,7 +106,7 @@ describe('workspace shell trusted registry', () => {
     ['/acme/~/apps', 'Apps', 'Apps'],
     ['/acme/moonrise/discovery/trends', 'Discovery', 'Trends'],
     [
-      '/acme/moonrise/discovery/trends/detail/trend-1',
+      '/acme/moonrise/discovery/trends/trend-1',
       'Discovery',
       'Trend Detail',
     ],

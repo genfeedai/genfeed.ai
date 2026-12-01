@@ -344,10 +344,10 @@ export const APP_ROUTES = {
     NOTIFICATIONS: '/settings/notifications',
     /** Creation heatmap, streaks, and setup checklist. */
     PROGRESS: '/settings/progress',
-    MODEL_IMAGE: '/settings/models/image',
+    MODEL_IMAGE: '/settings/models?type=image',
     MODELS: '/settings/models',
     MODEL_TRAININGS: '/settings/models/trainings',
-    MODEL_VIDEO: '/settings/models/video',
+    MODEL_VIDEO: '/settings/models?type=video',
     PERSONAL: '/settings/personal',
     /** A brand's own profile: the public page, its accounts and its posts. */
     PROFILE: '/settings/profile',

@@ -1,7 +1,7 @@
 import { PageScope } from '@genfeedai/contracts';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import ModelsTypePageClientContent from './page-content';
+import ModelsTypePageClientContent from './models-page-content';
 
 const refreshModels = vi.fn();
 const refreshTrainings = vi.fn();

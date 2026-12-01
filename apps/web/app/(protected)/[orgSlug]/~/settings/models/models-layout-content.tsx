@@ -53,8 +53,8 @@ export default function ModelsLayoutContent({
   const { refreshModels, isRefreshing: isRefreshingModels } =
     useModelsContext();
 
-  // The path names the view: /settings/models is the catalog, the others are
-  // /settings/models/<type>.
+  // The path names the view: /settings/models is the catalog, trainings and
+  // custom models are /settings/models/trainings and /settings/models/custom.
   const activeSegment = pathname?.split('/').filter(Boolean).pop();
   const activeType: ModelTypeValue =
     MODEL_TYPE_OPTIONS.find((option) => option.value === activeSegment)
