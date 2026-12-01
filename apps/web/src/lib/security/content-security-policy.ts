@@ -31,6 +31,25 @@ const POSTHOG_ORIGINS = [
   'https://eu-assets.i.posthog.com',
 ];
 
+// Google Tag Manager and the Google Ads conversion tags it fires. The loader
+// is a script; the tags report to these hosts. Consent Mode keeps them from
+// setting cookies until a consent mechanism grants storage.
+const GOOGLE_TAG_MANAGER_ORIGIN = 'https://www.googletagmanager.com';
+
+const GOOGLE_TAG_SCRIPT_ORIGINS = [
+  GOOGLE_TAG_MANAGER_ORIGIN,
+  'https://www.googleadservices.com',
+  'https://googleads.g.doubleclick.net',
+];
+
+const GOOGLE_TAG_CONNECT_ORIGINS = [
+  ...GOOGLE_TAG_SCRIPT_ORIGINS,
+  'https://*.google-analytics.com',
+  'https://*.analytics.google.com',
+  'https://www.google.com',
+  'https://stats.g.doubleclick.net',
+];
+
 const SENTRY_ORIGINS = ['https://*.ingest.sentry.io', 'https://*.sentry.io'];
 
 const GENFEED_ORIGINS = ['https://*.genfeed.ai'];
@@ -84,6 +103,7 @@ function buildContentSecurityPolicy(
     'wss://*.genfeed.ai',
     ...configuredOrigins,
     ...POSTHOG_ORIGINS,
+    ...GOOGLE_TAG_CONNECT_ORIGINS,
     ...SENTRY_ORIGINS,
     // Direct-to-storage uploads use presigned bucket URLs.
     'https://*.amazonaws.com',
@@ -99,6 +119,7 @@ function buildContentSecurityPolicy(
         "'self'",
         "'unsafe-inline'",
         ...POSTHOG_ORIGINS,
+        ...GOOGLE_TAG_SCRIPT_ORIGINS,
         TURNSTILE_ORIGIN,
         'blob:',
       ],
@@ -111,7 +132,10 @@ function buildContentSecurityPolicy(
     ['media-src', ["'self'", 'blob:', 'data:', 'https:']],
     ['font-src', ["'self'", 'data:']],
     ['connect-src', connectSources],
-    ['frame-src', [...EMBED_ORIGINS, TURNSTILE_ORIGIN]],
+    [
+      'frame-src',
+      [...EMBED_ORIGINS, TURNSTILE_ORIGIN, GOOGLE_TAG_MANAGER_ORIGIN],
+    ],
     ['worker-src', ["'self'", 'blob:']],
     ['manifest-src', ["'self'"]],
     ['object-src', ["'none'"]],

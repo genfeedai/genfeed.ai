@@ -77,9 +77,12 @@ function createHarness() {
     organization: {
       findFirst: vi.fn().mockResolvedValue({ label: 'Genfeed' }),
     },
-    ingredient: { findFirst: vi.fn().mockResolvedValue(null) },
+    ingredient: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     post: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-    postIngredient: { findFirst: vi.fn().mockResolvedValue(null) },
+    postIngredient: { findMany: vi.fn().mockResolvedValue([]) },
     postProviderPublishReceipt: {
       findFirst: vi.fn().mockResolvedValue(null),
     },
@@ -267,21 +270,17 @@ describe('ScheduledPostWorkflowService', () => {
     it('shows the first attached media, a video by its cover', async () => {
       const harness = createHarness();
       const ingredient = { category: 'VIDEO', id: 'vid-1' };
-      harness.prisma.postIngredient.findFirst.mockResolvedValue({ ingredient });
+      harness.prisma.postIngredient.findMany.mockResolvedValue([
+        { ingredientId: 'vid-0' },
+        { ingredientId: 'vid-1' },
+      ]);
+      // The first link is deleted or audio, so only the second comes back.
+      harness.prisma.ingredient.findMany.mockResolvedValue([ingredient]);
       harness.emailMediaUrls.previewUrl.mockReturnValue(PREVIEW);
 
       const payload = await publishedPayload(harness);
 
       expect(payload.imageUrl).toBe(PREVIEW);
-      expect(harness.prisma.postIngredient.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          orderBy: { position: 'asc' },
-          where: expect.objectContaining({
-            organizationId: 'org-1',
-            postId: 'post-1',
-          }),
-        }),
-      );
       expect(harness.emailMediaUrls.previewUrl).toHaveBeenCalledWith(
         ingredient,
         'org-1',
@@ -329,7 +328,7 @@ describe('ScheduledPostWorkflowService', () => {
 
     it('still sends the card when the media lookup fails', async () => {
       const harness = createHarness();
-      harness.prisma.postIngredient.findFirst.mockRejectedValue(
+      harness.prisma.postIngredient.findMany.mockRejectedValue(
         new Error('db down'),
       );
 

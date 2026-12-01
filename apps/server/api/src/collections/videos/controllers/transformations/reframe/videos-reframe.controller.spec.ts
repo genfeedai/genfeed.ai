@@ -1,5 +1,6 @@
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { GenerationQuoteGroupService } from '@api/collections/credits/services/generation-quote-group.service';
+import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
   returnBadRequest: vi.fn((response) => {
@@ -154,6 +155,10 @@ describe('VideosReframeController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [VideosReframeController],
       providers: [
+        {
+          provide: AuthorizedMediaUrlService,
+          useValue: { issueServerPublish: vi.fn() },
+        },
         { provide: GenerationQuoteGroupService, useValue: {} },
         {
           provide: GenerationBillingService,

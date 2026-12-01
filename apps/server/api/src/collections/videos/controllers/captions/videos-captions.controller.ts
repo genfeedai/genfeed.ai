@@ -58,7 +58,6 @@ import {
   Body,
   Controller,
   Get,
-  Optional,
   Param,
   Post,
   Query,
@@ -92,8 +91,7 @@ export class VideosCaptionsController {
     private readonly sharedService: SharedService,
     private readonly videosService: VideosService,
     private readonly websocketService: NotificationsPublisherService,
-    @Optional()
-    private readonly authorizedMediaUrls?: AuthorizedMediaUrlService,
+    private readonly authorizedMediaUrls: AuthorizedMediaUrlService,
   ) {}
 
   private async processingVideoUrl(
@@ -103,8 +101,6 @@ export class VideosCaptionsController {
     if (!this.configService.isAuthorizedMediaDeliveryEnabled) {
       return `${this.configService.ingredientsEndpoint}/videos/${videoId}`;
     }
-    if (!this.authorizedMediaUrls)
-      throw new Error('Authorized media issuer is unavailable');
     const urls = await this.authorizedMediaUrls.issueServerPublish(
       organizationId,
       [videoId],

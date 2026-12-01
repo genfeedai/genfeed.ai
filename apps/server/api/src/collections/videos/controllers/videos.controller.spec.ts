@@ -1969,6 +1969,10 @@ beforeAll(async () => {
     controllers: [VideosController],
     providers: [
       {
+        provide: AuthorizedMediaUrlService,
+        useValue: { projectIngredients: vi.fn() },
+      },
+      {
         provide: ConfigService,
         useValue: { ingredientsEndpoint: 'https://cdn.genfeed.ai' },
       },

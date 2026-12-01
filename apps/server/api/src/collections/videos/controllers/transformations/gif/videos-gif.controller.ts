@@ -34,7 +34,7 @@ import {
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { Controller, Optional, Param, Post, Req } from '@nestjs/common';
+import { Controller, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 @AutoSwagger()
@@ -52,8 +52,7 @@ export class VideosGifController {
     private readonly metadataService: MetadataService,
     private readonly sharedService: SharedService,
     private readonly videosService: VideosService,
-    @Optional()
-    private readonly authorizedMediaUrls?: AuthorizedMediaUrlService,
+    private readonly authorizedMediaUrls: AuthorizedMediaUrlService,
   ) {}
 
   private async processingVideoUrl(
@@ -63,8 +62,6 @@ export class VideosGifController {
     if (!this.configService.isAuthorizedMediaDeliveryEnabled) {
       return `${this.configService.ingredientsEndpoint}/videos/${videoId}`;
     }
-    if (!this.authorizedMediaUrls)
-      throw new Error('Authorized media issuer is unavailable');
     const urls = await this.authorizedMediaUrls.issueServerPublish(
       organizationId,
       [videoId],

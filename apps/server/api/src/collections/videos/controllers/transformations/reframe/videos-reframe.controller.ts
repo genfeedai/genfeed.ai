@@ -60,7 +60,6 @@ import {
   Controller,
   HttpException,
   HttpStatus,
-  Optional,
   Param,
   Post,
   Req,
@@ -87,8 +86,7 @@ export class VideosReframeController {
     private readonly videosService: VideosService,
     private readonly websocketService: NotificationsPublisherService,
     private readonly generationBilling: GenerationBillingService,
-    @Optional()
-    private readonly authorizedMediaUrls?: AuthorizedMediaUrlService,
+    private readonly authorizedMediaUrls: AuthorizedMediaUrlService,
   ) {}
 
   private processingMediaUrl(

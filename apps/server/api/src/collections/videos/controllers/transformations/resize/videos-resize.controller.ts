@@ -43,7 +43,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
-import { Body, Controller, Optional, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 @AutoSwagger()
@@ -62,8 +62,7 @@ export class VideosResizeController {
     private readonly sharedService: SharedService,
     private readonly videosService: VideosService,
     private readonly websocketService: NotificationsPublisherService,
-    @Optional()
-    private readonly authorizedMediaUrls?: AuthorizedMediaUrlService,
+    private readonly authorizedMediaUrls: AuthorizedMediaUrlService,
   ) {}
 
   private async processingVideoUrl(
@@ -73,8 +72,6 @@ export class VideosResizeController {
     if (!this.configService.isAuthorizedMediaDeliveryEnabled) {
       return `${this.configService.ingredientsEndpoint}/videos/${videoId}`;
     }
-    if (!this.authorizedMediaUrls)
-      throw new Error('Authorized media issuer is unavailable');
     const urls = await this.authorizedMediaUrls.issueServerPublish(
       organizationId,
       [videoId],

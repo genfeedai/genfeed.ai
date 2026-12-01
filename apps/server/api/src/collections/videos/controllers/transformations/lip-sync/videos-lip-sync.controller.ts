@@ -43,7 +43,6 @@ import {
   Controller,
   HttpException,
   HttpStatus,
-  Optional,
   Post,
   Req,
   UseGuards,
@@ -69,8 +68,7 @@ export class VideosLipSyncController {
     private readonly sharedService: SharedService,
     private readonly videosService: VideosService,
     private readonly websocketService: NotificationsPublisherService,
-    @Optional()
-    private readonly authorizedMediaUrls?: AuthorizedMediaUrlService,
+    private readonly authorizedMediaUrls: AuthorizedMediaUrlService,
   ) {}
 
   private processingMediaUrl(

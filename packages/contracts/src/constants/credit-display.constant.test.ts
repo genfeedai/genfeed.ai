@@ -16,6 +16,12 @@ describe('formatCreditBalance', () => {
     expect(formatCreditBalance(99_999.99)).toBe('99,999');
   });
 
+  it('shows a negative balance as the debt, rounded away from zero', () => {
+    expect(formatCreditBalance(-50)).toBe('-50');
+    expect(formatCreditBalance(-0.5)).toBe('-1');
+    expect(formatCreditBalanceExact(-1_234.5)).toBe('-1,235');
+  });
+
   it('never rounds a fractional balance up', () => {
     expect(formatCreditBalance(12.999999)).toBe('12');
   });

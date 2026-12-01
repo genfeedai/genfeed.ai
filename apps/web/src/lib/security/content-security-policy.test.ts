@@ -67,6 +67,24 @@ describe('buildContentSecurityPolicy', () => {
     );
   });
 
+  it('lets Google Tag Manager load and its Ads tags report', () => {
+    const policy = buildContentSecurityPolicy();
+
+    expect(directive(policy, 'script-src')).toContain(
+      'https://www.googletagmanager.com',
+    );
+    expect(directive(policy, 'connect-src')).toEqual(
+      expect.arrayContaining([
+        'https://www.googletagmanager.com',
+        'https://*.google-analytics.com',
+        'https://googleads.g.doubleclick.net',
+      ]),
+    );
+    expect(directive(policy, 'frame-src')).toContain(
+      'https://www.googletagmanager.com',
+    );
+  });
+
   it('reports violations to the same-origin report route', () => {
     expect(directive(buildContentSecurityPolicy(), 'report-uri')).toEqual([
       '/api/csp-report',

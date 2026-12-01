@@ -2,6 +2,7 @@
 
 import { isSaaS } from '@genfeedai/config/deployment';
 import { logger } from '@services/core/logger.service';
+import { pushGoogleTagManagerEvent } from '@ui/shell/google-tag-manager';
 import type {
   CaptureResult,
   PostHogInterface,
@@ -774,6 +775,28 @@ export function identifyAnalyticsUser(identity: AnalyticsUserIdentity): void {
 }
 
 /**
+ * Events a Google Ads campaign can count as a conversion in GTM. The data
+ * layer gets the event name and its bounded flags, never an identity.
+ */
+function pushGoogleAdsConversion(
+  event: AnalyticsEvent,
+  properties: AnalyticsEventProperties[AnalyticsEvent],
+): void {
+  if (
+    event !== ANALYTICS_EVENTS.SIGNUP_COMPLETED &&
+    event !== ANALYTICS_EVENTS.CHECKOUT_COMPLETED
+  ) {
+    return;
+  }
+
+  const { checkoutKind, hasPlanIntent } = properties as {
+    checkoutKind?: string;
+    hasPlanIntent?: boolean;
+  };
+  pushGoogleTagManagerEvent(event, { checkoutKind, hasPlanIntent });
+}
+
+/**
  * Capture a typed product-analytics event. Cloud calls made before the deferred
  * SDK bootstrap completes are persisted in a bounded session queue so redirects
  * cannot erase the funnel. Community, Desktop, and server calls remain no-ops.
@@ -796,6 +819,8 @@ export function captureAnalyticsEvent<E extends AnalyticsEvent>(
   ) {
     return;
   }
+
+  pushGoogleAdsConversion(event, pending.properties);
 
   if (!client) {
     enqueuePendingAnalyticsEvent(pending);

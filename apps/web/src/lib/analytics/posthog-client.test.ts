@@ -77,6 +77,7 @@ beforeEach(() => {
   mocks.posthogGetGroups.mockReturnValue({});
   mocks.posthogGetProperty.mockReturnValue(undefined);
   vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_testkey');
+  window.dataLayer = [];
 });
 
 afterEach(() => {
@@ -366,6 +367,41 @@ describe('initAnalytics', () => {
 });
 
 describe('captureAnalyticsEvent', () => {
+  it('pushes the sign-up and checkout conversions, and nothing else, to the data layer', async () => {
+    const client = await loadClient();
+
+    client.captureAnalyticsEvent(ANALYTICS_EVENTS.SIGNUP_COMPLETED, {
+      handoffSource: 'post_signup',
+      hasCloudHandoff: true,
+      hasCreditsIntent: false,
+      hasPlanIntent: true,
+    });
+    client.captureAnalyticsEvent(ANALYTICS_EVENTS.CHECKOUT_COMPLETED, {
+      checkoutKind: 'plan',
+      handoffSource: 'stripe_return',
+    });
+    client.captureAnalyticsEvent(ANALYTICS_EVENTS.ONBOARDING_COMPLETED, {});
+
+    expect(window.dataLayer).toEqual([
+      { event: 'signup_completed', hasPlanIntent: true },
+      { checkoutKind: 'plan', event: 'checkout_completed' },
+    ]);
+  });
+
+  it('keeps the data layer empty outside Cloud', async () => {
+    mocks.isSaaS.mockReturnValue(false);
+    const client = await loadClient();
+
+    client.captureAnalyticsEvent(ANALYTICS_EVENTS.SIGNUP_COMPLETED, {
+      handoffSource: 'post_signup',
+      hasCloudHandoff: false,
+      hasCreditsIntent: false,
+      hasPlanIntent: false,
+    });
+
+    expect(window.dataLayer).toEqual([]);
+  });
+
   it('captures Brand OS acceptance and the first subsequent generation once', async () => {
     const client = await loadClient();
     client.captureBrandOsFunnelStage('draft_accepted');

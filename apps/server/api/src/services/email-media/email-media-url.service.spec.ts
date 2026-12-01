@@ -6,6 +6,7 @@ import {
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
+import type { LoggerService } from '@libs/logger/logger.service';
 import axios from 'axios';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,8 @@ interface Row {
   category: string;
   s3Key: string | null;
 }
+
+const logger = { warn: vi.fn() } as unknown as LoggerService;
 
 function fixture(
   rows: Row[],
@@ -58,7 +61,7 @@ function fixture(
   const urls = {
     buildUrl: (key: string) => `https://cdn.genfeed.ai/${key}?Signature=fresh`,
   } as unknown as MediaUrlService;
-  return new EmailMediaUrlService(config, prisma, urls);
+  return new EmailMediaUrlService(config, prisma, urls, logger);
 }
 
 const image: Row = {
@@ -250,6 +253,69 @@ describe('EmailMediaUrlService', () => {
       await expect(service.renderPreview(token, NOW)).resolves.toMatchObject({
         preview: null,
       });
+    });
+
+    it('logs why a preview could not be rendered, with the ingredient', async () => {
+      const service = fixture([image]);
+      vi.mocked(axios.get).mockRejectedValue(new Error('timeout'));
+
+      await service.renderPreview(
+        tokenOf(service.previewUrl(image, 'org-1', NOW)),
+        NOW,
+      );
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('could not render a preview'),
+        { error: 'timeout', ingredientId: 'img-1' },
+      );
+    });
+
+    it('fetches and encodes a still once, however often its link is opened', async () => {
+      vi.mocked(axios.get).mockResolvedValue({
+        data: await original(1200, 800),
+      });
+      const service = fixture([image]);
+      const token = tokenOf(service.previewUrl(image, 'org-1', NOW));
+
+      const opened = await Promise.all([
+        service.renderPreview(token, NOW),
+        service.renderPreview(token, NOW),
+        service.renderPreview(token, NOW),
+      ]);
+      const again = await service.renderPreview(token, NOW);
+
+      expect(axios.get).toHaveBeenCalledTimes(1);
+      expect(opened.every((entry) => entry.preview !== null)).toBe(true);
+      expect(again.preview).toBe(opened[0].preview);
+    });
+
+    it('does not keep a failed render, so the next open tries again', async () => {
+      const service = fixture([image]);
+      const token = tokenOf(service.previewUrl(image, 'org-1', NOW));
+      vi.mocked(axios.get).mockRejectedValueOnce(new Error('timeout'));
+      vi.mocked(axios.get).mockResolvedValueOnce({
+        data: await original(300, 200),
+      });
+
+      expect((await service.renderPreview(token, NOW)).preview).toBeNull();
+      expect((await service.renderPreview(token, NOW)).preview).not.toBeNull();
+      expect(axios.get).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops serving a kept preview once the asset is deleted', async () => {
+      vi.mocked(axios.get).mockResolvedValue({
+        data: await original(300, 200),
+      });
+      const row: Row = { ...image };
+      const service = fixture([row]);
+      const token = tokenOf(service.previewUrl(image, 'org-1', NOW));
+      expect((await service.renderPreview(token, NOW)).preview).not.toBeNull();
+
+      row.isDeleted = true;
+
+      await expect(service.renderPreview(token, NOW)).rejects.toThrow(
+        'Preview is unavailable',
+      );
     });
 
     it('fetches nothing for a claim that is not valid', async () => {

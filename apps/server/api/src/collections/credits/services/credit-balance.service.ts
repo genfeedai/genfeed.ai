@@ -427,6 +427,14 @@ export class CreditBalanceService {
    * available credits always goes through, so a wallet a plan reset left short
    * of its open holds can still be granted credits and release those holds.
    *
+   * That includes settling a hold for what it reserved or less: the balance
+   * and the hold fall together, so available does not drop. After a reset that
+   * left the balance under the open holds, the settlement therefore takes the
+   * balance below zero, and the earned part, clamped to `[0, balance]`, stays
+   * at 0. This is intended: the organization owes the difference, and credits
+   * it buys later are counted from that negative balance, so a top-up repays
+   * the debt first.
+   *
    * The earned part of the balance moves by `earnedDelta` and is then clamped
    * to `[0, balance]`: every spend draws on purchased and granted credits
    * first and only reaches earned credits once those are gone.

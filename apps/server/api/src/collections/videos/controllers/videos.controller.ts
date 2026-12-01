@@ -104,9 +104,9 @@ export class VideosController {
     private readonly filesClientService: FilesClientService,
     private readonly metadataService: MetadataService,
     private readonly videoGenerationService: VideoGenerationService,
+    private readonly mediaIssuer: AuthorizedMediaUrlService,
     @Optional()
     private readonly evaluationProjection?: ContentEvaluationProjectionService,
-    @Optional() private readonly mediaIssuer?: AuthorizedMediaUrlService,
     @Optional()
     private readonly characterFilter?: IngredientCharacterFilterService,
     @Optional()
@@ -324,8 +324,6 @@ export class VideosController {
     try {
       let videoUrl = `${this.configService.ingredientsEndpoint}/videos/${videoId}`;
       if (this.configService.isAuthorizedMediaDeliveryEnabled) {
-        if (!this.mediaIssuer)
-          throw new Error('Authorized media delivery is unavailable');
         const [projection] = await this.mediaIssuer.projectIngredients(
           {
             organizationId: user.organizationId,

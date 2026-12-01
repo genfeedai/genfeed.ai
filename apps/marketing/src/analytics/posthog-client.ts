@@ -1,5 +1,6 @@
 'use client';
 
+import { pushGoogleTagManagerEvent } from '@ui/shell/google-tag-manager';
 import type { BeforeSendFn, PostHog } from 'posthog-js';
 import {
   deriveWebsiteEventsFromCta,
@@ -66,6 +67,26 @@ export function isWebsiteAnalyticsEnabled(): boolean {
   return POSTHOG_PROJECT_KEY_PATTERN.test(POSTHOG_KEY ?? '');
 }
 
+/** Events a Google Ads campaign can count as a conversion in GTM. */
+const GOOGLE_ADS_CONVERSION_EVENTS: ReadonlySet<WebsiteAnalyticsEvent> =
+  new Set(['book_call', 'start_signup']);
+
+function pushGoogleAdsConversion(
+  event: WebsiteAnalyticsEvent,
+  properties: WebsiteAnalyticsEventProperties[WebsiteAnalyticsEvent],
+): void {
+  if (!GOOGLE_ADS_CONVERSION_EVENTS.has(event)) {
+    return;
+  }
+
+  // Only the code-authored CTA slugs reach the data layer, never other fields.
+  const { action, trackingName } = properties as WebsiteCtaPayload;
+  pushGoogleTagManagerEvent(event, {
+    action: typeof action === 'string' ? action : undefined,
+    trackingName: typeof trackingName === 'string' ? trackingName : undefined,
+  });
+}
+
 /**
  * Capture a derived CTA analytics event. Buffers until the SDK has loaded;
  * no-ops entirely when analytics is disabled for this build.
@@ -74,6 +95,8 @@ export function captureWebsiteAnalyticsEvent<E extends WebsiteAnalyticsEvent>(
   event: E,
   properties: WebsiteAnalyticsEventProperties[E],
 ): void {
+  pushGoogleAdsConversion(event, properties);
+
   if (!isWebsiteAnalyticsEnabled() || typeof window === 'undefined') {
     return;
   }
