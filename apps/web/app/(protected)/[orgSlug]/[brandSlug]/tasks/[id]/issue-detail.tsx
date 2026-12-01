@@ -36,6 +36,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { TaskCommentDraft } from '@/features/tasks/components/task-comment-composer';
 import type {
   IssueDetailAction,
   IssueDetailProps,
@@ -110,7 +111,6 @@ function taskCommentsQueryKey(taskId: string) {
 }
 
 const initialIssueDetailState: IssueDetailState = {
-  commentBody: '',
   isSubmitting: false,
   showAllComments: false,
 };
@@ -120,8 +120,6 @@ function issueDetailReducer(
   action: IssueDetailAction,
 ): IssueDetailState {
   switch (action.type) {
-    case 'SET_COMMENT_BODY':
-      return { ...state, commentBody: action.payload };
     case 'SUBMIT_START':
       return { ...state, isSubmitting: true };
     case 'SUBMIT_END':
@@ -146,7 +144,7 @@ export default function IssueDetail({
     issueDetailReducer,
     initialIssueDetailState,
   );
-  const { commentBody, isSubmitting, showAllComments } = state;
+  const { isSubmitting, showAllComments } = state;
   const lastCommentRef = useRef<HTMLDivElement | null>(null);
 
   // The task, its sub-issues and its comments read through React Query, so
@@ -269,46 +267,52 @@ export default function IssueDetail({
     ],
   );
 
-  const handleAddComment = useCallback(async () => {
-    if (!commentBody.trim() || isSubmitting) {
-      return;
-    }
+  const handleAddComment = useCallback(
+    async ({ body, mentionedUserIds }: TaskCommentDraft): Promise<boolean> => {
+      if (!body.trim() || isSubmitting) {
+        return false;
+      }
 
-    dispatch({ type: 'SUBMIT_START' });
-    try {
-      const commentsService = await getCommentsService();
-      const newComment = await commentsService.addComment(commentBody.trim());
-      setPostedComments((current) => [
-        ...current,
-        { comment: newComment, taskId },
-      ]);
-      // Appended to a cached list; with none cached (the read failed), the
-      // list reads again and the posted comment shows until it lands.
-      await updateCachedQueries<TaskComment[]>(
-        queryClient,
-        { queryKey: taskCommentsQueryKey(taskId) },
-        (current) => [...current, newComment],
-      );
-      dispatch({ type: 'SET_COMMENT_BODY', payload: '' });
-    } catch (error) {
-      logger.error('Failed to add task comment', {
-        error,
-        taskId: issue?.id ?? issueId,
-      });
-      notificationsService.error('Failed to add comment');
-    } finally {
-      dispatch({ type: 'SUBMIT_END' });
-    }
-  }, [
-    commentBody,
-    getCommentsService,
-    isSubmitting,
-    issue?.id,
-    issueId,
-    notificationsService,
-    queryClient,
-    taskId,
-  ]);
+      dispatch({ type: 'SUBMIT_START' });
+      try {
+        const commentsService = await getCommentsService();
+        const newComment = await commentsService.addComment(
+          body.trim(),
+          mentionedUserIds,
+        );
+        setPostedComments((current) => [
+          ...current,
+          { comment: newComment, taskId },
+        ]);
+        // Appended to a cached list; with none cached (the read failed), the
+        // list reads again and the posted comment shows until it lands.
+        await updateCachedQueries<TaskComment[]>(
+          queryClient,
+          { queryKey: taskCommentsQueryKey(taskId) },
+          (current) => [...current, newComment],
+        );
+        return true;
+      } catch (error) {
+        logger.error('Failed to add task comment', {
+          error,
+          taskId: issue?.id ?? issueId,
+        });
+        notificationsService.error('Failed to add comment');
+        return false;
+      } finally {
+        dispatch({ type: 'SUBMIT_END' });
+      }
+    },
+    [
+      getCommentsService,
+      isSubmitting,
+      issue?.id,
+      issueId,
+      notificationsService,
+      queryClient,
+      taskId,
+    ],
+  );
 
   const hiddenCommentCount = Math.max(
     0,
@@ -392,15 +396,11 @@ export default function IssueDetail({
               visibleComments={visibleComments}
               hiddenCommentCount={hiddenCommentCount}
               showAllComments={showAllComments}
-              commentBody={commentBody}
               isSubmitting={isSubmitting}
               lastCommentRef={lastCommentRef}
               visibleCommentCount={VISIBLE_COMMENT_COUNT}
               onShowAllComments={() => dispatch({ type: 'SHOW_ALL_COMMENTS' })}
               onScrollToLatest={scrollToLatestComment}
-              onCommentBodyChange={(body) =>
-                dispatch({ type: 'SET_COMMENT_BODY', payload: body })
-              }
               onAddComment={handleAddComment}
             />
           </div>

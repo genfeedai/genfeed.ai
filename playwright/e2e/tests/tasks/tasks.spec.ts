@@ -15,7 +15,20 @@ type TaskCreatePayload = {
 
 type TaskCommentPayload = {
   body?: string;
+  mentionedUserIds?: string[];
 };
+
+type TaskCommentFixture = Record<
+  string,
+  string | boolean | Array<string | { id: string; name: string }> | undefined
+>;
+
+/** The teammate the comment composer offers for an `@`. */
+const MENTIONABLE_MEMBER = {
+  firstName: 'Marco',
+  lastName: 'Rossi',
+  userId: 'user-marco-e2e',
+} as const;
 
 const TASK_ONE = {
   assigneeAgentId: 'agent-qa-1',
@@ -142,9 +155,7 @@ function serializeTask(task: Record<string, string | boolean | undefined>) {
   };
 }
 
-function serializeComment(
-  comment: Record<string, string | boolean | undefined>,
-) {
+function serializeComment(comment: TaskCommentFixture) {
   const { id, ...attributes } = comment;
 
   return {
@@ -173,17 +184,13 @@ function buildTaskCollection(
   };
 }
 
-function buildCommentDocument(
-  comment: Record<string, string | boolean | undefined>,
-) {
+function buildCommentDocument(comment: TaskCommentFixture) {
   return {
     data: serializeComment(comment),
   };
 }
 
-function buildCommentCollection(
-  comments: Array<Record<string, string | boolean | undefined>>,
-) {
+function buildCommentCollection(comments: TaskCommentFixture[]) {
   return {
     data: comments.map((comment) => serializeComment(comment)),
     meta: {
@@ -205,7 +212,49 @@ async function routeTaskApi(
 
 async function mockTasksArea(page: Page) {
   let tasks = [TASK_ONE, TASK_TWO].map((task) => ({ ...task }));
-  let comments = INITIAL_COMMENTS.map((comment) => ({ ...comment }));
+  let comments: TaskCommentFixture[] = INITIAL_COMMENTS.map((comment) => ({
+    ...comment,
+  }));
+
+  // The organization roster the comment composer lists after an `@`.
+  await page.route(/\/members(\?.*)?$/, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      body: JSON.stringify({
+        data: [
+          {
+            attributes: {
+              isActive: true,
+              isDeleted: false,
+              role: 'Editor',
+              userId: MENTIONABLE_MEMBER.userId,
+            },
+            id: `member-${MENTIONABLE_MEMBER.userId}`,
+            relationships: {
+              user: { data: { id: MENTIONABLE_MEMBER.userId, type: 'user' } },
+            },
+            type: 'member',
+          },
+        ],
+        included: [
+          {
+            attributes: {
+              firstName: MENTIONABLE_MEMBER.firstName,
+              lastName: MENTIONABLE_MEMBER.lastName,
+            },
+            id: MENTIONABLE_MEMBER.userId,
+            type: 'user',
+          },
+        ],
+        meta: { page: 1, pageSize: 1, totalCount: 1 },
+      }),
+      contentType: 'application/json',
+      status: 200,
+    });
+  });
 
   await routeTaskApi(page, '/tasks*', async (route) => {
     const request = route.request();
@@ -306,6 +355,11 @@ async function mockTasksArea(page: Page) {
         createdAt: '2026-04-01T10:15:00.000Z',
         id: `comment-${comments.length + 1}`,
         isDeleted: false,
+        mentionedUserIds: payload.mentionedUserIds ?? [],
+        mentions: (payload.mentionedUserIds ?? []).map((id) => ({
+          id,
+          name: `${MENTIONABLE_MEMBER.firstName} ${MENTIONABLE_MEMBER.lastName}`,
+        })),
         organization: 'mock-org-id-e2e-test',
         task: 'task-101',
         updatedAt: '2026-04-01T10:15:00.000Z',
@@ -528,18 +582,43 @@ test.describe('Tasks', () => {
       authenticatedPage.getByRole('button', { name: 'In Review' }),
     ).toBeVisible();
 
+    // The comment bar is the shared composer: type, pick a teammate after
+    // an `@`, and post with the Comment button.
+    const composer = authenticatedPage.getByRole('textbox', {
+      name: 'Write a comment',
+    });
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Comment' }),
+    ).toBeDisabled();
+    await composer.click();
+    await authenticatedPage.keyboard.type('@Mar');
     await authenticatedPage
-      .getByPlaceholder('Write a comment...')
-      .fill('Added an E2E regression path for the tasks area.');
-    await authenticatedPage
-      .getByRole('button', { name: 'Add Comment' })
+      .getByRole('button', { name: /Marco Rossi/ })
       .click();
+    await authenticatedPage.keyboard.type(
+      'added an E2E regression path for the tasks area.',
+    );
+
+    const [commentRequest] = await Promise.all([
+      authenticatedPage.waitForRequest(
+        (request) =>
+          request.method() === 'POST' &&
+          request.url().includes('/tasks/task-101/comments'),
+      ),
+      authenticatedPage.getByRole('button', { name: 'Comment' }).click(),
+    ]);
+    expect(commentRequest.postDataJSON()).toMatchObject({
+      body: '@Marco Rossi added an E2E regression path for the tasks area.',
+      mentionedUserIds: [MENTIONABLE_MEMBER.userId],
+    });
 
     await expect(
       authenticatedPage.getByText(
-        'Added an E2E regression path for the tasks area.',
+        'added an E2E regression path for the tasks area.',
       ),
     ).toBeVisible();
+    await expect(authenticatedPage.getByText('@Marco Rossi')).toBeVisible();
+    await expect(composer).toBeEmpty();
   });
 
   test('following "Back to issues" from the detail page still activates the inspector', async ({
