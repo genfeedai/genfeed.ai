@@ -169,6 +169,13 @@ A reload can reveal completed replies even while the socket is unreachable;
 verify the connection by sending a prompt and then a correction in the same
 conversation without reloading. Both turns should be accepted live.
 
+### The container stops with "existing rows break a key the upgrade validates"
+
+Before it runs migrations, the entrypoint lists rows that would make a pending
+migration fail (for example after upgrading to v0.3.10 from v0.3.9 or earlier). It
+changed nothing. The container log names each key and its rows; repair them, then
+start again. See [Deployment data upgrades](deployment-data-upgrades.md#a-key-that-a-migration-validates).
+
 ### `P1001: Can't reach database server at postgres:5432`
 
 The app cannot establish a database connection to `postgres:5432`. First check
