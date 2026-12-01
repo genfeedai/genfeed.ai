@@ -1,0 +1,235 @@
+import type { PricingCopyBuilder, ScanLimitToken } from './pricing-types';
+
+function scanLimit(limit: ScanLimitToken): string {
+  if (limit === null) return 'Unbegrenzt';
+  if (limit.per === 'week') return `${limit.max} pro Woche`;
+  if (limit.per === 'day') return `${limit.max} pro Tag`;
+  return `${limit.max} alle ${limit.hours} Stunden`;
+}
+
+function freeScans(limit: ScanLimitToken): string {
+  if (limit === null) {
+    return 'Unbegrenzte Trend- und Wettbewerber-Anzeigen-Scans';
+  }
+  const plural = limit.max === 1 ? '' : 's';
+  const window =
+    limit.per === 'week'
+      ? 'pro Woche'
+      : limit.per === 'day'
+        ? 'pro Tag'
+        : `alle ${limit.hours} Stunden`;
+  return `${limit.max} Trend-Scan${plural} und ${limit.max} Wettbewerber-Anzeigen-Scan${plural} ${window}`;
+}
+
+export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
+  const payg = 'Nutzungsbasiert';
+  const freeCredits = `${t.fmt(t.signUpGiftCredits)} Credits bei der Anmeldung, bis zu ${t.fmt(t.setupCredits)} weitere, während Sie Ihre Marke einrichten und Ihre ersten Inhalte erstellen, und ${t.fmt(t.trialCredits)}, wenn Sie eine verifizierte Karte hinzufügen. Kostenlose Credits gelten ${t.trialHours} Stunden.`;
+  const term =
+    t.launch === null
+      ? null
+      : `${t.launch.months} Monate zu ${t.usd(t.launch.launchPrice)}, danach ${t.usd(t.launch.price)}`;
+  const proWithPrice = `${t.proName} (${t.usd(t.proPrice)}/Monat)`;
+  const scaleWithPrice = `${t.scaleName} (${t.usd(t.scalePrice)}/Monat)`;
+
+  return {
+    compare: {
+      columnLabel: 'Für Sie erledigt',
+      featureHeader: 'Funktion',
+      included: 'Enthalten',
+      labels: {
+        adScans: 'Scans von Wettbewerber-Anzeigen',
+        agentModel: 'Agent-Modell',
+        api: 'API-Anfragen',
+        brands: 'Marken und Kanäle',
+        byok: 'Eigener Schlüssel',
+        credits: 'Enthaltene Credits / Monat',
+        inbox: 'Posteingang und Workflows',
+        madeForYou: 'Inhalte für Sie erstellt',
+        playTrends: 'Trendvideos in Genfeed abspielen',
+        postsPerDay: 'Beiträge pro Tag und Konto',
+        quality: 'Alle Qualitätsstufen, Ultra inklusive',
+        rescan: 'Beobachtete Wettbewerber für Sie neu gescannt',
+        saveRemix: 'Scan-Ergebnisse speichern und remixen',
+        seats: 'Plätze',
+        storage: 'Speicherung nicht veröffentlichter Videos',
+        training: 'Training des Markenmodells',
+        trendScans: 'Trend-Scans in Ihrer Nische',
+        trendsFeed: 'Markttrend-Feed',
+        workspaces: 'Kunden-Workspaces',
+      },
+      title: 'Tarife vergleichen',
+      words: {
+        afterTopUp: 'Nach einer Aufladung',
+        apiPerMinute: (rate) => `${rate}/Min.`,
+        custom: 'Individuell',
+        days: (count) => `${count} Tage`,
+        default: 'Standard',
+        number: t.fmt,
+        postsAfterTopUp: (count) => `${count} nach einer Aufladung`,
+        postsRange: (min, max) => `${min} bis ${max}`,
+        scans: scanLimit,
+        unlimited: 'Unbegrenzt',
+        yourChoice: 'Ihre Wahl',
+      },
+    },
+    cta: {
+      connectAgent: 'Agent verbinden',
+      related: [
+        {
+          description: 'Alles, was Genfeed erstellt, plant und veröffentlicht.',
+          href: '/features',
+          label: 'Funktionen',
+        },
+        {
+          description: 'Antworten auf die häufigsten Fragen.',
+          href: '/faq',
+          label: 'FAQ',
+        },
+        {
+          description: 'Die API, die CLI und der MCP-Server, mit Beispielen.',
+          href: '/developers',
+          label: 'Für Entwickler',
+        },
+      ],
+      relatedTitle: 'Weiterlesen',
+      signUp: 'Starten',
+      title:
+        'Testen Sie es mit Ihrer Marke, zahlen Sie, wenn Sie veröffentlichen.',
+    },
+    doneForYou: {
+      cta: 'Gespräch buchen',
+      includes: [
+        'Alles aus Scale',
+        'Wir übernehmen Produktion und Veröffentlichung',
+        'Nutzung zu Selbstkosten abgerechnet',
+        'Gebühr nur bei erfolgreichen Creatives',
+        'Individuelles LoRA wird separat angeboten',
+      ],
+      name: 'Für Sie erledigt',
+    },
+    faq: {
+      items: [
+        {
+          answer: freeCredits,
+          question: 'Kann ich es testen, bevor ich zahle?',
+        },
+        {
+          answer: `Mehr Scans Ihrer Nische und der Anzeigen von Wettbewerbern: ${scanLimit(t.scans.pro)} mit Pro und ${scanLimit(t.scans.scale)} mit Scale, gegenüber ${scanLimit(t.scans.free)} bei ${payg}. Ein Tarif scannt außerdem die Wettbewerber neu, die Sie beobachten, spielt Trendvideos in Genfeed ab und bringt den Posteingang, Workflows, mehr Beiträge pro Tag und die Wahl des Agent-Modells mit. Scan-Ergebnisse zu speichern und zu remixen steht jedem Konto offen.`,
+          question: 'Was schaltet ein Tarif frei?',
+        },
+        {
+          answer:
+            'Sie sehen den Preis jedes Auftrags in Credits, bevor er startet. Credits kommen mit Ihrem Tarif oder aus einer Aufladung im Nutzungsmodell.',
+          question: 'Wie funktionieren Credits?',
+        },
+        ...(term === null
+          ? []
+          : [
+              {
+                answer: `${term}.`,
+                question: `Wie lange gilt der Einführungspreis für ${t.proName}?`,
+              },
+            ]),
+        {
+          answer: `Nicht veröffentlichte Videos werden im Nutzungsmodell ${t.retentionPaygDays} Tage und mit einem Abonnement ${t.retentionSubscriptionDays} Tage aufbewahrt. Ein Video, das an einen geplanten, pausierten, gerade veröffentlichten, veröffentlichten oder fehlgeschlagenen Beitrag angehängt ist, bleibt erhalten. Ein Video, das nur an einen Entwurf oder einen abgebrochenen oder übersprungenen Beitrag angehängt ist, bleibt nicht erhalten. Bilder sind nicht betroffen. Laden Sie ein Video vor Ablauf herunter, um es zu behalten.`,
+          question: 'Wie lange werden meine Videos gespeichert?',
+        },
+        {
+          answer:
+            'Ja für Bilder, Video und Stimme, oder überlassen Sie es der automatischen Zuweisung. Mit einem Tarif wählen Sie außerdem das Modell, mit dem Ihr Agent denkt.',
+          question: 'Wähle ich das KI-Modell selbst?',
+        },
+        {
+          answer:
+            'Ja. Verbinden Sie Claude, ChatGPT, Codex, Cursor oder einen beliebigen MCP-Client. Ihr Agent entwirft und plant mit dem Kontext Ihrer Marke, und Sie prüfen und veröffentlichen im Dashboard. Ihr Agent kann auch Bilder, Video und Audio erzeugen.',
+          question: 'Kann ich meinen eigenen Agenten verwenden?',
+        },
+        {
+          answer: `Ja, in jedem Tarif. ${t.proName} und ${t.scaleName} haben höhere Limits.`,
+          question: 'Gibt es eine API?',
+        },
+      ],
+      title: 'Fragen',
+    },
+    freeCredits,
+    jsonLd: {
+      description: `Testen Sie Genfeed mit Ihrer Marke und zahlen Sie, wenn Sie veröffentlichen, mit Credits ab ${t.usd(t.paygMinPurchase)}. ${proWithPrice} bringt alle Apps und monatliche Credits mit. ${scaleWithPrice} bringt unbegrenzte Plätze und Kunden-Workspaces für Agenturen mit. Für Sie erledigt kostet ab ${t.usd(t.dfyMonthlyPrice)}/Monat, unser Team erstellt Ihre Inhalte.`,
+      name: 'Genfeed Preise',
+      offers: {
+        enterprise:
+          'Enterprise-Tarif mit individuellen Produktionskonditionen, individuellen API-Limits und persönlichem Support.',
+        payg: 'Credits, die pro Ergebnis bezahlt werden, ohne monatliche Gebühr. Kaufen Sie Credit-Pakete für Bilder, Video, Stimme und Artikel.',
+        pro: `Für Creator und einzelne Marken: alle Apps, ein Kontingent von ${t.fmt(t.proCredits)} Credits, saubere Exporte und ein Agent-Modell Ihrer Wahl.`,
+        scale: `Für Agenturen: unbegrenzte Plätze und Kunden-Workspaces, ein gemeinsames Kontingent von ${t.fmt(t.scaleCredits)} Credits, saubere Exporte, Training des Markenmodells und höhere API-Limits.`,
+      },
+      productDescription:
+        'Das Content-Studio, das Sie aus Ihrem eigenen Agenten steuern: Videos, Bilder, Stimme und Marketing-Inhalte erstellen, prüfen, veröffentlichen und auswerten.',
+    },
+    meta: {
+      description: `${proWithPrice} für Creator, ${scaleWithPrice} für Agenturen, Für Sie erledigt ab ${t.usd(t.dfyMonthlyPrice)}/Monat mit Inhalten, die wir für Sie erstellen.`,
+      title: 'Preise: Pro, Scale, Für Sie erledigt und Nutzungsbasiert',
+    },
+    outputs: {
+      creditsRange: (credits, maxCredits) =>
+        maxCredits === undefined
+          ? `${t.fmt(credits)} Credits`
+          : `${t.fmt(credits)}–${t.fmt(maxCredits)} Credits`,
+      labels: [
+        'Bild (1K–2K)',
+        'Bild (4K)',
+        'Kurzvideo (8 Sek.)',
+        'Avatar-Clip (4 Sek.)',
+        'Sprachaufnahme',
+        'Artikel / SEO-Beitrag',
+      ],
+      note: 'Die Bildpreise gelten für FLUX.3. Andere Modelle werden je Modell berechnet, und Studio zeigt vor dem Start die genauen Credits an.',
+      perMinute: '/Min.',
+      title: 'Was Ergebnisse kosten',
+    },
+    planCtas: {
+      payg: 'Credits kaufen',
+      pro: `${t.proName} starten`,
+      scale: `${t.scaleName} starten`,
+    },
+    planFeatures: {
+      payg: [
+        freeScans(t.scans.free),
+        '1 Platz, 1 Workspace',
+        'Unbegrenzte Marken und Kanäle',
+        `${t.fmt(t.apiRateFree)} API-Anfragen/Min.`,
+      ],
+      pro: [
+        `Trend-Scans in Ihrer Nische: ${scanLimit(t.scans.pro)}`,
+        `Scans von Wettbewerber-Anzeigen: ${scanLimit(t.scans.pro)}`,
+        'Beobachtete Wettbewerber für Sie neu gescannt',
+        'Trendvideos in Genfeed abspielen',
+        'Posteingang und Workflows',
+        `${t.postsMin} bis ${t.postsMax} Beiträge pro Tag und Konto`,
+        'Agent-Modell frei wählbar',
+        'Eigener Schlüssel',
+      ],
+      scale: [
+        `Trend-Scans und Scans von Wettbewerber-Anzeigen: jeweils ${scanLimit(t.scans.scale)}`,
+        'Alles aus Pro',
+        'Unbegrenzte Plätze und Kunden-Workspaces',
+        'Training des Markenmodells',
+        `${t.fmt(t.apiRateScale)} API-Anfragen/Min.`,
+      ],
+    },
+    plans: {
+      creditsIncluded: (credits) => `${t.fmt(credits)} Credits inklusive`,
+      customCreditTerms: 'Individuelle Credit-Konditionen',
+      from: 'Ab',
+      getStarted: 'Starten',
+      launchBadge: 'Einführungspreis',
+      launchTerm: term,
+      monthlySubscription: 'Monatliches Abonnement',
+      noMonthlyFee: 'Keine monatliche Gebühr',
+      paygName: payg,
+      perMonth: '/Monat',
+      topUpFrom: `Aufladen ab ${t.usd(t.paygMinPurchase)}`,
+      weRunIt: 'Wir übernehmen',
+    },
+    title: 'Preise',
+  };
+};

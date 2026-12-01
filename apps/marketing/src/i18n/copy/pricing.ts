@@ -1,0 +1,114 @@
+import { SubscriptionTier } from '@genfeedai/contracts';
+import {
+  FREE_TRIAL_DURATION_HOURS,
+  videoRetentionDays,
+} from '@genfeedai/contracts/constants';
+import {
+  ONBOARDING_ANSWER_TOTAL_CREDITS,
+  ONBOARDING_JOURNEY_TOTAL_CREDITS,
+  ONBOARDING_SIGNUP_GIFT_CREDITS,
+  ONBOARDING_TRIAL_CREDITS,
+} from '@genfeedai/contracts/types';
+import {
+  FREE_API_RATE_LIMIT,
+  getLaunchPrice,
+  getPlanByTier,
+  IMAGE_CREDIT_COSTS,
+  PAYG_MIN_PURCHASE_USD,
+  PAYG_POSTS_PER_DAY,
+  PLAN_COPY,
+  PLAN_POSTS_PER_DAY_RANGE,
+  PRO_LAUNCH_PROMOTION,
+  RESEARCH_SCAN_LIMITS,
+  SCALE_API_RATE_LIMIT,
+} from '@genfeedai/pricing';
+import { serviceOffering } from '@web-components/landing/service-offering.data';
+import type { MarketingLocale } from '../locale-codes';
+import { buildPricingCopyDe } from './pricing.de';
+import { buildPricingCopyEn } from './pricing.en';
+import { buildPricingCopyEs } from './pricing.es';
+import { buildPricingCopyFr } from './pricing.fr';
+import type {
+  PricingCopyBuilder,
+  PricingPageCopy,
+  PricingTokens,
+  ScanLimitToken,
+} from './pricing-types';
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const WEEK_MS = 7 * DAY_MS;
+
+function toScanToken(tier: SubscriptionTier): ScanLimitToken {
+  const limit = RESEARCH_SCAN_LIMITS[tier];
+  if (limit === null) return null;
+  const hours = Math.round(limit.windowMs / HOUR_MS);
+  if (limit.windowMs === WEEK_MS) {
+    return { hours, max: limit.maxScans, per: 'week' };
+  }
+  if (limit.windowMs === DAY_MS) {
+    return { hours, max: limit.maxScans, per: 'day' };
+  }
+  return { hours, max: limit.maxScans, per: 'hours' };
+}
+
+function buildTokens(locale: MarketingLocale): PricingTokens {
+  const number = new Intl.NumberFormat(locale === 'en' ? 'en-US' : locale, {
+    useGrouping: 'always',
+  });
+  const launchPrice = getLaunchPrice('pro');
+  const [postsMin, postsMax] =
+    PLAN_POSTS_PER_DAY_RANGE.split(' to ').map(Number);
+
+  return {
+    apiRateFree: FREE_API_RATE_LIMIT,
+    apiRateScale: SCALE_API_RATE_LIMIT,
+    dfyMonthlyPrice: serviceOffering.startingMonthlyPrice,
+    fmt: (value) => number.format(value),
+    imageMaxCredits: IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits,
+    imageMinCredits: IMAGE_CREDIT_COSTS.image1kTo2k.minCredits,
+    launch:
+      PRO_LAUNCH_PROMOTION === null || launchPrice === null
+        ? null
+        : {
+            launchPrice,
+            months: PRO_LAUNCH_PROMOTION.discountMonths,
+            price: getPlanByTier('pro').price ?? 0,
+          },
+    paygMinPurchase: PAYG_MIN_PURCHASE_USD,
+    paygPostsPerDay: PAYG_POSTS_PER_DAY,
+    postsMax: postsMax ?? 0,
+    postsMin: postsMin ?? 0,
+    proCredits: getPlanByTier('pro').includedCredits ?? 0,
+    proName: PLAN_COPY.pro.name,
+    proPrice: getPlanByTier('pro').price ?? 0,
+    retentionPaygDays: videoRetentionDays(false),
+    retentionSubscriptionDays: videoRetentionDays(true),
+    scaleCredits: getPlanByTier('scale').includedCredits ?? 0,
+    scaleName: PLAN_COPY.scale.name,
+    scalePrice: getPlanByTier('scale').price ?? 0,
+    scans: {
+      free: toScanToken(SubscriptionTier.FREE),
+      pro: toScanToken(SubscriptionTier.PRO),
+      scale: toScanToken(SubscriptionTier.SCALE),
+    },
+    setupCredits:
+      ONBOARDING_ANSWER_TOTAL_CREDITS + ONBOARDING_JOURNEY_TOTAL_CREDITS,
+    signUpGiftCredits: ONBOARDING_SIGNUP_GIFT_CREDITS,
+    trialCredits: ONBOARDING_TRIAL_CREDITS,
+    trialHours: FREE_TRIAL_DURATION_HOURS,
+    usd: (value) => `$${number.format(value)}`,
+  };
+}
+
+const BUILDERS: Readonly<Record<MarketingLocale, PricingCopyBuilder>> = {
+  de: buildPricingCopyDe,
+  en: buildPricingCopyEn,
+  es: buildPricingCopyEs,
+  fr: buildPricingCopyFr,
+};
+
+/** The words of /pricing in one language, with the plan numbers filled in. */
+export function getPricingCopy(locale: MarketingLocale): PricingPageCopy {
+  return BUILDERS[locale](buildTokens(locale));
+}

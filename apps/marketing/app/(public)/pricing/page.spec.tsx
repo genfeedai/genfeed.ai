@@ -38,6 +38,17 @@ describe('pricing metadata', () => {
     );
     expect(jsonLd.description).toContain('Done for you is from $2,500/month');
   });
+  it.each([
+    ['fr', 'Paiement à l’usage'],
+    ['de', 'Nutzungsbasiert'],
+    ['es', 'Pago por uso'],
+  ] as const)('names the PAYG offer in %s', (locale, name) => {
+    const names = PageModule.buildPricingJsonLd(locale).mainEntity.offers.map(
+      (offer) => offer.name,
+    );
+    expect(names).toContain(name);
+    expect(names).not.toContain('Pay As You Go');
+  });
   it('lists PAYG from its smallest credit pack and Pro as a monthly offer, with the managed retainer as a separate service', () => {
     const jsonLd = PageModule.buildPricingJsonLd();
     const payg = jsonLd.mainEntity.offers.find(

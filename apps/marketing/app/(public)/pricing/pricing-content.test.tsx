@@ -473,4 +473,27 @@ describe('PricingContent', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  describe('in a translated language', () => {
+    it.each([
+      ['fr', 'Tarifs', 'Comparer les offres'],
+      ['de', 'Preise', 'Tarife vergleichen'],
+      ['es', 'Precios', 'Compara los planes'],
+    ] as const)(
+      'words %s in its own language with the same prices',
+      (locale, title, compareTitle) => {
+        const { container } = render(<PricingContent locale={locale} />);
+
+        expect(
+          screen.getByRole('heading', { name: compareTitle }),
+        ).toBeInTheDocument();
+        expect(screen.getAllByText(title).length).toBeGreaterThan(0);
+        expect(container.textContent).toContain('$49');
+        expect(container.textContent).not.toContain('Compare plans');
+        expect(container.textContent).not.toContain('Launch price');
+        expect(container.textContent).not.toContain('Frequently');
+        expect(container.textContent).toContain('$39');
+      },
+    );
+  });
 });

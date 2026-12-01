@@ -81,8 +81,12 @@ describe('website sitemap', () => {
       faq?.alternates?.languages,
     );
     expect(
-      routes.find((route) => route.url === 'https://genfeed.ai/fr/pricing'),
+      routes.find((route) => route.url === 'https://genfeed.ai/fr/features'),
     ).toBeUndefined();
+    expect(
+      routes.find((route) => route.url === 'https://genfeed.ai/de/pricing')
+        ?.alternates?.languages?.es,
+    ).toBe('https://genfeed.ai/es/pricing');
   });
 
   it('keeps every launch article discoverable when the article API is unavailable', async () => {

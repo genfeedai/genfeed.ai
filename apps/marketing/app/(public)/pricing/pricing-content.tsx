@@ -1,40 +1,20 @@
-import { getAppSignUpUrl, SIGN_UP_OFFER } from '@data/app-links';
+import { getAppSignUpUrl } from '@data/app-links';
 import { BOOKING_HREF } from '@data/booking.data';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
-import {
-  ButtonSize,
-  ButtonVariant,
-  SubscriptionTier,
-} from '@genfeedai/contracts';
-import {
-  FREE_TRIAL_DURATION_HOURS,
-  videoRetentionDays,
-} from '@genfeedai/contracts/constants';
-import {
-  ONBOARDING_ANSWER_TOTAL_CREDITS,
-  ONBOARDING_JOURNEY_TOTAL_CREDITS,
-  ONBOARDING_SIGNUP_GIFT_CREDITS,
-  ONBOARDING_TRIAL_CREDITS,
-} from '@genfeedai/contracts/types';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PlanTier } from '@genfeedai/pricing';
 import {
   AVATAR_CREDIT_COSTS,
   formatPrice,
-  formatResearchScanLimit,
   getLaunchPrice,
-  getLaunchPriceTerm,
   getPlanByTier,
   getPlanLabel,
   IMAGE_CREDIT_COSTS,
   INTERNAL_CREDIT_COSTS,
-  PAYG_MIN_PURCHASE_USD,
-  PLAN_COPY,
-  RESEARCH_SCAN_LIMITS,
   VIDEO_CREDIT_COSTS,
   type websitePlans,
 } from '@genfeedai/pricing';
 import { cn } from '@helpers/formatting/cn/cn.util';
-import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper';
 import {
   Table,
   TableBody,
@@ -59,6 +39,17 @@ import MarketingEntrance from '@web-components/MarketingEntrance';
 import SectionHeader from '@web-components/marketing/SectionHeader';
 import PageLayout from '@web-components/PageLayout';
 import ProofTestimonials from '@web-components/proof/ProofTestimonials';
+import { getPricingCopy } from '@website-src/i18n/copy/pricing';
+import type { PricingPageCopy } from '@website-src/i18n/copy/pricing-types';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
+import {
+  isLocalizedMarketingLocale,
+  isPageLocalized,
+  localizedPath,
+} from '@website-src/i18n/marketing-locales';
 import { CircleCheck } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -74,120 +65,44 @@ import {
  */
 const PLAN_ORDER: PlanTier[] = ['pro', 'scale'];
 
+const ENGLISH_PLANS_COPY = getPricingCopy(DEFAULT_MARKETING_LOCALE).plans;
+
 /** One tracking name for every plan button; `plan` in the event says which. */
 const PRICING_PLAN_CLICK = 'pricing_plan_click';
 const FEATURED_TIER: PlanTier = 'pro';
-
-// Only offered while the launch price is on the card, so the term never
-// outlives the discount it explains.
-function getLaunchPriceFaqItems(): Array<{ answer: string; question: string }> {
-  const term = getLaunchPriceTerm('pro');
-
-  return term === null
-    ? []
-    : [
-        {
-          answer: `${term}.`,
-          question: `How long does the ${PLAN_COPY.pro.name} launch price last?`,
-        },
-      ];
-}
-
-/**
- * What a new account gets, read from the constants the API grants from: the
- * sign-up gift needs no card, the setup rewards come as the brand is set up
- * (answers to onboarding cards and setup steps), the trial credits need a
- * verified card, and all of it expires with the free trial for an organization
- * that never pays.
- */
-const SETUP_CREDITS =
-  ONBOARDING_ANSWER_TOTAL_CREDITS + ONBOARDING_JOURNEY_TOTAL_CREDITS;
-const FREE_CREDITS_COPY = `${ONBOARDING_SIGNUP_GIFT_CREDITS} credits when you sign up, up to ${SETUP_CREDITS} more as you set up your brand and make your first pieces, and ${ONBOARDING_TRIAL_CREDITS} when you add a verified card. Free credits last ${FREE_TRIAL_DURATION_HOURS} hours.`;
-
-const PLAN_UNLOCKS_COPY = `More scans of your niche and of competitor ads: ${formatResearchScanLimit(RESEARCH_SCAN_LIMITS[SubscriptionTier.PRO])} on Pro and ${formatResearchScanLimit(RESEARCH_SCAN_LIMITS[SubscriptionTier.SCALE])} on Scale, against ${formatResearchScanLimit(RESEARCH_SCAN_LIMITS[SubscriptionTier.FREE])} on Pay As You Go. A plan also rescans the competitors you watch, plays trend videos inside Genfeed, and adds the inbox, workflows, more posts a day and your choice of agent model. Saving and remixing what a scan finds is open to every account.`;
-
-const FAQ_ITEMS_BEFORE_LAUNCH = [
-  {
-    answer: FREE_CREDITS_COPY,
-    question: 'Can I try it before I pay?',
-  },
-  {
-    answer: PLAN_UNLOCKS_COPY,
-    question: 'What does a plan unlock?',
-  },
-  {
-    answer:
-      'You see the price of every job in credits before it runs. Credits come with your plan or from a pay-as-you-go top-up.',
-    question: 'How do credits work?',
-  },
-];
-
-const FAQ_ITEMS_AFTER_LAUNCH = [
-  {
-    answer: `Videos you have not posted are kept for ${videoRetentionDays(false)} days on pay-as-you-go and ${videoRetentionDays(true)} days on a subscription. A video attached to a scheduled, paused, publishing, published, or failed post is kept. A video attached only to a draft, cancelled, or skipped post is not kept. Images are not affected. Download a video before it expires to keep it.`,
-    question: 'How long are my videos stored?',
-  },
-  {
-    answer:
-      'Yes for images, video and voice, or leave it to automatic routing. On a plan you also choose the model your agent thinks with.',
-    question: 'Do I choose the AI model?',
-  },
-  {
-    answer:
-      'Yes. Connect Claude, ChatGPT, Codex, Cursor or any MCP client. Your agent drafts and schedules with your brand context, and you review and publish in the dashboard. Your agent can also generate images, video and audio.',
-    question: 'Can I use my own agent?',
-  },
-  {
-    answer: `Yes, on every plan. ${PLAN_COPY.pro.name} and ${PLAN_COPY.scale.name} have higher limits.`,
-    question: 'Is there an API?',
-  },
-];
-
-function getFaqItems() {
-  return [
-    ...FAQ_ITEMS_BEFORE_LAUNCH,
-    ...getLaunchPriceFaqItems(),
-    ...FAQ_ITEMS_AFTER_LAUNCH,
-  ];
-}
 
 interface OutputCostRow {
   credits: number;
   /** Upper bound when the output's price depends on how it is rendered. */
   maxCredits?: number;
-  label: string;
-  suffix?: string;
+  /** Position of the row's label in `copy.outputs.labels`. */
+  labelIndex: 0 | 1 | 2 | 3 | 4 | 5;
+  hasPerMinuteSuffix?: boolean;
 }
 
 const OUTPUT_COSTS: OutputCostRow[] = [
   {
     credits: IMAGE_CREDIT_COSTS.image1kTo2k.minCredits,
-    label: 'Image (1K–2K)',
+    labelIndex: 0,
     maxCredits: IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits,
   },
-  { credits: IMAGE_CREDIT_COSTS.image4k, label: 'Image (4K)' },
-  { credits: VIDEO_CREDIT_COSTS.video8s, label: 'Short video (8s)' },
+  { credits: IMAGE_CREDIT_COSTS.image4k, labelIndex: 1 },
+  { credits: VIDEO_CREDIT_COSTS.video8s, labelIndex: 2 },
   {
     credits: AVATAR_CREDIT_COSTS.avatar4s.minCredits,
-    label: 'Avatar clip (4s)',
+    labelIndex: 3,
     maxCredits: AVATAR_CREDIT_COSTS.avatar4s.maxCredits,
   },
   {
     credits: INTERNAL_CREDIT_COSTS.voicePerMinute,
-    label: 'Voiceover',
-    suffix: '/min',
+    hasPerMinuteSuffix: true,
+    labelIndex: 4,
   },
   {
     credits: INTERNAL_CREDIT_COSTS.articlePerPost,
-    label: 'Article / SEO post',
+    labelIndex: 5,
   },
 ];
-
-function formatCredits(credits: number, maxCredits?: number): string {
-  return maxCredits === undefined
-    ? `${formatNumberWithCommas(credits)} credits`
-    : `${formatNumberWithCommas(credits)}–${formatNumberWithCommas(maxCredits)} credits`;
-}
 
 function getOrderedPlans() {
   return PLAN_ORDER.map((tier) => getPlanByTier(tier));
@@ -198,42 +113,79 @@ function getOrderedPlans() {
  * plan gives you. Everything else about the plan (seats, organizations, API) is
  * a bullet, so this line stays scannable and never duplicates the feature list.
  */
-export function getPriceQualifier(plan: (typeof websitePlans)[number]): string {
+export function getPriceQualifier(
+  plan: (typeof websitePlans)[number],
+  copy: PricingPageCopy['plans'] = ENGLISH_PLANS_COPY,
+): string {
   if (plan.type === 'payg') {
-    return 'No monthly fee';
+    return copy.noMonthlyFee;
   }
 
   if (plan.type === 'subscription') {
     if (plan.includedCredits == null) {
-      return 'Monthly subscription';
+      return copy.monthlySubscription;
     }
 
-    return `${formatNumberWithCommas(plan.includedCredits)} credits included`;
+    return copy.creditsIncluded(plan.includedCredits);
   }
 
-  return 'Custom credit terms';
+  return copy.customCreditTerms;
 }
 
-/** Card list: the included credits lead, then the plan's own features. */
-function getCardFeatures(plan: (typeof websitePlans)[number]): string[] {
+/**
+ * Card list: the included credits lead, then the plan's own features. A
+ * translated page words the features itself; English reads the package.
+ */
+function getCardFeatures(
+  plan: (typeof websitePlans)[number],
+  copy: PricingPageCopy,
+): string[] {
+  const features =
+    plan.tier === 'payg' || plan.tier === 'pro' || plan.tier === 'scale'
+      ? (copy.planFeatures?.[plan.tier] ?? plan.features)
+      : plan.features;
+
   return plan.includedCredits == null
-    ? plan.features
-    : [getPriceQualifier(plan), ...plan.features];
+    ? [...features]
+    : [getPriceQualifier(plan, copy.plans), ...features];
 }
 
-export default function PricingContent() {
+/** A link on a translated page goes to its translation when it has one. */
+function localizeHref(href: string, locale: MarketingLocale): string {
+  return isLocalizedMarketingLocale(locale) && isPageLocalized(href, locale)
+    ? localizedPath(href, locale)
+    : href;
+}
+
+export default function PricingContent({
+  locale = DEFAULT_MARKETING_LOCALE,
+}: {
+  locale?: MarketingLocale;
+}) {
   const paygSignUpHref = getAppSignUpUrl('?plan=payg');
+  const copy = getPricingCopy(locale);
+  const isEnglish = locale === DEFAULT_MARKETING_LOCALE;
+  const compareColumnLabels = getCompareColumnLabels(
+    copy.compare,
+    copy.plans.paygName,
+  );
+  const relatedLinks =
+    copy.cta.related?.map((link) => ({
+      ...link,
+      href: localizeHref(link.href, locale),
+    })) ?? getStandaloneRelatedLinks('/pricing');
 
   return (
     <MarketingEntrance hero={false} sections={false}>
-      <PageLayout compact title="Pricing">
+      <PageLayout compact locale={locale} title={copy.title}>
         <WebSection maxWidth="full" py="sm" className="pt-0 md:pt-0">
           <NeuralGrid columns={3} className="gsap-grid md:grid-cols-3">
             {getOrderedPlans().map((plan) => {
               const isFeatured = plan.tier === FEATURED_TIER;
               const ctaHref = plan.ctaHref || BOOKING_HREF;
               const launchPrice = getLaunchPrice(plan.tier);
-              const launchTerm = getLaunchPriceTerm(plan.tier);
+              const launchTerm =
+                plan.tier === FEATURED_TIER ? copy.plans.launchTerm : null;
 
               return (
                 <NeuralGridItem
@@ -249,7 +201,7 @@ export default function PricingContent() {
                   {isFeatured && launchPrice != null ? (
                     <div className="absolute right-6 top-6">
                       <span className="border border-foreground/40 px-2.5 py-1 text-2xs font-semibold uppercase tracking-label text-foreground/70">
-                        Launch price
+                        {copy.plans.launchBadge}
                       </span>
                     </div>
                   ) : null}
@@ -272,12 +224,12 @@ export default function PricingContent() {
                       </span>
                     </SimpleTooltip>
                     <span className="text-sm font-medium text-foreground/60">
-                      /mo
+                      {copy.plans.perMonth}
                     </span>
                   </div>
 
                   <ul className="mb-auto space-y-3">
-                    {getCardFeatures(plan).map((feature) => (
+                    {getCardFeatures(plan, copy).map((feature) => (
                       <li key={feature} className="flex items-start gap-3">
                         <CircleCheck className="mt-0.5 size-4 shrink-0 text-foreground/60" />
                         <span className="text-sm text-foreground/60">
@@ -300,7 +252,11 @@ export default function PricingContent() {
                     }
                   >
                     <a href={ctaHref} target="_blank" rel="noopener noreferrer">
-                      {plan.cta || 'Get Started'}
+                      {(plan.tier === 'pro' || plan.tier === 'scale'
+                        ? copy.planCtas?.[plan.tier]
+                        : undefined) ||
+                        plan.cta ||
+                        copy.plans.getStarted}
                     </a>
                   </ButtonTracked>
                 </NeuralGridItem>
@@ -310,29 +266,29 @@ export default function PricingContent() {
             <NeuralGridItem
               padding="lg"
               className="relative gsap-card flex min-w-0 flex-col p-6 sm:p-6"
-              title={serviceOffering.name}
-              aria-label={serviceOffering.name}
+              title={copy.doneForYou.name}
+              aria-label={copy.doneForYou.name}
             >
               <div className="absolute right-6 top-6">
                 <span className="border border-foreground/20 px-2.5 py-1 text-2xs font-semibold uppercase tracking-label text-foreground/70">
-                  We run it
+                  {copy.plans.weRunIt}
                 </span>
               </div>
 
               <div className="mb-6 flex items-baseline gap-1.5 whitespace-nowrap">
                 <span className="text-sm font-medium text-foreground/60">
-                  From
+                  {copy.plans.from}
                 </span>
                 <span className="text-4xl font-semibold tracking-[-0.02em] xl:text-5xl">
                   {formatPrice(serviceOffering.startingMonthlyPrice)}
                 </span>
                 <span className="text-sm font-medium text-foreground/60">
-                  /mo
+                  {copy.plans.perMonth}
                 </span>
               </div>
 
               <ul className="mb-auto space-y-3">
-                {serviceOffering.includes.map((feature) => (
+                {copy.doneForYou.includes.map((feature) => (
                   <li key={feature} className="flex items-start gap-3">
                     <CircleCheck className="mt-0.5 size-4 shrink-0 text-foreground/60" />
                     <span className="text-sm text-foreground/60">
@@ -350,7 +306,7 @@ export default function PricingContent() {
                 trackingName={PRICING_PLAN_CLICK}
                 variant={ButtonVariant.SECONDARY}
               >
-                <Link href={BOOKING_HREF}>{serviceOffering.cta}</Link>
+                <Link href={BOOKING_HREF}>{copy.doneForYou.cta}</Link>
               </ButtonTracked>
             </NeuralGridItem>
           </NeuralGrid>
@@ -359,16 +315,18 @@ export default function PricingContent() {
         <WebSection maxWidth="full" py="sm" className="pt-0 md:pt-0">
           <div className="flex flex-col gap-6 border border-foreground/10 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold">{getPlanLabel('payg')}</h2>
+              <h2 className="text-lg font-semibold">{copy.plans.paygName}</h2>
               <p className="mt-1 text-sm text-foreground/60">
-                {getPriceQualifier(getPlanByTier('payg'))} · Top up from $
-                {PAYG_MIN_PURCHASE_USD}
+                {getPriceQualifier(getPlanByTier('payg'), copy.plans)} ·{' '}
+                {copy.plans.topUpFrom}
               </p>
               <p className="mt-1 text-sm text-foreground/60">
-                {FREE_CREDITS_COPY}
+                {copy.freeCredits}
               </p>
               <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
-                {getPlanByTier('payg').features.map((feature) => (
+                {(
+                  copy.planFeatures?.payg ?? getPlanByTier('payg').features
+                ).map((feature) => (
                   <li key={feature} className="flex items-start gap-2">
                     <CircleCheck className="mt-0.5 size-4 shrink-0 text-foreground/60" />
                     <span className="text-sm text-foreground/60">
@@ -391,7 +349,9 @@ export default function PricingContent() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {getPlanByTier('payg').cta || 'Get Started'}
+                {copy.planCtas?.payg ||
+                  getPlanByTier('payg').cta ||
+                  copy.plans.getStarted}
               </a>
             </ButtonTracked>
           </div>
@@ -399,36 +359,38 @@ export default function PricingContent() {
 
         <WebSection maxWidth="lg" py="md">
           <SectionHeader
-            title="Compare plans"
+            title={copy.compare.title}
             className="[&_h2]:text-4xl sm:[&_h2]:text-5xl mb-4"
           />
           <div className="overflow-hidden rounded-card border border-border bg-card">
-            <Table aria-label="Compare plans" isStriped size="md">
+            <Table aria-label={copy.compare.title} isStriped size="md">
               <TableHeader>
                 <TableRow>
                   <TableHead>
-                    <span className="sr-only">Feature</span>
+                    <span className="sr-only">
+                      {copy.compare.featureHeader}
+                    </span>
                   </TableHead>
-                  {getCompareColumnLabels().map((label) => (
+                  {compareColumnLabels.map((label) => (
                     <TableHead key={label}>{label}</TableHead>
                   ))}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {buildPricingCompareRows().map((row) => (
+                {buildPricingCompareRows(copy.compare).map((row) => (
                   <TableRow key={row.label}>
                     <TableHead scope="row" variant="row">
                       {row.label}
                     </TableHead>
                     {row.values.map((value, index) => (
                       <TableCell
-                        key={`${row.label}-${getCompareColumnLabels()[index]}`}
+                        key={`${row.label}-${compareColumnLabels[index]}`}
                         tone="muted"
                       >
                         {value === COMPARE_CHECKMARK ? (
                           <span
                             role="img"
-                            aria-label="Included"
+                            aria-label={copy.compare.included}
                             className="text-foreground"
                           >
                             {value}
@@ -445,57 +407,55 @@ export default function PricingContent() {
           </div>
         </WebSection>
 
-        <ProofTestimonials context="pricing" />
+        {isEnglish ? <ProofTestimonials context="pricing" /> : null}
 
         <WebSection maxWidth="lg" py="md">
           <SectionHeader
-            title="What output costs"
+            title={copy.outputs.title}
             className="[&_h2]:text-4xl sm:[&_h2]:text-5xl mb-4"
           />
 
           <div className="grid gap-px bg-foreground/10 sm:grid-cols-2 lg:grid-cols-3">
             {OUTPUT_COSTS.map((row) => (
               <div
-                key={row.label}
+                key={row.labelIndex}
                 className="flex items-baseline justify-between gap-4 bg-background px-5 py-4"
               >
-                <span className="text-sm text-foreground/70">{row.label}</span>
+                <span className="text-sm text-foreground/70">
+                  {copy.outputs.labels[row.labelIndex]}
+                </span>
                 <span className="text-sm font-semibold text-foreground">
-                  {formatCredits(row.credits, row.maxCredits)}
-                  {row.suffix ? (
+                  {copy.outputs.creditsRange(row.credits, row.maxCredits)}
+                  {row.hasPerMinuteSuffix ? (
                     <span className="ml-1 font-normal text-foreground/60">
-                      {row.suffix}
+                      {copy.outputs.perMinute}
                     </span>
                   ) : null}
                 </span>
               </div>
             ))}
           </div>
-          <p className="mt-3 text-xs text-foreground/60">
-            Image prices are for FLUX.3. Other models are priced per model, and
-            Studio shows the exact credits before you run.
-          </p>
+          <p className="mt-3 text-xs text-foreground/60">{copy.outputs.note}</p>
         </WebSection>
 
         <WebSection bg="bordered" maxWidth="md">
           <SectionHeader
-            title="Questions"
+            title={copy.faq.title}
             className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
           />
 
-          <FaqGrid items={getFaqItems()} />
+          <FaqGrid items={[...copy.faq.items]} />
         </WebSection>
 
-        <CtaSection bg="subtle" title={SIGN_UP_OFFER}>
+        <CtaSection bg="subtle" title={copy.cta.title}>
           <AgentFirstActions
+            connectAgentLabel={copy.cta.connectAgent}
             signUpHref={paygSignUpHref}
+            signUpLabel={copy.cta.signUp}
             trackingName="pricing_cta_click"
           />
         </CtaSection>
-        <RelatedLinks
-          links={getStandaloneRelatedLinks('/pricing')}
-          title="Keep exploring"
-        />
+        <RelatedLinks links={relatedLinks} title={copy.cta.relatedTitle} />
       </PageLayout>
     </MarketingEntrance>
   );
