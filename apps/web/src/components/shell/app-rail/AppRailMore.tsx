@@ -34,15 +34,19 @@ export function AppRailMore({
   const t = useTranslations('common.appRail');
   const [isOpen, setIsOpen] = useState(false);
   const isActive = items.some((item) => item.app.id === activeAppId);
-  const hasUnread = items.some(
-    (item) => (badges?.[item.app.id]?.count ?? 0) > 0,
-  );
+  const unreadLabels = items.flatMap((item) => {
+    const badge = badges?.[item.app.id];
+    return badge && badge.count > 0 ? [`${item.label}: ${badge.label}`] : [];
+  });
+  const hasUnread = unreadLabels.length > 0;
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
         <Button
-          ariaLabel={t('more')}
+          ariaLabel={
+            hasUnread ? `${t('more')}, ${unreadLabels.join(', ')}` : t('more')
+          }
           className="relative"
           data-active={isActive ? 'true' : undefined}
           data-testid="app-rail-more"
@@ -68,7 +72,7 @@ export function AppRailMore({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="flex w-56 flex-col gap-1 p-1.5"
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-56 flex-col gap-1 overflow-y-auto p-1.5"
         data-testid="app-rail-more-menu"
         side="right"
         sideOffset={10}

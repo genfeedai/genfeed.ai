@@ -366,11 +366,11 @@ test.describe('Shell — navigation interactions', () => {
     // The rail has no scrollbar to hide: what does not fit waits in More.
     const more = rail.getByTestId('app-rail-more');
     await expect(more).toBeVisible();
-    await expect(
-      rail.locator(
-        '[data-testid^="app-rail-item-"]:not([data-testid="app-rail-item-admin"])',
-      ),
-    ).not.toHaveCount(7);
+    const appLinks = rail.locator(
+      '[data-testid^="app-rail-item-"]:not([data-testid="app-rail-item-admin"])',
+    );
+    await expect.poll(() => appLinks.count()).toBeLessThan(7);
+    await expect.poll(() => appLinks.count()).toBeGreaterThan(0);
     await expect(
       desktopRail
         .getByTestId('app-rail-account')

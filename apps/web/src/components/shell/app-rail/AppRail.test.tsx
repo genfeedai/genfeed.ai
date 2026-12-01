@@ -2034,6 +2034,8 @@ describe('AppRail', () => {
             'clientHeight',
             originalClientHeight,
           );
+        } else {
+          Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
         }
       });
 
@@ -2051,10 +2053,12 @@ describe('AppRail', () => {
         );
 
         expect(screen.getAllByTestId(/^app-rail-item-/)).toHaveLength(9);
-        fireEvent.click(screen.getByTestId('app-rail-more'));
+        fireEvent.click(screen.getByRole('button', { name: /^More/ }));
         // A pinned app has its slot on the rail: it only waits in More, no pin.
-        expect(screen.getByTestId('app-rail-more-item-clipper')).toBeVisible();
-        expect(screen.queryByTestId('app-rail-more-pin-clipper')).toBeNull();
+        expect(screen.getByRole('link', { name: 'Clipper' })).toBeVisible();
+        expect(
+          screen.queryByRole('button', { name: /pin clipper/i }),
+        ).toBeNull();
         expect(screen.queryByTestId('app-rail-more-item-workspace')).toBeNull();
       });
 
@@ -2068,7 +2072,7 @@ describe('AppRail', () => {
           />,
         );
 
-        expect(screen.queryByTestId('app-rail-more')).toBeNull();
+        expect(screen.queryByRole('button', { name: /^More/ })).toBeNull();
         expect(screen.getAllByTestId(/^app-rail-item-/)).toHaveLength(7);
       });
 
@@ -2083,7 +2087,7 @@ describe('AppRail', () => {
           />,
         );
 
-        expect(screen.getByTestId('app-rail-more')).toHaveAttribute(
+        expect(screen.getByRole('button', { name: /^More/ })).toHaveAttribute(
           'data-active',
           'true',
         );
@@ -2101,9 +2105,9 @@ describe('AppRail', () => {
         );
 
         expect(screen.getByTestId('app-rail-more-unread')).toBeInTheDocument();
-        fireEvent.click(screen.getByTestId('app-rail-more'));
+        fireEvent.click(screen.getByRole('button', { name: /^More/ }));
         expect(
-          screen.getByTestId('app-rail-more-item-messages'),
+          screen.getByRole('link', { name: 'Messages, 3 unread' }),
         ).toHaveAccessibleName('Messages, 3 unread');
         expect(
           screen.getByTestId('app-rail-more-badge-messages'),

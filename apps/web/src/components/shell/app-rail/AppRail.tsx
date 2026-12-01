@@ -394,15 +394,29 @@ export function AppRail({
     },
     [onRailAppOrderChange, onReorderEvent, railItemIds, railItems, surface, t],
   );
+  // A moved app that no longer fits the rail waits in More: focus follows it
+  // there instead of being lost with the unmounted link.
+  const focusItemOrMore = useCallback((item: AppRailNavigationItem) => {
+    requestAnimationFrame(() => {
+      const nav = navRef.current;
+      if (!nav) return;
+      (
+        nav.querySelector<HTMLElement>(
+          `[data-testid="app-rail-item-${item.app.id}"]`,
+        ) ?? nav.querySelector<HTMLElement>('[data-testid="app-rail-more"]')
+      )?.focus();
+    });
+  }, []);
   const moveItem = useCallback(
     (item: AppRailNavigationItem, delta: -1 | 1) => {
       const from = railItemIds.indexOf(item.app.id);
       const next = moveRailAppBy(railItemIds, item.app.id, delta);
       if (next !== railItemIds) {
         reorder(next, { id: item.app.id, position: from + delta + 1 });
+        focusItemOrMore(item);
       }
     },
-    [railItemIds, reorder],
+    [focusItemOrMore, railItemIds, reorder],
   );
   // After the menu closes, focus the item it acted on; one that left the rail
   // (unpinned) hands focus to its neighbour, then to the More button.
