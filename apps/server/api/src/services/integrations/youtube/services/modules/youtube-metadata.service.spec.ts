@@ -7,11 +7,13 @@ import { Test, TestingModule } from '@nestjs/testing';
 const mockVideosList = vi.fn();
 const mockChannelsList = vi.fn();
 const mockPlaylistItemsList = vi.fn();
+const mockPlaylistsList = vi.fn();
 
 vi.mock('@googleapis/youtube', () => ({
   youtube: () => ({
     channels: { list: mockChannelsList },
     playlistItems: { list: mockPlaylistItemsList },
+    playlists: { list: mockPlaylistsList },
     videos: { list: mockVideosList },
   }),
 }));
@@ -53,6 +55,60 @@ describe('YoutubeMetadataService', () => {
     }).compile();
 
     service = module.get<YoutubeMetadataService>(YoutubeMetadataService);
+  });
+
+  describe('listOwnedPlaylists', () => {
+    it('reads the connected channel playlists as that channel and pages through them', async () => {
+      mockPlaylistsList
+        .mockResolvedValueOnce({
+          data: {
+            items: [
+              {
+                contentDetails: { itemCount: 4 },
+                id: 'PL1',
+                snippet: { title: ' Demos ' },
+                status: { privacyStatus: 'public' },
+              },
+            ],
+            nextPageToken: 'page-2',
+          },
+        })
+        .mockResolvedValueOnce({
+          data: { items: [{ id: 'PL2', snippet: {}, status: {} }] },
+        });
+
+      const playlists = await service.listOwnedPlaylists(
+        'org-1',
+        'brand-1',
+        'credential-1',
+      );
+
+      expect(authService.refreshToken).toHaveBeenCalledWith(
+        'org-1',
+        'brand-1',
+        'credential-1',
+      );
+      expect(mockPlaylistsList).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ auth: mockAuth, mine: true }),
+      );
+      expect(mockPlaylistsList).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ pageToken: 'page-2' }),
+      );
+      expect(playlists).toEqual([
+        { id: 'PL1', itemCount: 4, privacyStatus: 'public', title: 'Demos' },
+        { id: 'PL2', title: 'PL2' },
+      ]);
+    });
+
+    it('throws a YouTube failure instead of answering an empty list', async () => {
+      mockPlaylistsList.mockRejectedValueOnce(new Error('forbidden'));
+
+      await expect(
+        service.listOwnedPlaylists('org-1', 'brand-1', 'credential-1'),
+      ).rejects.toThrow('forbidden');
+    });
   });
 
   it('should be defined', () => {

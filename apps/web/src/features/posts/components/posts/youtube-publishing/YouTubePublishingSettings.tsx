@@ -13,7 +13,12 @@ import { saveDownloadBlob } from '@genfeedai/helpers/media/download/download.hel
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { ReleaseGroupsService } from '@genfeedai/services/content/release-groups.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
+import {
+  ServicesService,
+  type YouTubePlaylistOption,
+} from '@genfeedai/services/external/services.service';
 import { VideosService } from '@genfeedai/services/ingredients/videos.service';
+import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
@@ -26,6 +31,11 @@ import AiGeneratedLabelField from '@/features/posts/components/posts/ai-generate
 import type { YouTubePublishingSettingsProps } from '@/features/posts/props/youtube-publishing.props';
 
 const COVER_WIDTH = 1080;
+const EMPTY_PLAYLISTS: YouTubePlaylistOption[] = [];
+
+function createYouTubeService(token: string): ServicesService {
+  return new ServicesService('youtube', token);
+}
 
 function readSetting(
   settings: Record<string, unknown> | null | undefined,
@@ -91,6 +101,63 @@ export default function YouTubePublishingSettings({
       privacy: savedPrivacy,
     });
   }
+  const savedPlaylistId = readSetting(post.targetSettings, 'playlistId');
+  const [playlistId, setPlaylistId] = useState(savedPlaylistId);
+  const [syncedPlaylistId, setSyncedPlaylistId] = useState(savedPlaylistId);
+  if (syncedPlaylistId !== savedPlaylistId) {
+    if (playlistId === syncedPlaylistId) setPlaylistId(savedPlaylistId);
+    setSyncedPlaylistId(savedPlaylistId);
+  }
+  const brandId = post.brand?.id;
+  const credentialId = post.credentialId ?? post.credential?.id;
+  const hasPlaylistChannel = Boolean(brandId && credentialId);
+  const playlistQuery = useAuthedQuery({
+    enabled: hasPlaylistChannel,
+    queryFn: (service, signal) =>
+      service.getYouTubePlaylists(brandId ?? '', credentialId ?? '', signal),
+    queryKey: ['youtube-playlists', brandId, credentialId],
+    retry: false,
+    service: createYouTubeService,
+  });
+  const playlistItems = playlistQuery.data ?? EMPTY_PLAYLISTS;
+  const playlistStatus: 'loading' | 'ready' | 'error' = !hasPlaylistChannel
+    ? 'error'
+    : playlistQuery.isFetching && !playlistQuery.data
+      ? 'loading'
+      : playlistQuery.isError
+        ? 'error'
+        : playlistQuery.data
+          ? 'ready'
+          : 'loading';
+  // Plain <option> children only: SelectField does not read fragments.
+  const playlistOptions: { label: string; value: string }[] =
+    playlistStatus === 'loading'
+      ? [{ label: translate('playlistLoading'), value: savedPlaylistId }]
+      : playlistStatus === 'error'
+        ? [
+            {
+              label: savedPlaylistId
+                ? translate('playlistSavedUnchanged')
+                : translate('playlistUnavailable'),
+              value: savedPlaylistId,
+            },
+          ]
+        : [
+            { label: translate('noPlaylist'), value: '' },
+            ...(savedPlaylistId &&
+            !playlistItems.some((item) => item.id === savedPlaylistId)
+              ? [
+                  {
+                    label: translate('playlistMissing'),
+                    value: savedPlaylistId,
+                  },
+                ]
+              : []),
+            ...playlistItems.map((item) => ({
+              label: item.title,
+              value: item.id,
+            })),
+          ];
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const getReleasesService = useAuthedService((token) =>
@@ -102,7 +169,6 @@ export default function YouTubePublishingSettings({
   const selectedVisibility = Object.values(PostVisibility).find(
     (value) => value === privacy,
   );
-  const brandId = post.brand?.id;
   const videoId = post.ingredients?.find(
     (ingredient) => ingredient.category === IngredientCategory.VIDEO,
   )?.id;
@@ -194,6 +260,10 @@ export default function YouTubePublishingSettings({
           ...post.targetSettings,
           [YOUTUBE_AI_GENERATED_SETTING_KEY]: isAiGenerated,
           madeForKids,
+          // While the list is unavailable the saved choice is kept as it is.
+          ...(playlistStatus === 'ready'
+            ? { playlistId: playlistId || undefined }
+            : {}),
           privacyStatus: selectedVisibility,
           thumbnailFrameSeconds: coverFrame.trim() || undefined,
           thumbnailText: coverText.trim() || undefined,
@@ -246,6 +316,39 @@ export default function YouTubePublishingSettings({
           <option value={PostVisibility.PUBLIC}>{translate('public')}</option>
         </SelectField>
       </FormControl>
+      <FormControl
+        label={translate('playlist')}
+        helpText={
+          playlistStatus === 'ready' && playlistItems.length === 0
+            ? translate('playlistEmpty')
+            : translate('playlistHelp')
+        }
+        error={
+          playlistStatus === 'error'
+            ? translate('playlistLoadFailed')
+            : undefined
+        }
+      >
+        <SelectField
+          name="youtubePlaylist"
+          value={playlistStatus === 'ready' ? playlistId : savedPlaylistId}
+          isDisabled={isSaving || playlistStatus !== 'ready'}
+          onChange={(event) => setPlaylistId(event.target.value)}
+        >
+          {playlistOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
+      </FormControl>
+      {playlistStatus === 'error' ? (
+        <Button
+          label={translate('playlistRetry')}
+          variant={ButtonVariant.SECONDARY}
+          onClick={() => void playlistQuery.refetch()}
+        />
+      ) : null}
       <Checkbox
         label={translate('madeForKids')}
         isChecked={madeForKids}

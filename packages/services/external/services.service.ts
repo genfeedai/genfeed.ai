@@ -34,6 +34,13 @@ export interface SlackChannelOption {
   name: string;
 }
 
+export interface YouTubePlaylistOption {
+  id: string;
+  itemCount?: number;
+  privacyStatus?: string;
+  title: string;
+}
+
 export class ServicesService extends BaseService<CredentialOAuth | Credential> {
   constructor(platform: string, token: string) {
     // Pass platform-specific endpoint (e.g., '/services/twitter', '/services/instagram')
@@ -86,6 +93,20 @@ export class ServicesService extends BaseService<CredentialOAuth | Credential> {
         (res) =>
           new Credential(this.extractResource<Partial<ICredential>>(res)),
       );
+  }
+
+  /** YouTube: the playlists owned by a connected channel, for the post playlist picker. */
+  public async getYouTubePlaylists(
+    brandId: string,
+    credentialId: string,
+    signal?: AbortSignal,
+  ): Promise<YouTubePlaylistOption[]> {
+    return await this.instance
+      .get<{ data: YouTubePlaylistOption[] }>('playlists', {
+        params: { brandId, credentialId },
+        signal,
+      })
+      .then((res) => res.data.data);
   }
 
   /** Slack: the channels of a connected workspace, for the post channel picker. */
