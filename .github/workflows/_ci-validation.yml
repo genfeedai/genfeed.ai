@@ -559,6 +559,12 @@ jobs:
         run: bun run check:skills-catalog
       - name: Check pinned presets catalog
         run: bun run check:presets-pin
+      # The pin check reads the action ids from the actions source, which
+      # imports the contracts and mcp-kit dist exports.
+      - name: Build contracts and mcp-kit for the workflows pin check
+        run: |
+          bun run --cwd packages/contracts build
+          bun run --cwd packages/mcp-kit build
       - name: Check pinned workflows catalog
         run: bun run check:workflows-pin
       - name: Check skill trusted-builtin allowlist
