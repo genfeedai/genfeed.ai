@@ -1,11 +1,10 @@
-import { GENFEED_HOST_ATTRIBUTE } from '~theme/content-theme';
-import { EXTENSION_SETTINGS_STORAGE_KEY } from '~theme/theme-storage';
-import { closeOutlierCard, createOutlierBadge } from './outlier-badge';
 import {
-  DEFAULT_OUTLIER_SETTINGS,
-  type OutlierSettings,
-  readOutlierSettings,
-} from './outlier-settings';
+  closeOutlierCard,
+  createOutlierBadge,
+  isOwnMutation,
+} from './outlier-badge';
+import { isOutlierShown } from './outlier-settings';
+import { watchOutlierSettings } from './outlier-settings-watch';
 import {
   type ChannelVideoScore,
   isChannelVideosPath,
@@ -20,7 +19,10 @@ const CHANNEL_NAME_SELECTOR = 'yt-page-header-view-model h1, #channel-name h1';
 const YOUTUBE_HOST = /(^|\.)youtube\.com$/;
 const BADGE_INSET_PX = 6;
 
-let settings: OutlierSettings = DEFAULT_OUTLIER_SETTINGS;
+const NOTE =
+  'Calculated by Genfeed from the numbers on this page, not provided by YouTube.';
+
+let readSettings: ReturnType<typeof watchOutlierSettings> | null = null;
 let observer: MutationObserver | null = null;
 let scanTimer: number | undefined;
 let isStarted = false;
@@ -34,21 +36,6 @@ function channelName(): string {
   }
   const [segment = ''] = location.pathname.split('/').filter(Boolean);
   return decodeURIComponent(segment);
-}
-
-function isShown(score: ChannelVideoScore): boolean {
-  if (score.state === 'nodata') {
-    return false;
-  }
-  if (settings.minTier === 'all') {
-    return true;
-  }
-  if (score.state !== 'ready') {
-    return false;
-  }
-  return settings.minTier === 'breakout'
-    ? score.tier === 'breakout'
-    : score.tier === 'breakout' || score.tier === 'outlier';
 }
 
 function removeBadges(): void {
@@ -80,6 +67,8 @@ function placeBadge(score: ChannelVideoScore, creator: string): void {
   const host = createOutlierBadge({
     ageText: score.video.ageText,
     creator,
+    note: NOTE,
+    noun: 'video',
     score,
     views: score.video.views,
   });
@@ -96,7 +85,10 @@ function placeBadge(score: ChannelVideoScore, creator: string): void {
 
 function scan(): void {
   scanTimer = undefined;
-  if (!settings.showOutlierScores || !isChannelVideosPath(location.pathname)) {
+  if (
+    !readSettings?.current().showOutlierScores ||
+    !isChannelVideosPath(location.pathname)
+  ) {
     removeBadges();
     return;
   }
@@ -109,7 +101,7 @@ function scan(): void {
   );
   const shown = new Set<Element>();
   for (const score of scores) {
-    if (isShown(score)) {
+    if (isOutlierShown(score, readSettings?.current().minTier ?? 'all')) {
       shown.add(score.video.element);
       placeBadge(score, creator);
     }
@@ -125,22 +117,6 @@ function scan(): void {
 function scheduleScan(): void {
   window.clearTimeout(scanTimer);
   scanTimer = window.setTimeout(scan, SCAN_DEBOUNCE_MS);
-}
-
-function isOwnMutation(mutation: MutationRecord): boolean {
-  const nodes = [...mutation.addedNodes, ...mutation.removedNodes];
-  return (
-    nodes.length > 0 &&
-    nodes.every(
-      (node) =>
-        node instanceof Element && node.hasAttribute(GENFEED_HOST_ATTRIBUTE),
-    )
-  );
-}
-
-function applyStoredSettings(stored: unknown): void {
-  settings = readOutlierSettings(stored);
-  scheduleScan();
 }
 
 /**
@@ -163,17 +139,7 @@ export function syncYoutubeOutlierOverlay(): void {
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    chrome.storage.onChanged.addListener((changes, area) => {
-      const change = changes[EXTENSION_SETTINGS_STORAGE_KEY];
-      if (area === 'local' && change) {
-        applyStoredSettings(change.newValue);
-      }
-    });
-    void chrome.storage.local
-      .get(EXTENSION_SETTINGS_STORAGE_KEY)
-      .then((result) =>
-        applyStoredSettings(result[EXTENSION_SETTINGS_STORAGE_KEY]),
-      );
+    readSettings = watchOutlierSettings(scheduleScan);
     return;
   }
   scheduleScan();

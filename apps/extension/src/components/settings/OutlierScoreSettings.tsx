@@ -22,9 +22,10 @@ export function OutlierScoreSettings(): ReactElement {
         <div>
           <span className="text-sm text-foreground">Show outlier scores</span>
           <p className="text-2xs text-muted-foreground">
-            Badge the videos on a YouTube channel&apos;s Videos tab that beat
-            the channel&apos;s typical video. Calculated from the numbers on the
-            page.
+            Badge the posts that beat a creator&apos;s typical post, on a
+            YouTube channel&apos;s Videos tab and an Instagram profile&apos;s
+            Reels tab. For Instagram, Genfeed looks up the creator&apos;s
+            typical reel by their handle.
           </p>
         </div>
         <Switch

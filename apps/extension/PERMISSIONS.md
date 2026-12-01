@@ -1,10 +1,10 @@
 # Genfeed Chrome Extension - Permissions Justification
 
-**Last updated:** October 25, 2026
+**Last updated:** December 1, 2026
 
 Why the extension asks for each permission and what it does with it. The Chrome Web Store listing pastes the short form from [`docs/CHROME-WEB-STORE-SUBMISSION.md`](./docs/CHROME-WEB-STORE-SUBMISSION.md).
 
-The extension only reads a page when you ask it to: by opening the Genfeed menu next to a reply box, or by choosing a Genfeed item in the right-click menu. It does not watch the pages you browse. Nothing is posted for you; Genfeed fills the reply box and you post it yourself.
+The extension reads a page when you ask it to: by opening the Genfeed menu next to a reply box, or by choosing a Genfeed item in the right-click menu. The one exception is the optional outlier score, on by default and switchable in Settings: on a YouTube channel's Videos tab and an Instagram profile's Reels tab it reads the view counts shown on that page to badge each video. It does not record the pages you browse. Nothing is posted for you; Genfeed fills the reply box and you post it yourself.
 
 ## Permissions
 
@@ -36,6 +36,7 @@ Only when you use a feature, and only to the Genfeed API (or, for the optional l
 - **Proofread, rewrite:** the text in the reply box.
 - **Save source, remix, add to Knowledge:** the page URL and title, plus the selection, link or media URL you chose.
 - **Publication analytics (X and LinkedIn):** when you publish a post or reply, its text, link, author handle and date.
+- **Outlier score (Instagram Reels tab):** the creator's handle and the platform, to look up their typical views. Nothing is sent for YouTube; its badges are worked out in the browser from the page.
 - **Sign-in:** your session token.
 
 Error reports go to Sentry in production builds with request bodies, cookies, user info and AI inputs and outputs switched off.

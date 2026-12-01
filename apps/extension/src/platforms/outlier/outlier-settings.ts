@@ -31,3 +31,22 @@ export function readOutlierSettings(stored: unknown): OutlierSettings {
         : DEFAULT_OUTLIER_SETTINGS.showOutlierScores,
   };
 }
+
+/** Whether a score gets a badge: no badge without a baseline, and none under the minimum multiple. */
+export function isOutlierShown(
+  score: { state: 'ready' | 'new' | 'nodata'; tier: string | null },
+  minTier: ExtensionOutlierMinTier,
+): boolean {
+  if (score.state === 'nodata') {
+    return false;
+  }
+  if (minTier === 'all') {
+    return true;
+  }
+  if (score.state !== 'ready') {
+    return false;
+  }
+  return minTier === 'breakout'
+    ? score.tier === 'breakout'
+    : score.tier === 'breakout' || score.tier === 'outlier';
+}

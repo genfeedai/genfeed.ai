@@ -1,6 +1,7 @@
 import type { OutlierMultiple } from '@genfeedai/helpers';
 import { formatOutlierMultiple } from '@genfeedai/helpers/formatting/format/format.helper';
 import { createShadowHost, GENFEED_FONT_STACK } from '~platforms/ui/tokens';
+import { GENFEED_HOST_ATTRIBUTE } from '~theme/content-theme';
 
 const CARD_WIDTH_PX = 296;
 const CARD_GAP_PX = 6;
@@ -63,9 +64,13 @@ type OutlierBadgeScore = OutlierMultiple & {
 };
 
 export interface OutlierBadgeInput {
-  /** What the page says about the age, such as "3d ago". */
-  ageText: string;
+  /** What the page says about the age, such as "3d ago"; null when the page shows none. */
+  ageText: string | null;
   creator: string;
+  /** What the score is calculated from, said in the card, such as "Calculated by Genfeed from the numbers on this page.". */
+  note: string;
+  /** The kind of post, as a reader says it: "video" or "reel". */
+  noun: string;
   score: OutlierBadgeScore;
   views: number;
 }
@@ -92,14 +97,14 @@ function pillText({ ratio, state }: OutlierMultiple): string {
   return state === 'nodata' ? '—' : formatOutlierMultiple(ratio);
 }
 
-function pillLabel(score: OutlierMultiple): string {
+function pillLabel(score: OutlierMultiple, noun: string): string {
   if (score.state === 'new') {
     return 'Genfeed outlier score: too new to score';
   }
   if (score.state === 'nodata') {
-    return 'Genfeed outlier score: not enough videos to score';
+    return 'Genfeed outlier score: not enough posts to score';
   }
-  return `Genfeed outlier score: ${formatOutlierMultiple(score.ratio)} the typical video of this channel`;
+  return `Genfeed outlier score: ${formatOutlierMultiple(score.ratio)} the typical ${noun} of this creator`;
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -156,7 +161,7 @@ function rows(entries: [string, string][]): HTMLElement {
 
 /** The card behind a badge: the multiple, where it sits on 1x to 10x+, and what it was scored against. */
 export function buildOutlierCard(input: OutlierBadgeInput): HTMLElement {
-  const { ageText, creator, score, views } = input;
+  const { ageText, creator, note, noun, score, views } = input;
   const card = element('div', 'card');
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-label', 'Outlier score');
@@ -170,33 +175,30 @@ export function buildOutlierCard(input: OutlierBadgeInput): HTMLElement {
     head.append(tier);
     sub.textContent =
       score.ratio >= 1
-        ? `${formatOutlierMultiple(score.ratio)} the typical video of ${creator}`
-        : `Below the typical video of ${creator}`;
+        ? `${formatOutlierMultiple(score.ratio)} the typical ${noun} of ${creator}`
+        : `Below the typical ${noun} of ${creator}`;
     card.append(head, sub, scaleNode(score.ratio));
     if (score.baseline) {
       card.append(
         rows([
-          ['This video', `${formatViews(views)} views`],
-          ['Typical video', `${formatViews(score.baseline.medianViews)} views`],
+          [`This ${noun}`, `${formatViews(views)} views`],
+          [
+            `Typical ${noun}`,
+            `${formatViews(score.baseline.medianViews)} views`,
+          ],
           ['Baseline', `median of ${score.baseline.sampleSize}`],
-          ['Posted', ageText],
+          ...(ageText ? [['Posted', ageText] as [string, string]] : []),
         ]),
       );
     }
   } else if (score.state === 'new') {
-    sub.textContent = `Genfeed scores a video once it is ${NEW_POST_HOURS} hours old, so early views are not compared with videos that have finished growing.`;
+    sub.textContent = `Genfeed scores a ${noun} once it is ${NEW_POST_HOURS} hours old, so early views are not compared with ${noun}s that have finished growing.`;
     card.append(head, sub);
   } else {
-    sub.textContent = `Not enough videos to score. Genfeed needs at least 5 videos of ${creator} older than ${NEW_POST_HOURS} hours on this page. Scroll down to load more.`;
+    sub.textContent = `Not enough ${noun}s to score. Genfeed needs at least 5 ${noun}s of ${creator} older than ${NEW_POST_HOURS} hours.`;
     card.append(head, sub);
   }
-  card.append(
-    element(
-      'p',
-      'note',
-      'Calculated by Genfeed from the numbers on this page, not provided by YouTube.',
-    ),
-  );
+  card.append(element('p', 'note', note));
   return card;
 }
 
@@ -259,7 +261,7 @@ export function createOutlierBadge(input: OutlierBadgeInput): HTMLDivElement {
   if (input.score.tier) {
     pill.dataset.tier = input.score.tier;
   }
-  pill.setAttribute('aria-label', pillLabel(input.score));
+  pill.setAttribute('aria-label', pillLabel(input.score, input.noun));
   if (input.score.state === 'ready') {
     const icon = element('span');
     icon.style.display = 'inline-flex';
@@ -274,4 +276,16 @@ export function createOutlierBadge(input: OutlierBadgeInput): HTMLDivElement {
   });
   root.append(pill);
   return host;
+}
+
+/** Whether a page mutation only added or removed Genfeed's own nodes, so a scan would find nothing new. */
+export function isOwnMutation(mutation: MutationRecord): boolean {
+  const nodes = [...mutation.addedNodes, ...mutation.removedNodes];
+  return (
+    nodes.length > 0 &&
+    nodes.every(
+      (node) =>
+        node instanceof Element && node.hasAttribute(GENFEED_HOST_ATTRIBUTE),
+    )
+  );
 }

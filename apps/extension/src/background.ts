@@ -33,9 +33,9 @@ import {
   setCaptureBrand,
 } from '~services/knowledge-capture.service';
 import {
-  handlePageLibraryMessage,
-  PAGE_LIBRARY_EVENTS,
-} from '~services/page-library-message';
+  handlePageRequestMessage,
+  PAGE_REQUEST_EVENTS,
+} from '~services/page-request-message';
 import {
   handlePublicationCaptureMessage,
   initializePublicationCapture,
@@ -409,8 +409,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     handleSourceRemixMessage(request, sendResponse);
     return true;
   }
-  if (PAGE_LIBRARY_EVENTS.has(request.event)) {
-    handlePageLibraryMessage(request, sendResponse, fetchBlobAsDataUrl);
+  if (PAGE_REQUEST_EVENTS.has(request.event)) {
+    handlePageRequestMessage(request, sendResponse, fetchBlobAsDataUrl);
     return true;
   }
   switch (request.event) {

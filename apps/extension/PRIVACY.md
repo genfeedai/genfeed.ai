@@ -1,6 +1,6 @@
 # Genfeed Chrome Extension - Privacy Policy
 
-**Last updated:** October 25, 2026
+**Last updated:** December 1, 2026
 
 This policy covers the Genfeed Chrome extension. It is also published at <https://genfeed.ai/privacy> in the Browser Extension section. The Genfeed website and app are covered by the main policy on that page.
 
@@ -10,7 +10,7 @@ Next to the reply box on X, LinkedIn, Reddit, Threads, Facebook, Instagram, TikT
 
 ## What we collect and when
 
-The extension reads a page only when you use a feature. It does not record the sites you visit.
+The extension reads a page when you use a feature. The one exception is the optional outlier score (Settings, Outlier score, on by default): while you are on a YouTube channel's Videos tab or an Instagram profile's Reels tab, it reads the view counts on that page to show a badge on each video. It does not record the sites you visit.
 
 | When you | We read and send to Genfeed |
 | --- | --- |
@@ -19,6 +19,7 @@ The extension reads a page only when you use a feature. It does not record the s
 | Generate an image | The post text and URL and your brand voice |
 | Remix, save a source or add to Knowledge from the right-click menu | The page URL and title, plus the selection, link or media URL you chose |
 | Publish a post or reply on X or LinkedIn | Its text, link, author handle and date, so Genfeed can show analytics for it |
+| Open an Instagram profile's Reels tab with the outlier score on | The creator's Instagram handle and the platform, to look up that creator's typical views. Nothing else from the page leaves your browser, and nothing is sent for YouTube |
 | Sign in | Your session token, and your name, email and organization from your Genfeed account |
 
 Everything above goes to the Genfeed API at `api.genfeed.ai` over HTTPS. If you turn on the optional local fallback, the draft or post and your brand voice go to the Genfeed local bridge on your own computer instead, and never to Genfeed.
@@ -48,6 +49,7 @@ Each permission, and what it is used for, is listed in [PERMISSIONS.md](./PERMIS
 - **Stop everything:** remove the extension.
 - **Delete local data:** clear the extension's data in Chrome (Extensions, Genfeed, Details, Site settings).
 - **Delete data in your Genfeed account:** delete saved sources and generated content in the app, or write to privacy@genfeed.ai. We act on deletion requests within 30 days, subject to legal retention requirements.
+- **Outlier score:** turn it off in Settings and the extension stops reading those pages and stops sending handles.
 - **Local fallback:** leave it on "Off" and nothing goes to the local bridge.
 
 If you are in the EEA, UK or California you also have the rights described in the main policy at <https://genfeed.ai/privacy>, including access, correction, deletion and objection.
