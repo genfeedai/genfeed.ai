@@ -139,6 +139,17 @@ describe('reviewed provider rates seed', () => {
     });
   });
 
+  it('clears a pending candidate read before the promotion, so it does not show as a price change', async () => {
+    const prisma = harness(modelRow());
+
+    await seedReviewedProviderRates(prisma as never, [hailuo]);
+
+    expect(prisma.model.updateMany.mock.calls[0]?.[0].data).toMatchObject({
+      pendingProviderContractVersion: null,
+      reviewedProviderContractVersion: hailuoVersion,
+    });
+  });
+
   it('is idempotent: a row already on these rates is left alone', async () => {
     const prisma = harness(
       modelRow({ reviewedProviderContractVersion: hailuoVersion }),

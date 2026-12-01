@@ -22,6 +22,7 @@ import {
   requireRecordedWorkflowActor,
   WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import { assertNoRetiredWorkflowModels } from '@api/collections/workflows/utils/assert-no-retired-workflow-models.util';
 import { settleWorkflowStatus } from '@api/collections/workflows/utils/settle-workflow-status.util';
 import type { WorkflowGenerationSelection } from '@api/collections/workflows/workflow-generation-admission.interface';
 import { AgentScopeContextService, scopedWhere } from '@api/index';
@@ -264,6 +265,15 @@ export class WorkflowExecutionRunnerService {
       if (!isStarted) {
         return this.buildSettledExecutionResult(prepared);
       }
+      await assertNoRetiredWorkflowModels(
+        this.prisma,
+        prepared.organizationId,
+        prepared.executableWorkflow.nodes.filter(
+          (node) =>
+            !graphOptions?.selectedNodeIds ||
+            graphOptions.selectedNodeIds.includes(node.id),
+        ),
+      );
       const result = await this.graphRunner.executeNodeGraph(
         prepared.executableWorkflow,
         event,

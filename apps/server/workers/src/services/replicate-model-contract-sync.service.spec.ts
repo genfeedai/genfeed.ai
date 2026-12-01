@@ -528,6 +528,30 @@ describe('ReplicateModelContractSyncService', () => {
     expect(update.data).not.toHaveProperty('isActive');
   });
 
+  it('keeps the reviewed rate and drops a pending rate when the page states a temporary promotion', async () => {
+    const { model, service } = harness(reviewedContract);
+
+    const result = await service.synchronizeModel(
+      registryModel(reviewedVersion),
+      providerModel(validOpenapi(variantProperties)),
+      ModelCategory.IMAGE,
+      {
+        ...pricing(),
+        billing: { reason: 'promotional_price', status: 'unavailable' },
+      },
+    );
+
+    expect(result.priceChange).toBeUndefined();
+    expect(result.refreshFailure?.reason).toContain(
+      'rates_unavailable:promotional_price',
+    );
+    expect(model.update.mock.calls[0]?.[0].data).toMatchObject({
+      pendingProviderContractVersion: null,
+      providerSyncFailureCode: 'rates_unavailable:promotional_price',
+      providerSyncStatus: 'failed',
+    });
+  });
+
   it('quarantines contracts with missing schema or reviewed pricing', async () => {
     for (const [model, candidatePricing] of [
       [providerModel({}), pricing()],
