@@ -8,6 +8,7 @@ import {
   Controls,
   type EdgeChangeset,
   type EdgeTypes,
+  type FitViewOptions,
   MiniMap,
   type Node,
   type NodeChangeset,
@@ -92,6 +93,12 @@ const edgeTypesMap: EdgeTypes = {
 };
 
 const MINIMAP_HIDE_DELAY = 1500;
+
+// The run bar floats 20px above the canvas bottom and is about 48px tall. The
+// first fit keeps nodes above it, so a node's own buttons stay clickable.
+const FIT_VIEW_ABOVE_BOTTOM_BAR: FitViewOptions = {
+  padding: { bottom: '88px', top: 0.1, x: 0.1 },
+};
 
 interface StyledWorkflowEdgesOptions {
   activeNodeExecutions: ReturnType<
@@ -649,9 +656,12 @@ interface WorkflowCanvasProps {
   nodeTypes?: NodeTypes;
   /** Optional callback for download-as-ZIP of selected nodes */
   onDownloadAsZip?: (nodes: WorkflowNode[]) => void;
+  /** The run bar floats over the canvas bottom, so fitting leaves room for it. */
+  hasBottomBar?: boolean;
 }
 
 export function WorkflowCanvas({
+  hasBottomBar = false,
   nodeTypes: nodeTypesProp,
   onDownloadAsZip,
 }: WorkflowCanvasProps = {}) {
@@ -854,6 +864,9 @@ export function WorkflowCanvas({
             nodeTypes={nodeTypesProp ?? defaultNodeTypes}
             edgeTypes={edgeTypesMap}
             fitView
+            fitViewOptions={
+              hasBottomBar ? FIT_VIEW_ABOVE_BOTTOM_BAR : undefined
+            }
             snapToGrid
             snapGrid={[16, 16]}
             minZoom={0.1}

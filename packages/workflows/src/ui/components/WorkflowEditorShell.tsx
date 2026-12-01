@@ -37,6 +37,7 @@ export function WorkflowEditorShell({
           <div className="relative min-w-0 flex-1">
             {showSmallGraphViewportGuard && <SmallGraphViewportGuard />}
             <WorkflowCanvas
+              hasBottomBar={showBottomBar}
               nodeTypes={nodeTypes}
               onDownloadAsZip={onDownloadAsZip}
             />

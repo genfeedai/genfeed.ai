@@ -53,7 +53,8 @@ test.describe('Admin Automation', () => {
     const table = main.getByRole('table');
     await expect(table.getByText('Bot of the operator')).toBeVisible();
 
-    await chooseFilterOption(adminPage, 'Organization', /Beta Media$/, main);
+    // Filters is a top bar control, outside `main`.
+    await chooseFilterOption(adminPage, 'Organization', /Beta Media$/);
 
     await expect(adminPage).toHaveURL(/[?&]organization=org-e2e-beta(&|$)/);
     await expect(table.getByText('Bot of org-e2e-beta')).toBeVisible();
@@ -62,7 +63,7 @@ test.describe('Admin Automation', () => {
       organizationId: 'org-e2e-beta',
     });
 
-    await chooseFilterOption(adminPage, 'Brand', /Beta Outdoors$/, main);
+    await chooseFilterOption(adminPage, 'Brand', /Beta Outdoors$/);
 
     await expect(adminPage).toHaveURL(/[?&]brand=brand-e2e-beta-2(&|$)/);
     await expect(table.getByText('Bot of brand-e2e-beta-2')).toBeVisible();

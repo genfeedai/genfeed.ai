@@ -35,7 +35,7 @@ test.describe('Posts — Management', () => {
 
     // Lifecycle state is a deep link, not a tab; the Filters menu's type,
     // channel, and status facets are the current UI for narrowing the list.
-    await postsPage.filtersButton.first().click();
+    await postsPage.openFilters();
     await expect(postsPage.contentTypeFilterTrigger).toBeVisible();
     await expect(postsPage.channelFilterTrigger).toBeVisible();
     await expect(postsPage.statusFilterTrigger).toBeVisible();
@@ -209,7 +209,7 @@ test.describe('Posts — Management', () => {
     ).toBeVisible();
 
     // Open the Status facet of the Filters menu and pick one status.
-    await postsPage.filtersButton.first().click();
+    await postsPage.openFilters();
     await postsPage.statusFilterTrigger.click();
     await authenticatedPage
       .getByRole('menuitemcheckbox', { name: /^Draft/ })
