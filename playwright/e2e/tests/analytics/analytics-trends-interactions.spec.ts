@@ -26,9 +26,9 @@ const BRAND = '/test-org/brand-1';
 async function exerciseDateRange(
   page: Parameters<typeof tryClick>[0],
 ): Promise<void> {
-  await tryClick(page, 'button:has-text("30d")');
-  await tryClick(page, 'button:has-text("90d")');
-  await tryClick(page, 'button:has-text("7d")');
+  await tryClick(page, 'button[aria-label="Last 30 days"]');
+  await tryClick(page, 'button[aria-label="Last 90 days"]');
+  await tryClick(page, 'button[aria-label="Last 7 days"]');
 }
 
 async function exerciseRefresh(

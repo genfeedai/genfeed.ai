@@ -70,6 +70,81 @@ function findBillingTiers(value: unknown, depth = 0): unknown[] | null {
   return null;
 }
 
+const HTML_TAGS_PATTERN = /<[^>]+>/g;
+/**
+ * A temporary discount stated in the page's billing description ("50% off list
+ * price through December 31, 2026"). Wording such as "launch pricing" or
+ * "pass-through" is a normal price note and is not matched.
+ */
+const REFERENCE_VIDEO_INPUT_PATTERN =
+  /per second of output video and of reference video input/i;
+const PROMOTION_PATTERN =
+  /\b\d{1,3}\s*%\s*off\b|\blimited[- ]time (?:promo|offer|discount)/i;
+
+function findBillingDescription(value: unknown, depth = 0): string | null {
+  if (depth > MAX_SEARCH_DEPTH) return null;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findBillingDescription(item, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (!isJsonObject(value)) return null;
+  const billingConfig = value.billingConfig;
+  if (
+    isJsonObject(billingConfig) &&
+    typeof billingConfig.current_description === 'string'
+  )
+    return billingConfig.current_description;
+  for (const item of Object.values(value)) {
+    const found = findBillingDescription(item, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The plain-text note a Replicate page states about its current billing. */
+export function extractReplicateBillingNotice(html: string): string | null {
+  for (const match of html.matchAll(JSON_SCRIPT)) {
+    const body = match[1];
+    if (!body?.includes('billingConfig')) continue;
+    try {
+      const description = findBillingDescription(JSON.parse(body));
+      if (description)
+        return description.replace(HTML_TAGS_PATTERN, ' ').trim() || null;
+    } catch {
+      // Not the props script; keep looking.
+    }
+  }
+  return null;
+}
+
+/** Failure code of a page whose prices are a temporary promotion. */
+export const REPLICATE_PROMOTIONAL_PRICE_FAILURE = 'promotional_price';
+
+/**
+ * What the public page says about billing. A page that states a temporary
+ * discount is unavailable: the promotional rate is not the list price, and a
+ * pending rate read from it would cut the approved rate until the promotion
+ * ends. The approved rate keeps charging and the refresh reads again later.
+ */
+export function observeReplicateBilling(
+  html: string,
+  sourceUrl: string,
+  missingReason = 'no_billing_config',
+): ReplicateBillingObservation {
+  const tiers = extractReplicateBillingTiers(html);
+  if (!tiers) return { reason: missingReason, status: 'unavailable' };
+  const notice = extractReplicateBillingNotice(html);
+  if (notice && PROMOTION_PATTERN.test(notice))
+    return {
+      reason: REPLICATE_PROMOTIONAL_PRICE_FAILURE,
+      status: 'unavailable',
+    };
+  return { sourceUrl, status: 'ok', tiers };
+}
+
 /** The `billingConfig.current_tiers[]` embedded in a Replicate model page. */
 export function extractReplicateBillingTiers(html: string): unknown[] | null {
   for (const match of html.matchAll(JSON_SCRIPT)) {
@@ -174,6 +249,8 @@ const METRIC_UNITS: ReadonlyMap<string, MetricUnit> = new Map<
     audio_output_count: { unit: 'output' },
     audio_output_duration_seconds: { isPerOutput: true, unit: 'second' },
     character_input_count: { unit: 'character' },
+    // 3D and other non-media outputs (hyper3d/rodin: "$0.40 per output").
+    generic_output_count: { unit: 'output' },
     image_output_count: { unit: 'output' },
     // A flat price per prediction, billed once however many outputs it makes.
     run_count: { unit: 'request' },
@@ -502,6 +579,21 @@ export function mapReplicateBillingTiers(
         when: { ...when },
         ...(metric.isPerOutput ? { isPerOutput: true } : {}),
       });
+      // MiniMax H3 pages bill "per second of output video and of reference
+      // video input" under one output-seconds price: the reference seconds are
+      // a second rate at the same price.
+      if (
+        rawPrice.metric === 'video_output_duration_seconds' &&
+        typeof rawTier.description === 'string' &&
+        REFERENCE_VIDEO_INPUT_PATTERN.test(rawTier.description)
+      ) {
+        rates.push({
+          component: 'input-second',
+          unit: 'input-second',
+          unitPriceUsd,
+          when: { ...when },
+        });
+      }
     }
   }
   return {

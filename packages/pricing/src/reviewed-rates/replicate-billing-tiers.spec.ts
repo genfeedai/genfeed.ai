@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  extractReplicateBillingNotice,
   extractReplicateBillingTiers,
   mapReplicateBillingTiers,
+  observeReplicateBilling,
 } from './replicate-billing-tiers';
 import {
   HAILUO_2_3_FAST_BILLING_TIERS,
@@ -23,6 +25,62 @@ describe('extractReplicateBillingTiers', () => {
       ),
     ).toBeNull();
     expect(extractReplicateBillingTiers('<html></html>')).toBeNull();
+  });
+});
+
+function pageWithBilling(description: string | null): string {
+  const props = {
+    props: {
+      model: {
+        billingConfig: {
+          current_description: description,
+          current_tiers: [
+            {
+              criteria: [],
+              prices: [
+                {
+                  metric: 'video_output_duration_seconds',
+                  price: '$0.03',
+                  type: 'per-unit',
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  };
+  return `<script type="application/json">${JSON.stringify(props)}</script>`;
+}
+
+describe('observeReplicateBilling', () => {
+  const url = 'https://replicate.com/minimax/h3-highspeed';
+
+  it('refuses the rates of a page that states a temporary discount', () => {
+    const html = pageWithBilling(
+      '<p>MiniMax H3 Highspeed video generation at 768P. 50% off list price through December 31, 2026.</p>',
+    );
+    expect(extractReplicateBillingNotice(html)).toContain('50% off list price');
+    expect(observeReplicateBilling(html, url)).toEqual({
+      reason: 'promotional_price',
+      status: 'unavailable',
+    });
+  });
+
+  it.each([
+    'Anthropic Sonnet 4.6 launch pricing: $3/M input, $15/M output.',
+    'quiverai/arrow-1.1: pass-through of Quiver 20 credits per generation at $0.01/credit.',
+    null,
+  ])('reads the rates of a page whose note is %s', (description) => {
+    const observed = observeReplicateBilling(pageWithBilling(description), url);
+    expect(observed.status).toBe('ok');
+  });
+
+  it('reports a page without billing config as unavailable', () => {
+    expect(observeReplicateBilling('<html></html>', url)).toEqual({
+      reason: 'no_billing_config',
+      status: 'unavailable',
+    });
   });
 });
 
@@ -130,6 +188,106 @@ describe('mapReplicateBillingTiers', () => {
       reason: 'value_not_in_schema:resolution=4K',
       status: 'failed',
     });
+  });
+
+  it('maps a generic output count to a per-output rate (hyper3d/rodin)', () => {
+    expect(
+      mapReplicateBillingTiers(
+        [
+          {
+            criteria: [],
+            prices: [
+              {
+                metric: 'generic_output_count',
+                price: '$0.40',
+                title: 'per output',
+                type: 'per-unit',
+              },
+            ],
+          },
+        ],
+        {},
+      ),
+    ).toEqual({
+      rates: [
+        {
+          component: 'output',
+          unit: 'output',
+          unitPriceUsd: 0.4,
+          when: {},
+        },
+      ],
+      selectorKeys: [],
+      status: 'ok',
+    });
+  });
+
+  it('adds a reference video rate when the tier bills reference video input at the output price', () => {
+    expect(
+      mapReplicateBillingTiers(
+        [
+          {
+            criteria: [
+              {
+                subtype: 'string',
+                title: 'target resolution',
+                type: 'equals',
+                value: '768P',
+              },
+            ],
+            description:
+              '768P. Per second of output video and of reference video input',
+            prices: [
+              {
+                metric: 'video_output_duration_seconds',
+                price: '$0.08',
+                title: 'per second of output video',
+                type: 'per-unit',
+              },
+            ],
+          },
+        ],
+        { resolution: { enum: ['768P', '2K'], type: 'string' } },
+      ),
+    ).toMatchObject({
+      rates: [
+        {
+          component: 'output',
+          isPerOutput: true,
+          unit: 'second',
+          unitPriceUsd: 0.08,
+          when: { resolution: '768P' },
+        },
+        {
+          component: 'input-second',
+          unit: 'input-second',
+          unitPriceUsd: 0.08,
+          when: { resolution: '768P' },
+        },
+      ],
+      status: 'ok',
+    });
+  });
+
+  it('adds no reference video rate when the tier does not say it bills reference video', () => {
+    const mapped = mapReplicateBillingTiers(
+      [
+        {
+          criteria: [],
+          description: '768P output',
+          prices: [
+            {
+              metric: 'video_output_duration_seconds',
+              price: '$0.08',
+              title: 'per second of output video',
+              type: 'per-unit',
+            },
+          ],
+        },
+      ],
+      {},
+    );
+    expect(mapped.status === 'ok' ? mapped.rates : []).toHaveLength(1);
   });
 
   it('maps flat per-run prices to one request rate beside the per-unit ones', () => {

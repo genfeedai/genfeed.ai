@@ -34,6 +34,25 @@ function CalendarChevron({ className, orientation, size }: ChevronProps) {
  * recreate the overlay — otherwise month/year text doubles and the down
  * chevron falls through as a right arrow.
  */
+/**
+ * A range reads as one band: the first and last day are filled and rounded
+ * like pills, the days between sit on an accent band that closes with a round
+ * edge at the end of each week. The band uses `bg-accent`, not `bg-muted`,
+ * because the popover the calendar opens in is itself `bg-muted`.
+ */
+const RANGE_CLASS_NAMES = {
+  range_end:
+    'rounded-r-full bg-accent [&>button]:rounded-full [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary/90',
+  range_middle:
+    'rounded-none bg-accent text-foreground first:rounded-l-full last:rounded-r-full [&>button]:rounded-none [&>button]:hover:bg-foreground/20',
+  range_start:
+    'rounded-l-full bg-accent [&>button]:rounded-full [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary/90',
+  // The filled look lives on the first and last day only; a range's middle
+  // days would otherwise paint the whole cell with `bg-primary`.
+  selected: '',
+  day: 'relative size-9 p-0 text-center text-sm focus-within:relative focus-within:z-20',
+} as const;
+
 function Calendar({
   className,
   classNames,
@@ -111,6 +130,7 @@ function Calendar({
         weekday:
           'w-9 p-2 text-center text-xs font-normal text-muted-foreground',
         weekdays: '',
+        ...(props.mode === 'range' ? RANGE_CLASS_NAMES : {}),
         ...classNames,
       }}
       components={{

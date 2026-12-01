@@ -11,6 +11,7 @@ import { ModelsService } from '@api/collections/models/services/models.service';
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { isRuntimeBilledBrandVisionModel } from '@genfeedai/contracts/constants';
 import type { ReviewedProviderPricing } from '@genfeedai/contracts/interfaces';
+import { REPLICATE_PROMOTIONAL_PRICE_FAILURE } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { Injectable } from '@nestjs/common';
@@ -194,6 +195,11 @@ export class ReplicateModelContractSyncService {
       // tenant-scope-ignore: provider model rows are platform catalog data matched by the id just read in this sync, not tenant data
       await prisma.model.update({
         data: {
+          // A pending rate an earlier refresh read from a promotional page is
+          // not a price to approve: drop it, the approved rate keeps charging.
+          ...(candidate.billingFailure === REPLICATE_PROMOTIONAL_PRICE_FAILURE
+            ? { pendingProviderContractVersion: null }
+            : {}),
           providerSyncFailedAt: now,
           providerSyncFailureCode: code,
           providerSyncStatus: 'failed',

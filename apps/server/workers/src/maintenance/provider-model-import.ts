@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { UNIFIED_MODEL_CATALOG } from '@genfeedai/contracts/constants';
 import {
-  extractReplicateBillingTiers,
+  observeReplicateBilling,
   REVIEWED_RATE_SHEET_ENTRIES,
 } from '@genfeedai/pricing';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -260,15 +260,17 @@ export async function collectProviderModel(
       signal: AbortSignal.timeout(30_000),
     });
     if (!page.ok) throw new Error(`pricing_http_${page.status}`);
-    const tiers = extractReplicateBillingTiers(await page.text());
+    const billing = observeReplicateBilling(
+      await page.text(),
+      sourceUrl,
+      'missing_public_billing_config',
+    );
     const contract = prepareReplicateModelContract(
       target.endpoint,
       model,
       target.category,
       {
-        billing: tiers
-          ? { status: 'ok', sourceUrl, tiers }
-          : { status: 'unavailable', reason: 'missing_public_billing_config' },
+        billing,
         pricingType: null,
         source: 'reviewed-registry',
         unitPriceUsd: null,

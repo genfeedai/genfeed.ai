@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globSync } from 'glob';
 import ts from 'typescript';
+import { POST_EXECUTION_STATE_WRITE_BASELINE } from './post-execution-state-writes.baseline';
 
 export type PostStateWriteSource = {
   file: string;
@@ -46,80 +47,10 @@ export type PostStateWriteOptions = {
 
 /** Writers that set a publisher-owned state directly. Never raise a count. */
 export const POST_EXECUTION_STATE_WRITE_ALLOWANCES: readonly PostStateWriteAllowance[] =
-  [
-    {
-      count: 1,
-      file: 'apps/server/api/src/collections/content-performance/services/variation-group-scoring.service.ts',
-    },
-    {
-      count: 1,
-      file: 'apps/server/api/src/collections/posts/controllers/operations/posts-generation.controller.ts',
-    },
-    {
-      count: 2,
-      file: 'apps/server/api/src/collections/posts/services/post-account-generation-runner.service.ts',
-    },
-    {
-      count: 5,
-      file: 'apps/server/api/src/collections/posts/services/post-account-generation.service.ts',
-    },
-    {
-      count: 1,
-      file: 'apps/server/api/src/collections/posts/services/post-publication-capture.write.ts',
-    },
-    {
-      count: 1,
-      file: 'apps/server/api/src/collections/posts/services/post-publication-credential-link.write.ts',
-    },
-    {
-      count: 1,
-      file: 'apps/server/api/src/collections/posts/services/post-publication-insights.read.ts',
-    },
-    {
-      count: 1,
-      file: 'apps/server/api/src/collections/posts/services/post-thread-generation.service.ts',
-    },
-    {
-      count: 2,
-      file: 'apps/server/api/src/collections/posts/services/post-youtube-upload.util.ts',
-    },
-    {
-      count: 1,
-      file: 'apps/server/api/src/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service.ts',
-    },
-    {
-      count: 1,
-      file: 'apps/server/api/src/services/integrations/facebook/services/facebook-live-post.service.ts',
-    },
-    {
-      count: 4,
-      file: 'apps/server/api/src/services/integrations/publishers/base-publisher.service.ts',
-    },
-    {
-      count: 2,
-      file: 'apps/server/api/src/services/integrations/publishers/bluesky-publisher.service.ts',
-    },
-    {
-      count: 3,
-      file: 'apps/server/api/src/services/integrations/publishers/mastodon-publisher.service.ts',
-    },
-    {
-      count: 3,
-      file: 'apps/server/api/src/services/integrations/publishers/threads-publisher.service.ts',
-    },
-    {
-      count: 3,
-      file: 'apps/server/api/src/services/integrations/publishers/twitter-publisher.service.ts',
-    },
-    {
-      count: 1,
-      file: 'apps/server/workers/src/crons/posts/cron.manual-post-reminders.service.ts',
-    },
-    {
-      count: 1,
-      file: 'apps/server/workers/src/services/thread-comment-delivery.service.ts',
-    },
-  ];
+  Object.entries(POST_EXECUTION_STATE_WRITE_BASELINE).map(([file, count]) => ({
+    count,
+    file,
+  }));
 
 const DEFAULT_SOURCE_GLOBS = ['apps/server/*/src/**/*.ts'];
 
@@ -276,6 +207,35 @@ export function applyAllowances(
   );
 }
 
+/**
+ * An allowance above the writes a file really has would let a new write hide
+ * under it, and an entry for a file that no longer writes (or no longer
+ * exists) is dead weight. Each is reported until the baseline says what is true.
+ */
+export function staleAllowances(
+  writes: readonly PostStateWriteViolation[],
+  allowances: readonly PostStateWriteAllowance[],
+): PostStateWriteViolation[] {
+  const counts = new Map<string, number>();
+  for (const write of writes) {
+    counts.set(write.file, (counts.get(write.file) ?? 0) + 1);
+  }
+  return allowances
+    .flatMap((allowance) => {
+      const actual = counts.get(allowance.file) ?? 0;
+      return actual < allowance.count
+        ? [
+            {
+              file: allowance.file,
+              line: 0,
+              message: `allows ${allowance.count} write(s) but the file has ${actual}; ${actual === 0 ? 'remove its entry from' : 'lower it in'} scripts/architecture/post-execution-state-writes.baseline.ts`,
+            },
+          ]
+        : [];
+    })
+    .sort((left, right) => left.file.localeCompare(right.file));
+}
+
 export function runPostStateWriteCheck(options: PostStateWriteOptions = {}): {
   scannedFileCount: number;
   violations: PostStateWriteViolation[];
@@ -296,12 +256,14 @@ export function runPostStateWriteCheck(options: PostStateWriteOptions = {}): {
       source: readFileSync(path.join(rootDir, file), 'utf8'),
     })),
   );
+  const allowances =
+    options.allowances ?? POST_EXECUTION_STATE_WRITE_ALLOWANCES;
   return {
     scannedFileCount: files.length,
-    violations: applyAllowances(
-      writes,
-      options.allowances ?? POST_EXECUTION_STATE_WRITE_ALLOWANCES,
-    ),
+    violations: [
+      ...applyAllowances(writes, allowances),
+      ...staleAllowances(writes, allowances),
+    ],
     writes,
   };
 }
@@ -329,7 +291,7 @@ if (import.meta.main) {
     );
     for (const violation of result.violations) {
       console.error(
-        `- ${violation.file}:${violation.line} ${violation.message}`,
+        `- ${violation.file}${violation.line > 0 ? `:${violation.line}` : ''} ${violation.message}`,
       );
     }
     process.exit(1);

@@ -30,6 +30,17 @@ export interface YoutubeVideoMetadata {
   tags?: string[];
 }
 
+export interface YoutubeOwnedPlaylist {
+  id: string;
+  itemCount?: number;
+  privacyStatus?: string;
+  title: string;
+}
+
+/** `playlists.list` returns up to 50 a page; 200 covers any channel a creator picks from. */
+const OWNED_PLAYLIST_PAGE_SIZE = 50;
+const OWNED_PLAYLIST_MAX_PAGES = 4;
+
 @Traced()
 @Injectable()
 export class YoutubeMetadataService {
@@ -247,6 +258,49 @@ export class YoutubeMetadataService {
       items: parseYoutubeVideoVerificationItems(page.entries, videos.data),
       nextCursor: page.nextCursor,
     };
+  }
+
+  /**
+   * The playlists owned by the connected channel, for the post's playlist
+   * picker. Reads as the channel (`mine`), so another channel's playlists are
+   * never offered, and a failure is thrown rather than turned into an empty
+   * list: the caller shows the real state and keeps the draft.
+   */
+  async listOwnedPlaylists(
+    organizationId: string,
+    brandId: string,
+    credentialId?: string,
+  ): Promise<YoutubeOwnedPlaylist[]> {
+    const auth = asYoutubeRequestAuth(
+      await this.youtubeAuthService.refreshToken(
+        organizationId,
+        brandId,
+        credentialId,
+      ),
+    );
+    const playlists: YoutubeOwnedPlaylist[] = [];
+    let pageToken: string | undefined;
+    for (let page = 0; page < OWNED_PLAYLIST_MAX_PAGES; page += 1) {
+      const response = await this.youtubeAPI.playlists.list({
+        auth,
+        maxResults: OWNED_PLAYLIST_PAGE_SIZE,
+        mine: true,
+        pageToken,
+        part: ['snippet', 'status', 'contentDetails'],
+      });
+      for (const item of response.data.items ?? []) {
+        if (!item.id) continue;
+        playlists.push({
+          id: item.id,
+          itemCount: item.contentDetails?.itemCount ?? undefined,
+          privacyStatus: item.status?.privacyStatus ?? undefined,
+          title: item.snippet?.title?.trim() || item.id,
+        });
+      }
+      pageToken = response.data.nextPageToken ?? undefined;
+      if (!pageToken) break;
+    }
+    return playlists;
   }
 
   private toVideoMetadata(

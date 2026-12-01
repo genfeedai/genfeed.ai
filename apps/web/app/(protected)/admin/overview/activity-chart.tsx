@@ -1,9 +1,9 @@
 'use client';
 
 import { CardEmptySize, ComponentSize } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { ChartContainer, ChartTooltipContent, chartColorVar } from '@ui/charts';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
 import Spinner from '@ui/primitives/spinner';
 import { useTranslations } from 'next-intl';
 import {
@@ -14,7 +14,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import type { ActivityChartProps } from '@/features/admin/props/dashboard.props';
 import {
   chartAxisStroke,
@@ -37,13 +36,7 @@ function formatDate(value: string) {
   return dateFormatter.format(new Date(value));
 }
 
-export default function ActivityChart({
-  data,
-  isLoading,
-  onRangeChange,
-  range,
-}: ActivityChartProps) {
-  const selectionLabels = useTranslations('ui.selectionGroups');
+export default function ActivityChart({ data, isLoading }: ActivityChartProps) {
   const translate = useTranslations('common');
   const chartConfig = {
     likes: {
@@ -58,29 +51,11 @@ export default function ActivityChart({
   const hasData = data.length > 0;
 
   return (
-    <WorkspaceSurface
-      actions={
-        <SegmentedControl
-          ariaLabel={selectionLabels('activityRange')}
-          onValueChange={onRangeChange}
-          options={[
-            {
-              label: translate('adminDashboard.activityChart.range7'),
-              value: '7d',
-            },
-            {
-              label: translate('adminDashboard.activityChart.range30'),
-              value: '30d',
-            },
-          ]}
-          size="sm"
-          value={range}
-        />
-      }
+    <Card
+      className="h-full"
       data-testid="activity-chart"
       description={translate('adminDashboard.activityChart.description')}
-      title={translate('adminDashboard.activityChart.title')}
-      tone="muted"
+      label={translate('adminDashboard.activityChart.title')}
     >
       <div className="h-chart-sm">
         {isLoading ? (
@@ -90,7 +65,7 @@ export default function ActivityChart({
           </div>
         ) : hasData ? (
           <ChartContainer
-            className="border-0 bg-transparent p-0 shadow-none"
+            className="h-full border-0 bg-transparent p-0 shadow-none"
             config={chartConfig}
             height="100%"
           >
@@ -170,6 +145,6 @@ export default function ActivityChart({
           />
         )}
       </div>
-    </WorkspaceSurface>
+    </Card>
   );
 }

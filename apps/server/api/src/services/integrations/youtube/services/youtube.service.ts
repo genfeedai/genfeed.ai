@@ -180,6 +180,18 @@ export class YoutubeService {
     );
   }
 
+  listOwnedPlaylists(
+    organizationId: string,
+    brandId: string,
+    credentialId?: string,
+  ) {
+    return this.metadataService.listOwnedPlaylists(
+      organizationId,
+      brandId,
+      credentialId,
+    );
+  }
+
   listPublishVerificationPage(
     organizationId: string,
     brandId: string,

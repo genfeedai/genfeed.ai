@@ -168,6 +168,7 @@ export class RouterService {
     category: ModelCategory,
     organizationId?: string,
     recommendedModels: ModelDocument[] = [],
+    eligibleModelKeys?: readonly string[],
   ): Promise<string | undefined> {
     for (const candidate of candidates ?? []) {
       const key = this.readString(candidate);
@@ -186,6 +187,11 @@ export class RouterService {
       ) {
         throw new RetiredModelException(key, model.label);
       }
+
+      // A candidate outside the caller's eligible set is passed over, but only
+      // after the retired check above: a retired model is never eligible, so
+      // filtering first would silently skip it and pick another model.
+      if (eligibleModelKeys && !eligibleModelKeys.includes(key)) continue;
 
       if (model?.isActive && model.category === category) {
         return String(model.key);
@@ -354,15 +360,11 @@ export class RouterService {
       : usable;
 
     const candidate = await this.resolveExplicitCandidate(
-      request.eligibleModelKeys
-        ? request.candidates?.filter(
-            (candidate) =>
-              candidate && request.eligibleModelKeys?.includes(candidate),
-          )
-        : request.candidates,
+      request.candidates,
       request.category,
       request.organizationId,
       models,
+      request.eligibleModelKeys,
     );
     if (candidate) {
       return { key: candidate, source: 'candidate' };

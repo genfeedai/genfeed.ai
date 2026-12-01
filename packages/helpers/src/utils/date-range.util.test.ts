@@ -5,6 +5,8 @@ import {
   getDateRangeKeys,
   getDateRangeWithDefaults,
   getDefaultDateRange,
+  getMonthToDateUtc,
+  getPreviousMonthUtc,
   getTrailingUtcDays,
 } from '@helpers/utils/date-range.util';
 import {
@@ -229,6 +231,29 @@ describe('date-range.util', () => {
 
       expect(range.startDate.toISOString()).toBe('2026-10-31T00:00:00.000Z');
       expect(range.endDate.toISOString()).toBe('2026-11-06T00:00:00.000Z');
+    });
+
+    it('runs the month to date up to yesterday', () => {
+      const range = getMonthToDateUtc(new Date('2026-11-18T09:00:00Z'));
+
+      expect(range?.startDate.toISOString()).toBe('2026-11-01T00:00:00.000Z');
+      expect(range?.endDate.toISOString()).toBe('2026-11-17T00:00:00.000Z');
+    });
+
+    it('has no month to date on the first of the month, until today counts', () => {
+      const now = new Date('2026-12-01T09:00:00Z');
+
+      expect(getMonthToDateUtc(now)).toBeNull();
+      expect(
+        getMonthToDateUtc(now, { includeToday: true })?.endDate.toISOString(),
+      ).toBe('2026-12-01T00:00:00.000Z');
+    });
+
+    it('covers the whole previous month, across a year change', () => {
+      const range = getPreviousMonthUtc(new Date('2027-01-09T09:00:00Z'));
+
+      expect(range.startDate.toISOString()).toBe('2026-12-01T00:00:00.000Z');
+      expect(range.endDate.toISOString()).toBe('2026-12-31T00:00:00.000Z');
     });
   });
 });

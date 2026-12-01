@@ -206,6 +206,13 @@ export function countMapEntryKeys(content: string): string[] {
   return keys;
 }
 
+/** One entry per key of the unused message key baseline (`{ "keys": [...] }`). */
+export function unusedMessageKeyEntryKeys(content: string): string[] {
+  const parsed = JSON.parse(content) as { keys?: string[] };
+
+  return parsed.keys ?? [];
+}
+
 /** Every string element of an array literal in a baseline module (a list of spec paths). */
 export function stringListEntryKeys(content: string): string[] {
   const sourceFile = ts.createSourceFile(
@@ -337,6 +344,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     name: 'useEffect calls',
   },
   {
+    entryKeys: useEffectBaselineEntryKeys,
+    file: 'scripts/architecture/use-effect-ignored.baseline.json',
+    instead:
+      'derive the value during render or run it in the event handler instead of another useEffect under `use-effect-audit: ignore`',
+    name: 'useEffect calls under an audit ignore',
+  },
+  {
     entryKeys: runtimeComplexityEntryKeys,
     file: 'scripts/architecture/runtime-complexity.baseline.json',
     instead:
@@ -432,6 +446,20 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     instead:
       'delete the file and its spec, or name a test helper *.testing.ts, instead of baselining it',
     name: 'files only a spec imports (knip --production)',
+  },
+  {
+    entryKeys: countMapEntryKeys,
+    file: 'scripts/architecture/post-execution-state-writes.baseline.ts',
+    instead:
+      'move the write behind PostLifecycleService.transition instead of allowing another direct write of a publisher-owned state',
+    name: 'direct publisher-owned post state writes',
+  },
+  {
+    entryKeys: unusedMessageKeyEntryKeys,
+    file: 'scripts/architecture/unused-message-keys.baseline.json',
+    instead:
+      'delete the unused message key from apps/web/messages instead of baselining it',
+    name: 'unused message keys',
   },
 ];
 

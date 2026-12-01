@@ -1,0 +1,60 @@
+{
+  "files": [
+    {
+      "path": "ad-screen-demo/prompt.json",
+      "sha256": "671e5e49df0e79e44153028983c2bb2f538ee612c2c37b86ff04d8523efbe08a"
+    },
+    {
+      "path": "ad-talking-head/prompt.json",
+      "sha256": "d6c2864fc0232207aa859aff7fa0cb3b1acad70a721c11d00fa5b05296f98e2f"
+    },
+    {
+      "path": "ad-ugc-selfie/prompt.json",
+      "sha256": "251ceaa164474b38a2b8ccb0996614638a29f8b1f97b5e2e8d24615a9c229bd5"
+    },
+    {
+      "path": "studio-animation/prompt.json",
+      "sha256": "9db9468eac154bcbc90f7e69a290eb8e30c0dfb0ff949e96931a02604419f5ff"
+    },
+    {
+      "path": "studio-banner/prompt.json",
+      "sha256": "0b694fcd9fab77dc10ed7f1987388d70ec705d8404aa95222c0e1991ce32853f"
+    },
+    {
+      "path": "studio-dance/prompt.json",
+      "sha256": "2a45e42194c1ed77e9effae7e70abfab22d030cf28288dbb243442ceb7054025"
+    },
+    {
+      "path": "studio-edit-enhance/prompt.json",
+      "sha256": "4d833d4bc84fd5f65b284b96dad960e6600496faaa73728ad821a857baee69de"
+    },
+    {
+      "path": "studio-edit-remove-background/prompt.json",
+      "sha256": "280c750ac8da9ca4370f38bda02be777e85c3ca73ec1778adf0e6300217e2bc8"
+    },
+    {
+      "path": "studio-edit-restyle/prompt.json",
+      "sha256": "3129d1f421800f149b0f94fea38b2259450586d241719db308d70e094041a9a9"
+    },
+    {
+      "path": "studio-edit-retouch/prompt.json",
+      "sha256": "30ce02f45349259281e819acde512881568614a302c3a3b34ab2d9708750352e"
+    },
+    {
+      "path": "studio-meme/prompt.json",
+      "sha256": "e6eb5522f4f614570d5521863a703c3a3c97527598a529b4abf49f12c1332edf"
+    },
+    {
+      "path": "studio-profile-picture/prompt.json",
+      "sha256": "a9bd3e87e9a7c30b1f0753b98d274eae54ace76442c6e9c2e327d1670f45eaf0"
+    },
+    {
+      "path": "studio-youtube-thumbnail/prompt.json",
+      "sha256": "f3378dbe34278b1e21973f64e4e19f3e4b40fb4fba88582935a088b5b0181e2e"
+    }
+  ],
+  "schemaVersion": 1,
+  "sourceCommit": "e77ac142693c70b9ecb52b051d19c0ae2d245e06",
+  "sourceCommittedAt": "2026-12-01T09:36:10.000Z",
+  "sourceRepository": "https://github.com/genfeedai/catalog"
+}

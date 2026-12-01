@@ -35,6 +35,7 @@ interface YoutubeControllerBrandsServiceMock {
 interface YoutubeControllerCredentialsServiceMock {
   beginOAuthForBrand: ReturnType<typeof vi.fn>;
   findOne: ReturnType<typeof vi.fn>;
+  resolveBrandAccount: ReturnType<typeof vi.fn>;
   claimPendingOAuthCredential: ReturnType<typeof vi.fn>;
   patch: ReturnType<typeof vi.fn>;
   updateExternalProfile: ReturnType<typeof vi.fn>;
@@ -46,6 +47,7 @@ interface YoutubeServiceMock {
   getChannelDetails: ReturnType<typeof vi.fn>;
   getTrends: ReturnType<typeof vi.fn>;
   getVideoMetadata: ReturnType<typeof vi.fn>;
+  listOwnedPlaylists: ReturnType<typeof vi.fn>;
 }
 
 interface YoutubeAuthorizedSignalsServiceMock {
@@ -100,6 +102,9 @@ describe('YoutubeController', () => {
       findOne: vi
         .fn()
         .mockResolvedValue({ id: credentialId, refreshToken: 'rt_saved' }),
+      resolveBrandAccount: vi
+        .fn()
+        .mockResolvedValue({ id: credentialId, organizationId: orgId }),
       claimPendingOAuthCredential: vi.fn().mockResolvedValue({
         brandId,
         id: credentialId,
@@ -152,6 +157,11 @@ describe('YoutubeController', () => {
         title: 'Test Video',
         viewCount: '1000',
       }),
+      listOwnedPlaylists: vi
+        .fn()
+        .mockResolvedValue([
+          { id: 'PL1', itemCount: 3, privacyStatus: 'public', title: 'Demos' },
+        ]),
     };
     youtubeAuthorizedSignalsService = {
       refresh: vi.fn().mockResolvedValue({ state: 'full' }),
@@ -483,6 +493,70 @@ describe('YoutubeController', () => {
           organizationId: orgId,
         }),
       );
+    });
+  });
+
+  describe('playlists', () => {
+    const playlistRequest = {
+      context: {},
+      query: { brandId },
+    } as unknown as Request;
+
+    it('lists the playlists of the channel resolved inside the caller organization', async () => {
+      const result = await controller.playlists(
+        mockUser,
+        playlistRequest,
+        brandId,
+        credentialId,
+      );
+
+      expect(credentialsService.resolveBrandAccount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          brandId,
+          credentialId,
+          organizationId: orgId,
+          platform: 'youtube',
+        }),
+      );
+      expect(youtubeService.listOwnedPlaylists).toHaveBeenCalledWith(
+        orgId,
+        brandId,
+        credentialId,
+      );
+      expect(result).toEqual({
+        data: [
+          { id: 'PL1', itemCount: 3, privacyStatus: 'public', title: 'Demos' },
+        ],
+      });
+    });
+
+    it('answers not found without calling YouTube when the organization has no such channel', async () => {
+      credentialsService.resolveBrandAccount.mockResolvedValueOnce(null);
+
+      await expect(
+        controller.playlists(mockUser, playlistRequest, brandId, credentialId),
+      ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+      expect(youtubeService.listOwnedPlaylists).not.toHaveBeenCalled();
+    });
+
+    it('says reconnect when YouTube refuses the read, instead of an empty list', async () => {
+      youtubeService.listOwnedPlaylists.mockRejectedValueOnce({
+        response: { status: 403 },
+      });
+
+      await expect(
+        controller.playlists(mockUser, playlistRequest, brandId, credentialId),
+      ).rejects.toMatchObject({ status: HttpStatus.FORBIDDEN });
+    });
+
+    it('answers a gateway error when YouTube fails for another reason', async () => {
+      youtubeService.listOwnedPlaylists.mockRejectedValueOnce(
+        new Error('socket hang up'),
+      );
+
+      await expect(
+        controller.playlists(mockUser, playlistRequest, brandId, credentialId),
+      ).rejects.toMatchObject({ status: HttpStatus.BAD_GATEWAY });
     });
   });
 

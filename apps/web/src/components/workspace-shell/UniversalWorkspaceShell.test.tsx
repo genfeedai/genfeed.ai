@@ -1671,6 +1671,50 @@ describe('UniversalWorkspaceShell', () => {
       ).toHaveAttribute('inert');
     });
 
+    it('does not reopen the output pane Context when the page selects on its own after losing its selection', async () => {
+      navigation.pathname = '/acme/moonrise/storyboard/run-1';
+      const tree = (origin: 'automatic' | 'user' | null) => (
+        <ContextSidebarProvider>
+          <AgentDockProvider>
+            <UniversalWorkspaceShell agentApiService={agentApiService}>
+              <DockProbe onDock={recordDock} />
+              <AgentOutputShell>
+                <p>Board output</p>
+              </AgentOutputShell>
+              {origin ? (
+                <ContextSidebarPanel
+                  selection={{
+                    id: 'shot-3',
+                    kind: 'asset',
+                    origin,
+                    title: 'Shot 3',
+                  }}
+                >
+                  <p>Shot 3 detail</p>
+                </ContextSidebarPanel>
+              ) : null}
+            </UniversalWorkspaceShell>
+          </AgentDockProvider>
+        </ContextSidebarProvider>
+      );
+      const { rerender } = render(tree(null));
+      await waitFor(() => expect(dock?.isAvailable).toBe(false));
+
+      rerender(tree('automatic'));
+      showPanelView(dock, 'details');
+      const outputPane = await screen.findByTestId('agent-output-output-pane');
+      expect(within(outputPane).getByText('Shot 3 detail')).toBeVisible();
+
+      rerender(tree(null));
+      await waitFor(() => expect(dock?.panel?.canShowContext).toBe(false));
+      expect(dock?.panel?.activeView).toBeNull();
+      rerender(tree('automatic'));
+
+      await waitFor(() => expect(dock?.panel?.canShowContext).toBe(true));
+      expect(dock?.panel?.activeView).toBeNull();
+      expect(within(outputPane).getByText('Board output')).toBeVisible();
+    });
+
     it('offers no Context toggle but keeps real History without a selection', async () => {
       navigation.pathname = '/acme/moonrise/workspace';
       renderWithDock();
@@ -1857,7 +1901,50 @@ describe('UniversalWorkspaceShell', () => {
       );
 
       await waitFor(() => expect(dock?.panel?.activeView).toBeNull());
-      expect(dock?.isOpen).toBe(false);
+      expect(
+        screen.getByRole('complementary', { hidden: true }),
+      ).toHaveAttribute('aria-hidden', 'true');
+
+      // Chat still opens from its own toggle afterwards.
+      showPanelView(dock, 'agent');
+      expect(dock?.panel?.activeView).toBe('agent');
+      expect(screen.getByRole('region', { name: 'Agent' })).toBeVisible();
+    });
+
+    it('brings Chat forward from open and the shortcut after the page loses its selection', async () => {
+      navigation.pathname = '/acme/moonrise/workspace';
+      const tree = (hasSelection: boolean) => (
+        <ContextSidebarProvider>
+          <AgentDockProvider>
+            <UniversalWorkspaceShell agentApiService={agentApiService}>
+              <DockProbe onDock={recordDock} />
+              {hasSelection ? <DockSelectionSurface /> : null}
+            </UniversalWorkspaceShell>
+          </AgentDockProvider>
+        </ContextSidebarProvider>
+      );
+      const { rerender } = render(tree(true));
+      await waitFor(() => expect(dock?.isAvailable).toBe(true));
+      act(() => dock?.open());
+      showPanelView(dock, 'details');
+      rerender(tree(false));
+      await waitFor(() => expect(dock?.panel?.activeView).toBeNull());
+
+      // A sent message opens the dock: the reply must be on screen.
+      act(() => dock?.open());
+      expect(dock?.panel?.activeView).toBe('agent');
+
+      rerender(tree(true));
+      showPanelView(dock, 'details');
+      rerender(tree(false));
+      await waitFor(() => expect(dock?.panel?.activeView).toBeNull());
+
+      // One press of the shortcut opens Chat, not two.
+      act(() => {
+        fireEvent.keyDown(window, { key: 'j', metaKey: true });
+      });
+      expect(dock?.panel?.activeView).toBe('agent');
+      expect(screen.getByRole('region', { name: 'Agent' })).toBeVisible();
     });
 
     it('keeps the chat open when the page loses its selection', async () => {

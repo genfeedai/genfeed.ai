@@ -365,6 +365,10 @@ async function seedEntry(
             providerInputSchema: inputSchema,
             providerSchemaFamily: fixture.schemaFamily,
           }),
+      // A candidate read before this promotion was compared with the contract
+      // it replaces (or with none), so it is not a change to the new rates.
+      // The next refresh reads the provider again and raises a real one.
+      pendingProviderContractVersion: null,
       providerSyncStatus: 'fresh',
       reviewedProviderContractVersion: version,
       reviewStatus: 'approved',

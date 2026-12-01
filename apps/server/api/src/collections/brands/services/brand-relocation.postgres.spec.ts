@@ -255,6 +255,26 @@ describe.skipIf(!connectionString)(
         ),
       });
 
+    describe('a table the schema no longer models', () => {
+      it('still refuses one that is not listed, naming the table', async () => {
+        const s = await seed(prisma);
+        const table = `unmodeled_${randomUUID().replaceAll('-', '')}`;
+        await prisma.$executeRawUnsafe(
+          `CREATE TABLE "${table}" ("id" text PRIMARY KEY, "brandId" text, "organizationId" text)`,
+        );
+        try {
+          await prisma.$executeRawUnsafe(
+            `INSERT INTO "${table}" VALUES ('row-1', '${s.brand}', '${s.source}')`,
+          );
+
+          await expect(move(s, s.destination)).rejects.toThrow(table);
+          expect((await orgOf(s)).brand).toBe(s.source);
+        } finally {
+          await prisma.$executeRawUnsafe(`DROP TABLE "${table}"`);
+        }
+      });
+    });
+
     it('keeps every cascading composite organization key deferrable, so a move can commit', async () => {
       const notDeferrable = await prisma.$queryRaw<
         Array<{ constraint: string; table: string }>

@@ -1,5 +1,6 @@
 import { AnalyticsMetric } from '@genfeedai/contracts';
 import type { IAnalytics } from '@genfeedai/contracts/interfaces';
+import type { DateRange } from '@genfeedai/contracts/interfaces/utils/date.interface';
 import type { IOrgLeaderboardItem } from '@genfeedai/services/analytics/analytics.service';
 import { AnalyticsService } from '@genfeedai/services/analytics/analytics.service';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
@@ -25,14 +26,35 @@ export interface UseAdminStatsReturn {
   refresh: () => Promise<void>;
 }
 
-/** Days of platform activity the timeseries covers. */
-const ADMIN_ACTIVITY_RANGE_DAYS = { '30d': 30, '7d': 7 } as const;
-export type AdminActivityRange = keyof typeof ADMIN_ACTIVITY_RANGE_DAYS;
+/** Days of platform activity shown until a range is picked. */
+const DEFAULT_ACTIVITY_DAYS = 7;
 
+function toDateParam(date: Date): string {
+  return date.toISOString().split('T')[0];
+}
+
+function activityWindow(range: DateRange | null): {
+  endDate: string;
+  startDate: string;
+} {
+  if (range?.startDate && range.endDate) {
+    return {
+      endDate: toDateParam(range.endDate),
+      startDate: toDateParam(range.startDate),
+    };
+  }
+
+  const endDate = new Date();
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - DEFAULT_ACTIVITY_DAYS);
+  return { endDate: toDateParam(endDate), startDate: toDateParam(startDate) };
+}
+
+/** `range` is the page's date range; without one the last seven days show. */
 export function useAdminStats(
-  range: AdminActivityRange = '7d',
+  range: DateRange | null = null,
 ): UseAdminStatsReturn {
-  const rangeDays = ADMIN_ACTIVITY_RANGE_DAYS[range];
+  const { endDate, startDate } = activityWindow(range);
   const { isLoaded, isSignedIn, orgId, sessionId, userId } = useAuthIdentity();
   const playwrightAuth = getPlaywrightAuthState();
   const effectiveIsLoaded = isLoaded || playwrightAuth?.isLoaded === true;
@@ -103,20 +125,14 @@ export function useAdminStats(
     refetch: refetchTimeseries,
   } = useQuery({
     enabled: shouldFetch,
-    queryKey: ['admin-timeseries', ...queryOwner, rangeDays],
+    queryKey: ['admin-timeseries', ...queryOwner, startDate, endDate],
     queryFn: async ({ signal }) => {
       if (!shouldFetch) return [];
       signal.throwIfAborted();
       const service = await getAnalyticsService();
       signal.throwIfAborted();
-      const endDate = new Date();
-      const startDate = new Date();
-      startDate.setDate(startDate.getDate() - rangeDays);
 
-      const result = await service.getTimeSeries({
-        endDate: endDate.toISOString().split('T')[0],
-        startDate: startDate.toISOString().split('T')[0],
-      });
+      const result = await service.getTimeSeries({ endDate, startDate });
       signal.throwIfAborted();
       return result;
     },

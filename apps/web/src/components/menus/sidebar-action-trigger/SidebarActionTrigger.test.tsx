@@ -33,7 +33,7 @@ describe('SidebarActionTrigger', () => {
       'py-1',
       'rounded',
       'hover:bg-foreground/5',
-      'focus-visible:ring-offset-background',
+      'focus-visible:bg-accent',
     );
     expect(button.firstElementChild).toHaveClass('size-4');
     expect(button.firstElementChild).not.toHaveClass('size-5');

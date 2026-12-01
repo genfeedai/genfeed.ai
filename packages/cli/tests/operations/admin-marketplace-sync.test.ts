@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ListingStatus } from '@genfeedai/contracts';
 import type { PresetCatalogEntry } from '@genfeedai/contracts/constants/preset-catalog.constant';
+import type { PromptCatalogPrompt } from '@genfeedai/contracts/constants/prompt-catalog.constant';
+import { PROMPT_CATALOG_DATA } from '@genfeedai/contracts/constants/prompt-catalog.generated';
 import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import type { PresetExample } from '@genfeedai/contracts/interfaces/elements/preset-example.interface';
@@ -14,10 +16,13 @@ import {
   applySyncPlan,
   buildPresetListing,
   buildPresetListings,
+  buildPromptListing,
+  buildPromptListings,
   buildWorkflowListing,
   buildWorkflowListings,
   listingMedia,
   PRESET_LISTING_SOURCE,
+  PROMPT_LISTING_SOURCE,
   readSkillListings,
   readSyncPlan,
   WORKFLOW_LISTING_SOURCE,
@@ -445,6 +450,99 @@ describe('operations/admin-marketplace-sync', () => {
         updated: 0,
       });
       expect(listings.map((listing) => listing.type)).toEqual(['preset', 'preset', 'workflow']);
+      expect(second.plan.entries.map((entry) => entry.action)).toEqual([
+        'unchanged',
+        'unchanged',
+        'unchanged',
+      ]);
+    });
+  });
+
+  describe('prompt listings', () => {
+    const PROMPT: PromptCatalogPrompt = {
+      cover: 'https://cdn.genfeed.ai/assets/cards/presets/studio-meme.webp',
+      description: 'A short reaction with a quick setup and punchline.',
+      key: 'studio-meme',
+      label: 'Meme prompt',
+      mediaType: 'video',
+      text: 'Create a short reaction meme about your topic.',
+    };
+    const EXAMPLE: PresetExample = {
+      alt: 'A man looks at burnt toast.',
+      aspectRatio: '9:16',
+      mediaType: 'video',
+      posterUrl: 'https://cdn.genfeed.ai/examples/toast.webp',
+      url: 'https://cdn.genfeed.ai/examples/toast.mp4',
+    };
+
+    it('lists a catalog prompt as a free listing whose body is the prompt text', () => {
+      const draft = buildPromptListing(PROMPT);
+
+      expect(draft).toMatchObject({
+        description: `${PROMPT.description}\n\n${PROMPT.text}`,
+        packageSlug: 'studio-meme',
+        packageSource: PROMPT_LISTING_SOURCE,
+        price: 0,
+        tags: ['prompt', 'video'],
+        title: 'Meme prompt',
+        type: 'prompt',
+      });
+      expect(draft.downloadData).toEqual({ category: 'video-generation', template: PROMPT.text });
+    });
+
+    it('uses the cover as the card picture of a prompt with no example', () => {
+      const draft = buildPromptListing(PROMPT);
+
+      expect(draft.thumbnail).toBe(PROMPT.cover);
+      expect(draft.previewData).toEqual({ aspectRatio: '4:5', mediaType: 'video' });
+    });
+
+    it('lets an example set the card picture and carries every example for the row of runs', () => {
+      const draft = buildPromptListing({ ...PROMPT, examples: [EXAMPLE] });
+
+      expect(draft.thumbnail).toBe(EXAMPLE.posterUrl);
+      expect(draft.previewVideo).toBe(EXAMPLE.url);
+      expect(draft.previewData).toMatchObject({ examples: [EXAMPLE], mediaType: 'video' });
+    });
+
+    it('files a photo prompt under image generation and tolerates a prompt that is only text', () => {
+      expect(buildPromptListing({ ...PROMPT, mediaType: 'image-edit' }).downloadData).toMatchObject(
+        { category: 'image-generation' }
+      );
+      const draft = buildPromptListing({
+        description: PROMPT.description,
+        key: PROMPT.key,
+        label: PROMPT.label,
+        text: PROMPT.text,
+      });
+
+      expect(draft.thumbnail).toBeUndefined();
+      expect(draft.previewData).toEqual({});
+      expect(draft.tags).toEqual(['prompt']);
+    });
+
+    it('lists every pinned catalog prompt once', () => {
+      const drafts = buildPromptListings();
+
+      expect(drafts).toHaveLength(PROMPT_CATALOG_DATA.length);
+      expect(new Set(drafts.map((draft) => draft.packageSlug)).size).toBe(drafts.length);
+      expect(drafts.every((draft) => draft.type === 'prompt' && draft.price === 0)).toBe(true);
+    });
+
+    it('publishes the prompts next to the presets and creates nothing on a second run', async () => {
+      const drafts = [...buildPresetListings(CATALOG), ...buildPromptListings([PROMPT])];
+
+      const first = await syncOnce(drafts);
+      const second = await syncOnce(drafts);
+
+      expect(first.result).toEqual({
+        created: 3,
+        failed: [],
+        published: 3,
+        unchanged: 0,
+        updated: 0,
+      });
+      expect(listings.map((listing) => listing.type)).toEqual(['preset', 'preset', 'prompt']);
       expect(second.plan.entries.map((entry) => entry.action)).toEqual([
         'unchanged',
         'unchanged',

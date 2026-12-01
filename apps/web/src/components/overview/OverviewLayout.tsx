@@ -13,7 +13,7 @@ import type { OverviewContentProps } from '@/props/layout/overview.props';
 const EMPTY_ARRAY: never[] = [];
 
 /** One quick-action tile: icon, title and what it opens. The whole tile is the way in. */
-export function OverviewActionCard({ card }: { card: OverviewCard }) {
+function OverviewActionCard({ card }: { card: OverviewCard }) {
   const tile = (
     <Card
       bodyClassName="h-full"

@@ -240,8 +240,8 @@ test.describe('Overview — deep interactions', () => {
     await expect(authenticatedPage).toHaveURL(/\/workspace\/overview/);
 
     // Period / range toggles where they exist on the surface.
-    await tryClick(authenticatedPage, 'button:has-text("7d")');
-    await tryClick(authenticatedPage, 'button:has-text("30d")');
+    await tryClick(authenticatedPage, 'button[aria-label="Last 7 days"]');
+    await tryClick(authenticatedPage, 'button[aria-label="Last 30 days"]');
     await tryClick(authenticatedPage, 'button:has-text("Week")');
     await tryClick(authenticatedPage, 'button:has-text("Month")');
 

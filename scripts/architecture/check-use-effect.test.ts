@@ -151,7 +151,7 @@ describe('findEffectFindings', () => {
     ).toEqual(['use_effect@2']);
   });
 
-  it('skips an effect marked with an audit comment that gives a reason', () => {
+  it('counts an effect marked with an audit comment as ignored, not as an effect', () => {
     expect(
       kinds(
         [
@@ -165,7 +165,7 @@ describe('findEffectFindings', () => {
           '}',
         ].join('\n'),
       ),
-    ).toEqual([]);
+    ).toEqual(['ignored_use_effect@3']);
   });
 
   it('does not accept an audit comment without a reason', () => {
@@ -205,6 +205,7 @@ describe('evaluateEffects', () => {
     asyncWithoutAbort: Record<string, number> = {},
   ): EffectCounts => ({
     async_effect_without_abort: asyncWithoutAbort,
+    ignored_use_effect: {},
     use_effect: useEffect,
   });
 
@@ -301,6 +302,30 @@ describe('summary and baseline keys', () => {
       'use_effect|a.tsx',
       'use_effect|a.tsx',
       'async_effect_without_abort|b.tsx',
+    ]);
+  });
+
+  it('keys the ignored baseline once per ignored effect', () => {
+    expect(
+      useEffectBaselineEntryKeys(
+        JSON.stringify({ ignored_use_effect: { 'c.tsx': 2 } }),
+      ),
+    ).toEqual(['ignored_use_effect|c.tsx', 'ignored_use_effect|c.tsx']);
+  });
+
+  it('fails an ignored effect that is not in the baseline', () => {
+    const actual = toCounts([
+      { file: 'd.tsx', kind: 'ignored_use_effect', line: 5 },
+    ]);
+
+    expect(evaluateEffects(toCounts([]), actual)).toEqual([
+      {
+        actual: 1,
+        baseline: 0,
+        file: 'd.tsx',
+        kind: 'ignored_use_effect',
+        type: 'new_file',
+      },
     ]);
   });
 });

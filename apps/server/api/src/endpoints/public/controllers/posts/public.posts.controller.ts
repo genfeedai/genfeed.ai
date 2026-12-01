@@ -54,6 +54,9 @@ import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Controller, Get, Param, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
+/** Deleted media never reaches a public page. */
+const PUBLIC_POST_MEDIA_WHERE = { isDeleted: false } as const;
+
 /** A public post renders with its media in order and links to its creator. */
 const PUBLIC_POST_INCLUDE = {
   brand: {
@@ -64,18 +67,24 @@ const PUBLIC_POST_INCLUDE = {
       slug: true,
     },
   },
-  ingredientLinks: orderedPostIngredientLinks({
-    select: {
-      category: true,
-      id: true,
-      isDeleted: true,
-      // Frame size lives on the metadata row; `Ingredient` has no width or
-      // height column, so selecting them on it fails Prisma validation.
-      metadata: { select: { height: true, width: true } },
-      s3Key: true,
-      status: true,
+  // A deleted media item stays linked to the post, but the public copy
+  // lookup skips it, so it would render as a blank slide. Leave it out, as
+  // the owner's own reads do.
+  ingredientLinks: orderedPostIngredientLinks(
+    {
+      select: {
+        category: true,
+        id: true,
+        isDeleted: true,
+        // Frame size lives on the metadata row; `Ingredient` has no width or
+        // height column, so selecting them on it fails Prisma validation.
+        metadata: { select: { height: true, width: true } },
+        s3Key: true,
+        status: true,
+      },
     },
-  }),
+    PUBLIC_POST_MEDIA_WHERE,
+  ),
 };
 
 interface PublicPostMedia {
@@ -351,7 +360,7 @@ export class PublicPostsController {
         // answers 404 under the wrong handle.
         ...(brand && isEntityId(brand) ? { brandId: brand.trim() } : {}),
       },
-      ['ingredients', 'brand'],
+      [{ path: 'ingredients', where: PUBLIC_POST_MEDIA_WHERE }, 'brand'],
     );
 
     if (!post) {

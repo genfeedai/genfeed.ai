@@ -1,0 +1,8 @@
+{
+  "key": "studio-animation",
+  "label": "Animation prompt",
+  "description": "A playful animated scene with clear movement.",
+  "text": "Animate your subject in a short playful scene.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-animation.webp",
+  "mediaType": "video"
+}

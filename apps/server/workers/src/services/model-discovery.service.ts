@@ -13,7 +13,7 @@ import type {
   TypedDecisionMode,
 } from '@genfeedai/contracts/interfaces';
 import {
-  extractReplicateBillingTiers,
+  observeReplicateBilling,
   type ReplicateBillingObservation,
 } from '@genfeedai/pricing';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -482,10 +482,7 @@ export class ModelDiscoveryService {
           status: 'unavailable',
         };
       }
-      const tiers = extractReplicateBillingTiers(await response.text());
-      return tiers
-        ? { sourceUrl, status: 'ok', tiers }
-        : { reason: 'no_billing_config', status: 'unavailable' };
+      return observeReplicateBilling(await response.text(), sourceUrl);
     } catch (error: unknown) {
       this.logger.error(`${context} failed for ${owner}/${name}`, {
         reason: error instanceof Error ? error.name : 'unknown',

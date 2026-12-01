@@ -341,8 +341,18 @@
     "title": "Prompt enhancement"
   },
   "dateRangePicker": {
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "dayCount": "{count, plural, one {# day} other {# days}}",
+    "endField": "End",
+    "lastMonth": "Last month",
+    "lastNDays": "Last {count} days",
+    "monthToDate": "This month",
+    "pickEnd": "Pick end",
+    "pickLastDay": "Pick the last day",
     "quickRanges": "Quick date ranges",
-    "lastDays": "Last {count} days"
+    "selectDates": "Select dates",
+    "startField": "Start"
   },
   "modelForm": {
     "cancel": "Cancel",
@@ -789,6 +799,16 @@
     "unlisted": "Unlisted",
     "public": "Public",
     "madeForKids": "Made for kids",
+    "playlist": "Playlist",
+    "noPlaylist": "No playlist",
+    "playlistHelp": "The video is added to this playlist after it uploads. Its visibility does not change.",
+    "playlistEmpty": "This channel has no playlists yet. Create one in YouTube Studio.",
+    "playlistLoading": "Loading playlists…",
+    "playlistLoadFailed": "Could not load your YouTube playlists. Reconnect YouTube or try again. Your saved choice is unchanged.",
+    "playlistUnavailable": "Playlists unavailable",
+    "playlistSavedUnchanged": "Saved playlist (unchanged)",
+    "playlistMissing": "Saved playlist (not found on this channel)",
+    "playlistRetry": "Try again",
     "save": "Save YouTube settings",
     "saving": "Saving…",
     "saved": "YouTube settings saved",
@@ -1179,7 +1199,6 @@
     "failed": "Could not save the rule. Please try again."
   },
   "selectionGroups": {
-    "activityRange": "Activity range",
     "avatarProvider": "Avatar provider",
     "chooseAction": "Choose action",
     "creditAmount": "Credit amount",

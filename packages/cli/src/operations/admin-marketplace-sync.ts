@@ -6,6 +6,8 @@ import {
   PRESET_CATALOG,
   type PresetCatalogEntry,
 } from '@genfeedai/contracts/constants/preset-catalog.constant';
+import type { PromptCatalogPrompt } from '@genfeedai/contracts/constants/prompt-catalog.constant';
+import { PROMPT_CATALOG_DATA } from '@genfeedai/contracts/constants/prompt-catalog.generated';
 import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import type { PresetExample } from '@genfeedai/contracts/interfaces/elements/preset-example.interface';
@@ -29,6 +31,8 @@ import { GenfeedError } from '@/utils/errors';
  * make the store see every preset listing as new.
  */
 export const PRESET_LISTING_SOURCE = 'genfeedai/presets';
+/** The public prompts in the catalog repository, the source of every free prompt listing. */
+export const PROMPT_LISTING_SOURCE = 'genfeedai/prompts';
 /** The public workflows in the catalog repository, the source of every free workflow listing. */
 export const WORKFLOW_LISTING_SOURCE = 'genfeedai/workflows';
 /** The public skills repository, the source of every free skill listing. */
@@ -48,7 +52,7 @@ const PRESET_KIND_LABELS = {
   studio: 'studio',
 } as const;
 
-export type SyncSelection = 'all' | 'presets' | 'skills' | 'workflows';
+export type SyncSelection = 'all' | 'presets' | 'prompts' | 'skills' | 'workflows';
 
 /** What a source item must look like in the store. */
 export type ListingDraft = MarketplaceListingCreate;
@@ -171,6 +175,55 @@ export function buildPresetListings(
   catalog: readonly PresetCatalogEntry[] = PRESET_CATALOG
 ): ListingDraft[] {
   return catalog.map(buildPresetListing);
+}
+
+/** The app category an installed prompt is filed under. */
+function promptCategory(mediaType: PromptCatalogPrompt['mediaType']): string {
+  return mediaType === 'video' ? 'video-generation' : 'image-generation';
+}
+
+/**
+ * The free listing of a catalog prompt. The prompt text is the listing's body, so the
+ * page shows what it installs. A cover is card art: example output wins when the prompt has
+ * it, and the cover fills what that leaves empty. `previewData.examples` carries every
+ * example, for the row of runs on the listing page.
+ */
+export function buildPromptListing(prompt: PromptCatalogPrompt): ListingDraft {
+  const examples = prompt.examples ?? [];
+  const { previewData: exampleData, ...exampleMedia } = listingMedia(examples);
+  const needsCover = !exampleMedia.thumbnail && Boolean(prompt.cover);
+  const media = needsCover ? { ...exampleMedia, thumbnail: prompt.cover } : exampleMedia;
+  const mediaPreviewData =
+    needsCover && !exampleData.aspectRatio
+      ? { ...exampleData, aspectRatio: COVER_ASPECT_RATIO }
+      : exampleData;
+  return {
+    ...media,
+    description: `${prompt.description}\n\n${prompt.text}`,
+    downloadData: {
+      category: promptCategory(prompt.mediaType),
+      template: prompt.text,
+    },
+    packageSlug: prompt.key,
+    packageSource: PROMPT_LISTING_SOURCE,
+    previewData: {
+      ...(prompt.mediaType ? { mediaType: prompt.mediaType } : {}),
+      ...mediaPreviewData,
+      ...(examples.length > 0 ? { examples: plain(examples) } : {}),
+    },
+    price: 0,
+    shortDescription: truncate(prompt.description, SHORT_DESCRIPTION_MAX),
+    tags: ['prompt', ...(prompt.mediaType ? [prompt.mediaType] : [])],
+    title: prompt.label,
+    type: 'prompt',
+    version: '1.0.0',
+  };
+}
+
+export function buildPromptListings(
+  catalog: readonly PromptCatalogPrompt[] = PROMPT_CATALOG_DATA
+): ListingDraft[] {
+  return catalog.map(buildPromptListing);
 }
 
 /**

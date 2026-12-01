@@ -3,11 +3,11 @@
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Kbd } from '@genfeedai/ui';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
+import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
-
 import CollapsibleGroup from './CollapsibleGroup';
 
 interface MenuSharedConversationsProps {
@@ -53,7 +53,10 @@ export default function MenuSharedConversations({
         <div className="pb-1">
           <Link
             href={newAgentThreadHref}
-            className="group flex h-8 w-full items-center gap-3 rounded px-3 py-1.5 text-left text-foreground/80 transition-colors duration-150 cursor-pointer hover:bg-foreground/5 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className={cn(
+              'group flex h-8 w-full items-center gap-3 rounded px-3 py-1.5 text-left text-foreground/80 transition-colors duration-150 cursor-pointer hover:bg-foreground/5 hover:text-foreground',
+              SHELL_CHROME_FOCUS_CLASS,
+            )}
           >
             <Plus className="size-4 text-muted-foreground group-hover:text-foreground/80" />
             <span className="text-sm font-medium tracking-[-0.01em] text-foreground/90">

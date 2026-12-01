@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { PropsWithChildren, ReactElement } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import uiMessages from '../../../../messages/en/ui.json';
 import ArticleTrafficPanel from './article-traffic-panel';
 
 const pagesMessages = JSON.parse(
@@ -32,7 +33,7 @@ function IntlWrapper({ children }: PropsWithChildren) {
       locale="en"
       messages={{
         pages: { articles: pagesMessages },
-        ui: { dateRangePicker: { quickRanges: 'Quick ranges' } },
+        ui: { dateRangePicker: uiMessages.dateRangePicker },
       }}
     >
       {children}

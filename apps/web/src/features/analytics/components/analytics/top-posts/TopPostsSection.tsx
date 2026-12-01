@@ -1,17 +1,16 @@
 'use client';
 
-import { CardVariant } from '@genfeedai/contracts';
 import { EMPTY_STATES } from '@genfeedai/contracts/constants';
 import { formatCompactNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import { getPlatformIcon } from '@genfeedai/helpers/ui/platform-icon/platform-icon.helper';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
-import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { Eye, Heart, ImageIcon, MessageSquare } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import LeaderboardCard from '@/features/analytics/components/leaderboard/LeaderboardCard';
 
 interface TopPost {
   postId: string;
@@ -33,38 +32,42 @@ export interface TopPostsSectionProps {
   isLoading?: boolean;
   basePath?: string;
   className?: string;
+  /** Where "View all" goes. */
+  viewAllHref?: string;
 }
 
 export default function TopPostsSection({
   posts,
   isLoading = false,
   basePath = '/publishing',
-  className = '',
+  className,
+  viewAllHref,
 }: TopPostsSectionProps) {
   if (isLoading && posts.length === 0) {
     return (
-      <Card
-        variant={CardVariant.DEFAULT}
-        label="Top Posts"
+      <LeaderboardCard
         className={className}
-        bodyClassName="min-h-80"
         isLoading
-      />
+        title="Top posts"
+        viewAllHref={viewAllHref}
+      >
+        <div className="min-h-80" />
+      </LeaderboardCard>
     );
   }
 
   if (!posts || posts.length === 0) {
     return (
-      <Card
-        variant={CardVariant.DEFAULT}
-        label="Top Posts"
+      <LeaderboardCard
         className={className}
+        title="Top posts"
+        viewAllHref={viewAllHref}
       >
         <div className="flex flex-col items-center justify-center py-8 text-foreground/60">
           <ImageIcon className="size-12 mb-2 opacity-50" />
           <p className="text-sm">{EMPTY_STATES.POSTS_PERIOD}</p>
         </div>
-      </Card>
+      </LeaderboardCard>
     );
   }
 
@@ -72,10 +75,10 @@ export default function TopPostsSection({
   const placeholderImage = `${EnvironmentService.assetsEndpoint}/placeholders/square.jpg`;
 
   return (
-    <Card
-      label="Top Posts"
-      description={`1 of ${posts.length}`}
+    <LeaderboardCard
       className={className}
+      title="Top posts"
+      viewAllHref={viewAllHref}
     >
       <div className="space-y-4">
         {/* Featured Post (#1) */}
@@ -202,6 +205,6 @@ export default function TopPostsSection({
           </div>
         )}
       </div>
-    </Card>
+    </LeaderboardCard>
   );
 }

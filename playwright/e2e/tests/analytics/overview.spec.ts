@@ -661,6 +661,48 @@ test.describe('Analytics Overview', () => {
         .toBe(true);
       await assertNoErrorBoundaryFallback(authenticatedPage, OVERVIEW_ROUTE);
     });
+
+    test('should highlight every day of a custom range and apply it on Apply', async ({
+      authenticatedPage,
+    }) => {
+      const analyticsPage = new AnalyticsPage(authenticatedPage);
+      await mockOverviewData(authenticatedPage);
+
+      await authenticatedPage.goto(OVERVIEW_ROUTE);
+      await analyticsPage.waitForPageLoad();
+      const initialRange = dateParams(authenticatedPage.url());
+
+      await analyticsPage.dateRangeSelector.click();
+      // The first of the two months is always fully in the past, and its 10th
+      // to 13th are never outside days.
+      const month = authenticatedPage.getByRole('grid').first();
+      await month.getByRole('button', { name: /10th,/ }).click();
+      await month.getByRole('button', { name: /13th,/ }).click();
+
+      const cellOf = (name: RegExp) =>
+        month.getByRole('gridcell').filter({
+          has: authenticatedPage.getByRole('button', { name }),
+        });
+      await expect(cellOf(/10th,/)).toHaveAttribute('aria-selected', 'true');
+      await expect(cellOf(/11th,/)).toHaveAttribute('aria-selected', 'true');
+      await expect(cellOf(/12th,/)).toHaveAttribute('aria-selected', 'true');
+      await expect(cellOf(/13th,/)).toHaveAttribute('aria-selected', 'true');
+      await expect(cellOf(/14th,/)).not.toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+
+      // Picking days alone changes nothing; Apply commits the range.
+      expect(dateParams(authenticatedPage.url())).toEqual(initialRange);
+      await authenticatedPage.getByRole('button', { name: 'Apply' }).click();
+
+      await expect
+        .poll(() => dateParams(authenticatedPage.url()).startDate)
+        .toMatch(/-10$/);
+      const range = dateParams(authenticatedPage.url());
+      expect(range.endDate).toMatch(/-13$/);
+      expect(daysBetween(range.startDate, range.endDate)).toBe(3);
+    });
   });
 });
 

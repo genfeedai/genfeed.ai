@@ -1,0 +1,8 @@
+{
+  "key": "studio-youtube-thumbnail",
+  "label": "YouTube thumbnail prompt",
+  "description": "A bold focal point that reads at small sizes.",
+  "text": "Create a YouTube thumbnail for your video topic.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-youtube-thumbnail.webp",
+  "mediaType": "image"
+}

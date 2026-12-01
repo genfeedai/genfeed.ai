@@ -361,6 +361,7 @@ describe('VideoGenerationService', () => {
       replicateService,
       replicatePollQueueService,
       service,
+      creditsService,
       sharedService,
       enhancementService,
       videosService,
@@ -1183,8 +1184,17 @@ describe('VideoGenerationService', () => {
   // redacted evidence/generation-source pair alongside every document.
   describe('video brief compilation (#3468)', () => {
     it('dispatches image/video/audio together from scoped stored ingredients', async () => {
-      const { service, ingredientsService, replicateService, sharedService } =
-        createService();
+      const {
+        creditsService,
+        service,
+        ingredientsService,
+        replicateService,
+        sharedService,
+      } = createService();
+      const ensureDeferredCredits = vi.spyOn(
+        creditsService,
+        'ensureDeferredCredits',
+      );
       ingredientsService.findOne.mockImplementation(
         ({ id }: Pick<IIngredient, 'id'>) =>
           Promise.resolve({
@@ -1231,6 +1241,11 @@ describe('VideoGenerationService', () => {
       expect(
         sharedService.createMediaDocuments.mock.calls[0][1].sourceIds,
       ).toContain('voice');
+      // The stored duration of the one reference video (5 s) is what the quote
+      // bills next to the output seconds.
+      expect(ensureDeferredCredits.mock.calls[0]?.[5]).toEqual({
+        inputDuration: 5,
+      });
     });
     it('rejects unsupported audio before creating outputs or dispatching', async () => {
       const { service, sharedService, replicateService } = createService();
@@ -1882,4 +1897,61 @@ describe('native reference proof at the manual dispatch boundary', () => {
         expect(credits.ensureDeferredCredits).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('VideoGenerationService reference video seconds on MiniMax H3', () => {
+  const run = async (model: string, referenceVideoSeconds?: number) => {
+    const context = {
+      ingredientData: { id: 'ingredient-1' },
+      model,
+      pendingIngredientIds: ['ingredient-1'],
+      promptParams: {
+        duration: 4,
+        reference_video_urls: ['https://example.test/ref.mp4'],
+      },
+      referenceVideoSeconds,
+      user: { organizationId: 'org-1' },
+    };
+    const credits = {
+      ensureDeferredCredits: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new VideoGenerationService(
+      { complete: vi.fn().mockResolvedValue({}) } as never,
+      credits as never,
+      {
+        execute: vi.fn().mockResolvedValue(undefined),
+        failPlaceholderBeforeDispatch: vi.fn(),
+        prepareProviderDispatch: vi.fn(),
+      } as never,
+      {
+        assertFreshNativeVideoReferences: vi.fn(),
+        prepare: vi.fn().mockResolvedValue(context),
+        resolve: vi.fn().mockResolvedValue({ model, user: context.user }),
+      } as never,
+      {} as never,
+      {} as never,
+    );
+    await service.generateVideo({} as never, {} as never, {} as never);
+    return credits.ensureDeferredCredits.mock.calls[0]?.[5];
+  };
+
+  it.each([
+    MODEL_KEYS.REPLICATE_MINIMAX_H3,
+    MODEL_KEYS.REPLICATE_MINIMAX_H3_LITE,
+    MODEL_KEYS.REPLICATE_MINIMAX_H3_HIGHSPEED,
+  ])('quotes the measured reference seconds for %s', async (model) => {
+    await expect(run(model, 15)).resolves.toEqual({ inputDuration: 15 });
+  });
+
+  it('quotes no reference seconds when the request has none', async () => {
+    await expect(
+      run(MODEL_KEYS.REPLICATE_MINIMAX_H3, undefined),
+    ).resolves.toEqual({ inputDuration: 0 });
+  });
+
+  it('sends no reference evidence for other models', async () => {
+    await expect(
+      run(MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDREAM_4_5, 15),
+    ).resolves.toBeUndefined();
+  });
 });

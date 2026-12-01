@@ -289,6 +289,7 @@ export class VideoGenerationPreparationService {
       brief: generationBrief,
       evidence: briefEvidence,
       generationSource,
+      referenceVideoSeconds,
     } = await prepareGenerationBrief(
       {
         configService: this.configService,
@@ -394,6 +395,7 @@ export class VideoGenerationPreparationService {
       promptInput,
       promptParams,
       referenceImageUrls,
+      referenceVideoSeconds,
       width,
     };
   }

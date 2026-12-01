@@ -1,0 +1,8 @@
+{
+  "key": "studio-dance",
+  "label": "Dance prompt",
+  "description": "A full-body performance with room to move.",
+  "text": "Create a short dance performance featuring your subject.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-dance.webp",
+  "mediaType": "video"
+}

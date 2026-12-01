@@ -220,6 +220,12 @@ export function planPreflight(input: PreflightPlanInput): PreflightStep[] {
       stage: 'static',
     },
     {
+      command: ['bun', 'run', 'check:prompts-pin'],
+      id: 'prompts-pin',
+      label: 'Pinned prompts catalog',
+      stage: 'static',
+    },
+    {
       command: ['bun', 'run', 'check:skill-trusted-builtin-allowlist'],
       id: 'skill-allowlist',
       label: 'Skill trusted-builtin allowlist',

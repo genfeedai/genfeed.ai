@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import { CrunVideoGenerationService } from '@api/collections/videos/services/crun-video-generation.service';
+import { billsMinimaxH3ReferenceSeconds } from '@api/collections/videos/services/minimax-h3-reference.util';
 import {
   assertPreparedSeedanceReferenceUrls,
   assertSeedanceReferenceBinding,
@@ -160,7 +161,10 @@ export class VideoGenerationService {
           resolved.user.organizationId,
           request,
           context.preparedFalDispatch?.input ?? context.promptParams,
-          referenceEvidence,
+          referenceEvidence ??
+            (billsMinimaxH3ReferenceSeconds(resolved.model)
+              ? { inputDuration: context.referenceVideoSeconds ?? 0 }
+              : undefined),
         );
         await onCreditsPrepared?.();
         if (referenceEvidence || context.nativeVideoReferences?.length) {
