@@ -76,6 +76,28 @@ export function createPageMetadata(pageTitle: string, canonicalPath?: string) {
   };
 }
 
+/**
+ * Same metadata as `createPageMetadata`, with the title resolved per request so
+ * a page can read it from the message catalog instead of an English literal.
+ */
+export function createLocalizedPageMetadata(
+  resolveTitle: () => Promise<string>,
+  canonicalPath?: string,
+) {
+  return async function generateMetadata(
+    _props: unknown,
+    parent: ResolvingMetadata,
+  ): Promise<Metadata> {
+    const [pageTitle, resolvedParent] = await Promise.all([
+      resolveTitle(),
+      parent,
+    ]);
+    const previousImages = resolvedParent.openGraph?.images || [];
+
+    return buildMetadata(pageTitle, previousImages, undefined, canonicalPath);
+  };
+}
+
 interface ParamsWithKey<K extends string> {
   params: Promise<Record<K, string>>;
 }

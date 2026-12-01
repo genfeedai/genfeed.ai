@@ -96,9 +96,13 @@ export function liveMultiplierFor(
  * framings regardless of the selected input mode, so switching modes never
  * hides where the other number came from.
  */
-export function marginReadout(multiplier: number): string {
-  const sellPrice = sellPriceForOneDollar(multiplier);
-  const markupPercent = multiplierToPercent(multiplier, 'MARKUP');
-  const marginPercent = multiplierToPercent(multiplier, 'MARGIN');
-  return `$1.00 provider → $${sellPrice.toFixed(2)} sell · ${marginPercent}% margin · ${markupPercent}% markup`;
+export function marginReadout(
+  multiplier: number,
+  format: (values: { margin: number; markup: number; sell: string }) => string,
+): string {
+  return format({
+    margin: multiplierToPercent(multiplier, 'MARGIN'),
+    markup: multiplierToPercent(multiplier, 'MARKUP'),
+    sell: sellPriceForOneDollar(multiplier).toFixed(2),
+  });
 }

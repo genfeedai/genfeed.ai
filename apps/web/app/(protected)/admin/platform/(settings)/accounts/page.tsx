@@ -1,7 +1,7 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import PlatformSettingsSection from '@protected/platform/(settings)/platform-settings-section';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('Accounts settings');
+export const generateMetadata = createAdminPageMetadata('accountsSettings');
 
 export default function PlatformAccountsSettingsPage() {
   return <PlatformSettingsSection tab="accounts" />;

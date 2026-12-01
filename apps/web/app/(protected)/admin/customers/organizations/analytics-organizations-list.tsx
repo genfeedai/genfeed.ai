@@ -395,12 +395,14 @@ export default function AnalyticsOrganizationsList({
             className="flex items-center gap-3 hover:text-primary"
           >
             <BrandAvatar
-              alt={org.name || 'Organization'}
-              name={org.name || 'Unknown'}
+              alt={org.name || translate('detailTitle')}
+              name={org.name || translate('analyticsList.unknown')}
               size="md"
               src={org.logo}
             />
-            <span className="font-medium">{org.name || 'Unknown'}</span>
+            <span className="font-medium">
+              {org.name || translate('analyticsList.unknown')}
+            </span>
             {org.concierge ? (
               <Badge status={org.concierge.status.toLowerCase()} />
             ) : null}

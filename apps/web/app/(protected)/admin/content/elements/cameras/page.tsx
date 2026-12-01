@@ -1,7 +1,7 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 import CamerasPageContent from './cameras-page-content';
 
-export const generateMetadata = createPageMetadata('Cameras');
+export const generateMetadata = createAdminPageMetadata('cameras');
 
 export default function CamerasPage() {
   return <CamerasPageContent />;

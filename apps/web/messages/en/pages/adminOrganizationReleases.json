@@ -70,6 +70,9 @@
     "title": "Edit {label}",
     "arrayUnsupported": "Array editing not yet implemented. Please use the API directly.",
     "cancel": "Cancel",
-    "save": "Save"
+    "save": "Save",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "toggle": "Toggle {label}"
   }
 }

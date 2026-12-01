@@ -26,6 +26,7 @@ const ORIGINAL_NAMES = [
   'adminOverview',
   'adminPlatform',
   'adminTemplates',
+  'adminTitles',
   'adminTrainings',
   'adminUsers',
   'adminVoices',

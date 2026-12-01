@@ -118,7 +118,8 @@
       "members": "Members"
     },
     "showingRange": "Showing {from} - {to} of {total}",
-    "pageOf": "Page {page} of {total}"
+    "pageOf": "Page {page} of {total}",
+    "unknown": "Unknown"
   },
   "emptyList": "No organizations found"
 }

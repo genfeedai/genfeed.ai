@@ -38,9 +38,9 @@ function SettingInput({
               checked={!!editedValue}
               onCheckedChange={onBooleanToggle}
               isDisabled={isSaving}
-              aria-label={`Toggle ${label}`}
+              aria-label={translate('toggle', { label })}
             />
-            <span>{editedValue ? 'Enabled' : 'Disabled'}</span>
+            <span>{translate(editedValue ? 'enabled' : 'disabled')}</span>
           </Label>
         </Field>
       );

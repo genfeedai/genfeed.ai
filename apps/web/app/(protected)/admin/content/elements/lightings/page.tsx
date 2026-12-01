@@ -1,7 +1,7 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 import LightingsPageContent from './lightings-page-content';
 
-export const generateMetadata = createPageMetadata('Lightings');
+export const generateMetadata = createAdminPageMetadata('lightings');
 
 export default function LightingsPage() {
   return <LightingsPageContent />;

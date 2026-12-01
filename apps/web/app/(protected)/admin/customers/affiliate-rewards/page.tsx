@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 import ReferralRewardsList from './referral-rewards-list';
 
-export const generateMetadata = createPageMetadata('Affiliate Rewards');
+export const generateMetadata = createAdminPageMetadata('affiliateRewards');
 
 export default function ReferralRewardsPage() {
   return (

@@ -1,8 +1,8 @@
 import { PageScope } from '@genfeedai/contracts';
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 import FontFamiliesList from './font-families-list';
 
-export const generateMetadata = createPageMetadata('Font Families');
+export const generateMetadata = createAdminPageMetadata('fontFamilies');
 
 export default function FontFamiliesPage() {
   return <FontFamiliesList scope={PageScope.SUPERADMIN} />;

@@ -144,7 +144,9 @@ export default function GenerationDetailPanel({
             </h3>
             <ul className="flex flex-col gap-1 text-sm">
               {generation.directives.map((line) => (
-                <li key={line}>{line}</li>
+                <li key={line.kind}>
+                  {t(`directiveLabels.${line.kind}`)}: {line.value}
+                </li>
               ))}
             </ul>
           </section>

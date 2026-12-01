@@ -97,7 +97,12 @@ const mocks = vi.hoisted(() => ({
   searchParams: new URLSearchParams(),
 }));
 
-vi.mock('next-intl', () => ({ useTranslations: () => mocks.translate }));
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
+    key === 'directiveLabels.brandMode'
+      ? 'Brand mode'
+      : mocks.translate(key, values),
+}));
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
   useAuthIdentity: (await import('@app-tests/query-client.harness'))

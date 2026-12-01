@@ -13,6 +13,14 @@
       "checkout": "Checkout",
       "eligible": "Eligible",
       "attempts": "Attempts"
+    },
+    "statuses": {
+      "CANCELLED": "Cancelled",
+      "FAILED": "Failed",
+      "GRANTED": "Granted",
+      "PENDING": "Pending",
+      "PROCESSING": "Processing",
+      "REVERSED": "Reversed"
     }
   }
 }

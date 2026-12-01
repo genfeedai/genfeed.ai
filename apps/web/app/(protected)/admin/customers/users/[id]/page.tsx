@@ -1,8 +1,8 @@
-import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
 import UserDetailPage from '@protected/customers/users/user-detail-page';
 import { Suspense } from 'react';
+import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 
-export const generateMetadata = createPageMetadata('User');
+export const generateMetadata = createAdminPageMetadata('user');
 
 export default function AdminUserDetailPage() {
   return (
