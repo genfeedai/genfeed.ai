@@ -32,6 +32,8 @@ import {
   retryKnowledgeCapture,
   setCaptureBrand,
 } from '~services/knowledge-capture.service';
+import { OUTLIER_BASELINE_EVENT } from '~services/outlier-baseline-event';
+import { handleOutlierBaselineMessage } from '~services/outlier-baseline-message';
 import {
   handlePageLibraryMessage,
   PAGE_LIBRARY_EVENTS,
@@ -407,6 +409,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
   if (SOURCE_REMIX_EVENTS.has(request.event)) {
     handleSourceRemixMessage(request, sendResponse);
+    return true;
+  }
+  if (request.event === OUTLIER_BASELINE_EVENT) {
+    handleOutlierBaselineMessage(request, sendResponse);
     return true;
   }
   if (PAGE_LIBRARY_EVENTS.has(request.event)) {

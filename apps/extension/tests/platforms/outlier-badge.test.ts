@@ -14,6 +14,8 @@ const READY = {
 const input = {
   ageText: '3d ago',
   creator: 'MKBHD',
+  note: 'Calculated by Genfeed from the numbers on this page, not provided by YouTube.',
+  noun: 'video',
   score: READY,
   views: 420_000,
 };
@@ -30,7 +32,7 @@ describe('createOutlierBadge', () => {
 
     expect(button.textContent).toBe('4.2x');
     expect(button.getAttribute('aria-label')).toBe(
-      'Genfeed outlier score: 4.2x the typical video of this channel',
+      'Genfeed outlier score: 4.2x the typical video of this creator',
     );
   });
 
@@ -69,6 +71,21 @@ describe('buildOutlierCard', () => {
     expect(card.textContent).toContain('420K views');
     expect(card.textContent).toContain('median of 12');
     expect(card.textContent).toContain('not provided by YouTube');
+  });
+
+  it('leaves out the age when the page shows none, and names the post kind', () => {
+    const card = buildOutlierCard({
+      ...input,
+      ageText: null,
+      creator: '@creator',
+      note: "Calculated from this reel's views and the creator's typical reel, not provided by Instagram.",
+      noun: 'reel',
+    });
+
+    expect(card.textContent).toContain('4.2x the typical reel of @creator');
+    expect(card.textContent).toContain('This reel420K views');
+    expect(card.textContent).not.toContain('Posted');
+    expect(card.textContent).toContain('not provided by Instagram');
   });
 
   it('explains a video that is too new', () => {
