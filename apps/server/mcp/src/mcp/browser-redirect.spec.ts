@@ -2,7 +2,9 @@ import {
   createBrowserRedirectMiddleware,
   resolveBrowserRedirect,
 } from '@mcp/mcp/browser-redirect';
-import type { NextFunction, Request, Response } from 'express';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
 
 const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,*/*;q=0.8';
 const SITE = 'https://genfeed.ai';
@@ -59,38 +61,63 @@ describe('resolveBrowserRedirect', () => {
 });
 
 describe('createBrowserRedirectMiddleware', () => {
-  function run(headers: Record<string, string>) {
-    const res = {
-      redirect: vi.fn(),
-      setHeader: vi.fn(),
-      vary: vi.fn(),
-    };
-    const next = vi.fn();
-    createBrowserRedirectMiddleware(() => SITE)(
-      { headers, path: '/mcp' } as unknown as Request,
-      res as unknown as Response,
-      next as NextFunction,
-    );
-    return { next, res };
-  }
+  let server: Server;
+  let baseUrl: string;
 
-  it('answers a browser with a 302 that no cache may store', () => {
-    const { next, res } = run({ accept: BROWSER_ACCEPT });
-    expect(res.redirect).toHaveBeenCalledWith(302, 'https://genfeed.ai/mcp');
-    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
-    expect(res.vary).toHaveBeenCalledWith(
-      'Accept, Authorization, Mcp-Session-Id',
+  beforeAll(async () => {
+    const app = express();
+    app.get(
+      ['/mcp', '/mcp/claude'],
+      createBrowserRedirectMiddleware(() => SITE),
+      (_req, res) => {
+        res.status(401).json({ error: 'unauthorized' });
+      },
     );
-    expect(next).not.toHaveBeenCalled();
+    server = await new Promise<Server>((resolve) => {
+      const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+    });
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
 
-  it('hands an MCP client on with the same headers, so no cache replays the redirect', () => {
-    const { next, res } = run({ accept: 'text/event-stream' });
-    expect(res.redirect).not.toHaveBeenCalled();
-    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
-    expect(res.vary).toHaveBeenCalledWith(
-      'Accept, Authorization, Mcp-Session-Id',
-    );
-    expect(next).toHaveBeenCalledOnce();
+  afterAll(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const VARY = 'Accept, Authorization, Mcp-Session-Id';
+
+  it('answers a browser with a 302 that no cache may store or share', async () => {
+    const response = await fetch(`${baseUrl}/mcp/claude`, {
+      headers: { accept: BROWSER_ACCEPT },
+      redirect: 'manual',
+    });
+    expect({
+      cacheControl: response.headers.get('cache-control'),
+      location: response.headers.get('location'),
+      status: response.status,
+      vary: response.headers.get('vary'),
+    }).toEqual({
+      cacheControl: 'no-store',
+      location: 'https://genfeed.ai/claude',
+      status: 302,
+      vary: VARY,
+    });
+  });
+
+  it('gives an MCP client its 401 with the same headers, so no cache replays the redirect', async () => {
+    const response = await fetch(`${baseUrl}/mcp`, {
+      headers: { accept: 'text/event-stream' },
+      redirect: 'manual',
+    });
+    expect({
+      cacheControl: response.headers.get('cache-control'),
+      location: response.headers.get('location'),
+      status: response.status,
+      vary: response.headers.get('vary'),
+    }).toEqual({
+      cacheControl: 'no-store',
+      location: null,
+      status: 401,
+      vary: VARY,
+    });
   });
 });
