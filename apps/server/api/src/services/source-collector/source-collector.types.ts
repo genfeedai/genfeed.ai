@@ -50,6 +50,12 @@ export type CollectedSourcePost = {
 export type SourceCollectContext = {
   /** Server-owned request for evidence only; no actor or provider enablement. */
   captureBreakoutEvidence?: boolean;
+  /**
+   * Server-owned: a scheduled platform job (the weekly outlier read) collects
+   * on the platform's own scraper token. No organization's plan, credits or
+   * research job accounting applies, because none of them owns the read.
+   */
+  platformSystemRead?: boolean;
   organizationId?: string;
   brandId?: string;
   /**

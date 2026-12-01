@@ -37,12 +37,14 @@ interface HarnessLog {
   ready: unknown[];
   snapshots: Array<Record<string, unknown>>;
   trace: string[];
+  warnings: unknown[][];
 }
 
 interface HarnessBehaviour {
   onPersist?: () => void;
   onPrepare?: () => void;
   onProvider?: () => void;
+  credential?: Record<string, unknown> | null;
   preparation?: LearningPublicationSourceV1 | null | Error;
 }
 
@@ -61,6 +63,7 @@ function createHarness(
     ready: [],
     snapshots: [],
     trace: [],
+    warnings: [],
   };
   const collectionState = {
     markFailed: noop,
@@ -113,16 +116,21 @@ function createHarness(
       log.errors.push(args);
     },
     log: () => undefined,
-    warn: () => undefined,
+    warn: (...args: unknown[]) => {
+      log.warnings.push(args);
+    },
   } satisfies ServerLogger;
   const credentials = {
     findConnectedAccounts: async () => [{ id: 'cred-1' }],
-    findOne: async () => ({
-      brandId: 'brand-1',
-      id: 'cred-1',
-      organizationId: 'org-1',
-      platform: 'YOUTUBE',
-    }),
+    findOne: async () =>
+      behaviour.credential === undefined
+        ? {
+            brandId: 'brand-1',
+            id: 'cred-1',
+            organizationId: 'org-1',
+            platform: 'YOUTUBE',
+          }
+        : behaviour.credential,
   } as unknown as ServerCredentialStore;
   const accountSnapshots = {
     upsertDailySnapshot: async (snapshot: Record<string, unknown>) => {
@@ -267,6 +275,31 @@ describe('AnalyticsYouTubeCollectionService', () => {
           isRetryable: false,
           providerReason: 'invalid_grant',
         },
+      ],
+    ]);
+  });
+
+  it('logs a credential that does not belong to the post as a handled skip, not a fault', async () => {
+    const { log, service } = createHarness(new Map(), {
+      credential: {
+        brandId: 'another-brand',
+        id: 'cred-1',
+        organizationId: 'org-1',
+        platform: 'YOUTUBE',
+      },
+    });
+
+    await expect(
+      service.collect(input(), analyticsCollectionAuthorizationFixture),
+    ).rejects.toThrow('does not belong to this organization');
+
+    expect(log.errors).toEqual([]);
+    expect(log.providerCalls).toEqual([]);
+    expect(log.failed).toHaveLength(1);
+    expect(log.warnings).toEqual([
+      [
+        'Failed to process YouTube analytics batch for 1 posts',
+        { failureCode: 'analytics.account_mismatch', isRetryable: false },
       ],
     ]);
   });

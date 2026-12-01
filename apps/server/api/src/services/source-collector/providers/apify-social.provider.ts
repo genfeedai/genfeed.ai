@@ -289,6 +289,8 @@ export class ApifySocialProvider implements SourceTimelineProvider {
   private researchContext(
     context: SourceCollectContext,
   ): SocialSourceResearchContext | undefined {
+    // A platform system read runs on the platform token without an org gate.
+    if (context.platformSystemRead) return undefined;
     return isSaaS()
       ? { organizationId: context.organizationId, origin: 'social-source' }
       : undefined;

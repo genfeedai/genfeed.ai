@@ -25,6 +25,21 @@ const MAX_PAGES = 10;
 
 class YoutubePublicError extends Error {}
 
+/**
+ * A channel with no uploads answers the playlist read with 404 playlistNotFound
+ * even though the channel read named its uploads playlist. That is an empty
+ * timeline, not a failure of the source.
+ */
+function isEmptyUploadsPlaylist(error: unknown): boolean {
+  const response = record(record(error).response);
+  const apiError = record(record(response.data).error);
+  return (
+    response.status === 404 &&
+    Array.isArray(apiError.errors) &&
+    apiError.errors.some((item) => record(item).reason === 'playlistNotFound')
+  );
+}
+
 function apiFailure(error: unknown): YoutubePublicError {
   const response = record(record(error).response);
   const apiError = record(record(response.data).error);
@@ -221,12 +236,18 @@ export class YoutubePublicProvider implements SourceTimelineProvider {
       pageIndex < MAX_PAGES && posts.length < limit;
       pageIndex++
     ) {
-      const page = await this.request('playlistItems', key, {
-        maxResults: PAGE_SIZE,
-        ...(pageToken ? { pageToken } : {}),
-        part: 'contentDetails',
-        playlistId: channel.uploads,
-      });
+      let page: PublicPage;
+      try {
+        page = await this.request('playlistItems', key, {
+          maxResults: PAGE_SIZE,
+          ...(pageToken ? { pageToken } : {}),
+          part: 'contentDetails',
+          playlistId: channel.uploads,
+        });
+      } catch (error: unknown) {
+        if (pageIndex === 0 && isEmptyUploadsPlaylist(error)) return posts;
+        throw error;
+      }
       const ids: string[] = [];
       let exhausted = false;
       for (const item of page.items) {

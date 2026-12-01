@@ -9,6 +9,7 @@ import {
 } from '@api/analytics/analytics-collection-authorization';
 import {
   attributionFailureFor,
+  isAnalyticsAttributionFailure,
   resolveAnalyticsCollectionCredential,
 } from '@api/analytics/analytics-collection-credential';
 import {
@@ -218,6 +219,17 @@ export class AnalyticsYouTubeCollectionService {
    */
   private logYouTubeBatchFailure(postCount: number, error: unknown): void {
     const message = `Failed to process YouTube analytics batch for ${postCount} posts`;
+    const attribution = classifyAnalyticsCollectionError(error, 'YouTube');
+    if (isAnalyticsAttributionFailure(attribution.code)) {
+      // The post's account is missing, ambiguous or out of scope. The state is
+      // recorded for the post and the scope check held, so it is a handled
+      // skip and not a fault to report (#11765).
+      this.logger.warn(message, {
+        failureCode: attribution.code,
+        isRetryable: attribution.isRetryable,
+      });
+      return;
+    }
     const httpStatus = getYoutubeErrorCode(error);
     const providerReason = readSafeYoutubeProviderReason(error);
     if (httpStatus === undefined && providerReason === undefined) {
