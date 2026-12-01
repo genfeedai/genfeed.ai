@@ -11,10 +11,16 @@ function reader(options: {
   tiktokPosts?: unknown[];
 }) {
   const callers: string[] = [];
+  const tiktokContexts: object[] = [];
   const service = new OutlierCreatorReaderService(
     {
-      collectTimeline: async () => {
+      collectTimeline: async (
+        _platform: SocialSourcePlatform,
+        _handle: string,
+        context: object,
+      ) => {
         callers.push(currentApifyCaller());
+        tiktokContexts.push(context);
         return { posts: options.tiktokPosts ?? [] };
       },
     } as never,
@@ -36,7 +42,7 @@ function reader(options: {
           : {},
     } as never,
   );
-  return { callers, service };
+  return { callers, service, tiktokContexts };
 }
 
 describe('OutlierCreatorReaderService', () => {
@@ -69,6 +75,24 @@ describe('OutlierCreatorReaderService', () => {
         views: 1_000,
       }),
     ]);
+  });
+
+  it('reads TikTok under the platform outlier organization so the paid research check has an owner', async () => {
+    const { service, tiktokContexts } = reader({ account: true });
+
+    await service.read({ handle: 'dancer', platform: Platform.TIKTOK });
+
+    expect(tiktokContexts).toEqual([
+      expect.objectContaining({ organizationId: 'org' }),
+    ]);
+  });
+
+  it('sends no organization when the platform outlier organization is not set', async () => {
+    const { service, tiktokContexts } = reader({});
+
+    await service.read({ handle: 'dancer', platform: Platform.TIKTOK });
+
+    expect(tiktokContexts).toEqual([{ limit: expect.any(Number) }]);
   });
 
   it('waits on Instagram until the reader account is set, and never reads YouTube yet', async () => {

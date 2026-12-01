@@ -79,11 +79,18 @@ export class OutlierCreatorReaderService {
     creator: Pick<ClaimedOutlierCreator, 'handle' | 'platform'>,
   ) {
     if (creator.platform === Platform.TIKTOK) {
+      // The hosted research check needs an organization with a paid plan. The
+      // weekly read has none of its own, so it runs under the platform outlier
+      // organization named in the settings (Vincent, 2026-12-01, #11763).
+      const organizationId = await this.platformOrganizationId();
       return runWithApifyCaller(OUTLIER_WEEKLY_READ_APIFY_CALLER, () =>
         this.sourceCollector.collectTimeline(
           SocialSourcePlatform.TIKTOK,
           creator.handle,
-          { limit: OUTLIER_READ_POST_LIMIT },
+          {
+            limit: OUTLIER_READ_POST_LIMIT,
+            ...(organizationId ? { organizationId } : {}),
+          },
         ),
       );
     }
@@ -99,6 +106,11 @@ export class OutlierCreatorReaderService {
       );
     }
     throw new Error(`${creator.platform} creators are not read yet`);
+  }
+
+  private async platformOrganizationId(): Promise<string | null> {
+    const settings = await this.platformSettings.getSingleton();
+    return settings.outlierLibraryInstagramOrganizationId || null;
   }
 
   private async instagramAccount(): Promise<{
