@@ -4,11 +4,8 @@ import { usePathname } from 'next/navigation';
 import { createContext, type ReactNode, useContext } from 'react';
 import { CHROME_COPY_EN } from './copy/chrome.en';
 import type { ChromeCopy } from './copy/chrome-types';
-import {
-  DEFAULT_MARKETING_LOCALE,
-  isLocalizedMarketingLocale,
-  type MarketingLocale,
-} from './marketing-locales';
+import type { MarketingLocale } from './locale-codes';
+import { splitLocalePath } from './locale-pages';
 
 interface MarketingLocaleValue {
   chrome: ChromeCopy;
@@ -37,12 +34,6 @@ export function MarketingLocaleProvider({
   );
 }
 
-/** The language a visitor's URL puts them in, from its first segment. */
-function localeFromPathname(pathname: string | null): MarketingLocale {
-  const first = pathname?.split('/')[1];
-  return isLocalizedMarketingLocale(first) ? first : DEFAULT_MARKETING_LOCALE;
-}
-
 /**
  * The language of the page being rendered. Inside a translated page it comes
  * from the provider; the root layout sits above that provider, so its widgets
@@ -53,7 +44,7 @@ export function useMarketingLocale(): MarketingLocale {
   const fromProvider = useContext(MarketingLocaleContext);
   const pathname = usePathname();
 
-  return fromProvider?.locale ?? localeFromPathname(pathname);
+  return fromProvider?.locale ?? splitLocalePath(pathname).locale;
 }
 
 /** The top bar and footer words of the page being rendered; English outside a translated page. */

@@ -237,6 +237,21 @@ describe('WebsiteTopbar', () => {
     expect(header).toContainElement(playground);
   });
 
+  it('offers the languages the page exists in', async () => {
+    render(<WebsiteTopbar />);
+
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Language' }), {
+      key: 'Enter',
+    });
+
+    expect(
+      screen
+        .getAllByRole('menuitem', { hidden: true })
+        .filter((link) => link.getAttribute('hreflang') !== null)
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/', '/fr', '/de', '/es']);
+  });
+
   it('does not expose a marketing-site appearance control', () => {
     render(<WebsiteTopbar />);
 
