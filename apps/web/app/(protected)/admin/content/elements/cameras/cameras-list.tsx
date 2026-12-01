@@ -27,6 +27,7 @@ import { useTranslations } from 'next-intl';
 import { Suspense, useCallback } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
 import { LazyElementCreateModal } from '@/components/lazy/modal/LazyModal';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useListParentBridge } from '@/hooks/ui/use-list-parent-bridge/use-list-parent-bridge';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -42,6 +43,7 @@ function CamerasListContent({
   onRefreshingChange,
   onRefresh,
 }: IElementContentProps) {
+  const elementCopy = useElementCopy('camera');
   const { isSignedIn } = useAuthIdentity();
   const notificationsService = NotificationsService.getInstance();
   const { openConfirm } = useConfirmModal();
@@ -120,20 +122,20 @@ function CamerasListContent({
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load cameras'),
+    notify: () => notificationsService.error(elementCopy.loadFailed),
   });
 
   const scopeTranslate = useTranslations('ui.elementPlatformFields');
   const columns: TableColumn<ElementCamera>[] = [
     {
-      header: 'Label',
+      header: elementCopy.columns.label,
       key: 'label',
       sortable: true,
       subtext: (camera: ElementCamera) => camera.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: elementCopy.columns.key,
       key: 'key',
       sortable: true,
     },
@@ -156,14 +158,12 @@ function CamerasListContent({
             icon: <Trash2 />,
             onClick: (camera: ElementCamera) => {
               openConfirm({
-                confirmLabel: 'Delete',
+                ...elementCopy.confirmDelete(camera.label),
                 isError: true,
-                label: 'Delete Camera',
-                message: `Are you sure you want to delete "${camera.label}"? This action cannot be undone.`,
                 onConfirm: () => handleDelete(camera),
               });
             },
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
@@ -181,16 +181,16 @@ function CamerasListContent({
     try {
       const service = await getCamerasService();
       await service.delete(camera.id);
-      notificationsService.success('Camera deleted');
+      notificationsService.success(elementCopy.deleted);
       refreshCameras();
     } catch (error) {
       logger.error('Failed to delete camera', error);
-      notificationsService.error('Failed to delete camera');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   };
 
   const saveCamera = useInlineRecordSave<Partial<IElementCamera>>({
-    errorMessage: 'Failed to update camera',
+    errorMessage: elementCopy.updateFailed,
     onSaved: refreshCameras,
     save: async (id, patch) => (await getCamerasService()).patch(id, patch),
   });
@@ -214,7 +214,7 @@ function CamerasListContent({
         isLoading={isLoading}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No cameras found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       {scope === PageScope.SUPERADMIN && (
@@ -227,7 +227,7 @@ function CamerasListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="cameras"
+          totalLabel={elementCopy.plural}
           totals={camerasQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

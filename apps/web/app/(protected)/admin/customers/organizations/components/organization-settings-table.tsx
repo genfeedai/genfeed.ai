@@ -18,105 +18,64 @@ import type {
   SettingTableRow,
 } from '@/features/admin/props/organization-settings.props';
 
-const SETTING_GROUPS: SettingGroup[] = [
+interface SettingGroupDefinition {
+  id: string;
+  settings: Array<Pick<SettingGroup['settings'][number], 'key' | 'type'>>;
+}
+
+const SETTING_GROUPS: SettingGroupDefinition[] = [
   {
-    label: 'Features',
+    id: 'features',
     settings: [
-      {
-        key: 'isGenerateVideosEnabled',
-        label: 'Video Generation',
-        type: 'boolean',
-      },
-      {
-        key: 'isGenerateArticlesEnabled',
-        label: 'Article Generation',
-        type: 'boolean',
-      },
-      {
-        key: 'isGenerateImagesEnabled',
-        label: 'Image Generation',
-        type: 'boolean',
-      },
-      {
-        key: 'isGenerateMusicEnabled',
-        label: 'Music Generation',
-        type: 'boolean',
-      },
-      {
-        key: 'isAutoEvaluateEnabled',
-        label: 'Auto Evaluation',
-        type: 'boolean',
-      },
+      { key: 'isGenerateVideosEnabled', type: 'boolean' },
+      { key: 'isGenerateArticlesEnabled', type: 'boolean' },
+      { key: 'isGenerateImagesEnabled', type: 'boolean' },
+      { key: 'isGenerateMusicEnabled', type: 'boolean' },
+      { key: 'isAutoEvaluateEnabled', type: 'boolean' },
     ],
   },
   {
-    label: 'Limits',
+    id: 'limits',
     settings: [
-      { key: 'seatsLimit', label: 'Seats Limit', type: 'number' },
-      { key: 'brandsLimit', label: 'Brands Limit', type: 'number' },
+      { key: 'seatsLimit', type: 'number' },
+      { key: 'brandsLimit', type: 'number' },
     ],
   },
   {
-    label: 'Notifications',
+    id: 'notifications',
     settings: [
-      {
-        key: 'isNotificationsEmailEnabled',
-        label: 'Email Notifications',
-        type: 'boolean',
-      },
-      {
-        key: 'isNotificationsDiscordEnabled',
-        label: 'Discord Notifications',
-        type: 'boolean',
-      },
-      {
-        key: 'isNotificationsTelegramEnabled',
-        label: 'Telegram Notifications',
-        type: 'boolean',
-      },
+      { key: 'isNotificationsEmailEnabled', type: 'boolean' },
+      { key: 'isNotificationsDiscordEnabled', type: 'boolean' },
+      { key: 'isNotificationsTelegramEnabled', type: 'boolean' },
     ],
   },
   {
-    label: 'Integrations',
+    id: 'integrations',
     settings: [
-      { key: 'isWhitelabelEnabled', label: 'Whitelabel', type: 'boolean' },
-      { key: 'isVoiceControlEnabled', label: 'Voice Control', type: 'boolean' },
-      { key: 'isWebhookEnabled', label: 'Webhooks', type: 'boolean' },
-      { key: 'webhookEndpoint', label: 'Webhook Endpoint', type: 'string' },
-      { key: 'webhookSecret', label: 'Webhook Secret', type: 'string' },
+      { key: 'isWhitelabelEnabled', type: 'boolean' },
+      { key: 'isVoiceControlEnabled', type: 'boolean' },
+      { key: 'isWebhookEnabled', type: 'boolean' },
+      { key: 'webhookEndpoint', type: 'string' },
+      { key: 'webhookSecret', type: 'string' },
     ],
   },
   {
-    label: 'Verification',
+    id: 'verification',
     settings: [
-      {
-        key: 'isVerifyScriptEnabled',
-        label: 'Script Verification',
-        type: 'boolean',
-      },
-      {
-        key: 'isVerifyIngredientEnabled',
-        label: 'Ingredient Verification',
-        type: 'boolean',
-      },
-      {
-        key: 'isVerifyVideoEnabled',
-        label: 'Video Verification',
-        type: 'boolean',
-      },
+      { key: 'isVerifyScriptEnabled', type: 'boolean' },
+      { key: 'isVerifyIngredientEnabled', type: 'boolean' },
+      { key: 'isVerifyVideoEnabled', type: 'boolean' },
     ],
   },
   {
-    label: 'Content',
-    settings: [
-      { key: 'isWatermarkEnabled', label: 'Watermark', type: 'boolean' },
-    ],
+    id: 'content',
+    settings: [{ key: 'isWatermarkEnabled', type: 'boolean' }],
   },
   {
-    label: 'Configuration',
+    id: 'configuration',
     settings: [
-      { key: 'timezone', label: 'Timezone', type: 'string' },
-      { key: 'enabledModelIds', label: 'Enabled Models', type: 'array' },
+      { key: 'timezone', type: 'string' },
+      { key: 'enabledModelIds', type: 'array' },
     ],
   },
 ];
@@ -162,10 +121,20 @@ export function OrganizationSettingsTable({
     ],
     [formatValue, translate],
   );
+  const resolveGroup = useCallback(
+    (group: SettingGroupDefinition): SettingGroup => ({
+      label: translate(`settingsTable.groups.${group.id}`),
+      settings: group.settings.map((setting) => ({
+        ...setting,
+        label: translate(`settingsTable.settings.${setting.key}`),
+      })),
+    }),
+    [translate],
+  );
   // Releases sit right after Features, so the order matches the admin's flow.
   const settingGroups = useMemo<SettingGroup[]>(
     () => [
-      SETTING_GROUPS[0],
+      resolveGroup(SETTING_GROUPS[0]),
       {
         label: translate('title'),
         settings: [
@@ -176,9 +145,9 @@ export function OrganizationSettingsTable({
           },
         ],
       },
-      ...SETTING_GROUPS.slice(1),
+      ...SETTING_GROUPS.slice(1).map(resolveGroup),
     ],
-    [translate],
+    [resolveGroup, translate],
   );
   const [selectedSetting, setSelectedSetting] =
     useState<SelectedSetting | null>(null);
@@ -264,7 +233,9 @@ export function OrganizationSettingsTable({
   );
 
   if (!isLoading && !settings) {
-    return <EmptyState surface="card" title="No settings found" />;
+    return (
+      <EmptyState surface="card" title={translate('settingsTable.empty')} />
+    );
   }
 
   return (
@@ -277,7 +248,7 @@ export function OrganizationSettingsTable({
       >
         <Table<SettingTableRow>
           actions={actions}
-          ariaLabel="Organization settings"
+          ariaLabel={translate('settingsTable.ariaLabel')}
           columns={columns}
           framed={false}
           getGroupHeading={(row) => ({

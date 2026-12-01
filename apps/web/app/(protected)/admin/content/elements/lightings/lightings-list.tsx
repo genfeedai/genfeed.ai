@@ -27,6 +27,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, useCallback, useMemo } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
 import { LazyElementCreateModal } from '@/components/lazy/modal/LazyModal';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useListParentBridge } from '@/hooks/ui/use-list-parent-bridge/use-list-parent-bridge';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -42,6 +43,7 @@ function LightingsListContent({
   onRefreshingChange,
   onRefresh,
 }: IElementContentProps): ReactNode {
+  const elementCopy = useElementCopy('lighting');
   const { isSignedIn } = useAuthIdentity();
   const notificationsService = NotificationsService.getInstance();
   const { openConfirm } = useConfirmModal();
@@ -122,20 +124,20 @@ function LightingsListContent({
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load lightings'),
+    notify: () => notificationsService.error(elementCopy.loadFailed),
   });
 
   const scopeTranslate = useTranslations('ui.elementPlatformFields');
   const columns: TableColumn<ElementLighting>[] = [
     {
-      header: 'Label',
+      header: elementCopy.columns.label,
       key: 'label',
       sortable: true,
       subtext: (lighting: ElementLighting) => lighting.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: elementCopy.columns.key,
       key: 'key',
       sortable: true,
     },
@@ -170,20 +172,18 @@ function LightingsListContent({
     try {
       const service = await getLightingsService();
       await service.delete(lighting.id);
-      notificationsService.success('Lighting deleted');
+      notificationsService.success(elementCopy.deleted);
       refreshLightings();
     } catch (error) {
       logger.error('Failed to delete lighting', error);
-      notificationsService.error('Failed to delete lighting');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   }
 
   function handleConfirmDelete(lighting: ElementLighting): void {
     openConfirm({
-      confirmLabel: 'Delete',
+      ...elementCopy.confirmDelete(lighting.label),
       isError: true,
-      label: 'Delete Lighting',
-      message: `Are you sure you want to delete "${lighting.label}"? This action cannot be undone.`,
       onConfirm: () => handleDelete(lighting),
     });
   }
@@ -194,13 +194,13 @@ function LightingsListContent({
           {
             icon: <Trash2 />,
             onClick: handleConfirmDelete,
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
 
   const saveLighting = useInlineRecordSave<Partial<IElementLighting>>({
-    errorMessage: 'Failed to update lighting',
+    errorMessage: elementCopy.updateFailed,
     onSaved: refreshLightings,
     save: async (id, patch) => (await getLightingsService()).patch(id, patch),
   });
@@ -224,7 +224,7 @@ function LightingsListContent({
         isLoading={isLoading}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No lightings found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       {scope === PageScope.SUPERADMIN && (
@@ -237,7 +237,7 @@ function LightingsListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="lightings"
+          totalLabel={elementCopy.plural}
           totals={lightingsQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>

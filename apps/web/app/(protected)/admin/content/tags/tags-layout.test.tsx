@@ -3,6 +3,11 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import TagsLayout from './tags-layout';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 describe('TagsLayout', () => {
   it('renders its content under the tag category tabs', () => {
     render(

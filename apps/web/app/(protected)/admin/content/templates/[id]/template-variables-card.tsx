@@ -1,16 +1,19 @@
 import { Code } from '@genfeedai/ui';
 import { Badge } from '@ui/primitives/badge';
 import { Text } from '@ui/typography/text';
+import { useTranslations } from 'next-intl';
 import type { TemplateVariablesCardProps as Props } from '@/features/admin/props/templates.props';
 import { DetailCard } from './template-detail-helpers';
 
 export default function TemplateVariablesCard({ variables }: Props) {
+  const translate = useTranslations('pages.adminTemplates');
+
   if (variables.length === 0) {
     return null;
   }
 
   return (
-    <DetailCard title="Variables">
+    <DetailCard title={translate('variablesCard.title')}>
       <div className="flex flex-col gap-4">
         {variables.map((variable) => (
           <div
@@ -23,7 +26,9 @@ export default function TemplateVariablesCard({ variables }: Props) {
               </Code>
               <Badge variant="outline">{variable.type}</Badge>
               {variable.required && (
-                <Badge variant="destructive">Required</Badge>
+                <Badge variant="destructive">
+                  {translate('variablesCard.required')}
+                </Badge>
               )}
             </div>
             {variable.label && (
@@ -38,26 +43,38 @@ export default function TemplateVariablesCard({ variables }: Props) {
             )}
             {variable.defaultValue !== undefined && (
               <Text as="p" size="xs" color="subtle-60">
-                Default: <Code>{String(variable.defaultValue)}</Code>
+                {translate('variablesCard.defaultValue')}{' '}
+                <Code>{String(variable.defaultValue)}</Code>
               </Text>
             )}
             {variable.validation && (
               <Text as="div" size="xs" color="subtle-60" className="mt-2">
                 {variable.validation.min !== undefined && (
-                  <span>Min: {variable.validation.min} </span>
+                  <span>
+                    {translate('variablesCard.min')} {
+                      variable.validation.min
+                    }{' '}
+                  </span>
                 )}
                 {variable.validation.max !== undefined && (
-                  <span>Max: {variable.validation.max} </span>
+                  <span>
+                    {translate('variablesCard.max')} {
+                      variable.validation.max
+                    }{' '}
+                  </span>
                 )}
                 {variable.validation.pattern && (
-                  <span>Pattern: {variable.validation.pattern}</span>
+                  <span>
+                    {translate('variablesCard.pattern')}{' '}
+                    {variable.validation.pattern}
+                  </span>
                 )}
               </Text>
             )}
             {variable.options && variable.options.length > 0 && (
               <div className="mt-2">
                 <Text as="p" size="xs" color="subtle-60" className="mb-1">
-                  Options:
+                  {translate('variablesCard.options')}
                 </Text>
                 <div className="flex flex-wrap gap-2">
                   {variable.options.map((option) => (

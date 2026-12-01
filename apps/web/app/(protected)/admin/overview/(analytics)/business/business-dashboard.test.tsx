@@ -2,6 +2,11 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 // Mock dependencies
 vi.mock('@genfeedai/auth-client/react', () => ({
   useAuth: () => ({ getToken: vi.fn().mockResolvedValue('test-token') }),

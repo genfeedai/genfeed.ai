@@ -1,0 +1,77 @@
+{
+  "announcements": {
+    "title": "Announcements",
+    "empty": "No announcements found",
+    "tabs": {
+      "compose": "Compose",
+      "history": "History"
+    },
+    "channels": {
+      "discord": "Discord",
+      "twitter": "Twitter/X"
+    },
+    "viewOnDiscord": "View on Discord",
+    "viewTweet": "View Tweet",
+    "compose": {
+      "body": "Body",
+      "bodyPlaceholder": "Write your announcement here — supports Markdown for Discord…",
+      "tweetText": "Tweet text",
+      "tweetHint": "(optional, max {max})",
+      "tweetPlaceholder": "Short version for Twitter/X…",
+      "channels": "Channels",
+      "publishToDiscord": "Publish announcement to Discord",
+      "publishToTwitter": "Publish announcement to Twitter/X",
+      "discordChannelId": "Discord channel ID",
+      "discordChannelPlaceholder": "e.g. 1234567890",
+      "publish": "Publish",
+      "publishing": "Publishing…"
+    },
+    "notifications": {
+      "loadFailed": "Failed to load announcements",
+      "bodyRequired": "Body is required",
+      "channelRequired": "Select at least one channel",
+      "discordChannelRequired": "Discord channel ID is required when Discord is selected",
+      "published": "Announcement published",
+      "publishFailed": "Failed to publish announcement"
+    }
+  },
+  "roles": {
+    "title": "Roles",
+    "add": "Role",
+    "empty": "No roles found",
+    "totalLabel": "roles",
+    "noColor": "No color",
+    "columns": {
+      "label": "Label",
+      "key": "Key",
+      "color": "Color"
+    },
+    "actions": {
+      "delete": "Delete"
+    },
+    "confirmDelete": {
+      "title": "Delete Role",
+      "message": "Are you sure you want to delete \"{label}\"? This action cannot be undone."
+    },
+    "notifications": {
+      "updateFailed": "Failed to update role"
+    }
+  },
+  "systemEmails": {
+    "title": "System emails",
+    "loadFailed": "Failed to load system emails",
+    "labels": {
+      "trigger": "Trigger",
+      "schedule": "Schedule",
+      "audience": "Audience",
+      "subject": "Subject",
+      "preheader": "Preheader",
+      "title": "Title",
+      "cta": "CTA",
+      "bodyCopy": "Body copy",
+      "skipRules": "Skip rules"
+    },
+    "emptySearch": "No system emails match your search",
+    "empty": "No system emails registered"
+  }
+}

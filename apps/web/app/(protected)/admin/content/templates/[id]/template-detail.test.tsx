@@ -17,10 +17,14 @@ import TemplateDetail from './template-detail';
 // which resets the template to loading.
 const translate = vi.hoisted(
   () => (key: string, values?: Record<string, unknown>) =>
-    (messages as Record<string, string>)[key].replace(
-      /\{(\w+)\}/g,
-      (_, name: string) => String(values?.[name]),
-    ),
+    String(
+      key
+        .split('.')
+        .reduce<unknown>(
+          (node, segment) => (node as Record<string, unknown>)[segment],
+          messages,
+        ),
+    ).replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name])),
 );
 
 vi.mock('next-intl', () => ({

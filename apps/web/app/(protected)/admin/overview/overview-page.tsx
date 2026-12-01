@@ -55,17 +55,18 @@ function formatNumber(num: number | undefined): string {
 
 function OrganizationsLeaderboard({ data, isLoading }: LeaderboardCardProps) {
   const translate = useTranslations('common');
+  const dashboardT = useTranslations('pages.adminOverview.dashboard');
 
   return (
     <LeaderboardCard
       isLoading={isLoading}
-      title="Top organizations"
+      title={dashboardT('topOrganizations')}
       viewAllHref={APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}
     >
       <AppTable<LeaderboardCardProps['data'][number]>
         columns={[
           rankColumn((item) => item.rank),
-          entityColumn('Organization', (item) => ({
+          entityColumn(dashboardT('organization'), (item) => ({
             href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${item.organization.id}`,
             name: item.organization.name,
             src: item.organization.logo,
@@ -76,7 +77,7 @@ function OrganizationsLeaderboard({ data, isLoading }: LeaderboardCardProps) {
           ),
           {
             className: 'text-right',
-            header: 'Growth',
+            header: dashboardT('growth'),
             key: 'growth',
             render: (item) => (
               <Badge
@@ -96,7 +97,7 @@ function OrganizationsLeaderboard({ data, isLoading }: LeaderboardCardProps) {
             ),
           },
         ]}
-        emptyLabel="No organization data available"
+        emptyLabel={dashboardT('emptyOrganizations')}
         framed={false}
         getRowKey={(item) => item.organization.id}
         isLoading={false}
@@ -108,6 +109,7 @@ function OrganizationsLeaderboard({ data, isLoading }: LeaderboardCardProps) {
 
 export default function OverviewPage() {
   const translate = useTranslations('common');
+  const dashboardT = useTranslations('pages.adminOverview.dashboard');
   const [dateRange, setDateRange] = useState<DateRange | null>(null);
   const {
     stats,
@@ -125,47 +127,51 @@ export default function OverviewPage() {
   const kpiItems: KPICardProps[] = [
     {
       icon: Users,
-      label: 'Total Users',
+      label: dashboardT('totalUsers'),
       value: formatNumber(stats?.totalUsers),
     },
     {
       icon: Building2,
-      label: 'Organizations',
+      label: dashboardT('organizations'),
       value: formatNumber(stats?.totalOrganizations),
     },
     {
       icon: Briefcase,
-      label: 'Active Brands',
+      label: dashboardT('activeBrands'),
       value: formatNumber(stats?.totalBrands),
     },
     {
       icon: CreditCard,
-      label: 'Subscriptions',
+      label: dashboardT('subscriptions'),
       value: formatNumber(stats?.totalSubscriptions),
     },
     {
       icon: Newspaper,
-      label: 'Total Posts',
+      label: dashboardT('totalPosts'),
       value: formatNumber(stats?.totalPosts),
     },
     {
       icon: Clock,
-      label: 'Pending Posts',
+      label: dashboardT('pendingPosts'),
       value: formatNumber(stats?.pendingPosts),
     },
     {
       icon: Workflow,
-      label: 'Active Workflows',
+      label: dashboardT('activeWorkflows'),
       value: formatNumber(stats?.activeWorkflows),
     },
-    { icon: Cpu, label: 'AI Models', value: formatNumber(stats?.totalModels) },
+    {
+      icon: Cpu,
+      label: dashboardT('aiModels'),
+      value: formatNumber(stats?.totalModels),
+    },
   ];
 
   // Breadcrumb owns identity (Admin / Dashboard). No second page title,
   // no hr dividers, no page-only dots — stack surfaces like workspace home.
   return (
     <AdminPageShell
-      title="Dashboard"
+      title={dashboardT('title')}
       dateRange={
         <DateRangePicker onChange={setDateRange} defaultPreset={Timeframe.D7} />
       }

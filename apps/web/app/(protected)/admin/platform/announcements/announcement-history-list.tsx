@@ -5,6 +5,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Calendar } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { AnnouncementHistoryListProps as Props } from '@/features/admin/props/announcements.props';
 
 const ANNOUNCEMENT_HISTORY_SKELETON_KEYS = [
@@ -28,6 +29,8 @@ export default function AnnouncementHistoryList({
   isLoadingHistory,
   announcements,
 }: Props) {
+  const translate = useTranslations('pages.adminPlatform.announcements');
+
   return (
     <div className="space-y-3">
       {isLoadingHistory ? (
@@ -35,7 +38,7 @@ export default function AnnouncementHistoryList({
           <SkeletonCard key={key} showImage={false} />
         ))
       ) : announcements.length === 0 ? (
-        <EmptyState surface="card" title="No announcements found" />
+        <EmptyState surface="card" title={translate('empty')} />
       ) : (
         announcements.map((announcement) => (
           <div
@@ -50,10 +53,10 @@ export default function AnnouncementHistoryList({
             {/* Meta row */}
             <div className="flex flex-wrap items-center gap-2">
               {announcement.channels.discord && (
-                <Badge variant="info">Discord</Badge>
+                <Badge variant="info">{translate('channels.discord')}</Badge>
               )}
               {announcement.channels.twitter && (
-                <Badge variant="outline">Twitter/X</Badge>
+                <Badge variant="outline">{translate('channels.twitter')}</Badge>
               )}
 
               <span className="flex items-center gap-1 text-xs text-foreground/50 ml-auto">
@@ -72,7 +75,7 @@ export default function AnnouncementHistoryList({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      View on Discord
+                      {translate('viewOnDiscord')}
                     </a>
                   </Button>
                 )}
@@ -83,7 +86,7 @@ export default function AnnouncementHistoryList({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      View Tweet
+                      {translate('viewTweet')}
                     </a>
                   </Button>
                 )}

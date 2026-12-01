@@ -14,5 +14,17 @@
   "unknownBrand": "Unknown",
   "trigger": "Trigger",
   "category": "Category",
-  "steps": "Steps"
+  "steps": "Steps",
+  "pageTitle": "Trainings",
+  "imagesTab": {
+    "loadError": "Generated assets failed to load",
+    "modelUnavailable": "Training model unavailable",
+    "triggerHint": "Use the trigger word {trigger} in your prompts",
+    "empty": "No assets have been generated with this training model yet.",
+    "fetchFailed": "Failed to fetch generated assets"
+  },
+  "sourcesTab": {
+    "empty": "No training sources available.",
+    "fetchFailed": "Failed to fetch training sources"
+  }
 }

@@ -25,11 +25,6 @@ import type {
 import AnnouncementComposeForm from './announcement-compose-form';
 import AnnouncementHistoryList from './announcement-history-list';
 
-const TABS = [
-  { id: 'compose', label: 'Compose' },
-  { id: 'history', label: 'History' },
-];
-
 const INITIAL_FORM: AnnouncementComposeFormState = {
   body: '',
   discordChannelId: '',
@@ -101,6 +96,7 @@ export default function AnnouncementsPage({
   } = state;
   const currentPage = Number(useSearchParams().get('page')) || 1;
   const searchT = useTranslations('common.adminSearch');
+  const translate = useTranslations('pages.adminPlatform.announcements');
   const { search, setSearch } = useAdminSearchParam();
 
   const notificationsService = NotificationsService.getInstance();
@@ -131,14 +127,20 @@ export default function AnnouncementsPage({
           return;
         }
         logger.error('Failed to load announcements', error);
-        notificationsService.error('Failed to load announcements');
+        notificationsService.error(translate('notifications.loadFailed'));
       } finally {
         if (!signal.aborted) {
           dispatch({ type: 'SET_LOADING_HISTORY', isLoadingHistory: false });
         }
       }
     },
-    [currentPage, getAnnouncementsService, notificationsService, search],
+    [
+      currentPage,
+      getAnnouncementsService,
+      notificationsService,
+      search,
+      translate,
+    ],
   );
 
   // use-effect-audit: ignore abortable work
@@ -170,18 +172,18 @@ export default function AnnouncementsPage({
     e.preventDefault();
 
     if (!form.body.trim()) {
-      notificationsService.warning('Body is required');
+      notificationsService.warning(translate('notifications.bodyRequired'));
       return;
     }
 
     if (!form.discordEnabled && !form.twitterEnabled) {
-      notificationsService.warning('Select at least one channel');
+      notificationsService.warning(translate('notifications.channelRequired'));
       return;
     }
 
     if (form.discordEnabled && !form.discordChannelId.trim()) {
       notificationsService.warning(
-        'Discord channel ID is required when Discord is selected',
+        translate('notifications.discordChannelRequired'),
       );
       return;
     }
@@ -203,13 +205,13 @@ export default function AnnouncementsPage({
         tweetText: form.tweetText.trim() || undefined,
       });
 
-      notificationsService.success('Announcement published');
+      notificationsService.success(translate('notifications.published'));
       dispatch({ type: 'SUBMIT_SUCCESS' });
 
       logger.info('Announcement broadcast successful');
     } catch (error) {
       logger.error('Failed to broadcast announcement', error);
-      notificationsService.error('Failed to publish announcement');
+      notificationsService.error(translate('notifications.publishFailed'));
     } finally {
       dispatch({ type: 'SET_SUBMITTING', isSubmitting: false });
     }
@@ -220,7 +222,7 @@ export default function AnnouncementsPage({
 
   return (
     <AdminPageShell
-      title="Announcements"
+      title={translate('title')}
       icon={Megaphone}
       search={
         activeTab === 'history' ? (
@@ -236,7 +238,10 @@ export default function AnnouncementsPage({
         activeTab,
         fullWidth: false,
         onTabChange: handleTabChange,
-        tabs: TABS,
+        tabs: [
+          { id: 'compose', label: translate('tabs.compose') },
+          { id: 'history', label: translate('tabs.history') },
+        ],
       }}
     >
       {activeTab === 'compose' && (

@@ -16,12 +16,14 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Database } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import IngredientsMediaGrid from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
 
 const EMPTY_IMAGES: Image[] = [];
 
 export default function TrainingSourcesTab() {
+  const translate = useTranslations('pages.adminTrainings.sourcesTab');
   const { training } = useTraining();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -58,15 +60,15 @@ export default function TrainingSourcesTab() {
   useEffect(() => {
     if (error) {
       logger.error('GET /trainings/:id/sources failed', error);
-      notificationsService.error('Failed to fetch training sources');
+      notificationsService.error(translate('fetchFailed'));
     }
-  }, [error, notificationsService]);
+  }, [error, notificationsService, translate]);
 
   const content =
     isLoading && sourceImages.length === 0 ? (
       <IngredientsMediaGrid isLoading items={[]} />
     ) : sourceImages.length === 0 ? (
-      <EmptyState icon={Database} title="No training sources available." />
+      <EmptyState icon={Database} title={translate('empty')} />
     ) : (
       <IngredientsMediaGrid
         isActionsEnabled={false}

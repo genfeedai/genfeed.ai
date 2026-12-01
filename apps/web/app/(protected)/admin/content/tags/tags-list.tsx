@@ -24,6 +24,7 @@ import { useTagsList } from './use-tags-list';
 function TagsListContent(props: TagsListProps) {
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
+  const translate = useTranslations('pages.adminContent.tags');
   const {
     canEditTag,
     filteredAndSortedTags,
@@ -48,20 +49,20 @@ function TagsListContent(props: TagsListProps) {
   const columns = useMemo(
     () => [
       {
-        header: 'Label',
+        header: translate('columns.label'),
         key: 'label',
         sortable: true,
         render: (t: ITag) => <TagLabelCell tag={t} />,
         subtext: (t: ITag) => t.description,
       },
       {
-        header: 'Key',
+        header: translate('columns.key'),
         key: 'key',
         sortable: true,
         render: (t: ITag) => <TagKeyCell tag={t} />,
       },
       {
-        header: 'Category',
+        header: translate('columns.category'),
         key: 'category',
         sortable: true,
         render: (t: ITag) => <TagCategoryCell tag={t} />,
@@ -70,7 +71,7 @@ function TagsListContent(props: TagsListProps) {
       (props.filter !== 'default' && props.filter !== 'organization')
         ? [
             {
-              header: 'Organization',
+              header: translate('columns.organization'),
               key: 'organization',
               render: (t: ITag) => <TagOrgCell tag={t} />,
             },
@@ -80,14 +81,14 @@ function TagsListContent(props: TagsListProps) {
       (props.filter !== 'default' && props.filter !== 'account')
         ? [
             {
-              header: 'Account',
+              header: translate('columns.account'),
               key: 'user',
               render: (t: ITag) => <TagAccountCell tag={t} />,
             },
           ]
         : []),
       {
-        header: 'Active',
+        header: translate('columns.active'),
         key: 'isActive',
         sortable: true,
         render: (tag: ITag) => (
@@ -98,7 +99,7 @@ function TagsListContent(props: TagsListProps) {
         ),
       },
     ],
-    [scope, props.filter, handleToggleActive],
+    [scope, props.filter, handleToggleActive, translate],
   );
 
   const actions = useMemo(
@@ -108,11 +109,11 @@ function TagsListContent(props: TagsListProps) {
             {
               icon: <Trash2 />,
               onClick: openDeleteConfirm,
-              tooltip: 'Delete',
+              tooltip: translate('actions.delete'),
             },
           ]
         : [],
-    [scope, openDeleteConfirm],
+    [scope, openDeleteConfirm, translate],
   );
 
   const rowSidebar = useMemo(

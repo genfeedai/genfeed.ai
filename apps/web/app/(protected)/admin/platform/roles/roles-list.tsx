@@ -36,6 +36,7 @@ export default function RolesList() {
   const { openConfirm } = useConfirmModal();
   const currentPage = Number(useSearchParams().get('page')) || 1;
   const searchT = useTranslations('common.adminSearch');
+  const translate = useTranslations('pages.adminPlatform.roles');
   const { search, setSearch } = useAdminSearchParam();
   const getRolesService = useAuthedService((token: string) =>
     RolesService.getInstance(token),
@@ -74,10 +75,14 @@ export default function RolesList() {
   });
 
   const columns = [
-    { header: 'Label', key: 'label' },
-    { className: 'font-mono text-sm', header: 'Key', key: 'key' },
+    { header: translate('columns.label'), key: 'label' },
     {
-      header: 'Color',
+      className: 'font-mono text-sm',
+      header: translate('columns.key'),
+      key: 'key',
+    },
+    {
+      header: translate('columns.color'),
       key: 'primaryColor',
       render: (role: IRole) =>
         role.primaryColor ? (
@@ -89,7 +94,7 @@ export default function RolesList() {
             <span className="text-sm font-mono">{role.primaryColor}</span>
           </div>
         ) : (
-          <span className="text-muted-foreground">No color</span>
+          <span className="text-muted-foreground">{translate('noColor')}</span>
         ),
     },
   ];
@@ -99,20 +104,20 @@ export default function RolesList() {
       icon: <Trash2 />,
       onClick: (r: IRole) => {
         openConfirm({
-          confirmLabel: 'Delete',
+          confirmLabel: translate('actions.delete'),
           isError: true,
-          label: 'Delete Role',
-          message: `Are you sure you want to delete "${r.label}"? This action cannot be undone.`,
+          label: translate('confirmDelete.title'),
+          message: translate('confirmDelete.message', { label: r.label }),
           onConfirm: () => handleDelete(r),
         });
       },
-      tooltip: 'Delete',
+      tooltip: translate('actions.delete'),
       tone: 'destructive',
     },
   ];
 
   const saveRole = useInlineRecordSave<Partial<IRole>>({
-    errorMessage: 'Failed to update role',
+    errorMessage: translate('notifications.updateFailed'),
     onSaved: () => loadRoles(),
     save: async (id, patch) => (await getRolesService()).patch(id, patch),
   });
@@ -173,7 +178,7 @@ export default function RolesList() {
 
   return (
     <AdminPageShell
-      title="Roles"
+      title={translate('title')}
       icon={ShieldCheck}
       search={
         <SearchField
@@ -189,7 +194,7 @@ export default function RolesList() {
         <Button
           label={
             <>
-              <Plus /> Role
+              <Plus /> {translate('add')}
             </>
           }
           variant={ButtonVariant.DEFAULT}
@@ -204,13 +209,13 @@ export default function RolesList() {
         isLoading={isLoading}
         getRowKey={(item: IRole) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No roles found"
+        emptyLabel={translate('empty')}
       />
       {search ? null : (
         <div className="mt-4">
           <AutoPagination
             showTotal
-            totalLabel="roles"
+            totalLabel={translate('totalLabel')}
             totals={rolesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
           />
         </div>

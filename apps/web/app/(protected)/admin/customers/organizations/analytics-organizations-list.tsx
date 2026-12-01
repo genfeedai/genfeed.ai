@@ -387,7 +387,7 @@ export default function AnalyticsOrganizationsList({
   const columns: TableColumn<IOrgWithStats>[] = useMemo(
     () => [
       {
-        header: 'Organization',
+        header: translate('analyticsList.columns.organization'),
         key: 'name',
         render: (org) => (
           <Link
@@ -457,7 +457,7 @@ export default function AnalyticsOrganizationsList({
       },
       {
         className: 'text-right',
-        header: 'Posts',
+        header: translate('analyticsList.columns.posts'),
         key: 'totalPosts',
         render: (org) => (
           <span className="font-mono">
@@ -468,7 +468,7 @@ export default function AnalyticsOrganizationsList({
       },
       {
         className: 'text-right',
-        header: 'Engagement',
+        header: translate('analyticsList.columns.engagement'),
         key: 'totalEngagement',
         render: (org) => (
           <span className="font-mono">
@@ -479,7 +479,7 @@ export default function AnalyticsOrganizationsList({
       },
       {
         className: 'text-right',
-        header: 'Views',
+        header: translate('analyticsList.columns.views'),
         key: 'totalViews',
         render: (org) => (
           <span className="font-mono">
@@ -490,13 +490,13 @@ export default function AnalyticsOrganizationsList({
       },
       {
         className: 'text-right',
-        header: 'Brands',
+        header: translate('analyticsList.columns.brands'),
         key: 'totalBrands',
         render: (org) => <span className="font-mono">{org.totalBrands}</span>,
       },
       {
         className: 'text-right',
-        header: 'Growth',
+        header: translate('analyticsList.columns.growth'),
         key: 'growth',
         render: (org) => (
           <span
@@ -515,7 +515,7 @@ export default function AnalyticsOrganizationsList({
       },
       {
         className: 'text-right',
-        header: 'Members',
+        header: translate('analyticsList.columns.members'),
         key: 'totalMembers',
         render: (org) => <span className="font-mono">{org.totalMembers}</span>,
       },
@@ -594,7 +594,7 @@ export default function AnalyticsOrganizationsList({
         sortDirection={sortDirection}
         sortKey={SORT_COLUMN_BY_METRIC[sort]}
         emptyLabel={
-          searchTerm ? translate('emptySearch') : 'No organizations found'
+          searchTerm ? translate('emptySearch') : translate('emptyList')
         }
         rowSidebar={{
           getId: (org) => org.id,
@@ -737,9 +737,14 @@ export default function AnalyticsOrganizationsList({
       {pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-between">
           <div className="text-sm text-foreground/60">
-            Showing {(pagination.page - 1) * pagination.limit + 1} -{' '}
-            {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
-            {pagination.total}
+            {translate('analyticsList.showingRange', {
+              from: (pagination.page - 1) * pagination.limit + 1,
+              to: Math.min(
+                pagination.page * pagination.limit,
+                pagination.total,
+              ),
+              total: pagination.total,
+            })}
           </div>
           <div className="flex items-center gap-2" aria-busy={isPageLoading}>
             <Button
@@ -751,7 +756,10 @@ export default function AnalyticsOrganizationsList({
               icon={<ChevronLeft className="size-4" />}
             />
             <span className="text-sm">
-              Page {pagination.page} of {pagination.totalPages}
+              {translate('analyticsList.pageOf', {
+                page: pagination.page,
+                total: pagination.totalPages,
+              })}
             </span>
             <Button
               variant={ButtonVariant.GHOST}

@@ -29,6 +29,7 @@ import { useTranslations } from 'next-intl';
 import { Suspense, useCallback } from 'react';
 import { useAdminOrgBrandParams } from '@/components/content/admin-filters/AdminOrgBrandUrlFilter';
 import { LazyModalStyle } from '@/components/lazy/modal/LazyModal';
+import { useElementCopy } from '@/hooks/i18n/use-element-copy/use-element-copy';
 import { useInlineRecordSave } from '@/hooks/ui/use-inline-record-save/use-inline-record-save';
 import { useListParentBridge } from '@/hooks/ui/use-list-parent-bridge/use-list-parent-bridge';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -45,6 +46,7 @@ function StylesListContent({
   onRefreshingChange,
   onRefresh,
 }: IElementContentProps) {
+  const elementCopy = useElementCopy('style');
   const notificationsService = NotificationsService.getInstance();
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const { openConfirm } = useConfirmModal();
@@ -64,14 +66,14 @@ function StylesListContent({
   const scopeTranslate = useTranslations('ui.elementPlatformFields');
   const columns: TableColumn<ElementStyle>[] = [
     {
-      header: 'Label',
+      header: elementCopy.columns.label,
       key: 'label',
       sortable: true,
       subtext: (style: ElementStyle) => style.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: elementCopy.columns.key,
       key: 'key',
       sortable: true,
     },
@@ -87,7 +89,7 @@ function StylesListContent({
     },
     {
       className: 'min-w-32 max-w-xs',
-      header: 'Model',
+      header: elementCopy.columns.model,
       key: 'models',
       render: (style: IElementStyle) => (
         <div className="flex flex-wrap gap-2">
@@ -108,13 +110,11 @@ function StylesListContent({
             icon: <Trash2 />,
             onClick: (style: IElementStyle) =>
               openConfirm({
-                confirmLabel: 'Delete',
+                ...elementCopy.confirmDelete(style.label),
                 isError: true,
-                label: 'Delete Style',
-                message: `Are you sure you want to delete "${style.label}"? This action cannot be undone.`,
                 onConfirm: () => handleDelete(style),
               }),
-            tooltip: 'Delete',
+            tooltip: elementCopy.deleteAction,
           },
         ]
       : [];
@@ -176,7 +176,7 @@ function StylesListContent({
   useNotifyOnLoadError({
     errorUpdatedAt,
     hasError: isError,
-    notify: () => notificationsService.error('Failed to load styles'),
+    notify: () => notificationsService.error(elementCopy.loadFailed),
   });
 
   useListParentBridge({
@@ -192,16 +192,16 @@ function StylesListContent({
     try {
       const service = await getStylesService();
       await service.delete(style.id);
-      notificationsService.success('Style deleted');
+      notificationsService.success(elementCopy.deleted);
       void refreshStyles();
     } catch (error) {
       logger.error('Failed to delete style', error);
-      notificationsService.error('Failed to delete style');
+      notificationsService.error(elementCopy.deleteFailed);
     }
   };
 
   const saveStyle = useInlineRecordSave<Partial<IElementStyle>>({
-    errorMessage: 'Failed to update style',
+    errorMessage: elementCopy.updateFailed,
     onSaved: () => {
       void refreshStyles();
     },
@@ -248,7 +248,7 @@ function StylesListContent({
         isLoading={isLoading}
         getRowKey={(item) => item.id}
         rowSidebar={rowSidebar}
-        emptyLabel="No styles found"
+        emptyLabel={elementCopy.emptyLabel}
       />
 
       {scope === PageScope.SUPERADMIN && (
@@ -258,7 +258,7 @@ function StylesListContent({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="styles"
+          totalLabel={elementCopy.plural}
           totals={stylesQuery.data?.totals ?? EMPTY_PAGE_TOTALS}
         />
       </div>
