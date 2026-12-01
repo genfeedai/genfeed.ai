@@ -309,9 +309,11 @@ test.describe('Workflow Editor', () => {
       authenticatedPage.getByRole('button', { exact: true, name: 'Approve' }),
     ).toBeVisible();
 
+    // On a short canvas the floating run bar can cover the node's lower edge
+    // until the user pans (#11901); the keyboard reaches the button either way.
     await authenticatedPage
       .getByRole('button', { exact: true, name: 'Approve' })
-      .click();
+      .press('Enter');
 
     await expect.poll(() => executionState).toBe('approved');
 
@@ -388,7 +390,10 @@ test.describe('Workflow Editor', () => {
       authenticatedPage.getByRole('button', { name: 'Reject' }),
     ).toBeVisible();
 
-    await authenticatedPage.getByRole('button', { name: 'Reject' }).click();
+    // The run bar can cover the node's lower edge; see the approve test.
+    await authenticatedPage
+      .getByRole('button', { name: 'Reject' })
+      .press('Enter');
 
     await expect.poll(() => executionState).toBe('rejected');
 

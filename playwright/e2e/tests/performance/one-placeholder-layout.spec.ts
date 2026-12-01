@@ -67,11 +67,24 @@ test.describe('Workspace overview — one placeholder layout', () => {
     await page.goto(ROUTE, { waitUntil: 'domcontentloaded' });
     await held.whenHeld;
     await expect(page.getByTestId('workspace-frame-skeleton')).toBeVisible();
-    const placeholder = {
-      panel: await boxOf(page, 'workspace-frame-skeleton-panel'),
-      rail: await boxOf(page, 'workspace-frame-skeleton-rail'),
-      topbar: await boxOf(page, 'workspace-frame-skeleton-topbar'),
-    };
+    // Measure the three parts in one task: React can swap the frame for an
+    // identical one between two separate reads, detaching the first.
+    const placeholder = await page.evaluate(() => {
+      const boxOfPart = (testId: string) => {
+        const rect = document
+          .querySelector(`[data-testid="${testId}"]`)
+          ?.getBoundingClientRect();
+        if (!rect || rect.width === 0) {
+          throw new Error(`${testId} has no layout box`);
+        }
+        return { height: rect.height, width: rect.width, x: rect.x, y: rect.y };
+      };
+      return {
+        panel: boxOfPart('workspace-frame-skeleton-panel'),
+        rail: boxOfPart('workspace-frame-skeleton-rail'),
+        topbar: boxOfPart('workspace-frame-skeleton-topbar'),
+      };
+    });
 
     held.release();
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
@@ -99,17 +112,21 @@ test.describe('Workspace overview — one placeholder layout', () => {
 
     await page.goto(ROUTE, { waitUntil: 'domcontentloaded' });
     await held.whenHeld;
-    const block = page.locator('[data-slot="skeleton"]').first();
-    await expect(block).toBeAttached();
+    await expect(page.locator('[data-slot="skeleton"]').first()).toBeAttached();
 
-    const timing = await block.evaluate((element) => {
+    // Find and read the block in one task: React can swap the frame between a
+    // locator's query and its evaluate, leaving a detached element behind.
+    const timing = await page.evaluate(() => {
+      const element = document.querySelector<HTMLElement>(
+        '[data-slot="skeleton"]',
+      );
       const animation = element
-        .getAnimations()
+        ?.getAnimations()
         .find(
           (item) =>
             'animationName' in item && item.animationName === 'skeleton-appear',
         );
-      if (!animation) {
+      if (!element || !animation) {
         return null;
       }
       const { delay, fill } = animation.effect?.getTiming() ?? {};
