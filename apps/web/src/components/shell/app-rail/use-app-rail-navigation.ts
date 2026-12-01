@@ -46,7 +46,7 @@ export function useAppRailNavigation({
   useEffect(() => {
     // Re-register when command membership, order, or localized metadata changes.
     void registrationKey;
-    const media = window.matchMedia('(min-width: 768px)');
+    const media = window.matchMedia('(min-width: 48rem)');
     let registeredIds: string[] = [];
     const { handleKeyDown, reset } = createAppRailShortcutHandler(
       isDesktop,

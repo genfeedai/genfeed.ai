@@ -51,7 +51,7 @@ export function WorkspaceTaskQueueCard({
           </div>
         ) : (
           <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">
-            No tasks yet. Press ⌘⇧N (Ctrl+Shift+N) to start one.
+            No tasks yet. Open Search and choose New task.
           </p>
         )}
       </WorkspaceSurface>

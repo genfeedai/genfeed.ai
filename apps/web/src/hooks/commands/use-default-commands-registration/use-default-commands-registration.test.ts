@@ -36,6 +36,7 @@ vi.mock(
 const BRAND_SCOPED_COMMAND = 'gen-video';
 const ORG_SCOPED_COMMAND = 'help-shortcuts';
 const CONTEXT_FREE_COMMAND = 'help-docs';
+const NEW_TASK_COMMAND = 'action-new-task';
 
 const brandA: SelectedBrandStub = {
   id: 'brand-id',
@@ -69,8 +70,22 @@ describe('useDefaultCommandsRegistration', () => {
         BRAND_SCOPED_COMMAND,
         ORG_SCOPED_COMMAND,
         CONTEXT_FREE_COMMAND,
+        NEW_TASK_COMMAND,
       ]),
     );
+  });
+
+  it('opens the task composer from the New task command', () => {
+    const onOpen = vi.fn();
+    window.addEventListener('workspace:open-task-composer', onOpen);
+    renderHook(() => useDefaultCommandsRegistration());
+
+    CommandPaletteService.getAllCommands()
+      .find((command) => command.id === NEW_TASK_COMMAND)
+      ?.action();
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    window.removeEventListener('workspace:open-task-composer', onOpen);
   });
 
   it('keeps only the context-free commands when the route is unscoped and no brand is selected', () => {

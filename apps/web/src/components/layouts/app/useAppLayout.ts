@@ -31,7 +31,7 @@ import {
 
 const SIDEBAR_COLLAPSED_WIDTH = 0;
 /** Tailwind `md`: the width where the inline rail replaces the drawer. */
-const DESKTOP_NAVIGATION_QUERY = '(min-width: 768px)';
+const DESKTOP_NAVIGATION_QUERY = '(min-width: 48rem)';
 
 function subscribeDesktopNavigation(onChange: () => void): () => void {
   if (typeof window.matchMedia !== 'function') {

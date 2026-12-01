@@ -213,9 +213,10 @@ function AppProtectedTopbarContent({
           </div>
           {!isAdminChrome ? <GenerationToasts /> : null}
 
-          {/* Status only: it yields its slot to the agent toggle on phones. */}
+          {/* Status only: it yields its slot to the agent toggle on phones.
+              A box of its own, so the breadcrumb fit measures its width. */}
           {!isAdminChrome ? (
-            <span className="hidden sm:contents">
+            <span className="hidden sm:inline-flex">
               <CloudSyncIndicator />
             </span>
           ) : null}

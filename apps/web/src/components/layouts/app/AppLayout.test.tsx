@@ -245,7 +245,8 @@ describe('AppLayout', () => {
       'w-[var(--desktop-rail-width)]',
     );
     // On the window's own background: the panel beside it has the only edge.
-    expect(appRail).not.toHaveClass('border-r', 'bg-gray-100');
+    expect(appRail).not.toHaveClass('border-r');
+    expect(appRail).not.toHaveClass('bg-gray-100');
     expect(appRail).toHaveStyle({
       top: 'calc(var(--desktop-titlebar-height) + var(--shell-topbar-offset, 0px))',
     });
@@ -755,10 +756,12 @@ describe('AppLayout top bar leading controls', () => {
     });
 
     const leading = screen.getByTestId('topbar-leading-controls');
-    const names = within(leading)
-      .getAllByRole('button')
-      .map((button) => button.getAttribute('aria-label'));
-    expect(names).toEqual(['Collapse sidebar', 'Back', 'Forward', 'Search']);
+    const buttons = within(leading).getAllByRole('button');
+    expect(buttons).toHaveLength(4);
+    expect(buttons[0]).toHaveAccessibleName('Collapse sidebar');
+    expect(buttons[1]).toHaveAccessibleName('Back');
+    expect(buttons[2]).toHaveAccessibleName('Forward');
+    expect(buttons[3]).toHaveAccessibleName('Search');
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
