@@ -21,10 +21,11 @@ export const OPENAI_APPS_CHALLENGE_PATH = '/.well-known/openai-apps-challenge';
 /**
  * The plain-text token OpenAI's plugin portal issues to prove this host is ours
  * (Plugins, MCPs, Connect, Domain verification). It is public by design: the
- * portal fetches it unauthenticated and compares it byte for byte.
+ * portal fetches it unauthenticated and compares it byte for byte, so
+ * GitGuardian's high-entropy match is a known false positive (ggignore).
  */
 export const OPENAI_APPS_CHALLENGE_TOKEN =
-  'E8yiJAyNwIOFE-OS8b6VJsB8LD1ySqI4uDebIkYFp2Y';
+  'E8yiJAyNwIOFE-OS8b6VJsB8LD1ySqI4uDebIkYFp2Y'; // ggignore
 
 /**
  * Unauthenticated discovery documents, registered directly on the Express
