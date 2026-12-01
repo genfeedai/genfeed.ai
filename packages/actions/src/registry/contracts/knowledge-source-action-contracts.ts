@@ -108,9 +108,12 @@ const RESULT = closedObjectSchema(
   {
     chunkCount: NUMBER_SCHEMA,
     sourceId: STRING_SCHEMA,
+    // `queued` is the finalize outcome while the sealed embedding manifest is
+    // still being embedded: the ingest run is done, the version is not ready.
     status: enumSchema([
       'completed',
       'failed',
+      'queued',
       'skipped',
       'unsupported',
     ] as const),

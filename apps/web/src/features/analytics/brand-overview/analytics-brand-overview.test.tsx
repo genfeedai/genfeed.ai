@@ -11,6 +11,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AnalyticsBrandOverview from '@/features/analytics/brand-overview/analytics-brand-overview';
 
 const pushMock = vi.fn();
+const loggerMock = vi.hoisted(() => ({
+  error: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+}));
+
+vi.mock('@services/core/logger.service', () => ({ logger: loggerMock }));
 
 const brandPost = {
   description: 'Brand overview post',
@@ -160,6 +167,47 @@ describe('AnalyticsBrandOverview', () => {
       'aria-busy',
       'true',
     );
+  });
+
+  it('treats a missing brand as expected and reports no application error', async () => {
+    const missing = Object.assign(new Error('Brand not found'), {
+      status: 404,
+    });
+    brandsServiceMock.findBrandAnalytics.mockRejectedValue(missing);
+    brandsServiceMock.findOne.mockRejectedValue(missing);
+    loggerMock.error.mockClear();
+
+    renderOverview('brand-gone');
+
+    await waitFor(() => {
+      expect(loggerMock.warn).toHaveBeenCalledWith(
+        'Brand analytics requested for a missing brand',
+        { reportToSentry: false },
+      );
+    });
+    expect(loggerMock.error).not.toHaveBeenCalledWith(
+      'Failed to fetch brand analytics',
+      expect.anything(),
+    );
+    expect(loggerMock.error).not.toHaveBeenCalledWith(
+      'Failed to fetch brand for analytics',
+      expect.anything(),
+    );
+  });
+
+  it('still reports an unexpected brand lookup failure', async () => {
+    const failure = Object.assign(new Error('boom'), { status: 500 });
+    brandsServiceMock.findOne.mockRejectedValue(failure);
+    loggerMock.error.mockClear();
+
+    renderOverview('brand-1');
+
+    await waitFor(() => {
+      expect(loggerMock.error).toHaveBeenCalledWith(
+        'Failed to fetch brand for analytics',
+        failure,
+      );
+    });
   });
 
   it('never shows another brand the analytics cached for this one', async () => {

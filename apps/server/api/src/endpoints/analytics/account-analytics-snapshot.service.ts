@@ -34,6 +34,14 @@ function asFiniteNumber(value: unknown): number | undefined {
     : undefined;
 }
 
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
+}
+
 function startOfLocalDay(date: Date): Date {
   const next = new Date(date);
   next.setHours(0, 0, 0, 0);
@@ -72,15 +80,8 @@ export class AccountAnalyticsSnapshotService {
           : AnalyticsMetricAvailability.UNAVAILABLE,
     };
 
-    const existing = await this.prisma.accountAnalyticsSnapshot.findFirst({
-      where: scopedWhere(input.organizationId, {
-        credentialId: input.credentialId,
-        date,
-      }),
-      select: { id: true },
-    });
-    if (existing) {
-      await this.prisma.accountAnalyticsSnapshot.updateMany({
+    const updateExisting = async (): Promise<boolean> => {
+      const { count } = await this.prisma.accountAnalyticsSnapshot.updateMany({
         data: {
           ...(input.followers === undefined
             ? {}
@@ -90,23 +91,39 @@ export class AccountAnalyticsSnapshotService {
             ? {}
             : { subscribers: input.subscribers }),
         },
-        where: scopedWhere(input.organizationId, { id: existing.id }),
+        where: scopedWhere(input.organizationId, {
+          credentialId: input.credentialId,
+          date,
+        }),
       });
+      return count > 0;
+    };
+
+    if (await updateExisting()) {
       return;
     }
 
-    await this.prisma.accountAnalyticsSnapshot.create({
-      data: {
-        brandId: input.brandId,
-        credentialId: input.credentialId,
-        date,
-        followers: input.followers ?? null,
-        metricAvailability,
-        organizationId: input.organizationId,
-        platform,
-        subscribers: input.subscribers ?? null,
-      },
-    });
+    try {
+      await this.prisma.accountAnalyticsSnapshot.create({
+        data: {
+          brandId: input.brandId,
+          credentialId: input.credentialId,
+          date,
+          followers: input.followers ?? null,
+          metricAvailability,
+          organizationId: input.organizationId,
+          platform,
+          subscribers: input.subscribers ?? null,
+        },
+      });
+    } catch (error: unknown) {
+      // A second collector wrote this credential and day between the update and
+      // the create. Fold into its row; a row outside this organization stays
+      // untouched, so the original error still surfaces.
+      if (!isUniqueConstraintError(error) || !(await updateExisting())) {
+        throw error;
+      }
+    }
   }
 
   async findLatest(

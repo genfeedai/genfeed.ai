@@ -112,6 +112,13 @@ export class VideosEffectsController {
       return returnNotFound(this.constructorName, videoId);
     }
 
+    // Resolved before the output row exists: a source that cannot be read must
+    // not leave a PROCESSING child in the version history.
+    const videoUrl = await this.processingVideoUrl(
+      user.organizationId.toString(),
+      videoId,
+    );
+
     const { metadataData, ingredientData } =
       await this.sharedService.createMediaDocuments(user, {
         origin: IngredientOrigin.GENERATED,
@@ -124,10 +131,6 @@ export class VideosEffectsController {
         status: IngredientStatus.PROCESSING,
       });
 
-    const videoUrl = await this.processingVideoUrl(
-      user.organizationId.toString(),
-      videoId,
-    );
     this.fileQueueService
       .processVideo({
         ingredientId: ingredientData.id.toString(),
@@ -208,6 +211,13 @@ export class VideosEffectsController {
     }
 
     try {
+      // Resolved before the output row exists: a source that cannot be read must
+      // not leave a PROCESSING child in the version history.
+      const videoUrl = await this.processingVideoUrl(
+        user.organizationId.toString(),
+        videoId,
+      );
+
       const { metadataData, ingredientData } =
         await this.sharedService.createMediaDocuments(user, {
           origin: IngredientOrigin.GENERATED,
@@ -220,10 +230,6 @@ export class VideosEffectsController {
           status: IngredientStatus.PROCESSING,
         });
 
-      const videoUrl = await this.processingVideoUrl(
-        user.organizationId.toString(),
-        videoId,
-      );
       this.fileQueueService
         .processVideo({
           ingredientId: ingredientData.id.toString(),

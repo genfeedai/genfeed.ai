@@ -423,6 +423,19 @@ describe('VideosEffectsController', () => {
       harness.controller.reverseVideo(mockRequest, mockUser, videoId),
     ).rejects.toThrow('Scoped media unavailable');
     expect(harness.jobs).toEqual([]);
+    expect(harness.createdMedia).toEqual([]);
+  });
+
+  it('creates no mirrored child when the source cannot be resolved', async () => {
+    const harness = makeHarness({
+      authorizedUrl: new Error('Scoped media unavailable'),
+    });
+
+    await expect(
+      harness.controller.mirrorVideo(mockRequest, mockUser, videoId),
+    ).rejects.toThrow('Scoped media unavailable');
+    expect(harness.createdMedia).toEqual([]);
+    expect(harness.jobs).toEqual([]);
   });
 
   it.each([

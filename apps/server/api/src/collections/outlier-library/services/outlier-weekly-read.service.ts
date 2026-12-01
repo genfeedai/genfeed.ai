@@ -114,7 +114,7 @@ export class OutlierWeeklyReadService {
     try {
       const posts = await this.readers.read(creator);
       if (posts.length > 0) {
-        await this.library.recordRead(creator.id, posts, clock());
+        await this.library.recordRead(creator.id, posts, clock(), claimId);
         isRead = true;
       }
     } catch (error: unknown) {

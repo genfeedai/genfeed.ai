@@ -7,6 +7,7 @@ import type { IAnalytics } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import type { Post } from '@models/content/post.model';
 import { logger } from '@services/core/logger.service';
+import { normalizeOperationError } from '@services/core/operation-error';
 import { BrandsService } from '@services/social/brands.service';
 import Container from '@ui/layout/container/Container';
 import { ChartColumn } from 'lucide-react';
@@ -34,6 +35,15 @@ function createBrandsService(token: string): BrandsService {
   return BrandsService.getInstance(token);
 }
 
+/**
+ * A brand that is gone or not visible to the member answers 404. That is an
+ * expected outcome, so it is not reported as an application error; any other
+ * failure still is.
+ */
+function isMissingBrand(error: unknown): boolean {
+  return normalizeOperationError('brand-analytics', error).status === 404;
+}
+
 function toIsoDay(date: Date): string {
   return date.toISOString().split('T')[0] ?? '';
 }
@@ -55,11 +65,17 @@ export default function AnalyticsBrandOverview({
   // Every section is cached per viewer and brand: coming back to a brand
   // paints what it showed last at once, and the analytics Refresh re-reads
   // each section in the background without bringing the skeletons back.
-  const analyticsQuery = useAuthedQuery<BrandsService, IAnalytics>({
+  const analyticsQuery = useAuthedQuery<BrandsService, IAnalytics | null>({
     queryFn: async (service) => {
       try {
         return await service.findBrandAnalytics(brandId);
       } catch (error) {
+        if (isMissingBrand(error)) {
+          logger.warn('Brand analytics requested for a missing brand', {
+            reportToSentry: false,
+          });
+          return null;
+        }
         logger.error('Failed to fetch brand analytics', error);
         throw error;
       }
@@ -74,6 +90,12 @@ export default function AnalyticsBrandOverview({
       try {
         return (await service.findOne(brandId)).label;
       } catch (error) {
+        if (isMissingBrand(error)) {
+          logger.warn('Brand label requested for a missing brand', {
+            reportToSentry: false,
+          });
+          return '';
+        }
         logger.error('Failed to fetch brand for analytics', error);
         throw error;
       }

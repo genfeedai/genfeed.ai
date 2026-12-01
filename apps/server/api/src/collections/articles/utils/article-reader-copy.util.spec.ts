@@ -91,6 +91,14 @@ describe('findLegacyArticleLink', () => {
       'http://genfeed.ai/articles/a-b',
     ],
     ['<a href="/articles/a-b">x</a>', '/articles/a-b'],
+    ['<a href="//genfeed.ai/articles/a-b">x</a>', '//genfeed.ai/articles/a-b'],
+    ['<a href=/articles/a-b>x</a>', '/articles/a-b'],
+    [
+      '<a href=https://genfeed.ai/articles/a-b>x</a>',
+      'https://genfeed.ai/articles/a-b',
+    ],
+    ['<a href="&#47;articles&#x2F;a-b">x</a>', '/articles/a-b'],
+    ['<a class="x" HREF = "/articles/a-b">x</a>', '/articles/a-b'],
   ])('finds the retired path in %s', (html, link) => {
     expect(findLegacyArticleLink(html)).toBe(link);
   });
@@ -100,6 +108,8 @@ describe('findLegacyArticleLink', () => {
     '<a href="/@genfeedai/articles/a-b">x</a>',
     '<a href="https://other.example/articles/a-b">x</a>',
     '<a href="https://genfeed.ai/pricing">x</a>',
+    '<a href=//other.example/articles/a-b>x</a>',
+    '<a href=/@genfeedai/articles/a-b>x</a>',
     '<p>Plain text about genfeed.ai/articles/a-b with no link.</p>',
   ])('leaves %s alone', (html) => {
     expect(findLegacyArticleLink(html)).toBeUndefined();

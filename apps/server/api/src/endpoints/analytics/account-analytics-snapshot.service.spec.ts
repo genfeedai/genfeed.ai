@@ -24,8 +24,7 @@ describe('AccountAnalyticsSnapshotService', () => {
   const prisma = {
     accountAnalyticsSnapshot: {
       create: vi.fn().mockResolvedValue(undefined),
-      findFirst: vi.fn().mockResolvedValue(null),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
   };
 
@@ -56,5 +55,57 @@ describe('AccountAnalyticsSnapshotService', () => {
         }),
       }),
     );
+  });
+
+  const input = {
+    brandId: 'brand-1',
+    credentialId: 'cred-1',
+    followers: 1500,
+    organizationId: 'org-1',
+    platform: CredentialPlatform.INSTAGRAM,
+  };
+
+  it('updates the existing snapshot without creating a second row', async () => {
+    prisma.accountAnalyticsSnapshot.updateMany.mockResolvedValueOnce({
+      count: 1,
+    });
+
+    await service.upsertDailySnapshot({ ...input, subscribers: undefined });
+
+    expect(prisma.accountAnalyticsSnapshot.create).not.toHaveBeenCalled();
+    const { data } =
+      prisma.accountAnalyticsSnapshot.updateMany.mock.calls[0]?.[0] ?? {};
+    expect(data).toMatchObject({ followers: 1500 });
+    expect(data).not.toHaveProperty('subscribers');
+  });
+
+  it('folds into the row a concurrent writer created first', async () => {
+    prisma.accountAnalyticsSnapshot.create.mockRejectedValueOnce(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }),
+    );
+    prisma.accountAnalyticsSnapshot.updateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce({ count: 1 });
+
+    await expect(service.upsertDailySnapshot(input)).resolves.toBeUndefined();
+
+    expect(prisma.accountAnalyticsSnapshot.updateMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the error when the colliding row is outside the organization', async () => {
+    const collision = Object.assign(new Error('Unique constraint failed'), {
+      code: 'P2002',
+    });
+    prisma.accountAnalyticsSnapshot.create.mockRejectedValueOnce(collision);
+
+    await expect(service.upsertDailySnapshot(input)).rejects.toBe(collision);
+  });
+
+  it('does not swallow other write failures', async () => {
+    const failure = new Error('connection lost');
+    prisma.accountAnalyticsSnapshot.create.mockRejectedValueOnce(failure);
+
+    await expect(service.upsertDailySnapshot(input)).rejects.toBe(failure);
+    expect(prisma.accountAnalyticsSnapshot.updateMany).toHaveBeenCalledTimes(1);
   });
 });
