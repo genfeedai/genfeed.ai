@@ -56,6 +56,21 @@ describe('renderGenerated', () => {
     expect(() => render(broken)).toThrow(/unknown type "teleport"/);
   });
 
+  it('refuses an action the app does not know', () => {
+    const broken = {
+      ...WORKFLOW,
+      nodes: [
+        WORKFLOW.nodes[0],
+        {
+          ...WORKFLOW.nodes[1],
+          data: { config: { actionId: 'not-an-action' }, label: 'Image' },
+        },
+      ],
+    };
+
+    expect(() => render(broken)).toThrow(/unknown action "not-an-action"/);
+  });
+
   it('refuses an input variable type the app does not know', () => {
     const broken = {
       ...WORKFLOW,

@@ -11,7 +11,7 @@
  * `packages/contracts/src/constants/workflow-catalog.generated.ts`,
  * the typed data the API and the store sync read. `--check` fails when
  * the pinned files, the lock or the generated file disagree. A workflow that
- * names a node type or an input type the app does not know refuses the whole
+ * names a node type, an input type or an action the app does not know refuses the whole
  * sync, so the previous pin, lock and generated file stay as they were. Change a
  * workflow in genfeedai/catalog, then run this again with the new commit.
  */
@@ -29,6 +29,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { KNOWN_ACTION_IDS } from '../packages/actions/src/registry/action-registry';
 import { workflowCatalogProblems } from '../packages/contracts/src/constants/workflow-catalog.constant';
 
 export const SOURCE_REPOSITORY = 'https://github.com/genfeedai/catalog';
@@ -97,7 +98,9 @@ export function renderGenerated(
   const items = keys.map((key) => {
     const path = workflowPath(key);
     const workflow = JSON.parse(readWorkflow(path)) as unknown;
-    const problems = workflowCatalogProblems(workflow);
+    const problems = workflowCatalogProblems(workflow, {
+      knownActionIds: KNOWN_ACTION_IDS,
+    });
     if (problems.length > 0) throw new Error(`${path}: ${problems.join('; ')}`);
     if ((workflow as { key: string }).key !== key)
       throw new Error(`${path}: key must match the folder`);
