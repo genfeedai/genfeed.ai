@@ -36,19 +36,11 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/package.json",
-        "$TURBO_ROOT$/packages/contexts/**",
-        "$TURBO_ROOT$/packages/fonts/**",
-        "$TURBO_ROOT$/packages/hooks/**",
-        "$TURBO_ROOT$/packages/models/**",
-        "$TURBO_ROOT$/packages/props/**",
-        "$TURBO_ROOT$/packages/serializers/**",
-        "$TURBO_ROOT$/packages/services/**",
-        "$TURBO_ROOT$/packages/ui/**",
-        "$TURBO_ROOT$/packages/utils/**",
-        "!$TURBO_ROOT$/packages/ui/.turbo/**",
-        "!$TURBO_ROOT$/packages/ui/dist/**",
-        "!$TURBO_ROOT$/packages/ui/node_modules/**",
-        "!$TURBO_ROOT$/packages/ui/**/*.tsbuildinfo"
+        "$TURBO_ROOT$/packages/**",
+        "!$TURBO_ROOT$/packages/**/.turbo/**",
+        "!$TURBO_ROOT$/packages/**/dist/**",
+        "!$TURBO_ROOT$/packages/**/node_modules/**",
+        "!$TURBO_ROOT$/packages/**/*.tsbuildinfo"
       ]
     }
   }

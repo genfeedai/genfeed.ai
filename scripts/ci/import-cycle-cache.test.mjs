@@ -87,7 +87,7 @@ test('cached graph scans invalidate on source, bridge nodes, configuration, base
   );
 });
 
-test('app builds invalidate on shared UI source while ignoring generated UI artifacts', (t) => {
+test('app builds invalidate on any workspace package source while ignoring generated artifacts', (t) => {
   const fixture = mkdtempSync(path.join(tmpdir(), 'app-ui-cache-'));
   t.after(() => rmSync(fixture, { recursive: true, force: true }));
   execFileSync('git', ['init', '--quiet'], { cwd: fixture });
@@ -136,6 +136,11 @@ test('app builds invalidate on shared UI source while ignoring generated UI arti
     'packages/ui/src/components/dropdowns/generation-setup/GenerationSetupSectionChips.tsx',
     'packages/ui/src/primitives/dropdown-menu.tsx',
     'packages/ui/web-tokens.css',
+    // The web app bundles these from source; a stale cached build once kept
+    // a workflows fix out of the nightly browser suite.
+    'packages/agent/src/index.ts',
+    'packages/contracts/src/index.ts',
+    'packages/workflows/src/ui/canvas/WorkflowCanvas.tsx',
   ];
   for (const file of sources) write(file, '// initial\n');
   const hash = () => {
@@ -165,6 +170,8 @@ test('app builds invalidate on shared UI source while ignoring generated UI arti
     'packages/ui/.turbo/turbo-build.log',
     'packages/ui/node_modules/example/index.js',
     'packages/ui/tsconfig.tsbuildinfo',
+    'packages/workflows/dist/index.js',
+    'packages/workflows/node_modules/.vite/results.json',
   ]) {
     write(file, '// generated\n');
     assert.equal(hash(), original, `${file} does not invalidate the app build`);
