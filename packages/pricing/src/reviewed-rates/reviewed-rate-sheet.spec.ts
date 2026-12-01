@@ -148,6 +148,52 @@ describe('reviewed rate sheet', () => {
     }
   });
 
+  it.each([
+    ['minimax/h3', { resolution: '768P' }, 4, 15, 1.52],
+    ['minimax/h3', { resolution: '768P' }, 4, 0, 0.32],
+    ['minimax/h3', { resolution: '2K' }, 4, 15, 2.47],
+    ['minimax/h3-lite', { resolution: '768P' }, 4, 15, 0.76],
+    ['minimax/h3-lite', { resolution: '480P' }, 4, 15, 0.475],
+    ['minimax/h3-highspeed', {}, 4, 15, 1.14],
+  ])(
+    'bills %s reference video seconds at the output rate (%o, %s s out, %s s reference)',
+    (endpoint, selectors, duration, inputDuration, expected) => {
+      const entry = findReviewedRateSheetEntry('replicate', endpoint);
+      if (!entry) throw new Error(`missing ${endpoint} entry`);
+      const quote = quoteModelBillablePricing(
+        profileFor(entry),
+        {
+          duration,
+          inputDuration,
+          modelKey: entry.endpoint,
+          provider: 'replicate',
+          selectors,
+        },
+        1,
+        entry.verifiedAt,
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+      expect(quote.snapshot.providerCostUsd).toBeCloseTo(expected, 10);
+    },
+  );
+
+  it('does not price a MiniMax H3 request that has reference video but no measured seconds', () => {
+    const entry = findReviewedRateSheetEntry('replicate', 'minimax/h3');
+    if (!entry) throw new Error('missing minimax/h3 entry');
+    const quote = quoteModelBillablePricing(
+      profileFor(entry),
+      {
+        duration: 4,
+        modelKey: entry.endpoint,
+        provider: 'replicate',
+        selectors: { resolution: '768P' },
+      },
+      1,
+      entry.verifiedAt,
+    );
+    expect(quote.status).not.toBe('priced');
+  });
+
   it('prices Topaz image upscales per started 24 MP output block at $0.08', () => {
     const entry = findReviewedRateSheetEntry(
       'replicate',

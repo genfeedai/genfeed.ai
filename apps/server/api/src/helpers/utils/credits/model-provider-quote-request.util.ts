@@ -120,6 +120,19 @@ export function normalizeModelProviderQuoteRequest(
         quantities[key] = number;
     }
   }
+  // Replicate bills reference video seconds at the output rate (MiniMax H3).
+  // Dispatch supplies the measured seconds; a request without a reference video
+  // bills none, and a request with one but no measurement stays unresolved
+  // rather than being quoted below cost.
+  if (
+    profile.provider === 'replicate' &&
+    quantities.inputDuration === undefined &&
+    profile.reviewedPricing?.rates.some((rate) => rate.unit === 'input-second')
+  ) {
+    const referenceVideos = providerInput?.reference_video_urls;
+    if (!Array.isArray(referenceVideos) || referenceVideos.length === 0)
+      quantities.inputDuration = 0;
+  }
   if (
     quantities.inputMegapixels === undefined &&
     profile.reviewedPricing?.rates.some(

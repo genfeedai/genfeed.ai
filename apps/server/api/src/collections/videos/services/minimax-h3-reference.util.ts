@@ -2,6 +2,7 @@ import { ModelProvider } from '@genfeedai/contracts';
 import {
   getModelMaxAudioReferences,
   hasAudioReferences,
+  MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 import { BadRequestException } from '@nestjs/common';
 
@@ -41,4 +42,15 @@ export function assertAudioReferencesSupported(
       'Too many audio references for the selected model',
     );
   }
+}
+
+const MINIMAX_H3_MODEL_KEYS: ReadonlySet<string> = new Set([
+  MODEL_KEYS.REPLICATE_MINIMAX_H3,
+  MODEL_KEYS.REPLICATE_MINIMAX_H3_LITE,
+  MODEL_KEYS.REPLICATE_MINIMAX_H3_HIGHSPEED,
+]);
+
+/** Replicate bills reference video seconds on these models, at the output rate. */
+export function billsMinimaxH3ReferenceSeconds(model: string): boolean {
+  return MINIMAX_H3_MODEL_KEYS.has(model);
 }

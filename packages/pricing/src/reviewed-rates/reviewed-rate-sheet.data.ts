@@ -2172,6 +2172,22 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
         },
         isPerOutput: true,
       },
+      {
+        component: 'input-second',
+        unit: 'input-second',
+        unitPriceUsd: 0.08,
+        when: {
+          resolution: '768P',
+        },
+      },
+      {
+        component: 'input-second',
+        unit: 'input-second',
+        unitPriceUsd: 0.13,
+        when: {
+          resolution: '2K',
+        },
+      },
     ],
     sourceUrl: 'https://replicate.com/minimax/h3',
     verifiedAt: '2026-10-06T09:45:37.170Z',
@@ -2202,6 +2218,22 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
         },
         isPerOutput: true,
       },
+      {
+        component: 'input-second',
+        unit: 'input-second',
+        unitPriceUsd: 0.025,
+        when: {
+          resolution: '480P',
+        },
+      },
+      {
+        component: 'input-second',
+        unit: 'input-second',
+        unitPriceUsd: 0.04,
+        when: {
+          resolution: '768P',
+        },
+      },
     ],
     sourceUrl: 'https://replicate.com/minimax/h3-lite',
     verifiedAt: '2026-11-04T07:39:26.000Z',
@@ -2216,6 +2248,12 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
         unitPriceUsd: 0.06,
         when: {},
         isPerOutput: true,
+      },
+      {
+        component: 'input-second',
+        unit: 'input-second',
+        unitPriceUsd: 0.06,
+        when: {},
       },
     ],
     sourceUrl: 'https://replicate.com/minimax/h3-highspeed',

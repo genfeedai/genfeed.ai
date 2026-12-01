@@ -131,7 +131,11 @@ async function resolveCompiledDispatchReferenceUrls(
   grantedOwners?: ReadonlyMap<string, string>,
   model?: string,
   audioReferenceUrls: ReadonlyMap<string, string> = new Map(),
-): Promise<Record<string, unknown>> {
+): Promise<{
+  dispatch: Record<string, unknown>;
+  referenceVideoSeconds: number;
+}> {
+  let referenceVideoSeconds = 0;
   const resolveUrl = async (
     referenceId: string,
     role: string,
@@ -198,16 +202,16 @@ async function resolveCompiledDispatchReferenceUrls(
   for (const field of videoStringFields) {
     const value = dispatch[field];
     if (typeof value === 'string' && value.length > 0) {
-      resolved[field] = (
-        await resolveStoredVideoReference(
-          deps.ingredientsService,
-          deps.filesClientService,
-          deps.configService,
-          value,
-          organizationId,
-          field,
-        )
-      ).url;
+      const reference = await resolveStoredVideoReference(
+        deps.ingredientsService,
+        deps.filesClientService,
+        deps.configService,
+        value,
+        organizationId,
+        field,
+      );
+      referenceVideoSeconds += reference.duration;
+      resolved[field] = reference.url;
     }
   }
 
@@ -239,6 +243,10 @@ async function resolveCompiledDispatchReferenceUrls(
           references.map((reference) => reference.duration),
         );
       }
+      referenceVideoSeconds += references.reduce(
+        (total, reference) => total + reference.duration,
+        0,
+      );
       resolved[field] = references.map((reference) => reference.url);
     }
   }
@@ -250,7 +258,7 @@ async function resolveCompiledDispatchReferenceUrls(
       audioReferenceUrls,
     );
   }
-  return resolved;
+  return { dispatch: resolved, referenceVideoSeconds };
 }
 
 /**
@@ -271,6 +279,7 @@ export async function prepareGenerationBrief(
   compiledDispatch?: Record<string, unknown>;
   evidence: VideoGenerationBriefPersistedEvidence;
   generationSource: string;
+  referenceVideoSeconds: number;
 }> {
   const { createVideoDto, model, referenceIds, user } = params.resolved;
   const {
@@ -287,7 +296,7 @@ export async function prepareGenerationBrief(
     runReferences: params.runReferences,
     width: params.width,
   });
-  const compiledDispatch = rawCompiledDispatch
+  const resolvedDispatch = rawCompiledDispatch
     ? await resolveCompiledDispatchReferenceUrls(
         deps,
         rawCompiledDispatch,
@@ -297,7 +306,13 @@ export async function prepareGenerationBrief(
         params.resolved.audioReferenceUrls,
       )
     : undefined;
-  return { brief, compiledDispatch, evidence, generationSource };
+  return {
+    brief,
+    compiledDispatch: resolvedDispatch?.dispatch,
+    evidence,
+    generationSource,
+    referenceVideoSeconds: resolvedDispatch?.referenceVideoSeconds ?? 0,
+  };
 }
 
 /** Every ingredient the generation draws on, each listed once. */

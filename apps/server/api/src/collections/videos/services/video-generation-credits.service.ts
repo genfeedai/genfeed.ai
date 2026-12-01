@@ -2,7 +2,6 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
 import type { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
-import type { SeedanceReferenceQuoteEvidence } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { assertApprovedGenerationQuote } from '@api/helpers/utils/credits/approved-generation-quote.util';
 import {
@@ -64,6 +63,12 @@ export function readClipChainReservationHold(
   return { reservationId, reservedCredits };
 }
 
+/** Measured reference-video quantities a quote needs; Seedance also binds a hash. */
+export interface VideoReferenceQuoteEvidence {
+  inputDuration: number;
+  referenceEvidenceHash?: string;
+}
+
 @Traced()
 @Injectable()
 export class VideoGenerationCreditsService {
@@ -88,7 +93,7 @@ export class VideoGenerationCreditsService {
     organization: string,
     request: Request,
     providerInput?: Record<string, unknown>,
-    referenceEvidence?: SeedanceReferenceQuoteEvidence,
+    referenceEvidence?: VideoReferenceQuoteEvidence,
   ): Promise<void> {
     await this.ensureDeferredCreditsResolved(
       createVideoDto,
@@ -116,7 +121,7 @@ export class VideoGenerationCreditsService {
     request: Request,
     isReservationEnabled: boolean,
     providerInput?: Record<string, unknown>,
-    referenceEvidence?: SeedanceReferenceQuoteEvidence,
+    referenceEvidence?: VideoReferenceQuoteEvidence,
   ): Promise<void> {
     const reqWithCredits = request as unknown as DeferredCreditsRequest;
     if (!isDeferredCreditsRequest(reqWithCredits)) {
@@ -349,7 +354,7 @@ export class VideoGenerationCreditsService {
     model: string,
     organizationId: string,
     providerInput?: Record<string, unknown>,
-    referenceEvidence?: SeedanceReferenceQuoteEvidence,
+    referenceEvidence?: VideoReferenceQuoteEvidence,
   ) {
     const resolvedModelDoc = await this.modelsService.findOne({ key: model });
     const outputs = createVideoDto.outputs ?? 1;
