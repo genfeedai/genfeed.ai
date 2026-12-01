@@ -28,8 +28,9 @@ const PLACEHOLDER_PATTERN =
  * path answers 404, and eleven help articles still linked to it (51 dead links)
  * because nothing checked the body they were saved with.
  */
-const LEGACY_ARTICLE_LINK_PATTERN =
-  /\bhref\s*=\s*["']((?:https?:\/\/(?:www\.)?genfeed\.ai)?\/articles\/[^"'#?\s]+)/i;
+const HREF_PATTERN = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+const LEGACY_ARTICLE_TARGET_PATTERN =
+  /^((?:(?:https?:)?\/\/(?:www\.)?genfeed\.ai)?\/articles\/[^#?\s]+)/i;
 
 const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   amp: '&',
@@ -83,11 +84,26 @@ export function findArticleProcessNote(
   return undefined;
 }
 
-/** The first link to the retired `/articles/<slug>` path, or undefined when there is none. */
+/**
+ * The first link to the retired `/articles/<slug>` path, or undefined when there
+ * is none. A browser resolves the href after decoding character references, so
+ * unquoted attributes, scheme-relative URLs and `&#47;` count the same as a
+ * quoted absolute link.
+ */
 export function findLegacyArticleLink(
   html: string | null | undefined,
 ): string | undefined {
-  return html?.match(LEGACY_ARTICLE_LINK_PATTERN)?.[1];
+  if (!html) return undefined;
+
+  for (const match of html.matchAll(HREF_PATTERN)) {
+    const target = decodeEntities(
+      match[1] ?? match[2] ?? match[3] ?? '',
+    ).trim();
+    const legacy = target.match(LEGACY_ARTICLE_TARGET_PATTERN)?.[1];
+    if (legacy) return legacy;
+  }
+
+  return undefined;
 }
 
 export function assertArticleIsReaderCopy(

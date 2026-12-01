@@ -344,6 +344,7 @@ export class OutlierLibraryService {
     creatorId: string,
     posts: readonly OutlierLibraryPostInput[],
     now: Date = new Date(),
+    claimId?: string,
   ): Promise<OutlierLibraryReadResult> {
     const creator = await this.prisma.outlierCreator.findFirst({
       select: { id: true, platform: true, status: true },
@@ -376,10 +377,18 @@ export class OutlierLibraryService {
     });
 
     if (baseline.status !== 'ready' || baseline.median === null) {
-      await this.prisma.outlierCreator.update({
+      // A worker whose claim moved on leaves the newer owner's timestamps alone.
+      const touched = await this.prisma.outlierCreator.updateMany({
         data: { lastReadAt: now },
-        where: { id: creatorId },
+        where: { id: creatorId, ...(claimId ? { readClaimId: claimId } : {}) },
       });
+      if (touched.count === 0) {
+        throw new BadRequestException(
+          claimId
+            ? 'Outlier creator read claim was lost'
+            : 'Outlier creator is not tracked',
+        );
+      }
       const listedCount = await this.prisma.outlierPost.count({
         where: { creatorId, isDeleted: false },
       });
@@ -412,6 +421,7 @@ export class OutlierLibraryService {
 
     const isStillTracked = await this.writeListedRead({
       baseline,
+      claimId,
       creator,
       creatorId,
       listed,
@@ -420,7 +430,11 @@ export class OutlierLibraryService {
       posts,
     });
     if (!isStillTracked) {
-      throw new BadRequestException('Outlier creator is not tracked');
+      throw new BadRequestException(
+        claimId
+          ? 'Outlier creator read claim was lost'
+          : 'Outlier creator is not tracked',
+      );
     }
 
     return {
@@ -434,10 +448,12 @@ export class OutlierLibraryService {
 
   /**
    * The write of one read, in one transaction. Returns false, having written
-   * nothing, when the creator was removed after the read began.
+   * nothing, when the creator was removed after the read began or, with a
+   * `claimId`, when another worker now holds the creator.
    */
   private async writeListedRead({
     baseline,
+    claimId,
     creator,
     creatorId,
     listed,
@@ -446,6 +462,7 @@ export class OutlierLibraryService {
     posts,
   }: {
     baseline: { sampleSize: number };
+    claimId?: string;
     creator: { platform: string };
     creatorId: string;
     listed: ReadonlyArray<{
@@ -472,6 +489,10 @@ export class OutlierLibraryService {
         where: {
           id: creatorId,
           isDeleted: false,
+          // The read only writes under the claim it took: a worker whose lease
+          // ran out and whose creator was claimed again must not overwrite the
+          // newer owner's posts and timestamps.
+          ...(claimId ? { readClaimId: claimId } : {}),
           status: { not: 'removed' },
         },
       });

@@ -181,6 +181,31 @@ describe('VideosEditsController', () => {
       }),
     ).rejects.toThrow('Scoped media unavailable');
     expect(mockServices.fileQueueService.processVideo).not.toHaveBeenCalled();
+    expect(
+      mockServices.sharedService.createMediaDocuments,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('leaves no processing child when text overlay cannot resolve its source', async () => {
+    mockServices.configService.isAuthorizedMediaDeliveryEnabled = true;
+    mockServices.videosService.findOne.mockResolvedValue(mockVideo);
+    mockServices.metadataService.findOne.mockResolvedValue({
+      height: 1080,
+      ingredient: videoId,
+      width: 1920,
+    });
+    mockServices.authorizedMediaUrls.issueServerPublish.mockRejectedValueOnce(
+      new Error('Scoped media unavailable'),
+    );
+    await expect(
+      controller.addTextOverlay(mockRequest, mockUser, videoId, {
+        position: 'top',
+        text: 'Hello',
+      }),
+    ).rejects.toThrow('Scoped media unavailable');
+    expect(
+      mockServices.sharedService.createMediaDocuments,
+    ).not.toHaveBeenCalled();
   });
 
   it('should be defined', () => {
