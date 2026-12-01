@@ -10,9 +10,10 @@ export const DEVTO_TAGS_SETTING_KEY = 'tags';
 export const DEVTO_CANONICAL_URL_SETTING_KEY = 'canonicalUrl';
 export const DEVTO_SERIES_SETTING_KEY = 'series';
 export const DEVTO_SAVE_AS_DRAFT_SETTING_KEY = 'saveAsDraft';
+export const DEVTO_ORGANIZATION_ID_SETTING_KEY = 'organizationId';
 
 /**
- * Tags, canonical URL, series and draft delivery. Without a canonical URL Dev.to is the
+ * Tags, canonical URL, series, organization and draft delivery. Without a canonical URL Dev.to is the
  * original, so set it when the article was first published elsewhere.
  */
 export const DEVTO_PUBLISHING_SETTINGS: ChannelSettingDefinition[] = [
@@ -35,6 +36,13 @@ export const DEVTO_PUBLISHING_SETTINGS: ChannelSettingDefinition[] = [
     key: DEVTO_SERIES_SETTING_KEY,
     label: 'Series',
     type: 'string',
+  },
+  {
+    description:
+      'Numeric id of a Dev.to organization the API key owner belongs to. The article is published under that organization instead of the personal profile. Leave empty to publish as the author.',
+    key: DEVTO_ORGANIZATION_ID_SETTING_KEY,
+    label: 'Organization id',
+    type: 'number',
   },
   {
     defaultValue: false,

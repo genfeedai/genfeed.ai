@@ -80,6 +80,29 @@ describe('DevtoService', () => {
       );
     });
 
+    it('sends organization_id only when the publisher supplies one', async () => {
+      httpPostMock.mockReturnValue(of({ data: mockDevtoArticle }));
+
+      await service.createArticle('plain-api-key', {
+        bodyMarkdown: 'Body',
+        organizationId: 16610,
+        published: false,
+        tags: [],
+        title: 'Hello dev.to',
+      });
+      await service.createArticle('plain-api-key', {
+        bodyMarkdown: 'Body',
+        published: false,
+        tags: [],
+        title: 'Hello dev.to',
+      });
+
+      const [, withOrg] = httpPostMock.mock.calls[0];
+      const [, withoutOrg] = httpPostMock.mock.calls[1];
+      expect(withOrg.article.organization_id).toBe(16610);
+      expect(withoutOrg.article).not.toHaveProperty('organization_id');
+    });
+
     it('should throw when the request fails', async () => {
       httpGetMock.mockReturnValue(throwError(() => new Error('Unauthorized')));
 
