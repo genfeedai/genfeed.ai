@@ -1,0 +1,8 @@
+{
+  "key": "ad-ugc-selfie",
+  "label": "UGC selfie ad prompt",
+  "description": "A casual handheld selfie ad: one person talks straight to their phone camera, in the setting you choose.",
+  "text": "Create a {{aspectRatio}} video lasting {{duration}} seconds.\n\nDo not add captions, titles, logos or other generated words on screen.\n\n{{referenceRoles}}\n\nSay \"{{dialogue}}\". Use the same words, same number of words, same order.\n\nKeep the referenced person recognizable and interacting naturally with the setting.\n\nKeep human anatomy, objects and surroundings at realistic proportions.\n\nHandheld phone selfie, {{lensMm}} mm lens, {{aspectRatio}}; subtle natural movement.\n\n{{qualityLook}}\n\nUse believable, consistent light that suits the setting.\n\nSpeak naturally with restrained gestures and expressions.\n\nStart with an attentive look, deliver the dialogue, then settle naturally.\n\nReference audio steers the voice. There is no unchanged-audio guarantee.\n\nMaintain identity, wardrobe, setting and lighting throughout.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/ad-ugc-selfie.webp",
+  "mediaType": "video"
+}

@@ -1,0 +1,8 @@
+{
+  "key": "studio-edit-remove-background",
+  "label": "Remove background prompt",
+  "description": "Cut out the subject on a clean white background.",
+  "text": "Remove the background and place the subject on a clean, plain white background. Keep the subject unchanged.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-edit-remove-background.webp",
+  "mediaType": "image-edit"
+}

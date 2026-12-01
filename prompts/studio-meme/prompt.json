@@ -1,0 +1,8 @@
+{
+  "key": "studio-meme",
+  "label": "Meme prompt",
+  "description": "A short reaction with a quick setup and punchline.",
+  "text": "Create a short reaction meme about your topic.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-meme.webp",
+  "mediaType": "video"
+}

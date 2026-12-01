@@ -1,0 +1,8 @@
+{
+  "key": "studio-edit-retouch",
+  "label": "Retouch prompt",
+  "description": "Remove blemishes and distractions, change nothing else.",
+  "text": "Remove blemishes, dust and small distractions. Leave everything else exactly as it is.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/studio-edit-retouch.webp",
+  "mediaType": "image-edit"
+}
