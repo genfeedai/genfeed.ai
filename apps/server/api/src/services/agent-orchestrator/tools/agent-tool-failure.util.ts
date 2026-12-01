@@ -11,6 +11,9 @@ const INTERNAL_ERROR_NAMES = new Set([
   'TypeError',
 ]);
 
+const WRAPPED_INPUT_VIOLATION_PATTERN =
+  /^Nodes failed: [\w.-]+: Action contract input validation failed \[/;
+
 const DATABASE_CLIENT_TEXT_PATTERN =
   /\bprisma\.\w+\.\w+\(\)|\bPrismaClient\w*|\bInvalid `prisma\b/i;
 
@@ -69,9 +72,14 @@ export function isDeliberateToolRejection(error: unknown): boolean {
  * is a producer bug and stays an error.
  */
 function isToolInputContractViolation(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    error.name === 'ActionContractValidationError' &&
-    error.message.startsWith('Action contract input validation failed')
-  );
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  if (error.name === 'ActionContractValidationError') {
+    return error.message.startsWith('Action contract input validation failed');
+  }
+  // A tool runs as a one-node workflow, and the graph runner reports a failed
+  // node as "Nodes failed: <node>: <reason>" in a plain Error. The one node
+  // takes the model's arguments, so its input violation is still the caller's.
+  return WRAPPED_INPUT_VIOLATION_PATTERN.test(error.message);
 }

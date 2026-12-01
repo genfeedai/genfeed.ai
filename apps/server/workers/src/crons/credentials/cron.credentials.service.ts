@@ -1,4 +1,7 @@
-import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
+import {
+  CredentialRefreshRejectedException,
+  CredentialRefreshTargetMissingException,
+} from '@api/collections/credentials/credential-refresh-rejected.exception';
 import {
   type CredentialDocument,
   SERVER_TOKENS,
@@ -242,6 +245,11 @@ export class CronCredentialsService {
       };
       if (error instanceof CredentialRefreshRejectedException) {
         this.logger.warn(`${url} requires channel reconnection`, context);
+      } else if (error instanceof CredentialRefreshTargetMissingException) {
+        this.logger.warn(
+          `${url} credential no longer exists, skipped`,
+          context,
+        );
       } else {
         this.logger.error(`${url} failed to refresh token`, {
           ...context,

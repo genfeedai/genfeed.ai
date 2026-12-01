@@ -49,6 +49,7 @@ describe('WorkflowExecutionRunnerService required input check (#11075)', () => {
   // graphs it dispatched. `graphRunner` is the provider-dispatch boundary.
   const createdExecutions: string[] = [];
   const dispatchedGraphs: string[][] = [];
+  const dispatchedLockRules: Array<boolean | undefined> = [];
   const executionsService = {
     captureMissingCostEstimate: vi.fn(),
     completeExecution: vi.fn(),
@@ -75,9 +76,10 @@ describe('WorkflowExecutionRunnerService required input check (#11075)', () => {
       _workflow: unknown,
       _event: unknown,
       _executionId: string,
-      options: { selectedNodeIds?: string[] },
+      options: { respectLocks?: boolean; selectedNodeIds?: string[] },
     ) => {
       dispatchedGraphs.push(options.selectedNodeIds ?? []);
+      dispatchedLockRules.push(options.respectLocks);
       return {
         completedAt: new Date(),
         nodeResults: new Map(),
@@ -172,6 +174,7 @@ describe('WorkflowExecutionRunnerService required input check (#11075)', () => {
     vi.clearAllMocks();
     createdExecutions.length = 0;
     dispatchedGraphs.length = 0;
+    dispatchedLockRules.length = 0;
     documentService.getWorkflowLabel.mockReturnValue('Review workflow');
     finalizer.finalizeExecution.mockResolvedValue({ metadata: undefined });
     finalizer.mapRunResultToExecutionStatus.mockReturnValue(
@@ -300,6 +303,35 @@ describe('WorkflowExecutionRunnerService required input check (#11075)', () => {
       // The graph runner plans the whole workflow when it is given no
       // selection, so an empty list here means every uncompleted node runs.
       expect(dispatchedGraphs).toEqual([['library-video']]);
+    });
+
+    it.each([
+      [true, [true]],
+      [false, [false]],
+    ])(
+      'resumes under the lock rule the run started with (respectLocks %s)',
+      async (respectLocks, expected) => {
+        const resumed = recordExecution({
+          executionMode: 'partial',
+          respectLocks,
+          selectedNodeIds: ['library-video'],
+        });
+
+        await resumed.resumeAfterDelay(resumeJob());
+
+        expect(dispatchedLockRules).toEqual(expected);
+      },
+    );
+
+    it('leaves the lock rule unset when the run recorded none', async () => {
+      const resumed = recordExecution({
+        executionMode: 'partial',
+        selectedNodeIds: ['library-video'],
+      });
+
+      await resumed.resumeAfterDelay(resumeJob());
+
+      expect(dispatchedLockRules).toEqual([undefined]);
     });
 
     it('resumes a full run without a selection', async () => {

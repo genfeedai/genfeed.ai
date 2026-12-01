@@ -20,6 +20,8 @@ const POST_EVENT_KEYS: readonly string[] = [
 /**
  * A post writes a handful of events; this only bounds the read against a
  * runaway one. It is far above any real trail, so a group is never cut short.
+ * The bound applies to each post on its own: one post with a long trail must
+ * never use up the read of the other posts on the same page.
  */
 const MAX_EVENTS_PER_POST = 500;
 
@@ -188,17 +190,22 @@ export const collapsePostActivities = traced(
       const postIds = [...ids];
       // The whole trail of each post: its length and its read state must not
       // depend on how many events the page happens to hold.
-      const [rows, posts] = await Promise.all([
-        prisma.activity.findMany({
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          take: postIds.length * MAX_EVENTS_PER_POST,
-          where: scopedWhere(organizationId, {
-            action: { in: [...POST_EVENT_KEYS] },
-            entityId: { in: postIds },
-          }),
-        }),
+      const [trails, posts] = await Promise.all([
+        Promise.all(
+          postIds.map((postId) =>
+            prisma.activity.findMany({
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+              take: MAX_EVENTS_PER_POST,
+              where: scopedWhere(organizationId, {
+                action: { in: [...POST_EVENT_KEYS] },
+                entityId: postId,
+              }),
+            }),
+          ),
+        ),
         loadPosts(prisma, organizationId, postIds),
       ]);
+      const rows = trails.flat();
       const listedIds = new Set(
         (
           await prisma.activity.findMany({

@@ -1,3 +1,4 @@
+import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import type { ServerCredentialStore } from '@api/server.dependencies';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import {
@@ -174,8 +175,11 @@ describe('YoutubeAuthService.refreshToken', () => {
   ])('fails with %s', async (_name, credentials) => {
     const { service } = setup({ credentials });
 
-    await expect(service.refreshToken(orgId, brandId)).rejects.toThrow(
-      'Youtube credential not found',
+    const failure = service.refreshToken(orgId, brandId);
+
+    await expect(failure).rejects.toThrow('Youtube credential not found');
+    await expect(failure).rejects.toBeInstanceOf(
+      CredentialRefreshTargetMissingException,
     );
   });
 

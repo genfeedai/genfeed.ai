@@ -78,6 +78,15 @@ function readSelectedNodeIds(metadata: unknown): string[] | undefined {
   return recorded;
 }
 
+/** The lock rule a run started with, so a run resumed after a delay keeps it. */
+function readRespectLocks(metadata: unknown): boolean | undefined {
+  const recorded =
+    typeof metadata === 'object' && metadata !== null
+      ? (metadata as Record<string, unknown>).respectLocks
+      : undefined;
+  return typeof recorded === 'boolean' ? recorded : undefined;
+}
+
 export class WorkflowExecutionRunnerService {
   private readonly logContext = 'WorkflowExecutorService';
   private readonly actorMembership: WorkflowActorMembershipVerifier;
@@ -164,6 +173,7 @@ export class WorkflowExecutionRunnerService {
     // A delayed partial run resumes under the rule it started with: only the
     // selected nodes and the inputs upstream of them (#11075).
     const selectedNodeIds = readSelectedNodeIds(existingExecution?.metadata);
+    const respectLocks = readRespectLocks(existingExecution?.metadata);
     executableWorkflow = this.engineAdapter.applyRuntimeInputValues(
       workflowDoc,
       executableWorkflow,
@@ -189,6 +199,9 @@ export class WorkflowExecutionRunnerService {
               existingExecution?.metadata,
             ),
           nodeOutputCache: jobData.nodeOutputCache,
+          // The resumed run follows the lock rule the run it continues started
+          // with (#11169).
+          respectLocks,
           // Without the selection the graph runner plans the whole workflow
           // and runs every node not yet completed, selected or not.
           selectedNodeIds,
@@ -385,14 +398,18 @@ export class WorkflowExecutionRunnerService {
             etaCurrentPhase: initialEta.currentPhase,
             inputValues: input.event.data,
             idempotencyKey: input.idempotencyKey,
-            metadata:
-              input.metadata ??
-              (input.trigger === WorkflowExecutionTrigger.EVENT
-                ? {
-                    platform: input.event.platform,
-                    triggerType: input.event.type,
-                  }
-                : {}),
+            metadata: {
+              ...(input.metadata ??
+                (input.trigger === WorkflowExecutionTrigger.EVENT
+                  ? {
+                      platform: input.event.platform,
+                      triggerType: input.event.type,
+                    }
+                  : {})),
+              ...(input.respectLocks === undefined
+                ? {}
+                : { respectLocks: input.respectLocks }),
+            },
             remainingDurationMs: initialEta.remainingDurationMs,
             totalNodes: executableWorkflow.nodes.length,
             trigger: input.trigger,
