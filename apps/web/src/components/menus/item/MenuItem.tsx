@@ -11,6 +11,7 @@ import {
   sidebarRowStateClassName,
 } from '@ui/primitives/sidebar-active-highlight';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import type { MenuItemProps } from '@/props/navigation/menu.props';
@@ -85,11 +86,11 @@ export default function MenuItem({
     ? isHorizontalLayout
       ? cn(
           'group relative flex h-8 w-full flex-row items-center gap-2.5 rounded px-2.5 py-1.5 text-left transition-[background-color,color] duration-150',
-          'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+          SHELL_CHROME_FOCUS_CLASS,
         )
       : cn(
           'group relative flex w-full flex-col items-center gap-2 p-2 text-center transition-colors duration-200',
-          'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+          SHELL_CHROME_FOCUS_CLASS,
         )
     : 'group flex h-8 items-center gap-2.5 rounded px-2.5 py-1.5 text-left transition-[background-color,color] duration-150';
 

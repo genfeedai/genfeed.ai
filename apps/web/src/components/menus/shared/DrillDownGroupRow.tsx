@@ -8,8 +8,8 @@ import {
   SidebarActiveHighlight,
   sidebarRowStateClassName,
 } from '@ui/primitives/sidebar-active-highlight';
+import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { ChevronRight, FileText } from 'lucide-react';
-
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { MouseEvent } from 'react';
@@ -60,7 +60,7 @@ export default function DrillDownGroupRow({
 
   const rowClasses = cn(
     'group relative flex w-full items-center gap-3 rounded px-3 py-1.5 transition-colors duration-150',
-    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+    SHELL_CHROME_FOCUS_CLASS,
     sidebarRowStateClassName(isActive),
   );
 

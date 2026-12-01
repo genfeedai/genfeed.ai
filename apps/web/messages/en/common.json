@@ -189,24 +189,7 @@
       "title": "Platform Activity",
       "views": "Views"
     },
-    "loadFailed": "Could not load the platform stats. Try again.",
-    "quickActions": {
-      "elements": {
-        "cta": "View Elements",
-        "description": "Manage blacklisted terms and prompt elements.",
-        "label": "Elements"
-      },
-      "posts": {
-        "cta": "View Posts",
-        "description": "Browse posts across every organization.",
-        "label": "Posts"
-      },
-      "users": {
-        "cta": "Manage Users",
-        "description": "Review accounts, roles and access.",
-        "label": "Users"
-      }
-    }
+    "loadFailed": "Could not load the platform stats. Try again."
   },
   "adminSearch": {
     "announcements": "Search announcements",

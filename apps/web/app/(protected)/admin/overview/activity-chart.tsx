@@ -1,6 +1,7 @@
 'use client';
 
 import { CardEmptySize, ComponentSize } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { ChartContainer, ChartTooltipContent, chartColorVar } from '@ui/charts';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
@@ -14,7 +15,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import type { ActivityChartProps } from '@/features/admin/props/dashboard.props';
 import {
   chartAxisStroke,
@@ -58,8 +58,9 @@ export default function ActivityChart({
   const hasData = data.length > 0;
 
   return (
-    <WorkspaceSurface
-      actions={
+    <Card
+      className="h-full"
+      headerAction={
         <SegmentedControl
           ariaLabel={selectionLabels('activityRange')}
           onValueChange={onRangeChange}
@@ -79,8 +80,7 @@ export default function ActivityChart({
       }
       data-testid="activity-chart"
       description={translate('adminDashboard.activityChart.description')}
-      title={translate('adminDashboard.activityChart.title')}
-      tone="muted"
+      label={translate('adminDashboard.activityChart.title')}
     >
       <div className="h-chart-sm">
         {isLoading ? (
@@ -90,7 +90,7 @@ export default function ActivityChart({
           </div>
         ) : hasData ? (
           <ChartContainer
-            className="border-0 bg-transparent p-0 shadow-none"
+            className="h-full border-0 bg-transparent p-0 shadow-none"
             config={chartConfig}
             height="100%"
           >
@@ -170,6 +170,6 @@ export default function ActivityChart({
           />
         )}
       </div>
-    </WorkspaceSurface>
+    </Card>
   );
 }
