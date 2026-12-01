@@ -40,7 +40,9 @@ test.describe('Admin Content Management', () => {
       const admin = new AdminPage(adminPage);
 
       await admin.assertPageVisible();
-      await expect(adminPage).toHaveURL(/content\/voices/);
+      await expect(adminPage).toHaveURL(
+        /admin\/content\/voice-library(?:\?|$)/,
+      );
       // Catalog controls are the shared subbar (collapsed search, Filters
       // menu with the provider facet, sync actions), not a titled surface.
       await adminPage.getByRole('button', { name: /^Filters/ }).click();

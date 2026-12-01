@@ -38,7 +38,7 @@ test.describe('Admin Business Analytics', () => {
     await admin.gotoAnalyticsBusiness();
 
     await admin.assertPageVisible();
-    await expect(adminPage).toHaveURL(/admin\/overview\/analytics\/business/);
+    await expect(adminPage).toHaveURL(/admin\/overview\/business(?:\?|$)/);
     await assertNoErrorBoundaryFallback(
       adminPage,
       APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
@@ -277,7 +277,7 @@ test.describe('Admin Business Analytics', () => {
     await businessLink.click();
 
     await admin.waitForPageLoad();
-    await expect(adminPage).toHaveURL(/admin\/overview\/analytics\/business/);
+    await expect(adminPage).toHaveURL(/admin\/overview\/business(?:\?|$)/);
     await assertNoErrorBoundaryFallback(
       adminPage,
       APP_ROUTES.ADMIN.OVERVIEW.BUSINESS,
