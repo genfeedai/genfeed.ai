@@ -242,7 +242,7 @@ export class UserSetupService {
       // deliberate refusal, not a setup failure: report it quietly.
       if (error instanceof ForbiddenException) {
         this.logger.warn(`User setup refused for user ${userId}`, {
-          ...this.context,
+          context: this.context,
           error: error.message,
           userId: userId.toString(),
         });
