@@ -72,6 +72,36 @@ test.describe('Workspace', () => {
     ).toBeVisible();
   });
 
+  test('a phone opens the task composer from Search', async ({
+    authenticatedPage,
+  }) => {
+    // Touch has no ⌘⇧N, and browsers keep it: Search carries New task.
+    await authenticatedPage.setViewportSize({ height: 844, width: 390 });
+    await authenticatedPage.goto(APP_ROUTES.WORKSPACE.INBOX, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await authenticatedPage
+      .getByRole('button', { name: 'Open navigation menu', exact: true })
+      .click();
+    await authenticatedPage
+      .getByRole('dialog', { name: 'Navigation' })
+      .getByRole('button', { name: 'Open command palette' })
+      .click();
+    await authenticatedPage
+      .getByPlaceholder('Type a command or search…')
+      .fill('new task');
+    await authenticatedPage.getByRole('button', { name: /^New task/ }).click();
+
+    const dialog = authenticatedPage.getByRole('dialog');
+    await expect(
+      dialog.getByRole('heading', { name: 'New Task' }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Create Task' }),
+    ).toBeVisible();
+  });
+
   test('filters the inbox by status and opens an item from the workspace', async ({
     authenticatedPage,
   }) => {
