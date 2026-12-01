@@ -40,6 +40,11 @@ export class ScheduledPostProviderAttempts {
     private readonly logger: LoggerService,
   ) {}
 
+  /** The occurrence's recorded attempt, without reserving or changing it. */
+  inspect(post: PostEntity): Promise<ProviderPublishAttemptState> {
+    return inspectProviderPublishAttempt(this.prisma, post);
+  }
+
   reserve(
     post: PostEntity,
     workflowExecutionId: string,

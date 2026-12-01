@@ -35,6 +35,7 @@ function createHarness() {
     failTerminalValidation: vi
       .fn()
       .mockResolvedValue({ platform: '', success: false }),
+    persistRecordedAcceptedPublish: vi.fn().mockResolvedValue(null),
   };
   const discoveryService = {
     findEligiblePost: vi.fn().mockResolvedValue(null),
@@ -806,6 +807,7 @@ describe('finalize of a claim that found the approval already published (#10385)
           versionPinId: 'pin-1',
         },
       },
+      provenance: { executionId: 'execution-2' },
     });
   }
 
@@ -839,6 +841,30 @@ describe('finalize of a claim that found the approval already published (#10385)
     h.deliveryService.failTerminalValidation.mockResolvedValue(failed);
 
     expect(await finalizeAlreadyPublished(h)).toEqual(failed);
+  });
+
+  it('applies a provider result the post never took instead of failing it', async () => {
+    const h = createHarness();
+    duePost(h, { targetExecutionState: TargetExecutionState.PUBLISHING });
+    const accepted = {
+      executionState: TargetExecutionState.PUBLISHING,
+      externalId: 'publish-id-1',
+      platform: 'tiktok',
+      success: true,
+      url: '',
+    };
+    h.deliveryService.persistRecordedAcceptedPublish.mockResolvedValue(
+      accepted,
+    );
+
+    expect(await finalizeAlreadyPublished(h)).toEqual(accepted);
+    expect(
+      h.deliveryService.persistRecordedAcceptedPublish,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'post-1' }),
+      'execution-2',
+    );
+    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
   });
 
   it('keeps the published result for a post the provider accepted', async () => {

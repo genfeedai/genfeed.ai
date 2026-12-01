@@ -171,6 +171,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
       const settled = await this.settleUnconfirmedPublishedApproval(
         post,
         this.requiredString(request.approvalId, 'approvalId'),
+        action.provenance.executionId,
       );
       return settled ?? result;
     }
@@ -219,6 +220,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
   private async settleUnconfirmedPublishedApproval(
     post: PostEntity,
     approvalId: string,
+    workflowExecutionId: string,
   ): Promise<PublishResult | undefined> {
     const state = post.targetExecutionState;
     const isDue =
@@ -233,6 +235,14 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
     ) {
       return undefined;
     }
+    // The provider may have accepted the publish while the post never took
+    // its result. Apply that recorded result before anything is failed.
+    const accepted = await this.deliveryService.persistRecordedAcceptedPublish(
+      post,
+      workflowExecutionId,
+    );
+    if (accepted) return accepted;
+
     this.logger.warn('Closing a due post whose approval is already published', {
       postId: post.id,
     });

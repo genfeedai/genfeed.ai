@@ -13,6 +13,7 @@ import {
   SERVER_TOKENS,
   type ServerCredentialStore,
   type ServerPublisherFactory,
+  scopedWhere,
 } from '@api/index';
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
@@ -390,6 +391,45 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         await release(createFailedPublishResult('', getErrorMessage(error)));
       }
     }
+  }
+
+  /**
+   * A provider that accepted the publish left its receipt, but the post never
+   * took it (the write after the provider call failed, and the approval was
+   * already PUBLISHED, so no later delivery ran). Apply the recorded result to
+   * the post instead of failing or deferring it, so a publish the provider
+   * accepted is never lost. Null when no accepted result is recorded.
+   */
+  async persistRecordedAcceptedPublish(
+    post: PostEntity,
+    workflowExecutionId: string,
+  ): Promise<PublishResult | null> {
+    const attempt = await this.attempts.inspect(post);
+    if (attempt.kind !== 'replay') return null;
+    // An already-published claim does not link the post to this run, and the
+    // transition below is guarded by the run id: link it first, while the post
+    // still has no provider id.
+    await this.prisma.post.updateMany({
+      data: { workflowExecutionId },
+      where: scopedWhere(readPostString(post, ['organizationId']) ?? '', {
+        externalId: null,
+        id: post.id.toString(),
+        isDeleted: false,
+      }),
+    });
+    this.logger.warn('Applying a recorded provider publish to its post', {
+      externalId: attempt.result.externalId,
+      postId: post.id.toString(),
+      receiptId: attempt.receiptId,
+    });
+    return this.persistAcceptedPublish(
+      post,
+      attempt,
+      attempt.result,
+      null,
+      workflowExecutionId,
+      `${this.constructorName} persistRecordedAcceptedPublish`,
+    );
   }
 
   async failTerminalValidation(
