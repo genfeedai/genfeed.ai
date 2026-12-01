@@ -11,7 +11,6 @@ import {
 } from '@genfeedai/contracts/constants';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import Field from '@ui/primitives/field';
-import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import {
   Select,
@@ -20,9 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
-import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
-import type { FormEvent } from 'react';
 import type { PlatformSettingsTab } from '@/features/admin/props/platform-settings.props';
 import PlatformFeatureSettingsFields from './platform-feature-settings-fields';
 import PlatformNumberSettingField from './platform-number-setting-field';
@@ -31,7 +28,7 @@ import PlatformSettingsGroup from './platform-settings-group';
 import SystemNotificationsPanel from './system-notifications-panel';
 
 function BillingMargins() {
-  const { isSaving, margins } = usePlatformSettings();
+  const { margins } = usePlatformSettings();
   const translate = useTranslations('pages.platformSettings');
 
   return (
@@ -44,7 +41,6 @@ function BillingMargins() {
         <Select
           value={margins.marginInputMode}
           onValueChange={margins.onModeChange}
-          disabled={isSaving}
         >
           <SelectTrigger id="platform-margin-input-mode">
             <SelectValue />
@@ -63,6 +59,7 @@ function BillingMargins() {
         label={`Generation ${margins.modeUnit} (%)`}
         htmlFor="platform-margin-multiplier-generation"
         helpText={margins.generationReadout}
+        error={margins.generationError}
       >
         <Input
           id="platform-margin-multiplier-generation"
@@ -72,7 +69,6 @@ function BillingMargins() {
           onChange={(event) =>
             margins.onGenerationPercentInputChange(event.target.value)
           }
-          disabled={isSaving}
         />
       </Field>
 
@@ -80,6 +76,7 @@ function BillingMargins() {
         label={`Agent chat ${margins.modeUnit} (%)`}
         htmlFor="platform-margin-multiplier-agent-chat"
         helpText={margins.agentChatReadout}
+        error={margins.agentChatError}
       >
         <Input
           id="platform-margin-multiplier-agent-chat"
@@ -89,7 +86,6 @@ function BillingMargins() {
           onChange={(event) =>
             margins.onAgentChatPercentInputChange(event.target.value)
           }
-          disabled={isSaving}
         />
       </Field>
     </PlatformSettingsGroup>
@@ -99,7 +95,6 @@ function BillingMargins() {
 function TypedDecisions() {
   const {
     featureSettings,
-    isSaving,
     onFeatureFieldValidityChange,
     onFeatureSettingsChange,
     onTypedDecisionProviderChange,
@@ -123,7 +118,6 @@ function TypedDecisions() {
             onValueChange={(value) =>
               onTypedDecisionProviderChange(parseTypedDecisionProvider(value))
             }
-            disabled={isSaving}
           >
             <SelectTrigger id="platform-typed-decision-provider">
               <SelectValue />
@@ -144,7 +138,6 @@ function TypedDecisions() {
           max={60000}
           value={featureSettings.typedDecisionTimeoutMs}
           isInteger
-          isDisabled={isSaving}
           onValidityChange={onFeatureFieldValidityChange}
           onCommit={(value) => {
             if (value !== null) {
@@ -161,8 +154,9 @@ function TypedDecisions() {
 }
 
 /**
- * The fields of one /admin/settings page. Every page edits the layout's single
- * copy of the settings; the Save in the subbar writes all of it.
+ * The fields of one /admin/settings page, in two columns from the `lg` width.
+ * Every page edits the layout's single copy of the settings, which saves
+ * itself after each change, so there is no form to submit.
  */
 export default function PlatformSettingsSection({
   tab,
@@ -170,42 +164,24 @@ export default function PlatformSettingsSection({
   tab: PlatformSettingsTab;
 }) {
   const settings = usePlatformSettings();
-  const translate = useTranslations('pages.platformSettings');
 
   if (settings.isLoading) {
     return <SkeletonCard showImage={false} />;
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    void settings.save();
-  }
-
   return (
-    <div className="flex flex-col gap-10">
-      {/* Destinations save on their own, so they sit outside the form. */}
+    <div className="gap-x-12 lg:columns-2">
       {tab === 'notifications' ? <SystemNotificationsPanel /> : null}
-      <Form
-        spacing="section"
-        className="max-w-2xl"
-        onSubmit={handleSubmit}
-        noValidate
-      >
-        {tab === 'billing' ? <BillingMargins /> : null}
-        {tab === 'ai' ? <TypedDecisions /> : null}
-        <PlatformFeatureSettingsFields
-          brandVisionModels={settings.brandVisionModels}
-          isDisabled={settings.isSaving}
-          isEmailDeliveryConfigured={settings.isEmailDeliveryConfigured}
-          onChange={settings.onFeatureSettingsChange}
-          onValidityChange={settings.onFeatureFieldValidityChange}
-          section={tab}
-          settings={settings.featureSettings}
-        />
-        <Text as="p" color="muted" size="sm">
-          {translate('saveHint')}
-        </Text>
-      </Form>
+      {tab === 'billing' ? <BillingMargins /> : null}
+      {tab === 'ai' ? <TypedDecisions /> : null}
+      <PlatformFeatureSettingsFields
+        brandVisionModels={settings.brandVisionModels}
+        isEmailDeliveryConfigured={settings.isEmailDeliveryConfigured}
+        onChange={settings.onFeatureSettingsChange}
+        onValidityChange={settings.onFeatureFieldValidityChange}
+        section={tab}
+        settings={settings.featureSettings}
+      />
     </div>
   );
 }
