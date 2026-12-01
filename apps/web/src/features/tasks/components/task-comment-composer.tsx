@@ -16,7 +16,7 @@ import { Button } from '@ui/primitives/button';
 import PromptEditor from '@ui/prompt-editor/PromptEditor';
 import { ArrowUp, AtSign } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useAgentThreadMembers } from '@/components/workspace-shell/use-agent-thread-members';
 import { collectMentionedUserIds } from '@/features/tasks/utils/task-comment-mentions';
 
@@ -66,10 +66,7 @@ export default function TaskCommentComposer({
   );
   // The editor builds its extensions once, so the list is read through a ref.
   const itemsRef = useRef(items);
-  // use-effect-audit: ignore keeps the suggestion source in step with the member list
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
+  itemsRef.current = items;
 
   const mentionExtension = useMemo(
     () =>

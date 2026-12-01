@@ -61,7 +61,6 @@
     "hint": "Enter to post, Shift+Enter for a new line",
     "mention": "Mention",
     "submit": "Comment",
-    "postFailed": "Failed to add comment",
     "agent": "Agent",
     "teammate": "Teammate"
   }
