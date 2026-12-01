@@ -1,6 +1,6 @@
 import type { ExtensionOutlierMinTier } from '@genfeedai/contracts/interfaces/extension/extension-settings.interface';
 
-export const OUTLIER_MIN_TIERS: readonly ExtensionOutlierMinTier[] = [
+const OUTLIER_MIN_TIERS: readonly ExtensionOutlierMinTier[] = [
   'all',
   'outlier',
   'breakout',

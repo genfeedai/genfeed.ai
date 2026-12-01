@@ -57,7 +57,7 @@ const CARD_CSS = `${TIER_TOKENS_CSS}
   .note { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 16px; }
 `;
 
-export type OutlierBadgeScore = OutlierMultiple & {
+type OutlierBadgeScore = OutlierMultiple & {
   /** The creator's typical post this was scored against. */
   baseline: { medianViews: number; sampleSize: number } | null;
 };
