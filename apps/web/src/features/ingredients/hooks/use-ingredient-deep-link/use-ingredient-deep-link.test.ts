@@ -10,7 +10,7 @@ const getIngredientsServiceMock = vi.fn();
 let currentSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/acme/brand/library/images',
+  usePathname: () => '/acme/brand/library/assets',
   useRouter: () => ({ replace: replaceMock }),
   useSearchParams: () => currentSearchParams,
 }));
@@ -76,7 +76,7 @@ describe('useIngredientDeepLink', () => {
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith(ingredient));
     expect(findByIdsMock).not.toHaveBeenCalled();
     expect(replaceMock).toHaveBeenCalledWith(
-      '/acme/brand/library/images',
+      '/acme/brand/library/assets',
       expect.objectContaining({ scroll: false }),
     );
   });
@@ -96,7 +96,7 @@ describe('useIngredientDeepLink', () => {
 
     await waitFor(() => expect(replaceMock).toHaveBeenCalled());
     expect(replaceMock).toHaveBeenCalledWith(
-      '/acme/brand/library/images?folder=hero',
+      '/acme/brand/library/assets?folder=hero',
       expect.objectContaining({ scroll: false }),
     );
   });

@@ -141,7 +141,7 @@ describe('Discovery table row contract', () => {
 
     expect(screen.getByRole('link', { name: 'Rising sound' })).toHaveAttribute(
       'href',
-      '/acme/moonrise/discovery/trends/detail/trend-9',
+      '/acme/moonrise/discovery/trends/trend-9',
     );
     expect(
       screen.queryByRole('link', { name: 'First video' }),

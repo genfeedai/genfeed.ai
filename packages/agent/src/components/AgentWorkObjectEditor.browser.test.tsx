@@ -29,7 +29,7 @@ const initialObject: AgentWorkObject = {
   rowCount: 1,
   viewedInSession: false,
   reviewStatus: 'pending',
-  href: '/library/videos?asset=script-1',
+  href: '/library/assets?type=video&asset=script-1',
   reference: {
     kind: 'ingredient',
     serializer: 'ingredient',

@@ -1,4 +1,4 @@
-import IngredientsListRoute from '@app/(protected)/admin/content/ingredients/[type]/IngredientsListRoute';
+import IngredientsListRoute from '@app/(protected)/admin/content/ingredients/IngredientsListRoute';
 import { Suspense } from 'react';
 import { createAdminPageMetadata } from '@/server/admin-page-metadata.server';
 

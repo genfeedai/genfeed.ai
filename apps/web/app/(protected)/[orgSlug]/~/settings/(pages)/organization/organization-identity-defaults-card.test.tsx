@@ -287,7 +287,9 @@ describe('OrganizationIdentityDefaultsCard', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Browse Avatar Library' }),
     );
-    expect(mocks.push).toHaveBeenCalledWith('/org/brand/library/avatars');
+    expect(mocks.push).toHaveBeenCalledWith(
+      '/org/brand/library/assets?type=avatar',
+    );
     fireEvent.click(
       screen.getByRole('button', { name: 'Browse Voice Library' }),
     );

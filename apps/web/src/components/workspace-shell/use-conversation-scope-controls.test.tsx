@@ -156,7 +156,7 @@ function Harness({
     activeThread: activeThreadOverride as never,
     apiService: api as never,
     currentDraftScopeKey: 'acme:thread-1:3',
-    pathname: '/acme/brand-a/library/images',
+    pathname: '/acme/brand-a/library/assets',
     routeBrandId,
     searchParams: new URLSearchParams('thread=thread-1'),
   });
@@ -210,7 +210,7 @@ describe('useConversationScopeControls', () => {
       expect.objectContaining({ brandId: 'brand-b', contextVersion: 4 }),
     );
     expect(router.push).toHaveBeenCalledWith(
-      '/acme/brand-b/library/images?thread=thread-1',
+      '/acme/brand-b/library/assets?thread=thread-1',
     );
   });
 
@@ -239,7 +239,7 @@ describe('useConversationScopeControls', () => {
 
     await waitFor(() => expect(screen.getByText('ready')).toBeInTheDocument());
     expect(router.replace).toHaveBeenCalledWith(
-      '/acme/brand-b/library/images?thread=thread-1',
+      '/acme/brand-b/library/assets?thread=thread-1',
     );
   });
 

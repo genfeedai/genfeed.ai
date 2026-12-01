@@ -55,7 +55,7 @@ function renderSection(
   return render(
     <TrendingTopicsSection
       getRowLink={(item) => ({
-        href: `/acme/moonrise/discovery/trends/detail/${item.id}`,
+        href: `/acme/moonrise/discovery/trends/${item.id}`,
         label: `Open ${item.topic}`,
       })}
       isLoadingTrends={false}
@@ -73,7 +73,7 @@ describe('TrendingTopicsSection', () => {
     const link = screen.getByRole('link', { name: 'Open Cozy gaming' });
     expect(link).toHaveAttribute(
       'href',
-      '/acme/moonrise/discovery/trends/detail/trend-1',
+      '/acme/moonrise/discovery/trends/trend-1',
     );
     expect(link.closest('td')).toBe(
       (link.closest('tr') as HTMLElement).querySelector('td'),

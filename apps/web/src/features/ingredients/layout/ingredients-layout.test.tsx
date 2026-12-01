@@ -9,7 +9,7 @@ const { translationNamespaceSpy } = vi.hoisted(() => ({
 }));
 const replaceSpy = vi.fn();
 let mockSearchParams = new URLSearchParams();
-let mockPathname = '/library/videos';
+let mockPathname = '/library/assets';
 
 vi.mock('@ui/buttons/refresh/button-refresh/ButtonRefresh', () => ({
   default: ({ onClick }: { onClick?: () => void }) => (
@@ -104,8 +104,8 @@ describe('IngredientsLayout', () => {
     replaceSpy.mockReset();
     translationNamespaceSpy.mockClear();
     mockSearchParams = new URLSearchParams();
-    mockPathname = '/library/videos';
-    window.history.replaceState({}, '', '/library/videos');
+    mockPathname = '/library/assets';
+    window.history.replaceState({}, '', '/library/assets?type=video');
   });
 
   it('uses the canonical catalog namespace for upload actions', () => {
@@ -132,7 +132,7 @@ describe('IngredientsLayout', () => {
     window.history.replaceState(
       {},
       '',
-      `/library/videos?status=${IngredientStatus.GENERATED}&status=${IngredientStatus.PROCESSING}&status=${IngredientStatus.VALIDATED}`,
+      `/library/assets?type=video&status=${IngredientStatus.GENERATED}&status=${IngredientStatus.PROCESSING}&status=${IngredientStatus.VALIDATED}`,
     );
 
     render(<IngredientsLayout defaultType="videos" scope={PageScope.BRAND} />);

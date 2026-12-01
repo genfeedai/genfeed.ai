@@ -26,6 +26,8 @@ import type { IngredientDetailProps } from '@/props/content/ingredient.props';
 
 const INGREDIENT_CACHE_TTL_MS = 15 * 60 * 1000;
 const NO_CHILDREN: IIngredient[] = [];
+// The detail service says `images` or `videos`; the list filters by `?type=image`.
+const PLURAL_SUFFIX = /s$/;
 
 /**
  * The ingredient as the detail page shows it. `isFromDeviceCache` is set when
@@ -159,7 +161,9 @@ export function useIngredientDetail({ type, id }: IngredientDetailProps) {
     }
     logger.error(`GET /ingredients/${id} failed`, ingredientError);
     notificationsService.error('Failed to load ingredient');
-    router.push(`${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/${type}`);
+    router.push(
+      `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}?type=${type.replace(PLURAL_SUFFIX, '')}`,
+    );
   }, [hasIngredient, id, ingredientError, notificationsService, router, type]);
 
   const { refetch: refetchIngredient } = ingredientQuery;

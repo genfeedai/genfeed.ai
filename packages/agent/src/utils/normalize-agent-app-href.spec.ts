@@ -110,10 +110,12 @@ describe('normalizeAgentAssetHref', () => {
   it('preserves scope, filters, and hash while replacing a stale asset id', () => {
     expect(
       normalizeAgentAssetHref(
-        '/acme/launch/library/images?folder=hero&asset=old#details',
+        '/acme/launch/library/assets?type=image&folder=hero&asset=old#details',
         IMAGE_ID,
       ),
-    ).toBe(`/acme/launch/library/images?folder=hero&asset=${IMAGE_ID}#details`);
+    ).toBe(
+      `/acme/launch/library/assets?type=image&folder=hero&asset=${IMAGE_ID}#details`,
+    );
   });
 
   it('leaves non-Library CTAs unchanged', () => {

@@ -108,7 +108,7 @@ test.describe('Unreleased Storyboard and Agent', () => {
     authenticatedPage: page,
   }) => {
     await useCloudOrganization(page, []);
-    await page.goto(brandPath('/library/images'), {
+    await page.goto(brandPath('/library/assets?type=image'), {
       waitUntil: 'domcontentloaded',
     });
     const toggle = page.getByTestId('topbar-agent-dock-toggle');
@@ -125,7 +125,7 @@ test.describe('Unreleased Storyboard and Agent', () => {
     authenticatedPage: page,
   }) => {
     await useCloudOrganization(page, RELEASE_ITEM_IDS);
-    await page.goto(brandPath('/library/images'), {
+    await page.goto(brandPath('/library/assets?type=image'), {
       waitUntil: 'domcontentloaded',
     });
 

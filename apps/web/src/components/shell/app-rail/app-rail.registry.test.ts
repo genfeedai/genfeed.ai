@@ -188,8 +188,7 @@ describe('app rail registry', () => {
 
   it('keeps ingredient detail, folders, voices and the catalog under Content', () => {
     for (const path of [
-      '/admin/content/ingredients/images/abc',
-      '/admin/content/ingredients/videos/abc',
+      '/admin/content/ingredients/abc',
       '/admin/content/folders',
       '/admin/content/voice-library',
       '/admin/content/tags',

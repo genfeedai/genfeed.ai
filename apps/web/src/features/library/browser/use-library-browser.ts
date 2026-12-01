@@ -12,6 +12,7 @@ import {
   parseIngredientCategory,
   parseIngredientOrigin,
   parseLibraryReviewState,
+  parseLibraryShelf,
   parseTagMatchMode,
   TagMatchMode,
 } from '@genfeedai/contracts';
@@ -20,8 +21,11 @@ import {
   LIBRARY_MAX_CHARACTER_FILTERS,
   LIBRARY_MAX_TAG_FILTERS,
   LIBRARY_QUERY_KEYS,
+  LIBRARY_RECENT_SORT_PARAM,
+  LIBRARY_TYPE_CATEGORIES,
   LIBRARY_VIEW_MODES,
   type LibraryViewMode,
+  parseLibraryTypeKey,
   resolveAdminLibraryAxisRoute,
   resolveLibraryAxisRoute,
 } from '@genfeedai/contracts/constants';
@@ -82,7 +86,7 @@ function parseTags(values: string[]): string[] {
   ).slice(0, LIBRARY_MAX_TAG_FILTERS);
 }
 
-/** `/acme/brand` for `/acme/brand/library/images`: everything before the Library. */
+/** `/acme/brand` for `/acme/brand/library/assets`: everything before the Library. */
 function libraryScopePrefix(pathname: string): string {
   const libraryIndex = pathname.indexOf('/library');
   return libraryIndex === -1 ? '' : pathname.slice(0, libraryIndex);
@@ -93,37 +97,29 @@ function parseViewMode(value: string | null): LibraryViewMode {
 }
 
 /**
- * Drive the Library browser's three axes.
+ * Drive the Library browser's axes.
  *
- * `place`, `shelf` and the type presets are routes (`/library/trash`,
- * `/library/shelf/approved`, `/library/images`), so the route hands them in as
- * defaults. `categories`, `folder`, `search`, `sort` and `view` are the
- * control plane and live in the query string. Every URL write goes through
- * `pushAxes`, which re-serializes *all* of them together and picks the route
- * the new axes belong to: writing one axis with a fresh `URLSearchParams` is
- * how the old layout silently dropped the other two.
+ * The path is the page (`/library/assets`, `/library/imported`,
+ * `/library/trash`), handed in as `place`. Everything that lists the same
+ * assets, only fewer, is the query string: `type`/`categories`, `starred`,
+ * `sort=recent` (the Recent view), `shelf`, `folder`, `search`, `sort` and
+ * `view`. Every URL write goes through `pushAxes`, which re-serializes *all* of
+ * them together and picks the page the new axes belong to: writing one axis
+ * with a fresh `URLSearchParams` is how the old layout silently dropped the
+ * other two.
  */
 export function useLibraryBrowser({
-  place: defaultPlace,
-  shelf: defaultShelf,
-  seededCategories,
+  place: pagePlace,
   seededOrigins,
   isStacked = false,
   scope = PageScope.BRAND,
 }: Pick<
   LibraryBrowserProps,
-  | 'place'
-  | 'shelf'
-  | 'seededCategories'
-  | 'seededOrigins'
-  | 'isStacked'
-  | 'scope'
+  'place' | 'seededOrigins' | 'isStacked' | 'scope'
 >) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const place = defaultPlace;
-  const shelf = defaultShelf;
   const isAdminScope = scope === PageScope.SUPERADMIN;
   const { brandId, organizationId } = useCollectionScope();
   const { openUpload } = useUploadModal();
@@ -137,16 +133,36 @@ export function useLibraryBrowser({
     [searchParams],
   );
 
-  // A type-seeded route (`/library/videos`) pre-selects its chips, but only
-  // until the operator touches them — once the URL carries the axis, the URL
-  // wins, including when it deliberately carries nothing.
-  const hasCategoryParam = Boolean(
-    searchParams?.has(LIBRARY_QUERY_KEYS.CATEGORIES),
+  // One type is `?type=image`; any other selection is `?categories=`.
+  const typeParam = parseLibraryTypeKey(
+    searchParams?.get(LIBRARY_QUERY_KEYS.TYPE),
   );
   const categories = useMemo(
-    () => (hasCategoryParam ? urlCategories : [...(seededCategories ?? [])]),
-    [hasCategoryParam, urlCategories, seededCategories],
+    () =>
+      urlCategories.length > 0 || !typeParam
+        ? urlCategories
+        : [...LIBRARY_TYPE_CATEGORIES[typeParam]],
+    [typeParam, urlCategories],
   );
+
+  // Trash is a page; Starred and Recent are filters on the page you are on, so
+  // the URL says which. A shelf is a filter too, and never shows in Trash.
+  const sortParam = searchParams?.get(LIBRARY_QUERY_KEYS.SORT);
+  const isRecentView =
+    sortParam === LIBRARY_RECENT_SORT_PARAM ||
+    sortParam === LIBRARY_RECENT_SORT;
+  const place: LibraryPlace | undefined =
+    pagePlace === LibraryPlace.TRASH
+      ? LibraryPlace.TRASH
+      : searchParams?.get(LIBRARY_QUERY_KEYS.STARRED) === 'true'
+        ? LibraryPlace.STARRED
+        : isRecentView
+          ? LibraryPlace.RECENT
+          : pagePlace;
+  const shelf: LibraryShelf | undefined =
+    place === LibraryPlace.TRASH
+      ? undefined
+      : parseLibraryShelf(searchParams?.get(LIBRARY_QUERY_KEYS.SHELF));
 
   // Type is a filter rather than a destination, so the noun an empty list uses
   // has to follow the chips the operator can clear, not the route they entered
@@ -214,11 +230,8 @@ export function useLibraryBrowser({
     !seededOrigins &&
     (place === undefined || place === LibraryPlace.ASSETS);
 
-  const defaultSort =
-    place === LibraryPlace.RECENT
-      ? LIBRARY_RECENT_SORT
-      : LIBRARY_SORT_OPTIONS[0].value;
-  const sort = searchParams?.get(LIBRARY_QUERY_KEYS.SORT) ?? defaultSort;
+  const defaultSort = LIBRARY_SORT_OPTIONS[0].value;
+  const sort = isRecentView ? LIBRARY_RECENT_SORT : (sortParam ?? defaultSort);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const onRefreshCallbackRef = useRef<(() => void) | undefined>(undefined);
@@ -258,27 +271,21 @@ export function useLibraryBrowser({
       const nextViewMode = next.viewMode ?? viewMode;
 
       const params = new URLSearchParams(searchParams?.toString() ?? '');
-      for (const key of [
-        'categories',
-        'characters',
-        'folder',
-        'origins',
-        'place',
-        'review',
-        'search',
-        'shelf',
-        'sort',
-        'tagMatch',
-        'tags',
-        'view',
-        'page',
-      ])
+      for (const key of [...Object.values(LIBRARY_QUERY_KEYS), 'place', 'page'])
         params.delete(key);
 
-      // The path says which view this is, so one axis owns it. Recent,
-      // Starred and Trash are places; a shelf replaces a place and the other
-      // way round. Trash and the shelves share one status control.
+      // One view at a time: Recent, Starred and Trash are places; a shelf
+      // replaces a place and the other way round. Trash and the shelves share
+      // one status control. Recent is the "recently updated" sort, so picking
+      // another sort leaves it and picking that sort enters it.
       let nextPlace: LibraryPlace | undefined = place;
+      if ('sort' in next) {
+        if (next.sort === LIBRARY_RECENT_SORT) {
+          nextPlace = LibraryPlace.RECENT;
+        } else if (nextPlace === LibraryPlace.RECENT) {
+          nextPlace = undefined;
+        }
+      }
       let nextShelf: LibraryShelf | undefined = shelf;
       if ('place' in next) {
         nextPlace = next.place ?? undefined;
@@ -301,20 +308,20 @@ export function useLibraryBrowser({
         }
       }
 
-      // Admin has no places or shelves; its path says only the type, and the
-      // organization and brand pickers keep their params through the rewrite.
+      // Admin has no places or shelves, only the type, and the organization
+      // and brand pickers keep their params through the rewrite.
+      const scopePrefix = isAdminScope ? '' : libraryScopePrefix(pathname);
       const axisRoute = isAdminScope
         ? resolveAdminLibraryAxisRoute(nextCategories)
         : resolveLibraryAxisRoute({
             categories: nextCategories,
             place: nextPlace,
+            route: pathname.slice(scopePrefix.length),
             shelf: nextShelf,
           });
 
-      if (!axisRoute.hasCategoriesInPath) {
-        for (const category of nextCategories) {
-          params.append(LIBRARY_QUERY_KEYS.CATEGORIES, category);
-        }
+      for (const [key, value] of axisRoute.params) {
+        params.append(key, value);
       }
 
       for (const character of nextCharacters) {
@@ -345,14 +352,20 @@ export function useLibraryBrowser({
         params.set(LIBRARY_QUERY_KEYS.SEARCH, nextSearch);
       }
 
-      if (nextSort && nextSort !== defaultSort) {
+      if (nextPlace === LibraryPlace.RECENT) {
+        params.set(LIBRARY_QUERY_KEYS.SORT, LIBRARY_RECENT_SORT_PARAM);
+      } else if (
+        nextSort &&
+        nextSort !== defaultSort &&
+        nextSort !== LIBRARY_RECENT_SORT
+      ) {
         params.set(LIBRARY_QUERY_KEYS.SORT, nextSort);
       }
 
       params.set(LIBRARY_QUERY_KEYS.VIEW, nextViewMode);
 
       const queryString = params.toString();
-      const nextHref = `${isAdminScope ? '' : libraryScopePrefix(pathname)}${axisRoute.route}${
+      const nextHref = `${scopePrefix}${axisRoute.route}${
         queryString ? `?${queryString}` : ''
       }`;
       const currentQuery = searchParams?.toString() ?? '';

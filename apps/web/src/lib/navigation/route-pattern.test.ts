@@ -13,8 +13,8 @@ describe('toRoutePattern', () => {
       '/:orgSlug/:brandSlug/publishing/posts/:id',
     ],
     [
-      '/acme/brand/library/shelf/my-shelf',
-      '/:orgSlug/:brandSlug/library/shelf/:shelf',
+      '/acme/brand/discovery/trends/trend-1',
+      '/:orgSlug/:brandSlug/discovery/trends/:id',
     ],
     [
       '/acme/brand/platforms/instagram',

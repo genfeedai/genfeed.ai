@@ -91,10 +91,10 @@ export default function OrganizationIdentityDefaultsCard() {
   const [selectedAvatarId, setSelectedAvatarId] = useState(defaultAvatarValue);
   const [isSaving, setIsSaving] = useState(false);
   const avatarLibraryHref = brandSlug
-    ? href('/library/avatars')
+    ? href(APP_ROUTES.LIBRARY.AVATARS)
     : orgHref('/settings/brands');
   const voiceLibraryHref = brandSlug
-    ? href('/library/voices')
+    ? href(APP_ROUTES.LIBRARY.VOICES)
     : orgHref('/settings/brands');
 
   useResetOnChange(

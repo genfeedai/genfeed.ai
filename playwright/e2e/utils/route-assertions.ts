@@ -72,7 +72,7 @@ export async function assertNoErrorBoundaryFallback(
  * Navigates to a route and asserts it renders without errors.
  *
  * @param page - Playwright page (use authenticatedPage / adminPage fixtures)
- * @param route - Absolute path to visit (e.g. '/test-org/brand-1/library/images')
+ * @param route - Absolute path to visit (e.g. '/test-org/brand-1/library/assets?type=image')
  * @param options - Optional behaviour overrides
  */
 export async function assertRouteRenders(

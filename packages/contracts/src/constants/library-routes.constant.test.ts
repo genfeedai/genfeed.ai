@@ -9,25 +9,47 @@ import {
 import {
   createLibraryBrowserRoute,
   createLibraryShelfRoute,
+  findLibraryTypeKey,
   LIBRARY_QUERY_KEYS,
+  LIBRARY_TYPE_CATEGORIES,
+  parseLibraryTypeKey,
   resolveAdminLibraryAxisRoute,
   resolveLibraryAxisRoute,
 } from './library-routes.constant';
 import { APP_ROUTES } from './routes.constant';
 
 describe('createLibraryShelfRoute', () => {
-  it('builds a shelf deep link from the lowercase product key', () => {
+  it('filters All assets by the lowercase shelf product key', () => {
     expect(createLibraryShelfRoute(LibraryShelf.NEEDS_REVIEW)).toBe(
-      '/library/shelf/needs-review',
+      '/library/assets?shelf=needs-review',
     );
   });
+});
 
-  it('keeps every shelf under the canonical shelf prefix', () => {
-    expect(
-      createLibraryShelfRoute(LibraryShelf.GENERATING).startsWith(
-        `${APP_ROUTES.LIBRARY.SHELF}/`,
-      ),
-    ).toBe(true);
+describe('library type keys', () => {
+  it.each([
+    [[IngredientCategory.IMAGE_EDIT, IngredientCategory.IMAGE], 'image'],
+    [[IngredientCategory.AUDIO, IngredientCategory.MUSIC], 'audio'],
+    [[IngredientCategory.AVATAR], 'avatar'],
+    [[IngredientCategory.IMAGE], undefined],
+    [[IngredientCategory.IMAGE, IngredientCategory.VIDEO], undefined],
+  ])('finds the type that is exactly %j', (categories, key) => {
+    expect(findLibraryTypeKey(categories)).toBe(key);
+  });
+
+  it.each([
+    ['video', 'video'],
+    ['toString', undefined],
+    ['VIDEO', undefined],
+    [undefined, undefined],
+  ])('parses ?type=%s', (value, key) => {
+    expect(parseLibraryTypeKey(value)).toBe(key);
+  });
+
+  it('never lists the same category under two types', () => {
+    const all = Object.values(LIBRARY_TYPE_CATEGORIES).flat();
+
+    expect(all).toEqual(Array.from(new Set(all)));
   });
 });
 
@@ -44,7 +66,7 @@ describe('createLibraryBrowserRoute', () => {
     ).toBe('/library/assets?categories=IMAGE&categories=VIDEO');
   });
 
-  it('composes the type and folder axes on a shelf route', () => {
+  it('composes the type and folder axes on a shelf filter', () => {
     expect(
       createLibraryBrowserRoute(
         createLibraryShelfRoute(LibraryShelf.APPROVED),
@@ -53,7 +75,7 @@ describe('createLibraryBrowserRoute', () => {
           folderId: 'folder-1',
         },
       ),
-    ).toBe('/library/shelf/approved?categories=VIDEO&folder=folder-1');
+    ).toBe('/library/assets?shelf=approved&categories=VIDEO&folder=folder-1');
   });
 
   it('repeats the characters key beside the other filters', () => {
@@ -98,87 +120,89 @@ describe('createLibraryBrowserRoute', () => {
 });
 
 describe('resolveLibraryAxisRoute', () => {
-  it('lets a place own the path and keeps categories as a param', () => {
+  it('moves to the Trash page and keeps the type as a param', () => {
     expect(
       resolveLibraryAxisRoute({
         categories: [IngredientCategory.IMAGE],
         place: LibraryPlace.TRASH,
+        route: '/library/assets',
       }),
-    ).toEqual({ hasCategoriesInPath: false, route: '/library/trash' });
-    expect(resolveLibraryAxisRoute({ place: LibraryPlace.RECENT }).route).toBe(
-      '/library/recent',
-    );
-    expect(resolveLibraryAxisRoute({ place: LibraryPlace.STARRED }).route).toBe(
-      '/library/starred',
-    );
+    ).toEqual({ params: [['categories', 'IMAGE']], route: '/library/trash' });
   });
 
-  it('lets a shelf own the path before a type preset', () => {
+  it('leaves Trash for All assets when the place changes', () => {
+    expect(
+      resolveLibraryAxisRoute({
+        place: LibraryPlace.STARRED,
+        route: '/library/trash',
+      }),
+    ).toEqual({ params: [['starred', 'true']], route: '/library/assets' });
+  });
+
+  it('keeps the page it is on and writes type and shelf as params', () => {
     expect(
       resolveLibraryAxisRoute({
         categories: [IngredientCategory.GIF],
+        route: '/library/imported',
         shelf: LibraryShelf.APPROVED,
       }),
     ).toEqual({
-      hasCategoriesInPath: false,
-      route: '/library/shelf/approved',
+      params: [
+        ['type', 'gif'],
+        ['shelf', 'approved'],
+      ],
+      route: '/library/imported',
     });
   });
 
-  it('puts an exact type preset in the path, in any order', () => {
-    expect(
-      resolveLibraryAxisRoute({
-        categories: [IngredientCategory.IMAGE_EDIT, IngredientCategory.IMAGE],
-      }),
-    ).toEqual({ hasCategoriesInPath: true, route: '/library/images' });
-    expect(
-      resolveLibraryAxisRoute({ categories: [IngredientCategory.AVATAR] })
-        .route,
-    ).toBe('/library/avatars');
-  });
-
-  it('falls back to All assets for anything without a route of its own', () => {
-    expect(resolveLibraryAxisRoute({})).toEqual({
-      hasCategoriesInPath: false,
-      route: '/library/assets',
-    });
+  it('writes a selection that is not exactly one type as categories', () => {
     expect(
       resolveLibraryAxisRoute({
         categories: [IngredientCategory.IMAGE, IngredientCategory.VIDEO],
-      }).route,
-    ).toBe('/library/assets');
-    expect(
-      resolveLibraryAxisRoute({ categories: [IngredientCategory.IMAGE] }).route,
-    ).toBe('/library/assets');
+      }),
+    ).toEqual({
+      params: [
+        ['categories', 'IMAGE'],
+        ['categories', 'VIDEO'],
+      ],
+      route: '/library/assets',
+    });
+  });
+
+  it('defaults to All assets with no params', () => {
+    expect(resolveLibraryAxisRoute({})).toEqual({
+      params: [],
+      route: '/library/assets',
+    });
   });
 });
 
 describe('resolveAdminLibraryAxisRoute', () => {
-  it('puts an exact type preset under the admin Library, like the app', () => {
+  it('filters the admin Library by ?type=, like the app', () => {
     expect(
       resolveAdminLibraryAxisRoute([
         IngredientCategory.VIDEO,
         IngredientCategory.VIDEO_EDIT,
       ]),
     ).toEqual({
-      hasCategoriesInPath: true,
-      route: '/admin/content/ingredients/videos',
+      params: [['type', 'video']],
+      route: '/admin/content/ingredients',
     });
-    expect(
-      resolveAdminLibraryAxisRoute([IngredientCategory.AVATAR]).route,
-    ).toBe('/admin/content/ingredients/avatars');
   });
 
-  it('stays on the admin Library root for anything without a route of its own', () => {
+  it('writes any other selection as categories on the admin Library', () => {
     expect(resolveAdminLibraryAxisRoute()).toEqual({
-      hasCategoriesInPath: false,
+      params: [],
       route: '/admin/content/ingredients',
     });
     expect(
       resolveAdminLibraryAxisRoute([
         IngredientCategory.IMAGE,
         IngredientCategory.VIDEO,
-      ]).route,
-    ).toBe('/admin/content/ingredients');
+      ]).params,
+    ).toEqual([
+      ['categories', 'IMAGE'],
+      ['categories', 'VIDEO'],
+    ]);
   });
 });

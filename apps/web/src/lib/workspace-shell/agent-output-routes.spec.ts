@@ -88,7 +88,7 @@ describe('isAgentOutputRoute', () => {
 
   it('keeps Library, Publishing and Approvals on the dock', () => {
     expect(isAgentOutputRoute('/library/assets')).toBe(false);
-    expect(isAgentOutputRoute('/library/shelf/needs-review')).toBe(false);
+    expect(isAgentOutputRoute('/library/assets')).toBe(false);
     expect(isAgentOutputRoute('/publishing/posts')).toBe(false);
     expect(isAgentOutputRoute('/publishing/calendar')).toBe(false);
     expect(isAgentOutputRoute('/publishing/overview')).toBe(false);

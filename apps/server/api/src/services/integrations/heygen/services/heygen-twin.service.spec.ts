@@ -233,7 +233,7 @@ describe('HeyGenTwinService', () => {
       );
       const before = Date.now();
       const link = await service.requestConsentLink(ORG, 'grp_1', {
-        rerouteUrl: 'https://app.genfeed.ai/library/avatars',
+        rerouteUrl: 'https://app.genfeed.ai/library/assets?type=avatar',
       });
       expect(link.consentUrl).toBe('https://app.heygen.com/consent/abc');
       expect(link.expiresAt.getTime() - before).toBeGreaterThanOrEqual(

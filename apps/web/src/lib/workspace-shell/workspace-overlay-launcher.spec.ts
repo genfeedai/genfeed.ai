@@ -36,14 +36,14 @@ describe('workspace overlay launcher', () => {
     expect(
       resolveWorkspaceOverlayLaunch({
         currentHref:
-          '/acme/moonrise/library/images?folder=launch&thread=thread-1#asset-grid',
+          '/acme/moonrise/library/assets?type=image&folder=launch&thread=thread-1#asset-grid',
         invocation: 'user',
         overlay: NOTIFICATIONS_OVERLAY,
       }),
     ).toEqual({
       announcement: 'Notifications overlay opened.',
       history: 'push',
-      href: '/acme/moonrise/library/images?folder=launch&thread=thread-1&overlay=notifications#asset-grid',
+      href: '/acme/moonrise/library/assets?type=image&folder=launch&thread=thread-1&overlay=notifications#asset-grid',
       overlay: NOTIFICATIONS_OVERLAY,
     });
   });
@@ -71,7 +71,7 @@ describe('workspace overlay launcher', () => {
 
     expect(
       resolveWorkspaceOverlayLaunch({
-        currentHref: '/acme/moonrise/library/images?thread=thread-1',
+        currentHref: '/acme/moonrise/library/assets?type=image&thread=thread-1',
         invocation: 'user',
         overlay,
       }),

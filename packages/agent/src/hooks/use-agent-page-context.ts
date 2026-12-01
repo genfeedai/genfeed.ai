@@ -36,7 +36,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { createElement, useEffect, useMemo } from 'react';
 
 interface PageContextConfig {
@@ -618,12 +618,40 @@ const DEFAULT_CONTEXT: PageContextConfig = {
   ],
 };
 
-// Sort route keys by descending length so /library/images matches before /library
-const SORTED_ROUTE_KEYS = Object.keys(ROUTE_CONTEXT_MAP).sort(
-  (a, b) => b.length - a.length,
+// Sort route keys by descending length so /library/assets matches before /library
+const SORTED_ROUTE_KEYS = Object.keys(ROUTE_CONTEXT_MAP)
+  .filter((route) => !route.includes('?'))
+  .sort((a, b) => b.length - a.length);
+
+// Routes that are a filter on a page (`/library/assets?type=image`).
+const FILTERED_ROUTE_KEYS = Object.keys(ROUTE_CONTEXT_MAP).filter((route) =>
+  route.includes('?'),
 );
 
-function getContextForRoute(pathname: string): PageContextConfig {
+function matchesFilteredRoute(
+  route: string,
+  pathname: string,
+  search: string,
+): boolean {
+  const [routePath, routeSearch = ''] = route.split('?');
+  if (routePath !== pathname) {
+    return false;
+  }
+
+  const params = new URLSearchParams(search);
+  return Array.from(new URLSearchParams(routeSearch)).every(
+    ([key, value]) => params.get(key) === value,
+  );
+}
+
+function getContextForRoute(pathname: string, search = ''): PageContextConfig {
+  const filteredRoute = FILTERED_ROUTE_KEYS.find((route) =>
+    matchesFilteredRoute(route, pathname, search),
+  );
+  if (filteredRoute) {
+    return ROUTE_CONTEXT_MAP[filteredRoute];
+  }
+
   // Exact match first
   if (ROUTE_CONTEXT_MAP[pathname]) {
     return ROUTE_CONTEXT_MAP[pathname];
@@ -660,6 +688,7 @@ export function useAgentPageContext(
   pageHelp?: PageHelpContent | null,
 ): PageContextConfig {
   const pathname = usePathname();
+  const search = useSearchParams()?.toString() ?? '';
   const { selectedBrand } = useBrand();
   const setPageContext = useAgentChatStore((s) => s.setPageContext);
   const contextPathname = useMemo(
@@ -668,7 +697,7 @@ export function useAgentPageContext(
   );
 
   const config = useMemo(() => {
-    const base = getContextForRoute(contextPathname);
+    const base = getContextForRoute(contextPathname, search);
     const personalized = resolveBrandSurfaceSuggestions(
       contextPathname,
       selectedBrand?.agentConfig,
@@ -702,7 +731,7 @@ export function useAgentPageContext(
         ? [createPageHelpAction(pageHelp), ...routeSuggestions]
         : routeSuggestions,
     };
-  }, [contextPathname, pageHelp, role, selectedBrand?.agentConfig]);
+  }, [contextPathname, pageHelp, role, search, selectedBrand?.agentConfig]);
 
   // use-effect-audit: ignore writes the page context into the agent store
   useEffect(() => {

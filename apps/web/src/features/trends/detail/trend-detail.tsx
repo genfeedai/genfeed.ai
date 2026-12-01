@@ -271,7 +271,7 @@ export default function TrendDetail({
           <TrendDetailRelatedTable
             relatedTrends={relatedTrends}
             getRowLink={(item) => ({
-              href: href(`${APP_ROUTES.DISCOVERY.TRENDS}/detail/${item.id}`),
+              href: href(`${APP_ROUTES.DISCOVERY.TRENDS}/${item.id}`),
               label: `Open ${item.topic}`,
             })}
           />

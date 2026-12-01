@@ -10,7 +10,10 @@ import { APP_ROUTES } from './routes.constant';
 
 /** Query keys for the composable Library filters and layout. */
 export const LIBRARY_QUERY_KEYS = {
-  /** Repeated key — the type axis (`?categories=IMAGE&categories=VIDEO`). */
+  /**
+   * Repeated key — the type axis when it is not exactly one type
+   * (`?categories=IMAGE&categories=VIDEO`).
+   */
   CATEGORIES: 'categories',
   /**
    * Repeated key — the character filter (`?characters=<id>&characters=<id>`).
@@ -27,7 +30,12 @@ export const LIBRARY_QUERY_KEYS = {
   /** Teammate-review state (`?review=in_review`). A filter, never a tab. */
   REVIEW: 'review',
   SEARCH: 'search',
+  /** Generation-state shelf (`?shelf=needs-review`), a saved query. */
+  SHELF: 'shelf',
+  /** `sort` is the API's `field: direction`, or `recent` for the Recent view. */
   SORT: 'sort',
+  /** `true` lists only starred assets. */
+  STARRED: 'starred',
   /** `any` (default) or `all` — how the repeated `tags` key combines. */
   TAG_MATCH: 'tagMatch',
   /**
@@ -36,6 +44,11 @@ export const LIBRARY_QUERY_KEYS = {
    * filter, never a navigation destination.
    */
   TAGS: 'tags',
+  /**
+   * One asset type (`?type=image`), see `LIBRARY_TYPE_CATEGORIES`. A selection
+   * that is not exactly one type is written as `categories` instead.
+   */
+  TYPE: 'type',
   /** Contact sheet vs. list rows vs. free-placement canvas. */
   VIEW: 'view',
 } as const;
@@ -64,109 +77,139 @@ export interface LibraryBrowserRouteOptions {
   view?: LibraryViewMode;
 }
 
+/** `?sort=` value of the Recent view: assets touched most recently first. */
+export const LIBRARY_RECENT_SORT_PARAM = 'recent';
+
 /**
- * Shelf deep link — `/library/shelf/needs-review`.
- *
- * A shelf is a saved query, not a location, so the segment is the lowercase
- * `LibraryShelf` product key rather than a persisted status label.
+ * `?type=` values, one per type the Library type filter offers, and the
+ * categories each covers. An edited image is still an image.
  */
-export function createLibraryShelfRoute(shelf: LibraryShelf): string {
-  return `${APP_ROUTES.LIBRARY.SHELF}/${shelf}`;
+export const LIBRARY_TYPE_CATEGORIES = {
+  audio: [IngredientCategory.MUSIC, IngredientCategory.AUDIO],
+  avatar: [IngredientCategory.AVATAR],
+  gif: [IngredientCategory.GIF],
+  image: [IngredientCategory.IMAGE, IngredientCategory.IMAGE_EDIT],
+  model3d: [IngredientCategory.MODEL_3D],
+  text: [IngredientCategory.TEXT],
+  video: [IngredientCategory.VIDEO, IngredientCategory.VIDEO_EDIT],
+  voice: [IngredientCategory.VOICE],
+} as const satisfies Record<string, readonly IngredientCategory[]>;
+
+export type LibraryTypeKey = keyof typeof LIBRARY_TYPE_CATEGORIES;
+
+/** Narrow a `?type=` value to a `LibraryTypeKey`, or `undefined`. */
+export function parseLibraryTypeKey(
+  value: unknown,
+): LibraryTypeKey | undefined {
+  return typeof value === 'string' &&
+    Object.keys(LIBRARY_TYPE_CATEGORIES).includes(value)
+    ? (value as LibraryTypeKey)
+    : undefined;
+}
+
+/** The type whose categories are exactly this set, in any order. */
+export function findLibraryTypeKey(
+  categories: readonly IngredientCategory[],
+): LibraryTypeKey | undefined {
+  const selected = new Set(categories);
+  return (Object.keys(LIBRARY_TYPE_CATEGORIES) as LibraryTypeKey[]).find(
+    (key) => {
+      const typeCategories: readonly IngredientCategory[] =
+        LIBRARY_TYPE_CATEGORIES[key];
+      return (
+        typeCategories.length === selected.size &&
+        typeCategories.every((category) => selected.has(category))
+      );
+    },
+  );
 }
 
 /**
- * The category sets that have a route of their own. Any other selection stays
- * on All assets as `?categories=`.
+ * Shelf link — `/library/assets?shelf=needs-review`.
+ *
+ * A shelf is a saved query over the same assets, so it is a filter on All
+ * assets. The value is the lowercase `LibraryShelf` product key rather than a
+ * persisted status label.
  */
-export const LIBRARY_TYPE_PRESET_CATEGORIES: Readonly<
-  Record<string, readonly IngredientCategory[]>
-> = {
-  [APP_ROUTES.LIBRARY.AVATARS]: [IngredientCategory.AVATAR],
-  [APP_ROUTES.LIBRARY.GIFS]: [IngredientCategory.GIF],
-  [APP_ROUTES.LIBRARY.IMAGES]: [
-    IngredientCategory.IMAGE,
-    IngredientCategory.IMAGE_EDIT,
-  ],
-  [APP_ROUTES.LIBRARY.MUSIC]: [
-    IngredientCategory.MUSIC,
-    IngredientCategory.AUDIO,
-  ],
-  [APP_ROUTES.LIBRARY.VIDEOS]: [
-    IngredientCategory.VIDEO,
-    IngredientCategory.VIDEO_EDIT,
-  ],
-};
-
-const LIBRARY_PLACE_ROUTES: Readonly<Record<string, string>> = {
-  [LibraryPlace.RECENT]: APP_ROUTES.LIBRARY.RECENT,
-  [LibraryPlace.STARRED]: APP_ROUTES.LIBRARY.STARRED,
-  [LibraryPlace.TRASH]: APP_ROUTES.LIBRARY.TRASH,
-};
+export function createLibraryShelfRoute(shelf: LibraryShelf): string {
+  return `${APP_ROUTES.LIBRARY.ASSETS}?${LIBRARY_QUERY_KEYS.SHELF}=${shelf}`;
+}
 
 export interface LibraryAxes {
   categories?: readonly IngredientCategory[];
   place?: LibraryPlace | null;
+  /** The Library page the browser is on (`/library/imported`). Filters keep it. */
+  route?: string;
   shelf?: LibraryShelf | null;
 }
 
 export interface LibraryAxisRoute {
-  /** True when the route already says which categories are selected. */
-  hasCategoriesInPath: boolean;
+  /** The axis params, in order. Every other filter is the caller's. */
+  params: [string, string][];
   route: string;
 }
 
+/** `?type=` for an exact type set, else one `?categories=` per category. */
+function typeAxisParams(
+  categories: readonly IngredientCategory[],
+): [string, string][] {
+  if (categories.length === 0) {
+    return [];
+  }
+
+  const type = findLibraryTypeKey(categories);
+  if (type) {
+    return [[LIBRARY_QUERY_KEYS.TYPE, type]];
+  }
+
+  return categories.map((category) => [
+    LIBRARY_QUERY_KEYS.CATEGORIES,
+    category,
+  ]);
+}
+
 /**
- * The one Library path for a set of axes. The path says which view you are in,
- * so only one axis can own it: a place (Trash, Recent, Starred) wins, then a
- * shelf, then a type set that has a route of its own. Whatever the path does
- * not say (`hasCategoriesInPath` false) stays a query param.
+ * The Library URL for a set of axes. A path is a page with its own data: All
+ * assets, Imported, Trash. Type, Starred and shelves list the same assets, only
+ * fewer, so they are query params on the page the browser is on. Trash is the
+ * one place that is a page: picking it moves there, and leaving it moves back
+ * to All assets. Recent is a sort (`?sort=recent`) and the caller writes it.
  */
 export function resolveLibraryAxisRoute({
   categories = [],
   place,
+  route,
   shelf,
 }: LibraryAxes): LibraryAxisRoute {
-  const placeRoute = place ? LIBRARY_PLACE_ROUTES[place] : undefined;
-  if (placeRoute) {
-    return { hasCategoriesInPath: false, route: placeRoute };
+  const nextRoute =
+    place === LibraryPlace.TRASH
+      ? APP_ROUTES.LIBRARY.TRASH
+      : !route || route === APP_ROUTES.LIBRARY.TRASH
+        ? APP_ROUTES.LIBRARY.ASSETS
+        : route;
+  const params = typeAxisParams(categories);
+
+  if (place === LibraryPlace.STARRED) {
+    params.push([LIBRARY_QUERY_KEYS.STARRED, 'true']);
   }
 
   if (shelf) {
-    return {
-      hasCategoriesInPath: false,
-      route: createLibraryShelfRoute(shelf),
-    };
+    params.push([LIBRARY_QUERY_KEYS.SHELF, shelf]);
   }
 
-  const selected = new Set(categories);
-  const preset = Object.entries(LIBRARY_TYPE_PRESET_CATEGORIES).find(
-    ([, presetCategories]) =>
-      presetCategories.length === selected.size &&
-      presetCategories.every((category) => selected.has(category)),
-  );
-  if (preset) {
-    return { hasCategoriesInPath: true, route: preset[0] };
-  }
-
-  return { hasCategoriesInPath: false, route: APP_ROUTES.LIBRARY.ASSETS };
+  return { params, route: nextRoute };
 }
 
 /**
- * The admin Library path for a set of categories. Admin has no places or
- * shelves, so the type is the only axis the path can own: a type set with a
- * route of its own (`/admin/content/ingredients/images`) or the root.
+ * The admin Library URL for a set of categories. Admin has no places or
+ * shelves, so the type is its only axis: `/admin/content/ingredients?type=image`.
  */
 export function resolveAdminLibraryAxisRoute(
   categories: readonly IngredientCategory[] = [],
 ): LibraryAxisRoute {
-  const axisRoute = resolveLibraryAxisRoute({ categories });
-  const typeSegment = axisRoute.route.slice(axisRoute.route.lastIndexOf('/'));
-
   return {
-    hasCategoriesInPath: axisRoute.hasCategoriesInPath,
-    route: axisRoute.hasCategoriesInPath
-      ? `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}${typeSegment}`
-      : APP_ROUTES.ADMIN.CONTENT.INGREDIENTS,
+    params: typeAxisParams(categories),
+    route: APP_ROUTES.ADMIN.CONTENT.INGREDIENTS,
   };
 }
 

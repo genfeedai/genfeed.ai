@@ -1,4 +1,8 @@
-import { IngredientCategory } from '@genfeedai/contracts';
+import type { IngredientCategory } from '@genfeedai/contracts';
+import {
+  LIBRARY_TYPE_CATEGORIES,
+  type LibraryTypeKey,
+} from '@genfeedai/contracts/constants';
 
 /**
  * Operator-facing asset types on the Library type axis.
@@ -7,15 +11,7 @@ import { IngredientCategory } from '@genfeedai/contracts';
  * is still a video. Labels are singular title-case so the filter and the table
  * pill can never drift into "Videos" vs "VIDEO".
  */
-export type LibraryAssetTypeId =
-  | 'image'
-  | 'video'
-  | 'gif'
-  | 'avatar'
-  | 'audio'
-  | 'voice'
-  | 'text'
-  | 'model3d';
+export type LibraryAssetTypeId = LibraryTypeKey;
 
 type LibraryAssetBadgeVariant = 'default' | 'info' | 'success' | 'warning';
 
@@ -29,49 +25,49 @@ export interface LibraryAssetType {
 export const LIBRARY_ASSET_TYPES: readonly LibraryAssetType[] = [
   {
     badgeVariant: 'info',
-    categories: [IngredientCategory.IMAGE, IngredientCategory.IMAGE_EDIT],
+    categories: LIBRARY_TYPE_CATEGORIES.image,
     id: 'image',
     label: 'Image',
   },
   {
     badgeVariant: 'default',
-    categories: [IngredientCategory.VIDEO, IngredientCategory.VIDEO_EDIT],
+    categories: LIBRARY_TYPE_CATEGORIES.video,
     id: 'video',
     label: 'Video',
   },
   {
     badgeVariant: 'info',
-    categories: [IngredientCategory.GIF],
+    categories: LIBRARY_TYPE_CATEGORIES.gif,
     id: 'gif',
     label: 'GIF',
   },
   {
     badgeVariant: 'info',
-    categories: [IngredientCategory.AVATAR],
+    categories: LIBRARY_TYPE_CATEGORIES.avatar,
     id: 'avatar',
     label: 'Avatar',
   },
   {
     badgeVariant: 'warning',
-    categories: [IngredientCategory.MUSIC, IngredientCategory.AUDIO],
+    categories: LIBRARY_TYPE_CATEGORIES.audio,
     id: 'audio',
     label: 'Audio',
   },
   {
     badgeVariant: 'warning',
-    categories: [IngredientCategory.VOICE],
+    categories: LIBRARY_TYPE_CATEGORIES.voice,
     id: 'voice',
     label: 'Voice',
   },
   {
     badgeVariant: 'success',
-    categories: [IngredientCategory.TEXT],
+    categories: LIBRARY_TYPE_CATEGORIES.text,
     id: 'text',
     label: 'Text',
   },
   {
     badgeVariant: 'info',
-    categories: [IngredientCategory.MODEL_3D],
+    categories: LIBRARY_TYPE_CATEGORIES.model3d,
     id: 'model3d',
     label: '3D model',
   },

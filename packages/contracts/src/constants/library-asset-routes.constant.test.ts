@@ -56,7 +56,7 @@ describe('library-asset-routes.constant', () => {
       ).toBe(APP_ROUTES.LIBRARY.VIDEOS);
     });
 
-    it('maps MUSIC to the singular /library/music route', () => {
+    it('maps MUSIC to the singular /library/assets?type=audio route', () => {
       expect(
         LIBRARY_ROUTE_BY_INGREDIENT_CATEGORY[IngredientCategory.MUSIC],
       ).toBe(APP_ROUTES.LIBRARY.MUSIC);
@@ -102,7 +102,7 @@ describe('library-asset-routes.constant', () => {
   describe('createLibraryAssetRoute', () => {
     it('appends the asset deep-link query when an id is given', () => {
       expect(createLibraryAssetRoute(IngredientCategory.IMAGE, 'ing_123')).toBe(
-        `${APP_ROUTES.LIBRARY.IMAGES}?${LIBRARY_ASSET_QUERY_KEY}=ing_123`,
+        `${APP_ROUTES.LIBRARY.IMAGES}&${LIBRARY_ASSET_QUERY_KEY}=ing_123`,
       );
     });
 
@@ -117,7 +117,7 @@ describe('library-asset-routes.constant', () => {
 
     it('encodes ids that are not URL-safe', () => {
       expect(createLibraryAssetRoute(IngredientCategory.IMAGE, 'a b/c')).toBe(
-        `${APP_ROUTES.LIBRARY.IMAGES}?${LIBRARY_ASSET_QUERY_KEY}=a+b%2Fc`,
+        `${APP_ROUTES.LIBRARY.IMAGES}&${LIBRARY_ASSET_QUERY_KEY}=a+b%2Fc`,
       );
     });
 
@@ -133,10 +133,10 @@ describe('library-asset-routes.constant', () => {
     it('points images and videos at their admin page', () => {
       expect(
         createAdminIngredientRoute(IngredientCategory.IMAGE, 'ing_1'),
-      ).toBe(`${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/images/ing_1`);
+      ).toBe(`${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/ing_1?type=image`);
       expect(
         createAdminIngredientRoute(IngredientCategory.VIDEO_EDIT, 'ing_2'),
-      ).toBe(`${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/videos/ing_2`);
+      ).toBe(`${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/ing_2?type=video`);
     });
 
     it('has no page for other categories or a missing id', () => {

@@ -75,8 +75,9 @@ export function createLibraryAssetRoute(
 }
 
 /**
- * Admin page of one ingredient. Only images and videos have one; every other
- * category is inspected in the context sidebar alone, so it returns `undefined`.
+ * Admin page of one ingredient: `/admin/content/ingredients/:id?type=image`.
+ * Only images and videos have one; every other category is inspected in the
+ * context sidebar alone, so it returns `undefined`.
  */
 export function createAdminIngredientRoute(
   category: unknown,
@@ -90,10 +91,10 @@ export function createAdminIngredientRoute(
   switch (category.toUpperCase()) {
     case IngredientCategory.IMAGE:
     case IngredientCategory.IMAGE_EDIT:
-      return `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/images/${id}`;
+      return `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/${id}?type=image`;
     case IngredientCategory.VIDEO:
     case IngredientCategory.VIDEO_EDIT:
-      return `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/videos/${id}`;
+      return `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/${id}?type=video`;
     default:
       return undefined;
   }

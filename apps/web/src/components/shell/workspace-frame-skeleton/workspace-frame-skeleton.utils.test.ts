@@ -4,7 +4,7 @@ import { hasWorkspaceSkeletonSidebar } from './workspace-frame-skeleton.utils';
 describe('hasWorkspaceSkeletonSidebar', () => {
   it.each([
     ['/acme/main/workspace/overview', true],
-    ['/acme/main/library/images', true],
+    ['/acme/main/library/assets?type=image', true],
     ['/acme/~/settings/general', true],
     ['/acme/main/agent', false],
     ['/acme/main/agent/thread_123', false],

@@ -81,7 +81,7 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ brandSlug: 'brand-slug', orgSlug: 'acme' }),
-  usePathname: () => '/acme/brand-slug/library/images',
+  usePathname: () => '/acme/brand-slug/library/assets',
   useRouter: () => ({ push: mockPush, replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));

@@ -260,7 +260,7 @@ describe('AvatarTwinWizard', () => {
     expect(await screen.findByText('Your twin is ready.')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Back to Avatars' }),
-    ).toHaveAttribute('href', '/acme/main/library/avatars');
+    ).toHaveAttribute('href', '/acme/main/library/assets?type=avatar');
   });
 
   it('returns to the recorder after the twin is deleted', async () => {

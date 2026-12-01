@@ -1052,7 +1052,7 @@ describe('AppProtectedLayout', () => {
   it.each([
     ['/workspace', 'Workspace'],
     ['/storyboard', 'Storyboard'],
-    ['/library/images', 'Assets'],
+    ['/library/assets?type=image', 'Assets'],
     ['/discovery/feed', 'Overview'],
     ['/analytics', 'Overview'],
     ['/automation/runs', 'Runs'],
@@ -1083,11 +1083,11 @@ describe('AppProtectedLayout', () => {
     ['/org-123/~/connectors/api-keys', 'Connectors', 'Genfeed API keys'],
     ['/org-123/brand-123/discovery/ads', 'Discovery', 'Ads'],
     ['/org-123/brand-123/library', 'Library', 'Overview'],
-    ['/org-123/brand-123/library/videos', 'Library', 'Assets'],
+    ['/org-123/brand-123/library/assets?type=video', 'Library', 'Assets'],
     ['/org-123/brand-123/clipper', 'Clipper', 'Projects'],
     ['/org-123/brand-123/discovery/trends', 'Discovery', 'Trends'],
     [
-      '/org-123/brand-123/discovery/trends/detail/trend-1',
+      '/org-123/brand-123/discovery/trends/trend-1',
       'Discovery',
       'Trend Detail',
     ],
@@ -1355,7 +1355,7 @@ describe('AppProtectedLayout', () => {
   });
 
   it('hands the nav column to the Library actions and folders panel', () => {
-    mockPathname.value = '/org-123/brand-123/library/videos';
+    mockPathname.value = '/org-123/brand-123/library/assets';
 
     render(
       <AppProtectedLayout>
@@ -1564,7 +1564,9 @@ describe('AppProtectedLayout', () => {
         isAutomationRoute={false}
         adminMenuItems={[]}
         analyticsMenuItems={[]}
-        libraryMenuItems={[{ href: '/library/images', label: 'Images' }]}
+        libraryMenuItems={[
+          { href: '/library/assets?type=image', label: 'Images' },
+        ]}
         menuItems={[]}
         orgMenuItems={[]}
         publishingMenuItems={[]}
@@ -1676,7 +1678,9 @@ describe('AppProtectedLayout', () => {
         isAutomationRoute={false}
         adminMenuItems={[]}
         analyticsMenuItems={[]}
-        libraryMenuItems={[{ href: '/library/images', label: 'Images' }]}
+        libraryMenuItems={[
+          { href: '/library/assets?type=image', label: 'Images' },
+        ]}
         menuItems={[]}
         orgMenuItems={[]}
         publishingMenuItems={[]}
@@ -1698,7 +1702,7 @@ describe('AppProtectedLayout', () => {
     expect(appSidebarSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         currentApp: 'library',
-        items: [{ href: '/library/images', label: 'Images' }],
+        items: [{ href: '/library/assets?type=image', label: 'Images' }],
         renderBody: expect.any(Function),
         sectionLabel: 'Collections',
         showPrimaryItems: true,

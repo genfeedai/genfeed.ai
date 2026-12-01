@@ -175,7 +175,7 @@ export default function DiscoveryTrends() {
               trendingTopics={trendingTopics}
               platformConfigLookup={PLATFORM_CONFIG_LOOKUP}
               getRowLink={(item) => ({
-                href: href(`${APP_ROUTES.DISCOVERY.TRENDS}/detail/${item.id}`),
+                href: href(`${APP_ROUTES.DISCOVERY.TRENDS}/${item.id}`),
                 label: `Open ${item.topic}`,
               })}
             />

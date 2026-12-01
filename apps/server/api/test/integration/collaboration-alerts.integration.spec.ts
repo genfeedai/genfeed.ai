@@ -201,7 +201,7 @@ describe('Collaboration alerts (real Postgres)', () => {
           key: ActivityKey.ASSET_REVIEW_REQUESTED,
           value: 'Riley asked you to review “Launch video”.',
         }),
-        sourceHref: `/collab/collab-brand/library/images?asset=${ingredientId}`,
+        sourceHref: `/collab/collab-brand/library/assets?type=image&asset=${ingredientId}`,
       }),
     ]);
   });

@@ -1,14 +1,10 @@
 'use client';
 
-import {
-  LIBRARY_SHELF_ORDER,
-  ModalEnum,
-  PageScope,
-} from '@genfeedai/contracts';
+import { ModalEnum, PageScope } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  createLibraryShelfRoute,
   LIBRARY_ASSETS_REFRESH_EVENT,
+  LIBRARY_QUERY_KEYS,
 } from '@genfeedai/contracts/constants';
 import type {
   IFolder,
@@ -48,17 +44,26 @@ import {
 } from './library-folder-scope';
 
 /**
- * The folder axis is orthogonal to type and status, so every destination that
- * lists assets keeps `?folder=` when you pick a folder.
+ * The folder axis is orthogonal to type and status, so every page that lists
+ * assets keeps `?folder=` when you pick a folder.
  */
 const FOLDER_COMPATIBLE_ROUTES = new Set<string>([
   ...LIBRARY_ASSET_ROUTES,
   APP_ROUTES.LIBRARY.IMPORTED,
-  APP_ROUTES.LIBRARY.RECENT,
-  APP_ROUTES.LIBRARY.STARRED,
   APP_ROUTES.LIBRARY.TRASH,
-  ...LIBRARY_SHELF_ORDER.map((shelf) => createLibraryShelfRoute(shelf)),
 ]);
+
+/**
+ * The browser's view filters. A sidebar page is a fresh view, so its link
+ * drops them and keeps the rest (folder, search, layout).
+ */
+const LIBRARY_VIEW_QUERY_KEYS = [
+  LIBRARY_QUERY_KEYS.CATEGORIES,
+  LIBRARY_QUERY_KEYS.SHELF,
+  LIBRARY_QUERY_KEYS.SORT,
+  LIBRARY_QUERY_KEYS.STARRED,
+  LIBRARY_QUERY_KEYS.TYPE,
+] as const;
 
 function dispatchLibraryAssetsRefresh(): void {
   window.dispatchEvent(new Event(LIBRARY_ASSETS_REFRESH_EVENT));
@@ -188,6 +193,9 @@ export default function LibrarySidebarNav() {
       targetPath === APP_ROUTES.LIBRARY.REFERENCES ? '' : searchParamsString,
     );
     params.delete('page');
+    for (const key of LIBRARY_VIEW_QUERY_KEYS) {
+      params.delete(key);
+    }
     new URLSearchParams(targetSearch).forEach((value, key) => {
       params.set(key, value);
     });

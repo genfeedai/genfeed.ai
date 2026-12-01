@@ -51,7 +51,7 @@ test('library list navigation preserves resolved tenant parameters', async ({
   const destination = createBrandAppRoute(
     'test-org',
     'brand-1',
-    APP_ROUTES.LIBRARY.RECENT,
+    APP_ROUTES.LIBRARY.ASSETS,
   );
   // #5502: Recent is the asset browser's Show filter, not a nav link.
   // It is the Show facet of the shared Filters menu (#7567).
@@ -63,18 +63,16 @@ test('library list navigation preserves resolved tenant parameters', async ({
     await show
       .getByRole('menuitemradio', { name: 'Recent', exact: true })
       .click();
-    // Recent is a route of its own and keeps the Images type's category filters.
+    // Recent is a sort on All assets and keeps the Images type filter.
     await authenticatedPage.waitForURL(
       (url) =>
         url.pathname === destination &&
-        url.searchParams.getAll('categories').join(',') === 'IMAGE,IMAGE_EDIT',
+        url.searchParams.get('sort') === 'recent' &&
+        url.searchParams.get('type') === 'image',
     );
     const url = new URL(authenticatedPage.url());
     expect(url.pathname).toBe(destination);
-    expect(url.searchParams.getAll('categories')).toEqual([
-      'IMAGE',
-      'IMAGE_EDIT',
-    ]);
+    expect(url.searchParams.getAll('categories')).toEqual([]);
     // Choosing a radio row closes the menu; reopen it to read the choice back.
     await expect(
       (await openFilterFacet(authenticatedPage, 'Show')).getByRole(

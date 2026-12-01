@@ -128,15 +128,21 @@ test.describe('Content Library', () => {
         await show
           .getByRole('menuitemradio', { name: place, exact: true })
           .click();
+        // Both are filters on All assets: `?sort=recent`, `?starred=true`.
         await expect
-          .poll(() => new URL(authenticatedPage.url()).pathname)
-          .toBe(
-            brandPath(
-              place === 'Recent'
-                ? APP_ROUTES.LIBRARY.RECENT
-                : APP_ROUTES.LIBRARY.STARRED,
-            ),
-          );
+          .poll(() => {
+            const url = new URL(authenticatedPage.url());
+            return {
+              pathname: url.pathname,
+              sort: url.searchParams.get('sort'),
+              starred: url.searchParams.get('starred'),
+            };
+          })
+          .toEqual({
+            pathname: brandPath(APP_ROUTES.LIBRARY.ASSETS),
+            sort: place === 'Recent' ? 'recent' : null,
+            starred: place === 'Starred' ? 'true' : null,
+          });
       }
 
       await expect(

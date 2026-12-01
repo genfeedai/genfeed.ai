@@ -1,4 +1,5 @@
 import { ActivityKey } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import {
   createAuthenticatedPage,
@@ -144,7 +145,7 @@ for (const fixture of [
         userId: fixture.userId,
         organizationId: fixture.orgId,
       },
-      '/test-org/~/settings/notifications',
+      APP_ROUTES.SETTINGS.NOTIFICATIONS,
     );
     await page.route('**/v1/organizations**', async (route) => {
       if (
@@ -168,7 +169,7 @@ for (const fixture of [
       await route.fallback();
     });
     await mockInbox(page, fixture.label, fixture.slug);
-    await page.goto(`/${fixture.slug}/~/settings/notifications`);
+    await page.goto(APP_ROUTES.SETTINGS.NOTIFICATIONS);
     // The bell opens the inbox in the right drawer (a bottom sheet on a
     // phone), not a dropdown, and is the only control that closes it.
     const trigger = page.getByRole('button', {

@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock(
-  '@app/(protected)/[orgSlug]/~/settings/models/[type]/page-content',
+  '@app/(protected)/[orgSlug]/~/settings/models/models-page-content',
   () => ({
     default: ({ type }: { type: string }) => (
       <div data-testid="models-content">{type}</div>

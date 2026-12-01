@@ -27,7 +27,7 @@ const DIVIDER_SOURCES = [
   'app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-task-queue-card.tsx',
   'app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-task-thread-card.tsx',
   'app/(protected)/[orgSlug]/[brandSlug]/editor/[id]/EditorTextTrackList.tsx',
-  'app/(protected)/[orgSlug]/~/settings/(pages)/personal/settings-progress-rewards-card.tsx',
+  'app/(protected)/settings/personal/settings-progress-rewards-card.tsx',
 ] as const;
 
 const WORKFLOW_ROUTE_SOURCES = [

@@ -58,7 +58,7 @@ test.describe('App surfaces — empty data states', () => {
     authenticatedPage,
   }) => {
     await mockEmptyContentLibrary(authenticatedPage, 'images');
-    const route = `${ORG_BRAND}/library/images`;
+    const route = `${ORG_BRAND}/library/assets?type=image`;
     await authenticatedPage.goto(route, { waitUntil: 'domcontentloaded' });
     await settle(authenticatedPage);
     await assertHealthy(authenticatedPage, route);
@@ -68,7 +68,7 @@ test.describe('App surfaces — empty data states', () => {
     authenticatedPage,
   }) => {
     await mockEmptyContentLibrary(authenticatedPage, 'videos');
-    const route = `${ORG_BRAND}/library/videos`;
+    const route = `${ORG_BRAND}/library/assets?type=video`;
     await authenticatedPage.goto(route, { waitUntil: 'domcontentloaded' });
     await settle(authenticatedPage);
     await assertHealthy(authenticatedPage, route);
@@ -78,7 +78,7 @@ test.describe('App surfaces — empty data states', () => {
     authenticatedPage,
   }) => {
     await mockEmptyContentLibrary(authenticatedPage, 'musics');
-    const route = `${ORG_BRAND}/library/music`;
+    const route = `${ORG_BRAND}/library/assets?type=audio`;
     await authenticatedPage.goto(route, { waitUntil: 'domcontentloaded' });
     await settle(authenticatedPage);
     await assertHealthy(authenticatedPage, route);
@@ -96,7 +96,7 @@ test.describe('App surfaces — empty data states', () => {
     authenticatedPage,
   }) => {
     await mockEmptyLibrary(authenticatedPage);
-    const route = `${ORG_BRAND}/library/videos`;
+    const route = `${ORG_BRAND}/library/assets?type=video`;
     await authenticatedPage.goto(route, { waitUntil: 'domcontentloaded' });
     await settle(authenticatedPage);
     await assertHealthy(authenticatedPage, route);

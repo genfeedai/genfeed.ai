@@ -14,7 +14,7 @@ const BRAND = '/test-org/brand-1';
 test.describe('Library — Images', () => {
   test.setTimeout(60_000);
 
-  const routes = [`${BRAND}/library/images`];
+  const routes = [`${BRAND}/library/assets?type=image`];
 
   for (const route of routes) {
     test(`renders ${route}`, async ({ authenticatedPage }) => {
@@ -25,7 +25,10 @@ test.describe('Library — Images', () => {
   test('images grid stays interactive after exercising controls', async ({
     authenticatedPage,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${BRAND}/library/images`);
+    await assertRouteRenders(
+      authenticatedPage,
+      `${BRAND}/library/assets?type=image`,
+    );
 
     await tryClick(authenticatedPage, '[data-testid="ingredient-item"]');
     await tryClick(authenticatedPage, '[role="tab"]');
@@ -37,7 +40,10 @@ test.describe('Library — Images', () => {
   test('images filter and upload controls respond', async ({
     authenticatedPage,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${BRAND}/library/images`);
+    await assertRouteRenders(
+      authenticatedPage,
+      `${BRAND}/library/assets?type=image`,
+    );
 
     await tryClick(authenticatedPage, 'input[placeholder*="Search"]');
     await tryClick(authenticatedPage, 'button:has-text("Filter")');
@@ -49,7 +55,10 @@ test.describe('Library — Images', () => {
   test('download is never locked behind a plan', async ({
     authenticatedPage,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${BRAND}/library/images`);
+    await assertRouteRenders(
+      authenticatedPage,
+      `${BRAND}/library/assets?type=image`,
+    );
 
     const tile = authenticatedPage
       .locator('[data-testid="ingredient-item"]')

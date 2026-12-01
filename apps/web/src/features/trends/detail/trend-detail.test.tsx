@@ -200,7 +200,7 @@ describe('TrendDetail', () => {
     });
     expect(link).toHaveAttribute(
       'href',
-      '/acme/moonrise/discovery/trends/detail/trend-2',
+      '/acme/moonrise/discovery/trends/trend-2',
     );
     fireEvent.click(link);
     expect(screen.queryByTestId('context-sidebar')).not.toBeInTheDocument();
@@ -212,7 +212,7 @@ describe('TrendDetail', () => {
     expect(within(sidebar).getByText('Cross platform sample')).toBeVisible();
     expect(
       within(sidebar).getByRole('link', { name: 'Open Agent tooling' }),
-    ).toHaveAttribute('href', '/acme/moonrise/discovery/trends/detail/trend-2');
+    ).toHaveAttribute('href', '/acme/moonrise/discovery/trends/trend-2');
   });
 
   it('shows the shell chrome before the request resolves', () => {

@@ -103,7 +103,7 @@ describe('useOrgUrl', () => {
 
   it('keeps org-scoped routes brandless when a selected brand exists', () => {
     mockUseParams.mockReturnValue({ orgSlug: 'genfeed-ai' });
-    mockUsePathname.mockReturnValue('/genfeed-ai/~/library/videos');
+    mockUsePathname.mockReturnValue('/genfeed-ai/~/library/assets');
     mockBrandState.selectedBrand = {
       organization: { slug: 'genfeed-ai' },
       slug: 'selected-brand',
@@ -113,8 +113,8 @@ describe('useOrgUrl', () => {
 
     expect(result.current.orgSlug).toBe('genfeed-ai');
     expect(result.current.brandSlug).toBe('');
-    expect(result.current.href('/library/videos')).toBe(
-      '/genfeed-ai/~/library/videos',
+    expect(result.current.href('/library/assets?type=video')).toBe(
+      '/genfeed-ai/~/library/assets?type=video',
     );
     expect(result.current.activeHref('/agent/new')).toBe(
       '/genfeed-ai/selected-brand/agent/new',
@@ -139,7 +139,7 @@ describe('useOrgUrl', () => {
 
   it('reads org/brand from the pathname when layout params are missing', () => {
     mockUseParams.mockReturnValue({});
-    mockUsePathname.mockReturnValue('/demo/FUDNEWS/library/images');
+    mockUsePathname.mockReturnValue('/demo/FUDNEWS/library/assets');
     mockBrandState.selectedBrand = {
       organization: { slug: 'demo' },
       slug: 'boxingcouple',

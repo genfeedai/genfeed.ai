@@ -33,19 +33,17 @@ import { useLibraryCharacterOptions } from './use-library-character-options';
 /**
  * One browser behind every Library destination.
  *
- * Places, shelves, type and folder are query filters; legacy props provide
- * defaults only when the URL does not specify them. The list itself is the existing
+ * The page hands in its place (All assets, Trash); Starred, Recent, shelves,
+ * type and folder are query filters on top. The list itself is the existing
  * ingredients engine pointed at the unified `GET /ingredients` endpoint — the
  * redesign changes what gets asked for, not how results are rendered.
  *
  * `PageScope.SUPERADMIN` is the admin Library: every organization, narrowed by
  * the organization and brand pickers (`?organization=`, `?brand=`). It has the
- * type routes and the filters, but no shelves, places, upload or tag manager.
+ * type and the other filters, but no shelves, places, upload or tag manager.
  */
 export default function LibraryBrowser({
-  place: defaultPlace,
-  shelf: defaultShelf,
-  seededCategories,
+  place: pagePlace,
   seededOrigins,
   isStacked,
   preset,
@@ -81,12 +79,10 @@ export default function LibraryBrowser({
     tags,
     viewMode,
   } = useLibraryBrowser({
-    place: defaultPlace,
+    place: pagePlace,
     scope,
-    seededCategories,
     seededOrigins,
     isStacked,
-    shelf: defaultShelf,
   });
 
   const isAdminScope = scope === PageScope.SUPERADMIN;
@@ -131,8 +127,15 @@ export default function LibraryBrowser({
       return { label: preset.label };
     }
 
+    if (
+      contextValue.activeTypeLabel &&
+      (place === undefined || place === LibraryPlace.ASSETS)
+    ) {
+      return { label: contextValue.activeTypeLabel };
+    }
+
     return { label: LIBRARY_PLACE_COPY[place ?? LibraryPlace.ASSETS].label };
-  }, [place, preset, shelf]);
+  }, [contextValue.activeTypeLabel, place, preset, shelf]);
 
   // Stable identities — an inline object here re-renders (and remounts) the
   // whole list on every parent pass.

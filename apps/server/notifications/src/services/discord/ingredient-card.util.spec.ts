@@ -123,15 +123,15 @@ describe('buildIngredientManagerUrl', () => {
   it.each([
     [
       IngredientCategory.MUSIC,
-      '/genfeed-review/review/library/music?asset=asset_1',
+      '/genfeed-review/review/library/assets?type=audio&asset=asset_1',
     ],
     [
       IngredientCategory.IMAGE,
-      '/genfeed-review/review/library/images?asset=asset_1',
+      '/genfeed-review/review/library/assets?type=image&asset=asset_1',
     ],
     [
       IngredientCategory.VIDEO,
-      '/genfeed-review/review/library/videos?asset=asset_1',
+      '/genfeed-review/review/library/assets?type=video&asset=asset_1',
     ],
   ])('opens a %s asset in the current Library route', (category, path) => {
     expect(buildIngredientManagerUrl(appUrl, category, scoped)).toBe(
@@ -144,7 +144,7 @@ describe('buildIngredientManagerUrl', () => {
       buildIngredientManagerUrl(appUrl, IngredientCategory.VIDEO, {
         id: 'asset_1',
       }),
-    ).toBe(`${appUrl}/admin/content/ingredients/videos/asset_1`);
+    ).toBe(`${appUrl}/admin/content/ingredients/asset_1?type=video`);
   });
 
   it('has no link for a music asset without slugs, or without an app origin', () => {

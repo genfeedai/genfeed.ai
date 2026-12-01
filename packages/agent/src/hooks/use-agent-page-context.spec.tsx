@@ -42,6 +42,18 @@ describe('useAgentPageContext', () => {
     useAgentChatStore.setState({ pageContext: null });
   });
 
+  it.each([
+    ['/acme/main/library/assets?type=image', 'Ask about your images...'],
+    [
+      '/acme/main/library/assets?type=video&folder=f1',
+      'Ask about your videos...',
+    ],
+  ])('reads the Library type filter on %s', (href, placeholder) => {
+    const { result } = renderAt(href);
+
+    expect(result.current.placeholder).toBe(placeholder);
+  });
+
   it('falls back to the default context for an unmapped route', () => {
     const { result } = renderAt('/org/brand/definitely-not-a-route');
 

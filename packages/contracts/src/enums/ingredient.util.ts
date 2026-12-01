@@ -15,9 +15,8 @@ export function isIngredientCategory(
 /**
  * Parse free text into a canonical {@link IngredientCategory}.
  *
- * Library routes are lowercase product language (`/library/videos`,
- * `/library/images`), so the singular derived from the segment is `video`, not
- * the enum member. Since `IngredientCategory` was harmonized to Prisma's
+ * Library URLs and list types are lowercase product language (`?type=video`,
+ * `videos`), so the singular derived from them is `video`, not the enum member. Since `IngredientCategory` was harmonized to Prisma's
  * SCREAMING_SNAKE labels (#2473), that raw segment no longer equals any member —
  * comparisons against it are silently false and it fails `@IsEnum` server-side.
  * Normalize the route value here rather than comparing raw strings.

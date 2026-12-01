@@ -447,7 +447,7 @@ function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
  */
 function getFindingDetailPath(item: DiscoveryDeskItem): string | null {
   return item.raw.kind === 'trend'
-    ? `${APP_ROUTES.DISCOVERY.TRENDS}/detail/${item.raw.item.trendId}`
+    ? `${APP_ROUTES.DISCOVERY.TRENDS}/${item.raw.item.trendId}`
     : null;
 }
 

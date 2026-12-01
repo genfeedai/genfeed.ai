@@ -53,7 +53,7 @@ test.describe('App surfaces — fetch error states', () => {
     authenticatedPage,
   }) => {
     await mockServerError(authenticatedPage, '**/images**');
-    const route = `${ORG_BRAND}/library/images`;
+    const route = `${ORG_BRAND}/library/assets?type=image`;
     await authenticatedPage.goto(route, { waitUntil: 'domcontentloaded' });
     await settle(authenticatedPage);
     await assertHealthy(authenticatedPage, route);
@@ -63,7 +63,7 @@ test.describe('App surfaces — fetch error states', () => {
     authenticatedPage,
   }) => {
     await mockNetworkError(authenticatedPage, '**/videos**');
-    const route = `${ORG_BRAND}/library/videos`;
+    const route = `${ORG_BRAND}/library/assets?type=video`;
     await authenticatedPage.goto(route, { waitUntil: 'domcontentloaded' });
     await settle(authenticatedPage);
     await assertHealthy(authenticatedPage, route);
@@ -73,7 +73,7 @@ test.describe('App surfaces — fetch error states', () => {
     authenticatedPage,
   }) => {
     await mockServerError(authenticatedPage, '**/musics**');
-    const route = `${ORG_BRAND}/library/music`;
+    const route = `${ORG_BRAND}/library/assets?type=audio`;
     await authenticatedPage.goto(route, { waitUntil: 'domcontentloaded' });
     await settle(authenticatedPage);
     await assertHealthy(authenticatedPage, route);
@@ -150,7 +150,7 @@ test.describe('App surfaces — fetch error states', () => {
     // Studio's standalone image tab is retired — generated images land in the
     // Library, which is now the surface that must survive the failure.
     await mockServerError(authenticatedPage, '**/images**');
-    const route = `${ORG_BRAND}/library/images`;
+    const route = `${ORG_BRAND}/library/assets?type=image`;
     await authenticatedPage.goto(route, { waitUntil: 'domcontentloaded' });
     await settle(authenticatedPage);
     await assertHealthy(authenticatedPage, route);

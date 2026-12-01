@@ -186,48 +186,39 @@ export const APP_ROUTES = {
   },
   LIBRARY: {
     /**
-     * Canonical library home — the unified asset browser with nothing seeded.
-     * Bare ROOT redirects here. Which view you are in is the path: this
-     * route, a type (`/library/images`), a place (`/library/trash`) or a shelf
-     * (`/library/shelf/approved`). Folder, search and the other filters are
-     * query params on top.
+     * Canonical library home: the unified asset browser with nothing seeded.
+     * Bare ROOT redirects here. A path is a page with its own data (All
+     * assets, Imported, Trash, Voices, Captions, References). Type, Starred,
+     * Recent, a shelf, folder, search and the other filters list the same
+     * assets, only fewer, so they are query params (`LIBRARY_QUERY_KEYS`).
      */
     ASSETS: '/library/assets',
-    /**
-     * Type routes over the same browser. They are shareable deep links (see
-     * `LIBRARY_ROUTE_BY_INGREDIENT_CATEGORY`); clearing the type chip moves to
-     * All assets.
-     */
-    AVATARS: '/library/avatars',
+    /** One asset type over All assets. See `LIBRARY_TYPE_CATEGORIES`. */
+    AVATARS: '/library/assets?type=avatar',
     /** #9684 record and train a digital twin of yourself. */
     AVATAR_TWIN: '/library/avatars/twin',
     CAPTIONS: '/library/captions',
-    GIFS: '/library/gifs',
-    IMAGES: '/library/images',
+    GIFS: '/library/assets?type=gif',
+    IMAGES: '/library/assets?type=image',
     /**
      * Uploaded and imported assets, apart from generated output. The browser
-     * seeds the origin axis (`UPLOADED`, `IMPORTED`) like a type preset does.
+     * seeds the origin axis (`UPLOADED`, `IMPORTED`).
      */
     IMPORTED: '/library/imported',
-    MUSIC: '/library/music',
+    MUSIC: '/library/assets?type=audio',
     /** #5502 Library home: what needs attention, linking into Assets filters. */
     OVERVIEW: '/library/overview',
     /** Assets touched most recently, newest first. */
-    RECENT: '/library/recent',
+    RECENT: '/library/assets?sort=recent',
     /**
      * #5502 reusable identities (characters today; locations, styles and
      * products via #6012) that generations reference by name.
      */
     REFERENCES: '/library/references',
     ROOT: '/library',
-    /**
-     * Generation-state axis. Append a `LibraryShelf` value:
-     * `${SHELF}/needs-review`. A shelf is a saved query, not a location.
-     */
-    SHELF: '/library/shelf',
-    STARRED: '/library/starred',
+    STARRED: '/library/assets?starred=true',
     TRASH: '/library/trash',
-    VIDEOS: '/library/videos',
+    VIDEOS: '/library/assets?type=video',
     VOICES: '/library/voices',
     VOICE_STUDIO: '/library/voices/record',
   },
@@ -344,10 +335,10 @@ export const APP_ROUTES = {
     NOTIFICATIONS: '/settings/notifications',
     /** Creation heatmap, streaks, and setup checklist. */
     PROGRESS: '/settings/progress',
-    MODEL_IMAGE: '/settings/models/image',
+    MODEL_IMAGE: '/settings/models?type=image',
     MODELS: '/settings/models',
     MODEL_TRAININGS: '/settings/models/trainings',
-    MODEL_VIDEO: '/settings/models/video',
+    MODEL_VIDEO: '/settings/models?type=video',
     PERSONAL: '/settings/personal',
     /** A brand's own profile: the public page, its accounts and its posts. */
     PROFILE: '/settings/profile',

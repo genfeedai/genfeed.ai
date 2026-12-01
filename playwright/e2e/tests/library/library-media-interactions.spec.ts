@@ -72,7 +72,10 @@ test.describe('Library media — deep interactions', () => {
   test('avatars: filters, search, detail, and create flow', async ({
     authenticatedPage,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${BRAND}/library/avatars`);
+    await assertRouteRenders(
+      authenticatedPage,
+      `${BRAND}/library/assets?type=avatar`,
+    );
 
     await exerciseFilters(authenticatedPage);
     await exerciseDetailAndUpload(authenticatedPage);
@@ -86,7 +89,10 @@ test.describe('Library media — deep interactions', () => {
   test('music: filters, sort, detail, and upload flow', async ({
     authenticatedPage,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${BRAND}/library/music`);
+    await assertRouteRenders(
+      authenticatedPage,
+      `${BRAND}/library/assets?type=audio`,
+    );
 
     await exerciseFilters(authenticatedPage);
     await exerciseDetailAndUpload(authenticatedPage);
@@ -99,7 +105,10 @@ test.describe('Library media — deep interactions', () => {
   test('videos: type tabs, filters, detail, and upload flow', async ({
     authenticatedPage,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${BRAND}/library/videos`);
+    await assertRouteRenders(
+      authenticatedPage,
+      `${BRAND}/library/assets?type=video`,
+    );
 
     await tryClick(authenticatedPage, VIEW_TOGGLE).catch(() => {});
     await exerciseFilters(authenticatedPage);

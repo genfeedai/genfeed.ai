@@ -34,24 +34,16 @@ describe('LIBRARY_MENU_ITEMS', () => {
     expect(assets?.matchSearchParams).toBeUndefined();
   });
 
-  it('lights up Assets for every type, place and shelf route', () => {
+  it('lights up Assets on every page of the asset browser', () => {
     const assets = LIBRARY_PLACE_MENU_ITEMS.find(
       (item) => item.label === 'Assets',
     );
 
     expect(assets?.matchPaths).toEqual([
       '/library/assets',
-      '/library/videos',
-      '/library/images',
-      '/library/gifs',
-      '/library/avatars',
       '/library/voices',
-      '/library/music',
       '/library/captions',
-      '/library/recent',
-      '/library/starred',
       '/library/trash',
-      '/library/shelf',
     ]);
   });
 

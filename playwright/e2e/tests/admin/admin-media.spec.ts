@@ -6,8 +6,8 @@ test.describe('Admin Media', () => {
   test.setTimeout(60_000);
 
   const routes = [
-    `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/images/mock-id`,
-    `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/videos/mock-id`,
+    `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/mock-id?type=image`,
+    `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/mock-id?type=video`,
     APP_ROUTES.ADMIN.CONTENT.VOICE_LIBRARY,
   ];
 
@@ -30,7 +30,7 @@ test.describe('Admin Media', () => {
   test('image detail responds to clicks', async ({ adminPage }) => {
     await assertRouteRenders(
       adminPage,
-      `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/images/mock-id`,
+      `${APP_ROUTES.ADMIN.CONTENT.INGREDIENTS}/mock-id?type=image`,
     );
     await tryClick(adminPage, 'button');
     await expect(adminPage.locator('body')).toBeVisible();

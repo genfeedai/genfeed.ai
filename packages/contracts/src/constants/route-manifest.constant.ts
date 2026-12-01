@@ -324,13 +324,7 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
   },
   {
     path: '/admin/content/ingredients',
-    subpaths: [
-      { path: '/admin/content/ingredients/:type', title: ':type Ingredients' },
-      {
-        path: '/admin/content/ingredients/:type/:id',
-        title: ':type Ingredient',
-      },
-    ],
+    subpaths: [{ path: '/admin/content/ingredients/:id', title: 'Ingredient' }],
     menu: {
       id: 'ingredients',
       label: 'Ingredients',
@@ -860,7 +854,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/discovery/trends', help: 'discoveryTrends' },
       { path: '/discovery/ads', help: 'discoveryAds' },
       {
-        path: '/discovery/trends/detail/:id',
+        path: '/discovery/trends/:id',
         scopes: ['brand'],
         title: 'Trend Detail',
       },
@@ -900,10 +894,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     pages: [
       '/settings',
       '/settings/general',
-      '/settings/personal',
-      '/settings/help',
-      '/settings/notifications',
-      '/settings/progress',
       '/settings/members',
       { path: '/settings/modules', help: 'settingsModules' },
       '/settings/credits',
@@ -915,7 +905,8 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       '/settings/usage',
       '/settings/brands',
       '/settings/models',
-      { path: '/settings/models/:type', title: ':type' },
+      { path: '/settings/models/trainings', title: 'Trainings' },
+      { path: '/settings/models/custom', title: 'Custom Models' },
       '/settings/elements/scenes',
     ],
   },
@@ -931,7 +922,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/library', scopes: ['organization'], help: 'library' },
       { path: '/library/voices/record', title: 'Record your voice' },
       { path: '/library/:type', scopes: ['organization'], title: ':type' },
-      { path: '/library/shelf/:shelf', title: ':shelf' },
       {
         path: '/library',
         scopes: ['brand'],
@@ -942,20 +932,13 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/library/imported', scopes: ['brand'] },
       { path: '/library/overview', scopes: ['brand'] },
       { path: '/library/references', scopes: ['brand'] },
-      { path: '/library/recent', scopes: ['brand'] },
-      { path: '/library/starred', scopes: ['brand'] },
       { path: '/library/trash', scopes: ['brand'], help: 'libraryTrash' },
-      { path: '/library/videos', scopes: ['brand'], title: 'Assets' },
-      { path: '/library/images', scopes: ['brand'], title: 'Assets' },
-      { path: '/library/gifs', scopes: ['brand'], title: 'Assets' },
-      { path: '/library/avatars', scopes: ['brand'], title: 'Assets' },
       {
         path: '/library/avatars/twin',
         scopes: ['brand'],
         title: 'Digital twin',
       },
       { path: '/library/voices', scopes: ['brand'], title: 'Assets' },
-      { path: '/library/music', scopes: ['brand'], title: 'Assets' },
       { path: '/library/captions', scopes: ['brand'], title: 'Assets' },
     ],
   },

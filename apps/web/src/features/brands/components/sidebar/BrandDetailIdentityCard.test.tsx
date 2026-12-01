@@ -244,7 +244,7 @@ describe('BrandDetailIdentityCard.tsx', () => {
       screen.getByRole('button', { name: /Browse Avatar Library/i }),
     );
     expect(mockPush).toHaveBeenLastCalledWith(
-      '/acme/owner-brand/library/avatars',
+      '/acme/owner-brand/library/assets?type=avatar',
     );
     fireEvent.click(
       screen.getByRole('button', { name: /Browse Voice Library/i }),

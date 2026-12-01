@@ -6068,7 +6068,7 @@ describe('AgentToolExecutorService', () => {
     expect(result.nextActions?.[0]).toMatchObject({
       ctas: [
         {
-          href: '/library/images?asset=img-root-123',
+          href: '/library/assets?type=image&asset=img-root-123',
           label: 'View Library',
         },
       ],

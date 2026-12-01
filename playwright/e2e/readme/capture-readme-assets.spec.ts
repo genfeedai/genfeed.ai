@@ -377,7 +377,7 @@ const WEBSITE_PRODUCT_TARGETS: CaptureTarget[] = [
     },
   },
   { fileName: 'automation.png', path: brandPath('/automation/workflows') },
-  { fileName: 'library.png', path: brandPath('/library/images') },
+  { fileName: 'library.png', path: brandPath('/library/assets?type=image') },
 ];
 
 /**

@@ -53,7 +53,7 @@ describe('workspace shell URL restoration', () => {
 
   it('strips a stale overlayRef param and still restores the no-parameter overlay', () => {
     const restored = restoreWorkspaceShellLocation({
-      pathname: '/acme/moonrise/library/images',
+      pathname: '/acme/moonrise/library/assets',
       searchParams: new URLSearchParams({
         overlay: 'library-picker',
         overlayRef: 'asset:asset-123',

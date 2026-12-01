@@ -1,7 +1,7 @@
 import { type IngredientCategory, LibraryPlace } from '@genfeedai/contracts';
 import {
-  APP_ROUTES,
-  LIBRARY_TYPE_PRESET_CATEGORIES,
+  LIBRARY_TYPE_CATEGORIES,
+  type LibraryTypeKey,
 } from '@genfeedai/contracts/constants';
 import {
   LIBRARY_ASSET_TYPES,
@@ -24,53 +24,18 @@ export interface LibraryTypePreset {
 }
 
 /**
- * The type-seeded preset routes.
- *
- * The per-type routes are deep links (the agent, workspace cards, brand
- * settings and the e2e suite all point at them) over the one browser. Widening
- * or clearing the chips moves to the route that matches the new selection (All
- * assets when none does), and the folder axis stays live underneath.
+ * The types an empty list and the page title name in the plural (`?type=image`
+ * is "Images"). Any other selection is a mixed view and reads as assets.
  */
-export const LIBRARY_TYPE_PRESETS: Readonly<Record<string, LibraryTypePreset>> =
-  {
-    [APP_ROUTES.LIBRARY.AVATARS]: {
-      categories:
-        LIBRARY_TYPE_PRESET_CATEGORIES[APP_ROUTES.LIBRARY.AVATARS] ?? [],
-      label: 'Avatars',
-    },
-    [APP_ROUTES.LIBRARY.GIFS]: {
-      categories: LIBRARY_TYPE_PRESET_CATEGORIES[APP_ROUTES.LIBRARY.GIFS] ?? [],
-      label: 'GIFs',
-    },
-    [APP_ROUTES.LIBRARY.IMAGES]: {
-      categories:
-        LIBRARY_TYPE_PRESET_CATEGORIES[APP_ROUTES.LIBRARY.IMAGES] ?? [],
-      label: 'Images',
-    },
-    [APP_ROUTES.LIBRARY.MUSIC]: {
-      categories:
-        LIBRARY_TYPE_PRESET_CATEGORIES[APP_ROUTES.LIBRARY.MUSIC] ?? [],
-      label: 'Music',
-    },
-    [APP_ROUTES.LIBRARY.VIDEOS]: {
-      categories:
-        LIBRARY_TYPE_PRESET_CATEGORIES[APP_ROUTES.LIBRARY.VIDEOS] ?? [],
-      label: 'Videos',
-    },
-  };
-
-/**
- * The preset behind a type path segment (`images` for `/library/images` and
- * `/admin/content/ingredients/images`), or undefined when the segment is not a
- * type view.
- */
-export function findLibraryTypePresetBySegment(
-  segment: string,
-): LibraryTypePreset | undefined {
-  return Object.entries(LIBRARY_TYPE_PRESETS).find(([route]) =>
-    route.endsWith(`/${segment}`),
-  )?.[1];
-}
+export const LIBRARY_TYPE_PRESETS: Readonly<
+  Partial<Record<LibraryTypeKey, LibraryTypePreset>>
+> = {
+  audio: { categories: LIBRARY_TYPE_CATEGORIES.audio, label: 'Music' },
+  avatar: { categories: LIBRARY_TYPE_CATEGORIES.avatar, label: 'Avatars' },
+  gif: { categories: LIBRARY_TYPE_CATEGORIES.gif, label: 'GIFs' },
+  image: { categories: LIBRARY_TYPE_CATEGORIES.image, label: 'Images' },
+  video: { categories: LIBRARY_TYPE_CATEGORIES.video, label: 'Videos' },
+};
 
 export interface LibraryDestinationCopy {
   label: string;

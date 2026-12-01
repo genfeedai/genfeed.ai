@@ -2064,7 +2064,7 @@ describe('proxy', () => {
 
     const response = await proxy(
       makeSignedInRequest('/library/assets', {
-        referer: 'http://localhost:3000/demo/FUDNEWS/library/images',
+        referer: 'http://localhost:3000/demo/FUDNEWS/library/assets?type=image',
       }),
     );
 
@@ -2079,7 +2079,7 @@ describe('proxy', () => {
     const { default: proxy } = await import('./proxy');
 
     const scopedResponse = await proxy(
-      makeSignedInRequest('/demo/FUDNEWS/library/images'),
+      makeSignedInRequest('/demo/FUDNEWS/library/assets?type=image'),
     );
 
     expect(scopedResponse.headers.get('location')).toBeNull();

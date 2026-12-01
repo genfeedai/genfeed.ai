@@ -60,12 +60,9 @@ function lastPushedPath(): string {
 }
 
 describe('useLibraryBrowser', () => {
-  it('takes place and shelf from the route and keeps the route when changing type', () => {
-    state.pathname = '/library/shelf/approved';
-    state.search = 'folder=f1&asset=a1&view=list&page=3';
-    const { result } = renderHook(() =>
-      useLibraryBrowser({ shelf: LibraryShelf.APPROVED }),
-    );
+  it('reads the shelf from the query and keeps it when changing type', () => {
+    state.search = 'shelf=approved&folder=f1&asset=a1&view=list&page=3';
+    const { result } = renderHook(() => useLibraryBrowser({}));
     expect(result.current.contextValue.query).toMatchObject({
       shelf: 'approved',
       folder: 'f1',
@@ -74,14 +71,14 @@ describe('useLibraryBrowser', () => {
       result.current.handleCategoriesChange([IngredientCategory.IMAGE]),
     );
     const next = new URLSearchParams(lastPushedSearch());
-    expect(lastPushedPath()).toBe('/library/shelf/approved');
+    expect(lastPushedPath()).toBe('/library/assets');
     expect(next.getAll('categories')).toEqual(['IMAGE']);
+    expect(next.get('shelf')).toBe('approved');
     expect(next.get('asset')).toBe('a1');
     expect(next.has('page')).toBe(false);
-    expect(next.has('shelf')).toBe(false);
   });
 
-  it('moves the admin Library between type paths and keeps the organization picker', () => {
+  it('filters the admin Library by ?type= and keeps the organization picker', () => {
     state.pathname = '/admin/content/ingredients';
     state.search = 'organization=org-9&brand=b-9&page=2';
     const { result } = renderHook(() =>
@@ -94,8 +91,9 @@ describe('useLibraryBrowser', () => {
         IngredientCategory.VIDEO_EDIT,
       ]),
     );
-    expect(lastPushedPath()).toBe('/admin/content/ingredients/videos');
+    expect(lastPushedPath()).toBe('/admin/content/ingredients');
     const typed = new URLSearchParams(lastPushedSearch());
+    expect(typed.get('type')).toBe('video');
     expect(typed.get('organization')).toBe('org-9');
     expect(typed.get('brand')).toBe('b-9');
     expect(typed.has('categories')).toBe(false);
@@ -108,16 +106,15 @@ describe('useLibraryBrowser', () => {
       ]),
     );
     expect(lastPushedPath()).toBe('/admin/content/ingredients');
-    expect(
-      new URLSearchParams(lastPushedSearch()).getAll('categories'),
-    ).toEqual(['VIDEO', 'IMAGE']);
+    const mixed = new URLSearchParams(lastPushedSearch());
+    expect(mixed.getAll('categories')).toEqual(['VIDEO', 'IMAGE']);
+    expect(mixed.has('type')).toBe(false);
   });
 
-  it('reads Starred and Trash from the route, not the query', () => {
-    state.search = 'place=trash';
-    const starred = renderHook(() =>
-      useLibraryBrowser({ place: LibraryPlace.STARRED }),
-    );
+  it('reads Starred from the query and Trash only from the page', () => {
+    state.search = 'starred=true&place=trash';
+    const starred = renderHook(() => useLibraryBrowser({}));
+    expect(starred.result.current.place).toBe(LibraryPlace.STARRED);
     expect(starred.result.current.contextValue.query.isFavorite).toBe('true');
     expect(starred.result.current.contextValue.query.isDeleted).toBeUndefined();
     expect(starred.result.current.contextValue.query.shelf).toBeUndefined();
@@ -173,10 +170,10 @@ describe('useLibraryBrowser', () => {
     ]);
   });
 
-  it('keeps references out of a type preset, which is All assets with chips', () => {
-    const { result } = renderHook(() =>
-      useLibraryBrowser({ seededCategories: [IngredientCategory.IMAGE] }),
-    );
+  it('keeps references out of a type filter, which is All assets with chips', () => {
+    state.search = '?type=image';
+
+    const { result } = renderHook(() => useLibraryBrowser({}));
 
     expect(result.current.contextValue.query.origins).toEqual([
       IngredientOrigin.GENERATED,
@@ -185,11 +182,11 @@ describe('useLibraryBrowser', () => {
   });
 
   it.each([
-    ['a shelf', '', { shelf: LibraryShelf.REFERENCES }],
-    ['a folder', '?folder=f1', { place: LibraryPlace.ASSETS }],
-    ['Recent', '', { place: LibraryPlace.RECENT }],
-    ['Starred', '', { place: LibraryPlace.STARRED }],
-    ['Trash', '', { place: LibraryPlace.TRASH }],
+    ['a shelf', '?shelf=references', {}],
+    ['a folder', '?folder=f1', { place: LibraryPlace.ASSETS } as const],
+    ['Recent', '?sort=recent', {}],
+    ['Starred', '?starred=true', {}],
+    ['Trash', '', { place: LibraryPlace.TRASH } as const],
   ])('sends no origin default inside %s', (_label, search, props) => {
     state.search = search;
 
@@ -199,11 +196,10 @@ describe('useLibraryBrowser', () => {
   });
 
   it('composes origin with type, shelf and folder instead of replacing them', () => {
-    state.search = '?categories=IMAGE&folder=f1&origins=UPLOADED';
+    state.search =
+      '?categories=IMAGE&folder=f1&origins=UPLOADED&shelf=approved';
 
-    const { result } = renderHook(() =>
-      useLibraryBrowser({ shelf: LibraryShelf.APPROVED }),
-    );
+    const { result } = renderHook(() => useLibraryBrowser({}));
 
     expect(result.current.contextValue.query).toMatchObject({
       categories: [IngredientCategory.IMAGE],
@@ -489,21 +485,17 @@ describe('useLibraryBrowser', () => {
     expect(result.current.contextValue.viewMode).toBe('list');
   });
 
-  it('seeds the type axis from the route until the URL carries it', () => {
-    const seeded = [IngredientCategory.VIDEO, IngredientCategory.VIDEO_EDIT];
+  it.each([
+    ['?type=video', [IngredientCategory.VIDEO, IngredientCategory.VIDEO_EDIT]],
+    ['?type=audio', [IngredientCategory.MUSIC, IngredientCategory.AUDIO]],
+    ['?type=video&categories=GIF', [IngredientCategory.GIF]],
+    ['?type=bogus', []],
+  ])('reads the type axis from %s', (search, categories) => {
+    state.search = search;
 
-    const { result, rerender } = renderHook(() =>
-      useLibraryBrowser({ seededCategories: seeded }),
-    );
+    const { result } = renderHook(() => useLibraryBrowser({}));
 
-    expect(result.current.categories).toEqual(seeded);
-
-    // An explicitly emptied axis is a real state, not "unset" — the seed must
-    // not creep back in.
-    state.search = '?categories=';
-    rerender();
-
-    expect(result.current.categories).toEqual([]);
+    expect(result.current.categories).toEqual(categories);
   });
 
   it('keeps every axis when one of them changes', () => {
@@ -542,33 +534,30 @@ describe('useLibraryBrowser', () => {
     ).toEqual(['VIDEO', 'GIF']);
   });
 
-  it('moves to the type route when the selection is exactly that type', () => {
+  it('writes a selection that is exactly one type as ?type= and stays on the page', () => {
     state.search = '?folder=f1&view=list';
 
     const { result } = renderHook(() => useLibraryBrowser({}));
 
     act(() => {
       result.current.handleCategoriesChange([
-        IngredientCategory.VIDEO,
         IngredientCategory.VIDEO_EDIT,
+        IngredientCategory.VIDEO,
       ]);
     });
 
-    expect(lastPushedPath()).toBe('/library/videos');
+    expect(lastPushedPath()).toBe('/library/assets');
     const next = new URLSearchParams(lastPushedSearch());
+    expect(next.get('type')).toBe('video');
     expect(next.has('categories')).toBe(false);
     expect(next.get('folder')).toBe('f1');
     expect(next.get('view')).toBe('list');
   });
 
-  it('returns to All assets when the type route is cleared', () => {
-    state.pathname = '/library/images';
-    state.search = '?folder=f1';
-    const seeded = [IngredientCategory.IMAGE, IngredientCategory.IMAGE_EDIT];
+  it('drops ?type= when the type is cleared', () => {
+    state.search = '?type=image&folder=f1';
 
-    const { result } = renderHook(() =>
-      useLibraryBrowser({ seededCategories: seeded }),
-    );
+    const { result } = renderHook(() => useLibraryBrowser({}));
 
     act(() => {
       result.current.handleCategoriesChange([]);
@@ -576,27 +565,41 @@ describe('useLibraryBrowser', () => {
 
     expect(lastPushedPath()).toBe('/library/assets');
     const next = new URLSearchParams(lastPushedSearch());
+    expect(next.has('type')).toBe(false);
     expect(next.has('categories')).toBe(false);
     expect(next.get('folder')).toBe('f1');
   });
 
-  it('keeps the type chips as filters on a place route', () => {
-    state.pathname = '/library/images';
-    state.search = '';
-    const seeded = [IngredientCategory.IMAGE, IngredientCategory.IMAGE_EDIT];
+  it('keeps the type filter when Recent is picked', () => {
+    state.search = '?type=image';
 
-    const { result } = renderHook(() =>
-      useLibraryBrowser({ seededCategories: seeded }),
-    );
+    const { result } = renderHook(() => useLibraryBrowser({}));
 
     act(() => {
       result.current.handlePlaceChange(LibraryPlace.RECENT);
     });
 
-    expect(lastPushedPath()).toBe('/library/recent');
-    expect(
-      new URLSearchParams(lastPushedSearch()).getAll('categories'),
-    ).toEqual(['IMAGE', 'IMAGE_EDIT']);
+    expect(lastPushedPath()).toBe('/library/assets');
+    const next = new URLSearchParams(lastPushedSearch());
+    expect(next.get('type')).toBe('image');
+    expect(next.get('sort')).toBe('recent');
+  });
+
+  it('keeps the Imported page when a filter changes and moves to Trash as a page', () => {
+    state.pathname = '/acme/brand-x/library/imported';
+
+    const { result } = renderHook(() => useLibraryBrowser({}));
+
+    act(() => {
+      result.current.handlePlaceChange(LibraryPlace.STARRED);
+    });
+    expect(lastPushedPath()).toBe('/acme/brand-x/library/imported');
+    expect(new URLSearchParams(lastPushedSearch()).get('starred')).toBe('true');
+
+    act(() => {
+      result.current.handleStatusChange('trash');
+    });
+    expect(lastPushedPath()).toBe('/acme/brand-x/library/trash');
   });
 
   it('leaves the default sort out of the URL', () => {
@@ -637,36 +640,50 @@ describe('useLibraryBrowser', () => {
     expect(lastPushedSearch()).toBe('?view=grid');
   });
 
-  it('defaults Recent to most-recently-updated', () => {
-    state.pathname = '/library/recent';
+  it('reads ?sort=recent as Recent, sorted by most recently updated', () => {
+    state.search = '?sort=recent';
 
-    const { result } = renderHook(() =>
-      useLibraryBrowser({ place: LibraryPlace.RECENT }),
-    );
+    const { result } = renderHook(() => useLibraryBrowser({}));
 
+    expect(result.current.place).toBe(LibraryPlace.RECENT);
     expect(result.current.sort).toBe('updatedAt: -1');
+    expect(result.current.contextValue.query.sort).toBe('updatedAt: -1');
+  });
+
+  it('enters Recent with its sort and leaves it with another', () => {
+    const { result } = renderHook(() => useLibraryBrowser({}));
+    act(() => {
+      result.current.handleSortChange('updatedAt: -1');
+    });
+    expect(new URLSearchParams(lastPushedSearch()).get('sort')).toBe('recent');
+
+    state.search = '?sort=recent';
+    const recent = renderHook(() => useLibraryBrowser({}));
+    act(() => {
+      recent.result.current.handleSortChange('label: 1');
+    });
+    expect(new URLSearchParams(lastPushedSearch()).get('sort')).toBe(
+      'label: 1',
+    );
   });
 
   it('moves from Recent to the shelf when the status filter selects one', () => {
-    state.pathname = '/library/recent';
-    state.search = 'view=grid';
+    state.search = 'sort=recent&view=grid';
 
-    const { result } = renderHook(() =>
-      useLibraryBrowser({ place: LibraryPlace.RECENT }),
-    );
+    const { result } = renderHook(() => useLibraryBrowser({}));
 
     act(() => {
       result.current.handleStatusChange(LibraryShelf.FAILED);
     });
 
-    expect(lastPushedPath()).toBe('/library/shelf/failed');
+    expect(lastPushedPath()).toBe('/library/assets');
     const next = new URLSearchParams(lastPushedSearch());
-    expect(next.has('place')).toBe(false);
-    expect(next.has('shelf')).toBe(false);
+    expect(next.get('shelf')).toBe('failed');
+    expect(next.has('sort')).toBe(false);
     expect(next.get('view')).toBe('grid');
   });
 
-  it('switches places by route, leaving Trash and a shelf (#5502)', () => {
+  it('switches places in the query, leaving Trash and a shelf (#5502)', () => {
     state.pathname = '/library/trash';
     state.search = 'view=grid';
     const fromTrash = renderHook(() =>
@@ -675,41 +692,42 @@ describe('useLibraryBrowser', () => {
     act(() => {
       fromTrash.result.current.handlePlaceChange(LibraryPlace.STARRED);
     });
-    expect(lastPushedPath()).toBe('/library/starred');
+    expect(lastPushedPath()).toBe('/library/assets');
+    expect(new URLSearchParams(lastPushedSearch()).get('starred')).toBe('true');
 
-    state.pathname = '/library/recent';
-    const recent = renderHook(() =>
-      useLibraryBrowser({ place: LibraryPlace.RECENT }),
-    );
+    state.pathname = '/library/assets';
+    state.search = 'sort=recent&view=grid';
+    const recent = renderHook(() => useLibraryBrowser({}));
     act(() => {
       recent.result.current.handlePlaceChange(null);
     });
     expect(lastPushedPath()).toBe('/library/assets');
-    expect(new URLSearchParams(lastPushedSearch()).get('view')).toBe('grid');
+    const cleared = new URLSearchParams(lastPushedSearch());
+    expect(cleared.has('sort')).toBe(false);
+    expect(cleared.get('view')).toBe('grid');
 
-    state.pathname = '/library/shelf/failed';
-    const shelved = renderHook(() =>
-      useLibraryBrowser({ shelf: LibraryShelf.FAILED }),
-    );
+    state.search = 'shelf=failed';
+    const shelved = renderHook(() => useLibraryBrowser({}));
     act(() => {
       shelved.result.current.handlePlaceChange(LibraryPlace.RECENT);
     });
-    expect(lastPushedPath()).toBe('/library/recent');
+    const next = new URLSearchParams(lastPushedSearch());
+    expect(next.get('sort')).toBe('recent');
+    expect(next.has('shelf')).toBe(false);
   });
 
   it('treats Trash and a shelf as mutually exclusive', () => {
-    state.pathname = '/library/shelf/failed';
-    state.search = 'view=grid';
+    state.search = 'shelf=failed&view=grid';
 
-    const selected = renderHook(() =>
-      useLibraryBrowser({ shelf: LibraryShelf.FAILED }),
-    );
+    const selected = renderHook(() => useLibraryBrowser({}));
     act(() => {
       selected.result.current.handleStatusChange('trash');
     });
     expect(lastPushedPath()).toBe('/library/trash');
+    expect(new URLSearchParams(lastPushedSearch()).has('shelf')).toBe(false);
 
     state.pathname = '/library/trash';
+    state.search = 'view=grid';
     const cleared = renderHook(() =>
       useLibraryBrowser({ place: LibraryPlace.TRASH }),
     );
@@ -721,20 +739,17 @@ describe('useLibraryBrowser', () => {
   });
 
   it('sends the shelf as its own axis and never a status filter', () => {
-    state.pathname = '/library/shelf/needs-review';
+    state.search = 'shelf=needs-review';
 
-    const { result } = renderHook(() =>
-      useLibraryBrowser({ shelf: LibraryShelf.NEEDS_REVIEW }),
-    );
+    const { result } = renderHook(() => useLibraryBrowser({}));
 
     expect(result.current.contextValue.query.shelf).toBe('needs-review');
     expect(result.current.contextValue.query.status).toBeUndefined();
   });
 
   it('turns places into the flags the API understands', () => {
-    const starred = renderHook(() =>
-      useLibraryBrowser({ place: LibraryPlace.STARRED }),
-    );
+    state.search = 'starred=true';
+    const starred = renderHook(() => useLibraryBrowser({}));
     expect(starred.result.current.contextValue.query.isFavorite).toBe('true');
     expect(starred.result.current.contextValue.query.isDeleted).toBeUndefined();
 
@@ -849,10 +864,8 @@ describe('useLibraryBrowser', () => {
   });
 
   it('refreshes in place after an upload from a view that shows references', () => {
-    state.pathname = '/library/shelf/references';
-    const { result } = renderHook(() =>
-      useLibraryBrowser({ shelf: LibraryShelf.REFERENCES }),
-    );
+    state.search = 'shelf=references';
+    const { result } = renderHook(() => useLibraryBrowser({}));
 
     act(() => {
       result.current.handleUpload();

@@ -16,7 +16,9 @@ describe('page help routing', () => {
     expect(resolvePageHelpKey('/acme/brand/library/trash')).toBe(
       'libraryTrash',
     );
-    expect(resolvePageHelpKey('/acme/brand/library/images')).toBe('library');
+    expect(resolvePageHelpKey('/acme/brand/library/assets?type=image')).toBe(
+      'library',
+    );
     expect(resolvePageHelpKey('/acme/brand/automation/workflows/new')).toBe(
       'automationWorkflows',
     );
