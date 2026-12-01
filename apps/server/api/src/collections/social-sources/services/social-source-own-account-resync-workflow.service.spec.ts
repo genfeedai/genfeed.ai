@@ -10,6 +10,7 @@ import {
   SocialSourceOwnAccountResyncWorkflowService,
 } from '@api/collections/social-sources/services/social-source-own-account-resync-workflow.service';
 import { SOCIAL_SOURCE_OWN_ACCOUNT_RESYNC_ACTION_IDS } from '@api/collections/social-sources/services/social-source-own-account-resync-workflow-definition';
+import { SourceCollectionFailedException } from '@api/services/source-collector/source-collection-failed.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 
@@ -199,6 +200,41 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
         rejectedCount: 0,
         sourceId: 'source-2',
       });
+    });
+
+    it('treats every collector rejecting the read as a handled skip', async () => {
+      socialSource.findFirst.mockResolvedValue({
+        brandId: 'brand-1',
+        id: 'source-1',
+        organizationId: 'org-1',
+      });
+      socialSourcesService.resyncOwnAccount.mockRejectedValue(
+        new SourceCollectionFailedException(
+          'All source collectors failed for youtube/@brand',
+          [
+            { provider: 'brand-oauth', reason: 'not_found' },
+            { provider: 'app-api-key', reason: 'error' },
+          ],
+        ),
+      );
+
+      const result = await runAction({
+        request: {
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+          sourceId: 'source-1',
+          userId: 'user-1',
+        },
+      });
+
+      expect(result).toEqual({
+        failure: expect.stringContaining('All source collectors failed'),
+        importedCount: 0,
+        provider: null,
+        rejectedCount: 0,
+        sourceId: 'source-1',
+      });
+      expect(logger.error).not.toHaveBeenCalled();
     });
 
     it('throws when the source is no longer available', async () => {

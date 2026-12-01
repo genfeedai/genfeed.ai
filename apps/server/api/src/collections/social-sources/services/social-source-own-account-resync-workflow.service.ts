@@ -8,6 +8,7 @@ import { SocialSourcesService } from '@api/collections/social-sources/services/s
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
+import { SourceCollectionFailedException } from '@api/services/source-collector/source-collection-failed.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   SocialSourceType,
@@ -35,6 +36,8 @@ export interface SocialSourceOwnAccountResyncItem {
 }
 
 interface SocialSourceOwnAccountResyncRunResult {
+  /** Set when every collector rejected the read; the source keeps its last posts. */
+  failure?: string;
   importedCount: number;
   provider: string | null;
   rejectedCount: number;
@@ -188,7 +191,31 @@ export class SocialSourceOwnAccountResyncWorkflowService
       );
     }
 
-    const result = await this.socialSourcesService.resyncOwnAccount(source);
+    let result: Awaited<
+      ReturnType<SocialSourcesService['resyncOwnAccount']>
+    >;
+    try {
+      result = await this.socialSourcesService.resyncOwnAccount(source);
+    } catch (error: unknown) {
+      // Every collector rejecting the read (no OAuth credential, quota,
+      // private handle) is an expected state. `importHistory` already stored
+      // it on the source as `lastSyncError`, and the next sweep tries again,
+      // so it must not fail the workflow node and reach Sentry.
+      if (error instanceof SourceCollectionFailedException) {
+        this.logger.warn('Social account own-account resync skipped', {
+          error: error.message,
+          sourceId: source.id,
+        });
+        return {
+          failure: error.message,
+          importedCount: 0,
+          provider: null,
+          rejectedCount: 0,
+          sourceId: source.id,
+        };
+      }
+      throw error;
+    }
     this.logger.log('Social account own-account resync completed', {
       importedCount: result.count,
       provider: result.provider,
