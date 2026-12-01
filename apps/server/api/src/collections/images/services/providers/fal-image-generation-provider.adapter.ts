@@ -80,7 +80,7 @@ export class FalImageGenerationProviderAdapter
           ...falEnqueueArgs(request.onProviderJobQueued),
         );
         return {
-          ...(request.isRoutedOffer ? { outputUrls: [result.url] } : {}),
+          outputUrls: [result.url],
           externalId: result.url,
           kind: 'external-id',
           promptId: request.promptId,

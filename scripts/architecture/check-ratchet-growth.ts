@@ -442,6 +442,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     name: 'write DTO id fields without an ownership test',
   },
   {
+    entryKeys: stringListEntryKeys,
+    file: 'apps/server/api/src/helpers/validation/foreign-id-fields/string-id-fields.baseline.testing.ts',
+    instead:
+      'declare a field that names one of our rows as @IsEntityId() and cover it with an ownership test, or add a reasoned rule to foreign-id-fields.provider.testing.ts for an id of another system, instead of baselining a plain @IsString() id',
+    name: 'write DTO id fields typed as a plain string',
+  },
+  {
     entryKeys: testOnlyFileEntryKeys,
     file: 'scripts/architecture/dead-code-test-only.baseline.json',
     instead:

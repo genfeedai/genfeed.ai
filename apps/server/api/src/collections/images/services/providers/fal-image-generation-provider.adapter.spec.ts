@@ -120,4 +120,34 @@ describe('FalImageGenerationProviderAdapter reviewed contracts', () => {
       undefined,
     );
   });
+
+  it('hands the result URL on for saving when the model is picked directly, not routed', async () => {
+    const falService = {
+      generateImage: vi
+        .fn()
+        .mockResolvedValue({ url: 'https://cdn.test/seedream.png' }),
+    };
+    const adapter = new FalImageGenerationProviderAdapter(
+      falService as unknown as FalService,
+    );
+    const provider = await adapter.prepare({
+      createImageDto: {},
+      height: 1350,
+      isRoutedOffer: false,
+      model: 'fal-ai/seedream-5.5',
+      modelEndpoint: 'bytedance/seedream/v5.5/text-to-image',
+      prompt: 'a painted barricade',
+      promptId: 'prompt-direct',
+      width: 1080,
+    } as unknown as ImageGenerationProviderRequest);
+
+    const result = await provider.generate();
+
+    expect(result).toEqual({
+      externalId: 'https://cdn.test/seedream.png',
+      kind: 'external-id',
+      outputUrls: ['https://cdn.test/seedream.png'],
+      promptId: 'prompt-direct',
+    });
+  });
 });
