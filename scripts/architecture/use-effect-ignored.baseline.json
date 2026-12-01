@@ -157,7 +157,7 @@
     "apps/web/app/(protected)/admin/organizations/components/organization-settings-table.tsx": 1,
     "apps/web/app/(protected)/admin/organizations/hooks/use-organization-settings.ts": 1,
     "apps/web/app/(protected)/admin/settings/platform-number-setting-field.tsx": 1,
-    "apps/web/app/(protected)/admin/settings/platform-settings.provider.tsx": 1,
+    "apps/web/app/(protected)/admin/settings/platform-settings.provider.tsx": 2,
     "apps/web/app/(protected)/admin/users/user-detail-page.tsx": 1,
     "apps/web/app/(protected)/admin/users/users-list.tsx": 1,
     "apps/web/app/(protected)/api-auth-bridge.tsx": 1,
