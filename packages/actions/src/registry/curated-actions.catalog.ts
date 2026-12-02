@@ -1425,12 +1425,28 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'brand-kit',
   },
   {
+    actionClass: 'brand-context',
+    category: 'social',
+    mcpBrandRequired: true,
+    mutationPolicy: 'direct',
+    name: 'manage_brand_settings',
+    surfaces: ['mcp'],
+    toolset: 'brand',
+  },
+  {
     category: 'campaign',
     mcpCardKind: 'summary',
     mutationPolicy: 'direct',
     name: 'manage_campaign',
     surfaces: ['mcp'],
     toolset: 'content',
+  },
+  {
+    category: 'social',
+    mutationPolicy: 'direct',
+    name: 'manage_channel_settings',
+    surfaces: ['mcp'],
+    toolset: 'brand',
   },
   {
     category: 'other',
@@ -1452,6 +1468,13 @@ export const CURATED_ACTION_CATALOG = [
     name: 'manage_operator',
     surfaces: ['mcp'],
     toolset: 'core',
+  },
+  {
+    category: 'other',
+    mutationPolicy: 'direct',
+    name: 'manage_organization_settings',
+    surfaces: ['mcp'],
+    toolset: 'workspace',
   },
   {
     category: 'other',

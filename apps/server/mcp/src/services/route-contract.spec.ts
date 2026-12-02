@@ -40,6 +40,18 @@ const BASE_CRUD_CREATE = '__BASE_CRUD_CREATE__';
  * inherit their collection routes from `BaseCRUDController`.
  */
 const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
+  brandSettings: {
+    file: 'collections/brands/controllers/brand-settings.controller.ts',
+    prefix: 'brands/:id/settings',
+  },
+  credentialSettings: {
+    file: 'collections/credentials/controllers/credential-settings.controller.ts',
+    prefix: 'credentials/:credentialId/settings',
+  },
+  organizationSettings: {
+    file: 'collections/organizations/controllers/organizations-settings.controller.ts',
+    prefix: 'organizations',
+  },
   brandKitEdits: {
     file: 'collections/brands/controllers/brand-kit-edits.controller.ts',
     prefix: 'brands/:id/brand-kit',
@@ -747,6 +759,54 @@ const ROUTE_CONTRACT: ContractRoute[] = [
   { method: 'Get', sub: ':id', controller: 'tasks', tools: ['get_task'] },
   { method: 'Post', sub: '', controller: 'tasks', tools: ['create_task'] },
   { method: 'Patch', sub: ':id', controller: 'tasks', tools: ['manage_task'] },
+  {
+    method: 'Patch',
+    sub: '',
+    controller: 'brandSettings',
+    tools: ['manage_brand_settings'],
+  },
+  {
+    method: 'Delete',
+    sub: '',
+    controller: 'brandSettings',
+    tools: ['manage_brand_settings'],
+  },
+  {
+    method: 'Get',
+    sub: 'disconnect-preview',
+    controller: 'credentialSettings',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Delete',
+    sub: '',
+    controller: 'credentialSettings',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Get',
+    sub: ':credentialId/posting-times',
+    controller: 'credentialsPublishing',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Put',
+    sub: ':credentialId/posting-times',
+    controller: 'credentialsPublishing',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Get',
+    sub: ':organizationId/settings',
+    controller: 'organizationSettings',
+    tools: ['manage_organization_settings'],
+  },
+  {
+    method: 'Patch',
+    sub: ':organizationId/settings',
+    controller: 'organizationSettings',
+    tools: ['manage_organization_settings'],
+  },
   {
     method: 'Patch',
     sub: 'visual-identity',

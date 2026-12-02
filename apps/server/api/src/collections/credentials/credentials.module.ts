@@ -4,11 +4,13 @@
  * Most callers should import CredentialsCoreModule instead.
  */
 import { BrandsModule } from '@api/collections/brands/brands.module';
+import { CredentialSettingsController } from '@api/collections/credentials/controllers/credential-settings.controller';
 import { CredentialsController } from '@api/collections/credentials/controllers/credentials.controller';
 import { CredentialsPublishingController } from '@api/collections/credentials/controllers/credentials-publishing.controller';
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { CredentialPublishingOperationsService } from '@api/collections/credentials/services/credential-publishing-operations.service';
 import { OrganizationsModule } from '@api/collections/organizations/organizations.module';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { FacebookModule } from '@api/services/integrations/facebook/facebook.module';
 import { GoogleAdsModule } from '@api/services/integrations/google-ads/google-ads.module';
 import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
@@ -23,7 +25,11 @@ import { QuotaModule } from '@api/services/quota/quota.module';
 import { Module } from '@nestjs/common';
 
 @Module({
-  controllers: [CredentialsPublishingController, CredentialsController],
+  controllers: [
+    CredentialsPublishingController,
+    CredentialSettingsController,
+    CredentialsController,
+  ],
   exports: [CredentialsCoreModule],
   imports: [
     BrandsModule,
@@ -41,6 +47,6 @@ import { Module } from '@nestjs/common';
     TwitterModule,
     YoutubeModule,
   ],
-  providers: [CredentialPublishingOperationsService],
+  providers: [CredentialPublishingOperationsService, RolesGuard],
 })
 export class CredentialsModule {}

@@ -71,6 +71,7 @@ describe('Organization settings authorized path reads (#6176)', () => {
         { provide: WebhookDispatchService, useValue: {} },
         { provide: AccessBootstrapCacheService, useValue: {} },
         { provide: EventEmitter2, useValue: { emitAsync: async () => [] } },
+        { provide: RolesGuard, useValue: { assertRoles: async () => true } },
         {
           provide: LoggerService,
           useValue: {
@@ -82,7 +83,7 @@ describe('Organization settings authorized path reads (#6176)', () => {
       ],
     })
       .overrideGuard(RolesGuard)
-      .useValue({ canActivate: () => true })
+      .useValue({ assertRoles: async () => true, canActivate: () => true })
       .compile();
     const controller = module.get<OrganizationsSettingsController>(
       OrganizationsSettingsController,

@@ -17,7 +17,10 @@ import {
   MCP_CLAUDE_SCOPE_CEILING,
   readApiKeyAllowedBrandIds,
 } from '@genfeedai/contracts/constants';
-import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
+import {
+  MCP_STANDARD_OPT_IN_SCOPES,
+  resolveMcpAccessModeForResource,
+} from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import {
   type McpAccessMode,
   mostRestrictiveMcpAccessMode,
@@ -31,6 +34,9 @@ import type { OAuthRefreshTokenGrant } from '../dto/token-exchange.dto';
 import { OAuthClientService } from './oauth-client.service';
 
 const WHITESPACE_RUN_PATTERN = /\s+/;
+
+/** Scopes only a standard connection carries: Brand Kit and settings writes. */
+const STANDARD_ONLY_SCOPES: readonly string[] = MCP_STANDARD_OPT_IN_SCOPES;
 
 /** Lifetime of the API key that backs an MCP OAuth access token. */
 export const MCP_OAUTH_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -555,7 +561,7 @@ export class OAuthRefreshTokenService {
     const isAllowed = (scope: string) =>
       (accessMode !== 'claude' || MCP_CLAUDE_SCOPE_CEILING.includes(scope)) &&
       (isAdmin || scope !== ApiKeyScope.ADMIN) &&
-      (accessMode === 'standard' || scope !== ApiKeyScope.BRAND_KIT_WRITE);
+      (accessMode === 'standard' || !STANDARD_ONLY_SCOPES.includes(scope));
     const limited = scopes.filter(isAllowed);
     if (
       limited.length === 0 &&

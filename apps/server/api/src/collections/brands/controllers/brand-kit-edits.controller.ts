@@ -49,6 +49,11 @@ class BrandKitStrategyDto extends UpdateBrandAgentStrategyDto {
   static readonly [FORBID_NON_WHITELISTED] = true;
 }
 
+interface AgentConfigSave {
+  action: string;
+  agentConfig: Pick<UpdateBrandAgentConfigDto, 'voice' | 'strategy'>;
+}
+
 @AutoSwagger()
 @Controller('brands/:id/brand-kit')
 export class BrandKitEditsController {
@@ -187,23 +192,29 @@ export class BrandKitEditsController {
   @Patch('writing-voice')
   @RequiredScopes(ApiKeyScope.BRANDS_WRITE, ApiKeyScope.BRAND_KIT_WRITE)
   writingVoice(
-    @Req() request: Request,
+    @Req() request: Request & RolesGuardRequest,
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') brandId: string,
     @Body() dto: BrandKitWritingVoiceDto,
   ) {
-    return this.saveAgentConfig(request, user, brandId, dto, { voice: dto });
+    return this.saveAgentConfig(request, user, brandId, dto, {
+      action: 'edit the writing voice',
+      agentConfig: { voice: dto },
+    });
   }
 
   @Patch('strategy')
   @RequiredScopes(ApiKeyScope.BRANDS_WRITE, ApiKeyScope.BRAND_KIT_WRITE)
   strategy(
-    @Req() request: Request,
+    @Req() request: Request & RolesGuardRequest,
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') brandId: string,
     @Body() dto: BrandKitStrategyDto,
   ) {
-    return this.saveAgentConfig(request, user, brandId, dto, { strategy: dto });
+    return this.saveAgentConfig(request, user, brandId, dto, {
+      action: 'edit the strategy',
+      agentConfig: { strategy: dto },
+    });
   }
 
   private async assertOwnerOrAdmin(
@@ -225,13 +236,13 @@ export class BrandKitEditsController {
   }
 
   private async saveAgentConfig(
-    request: Request,
+    request: Request & RolesGuardRequest,
     user: AuthenticatedUser,
     brandId: string,
     fields: BrandKitWritingVoiceDto | BrandKitStrategyDto,
-    agentConfig: Pick<UpdateBrandAgentConfigDto, 'voice' | 'strategy'>,
+    { action, agentConfig }: AgentConfigSave,
   ) {
-    await this.brands.brandAccessService.assertBrandKitEdit(user, brandId);
+    await this.assertOwnerOrAdmin(request, user, brandId, action);
     if (
       !fields ||
       Object.values(fields).every((value) => value === undefined)
