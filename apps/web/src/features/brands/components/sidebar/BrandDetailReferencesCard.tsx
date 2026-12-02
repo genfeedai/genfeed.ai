@@ -10,6 +10,7 @@ import { Button } from '@ui/primitives/button';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { Trash2, Upload } from 'lucide-react';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 
 export default function BrandDetailReferencesCard({
   brand,
@@ -17,10 +18,12 @@ export default function BrandDetailReferencesCard({
   onUploadReference,
   onDeleteReference,
 }: BrandDetailReferencesCardProps) {
+  const translate = useTranslations('pages.brandKitSettings.references');
+
   const hasReferences = brand?.references && brand.references.length > 0;
 
   return (
-    <Card label="Branding References">
+    <Card label={translate('brandingReferences')}>
       {hasReferences ? (
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
@@ -42,7 +45,7 @@ export default function BrandDetailReferencesCard({
                 >
                   <Button
                     icon={<Trash2 className="size-3.5" />}
-                    ariaLabel="Delete reference"
+                    ariaLabel={translate('deleteReference')}
                     variant={ButtonVariant.DESTRUCTIVE}
                     size={ButtonSize.ICON}
                     className="[&_svg]:size-3.5"
@@ -60,13 +63,13 @@ export default function BrandDetailReferencesCard({
             wrapperClassName="w-full"
             onClick={onUploadReference}
             icon={<Upload className="size-3.5" />}
-            label="Upload reference"
+            label={translate('uploadReference')}
           />
         </div>
       ) : (
         <div className="flex flex-col gap-2">
           <Alert size="sm" variant="note">
-            No reference assets yet.
+            {translate('noReferenceAssetsYet')}
           </Alert>
           <Button
             variant={ButtonVariant.DEFAULT}
@@ -75,7 +78,7 @@ export default function BrandDetailReferencesCard({
             wrapperClassName="w-full"
             onClick={onUploadReference}
             icon={<Upload className="size-3.5" />}
-            label="Upload reference"
+            label={translate('uploadReference')}
           />
         </div>
       )}

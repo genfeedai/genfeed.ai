@@ -7,5 +7,12 @@
   "context": "Contexte",
   "learning": "Apprentissage",
   "receipts": "Reçus de génération",
-  "writingVoice": "Voix rédactionnelle"
+  "writingVoice": "Voix rédactionnelle",
+  "defaultModels": {
+    "video": "Vidéo",
+    "image": "Image",
+    "imageToVideo": "Image vers vidéo",
+    "music": "Musique",
+    "defaultModels": "Modèles par défaut"
+  }
 }
