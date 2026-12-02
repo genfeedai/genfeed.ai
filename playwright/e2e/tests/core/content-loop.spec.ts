@@ -61,11 +61,8 @@ test.describe('Core Content Loop', () => {
     await overviewPage.goto(APP_ROUTES.WORKSPACE.OVERVIEW);
 
     await expect(overviewPage.mainContent).toBeVisible();
-    const breadcrumb = authenticatedPage.getByRole('navigation', {
-      name: 'Breadcrumb',
-    });
-    await expect(breadcrumb).toContainText('Workspace');
-    await expect(breadcrumb).toContainText('Overview');
+    // The page header names the page; the menu's section label names the app.
+    await expect(pageIdentity(authenticatedPage, 'Overview')).toBeVisible();
 
     const sidebar = authenticatedPage
       .getByTestId('desktop-sidebar-rail')
@@ -100,8 +97,10 @@ test.describe('Core Content Loop', () => {
     // Storyboard is its own app: no Studio parent in the breadcrumb (#5502).
     await expect(pageIdentity(authenticatedPage, 'Storyboard')).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('navigation', { name: 'Breadcrumb' }),
-    ).not.toContainText('Studio');
+      authenticatedPage
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .filter({ hasText: 'Studio' }),
+    ).toHaveCount(0);
     await expect(
       authenticatedPage.getByRole('heading', { name: 'Start a storyboard' }),
     ).toBeVisible();

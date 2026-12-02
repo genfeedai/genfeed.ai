@@ -65,7 +65,8 @@ const CONTRACTS: PageContextContract[] = [
     // canvas shows the prompt hero.
     canvasHeading: 'What are we editing?',
     canvasHeadingLevel: 2,
-    pageTitles: ['Editor'],
+    // The Editor app opens on its projects list, and its header names it.
+    pageTitles: ['Projects'],
     pageButtons: ['Create project'],
   },
   {
@@ -183,9 +184,11 @@ test.describe('Shell page context contract', () => {
             name: 'App navigation',
           }),
         ).toBeVisible();
+        // The page names itself in its canvas or in the page header above it.
         await expect(
           authenticatedPage
             .getByRole('region', { name: 'Primary workspace canvas' })
+            .or(authenticatedPage.getByTestId('page-header'))
             .getByRole('heading', {
               level: contract.canvasHeadingLevel ?? 1,
               name: contract.canvasHeading ?? contract.sectionLabel,
