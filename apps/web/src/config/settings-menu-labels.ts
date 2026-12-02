@@ -1,3 +1,4 @@
+import { SettingsSurface } from '@genfeedai/contracts';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import type { SettingsScope } from './settings-menu-items.config';
 
@@ -25,7 +26,7 @@ export function translateSettingsMenuItems(
   scope: SettingsScope,
   translate: (key: string) => string,
 ): MenuItemConfig[] {
-  if (scope !== 'personal') {
+  if (scope !== SettingsSurface.PERSONAL) {
     return [...items];
   }
 

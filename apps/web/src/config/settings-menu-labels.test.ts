@@ -1,3 +1,4 @@
+import { SettingsSurface } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 import { buildSettingsMenuItems } from './settings-menu-items.config';
 import { translateSettingsMenuItems } from './settings-menu-labels';
@@ -13,11 +14,11 @@ const FRENCH: Record<string, string> = {
 
 describe('translateSettingsMenuItems', () => {
   it('shows the personal pages in the viewer language and keeps their routes', () => {
-    const items = buildSettingsMenuItems({ scope: 'personal' });
+    const items = buildSettingsMenuItems({ scope: SettingsSurface.PERSONAL });
 
     const translated = translateSettingsMenuItems(
       items,
-      'personal',
+      SettingsSurface.PERSONAL,
       (key) => FRENCH[key] ?? key,
     );
 
@@ -37,11 +38,13 @@ describe('translateSettingsMenuItems', () => {
   });
 
   it('leaves the organization pages as written', () => {
-    const items = buildSettingsMenuItems({ scope: 'organization' });
+    const items = buildSettingsMenuItems({
+      scope: SettingsSurface.ORGANIZATION,
+    });
 
     const translated = translateSettingsMenuItems(
       items,
-      'organization',
+      SettingsSurface.ORGANIZATION,
       () => 'untranslated',
     );
 

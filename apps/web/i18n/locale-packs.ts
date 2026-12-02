@@ -1,5 +1,5 @@
 import type { AppLocale } from '@genfeedai/contracts/constants';
-import type { IntlMessageTree } from '@/props/providers/intl-provider.props';
+import type { IntlMessageTree } from '../src/props/providers/intl-provider.props';
 
 /**
  * A language ships as a partial pack per namespace. A pack loads when a viewer

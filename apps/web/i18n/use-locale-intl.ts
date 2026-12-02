@@ -2,7 +2,7 @@
 
 import type { AppLocale } from '@genfeedai/contracts/constants';
 import { useMemo } from 'react';
-import type { IntlMessageTree } from '@/props/providers/intl-provider.props';
+import type { IntlMessageTree } from '../src/props/providers/intl-provider.props';
 import { loadClientMessages } from './client-messages';
 import { hasLocalePack } from './locale-packs';
 import { useLocalePack } from './locale-store';

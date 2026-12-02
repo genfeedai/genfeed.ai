@@ -1,9 +1,9 @@
 import { type AppLocale, PSEUDO_LOCALE } from '@genfeedai/contracts/constants';
-import type { IntlMessageTree } from '@/props/providers/intl-provider.props';
 import agent from '../messages/en/agent.json';
 import common from '../messages/en/common.json';
 import pages from '../messages/en/pages';
 import ui from '../messages/en/ui.json';
+import type { IntlMessageTree } from '../src/props/providers/intl-provider.props';
 import { fillFromEnglish } from './message-tree';
 import { pseudoLocalizeMessages } from './pseudo';
 

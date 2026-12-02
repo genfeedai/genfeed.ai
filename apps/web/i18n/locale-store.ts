@@ -6,7 +6,7 @@ import {
   LOCALE_STORAGE_KEY,
 } from '@genfeedai/contracts/constants';
 import { useSyncExternalStore } from 'react';
-import type { IntlMessageTree } from '@/props/providers/intl-provider.props';
+import type { IntlMessageTree } from '../src/props/providers/intl-provider.props';
 import { hasLocalePack, loadLocalePack } from './locale-packs';
 
 /**
