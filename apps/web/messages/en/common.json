@@ -45,7 +45,16 @@
     "passwordTitle": "Sign up with email",
     "signUpWithEmail": "Sign up with email",
     "verifyEmailClick": "Click the link in the email to finish creating your account.",
-    "verifyEmailSentTo": "We sent a verification link to"
+    "verifyEmailSentTo": "We sent a verification link to",
+    "magicLinkSent": "We sent a sign-up link to <strong>{email}</strong>. Click the link in the email to create your account.",
+    "magicLinkDescription": "Enter your email and we'll send you a secure sign-up link.",
+    "magicLinkTitle": "Sign up with a magic link",
+    "createDescription": "Start using Genfeed",
+    "createTitle": "Create your account",
+    "alreadyHaveAccount": "Already have an account?",
+    "sendLinkFailed": "Failed to send sign-up link. Please try again.",
+    "createFailed": "Failed to create account. Please try again.",
+    "googleFailed": "Failed to sign up with Google. Please try again."
   },
   "authShowcase": {
     "pause": "Pause example video",
@@ -3505,5 +3514,46 @@
     "messages": "Messages",
     "workspace": "Workspace",
     "connectors": "Connectors"
+  },
+  "forgotPasswordForm": {
+    "requestFailed": "Failed to request a reset link. Please try again.",
+    "sentDescription": "If an account exists for <strong>{email}</strong>, we'll send a password reset link.",
+    "checkEmail": "Check your email",
+    "description": "Enter your account email and we'll send you a secure reset link.",
+    "title": "Reset your password",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "sendLink": "Send link"
+  },
+  "resetPasswordForm": {
+    "linkInvalidOrExpired": "This password reset link is invalid or expired. Request a new link to continue.",
+    "linkMissingToken": "This password reset link is missing a token. Request a new link to continue.",
+    "passwordTooShort": "Password must be at least 8 characters.",
+    "passwordsDoNotMatch": "Passwords do not match.",
+    "resetFailed": "Failed to reset your password. Request a new link and try again.",
+    "doneDescription": "Your password has been reset. Sign in with your new password to continue.",
+    "doneTitle": "Password updated",
+    "signIn": "Sign in",
+    "expiredTitle": "Reset link expired",
+    "requestNewLink": "Request a new reset link",
+    "description": "Enter a new password for your Genfeed account.",
+    "title": "Choose a new password",
+    "newPassword": "New password",
+    "newPasswordPlaceholder": "Enter a new password",
+    "confirmPassword": "Confirm password",
+    "confirmPasswordPlaceholder": "Confirm your new password",
+    "resetPassword": "Reset password"
+  },
+  "managedCreditsSuccess": {
+    "managedCreditsReady": "Managed credits ready",
+    "addTheManagedKeyTo": "Add the managed key to your self-hosted Genfeed install.",
+    "provisioningCheckout": "Provisioning checkout",
+    "waitingForStripeToFinish": "Waiting for Stripe to finish credit and key provisioning...",
+    "provisioningResultNotReady": "Provisioning result not ready",
+    "creditsAdded": "Credits added",
+    "thisAccountAlreadyHasA": "This account already has a managed API key, so the secret cannot be shown again. Use your existing key or create a new one in Genfeed Cloud.",
+    "localEnvValues": "Local .env values",
+    "provisionedFor": "Provisioned for {email}. Copy this key now and store it in your local environment.",
+    "yourAccount": "your account"
   }
 }
