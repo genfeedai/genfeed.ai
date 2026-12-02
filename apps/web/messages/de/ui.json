@@ -727,7 +727,32 @@
     "selectAll": "Alle auswählen",
     "clearAll": "Alle abwählen",
     "cancel": "Abbrechen",
-    "exportAs": "Als {format} exportieren"
+    "exportAs": "Als {format} exportieren",
+    "fields": {
+      "id": "ID",
+      "title": "Titel",
+      "description": "Beschreibung",
+      "status": "Status",
+      "platform": "Plattform",
+      "scheduledDate": "Geplantes Datum",
+      "publicationDate": "Veröffentlichungsdatum",
+      "views": "Aufrufe",
+      "likes": "Likes",
+      "comments": "Kommentare",
+      "tags": "Tags",
+      "videoLabel": "Videobezeichnung",
+      "videoDescription": "Videobeschreibung",
+      "extension": "Erweiterung",
+      "model": "Modell",
+      "style": "Stil",
+      "isRepeat": "Wiederholung",
+      "repeatFrequency": "Wiederholungshäufigkeit",
+      "repeatInterval": "Wiederholungsintervall",
+      "repeatCount": "Anzahl der Wiederholungen",
+      "maxRepeats": "Max. Wiederholungen",
+      "createdAt": "Erstellt am",
+      "updatedAt": "Aktualisiert am"
+    }
   },
   "creditsStatus": {
     "buyCredits": "Credits kaufen",
@@ -1580,5 +1605,95 @@
     "whenEnabledThisSoundWill": "Wenn aktiviert, wird dieser Sound in der Prompt-Leiste vorausgewählt",
     "cancel": "Abbrechen",
     "modelTypeThisSoundApplies": "Modelltyp, für den dieser Sound gilt"
+  },
+  "modalTraining": {
+    "label": "Bezeichnung",
+    "eGMyCharacter": "z. B. Meine Figur",
+    "descriptionOptional": "Beschreibung (optional)",
+    "briefDescriptionOfTheTraining": "Kurze Beschreibung des Trainings",
+    "triggerWord": "Triggerwort",
+    "eGXq7z": "z. B. XQ7Z",
+    "generateRandomTrigger": "Zufälliges Triggerwort generieren",
+    "category": "Kategorie",
+    "subject": "Motiv",
+    "style": "Stil",
+    "trainingSteps": "Trainingsschritte",
+    "steps": "Schritte",
+    "n1000Low": "1.000 (Niedrig)",
+    "n2000Medium": "2.000 (Mittel)",
+    "n3000Default": "3.000 (Standard)",
+    "n4000High": "4.000 (Hoch)",
+    "n5000Best": "5.000 (Beste)",
+    "dropTheImagesHere": "Bilder hier ablegen…",
+    "dropImagesHereOrClick": "Bilder hier ablegen oder zum Hochladen klicken",
+    "supportedJpgJpegPngWebp": "Unterstützt: JPG, JPEG, PNG, WEBP, GIF",
+    "uploadedFiles": "Hochgeladene Dateien",
+    "noFilesUploadedYetUpload": "Noch keine Dateien hochgeladen. Laden Sie mindestens 10 Bilder hoch, um zu beginnen.",
+    "createNewTraining": "Neues Training erstellen",
+    "cancel": "Abbrechen",
+    "trainingImages": "Trainingsbilder ({count} / {max})",
+    "uploadRequirements": "Mindestens 10 Bilder erforderlich • Bis zu {max} Dateien • Max. {size} MB pro Datei",
+    "completedCount": "{count} abgeschlossen",
+    "uploadingCount": "{count} werden hochgeladen",
+    "failedCount": "{count} fehlgeschlagen"
+  },
+  "modalInvite": {
+    "emailAddress": "E-Mail-Adresse",
+    "memberExampleCom": "mitglied@beispiel.de",
+    "firstName": "Vorname",
+    "john": "Max",
+    "lastName": "Nachname",
+    "doe": "Mustermann",
+    "role": "Rolle",
+    "cancel": "Abbrechen",
+    "sendInvitation": "Einladung senden",
+    "editMemberBrands": "Marken des Mitglieds bearbeiten",
+    "brands": "Marken",
+    "save": "Speichern",
+    "assignAccountsTo": "Weisen Sie <strong>{name}</strong> Konten zu"
+  },
+  "modalPostFields": {
+    "connectAccountToEnable": "Konto verbinden, um zu aktivieren",
+    "reconnectAccountToPublish": "Konto erneut verbinden, um zu veröffentlichen",
+    "youtubeVisibility": "YouTube-Sichtbarkeit",
+    "public": "Öffentlich",
+    "private": "Privat",
+    "unlisted": "Nicht gelistet",
+    "overrideScheduleTime": "Planungszeit überschreiben",
+    "title": "Titel",
+    "enterPostCaption": "Beitragsunterschrift eingeben",
+    "visibility": "Sichtbarkeit",
+    "viewDetails": "Details anzeigen",
+    "cancel": "Abbrechen",
+    "characterCount": "{count}/{limit} Zeichen"
+  },
+  "modalAvatar": {
+    "generateVideo": "Video generieren",
+    "avatar": "Avatar",
+    "text": "Text",
+    "enterAText": "Text eingeben",
+    "cancel": "Abbrechen",
+    "video": "Video"
+  },
+  "modalVoiceClone": {
+    "voiceName": "Name der Stimme",
+    "myVoice": "Meine Stimme",
+    "recordAShortCleanVoice": "Nehmen Sie direkt mit Ihrem Mikrofon eine kurze, saubere Stimmprobe auf.",
+    "microphoneRecordingIsNotSupported": "Die Mikrofonaufnahme wird in diesem Browser nicht unterstützt.",
+    "recordedSampleReady": "Aufgenommene Probe bereit: {name}"
+  },
+  "modalTrim": {
+    "trimVideo": "Video zuschneiden",
+    "previewClip": "Clip-Vorschau",
+    "playTheSelectedClip": "Ausgewählten Clip abspielen",
+    "cancel": "Abbrechen",
+    "confirm": "Bestätigen"
+  },
+  "modalImageToVideo": {
+    "convertImageToVideo": "Bild in Video umwandeln",
+    "theSelectedImageWillBe": "Das ausgewählte Bild wird als Referenz für den Video-Prompt gesperrt. Passen Sie den Prompt oder die Stiloptionen an und starten Sie dann die Generierung, um eine Bild-zu-Video-Umwandlung zu beginnen, ohne den Bildarbeitsbereich zu verlassen."
+  },
+  "modalGalleryReferences": {
+    "noBrandReferencesFound": "Keine Markenreferenzen gefunden."
   }
 }
