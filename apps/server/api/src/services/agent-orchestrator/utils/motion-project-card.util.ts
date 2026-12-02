@@ -5,6 +5,7 @@ import {
 import { VisualCodeStatus } from '@genfeedai/contracts';
 import type {
   AgentStudioProjectCardAction,
+  AgentStudioProjectPreview,
   AgentStudioProjectState,
 } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -37,6 +38,36 @@ function readDurationSeconds(settings: unknown): number | undefined {
 }
 
 /**
+ * One tile per finished output of the revision that reached the Library: the
+ * rendered video, or a still. The viewer fetches its own short-lived grant,
+ * so the card never carries the output's URL.
+ */
+function readOutputs(
+  value: unknown,
+  durationSeconds: number | undefined,
+): AgentStudioProjectPreview[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(isRecord).flatMap((output, index) => {
+    if (typeof output.ingredientId !== 'string' || !output.ingredientId) {
+      return [];
+    }
+    const isVideo = output.format === 'mp4';
+    return [
+      {
+        ...(isVideo && durationSeconds !== undefined
+          ? { durationSeconds }
+          : {}),
+        id: `output-${index}`,
+        media: {
+          ingredientId: output.ingredientId,
+          kind: isVideo ? ('video' as const) : ('image' as const),
+        },
+      },
+    ];
+  });
+}
+
+/**
  * The thread card for a Motion project, read from the project data every
  * visual-code action returns: its current revision's status and progress,
  * and its length. Reads that return no project (catalog, quote) get none.
@@ -55,6 +86,7 @@ export function motionProjectCard(
   const duration = readDurationSeconds(revision?.settings);
   const revisionNumber =
     typeof revision?.number === 'number' ? revision.number : undefined;
+  const outputs = readOutputs(revision?.outputs, duration);
   return buildStudioProjectCard({
     app: 'motion',
     facts: [
@@ -73,6 +105,7 @@ export function motionProjectCard(
     ...(state === 'running' && typeof revision?.progress === 'number'
       ? { progress: revision.progress }
       : {}),
+    ...(outputs.length > 0 ? { previews: outputs } : {}),
     projectId: data.id,
     projectState: state,
     title:

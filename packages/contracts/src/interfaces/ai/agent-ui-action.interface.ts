@@ -814,11 +814,23 @@ export type AgentStudioProjectState =
   | 'failed'
   | 'running';
 
+/**
+ * Finished media behind a tile. The card carries only the ingredient id; the
+ * thread asks for its own short-lived preview grant before it shows or plays
+ * it, so a card never holds a media URL.
+ */
+export interface AgentStudioProjectPreviewMedia {
+  ingredientId: string;
+  kind: 'image' | 'video';
+}
+
 /** One tile of the card's preview strip: a clip, a slide or a shot. */
 export interface AgentStudioProjectPreview {
   caption?: string;
   durationSeconds?: number;
   id: string;
+  /** Set once the clip, render or still exists; the tile then plays it. */
+  media?: AgentStudioProjectPreviewMedia;
 }
 
 /**

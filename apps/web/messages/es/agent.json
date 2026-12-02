@@ -632,6 +632,8 @@
     },
     "open": "Abrir en {app}",
     "openProject": "Abrir {title} en {app}",
-    "progress": "Progreso de {app}"
+    "play": "Reproducir clip {number}",
+    "progress": "Progreso de {app}",
+    "view": "Ver imagen {number}"
   }
 }

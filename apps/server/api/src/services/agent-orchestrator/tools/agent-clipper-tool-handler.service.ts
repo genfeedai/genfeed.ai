@@ -19,10 +19,13 @@ import {
 } from '@api/services/agent-orchestrator/utils/studio-project-card.util';
 import {
   type AgentStudioProjectCardAction,
+  type AgentStudioProjectPreview,
   type AgentStudioProjectState,
   type AgentToolResult,
   CLIPPER_PROJECT_STATUSES,
+  CLIPPER_TERMINAL_STATUSES,
   type ClipperProjectStatus,
+  type IClipperClipSummary,
 } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, Injectable } from '@nestjs/common';
@@ -67,6 +70,8 @@ const PROJECT_STATES: Record<ClipperProjectStatus, AgentStudioProjectState> = {
 };
 
 interface ClipperCardInput {
+  /** The clips made so far; they replace the highlights in the strip. */
+  clips?: readonly IClipperClipSummary[];
   facts?: string[];
   highlightIds?: readonly string[];
   name?: string | null;
@@ -114,15 +119,41 @@ function clipperProjectCard(
           ]
         : [],
     previewAspect: 'portrait',
-    previews: highlights.map((highlight) => ({
-      caption: highlight.title,
-      durationSeconds: Math.max(0, highlight.end_time - highlight.start_time),
-      id: highlight.id,
-    })),
+    previews: input.clips
+      ? input.clips.map(clipPreview)
+      : highlights.map((highlight) => ({
+          caption: highlight.title,
+          durationSeconds: Math.max(
+            0,
+            highlight.end_time - highlight.start_time,
+          ),
+          id: highlight.id,
+        })),
     projectId: input.projectId,
     projectState: state,
     title: input.name || input.project?.name || 'Clip project',
   });
+}
+
+/**
+ * One made clip in the strip. A clip that finished and reached the Library
+ * carries its video, so the card can play it; the viewer fetches its own
+ * short-lived grant, so the card never holds a media URL.
+ */
+function clipPreview(clip: IClipperClipSummary): AgentStudioProjectPreview {
+  const isPlayable =
+    clip.ingredientId !== null &&
+    CLIPPER_TERMINAL_STATUSES.some(
+      (status) => status !== 'failed' && status === clip.status,
+    );
+  return {
+    caption: clip.title,
+    ...(clip.duration === null ? {} : { durationSeconds: clip.duration }),
+    id: clip.clipperResultId,
+    ...(isPlayable && clip.ingredientId
+      ? { media: { ingredientId: clip.ingredientId, kind: 'video' as const } }
+      : {}),
+  };
 }
 
 function failure(error: string): AgentToolResult {
@@ -401,16 +432,40 @@ export class AgentClipperToolHandler {
     }
 
     try {
-      const data = clipperResultId
-        ? await this.clipEditService.getClipContext(
-            ctx.organizationId,
-            clipperResultId,
-          )
-        : await this.clipEditService.listProjectClips(
-            ctx.organizationId,
-            projectId ?? '',
-          );
-      return { creditsUsed: 0, data: { ...data }, success: true };
+      if (clipperResultId) {
+        const data = await this.clipEditService.getClipContext(
+          ctx.organizationId,
+          clipperResultId,
+        );
+        return { creditsUsed: 0, data: { ...data }, success: true };
+      }
+      const data = await this.clipEditService.listProjectClips(
+        ctx.organizationId,
+        projectId ?? '',
+      );
+      const project = await this.projectsService.findOne({
+        id: data.projectId,
+        isDeleted: false,
+        organizationId: ctx.organizationId,
+      });
+      return {
+        creditsUsed: 0,
+        data: { ...data },
+        ...(project
+          ? {
+              nextActions: [
+                clipperProjectCard({
+                  clips: data.clips,
+                  facts: [countLabel(data.clips.length, 'clip')],
+                  project,
+                  projectId: data.projectId,
+                  status: project.status,
+                }),
+              ],
+            }
+          : {}),
+        success: true,
+      };
     } catch (error: unknown) {
       if (error instanceof HttpException) return failure(error.message);
       throw error;

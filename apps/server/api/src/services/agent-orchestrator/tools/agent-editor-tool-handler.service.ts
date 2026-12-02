@@ -121,9 +121,21 @@ function editorProjectCard(
       project.settings?.format === IngredientFormat.PORTRAIT
         ? 'portrait'
         : 'landscape',
+    // Each tile plays its clip's source video or still in the thread.
     previews: clips.map((clip, index) => ({
       durationSeconds: clip.durationFrames / fps,
       id: clip.id || `clip-${index}`,
+      ...(clip.ingredientId
+        ? {
+            media: {
+              ingredientId: clip.ingredientId,
+              kind:
+                clip.mediaType === 'image'
+                  ? ('image' as const)
+                  : ('video' as const),
+            },
+          }
+        : {}),
     })),
     projectId: project.id,
     projectState: state,

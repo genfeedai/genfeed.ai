@@ -405,6 +405,7 @@ function summarizeRun(run: StoryboardRun) {
               description: shot.action,
               sectionLabel: shot.sectionLabel ?? null,
               imageState: shot.stillFreshness,
+              imageAssetId: shot.stillAssetId ?? null,
             })),
           }
         : null,
