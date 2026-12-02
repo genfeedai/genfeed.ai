@@ -142,7 +142,7 @@ describe('AnalyticsBrandOverview', () => {
     brandsServiceMock.findBrandAnalyticsTimeSeries
       .mockReset()
       .mockResolvedValue([]);
-    brandsServiceMock.findBrandCredentials.mockClear();
+    brandsServiceMock.findBrandCredentials.mockReset().mockResolvedValue([]);
     brandsServiceMock.findBrandPosts.mockReset().mockResolvedValue([brandPost]);
     brandsServiceMock.findOne.mockReset().mockResolvedValue({ label: 'Acme' });
   });
@@ -175,6 +175,8 @@ describe('AnalyticsBrandOverview', () => {
     });
     brandsServiceMock.findBrandAnalytics.mockRejectedValue(missing);
     brandsServiceMock.findOne.mockRejectedValue(missing);
+    brandsServiceMock.findBrandPosts.mockRejectedValue(missing);
+    brandsServiceMock.findBrandCredentials.mockRejectedValue(missing);
     loggerMock.error.mockClear();
 
     renderOverview('brand-gone');
@@ -191,6 +193,24 @@ describe('AnalyticsBrandOverview', () => {
     );
     expect(loggerMock.error).not.toHaveBeenCalledWith(
       'Failed to fetch brand for analytics',
+      expect.anything(),
+    );
+    await waitFor(() => {
+      expect(loggerMock.warn).toHaveBeenCalledWith(
+        'Brand posts requested for a missing brand',
+        { reportToSentry: false },
+      );
+      expect(loggerMock.warn).toHaveBeenCalledWith(
+        'Brand credentials requested for a missing brand',
+        { reportToSentry: false },
+      );
+    });
+    expect(loggerMock.error).not.toHaveBeenCalledWith(
+      'Failed to fetch brand posts',
+      expect.anything(),
+    );
+    expect(loggerMock.error).not.toHaveBeenCalledWith(
+      'Failed to fetch brand credentials',
       expect.anything(),
     );
   });
