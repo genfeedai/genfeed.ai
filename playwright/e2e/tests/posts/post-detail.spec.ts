@@ -262,7 +262,8 @@ test.describe('Post Detail — attached media', () => {
     });
 
     // The post carries one video through the `ingredients` relationship, with
-    // the media grant the API issues in place of a stored URL.
+    // the media grant the API issues in place of a stored URL. Categories are
+    // the persisted `VIDEO` label, which is what the viewer matches on.
     await authenticatedPage.route(
       `**/api.genfeed.ai/**/posts/${post.id}**`,
       async (route) => {
@@ -274,7 +275,7 @@ test.describe('Post Detail — attached media', () => {
           body: JSON.stringify({
             data: {
               attributes: {
-                category: 'video',
+                category: 'VIDEO',
                 createdAt: new Date().toISOString(),
                 description: post.description,
                 label: post.label,
@@ -292,7 +293,7 @@ test.describe('Post Detail — attached media', () => {
             included: [
               {
                 attributes: {
-                  category: 'video',
+                  category: 'VIDEO',
                   cdnUrl: videoUrl,
                   ingredientUrl: videoUrl,
                   mediaDelivery: {
