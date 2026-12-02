@@ -18,17 +18,13 @@ import type {
 import type {
   BrandListProps,
   CardPreviewProps,
-  DescriptionProps,
-  IconActionProps,
   ImagePreview,
   MediaPreviewProps,
   OrganizationSwitcherProps,
   PendingResponse,
   PreviewBridge,
   PreviewProps,
-  SummaryCardProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
-import { isAccountAvatarOrigin } from '@mcp/ui/avatar-origins';
 import {
   CARD_APPROVAL_PROOF_ARGUMENT,
   CARD_APPROVAL_PROOF_META_KEY,
@@ -39,15 +35,22 @@ import {
   localDayKey,
   parseDay,
 } from '@mcp/ui/card-calendar';
+import { presentStatus, StatusText } from '@mcp/ui/card-parts';
 import {
-  FactValue,
-  MetricList,
-  presentStatus,
-  StatusText,
-} from '@mcp/ui/card-parts';
+  Description,
+  IconAction,
+  LEADING_AT_SIGN_PATTERN,
+  SummaryCard,
+} from '@mcp/ui/card-summary';
+import {
+  mediaUrl,
+  record,
+  safeUrl,
+  text,
+  trustedAvatarUrl,
+} from '@mcp/ui/card-urls';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
-import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -56,16 +59,6 @@ import PlatformPreview from '@ui/posts/platform-preview/PlatformPreview';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@ui/primitives/collapsible';
-import {
-  DefinitionDetail,
-  DefinitionList,
-  DefinitionTerm,
-} from '@ui/primitives/definition-list';
 import {
   Dialog,
   DialogBody,
@@ -85,47 +78,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
-const LEADING_AT_SIGN_PATTERN = /^@/;
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
-function parseSafeUrl(value: unknown): URL | undefined {
-  try {
-    const url = new URL(text(value));
-    return ['http:', 'https:'].includes(url.protocol) &&
-      !url.username &&
-      !url.password
-      ? url
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-function safeUrl(value: unknown): string | undefined {
-  return parseSafeUrl(value)?.href;
-}
-function mediaUrl(
-  value: unknown,
-  origins: readonly string[],
-): string | undefined {
-  const url = parseSafeUrl(value);
-  return url && origins.includes(url.origin) ? url.href : undefined;
-}
-/** A safe avatar on a bridge media origin or a known account-avatar CDN. */
-function trustedAvatarUrl(
-  value: unknown,
-  origins: readonly string[],
-): string | undefined {
-  const url = parseSafeUrl(value);
-  return url && (origins.includes(url.origin) || isAccountAvatarOrigin(url))
-    ? url.href
-    : undefined;
-}
 /** The connected account a row names; an avatar must come from a trusted origin. */
 function readAccount(
   value: unknown,
@@ -382,54 +334,6 @@ function formatDate(
 function platformName(value: string): string {
   return formatPlatformLabel(value) || 'Post';
 }
-function openExternal(bridge: PreviewBridge, url: string) {
-  bridge
-    .request('ui/open-link', { url })
-    .then((result) => {
-      if (record(result).isError) throw new Error('blocked');
-    })
-    .catch(() =>
-      bridge.notify(
-        'The host could not open the link. Copy the link address to open it in your browser.',
-      ),
-    );
-}
-/** A card's header control: an icon that opens a link or runs an action. */
-function IconAction({ label, icon, url, bridge, onClick }: IconActionProps) {
-  return url ? (
-    <Button
-      asChild
-      size={ButtonSize.ICON}
-      variant={ButtonVariant.GHOST}
-      withWrapper={false}
-      ariaLabel={label}
-      className="size-8 shrink-0"
-    >
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={(event) => {
-          event.preventDefault();
-          openExternal(bridge, url);
-        }}
-      >
-        {icon}
-      </a>
-    </Button>
-  ) : (
-    <Button
-      size={ButtonSize.ICON}
-      variant={ButtonVariant.GHOST}
-      withWrapper={false}
-      ariaLabel={label}
-      className="size-8 shrink-0"
-      onClick={(event) => onClick?.(event.currentTarget)}
-    >
-      {icon}
-    </Button>
-  );
-}
 /** Brands as one compact list: logo, name and handle, and a select button. */
 function BrandList({
   items,
@@ -494,37 +398,6 @@ function BrandList({
         })}
       </ul>
     </Card>
-  );
-}
-function Description({ content, bridge }: DescriptionProps) {
-  if (!content) return null;
-  const paragraph = (
-    <Text
-      as="p"
-      size="sm"
-      className="description whitespace-pre-wrap break-words"
-    >
-      {content}
-    </Text>
-  );
-  return content.length > 500 ? (
-    <>
-      <Text
-        as="p"
-        size="sm"
-        className="description whitespace-pre-wrap break-words"
-      >
-        {content.slice(0, 280)}…
-      </Text>
-      <Collapsible onOpenChange={bridge.resize}>
-        <CollapsibleTrigger>Read more</CollapsibleTrigger>
-        <CollapsibleContent className="max-h-72 overflow-auto">
-          {paragraph}
-        </CollapsibleContent>
-      </Collapsible>
-    </>
-  ) : (
-    paragraph
   );
 }
 function usePendingCard(item: McpCard, bridge: PreviewBridge) {
@@ -647,210 +520,6 @@ function MediaPreview({
       />
     );
   return null;
-}
-/** What leads a summary card: the account it is about, a brand tile, or its title. */
-function SummaryIdentity({
-  bridge,
-  hasIdentity,
-  item,
-}: {
-  bridge: PreviewBridge;
-  hasIdentity: boolean;
-  item: McpCard;
-}) {
-  const account = item.account && {
-    ...item.account,
-    avatarUrl: trustedAvatarUrl(item.account.avatarUrl, bridge.origins),
-  };
-  const handle = item.facts?.find((fact) => fact.label === 'Handle')?.value;
-  if (account)
-    return (
-      <ConnectedAccount
-        account={account}
-        layout="stacked"
-        meta={
-          item.title !== formatPlatformLabel(item.platform)
-            ? item.title
-            : undefined
-        }
-        size="lg"
-      />
-    );
-  if (hasIdentity)
-    return (
-      <span className="flex min-w-0 items-center gap-3">
-        <BrandAvatar
-          name={item.title}
-          onLoadingStatusChange={() => bridge.resize()}
-          size="lg"
-          src={trustedAvatarUrl(item.avatarUrl, bridge.origins)}
-        />
-        <span className="min-w-0 leading-tight">
-          <Heading as="h2" size="sm" className="truncate">
-            {item.title}
-          </Heading>
-          {handle ? (
-            <Text as="p" size="xs" color="muted" className="truncate">
-              @{handle.replace(LEADING_AT_SIGN_PATTERN, '')}
-            </Text>
-          ) : null}
-        </span>
-      </span>
-    );
-  return (
-    <span className="flex min-w-0 items-center gap-3">
-      {item.platform ? (
-        <ConnectedAccountAvatar
-          account={{ platform: item.platform }}
-          size="lg"
-        />
-      ) : null}
-      <Heading as="h2" size="sm" className="min-w-0">
-        {item.title}
-      </Heading>
-    </span>
-  );
-}
-function SummaryCard({
-  item,
-  bridge,
-  isActionPending,
-  isSelected,
-  onAction,
-  resolvedDecision,
-  when,
-}: SummaryCardProps) {
-  const hasIdentity = Boolean(
-    item.actions?.some((action) => action.kind === 'select_brand') ||
-      item.avatarUrl ||
-      item.hasAvatar,
-  );
-  const link = safeUrl(item.url);
-  const facts = (item.facts || []).filter(
-    (fact) => !hasIdentity || fact.label !== 'Handle',
-  );
-  const metrics = item.metrics ?? [];
-  const statusNode = resolvedDecision ? (
-    <StatusText
-      status={resolvedDecision === 'approve' ? 'approved' : 'rejected'}
-      label={resolvedDecision === 'approve' ? 'Approved' : 'Declined'}
-    />
-  ) : item.status ? (
-    <StatusText status={item.status} />
-  ) : null;
-  const actions = item.actions && !resolvedDecision ? item.actions : [];
-  const issues = item.issues ?? [];
-  return (
-    <article className="content-card min-w-0">
-      <Card
-        data-testid="preview-card"
-        className="h-full"
-        bodyClassName="h-full"
-      >
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <SummaryIdentity
-            bridge={bridge}
-            hasIdentity={hasIdentity}
-            item={item}
-          />
-          {statusNode || (link && item.linkLabel) ? (
-            <div className="flex shrink-0 items-center gap-1">
-              {statusNode}
-              {link && item.linkLabel ? (
-                <IconAction
-                  bridge={bridge}
-                  icon={<ExternalLink aria-hidden="true" />}
-                  label={item.linkLabel}
-                  url={link}
-                />
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-        {item.description && (
-          <Description content={item.description} bridge={bridge} />
-        )}
-        {issues.length ? (
-          <ul className="flex flex-col gap-1.5">
-            {issues.map((issue) => (
-              <li
-                key={`${issue.severity}-${issue.message}`}
-                className="flex items-start gap-2 text-sm"
-              >
-                <Badge
-                  aria-hidden="true"
-                  isDot
-                  variant={
-                    issue.severity === 'error' ? 'destructive' : 'warning'
-                  }
-                  className="mt-1.5"
-                />
-                <span className="min-w-0 break-words">{issue.message}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {metrics.length ? <MetricList metrics={metrics} /> : null}
-        {facts.length ? (
-          <DefinitionList variant="compact" className="facts">
-            {facts.map((fact) => (
-              <div
-                key={fact.label}
-                className={
-                  fact.items?.length
-                    ? 'flex flex-col gap-1.5'
-                    : 'flex flex-wrap items-center gap-x-2 gap-y-1'
-                }
-              >
-                <DefinitionTerm className="text-foreground/70">
-                  {fact.label}
-                </DefinitionTerm>
-                <DefinitionDetail className="min-w-0 text-sm text-foreground">
-                  <FactValue fact={fact} />
-                </DefinitionDetail>
-              </div>
-            ))}
-          </DefinitionList>
-        ) : null}
-        {when && (
-          <Text size="xs" color="muted">
-            {when}
-          </Text>
-        )}
-        {actions.length ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {actions.map((action) => {
-              const isBrand = action.kind === 'select_brand';
-              const isDecline =
-                action.kind === 'resolve_approval' &&
-                action.decision === 'decline';
-              return (
-                // ui-guard-allow:selection-button -- action button showing a state, not a choice group
-                <Button
-                  key={
-                    isBrand
-                      ? `${action.kind}-${action.brandId}`
-                      : `${action.kind}-${action.approvalId}-${action.decision}`
-                  }
-                  variant={
-                    (isBrand && isSelected) || isDecline
-                      ? ButtonVariant.SECONDARY
-                      : ButtonVariant.DEFAULT
-                  }
-                  withWrapper={false}
-                  isDisabled={(isBrand && isSelected) || isActionPending}
-                  ariaLabel={`${action.label} ${item.title}`}
-                  onClick={() => onAction(action)}
-                >
-                  {isBrand && isSelected ? 'Selected' : action.label}
-                </Button>
-              );
-            })}
-          </div>
-        ) : null}
-      </Card>
-    </article>
-  );
 }
 function CardPreview({
   item,
