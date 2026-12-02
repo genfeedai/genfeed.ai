@@ -11,7 +11,7 @@ import type {
 import Card from '@ui/card/Card';
 import Modal from '@ui/modals/modal/Modal';
 import { Form } from '@ui/primitives/form';
-import { Tabs } from '@ui/primitives/tabs';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import ModalPostFooter from '@/components/modals/content/post/ModalPostFooter';
@@ -135,20 +135,23 @@ export default function ModalPostBatch(props: ModalPostBatchProps) {
                       padding={CardPadding.SM}
                       variant={CardVariant.BORDERED}
                     >
-                      <Tabs
-                        activeTab={panel}
-                        listClassName="mr-auto"
-                        onTabChange={(tab) =>
-                          setPanel(tab === 'preview' ? 'preview' : 'channels')
-                        }
-                        tabs={[
+                      {/* ui-guard-allow:platform-picker-text -- switches between the channel list and the preview; it does not choose a platform */}
+                      <SegmentedControl
+                        ariaLabel={translate('panel.label')}
+                        className="mr-auto"
+                        onValueChange={setPanel}
+                        options={[
                           {
                             badge: enabledChannelCount,
-                            id: 'channels',
                             label: translate('panel.channels'),
+                            value: 'channels',
                           },
-                          { id: 'preview', label: translate('panel.preview') },
+                          {
+                            label: translate('panel.preview'),
+                            value: 'preview',
+                          },
                         ]}
+                        value={panel}
                       />
                       <ModalPostPlatformsTab
                         panel={panel}

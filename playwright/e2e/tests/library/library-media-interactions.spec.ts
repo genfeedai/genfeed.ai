@@ -29,7 +29,7 @@ const CARD =
 const UPLOAD_TRIGGER =
   'button[aria-label="Upload"], button:has-text("Upload"), button:has-text("Clone")';
 const VIEW_TOGGLE =
-  'button[aria-label*="view" i], [role="tab"], button:has-text("Grid"), button:has-text("List")';
+  'button[aria-label*="view" i], [role="radio"], button:has-text("Grid"), button:has-text("List")';
 const MODAL_CLOSE =
   'button[aria-label="Close"], [role="dialog"] button:has-text("Cancel"), button:has-text("Close")';
 const LOAD_MORE =

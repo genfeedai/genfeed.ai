@@ -10,7 +10,7 @@ import { formatVideos } from '@genfeedai/helpers/data/data/data.helper';
 import type { ModalGalleryHeaderProps } from '@genfeedai/props/modals/modal-gallery.props';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { Tabs } from '@ui/primitives/tabs';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Upload } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -42,18 +42,19 @@ export default function ModalGalleryHeader({
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-3">
       {hasTabs ? (
-        <Tabs
-          activeTab={activeTab}
-          onTabChange={(tab) =>
+        <SegmentedControl
+          ariaLabel={translate('origin')}
+          onValueChange={(tab) =>
             onTabChange(tab === 'references' ? tab : 'media')
           }
-          tabs={tabs.map((tab) => ({
-            id: tab.id,
+          options={tabs.map((tab) => ({
             label:
               tab.id === 'references'
                 ? translate('branding')
                 : translate('library'),
+            value: tab.id,
           }))}
+          value={activeTab}
         />
       ) : null}
 

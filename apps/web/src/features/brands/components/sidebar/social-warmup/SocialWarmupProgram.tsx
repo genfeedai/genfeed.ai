@@ -23,8 +23,8 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { Tabs } from '@ui/primitives/tabs';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSocialWarmupEnrollment } from '@/features/brands/hooks/use-social-warmup-enrollment/use-social-warmup-enrollment';
@@ -430,21 +430,16 @@ export default function SocialWarmupProgram({
         </Alert>
       ) : null}
 
-      <Tabs
-        activeTab={view}
+      <SegmentedControl
         ariaLabel={translate('programTitle')}
-        contentClassName={view === 'today' ? 'space-y-2' : 'space-y-4'}
-        fullWidth={false}
-        items={[
-          { id: 'today', label: translate('today') },
-          { id: 'full', label: translate('fullBlueprint') },
+        onValueChange={setView}
+        options={[
+          { label: translate('today'), value: 'today' },
+          { label: translate('fullBlueprint'), value: 'full' },
         ]}
-        onTabChange={(nextView) => {
-          if (nextView === 'today' || nextView === 'full') {
-            setView(nextView);
-          }
-        }}
-      >
+        value={view}
+      />
+      <div className={view === 'today' ? 'space-y-2' : 'space-y-4'}>
         {view === 'today' ? (
           model.todayChecks.map((check) => (
             <SocialWarmupCheckItem
@@ -506,7 +501,7 @@ export default function SocialWarmupProgram({
             </section>
           </>
         )}
-      </Tabs>
+      </div>
     </section>
   );
 }

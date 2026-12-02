@@ -254,7 +254,7 @@ function renderEditor(props: Partial<StoryboardPlanEditorProps> = {}) {
 }
 async function openTab(name: RegExp) {
   await userEvent.click(
-    within(screen.getByTestId('inspector')).getByRole('tab', { name }),
+    within(screen.getByTestId('inspector')).getByRole('radio', { name }),
   );
 }
 

@@ -7,18 +7,13 @@ import { finding, SHARED_PACKAGE, tagNameOf, walkJsx } from '../jsx';
  * its name alone: `AccountPicker` (`@ui/display/connected-account`) for a row,
  * a `Select`/`SegmentedControl` whose options carry an `icon` otherwise.
  *
- * Rule `platform-picker-text`: a `SegmentedControl`, `OptionTileGroup`,
- * `Select` or `Tabs` whose `options`/`items` are built from platforms,
+ * Rule `platform-picker-text`: a `SegmentedControl`, `OptionTileGroup`
+ * or `Select` whose `options`/`items` are built from platforms,
  * channels or accounts, and whose options set no `icon`, `avatar` or `logo`.
  * For a list that is not about where content goes (a metric per platform),
  * add `ui-guard-allow:platform-picker-text -- <reason>`.
  */
-const CHOICE_TAGS = new Set([
-  'OptionTileGroup',
-  'SegmentedControl',
-  'Select',
-  'Tabs',
-]);
+const CHOICE_TAGS = new Set(['OptionTileGroup', 'SegmentedControl', 'Select']);
 const OPTION_PROPS = new Set(['items', 'options']);
 const PLATFORM_WORD =
   /\b(platforms?|channels?|accounts?|credentials?)\b|[a-z](Platforms?|Channels?|Accounts?|Credentials?)\b|^(PLATFORMS?|CHANNELS?|ACCOUNTS?)\b|\bPLATFORM/;

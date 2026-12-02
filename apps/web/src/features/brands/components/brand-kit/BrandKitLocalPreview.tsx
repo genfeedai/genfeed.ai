@@ -11,7 +11,6 @@ import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import Card from '@ui/card/Card';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
-import { Tabs } from '@ui/primitives/tabs';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -253,19 +252,18 @@ export default function BrandKitLocalPreview({
             source: source === 'approved' ? t('approved') : t('draft'),
           })}
         </span>
-        <Tabs
-          activeTab={source}
-          onTabChange={setSource}
+        <SegmentedControl
           ariaLabel={t('sourceLabel')}
-          fullWidth={false}
-          tabs={[
+          onValueChange={setSource}
+          options={[
             {
-              id: 'approved',
-              label: t('approved'),
               isDisabled: !approvedContent,
+              label: t('approved'),
+              value: 'approved',
             },
-            { id: 'draft', label: t('draft') },
+            { label: t('draft'), value: 'draft' },
           ]}
+          value={source}
         />
       </div>
       <SegmentedControl

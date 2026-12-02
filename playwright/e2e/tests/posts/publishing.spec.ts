@@ -115,7 +115,7 @@ async function scheduleDraftPostForTomorrow(
 
   // The When dock opens on "Now"; pick Schedule to reveal the date picker.
   const whenDock = authenticatedPage.getByTestId('post-when-dock');
-  await whenDock.getByRole('tab', { name: 'Schedule', exact: true }).click();
+  await whenDock.getByRole('radio', { name: 'Schedule', exact: true }).click();
 
   await authenticatedPage.getByRole('button', { name: 'Date' }).click();
   if (monthChanged) {

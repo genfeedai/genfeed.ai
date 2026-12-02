@@ -120,7 +120,7 @@ test.describe('Analytics — Trends (deep interactions)', () => {
   }) => {
     await assertRouteRenders(authenticatedPage, `${BRAND}/discovery/trends`);
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');
     await tryClick(authenticatedPage, '[role="option"]');
     await exerciseDateRange(authenticatedPage);
@@ -147,8 +147,8 @@ test.describe('Analytics — Trends (deep interactions)', () => {
       `${BRAND}/discovery/trends/mock-id`,
     );
 
-    await tryClick(authenticatedPage, '[role="tab"]');
-    await tryClick(authenticatedPage, '[role="tab"]:nth-of-type(2)');
+    await tryClick(authenticatedPage, '[role="radio"]');
+    await tryClick(authenticatedPage, '[role="radio"]:nth-of-type(2)');
     await exerciseDateRange(authenticatedPage);
     await tryClick(authenticatedPage, 'a[href*="/discovery/trends"]');
 
@@ -162,12 +162,12 @@ test.describe('Analytics — Trends (deep interactions)', () => {
     await assertRouteRenders(authenticatedPage, `${BRAND}/analytics/streaks`);
 
     await exerciseDateRange(authenticatedPage);
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await exerciseRefresh(authenticatedPage);
 
     await assertRouteRenders(authenticatedPage, `${BRAND}/analytics/hooks`);
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');
     await tryClick(authenticatedPage, '[role="option"]:has-text("TikTok")');
     await exerciseRefresh(authenticatedPage);

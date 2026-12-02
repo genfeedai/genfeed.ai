@@ -26,7 +26,7 @@ test.describe('Analytics — Hooks & Streaks', () => {
   }) => {
     await assertRouteRenders(authenticatedPage, `${BRAND}/analytics/hooks`);
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');
     await tryClick(authenticatedPage, '[data-testid="platform-filter"]');
 
@@ -38,7 +38,7 @@ test.describe('Analytics — Hooks & Streaks', () => {
   }) => {
     await assertRouteRenders(authenticatedPage, `${BRAND}/analytics/streaks`);
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, 'button:has-text("Last 7 days")');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();

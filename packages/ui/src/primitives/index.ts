@@ -155,6 +155,7 @@ export {
   PaginationNext,
   PaginationPrevious,
 } from './pagination';
+export { PanelTabs } from './panel-tabs';
 export {
   Popover,
   PopoverAnchor,
@@ -171,6 +172,7 @@ export { ScrollArea, ScrollBar } from './scroll-area';
 export { default as Searchbar, type SearchbarProps } from './searchbar';
 export {
   SegmentedControl,
+  type SegmentedControlLinkOption,
   type SegmentedControlOption,
   type SegmentedControlProps,
 } from './segmented-control';
@@ -210,14 +212,6 @@ export {
   TableHeader,
   TableRow,
 } from './table';
-export {
-  PanelTabs,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsRoot,
-  TabsTrigger,
-} from './tabs';
 export { Textarea, type TextareaProps } from './textarea';
 export { Toggle } from './toggle';
 export { toggleVariants } from './toggle.variants';
@@ -227,8 +221,3 @@ export {
   TooltipProvider,
   TooltipTrigger,
 } from './tooltip';
-export {
-  UnderlineNav,
-  type UnderlineNavItem,
-  type UnderlineNavProps,
-} from './underline-nav';
