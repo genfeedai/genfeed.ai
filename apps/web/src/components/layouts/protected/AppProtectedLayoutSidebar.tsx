@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { SIDEBAR_DEFAULT_WIDTH } from '@/components/layouts/app/app-layout.utils';
 import SidebarSearchTrigger from '@/components/menus/sidebar-search-trigger/SidebarSearchTrigger';
 import AppSidebar from '@/components/shell/menus/AppSidebar';
+import { translateMenuLabel } from '@/config/menu-labels';
 import type { SettingsScope } from '@/config/settings-menu-items.config';
 import type {
   MenuSharedProps,
@@ -99,6 +100,7 @@ export default function AppProtectedLayoutSidebar({
   navPanel,
 }: Props) {
   const translate = useTranslations('common.sidebar');
+  const translateMenu = useTranslations('common.menu');
   const sidebarStateProps = {
     isCollapsed,
     onClose,
@@ -201,7 +203,13 @@ export default function AppProtectedLayoutSidebar({
         {...sidebarStateProps}
         currentApp={surface.currentApp}
         items={surface.items}
-        sectionLabel={navPanel ? navPanel.sectionLabel : surface.sectionLabel}
+        sectionLabel={
+          navPanel
+            ? navPanel.sectionLabel
+            : surface.sectionLabel === undefined
+              ? undefined
+              : translateMenuLabel(surface.sectionLabel, translateMenu)
+        }
         sidebarWidth={sidebarWidth}
         {...navPanelProps}
         renderTopSlot={onClose ? renderQuickActions : undefined}

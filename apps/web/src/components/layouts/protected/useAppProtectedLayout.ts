@@ -45,6 +45,7 @@ import {
   getAppSecondaryMenuItems,
   PUBLISHING_INSERT_AFTER_LABEL,
 } from '@/config/menu-items.config';
+import { translateMenuItems } from '@/config/menu-labels';
 import { MESSAGES_MENU_ITEMS } from '@/config/messages-menu-items.config';
 import { ORG_MENU_ITEMS } from '@/config/org-menu-items.config';
 import { PUBLISHING_MENU_ITEMS } from '@/config/publishing-menu-items.config';
@@ -52,7 +53,6 @@ import {
   buildSettingsMenuItems,
   type SettingsScope,
 } from '@/config/settings-menu-items.config';
-import { translateSettingsMenuItems } from '@/config/settings-menu-labels';
 import {
   getStudioAppForPath,
   STUDIO_APP_MENU_ITEMS,
@@ -415,19 +415,14 @@ export function useAppProtectedLayout(
   const isPersonalSettingsPage = computeIsPersonalSettingsPage(rawPathname);
 
   const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
-  const translateSettingsMenu = useTranslations('common.settings.menu');
   const settingsMenuItems = useMemo(
     () =>
-      translateSettingsMenuItems(
-        buildSettingsMenuItems({
-          scope: settingsScope,
-          showCredits,
-          isDesktop: isDesktopClient(),
-          isEnterprise: hasOrganizationBillingHint(),
-        }),
-        settingsScope,
-        translateSettingsMenu,
-      )
+      buildSettingsMenuItems({
+        scope: settingsScope,
+        showCredits,
+        isDesktop: isDesktopClient(),
+        isEnterprise: hasOrganizationBillingHint(),
+      })
         .filter(
           (item) =>
             isSubscriptionAvailable ||
@@ -449,7 +444,6 @@ export function useAppProtectedLayout(
       settingsScope,
       showCredits,
       taskContextSearchParams,
-      translateSettingsMenu,
     ],
   );
 
@@ -469,6 +463,46 @@ export function useAppProtectedLayout(
         }),
       ),
     [adminCategoryId, taskContextSearchParams],
+  );
+
+  const translateMenu = useTranslations('common.menu');
+  const translatedMenus = useMemo(
+    () => ({
+      analyticsMenuItems: translateMenuItems(analyticsMenuItems, translateMenu),
+      automationMenuItems: translateMenuItems(
+        automationMenuItems,
+        translateMenu,
+      ),
+      connectorsMenuItems: translateMenuItems(
+        connectorsMenuItems,
+        translateMenu,
+      ),
+      discoveryMenuItems: translateMenuItems(discoveryMenuItems, translateMenu),
+      libraryMenuItems: translateMenuItems(libraryMenuItems, translateMenu),
+      menuItems: translateMenuItems(menuItems, translateMenu),
+      orgMenuItems: translateMenuItems(orgMenuItems, translateMenu),
+      publishingMenuItems: translateMenuItems(
+        publishingMenuItems,
+        translateMenu,
+      ),
+      secondaryMenuItems: translateMenuItems(secondaryMenuItems, translateMenu),
+      settingsMenuItems: translateMenuItems(settingsMenuItems, translateMenu),
+      studioMenuItems: translateMenuItems(studioMenuItems, translateMenu),
+    }),
+    [
+      analyticsMenuItems,
+      automationMenuItems,
+      connectorsMenuItems,
+      discoveryMenuItems,
+      libraryMenuItems,
+      menuItems,
+      orgMenuItems,
+      publishingMenuItems,
+      secondaryMenuItems,
+      settingsMenuItems,
+      studioMenuItems,
+      translateMenu,
+    ],
   );
 
   const isWorkspaceRoute = isProtectedWorkspaceRoute(pathname);
@@ -506,17 +540,7 @@ export function useAppProtectedLayout(
     activeThreadId,
     // menu items
     adminMenuItems,
-    analyticsMenuItems,
-    connectorsMenuItems,
-    libraryMenuItems,
-    menuItems,
-    orgMenuItems,
-    publishingMenuItems,
-    discoveryMenuItems,
-    secondaryMenuItems,
-    settingsMenuItems,
-    studioMenuItems,
-    automationMenuItems,
+    ...translatedMenus,
     messagesMenuItems: MESSAGES_MENU_ITEMS,
     // handlers
     handleNavigate,

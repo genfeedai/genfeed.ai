@@ -78,15 +78,6 @@
         "manual": "Manuell: Der Agent fragt nach, bevor er Credits ausgibt, Markenkontext schreibt oder eine geschützte Aktion ausführt.",
         "plan": "Plan: Der Agent entwirft einen Plan mit Credit-Schätzung und führt ihn erst nach Ihrer Freigabe aus."
       }
-    },
-    "menu": {
-      "account": "Konto",
-      "personal": "Persönlich",
-      "notifications": "Benachrichtigungen",
-      "progress": "Fortschritt",
-      "help": "Hilfe",
-      "desktop": "Desktop",
-      "about": "Über Genfeed"
     }
   },
   "sidebar": {
@@ -95,5 +86,263 @@
     "expand": "Seitenleiste ausklappen",
     "search": "Suchen",
     "workspace": "Arbeitsbereich"
+  },
+  "menu": {
+    "overview": "Übersicht",
+    "inbox": "Posteingang",
+    "tasks": "Aufgaben",
+    "activity": "Aktivität",
+    "accounts": "Konten",
+    "brands": "Marken",
+    "breakouts": "Durchbrüche",
+    "hooks": "Hooks",
+    "insights": "Erkenntnisse",
+    "newsletter": "Newsletter",
+    "outliers": "Ausreißer",
+    "performanceLab": "Performance Lab",
+    "posts": "Beiträge",
+    "streaks": "Serien",
+    "intelligence": "Intelligence",
+    "agents": "Agenten",
+    "agent": "Agent",
+    "programs": "Programme",
+    "runs": "Läufe",
+    "workflows": "Workflows",
+    "genfeedApiKeys": "Genfeed-API-Schlüssel",
+    "providerKeys": "Anbieter-Schlüssel",
+    "webhooks": "Webhooks",
+    "ads": "Anzeigen",
+    "feed": "Feed",
+    "trends": "Trends",
+    "assets": "Assets",
+    "imported": "Importiert",
+    "prompts": "Prompts",
+    "references": "Referenzen",
+    "analytics": "Analysen",
+    "approvals": "Freigaben",
+    "calendar": "Kalender",
+    "campaigns": "Kampagnen",
+    "affiliates": "Partner",
+    "agentSettings": "Agent-Einstellungen",
+    "brandKit": "Brand Kit",
+    "credits": "Credits",
+    "earnings": "Einnahmen",
+    "general": "Allgemein",
+    "knowledge": "Wissen",
+    "members": "Mitglieder",
+    "memory": "Gedächtnis",
+    "models": "Modelle",
+    "modules": "Module",
+    "profile": "Profil",
+    "publishing": "Veröffentlichung",
+    "skills": "Skills",
+    "subscription": "Abonnement",
+    "usage": "Nutzung",
+    "automation": "Automatisierung",
+    "billing": "Abrechnung",
+    "organization": "Organisation",
+    "account": "Konto",
+    "personal": "Persönlich",
+    "notifications": "Benachrichtigungen",
+    "progress": "Fortschritt",
+    "help": "Hilfe",
+    "desktop": "Desktop",
+    "about": "Über Genfeed",
+    "brandGroup": "Marke",
+    "discovery": "Entdecken",
+    "editor": "Editor",
+    "library": "Bibliothek",
+    "messages": "Nachrichten",
+    "workspace": "Arbeitsbereich",
+    "connectors": "Konnektoren"
+  },
+  "appRail": {
+    "apps": "Apps",
+    "search": "Apps durchsuchen",
+    "noApps": "Noch keine Apps installiert.",
+    "noMatches": "Keine passenden Apps.",
+    "pin": "{app} anheften",
+    "unpin": "{app} lösen",
+    "more": "Weitere Apps",
+    "noMoreApps": "Alle Apps sind in Ihrer Leiste.",
+    "moveUp": "{app} nach oben",
+    "moveDown": "{app} nach unten",
+    "unpinned": "{app} wurde aus Ihrer Leiste entfernt.",
+    "homeTitle": "Start-App",
+    "homeDescription": "Die App, die sich nach der Anmeldung öffnet.",
+    "homeDefault": "Standard ({app})",
+    "saveFailed": "Die Änderungen an Ihrer Leiste konnten nicht gespeichert werden. Sie werden bei Ihrer nächsten Änderung erneut gesendet.",
+    "reordered": "{app} wurde an Position {position} von {total} verschoben.",
+    "navigation": "App-Navigation",
+    "goTo": "Zu {app}",
+    "connectors": "Konnektoren",
+    "help": "Hilfe",
+    "settings": "Einstellungen",
+    "opening": "App wird geöffnet.",
+    "locked": "{app} — gesperrt. Erzeugen Sie Ihr erstes Asset, um sie freizuschalten.",
+    "workspaceBadge": "{count, plural, one {# ungelesene Aufgabe braucht Ihre Aufmerksamkeit} other {# ungelesene Aufgaben brauchen Ihre Aufmerksamkeit}}",
+    "agent": {
+      "label": "Agent",
+      "description": "Fragen und ausführen."
+    },
+    "workspace": {
+      "label": "Arbeitsbereich",
+      "description": "Kommandozentrale."
+    },
+    "playground": {
+      "label": "Playground",
+      "description": "Assets erzeugen und verfeinern."
+    },
+    "storyboard": {
+      "label": "Storyboard",
+      "description": "Szenen und Einstellungen planen."
+    },
+    "turbo": {
+      "label": "Turbo",
+      "description": "Inhalte in großer Menge produzieren."
+    },
+    "motion": {
+      "label": "Motion",
+      "description": "Animierte Visuals gestalten."
+    },
+    "clipper": {
+      "label": "Clipper",
+      "description": "Highlights aus langen Videos schneiden."
+    },
+    "editor": {
+      "label": "Editor",
+      "description": "Videos auf der Timeline fertigstellen."
+    },
+    "library": {
+      "label": "Bibliothek",
+      "description": "Quell-Assets verwenden."
+    },
+    "publishing": {
+      "label": "Veröffentlichung",
+      "description": "Entwürfe und Beiträge."
+    },
+    "messages": {
+      "label": "Nachrichten",
+      "description": "Dem Publikum antworten."
+    },
+    "discovery": {
+      "label": "Trends",
+      "description": "Gewinner finden."
+    },
+    "analytics": {
+      "label": "Analysen",
+      "description": "Ergebnisse messen."
+    },
+    "automation": {
+      "label": "Automatisierung",
+      "description": "Workflows ausführen."
+    },
+    "admin": {
+      "label": "Admin",
+      "description": "Plattformverwaltung."
+    },
+    "adminBack": {
+      "label": "Zurück",
+      "description": "Admin verlassen und zum Arbeitsbereich zurückkehren."
+    },
+    "adminOverview": {
+      "label": "Übersicht",
+      "description": "Dashboard, Analysen und Aktivität."
+    },
+    "adminCustomers": {
+      "label": "Kunden",
+      "description": "Organisationen, Nutzer, Abonnements und Partnerprämien."
+    },
+    "adminContent": {
+      "label": "Inhalte",
+      "description": "Beiträge, Generierungen, Vorlagen und Elementkatalog."
+    },
+    "adminAutomation": {
+      "label": "KI & Automatisierung",
+      "description": "Modelle, Trainings, Lernen, Agenten und Workflows."
+    },
+    "adminEconomics": {
+      "label": "Wirtschaftlichkeit",
+      "description": "Umsatz, Anbieterkosten und Margen."
+    },
+    "adminPlatform": {
+      "label": "Plattform",
+      "description": "Superadmin-Einstellungen, Zugriff, Flags und Nachrichten."
+    },
+    "preview": {
+      "error": "Diese Vorschau konnte nicht geladen werden.",
+      "apps": {
+        "storyboard": "Storyboard-Läufe",
+        "turbo": "Turbo-Projekte",
+        "motion": "Motion-Projekte",
+        "clipper": "Clip-Projekte",
+        "editor": "Editor-Projekte"
+      },
+      "projects": {
+        "title": "Letzte Projekte",
+        "empty": "Noch keine {app}.",
+        "selectBrand": "Wählen Sie eine Marke, um deren {app} zu sehen.",
+        "needsYou": "Braucht Sie",
+        "shotCount": "{count, plural, one {# Einstellung} other {# Einstellungen}}",
+        "itemCount": "{count, plural, one {# Element} other {# Elemente}}",
+        "revision": "Revision {number}",
+        "clipsCount": "{count, plural, one {# Clip} other {# Clips}}",
+        "draft": "Entwurf"
+      },
+      "workspace": {
+        "posts": "Beiträge",
+        "inReview": "In Prüfung",
+        "ready": "Bereit",
+        "inbox": "Braucht Ihre Aufmerksamkeit",
+        "empty": "Ihr Posteingang ist leer."
+      },
+      "analytics": {
+        "error": "Analysen konnten nicht geladen werden.",
+        "views": "Aufrufe",
+        "engagement": "Engagement",
+        "posts": "Beiträge",
+        "platforms": "Plattformen",
+        "trend": "Aufrufe, letzte 14 Tage"
+      },
+      "agent": {
+        "empty": "Noch keine Threads.",
+        "groups": {
+          "needsYou": "Braucht Sie",
+          "working": "In Arbeit",
+          "readyForReview": "Bereit zur Prüfung",
+          "recent": "Zuletzt"
+        }
+      },
+      "messages": {
+        "empty": "Noch keine Unterhaltungen.",
+        "unknown": "Unbekannter Absender",
+        "unread": "{count, plural, one {# ungelesene Nachricht} other {# ungelesene Nachrichten}}"
+      },
+      "discovery": {
+        "title": "Im Trend für diese Marke",
+        "empty": "Noch keine Trends für diese Marke.",
+        "views": "{count} Aufrufe"
+      },
+      "publishing": {
+        "title": "Als Nächstes",
+        "empty": "Nichts geplant.",
+        "untitled": "Beitrag ohne Titel"
+      },
+      "library": {
+        "title": "Zuletzt",
+        "empty": "Noch keine Assets."
+      },
+      "playground": {
+        "title": "Letzte Generierungen",
+        "empty": "Noch keine Generierungen."
+      },
+      "automation": {
+        "title": "Workflows",
+        "empty": "Noch keine Workflows.",
+        "nextRun": "Nächster Lauf {date}",
+        "nodes": "{count, plural, one {# Schritt} other {# Schritte}}",
+        "scheduled": "Geplant"
+      }
+    }
   }
 }
