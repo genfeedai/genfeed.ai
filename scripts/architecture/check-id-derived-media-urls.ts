@@ -37,9 +37,14 @@ const RESPONSE_ONLY =
 
 export const ID_DERIVED_MEDIA_URL_ALLOWANCES: IdDerivedMediaUrlAllowance[] = [
   {
-    count: 2,
+    count: 1,
     file: 'apps/server/api/src/collections/editor-projects/editor-projects.controller.ts',
     reason: `${RESPONSE_ONLY} Clips carry ingredientId, so the renderer never trusts this value.`,
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/collections/editor-projects/services/editor-project-draft.service.ts',
+    reason: `${RESPONSE_ONLY} Seeded clips carry ingredientId, so the renderer never trusts this value.`,
   },
   {
     count: 1,
