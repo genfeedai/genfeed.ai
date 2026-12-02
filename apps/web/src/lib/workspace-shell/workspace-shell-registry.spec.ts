@@ -222,6 +222,7 @@ describe('workspace shell trusted registry', () => {
     ['/:orgSlug/:brandSlug/settings/agent/receipts', 'canvas'],
     ['/:orgSlug/:brandSlug/library/imported', 'canvas'],
     ['/:orgSlug/:brandSlug/library/references', 'canvas'],
+    ['/:orgSlug/:brandSlug/library/prompts', 'canvas'],
     ['/:orgSlug/:brandSlug/turbo', 'canvas'],
     ['/:orgSlug/:brandSlug/clipper', 'canvas'],
     ['/:orgSlug/:brandSlug/settings/publishing', 'canvas'],

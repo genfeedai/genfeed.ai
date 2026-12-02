@@ -1,6 +1,7 @@
 'use client';
 
 import { IngredientCategory } from '@genfeedai/contracts';
+import type { PromptEditorDocumentSeed } from '@genfeedai/props/prompt-bars/prompt-editor.props';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import type { useStudioContinuation } from '@/features/studio/playground/hooks/useStudioContinuation';
@@ -10,6 +11,10 @@ import {
   warnForImageEditEntry,
 } from '@/features/studio/playground/utils/studio-content-references';
 import { imageEditEntryForAsset } from '@/features/studio/playground/utils/studio-image-edit-entry';
+import {
+  openStudioPromptEntry,
+  parseStudioPromptEntry,
+} from '@/features/studio/playground/utils/studio-prompt-entry';
 import type { StudioWorkspaceScope } from '@/features/studio/props/studio-playground-workspace.props';
 
 export interface UseStudioEditEntryParams
@@ -33,15 +38,21 @@ export interface UseStudioEditEntryParams
   > {
   isDraftLoaded: boolean;
   isHydrated: boolean;
+  setAgentPromptSeed: (seed: null) => void;
+  setDocumentSeed: (seed: PromptEditorDocumentSeed) => void;
   prepareContinuation: ReturnType<
     typeof useStudioContinuation
   >['prepareContinuation'];
 }
 
 /**
- * A Library "Edit image" entry (`?editImage=<id>`): once the saved draft is
- * known, offers the asset as the edit source, replacing the draft only after
- * the creator confirms. The entry is consumed so a reload restores the draft.
+ * A Library entry into the composer, offered once the saved draft is known and
+ * applied only after the creator confirms replacing it. The entry is consumed
+ * so a reload restores the draft.
+ *
+ * - "Edit image" (`?editImage=<id>`): the asset becomes the edit source.
+ * - "Use" on a Library prompt (`?prompt=...&type=video`): the composer opens
+ *   with the prompt filled in. Nothing is generated.
  */
 export function useStudioEditEntry({
   applyTypeSettings,
@@ -57,13 +68,19 @@ export function useStudioEditEntry({
   notificationsService,
   prepareContinuation,
   restoredRolesRef,
+  setAgentPromptSeed,
   setContentReferences,
+  setDocumentSeed,
   setPrompt,
   setRestoredAttachments,
   setType,
   translate,
 }: UseStudioEditEntryParams): void {
-  const editSourceQueryId = useSearchParams().get('editImage');
+  const searchParams = useSearchParams();
+  const editSourceQueryId = searchParams.get('editImage');
+  const promptQuery = searchParams.get('prompt');
+  const promptTypeQuery = searchParams.get('type');
+  const promptEntryRef = useRef<string | null>(null);
   const translateRef = useRef(translate);
   translateRef.current = translate;
   const prepareContinuationRef = useRef(prepareContinuation);
@@ -72,6 +89,27 @@ export function useStudioEditEntry({
   // use-effect-audit: ignore abortable request
   useEffect(() => {
     if (!isHydrated || !brandId || !isDraftLoaded) return;
+    const promptEntry = promptQuery
+      ? parseStudioPromptEntry(
+          new URLSearchParams({
+            prompt: promptQuery,
+            ...(promptTypeQuery ? { type: promptTypeQuery } : {}),
+          }),
+        )
+      : null;
+    if (promptEntry) {
+      const promptKey = `${brandId}:${promptEntry.text}`;
+      if (promptEntryRef.current === promptKey) return;
+      promptEntryRef.current = promptKey;
+      openStudioPromptEntry({
+        entry: promptEntry,
+        prepareContinuation: prepareContinuationRef.current,
+        setAgentPromptSeed,
+        setDocumentSeed,
+        setType,
+      });
+      return;
+    }
     const sourceId = editSourceQueryId;
     if (!sourceId || editEntryRef.current === `${brandId}:${sourceId}`) return;
     editEntryRef.current = `${brandId}:${sourceId}`;
@@ -148,6 +186,10 @@ export function useStudioEditEntry({
     isDraftLoaded,
     brandId,
     editSourceQueryId,
+    promptQuery,
+    promptTypeQuery,
+    setAgentPromptSeed,
+    setDocumentSeed,
     getIngredientsService,
     clearAttachments,
     clearCrunRestore,
