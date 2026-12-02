@@ -222,7 +222,6 @@ describe('Container', () => {
         titleVisibility="sr-only"
         headerTabs={{
           activeTab: 'overview',
-          fullWidth: false,
           items: [
             { href: '/test', id: 'overview', label: 'Overview' },
             { href: '/test/details', id: 'details', label: 'Details' },
@@ -256,7 +255,6 @@ describe('Container', () => {
         label="Models"
         headerTabs={{
           activeTab: 'overview',
-          fullWidth: false,
           items: [
             { href: '/test', id: 'overview', label: 'Overview' },
             { href: '/test/details', id: 'details', label: 'Details' },
