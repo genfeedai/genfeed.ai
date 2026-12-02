@@ -277,9 +277,10 @@ describe('live Cloud member brand policy', () => {
     });
 
     it.each([
-      session(),
       { ...claudeSession, allowedBrandIds: ['brand-a'] },
+      claudeSession,
       session({ allowedBrandIds: ['brand-a'], canSwitchOrganizations: true }),
+      session({ allowedBrandIds: ['brand-a', 'brand-b'] }),
     ])(
       'refuses a Brand Kit capability outside its consent binding',
       async (metadata) => {
@@ -288,8 +289,98 @@ describe('live Cloud member brand policy', () => {
         f.findKey.mockResolvedValue({ metadata, scopes });
         const resolved = await f.service.resolve({ ...keyActor, scopes });
         expect(resolved.brandKitGrantBrandId).toBeUndefined();
+        expect(resolved.hasBrandKitGrantAllBrands).toBe(false);
       },
     );
+
+    describe('a Brand Kit grant for all brands', () => {
+      const scopes = ['brands:read', 'brand-kit:write'];
+      const grant = { ...keyActor, scopes };
+
+      it.each([
+        ['one organization', session()],
+        ['all organizations', session({ canSwitchOrganizations: true })],
+      ])(
+        'covers the brands of the acting role in %s',
+        async (_name, metadata) => {
+          const f = fixture();
+          f.member.role.key = MemberRole.ADMIN;
+          f.findKey.mockResolvedValue({ metadata, scopes });
+
+          expect(await f.service.resolve(grant)).toMatchObject({
+            brandKitGrantBrandId: undefined,
+            hasBrandKitGrantAllBrands: true,
+            membershipRole: MemberRole.ADMIN,
+            role: MemberRole.USER,
+          });
+          await expect(
+            f.service.assertBrandKitEdit(grant, 'brand-b'),
+          ).resolves.toEqual({
+            hasBrandKitGrant: true,
+            membershipRole: MemberRole.ADMIN,
+          });
+        },
+      );
+
+      it('is not a grant without the scope', async () => {
+        const f = fixture();
+        f.findKey.mockResolvedValue({
+          metadata: session(),
+          scopes: ['brands:read'],
+        });
+        const resolved = await f.service.resolve({
+          ...keyActor,
+          scopes: ['brands:read', 'brand-kit:write'],
+        });
+        expect(resolved.hasBrandKitGrantAllBrands).toBe(false);
+      });
+
+      it('reads the live role in the organization a call acts in', async () => {
+        const f = fixture();
+        f.findKey.mockResolvedValue({
+          issuedOrganizationId: 'org-home',
+          metadata: session({ canSwitchOrganizations: true }),
+          scopes,
+        });
+        f.member.role.key = MemberRole.OWNER;
+        expect(
+          (await f.service.assertBrandKitEdit(grant, 'brand-b')).membershipRole,
+        ).toBe(MemberRole.OWNER);
+        f.member.role.key = MemberRole.USER;
+        expect(
+          (await f.service.assertBrandKitEdit(grant, 'brand-a')).membershipRole,
+        ).toBe(MemberRole.USER);
+      });
+
+      it('refuses a brand of another organization and a lost membership', async () => {
+        const f = fixture();
+        f.member.role.key = MemberRole.OWNER;
+        f.findKey.mockResolvedValue({
+          issuedOrganizationId: 'org-home',
+          metadata: session({ canSwitchOrganizations: true }),
+          scopes,
+        });
+        await expect(
+          f.service.assertBrandKitEdit(grant, 'foreign-brand'),
+        ).rejects.toMatchObject({ status: 404 });
+        f.findMember.mockResolvedValue(null);
+        await expect(
+          f.service.assertBrandKitEdit(grant, 'brand-b'),
+        ).rejects.toThrow('Brand access denied');
+      });
+
+      it('keeps an ordinary member to the brands assigned to them', async () => {
+        const f = fixture();
+        f.member.role.key = MemberRole.USER;
+        f.findKey.mockResolvedValue({ metadata: session(), scopes });
+        await expect(
+          f.service.assertBrandKitEdit(grant, 'brand-b'),
+        ).rejects.toThrow();
+        await expect(
+          f.service.assertBrandKitEdit(grant, 'brand-a'),
+        ).resolves.toMatchObject({ membershipRole: MemberRole.USER });
+      });
+    });
 
     it.each([
       [MemberRole.OWNER, 'standard', session()],

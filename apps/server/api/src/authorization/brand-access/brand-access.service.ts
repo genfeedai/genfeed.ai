@@ -45,6 +45,7 @@ export class BrandAccessService {
         role: MemberRole.OWNER,
         membershipRole: MemberRole.OWNER,
         brandKitGrantBrandId: undefined,
+        hasBrandKitGrantAllBrands: false,
         brandIds: undefined,
       };
     }
@@ -61,6 +62,7 @@ export class BrandAccessService {
         role: null,
         membershipRole: null,
         brandKitGrantBrandId: undefined,
+        hasBrandKitGrantAllBrands: false,
         brandIds: keyBrandIds,
       };
     }
@@ -70,6 +72,7 @@ export class BrandAccessService {
     let effectiveActor = actor;
     let isMembershipBrandView = false;
     let brandKitGrantBrandId: string | undefined;
+    let hasBrandKitGrantAllBrands = false;
     if (actor.isApiKey) {
       if (!actor.apiKeyId?.trim()) {
         throw new ForbiddenException('Brand access denied');
@@ -88,16 +91,25 @@ export class BrandAccessService {
       if (
         effectiveActor.scopes?.includes(ApiKeyScope.BRAND_KIT_WRITE) &&
         isMembershipBrandView &&
-        keyBrandIds?.length === 1 &&
         metadata &&
         typeof metadata === 'object' &&
         !Array.isArray(metadata) &&
         metadata.mcpAccessMode === 'standard' &&
         typeof metadata.resource === 'string' &&
-        resolveMcpAccessModeForResource(metadata.resource) === 'standard' &&
-        metadata[MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY] !== true
+        resolveMcpAccessModeForResource(metadata.resource) === 'standard'
       ) {
-        brandKitGrantBrandId = keyBrandIds[0];
+        if (
+          keyBrandIds?.length === 1 &&
+          metadata[MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY] !== true
+        ) {
+          brandKitGrantBrandId = keyBrandIds[0];
+        } else if (keyBrandIds === undefined) {
+          // Consent with no brand picked: every brand of the acting
+          // organization, which may be another organization of the user on a
+          // switchable session. The live membership read below still decides
+          // the role and the brands reached there.
+          hasBrandKitGrantAllBrands = true;
+        }
       }
     }
     const member = await tx.member.findFirst({
@@ -154,6 +166,7 @@ export class BrandAccessService {
       role,
       membershipRole,
       brandKitGrantBrandId,
+      hasBrandKitGrantAllBrands,
       brandIds,
     };
   }
@@ -184,10 +197,16 @@ export class BrandAccessService {
     return (await this.resolve(actor, tx)).where;
   }
 
-  /** The grant can borrow the live membership role for Brand Kit edits only. */
+  /**
+   * The grant can borrow the live membership role for Brand Kit edits only.
+   * An all-brands grant covers just the brands the acting organization's live
+   * membership reaches; the brand lookup below enforces that.
+   */
   async assertBrandKitEdit(actor: BrandAccessActor, brandId: string) {
     const access = await this.resolve(actor);
-    const hasBrandKitGrant = access.brandKitGrantBrandId === brandId;
+    const hasBrandKitGrant =
+      access.brandKitGrantBrandId === brandId ||
+      access.hasBrandKitGrantAllBrands;
     if (
       actor.isApiKey &&
       !hasBrandKitGrant &&

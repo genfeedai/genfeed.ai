@@ -448,14 +448,108 @@ describe('OAuthAuthorizeService', () => {
     expect(grant.scope).toBe('brands:read brand-kit:write');
   });
 
-  it('refuses Brand Kit consent without a selected brand', async () => {
-    const { service } = buildHarness();
-    await expect(
-      service.decideAuthorization(
+  describe('Brand Kit consent for all brands', () => {
+    async function consent(
+      roles: string[],
+      overrides: Partial<OAuthAuthorizeDecisionDto> = {},
+    ) {
+      const { organizations, prisma, service } = buildHarness();
+      organizations.splice(
+        0,
+        organizations.length,
+        ...roles.map((roleKey, index) =>
+          makeOrganization(
+            `org-${index + 1}`,
+            false,
+            true,
+            false,
+            'user-1',
+            roleKey,
+          ),
+        ),
+      );
+      const result = service.decideAuthorization(
         makeUser(),
-        decision({ allowBrandKitEdits: true }),
-      ),
-    ).rejects.toMatchObject({ response: { error: 'invalid_scope' } });
+        decision({
+          allowBrandKitEdits: true,
+          organizationId: 'org-1',
+          scope: 'brands:read',
+          ...overrides,
+        }),
+      );
+      return { prisma, result, service };
+    }
+
+    async function grantedScope(
+      outcome: Awaited<ReturnType<typeof consent>>,
+    ): Promise<string | undefined> {
+      const authorization = await outcome.result;
+      return (
+        await outcome.service.exchangeToken({
+          client_id: clientId,
+          code: new URL(authorization.redirectUrl).searchParams.get(
+            'code',
+          ) as string,
+          code_verifier: verifier,
+          grant_type: 'authorization_code',
+          redirect_uri: redirectUri,
+          resource,
+        })
+      ).scope;
+    }
+
+    it('mints the permission for an owner of the organization, with no brand limit', async () => {
+      const outcome = await consent(['owner']);
+      expect(await grantedScope(outcome)).toBe('brands:read brand-kit:write');
+      expect(outcome.prisma.mcpOAuthAuthCode.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ defaultBrandId: null }),
+      });
+    });
+
+    it('mints it for an all-organizations connection where one organization gives an admin role', async () => {
+      const outcome = await consent(['user', 'admin'], {
+        allowOrganizationSwitching: true,
+        organizationId: undefined,
+      });
+      expect(await grantedScope(outcome)).toBe('brands:read brand-kit:write');
+      expect(outcome.prisma.mcpOAuthAuthCode.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ canSwitchOrganizations: true }),
+      });
+    });
+
+    it('refuses a member who is neither owner nor admin', async () => {
+      const outcome = await consent(['user']);
+      await expect(outcome.result).rejects.toMatchObject({
+        response: { error: 'access_denied' },
+      });
+    });
+
+    it('refuses an all-organizations connection where no role can edit', async () => {
+      const outcome = await consent(['user', 'creator'], {
+        allowOrganizationSwitching: true,
+        organizationId: undefined,
+      });
+      await expect(outcome.result).rejects.toMatchObject({
+        response: { error: 'access_denied' },
+      });
+    });
+
+    it('does not count an admin role in an organization the connection cannot reach', async () => {
+      const outcome = await consent(['user', 'admin']);
+      await expect(outcome.result).rejects.toMatchObject({
+        response: { error: 'access_denied' },
+      });
+    });
+
+    it.each([`${resource}/claude`, `${resource}/admin`])(
+      'refuses it on %s',
+      async (endpoint) => {
+        const outcome = await consent(['owner'], { resource: endpoint });
+        await expect(outcome.result).rejects.toMatchObject({
+          response: { error: 'invalid_scope' },
+        });
+      },
+    );
   });
 
   it('refuses Brand Kit consent for a brand the member cannot reach', async () => {
