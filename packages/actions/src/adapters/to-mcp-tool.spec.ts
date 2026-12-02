@@ -357,7 +357,7 @@ const AUDITED_READ_PRESENTATIONS = [
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: true,
-      openWorldHint: false,
+      openWorldHint: true,
     },
     name: 'verify_skills_pro_entitlement',
     title: 'Verify Skills Pro Entitlement',
