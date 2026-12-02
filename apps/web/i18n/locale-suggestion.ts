@@ -11,7 +11,7 @@ import { useSyncExternalStore } from 'react';
  * picker's own, because the pack of the new language may not have loaded yet
  * when they show.
  */
-export const SUGGESTED_LOCALES = ['fr', 'de', 'es'] as const;
+const SUGGESTED_LOCALES = ['fr', 'de', 'es'] as const;
 
 export type SuggestedLocale = (typeof SUGGESTED_LOCALES)[number];
 

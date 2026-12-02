@@ -58,7 +58,7 @@ function SuggestionNotice({
       <p className="mt-1 text-sm text-muted-foreground">{copy.description}</p>
       <div className="mt-3 flex items-center gap-2">
         <Button
-          className="normal-case"
+          textTransform="none"
           onClick={onConfirm}
           size={ButtonSize.SM}
           variant={ButtonVariant.DEFAULT}
@@ -66,7 +66,7 @@ function SuggestionNotice({
           {copy.confirm}
         </Button>
         <Button
-          className="normal-case"
+          textTransform="none"
           onClick={onDismiss}
           size={ButtonSize.SM}
           variant={ButtonVariant.SECONDARY}
