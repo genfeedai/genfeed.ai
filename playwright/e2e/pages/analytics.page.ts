@@ -1,7 +1,6 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Locator, Page } from '@playwright/test';
-import { brandPath, sidebarLocator } from '../utils/app-chrome';
-import { revealSearchFilters } from '../utils/filter-menu';
+import { brandPath, pageIdentity, sidebarLocator } from '../utils/app-chrome';
 
 /**
  * Page Object Model for the Analytics Page
@@ -68,9 +67,8 @@ export class AnalyticsPage {
     // Filters
     // The layout's `FormDateRangePicker` trigger, labelled with the selected
     // range (e.g. "Sep 20 - Sep 26, 2026").
-    // In the app top bar the picker reads as its preset ("Last 7 days").
     this.dateRangeSelector = page
-      .getByTestId('section-topbar')
+      .getByTestId('page-header-tools')
       .getByRole('button', {
         name: /^(Last \d+ days|This month|Last month|[A-Z][a-z]{2} \d{1,2}(, \d{4})? - [A-Z][a-z]{2} \d{1,2}, \d{4})$/,
       });
@@ -94,14 +92,12 @@ export class AnalyticsPage {
   }
 
   /**
-   * The page's identity: the leaf of the shell breadcrumb. Pair it with an
+   * The page's identity: its page header title, or the leaf of the shell breadcrumb. Pair it with an
    * assertion on content the page itself renders, so an empty shell still
    * fails.
    */
   breadcrumbLeaf(label: string): Locator {
-    return this.page
-      .getByRole('navigation', { name: 'Breadcrumb' })
-      .getByText(label, { exact: true });
+    return pageIdentity(this.page, label);
   }
 
   /**
@@ -117,7 +113,6 @@ export class AnalyticsPage {
    * The menu closes once an option is picked.
    */
   async selectFilter(facet: string, option: string): Promise<void> {
-    await revealSearchFilters(this.page);
     await this.filtersButton.click();
     await this.page
       .getByRole('menuitem', { name: new RegExp(`^${facet}`) })

@@ -1,11 +1,7 @@
 import type { Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import {
-  brandPath,
-  currentRoute,
-  openTopbarSearch,
-} from '../../utils/app-chrome';
+import { brandPath, currentRoute } from '../../utils/app-chrome';
 
 const ROUTE = brandPath('/settings/knowledge');
 const RAW_ERROR =
@@ -110,11 +106,10 @@ test.describe('Knowledge sub bar', () => {
     await expect(table.getByRole('img', { name: 'Document' })).toBeVisible();
 
     // The tabs that used to sit in the page are gone; search and the Filters
-    // menu live in the top bar, behind its Search icon.
+    // menu live in the page header's controls row.
     await expect(page.getByRole('radio', { name: 'All sources' })).toHaveCount(
       0,
     );
-    await openTopbarSearch(page);
     await expect(page.getByPlaceholder('Search sources')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Filters/ })).toBeVisible();
   });
@@ -145,7 +140,6 @@ test.describe('Knowledge sub bar', () => {
   }) => {
     await page.goto(ROUTE);
 
-    await openTopbarSearch(page);
     await page.getByRole('button', { name: /^Filters/ }).click();
     await page.getByRole('menuitem', { name: /^Type/ }).click();
     await page.getByRole('menuitemradio', { name: 'Document' }).click();

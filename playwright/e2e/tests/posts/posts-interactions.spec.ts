@@ -5,7 +5,6 @@ import {
   mockPostsList,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { openTopbarSearch } from '../../utils/app-chrome';
 import { filtersTrigger } from '../../utils/filter-menu';
 import { tryClick } from '../../utils/route-assertions';
 
@@ -244,7 +243,6 @@ test.describe('Posts — deep interactions', () => {
     });
     await settle(authenticatedPage);
 
-    await openTopbarSearch(authenticatedPage);
     await authenticatedPage.getByRole('button', { name: /^Filters/ }).click();
     await authenticatedPage.getByRole('menuitem', { name: /^Type/ }).click();
     await authenticatedPage
@@ -266,7 +264,6 @@ test.describe('Posts — deep interactions', () => {
     const search = authenticatedPage.locator(
       'input[placeholder*="Search posts" i]',
     );
-    await openTopbarSearch(authenticatedPage);
     await expect(search).toBeVisible();
     await expect(filtersTrigger(search.locator('xpath=../..'))).toBeVisible();
     await search.fill('weekly');

@@ -7,6 +7,7 @@ import type { ContainerProps } from '@genfeedai/props/ui/ui.props';
 import { deferredLogger } from '@genfeedai/services/core/deferred-logger';
 import ContainerTitle from '@ui/layout/container-title/ContainerTitle';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
+import { usePageHeaderSlot } from '@ui/primitives/page-header-slot.context';
 import { Tabs } from '@ui/primitives/tabs';
 import type { ReactNode } from 'react';
 import {
@@ -65,6 +66,9 @@ export default function Container({
   const hasLeft = Boolean(left);
   const hasLeading = Boolean(leading);
   const { hasCanonicalBreadcrumb } = useSidebarNavigation();
+  // A titled page always fills the shell's page header, so its title shows.
+  const hasPageHeaderTitle =
+    Boolean(usePageHeaderSlot()) && !isNested && Boolean(label);
 
   const activeTab = controlledActiveTab ?? internalActiveTab;
   const onTabChange = controlledOnTabChange ?? setInternalActiveTab;
@@ -101,7 +105,8 @@ export default function Container({
   // populate them differently.
   const usesModuleLocalChrome =
     moduleChrome ??
-    (hasHeaderTabs ||
+    (hasPageHeaderTitle ||
+      hasHeaderTabs ||
       shouldPromoteBodyTabs ||
       shouldLiftBodyTabsAlone ||
       hasLeading ||

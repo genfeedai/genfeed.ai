@@ -4,12 +4,8 @@ import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { SectionTopbarProps } from '@genfeedai/props/ui/layout/section-topbar.props';
 import { useOutputPaneHeader } from '@ui/layout/agent-output-layout/output-pane-header.context';
-import {
-  TopbarControlsContext,
-  useTopbarSlot,
-} from '@ui/primitives/topbar-slot.context';
+import { usePageHeaderSlot } from '@ui/primitives/page-header-slot.context';
 import { createPortal } from 'react-dom';
-import TopbarRefresh from './TopbarRefresh';
 
 /**
  * SectionTopbar — the shared sub-topbar for app section pages.
@@ -26,11 +22,11 @@ import TopbarRefresh from './TopbarRefresh';
  * - when title is visible: title row (Refresh, ghost actions, controls),
  *   then the tab strip under it
  *
- * From `md` up the shell's top bar provides a slot ({@link useTopbarSlot}):
- * the bar's controls render there instead, in the same order, so the page has
- * no bar of its own. In the top bar a search field is an icon that opens the
- * field, Refresh shows only once the list may be stale, and every control is
- * the bar's 32px high.
+ * From `md` up the shell has a page header ({@link usePageHeaderSlot}): the
+ * title, the page's main button (`SubbarControls` `primaryAction`) to its
+ * right, and one controls row under it. The bar's controls render there, so the
+ * page has no bar of its own and the top bar keeps only the switchers and the
+ * account icons.
  *
  * Prefer this over hand-rolled toolbars. Pages may render it directly, or let
  * {@link Container} emit it from `headerTabs` / promoted body `tabs` / `right`.
@@ -49,7 +45,7 @@ export default function SectionTopbar({
 }: SectionTopbarProps) {
   const { hasCanonicalBreadcrumb } = useSidebarNavigation();
   const outputPaneHeader = useOutputPaneHeader();
-  const topbarSlot = useTopbarSlot();
+  const pageHeader = usePageHeaderSlot();
   const hasVisibleTitle =
     titleVisibility === 'visible'
       ? true
@@ -73,6 +69,54 @@ export default function SectionTopbar({
       {refresh}
     </div>
   );
+
+  // The shell's page header: the title always shows there, and the controls
+  // follow it. Until the header mounts there is nothing to paint.
+  if (pageHeader) {
+    const hasLeft = hasLeading || hasTabs;
+    return (
+      <>
+        {pageHeader.titleElement
+          ? createPortal(
+              <h1
+                className="truncate text-2xl font-semibold tracking-tight text-foreground"
+                data-testid="page-header-title"
+              >
+                {title}
+              </h1>,
+              pageHeader.titleElement,
+            )
+          : null}
+        {pageHeader.toolsElement && (hasLeft || hasActions)
+          ? createPortal(
+              <>
+                {hasLeft ? (
+                  <div
+                    className="flex min-w-0 items-center gap-2 @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:[&>*:first-child]:max-w-none @max-[640px]:[&>*:first-child]:flex-1"
+                    data-testid="section-topbar-leading"
+                  >
+                    {leading}
+                    {hasTabs ? (
+                      <div data-testid="section-topbar-tabs">{tabs}</div>
+                    ) : null}
+                  </div>
+                ) : null}
+                {hasActions ? (
+                  <div
+                    className="ml-auto flex shrink-0 items-center justify-end gap-2 @max-[640px]:ml-0 @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:justify-start"
+                    data-testid="section-topbar-actions"
+                  >
+                    {leadActionsNode}
+                    {actions}
+                  </div>
+                ) : null}
+              </>,
+              pageHeader.toolsElement,
+            )
+          : null}
+      </>
+    );
+  }
 
   // Chrome-only title with no tools: do not paint an empty border-b strip,
   // unless the page has declared (via Container's `moduleChrome`) that this
@@ -135,57 +179,6 @@ export default function SectionTopbar({
           </div>
           {outputPaneHeader.slot
             ? createPortal(controls, outputPaneHeader.slot)
-            : null}
-        </>
-      );
-    }
-
-    // The shell's top bar has a slot for the page's controls: render them
-    // there and paint no bar. Until the slot mounts there is nothing to paint.
-    if (topbarSlot) {
-      return (
-        <>
-          <h1 className="sr-only">{title}</h1>
-          {topbarSlot.element
-            ? createPortal(
-                <TopbarControlsContext.Provider value>
-                  <div
-                    className="flex items-center gap-1.5"
-                    data-testid="section-topbar"
-                  >
-                    {hasLeading ? (
-                      <div
-                        className="flex items-center gap-1.5"
-                        data-testid="section-topbar-leading"
-                      >
-                        {leading}
-                      </div>
-                    ) : null}
-                    {hasActions || hasTabs ? (
-                      <div
-                        // Controls take the bar's 32px height, like its icons.
-                        className="flex items-center gap-1.5 [&_button]:h-8"
-                        data-testid="section-topbar-actions"
-                      >
-                        <div
-                          className="flex shrink-0 items-center gap-1.5 empty:hidden"
-                          data-testid="section-topbar-icon-actions"
-                        >
-                          {overflow}
-                          {refresh ? (
-                            <TopbarRefresh>{refresh}</TopbarRefresh>
-                          ) : null}
-                        </div>
-                        {hasTabs ? (
-                          <div data-testid="section-topbar-tabs">{tabs}</div>
-                        ) : null}
-                        {actions}
-                      </div>
-                    ) : null}
-                  </div>
-                </TopbarControlsContext.Provider>,
-                topbarSlot.element,
-              )
             : null}
         </>
       );

@@ -1343,9 +1343,6 @@
     "submitLabel": "Add credit",
     "title": "Add credits"
   },
-  "sectionTopbar": {
-    "search": "Search"
-  },
   "roleModal": {
     "label": "Label",
     "labelPlaceholder": "Enter display label",

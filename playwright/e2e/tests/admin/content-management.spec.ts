@@ -5,7 +5,7 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { AdminPage } from '../../pages/admin.page';
-import { filtersTrigger, revealSearchFilters } from '../../utils/filter-menu';
+import { filtersTrigger } from '../../utils/filter-menu';
 
 /**
  * E2E Tests for Admin Content Management
@@ -44,9 +44,8 @@ test.describe('Admin Content Management', () => {
       await expect(adminPage).toHaveURL(
         /admin\/content\/voice-library(?:\?|$)/,
       );
-      // Catalog controls sit in the top bar (Search with the Filters menu and
+      // Catalog controls sit in the page header (Search with the Filters menu and
       // its provider facet, sync actions), not a titled surface.
-      await revealSearchFilters(adminPage);
       await filtersTrigger(adminPage).filter({ visible: true }).click();
       await expect(
         adminPage.getByRole('menuitem', { name: /^Provider/ }),

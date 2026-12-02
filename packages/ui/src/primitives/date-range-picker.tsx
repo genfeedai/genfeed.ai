@@ -20,7 +20,6 @@ import {
   fieldControlPopoverClassName,
 } from './field-control';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
-import { useIsInTopbar } from './topbar-slot.context';
 
 const TRAILING_PRESETS = [Timeframe.D7, Timeframe.D30, Timeframe.D90] as const;
 
@@ -132,9 +131,6 @@ export default function DateRangePicker({
   value,
 }: DateRangePickerProps) {
   const translate = useTranslations('ui.dateRangePicker');
-  // In the app's top bar the trigger is a ghost button like Filters, the bar's
-  // 32px high, and names its preset ("Last 7 days").
-  const isInTopbar = useIsInTopbar();
   const valueStartTime = value?.startDate?.getTime() ?? null;
   const valueEndTime = value?.endDate?.getTime() ?? null;
   const [open, setOpen] = useState(false);
@@ -295,30 +291,17 @@ export default function DateRangePicker({
     <div className={cn('flex items-center', className)}>
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
-          {isInTopbar ? (
-            <Button
-              className="font-normal normal-case"
-              icon={<CalendarIcon aria-hidden="true" className="size-3.5" />}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            >
-              {presetItems.find((item) => item.id === selectedPreset)?.label ??
-                formatSelectedDateRange(dateRange, translate('selectDates'))}
-            </Button>
-          ) : (
-            <Button
-              variant={ButtonVariant.UNSTYLED}
-              className={cn(
-                fieldControlClassName,
-                'w-60 justify-start font-normal text-left',
-                !dateRange && 'text-muted-foreground',
-              )}
-            >
-              <CalendarIcon className="mr-2 size-4 shrink-0 text-muted-foreground" />
-              {formatSelectedDateRange(dateRange, translate('selectDates'))}
-            </Button>
-          )}
+          <Button
+            variant={ButtonVariant.UNSTYLED}
+            className={cn(
+              fieldControlClassName,
+              'w-60 justify-start font-normal text-left',
+              !dateRange && 'text-muted-foreground',
+            )}
+          >
+            <CalendarIcon className="mr-2 size-4 shrink-0 text-muted-foreground" />
+            {formatSelectedDateRange(dateRange, translate('selectDates'))}
+          </Button>
         </PopoverTrigger>
         <PopoverContent
           className={cn(

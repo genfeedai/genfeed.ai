@@ -9,7 +9,6 @@ import {
 import type { Locator, Page, Route } from '@playwright/test';
 import { mockReviewQueue } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { openTopbarSearch, revealTopbarRefresh } from '../../utils/app-chrome';
 
 const BRAND_BASE = '/test-org/brand-1';
 const FIXED_TIME = '2026-08-20T10:00:00.000Z';
@@ -688,11 +687,9 @@ test.describe('Discovery prefilled remix handoff', () => {
     await expect(
       authenticatedPage.getByText('No ads match the current filters.'),
     ).toBeVisible();
-    await openTopbarSearch(authenticatedPage);
     await expect(
       authenticatedPage.getByRole('button', { name: 'Filters' }),
     ).toBeVisible();
-    await revealTopbarRefresh(authenticatedPage);
     await expect(
       authenticatedPage.getByRole('button', { name: 'Refresh' }),
     ).toBeVisible();
@@ -739,10 +736,8 @@ test.describe('Discovery prefilled remix handoff', () => {
       }),
     ).toBeHidden();
     const refreshBaseline = savedGetCount;
-    await revealTopbarRefresh(authenticatedPage);
     await authenticatedPage.getByRole('button', { name: 'Refresh' }).click();
     await expect.poll(() => savedGetCount).toBeGreaterThan(refreshBaseline);
-    await openTopbarSearch(authenticatedPage);
     await authenticatedPage.getByRole('button', { name: 'Filters' }).click();
     await expect(authenticatedPage.getByText('Timeframe')).toBeHidden();
     // The open menu is modal and hides the page behind it, so close it first.

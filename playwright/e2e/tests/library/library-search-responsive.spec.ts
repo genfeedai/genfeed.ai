@@ -1,4 +1,4 @@
-import { brandPath, openTopbarSearch } from '@e2e/utils/app-chrome';
+import { brandPath } from '@e2e/utils/app-chrome';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
@@ -26,14 +26,9 @@ for (const viewport of [
       name: 'Primary workspace canvas',
       exact: true,
     });
-    // From md up the search sits behind the top bar's Search icon.
-    const isTopbar = viewport.width >= 768;
-    if (isTopbar) {
-      await openTopbarSearch(page);
-    }
-    const controls = isTopbar
-      ? page.getByTestId('section-topbar-search-field')
-      : canvas;
+    // From md up the search sits in the page header's controls row.
+    const controls =
+      viewport.width >= 768 ? page.getByTestId('page-header-tools') : canvas;
     const search = controls.getByRole('textbox', {
       name: 'Search',
       exact: true,
@@ -79,7 +74,7 @@ for (const viewport of [
       (searchBounds?.x ?? 0) + (searchBounds?.width ?? 0) - textInset,
     ).toBeLessThanOrEqual(clearBounds?.x ?? 0);
 
-    const topbar = page.getByTestId('section-topbar');
+    const topbar = controls;
     for (const control of await topbar
       .locator('button, [role="combobox"]')
       .all()) {
@@ -132,9 +127,6 @@ for (const viewport of [
     await expect
       .poll(() => new URL(page.url()).searchParams.get('type'))
       .toBe('image');
-    if (isTopbar) {
-      await openTopbarSearch(page);
-    }
     // What is applied is counted on the Filters trigger inside the search
     // field, not listed as chips outside it.
     await expect(filtersTrigger(controls)).toContainText('1');
@@ -150,9 +142,6 @@ for (const viewport of [
     await expect
       .poll(() => new URL(page.url()).searchParams.get('type'))
       .toBeNull();
-    if (isTopbar) {
-      await openTopbarSearch(page);
-    }
     await expect(filtersTrigger(controls)).not.toContainText('1');
 
     if (viewport.width < 768) {
@@ -195,9 +184,6 @@ for (const viewport of [
         .toBe(initialBounds?.width);
     }
     await expect(clear).toHaveCount(0);
-    if (isTopbar) {
-      await openTopbarSearch(page);
-    }
     await expect(
       controls.getByRole('button', { name: 'Filters', exact: true }),
     ).toBeVisible();

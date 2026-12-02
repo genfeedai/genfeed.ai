@@ -146,30 +146,18 @@ describe('Searchbar with onSearch', () => {
     expect(input.value).toBe('echoes');
   });
 
-  it.each([
-    { calls: [], isCommittedOnUnmount: false },
-    { calls: [['draft']], isCommittedOnUnmount: true },
-  ])(
-    'on unmount with isCommittedOnUnmount=$isCommittedOnUnmount a pending draft commits $calls',
-    ({ calls, isCommittedOnUnmount }) => {
-      const onSearch = vi.fn();
-      const { unmount } = render(
-        <Searchbar
-          value=""
-          onSearch={onSearch}
-          isCommittedOnUnmount={isCommittedOnUnmount}
-        />,
-      );
-      fireEvent.change(screen.getByRole('textbox'), {
-        target: { value: 'draft' },
-      });
+  it('drops a pending draft when it unmounts', () => {
+    const onSearch = vi.fn();
+    const { unmount } = render(<Searchbar value="" onSearch={onSearch} />);
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'draft' },
+    });
 
-      unmount();
-      act(() => {
-        vi.runAllTimers();
-      });
+    unmount();
+    act(() => {
+      vi.runAllTimers();
+    });
 
-      expect(onSearch.mock.calls).toEqual(calls);
-    },
-  );
+    expect(onSearch).not.toHaveBeenCalled();
+  });
 });

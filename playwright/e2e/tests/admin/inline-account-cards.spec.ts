@@ -253,7 +253,7 @@ test.describe('Inline account cards', () => {
     await page.goto(orgPath(APP_ROUTES.SETTINGS.MEMBERS));
     await expect(
       page
-        .getByTestId('section-topbar-actions')
+        .getByTestId('page-header')
         .getByRole('button', { name: 'Invite Member', exact: true }),
     ).toBeVisible();
     await page.getByText('Jane Example', { exact: true }).first().click();
@@ -285,7 +285,7 @@ test.describe('Inline account cards', () => {
     await expect(page.getByText('Inactive', { exact: true })).toBeVisible();
     await expect(
       page
-        .getByTestId('section-topbar-actions')
+        .getByTestId('page-header')
         .getByRole('button', { name: 'Invite Member', exact: true }),
     ).toBeVisible();
     await page.screenshot({

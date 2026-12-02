@@ -5,11 +5,7 @@ import {
   mockLibraryData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import {
-  brandPath,
-  currentRoute,
-  openTopbarSearch,
-} from '../../utils/app-chrome';
+import { brandPath, currentRoute } from '../../utils/app-chrome';
 import { filtersTrigger, openFilterFacet } from '../../utils/filter-menu';
 
 /**
@@ -176,7 +172,6 @@ test.describe('Library Media Types', () => {
         .poll(() => currentRoute(authenticatedPage))
         .toBe(brandPath(APP_ROUTES.LIBRARY.VIDEOS));
 
-      await openTopbarSearch(authenticatedPage);
       const search = authenticatedPage.getByRole('textbox', {
         name: 'Search',
       });

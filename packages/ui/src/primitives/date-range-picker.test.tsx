@@ -9,7 +9,6 @@ import {
   vi,
 } from 'vitest';
 import DateRangePicker from './date-range-picker';
-import { TopbarControlsContext } from './topbar-slot.context';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
@@ -288,23 +287,5 @@ describe('DateRangePicker', () => {
       expect(range.startDate.toISOString()).toBe('2026-10-07T00:00:00.000Z');
       expect(range.endDate.toISOString()).toBe('2026-11-05T00:00:00.000Z');
     });
-  });
-
-  it('reads as the chosen range on a quiet button in the top bar', () => {
-    render(
-      <TopbarControlsContext.Provider value>
-        <DateRangePicker onChange={vi.fn()} />
-      </TopbarControlsContext.Provider>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Last 7 days' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Last 30 days' }));
-
-    expect(
-      screen.queryByRole('group', { name: 'Quick date ranges' }),
-    ).toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'Last 30 days' }),
-    ).toBeInTheDocument();
   });
 });
