@@ -15,8 +15,13 @@
     "updated": "Updated",
     "refresh": "Refresh",
     "health": "Source health",
+    "healthScope": "Collection for the {scope}.",
+    "healthy": "Sources healthy",
+    "platformsDegraded": "{count, plural, one {# platform degraded} other {# platforms degraded}}",
+    "platform": "Platform",
+    "dataset": "Dataset",
+    "provider": "Provider",
     "healthError": "Collection health could not be loaded. Reload to retry.",
-    "collectionDetails": "Collection details",
     "lastAttempt": "Last attempt",
     "lastSuccess": "Last successful refresh",
     "noAttempts": "No saved collection attempts for this scope.",
@@ -46,8 +51,6 @@
     "playVideo": "Play {title}",
     "unavailable": "Unavailable",
     "checking": "Checking collection",
-    "failures": "{count} collection failures",
-    "collectionRecorded": "Collection recorded",
     "noCollection": "No collection recorded",
     "publicMarket": "public market",
     "allScopes": "public market and connected accounts",
@@ -55,14 +58,7 @@
     "connectedAccount": "Connected account",
     "fallbackProvider": "Apify fallback",
     "nativeProvider": "Native provider",
-    "degraded": "degraded",
-    "available": "available",
-    "noObservations": "no observations",
     "notRecorded": "not recorded",
-    "availableTitle": "Available",
-    "failedTitle": "Failed",
-    "unsupportedTitle": "Unsupported",
-    "noObservationsTitle": "No observations",
     "actions": {
       "like": "Like",
       "reply": "Reply",
@@ -99,6 +95,18 @@
     "playbackUpgrade": "Playing TikTok and Instagram videos in Genfeed is on paid plans.",
     "viewPlans": "View plans",
     "playbackUnavailable": "This video can't be played here. Open it on the platform."
+  },
+  "platformStatus": {
+    "available": "Available",
+    "degraded": "Degraded",
+    "failed": "Failed",
+    "no_observations": "No observations",
+    "not_recorded": "Not recorded",
+    "pending": "Pending",
+    "scheduled": "Scheduled",
+    "sent": "Sent",
+    "skipped": "Skipped",
+    "submitting": "Submitting"
   },
   "promptBarSubmitSlot": {
     "stop": "Stop"
@@ -463,6 +471,15 @@
       "channels": "Channels",
       "label": "Channels and preview",
       "preview": "Preview"
+    },
+    "results": {
+      "allCreated": "All posts have been created",
+      "close": "Close",
+      "summaryDone": "{completed} of {total} {total, plural, one {platform} other {platforms}} scheduled successfully",
+      "summaryPending": "{completed} of {total} {total, plural, one {platform} other {platforms}} scheduled (in progress…)",
+      "title": "Submission status",
+      "viewScheduled": "View scheduled posts",
+      "waiting": "{count, plural, one {# post} other {# posts}} waiting to be processed and will be published at the scheduled time."
     },
     "setup": {
       "aiShort": "AI",
