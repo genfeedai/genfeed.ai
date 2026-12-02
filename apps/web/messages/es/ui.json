@@ -930,6 +930,7 @@
     "changeMedia": "Cambiar medios ({count})",
     "mediaStrip": "Medios adjuntos",
     "mediaItem": "Medio adjunto {position}",
+    "openMedia": "Abrir el medio {position}",
     "moveEarlier": "Mover el medio {position} antes",
     "moveLater": "Mover el medio {position} después",
     "removeMedia": "Quitar el medio {position}",

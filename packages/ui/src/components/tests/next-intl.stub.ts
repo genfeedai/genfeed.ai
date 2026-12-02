@@ -774,6 +774,7 @@ const UI_TEST_MESSAGES = {
       media: 'Media ({count})',
       changeMedia: 'Change media ({count})',
       mediaStrip: 'Attached media',
+      openMedia: 'Open media {position}',
       mediaItem: 'Attached media {position}',
       moveEarlier: 'Move media {position} earlier',
       moveLater: 'Move media {position} later',

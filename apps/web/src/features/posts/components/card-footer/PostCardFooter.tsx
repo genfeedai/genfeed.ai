@@ -2,10 +2,12 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
+import MediaLightbox from '@ui/layouts/lightbox/MediaLightbox';
 import { Button } from '@ui/primitives/button';
 import { StatusDot } from '@ui/primitives/status-dot';
 import { ImageIcon, Sparkles, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import type { PostCardFooterProps } from '@/features/posts/components/card-footer/PostCardFooter.props';
 import PostMediaStrip from '@/features/posts/components/card-footer/PostMediaStrip';
 
@@ -31,6 +33,7 @@ export default function PostCardFooter({
   const translate = useTranslations('ui.postCardFooter');
   const mediaCount = selectedMedia.length;
   const hasMedia = mediaCount > 0;
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   if (!onSelectMedia && !onGenerateIllustration && !onSave && !showDelete) {
     return null;
@@ -43,6 +46,15 @@ export default function PostCardFooter({
           isDisabled={isSavingMedia}
           media={selectedMedia}
           onChange={onChangeMedia}
+          onOpen={setOpenIndex}
+        />
+      )}
+      {hasMedia && (
+        <MediaLightbox
+          items={selectedMedia}
+          onClose={() => setOpenIndex(null)}
+          open={openIndex !== null}
+          startIndex={openIndex ?? 0}
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">

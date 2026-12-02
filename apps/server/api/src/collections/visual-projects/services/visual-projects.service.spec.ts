@@ -542,6 +542,42 @@ describe('visual-code catalog brand scope', () => {
       'brand-b',
     );
   });
+  it('quotes a create request for the brand named inside it when the connection has no active brand', async () => {
+    const f = fixture();
+    const result = await f.service.executeAgentAction(
+      'quote_visual_code_generation',
+      {
+        operation: 'create',
+        input: {
+          brandId: 'brand-b',
+          label: 'Visual',
+          requestId: 'request',
+          settings: { width: 640, height: 360, fps: 30, durationFrames: 30 },
+          sourceCode: 'export const VisualComposition=()=>null;',
+        },
+      },
+      context,
+    );
+    expect(result).toMatchObject({ success: true });
+    expect(f.authorization.authorizeBrand).toHaveBeenCalledWith(
+      expect.objectContaining({ brandId: 'brand-b', organizationId: 'org' }),
+      'brand-b',
+    );
+  });
+  it('answers a quote that names no brand anywhere with where it goes', async () => {
+    const f = fixture();
+    const result = await f.service.executeAgentAction(
+      'quote_visual_code_generation',
+      { operation: 'create', input: { label: 'No brand' } },
+      context,
+    );
+    expect(result).toMatchObject({
+      data: { code: 'brand_context_required' },
+      error: expect.stringContaining('input.input'),
+      success: false,
+    });
+    expect(f.billing.quote).not.toHaveBeenCalled();
+  });
   it('still refuses a project operation without a brand', async () => {
     const f = fixture();
     await expect(
