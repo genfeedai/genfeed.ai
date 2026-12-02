@@ -24,6 +24,7 @@ function buildInstagramPlatformContribution(
   const limit = getPlatformPreviewLimit(CredentialPlatform.INSTAGRAM);
 
   const styleDirectives = [
+    'If the owner or brand voice sets a caption length, follow it over the defaults below.',
     'Land the hook in the first 125 characters of the caption; that is all a reader sees before "more".',
     'The caption adds to the visual (context, story, the takeaway); it does not repeat what is already on screen.',
     'For carousels: slide one is the hook, one idea per slide, the last slide gives the next step.',
