@@ -33,7 +33,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
     useTranslations: (namespace: string) =>
-      namespace === 'pages.organizationLanding'
+      namespace === 'pages.organizationLanding' || namespace === 'common.menu'
         ? translateFromCatalog(namespace)
         : (key: string) => SIDEBAR_TRANSLATIONS[key] ?? key,
   };
