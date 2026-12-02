@@ -1,12 +1,17 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
+import { GenerateClipsDto } from '@api/collections/clipper-projects/dto/generate-clips.dto';
 import { ClipperClipEditService } from '@api/collections/clipper-projects/services/clipper-clip-edit.service';
+import { ClipperGenerationDispatchService } from '@api/collections/clipper-projects/services/clipper-generation-dispatch.service';
 import { ClipperProjectIngestionService } from '@api/collections/clipper-projects/services/clipper-project-ingestion.service';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
+import { AgentEndpointInvoker } from '@api/services/agent-generation-gateway/agent-endpoint-invoker.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import {
   readOptionalNumber,
   readOptionalString,
 } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, Injectable } from '@nestjs/common';
@@ -18,6 +23,22 @@ function toClipperUser(ctx: ToolExecutionContext): AuthenticatedUser {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
   };
+}
+
+const MAX_PROJECT_LIST_LIMIT = 50;
+const DEFAULT_PROJECT_LIST_LIMIT = 10;
+/** The body fields `POST /clipper-projects/:projectId/generate` accepts. */
+const GENERATE_BODY_KEYS = [
+  'avatarId',
+  'avatarProvider',
+  'editedHighlights',
+  'mode',
+  'selectedHighlightIds',
+  'voiceId',
+] as const;
+
+function clipperPath(projectId: string): string {
+  return `${APP_ROUTES.STUDIO.CLIPPER}/${projectId}`;
 }
 
 function failure(error: string): AgentToolResult {
@@ -44,15 +65,139 @@ function readTime(
  * around it, or the clips of a project.
  * `start_clip_analysis`: starts a free analysis of a YouTube video (audio,
  * transcript, highlights); `get_clip_highlights` reads what it found.
+ * `run_clipper`: generates clips from the highlights the user picked, through
+ * the same admission and validation as `POST /clipper-projects/:id/generate`;
+ * avatar clips hold their own credits there. `get_clipper_projects` lists the
+ * organization's clip projects. Both return the project's `/clipper` path.
  */
 @Traced()
 @Injectable()
 export class AgentClipperToolHandler {
   constructor(
     private readonly clipEditService: ClipperClipEditService,
+    private readonly generationDispatchService: ClipperGenerationDispatchService,
     private readonly ingestionService: ClipperProjectIngestionService,
+    private readonly invoker: AgentEndpointInvoker,
+    private readonly moduleAccess: OrganizationModuleAccessService,
     private readonly projectsService: ClipperProjectsService,
   ) {}
+
+  async runClipper(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    const projectId = readOptionalString(params.projectId)?.trim();
+    if (!projectId) return failure('projectId is required');
+
+    const body: Record<string, unknown> = {};
+    for (const key of GENERATE_BODY_KEYS) {
+      if (params[key] !== undefined && params[key] !== null) {
+        body[key] = params[key];
+      }
+    }
+    const user = toClipperUser(ctx);
+
+    try {
+      const result = await this.invoker.invoke<
+        GenerateClipsDto,
+        Awaited<ReturnType<ClipperGenerationDispatchService['generateClips']>>
+      >(
+        {
+          dto: GenerateClipsDto,
+          handle: ({ dto, user: caller }) =>
+            this.generationDispatchService.generateClips(
+              caller.organizationId,
+              caller.userId ?? caller.id,
+              projectId,
+              dto,
+            ),
+          hasCreditsInterceptor: false,
+          hasRolesGuard: true,
+          isSubscriptionCheckSkipped: true,
+          organizationModule: { moduleId: 'clipper' },
+          originalUrl: `/v1/clipper-projects/${projectId}/generate`,
+          params: { projectId },
+        },
+        {
+          body,
+          principal: {
+            ...(user.brandId ? { brandId: user.brandId } : {}),
+            organizationId: ctx.organizationId,
+            userId: ctx.userId,
+          },
+        },
+      );
+      return {
+        creditsUsed: 0,
+        data: { ...result, clipperPath: clipperPath(projectId), projectId },
+        success: true,
+      };
+    } catch (error: unknown) {
+      if (error instanceof HttpException) return failure(error.message);
+      throw error;
+    }
+  }
+
+  async getProjects(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    try {
+      await this.moduleAccess.assertAccess(
+        ctx.organizationId,
+        'clipper',
+        'read',
+      );
+    } catch (error: unknown) {
+      if (error instanceof HttpException) return failure(error.message);
+      throw error;
+    }
+
+    const requestedLimit = readOptionalNumber(params.limit);
+    const limit =
+      requestedLimit === undefined
+        ? DEFAULT_PROJECT_LIST_LIMIT
+        : Math.min(
+            Math.max(Math.floor(requestedLimit), 1),
+            MAX_PROJECT_LIST_LIMIT,
+          );
+    const offset = Math.max(
+      Math.floor(readOptionalNumber(params.offset) ?? 0),
+      0,
+    );
+    const brandId = toClipperUser(ctx).brandId;
+    const result = await this.projectsService.findAll(
+      {
+        orderBy: { createdAt: -1 },
+        where: {
+          isDeleted: false,
+          organizationId: ctx.organizationId,
+          // A brand's list also shows org-wide projects that have no brand.
+          ...(brandId ? { OR: [{ brandId: null }, { brandId }] } : {}),
+        },
+      },
+      { limit, page: Math.floor(offset / limit) + 1, pagination: true },
+      false,
+    );
+
+    return {
+      creditsUsed: 0,
+      data: {
+        projects: result.docs.map((project) => ({
+          clipperPath: clipperPath(project.id),
+          createdAt: project.createdAt,
+          highlightCount: project.highlights?.length ?? 0,
+          id: project.id,
+          name: project.name ?? null,
+          progress: project.progress ?? null,
+          sourceVideoUrl: project.sourceVideoUrl ?? null,
+          status: project.status,
+        })),
+        totalProjects: result.totalDocs,
+      },
+      success: true,
+    };
+  }
 
   async analyzeProject(
     params: Record<string, unknown>,

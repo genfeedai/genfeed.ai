@@ -731,46 +731,10 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     tools: ['get_clipper_highlights'],
   },
   {
-    method: 'Post',
-    sub: ':projectId/generate',
-    controller: 'clipperProjectGeneration',
-    tools: ['run_clipper'],
-  },
-  {
     method: 'Get',
     sub: ':id',
     controller: 'clipperProjects',
     tools: ['get_clipper_project'],
-  },
-  {
-    method: 'Get',
-    sub: '',
-    controller: 'clipperProjects',
-    tools: ['get_clipper_projects'],
-  },
-  {
-    method: 'Post',
-    sub: '',
-    controller: 'editorProjects',
-    tools: ['open_in_editor'],
-  },
-  {
-    method: 'Get',
-    sub: '',
-    controller: 'editorProjects',
-    tools: ['get_editor_projects'],
-  },
-  {
-    method: 'Get',
-    sub: ':id',
-    controller: 'editorProjects',
-    tools: ['get_editor_project'],
-  },
-  {
-    method: 'Post',
-    sub: ':id/render',
-    controller: 'editorProjects',
-    tools: ['start_editor_render'],
   },
 
   // ── Workspace: tasks, review inbox, activity ──

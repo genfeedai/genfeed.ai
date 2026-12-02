@@ -892,7 +892,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     category: 'other',
     name: 'get_clipper_projects',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'clipper',
   },
   {
@@ -941,13 +941,13 @@ export const CURATED_ACTION_CATALOG = [
   {
     category: 'other',
     name: 'get_editor_project',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'editor',
   },
   {
     category: 'other',
     name: 'get_editor_projects',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'editor',
   },
   {
@@ -1507,7 +1507,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'other',
     mutationPolicy: 'direct',
     name: 'open_in_editor',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'editor',
   },
   {
@@ -1798,7 +1798,7 @@ export const CURATED_ACTION_CATALOG = [
     isOpenWorld: true,
     mutationPolicy: 'approval-required',
     name: 'run_clipper',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'clipper',
   },
   {
@@ -1994,7 +1994,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'other',
     mutationPolicy: 'direct',
     name: 'start_editor_render',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'editor',
   },
   {

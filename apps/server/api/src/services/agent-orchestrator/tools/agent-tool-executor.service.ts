@@ -29,6 +29,7 @@ import { AgentCampaignToolHandler } from '@api/services/agent-orchestrator/tools
 import { AgentClipperToolHandler } from '@api/services/agent-orchestrator/tools/agent-clipper-tool-handler.service';
 import { AgentConnectionToolHandler } from '@api/services/agent-orchestrator/tools/agent-connection-tool-handler.service';
 import { AgentDashboardToolHandler } from '@api/services/agent-orchestrator/tools/agent-dashboard-tool-handler.service';
+import { AgentEditorToolHandler } from '@api/services/agent-orchestrator/tools/agent-editor-tool-handler.service';
 import { AgentGenerationOptionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-options-tool-handler.service';
 import { AgentGenerationSettingsToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-settings-tool-handler.service';
 import { AgentInstagramInspirationToolHandler } from '@api/services/agent-orchestrator/tools/agent-instagram-inspiration-tool-handler.service';
@@ -356,6 +357,9 @@ export class AgentToolExecutorService implements OnModuleInit {
 
   @Inject(AgentClipperToolHandler)
   private readonly clipperHandler!: AgentClipperToolHandler;
+
+  @Inject(AgentEditorToolHandler)
+  private readonly editorHandler!: AgentEditorToolHandler;
 
   @Inject(AgentOnboardingBrandSetupToolHandler)
   private readonly onboardingBrandSetupHandler!: AgentOnboardingBrandSetupToolHandler;
@@ -931,6 +935,7 @@ export class AgentToolExecutorService implements OnModuleInit {
         clipperHandler: this.clipperHandler,
         connectionHandler: this.connectionHandler,
         dashboardHandler: this.dashboardHandler,
+        editorHandler: this.editorHandler,
         knowledgeHandler: this.knowledgeHandler,
         livestreamHandler: this.livestreamHandler,
         mediaGenerationHandler: this.mediaGenerationHandler,
