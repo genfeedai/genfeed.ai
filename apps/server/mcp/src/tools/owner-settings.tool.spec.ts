@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handleOrganizationSettingsTool } from './owner-settings.tool';
+import {
+  handleBrandSettingsTool,
+  handleOrganizationSettingsTool,
+} from './owner-settings.tool';
 
 function build() {
   const client = {
@@ -128,5 +131,79 @@ describe('handleOrganizationSettingsTool', () => {
         settings: {},
       }),
     ).rejects.toThrow('At least one setting is required');
+  });
+});
+
+describe('handleBrandSettingsTool', () => {
+  function buildBrand() {
+    return {
+      deleteBrand: vi.fn(async () => undefined),
+      readBrand: vi.fn(async () => ({
+        id: 'brand-1',
+        label: 'Acme',
+        slug: 'acme',
+      })),
+      updateBrandSettings: vi.fn(async () => ({
+        id: 'brand-1',
+        label: 'Acme',
+        slug: 'acme-co',
+      })),
+    };
+  }
+
+  it('changes the named brand and returns it', async () => {
+    const client = buildBrand();
+
+    const result = await handleBrandSettingsTool(client, {
+      action: 'update',
+      brandId: 'brand-1',
+      settings: { slug: 'acme-co' },
+    });
+
+    expect(client.updateBrandSettings).toHaveBeenCalledWith('brand-1', {
+      slug: 'acme-co',
+    });
+    expect(result.structuredContent.data).toMatchObject({
+      brand: { slug: 'acme-co' },
+      changed: true,
+    });
+  });
+
+  it('needs a brand: it never falls back to a default one', async () => {
+    await expect(
+      handleBrandSettingsTool(buildBrand(), {
+        action: 'update',
+        settings: { slug: 'x' },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('deletes nothing on the first call and returns what to confirm', async () => {
+    const client = buildBrand();
+
+    const result = await handleBrandSettingsTool(client, {
+      action: 'delete',
+      brandId: 'brand-1',
+    });
+
+    expect(client.deleteBrand).not.toHaveBeenCalled();
+    expect(result.structuredContent.data).toMatchObject({
+      brand: { label: 'Acme' },
+      changed: false,
+      needsConfirmation: true,
+    });
+  });
+
+  it('deletes once the person has confirmed', async () => {
+    const client = buildBrand();
+
+    const result = await handleBrandSettingsTool(client, {
+      action: 'delete',
+      brandId: 'brand-1',
+      confirmed: true,
+    });
+
+    expect(client.deleteBrand).toHaveBeenCalledWith('brand-1');
+    expect(result.structuredContent.data).toMatchObject({ changed: true });
   });
 });

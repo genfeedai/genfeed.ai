@@ -1241,6 +1241,8 @@ describe('Settings scopes on refresh', () => {
 
   it('drops them from the Claude connector and the admin endpoint', async () => {
     expect((await refreshOn(`${resource}/claude`)).scope).toBe('posts:draft');
-    expect((await refreshOn(`${resource}/admin`, 'admin')).scope).toBe('posts:draft');
+    expect((await refreshOn(`${resource}/admin`, 'admin')).scope).toBe(
+      'posts:draft',
+    );
   });
 });

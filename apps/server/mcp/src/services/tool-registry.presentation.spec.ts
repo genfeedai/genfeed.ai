@@ -105,6 +105,12 @@ function build() {
       if (key === 'brandKit') return { updateSection: async () => undefined };
       if (key === 'ownerSettings')
         return {
+          deleteBrand: async () => undefined,
+          readBrand: async () => ({ id: 'brand-private', label: 'Example' }),
+          updateBrandSettings: async () => ({
+            id: 'brand-private',
+            label: 'Example',
+          }),
           readOrganizationSettings: async () => ({
             organizationId: 'org-private',
             settings: { isWatermarkEnabled: true },
@@ -154,6 +160,10 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   if (tool.name === 'manage_brand_kit')
     args.fields = { primaryColor: '#AABBCC' };
   if (tool.name === 'manage_organization_settings') args.action = 'read';
+  if (tool.name === 'manage_brand_settings') {
+    args.action = 'update';
+    args.settings = { description: 'Example' };
+  }
   if (tool.name === 'run_clipper') args.mode = 'raw-cut';
   // One release or a batch is required, neither field alone.
   if (tool.name === 'create_scheduled_release' && isRecord(tool.parameters)) {

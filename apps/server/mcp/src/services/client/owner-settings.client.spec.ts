@@ -6,6 +6,7 @@ import type { AxiosInstance } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 import { BaseApiClient } from './base-api-client';
 import {
+  BRAND_SETTINGS_REFUSED_MESSAGE,
   ORGANIZATION_SETTINGS_REFUSED_MESSAGE,
   OwnerSettingsClient,
   withoutSecretSettings,
@@ -34,6 +35,15 @@ function createClient(
         ? { data: { data: { organization: { id: 'org-1' } } } }
         : { data: { data: { attributes: storedAttributes, id: 's-1' } } };
     },
+    delete: vi.fn(async (url: string) => {
+      requests.push({ method: 'delete', url });
+      if (overrides.status) {
+        throw Object.assign(new Error('refused'), {
+          response: { data: {}, status: overrides.status },
+        });
+      }
+      return { data: {} };
+    }),
     patch: vi.fn(async (url: string, body: unknown) => {
       requests.push({ body, method: 'patch', url });
       if (overrides.status) {
@@ -129,6 +139,48 @@ describe('OwnerSettingsClient', () => {
       'Plan limits are managed by billing',
     );
   });
+});
+
+describe('OwnerSettingsClient brand settings', () => {
+  it('patches the brand settings route for the named brand', async () => {
+    const { client, requests } = createClient();
+
+    await client.updateBrandSettings('brand-1', { slug: 'acme-co' });
+
+    expect(requests.at(-1)).toEqual({
+      body: { slug: 'acme-co' },
+      method: 'patch',
+      url: '/brands/brand-1/settings',
+    });
+  });
+
+  it('deletes through the brand settings route', async () => {
+    const { client, requests } = createClient();
+
+    await client.deleteBrand('brand-1');
+
+    expect(requests.at(-1)).toEqual({
+      method: 'delete',
+      url: '/brands/brand-1/settings',
+    });
+  });
+
+  it.each([401, 403])(
+    'names the missing scope, role and brand when the API answers %s',
+    async (status) => {
+      const { client } = createClient({ status });
+
+      for (const failure of await Promise.all([
+        client.updateBrandSettings('brand-1', { slug: 'x' }).catch((e) => e),
+        client.deleteBrand('brand-1').catch((e) => e),
+      ])) {
+        expect((failure as McpUpstreamError).message).toBe(
+          BRAND_SETTINGS_REFUSED_MESSAGE,
+        );
+      }
+      expect(BRAND_SETTINGS_REFUSED_MESSAGE).toContain('brand-settings:write');
+    },
+  );
 });
 
 describe('withoutSecretSettings', () => {

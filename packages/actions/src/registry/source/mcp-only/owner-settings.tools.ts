@@ -77,4 +77,44 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
       required: ['action'],
     },
   },
+  {
+    name: 'manage_brand_settings',
+    description:
+      'Change the settings an owner or admin edits in Brand Settings, for one explicit brand: update changes the handle (slug), description, active state, public analytics and default image, video and music models; delete removes the brand. Name, voice, colors and fonts are the Brand Kit (manage_brand_kit), not this. Owners and admins only, inside the brand limit chosen at consent. delete changes nothing on the first call and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true. Moving a brand to another organization stays in the Genfeed app.',
+    creditCost: 0,
+    requiredRole: 'user',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['update', 'delete'] },
+        brandId: { type: 'string', description: 'The ID of the brand.' },
+        confirmed: {
+          type: 'boolean',
+          description:
+            'For delete only. Set true only after the person has explicitly agreed, in this conversation, to delete this brand.',
+        },
+        settings: {
+          type: 'object',
+          description:
+            'For update: the fields to change. Send only what changes.',
+          additionalProperties: false,
+          properties: {
+            defaultImageModel: text,
+            defaultImageToVideoModel: text,
+            defaultMusicModel: text,
+            defaultVideoModel: text,
+            description: text,
+            isActive: bool,
+            isPublicAnalyticsEnabled: bool,
+            slug: {
+              ...text,
+              description: 'The brand handle used in its public address.',
+            },
+          },
+        },
+      },
+      required: ['action', 'brandId'],
+    },
+  },
 ];

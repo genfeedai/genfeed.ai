@@ -1418,6 +1418,15 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'brand-kit',
   },
   {
+    actionClass: 'brand-context',
+    category: 'social',
+    mcpBrandRequired: true,
+    mutationPolicy: 'direct',
+    name: 'manage_brand_settings',
+    surfaces: ['mcp'],
+    toolset: 'brand',
+  },
+  {
     category: 'campaign',
     mcpCardKind: 'summary',
     mutationPolicy: 'direct',

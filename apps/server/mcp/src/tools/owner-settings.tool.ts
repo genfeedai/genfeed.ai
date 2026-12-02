@@ -87,3 +87,69 @@ export async function handleOrganizationSettingsTool(
     `Saved ${Object.keys(input.settings).join(', ')}.`,
   );
 }
+
+const brandSettingsInput = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('update'),
+    brandId: z.string().trim().min(1),
+    settings: z
+      .record(z.string(), z.unknown())
+      .refine(
+        (settings) => Object.keys(settings).length > 0,
+        'At least one setting is required',
+      ),
+  }),
+  z.strictObject({
+    action: z.literal('delete'),
+    brandId: z.string().trim().min(1),
+    confirmed: z.boolean().optional(),
+  }),
+]);
+
+type BrandSettingsToolClient = Pick<
+  OwnerSettingsClient,
+  'deleteBrand' | 'readBrand' | 'updateBrandSettings'
+>;
+
+export async function handleBrandSettingsTool(
+  client: BrandSettingsToolClient,
+  args: Record<string, unknown>,
+) {
+  const input = brandSettingsInput.parse(args);
+  if (input.action === 'update') {
+    const brand = await client.updateBrandSettings(
+      input.brandId,
+      input.settings,
+    );
+    return toolResult(
+      {
+        action: 'update',
+        brand,
+        brandId: input.brandId,
+        changed: true,
+        updatedFields: Object.keys(input.settings),
+      },
+      `Saved ${Object.keys(input.settings).join(', ')} for the brand.`,
+    );
+  }
+
+  const brand = await client.readBrand(input.brandId);
+  if (input.confirmed !== true) {
+    const name = brand.label ? `"${brand.label}"` : 'this brand';
+    return toolResult(
+      {
+        action: 'delete',
+        brand,
+        brandId: input.brandId,
+        changed: false,
+        needsConfirmation: true,
+      },
+      `Nothing was deleted yet. Deleting ${name} removes it from the organization; members on it move to another brand, and an organization's last brand cannot be deleted. Ask the person to confirm, in this conversation, that this brand is deleted. Only after they agree, repeat this call with confirmed true. Never set confirmed on your own.`,
+    );
+  }
+  await client.deleteBrand(input.brandId);
+  return toolResult(
+    { action: 'delete', brand, brandId: input.brandId, changed: true },
+    `Deleted ${brand.label ? `"${brand.label}"` : 'the brand'}.`,
+  );
+}

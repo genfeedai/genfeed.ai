@@ -34,6 +34,17 @@ export function withoutSecretSettings(
 export const ORGANIZATION_SETTINGS_REFUSED_MESSAGE =
   'This connection cannot change organization settings. Changing them needs the organization-settings:write scope and an owner or admin role in the organization. Reconnect the Genfeed connector without limiting its scopes to read-only, use the standard /mcp endpoint, or change the setting in the Genfeed web app (Settings).';
 
+export const BRAND_SETTINGS_REFUSED_MESSAGE =
+  'This connection cannot change brand settings here. Changing them needs the brand-settings:write scope, an owner or admin role in the brand organization, and a brand inside the connection. Reconnect the Genfeed connector without limiting its scopes to read-only, use the standard /mcp endpoint, or change the setting in the Genfeed web app (Brand Settings).';
+
+/** What the person is asked to confirm before a brand is deleted. */
+export interface BrandSummary {
+  id: string;
+  isActive?: boolean;
+  label?: string;
+  slug?: string;
+}
+
 interface WhoamiOrganization {
   id?: string;
 }
@@ -94,13 +105,82 @@ export class OwnerSettingsClient {
     );
   }
 
-  private refusal(failure: string) {
+  readBrand(brandId: string): Promise<BrandSummary> {
+    return this.base.request(
+      'reading the brand',
+      async (http) => {
+        const attributes = this.base.unwrapAttributes(
+          await http.get(`/brands/${encodeURIComponent(brandId)}`),
+        );
+        return {
+          id: brandId,
+          isActive:
+            typeof attributes.isActive === 'boolean'
+              ? attributes.isActive
+              : undefined,
+          label:
+            typeof attributes.label === 'string' ? attributes.label : undefined,
+          slug:
+            typeof attributes.slug === 'string' ? attributes.slug : undefined,
+        };
+      },
+      this.base.failWithDetail('Failed to read the brand'),
+    );
+  }
+
+  updateBrandSettings(
+    brandId: string,
+    settings: Record<string, unknown>,
+  ): Promise<BrandSummary> {
+    return this.base.request(
+      'changing brand settings',
+      async (http) => {
+        const attributes = this.base.unwrapAttributes(
+          await http.patch(
+            `/brands/${encodeURIComponent(brandId)}/settings`,
+            settings,
+          ),
+        );
+        return {
+          id: brandId,
+          isActive:
+            typeof attributes.isActive === 'boolean'
+              ? attributes.isActive
+              : undefined,
+          label:
+            typeof attributes.label === 'string' ? attributes.label : undefined,
+          slug:
+            typeof attributes.slug === 'string' ? attributes.slug : undefined,
+        };
+      },
+      this.refusal(
+        'Failed to change the brand settings',
+        BRAND_SETTINGS_REFUSED_MESSAGE,
+      ),
+    );
+  }
+
+  deleteBrand(brandId: string): Promise<void> {
+    return this.base.request(
+      'deleting the brand',
+      async (http) => {
+        await http.delete(`/brands/${encodeURIComponent(brandId)}/settings`);
+      },
+      this.refusal(
+        'Failed to delete the brand',
+        BRAND_SETTINGS_REFUSED_MESSAGE,
+      ),
+    );
+  }
+
+  private refusal(
+    failure: string,
+    refusedMessage: string = ORGANIZATION_SETTINGS_REFUSED_MESSAGE,
+  ) {
     return (error: ApiError) => {
       const status = error.response?.status;
       if (status === 401 || status === 403) {
-        throw new McpUpstreamError(ORGANIZATION_SETTINGS_REFUSED_MESSAGE, {
-          status,
-        });
+        throw new McpUpstreamError(refusedMessage, { status });
       }
       return this.base.failWithDetail(failure)(error);
     };
