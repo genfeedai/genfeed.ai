@@ -1,6 +1,7 @@
 'use client';
 
 import AccountLocaleScope from '@app-i18n/AccountLocaleScope';
+import LocaleSuggestion from '@app-i18n/LocaleSuggestion';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client';
 import { AssetSelectionProvider } from '@genfeedai/contexts/ui/asset-selection-context';
 import { BackgroundTaskProvider } from '@genfeedai/contexts/ui/background-task-context';
@@ -217,6 +218,7 @@ export default function ProtectedProviders({
     <AccountLocaleScope>
       <GlobalModalsProvider renderModal={renderModal}>
         <ThemePreferenceSync />
+        <LocaleSuggestion />
         {content}
       </GlobalModalsProvider>
     </AccountLocaleScope>
