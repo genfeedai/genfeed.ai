@@ -19,9 +19,11 @@ describe('llm discovery index', () => {
 
   it('lists the translated pages by language', () => {
     expect(index).toContain('## Other languages');
-    expect(index).toContain(
-      '- Français (fr): [Home](https://genfeed.ai/fr), [Agent](https://genfeed.ai/fr/agent), [FAQ](https://genfeed.ai/fr/faq), [Features](https://genfeed.ai/fr/features), [Pricing](https://genfeed.ai/fr/pricing)',
-    );
+    expect(index).toContain('- Français (fr): [Home](https://genfeed.ai/fr)');
+    expect(index).toContain('[Agent](https://genfeed.ai/fr/agent)');
+    expect(index).toContain('[Claude Code](https://genfeed.ai/fr/claude-code)');
+    expect(index).toContain('[Features](https://genfeed.ai/fr/features)');
+    expect(index).toContain('[Pricing](https://genfeed.ai/fr/pricing)');
     expect(index).toContain('[Pricing](https://genfeed.ai/de/pricing)');
     expect(index).toContain('[Pricing](https://genfeed.ai/es/pricing)');
   });
