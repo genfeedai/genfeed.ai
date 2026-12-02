@@ -349,14 +349,7 @@ const FROZEN_MCP_PRESENTATIONS = [
   ],
   ['capture_knowledge', 'Capture Knowledge', false, true, false, true],
   ['compare_meta_campaigns', 'Compare Meta Campaigns', true, false, true, true],
-  [
-    'complete_media_upload',
-    'Complete Media Upload',
-    false,
-    false,
-    false,
-    true,
-  ],
+  ['complete_media_upload', 'Complete Media Upload', false, false, false, true],
   [
     'connect_social_account',
     'Connect Social Account',
