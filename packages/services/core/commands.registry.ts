@@ -16,7 +16,6 @@ import { EnvironmentService } from '@services/core/environment.service';
 import {
   BookOpen,
   CircleUser,
-  FolderPlus,
   Image,
   LogOut,
   MessageSquare,
@@ -24,7 +23,6 @@ import {
   RefreshCw,
   Search,
   Terminal,
-  Upload,
   Video,
 } from 'lucide-react';
 
@@ -152,42 +150,6 @@ export function createContentCommands(
       label: 'Search Content',
       priority: 8,
       shortcut: ['⌘', 'F'],
-    },
-    {
-      action: () => {
-        // Trigger upload modal
-        const uploadButton = document.querySelector('[data-upload-button]');
-        if (uploadButton instanceof HTMLElement) {
-          uploadButton.click();
-        }
-      },
-      category: 'content',
-      description: 'Upload images, videos, or audio',
-      icon: Upload,
-      id: 'content-upload',
-      keywords: ['upload', 'import', 'files', 'media'],
-      label: 'Upload Files',
-      priority: 7,
-      shortcut: ['⌘', 'U'],
-    },
-    {
-      action: () => {
-        // Trigger new folder modal
-        const newFolderButton = document.querySelector(
-          '[data-new-folder-button]',
-        );
-        if (newFolderButton instanceof HTMLElement) {
-          newFolderButton.click();
-        }
-      },
-      category: 'content',
-      description: 'Organize content in folders',
-      icon: FolderPlus,
-      id: 'content-new-folder',
-      keywords: ['folder', 'organize', 'create', 'new'],
-      label: 'Create Folder',
-      priority: 6,
-      shortcut: ['⌘', 'Shift', 'N'],
     },
   ];
 }

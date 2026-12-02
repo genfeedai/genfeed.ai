@@ -46,6 +46,18 @@ describe('CommandPaletteItem', () => {
     expect(screen.getByTestId('command-icon')).toBeInTheDocument();
   });
 
+  it('renders an icon element a page already has', () => {
+    render(
+      <CommandPaletteItem
+        command={{ ...baseCommand, icon: <CommandIcon /> }}
+        isSelected={false}
+        onClick={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('command-icon')).toBeInTheDocument();
+  });
+
   it('renders a string icon gracefully', () => {
     render(
       <CommandPaletteItem

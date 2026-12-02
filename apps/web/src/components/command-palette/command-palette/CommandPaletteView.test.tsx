@@ -4,6 +4,14 @@ import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CommandPaletteView } from '@/components/command-palette/command-palette/CommandPaletteView';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('@ui/modals/modal/Modal', () => ({
   default: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
@@ -79,5 +87,63 @@ describe('CommandPaletteView', () => {
     );
 
     expect(screen.getByText('No matches')).toBeInTheDocument();
+  });
+
+  describe('page commands', () => {
+    const pageCommand: ICommand = {
+      action: () => undefined,
+      category: 'page',
+      id: 'page-upload',
+      label: 'Upload',
+    };
+
+    function renderView(list: ICommand[], query = '') {
+      return render(
+        <CommandPaletteView
+          id="palette"
+          commands={list}
+          totalCount={list.length}
+          selectedIndex={0}
+          query={query}
+          inputRef={createRef<HTMLInputElement>()}
+          onClose={() => undefined}
+          onQueryChange={() => undefined}
+          onSelectCommand={() => undefined}
+        />,
+      );
+    }
+
+    it('puts the page commands under their own heading, above the rest', () => {
+      renderView([pageCommand, ...commands]);
+
+      const text = document.body.textContent ?? '';
+
+      expect(screen.getByText('On this page')).toBeInTheDocument();
+      expect(text.indexOf('On this page')).toBeLessThan(text.indexOf('Upload'));
+      expect(text.indexOf('Upload')).toBeLessThan(text.indexOf('Commands'));
+      expect(text.indexOf('Commands')).toBeLessThan(
+        text.indexOf('Open Dashboard'),
+      );
+    });
+
+    it('keeps both headings while a query filters the list', () => {
+      renderView([pageCommand, commands[0]], 'o');
+
+      expect(screen.getByText('On this page')).toBeInTheDocument();
+      expect(screen.getByText('Commands')).toBeInTheDocument();
+    });
+
+    it('shows no page heading when the page offers nothing', () => {
+      renderView(commands);
+
+      expect(screen.queryByText('On this page')).not.toBeInTheDocument();
+    });
+
+    it('lists page commands even when they fill the whole list', () => {
+      renderView([pageCommand]);
+
+      expect(screen.getByText('On this page')).toBeInTheDocument();
+      expect(screen.queryByText('Commands')).not.toBeInTheDocument();
+    });
   });
 });
