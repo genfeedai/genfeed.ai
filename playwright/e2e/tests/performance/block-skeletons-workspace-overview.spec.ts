@@ -82,4 +82,56 @@ test.describe('Workspace overview — block skeletons', () => {
       await measureBlock(activity),
     );
   });
+
+  test('shows a published post row as plain text, never its stored HTML', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockAnalyticsData(page);
+    await page.route(
+      (url) => isHomeActivityRead(url),
+      (route) =>
+        route.fulfill({
+          body: JSON.stringify({
+            data: [
+              {
+                attributes: {
+                  createdAt: new Date().toISOString(),
+                  entityId: 'e2e-post-1',
+                  entityModel: 'post',
+                  isRead: true,
+                  key: 'post-lifecycle-transition',
+                  postGroup: {
+                    eventIds: ['e2e-activity-post'],
+                    postId: 'e2e-post-1',
+                    status: 'published',
+                    steps: [],
+                  },
+                  preview: {
+                    kind: 'post',
+                    platform: 'youtube',
+                    text: '<p>Synthetic test &amp; demo.</p>',
+                  },
+                  source: 'post',
+                  value: '',
+                },
+                id: 'e2e-activity-post',
+                type: 'activities',
+              },
+            ],
+            meta: { page: 1, pageSize: 1, totalCount: 1 },
+          }),
+          contentType: 'application/json',
+          status: 200,
+        }),
+    );
+
+    await page.goto(ROUTE, { waitUntil: 'domcontentloaded' });
+
+    const row = page
+      .getByTestId('operational-home-activity')
+      .getByTestId('operational-home-activity-row')
+      .first();
+    await expect(row).toContainText('Synthetic test & demo.');
+    await expect(row).not.toContainText('<p>');
+  });
 });

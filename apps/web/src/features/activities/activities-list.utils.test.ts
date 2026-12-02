@@ -511,6 +511,18 @@ describe('a post folded from its lifecycle activities', () => {
     expect(getActivityDescription(postRow)).toBe('Cold brew season is here.');
   });
 
+  it('reads the post as plain text when its copy is stored as HTML', () => {
+    const htmlRow = {
+      ...postRow,
+      preview: {
+        ...postRow.preview,
+        text: '<p>Synthetic test &amp; demo &lt;3.</p><p>Second paragraph</p>',
+      },
+    } as unknown as IActivity;
+
+    expect(getActivityDescription(htmlRow)).toBe('Synthetic test & demo <3.');
+  });
+
   it('shows the state the post is in now', () => {
     expect(getActivityStatus(postRow)).toBe('published');
   });

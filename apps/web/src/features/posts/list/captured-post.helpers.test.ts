@@ -36,6 +36,18 @@ describe('captured post text', () => {
     );
   });
 
+  it('shows post copy stored as HTML as plain text', () => {
+    expect(
+      capturedPostTitle({ description: '<p>Hello &amp; welcome</p>' }, 'x'),
+    ).toBe('Hello & welcome');
+    expect(
+      capturedPostSummary({
+        description: '<p>Hello &amp; welcome</p>',
+        label: 'Hello',
+      }),
+    ).toBe('Hello & welcome');
+  });
+
   it('shows the full text only when the title is a shortened form of it', () => {
     expect(
       capturedPostSummary({ description: 'A long post body', label: 'A long' }),

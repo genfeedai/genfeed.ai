@@ -25,6 +25,7 @@ import type {
   IActivityPopulated,
 } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
+import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import {
   classifyGenerationFailure,
   type GenerationFailureReason,
@@ -382,9 +383,12 @@ export function getActivityDescription(
   const key = activity.key?.trim() ?? '';
 
   // A post's events are folded into one row; it reads as the post itself.
-  const postText = activity.postGroup ? activity.preview?.text : undefined;
-  if (postText?.trim()) {
-    return postText.trim().split('\n')[0];
+  // Post copy is stored as editor HTML, so it is flattened to plain text first.
+  const postText = activity.postGroup
+    ? stripHtmlToPlainText(activity.preview?.text)
+    : undefined;
+  if (postText) {
+    return postText.split('\n')[0];
   }
 
   if (key === ActivityKey.POST_GENERATED) {
@@ -392,8 +396,9 @@ export function getActivityDescription(
     const fromValue =
       (typeof parsed?.description === 'string' && parsed.description) ||
       (typeof parsed?.label === 'string' && parsed.label);
-    if (fromValue && !fromValue.trim().startsWith('{')) {
-      return fromValue.trim();
+    const plainFromValue = fromValue ? stripHtmlToPlainText(fromValue) : '';
+    if (plainFromValue && !plainFromValue.startsWith('{')) {
+      return plainFromValue;
     }
   }
 

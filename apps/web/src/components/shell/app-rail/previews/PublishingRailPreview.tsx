@@ -4,6 +4,7 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ComponentSize, PageScope, PostStatus } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
+import { stripHtmlToSingleLine } from '@genfeedai/helpers/security/strip-html.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { PostsService } from '@services/content/posts.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
@@ -27,7 +28,9 @@ interface PublishingServices {
 }
 
 function postTitle(post: IPost, fallback: string): string {
-  return post.label?.trim() || post.description?.trim() || fallback;
+  return (
+    post.label?.trim() || stripHtmlToSingleLine(post.description) || fallback
+  );
 }
 
 /** Publishing: what goes out next. */
