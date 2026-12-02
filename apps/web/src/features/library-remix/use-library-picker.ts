@@ -20,7 +20,7 @@ import {
 
 const LIBRARY_PICKER_PAGE_SIZE = 24;
 
-export type LibraryPickerCategory = 'gifs' | 'images' | 'videos';
+type LibraryPickerCategory = 'gifs' | 'images' | 'videos';
 
 export const LIBRARY_PICKER_CATEGORIES = Object.freeze([
   Object.freeze({
