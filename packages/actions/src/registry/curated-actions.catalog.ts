@@ -1114,6 +1114,13 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
+    isReadOnly: true,
+    name: 'get_operator',
+    surfaces: ['mcp'],
+    toolset: 'core',
+  },
+  {
+    category: 'other',
     mcpCardKind: 'summary',
     name: 'get_orgs',
     surfaces: ['mcp'],
@@ -1437,6 +1444,14 @@ export const CURATED_ACTION_CATALOG = [
     name: 'manage_livestream_bot',
     surfaces: ['agent'],
     toolset: 'engagement',
+  },
+  {
+    annotationHint: 'destructive',
+    category: 'other',
+    mutationPolicy: 'direct',
+    name: 'manage_operator',
+    surfaces: ['mcp'],
+    toolset: 'core',
   },
   {
     category: 'other',

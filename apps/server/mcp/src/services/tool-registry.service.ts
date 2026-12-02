@@ -130,6 +130,10 @@ import {
   ONBOARDING_TOOL_NAMES,
   resolveOnboardBrandCall,
 } from '@mcp/tools/onboarding.tool';
+import {
+  handleOperatorTool,
+  OPERATOR_TOOL_NAMES,
+} from '@mcp/tools/operator.tool';
 import { handlePresetTool, PRESET_TOOL_NAMES } from '@mcp/tools/presets.tool';
 import { handleRemixTool, REMIX_TOOL_NAMES } from '@mcp/tools/remix.tool';
 import { mcpToolFailureResult } from '@mcp/tools/requested-organization.util';
@@ -458,6 +462,7 @@ export class ToolRegistryService implements OnModuleInit {
     if (REMIX_TOOL_NAMES.has(name)) return 'remix';
     if (SCHEDULER_TOOL_NAMES.has(name)) return 'scheduler';
     if (SKILLS_PRO_TOOL_NAMES.has(name)) return 'skills-pro';
+    if (OPERATOR_TOOL_NAMES.has(name)) return 'operator';
     return 'unknown';
   }
 
@@ -575,6 +580,8 @@ export class ToolRegistryService implements OnModuleInit {
         );
       case 'skills-pro':
         return handleSkillsProTool(this.clientService, name, args);
+      case 'operator':
+        return handleOperatorTool(this.clientService.operator, name, args);
       default:
         throw new Error(`Unknown tool: ${name}`);
     }

@@ -26,6 +26,16 @@ export interface AdminAddMemberResult {
   userId: string;
 }
 
+export interface AdminMemberSummary {
+  email: string | null;
+  firstName: string | null;
+  isActive: boolean;
+  lastName: string | null;
+  memberId: string;
+  roleKey: string | null;
+  userId: string;
+}
+
 function createHandle(email: string): string {
   const seed = (email.split('@')[0] ?? 'member')
     .toLowerCase()
@@ -45,6 +55,30 @@ function createHandle(email: string): string {
 @Injectable()
 export class AdminOrganizationMembersService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Every member of one organization, oldest first, for an operator. */
+  async listMembers(organizationId: string): Promise<AdminMemberSummary[]> {
+    const rows = await this.prisma.member.findMany({
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        isActive: true,
+        roleKey: true,
+        user: { select: { email: true, firstName: true, lastName: true } },
+        userId: true,
+      },
+      where: scopedWhere(organizationId),
+    });
+    return rows.map((row) => ({
+      email: row.user?.email ?? null,
+      firstName: row.user?.firstName ?? null,
+      isActive: row.isActive,
+      lastName: row.user?.lastName ?? null,
+      memberId: row.id,
+      roleKey: row.roleKey,
+      userId: row.userId,
+    }));
+  }
 
   async addMember(
     organizationId: string,

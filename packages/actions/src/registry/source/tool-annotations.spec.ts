@@ -278,6 +278,7 @@ const MERGED_WRITE_PRESENTATIONS = [
   ['generate_media', 'Generate Media', false, true, false, true],
   ['generate_text', 'Generate Text', false, true, false, true],
   ['manage_knowledge', 'Manage Knowledge', false, true, false, true],
+  ['manage_operator', 'Manage Operator', false, true, false, false],
   ['manage_skill', 'Manage Skill', false, true, false, true],
   ['manage_social', 'Manage Social', false, true, false, true],
   ['manage_workflow', 'Manage Workflow', false, true, false, true],
@@ -709,6 +710,7 @@ const FROZEN_MCP_PRESENTATIONS = [
   ['get_meta_ad_creatives', 'Get Meta Ad Creatives', true, false, true, true],
   ['get_meta_campaigns', 'Get Meta Campaigns', true, false, true, true],
   ['get_model3d', 'Get Model3d', true, false, true, false],
+  ['get_operator', 'Get Operator', true, false, true, false],
   ['get_orgs', 'Get Orgs', true, false, true, false],
   [
     'get_social_conversations',

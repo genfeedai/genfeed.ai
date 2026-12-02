@@ -6,6 +6,7 @@ import {
   safeEqual,
   toBase64Url,
 } from '@api/auth/shared/pkce.util';
+import { platformOperatorUserWhere } from '@api/auth/shared/platform-operator.util';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { BRAND_OS_EDIT_ROLES } from '@api/collections/brands/constants/brand-os-edit-roles.constant';
@@ -23,7 +24,6 @@ import {
   ApiKeyScope,
   MemberRole,
 } from '@genfeedai/contracts';
-import { MCP_ADMIN_EMAIL_DOMAIN } from '@genfeedai/contracts/constants';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import type { McpAccessMode } from '@genfeedai/mcp-kit';
 import { ConfigService } from '@libs/config/config.service';
@@ -480,11 +480,14 @@ export class OAuthAuthorizeService {
   /**
    * The admin endpoint's `admin` scope unlocks owner/admin standing for the
    * connection, so consent is refused unless the signed-in account is a
-   * verified `@genfeed.ai` account that is an owner or admin of the selected
-   * organization. The scope only unlocks what the live membership already
-   * allows: the role is still resolved from the current membership row, so a
-   * demoted member's key stops being privileged. A connection limited to one
-   * brand stays below it.
+   * platform superadmin (`users.platformRole`, the same role the REST admin
+   * routes check) that is an owner or admin of the selected organization. On
+   * Genfeed Cloud the account also needs a verified `@genfeed.ai` email; a
+   * self-hosted install has no staff domain, so its own superadmin qualifies.
+   * The scope only unlocks what the live membership already allows: the role
+   * is still resolved from the current membership row, so a demoted member's
+   * key stops being privileged. A connection limited to one brand stays below
+   * it.
    */
   private async assertAdminEndpointEligible(
     userId: string,
@@ -493,7 +496,7 @@ export class OAuthAuthorizeService {
   ): Promise<void> {
     const refusal = oauthError(
       'access_denied',
-      'The admin connection is only for Genfeed staff who own or administer the selected organization',
+      'The admin connection is only for platform superadmins who own or administer the selected organization',
     );
     if (
       isBrandLimited ||
@@ -503,16 +506,7 @@ export class OAuthAuthorizeService {
     }
     const staffAccount = await this.prisma.user.findFirst({
       select: { id: true },
-      where: {
-        banned: false,
-        email: {
-          endsWith: `@${MCP_ADMIN_EMAIL_DOMAIN}`,
-          mode: 'insensitive',
-        },
-        emailVerified: true,
-        id: userId,
-        isDeleted: false,
-      },
+      where: platformOperatorUserWhere(userId),
     });
     if (!staffAccount) {
       throw refusal;

@@ -45,6 +45,7 @@ import { LinkedInClient } from '@mcp/services/client/linkedin.client';
 import type { LinkedInConnectionStatus } from '@mcp/services/client/linkedin.client.types';
 import { MediaClient } from '@mcp/services/client/media.client';
 import { Models3dClient } from '@mcp/services/client/models3d.client';
+import { OperatorClient } from '@mcp/services/client/operator.client';
 import { PresetsClient } from '@mcp/services/client/presets.client';
 import { RemixClient } from '@mcp/services/client/remix.client';
 import {
@@ -145,6 +146,8 @@ export class ClientService {
   private readonly editor: EditorClient;
   readonly workspaceApp: WorkspaceAppClient;
   readonly brandKit: BrandKitClient;
+  /** The reviewed `/admin/*` routes behind the operator tools. */
+  readonly operator: OperatorClient;
   /** The scheduler proxy; release batches (#10134) call it directly. */
   readonly scheduler: SchedulerClient;
   private readonly campaigns: CampaignClient;
@@ -175,6 +178,7 @@ export class ClientService {
     this.editor = new EditorClient(this.base);
     this.workspaceApp = new WorkspaceAppClient(this.base);
     this.brandKit = new BrandKitClient(this.base);
+    this.operator = new OperatorClient(this.base);
     this.scheduler = new SchedulerClient(this.base);
     this.campaigns = new CampaignClient(this.base);
     this.presets = new PresetsClient(this.base);

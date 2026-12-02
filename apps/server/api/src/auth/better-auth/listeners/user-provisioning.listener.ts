@@ -5,6 +5,7 @@ import { formatSignupLocation } from '@api/collections/users/utils/signup-locati
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
 import { SignupPrefillWorkflowService } from '@api/services/signup-prefill/signup-prefill-workflow.service';
+import { isSelfHostedDeployment } from '@genfeedai/config';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -52,6 +53,7 @@ export class UserProvisioningListener {
 
   @OnEvent(BETTER_AUTH_USER_CREATED_EVENT)
   async handleUserCreated(event: IBetterAuthUserCreatedEvent): Promise<void> {
+    await this.promoteFirstSelfHostedAccount(event.userId);
     try {
       const setupResult = await this.userSetupService.initializeUserResources(
         event.userId,
@@ -75,6 +77,31 @@ export class UserProvisioningListener {
           stack: (error as Error)?.stack,
         },
       );
+    }
+  }
+
+  /**
+   * The first account on a self-hosted install becomes its platform
+   * superadmin, which is what lets that install's operator connect an agent to
+   * the admin MCP endpoint. Cloud never does this. A failure is logged and
+   * never blocks sign-in; the documented manual database command remains.
+   */
+  private async promoteFirstSelfHostedAccount(userId: string): Promise<void> {
+    if (!isSelfHostedDeployment()) {
+      return;
+    }
+    try {
+      if (await this.usersService.promoteFirstAccountToSuperAdmin(userId)) {
+        this.logger.log(
+          `First self-hosted account ${userId} is now the platform superadmin`,
+          this.context,
+        );
+      }
+    } catch (error: unknown) {
+      this.logger.warn(`${this.context} superadmin bootstrap skipped`, {
+        error: error instanceof Error ? error.message : error,
+        userId,
+      });
     }
   }
 
