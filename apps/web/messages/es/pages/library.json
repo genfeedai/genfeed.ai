@@ -1,0 +1,791 @@
+{
+  "emptyOpenPlayground": "Abrir el Playground",
+  "browser": {
+    "assetTypeTabs": {
+      "all": "Todos",
+      "gifs": "GIF",
+      "images": "Imágenes",
+      "music": "Música",
+      "videos": "Vídeos"
+    },
+    "columns": {
+      "asset": "Recurso",
+      "created": "Creado",
+      "model": "Modelo",
+      "origin": "Origen",
+      "size": "Tamaño",
+      "status": "Estado",
+      "tags": "Tags",
+      "type": "Tipo"
+    },
+    "toolbar": {
+      "activeFilterCount": "{count, plural, one {# filtro aplicado} other {# filtros aplicados}}",
+      "canvas": "Lienzo",
+      "character": "Personaje",
+      "characterLimit": "Límite de {count} personajes alcanzado",
+      "clearAllFilters": "Quitar todos los filtros",
+      "contactSheet": "Hoja de contactos",
+      "filters": "Filtros",
+      "list": "Lista",
+      "matchAll": "Coinciden todos",
+      "matchAny": "Coincide alguno",
+      "origin": "Origen",
+      "removeFilter": "Quitar el filtro {label}",
+      "review": "Revisión",
+      "reviewAny": "Cualquier estado de revisión",
+      "reviewApproved": "Aprobado",
+      "reviewChangesRequested": "Cambios solicitados",
+      "reviewInReview": "En revisión",
+      "searchCharacters": "Buscar personajes",
+      "searchTags": "Buscar tags",
+      "showAll": "Todos los recursos",
+      "showAria": "Mostrar",
+      "showRecent": "Recientes",
+      "showStarred": "Destacados",
+      "sortAria": "Ordenar",
+      "statusAll": "Todos",
+      "statusAria": "Estado",
+      "statusTrash": "Papelera",
+      "startUnsortedReview": "Iniciar la revisión de elementos sin clasificar con el agente",
+      "tagLimit": "Límite de {count} tags alcanzado",
+      "tagMatch": "Coincidencia de tags",
+      "tagMatchAria": "Cómo se combinan los tags seleccionados",
+      "tags": "Tags",
+      "type": "Tipo",
+      "upload": "Subir"
+    }
+  },
+  "inspector": {
+    "addDescription": "Añadir una descripción",
+    "assetName": "Nombre del recurso",
+    "copyPrompt": "Copiar el prompt",
+    "created": "Creado",
+    "credits": "Créditos",
+    "creditsReserved": "{count} (en curso)",
+    "deletedReference": "Referencia eliminada",
+    "description": "Descripción",
+    "descriptionFailed": "No se pudo guardar la descripción. Inténtalo de nuevo.",
+    "dimensions": "Dimensiones",
+    "duration": "Duración",
+    "failureReason": "Por qué falló",
+    "file": "Tamaño del archivo",
+    "format": "Formato",
+    "hiddenCount": "{count, plural, one {# más no está disponible para ti} other {# más no están disponibles para ti}}",
+    "lineageError": "No se pudo cargar esto ahora mismo.",
+    "madeFrom": "Creado a partir de",
+    "model": "Modelo",
+    "modelUnavailable": "No se pudo cargar este modelo 3D.",
+    "openPreview": "Abrir la vista previa a tamaño completo",
+    "origin": "Origen",
+    "prompt": "Prompt",
+    "provider": "Proveedor",
+    "renameFailed": "No se pudo cambiar el nombre de este recurso. Inténtalo de nuevo.",
+    "showFullPrompt": "Mostrar el prompt completo",
+    "showLess": "Mostrar menos",
+    "showMore": "Mostrar más",
+    "style": "Estilo",
+    "surface": "Biblioteca",
+    "type": "Tipo",
+    "untitled": "Recurso sin título",
+    "untitledPost": "Publicación sin título",
+    "usedIn": "Usado en",
+    "usedInPosts": "Usado en publicaciones",
+    "versions": {
+      "activate": "Activar",
+      "activateAria": "Activar la versión {number}",
+      "activateFailed": "No se pudo cambiar la versión activa. Inténtalo de nuevo.",
+      "activated": "La versión {number} está activa. Las versiones más recientes se conservan.",
+      "active": "Activa",
+      "cancel": "Cancelar",
+      "confirmBody": "Esta versión pasa a ser la que la biblioteca muestra para este recurso. Las versiones más recientes permanecen en el historial y se pueden volver a activar.",
+      "confirmTitle": "¿Activar la versión {number}?",
+      "error": "No se pudieron cargar las versiones ahora mismo.",
+      "keepsNewer": "Seleccionar una versión nunca elimina una más reciente.",
+      "listLabel": "Versiones, de la más reciente a la más antigua",
+      "number": "Versión {number}",
+      "relations": {
+        "original": "Original",
+        "transformation": "Transformación",
+        "unavailable": "Procedencia no disponible",
+        "version": "Versión nueva"
+      },
+      "title": "Versiones",
+      "unavailable": "Procedencia no disponible. Este recurso se creó antes de que se registraran las versiones, así que Genfeed lo muestra como una única versión y no adivina su historial."
+    }
+  },
+  "stack": {
+    "count": "Carrusel de {count} imágenes",
+    "label": "Carrusel"
+  },
+  "review": {
+    "approve": "Aprobar el recurso",
+    "reject": "Rechazar el recurso",
+    "label": "Revisar el recurso",
+    "saveFailed": "No se pudo guardar tu revisión. Inténtalo de nuevo."
+  },
+  "otherAssets": "Otros recursos",
+  "tags": {
+    "addTag": "Añadir tag",
+    "alreadyTagged": "Este recurso ya tiene «{label}»",
+    "bulkAdded": "«{label}» añadido a {changed, plural, one {# recurso} other {# recursos}}{skipped, plural, =0 {} other {, # omitidos}}",
+    "bulkFailed": "{changed} cambiados, {skipped} omitidos, {failed} con error. Inténtalo de nuevo con el resto.",
+    "bulkRemoved": "«{label}» quitado de {changed, plural, one {# recurso} other {# recursos}}{skipped, plural, =0 {} other {, # omitidos}}",
+    "colorLabel": "Color del tag",
+    "confirm": "Confirmar",
+    "confirmDelete": "Confirmar la eliminación del tag {label}",
+    "create": "Crear «{label}»",
+    "createButton": "Crear",
+    "createFailed": "No se pudo crear el tag.",
+    "deleteTag": "Eliminar el tag {label}",
+    "deleted": "«{label}» eliminado. Sus recursos no se modifican.",
+    "emptyGuidance": "Aún no hay tags. Los tags sirven para campaña, serie, episodio, ambiente o cliente. El tipo, el origen y la carpeta ya son filtros. Escribe un nombre para crear uno.",
+    "emptyHint": "Aún no hay tags. Usa tags para campaña, serie, episodio, ambiente o cliente.",
+    "loading": "Cargando los tags…",
+    "manageDescription": "Cambia el nombre o el color de los tags, o elimínalos. Eliminar un tag lo quita de todos los recursos y conserva los recursos. Los tags de toda la organización se comparten entre todas las marcas y requieren un propietario o administrador.",
+    "manageFailed": "No se pudo cambiar el tag. Los tags de toda la organización y los predeterminados los gestiona un propietario o administrador.",
+    "manageTags": "Gestionar tags",
+    "moreTags": "+{count}",
+    "newTagLabel": "Nombre del tag nuevo",
+    "newTagPlaceholder": "Nombre del tag nuevo…",
+    "newTagScope": "Dónde es visible el tag nuevo",
+    "noMatch": "Ningún tag coincide.",
+    "notTagged": "Este recurso no tiene «{label}»",
+    "organizationTagDenied": "Solo un propietario o administrador de la organización puede crear un tag para toda la organización.",
+    "overLimit": "Selecciona hasta {limit} recursos para etiquetarlos juntos",
+    "readOnly": "Solo lectura",
+    "removeTag": "Quitar el tag {label}",
+    "renameTag": "Cambiar el nombre del tag {label}",
+    "scopeBrand": "Esta marca",
+    "scopeDefault": "Predeterminado",
+    "scopeOrganization": "Todas las marcas",
+    "scopeThisBrand": "Esta marca",
+    "searchLabel": "Buscar o crear un tag",
+    "searchPlaceholder": "Buscar o crear un tag",
+    "sectionLabel": "Tags",
+    "stateAll": "En todos los recursos seleccionados",
+    "stateSome": "En algunos recursos seleccionados",
+    "tagAction": "Etiquetar",
+    "tagBackground": "Color de fondo de {label}",
+    "tagColor": "Color de {label}",
+    "tagSelected": "{count, plural, one {Etiquetar # recurso seleccionado} other {Etiquetar # recursos seleccionados}}",
+    "tagText": "Color del texto de {label}",
+    "vocabularyHint": "Los tags sirven para campaña, serie, episodio, ambiente o cliente. El tipo, el origen y la carpeta ya son filtros.",
+    "writeFailed": "No se pudieron actualizar los tags."
+  },
+  "knowledge": {
+    "title": "Conocimiento",
+    "description": "Las fuentes en las que Genfeed basa tus generaciones, con citas.",
+    "seedFromBrandKit": "Inicializar desde el kit de marca",
+    "addSource": "Añadir fuente",
+    "seedNeedsWebsite": "Añade primero un sitio web al kit de marca",
+    "state": {
+      "queued": "En cola",
+      "processing": "Procesando",
+      "ready": "Lista",
+      "failed": "Error",
+      "none": "Sin captura"
+    },
+    "purpose": {
+      "brandTruth": "Verdad de marca",
+      "inspiration": "Inspiración",
+      "research": "Investigación",
+      "brandTruthHint": "Hechos sobre tu marca que las generaciones deben respetar.",
+      "inspirationHint": "Estilo e ideas de los que inspirarse; nunca se tratan como hechos.",
+      "researchHint": "Material de mercado y audiencia como contexto."
+    },
+    "add": {
+      "title": "Añadir una fuente de conocimiento",
+      "description": "Genfeed extrae, divide e incrusta la fuente para que las generaciones puedan citarla.",
+      "modeText": "Pegar texto",
+      "modeUrl": "URL de una página web",
+      "modeDocument": "URL de un PDF o documento",
+      "modeRss": "Feed RSS o Atom",
+      "modeAudio": "URL de audio",
+      "modeVideo": "URL de vídeo",
+      "rssUrl": "URL del feed",
+      "audioUrl": "URL de audio",
+      "videoUrl": "URL de vídeo",
+      "transcriptUrl": "URL del archivo de subtítulos (opcional)",
+      "generateTranscript": "Generar transcripción (1 crédito)",
+      "generateTranscriptHint": "Usa un crédito cuando la página no tiene subtítulos. Las fuentes desactivadas fallan en lugar de generar.",
+      "sourceType": "Tipo de fuente",
+      "titleLabel": "Título",
+      "titlePlaceholder": "Página de precios",
+      "text": "Texto",
+      "textPlaceholder": "Pega el material que Genfeed debería conocer",
+      "url": "URL",
+      "documentUrl": "URL del documento",
+      "urlPlaceholder": "https://",
+      "purposeLabel": "Finalidad",
+      "cancel": "Cancelar",
+      "submit": "Añadir fuente",
+      "success": "Fuente añadida; ingesta iniciada",
+      "error": "No se pudo añadir la fuente"
+    },
+    "detail": {
+      "captured": "{kind} · capturado el {date}",
+      "neverCaptured": "nunca",
+      "version": "versión {version} · {state}",
+      "purpose": "Finalidad",
+      "usedInGeneration": "Usado en la generación",
+      "spaces": "Espacios",
+      "noSpaces": "En ningún espacio",
+      "addToSpace": "Añadir a un espacio",
+      "retry": "Reintentar la ingesta",
+      "archive": "Archivar",
+      "inbox": "Bandeja de entrada",
+      "sync": "Sincronización {state}",
+      "notChecked": "Sin comprobar",
+      "transcript": "Transcripción {state}",
+      "refreshEnabled": "Actualización programada",
+      "refreshNow": "Comprobar ahora",
+      "failure": {
+        "detail": "Detalle técnico",
+        "unreachable": "No se pudo acceder a la dirección.",
+        "noText": "No se pudo leer ningún texto de este documento.",
+        "serviceUnavailable": "Un servicio de procesamiento no estaba disponible. Inténtalo de nuevo en unos minutos.",
+        "invalidResult": "La extracción devolvió un resultado inesperado.",
+        "unknown": "La ingesta falló."
+      }
+    },
+    "list": {
+      "source": "Fuente",
+      "purpose": "Finalidad",
+      "captured": "Capturado",
+      "allSources": "Todas las fuentes",
+      "inbox": "Bandeja de entrada",
+      "retry": "Reintentar",
+      "retryIngestion": "Reintentar la ingesta",
+      "emptyTitle": "Aún no hay fuentes de conocimiento",
+      "emptyDescription": "Añade una página web, un feed, un medio, un documento o texto pegado y Genfeed lo citará en las generaciones.",
+      "loadError": "No se pudo cargar el conocimiento.",
+      "retrySuccess": "Ingesta puesta de nuevo en cola",
+      "retryError": "No se pudo reintentar la ingesta",
+      "updateError": "No se pudo actualizar la fuente",
+      "archiveSuccess": "Fuente archivada",
+      "archiveError": "No se pudo archivar la fuente",
+      "moveError": "No se pudo mover la fuente",
+      "addSuccess": "Fuente añadida; ingesta iniciada",
+      "addError": "No se pudo añadir la fuente",
+      "refreshSuccess": "Actualización puesta en cola",
+      "refreshUnavailable": "No se pudo actualizar «{title}». Comprueba la URL y la disponibilidad de la fuente e inténtalo de nuevo.",
+      "refreshError": "No se pudo actualizar la fuente",
+      "status": "Estado",
+      "search": "Buscar fuentes",
+      "openLink": "Abrir {title}",
+      "noMatches": "Ninguna fuente coincide con estos filtros",
+      "all": "Todos"
+    },
+    "reference": {
+      "title": "Conocimiento",
+      "auto": "Auto: usar el conocimiento de la marca",
+      "autoHint": "Genfeed recupera el conocimiento de marca que mejor encaja y lo cita.",
+      "explicitHint": "Solo las fuentes que elijas sirven de base para esta generación, y se citan.",
+      "nothingPicked": "Aún no has elegido nada: el conocimiento de la marca sigue siendo automático hasta que elijas una fuente.",
+      "spaces": "Espacios",
+      "inbox": "Bandeja de entrada",
+      "sources": "Fuentes",
+      "loading": "Cargando…",
+      "empty": "Aún no hay fuentes listas. Añade algunas en Biblioteca › Conocimiento.",
+      "budget": "Hasta {passages} pasajes · ~{tokens} tokens"
+    },
+    "kind": {
+      "audio": "Audio",
+      "document": "Documento",
+      "file": "Archivo",
+      "rss": "Feed",
+      "text": "Texto",
+      "url": "Página web",
+      "video": "Vídeo"
+    },
+    "filters": {
+      "space": "Espacio",
+      "status": "Estado",
+      "type": "Tipo"
+    }
+  },
+  "imported": {
+    "label": "Importado"
+  },
+  "assetDeepLink": {
+    "opening": "Abriendo tu recurso…",
+    "unavailable": "Este recurso no está disponible en esta marca, o ya no tienes acceso a él."
+  },
+  "videoDetail": {
+    "availableVersions": "Versiones disponibles:",
+    "editInStudio": "Editar en el Studio",
+    "makeClips": "Crear clips",
+    "moreVersions": "+{count} más",
+    "viewMoreVersions": "Ver más versiones"
+  },
+  "prompts": {
+    "clearFilters": "Quitar filtros",
+    "detailsFor": "Detalles de {title}",
+    "dialog": {
+      "cancel": "Cancelar",
+      "description": "Rellena los valores. El prompt se abre en el Playground, listo para generar.",
+      "open": "Abrir en el Playground"
+    },
+    "details": {
+      "catalog": "Catálogo de Genfeed",
+      "makes": "Genera",
+      "prompt": "Prompt",
+      "source": "Fuente",
+      "values": "Valores"
+    },
+    "empty": "Ningún prompt coincide con estos filtros.",
+    "exampleAlt": "Ejemplo de {title}",
+    "filters": {
+      "anything": "Cualquiera",
+      "makes": "Genera"
+    },
+    "kind": {
+      "image": "Prompt de imagen",
+      "imageEdit": "Prompt de edición de imagen",
+      "prompt": "Prompt",
+      "video": "Prompt de vídeo"
+    },
+    "makes": {
+      "image": "Imagen",
+      "imageEdit": "Edición de imagen",
+      "video": "Vídeo"
+    },
+    "searchLabel": "Buscar prompts",
+    "searchPlaceholder": "Buscar",
+    "title": "Prompts",
+    "use": "Usar"
+  },
+  "references": {
+    "title": "Referencias",
+    "elements": {
+      "actions": {
+        "edit": "Editar",
+        "editFor": "Editar {name}",
+        "remove": "Quitar",
+        "removeFor": "Quitar {name}"
+      },
+      "columns": {
+        "files": "Archivos de referencia",
+        "name": "Nombre",
+        "type": "Tipo"
+      },
+      "create": {
+        "description": "Una ubicación, un estilo o un accesorio reutilizable. Menciónalo con su @identificador en el Studio o con el agente, y su descripción y sus archivos acompañan a la generación.",
+        "save": "Crear elemento",
+        "title": "Elemento nuevo"
+      },
+      "edit": {
+        "save": "Guardar cambios",
+        "title": "Editar elemento"
+      },
+      "empty": "Crea aquí una ubicación, un estilo o un accesorio y reutilízalo con @identificador en el Studio o con el agente.",
+      "errors": {
+        "createFailed": "No se pudo crear el elemento. Comprueba que el identificador sea único en esta marca e inténtalo de nuevo.",
+        "invalidHandle": "El identificador debe tener de 2 a 32 caracteres: letras minúsculas, números, guiones o guiones bajos.",
+        "missingName": "El nombre es obligatorio.",
+        "removeFailed": "No se pudo quitar el elemento. Inténtalo de nuevo.",
+        "updateFailed": "No se pudo guardar el elemento. Comprueba que el identificador sea único en esta marca e inténtalo de nuevo."
+      },
+      "fields": {
+        "description": "Descripción",
+        "descriptionPlaceholder": "Lo que cada generación debería saber al respecto",
+        "handle": "Identificador",
+        "handleHelp": "Se comparte con los personajes de esta marca, así que debe ser único.",
+        "handlePlaceholder": "loft-studio",
+        "name": "Nombre",
+        "namePlaceholder": "Estudio en loft",
+        "type": "Tipo"
+      },
+      "files": {
+        "add": "Añadir desde la Biblioteca",
+        "cover": "Portada",
+        "count": "{count} de {max} imágenes. Vinculadas, nunca copiadas. La primera es la portada.",
+        "empty": "Aún no hay archivos.",
+        "galleryTitle": "Añadir archivos de referencia",
+        "imageAlt": "Archivo de referencia {position} de {name}",
+        "limit": "Un elemento puede tener hasta {max} archivos. Quita uno para añadir otro.",
+        "moveDown": "Bajar el archivo {position}",
+        "moveUp": "Subir el archivo {position}",
+        "more": "+{count}",
+        "remove": "Quitar el archivo {position}",
+        "title": "Archivos de referencia"
+      },
+      "filters": {
+        "searchLabel": "Buscar referencias",
+        "searchPlaceholder": "Buscar referencias",
+        "type": "Tipo",
+        "typeCount": "Tipo · {count}",
+        "clear": "Quitar filtros"
+      },
+      "kinds": {
+        "CHARACTER": "Personaje",
+        "LOCATION": "Ubicación",
+        "PROP": "Accesorio",
+        "STYLE": "Estilo"
+      },
+      "removed": "{name} quitado.",
+      "title": "Elementos"
+    }
+  },
+  "overview": {
+    "actionsTitle": "Retomar",
+    "cards": {
+      "failed": {
+        "cta": "Abrir los fallidos",
+        "description": "{count, plural, one {# recurso no se pudo generar} other {# recursos no se pudieron generar}}. Reinténtalos o descártalos.",
+        "label": "Fallidos"
+      },
+      "recent": {
+        "cta": "Abrir los recientes",
+        "label": "Recientes",
+        "description": "Todo lo añadido o generado recientemente, de más nuevo a más antiguo."
+      },
+      "references": {
+        "cta": "Abrir las referencias",
+        "label": "Referencias",
+        "description": "Rostros y looks que reutilizas para que el trabajo nuevo siga fiel a la marca."
+      },
+      "review": {
+        "cta": "Revisar recursos",
+        "empty": "Nada pendiente. Las nuevas generaciones llegan aquí para su revisión.",
+        "label": "Pendiente de revisión",
+        "pending": "{count, plural, one {# recurso espera} other {# recursos esperan}} una decisión."
+      },
+      "starred": {
+        "count": "{count, plural, one {# recurso destacado} other {# recursos destacados}}.",
+        "cta": "Abrir los destacados",
+        "empty": "Destaca los recursos que reutilizas para tenerlos a un clic.",
+        "label": "Destacados"
+      }
+    },
+    "error": "No se pudieron cargar los contadores de la biblioteca.",
+    "kpi": {
+      "failed": "Fallidos",
+      "needsReview": "Pendiente de revisión",
+      "storage": "Almacenamiento",
+      "total": "Recursos"
+    },
+    "title": "Resumen"
+  },
+  "recovery": {
+    "actions": {
+      "retry": "Reintentar",
+      "replaceReference": "Reemplazar",
+      "reviewInputs": "Revisar",
+      "editPrompt": "Editar",
+      "viewDetails": "Inspeccionar"
+    },
+    "groups": {
+      "attention": {
+        "title": "Requiere tu atención",
+        "description": "Cambia una entrada antes de reintentar."
+      },
+      "retry": {
+        "title": "Listo para reintentar",
+        "description": "Fallos temporales del servicio. Tus entradas están guardadas."
+      },
+      "unknown": {
+        "title": "Fallo poco claro",
+        "description": "Abre los detalles para investigar."
+      }
+    },
+    "reasons": {
+      "serviceUnavailable": "Servicio no disponible",
+      "missingReference": "Referencia ausente",
+      "invalidInputs": "Hay que revisar las entradas",
+      "requestRejected": "Solicitud rechazada",
+      "missingPrompt": "Prompt guardado no disponible",
+      "unsupportedRecovery": "La recuperación debe revisarse",
+      "referenceRolesUnavailable": "Hay que revisar los roles de referencia guardados",
+      "unknown": "Motivo del fallo no disponible"
+    },
+    "untitled": "Recurso sin título",
+    "selectAsset": "Seleccionar {label}",
+    "inspectAsset": "Inspeccionar {label}",
+    "deleteAsset": "Eliminar {label}",
+    "reference": "Referencia",
+    "savedRequest": "Solicitud guardada",
+    "noPrompt": "Sin prompt guardado",
+    "retryStarted": "Reintento iniciado",
+    "started": "Iniciado",
+    "clear": "Quitar",
+    "deleteAll": "Eliminar todo ({count})",
+    "retryGroup": "Reintentar estos {count}",
+    "emptyGroup": "Ningún fallo en este grupo.",
+    "selectAll": "Seleccionar todos los fallos filtrados",
+    "selected": "{count} seleccionados",
+    "trashHint": "Los elementos eliminados se pueden restaurar desde la papelera.",
+    "deleteSelected": "Eliminar selección",
+    "delete": "Eliminar",
+    "confirmDeleteTitle": "¿Eliminar {count, plural, one {# recurso fallido} other {# recursos fallidos}}?",
+    "confirmDeleteMessage": "¿Mover {count, plural, one {este recurso fallido} other {estos # recursos fallidos}} a la papelera? Solo se eliminarán los elementos confirmados. Podrás restaurarlos desde la papelera.",
+    "deleted": "{count, plural, one {# recurso movido} other {# recursos movidos}} a la papelera.",
+    "deleteFailed": "No se pudo eliminar {count, plural, one {# recurso} other {# recursos}}. Siguen en la biblioteca.",
+    "confirmRetryTitle": "¿Reintentar {count, plural, one {# generación} other {# generaciones}}?",
+    "confirmRetryMessage": "¿Iniciar {count, plural, one {una generación nueva} other {# generaciones nuevas}} con el prompt, el modelo, los ajustes y las referencias guardados? Se aplican los cargos normales de créditos de generación. Las solicitudes fallidas originales se conservan.",
+    "retried": "{count, plural, one {# reintento iniciado} other {# reintentos iniciados}}.",
+    "retryFailed": "No se pudo iniciar {count, plural, one {# reintento} other {# reintentos}}.",
+    "scopeChanged": "El alcance de la biblioteca cambió. Revisa los fallos actuales e inténtalo de nuevo.",
+    "reviewUnavailable": "No se pudieron abrir las entradas guardadas en el Studio. Inspecciona este recurso para ver los detalles."
+  },
+  "scrollTable": "Desplazar la tabla horizontalmente",
+  "accountVoices": {
+    "availability": {
+      "restricted": "Restringido",
+      "unavailable": "No disponible"
+    },
+    "description": "Elige voces y clones de tu cuenta de ElevenLabs conectada. Al importar se guarda una referencia en tu biblioteca; no cambia nada en ElevenLabs.",
+    "disconnected": {
+      "body": "Añade tu clave de API de ElevenLabs en Integraciones para explorar tus propias voces y clones.",
+      "title": "Conecta tu cuenta de ElevenLabs"
+    },
+    "empty": "Ninguna voz de esta cuenta de ElevenLabs coincide.",
+    "import": "Importar",
+    "importError": "No se pudo importar esta voz.",
+    "importSuccess": "{name} añadida a tu biblioteca",
+    "importVoice": "Importar {name}",
+    "imported": "Importada",
+    "invalid": {
+      "body": "ElevenLabs rechazó la clave de API guardada. Actualízala en Integraciones e inténtalo de nuevo.",
+      "title": "Vuelve a conectar tu cuenta de ElevenLabs"
+    },
+    "listLabel": "Voces de la cuenta de ElevenLabs",
+    "loadError": "No se pudieron cargar tus voces de ElevenLabs.",
+    "loadMore": "Cargar más voces",
+    "loading": "Cargando tus voces de ElevenLabs…",
+    "open": "Importar desde ElevenLabs",
+    "openIntegrations": "Abrir Integraciones",
+    "retry": "Reintentar",
+    "searchLabel": "Buscar en tus voces de ElevenLabs",
+    "title": "Importar desde tu cuenta de ElevenLabs"
+  },
+  "childAssets": {
+    "captionedDescription": "Estas versiones incluyen subtítulos y se pueden usar en plataformas de redes sociales.",
+    "captionedTitle": "Versiones con subtítulos ({count})",
+    "empty": "No se encontraron recursos secundarios",
+    "loading": "Cargando recursos secundarios"
+  },
+  "avatarTwin": {
+    "title": "Crea tu gemelo digital",
+    "subtitle": "Grábate una sola vez. Genfeed entrena un avatar y una voz tuyos en tu propia cuenta de HeyGen, para que cada vídeo pueda protagonizarlo tú.",
+    "steps": {
+      "connect": "Conectar",
+      "record": "Grabar",
+      "consent": "Consentimiento",
+      "done": "Listo"
+    },
+    "connect": {
+      "title": "Conecta tu cuenta de HeyGen",
+      "body": "Tu gemelo, tu consentimiento y tu voz se crean en tu propia cuenta de HeyGen, nunca en la de Genfeed. Añade tu clave de API de HeyGen en Integraciones y vuelve.",
+      "invalid": "HeyGen rechazó la clave de API guardada. Actualízala en Integraciones y vuelve.",
+      "action": "Abrir Integraciones",
+      "check": "Ya lo conecté"
+    },
+    "record": {
+      "intro": "Siéntate frente a la cámara con buena luz y en un lugar tranquilo. Lee el guion de abajo a tu ritmo normal. Unos 2 minutos es lo ideal.",
+      "onlyYou": "Graba solo a ti. La persona que aparece en cámara también debe grabar la declaración de consentimiento.",
+      "enableCamera": "Activar la cámara",
+      "start": "Iniciar grabación",
+      "stop": "Detener",
+      "retake": "Grabar de nuevo",
+      "use": "Usar esta toma",
+      "elapsed": "{elapsed} de {recommended} recomendados",
+      "tooShort": "Sigue: al menos {minimum} segundos.",
+      "maxReached": "La grabación se detuvo al llegar al límite de 10 minutos.",
+      "previewLabel": "Tu cámara",
+      "scriptLabel": "Para leer",
+      "script": "Hola, grabo esto para que mi gemelo digital hable igual que yo. Voy a hablar con naturalidad, como lo haría con un amigo. Hoy quiero compartir algunas cosas que me importan. Primero, por qué creo contenido: me gusta convertir ideas en algo que la gente pueda ver y usar. Segundo, cómo trabajo: empiezo con una idea en bruto, la pruebo rápido y me quedo con lo que funciona. Tercero, lo que le diría a alguien que empieza: elige una sola cosa, hazla cada día y ten paciencia. Ahora unos cuantos sonidos para cubrir todo el rango. Uno, dos, tres, cuatro, cinco, seis, siete, ocho, nueve, diez. Tres tristes tigres tragaban trigo en un trigal. El perro de San Roque no tiene rabo porque Ramón Ramírez se lo ha robado. ¿De verdad? ¡Sí, de verdad! Es increíble. Mmm, déjame pensarlo un segundo. Vale, este es el plan de esta semana: el lunes planificamos, el martes grabamos, el miércoles editamos y el jueves publicamos. Gracias por ver el vídeo, y nos vemos en el siguiente.",
+      "cancel": "Cancelar",
+      "takeTooShort": "Esta toma dura menos de {minimum} segundos. Graba de nuevo.",
+      "keepCopy": "Conservar una copia de esta grabación en mi biblioteca",
+      "retention": "Si no, eliminamos la grabación en cuanto HeyGen la recibe. Permanece en tu cuenta de HeyGen hasta que elimines el gemelo."
+    },
+    "errors": {
+      "denied": "Se bloqueó el acceso a la cámara o al micrófono. Permite ambos en los ajustes del navegador e inténtalo de nuevo.",
+      "no-device": "No se encontró ninguna cámara ni micrófono. Conecta uno e inténtalo de nuevo.",
+      "unsupported": "Este navegador no puede grabar vídeo. Usa una versión reciente de Chrome, Edge, Firefox o Safari.",
+      "empty": "La grabación salió vacía. Inténtalo de nuevo.",
+      "failed": "No se pudo iniciar la grabación. Inténtalo de nuevo.",
+      "tooLarge": "Esta toma supera los 200 MB. Graba una más corta.",
+      "submit": "No se pudo enviar la grabación. Inténtalo de nuevo."
+    },
+    "submit": {
+      "uploading": "Subiendo tu grabación…",
+      "starting": "Iniciando el entrenamiento…"
+    },
+    "status": {
+      "TRAINING": "Entrenando a tu gemelo. Suele tardar unos minutos.",
+      "AWAITING_CONSENT": "El entrenamiento terminó. HeyGen necesita tu consentimiento antes de que se pueda usar tu gemelo.",
+      "CONSENT_REJECTED": "HeyGen no aceptó la grabación del consentimiento.",
+      "FAILED": "El entrenamiento falló.",
+      "READY": "Tu gemelo está listo.",
+      "UPLOADING": "Subiendo tu grabación…"
+    },
+    "consent": {
+      "body": "Graba una breve declaración de consentimiento en la página de HeyGen. Se abre en una pestaña nueva y te devuelve aquí. El enlace funciona durante 24 horas.",
+      "open": "Grabar el consentimiento en HeyGen",
+      "newLink": "Obtener un enlace de consentimiento nuevo",
+      "waiting": "Esperando a que HeyGen confirme tu consentimiento…",
+      "error": "No se pudo crear el enlace de consentimiento. Inténtalo de nuevo."
+    },
+    "done": {
+      "body": "Tu avatar y tu voz están en tu cuenta de HeyGen. Elígelos en cualquier vídeo con avatar.",
+      "library": "Volver a Avatares",
+      "studio": "Crear un vídeo"
+    },
+    "newTake": "Grabar una toma nueva",
+    "reason": "Motivo: {reason}",
+    "loadError": "No se pudo cargar tu gemelo digital. Actualiza la página para intentarlo de nuevo.",
+    "entry": {
+      "title": "Crea tu gemelo digital",
+      "body": "Grábate una sola vez y usa tu propio rostro y tu propia voz en vídeos con avatar.",
+      "action": "Crear gemelo"
+    },
+    "remove": {
+      "action": "Eliminar gemelo",
+      "title": "¿Eliminar tu gemelo digital?",
+      "message": "Esto elimina el avatar, su grabación de entrenamiento y su voz de tu cuenta de HeyGen. Los vídeos que ya creaste permanecen en tu biblioteca.",
+      "confirm": "Eliminar",
+      "error": "No se pudo eliminar el gemelo. Inténtalo de nuevo."
+    },
+    "brand": {
+      "label": "Usar para esta marca",
+      "body": "Haz de este gemelo el avatar predeterminado de la marca, para que sus vídeos lo usen automáticamente.",
+      "voiceLabel": "Voz",
+      "voiceTwin": "Usar la voz de mi grabación",
+      "voiceKeep": "Mantener la voz actual de la marca",
+      "apply": "Usar para esta marca",
+      "using": "Esta marca usa tu gemelo como avatar predeterminado.",
+      "error": "No se pudo actualizar la marca. Inténtalo de nuevo."
+    }
+  },
+  "createVoice": {
+    "connected": {
+      "title": "Crea tu propia voz",
+      "body": "Graba una muestra limpia y clónala en tu propia cuenta de HeyGen o ElevenLabs. Genfeed no cobra créditos por ello."
+    },
+    "disconnected": {
+      "title": "Conecta tu cuenta para crear tus voces",
+      "body": "Tus voces se crean en tu propia cuenta de ElevenLabs o HeyGen, nunca en la de Genfeed, y Genfeed no cobra créditos por ellas."
+    },
+    "invalid": {
+      "title": "Vuelve a conectar tu cuenta",
+      "body": "Tu proveedor rechazó la clave de API guardada. Actualízala en Integraciones para crear tus voces."
+    },
+    "connect": "Conectar tu cuenta",
+    "twin": "Crear gemelo",
+    "record": "Grabar mi voz",
+    "upload": "Subir una muestra"
+  },
+  "voiceStudio": {
+    "title": "Graba tu voz",
+    "subtitle": "Lee el guion de abajo con tu voz habitual. La grabación se clona en tu propia cuenta, así que la voz es tuya y Genfeed no cobra créditos por ello.",
+    "connect": {
+      "title": "Conecta tu cuenta de HeyGen o ElevenLabs",
+      "body": "Tu voz se clona solo en tu propia cuenta, nunca en la de Genfeed. Añade tu clave de API de HeyGen o ElevenLabs en Integraciones y vuelve aquí.",
+      "action": "Abrir Integraciones",
+      "recheck": "Ya lo conecté"
+    },
+    "checkFailed": {
+      "title": "No pudimos comprobar tus cuentas conectadas",
+      "body": "No se pudieron leer ahora tus conexiones de HeyGen y ElevenLabs. Inténtalo de nuevo en un momento.",
+      "retry": "Reintentar"
+    },
+    "provider": {
+      "label": "Clonar con",
+      "account": "La voz se crea en tu propia cuenta de {provider}."
+    },
+    "tips": {
+      "room": "Usa una sala tranquila con superficies blandas. Apaga los ventiladores y las notificaciones.",
+      "mic": "Usa unos auriculares con micrófono o un micrófono externo si tienes, a una mano de distancia de la boca.",
+      "pace": "Lee a tu ritmo normal, con la energía que quieras en tus vídeos. Las pausas no son un problema.",
+      "length": "Apunta a {recommended}. La grabación se detiene a los {maximum}."
+    },
+    "scriptLabel": "Para leer",
+    "script": "Hola, esta es mi voz, grabada para mis propios vídeos.\n\nMe gusta mantener las cosas simples. Cuando explico algo, empiezo por lo esencial, doy un ejemplo y dejo de hablar. Es más difícil de lo que parece.\n\nAlgunos días empiezan despacio. Un café, un paseo corto, un vistazo a la lista. Otros empiezan con una llamada a las siete y no aflojan hasta la noche. Los dos tipos de días tienen su encanto.\n\nAquí van unos números, tal como los diría: tres, diecisiete, ciento veinte, dos mil veintiséis y cincuenta por ciento.\n\n¿Qué es lo mejor que has aprendido esta semana? Lo mío fue pequeño: hacer una pregunta más antes de responder ahorra mucho tiempo.\n\nSi estás viendo esto, gracias. Seguiré compartiendo lo que funciona, lo que no y lo que haría distinto la próxima vez. Nos vemos en el siguiente.",
+    "record": {
+      "start": "Iniciar grabación",
+      "stop": "Detener",
+      "listen": "Escuchar",
+      "retake": "Grabar de nuevo",
+      "elapsed": "{elapsed} / {recommended}",
+      "keepGoing": "Sigue leyendo. Una buena voz necesita al menos {minimum} segundos."
+    },
+    "name": {
+      "label": "Nombre de la voz"
+    },
+    "brandDefault": "Usarla como voz de esta marca",
+    "create": "Crear mi voz",
+    "phase": {
+      "preparing": "Preparando tu grabación…",
+      "cloning": "Creando tu voz. Puede tardar hasta un minuto…"
+    },
+    "done": {
+      "brandDefault": "{name} está lista en tu cuenta de {provider} y ahora es la voz de esta marca.",
+      "saved": "{name} está lista en tu cuenta de {provider}.",
+      "brandDefaultFailed": "No pudimos convertirla en la voz de esta marca. Elígela como voz predeterminada desde Voces.",
+      "voices": "Volver a Voces",
+      "again": "Grabar otra"
+    },
+    "errors": {
+      "tooShort": "Esta grabación dura menos de {minimum} segundos. Graba de nuevo y sigue leyendo.",
+      "tooQuiet": "Apenas te oímos. Comprueba el micrófono y graba de nuevo.",
+      "unsupported": "Este navegador no puede grabar audio. Prueba con una versión reciente de Chrome, Edge o Safari.",
+      "clone": "No se pudo crear la voz. Inténtalo de nuevo."
+    }
+  },
+  "teamReview": {
+    "section": "Revisión",
+    "request": "Solicitar revisión",
+    "requestSelected": "Pedir a compañeros que revisen {count, plural, one {# recurso} other {# recursos}}",
+    "overLimit": "Selecciona {limit} recursos o menos para solicitar una revisión",
+    "askedYou": "Te han pedido que revises esto.",
+    "askedYouBy": "{name} te ha pedido que revises esto.",
+    "approve": "Aprobar",
+    "requestChanges": "Solicitar cambios",
+    "sendChanges": "Enviar cambios",
+    "cancel": "Cancelar",
+    "changesLabel": "Qué debería cambiar",
+    "changesPlaceholder": "¿Qué debería cambiar?",
+    "decisionFailed": "No se pudo guardar tu revisión. Inténtalo de nuevo.",
+    "teammate": "Compañero",
+    "openThread": "Abrir el hilo con {name}",
+    "showThread": "Mostrar el hilo con {name}",
+    "threadWith": "Hilo con {name}",
+    "state": {
+      "approved": "Aprobado",
+      "changes_requested": "Cambios solicitados",
+      "in_review": "En revisión"
+    },
+    "decision": {
+      "approved": "Aprobado",
+      "changes_requested": "Cambios solicitados",
+      "pending_approval": "Pendiente"
+    },
+    "dialog": {
+      "title": "{count, plural, one {Solicitar revisión} other {Solicitar revisión de # recursos}}",
+      "description": "Cada persona recibe el recurso y un hilo contigo. Solo se pueden elegir personas con acceso a la marca del recurso.",
+      "noAccess": "{role} · sin acceso a esta marca",
+      "ask": "Pedir a {name}",
+      "note": "Nota",
+      "notePlaceholder": "Añade una nota para los revisores (opcional)",
+      "cancel": "Cancelar",
+      "send": "Enviar solicitud",
+      "sent": "{count, plural, one {Revisión solicitada} other {Revisión solicitada para # recursos}}",
+      "failed": "No se pudo solicitar la revisión. Inténtalo de nuevo."
+    },
+    "thread": {
+      "title": "Hilo",
+      "empty": "Aún no hay mensajes. Menciona a un compañero con @.",
+      "assistant": "Asistente",
+      "teammate": "Compañero",
+      "teammates": "Compañeros",
+      "replyLabel": "Responder en el hilo",
+      "replyPlaceholder": "Responde. Escribe @ para mencionar a un compañero.",
+      "send": "Enviar",
+      "shareAndSend": "Compartir y enviar",
+      "dismiss": "Ahora no",
+      "sendFailed": "No se pudo enviar el mensaje. Inténtalo de nuevo."
+    }
+  }
+}
