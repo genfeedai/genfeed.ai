@@ -7,7 +7,12 @@ import socialIntelligence from '../../messages/en/pages/socialIntelligence.json'
 
 const messages = {
   brandSocialMedia: { profilePictureAlt: brandSocialMedia.profilePictureAlt },
-  posts: { detail: posts.detail, list: posts.list },
+  posts: {
+    detail: posts.detail,
+    engagementPreview: posts.engagementPreview,
+    list: posts.list,
+    threadPreview: posts.threadPreview,
+  },
   // Newsletter results share their copy with the Publishing newsletter pages.
   publishing: { newsletter: publishing.newsletter },
   remixBrief,

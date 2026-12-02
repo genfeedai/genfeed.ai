@@ -66,7 +66,10 @@ function getPostMediaUrls(post: IPost): string[] {
     .slice(0, 4);
 }
 
-function getStatusPresentation(status: string): {
+function getStatusPresentation(
+  status: string,
+  translateStatus: (key: string) => string,
+): {
   canonicalStatus: string;
   label: string;
   variant: 'success' | 'info' | 'warning' | 'destructive' | 'secondary';
@@ -75,37 +78,37 @@ function getStatusPresentation(status: string): {
     case PostStatus.PUBLIC:
       return {
         canonicalStatus: 'published',
-        label: 'Posted',
+        label: translateStatus('public'),
         variant: 'success',
       };
     case PostStatus.SCHEDULED:
       return {
         canonicalStatus: 'scheduled',
-        label: 'Scheduled',
+        label: translateStatus('scheduled'),
         variant: 'info',
       };
     case PostStatus.PROCESSING:
       return {
         canonicalStatus: 'processing',
-        label: 'Publishing',
+        label: translateStatus('processing'),
         variant: 'info',
       };
     case PostStatus.PENDING:
       return {
         canonicalStatus: 'pending',
-        label: 'Pending',
+        label: translateStatus('pending'),
         variant: 'warning',
       };
     case PostStatus.FAILED:
       return {
         canonicalStatus: 'failed',
-        label: 'Failed',
+        label: translateStatus('failed'),
         variant: 'destructive',
       };
     case PostStatus.DRAFT:
       return {
         canonicalStatus: 'planned',
-        label: 'Draft',
+        label: translateStatus('draft'),
         variant: 'warning',
       };
     default:
@@ -168,6 +171,9 @@ const PostsGrid = memo(
     selectedIds,
     onToggleSelect,
   }: PostsGridProps) {
+    const translateText = useTranslations('pages.posts.list.gridCards');
+    const translateStatus = useTranslations('pages.posts.list.admin.status');
+
     const translate = useTranslations('ui.postRemoval');
     const { href } = useOrgUrl();
     const browserTimezone = useMemo(() => getBrowserTimezone(), []);
@@ -210,7 +216,10 @@ const PostsGrid = memo(
             );
             const preview = getPostPreview(post);
             const mediaUrls = getPostMediaUrls(post);
-            const statusPresentation = getStatusPresentation(post.status);
+            const statusPresentation = getStatusPresentation(
+              post.status,
+              translateStatus,
+            );
             const retryAction =
               post.status === PostStatus.FAILED
                 ? secondaryActions.find(
@@ -301,7 +310,7 @@ const PostsGrid = memo(
                             }),
                             'h-8 w-8 rounded-full border border-border bg-card text-muted-foreground hover:bg-hover hover:text-foreground',
                           )}
-                          aria-label="More post actions"
+                          aria-label={translateText('morePostActions')}
                           onClick={(event) => event.stopPropagation()}
                         >
                           <Ellipsis className="size-4" />

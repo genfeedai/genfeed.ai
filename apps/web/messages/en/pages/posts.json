@@ -61,7 +61,8 @@
       "scheduling": "Scheduling…",
       "threadLengthOption": "{count} tweets",
       "threadLengthPrompt": "Select thread length",
-      "viewLivePost": "View live post"
+      "viewLivePost": "View live post",
+      "postDetail": "Post detail"
     },
     "loadingLabel": "Loading post",
     "needsYou": {
@@ -137,6 +138,12 @@
       "inboxAction": "Deliver",
       "inboxDescription": "Send it to your TikTok Inbox and finish it in the app.",
       "title": "How should this reach TikTok?"
+    },
+    "cardBody": {
+      "publishedOn": "Published {date}",
+      "title": "Title",
+      "enterPostTitle": "Enter post title",
+      "viewsCount": "{count, plural, one {# view} other {# views}}"
     }
   },
   "list": {
@@ -306,6 +313,55 @@
         "scheduled": "Scheduled",
         "unlisted": "Unlisted"
       }
+    },
+    "gridCards": {
+      "morePostActions": "More post actions"
+    },
+    "page": {
+      "cardView": "Card View",
+      "tableView": "Table View",
+      "postsCouldNotBeRefreshed": "Posts could not be refreshed.",
+      "postsCouldNotBeLoaded": "Posts could not be loaded."
+    },
+    "release": {
+      "content": "Content",
+      "status": "Status",
+      "scheduled": "Scheduled"
+    },
+    "builders": {
+      "cardActions": {
+        "editPost": "Edit post",
+        "rewriteCaptionWithAgent": "Rewrite caption with agent",
+        "suggestScheduleWithAgent": "Suggest schedule with agent",
+        "viewIngredient": "View ingredient",
+        "deletePost": "Delete post",
+        "createRemix": "Create remix",
+        "repurposeToAnotherChannel": "Repurpose to another channel",
+        "openOnPlatform": "Open on platform"
+      },
+      "tableActions": {
+        "view": "View",
+        "rewriteCaptionWithAgent": "Rewrite caption with agent",
+        "suggestScheduleWithAgent": "Suggest schedule with agent",
+        "viewIngredient": "View Ingredient",
+        "editPost": "Edit Post",
+        "delete": "Delete",
+        "createRemix": "Create Remix",
+        "repurposeToAnotherChannel": "Repurpose to another channel"
+      },
+      "columns": {
+        "viewIngredient": "View ingredient",
+        "content": "Content",
+        "untitled": "Untitled",
+        "platform": "Platform",
+        "status": "Status",
+        "scheduled": "Scheduled",
+        "eval": "Eval",
+        "views": "Views",
+        "likes": "Likes",
+        "comments": "Comments",
+        "engRate": "Eng %"
+      }
     }
   },
   "grid": {
@@ -319,5 +375,32 @@
     "reconnect": "Reconnect",
     "review": "Review",
     "untitled": "Untitled release"
+  },
+  "calendar": {
+    "theScheduleGridCouldNot": "The schedule grid could not start. Try again, or open the list view.",
+    "calendarFailedToLoad": "Calendar failed to load"
+  },
+  "engagementPreview": {
+    "estimatedEngagement": "Estimated Engagement",
+    "reach": "Reach",
+    "likes": "Likes",
+    "comments": "Comments",
+    "basedOnPlatformAveragesActual": "Based on platform averages · Actual results may vary"
+  },
+  "engagementRules": {
+    "metric": "Metric",
+    "action": "Action",
+    "mode": "Mode",
+    "enableRule": "Enable rule",
+    "createRule": "Create rule"
+  },
+  "threadPreview": {
+    "emptyPost": "Empty post",
+    "threadPreview": "Thread Preview",
+    "readyCount": "{ready}/{total} ready"
+  },
+  "contentLibrary": {
+    "content": "Content",
+    "status": "Status"
   }
 }

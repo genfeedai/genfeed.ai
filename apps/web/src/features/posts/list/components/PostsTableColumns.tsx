@@ -33,6 +33,7 @@ export type BuildPostsTableColumnsParams = {
   onEvaluated: (postId: string, score: number) => void;
   onOpenIngredient: (ingredient: IIngredient) => void;
   onStatusChanged: () => void;
+  translate: (key: string) => string;
 };
 
 function getDimensions(ingredient?: IIngredient): string {
@@ -54,6 +55,7 @@ export function buildPostsTableColumns({
   onEvaluated,
   onOpenIngredient,
   onStatusChanged,
+  translate,
 }: BuildPostsTableColumnsParams): TableColumn<IPost>[] {
   return [
     {
@@ -69,7 +71,7 @@ export function buildPostsTableColumns({
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}
             className="w-16 aspect-video overflow-hidden bg-background cursor-pointer hover:opacity-80 transition-opacity"
-            aria-label="View ingredient"
+            aria-label={translate('viewIngredient')}
             onClick={(e) => {
               e.stopPropagation();
               if (ingredient) {
@@ -107,7 +109,7 @@ export function buildPostsTableColumns({
     },
     {
       className: 'max-w-md',
-      header: 'Content',
+      header: translate('content'),
       key: 'content',
       render: (post: IPost) => {
         const ingredient = post.ingredients?.[0] as IIngredient;
@@ -132,10 +134,10 @@ export function buildPostsTableColumns({
                     onOpenIngredient(ingredient);
                   }}
                 >
-                  {ingredient.metadataLabel || 'Untitled'}
+                  {ingredient.metadataLabel || translate('untitled')}
                 </Button>
               ) : (
-                <span className="truncate">Untitled</span>
+                <span className="truncate">{translate('untitled')}</span>
               )}
             </div>
 
@@ -161,13 +163,13 @@ export function buildPostsTableColumns({
       },
     },
     {
-      header: 'Platform',
+      header: translate('platform'),
       key: 'platform',
       render: (post: IPost) =>
         post.platform ? <PlatformBadge platform={post.platform} /> : '-',
     },
     {
-      header: 'Status',
+      header: translate('status'),
       key: 'status',
       render: (post: IPost) => {
         // An Inbox receipt is stored as published; it is not editable here.
@@ -220,7 +222,7 @@ export function buildPostsTableColumns({
     },
     {
       className: 'text-xs',
-      header: 'Scheduled',
+      header: translate('scheduled'),
       key: 'scheduledDate',
       render: (p: IPost) => (
         <TableDateCell timeZone={browserTimezone} value={p.scheduledDate} />
@@ -231,7 +233,7 @@ export function buildPostsTableColumns({
       ? [
           {
             className: 'text-center w-20',
-            header: 'Eval',
+            header: translate('eval'),
             key: 'evalScore',
             render: (post: IPost) => (
               <EvalCell post={post} onEvaluated={onEvaluated} />
@@ -243,7 +245,7 @@ export function buildPostsTableColumns({
       ? [
           {
             className: 'text-right',
-            header: 'Views',
+            header: translate('views'),
             key: 'views',
             render: (post: IPost) => (
               <span className="font-mono">
@@ -253,7 +255,7 @@ export function buildPostsTableColumns({
           },
           {
             className: 'text-right',
-            header: 'Likes',
+            header: translate('likes'),
             key: 'likes',
             render: (post: IPost) => (
               <span className="font-mono">
@@ -263,7 +265,7 @@ export function buildPostsTableColumns({
           },
           {
             className: 'text-right',
-            header: 'Comments',
+            header: translate('comments'),
             key: 'comments',
             render: (post: IPost) => (
               <span className="font-mono">
@@ -273,7 +275,7 @@ export function buildPostsTableColumns({
           },
           {
             className: 'text-right',
-            header: 'Eng %',
+            header: translate('engRate'),
             key: 'engagement',
             render: (post: IPost) => (
               <span className="font-mono">

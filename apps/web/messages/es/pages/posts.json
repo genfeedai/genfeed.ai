@@ -61,7 +61,8 @@
       "scheduling": "Programando…",
       "threadLengthOption": "{count} tuits",
       "threadLengthPrompt": "Elige la longitud del hilo",
-      "viewLivePost": "Ver la publicación en vivo"
+      "viewLivePost": "Ver la publicación en vivo",
+      "postDetail": "Detalle de la publicación"
     },
     "loadingLabel": "Cargando la publicación",
     "needsYou": {
@@ -137,6 +138,12 @@
       "inboxAction": "Enviar",
       "inboxDescription": "Envíala a tu bandeja de TikTok y termínala en la app.",
       "title": "¿Cómo debería llegar esto a TikTok?"
+    },
+    "cardBody": {
+      "publishedOn": "Publicada el {date}",
+      "title": "Título",
+      "enterPostTitle": "Introduce el título de la publicación",
+      "viewsCount": "{count, plural, one {# visualización} other {# visualizaciones}}"
     }
   },
   "list": {
@@ -306,6 +313,55 @@
         "scheduled": "Programada",
         "unlisted": "No listada"
       }
+    },
+    "gridCards": {
+      "morePostActions": "Más acciones de la publicación"
+    },
+    "page": {
+      "cardView": "Vista de tarjetas",
+      "tableView": "Vista de tabla",
+      "postsCouldNotBeRefreshed": "No se pudieron actualizar las publicaciones.",
+      "postsCouldNotBeLoaded": "No se pudieron cargar las publicaciones."
+    },
+    "release": {
+      "content": "Contenido",
+      "status": "Estado",
+      "scheduled": "Programada"
+    },
+    "builders": {
+      "cardActions": {
+        "editPost": "Editar publicación",
+        "rewriteCaptionWithAgent": "Reescribir el pie con el agente",
+        "suggestScheduleWithAgent": "Sugerir horario con el agente",
+        "viewIngredient": "Ver elemento",
+        "deletePost": "Eliminar publicación",
+        "createRemix": "Crear remix",
+        "repurposeToAnotherChannel": "Reutilizar en otro canal",
+        "openOnPlatform": "Abrir en la plataforma"
+      },
+      "tableActions": {
+        "view": "Ver",
+        "rewriteCaptionWithAgent": "Reescribir el pie con el agente",
+        "suggestScheduleWithAgent": "Sugerir horario con el agente",
+        "viewIngredient": "Ver elemento",
+        "editPost": "Editar publicación",
+        "delete": "Eliminar",
+        "createRemix": "Crear remix",
+        "repurposeToAnotherChannel": "Reutilizar en otro canal"
+      },
+      "columns": {
+        "viewIngredient": "Ver elemento",
+        "content": "Contenido",
+        "untitled": "Sin título",
+        "platform": "Plataforma",
+        "status": "Estado",
+        "scheduled": "Programada",
+        "eval": "Eval.",
+        "views": "Visualizaciones",
+        "likes": "Me gusta",
+        "comments": "Comentarios",
+        "engRate": "Int. %"
+      }
     }
   },
   "grid": {
@@ -319,5 +375,32 @@
     "reconnect": "Reconectar",
     "review": "Revisar",
     "untitled": "Publicación sin título"
+  },
+  "calendar": {
+    "theScheduleGridCouldNot": "No se pudo iniciar la cuadrícula de programación. Inténtalo de nuevo o abre la vista de lista.",
+    "calendarFailedToLoad": "No se pudo cargar el calendario"
+  },
+  "engagementPreview": {
+    "estimatedEngagement": "Interacción estimada",
+    "reach": "Alcance",
+    "likes": "Me gusta",
+    "comments": "Comentarios",
+    "basedOnPlatformAveragesActual": "Basado en promedios de la plataforma · Los resultados reales pueden variar"
+  },
+  "engagementRules": {
+    "metric": "Métrica",
+    "action": "Acción",
+    "mode": "Modo",
+    "enableRule": "Activar regla",
+    "createRule": "Crear regla"
+  },
+  "threadPreview": {
+    "emptyPost": "Publicación vacía",
+    "threadPreview": "Vista previa del hilo",
+    "readyCount": "{ready}/{total} listas"
+  },
+  "contentLibrary": {
+    "content": "Contenido",
+    "status": "Estado"
   }
 }

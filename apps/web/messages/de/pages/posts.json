@@ -61,7 +61,8 @@
       "scheduling": "Wird geplant…",
       "threadLengthOption": "{count} Tweets",
       "threadLengthPrompt": "Länge des Threads wählen",
-      "viewLivePost": "Live-Beitrag ansehen"
+      "viewLivePost": "Live-Beitrag ansehen",
+      "postDetail": "Beitragsdetails"
     },
     "loadingLabel": "Beitrag wird geladen",
     "needsYou": {
@@ -137,6 +138,12 @@
       "inboxAction": "Senden",
       "inboxDescription": "An Ihren TikTok-Posteingang senden und in der App fertigstellen.",
       "title": "Wie soll dies zu TikTok gelangen?"
+    },
+    "cardBody": {
+      "publishedOn": "Veröffentlicht am {date}",
+      "title": "Titel",
+      "enterPostTitle": "Titel des Beitrags eingeben",
+      "viewsCount": "{count, plural, one {# Aufruf} other {# Aufrufe}}"
     }
   },
   "list": {
@@ -306,6 +313,55 @@
         "scheduled": "Geplant",
         "unlisted": "Nicht gelistet"
       }
+    },
+    "gridCards": {
+      "morePostActions": "Weitere Beitragsaktionen"
+    },
+    "page": {
+      "cardView": "Kartenansicht",
+      "tableView": "Tabellenansicht",
+      "postsCouldNotBeRefreshed": "Beiträge konnten nicht aktualisiert werden.",
+      "postsCouldNotBeLoaded": "Beiträge konnten nicht geladen werden."
+    },
+    "release": {
+      "content": "Inhalt",
+      "status": "Status",
+      "scheduled": "Geplant"
+    },
+    "builders": {
+      "cardActions": {
+        "editPost": "Beitrag bearbeiten",
+        "rewriteCaptionWithAgent": "Bildunterschrift mit dem Agenten umschreiben",
+        "suggestScheduleWithAgent": "Zeitplan mit dem Agenten vorschlagen",
+        "viewIngredient": "Zutat ansehen",
+        "deletePost": "Beitrag löschen",
+        "createRemix": "Remix erstellen",
+        "repurposeToAnotherChannel": "Für einen anderen Kanal umwidmen",
+        "openOnPlatform": "Auf der Plattform öffnen"
+      },
+      "tableActions": {
+        "view": "Ansehen",
+        "rewriteCaptionWithAgent": "Bildunterschrift mit dem Agenten umschreiben",
+        "suggestScheduleWithAgent": "Zeitplan mit dem Agenten vorschlagen",
+        "viewIngredient": "Zutat ansehen",
+        "editPost": "Beitrag bearbeiten",
+        "delete": "Löschen",
+        "createRemix": "Remix erstellen",
+        "repurposeToAnotherChannel": "Für einen anderen Kanal umwidmen"
+      },
+      "columns": {
+        "viewIngredient": "Zutat ansehen",
+        "content": "Inhalt",
+        "untitled": "Ohne Titel",
+        "platform": "Plattform",
+        "status": "Status",
+        "scheduled": "Geplant",
+        "eval": "Bewertung",
+        "views": "Aufrufe",
+        "likes": "Likes",
+        "comments": "Kommentare",
+        "engRate": "Int. %"
+      }
     }
   },
   "grid": {
@@ -319,5 +375,32 @@
     "reconnect": "Erneut verbinden",
     "review": "Prüfen",
     "untitled": "Veröffentlichung ohne Titel"
+  },
+  "calendar": {
+    "theScheduleGridCouldNot": "Das Zeitplanraster konnte nicht gestartet werden. Versuchen Sie es erneut oder öffnen Sie die Listenansicht.",
+    "calendarFailedToLoad": "Kalender konnte nicht geladen werden"
+  },
+  "engagementPreview": {
+    "estimatedEngagement": "Geschätzte Interaktion",
+    "reach": "Reichweite",
+    "likes": "Likes",
+    "comments": "Kommentare",
+    "basedOnPlatformAveragesActual": "Basierend auf Plattformdurchschnitten · Tatsächliche Ergebnisse können abweichen"
+  },
+  "engagementRules": {
+    "metric": "Kennzahl",
+    "action": "Aktion",
+    "mode": "Modus",
+    "enableRule": "Regel aktivieren",
+    "createRule": "Regel erstellen"
+  },
+  "threadPreview": {
+    "emptyPost": "Leerer Beitrag",
+    "threadPreview": "Thread-Vorschau",
+    "readyCount": "{ready}/{total} bereit"
+  },
+  "contentLibrary": {
+    "content": "Inhalt",
+    "status": "Status"
   }
 }
