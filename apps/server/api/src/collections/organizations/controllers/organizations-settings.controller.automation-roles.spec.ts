@@ -3,12 +3,19 @@ import type { MembersService } from '@api/collections/members/services/members.s
 import { UpdateOrganizationSettingDto } from '@api/collections/organization-settings/dto/update-organization-setting.dto';
 import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
 import { assertOrganizationSettingsPatchAllowed } from '@api/collections/organizations/utils/organization-settings-patch.util';
-import { ROLES_KEY } from '@api/helpers/decorators/roles/roles.decorator';
+import {
+  ROLES_KEY,
+  SKIP_ROLES_KEY,
+} from '@api/helpers/decorators/roles/roles.decorator';
 import {
   RolesGuard,
   type RolesGuardRequest,
 } from '@api/helpers/guards/roles/roles.guard';
-import { MemberRole } from '@genfeedai/contracts';
+import {
+  assertOwnerOrAdminWithSettingsGrant,
+  SETTINGS_WRITE_ROLES,
+} from '@api/helpers/utils/auth/api-key-settings-grant.util';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { Reflector } from '@nestjs/core';
 import { plainToInstance } from 'class-transformer';
@@ -42,10 +49,7 @@ function request(): RolesGuardRequest {
 
 describe('organization automation settings: who may change them', () => {
   const members = { findOne: vi.fn() };
-  const requiredRoles = Reflect.getMetadata(
-    ROLES_KEY,
-    OrganizationsSettingsController.prototype.updateSettings,
-  ) as (string | MemberRole)[];
+  const requiredRoles = SETTINGS_WRITE_ROLES;
   let guard: RolesGuard;
 
   beforeEach(() => {
@@ -61,12 +65,18 @@ describe('organization automation settings: who may change them', () => {
       role === null ? null : { id: 'member-a', role: { key: role } },
     );
 
-  it('declares the settings PATCH for superadmins, owners and admins only', () => {
+  it('checks the settings PATCH for superadmins, owners and admins only, in the handler', () => {
     expect(requiredRoles).toEqual([
       'superadmin',
       MemberRole.OWNER,
       MemberRole.ADMIN,
     ]);
+    expect(
+      Reflect.getMetadata(
+        SKIP_ROLES_KEY,
+        OrganizationsSettingsController.prototype.updateSettings,
+      ),
+    ).toBe(true);
   });
 
   it.each([MemberRole.OWNER, MemberRole.ADMIN])(
@@ -95,6 +105,69 @@ describe('organization automation settings: who may change them', () => {
     await expect(
       guard.assertRoles(request(), requiredRoles),
     ).rejects.toMatchObject({ status: 403 });
+  });
+
+  describe('a connection that carries the organization settings scope', () => {
+    const keyRequest = (scopes: string[]): RolesGuardRequest => {
+      const base = request();
+      return {
+        ...base,
+        user: { ...base.user, isApiKey: true, scopes },
+      } as unknown as RolesGuardRequest;
+    };
+    const grant = (scopes: string[]) =>
+      assertOwnerOrAdminWithSettingsGrant(
+        guard,
+        keyRequest(scopes),
+        ApiKeyScope.ORGANIZATION_SETTINGS_WRITE,
+      );
+
+    it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+      'lets an organization %s change settings without the admin scope',
+      async (role) => {
+        as(role);
+        await expect(
+          grant(['posts:draft', 'organization-settings:write']),
+        ).resolves.toBe(true);
+      },
+    );
+
+    it.each(
+      Object.values(MemberRole).filter(
+        (role) => role !== MemberRole.OWNER && role !== MemberRole.ADMIN,
+      ),
+    )('still refuses an organization %s with 403', async (role) => {
+      as(role);
+      await expect(
+        grant(['organization-settings:write']),
+      ).rejects.toMatchObject({ status: 403 });
+    });
+
+    it('refuses a non-member', async () => {
+      as(null);
+      await expect(
+        grant(['organization-settings:write']),
+      ).rejects.toMatchObject({ status: 403 });
+    });
+
+    it('does not lift the role cap for a key without the scope', async () => {
+      as(MemberRole.OWNER);
+      await expect(grant(['posts:draft'])).rejects.toMatchObject({
+        status: 403,
+      });
+    });
+
+    it('leaves the caller request as it was', async () => {
+      as(MemberRole.OWNER);
+      const scopes = ['organization-settings:write'];
+      const req = keyRequest(scopes);
+      await assertOwnerOrAdminWithSettingsGrant(
+        guard,
+        req,
+        ApiKeyScope.ORGANIZATION_SETTINGS_WRITE,
+      );
+      expect(req.user?.scopes).toEqual(['organization-settings:write']);
+    });
   });
 
   it('is the only way in: the GET stays readable by members but carries no write', () => {

@@ -101,6 +101,7 @@ describe('Brand Kit section edits', () => {
   });
 
   it('writes only the supplied writing-voice fields', async () => {
+    membershipRole = MemberRole.OWNER;
     const result = await request(app.getHttpServer())
       .patch(`${path}/writing-voice`)
       .send({ tone: 'Calm and precise' })
@@ -110,7 +111,21 @@ describe('Brand Kit section edits', () => {
     });
   });
 
+  it('refuses an assigned ordinary member the writing voice and the strategy', async () => {
+    membershipRole = MemberRole.USER;
+
+    await request(app.getHttpServer())
+      .patch(`${path}/writing-voice`)
+      .send({ tone: 'Calm and precise' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch(`${path}/strategy`)
+      .send({ frequency: 'weekly' })
+      .expect(403);
+  });
+
   it('rejects an unrelated write even with a valid section field', async () => {
+    membershipRole = MemberRole.ADMIN;
     await request(app.getHttpServer())
       .patch(`${path}/strategy`)
       .send({ frequency: 'weekly', logo: 'other-asset' })
@@ -118,6 +133,7 @@ describe('Brand Kit section edits', () => {
   });
 
   it('refuses an assigned ordinary member with the grant for visual edits', async () => {
+    membershipRole = MemberRole.USER;
     await request(app.getHttpServer())
       .patch(`${path}/visual-identity`)
       .send({ primaryColor: '#AABBCC' })

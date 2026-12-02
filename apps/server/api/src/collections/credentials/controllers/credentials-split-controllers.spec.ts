@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { CredentialSettingsController } from '@api/collections/credentials/controllers/credential-settings.controller';
 import { CredentialsController } from '@api/collections/credentials/controllers/credentials.controller';
 import { CredentialsPublishingController } from '@api/collections/credentials/controllers/credentials-publishing.controller';
 import { CredentialsModule } from '@api/collections/credentials/credentials.module';
@@ -104,10 +105,14 @@ describe('Credentials split controllers', () => {
   it('registers the publishing sibling before the wildcard legacy controller', () => {
     expect(
       Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, CredentialsModule),
-    ).toEqual([CredentialsPublishingController, CredentialsController]);
+    ).toEqual([
+      CredentialsPublishingController,
+      CredentialSettingsController,
+      CredentialsController,
+    ]);
     expect(
       Reflect.getMetadata(MODULE_METADATA.PROVIDERS, CredentialsModule),
-    ).toEqual([CredentialPublishingOperationsService]);
+    ).toEqual([CredentialPublishingOperationsService, RolesGuard]);
   });
 
   it('reduces the legacy controller from 18 to 11 constructor dependencies', () => {
