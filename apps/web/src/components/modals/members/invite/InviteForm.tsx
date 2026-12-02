@@ -15,6 +15,7 @@ import { Form, FormRow } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { SelectField } from '@ui/primitives/select';
 import { UserPlus } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { RefObject } from 'react';
 import type { Control, FormState } from 'react-hook-form';
 
@@ -41,6 +42,8 @@ export default function InviteForm({
   onSetRole,
   onCancel,
 }: InviteFormProps) {
+  const translate = useTranslations('ui.modalInvite');
+
   return (
     <Form ref={formRef} onSubmit={onSubmit}>
       {hasFormErrors(formState.errors) && (
@@ -53,37 +56,37 @@ export default function InviteForm({
         </Alert>
       )}
 
-      <FormControl label="Email Address">
+      <FormControl label={translate('emailAddress')}>
         <Input
           name="email"
           type="email"
           autoComplete="off"
-          placeholder="member@example.com"
+          placeholder={translate('memberExampleCom')}
           control={control}
         />
       </FormControl>
 
       <FormRow>
-        <FormControl label="First Name">
+        <FormControl label={translate('firstName')}>
           <Input
             autoComplete="off"
             name="firstName"
-            placeholder="John"
+            placeholder={translate('john')}
             control={control}
           />
         </FormControl>
 
-        <FormControl label="Last Name">
+        <FormControl label={translate('lastName')}>
           <Input
             autoComplete="off"
             name="lastName"
-            placeholder="Doe"
+            placeholder={translate('doe')}
             control={control}
           />
         </FormControl>
       </FormRow>
 
-      <FormControl label="Role">
+      <FormControl label={translate('role')}>
         <SelectField
           name="roleId"
           control={control}
@@ -100,7 +103,7 @@ export default function InviteForm({
 
       <ModalActions>
         <Button
-          label="Cancel"
+          label={translate('cancel')}
           variant={ButtonVariant.SECONDARY}
           onClick={onCancel}
         />
@@ -109,7 +112,7 @@ export default function InviteForm({
           type="submit"
           label={
             <>
-              <UserPlus /> Send Invitation
+              <UserPlus /> {translate('sendInvitation')}
             </>
           }
           variant={ButtonVariant.DEFAULT}

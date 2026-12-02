@@ -3,6 +3,14 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useModalTrainingNew } from '@/components/modals/trainings/useModalTrainingNew';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 interface DropzoneOptions {
   onDrop: (files: File[]) => void;
 }

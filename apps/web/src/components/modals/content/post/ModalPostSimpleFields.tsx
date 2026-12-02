@@ -60,6 +60,8 @@ export default function ModalPostSimpleFields({
   media,
   onDraftGenerated,
 }: ModalPostSimpleFieldsProps) {
+  const translateText = useTranslations('ui.modalPostFields');
+
   const translate = useTranslations('ui.postDraft');
   const composerTranslate = useTranslations('ui.postComposer');
   // The text the model wrote, tied to the channel and format it was written for
@@ -215,7 +217,7 @@ export default function ModalPostSimpleFields({
           <div className="space-y-4">
             {selectedPlatform !== Platform.TWITTER && (
               <FormControl
-                label="Title"
+                label={translateText('title')}
                 error={
                   isTitleError
                     ? 'Title is required for YouTube'
@@ -271,7 +273,7 @@ export default function ModalPostSimpleFields({
                       shouldValidate: true,
                     });
                   }}
-                  placeholder="Enter post caption"
+                  placeholder={translateText('enterPostCaption')}
                   minHeight={{ desktop: 300, mobile: 200 }}
                 />
               )}
@@ -314,7 +316,7 @@ export default function ModalPostSimpleFields({
             {form.watch('credentialId') &&
               selectedPlatform === Platform.YOUTUBE && (
                 <FormControl
-                  label="Visibility"
+                  label={translateText('visibility')}
                   error={form.formState.errors.visibility?.message}
                 >
                   <SelectField name="visibility" control={form.control}>

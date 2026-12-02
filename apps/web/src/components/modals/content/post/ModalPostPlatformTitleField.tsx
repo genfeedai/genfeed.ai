@@ -6,6 +6,7 @@ import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Sparkles } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 type Props = {
   config: IPostPlatformConfig;
@@ -33,6 +34,8 @@ export default function ModalPostPlatformTitleField({
   updatePlatformConfig,
   handleGenerateContent,
 }: Props) {
+  const translate = useTranslations('ui.modalPostFields');
+
   const isGenerating = generatingTitleFor === config.credentialId;
 
   return (
@@ -41,7 +44,7 @@ export default function ModalPostPlatformTitleField({
         <Label
           htmlFor={`platform-title-${config.credentialId || config.platform}`}
         >
-          Title
+          {translate('title')}
         </Label>
         <Button
           variant={ButtonVariant.GHOST}

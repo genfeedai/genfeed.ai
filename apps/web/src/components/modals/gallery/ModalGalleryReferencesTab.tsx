@@ -6,6 +6,7 @@ import type { ModalGalleryReferencesTabProps } from '@genfeedai/props/modals/mod
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import { EmptyState } from '@ui/primitives/empty-state';
 import Spinner from '@ui/primitives/spinner';
+import { useTranslations } from 'next-intl';
 import ModalGalleryItemReference from '@/components/modals/gallery/items/ModalGalleryItemReference';
 
 export default function ModalGalleryReferencesTab({
@@ -16,6 +17,8 @@ export default function ModalGalleryReferencesTab({
   onSelectionLimit,
   selectionLimit,
 }: ModalGalleryReferencesTabProps) {
+  const translate = useTranslations('ui.modalGalleryReferences');
+
   if (isLoadingReferences) {
     return (
       <div className="flex justify-center py-12">
@@ -25,7 +28,7 @@ export default function ModalGalleryReferencesTab({
   }
 
   if (references.length === 0) {
-    return <EmptyState title="No brand references found." />;
+    return <EmptyState title={translate('noBrandReferencesFound')} />;
   }
 
   return (
