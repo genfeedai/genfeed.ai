@@ -905,6 +905,7 @@
     "changeMedia": "Medien ändern ({count})",
     "mediaStrip": "Angehängte Medien",
     "mediaItem": "Angehängtes Medium {position}",
+    "openMedia": "Medium {position} öffnen",
     "moveEarlier": "Medium {position} nach vorn verschieben",
     "moveLater": "Medium {position} nach hinten verschieben",
     "removeMedia": "Medium {position} entfernen",

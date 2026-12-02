@@ -14,6 +14,8 @@ interface PostMediaStripProps {
   media: IIngredient[];
   onChange: (media: IIngredient[]) => void;
   isDisabled?: boolean;
+  /** Opens the tile's media at full size. */
+  onOpen?: (index: number) => void;
 }
 
 function moveItem<T>(items: T[], from: number, to: number): T[] {
@@ -27,13 +29,14 @@ function moveItem<T>(items: T[], from: number, to: number): T[] {
 }
 
 /**
- * The attached media of a post in the order it publishes: drag a tile to
- * reorder it, or use the arrows and remove button on it.
+ * The attached media of a post in the order it publishes: click a tile to
+ * open it, drag it to reorder it, or use the arrows and remove button on it.
  */
 export default function PostMediaStrip({
   media,
   onChange,
   isDisabled = false,
+  onOpen,
 }: PostMediaStripProps) {
   const translate = useTranslations('ui.postCardFooter');
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -53,7 +56,7 @@ export default function PostMediaStrip({
         <li
           key={item.id}
           className={cn(
-            'group relative size-16 overflow-hidden rounded-md border border-border bg-tertiary',
+            'group relative size-20 overflow-hidden rounded-md border border-border bg-tertiary',
             !isDisabled && 'cursor-grab',
             draggedIndex === index && 'opacity-50',
             overIndex === index &&
@@ -83,8 +86,18 @@ export default function PostMediaStrip({
             alt={translate('mediaItem', { position: index + 1 })}
             className="object-cover"
             ingredient={item}
-            sizes="64px"
+            sizes="80px"
           />
+
+          {onOpen ? (
+            <Button
+              ariaLabel={translate('openMedia', { position: index + 1 })}
+              className="absolute inset-0 size-full"
+              onClick={() => onOpen(index)}
+              variant={ButtonVariant.UNSTYLED}
+              withWrapper={false}
+            />
+          ) : null}
 
           <Badge
             className="absolute bottom-0.5 left-0.5"
