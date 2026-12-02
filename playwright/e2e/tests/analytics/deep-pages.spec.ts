@@ -404,7 +404,7 @@ test.describe('Analytics Deep Pages', () => {
         main.getByText(LAUNCH_HOOK.toLowerCase(), { exact: true }),
       ).toHaveCount(2);
       await expect(
-        main.getByText('887 avg engagement • 1 posts', { exact: true }),
+        main.getByText('887 avg engagement • 1 post', { exact: true }),
       ).toBeVisible();
 
       await expect(main.getByTestId('table-empty')).toHaveCount(0);

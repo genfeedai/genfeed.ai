@@ -283,9 +283,11 @@ test.describe('Inline account cards', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(page.getByText('Inactive', { exact: true })).toBeVisible();
+    // Phones have no shared page header: the page keeps its own top bar.
+    await expect(page.getByTestId('page-header')).toHaveCount(0);
     await expect(
       page
-        .getByTestId('page-header')
+        .getByTestId('section-topbar-actions')
         .getByRole('button', { name: 'Invite Member', exact: true }),
     ).toBeVisible();
     await page.screenshot({

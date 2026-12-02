@@ -7,7 +7,11 @@ import {
   mockWorkflowTemplates,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath, WORKFLOW_TEMPLATES_ROUTE } from '../../utils/app-chrome';
+import {
+  brandPath,
+  pageIdentity,
+  WORKFLOW_TEMPLATES_ROUTE,
+} from '../../utils/app-chrome';
 import { skipIfPlaywrightAuthBypassed } from '../../utils/playwright-auth-bypass';
 
 /**
@@ -35,7 +39,10 @@ test.describe('Agents — Sub-Sections', () => {
     });
 
     await expect(authenticatedPage).toHaveURL(/automation\/campaigns/);
-    await expect(authenticatedPage.getByText(/program/i).first()).toBeVisible();
+    await expect(pageIdentity(authenticatedPage, 'Programs')).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('heading', { name: /^All programs/ }),
+    ).toBeVisible();
   });
 
   test('campaigns/new shows program creation form', async ({
@@ -62,7 +69,13 @@ test.describe('Agents — Sub-Sections', () => {
 
     await expect(authenticatedPage).toHaveURL(/messages\/outreach/);
     await expect(
-      authenticatedPage.getByText(/outreach/i).first(),
+      pageIdentity(authenticatedPage, 'Outreach sequences'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('heading', {
+        exact: true,
+        name: 'Sequence statistics',
+      }),
     ).toBeVisible();
   });
 
@@ -85,9 +98,14 @@ test.describe('Agents — Sub-Sections', () => {
     });
 
     await expect(authenticatedPage).toHaveURL(/automation\/runs/);
-    // Mission control / runs page
     await expect(
-      authenticatedPage.getByText(/run|mission|history|control/i).first(),
+      pageIdentity(authenticatedPage, 'Workflow Executions'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('heading', {
+        exact: true,
+        name: 'Recent runs',
+      }),
     ).toBeVisible();
   });
 
@@ -101,8 +119,12 @@ test.describe('Agents — Sub-Sections', () => {
     });
 
     await expect(authenticatedPage).toHaveURL(/automation\/workflows/);
+    await expect(pageIdentity(authenticatedPage, 'Workflows')).toBeVisible();
     await expect(
-      authenticatedPage.getByText(/automation|workflow/i).first(),
+      authenticatedPage.getByRole('heading', {
+        exact: true,
+        name: 'No workflows yet',
+      }),
     ).toBeVisible();
   });
 
@@ -122,7 +144,13 @@ test.describe('Agents — Sub-Sections', () => {
 
     await expect(authenticatedPage).toHaveURL(/automation\/workflows\/new/);
     await expect(
-      authenticatedPage.getByText(/new|create|editor|workflow/i).first(),
+      pageIdentity(authenticatedPage, 'Untitled Workflow'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('heading', {
+        exact: true,
+        name: 'What do you want to do?',
+      }),
     ).toBeVisible();
   });
 
@@ -140,8 +168,18 @@ test.describe('Agents — Sub-Sections', () => {
     await expect(authenticatedPage).toHaveURL(
       /automation\/workflows\/templates/,
     );
+    // Templates is a view of the Workflows page, linked from its header.
+    await expect(pageIdentity(authenticatedPage, 'Workflows')).toBeVisible();
     await expect(
-      authenticatedPage.getByText(/template/i).first(),
+      authenticatedPage
+        .getByTestId('page-header')
+        .getByRole('link', { exact: true, name: 'Templates' }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('heading', {
+        exact: true,
+        name: 'No workflow templates are available yet.',
+      }),
     ).toBeVisible();
   });
 });
