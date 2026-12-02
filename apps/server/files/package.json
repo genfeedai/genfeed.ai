@@ -1,8 +1,8 @@
 {
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1181.0",
-    "@aws-sdk/lib-storage": "3.1181.0",
-    "@aws-sdk/s3-request-presigner": "3.1181.0",
+    "@aws-sdk/client-s3": "3.1183.0",
+    "@aws-sdk/lib-storage": "3.1183.0",
+    "@aws-sdk/s3-request-presigner": "3.1183.0",
     "@genfeedai/libs": "workspace:*",
     "@genfeedai/config": "workspace:*",
     "@genfeedai/helpers": "workspace:*",
@@ -16,7 +16,7 @@
     "@nestjs/platform-express": "12.6.3",
     "@remotion/bundler": "4.0.548",
     "@remotion/renderer": "4.0.548",
-    "@sentry/nestjs": "11.21.0",
+    "@sentry/nestjs": "11.22.0",
     "axios": "1.21.1",
     "bullmq": "6.7.10",
     "express": "5.3.0",
