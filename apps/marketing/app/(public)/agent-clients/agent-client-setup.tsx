@@ -1,8 +1,6 @@
 'use client';
 
 import {
-  AGENT_CLIENT_MANUAL_KEY_HEADING,
-  AGENT_CLIENT_SKILLS_ONLY_COPY,
   getAgentClientManualBlocks,
   getAgentClientMcpBlocks,
 } from '@data/agent-clients.data';
@@ -16,12 +14,16 @@ import {
   AccordionTrigger,
 } from '@ui/primitives/accordion';
 import { Button } from '@ui/primitives/button';
+import { getAgentClientsCopy } from '@website-src/i18n/copy/agent-clients';
+import { DEFAULT_MARKETING_LOCALE } from '@website-src/i18n/locale-codes';
 import { Check, ExternalLink } from 'lucide-react';
 
 export default function AgentClientSetup({
   client,
+  locale = DEFAULT_MARKETING_LOCALE,
 }: AgentClientVisualProps): React.ReactElement {
   const { installation } = client;
+  const { setup } = getAgentClientsCopy(locale);
   return (
     <section
       className="container mx-auto scroll-mt-28 px-6 py-12 sm:py-20"
@@ -33,9 +35,9 @@ export default function AgentClientSetup({
             01 / {installation.method}
           </p>
           <h2 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            Your tools.
+            {setup.headingBefore}
             <br />
-            Now connected.
+            {setup.headingAfter}
           </h2>
           <p className="mt-5 max-w-md text-base leading-7 text-foreground/80">
             {client.connectInstruction}
@@ -70,22 +72,25 @@ export default function AgentClientSetup({
           {installation.command ? (
             <CommandBlock
               label={installation.method}
+              locale={locale}
               value={installation.command}
             />
           ) : null}
           {client.chatPrompt ? (
             <CommandBlock
-              label={`Paste into ${client.name}`}
+              label={setup.pasteInto(client.name)}
+              locale={locale}
               value={client.chatPrompt}
             />
           ) : null}
           {client.skillsCommand ? (
             <>
               <p className="text-sm leading-6 text-foreground/80">
-                {AGENT_CLIENT_SKILLS_ONLY_COPY}
+                {setup.skillsOnlyCopy}
               </p>
               <CommandBlock
-                label="Skills-only alternative"
+                label={setup.skillsOnlyLabel}
+                locale={locale}
                 value={client.skillsCommand}
               />
             </>
@@ -93,31 +98,31 @@ export default function AgentClientSetup({
           {client.setupPrompt ? (
             <>
               <p className="text-sm leading-6 text-foreground/80">
-                Skills add the Genfeed playbook. To connect your account too,
-                paste the setup prompt into {client.name} with local shell
-                access.
+                {setup.setupPromptIntro(client.name)}
               </p>
-              <CommandBlock label="Setup prompt" value={client.setupPrompt} />
+              <CommandBlock
+                label={setup.setupPromptLabel}
+                locale={locale}
+                value={client.setupPrompt}
+              />
             </>
           ) : null}
           <CommandBlock
-            label="Genfeed connector URL"
+            label={setup.connectorUrl}
+            locale={locale}
             value={client.connectUrl}
           />
           <div className="flex items-start gap-3 text-sm leading-6 text-foreground/80">
             <Check aria-hidden className="mt-1 size-4 shrink-0" />
-            <p>
-              Sign in to Genfeed in your browser. Then ask {client.name} to show
-              your brands to check the connection.
-            </p>
+            <p>{setup.signInNote(client.name)}</p>
           </div>
           {client.oauth.primaryCommand || client.manualKey ? (
             <Accordion collapsible type="single">
               <AccordionItem value="manual">
                 <AccordionTrigger>
                   {client.slug === 'hermes'
-                    ? 'CLI setup'
-                    : 'Advanced: manual MCP configuration'}
+                    ? setup.cliSetup
+                    : setup.manualConfiguration}
                 </AccordionTrigger>
                 <AccordionContent className="space-y-4">
                   {client.slug === 'hermes' ? (
@@ -125,22 +130,28 @@ export default function AgentClientSetup({
                       {client.oauth.authorizationInstruction}
                     </p>
                   ) : null}
-                  {getAgentClientMcpBlocks(client).map((block) => (
-                    <CommandBlock key={block.label} {...block} />
+                  {getAgentClientMcpBlocks(client, locale).map((block) => (
+                    <CommandBlock
+                      key={block.label}
+                      {...block}
+                      locale={locale}
+                    />
                   ))}
                 </AccordionContent>
               </AccordionItem>
               {client.manualKey ? (
                 <AccordionItem value="key">
-                  <AccordionTrigger>
-                    {AGENT_CLIENT_MANUAL_KEY_HEADING}
-                  </AccordionTrigger>
+                  <AccordionTrigger>{setup.manualKeyHeading}</AccordionTrigger>
                   <AccordionContent className="space-y-4">
                     <p className="leading-6 text-foreground/80">
                       {client.manualKey.authorizationInstruction}
                     </p>
-                    {getAgentClientManualBlocks(client).map((block) => (
-                      <CommandBlock key={block.label} {...block} />
+                    {getAgentClientManualBlocks(client, locale).map((block) => (
+                      <CommandBlock
+                        key={block.label}
+                        {...block}
+                        locale={locale}
+                      />
                     ))}
                   </AccordionContent>
                 </AccordionItem>
