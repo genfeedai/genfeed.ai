@@ -3,7 +3,10 @@ import {
   ButtonVariant,
   formatPlatformLabel,
 } from '@genfeedai/contracts';
-import type { McpCard } from '@mcp/shared/interfaces/mcp-app.interface';
+import type {
+  McpCard,
+  McpCardFact,
+} from '@mcp/shared/interfaces/mcp-app.interface';
 import type {
   DescriptionProps,
   IconActionProps,
@@ -181,6 +184,24 @@ function SummaryIdentity({
     </span>
   );
 }
+/** A fact's avatars load only from a trusted origin, like every other avatar on a card. */
+function withTrustedAvatars(
+  fact: McpCardFact,
+  origins: readonly string[],
+): McpCardFact {
+  if (!fact.items) return fact;
+  return {
+    ...fact,
+    items: fact.items.map((item) => ({
+      ...item,
+      account: item.account && {
+        ...item.account,
+        avatarUrl: trustedAvatarUrl(item.account.avatarUrl, origins),
+      },
+      avatarUrl: trustedAvatarUrl(item.avatarUrl, origins),
+    })),
+  };
+}
 export function SummaryCard({
   item,
   bridge,
@@ -276,7 +297,7 @@ export function SummaryCard({
                   {fact.label}
                 </DefinitionTerm>
                 <DefinitionDetail className="min-w-0 text-sm text-foreground">
-                  <FactValue fact={fact} />
+                  <FactValue fact={withTrustedAvatars(fact, bridge.origins)} />
                 </DefinitionDetail>
               </div>
             ))}

@@ -359,6 +359,48 @@ it('reads a long article in full and shows truncated list counts', async () => {
   expect(document.querySelector('footer')?.textContent).toContain('24 of 30');
 });
 
+it('loads a channel avatar in a card fact only from a trusted origin', () => {
+  const requested: string[] = [];
+  const NativeImage = window.Image;
+  const nativeSrc = Object.getOwnPropertyDescriptor(
+    HTMLImageElement.prototype,
+    'src',
+  );
+  vi.stubGlobal(
+    'Image',
+    class extends NativeImage {
+      constructor() {
+        super();
+        Object.defineProperty(this, 'src', {
+          get: () => nativeSrc?.get?.call(this) ?? '',
+          set: (value: string) => {
+            requested.push(value);
+            nativeSrc?.set?.call(this, value);
+          },
+        });
+      }
+    },
+  );
+  result('get_scheduled_release', {
+    id: 'release-1',
+    status: 'SCHEDULED',
+    targets: [
+      {
+        account: {
+          avatarUrl: 'https://tracker.example/pixel.png',
+          handle: 'acme',
+          name: 'Acme',
+        },
+        platform: 'linkedin',
+      },
+    ],
+    title: 'Launch',
+  });
+
+  expect(document.body.textContent).toContain('@acme');
+  expect(requested).not.toContain('https://tracker.example/pixel.png');
+});
+
 it('reports a failed handshake instead of loading indefinitely', async () => {
   await vi.advanceTimersByTimeAsync(10001);
   expect(document.body.textContent).toContain('could not initialize');
