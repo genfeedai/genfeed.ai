@@ -17,6 +17,15 @@ describe('llm discovery index', () => {
   const index = buildLlmsIndex();
   const full = buildLlmsFull(null);
 
+  it('lists the translated pages by language', () => {
+    expect(index).toContain('## Other languages');
+    expect(index).toContain(
+      '- Français (fr): [Home](https://genfeed.ai/fr), [Agent](https://genfeed.ai/fr/agent), [FAQ](https://genfeed.ai/fr/faq), [Features](https://genfeed.ai/fr/features), [Pricing](https://genfeed.ai/fr/pricing)',
+    );
+    expect(index).toContain('[Pricing](https://genfeed.ai/de/pricing)');
+    expect(index).toContain('[Pricing](https://genfeed.ai/es/pricing)');
+  });
+
   it('lists every live free tool once in both LLM files', () => {
     for (const tool of FREE_PUBLIC_TOOLS) {
       expect(occurrences(index, `](https://genfeed.ai${tool.path}):`)).toBe(1);
