@@ -18,7 +18,10 @@ import { SourcePostsService } from '@api/collections/source-posts/services/sourc
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { RequestContext } from '@api/helpers/utils/auth/auth.util';
 import { scopedWhere } from '@api/index';
-import { SourceCollectionFailedException } from '@api/services/source-collector/source-collection-failed.exception';
+import {
+  isHandledSourceSyncRejection,
+  SourceCollectionFailedException,
+} from '@api/services/source-collector/source-collection-failed.exception';
 import { SourceCollectorService } from '@api/services/source-collector/source-collector.service';
 import type {
   CollectedSourcePost,
@@ -675,10 +678,9 @@ export class SocialSourcesService {
       const message = (error as Error)?.message ?? 'Failed to sync source';
       // Provider rejections are expected states (reconnect, quota, private
       // handle); the source keeps its last collected posts either way.
-      const log =
-        error instanceof SourceCollectionFailedException
-          ? this.logger.warn
-          : this.logger.error;
+      const log = isHandledSourceSyncRejection(error)
+        ? this.logger.warn
+        : this.logger.error;
       log.call(this.logger, 'Failed to sync social source', {
         error: message,
         sourceId: source.id,

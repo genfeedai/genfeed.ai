@@ -8,7 +8,7 @@ import { SocialSourcesService } from '@api/collections/social-sources/services/s
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
-import { SourceCollectionFailedException } from '@api/services/source-collector/source-collection-failed.exception';
+import { isHandledSourceSyncRejection } from '@api/services/source-collector/source-collection-failed.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   SocialSourceType,
@@ -196,10 +196,11 @@ export class SocialSourceOwnAccountResyncWorkflowService
       result = await this.socialSourcesService.resyncOwnAccount(source);
     } catch (error: unknown) {
       // Every collector rejecting the read (no OAuth credential, quota,
-      // private handle) is an expected state. `importHistory` already stored
+      // private handle) or the account behind the source being gone is an
+      // expected state. `importHistory` already stored
       // it on the source as `lastSyncError`, and the next sweep tries again,
       // so it must not fail the workflow node and reach Sentry.
-      if (error instanceof SourceCollectionFailedException) {
+      if (isHandledSourceSyncRejection(error)) {
         this.logger.warn('Social account own-account resync skipped', {
           error: error.message,
           sourceId: source.id,
