@@ -28,6 +28,8 @@ export default function ModalImageToVideo({
   onSubmit,
   onClose,
 }: ModalImageToVideoProps) {
+  const translateText = useTranslations('ui.modalImageToVideo');
+
   const translate = useTranslations('pages.studioPlayground.crun');
   const isVeoConversion =
     promptData.models?.includes('crun/google/veo3-1-fast-t2v') ?? false;
@@ -42,7 +44,7 @@ export default function ModalImageToVideo({
   return (
     <Modal
       id={ModalEnum.IMAGE_TO_VIDEO}
-      title="Convert image to video"
+      title={translateText('convertImageToVideo')}
       onClose={onClose}
       modalBoxClassName="max-w-5xl"
     >
@@ -61,12 +63,7 @@ export default function ModalImageToVideo({
               </div>
 
               <div className="bg-muted/70 shadow-border p-4 text-sm leading-relaxed text-foreground/70">
-                <p>
-                  The selected image will be locked as a reference for the video
-                  prompt. Adjust the prompt or style options, then generate to
-                  start an image-to-video conversion while staying on the image
-                  workspace.
-                </p>
+                <p>{translateText('theSelectedImageWillBe')}</p>
               </div>
             </div>
 

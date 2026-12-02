@@ -12,6 +12,7 @@ import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Form } from '@ui/primitives/form';
 import { Check, X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type {
   FormState,
   UseFormGetValues,
@@ -41,13 +42,18 @@ export default function EditMemberForm({
   setValue,
   onCancel,
 }: EditMemberFormProps) {
+  const translate = useTranslations('ui.modalInvite');
+
   return (
     <>
-      <h3 className="font-semibold text-lg">Edit Member Brands</h3>
+      <h3 className="font-semibold text-lg">{translate('editMemberBrands')}</h3>
 
       <div className="py-4">
         <p className="text-sm text-muted-foreground mb-4">
-          Assign accounts to <strong>{member.userFullName}</strong>
+          {translate.rich('assignAccountsTo', {
+            name: member.userFullName ?? '',
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </p>
 
         <Form onSubmit={onSubmit}>
@@ -63,7 +69,9 @@ export default function EditMemberForm({
 
           <div className="w-full">
             <div>
-              <span className="text-sm capitalize font-semibold">Brands</span>
+              <span className="text-sm capitalize font-semibold">
+                {translate('brands')}
+              </span>
             </div>
 
             <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -103,7 +111,7 @@ export default function EditMemberForm({
             <Button
               label={
                 <>
-                  <X /> Cancel
+                  <X /> {translate('cancel')}
                 </>
               }
               variant={ButtonVariant.GHOST}
@@ -115,7 +123,7 @@ export default function EditMemberForm({
               type="submit"
               label={
                 <>
-                  <Check /> Save
+                  <Check /> {translate('save')}
                 </>
               }
               variant={ButtonVariant.DEFAULT}

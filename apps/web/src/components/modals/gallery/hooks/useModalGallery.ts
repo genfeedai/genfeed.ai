@@ -26,6 +26,7 @@ import { NotificationsService } from '@genfeedai/services/core/notifications.ser
 import { MusicsService } from '@genfeedai/services/ingredients/musics.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const EMPTY_ITEMS: never[] = [];
@@ -59,6 +60,7 @@ export function useModalGallery({
   selectedReferences: initialSelectedReferences = [],
 }: UseModalGalleryProps): UseModalGalleryReturn {
   const { brandId } = useBrand();
+  const translate = useTranslations('ui.galleryModal');
   const [selectedItem, setSelectedItem] = useState<string>(selectedId || '');
   const [selectedItems, setSelectedItems] = useState<string[]>(() => {
     if (!isOpen || category === IngredientCategory.MUSIC) {
@@ -90,8 +92,8 @@ export function useModalGallery({
   const tabs: Array<{ id: GalleryTab; label: string }> =
     category === IngredientCategory.IMAGE
       ? [
-          { id: 'media', label: 'Library' },
-          { id: 'references', label: 'Branding' },
+          { id: 'media', label: translate('library') },
+          { id: 'references', label: translate('branding') },
         ]
       : [];
 

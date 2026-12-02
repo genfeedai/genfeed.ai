@@ -349,6 +349,27 @@ describe('routes.constant', () => {
     ).toBe(createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING));
   });
 
+  it('keeps posting sets, RSS sources and readiness on the brand path', () => {
+    expect(
+      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.POSTING_SETS),
+    ).toBe('/acme/coffee/settings/posting-sets');
+    expect(
+      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.RSS_SOURCES),
+    ).toBe('/acme/coffee/settings/rss-sources');
+    expect(
+      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.READINESS),
+    ).toBe('/acme/coffee/settings/readiness');
+    for (const route of [
+      APP_ROUTES.SETTINGS.POSTING_SETS,
+      APP_ROUTES.SETTINGS.RSS_SOURCES,
+      APP_ROUTES.SETTINGS.READINESS,
+    ]) {
+      expect(createOrganizationAppRoute('acme', route)).toBe(
+        createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING),
+      );
+    }
+  });
+
   it('keeps brand publishing and brand kit on the brand path', () => {
     expect(
       createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.PUBLISHING),

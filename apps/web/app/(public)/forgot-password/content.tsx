@@ -7,6 +7,7 @@ import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { type ChangeEvent, type FormEvent, useState } from 'react';
 import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
 import {
@@ -21,6 +22,7 @@ import {
 } from '../auth-ui';
 
 export default function ForgotPasswordContent() {
+  const translate = useTranslations('common.forgotPasswordForm');
   const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -52,7 +54,7 @@ export default function ForgotPasswordContent() {
         setIsEmailSent(true);
       }
     } catch {
-      setErrorMessage('Failed to request a reset link. Please try again.');
+      setErrorMessage(translate('requestFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -61,14 +63,12 @@ export default function ForgotPasswordContent() {
   if (isEmailSent) {
     return (
       <AuthFormLayout
-        description={
-          <>
-            If an account exists for <strong>{email}</strong>, we&apos;ll send a
-            password reset link.
-          </>
-        }
+        description={translate.rich('sentDescription', {
+          email,
+          strong: (chunks) => <strong>{chunks}</strong>,
+        })}
         logoSize="compact"
-        title="Check your email"
+        title={translate('checkEmail')}
       >
         <AuthCheckEmail backHref={loginHref} />
       </AuthFormLayout>
@@ -77,18 +77,18 @@ export default function ForgotPasswordContent() {
 
   return (
     <AuthFormLayout
-      description="Enter your account email and we'll send you a secure reset link."
+      description={translate('description')}
       logoSize="compact"
-      title="Reset your password"
+      title={translate('title')}
     >
       <div className="w-full space-y-6">
         <Form onSubmit={handlePasswordResetRequest}>
-          <Field label="Email" isRequired>
+          <Field label={translate('email')} isRequired>
             <Input
               type="email"
               name="email"
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder={translate('emailPlaceholder')}
               value={email}
               onChange={(event: ChangeEvent<HTMLInputElement>) =>
                 setEmail(event.target.value)
@@ -112,7 +112,7 @@ export default function ForgotPasswordContent() {
               className={AUTH_PRIMARY_BUTTON_CLASS_NAME}
               withWrapper={false}
             >
-              Send link
+              {translate('sendLink')}
             </Button>
           </AuthFormActions>
         </Form>

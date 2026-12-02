@@ -1,15 +1,8 @@
 import type {
   CreateRssSourceInput,
-  ICredential,
   IRssSource,
   UpdateRssSourceInput,
 } from '@genfeedai/contracts/interfaces';
-
-export interface PublishingRssSourcesSectionProps {
-  brandId: string;
-  credentials: ICredential[];
-  timezone: string;
-}
 
 export interface UseRssSourcesOptions {
   autoLoad?: boolean;
