@@ -40,12 +40,13 @@ export const DRAFT_GENERATION_CONFIG = {
 
 /**
  * Slideshow slides (#8896) are the finished output, not sketches, so they take
- * a full-colour prompt in the plan's style. They share the draft model's
- * reference handling and price; a higher-quality slide model is a one-line
- * change here once its pricing and reference support are verified.
+ * a full-colour prompt in the plan's style on a finished-image model. Nano
+ * Banana 2.1 prices by resolution tier (1K, $0.0336 per image) and takes up to
+ * 14 references, so a slide keeps the same cast and look as the rest of the set.
  */
 export const SLIDESHOW_GENERATION_CONFIG = {
-  modelKey: DRAFT_GENERATION_CONFIG.draftModelKey,
+  modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1,
+  resolution: '1K',
   slideStyle:
     'Finished full-colour image, one clear subject, the same visual look as every other slide in the set, no text, no watermark.',
 } as const;

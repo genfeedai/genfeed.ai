@@ -175,6 +175,48 @@ describe('ModelRegistrationService.validateModelForOrg', () => {
     );
     expect(modelsService.findOne).toHaveBeenCalledTimes(2);
   });
+
+  describe('when the platform chose the model and the allowlist is skipped', () => {
+    it('allows a model that is not on the organization list, without reading it', async () => {
+      const { modelsService, orgSettingsService, service } = makeService();
+      const model = makeModel();
+      modelsService.findOne.mockResolvedValue(model);
+
+      await expect(
+        service.validateModelForOrg(modelKey, organizationId, {
+          isAllowlistSkipped: true,
+        }),
+      ).resolves.toEqual(model);
+      expect(orgSettingsService.findOne).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'a retired model',
+        { lifecycle: ModelLifecycle.RETIRED, label: 'Old Flux' },
+        'The model Old Flux was retired. Pick a new model, then run it again.',
+      ],
+      [
+        'an inactive model',
+        { isActive: false },
+        'Model is not available for execution',
+      ],
+      [
+        "another organization's private model",
+        { organizationId: testId('organization', 99) },
+        'Model not available for this organization',
+      ],
+    ])('still refuses %s', async (_name, overrides, message) => {
+      const { modelsService, service } = makeService();
+      modelsService.findOne.mockResolvedValue(makeModel(overrides));
+
+      await expect(
+        service.validateModelForOrg(modelKey, organizationId, {
+          isAllowlistSkipped: true,
+        }),
+      ).rejects.toThrow(message);
+    });
+  });
 });
 
 describe('ModelRegistrationService.assertNotRetired', () => {

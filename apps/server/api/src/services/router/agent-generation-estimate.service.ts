@@ -53,6 +53,15 @@ import {
 const SEEDANCE_MODEL_PATTERN =
   /^(?:bytedance\/seedance-|fal-ai\/bytedance\/seedance\/)/;
 
+/**
+ * Server-side only, never taken from a request body: `isAllowlistSkipped`
+ * quotes a model the platform chose, so the organization's enabled-model list
+ * does not apply.
+ */
+export interface AgentGenerationEstimateOptions {
+  isAllowlistSkipped?: boolean;
+}
+
 export type PreparedAgentGenerationQuote = AgentGenerationQuote & {
   snapshot?: ModelBillableQuoteSnapshot;
 };
@@ -137,15 +146,19 @@ export class AgentGenerationEstimateService {
 
   async estimate(
     input: AgentGenerationQuoteInput,
+    options?: AgentGenerationEstimateOptions,
   ): Promise<AgentGenerationQuote> {
-    const { snapshot: _snapshot, ...quote } =
-      await this.estimateWithSnapshot(input);
+    const { snapshot: _snapshot, ...quote } = await this.estimateWithSnapshot(
+      input,
+      options,
+    );
     return quote;
   }
 
   /** Server-only consent preparation; the public estimate omits tariff evidence. */
   async estimateWithSnapshot(
     input: AgentGenerationQuoteInput,
+    options: AgentGenerationEstimateOptions = {},
   ): Promise<PreparedAgentGenerationQuote> {
     if (
       input.outputs !== undefined &&
@@ -186,7 +199,12 @@ export class AgentGenerationEstimateService {
       }
       // A router that ignores the exclusion would only price the same row again.
       if (unpriced.includes(modelKey)) break;
-      const quote = await this.estimateModel(input, category, modelKey);
+      const quote = await this.estimateModel(
+        input,
+        category,
+        modelKey,
+        options,
+      );
       if (
         !isAuto ||
         quote.isAvailable ||
@@ -209,9 +227,15 @@ export class AgentGenerationEstimateService {
     input: AgentGenerationQuoteInput,
     category: ModelCategory,
     modelKey: string,
+    options: AgentGenerationEstimateOptions,
   ): Promise<PreparedAgentGenerationQuote> {
     try {
-      const model = await this.loadAvailableModel(modelKey, category, input);
+      const model = await this.loadAvailableModel(
+        modelKey,
+        category,
+        input,
+        options,
+      );
       if (!model) {
         return unavailableQuote(
           AgentGenerationQuoteUnavailableReason.MODEL_UNAVAILABLE,
@@ -303,6 +327,7 @@ export class AgentGenerationEstimateService {
     modelKey: string,
     category: ModelCategory,
     input: AgentGenerationQuoteInput,
+    options: AgentGenerationEstimateOptions,
   ) {
     if (modelKey.startsWith('crun/')) return null;
     let model: Awaited<
@@ -312,6 +337,7 @@ export class AgentGenerationEstimateService {
       model = await this.modelRegistrationService.validateModelForOrg(
         modelKey,
         input.organizationId,
+        ...(options.isAllowlistSkipped ? [{ isAllowlistSkipped: true }] : []),
       );
     } catch (error: unknown) {
       // The registry rejects an unknown, foreign or not-enabled model by throwing.

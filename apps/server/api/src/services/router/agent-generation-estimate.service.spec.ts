@@ -79,6 +79,16 @@ describe('AgentGenerationEstimateService', () => {
     expect(selectModel).toHaveBeenCalledTimes(1);
     expect(validateModelForOrg).toHaveBeenCalledWith(model.key, 'org-1');
   });
+  it('quotes a platform-chosen model without the organization list only when asked to', async () => {
+    const quote = await service.estimate(
+      { ...input, modelKey: model.key, outputs: 2 },
+      { isAllowlistSkipped: true },
+    );
+    expect(quote).toMatchObject({ credits: 100, isAvailable: true });
+    expect(validateModelForOrg).toHaveBeenCalledWith(model.key, 'org-1', {
+      isAllowlistSkipped: true,
+    });
+  });
   it('applies video pricing multipliers', async () => {
     validateModelForOrg.mockResolvedValue({
       ...model,

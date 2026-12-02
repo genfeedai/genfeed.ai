@@ -3,6 +3,7 @@ import {
   STILL_JOURNAL_CAPACITY,
   type StillOperation,
   storyboardStillInput,
+  storyboardStillResolution,
 } from '@api/collections/content-runs/services/storyboard-still-state';
 import type { StoryboardPlan } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
 import {
@@ -118,6 +119,16 @@ describe('storyboardStillInput for slideshows', () => {
     expect(input.prompt).toContain('Visual style: Neon noir.');
     expect(input.prompt).toContain(SLIDESHOW_GENERATION_CONFIG.slideStyle);
     expect(input.prompt).not.toContain(DRAFT_GENERATION_CONFIG.sketchStyle);
+  });
+
+  it('prices a slide by tier on Nano Banana 2.1 and a sketch by megapixels', () => {
+    expect(SLIDESHOW_GENERATION_CONFIG.modelKey).toBe('google/nano-banana-2.1');
+    expect(
+      storyboardStillResolution(SLIDESHOW_GENERATION_CONFIG.modelKey),
+    ).toBe('1K');
+    expect(
+      storyboardStillResolution(DRAFT_GENERATION_CONFIG.draftModelKey),
+    ).toBe('1');
   });
 
   it('keeps video storyboards on the sketch style', () => {

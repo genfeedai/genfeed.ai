@@ -276,6 +276,7 @@ export class ImageGenerationService {
       createImageDto,
       request,
       editing ? ModelCategory.IMAGE_EDIT : ModelCategory.IMAGE,
+      placeholderScope?.isAllowlistSkipped,
     );
     const accepted = await this.reuseAcceptedGeneration(
       user,
@@ -591,6 +592,7 @@ export class ImageGenerationService {
     createImageDto: CreateImageDto,
     request: Request,
     modelCategory: ModelCategory = ModelCategory.IMAGE,
+    isAllowlistSkipped = false,
   ): Promise<{
     brand: ImageGenerationResolvedBrand;
     model: string;
@@ -616,9 +618,8 @@ export class ImageGenerationService {
 
     const promptOriginalText = createImageDto.text;
 
-    const brandId = createImageDto.brandId || user.brandId;
     const brand = await this.brandsService.findOne({
-      id: brandId,
+      id: createImageDto.brandId || user.brandId,
       organizationId: user.organizationId,
     });
 
@@ -664,6 +665,7 @@ export class ImageGenerationService {
       ? await this.modelRegistrationService.validateModelForOrg(
           model,
           validationOrgId,
+          ...(isAllowlistSkipped ? [{ isAllowlistSkipped }] : []),
         )
       : undefined;
     if (registeredModel && registeredModel.category !== modelCategory)

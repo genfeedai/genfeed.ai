@@ -258,6 +258,7 @@ describe('StoryboardStillsService quote', () => {
         modelKey: KLEIN,
         outputs: 1,
       }),
+      { isAllowlistSkipped: true },
     );
   });
 
@@ -336,7 +337,10 @@ describe('StoryboardStillsService generate', () => {
     expect((dto as { text: string }).text).toContain(
       DRAFT_GENERATION_CONFIG.sketchStyle,
     );
-    expect(scope).toMatchObject({ settleCreditsExternally: true });
+    expect(scope).toMatchObject({
+      isAllowlistSkipped: true,
+      settleCreditsExternally: true,
+    });
     const config = context.current();
     expect(config.revision).toBe(4);
     expect(config.plan?.shots[0].stillFreshness).toBe('generating');
