@@ -23,6 +23,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
@@ -68,6 +69,8 @@ function waitForPollDelay(delayMs: number, signal: AbortSignal): Promise<void> {
 }
 
 function ManagedCreditsSuccessContentInner() {
+  const translate = useTranslations('common.managedCreditsSuccess');
+
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('session_id');
   const shouldTrackOnboardingCheckout =
@@ -208,10 +211,10 @@ function ManagedCreditsSuccessContentInner() {
             <Key className="size-5 text-muted-foreground" />
           </div>
           <h1 className="mb-1.5 text-xl font-semibold tracking-tight text-balance">
-            Managed credits ready
+            {translate('managedCreditsReady')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Add the managed key to your self-hosted Genfeed install.
+            {translate('addTheManagedKeyTo')}
           </p>
         </div>
 
@@ -219,15 +222,15 @@ function ManagedCreditsSuccessContentInner() {
           {state.isLoading ? (
             <StepDisplay
               icon={<Spinner size={ComponentSize.LG} />}
-              title="Provisioning checkout"
-              description="Waiting for Stripe to finish credit and key provisioning..."
+              title={translate('provisioningCheckout')}
+              description={translate('waitingForStripeToFinish')}
             />
           ) : null}
 
           {!state.isLoading && state.error ? (
             <StepDisplay
               icon={<TriangleAlert className="size-8 text-warning" />}
-              title="Provisioning result not ready"
+              title={translate('provisioningResultNotReady')}
               description={state.error}
             />
           ) : null}
@@ -235,8 +238,8 @@ function ManagedCreditsSuccessContentInner() {
           {!state.isLoading && hasRecoverableExistingKey ? (
             <StepDisplay
               icon={<CircleCheck className="size-8 text-success" />}
-              title="Credits added"
-              description="This account already has a managed API key, so the secret cannot be shown again. Use your existing key or create a new one in Genfeed Cloud."
+              title={translate('creditsAdded')}
+              description={translate('thisAccountAlreadyHasA')}
             />
           ) : null}
 
@@ -244,8 +247,10 @@ function ManagedCreditsSuccessContentInner() {
             <div className="space-y-6">
               <StepDisplay
                 icon={<CircleCheck className="size-8 text-success" />}
-                title="Credits added"
-                description={`Provisioned for ${state.result?.email ?? 'your account'}. Copy this key now and store it in your local environment.`}
+                title={translate('creditsAdded')}
+                description={translate('provisionedFor', {
+                  email: state.result?.email ?? translate('yourAccount'),
+                })}
               />
 
               <KeyBlock
@@ -257,7 +262,7 @@ function ManagedCreditsSuccessContentInner() {
 
               <KeyBlock
                 copied={copiedTarget === 'env'}
-                label="Local .env values"
+                label={translate('localEnvValues')}
                 value={envSnippet}
                 onCopy={() => copyValue('env', envSnippet)}
               />

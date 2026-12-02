@@ -486,5 +486,57 @@
   },
   "navigationProgress": {
     "loading": "Chargement de la page"
+  },
+  "forgotPasswordForm": {
+    "requestFailed": "Impossible de demander un lien de réinitialisation. Veuillez réessayer.",
+    "sentDescription": "Si un compte existe pour <strong>{email}</strong>, nous enverrons un lien de réinitialisation du mot de passe.",
+    "checkEmail": "Consultez votre messagerie",
+    "description": "Saisissez l’adresse e-mail de votre compte et nous vous enverrons un lien de réinitialisation sécurisé.",
+    "title": "Réinitialisez votre mot de passe",
+    "email": "E-mail",
+    "emailPlaceholder": "vous@exemple.com",
+    "sendLink": "Envoyer le lien"
+  },
+  "resetPasswordForm": {
+    "linkInvalidOrExpired": "Ce lien de réinitialisation du mot de passe est invalide ou a expiré. Demandez un nouveau lien pour continuer.",
+    "linkMissingToken": "Il manque un jeton à ce lien de réinitialisation du mot de passe. Demandez un nouveau lien pour continuer.",
+    "passwordTooShort": "Le mot de passe doit comporter au moins 8 caractères.",
+    "passwordsDoNotMatch": "Les mots de passe ne correspondent pas.",
+    "resetFailed": "Impossible de réinitialiser votre mot de passe. Demandez un nouveau lien et réessayez.",
+    "doneDescription": "Votre mot de passe a été réinitialisé. Connectez-vous avec votre nouveau mot de passe pour continuer.",
+    "doneTitle": "Mot de passe mis à jour",
+    "signIn": "Se connecter",
+    "expiredTitle": "Lien de réinitialisation expiré",
+    "requestNewLink": "Demander un nouveau lien de réinitialisation",
+    "description": "Saisissez un nouveau mot de passe pour votre compte Genfeed.",
+    "title": "Choisissez un nouveau mot de passe",
+    "newPassword": "Nouveau mot de passe",
+    "newPasswordPlaceholder": "Saisissez un nouveau mot de passe",
+    "confirmPassword": "Confirmer le mot de passe",
+    "confirmPasswordPlaceholder": "Confirmez votre nouveau mot de passe",
+    "resetPassword": "Réinitialiser le mot de passe"
+  },
+  "signUpForm": {
+    "magicLinkSent": "Nous avons envoyé un lien d’inscription à <strong>{email}</strong>. Cliquez sur le lien dans l’e-mail pour créer votre compte.",
+    "magicLinkDescription": "Saisissez votre adresse e-mail et nous vous enverrons un lien d’inscription sécurisé.",
+    "magicLinkTitle": "S’inscrire avec un lien magique",
+    "createDescription": "Commencez à utiliser Genfeed",
+    "createTitle": "Créez votre compte",
+    "alreadyHaveAccount": "Vous avez déjà un compte ?",
+    "sendLinkFailed": "Impossible d’envoyer le lien d’inscription. Veuillez réessayer.",
+    "createFailed": "Impossible de créer le compte. Veuillez réessayer.",
+    "googleFailed": "Impossible de s’inscrire avec Google. Veuillez réessayer."
+  },
+  "managedCreditsSuccess": {
+    "managedCreditsReady": "Crédits gérés prêts",
+    "addTheManagedKeyTo": "Ajoutez la clé gérée à votre installation Genfeed auto-hébergée.",
+    "provisioningCheckout": "Provisionnement du paiement",
+    "waitingForStripeToFinish": "En attente de la fin du provisionnement des crédits et de la clé par Stripe...",
+    "provisioningResultNotReady": "Résultat du provisionnement pas encore prêt",
+    "creditsAdded": "Crédits ajoutés",
+    "thisAccountAlreadyHasA": "Ce compte possède déjà une clé API gérée ; le secret ne peut donc plus être affiché. Utilisez votre clé existante ou créez-en une nouvelle dans Genfeed Cloud.",
+    "localEnvValues": "Valeurs .env locales",
+    "provisionedFor": "Provisionné pour {email}. Copiez cette clé maintenant et conservez-la dans votre environnement local.",
+    "yourAccount": "votre compte"
   }
 }

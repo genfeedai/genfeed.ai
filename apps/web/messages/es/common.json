@@ -486,5 +486,57 @@
   },
   "navigationProgress": {
     "loading": "Cargando la página"
+  },
+  "forgotPasswordForm": {
+    "requestFailed": "No se pudo solicitar el enlace de restablecimiento. Inténtalo de nuevo.",
+    "sentDescription": "Si existe una cuenta para <strong>{email}</strong>, enviaremos un enlace para restablecer la contraseña.",
+    "checkEmail": "Revisa tu correo",
+    "description": "Introduce el correo de tu cuenta y te enviaremos un enlace de restablecimiento seguro.",
+    "title": "Restablece tu contraseña",
+    "email": "Correo electrónico",
+    "emailPlaceholder": "tu@ejemplo.com",
+    "sendLink": "Enviar enlace"
+  },
+  "resetPasswordForm": {
+    "linkInvalidOrExpired": "Este enlace para restablecer la contraseña no es válido o ha caducado. Solicita uno nuevo para continuar.",
+    "linkMissingToken": "A este enlace para restablecer la contraseña le falta un token. Solicita uno nuevo para continuar.",
+    "passwordTooShort": "La contraseña debe tener al menos 8 caracteres.",
+    "passwordsDoNotMatch": "Las contraseñas no coinciden.",
+    "resetFailed": "No se pudo restablecer tu contraseña. Solicita un enlace nuevo e inténtalo de nuevo.",
+    "doneDescription": "Tu contraseña se ha restablecido. Inicia sesión con tu nueva contraseña para continuar.",
+    "doneTitle": "Contraseña actualizada",
+    "signIn": "Iniciar sesión",
+    "expiredTitle": "El enlace de restablecimiento ha caducado",
+    "requestNewLink": "Solicitar un nuevo enlace de restablecimiento",
+    "description": "Introduce una nueva contraseña para tu cuenta de Genfeed.",
+    "title": "Elige una nueva contraseña",
+    "newPassword": "Nueva contraseña",
+    "newPasswordPlaceholder": "Introduce una nueva contraseña",
+    "confirmPassword": "Confirmar contraseña",
+    "confirmPasswordPlaceholder": "Confirma tu nueva contraseña",
+    "resetPassword": "Restablecer contraseña"
+  },
+  "signUpForm": {
+    "magicLinkSent": "Hemos enviado un enlace de registro a <strong>{email}</strong>. Haz clic en el enlace del correo para crear tu cuenta.",
+    "magicLinkDescription": "Introduce tu correo y te enviaremos un enlace de registro seguro.",
+    "magicLinkTitle": "Regístrate con un enlace mágico",
+    "createDescription": "Empieza a usar Genfeed",
+    "createTitle": "Crea tu cuenta",
+    "alreadyHaveAccount": "¿Ya tienes una cuenta?",
+    "sendLinkFailed": "No se pudo enviar el enlace de registro. Inténtalo de nuevo.",
+    "createFailed": "No se pudo crear la cuenta. Inténtalo de nuevo.",
+    "googleFailed": "No se pudo completar el registro con Google. Inténtalo de nuevo."
+  },
+  "managedCreditsSuccess": {
+    "managedCreditsReady": "Créditos gestionados listos",
+    "addTheManagedKeyTo": "Añade la clave gestionada a tu instalación autoalojada de Genfeed.",
+    "provisioningCheckout": "Aprovisionando el pago",
+    "waitingForStripeToFinish": "Esperando a que Stripe termine de aprovisionar los créditos y la clave...",
+    "provisioningResultNotReady": "El resultado del aprovisionamiento aún no está listo",
+    "creditsAdded": "Créditos añadidos",
+    "thisAccountAlreadyHasA": "Esta cuenta ya tiene una clave de API gestionada, por lo que el secreto no se puede volver a mostrar. Usa tu clave existente o crea una nueva en Genfeed Cloud.",
+    "localEnvValues": "Valores .env locales",
+    "provisionedFor": "Aprovisionado para {email}. Copia esta clave ahora y guárdala en tu entorno local.",
+    "yourAccount": "tu cuenta"
   }
 }
