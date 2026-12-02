@@ -72,4 +72,5 @@ export type ExecutorKind =
   | 'remix'
   | 'scheduler'
   | 'skills-pro'
+  | 'operator'
   | 'unknown';

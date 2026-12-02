@@ -33,6 +33,16 @@ describe('Admin MCP endpoint tool boundary', () => {
     );
   });
 
+  it('lists the operator tools on the admin endpoint and nowhere else', () => {
+    expect(listedNames('admin')).toEqual(
+      expect.arrayContaining(['get_operator', 'manage_operator']),
+    );
+    for (const accessMode of ['standard', 'claude'] as const) {
+      expect(listedNames(accessMode)).not.toContain('get_operator');
+      expect(listedNames(accessMode)).not.toContain('manage_operator');
+    }
+  });
+
   it('lists no generation or content tools on the admin endpoint', () => {
     const names = listedNames('admin');
     for (const tool of getToolsForSurface('mcp')) {
