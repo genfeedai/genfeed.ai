@@ -5,6 +5,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
+import { useTranslations } from 'next-intl';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import type {
   PostPreviewItemProps,
@@ -80,6 +81,8 @@ function PostPreviewItem({
   index,
   isLast,
 }: PostPreviewItemProps) {
+  const translate = useTranslations('pages.posts.threadPreview');
+
   const textContent = getTextContent(content || '');
   const charCount = textContent.length;
   const isOverLimit = charCount > TWITTER_CHAR_LIMIT;
@@ -100,7 +103,9 @@ function PostPreviewItem({
               {textContent}
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground italic">Empty post</p>
+            <p className="text-sm text-muted-foreground italic">
+              {translate('emptyPost')}
+            </p>
           )}
           {media.map((ingredient) => (
             <PostPreviewMedia key={ingredient.id} ingredient={ingredient} />
@@ -128,6 +133,8 @@ export default function ThreadPreviewPanel({
   replies,
   className = '',
 }: ThreadPreviewPanelProps) {
+  const translate = useTranslations('pages.posts.threadPreview');
+
   const allPosts = [parent, ...replies];
   const postCount = allPosts.length;
   const readyCount = allPosts.filter(
@@ -138,9 +145,9 @@ export default function ThreadPreviewPanel({
     <div className={`space-y-4 ${className}`}>
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">Thread Preview</h3>
+        <h3 className="text-lg font-semibold">{translate('threadPreview')}</h3>
         <Badge variant="secondary" className="tabular-nums">
-          {readyCount}/{postCount} ready
+          {translate('readyCount', { ready: readyCount, total: postCount })}
         </Badge>
       </div>
 

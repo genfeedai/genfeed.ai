@@ -1,3 +1,4 @@
+import { translateFromCatalog } from '@app-tests/next-intl.stub';
 import { PageScope, PostStatus } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,6 +26,7 @@ const statuses = [
 describe('delete action on every post', () => {
   it.each(statuses)('is offered in the card menu for a %s post', (status) => {
     const { secondaryCardActions } = buildPostsCardActions({
+      translate: translateFromCatalog('pages.posts.list.builders.cardActions'),
       ...handlers,
       editableStatuses: [PostStatus.DRAFT],
       scope: PageScope.PUBLISHING,
@@ -41,6 +43,7 @@ describe('delete action on every post', () => {
 
   it.each(statuses)('is offered in the table row for a %s post', (status) => {
     const actions = buildPostsTableActions({
+      translate: translateFromCatalog('pages.posts.list.builders.tableActions'),
       ...handlers,
       scope: PageScope.PUBLISHING,
     });

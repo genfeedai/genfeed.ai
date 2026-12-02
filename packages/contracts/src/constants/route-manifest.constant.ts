@@ -1203,6 +1203,8 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     pages: [
       { path: '/settings', title: 'Profile' },
       { path: '/settings/profile', title: 'Profile' },
+      { path: '/settings/socials', title: 'Socials' },
+      { path: '/settings/links', title: 'Links' },
       '/settings/brand-kit',
       '/settings/knowledge',
       '/settings/agent/receipts',

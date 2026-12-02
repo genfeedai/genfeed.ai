@@ -1,0 +1,222 @@
+{
+  "adList": {
+    "account": "Konto",
+    "channel": "Kanal",
+    "ctr": "CTR",
+    "platform": "Plattform",
+    "running": "Läuft",
+    "saved": "Gespeichert",
+    "source": "Quelle",
+    "tableLabel": "Anzeigen",
+    "title": "Titel"
+  },
+  "actions": {
+    "filters": "Filter",
+    "manageConnections": "Werbe-Verbindungen verwalten",
+    "watchCompetitors": "Wettbewerber"
+  },
+  "connection": {
+    "description": "Verbinden Sie ein Werbekonto, um Ihre eigenen Kampagnen und Anzeigen zu sehen. Die Wettbewerbsrecherche ist ohne verbundenes Konto verfügbar.",
+    "title": "Verbinden Sie Konten für Ihre Kampagnen"
+  },
+  "dsaNotice": {
+    "badge": "DSA",
+    "description": "Die Anzeigendaten auf dieser Seite stammen aus dem öffentlichen Anzeigenarchiv von X / dem DSA-Transparenzexport, nicht aus Live-Berichten von X.",
+    "title": "Hinweis zum Anzeigenarchiv von X"
+  },
+  "errors": {
+    "remixUnavailable": "Der markengerechte Remix-Workflow ist hier nicht verfügbar.",
+    "title": "Der Ads-Hub braucht Aufmerksamkeit"
+  },
+  "reviewPolicy": "Launch-Pläne erfordern eine Prüfung. Aus der Anzeigenrecherche werden keine externen Kampagnenobjekte erstellt.",
+  "detail": {
+    "title": "Anzeigendetails"
+  },
+  "swipeFile": {
+    "brandRequired": "Wählen Sie eine Marke, bevor Sie Referenzanzeigen speichern.",
+    "emptyFilters": "Keine Anzeigen passen zu den aktuellen Filtern.",
+    "emptyLiveFilters": "Keine Anzeigen passen zu den aktuellen Filtern. Passen Sie die Filter an oder erweitern Sie den Zeitraum.",
+    "emptySearch": "Keine Anzeigen passen zu Ihrer Suche.",
+    "noteLabel": "Markennotiz",
+    "notePlaceholder": "Warum sich diese Anzeige lohnt, erneut anzusehen…",
+    "saveAction": "Speichern",
+    "saveAria": "{title} speichern",
+    "saveNote": "Notiz speichern",
+    "saved": "Gespeichert",
+    "snapshotBadge": "Gespeicherter Snapshot",
+    "sourceLabel": "Gespeicherte Swipe-Datei",
+    "staleSnapshot": "Dieser gespeicherte Snapshot ist nicht mehr verfügbar. Aktualisieren Sie und versuchen Sie es erneut.",
+    "unavailable": "Diese Anzeige ist nicht mehr verfügbar.",
+    "unsaveAction": "Entfernen",
+    "unsaveAria": "{title} aus Gespeichertem entfernen",
+    "updateFailed": "Aktualisierung der Swipe-Datei fehlgeschlagen. Versuchen Sie es erneut."
+  },
+  "watchlist": {
+    "archivesUnavailable": "Archive, die wir noch nicht abfragen können",
+    "creatives": "{count, plural, one {# Creative} other {# Creatives}}",
+    "description": "Wir fragen das öffentliche Anzeigenarchiv jedes Wettbewerbers ab und legen hier ab, was läuft – bereit zum Remixen. Archive veröffentlichen nur das Creative, daher bleiben Ausgaben- und Auslieferungszahlen nicht verfügbar.",
+    "empty": "Noch keine Wettbewerber beobachtet. Fügen Sie oben einen hinzu, um mit dem Sammeln seiner laufenden Anzeigen zu beginnen.",
+    "loading": "Beobachtete Wettbewerber werden geladen…",
+    "title": "Beobachtete Wettbewerber",
+    "watchCompetitor": "Wettbewerber beobachten",
+    "suggestions": {
+      "description": "In Ihrer Markenstrategie genannt. Beobachten Sie sie, um mit dem Sammeln ihrer laufenden Anzeigen zu beginnen.",
+      "title": "Aus Ihrer Marke vorgeschlagen",
+      "watch": "{name} beobachten",
+      "watchAll": "Alle beobachten"
+    }
+  },
+  "discovery": {
+    "savedFreshness": "Gespeicherte Beobachtung",
+    "staleFreshness": "Veraltete Quelle — Remix nicht verfügbar",
+    "unknownFreshness": "Aktualität der Quelle unbekannt — Remix nicht verfügbar",
+    "observedAt": "Beobachtet am {date}",
+    "searching": "Gespeicherte Anzeigen werden geladen",
+    "failed": "Gespeicherte Anzeigen konnten nicht geladen werden. Bitte versuchen Sie es später erneut.",
+    "pending": "Gespeicherte Daten sind für diese Anfrage nicht verfügbar. Bitte versuchen Sie es später erneut.",
+    "empty": "Keine passenden gespeicherten Creatives in der verfügbaren Stichprobe.",
+    "unsupported": "Dieses öffentliche Archiv unterstützt keine Entdeckung.",
+    "unavailable": "Gespeicherte Anzeigen sind vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
+    "sampleNotice": "{count} Creatives in dieser begrenzten gespeicherten Stichprobe. Die Zahlen sind nicht das vollständige Inventar des Werbetreibenden.",
+    "watch": "Beobachten",
+    "watching": "Wird beobachtet",
+    "viewCreative": "Archiv-Creative ansehen",
+    "viewMedia": "Medium ansehen",
+    "remix": "Remixen",
+    "selectBrandToRemix": "Wählen Sie eine Marke, um diese Anzeigen zu remixen.",
+    "videoPreviewUnavailable": "Videovorschau nicht verfügbar. Details zur Quelle finden Sie im gespeicherten Archiv-Link.",
+    "videoPreview": "Videovorschau der öffentlichen Anzeige",
+    "tiktokCoverage": "Die TikTok-Anzeigenbibliothek deckt den EWR, das Vereinigte Königreich und die Schweiz ab; sie ist kein globales Anzeigeninventar."
+  },
+  "filters": {
+    "platform": "Plattform",
+    "source": "Quelle",
+    "sort": "Sortierung",
+    "metric": "Metrik",
+    "timeframe": "Zeitraum",
+    "channel": "Google-Kanal",
+    "credential": "Zugangsdaten",
+    "adAccount": "Werbekonto",
+    "noCredential": "Keine Zugangsdaten",
+    "noAdAccount": "Kein Werbekonto",
+    "sources": {
+      "all": "Öffentlich + meine Konten",
+      "public": "Öffentlich",
+      "myAccounts": "Meine Konten",
+      "saved": "Gespeichert"
+    },
+    "platforms": {
+      "all": "Alle Plattformen",
+      "meta": "Meta",
+      "google": "Google + YouTube",
+      "tiktok": "TikTok",
+      "x": "X"
+    },
+    "sorts": {
+      "score": "Score (hoch → niedrig)",
+      "ctr": "CTR (hoch → niedrig)",
+      "roas": "ROAS (hoch → niedrig)",
+      "longevity": "Längste Laufzeit"
+    },
+    "channels": {
+      "all": "Gesamtes Inventar",
+      "search": "Suche",
+      "display": "Display",
+      "youtube": "YouTube"
+    },
+    "metrics": {
+      "performanceScore": "Performance-Score",
+      "ctr": "CTR",
+      "roas": "ROAS",
+      "conversions": "Conversions",
+      "spendEfficiency": "Ausgabeneffizienz"
+    },
+    "timeframes": {
+      "last7Days": "Letzte 7 Tage",
+      "last30Days": "Letzte 30 Tage",
+      "last90Days": "Letzte 90 Tage",
+      "allTime": "Gesamter Zeitraum"
+    },
+    "loginCustomerPlaceholder": "MCC / Manager-ID",
+    "format": "Format",
+    "formats": {
+      "visual": "Bilder und Videos",
+      "image": "Nur Bilder",
+      "video": "Nur Videos"
+    },
+    "country": "Land",
+    "allCountries": "Alle Länder",
+    "countrySearch": "Länder suchen",
+    "industry": "Nische",
+    "allIndustries": "Alle Nischen",
+    "industrySearch": "Nischen suchen"
+  },
+  "scans": {
+    "ads": {
+      "firstVisit": {
+        "description": "Wählen Sie einen Wettbewerber, und wir sammeln die Anzeigen, die er gerade schaltet. Speichern und remixen Sie, was wir finden, so oft Sie möchten.",
+        "title": "Setzen Sie Ihren Scan bei einem Wettbewerber ein"
+      }
+    },
+    "badge": {
+      "leftDay": "Heute noch {remaining} von {total} Scans übrig",
+      "leftWeek": "Diese Woche noch {remaining} von {total} {total, plural, one {Scan} other {Scans}} übrig",
+      "unlimited": "Unbegrenzte Scans"
+    },
+    "limit": {
+      "nextLater": "Ihr nächster Scan ist {day} um {time} verfügbar.",
+      "nextToday": "Ihr nächster Scan ist um {time} verfügbar.",
+      "planPitch": "Mit Pro erhalten Sie {count} Scans pro Tag.",
+      "seePlans": "Tarife ansehen",
+      "titleDay": "Sie haben die heutigen Scans aufgebraucht",
+      "titleWeek": "Sie haben den Scan dieser Woche aufgebraucht"
+    },
+    "scan": {
+      "action": "Nische scannen",
+      "disabled": "Keine Scans übrig bis {when}",
+      "failed": "Der Scan konnte nicht gestartet werden. Versuchen Sie es gleich erneut.",
+      "limitReached": "Sie haben im Moment keine Scans mehr übrig.",
+      "started": "Scan gestartet. Neue Trends erscheinen hier, sobald sie eintreffen.",
+      "starting": "Scan läuft…"
+    }
+  },
+  "videoBadge": "Video",
+  "adPackReady": "Anzeigenpaket bereit",
+  "reviewBeforeLaunch": "Vor dem Start prüfen",
+  "headlines": "Überschriften",
+  "primaryText": "Haupttext",
+  "cta": "CTA",
+  "channel": "Kanal",
+  "creativeBrief": "Kreativ-Briefing",
+  "targetingNotes": "Targeting-Hinweise",
+  "campaignRecipe": "Kampagnenrezept",
+  "launchPlanReady": "Startplan bereit",
+  "noExternalAdObjectsWere": "Es wurden keine externen Anzeigenobjekte erstellt",
+  "campaignPlan": "Kampagnenplan",
+  "adSetPlan": "Anzeigengruppenplan",
+  "adPlan": "Anzeigenplan",
+  "objective": "Ziel",
+  "optimizationGoal": "Optimierungsziel",
+  "planNotes": "Planhinweise",
+  "openLinkedWorkflow": "Verknüpften Workflow öffnen",
+  "loadingAdDetail": "Anzeigendetails werden geladen…",
+  "headline": "Überschrift",
+  "ctr": "CTR",
+  "roas": "ROAS",
+  "detectedPatterns": "Erkannte Muster",
+  "noReusablePatternSummaryWas": "Dieser Anzeige ist noch keine wiederverwendbare Musterzusammenfassung zugeordnet.",
+  "openLandingPage": "Landingpage öffnen",
+  "remixForMyBrand": "Für meine Marke remixen",
+  "createWorkflow": "Workflow erstellen",
+  "buildLaunchPlan": "Startplan erstellen",
+  "workflowCreated": "Workflow erstellt",
+  "openWorkflowEditor": "Workflow-Editor öffnen",
+  "gridView": "Rasteransicht",
+  "tableView": "Tabellenansicht",
+  "searchAds": "Anzeigen suchen",
+  "ads": "Anzeigen",
+  "advertiserHandleOrPageName": "Handle oder Seitenname des Werbetreibenden",
+  "advertiserHandle": "Handle des Werbetreibenden",
+  "watchlistPlatform": "Plattform der Beobachtungsliste",
+  "platform": "Plattform"
+}

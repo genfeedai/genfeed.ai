@@ -22,6 +22,7 @@ import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Textarea } from '@ui/primitives/textarea';
 import { ArrowUp } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
@@ -35,6 +36,8 @@ export default function ModalAvatar({
   text,
   onConfirm,
 }: ModalAvatarProps) {
+  const translate = useTranslations('ui.modalAvatar');
+
   const getIngredientsService = useAuthedService((token) =>
     IngredientsService.getInstance(token),
   );
@@ -108,12 +111,12 @@ export default function ModalAvatar({
   };
 
   return (
-    <Modal id={ModalEnum.AVATAR} title="Generate Video">
+    <Modal id={ModalEnum.AVATAR} title={translate('generateVideo')}>
       <Form ref={formRef} onSubmit={onSubmit}>
         <div className="w-full md:col-span-2 flex flex-col md:flex-row gap-4">
           <div className="relative aspect-[9/16] w-full md:w-1/2 h-auto">
             <IngredientThumbnail
-              alt="Avatar"
+              alt={translate('avatar')}
               className="size-full object-cover object-center outline-media"
               ingredient={avatarIngredients.get(avatarId)}
               isPriority
@@ -122,10 +125,10 @@ export default function ModalAvatar({
           </div>
 
           <div className="flex flex-col gap-2 w-full md:w-1/2">
-            <FormControl label="Text">
+            <FormControl label={translate('text')}>
               <Textarea
                 name="text"
-                placeholder="Enter a text"
+                placeholder={translate('enterAText')}
                 control={form.control}
                 onChange={updateModalAvatar}
                 isDisabled={isSubmitting}
@@ -137,7 +140,7 @@ export default function ModalAvatar({
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.SECONDARY}
             size={ButtonSize.LG}
             className="mb-4 md:mb-0"
@@ -152,7 +155,7 @@ export default function ModalAvatar({
             variant={ButtonVariant.DEFAULT}
             icon={<ArrowUp />}
             type="submit"
-            label="Video"
+            label={translate('video')}
             isDisabled={isSubmitting || !form.formState.isValid}
           />
         </ModalActions>

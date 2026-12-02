@@ -112,6 +112,8 @@ const MEMBER_SORT_KEYS = [
 ] as const;
 
 function MembersListContent() {
+  const translateText = useTranslations('pages.organizationSettings.members');
+
   const notificationsService = NotificationsService.getInstance();
   const { organizationId, settings, brands } = useBrand();
   const userRole = useUserRole();
@@ -253,7 +255,7 @@ function MembersListContent() {
       },
     },
     {
-      header: 'Role',
+      header: translateText('role'),
       key: 'roleLabel',
       sortable: true,
       render: (member: Member) => member.roleLabel || '-',
@@ -273,7 +275,7 @@ function MembersListContent() {
           : translate('inlineEdit.inactive'),
     },
     {
-      header: 'Joined',
+      header: translateText('joined'),
       key: 'createdAt',
       sortable: true,
       render: (member: Member) => <TableDateCell value={member.createdAt} />,
@@ -324,11 +326,11 @@ function MembersListContent() {
 
   const invitationColumns: TableColumn<IMemberInvitation>[] = [
     {
-      header: 'Email',
+      header: translateText('email'),
       key: 'email',
     },
     {
-      header: 'Role',
+      header: translateText('role'),
       key: 'roleKey',
       render: (invitation) =>
         invitation.roleKey
@@ -337,7 +339,7 @@ function MembersListContent() {
           : '-',
     },
     {
-      header: 'Status',
+      header: translateText('status'),
       key: 'status',
       render: (invitation) => (
         <Badge variant={invitationStatusVariant(invitation.status)}>
@@ -346,7 +348,7 @@ function MembersListContent() {
       ),
     },
     {
-      header: 'Expires',
+      header: translateText('expires'),
       key: 'expiresAt',
       render: (invitation) => (
         <TableDateCell hasTime={false} value={invitation.expiresAt} />
@@ -411,7 +413,7 @@ function MembersListContent() {
       isVisible: canRetryInvitation,
       onClick: (invitation: IMemberInvitation) =>
         void updateInvitation(invitation, 'revoke'),
-      tooltip: 'Revoke invitation',
+      tooltip: translateText('revokeInvitation'),
     },
   ];
 
@@ -449,12 +451,12 @@ function MembersListContent() {
           actions={
             <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
               <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-                Get {upgradeTierLabel}
+                {translateText('getTier', { tier: upgradeTierLabel })}
               </Link>
             </Button>
           }
           icon={Lock}
-          title={`Unlock team members with ${upgradeTierLabel}`}
+          title={translateText('unlockTeamMembers', { tier: upgradeTierLabel })}
         />
       ) : (
         <>
@@ -478,8 +480,8 @@ function MembersListContent() {
               actions={invitationActions}
               isLoading={invitations === null}
               getRowKey={(item, index) => item.id ?? `invitation-${index}`}
-              label="Invitations"
-              emptyLabel="No invitations"
+              label={translateText('invitations')}
+              emptyLabel={translateText('noInvitations')}
             />
           ) : null}
 

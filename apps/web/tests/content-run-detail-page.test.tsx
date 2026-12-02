@@ -10,6 +10,12 @@ import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ContentRunDetailPage from '@/features/content-runs/detail/content-run-detail';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('./next-intl.stub');
+
+  return { useTranslations: translateFromCatalog };
+});
+
 /** The run reads through React Query; each render gets a fresh cache. */
 function render(ui: ReactElement) {
   return renderView(ui, { wrapper: queryClientWrapper() });

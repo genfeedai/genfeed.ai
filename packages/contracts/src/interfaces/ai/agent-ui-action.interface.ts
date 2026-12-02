@@ -799,6 +799,60 @@ export interface AgentStudioHandoffCardAction
   thumbnailUrl?: string;
 }
 
+/** The creative app a `studio_project_card` opens. */
+export type AgentStudioProjectApp =
+  | 'clipper'
+  | 'editor'
+  | 'motion'
+  | 'storyboard';
+
+/** Where the project stands, as the card's status badge shows it. */
+export type AgentStudioProjectState =
+  | 'cancelled'
+  | 'completed'
+  | 'draft'
+  | 'failed'
+  | 'running';
+
+/**
+ * Finished media behind a tile. The card carries only the ingredient id; the
+ * thread asks for its own short-lived preview grant before it shows or plays
+ * it, so a card never holds a media URL.
+ */
+export interface AgentStudioProjectPreviewMedia {
+  ingredientId: string;
+  kind: 'image' | 'video';
+}
+
+/** One tile of the card's preview strip: a clip, a slide or a shot. */
+export interface AgentStudioProjectPreview {
+  caption?: string;
+  durationSeconds?: number;
+  id: string;
+  /** Set once the clip, render or still exists; the tile then plays it. */
+  media?: AgentStudioProjectPreviewMedia;
+}
+
+/**
+ * A project the agent created or changed in a creative app (Clipper, Editor,
+ * Motion, Storyboard). The thread shows the result; `openHref` opens the same
+ * project in the app. Follow-ups are `send_prompt` CTAs back to the thread.
+ */
+export interface AgentStudioProjectCardAction
+  extends AgentUiActionBase<'studio_project_card'> {
+  app: AgentStudioProjectApp;
+  /** Short facts joined under the previews, e.g. "3 clips", "0:42". */
+  facts?: string[];
+  /** App-relative path; the thread scopes it to the current org and brand. */
+  openHref: string;
+  previewAspect?: 'landscape' | 'portrait';
+  previews?: AgentStudioProjectPreview[];
+  /** 0 to 100 while the project is running, when the app reports it. */
+  progress?: number;
+  projectId: string;
+  projectState: AgentStudioProjectState;
+}
+
 export interface AgentBrandCreateCardAction
   extends AgentUiActionBase<'brand_create_card'> {
   brandDescription?: string;
@@ -971,6 +1025,7 @@ export type AgentUiAction =
   | AgentOnboardingChecklistCardAction
   | AgentCreditsBalanceCardAction
   | AgentStudioHandoffCardAction
+  | AgentStudioProjectCardAction
   | AgentBrandCreateCardAction
   | AgentBrandIdentityConfirmationCardAction
   | AgentWorkflowExecuteCardAction

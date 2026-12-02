@@ -7,6 +7,7 @@ import ModalActions from '@ui/modals/actions/ModalActions';
 import { Button } from '@ui/primitives/button';
 import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 
 type Props = {
@@ -26,6 +27,8 @@ export default function IllustrationActions({
   onConfirmImage,
   onClose,
 }: Props) {
+  const translate = useTranslations('ui.modalIllustration');
+
   const { href } = useOrgUrl();
   const isAgentAvailable = useIsAppAvailable('agent');
 
@@ -36,7 +39,8 @@ export default function IllustrationActions({
         <Button variant={ButtonVariant.SECONDARY} asChild>
           <Link href={href(APP_ROUTES.AGENT.NEW)}>
             <ExternalLink className="size-4" />
-            Agent
+
+            {translate('agent')}
           </Link>
         </Button>
       ) : null}
@@ -46,7 +50,7 @@ export default function IllustrationActions({
       {generatedImageId && !isGenerating ? (
         <>
           <Button
-            label="Try Again"
+            label={translate('tryAgain')}
             variant={ButtonVariant.SECONDARY}
             onClick={onTryAgain}
             isDisabled={!generatedImageUrl}
@@ -65,7 +69,7 @@ export default function IllustrationActions({
         </>
       ) : (
         <Button
-          label="Cancel"
+          label={translate('cancel')}
           variant={ButtonVariant.SECONDARY}
           onClick={onClose}
           isDisabled={isGenerating}

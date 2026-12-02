@@ -1,0 +1,17 @@
+{
+  "title": "Vínculos de cuentas de bot",
+  "manage": "Gestionar los vínculos de cuentas de bot",
+  "description": "Vincula una conversación privada con un bot a tu cuenta de Genfeed. Esto no concede acceso a la organización ni a la marca.",
+  "confirmTitle": "Confirma tu cuenta de bot",
+  "sender": "Cuenta de {platform}: {remoteUserId}",
+  "confirm": "Confirmar el vínculo de la cuenta",
+  "confirmed": "Cuenta vinculada. Vuelve a tu conversación privada con el bot.",
+  "loadError": "No se pudieron cargar tus cuentas vinculadas.",
+  "retry": "Reintentar",
+  "loading": "Cargando los vínculos de cuentas de bot…",
+  "empty": "No hay cuentas de bot vinculadas. Envía /link en tu conversación privada con el bot para empezar.",
+  "unlink": "Desvincular la cuenta",
+  "unlinked": "Cuenta desvinculada.",
+  "mutationError": "No se pudo actualizar el vínculo de la cuenta. Inténtalo de nuevo.",
+  "revoked": "Desvinculada"
+}

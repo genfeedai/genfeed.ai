@@ -1,5 +1,5 @@
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
-import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
+import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { OrganizationAppsReportService } from '@api/endpoints/admin/organization-apps-report/organization-apps-report.service';
 import {
   PaginationQueryDto,
@@ -14,10 +14,11 @@ import type { Request } from 'express';
 
 @ApiTags('Admin / Organization Apps')
 @Controller('admin/organization-apps')
-@UseGuards(IpWhitelistGuard, SuperAdminGuard)
+@UseGuards(AdminAccessGuard)
 export class OrganizationAppsReportController {
   constructor(private readonly reportService: OrganizationAppsReportService) {}
 
+  @McpOperatorAccess()
   @Get()
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({

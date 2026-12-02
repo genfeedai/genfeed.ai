@@ -4,6 +4,7 @@ import { CredentialPlatform } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import Card from '@ui/card/Card';
 import { ChartColumn } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 const PLATFORM_BENCHMARKS: Record<
   string,
@@ -38,6 +39,8 @@ export default function EngagementPreview({
   followerCount = 1000,
   historicalAvgViews,
 }: EngagementPreviewProps) {
+  const translate = useTranslations('pages.posts.engagementPreview');
+
   const benchmark = PLATFORM_BENCHMARKS[post.platform ?? ''];
   if (!benchmark) {
     return null;
@@ -54,30 +57,34 @@ export default function EngagementPreview({
     <Card>
       <div className="flex items-center gap-2 mb-3">
         <ChartColumn className="size-4 text-primary" />
-        <h3 className="font-semibold text-sm">Estimated Engagement</h3>
+        <h3 className="font-semibold text-sm">
+          {translate('estimatedEngagement')}
+        </h3>
       </div>
       <div className="grid grid-cols-3 gap-3 text-center">
         <div>
           <p className="text-lg font-semibold tabular-nums">
             {formatNumber(estimatedReach)}
           </p>
-          <p className="text-xs text-muted-foreground">Reach</p>
+          <p className="text-xs text-muted-foreground">{translate('reach')}</p>
         </div>
         <div>
           <p className="text-lg font-semibold tabular-nums">
             {formatNumber(estimatedLikes)}
           </p>
-          <p className="text-xs text-muted-foreground">Likes</p>
+          <p className="text-xs text-muted-foreground">{translate('likes')}</p>
         </div>
         <div>
           <p className="text-lg font-semibold tabular-nums">
             {formatNumber(estimatedComments)}
           </p>
-          <p className="text-xs text-muted-foreground">Comments</p>
+          <p className="text-xs text-muted-foreground">
+            {translate('comments')}
+          </p>
         </div>
       </div>
       <p className="text-xs text-muted-foreground mt-2 text-center">
-        Based on platform averages · Actual results may vary
+        {translate('basedOnPlatformAveragesActual')}
       </p>
     </Card>
   );

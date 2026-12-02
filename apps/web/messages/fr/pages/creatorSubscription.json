@@ -1,0 +1,19 @@
+{
+  "title": "S’abonner à {creator}",
+  "description": "{price, plural, one {# crédit} other {# crédits}} par mois, prélevés sur les crédits de votre espace de travail. Résiliez à tout moment ; vous gardez l’accès jusqu’à la fin du mois payé.",
+  "subscribe": "S’abonner pour {price, plural, one {# crédit} other {# crédits}} par mois",
+  "subscribing": "Abonnement en cours…",
+  "subscribedTitle": "Vous êtes abonné à {creator}",
+  "renews": "Renouvellement le {date} pour {price, plural, one {# crédit} other {# crédits}}.",
+  "ends": "Se termine le {date}. Vous gardez l’accès jusque-là.",
+  "pastDueTitle": "Échec du renouvellement",
+  "pastDueDescription": "Votre espace de travail n’avait pas assez de crédits pour ce mois. Ajoutez des crédits et nous réessaierons automatiquement.",
+  "cancel": "Annuler le renouvellement",
+  "keep": "Garder mon abonnement",
+  "updating": "Enregistrement…",
+  "needCreditsTitle": "Crédits insuffisants",
+  "needCreditsDescription": "L’abonnement utilise des crédits achetés. Les crédits d’essai gratuits ne peuvent pas être envoyés.",
+  "buyCredits": "Acheter des crédits",
+  "ownTeam": "Vous ne pouvez pas vous abonner à un créateur dont vous faites partie de l’espace de travail.",
+  "failed": "Cela n’a pas fonctionné. Réessayez dans un instant."
+}

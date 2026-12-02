@@ -12,12 +12,14 @@ import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
 import { ArrowUp } from 'lucide-react';
-
+import { useTranslations } from 'next-intl';
 import TrainingFileList from './TrainingFileList';
 import TrainingFormInputs from './TrainingFormInputs';
 import { useModalTrainingNew } from './useModalTrainingNew';
 
 export default function ModalTrainingNew({ onSuccess }: ModalTrainingNewProps) {
+  const translate = useTranslations('ui.modalTraining');
+
   const {
     clearError,
     closeModalTrainingNew,
@@ -42,7 +44,7 @@ export default function ModalTrainingNew({ onSuccess }: ModalTrainingNewProps) {
   return (
     <Modal
       id={ModalEnum.TRAINING_UPLOAD}
-      title="Create New Training"
+      title={translate('createNewTraining')}
       error={error}
       onClose={clearError}
       modalBoxClassName="w-[80vw] max-w-[80vw]"
@@ -91,7 +93,7 @@ export default function ModalTrainingNew({ onSuccess }: ModalTrainingNewProps) {
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.SECONDARY}
             size={ButtonSize.LG}
             onClick={closeModalTrainingNew}

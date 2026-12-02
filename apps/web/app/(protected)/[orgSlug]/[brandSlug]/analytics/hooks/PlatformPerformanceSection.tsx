@@ -3,9 +3,12 @@ import Card from '@ui/card/Card';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import MetricItem from '@ui/display/metric-item/MetricItem';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
+import { useTranslations } from 'next-intl';
 import type { Props } from '@/features/analytics/props/platform-performance-section.props';
 
 export default function PlatformPerformanceSection({ topPlatforms }: Props) {
+  const translate = useTranslations('pages.analytics.hooks');
+
   if (topPlatforms.length === 0) {
     return null;
   }
@@ -22,12 +25,12 @@ export default function PlatformPerformanceSection({ topPlatforms }: Props) {
             <div className="grid grid-cols-2 gap-3 text-sm">
               <MetricItem
                 analyticsMetric="views"
-                label="Total Views"
+                label={translate('totalViews')}
                 value={formatCompactNumber(platformData.totalViews)}
               />
               <MetricItem
                 analyticsMetric="engagement"
-                label="Total Engagement"
+                label={translate('totalEngagement')}
                 value={formatCompactNumber(platformData.totalEngagement)}
               />
             </div>

@@ -1,5 +1,4 @@
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
-import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { AdminOrganizationBrandsController } from '@api/endpoints/admin/organization-brands/organization-brands.controller';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,6 +12,10 @@ function createController() {
       label: 'Gobl',
       slug: 'gobl',
     }),
+    findForOrganization: vi.fn().mockResolvedValue([
+      { id: 'brand-1', label: 'Gobl', slug: 'gobl' },
+      { id: 'brand-2', label: 'Other', slug: 'other' },
+    ]),
     findOne: vi.fn().mockResolvedValue({
       id: 'brand-1',
       label: 'Gobl',
@@ -41,10 +44,29 @@ function createController() {
 }
 
 describe('admin organization brands', () => {
-  it('requires both IP allow-list and platform super-admin guards', () => {
+  it('uses the admin access gate (IP allow-list and super admin, or a platform operator session)', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, AdminOrganizationBrandsController),
-    ).toEqual([IpWhitelistGuard, SuperAdminGuard]);
+    ).toEqual([AdminAccessGuard]);
+  });
+
+  it('lists every brand of the path organization for an operator', async () => {
+    const { brandsService, controller } = createController();
+
+    const result = await controller.list('org-1');
+
+    expect(brandsService.findForOrganization).toHaveBeenCalledWith('org-1');
+    expect(result.data.map((brand) => brand.label)).toEqual(['Gobl', 'Other']);
+    expect(result.data[0]).toMatchObject({
+      id: 'brand-1',
+      organizationId: 'org-1',
+    });
+  });
+
+  it('refuses an invalid organization identifier on the brand list', async () => {
+    const { controller } = createController();
+
+    await expect(controller.list('')).rejects.toThrow('Invalid identifier');
   });
 
   it('creates a brand in the path organization, not the operator organization', async () => {

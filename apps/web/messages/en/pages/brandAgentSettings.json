@@ -7,5 +7,12 @@
   "context": "Context",
   "learning": "Learning",
   "receipts": "Generation receipts",
-  "writingVoice": "Writing voice"
+  "writingVoice": "Writing voice",
+  "defaultModels": {
+    "video": "Video",
+    "image": "Image",
+    "imageToVideo": "Image-to-Video",
+    "music": "Music",
+    "defaultModels": "Default Models"
+  }
 }

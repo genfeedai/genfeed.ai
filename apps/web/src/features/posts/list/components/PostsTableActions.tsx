@@ -27,6 +27,7 @@ export type BuildPostsTableActionsParams = {
   onRewriteWithAgent?: (post: IPost) => void;
   onRetry: (post: IPost) => void;
   onSuggestScheduleWithAgent?: (post: IPost) => void;
+  translate: (key: string) => string;
 };
 
 export function buildPostsTableActions({
@@ -40,6 +41,7 @@ export function buildPostsTableActions({
   onRewriteWithAgent,
   onRetry,
   onSuggestScheduleWithAgent,
+  translate,
 }: BuildPostsTableActionsParams): TableAction<IPost>[] {
   if (scope === PageScope.SUPERADMIN) {
     return [
@@ -47,7 +49,7 @@ export function buildPostsTableActions({
         icon: () => <ExternalLink />,
         isVisible: (post: IPost) => !!post.platformUrl,
         onClick: onOpenPlatformUrl,
-        tooltip: 'View',
+        tooltip: translate('view'),
       },
     ];
   }
@@ -59,7 +61,7 @@ export function buildPostsTableActions({
             icon: () => <Sparkles />,
             isVisible: (post: IPost) => post.status !== PostStatus.PUBLIC,
             onClick: onRewriteWithAgent,
-            tooltip: 'Rewrite caption with agent',
+            tooltip: translate('rewriteCaptionWithAgent'),
           } satisfies TableAction<IPost>,
         ]
       : []),
@@ -69,7 +71,7 @@ export function buildPostsTableActions({
             icon: () => <CalendarClock />,
             isVisible: (post: IPost) => post.status !== PostStatus.PUBLIC,
             onClick: onSuggestScheduleWithAgent,
-            tooltip: 'Suggest schedule with agent',
+            tooltip: translate('suggestScheduleWithAgent'),
           } satisfies TableAction<IPost>,
         ]
       : []),
@@ -89,7 +91,7 @@ export function buildPostsTableActions({
         return hasIngredient && post.status !== PostStatus.PUBLIC;
       },
       onClick: onViewIngredient,
-      tooltip: 'View Ingredient',
+      tooltip: translate('viewIngredient'),
     },
     {
       icon: () => <Pencil />,
@@ -104,19 +106,19 @@ export function buildPostsTableActions({
         return editableStatuses.includes(post.status as PostStatus);
       },
       onClick: onEdit,
-      tooltip: 'Edit Post',
+      tooltip: translate('editPost'),
     },
     {
       icon: () => <Trash2 />,
       onClick: (post: IPost) => onDelete(post),
-      tooltip: 'Delete',
+      tooltip: translate('delete'),
       tone: 'destructive',
     },
     {
       icon: () => <Copy />,
       isVisible: (post: IPost) => post.status === PostStatus.PUBLIC,
       onClick: onRemix,
-      tooltip: 'Create Remix',
+      tooltip: translate('createRemix'),
     },
     {
       icon: () => <Repeat2 />,
@@ -124,13 +126,13 @@ export function buildPostsTableActions({
       // standalone would strand a fragment, so only root posts offer it.
       isVisible: (post: IPost) => !post.parent,
       onClick: onRepurpose,
-      tooltip: 'Repurpose to another channel',
+      tooltip: translate('repurposeToAnotherChannel'),
     },
     {
       icon: () => <ExternalLink />,
       isVisible: (post: IPost) => !!post.platformUrl,
       onClick: onOpenPlatformUrl,
-      tooltip: 'View',
+      tooltip: translate('view'),
     },
   ];
 }

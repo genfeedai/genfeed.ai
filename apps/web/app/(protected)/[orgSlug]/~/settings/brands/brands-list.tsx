@@ -61,6 +61,8 @@ const ITEMS_PER_PAGE = 20;
 const BRAND_SORT_KEYS = ['label', 'slug', 'createdAt'];
 
 function BrandsListContent() {
+  const translateText = useTranslations('pages.organizationSettings.brands');
+
   const { organizationId, refreshBrands } = useBrand();
   const { openBrandCreateModal } = useBrandCreateModal();
   const { openConfirm } = useConfirmModal();
@@ -229,7 +231,7 @@ function BrandsListContent() {
   const columns = useMemo(
     () => [
       {
-        header: 'Brand',
+        header: translateText('brand'),
         key: 'label',
         sortable: true,
         // The table links this name to the brand settings page (`getRowLink`).
@@ -246,7 +248,7 @@ function BrandsListContent() {
         ),
       },
       {
-        header: 'Slug',
+        header: translateText('slug'),
         key: 'slug',
         sortable: true,
         render: (brand: Brand) => (
@@ -256,11 +258,11 @@ function BrandsListContent() {
         ),
       },
       {
-        header: 'Platforms',
+        header: translateText('platforms'),
         key: 'credentials',
         render: (brand: Brand) => (
           <ConnectedAccountStack
-            emptyLabel="None"
+            emptyLabel={translateText('none')}
             items={(brand.credentials ?? []).map((credential) => ({
               ...toConnectedAccount(credential),
               id: credential.id,
@@ -269,13 +271,13 @@ function BrandsListContent() {
         ),
       },
       {
-        header: 'Created',
+        header: translateText('created'),
         key: 'createdAt',
         sortable: true,
         render: (brand: Brand) => <TableDateCell value={brand.createdAt} />,
       },
     ],
-    [],
+    [translateText],
   );
 
   const rowSidebar = useMemo<TableRowSidebar<Brand>>(
@@ -298,7 +300,7 @@ function BrandsListContent() {
       {
         icon: <ExternalLink className="size-3.5" />,
         onClick: openBrandSettings,
-        tooltip: 'Open settings',
+        tooltip: translateText('openSettings'),
       },
       ...(canMoveBrands
         ? [
@@ -315,20 +317,27 @@ function BrandsListContent() {
           openConfirm({
             confirmLabel: 'Delete',
             isError: true,
-            label: 'Delete Brand',
+            label: translateText('deleteBrand'),
             message: `Are you sure you want to delete "${brand.label}"? This action cannot be undone.`,
             onConfirm: () => handleDelete(brand),
           });
         },
-        tooltip: 'Delete',
+        tooltip: translateText('delete'),
       },
     ],
-    [canMoveBrands, handleDelete, openBrandSettings, openConfirm, translate],
+    [
+      canMoveBrands,
+      handleDelete,
+      openBrandSettings,
+      openConfirm,
+      translate,
+      translateText,
+    ],
   );
 
   return (
     <Container
-      label="Brands"
+      label={translateText('brands')}
       icon={Building2}
       refresh={
         <ButtonRefresh
@@ -354,7 +363,7 @@ function BrandsListContent() {
             <Button
               variant={ButtonVariant.DEFAULT}
               icon={<Plus />}
-              label="Add Brand"
+              label={translateText('addBrand')}
               onClick={() => openBrandCreateModal(() => void refresh())}
             />
           }
@@ -367,13 +376,13 @@ function BrandsListContent() {
         onSortChange={onSortChange}
         sortDirection={sortDirection}
         sortKey={sortKey}
-        emptyLabel="No brands yet"
+        emptyLabel={translateText('noBrandsYet')}
         emptyState={
           <EmptyState
-            title="No brands yet"
+            title={translateText('noBrandsYet')}
             icon={Building2}
             action={{
-              label: 'Add Brand',
+              label: translateText('addBrand'),
               onClick: () => openBrandCreateModal(() => void refresh()),
               variant: ButtonVariant.DEFAULT,
             }}

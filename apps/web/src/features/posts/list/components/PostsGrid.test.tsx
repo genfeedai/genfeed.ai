@@ -12,7 +12,17 @@ import PostsGrid, {
   type PostCardAction,
 } from '@/features/posts/list/components/PostsGrid';
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+
+  return {
+    useTranslations: (namespace: string) =>
+      namespace === 'pages.posts.list.gridCards' ||
+      namespace === 'pages.posts.list.admin.status'
+        ? translateFromCatalog(namespace)
+        : (key: string) => key,
+  };
+});
 
 const pushMock = vi.fn();
 const evaluateMock = vi.fn();

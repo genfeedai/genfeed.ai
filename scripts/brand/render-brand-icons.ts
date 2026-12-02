@@ -13,12 +13,11 @@ export const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 } as const;
 export const MARK_SOURCE_FILES = [
   CANONICAL_LOGO_PATH,
   'packages/helpers/src/ui/icons/brands/genfeed-icon.ts',
-  'packages/ui/src/primitives/brand-mark.tsx',
   'apps/marketing/src/components/og/brand-mark.tsx',
   'apps/desktop/src/main/boot-screen.ts',
 ] as const;
 
-/** Per-app public copies of the animated loader. BrandLoader is the shared one. */
+/** Per-app public copies of the retired animated brand loader. */
 export const FORBIDDEN_PUBLIC_LOADER_FILES = [
   'apps/web/public/loading.svg',
   'apps/marketing/public/loading.svg',

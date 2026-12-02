@@ -485,9 +485,9 @@ export function getActivityDestinationPath(
 
   const { subject } = parseActivityKey(activity.key);
   // Social account events use the integration subject (`integration-social-*`),
-  // including legacy rows that have no brand scope. Both land on the brand's Profile.
+  // including legacy rows that have no brand scope. Both land on the brand's Socials.
   if (subject === 'social' || subject === 'integration') {
-    return APP_ROUTES.SETTINGS.PROFILE;
+    return APP_ROUTES.SETTINGS.SOCIALS;
   }
 
   const entityModel = activity.entityModel?.toLowerCase();

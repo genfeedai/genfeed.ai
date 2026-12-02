@@ -1,0 +1,371 @@
+{
+  "actionInspector": {
+    "account": "Konto",
+    "accounts": "Konten",
+    "brand": "Marke",
+    "close": "Konfiguration schließen",
+    "connectAccounts": "Verbinden Sie X oder LinkedIn für diese Marke, um Konten auszuwählen.",
+    "minScore": "Mindestscore",
+    "minScorePlaceholder": "Unterhalb dieses Scores zurückhalten",
+    "model": "Modell",
+    "noStrategy": "Keine Strategie",
+    "promptFromRecent": "Einen letzten Prompt verwenden",
+    "selectAccount": "Konto auswählen",
+    "selectAccounts": "Verbundene Konten auswählen",
+    "selectBrand": "Marke auswählen",
+    "selectModel": "Modell wählen",
+    "selectTimezone": "Zeitzone auswählen",
+    "strategy": "Strategie",
+    "timezone": "Zeitzone",
+    "topics": "Themen",
+    "topicsPlaceholder": "Ein Thema pro Zeile"
+  },
+  "actionNode": {
+    "brand": "Marke",
+    "configured": "Konfiguriert",
+    "inputsToConfigure": "{count, plural, one {# Eingabe · Zum Konfigurieren auswählen} other {# Eingaben · Zum Konfigurieren auswählen}}",
+    "items": "{count, plural, one {# Element} other {# Elemente}}",
+    "moreValues": "+{count} weitere Werte",
+    "noConfigurationRequired": "Keine Konfiguration erforderlich",
+    "notSet": "Nicht festgelegt",
+    "off": "Aus",
+    "on": "An",
+    "selectBrand": "Marke auswählen",
+    "unavailableDescription": "Dieser Knoten verweist auf eine Aktion, die nicht mehr verfügbar ist.",
+    "unavailableTitle": "Aktion nicht verfügbar"
+  },
+  "addNode": {
+    "empty": "Keine Knoten gefunden",
+    "label": "Knoten hinzufügen",
+    "searchLabel": "Knoten suchen",
+    "searchPlaceholder": "Knoten suchen"
+  },
+  "agentLayout": {
+    "canvas": "Canvas"
+  },
+  "nodePalette": {
+    "image": {
+      "description": "Ein Bild aus der Bibliothek wählen",
+      "label": "Bild"
+    },
+    "video": {
+      "description": "Ein Video aus der Bibliothek wählen",
+      "label": "Video"
+    }
+  },
+  "templates": {
+    "actions": {
+      "copying": "Wird kopiert…",
+      "install": "Installieren",
+      "installing": "Wird installiert…",
+      "tryAgain": "Erneut versuchen",
+      "useTemplate": "Vorlage verwenden",
+      "viewDetails": "Details ansehen"
+    },
+    "cadences": {
+      "dailyEvening": "Täglich um 18:00 Uhr",
+      "dailyMorning": "Täglich um 9:00 Uhr",
+      "dailyNoon": "Täglich um 12:00 Uhr",
+      "mondaysMorning": "Montags um 9:00 Uhr",
+      "monthlyFirst": "Monatlich am 1. um 9:00 Uhr",
+      "twiceDaily": "Zweimal täglich (9:00 und 18:00 Uhr)",
+      "weekdaysMorning": "Werktags um 9:00 Uhr"
+    },
+    "categories": {
+      "adAutomation": "Anzeigen",
+      "ads": "Anzeigen",
+      "agents": "Agents",
+      "all": "Alle Kategorien",
+      "analytics": "Analysen",
+      "automation": "Automatisierung",
+      "batch": "Batch",
+      "campaigns": "Kampagnen",
+      "content": "Inhalt",
+      "editing": "Bearbeitung",
+      "entertainment": "Unterhaltung",
+      "generation": "Generierung",
+      "integration": "Integration",
+      "launch": "Launch",
+      "library": "Bibliothek",
+      "product": "Produkt",
+      "realEstate": "Immobilien",
+      "routines": "Routinen",
+      "social": "Social Media",
+      "system": "System",
+      "trends": "Trends",
+      "video": "Video"
+    },
+    "category": "Kategorie",
+    "clearFilters": "Filter zurücksetzen",
+    "emptyCatalog": "Es sind noch keine Workflow-Vorlagen verfügbar.",
+    "errors": {
+      "bootstrap": "Workflow-Vorlage konnte nicht installiert werden",
+      "copyFeatured": "Der hervorgehobene Workflow konnte nicht kopiert werden",
+      "install": "System-Workflow konnte nicht installiert werden",
+      "load": "Vorlagen konnten nicht geladen werden.",
+      "loadCatalog": "Offizielle Workflows konnten nicht geladen werden.",
+      "loadFeatured": "Hervorgehobene Workflows konnten nicht geladen werden.",
+      "loadTemplates": "Startvorlagen konnten nicht geladen werden."
+    },
+    "exampleOutput": {
+      "imageAlt": "Beispielausgabe von {name}",
+      "videoLabel": "Beispielausgabe-Video von {name}"
+    },
+    "noMatches": "Kein Workflow passt zu diesen Filtern.",
+    "retry": "Wiederholen",
+    "schedule": "Zeitplan",
+    "scheduled": "Geplant",
+    "searchPlaceholder": "Vorlagen suchen",
+    "sections": {
+      "all": "Alle Vorlagen",
+      "browseByType": "Nach Typ durchsuchen",
+      "featured": "Empfohlen"
+    },
+    "source": "Quelle",
+    "sources": {
+      "all": "Alle Quellen",
+      "available": "Verfügbar",
+      "installed": "Installiert"
+    },
+    "templateCount": "{count, plural, one {# Vorlage} other {# Vorlagen}}",
+    "untitledWorkflow": "Workflow ohne Titel"
+  },
+  "actionSchema": {
+    "invalidJson": "Geben Sie gültiges JSON ein.",
+    "noConfigurableInputs": "Diese Aktion hat keine konfigurierbaren Eingaben.",
+    "required": "(erforderlich)",
+    "select": "Auswählen…",
+    "separateValues": "Werte durch Kommas trennen"
+  },
+  "castPrompt": {
+    "action": "Aktion",
+    "cameraMovement": "Kamerabewegung",
+    "family": "Prompt-Familie",
+    "preset": "Preset",
+    "startFrameReference": "Referenz für das Startbild",
+    "subject": "Motiv",
+    "vocabularyLibrary": "Vokabelbibliothek"
+  },
+  "outputGallery": {
+    "connectImages": "Verbinden Sie Bildknoten, um die Galerie anzuzeigen",
+    "copy": "Kopieren",
+    "download": "Herunterladen",
+    "lightboxTitle": "Generiertes Ergebnis {index} von {total}",
+    "next": "Nächstes Bild",
+    "previous": "Vorheriges Bild",
+    "resultAlt": "Generiertes Ergebnis {index}"
+  },
+  "status": {
+    "activeRuns": "Aktive Läufe",
+    "creditEstimate": "{credits} Credits",
+    "estimatedCost": "Geschätzte Workflow-Kosten in Credits",
+    "running": "Läuft",
+    "viewCostBreakdown": "Kostenaufschlüsselung ansehen"
+  },
+  "videoQa": {
+    "connectVideo": "Verbinden Sie ein Video zur Prüfung",
+    "contactSheet": "Kontaktbogen rendern",
+    "contactSheetAlt": "Kontaktbogen der Video-QA",
+    "duration": "Dauer: {value}",
+    "fail": "Nicht bestanden",
+    "inspect": "Video prüfen",
+    "inspecting": "Wird geprüft…",
+    "loudness": "{value} LUFS",
+    "loudnessNa": "Lautheit: n. v.",
+    "loudnessTarget": "Lautheitsziel (LUFS)",
+    "pass": "Bestanden",
+    "resolutionFallback": "Auflösung: —"
+  },
+  "edgeToolbar": {
+    "deleteEdge": "Verbindung löschen",
+    "pauseEdge": "Verbindung pausieren",
+    "resumeEdge": "Verbindung fortsetzen"
+  },
+  "surfaceInspector": {
+    "executionNotFound": "Ausführung nicht gefunden",
+    "executionNotFoundDescription": "Der gesuchte Ausführungslauf existiert nicht."
+  },
+  "modelPicker": {
+    "all": "Alle Modelle",
+    "close": "Schließen",
+    "description": "Wählen Sie das Modell, das dieser Schritt ausführt.",
+    "empty": "Kein Modell passt zu Ihrer Suche.",
+    "error": "Modelle konnten nicht geladen werden. Versuchen Sie es gleich noch einmal.",
+    "loading": "Modelle werden geladen…",
+    "recent": "Zuletzt",
+    "search": "Modelle suchen",
+    "searchLabel": "Modelle suchen",
+    "tier": {
+      "basic": "Basis",
+      "standard": "Standard",
+      "high": "Premium",
+      "ultra": "Ultra"
+    },
+    "title": "Modell wählen"
+  },
+  "promptPicker": {
+    "description": "Verwenden Sie einen Prompt aus Ihren früheren Generierungen erneut.",
+    "empty": "Noch keine früheren Prompts. Prompts, mit denen Sie generieren, erscheinen hier.",
+    "error": "Prompts konnten nicht geladen werden. Versuchen Sie es gleich noch einmal.",
+    "loading": "Prompts werden geladen…",
+    "search": "Prompts suchen",
+    "searchLabel": "Prompts suchen",
+    "title": "Letzte Prompts"
+  },
+  "inputForm": {
+    "required": "{label} ist erforderlich",
+    "selectPlaceholder": "{label} auswählen"
+  },
+  "missingInput": {
+    "cancel": "Abbrechen",
+    "description": "Für diesen Lauf wird für jede Eingabe unten ein Wert benötigt. Es wird nichts generiert, bis jede erforderliche Eingabe einen Wert hat.",
+    "submit": "Mit diesen Eingaben ausführen",
+    "title": "Erforderliche Eingaben fehlen"
+  },
+  "geometryEditor": {
+    "annotationCanvas": "Annotations-Canvas",
+    "annotationCount": "{count, plural, one {# Annotation} other {# Annotationen}}",
+    "annotationDescription": "Zeichnen Sie Formen, Pfeile und Text auf das Bild. Positionen werden als Bruchteile des Bildes gespeichert und bleiben bei jeder Größe an Ort und Stelle.",
+    "annotationsHeading": "Annotationen",
+    "annotationTitle": "Bild annotieren",
+    "announce": {
+      "cleared": "Gelöscht",
+      "pointAdded": "Punkt {index} hinzugefügt",
+      "pointDeleted": "Punkt {index} gelöscht",
+      "shapeAdded": "{name} hinzugefügt",
+      "shapeDeleted": "{name} gelöscht"
+    },
+    "cancel": "Abbrechen",
+    "clear": "Löschen",
+    "clearAll": "Alles löschen",
+    "deletePoint": "Punkt {index} löschen",
+    "deleteShape": "{name} löschen",
+    "emptyAnnotation": "Wählen Sie ein Werkzeug und zeichnen Sie dann auf das Bild.",
+    "emptyTrajectory": "Klicken Sie auf das Bild, um den ersten Punkt hinzuzufügen.",
+    "fix": "Beheben",
+    "issues": {
+      "emptyText": "{subject} ist leer. Geben Sie den Text ein oder löschen Sie es.",
+      "heading": "Vor dem Ausführen beheben",
+      "noArea": "{subject} hat keine Fläche. Ziehen Sie es größer oder löschen Sie es.",
+      "notAfterPrevious": "{subject} liegt zeitlich nicht nach dem vorherigen Punkt.",
+      "outsideImage": "{subject} ragt über das Bild hinaus.",
+      "pastEnd": "{subject} liegt auf Frame {frame}, hinter dem Ende des Clips.",
+      "pathTooShort": "Der Pfad braucht mindestens 2 Punkte.",
+      "tooFewPoints": "{subject} braucht mindestens 2 Punkte.",
+      "unsupportedMode": "Derzeit läuft nur der Videotransfer. Stellen Sie den Modus auf Videotransfer um."
+    },
+    "keyboardAnnotation": "Tastatur: Pfeiltasten bewegen den Cursor oder die Auswahl (mit Umschalt für größere Schritte). Eingabe platziert die gewählte Form. Entf entfernt die Auswahl. Strg Z macht rückgängig.",
+    "keyboardTrajectory": "Tastatur: Pfeiltasten bewegen den Cursor oder die Auswahl (mit Umschalt für größere Schritte). Eingabe setzt einen Punkt. Entf entfernt die Auswahl. Strg Z macht rückgängig.",
+    "kind": {
+      "arrow": "Pfeil",
+      "ellipse": "Ellipse",
+      "freehand": "Freihand",
+      "point": "Punkt",
+      "rectangle": "Rechteck",
+      "text": "Text"
+    },
+    "labelPlaceholder": "Beschriftung eingeben",
+    "labelText": "Beschriftungstext",
+    "pathHeading": "Pfad",
+    "pointCount": "{count, plural, one {# Punkt} other {# Punkte}}",
+    "pointDetail": "Frame {frame} · {x} %, {y} %",
+    "pointRow": "Punkt {index}",
+    "saveAnnotations": "Annotationen speichern",
+    "saveTrajectory": "Trajektorie speichern",
+    "textOnCanvas": "Text",
+    "tool": {
+      "arrow": "Pfeil",
+      "ellipse": "Ellipse",
+      "freehand": "Freihand",
+      "label": "Werkzeug",
+      "point": "Punkt hinzufügen",
+      "rectangle": "Rechteck",
+      "select": "Auswählen und verschieben",
+      "text": "Text"
+    },
+    "trajectoryCanvas": "Trajektorien-Canvas",
+    "trajectoryDescription": "Klicken Sie auf das Bild, um den Pfad festzulegen, dem das Motiv über {seconds} Sekunden folgt. Die Punkte sind gleichmäßig über {frames} Frames verteilt.",
+    "trajectoryTitle": "Bewegungstrajektorie bearbeiten",
+    "undo": "Rückgängig",
+    "undoTooltip": "Rückgängig (Strg Z)"
+  },
+  "nodeControls": {
+    "annotation": {
+      "actionAdd": "Annotationen hinzufügen",
+      "actionEdit": "Annotationen bearbeiten",
+      "description": "Fügen Sie Bildern Formen, Pfeile und Text hinzu.",
+      "field": "Annotationen",
+      "fieldHelp": "Als Bruchteile des Bildes gespeichert. Ein Lauf ist blockiert, solange eine Form ungültig ist.",
+      "groupDescription": "Auf das Bild gezeichnete Formen, Pfeile und Text, bevor es weitergeht.",
+      "groupLabel": "Annotationen",
+      "title": "Annotation"
+    },
+    "closeInspector": "Konfiguration schließen",
+    "connectImage": "Verbinden Sie zuerst ein Bild.",
+    "expandPreview": "Vorschau vergrößern",
+    "inputImageAlt": "Eingabebild",
+    "inspectorLabel": "Konfiguration von {title}",
+    "moreInInspector": "Mehr im Inspektor: Dauer, Seitenverhältnis, Stärke.",
+    "moreIssues": "{first} (+{count} weitere)",
+    "motion": {
+      "actionDraw": "Trajektorie zeichnen",
+      "actionEdit": "Trajektorie bearbeiten",
+      "aspectRatio": "Seitenverhältnis",
+      "aspectRatioLandscape": "16:9 (Querformat)",
+      "aspectRatioPortrait": "9:16 (Hochformat)",
+      "aspectRatioSquare": "1:1 (quadratisch)",
+      "camera": {
+        "dolly_in": "Heranfahren",
+        "dolly_out": "Wegfahren",
+        "pan_down": "Schwenk nach unten",
+        "pan_left": "Schwenk nach links",
+        "pan_right": "Schwenk nach rechts",
+        "pan_up": "Schwenk nach oben",
+        "rotate_ccw": "Gegen den Uhrzeigersinn drehen",
+        "rotate_cw": "Im Uhrzeigersinn drehen",
+        "static": "Statisch",
+        "zoom_in": "Hineinzoomen",
+        "zoom_out": "Herauszoomen"
+      },
+      "cameraIntensity": "Kameraintensität",
+      "cameraIntensityHelp": "Wie weit sich die Kamera bewegt.",
+      "cameraMovement": "Kamerabewegung",
+      "characterOrientation": "Ausrichtung des Charakters",
+      "characterOrientationImage": "Aus dem Bild",
+      "characterOrientationVideo": "Aus dem Video",
+      "description": "Generieren Sie Video mit präziser Bewegungssteuerung.",
+      "duration": "Dauer",
+      "durationFive": "5 Sekunden",
+      "durationTen": "10 Sekunden",
+      "generate": "Generieren",
+      "generating": "Wird generiert",
+      "keepOriginalSound": "Originalton beibehalten",
+      "mode": "Modus",
+      "modeCamera": "Kamera",
+      "modeCombined": "Kombiniert (Kamera + Trajektorie)",
+      "modeHelp": "Trajektorie zeichnet den Pfad selbst. Videotransfer übernimmt die Bewegung aus einem Referenzvideo.",
+      "modeTrajectory": "Trajektorie",
+      "modeVideoTransfer": "Videotransfer",
+      "motionGroupDescription": "Wie sich das Motiv bewegt.",
+      "motionGroupLabel": "Bewegung",
+      "motionStrength": "Bewegungsstärke",
+      "motionStrengthHelp": "Dezent bei 0, stark bei 100.",
+      "needsImage": "Verbinden Sie zum Generieren ein Bild",
+      "needsImageAndVideo": "Verbinden Sie ein Bild und ein Bewegungsvideo",
+      "outputGroupLabel": "Ausgabe",
+      "outputLabel": "Video-Ausgabe mit Bewegungssteuerung",
+      "quality": "Qualität",
+      "qualityPro": "Pro · höhere Qualität",
+      "qualityStandard": "Standard · schneller",
+      "regenerate": "Erneut generieren",
+      "title": "Bewegungssteuerung",
+      "trajectory": "Trajektorie",
+      "trajectoryHelp": "Auf das Bild normiert, sodass sie eine Größenänderung übersteht. Ein Lauf ist blockiert, solange ein Punkt ungültig ist.",
+      "trajectorySummary": "{points, plural, =0 {Noch kein Pfad gezeichnet} one {# Punkt · {seconds} s · {frames} Frames} other {# Punkte · {seconds} s · {frames} Frames}}",
+      "transferGroupDescription": "Wird verwendet, wenn der Modus Videotransfer ist.",
+      "transferGroupLabel": "Videotransfer",
+      "videoLength": "Bewegungsvideo: 3–30 Sekunden"
+    },
+    "runBlocked": "Lauf blockiert. {message}"
+  }
+}

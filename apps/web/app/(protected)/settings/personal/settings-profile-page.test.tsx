@@ -15,6 +15,9 @@ vi.mock('next-intl', async () => {
 });
 
 const mocks = vi.hoisted(() => ({
+  activeLocale: 'en',
+  setLocale: vi.fn(),
+  successNotification: vi.fn(),
   currentTheme: 'dark',
   errorNotification: vi.fn(),
   mutateUser: vi.fn(),
@@ -70,9 +73,16 @@ vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: {
     getInstance: vi.fn(() => ({
       error: mocks.errorNotification,
-      success: vi.fn(),
+      success: mocks.successNotification,
     })),
   },
+}));
+
+vi.mock('@app-i18n/app-locale', () => ({
+  useAppLocale: () => ({
+    locale: mocks.activeLocale,
+    setLocale: mocks.setLocale,
+  }),
 }));
 
 vi.mock('next-themes', () => ({
@@ -90,6 +100,7 @@ describe('SettingsProfilePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.currentTheme = 'dark';
+    mocks.activeLocale = 'en';
     mocks.patchSettings.mockResolvedValue(undefined);
     mocks.getUsersService.mockResolvedValue({
       findWorkflowEmailNotificationPreference:
@@ -170,6 +181,55 @@ describe('SettingsProfilePage', () => {
       expect(mocks.setTheme).toHaveBeenLastCalledWith('dark');
       expect(mocks.errorNotification).toHaveBeenCalledWith(
         'Failed to save your appearance preference.',
+      );
+    });
+  });
+
+  it('offers English, French, German and Spanish, each in its own name, and the QA language only outside production', async () => {
+    const user = userEvent.setup();
+    render(<SettingsProfilePage />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Language' }));
+
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual([
+      'English',
+      'Français',
+      'Deutsch',
+      'Español',
+      'Pseudo-English (QA)',
+    ]);
+  });
+
+  it('switches the interface at once and saves the language', async () => {
+    const user = userEvent.setup();
+    render(<SettingsProfilePage />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Language' }));
+    await user.click(await screen.findByRole('option', { name: 'Français' }));
+
+    expect(mocks.setLocale).toHaveBeenCalledWith('fr');
+    await waitFor(() => {
+      expect(mocks.patchSettings).toHaveBeenCalledWith({ locale: 'fr' });
+      expect(mocks.successNotification).toHaveBeenCalledWith('Language saved.');
+    });
+  });
+
+  it('goes back to the previous language and reports a failed save', async () => {
+    const user = userEvent.setup();
+    mocks.patchSettings.mockRejectedValue(new Error('save failed'));
+    render(<SettingsProfilePage />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Language' }));
+    await user.click(await screen.findByRole('option', { name: 'Deutsch' }));
+
+    await waitFor(() => {
+      expect(mocks.setLocale).toHaveBeenLastCalledWith('en');
+      expect(mocks.errorNotification).toHaveBeenCalledWith(
+        'Could not save your language.',
       );
     });
   });

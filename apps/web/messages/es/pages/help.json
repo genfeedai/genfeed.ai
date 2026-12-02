@@ -1,0 +1,235 @@
+{
+  "workspaceOverview": {
+    "title": "Resumen del espacio de trabajo",
+    "body": "Tareas, aprobaciones, trabajo en curso y traspasos en un solo lugar. Empieza aquí para ver qué necesita tu atención hoy."
+  },
+  "workspaceInbox": {
+    "title": "Bandeja de entrada",
+    "body": "El trabajo que necesita revisión, una decisión o seguimiento llega aquí. No leídos muestra lo que aún te espera; Todos muestra toda la cola."
+  },
+  "workspaceTasks": {
+    "title": "Tareas",
+    "body": "Cada unidad de trabajo de este espacio. Cambia entre lista y tablero, filtra por estado y abre una tarea para editarla en el panel lateral."
+  },
+  "workspaceActivity": {
+    "title": "Actividad",
+    "body": "Un registro continuo de ejecuciones de generación y eventos del sistema. Selecciona filas para marcarlas como leídas en bloque."
+  },
+  "automationOverview": {
+    "title": "Resumen de automatización",
+    "body": "Un resumen de flujos de trabajo, agentes y ejecuciones recientes para detectar fallos antes de que se acumulen."
+  },
+  "automationWorkflows": {
+    "title": "Flujos de trabajo",
+    "body": "Grafos de automatización fijos, paso a paso. Crea uno cuando la misma secuencia deba ejecutarse siempre igual."
+  },
+  "automationTemplates": {
+    "title": "Plantillas",
+    "body": "Puntos de partida de flujos de trabajo reutilizables. Clona una plantilla para crear un flujo de trabajo que puedas editar."
+  },
+  "automationRuns": {
+    "title": "Ejecuciones",
+    "body": "Cada ejecución de un flujo de trabajo con su estado, duración y créditos. Abre una ejecución para inspeccionar cada nodo y su salida."
+  },
+  "automationAgents": {
+    "title": "Agentes",
+    "body": "Roles de agente que puedes activar para contenido, interacción y soporte. Abre un agente para definir su programación, su presupuesto y su autonomía."
+  },
+  "automationPrograms": {
+    "title": "Programas",
+    "body": "Campañas de varios pasos que los agentes ejecutan con el tiempo. Sigue aquí el progreso y pausa o reanuda un programa."
+  },
+  "automationContentRuns": {
+    "title": "Ejecuciones de contenido",
+    "body": "Lotes de contenido generado agrupados por ejecución. Abre uno para revisar qué se produjo y adónde fue."
+  },
+  "publishingOverview": {
+    "title": "Resumen de publicación",
+    "body": "El estado de la cola, las próximas publicaciones y las cuentas conectadas. Úsalo para detectar publicaciones bloqueadas antes de su hueco."
+  },
+  "publishingPosts": {
+    "title": "Publicaciones",
+    "body": "La biblioteca de publicación completa. Filtra por tipo, canal o estado y abre una publicación para editarla o programarla."
+  },
+  "publishingApprovalQueue": {
+    "title": "Cola de aprobación",
+    "body": "Borradores de lotes generados que esperan una decisión humana. Aprueba, solicita cambios o rechaza; las publicaciones aprobadas pasan a Publicaciones."
+  },
+  "publishingCalendar": {
+    "title": "Calendario",
+    "body": "Publicaciones programadas y publicadas por día. Arrastra para reprogramar y haz clic en un hueco para planificar contenido nuevo."
+  },
+  "publishingCampaigns": {
+    "title": "Campañas",
+    "body": "Publicaciones agrupadas que comparten un objetivo y un periodo. Crea una para planificar y medir un impulso en varios canales."
+  },
+  "publishingRemix": {
+    "title": "Remix",
+    "body": "Convierte publicaciones existentes en formatos o canales nuevos. Elige una publicación de origen y un destino para generar variantes."
+  },
+  "analyticsOverview": {
+    "title": "Resumen de analíticas",
+    "body": "Publicaciones, visualizaciones e interacción del periodo seleccionado, además de tendencias por plataforma cuando lleguen los datos."
+  },
+  "analyticsAccounts": {
+    "title": "Cuentas",
+    "body": "Rendimiento por cuenta conectada. Compara alcance e interacción para ver qué cuentas sostienen la marca."
+  },
+  "analyticsPosts": {
+    "title": "Analíticas de publicaciones",
+    "body": "Cada publicación publicada, clasificada por rendimiento. Úsalo para encontrar qué repetir y qué retirar."
+  },
+  "analyticsBrands": {
+    "title": "Analíticas de marcas",
+    "body": "Comparación entre marcas de la organización. Mira qué marcas crecen y cuáles necesitan atención."
+  },
+  "analyticsStreaks": {
+    "title": "Rachas",
+    "body": "La constancia de publicación a lo largo del tiempo. Las rachas muestran cuántos días o semanas seguidos publicó contenido cada cuenta."
+  },
+  "analyticsInsights": {
+    "title": "Información",
+    "body": "Observaciones automatizadas extraídas de tus analíticas, con acciones sugeridas."
+  },
+  "analyticsHooks": {
+    "title": "Ganchos",
+    "body": "Cómo rinden las frases de apertura. Compara estilos de gancho para saber qué detiene el scroll de tu audiencia."
+  },
+  "analyticsOutliers": {
+    "title": "Valores atípicos",
+    "body": "Publicaciones clasificadas por cuánto superan la línea base de su propia cuenta, con la mediana y el tamaño de la muestra junto a las visualizaciones brutas."
+  },
+  "analyticsPerformanceLab": {
+    "title": "Laboratorio de rendimiento",
+    "body": "Experimentos y comparaciones entre variantes. Configura una prueba y lee aquí los resultados."
+  },
+  "library": {
+    "title": "Biblioteca",
+    "body": "Todos los recursos generados y subidos. Explora por tipo o estantería, destaca tus favoritos y reutiliza cualquiera en el Studio o en Publicación."
+  },
+  "libraryTrash": {
+    "title": "Papelera",
+    "body": "Los recursos eliminados permanecen aquí hasta que se purgan. Restaura lo que aún necesites."
+  },
+  "settingsModules": {
+    "title": "Módulos",
+    "body": "Ocultar un módulo quita su app para todos en tu organización. El trabajo a través de la API y MCP sigue funcionando, y los proyectos existentes siguen siendo legibles y exportables."
+  },
+  "studioPlayground": {
+    "title": "Playground",
+    "body": "Crea imágenes, vídeo, audio y texto a partir de un prompt. Los resultados llegan a la Biblioteca y pueden pasar directamente a una publicación."
+  },
+  "studioStoryboard": {
+    "title": "Storyboard",
+    "body": "Crea vídeo de varios fotogramas: interpola imágenes fijas, guioniza escenas a partir de imágenes generadas o une clips terminados."
+  },
+  "studioClipper": {
+    "title": "Clipper",
+    "body": "Corta vídeos largos en clips cortos con subtítulos. Elige los momentos a mano o deja que el agente los encuentre."
+  },
+  "studioTurbo": {
+    "title": "Turbo",
+    "body": "Genera muchas variantes a la vez a partir de un briefing. Revisa la ejecución, conserva las ganadoras y envíalas a la cola de aprobación."
+  },
+  "studioEditor": {
+    "title": "Editor",
+    "body": "Termina vídeos en una línea de tiempo: recorta clips, sincroniza diálogos y música con la imagen y añade textos superpuestos y efectos."
+  },
+  "messagesInbox": {
+    "title": "Mensajes",
+    "body": "Comentarios, mensajes directos y menciones de todas las cuentas conectadas. Responde aquí o envíalos a un agente."
+  },
+  "messagesOutreach": {
+    "title": "Secuencias de prospección",
+    "body": "Prospección de varios pasos que se ejecuta según un calendario. Importa contactos, define la cadencia y sigue las respuestas."
+  },
+  "messagesReplies": {
+    "title": "Respuestas",
+    "body": "Respuestas sugeridas y enviadas. Revisa lo que propuso el agente antes de que salga."
+  },
+  "messagesReplyDrip": {
+    "title": "Goteo de respuestas",
+    "body": "Seguimientos programados tras una primera respuesta. Configura el goteo para que ninguna conversación se enfríe."
+  },
+  "discoveryFeed": {
+    "title": "Descubrir",
+    "body": "Contenido de las cuentas y temas que sigues, ordenado según lo que está subiendo. Guarda lo que quieras para remezclarlo más tarde."
+  },
+  "discoveryTrends": {
+    "title": "Tendencias",
+    "body": "Temas, vídeos virales, hashtags y sonidos que ganan fuerza en todas las plataformas, con el estado de cada fuente de tendencias."
+  },
+  "discoveryAds": {
+    "title": "Investigación de anuncios",
+    "body": "Anuncios de competidores y de la categoría recopilados como inspiración. Filtra por plataforma y formato."
+  },
+  "title": "Ayuda y aprendizaje",
+  "external": "Se abre en una pestaña nueva",
+  "unavailable": "Destino no disponible",
+  "unavailableGuidance": "Usa los pasos y las respuestas de esta página o pide un recurso disponible al administrador de tu espacio de trabajo.",
+  "about": "Acerca de Genfeed",
+  "buildDetails": "Incluye la versión de tu app (en Acerca de), lo que probaste y el mensaje de error al pedir ayuda. Quita el contenido privado y las credenciales antes de compartir.",
+  "learningPath": "Tu primer flujo de trabajo",
+  "steps": {
+    "brand": {
+      "title": "1. Dale contexto a tu marca",
+      "description": "Elige tu marca y añade su voz, sus referencias y sus cuentas conectadas en Ajustes."
+    },
+    "create": {
+      "title": "2. Crea un primer borrador",
+      "description": "Abre el Studio o el agente, describe un resultado y revisa el borrador generado. En Automatización → Plantillas, elige un flujo de trabajo cuando quieras pasos repetibles."
+    },
+    "review": {
+      "title": "3. Revisa y reutiliza",
+      "description": "Revisa el resultado antes de publicar. Guarda los recursos y personajes útiles para reutilizarlos en tu próxima creación."
+    }
+  },
+  "resources": {
+    "gettingStarted": {
+      "title": "Primeros pasos",
+      "description": "Sigue la guía de primer uso, desde la configuración hasta tu primer resultado.",
+      "selfHosted": "Instala o configura tu instancia local y luego crea un espacio de trabajo y una marca."
+    },
+    "documentation": {
+      "title": "Documentación",
+      "description": "Explora las guías del producto, la configuración de integraciones y la referencia de la API."
+    },
+    "workflows": {
+      "title": "Aprender flujos de trabajo",
+      "description": "Aprende el Studio y los flujos de trabajo de generación. Para flujos de trabajo ya hechos, abre Automatización → Plantillas en tu marca."
+    },
+    "changelog": {
+      "title": "Registro de cambios",
+      "description": "Consulta los cambios publicados y las notas de la versión. Tu instalación puede estar usando una versión anterior."
+    },
+    "faq": {
+      "title": "Preguntas frecuentes",
+      "description": "Encuentra respuestas sobre la configuración, las generaciones, las cuentas y el autoalojamiento."
+    },
+    "community": {
+      "title": "Comunidad",
+      "description": "Comparte flujos de trabajo y pide consejos prácticos a otros usuarios."
+    },
+    "support": {
+      "title": "Soporte",
+      "description": "Contacta con el equipo de Genfeed sobre tu cuenta Cloud o un problema del producto.",
+      "selfHosted": "Contacta con el operador de esta instalación para problemas de acceso, configuración o servicio.",
+      "unavailable": "Tu instalación no tiene configurado un destino de soporte. Pregunta a quien la gestiona; también hay ayuda de la comunidad arriba."
+    }
+  },
+  "answersTitle": "Crear y reutilizar personajes",
+  "answers": {
+    "create": {
+      "question": "¿Cómo creo un personaje nuevo?",
+      "answer": "Abre la Biblioteca de tu marca → Elementos → Personajes → Personaje nuevo. Describe al personaje, genera una hoja, aprueba el resultado y elige un nombre y un identificador único para guardarlo."
+    },
+    "save": {
+      "question": "¿Puedo guardar una imagen que ya generé?",
+      "answer": "Sí. Abre las acciones de la imagen en el Studio o en la Biblioteca y elige Guardar como personaje. Genfeed comprueba si hay un rostro o personaje y si la imagen ya está guardada. Elige un nombre y un identificador y guarda. La acción se oculta cuando la imagen no es un personaje; se muestra el personaje existente en lugar de crear un duplicado."
+    },
+    "reuse": {
+      "question": "¿Cómo reutilizo un personaje guardado en un prompt?",
+      "answer": "En el Studio o con el agente, escribe @ seguido del identificador guardado y elige el personaje entre las sugerencias. Usa la misma marca en la que lo guardaste. Crear una imagen en un prompt no la guarda automáticamente como personaje reutilizable."
+    }
+  }
+}

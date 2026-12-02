@@ -12,6 +12,14 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ManagedCreditsSuccessContent from './success-content';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 const { captureAnalyticsEventMock, getCheckoutResultMock, searchParamsState } =
   vi.hoisted(() => ({
     captureAnalyticsEventMock: vi.fn(),

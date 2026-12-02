@@ -34,6 +34,8 @@ import { useAccountAnalyticsDetail } from '@/features/analytics/accounts/use-acc
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 
 export default function AnalyticsAccountDetail() {
+  const translateText = useTranslations('pages.analytics.accounts');
+
   const translate = useTranslations('pages.analytics.accounts');
   const router = useRouter();
   const { activeHref, href } = useOrgUrl();
@@ -52,7 +54,7 @@ export default function AnalyticsAccountDetail() {
     () => [
       {
         key: 'title',
-        header: 'Post',
+        header: translateText('post'),
         render: (row) => (
           <Link
             className="hover:underline"
@@ -65,19 +67,23 @@ export default function AnalyticsAccountDetail() {
       {
         key: 'views',
         header: (
-          <AnalyticsMetricLabel metric="views">Views</AnalyticsMetricLabel>
+          <AnalyticsMetricLabel metric="views">
+            {translateText('views')}
+          </AnalyticsMetricLabel>
         ),
         render: (row) => formatCompactNumberIntl(row.views),
       },
       {
         key: 'likes',
         header: (
-          <AnalyticsMetricLabel metric="likes">Likes</AnalyticsMetricLabel>
+          <AnalyticsMetricLabel metric="likes">
+            {translateText('likes')}
+          </AnalyticsMetricLabel>
         ),
         render: (row) => formatCompactNumberIntl(row.likes),
       },
     ],
-    [href],
+    [href, translateText],
   );
 
   if (error) {
@@ -105,7 +111,7 @@ export default function AnalyticsAccountDetail() {
       label={title}
       right={
         <Button
-          label="Manage account"
+          label={translateText('manageAccount')}
           variant={ButtonVariant.SECONDARY}
           onClick={() =>
             router.push(
@@ -191,10 +197,10 @@ export default function AnalyticsAccountDetail() {
       <div className="mt-4">
         <Table
           columns={columns}
-          emptyLabel="No posts for this account"
+          emptyLabel={translateText('noPostsForThisAccount')}
           getRowKey={(row) => row.postId}
           items={detail?.topPosts ?? []}
-          label="Top posts"
+          label={translateText('topPosts')}
           onRowClick={(row) => setSelectedPostId(row.postId)}
         />
       </div>

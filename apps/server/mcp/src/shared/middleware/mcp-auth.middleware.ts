@@ -31,7 +31,7 @@ function isConnectorRouteMismatch(
 
 function connectorMismatchMessage(route: McpAccessMode | undefined): string {
   return route === 'admin'
-    ? 'Authorize the admin connector with its own browser OAuth connection, signed in as a Genfeed staff owner or admin. Existing standard tokens and manual API keys cannot be used here.'
+    ? 'Authorize the admin connector with its own browser OAuth connection, signed in as a Genfeed staff owner or admin, or connect a headless agent with an operator key minted by a platform superadmin. Existing standard tokens and ordinary API keys cannot be used here.'
     : route === 'claude'
       ? 'Authorize the Claude connector with its own browser OAuth connection. Existing standard tokens and manual API keys cannot be used here.'
       : 'This token belongs to the admin connector. Use it on the admin endpoint, or authorize the standard connector separately.';

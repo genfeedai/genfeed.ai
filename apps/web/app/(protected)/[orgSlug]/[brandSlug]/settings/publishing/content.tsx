@@ -58,12 +58,12 @@ const CUSTOM_SCHEDULE_VALUE = 'custom';
 
 /** Human cadence presets — still stored as cron on the brand config. */
 const SCHEDULE_PRESETS = [
-  { cron: '0 9 * * 1-5', label: 'Weekdays at 9:00 AM' },
-  { cron: '0 9 * * *', label: 'Every day at 9:00 AM' },
-  { cron: '0 12 * * *', label: 'Every day at noon' },
-  { cron: '0 18 * * *', label: 'Every day at 6:00 PM' },
-  { cron: '0 9 * * 1', label: 'Mondays at 9:00 AM' },
-  { cron: '0 9,18 * * *', label: 'Twice daily (9:00 AM and 6:00 PM)' },
+  { cron: '0 9 * * 1-5', labelKey: 'weekdaysAt9' },
+  { cron: '0 9 * * *', labelKey: 'everyDayAt9' },
+  { cron: '0 12 * * *', labelKey: 'everyDayAtNoon' },
+  { cron: '0 18 * * *', labelKey: 'everyDayAt6Pm' },
+  { cron: '0 9 * * 1', labelKey: 'mondaysAt9' },
+  { cron: '0 9,18 * * *', labelKey: 'twiceDaily' },
 ] as const;
 
 function resolveSchedulePresetValue(cronExpression: string): string {
@@ -245,6 +245,8 @@ function formReducer(state: FormState, action: FormAction): FormState {
 }
 
 export default function BrandSettingsPublishingPage() {
+  const translateText = useTranslations('pages.brandPublishingSettings.page');
+
   const translate = useTranslations('pages.brandPublishingSettings');
   const { brand, brandId, hasBrandId, isLoading, handleRefreshBrand } =
     useBrandDetail();
@@ -440,25 +442,30 @@ export default function BrandSettingsPublishingPage() {
   if (!brand) {
     return (
       <Card>
-        <p className="text-sm text-muted-foreground">Brand not found.</p>
+        <p className="text-sm text-muted-foreground">
+          {translateText('brandNotFound')}
+        </p>
       </Card>
     );
   }
 
   return (
     <div className="flex flex-col gap-10">
-      <SettingsSection title="Publishing defaults" titleAs="h1">
+      <SettingsSection title={translateText('publishingDefaults')} titleAs="h1">
         <SettingsToggleRow
-          description="Generate recurring content for this brand on the cadence and timezone below."
+          description={translateText('generateRecurringContentForThis')}
           isChecked={isScheduleEnabled}
           isDisabled={isSaving}
-          label="Recurring schedule"
+          label={translateText('recurringSchedule')}
           onCheckedChange={(checked) =>
             dispatch({ type: 'SET_SCHEDULE_ENABLED', value: checked })
           }
         />
 
-        <SettingsRow htmlFor="publishing-cadence" label="Cadence">
+        <SettingsRow
+          htmlFor="publishing-cadence"
+          label={translateText('cadence')}
+        >
           <Select
             disabled={isSaving || !isScheduleEnabled}
             value={scheduleSelectValue}
@@ -477,31 +484,36 @@ export default function BrandSettingsPublishingPage() {
               dispatch({ type: 'SET_CRON', value });
             }}
           >
-            <SelectTrigger aria-label="Cadence" id="publishing-cadence">
-              <SelectValue placeholder="Choose when to run" />
+            <SelectTrigger
+              aria-label={translateText('cadence')}
+              id="publishing-cadence"
+            >
+              <SelectValue placeholder={translateText('chooseWhenToRun')} />
             </SelectTrigger>
             <SelectContent>
               {SCHEDULE_PRESETS.map((preset) => (
                 <SelectItem key={preset.cron} value={preset.cron}>
-                  {preset.label}
+                  {translateText(preset.labelKey)}
                 </SelectItem>
               ))}
-              <SelectItem value={CUSTOM_SCHEDULE_VALUE}>Custom…</SelectItem>
+              <SelectItem value={CUSTOM_SCHEDULE_VALUE}>
+                {translateText('custom')}
+              </SelectItem>
             </SelectContent>
           </Select>
         </SettingsRow>
 
         {isCustomSchedule ? (
           <SettingsRow
-            description="Advanced schedule format. Prefer a preset unless you need something specific."
+            description={translateText('advancedScheduleFormatPreferA')}
             htmlFor="publishing-custom-schedule"
-            label="Custom schedule"
+            label={translateText('customSchedule')}
           >
             <Input
-              aria-label="Custom schedule"
+              aria-label={translateText('customSchedule')}
               disabled={isSaving || !isScheduleEnabled}
               id="publishing-custom-schedule"
-              placeholder="e.g. weekdays at 9am → 0 9 * * 1-5"
+              placeholder={translateText('eGWeekdaysAt9am')}
               value={cronExpression}
               onChange={(event) =>
                 dispatch({
@@ -513,14 +525,20 @@ export default function BrandSettingsPublishingPage() {
           </SettingsRow>
         ) : null}
 
-        <SettingsRow htmlFor="publishing-timezone" label="Timezone">
+        <SettingsRow
+          htmlFor="publishing-timezone"
+          label={translateText('timezone')}
+        >
           <Select
             disabled={isSaving || !isScheduleEnabled}
             value={timezone || 'UTC'}
             onValueChange={(value) => dispatch({ type: 'SET_TIMEZONE', value })}
           >
-            <SelectTrigger aria-label="Timezone" id="publishing-timezone">
-              <SelectValue placeholder="Select timezone" />
+            <SelectTrigger
+              aria-label={translateText('timezone')}
+              id="publishing-timezone"
+            >
+              <SelectValue placeholder={translateText('selectTimezone')} />
             </SelectTrigger>
             <SelectContent>
               {timezoneOptions.map((entry) => (
@@ -534,10 +552,10 @@ export default function BrandSettingsPublishingPage() {
 
         <SettingsToggleRow
           agentConfirm="Lets approved posts publish without your review"
-          description="Publish approved outputs automatically when confidence clears the threshold."
+          description={translateText('publishApprovedOutputsAutomaticallyWhen')}
           isChecked={isAutoPublishEnabled}
           isDisabled={isSaving}
-          label="Auto-publish"
+          label={translateText('autoPublish')}
           onCheckedChange={(checked) =>
             dispatch({
               type: 'SET_AUTO_PUBLISH_ENABLED',
@@ -560,12 +578,12 @@ export default function BrandSettingsPublishingPage() {
         ) : null}
 
         <SettingsRow
-          description="0–1 scale. Higher means only higher-confidence outputs publish without review."
+          description={translateText('n01ScaleHigherMeans')}
           htmlFor="confidence-threshold"
-          label="Confidence threshold"
+          label={translateText('confidenceThreshold')}
         >
           <Input
-            aria-label="Confidence threshold"
+            aria-label={translateText('confidenceThreshold')}
             disabled={isSaving || !isAutoPublishEnabled}
             id="confidence-threshold"
             inputMode="decimal"
@@ -603,10 +621,10 @@ export default function BrandSettingsPublishingPage() {
         />
       ) : null}
 
-      <SettingsSection title="Connected account readiness">
+      <SettingsSection title={translateText('connectedAccountReadiness')}>
         {connectedCredentials.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No connected accounts are available for this brand.
+            {translateText('noConnectedAccountsAreAvailable')}
           </p>
         ) : (
           <div className="space-y-3">
@@ -634,8 +652,7 @@ export default function BrandSettingsPublishingPage() {
                     </div>
                     {hasFailed ? (
                       <p className="mt-3 text-sm text-destructive">
-                        Publishing readiness could not be loaded for this
-                        account. Retry by refreshing this page.
+                        {translateText('publishingReadinessCouldNotBe')}
                       </p>
                     ) : null}
                   </Card>
@@ -697,13 +714,13 @@ export default function BrandSettingsPublishingPage() {
                     </ul>
                   ) : (
                     <p className="mt-3 text-sm text-muted-foreground">
-                      This account is ready to publish.
+                      {translateText('thisAccountIsReadyTo')}
                     </p>
                   )}
 
                   <div className="mt-4 flex justify-end">
                     <Button
-                      label="Copy diagnostics"
+                      label={translateText('copyDiagnostics')}
                       variant={ButtonVariant.SECONDARY}
                       withWrapper={false}
                       onClick={() => handleCopyReadiness(context)}

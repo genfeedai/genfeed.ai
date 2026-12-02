@@ -2,6 +2,7 @@ import {
   assembleStoryboardDraft,
   fitStoryboardCuts,
   fitStoryboardDurations,
+  fitStoryboardSectionLabels,
   type StoryboardDraftOutput,
   type StoryboardDraftRequest,
   storyboardMaxShots,
@@ -374,6 +375,26 @@ describe('StoryboardPlanDraftService', () => {
     );
   });
 
+  it('keeps the draft when the model runs a section label over 40 characters', async () => {
+    const { service } = build(
+      JSON.stringify({
+        ...output,
+        shots: [
+          drafted({
+            sectionLabel:
+              'The moment the product finally reaches the customer door',
+          }),
+          drafted(),
+        ],
+      }),
+    );
+    const plan = await service.draft(request());
+    expect(plan.shots).toHaveLength(2);
+    expect(plan.shots[0].sectionLabel).toBe(
+      'The moment the product finally reaches t',
+    );
+  });
+
   it('uses a model with a zero-data-retention endpoint', async () => {
     const { service, chatCompletion } = build(JSON.stringify(output));
     await service.draft(request());
@@ -483,5 +504,38 @@ describe('StoryboardPlanDraftService', () => {
       STORYBOARD_BRAND_CONTEXT_UNAVAILABLE,
     );
     expect(missing.chatCompletion).not.toHaveBeenCalled();
+  });
+});
+
+describe('fitStoryboardSectionLabels', () => {
+  it('cuts a label that runs over 40 characters and leaves the rest alone', () => {
+    const long = 'The moment the product finally reaches the customer door';
+    const fitted = fitStoryboardSectionLabels({
+      title: long,
+      shots: [
+        { sectionLabel: `  ${long}  `, action: long },
+        { sectionLabel: 'Open' },
+      ],
+    }) as { title: string; shots: { sectionLabel: string; action?: string }[] };
+
+    expect(fitted.shots[0].sectionLabel).toBe(long.slice(0, 40).trimEnd());
+    expect(fitted.shots[0].sectionLabel.length).toBeLessThanOrEqual(40);
+    expect(fitted.shots[0].action).toBe(long);
+    expect(fitted.shots[1].sectionLabel).toBe('Open');
+    expect(fitted.title).toBe(long);
+  });
+
+  it('does not leave half of an emoji at the cut', () => {
+    const label = `${'a'.repeat(39)}😀 and more`;
+    const fitted = fitStoryboardSectionLabels({ sectionLabel: label }) as {
+      sectionLabel: string;
+    };
+
+    expect(fitted.sectionLabel).toBe('a'.repeat(39));
+  });
+
+  it('passes a reply that is not an object through unchanged', () => {
+    expect(fitStoryboardSectionLabels(null)).toBeNull();
+    expect(fitStoryboardSectionLabels('text')).toBe('text');
   });
 });

@@ -112,7 +112,6 @@ import {
   handleClipperProjectsTool,
 } from '@mcp/tools/clipper-projects.tool';
 import { CONTENT_TOOL_NAMES, handleContentTool } from '@mcp/tools/content.tool';
-import { EDITOR_TOOL_NAMES, handleEditorTool } from '@mcp/tools/editor.tool';
 import { handleGoogleAdsTool } from '@mcp/tools/google-ads.tool';
 import {
   confirmationRequiredToolResult,
@@ -130,6 +129,10 @@ import {
   ONBOARDING_TOOL_NAMES,
   resolveOnboardBrandCall,
 } from '@mcp/tools/onboarding.tool';
+import {
+  handleOperatorTool,
+  OPERATOR_TOOL_NAMES,
+} from '@mcp/tools/operator.tool';
 import {
   handleBrandSettingsTool,
   handleChannelSettingsTool,
@@ -459,13 +462,13 @@ export class ToolRegistryService implements OnModuleInit {
     if (ACCOUNT_MANAGEMENT_TOOL_NAMES.has(name)) return 'account-management';
     if (SOCIAL_MESSAGES_TOOL_NAMES.has(name)) return 'social-messages';
     if (CLIPPER_PROJECTS_TOOL_NAMES.has(name)) return 'clipper-projects';
-    if (EDITOR_TOOL_NAMES.has(name)) return 'editor';
     if (STORYBOARD_TOOL_NAMES.has(name)) return 'storyboard-capabilities';
     if (PRESET_TOOL_NAMES.has(name)) return 'presets';
     if (MODELS3D_TOOL_NAMES.has(name)) return 'models3d';
     if (REMIX_TOOL_NAMES.has(name)) return 'remix';
     if (SCHEDULER_TOOL_NAMES.has(name)) return 'scheduler';
     if (SKILLS_PRO_TOOL_NAMES.has(name)) return 'skills-pro';
+    if (OPERATOR_TOOL_NAMES.has(name)) return 'operator';
     return 'unknown';
   }
 
@@ -556,8 +559,6 @@ export class ToolRegistryService implements OnModuleInit {
         return handleSocialMessagesTool(this.clientService, name, args);
       case 'clipper-projects':
         return handleClipperProjectsTool(this.clientService, name, args);
-      case 'editor':
-        return handleEditorTool(this.clientService, name, args);
       case 'workspace-app':
         return handleWorkspaceAppTool(
           this.clientService.workspaceApp,
@@ -595,6 +596,8 @@ export class ToolRegistryService implements OnModuleInit {
         );
       case 'skills-pro':
         return handleSkillsProTool(this.clientService, name, args);
+      case 'operator':
+        return handleOperatorTool(this.clientService.operator, name, args);
       default:
         throw new Error(`Unknown tool: ${name}`);
     }

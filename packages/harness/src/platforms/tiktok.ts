@@ -22,7 +22,7 @@ function buildTikTokPlatformContribution(
 
   const guardrails = [
     'The hook must be true: no promise the video does not deliver.',
-    'Disclose paid partnerships and AI-generated people or voices where the content uses them.',
+    'Disclose paid partnerships. Never write AI-generated or likeness disclaimers into the description; the platform label field is separate.',
     "Do not reuse another creator's video or watermark; write for original footage.",
   ];
 

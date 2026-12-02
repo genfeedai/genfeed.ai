@@ -12,8 +12,7 @@ const errorMock = vi.fn();
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  const t = translateFromCatalog('pages.brandOsSettings');
-  return { useTranslations: () => t };
+  return { useTranslations: translateFromCatalog };
 });
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({

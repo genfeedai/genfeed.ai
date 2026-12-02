@@ -25,6 +25,7 @@ import adminUsers from './pages/adminUsers.json';
 import adminVoices from './pages/adminVoices.json';
 import adminWorkflows from './pages/adminWorkflows.json';
 import adsResearch from './pages/adsResearch.json';
+import agentCampaigns from './pages/agentCampaigns.json';
 import agentFailures from './pages/agentFailures.json';
 import analytics from './pages/analytics.json';
 import articles from './pages/articles.json';
@@ -44,6 +45,7 @@ import brandSocialMedia from './pages/brandSocialMedia.json';
 import brandVideoKit from './pages/brandVideoKit.json';
 import connectors from './pages/connectors.json';
 import connectSocial from './pages/connectSocial.json';
+import contentRuns from './pages/contentRuns.json';
 import costUsage from './pages/costUsage.json';
 import creatorArticleUnlock from './pages/creatorArticleUnlock.json';
 import creatorEarnings from './pages/creatorEarnings.json';
@@ -54,11 +56,14 @@ import desktopSettings from './pages/desktopSettings.json';
 import generationReceipts from './pages/generationReceipts.json';
 import help from './pages/help.json';
 import identityDefaults from './pages/identityDefaults.json';
+import ingredientTabs from './pages/ingredientTabs.json';
 import library from './pages/library.json';
+import livestreamBots from './pages/livestreamBots.json';
 import models from './pages/models.json';
 import onboarding from './pages/onboarding.json';
 import organizationLanding from './pages/organizationLanding.json';
 import organizationRouting from './pages/organizationRouting.json';
+import organizationSettings from './pages/organizationSettings.json';
 import outreachCampaign from './pages/outreachCampaign.json';
 import platformFlags from './pages/platformFlags.json';
 import platformSettings from './pages/platformSettings.json';
@@ -170,6 +175,11 @@ const pages = {
   warmupAccounts,
   workflows,
   workspaceOverview,
+  organizationSettings,
+  agentCampaigns,
+  livestreamBots,
+  contentRuns,
+  ingredientTabs,
 } as const;
 
 export default pages;

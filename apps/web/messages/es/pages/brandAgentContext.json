@@ -1,0 +1,130 @@
+{
+  "budget": {
+    "droppedSection": "{header}: omitido ({original} caracteres)",
+    "fits": "Todo cabe en el presupuesto.",
+    "title": "Presupuesto de contexto",
+    "trimmedSection": "{header}: se conservan {kept} de {original} caracteres",
+    "trimmedTitle": "Recortado para que quepa",
+    "usage": "{used} de {cap} caracteres"
+  },
+  "description": "Todo lo que recibe el agente sobre esta marca en el chat: el mismo contexto, memorias, habilidades, modelo y prompt que usa un turno de chat.",
+  "edit": {
+    "interview": "Iniciar entrevista",
+    "kit": "Abrir el kit de marca",
+    "knowledge": "Abrir Conocimiento",
+    "memory": "Ver memorias",
+    "profile": "Abrir el perfil",
+    "skills": "Abrir Habilidades",
+    "voice": "Abrir la voz de marca"
+  },
+  "empty": {
+    "guidelines": "Aún no hay directrices. Añade directrices de marca en el kit de marca.",
+    "identity": "Aún no hay descripción de la marca. Añade una en la página de Perfil.",
+    "knowledge": "No se ha recuperado nada. Añade fuentes de conocimiento o previsualiza un mensaje para ver qué recuperaría un turno.",
+    "memories": "Aún no llega al agente ninguna memoria guardada. Pídele que recuerde una preferencia y aparecerá aquí.",
+    "patterns": "Aún no hay patrones probados. Aparecen cuando las publicaciones publicadas reúnen datos de rendimiento.",
+    "performanceInsights": "Aún no hay información de rendimiento. Aparece cuando las publicaciones publicadas reúnen analíticas.",
+    "persona": "Aún no hay instrucciones personalizadas. Define un personaje en la voz de marca.",
+    "prompting": "Aún no hay semillas de prompt ni iniciadores de conversación. Genéralos en la voz de marca o ejecuta /interview.",
+    "recentPosts": "No hay publicaciones recientes en los últimos 14 días.",
+    "skills": "No hay habilidades activas para esta marca. Activa algunas en la página de Habilidades.",
+    "strategy": "Aún no hay estrategia. Ejecuta /interview o abre la voz de marca.",
+    "visualIdentity": "Aún no hay identidad visual. Añade colores, fuentes y un logotipo en el kit de marca.",
+    "voice": "Aún no hay voz. Ejecuta /interview o abre la voz de marca."
+  },
+  "fields": {
+    "angle": "Enfoque",
+    "approvedHooks": "Ganchos aprobados",
+    "audience": "Audiencia",
+    "bannedPhrases": "Expresiones prohibidas",
+    "colors": "Colores",
+    "contentTypes": "Tipos de contenido",
+    "conversationStarters": "Iniciadores de conversación",
+    "doNotSoundLike": "Evitar sonar como",
+    "exemplars": "Ejemplares",
+    "font": "Fuente",
+    "frequency": "Frecuencia",
+    "goals": "Objetivos",
+    "hashtags": "Hashtags",
+    "messagingPillars": "Pilares de mensaje",
+    "platforms": "Plataformas",
+    "referenceImages": "Imágenes de referencia",
+    "sampleOutput": "Ejemplo de resultado",
+    "seeds": "Semillas de prompt",
+    "style": "Estilo",
+    "taglines": "Eslóganes",
+    "tone": "Tono",
+    "topics": "Temas",
+    "topicsNotInjected": "Guardados en la marca, aún no forman parte del prompt.",
+    "values": "Valores",
+    "writingRules": "Reglas de redacción"
+  },
+  "insights": {
+    "confidence": "{confidence} % de confianza",
+    "empty": "Aún no hay información de rendimiento. Aparece cuando las publicaciones publicadas reúnen analíticas.",
+    "loadError": "No se pudo cargar la información de rendimiento.",
+    "title": "Información de rendimiento"
+  },
+  "layers": {
+    "guidelines": "Directrices de marca",
+    "identity": "Identidad",
+    "knowledge": "Conocimiento recuperado",
+    "memories": "Memorias inyectadas",
+    "patterns": "Patrones probados",
+    "performanceInsights": "Información de rendimiento",
+    "persona": "Instrucciones personalizadas",
+    "prompting": "Semillas de prompt e iniciadores",
+    "recentPosts": "Publicaciones recientes",
+    "skills": "Habilidades",
+    "strategy": "Estrategia",
+    "visualIdentity": "Identidad visual",
+    "voice": "Voz"
+  },
+  "loadError": "No se pudo cargar lo que el agente sabe de esta marca.",
+  "memories": {
+    "archive": "Archivar",
+    "archiveError": "No se pudo archivar esta memoria",
+    "archived": "Memoria archivada",
+    "brandEmpty": "Aún no hay memorias de marca.",
+    "brandTitle": "Memorias de la marca",
+    "injectedDescription": "Las memorias ordenadas para este turno, en el orden en que el agente las lee.",
+    "loadError": "No se pudieron cargar las memorias.",
+    "personalEmpty": "Aún no tienes memorias personales.",
+    "personalTitle": "Tus memorias personales",
+    "score": "puntuación {score}",
+    "scope": {
+      "brand": "Marca",
+      "org": "Organización",
+      "personal": "Personal"
+    }
+  },
+  "model": {
+    "credits": "{credits} créditos por ronda",
+    "title": "Modelo"
+  },
+  "origin": {
+    "brand_knowledge": "Conocimiento",
+    "context_memory": "Contexto guardado"
+  },
+  "preview": {
+    "clear": "Borrar",
+    "label": "Previsualizar un mensaje",
+    "placeholder": "p. ej. Redacta una publicación de lanzamiento para la próxima semana",
+    "submit": "Previsualizar"
+  },
+  "prompt": {
+    "copy": "Copiar",
+    "hide": "Ocultar el prompt sin procesar",
+    "memoryBlock": "Mensaje de memoria guardada",
+    "show": "Mostrar el prompt sin procesar",
+    "title": "Prompt sin procesar"
+  },
+  "refresh": "Actualizar",
+  "retry": "Reintentar",
+  "status": {
+    "empty": "Vacío",
+    "injected": "En el prompt",
+    "storedOnly": "Guardado, no está en el prompt"
+  },
+  "title": "Contexto del agente"
+}

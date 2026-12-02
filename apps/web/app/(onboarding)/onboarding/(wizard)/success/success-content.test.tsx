@@ -12,7 +12,7 @@ describe('app/(onboarding)/onboarding/(wizard)/success/success-content.tsx', () 
       'utf8',
     );
     expect(source).toContain('export ');
-    expect(source).toContain('Starter Credits Ready');
+    expect(source).toContain("translate('starterCreditsReady')");
     expect(source).toContain('ONBOARDING_SIGNUP_GIFT_CREDITS');
     expect(source).toContain('ONBOARDING_TRIAL_CREDITS');
     expect(source).toContain("translate('starterCredits'");

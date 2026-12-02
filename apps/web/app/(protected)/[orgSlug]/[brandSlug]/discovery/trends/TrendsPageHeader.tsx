@@ -2,13 +2,9 @@ import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { Props } from '@/features/trends/props/trends-page-header.props';
-import CorpusHealthPanel from '@/features/trends/shared/corpus-health-panel';
 
 export default function TrendsPageHeader({
-  corpusHealth,
-  corpusScope,
   formattedLastSyncedAt,
-  isCorpusHealthUnavailable,
   videoCount,
   platformCount,
   leadingPlatform,
@@ -18,11 +14,6 @@ export default function TrendsPageHeader({
 
   return (
     <header>
-      <CorpusHealthPanel
-        scope={corpusScope}
-        health={corpusHealth}
-        isUnavailable={isCorpusHealthUnavailable}
-      />
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {formattedLastSyncedAt && (

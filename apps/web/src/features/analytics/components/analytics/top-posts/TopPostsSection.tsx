@@ -10,6 +10,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Eye, Heart, ImageIcon, MessageSquare } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import LeaderboardCard from '@/features/analytics/components/leaderboard/LeaderboardCard';
 
 interface TopPost {
@@ -43,12 +44,14 @@ export default function TopPostsSection({
   className,
   viewAllHref,
 }: TopPostsSectionProps) {
+  const translate = useTranslations('pages.analytics.topPosts');
+
   if (isLoading && posts.length === 0) {
     return (
       <LeaderboardCard
         className={className}
         isLoading
-        title="Top posts"
+        title={translate('topPosts')}
         viewAllHref={viewAllHref}
       >
         <div className="min-h-80" />
@@ -60,7 +63,7 @@ export default function TopPostsSection({
     return (
       <LeaderboardCard
         className={className}
-        title="Top posts"
+        title={translate('topPosts')}
         viewAllHref={viewAllHref}
       >
         <div className="flex flex-col items-center justify-center py-8 text-foreground/60">
@@ -77,7 +80,7 @@ export default function TopPostsSection({
   return (
     <LeaderboardCard
       className={className}
-      title="Top posts"
+      title={translate('topPosts')}
       viewAllHref={viewAllHref}
     >
       <div className="space-y-4">

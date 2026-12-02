@@ -1,5 +1,4 @@
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
-import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { AdminOrganizationMembersController } from '@api/endpoints/admin/organization-members/organization-members.controller';
 import { AdminOrganizationMembersService } from '@api/endpoints/admin/organization-members/organization-members.service';
 import {
@@ -106,6 +105,25 @@ function createFakeDatabase(options: { hasBrand?: boolean } = {}) {
   const prisma = {
     $transaction: async (run: (client: typeof tx) => Promise<unknown>) =>
       run(tx),
+    member: {
+      findMany: async ({ where }: { where: { organizationId: string } }) => {
+        assertTenant(where.organizationId);
+        return members
+          .filter((member) => member.organizationId === where.organizationId)
+          .map((member) => ({
+            id: member.id,
+            isActive: member.isActive,
+            roleKey: member.roleKey,
+            user: {
+              email:
+                users.find((user) => user.id === member.userId)?.email ?? null,
+              firstName: null,
+              lastName: null,
+            },
+            userId: member.userId,
+          }));
+      },
+    },
   };
 
   return { members, prisma, settings, users };
@@ -121,10 +139,31 @@ function createController(options?: { hasBrand?: boolean }) {
 }
 
 describe('admin organization members', () => {
-  it('requires both IP allow-list and platform super-admin guards', () => {
+  it('uses the admin access gate (IP allow-list and super admin, or a platform operator session)', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, AdminOrganizationMembersController),
-    ).toEqual([IpWhitelistGuard, SuperAdminGuard]);
+    ).toEqual([AdminAccessGuard]);
+  });
+
+  it('lists the members of the path organization with their email and role', async () => {
+    const { controller } = createController();
+    await controller.add('org-1', { email: 'design@example.com' });
+
+    const { data } = await controller.list('org-1');
+
+    expect(data).toEqual([
+      expect.objectContaining({
+        email: 'design@example.com',
+        isActive: true,
+        roleKey: 'admin',
+      }),
+    ]);
+  });
+
+  it('refuses an invalid organization identifier on the member list', async () => {
+    const { controller } = createController();
+
+    await expect(controller.list(' ')).rejects.toThrow('Invalid identifier');
   });
 
   it('creates the user, its settings and an admin membership in the path organization', async () => {

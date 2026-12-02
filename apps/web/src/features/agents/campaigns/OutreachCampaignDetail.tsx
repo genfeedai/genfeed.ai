@@ -37,15 +37,17 @@ const OUTREACH_PLATFORM_LABELS: Record<CampaignPlatform, string> = {
 };
 
 const CAMPAIGN_KPI_PLACEHOLDERS = [
-  { label: 'Total', value: '-' },
-  { label: 'Pending', value: '-' },
-  { label: 'Processing', value: '-' },
-  { label: 'Replied', value: '-' },
-  { label: 'Skipped', value: '-' },
-  { label: 'Failed', value: '-' },
+  { labelKey: 'total', value: '-' },
+  { labelKey: 'pending', value: '-' },
+  { labelKey: 'processing', value: '-' },
+  { labelKey: 'replied', value: '-' },
+  { labelKey: 'skipped', value: '-' },
+  { labelKey: 'failed', value: '-' },
 ];
 
 export default function OutreachCampaignDetail() {
+  const translateText = useTranslations('pages.outreachCampaign.detail');
+
   const translate = useTranslations('pages.outreachCampaign');
   const {
     campaign,
@@ -161,43 +163,46 @@ export default function OutreachCampaignDetail() {
   const kpiItems = campaign
     ? [
         {
-          label: 'Total',
+          label: translateText('total'),
           value: targetStats.total,
         },
         {
-          label: 'Pending',
+          label: translateText('pending'),
           value: targetStats.pending,
         },
         {
-          label: 'Processing',
+          label: translateText('processing'),
           value: targetStats.processing,
           tone: 'warning' as const,
         },
         {
-          label: 'Replied',
+          label: translateText('replied'),
           value: targetStats.replied,
           tone: 'success' as const,
         },
         ...(campaign.campaignType === CampaignType.DM_OUTREACH
           ? [
               {
-                label: 'DMs Sent',
+                label: translateText('dmsSent'),
                 value: campaign.totalDmsSent || 0,
                 tone: 'success' as const,
               },
             ]
           : []),
         {
-          label: 'Skipped',
+          label: translateText('skipped'),
           value: targetStats.skipped,
         },
         {
-          label: 'Failed',
+          label: translateText('failed'),
           value: targetStats.failed,
           tone: 'destructive' as const,
         },
       ]
-    : CAMPAIGN_KPI_PLACEHOLDERS;
+    : CAMPAIGN_KPI_PLACEHOLDERS.map(({ labelKey, value }) => ({
+        label: translateText(labelKey),
+        value,
+      }));
 
   return (
     <Container
@@ -251,7 +256,7 @@ export default function OutreachCampaignDetail() {
         ) : null}
 
         <KPISection
-          title="Target Statistics"
+          title={translateText('targetStatistics')}
           gridCols={{ desktop: 6, mobile: 2 }}
           items={kpiItems}
           isLoading={isLoading}

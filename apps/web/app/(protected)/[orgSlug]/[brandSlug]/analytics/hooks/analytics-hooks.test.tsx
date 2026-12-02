@@ -80,10 +80,11 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// A stable translator, as next-intl returns, so the toolbar memo holds.
-vi.mock('next-intl', () => {
-  const translate = (key: string) => key;
-  return { useTranslations: () => translate };
+// Resolves against the real English catalog.
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+
+  return { useTranslations: translateFromCatalog };
 });
 
 vi.mock('@ui/navigation/filter-menu/FilterMenu', () => ({
@@ -378,7 +379,7 @@ describe('AnalyticsHooks', () => {
       'three mistakes i made',
       'open with a pattern interrupt',
     ]);
-    expect(screen.getByText('320 avg engagement • 1 posts')).toBeVisible();
+    expect(screen.getByText('320 avg engagement • 1 post')).toBeVisible();
     expect(screen.getByText('90 avg engagement • 2 posts')).toBeVisible();
     expect(screen.getByText('4200')).toBeVisible();
 
@@ -398,7 +399,7 @@ describe('AnalyticsHooks', () => {
     render(analyticsHooksTree());
     await screen.findByText('Winning hook video');
 
-    fireEvent.click(screen.getByRole('button', { name: 'breakoutsOnly' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Breakouts only' }));
 
     await waitFor(() =>
       expect(mocks.getViralHooks).toHaveBeenLastCalledWith(

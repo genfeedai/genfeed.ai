@@ -155,6 +155,8 @@ describe('MCP server e2e', () => {
 
       expect(body.result?.tools.map((tool) => tool.name).sort()).toEqual([
         'create_brand_from_url',
+        'get_operator',
+        'manage_operator',
         'resolve_approval',
       ]);
     });

@@ -1,0 +1,67 @@
+{
+  "inspector": {
+    "openFullPage": "Ouvrir en pleine page",
+    "description": "Description",
+    "comments": "Commentaires ({count})",
+    "noComments": "Aucun commentaire pour l’instant.",
+    "status": "Statut",
+    "priority": "Priorité",
+    "tabs": {
+      "details": "Détails",
+      "activity": "Activité",
+      "records": "Enregistrements"
+    }
+  },
+  "status": {
+    "backlog": "Backlog",
+    "blocked": "Bloquée",
+    "cancelled": "Annulée",
+    "done": "Terminée",
+    "failed": "Échouée",
+    "inProgress": "En cours",
+    "inReview": "En relecture",
+    "todo": "À faire",
+    "dismissed": "Écartée",
+    "changesRequested": "Modifications demandées"
+  },
+  "priority": {
+    "critical": "Critique",
+    "high": "Haute",
+    "low": "Basse",
+    "medium": "Moyenne"
+  },
+  "list": {
+    "assigned": "Assignée",
+    "noTasksKanban": "Aucune tâche",
+    "openTaskError": "Impossible d’ouvrir la tâche.",
+    "updateTaskError": "Impossible de mettre à jour la tâche. Veuillez réessayer.",
+    "allStatuses": "Tous les statuts",
+    "listView": "Vue liste",
+    "kanbanView": "Vue kanban",
+    "title": "Tâches",
+    "noMatchingTasks": "Aucune tâche correspondante",
+    "noTasksYet": "Aucune tâche pour l’instant",
+    "newTask": "Nouvelle tâche",
+    "taskColumn": "Tâche",
+    "statusColumn": "Statut",
+    "priorityColumn": "Priorité",
+    "statusForTask": "Statut de {title}",
+    "priorityForTask": "Priorité de {title}",
+    "createTaskTitle": "Créer une tâche",
+    "creating": "Création…",
+    "titleLabel": "Titre",
+    "descriptionLabel": "Description",
+    "taskTitlePlaceholder": "Titre de la tâche",
+    "descriptionPlaceholder": "Description facultative",
+    "search": "Rechercher des tâches"
+  },
+  "composer": {
+    "label": "Écrire un commentaire",
+    "placeholder": "Écrivez un commentaire. Tapez @ pour mentionner un collègue.",
+    "hint": "Entrée pour publier, Maj+Entrée pour un retour à la ligne",
+    "mention": "Mentionner",
+    "submit": "Commenter",
+    "agent": "Agent",
+    "teammate": "Collègue"
+  }
+}

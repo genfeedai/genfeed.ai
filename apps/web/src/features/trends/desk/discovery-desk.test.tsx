@@ -306,8 +306,8 @@ describe('DiscoveryDesk', () => {
   });
 
   it.each([
-    ['acme-studio', '/org-1/acme-studio/settings/profile'],
-    ['north-star', '/org-1/north-star/settings/profile'],
+    ['acme-studio', '/org-1/acme-studio/settings/socials'],
+    ['north-star', '/org-1/north-star/settings/socials'],
   ])(
     'points the connection setup action at the active brand %s',
     (brandSlug, expectedHref) => {

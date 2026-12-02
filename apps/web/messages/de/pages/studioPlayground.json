@@ -1,0 +1,369 @@
+{
+  "editImage": {
+    "fluxResolution": "FLUX-Auflösung",
+    "fluxAspectRatio": "FLUX-Seitenverhältnis",
+    "matchSourceAspectRatio": "Seitenverhältnis der Quelle übernehmen",
+    "aspectRatioFallback": "Dieser Editor kann {ratio} nicht verwenden. Stattdessen wird das Quellbild-Seitenverhältnis übernommen.",
+    "modelFallback": "{model} ist kein Bildeditor. Der Standard-Editor ist ausgewählt und das Seitenverhältnis der Quelle bleibt erhalten.",
+    "autoAspectRatio": "Automatisches Seitenverhältnis",
+    "removedFluxControls": "Masken- und Seed-Einstellungen wurden für FLUX.3 entfernt.",
+    "removedEditControls": "Masken- und Seed-Einstellungen wurden für diesen Editor entfernt.",
+    "targetAria": "Ziel der Bildbearbeitung",
+    "targetPlaceholder": "Zielbild",
+    "outputSize": "Ausgabegröße der Bearbeitung",
+    "sourceDimensions": "Abmessungen der Quelle",
+    "seedAria": "Seed der Bearbeitung",
+    "seedPlaceholder": "Seed (optional)",
+    "chooseSource": "Wählen Sie ein Quellbild zum Bearbeiten.",
+    "modelUnavailable": "Ein verfügbarer Standard-Editor oder ein ausgewähltes Modell ist erforderlich.",
+    "promptPlaceholder": "Beschreiben Sie die Änderung an Ihrem Quellbild…",
+    "sourceImages": "Quellbilder",
+    "maskOptional": "Maske (optional)",
+    "target": "Ziel: {name}",
+    "sourceFallback": "Quelle {index}",
+    "firstSource": "Die erste Quelle ist das Ziel. {count}/{limit} Quellen.",
+    "fluxSemantics": " Eine Ausgabe. Keine Maske, kein Seed.",
+    "maskSemantics": " Mittlere Qualität. Masken: Schwarz wird geändert, Weiß bleibt.",
+    "overLimit": "Entfernen Sie Quellen, um das Limit von {limit} Bildern einzuhalten.",
+    "label": "Bild bearbeiten"
+  },
+  "description": "Eine Prompt-Leiste für jeden Asset-Typ, angereichert mit Ihrer Marke.",
+  "draft": {
+    "referencesDropped": "{count, plural, one {Eine Referenz} other {# Referenzen}} in Ihrem Entwurf {count, plural, one {ist} other {sind}} nicht mehr verfügbar und {count, plural, one {wurde} other {wurden}} entfernt.",
+    "saveFailed": "Entwurf nicht gespeichert. Neuer Versuch…",
+    "saveRejected": "Der Entwurf konnte nicht gespeichert werden."
+  },
+  "endFrame": "Endbild",
+  "emptyDescription": "Schreiben Sie unten einen Prompt, und alles, was Sie generieren, landet hier.",
+  "emptyTitle": "Noch nichts hier",
+  "agentProposals": {
+    "loading": "Ihr Agent entwirft Ideen für diese Marke.",
+    "needsBrandApproval": "Genehmigen Sie das Brand Kit, damit Ihr Agent Ideen für diese Marke entwerfen kann."
+  },
+  "starterIdeas": {
+    "avatarIntro": {
+      "detail": "Avatar",
+      "label": "Avatar-Intro",
+      "lead": "Hallo und willkommen. Das ist das Eine, was dieses Produkt für Sie tut."
+    },
+    "cinematicVideo": {
+      "characterLead": "Filmische Aufnahme von ",
+      "characterTail": ", langsame Kamerabewegung, natürliches Licht.",
+      "detail": "Video · 16:9",
+      "label": "Filmisches Video",
+      "lead": "Filmischer Markenfilm. Langsame Kamerabewegung, ein Motiv, natürliches Licht."
+    },
+    "needsProduct": "Fügen Sie ein Produktbild hinzu",
+    "productAd": {
+      "characterLead": "Kurze Produktanzeige mit ",
+      "characterTail": ". Mit dem Produkt beginnen, einen Vorteil nennen, mit der Marke enden.",
+      "detail": "Video · 9:16",
+      "label": "Produktanzeige",
+      "lead": "Kurze Produktanzeige. Mit dem Produkt beginnen, einen Vorteil nennen, mit der Marke enden.",
+      "softwareCharacterLead": "Kurze Anzeige mit ",
+      "softwareCharacterTail": ". Mit dieser Person beginnen, die die passende Lösung findet, das Gefühl benennen, mit der Marke enden. Kein Gerät und keine Verpackung.",
+      "softwareLead": "Kurze Anzeige für die Software. Mit der Person beginnen, die gerade die passende Lösung gefunden hat, dieses Gefühl benennen, mit der Marke enden. Kein Gerät, keine Flasche, keine Verpackung."
+    },
+    "productName": "Produkt",
+    "productPhoto": {
+      "characterLead": "Lifestyle-Foto von ",
+      "characterTail": " mit dem Produkt, klares Studiolicht, scharfe Details.",
+      "detail": "Bild · quadratisch",
+      "label": "Produktfoto",
+      "lead": "Produktfoto auf klarem Studiohintergrund, weicher Schatten, scharfe Details.",
+      "softwareCharacterLead": "Porträt von ",
+      "softwareCharacterTail": " nach dem Ergebniswechsel, klares Licht, scharfe Details. Kein Gerät und keine Verpackung.",
+      "softwareLead": "Porträt der Person, der diese Software hilft, klares Licht, scharfe Details. Kein Gerät, keine Flasche, keine Verpackung."
+    },
+    "soundtrack": {
+      "detail": "Musik",
+      "label": "Soundtrack",
+      "lead": "Warmer Hintergrundtrack für ein Produktvideo, sanftes Schlagzeug, kein Gesang."
+    },
+    "tagsCharacter": "Tags {name}",
+    "usesProduct": "Verwendet {name}",
+    "voiceover": {
+      "detail": "Stimme",
+      "label": "Voiceover",
+      "lead": "Lernen Sie das Produkt kennen. Ein Satz zum Problem, ein Satz zum Ergebnis.",
+      "softwareLead": "Ein Satz zur Suche, ein Satz dazu, ausgewählt zu werden. Kein Produktobjekt."
+    }
+  },
+  "results": "Ergebnisse",
+  "start": {
+    "description": "Wählen Sie unten eine Idee oder schreiben Sie Ihren eigenen Prompt.",
+    "title": "Mit dem Erstellen beginnen"
+  },
+  "filters": {
+    "allTypes": "Alle Typen",
+    "newest": "Neueste zuerst",
+    "oldest": "Älteste zuerst",
+    "sort": "Sortieren",
+    "type": "Typ"
+  },
+  "searchPlaceholder": "Generierungen suchen",
+  "estimatedCredits": "Geschätzt {credits} Credits",
+  "estimatedCreditsForSeconds": "Geschätzt {credits} Credits für einen Clip von ca. {seconds} s",
+  "summary": {
+    "setup": "Zusammenfassung der Generierungseinrichtung",
+    "modelLoading": "Modell wird geladen…",
+    "modelUnavailable": "Modell nicht verfügbar",
+    "outputs": "{count, plural, one {# Ausgabe} other {# Ausgaben}}",
+    "availableCredits": "{credits} verfügbar",
+    "balanceLoading": "Guthaben wird geladen…",
+    "balanceUnavailable": "Guthaben nicht verfügbar",
+    "estimateAfterSelection": "Schätzung nach der Modellauswahl verfügbar",
+    "estimateLoading": "Schätzung wird geladen…",
+    "estimateUnavailable": "Schätzung nicht verfügbar",
+    "estimatedSeconds": "~{seconds} s",
+    "retryCreditBack": "Wiederholung: 25 % zurück (~{credits} Credits)",
+    "byokEstimate": "Ihr API-Schlüssel · 0 Credits",
+    "avatarEstimateNeedsInput": "Schreiben Sie ein Skript und wählen Sie einen Avatar und eine Stimme, um einen Preis zu sehen.",
+    "estimateReasons": {
+      "ERROR": "Die Preisprüfung ist fehlgeschlagen. Versuchen Sie es erneut.",
+      "INSUFFICIENT_INPUT": "Fügen Sie einen Prompt hinzu oder wählen Sie ein Modell, um einen Preis zu sehen.",
+      "MISSING_SETTING": "Eine Einstellung, von der der Preis dieses Modells abhängt, fehlt oder wird nicht unterstützt.",
+      "MODEL_UNAVAILABLE": "Dieses Modell ist für Ihren Workspace nicht verfügbar.",
+      "PRICING_UNRESOLVED": "Für dieses Modell gibt es noch keinen bestätigten Preis."
+    },
+    "costContextLoading": "Kostenkontext wird geladen…",
+    "costContextUnavailable": "Kostenkontext nicht verfügbar"
+  },
+  "brandReference": {
+    "chip": "Marke · {name}",
+    "role": {
+      "character": "Charakterreferenz",
+      "product": "Produktreferenz",
+      "style": "Stilreferenz"
+    }
+  },
+  "spend": {
+    "autoChose": "Auto hat {model} gewählt. Diese Generierung kostet {credits, plural, one {# Credit} other {# Credits}}.",
+    "sourceAspectNote": "Dieses Modell bestimmt die Videogröße anhand Ihres Quellbilds, daher folgt das Ergebnis diesem Bild statt dem gewählten Seitenverhältnis.",
+    "confirmedModelUnavailable": "Das bestätigte Modell ist nicht mehr verfügbar. Holen Sie ein neues Angebot ein und bestätigen Sie, bevor Sie erneut generieren.",
+    "unavailable": "Der Preis konnte nicht bestätigt werden, daher wurde nichts generiert. {reason}",
+    "unavailableForModel": "Der Preis von {model} konnte nicht bestätigt werden, daher wurde nichts generiert. {reason}"
+  },
+  "generate": "Generieren",
+  "stopGeneration": "Generierung stoppen",
+  "generationFailed": "Generierung fehlgeschlagen",
+  "failure": {
+    "reasons": {
+      "contentPolicy": "Vom Inhaltsfilter des Anbieters blockiert",
+      "copyright": "Vom Anbieter blockiert: möglicher urheberrechtlich geschützter Inhalt",
+      "credits": "Das Konto des Anbieters hat keine Credits mehr",
+      "generic": "Generierung fehlgeschlagen",
+      "rateLimit": "Der Anbieter begrenzt die Anfragen. Versuchen Sie es in Kürze erneut.",
+      "timeout": "Zeitüberschreitung beim Anbieter. Versuchen Sie es erneut.",
+      "unavailable": "Der Anbieter ist vorübergehend nicht verfügbar. Versuchen Sie es erneut."
+    },
+    "showDetails": "Details anzeigen",
+    "copyDetails": "Details kopieren",
+    "detailsLabel": "Details zum Anbieterfehler",
+    "dialog": {
+      "title": "Generierung fehlgeschlagen",
+      "reason": "Was passiert ist",
+      "prompt": "Prompt"
+    }
+  },
+  "history": {
+    "loadFailedTitle": "Der Generierungsverlauf konnte nicht geladen werden",
+    "loadFailedDescription": "Versuchen Sie es erneut, um Ihre gespeicherten Generierungen zu sehen.",
+    "refreshFailedTitle": "Der Generierungsverlauf konnte nicht aktualisiert werden",
+    "refreshFailedDescription": "Der neueste Verlauf ist nicht verfügbar. Ihre zuletzt geladenen Ergebnisse werden weiterhin angezeigt.",
+    "retry": "Verlauf erneut laden",
+    "retrying": "Verlauf wird erneut geladen…"
+  },
+  "continuation": {
+    "replaceTitle": "Ihren Entwurf ersetzen?",
+    "replaceMessage": "Diese Aktion bereitet einen Entwurf aus dem ausgewählten Asset vor. Ihr aktueller Prompt und Ihre Referenzen werden ersetzt.",
+    "replaceDraft": "Entwurf ersetzen",
+    "cancel": "Abbrechen",
+    "draftLoading": "Ihr gespeicherter Entwurf wird noch geladen. Versuchen Sie es gleich noch einmal.",
+    "originalUnavailable": "Ursprünglicher Prompt nicht verfügbar. Schreiben Sie eine neue Anweisung; das wirksame Rezept bleibt im Inspektor verfügbar.",
+    "originalPrompt": "Ursprünglicher Prompt",
+    "effectiveRecipe": "Wirksames Rezept",
+    "sourceUnavailable": "Diese Quelle ist nicht verfügbar. Wählen Sie ein fertiges Bild dieser Marke.",
+    "variationSource": "Variation · {name}",
+    "animateSource": "Animieren · {name}"
+  },
+  "inspector": {
+    "actions": "Asset-Aktionen",
+    "askAgent": "Agent dazu fragen",
+    "autoModel": "Auto",
+    "childAssets": "Abgeleitete Assets",
+    "download": "Herunterladen",
+    "durationSeconds": "{seconds} s",
+    "emptyHistory": "Keine weiteren Ausgaben in diesem Lauf.",
+    "emptyRecipe": "Dieser Generierung ist noch kein Rezept zugeordnet.",
+    "facts": {
+      "aspect": "Seitenverhältnis",
+      "brand": "Marke",
+      "created": "Erstellt",
+      "credits": "Credits",
+      "creditsReserved": "{count} (laufend)",
+      "duration": "Dauer",
+      "model": "Modell",
+      "type": "Typ"
+    },
+    "receiptLoadError": "Der gesendete Prompt konnte nicht geladen werden. Öffnen Sie dieses Asset erneut, um es zu wiederholen.",
+    "emptyUsedIn": "Dieses Asset wurde noch in keinem Beitrag verwendet.",
+    "history": "Verlauf",
+    "loading": "Wird geladen…",
+    "previewAlt": "Vorschau von {label}",
+    "previewFailed": "Die Vorschau dieses gespeicherten Assets konnte nicht geladen werden.",
+    "previewLoading": "Gespeicherte Vorschau wird geladen…",
+    "previewUnsupported": "Für dieses gespeicherte Asset ist keine Vorschau verfügbar.",
+    "retryPreview": "Vorschau erneut laden",
+    "assetUnavailable": "Dieses Asset ist im aktuellen Workspace und in der aktuellen Marke nicht verfügbar.",
+    "recipe": "Rezept",
+    "remix": "Remixen",
+    "runSiblings": "Dieser Lauf",
+    "title": "Generierungsdetails",
+    "useInPost": "In Beitrag verwenden",
+    "usedIn": "Verwendet in",
+    "vary": "Variieren",
+    "promptSlots": {
+      "title": "Prompt-Slots",
+      "edit": "Slots bearbeiten und erneut ausführen",
+      "labels": {
+        "subject": "Motiv",
+        "action": "Aktion",
+        "scene": "Szene",
+        "style": "Stil",
+        "mood": "Stimmung",
+        "camera": "Kamera",
+        "cameraMovement": "Kamerabewegung",
+        "lens": "Objektiv",
+        "lighting": "Beleuchtung",
+        "sounds": "Geräusche",
+        "speech": "Sprache",
+        "blacklists": "Vermeiden"
+      }
+    },
+    "sentText": {
+      "title": "An das Modell gesendet",
+      "renderedFor": "Geschrieben für {target}"
+    }
+  },
+  "generationRemoved": "Generierung entfernt",
+  "generating": "Wird generiert…",
+  "kling4KReferenceConflict": "Kling-Videoreferenzen erfordern Pro, nicht 4K",
+  "outputTypes": {
+    "avatar": "Avatar",
+    "copy": "Text",
+    "image": "Bild",
+    "video": "Video"
+  },
+  "movedToTrash": "In den Papierkorb verschoben",
+  "previewUnavailable": "Vorschau nicht verfügbar",
+  "previewUnavailableDescription": "Das Asset ist gespeichert, aber diese Vorschau konnte nicht geladen werden. Öffnen Sie es, um die Vorschau erneut zu versuchen.",
+  "prompt": "Prompt",
+  "remove": "Entfernen",
+  "removeDialogTitle": "Generierung entfernen",
+  "removeFailed": "Generierung konnte nicht entfernt werden",
+  "removeGenerationAria": "{type}-Generierung entfernen: {prompt}",
+  "removeLocalMessage": "Diese fehlgeschlagene Generierung aus der aktuellen Sitzung entfernen?",
+  "removePersistedMessage": "Diese fehlgeschlagene Generierung in den Papierkorb verschieben? Sie können sie später wiederherstellen.",
+  "reprompt": "Prompt überarbeiten",
+  "repromptGenerationAria": "Prompt der {type}-Generierung überarbeiten: {prompt}",
+  "referencePreviewMissing": "Dieses Asset hat noch keine verwendbare Vorschau.",
+  "referenceUnsupported": "Das ausgewählte Modell kann dieses Asset nicht als Referenz verwenden.",
+  "useAsReference": "Als Referenz verwenden",
+  "useAsReferenceAria": "Dieses {type} als Referenz verwenden: {prompt}",
+  "resizeFailed": "Video konnte nicht skaliert werden",
+  "resizeFormats": {
+    "landscape": "Querformat",
+    "portrait": "Hochformat",
+    "square": "quadratisch"
+  },
+  "resizeStarted": "Skalierung auf {format}. Das Ergebnis erscheint hier, sobald es fertig ist.",
+  "runOutputs": "{count} Ausgaben",
+  "savedLooks": {
+    "description": "Mit allen geteilt, die in dieser Marke arbeiten.",
+    "empty": "Noch keine gespeicherten Looks.",
+    "loading": "Gespeicherte Looks werden geladen…",
+    "title": "Gespeicherte Looks"
+  },
+  "seedanceReferenceConflict": "Seedance verwendet Frames oder eine Videoreferenz, nicht beides",
+  "sourceAsset": "Quelle",
+  "sourceAssetAria": "Quelle dieses {type} anzeigen",
+  "startFrame": "Startbild",
+  "startFrameRequired": "Startbild erforderlich",
+  "videoReference": "Videoreferenz",
+  "title": "Playground",
+  "viewGrid": "Raster",
+  "viewList": "Liste",
+  "makeClips": "Clips erstellen",
+  "videoBadge": "Video",
+  "crun": {
+    "outputFormat": "Ausgabeformat",
+    "quoteLoading": "Bildpreis wird geprüft…",
+    "quoteUnavailable": "Bildpreis nicht verfügbar",
+    "quoteStale": "Die Bildeinstellungen haben sich geändert. Preis wird aktualisiert…",
+    "byok": "Ihr API-Schlüssel",
+    "credits": "{credits} Credits",
+    "reasons": {
+      "CRUN_MODEL_UNAVAILABLE": "Dieses Bildmodell ist nicht verfügbar.",
+      "CRUN_CREDENTIALS_UNAVAILABLE": "Verbinden Sie einen API-Schlüssel eines Bildanbieters, um fortzufahren.",
+      "CRUN_BILLING_UNSUPPORTED": "Die Bildabrechnung ist für diese Verbindung nicht verfügbar.",
+      "CRUN_CONTRACT_UNAVAILABLE": "Die Einstellungen des Bildmodells müssen geprüft werden.",
+      "PRICING_UNAVAILABLE": "Ein Festpreis für das Bild ist nicht verfügbar.",
+      "CRUN_RATE_LIMITED": "Die Bildpreisermittlung ist ausgelastet. Versuchen Sie es in Kürze erneut.",
+      "CRUN_PROVIDER_UNAVAILABLE": "Der Bildanbieter war nicht erreichbar.",
+      "CRUN_ENHANCEMENT_REQUIRED": "Entfernen Sie die ausgewählten Skills und das Wissen, um mit diesem Modell zu generieren."
+    },
+    "duration": "Dauer",
+    "aspectRatio": "Seitenverhältnis",
+    "resolution": "Auflösung",
+    "negativePrompt": "Negativ-Prompt",
+    "guidanceScale": "Guidance",
+    "translatePrompt": "Prompt übersetzen",
+    "pricingReviewRequired": "Preisprüfung erforderlich",
+    "aspectFromFrames": "Das Seitenverhältnis stammt von den Frames",
+    "invalidContract": "Der geprüfte Modellvertrag hat sich geändert. Wählen Sie das Modell erneut aus.",
+    "videoReferencesUnsupported": "Diese Referenzen werden vom ausgewählten Videomodell nicht unterstützt.",
+    "textOnlyMode": "Veo unterstützt nur Text-zu-Video. Wählen Sie Kling, um dieses Bild zu animieren.",
+    "fieldRequired": "Dieses Feld ist erforderlich.",
+    "fieldUnknown": "Dieses Steuerelement wird nicht unterstützt.",
+    "fieldType": "Geben Sie einen gültigen Wert ein.",
+    "fieldEnum": "Wählen Sie eine geprüfte Option.",
+    "fieldBounds": "Dieser Wert liegt außerhalb des unterstützten Bereichs.",
+    "fieldUri": "Wählen Sie eine gültige Referenz.",
+    "fieldReferenceRequired": "Wählen Sie ein Startbild vor einem Endbild.",
+    "videoQuoteUnavailable": "Videopreis nicht verfügbar",
+    "videoQuoteStale": "Die Videoeinstellungen haben sich geändert. Wählen Sie die aktuellen Einstellungen, um fortzufahren.",
+    "referenceUnavailable": "Die gespeicherten Videoreferenzen sind nicht verfügbar. Wählen Sie die aktuellen Referenzen, um fortzufahren.",
+    "videoReasons": {
+      "CRUN_MODEL_UNAVAILABLE": "Dieses Videomodell ist nicht verfügbar.",
+      "CRUN_CREDENTIALS_UNAVAILABLE": "Verbinden Sie einen API-Schlüssel eines Videoanbieters, um fortzufahren.",
+      "CRUN_BILLING_UNSUPPORTED": "Die Videoabrechnung ist für diese Verbindung nicht verfügbar.",
+      "CRUN_CONTRACT_UNAVAILABLE": "Die Einstellungen des Videomodells müssen geprüft werden.",
+      "PRICING_UNAVAILABLE": "Ein Festpreis für das Video ist nicht verfügbar.",
+      "CRUN_RATE_LIMITED": "Die Videopreisermittlung ist ausgelastet. Versuchen Sie es in Kürze erneut.",
+      "CRUN_PROVIDER_UNAVAILABLE": "Der Videoanbieter war nicht erreichbar.",
+      "CRUN_ENHANCEMENT_REQUIRED": "Entfernen Sie die ausgewählten Skills und das Wissen, um mit diesem Modell zu generieren."
+    }
+  },
+  "focusedPreview": {
+    "title": "Fokussierte Vorschau",
+    "open": "Vorschau öffnen",
+    "back": "Zurück zur Galerie",
+    "previous": "Vorheriges Asset",
+    "next": "Nächstes Asset",
+    "related": "Verwandte Assets",
+    "recent": "Letzte Assets",
+    "loadedOnly": "Die hier angezeigten verwandten Assets sind möglicherweise unvollständig. Letzte Assets werden separat angezeigt.",
+    "unavailable": "Dieses Asset ist im aktuellen Workspace nicht mehr verfügbar."
+  },
+  "composerContext": {
+    "ariaLabel": "Vorschläge für diesen Prompt",
+    "clearSelection": "Auswahl aufheben",
+    "moreLike": "Mehr wie",
+    "moreLikeAria": "Mehr wie {name}",
+    "savedLooks": "Gespeicherte Looks"
+  },
+  "audioReference": "Audioreferenz",
+  "audioReferenceUnsupported": "Wählen Sie ein Modell mit Audioreferenz, hängen Sie höchstens drei Audioclips an und fügen Sie ein Bild oder Video hinzu.",
+  "referenceMentionNotice": "Angehängt, aber nicht erwähnt: {tokens}. Sie werden trotzdem einbezogen."
+}

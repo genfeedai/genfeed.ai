@@ -8,6 +8,7 @@ import { StoryboardStillsService } from '@api/collections/content-runs/services/
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { AgentStoryboardVideoTool } from '@api/services/agent-orchestrator/tools/agent-storyboard-video-tool.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { storyboardRunCard } from '@api/services/agent-orchestrator/utils/storyboard-run-card.util';
 import type { StoryboardPresenterTrack } from '@genfeedai/contracts/api-types/contracts/storyboard-a-roll.contract';
 import {
   editStoryboardLongFormScript,
@@ -83,7 +84,13 @@ export class AgentStoryboardToolHandler {
   ): Promise<AgentToolResult> {
     try {
       const data = await this.run(toolName, params, ctx);
-      return { creditsUsed: 0, data, success: true };
+      const card = storyboardRunCard(data);
+      return {
+        creditsUsed: 0,
+        data,
+        ...(card ? { nextActions: [card] } : {}),
+        success: true,
+      };
     } catch (error: unknown) {
       return { creditsUsed: 0, error: readToolError(error), success: false };
     }
@@ -398,6 +405,7 @@ function summarizeRun(run: StoryboardRun) {
               description: shot.action,
               sectionLabel: shot.sectionLabel ?? null,
               imageState: shot.stillFreshness,
+              imageAssetId: shot.stillAssetId ?? null,
             })),
           }
         : null,

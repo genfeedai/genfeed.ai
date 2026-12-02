@@ -61,6 +61,8 @@ export default function AnalyticsOverviewLeaderboards({
   scope,
   topPosts,
 }: AnalyticsOverviewLeaderboardsProps) {
+  const translate = useTranslations('pages.analytics.overview');
+
   const { href } = useOrgUrl();
   const leaderboardT = useTranslations('common.leaderboard');
   const rowSidebarT = useTranslations('ui.rowSidebar');
@@ -120,8 +122,8 @@ export default function AnalyticsOverviewLeaderboards({
           surface="card"
           size={CardEmptySize.SM}
           icon={Newspaper}
-          title="Top posts will surface here"
-          description="As soon as posts start collecting views and engagement, this module will highlight the strongest creative in the selected range."
+          title={translate('topPostsWillSurfaceHere')}
+          description={translate('asSoonAsPostsStart')}
           actions={
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
               <Button
@@ -130,7 +132,7 @@ export default function AnalyticsOverviewLeaderboards({
                 variant={ButtonVariant.DEFAULT}
               >
                 <Link href={publishingHref(APP_ROUTES.PUBLISHING.OVERVIEW)}>
-                  Draft content
+                  {translate('draftContent')}
                 </Link>
               </Button>
               <Button
@@ -145,7 +147,7 @@ export default function AnalyticsOverviewLeaderboards({
                     }),
                   )}
                 >
-                  Browse published posts
+                  {translate('browsePublishedPosts')}
                 </Link>
               </Button>
             </div>
@@ -166,7 +168,7 @@ export default function AnalyticsOverviewLeaderboards({
           (hasOrgLeaderboard || isLeaderboardLoading ? (
             <LeaderboardCard
               isLoading={isLeaderboardLoading && !hasOrgLeaderboard}
-              title="Top organizations"
+              title={translate('topOrganizations')}
               viewAllHref={`${scopedBasePath}/organizations`}
             >
               <AppTable<IOrgLeaderboardItem>
@@ -175,7 +177,7 @@ export default function AnalyticsOverviewLeaderboards({
                 framed={false}
                 columns={orgsColumns}
                 getRowKey={(item, index) => `${item.organization.id}-${index}`}
-                emptyLabel="No organizations found"
+                emptyLabel={translate('noOrganizationsFound')}
                 rowSidebar={{
                   getId: (item) => item.organization.id,
                   getSubtitle: (item) =>
@@ -214,8 +216,8 @@ export default function AnalyticsOverviewLeaderboards({
               surface="card"
               size={CardEmptySize.SM}
               icon={Users}
-              title="Organization rankings need more tracked activity"
-              description="Once organizations start producing enough measurable performance, this leaderboard will rank them by output and engagement."
+              title={translate('organizationRankingsNeedMoreTracked')}
+              description={translate('onceOrganizationsStartProducingEnough')}
               actions={
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                   <Button
@@ -224,7 +226,7 @@ export default function AnalyticsOverviewLeaderboards({
                     variant={ButtonVariant.SECONDARY}
                   >
                     <Link href={`${scopedBasePath}/organizations`}>
-                      Review organizations
+                      {translate('reviewOrganizations')}
                     </Link>
                   </Button>
                 </div>
@@ -235,7 +237,7 @@ export default function AnalyticsOverviewLeaderboards({
         {hasBrandLeaderboard || isLeaderboardLoading ? (
           <LeaderboardCard
             isLoading={isLeaderboardLoading && !hasBrandLeaderboard}
-            title="Top brands"
+            title={translate('topBrands')}
             viewAllHref={`${scopedBasePath}/brands`}
           >
             <AppTable<IBrandWithStats>
@@ -244,7 +246,7 @@ export default function AnalyticsOverviewLeaderboards({
               framed={false}
               columns={brandsColumns}
               getRowKey={(item, index) => `${item.id}-${index}`}
-              emptyLabel="No brands found"
+              emptyLabel={translate('noBrandsFound')}
               rowSidebar={{
                 getId: (item) => item.id,
                 getSubtitle: (item) => item.organizationName,
@@ -264,8 +266,8 @@ export default function AnalyticsOverviewLeaderboards({
             surface="card"
             size={CardEmptySize.SM}
             icon={Sparkles}
-            title="Brand rankings will unlock after the first measurable wins"
-            description="This section compares brands once posts begin generating enough views and engagement to rank meaningfully."
+            title={translate('brandRankingsWillUnlockAfter')}
+            description={translate('thisSectionComparesBrandsOnce')}
             actions={
               <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                 <Button
@@ -273,7 +275,9 @@ export default function AnalyticsOverviewLeaderboards({
                   size={ButtonSize.SM}
                   variant={ButtonVariant.SECONDARY}
                 >
-                  <Link href={`${scopedBasePath}/brands`}>Review brands</Link>
+                  <Link href={`${scopedBasePath}/brands`}>
+                    {translate('reviewBrands')}
+                  </Link>
                 </Button>
               </div>
             }

@@ -1,0 +1,369 @@
+{
+  "editImage": {
+    "fluxResolution": "Resolución de FLUX",
+    "fluxAspectRatio": "Relación de aspecto de FLUX",
+    "matchSourceAspectRatio": "Igualar la relación de aspecto de la fuente",
+    "aspectRatioFallback": "Este editor no puede usar {ratio}. Se iguala la relación de aspecto de la imagen de origen.",
+    "modelFallback": "{model} no es un editor de imágenes. Se selecciona el editor predeterminado y se mantiene la relación de aspecto de la fuente.",
+    "autoAspectRatio": "Relación de aspecto automática",
+    "removedFluxControls": "Los ajustes de máscara y seed se quitaron para FLUX.3.",
+    "removedEditControls": "Los ajustes de máscara y seed se quitaron para este editor.",
+    "targetAria": "Destino de la edición de imagen",
+    "targetPlaceholder": "Imagen de destino",
+    "outputSize": "Tamaño de salida de la edición",
+    "sourceDimensions": "Dimensiones de la fuente",
+    "seedAria": "Seed de la edición",
+    "seedPlaceholder": "Seed (opcional)",
+    "chooseSource": "Elige una imagen de origen para editar.",
+    "modelUnavailable": "Se requiere un editor predeterminado disponible o un modelo seleccionado.",
+    "promptPlaceholder": "Describe el cambio que quieres en tu imagen de origen…",
+    "sourceImages": "Imágenes de origen",
+    "maskOptional": "Máscara (opcional)",
+    "target": "Destino: {name}",
+    "sourceFallback": "Origen {index}",
+    "firstSource": "La primera fuente es el destino. {count}/{limit} fuentes.",
+    "fluxSemantics": " Una salida. Sin máscara ni seed.",
+    "maskSemantics": " Calidad media. Máscaras: el negro cambia, el blanco se queda.",
+    "overLimit": "Quita fuentes para cumplir el límite de {limit} imágenes.",
+    "label": "Editar imagen"
+  },
+  "description": "Una sola barra de prompt para todos los tipos de recurso, enriquecida con tu marca.",
+  "draft": {
+    "referencesDropped": "{count, plural, one {Una referencia} other {# referencias}} de tu borrador {count, plural, one {ya no está disponible} other {ya no están disponibles}} y {count, plural, one {se quitó} other {se quitaron}}.",
+    "saveFailed": "Borrador no guardado. Reintentando…",
+    "saveRejected": "No se pudo guardar el borrador."
+  },
+  "endFrame": "Fotograma final",
+  "emptyDescription": "Escribe un prompt abajo y todo lo que generes aparecerá aquí.",
+  "emptyTitle": "Aún no hay nada aquí",
+  "agentProposals": {
+    "loading": "Tu agente está redactando ideas para esta marca.",
+    "needsBrandApproval": "Aprueba el kit de marca para que tu agente pueda redactar ideas para esta marca."
+  },
+  "starterIdeas": {
+    "avatarIntro": {
+      "detail": "Avatar",
+      "label": "Intro con avatar",
+      "lead": "Hola y bienvenido. Esto es lo único que este producto hace por ti."
+    },
+    "cinematicVideo": {
+      "characterLead": "Plano cinematográfico de ",
+      "characterTail": ", movimiento de cámara lento, luz natural.",
+      "detail": "Vídeo · 16:9",
+      "label": "Vídeo cinematográfico",
+      "lead": "Película de marca cinematográfica. Movimiento de cámara lento, un solo sujeto, luz natural."
+    },
+    "needsProduct": "Añade una imagen del producto",
+    "productAd": {
+      "characterLead": "Anuncio breve de producto con ",
+      "characterTail": ". Empieza con el producto, di un beneficio y termina con la marca.",
+      "detail": "Vídeo · 9:16",
+      "label": "Anuncio de producto",
+      "lead": "Anuncio breve de producto. Empieza con el producto, di un beneficio y termina con la marca.",
+      "softwareCharacterLead": "Anuncio breve con ",
+      "softwareCharacterTail": ". Empieza con esa persona encontrando la opción adecuada, nombra la sensación y termina con la marca. Sin dispositivo ni envase.",
+      "softwareLead": "Anuncio breve del software. Empieza con la persona que acaba de encontrar la opción adecuada, nombra esa sensación y termina con la marca. Sin dispositivo, botella ni envase."
+    },
+    "productName": "Producto",
+    "productPhoto": {
+      "characterLead": "Foto de estilo de vida de ",
+      "characterTail": " con el producto, luz de estudio limpia, detalle nítido.",
+      "detail": "Imagen · cuadrada",
+      "label": "Foto de producto",
+      "lead": "Foto de producto sobre un fondo de estudio limpio, sombra suave, detalle nítido.",
+      "softwareCharacterLead": "Retrato de ",
+      "softwareCharacterTail": " después de que cambie el resultado, luz limpia, detalle nítido. Sin dispositivo ni envase.",
+      "softwareLead": "Retrato de la persona a la que ayuda este software, luz limpia, detalle nítido. Sin dispositivo, botella ni envase."
+    },
+    "soundtrack": {
+      "detail": "Música",
+      "label": "Banda sonora",
+      "lead": "Pista de fondo cálida para un vídeo de producto, percusión suave, sin voces."
+    },
+    "tagsCharacter": "Tags {name}",
+    "usesProduct": "Usa {name}",
+    "voiceover": {
+      "detail": "Voz",
+      "label": "Locución",
+      "lead": "Conoce el producto. Una frase sobre el problema, una frase sobre el resultado.",
+      "softwareLead": "Una frase sobre la búsqueda, una frase sobre ser elegido. Sin objeto de producto."
+    }
+  },
+  "results": "Resultados",
+  "start": {
+    "description": "Elige una idea de abajo o escribe tu propio prompt.",
+    "title": "Empieza a crear"
+  },
+  "filters": {
+    "allTypes": "Todos los tipos",
+    "newest": "Más recientes primero",
+    "oldest": "Más antiguos primero",
+    "sort": "Ordenar",
+    "type": "Tipo"
+  },
+  "searchPlaceholder": "Buscar generaciones",
+  "estimatedCredits": "Estimado: {credits} créditos",
+  "estimatedCreditsForSeconds": "Estimado: {credits} créditos para un clip de ~{seconds} s",
+  "summary": {
+    "setup": "Resumen de la configuración de generación",
+    "modelLoading": "Cargando el modelo…",
+    "modelUnavailable": "Modelo no disponible",
+    "outputs": "{count, plural, one {# salida} other {# salidas}}",
+    "availableCredits": "{credits} disponibles",
+    "balanceLoading": "Cargando el saldo…",
+    "balanceUnavailable": "Saldo no disponible",
+    "estimateAfterSelection": "Estimación disponible tras elegir el modelo",
+    "estimateLoading": "Cargando la estimación…",
+    "estimateUnavailable": "Estimación no disponible",
+    "estimatedSeconds": "~{seconds} s",
+    "retryCreditBack": "Reintento: 25 % de vuelta (~{credits} créditos)",
+    "byokEstimate": "Tu clave de API · 0 créditos",
+    "avatarEstimateNeedsInput": "Escribe un guion y elige un avatar y una voz para ver un precio.",
+    "estimateReasons": {
+      "ERROR": "Falló la comprobación del precio. Inténtalo de nuevo.",
+      "INSUFFICIENT_INPUT": "Añade un prompt o elige un modelo para ver un precio.",
+      "MISSING_SETTING": "Falta un ajuste del que depende el precio de este modelo o no es compatible.",
+      "MODEL_UNAVAILABLE": "Este modelo no está disponible para tu espacio de trabajo.",
+      "PRICING_UNRESOLVED": "Este modelo aún no tiene un precio confirmado."
+    },
+    "costContextLoading": "Cargando el contexto de coste…",
+    "costContextUnavailable": "Contexto de coste no disponible"
+  },
+  "brandReference": {
+    "chip": "Marca · {name}",
+    "role": {
+      "character": "Referencia de personaje",
+      "product": "Referencia de producto",
+      "style": "Referencia de estilo"
+    }
+  },
+  "spend": {
+    "autoChose": "Auto eligió {model}. Esta generación cuesta {credits, plural, one {# crédito} other {# créditos}}.",
+    "sourceAspectNote": "Este modelo dimensiona el vídeo a partir de tu imagen de origen, así que el resultado sigue esa imagen en lugar de la relación de aspecto seleccionada.",
+    "confirmedModelUnavailable": "El modelo confirmado ya no está disponible. Obtén un presupuesto nuevo y confirma antes de volver a generar.",
+    "unavailable": "No se pudo confirmar el precio, así que no se generó nada. {reason}",
+    "unavailableForModel": "No se pudo confirmar el precio de {model}, así que no se generó nada. {reason}"
+  },
+  "generate": "Generar",
+  "stopGeneration": "Detener la generación",
+  "generationFailed": "Falló la generación",
+  "failure": {
+    "reasons": {
+      "contentPolicy": "Bloqueado por el filtro de contenido del proveedor",
+      "copyright": "Bloqueado por el proveedor: posible contenido con derechos de autor",
+      "credits": "La cuenta del proveedor se quedó sin créditos",
+      "generic": "Falló la generación",
+      "rateLimit": "El proveedor está limitando las solicitudes. Inténtalo de nuevo en breve.",
+      "timeout": "El proveedor agotó el tiempo de espera. Inténtalo de nuevo.",
+      "unavailable": "El proveedor no está disponible temporalmente. Inténtalo de nuevo."
+    },
+    "showDetails": "Mostrar detalles",
+    "copyDetails": "Copiar detalles",
+    "detailsLabel": "Detalles del error del proveedor",
+    "dialog": {
+      "title": "Falló la generación",
+      "reason": "Qué pasó",
+      "prompt": "Prompt"
+    }
+  },
+  "history": {
+    "loadFailedTitle": "No se pudo cargar el historial de generaciones",
+    "loadFailedDescription": "Inténtalo de nuevo para ver tus generaciones guardadas.",
+    "refreshFailedTitle": "No se pudo actualizar el historial de generaciones",
+    "refreshFailedDescription": "El historial más reciente no está disponible. Se siguen mostrando tus últimos resultados cargados.",
+    "retry": "Reintentar el historial",
+    "retrying": "Reintentando el historial…"
+  },
+  "continuation": {
+    "replaceTitle": "¿Reemplazar tu borrador?",
+    "replaceMessage": "Esta acción prepara un borrador a partir del recurso seleccionado. Tu prompt y tus referencias actuales se reemplazarán.",
+    "replaceDraft": "Reemplazar borrador",
+    "cancel": "Cancelar",
+    "draftLoading": "Tu borrador guardado aún se está cargando. Inténtalo de nuevo en un momento.",
+    "originalUnavailable": "Prompt original no disponible. Escribe una instrucción nueva; la receta efectiva sigue disponible en el inspector.",
+    "originalPrompt": "Prompt original",
+    "effectiveRecipe": "Receta efectiva",
+    "sourceUnavailable": "Esta fuente no está disponible. Elige una imagen completada de esta marca.",
+    "variationSource": "Variación · {name}",
+    "animateSource": "Animar · {name}"
+  },
+  "inspector": {
+    "actions": "Acciones del recurso",
+    "askAgent": "Preguntar al agente sobre esto",
+    "autoModel": "Auto",
+    "childAssets": "Recursos derivados",
+    "download": "Descargar",
+    "durationSeconds": "{seconds} s",
+    "emptyHistory": "No hay otras salidas en esta ejecución.",
+    "emptyRecipe": "Esta generación aún no tiene una receta asociada.",
+    "facts": {
+      "aspect": "Relación de aspecto",
+      "brand": "Marca",
+      "created": "Creado",
+      "credits": "Créditos",
+      "creditsReserved": "{count} (en curso)",
+      "duration": "Duración",
+      "model": "Modelo",
+      "type": "Tipo"
+    },
+    "receiptLoadError": "No se pudo cargar el prompt enviado. Vuelve a abrir este recurso para reintentarlo.",
+    "emptyUsedIn": "Este recurso aún no se ha usado en ninguna publicación.",
+    "history": "Historial",
+    "loading": "Cargando…",
+    "previewAlt": "Vista previa de {label}",
+    "previewFailed": "No se pudo cargar la vista previa de este recurso guardado.",
+    "previewLoading": "Cargando la vista previa guardada…",
+    "previewUnsupported": "No hay vista previa disponible para este recurso guardado.",
+    "retryPreview": "Reintentar la vista previa",
+    "assetUnavailable": "Este recurso no está disponible en el espacio de trabajo y la marca actuales.",
+    "recipe": "Receta",
+    "remix": "Remezclar",
+    "runSiblings": "Esta ejecución",
+    "title": "Detalles de la generación",
+    "useInPost": "Usar en una publicación",
+    "usedIn": "Usado en",
+    "vary": "Variar",
+    "promptSlots": {
+      "title": "Campos del prompt",
+      "edit": "Editar los campos y ejecutar de nuevo",
+      "labels": {
+        "subject": "Sujeto",
+        "action": "Acción",
+        "scene": "Escena",
+        "style": "Estilo",
+        "mood": "Ambiente",
+        "camera": "Cámara",
+        "cameraMovement": "Movimiento de cámara",
+        "lens": "Objetivo",
+        "lighting": "Iluminación",
+        "sounds": "Sonidos",
+        "speech": "Diálogo",
+        "blacklists": "Evitar"
+      }
+    },
+    "sentText": {
+      "title": "Enviado al modelo",
+      "renderedFor": "Redactado para {target}"
+    }
+  },
+  "generationRemoved": "Generación eliminada",
+  "generating": "Generando…",
+  "kling4KReferenceConflict": "Las referencias de vídeo de Kling requieren Pro, no 4K",
+  "outputTypes": {
+    "avatar": "Avatar",
+    "copy": "Texto",
+    "image": "Imagen",
+    "video": "Vídeo"
+  },
+  "movedToTrash": "Movido a la papelera",
+  "previewUnavailable": "Vista previa no disponible",
+  "previewUnavailableDescription": "El recurso está guardado, pero no se pudo cargar esta vista previa. Ábrelo para reintentar la vista previa.",
+  "prompt": "Prompt",
+  "remove": "Quitar",
+  "removeDialogTitle": "Eliminar la generación",
+  "removeFailed": "No se pudo eliminar la generación",
+  "removeGenerationAria": "Eliminar la generación de {type}: {prompt}",
+  "removeLocalMessage": "¿Quitar esta generación fallida de la sesión actual?",
+  "removePersistedMessage": "¿Mover esta generación fallida a la papelera? Podrás restaurarla más tarde.",
+  "reprompt": "Reescribir el prompt",
+  "repromptGenerationAria": "Reescribir el prompt de la generación de {type}: {prompt}",
+  "referencePreviewMissing": "Este recurso aún no tiene una vista previa utilizable.",
+  "referenceUnsupported": "El modelo seleccionado no puede usar ese recurso como referencia.",
+  "useAsReference": "Usar como referencia",
+  "useAsReferenceAria": "Usar este {type} como referencia: {prompt}",
+  "resizeFailed": "No se pudo redimensionar el vídeo",
+  "resizeFormats": {
+    "landscape": "horizontal",
+    "portrait": "vertical",
+    "square": "cuadrado"
+  },
+  "resizeStarted": "Redimensionando a {format}. El resultado aparece aquí cuando esté listo.",
+  "runOutputs": "{count} salidas",
+  "savedLooks": {
+    "description": "Compartidos con todas las personas que trabajan en esta marca.",
+    "empty": "Aún no hay looks guardados.",
+    "loading": "Cargando los looks guardados…",
+    "title": "Looks guardados"
+  },
+  "seedanceReferenceConflict": "Seedance usa fotogramas o una referencia de vídeo, no ambos",
+  "sourceAsset": "Origen",
+  "sourceAssetAria": "Mostrar el origen de este {type}",
+  "startFrame": "Fotograma inicial",
+  "startFrameRequired": "Fotograma inicial obligatorio",
+  "videoReference": "Referencia de vídeo",
+  "title": "Playground",
+  "viewGrid": "Cuadrícula",
+  "viewList": "Lista",
+  "makeClips": "Crear clips",
+  "videoBadge": "Vídeo",
+  "crun": {
+    "outputFormat": "Formato de salida",
+    "quoteLoading": "Comprobando el precio de la imagen…",
+    "quoteUnavailable": "Precio de la imagen no disponible",
+    "quoteStale": "Los ajustes de la imagen cambiaron. Actualizando el precio…",
+    "byok": "Tu clave de API",
+    "credits": "{credits} créditos",
+    "reasons": {
+      "CRUN_MODEL_UNAVAILABLE": "Este modelo de imagen no está disponible.",
+      "CRUN_CREDENTIALS_UNAVAILABLE": "Conecta la clave de API de un proveedor de imágenes para continuar.",
+      "CRUN_BILLING_UNSUPPORTED": "La facturación de imágenes no está disponible para esta conexión.",
+      "CRUN_CONTRACT_UNAVAILABLE": "Hay que revisar los ajustes del modelo de imagen.",
+      "PRICING_UNAVAILABLE": "No hay un precio fijo disponible para la imagen.",
+      "CRUN_RATE_LIMITED": "La tarificación de imágenes está saturada. Inténtalo de nuevo en breve.",
+      "CRUN_PROVIDER_UNAVAILABLE": "No se pudo contactar con el proveedor de imágenes.",
+      "CRUN_ENHANCEMENT_REQUIRED": "Quita las habilidades y el conocimiento seleccionados para generar con este modelo."
+    },
+    "duration": "Duración",
+    "aspectRatio": "Relación de aspecto",
+    "resolution": "Resolución",
+    "negativePrompt": "Prompt negativo",
+    "guidanceScale": "Guía",
+    "translatePrompt": "Traducir el prompt",
+    "pricingReviewRequired": "Hay que revisar el precio",
+    "aspectFromFrames": "La relación de aspecto viene de los fotogramas",
+    "invalidContract": "El contrato del modelo revisado cambió. Vuelve a seleccionar el modelo.",
+    "videoReferencesUnsupported": "El modelo de vídeo seleccionado no admite estas referencias.",
+    "textOnlyMode": "Veo solo admite texto a vídeo. Elige Kling para animar esta imagen.",
+    "fieldRequired": "Este campo es obligatorio.",
+    "fieldUnknown": "Este control no es compatible.",
+    "fieldType": "Introduce un valor válido.",
+    "fieldEnum": "Elige una opción revisada.",
+    "fieldBounds": "Este valor está fuera del rango admitido.",
+    "fieldUri": "Elige una referencia válida.",
+    "fieldReferenceRequired": "Elige un fotograma inicial antes de uno final.",
+    "videoQuoteUnavailable": "Precio del vídeo no disponible",
+    "videoQuoteStale": "Los ajustes del vídeo cambiaron. Selecciona los ajustes actuales para continuar.",
+    "referenceUnavailable": "Las referencias de vídeo guardadas no están disponibles. Selecciona las referencias actuales para continuar.",
+    "videoReasons": {
+      "CRUN_MODEL_UNAVAILABLE": "Este modelo de vídeo no está disponible.",
+      "CRUN_CREDENTIALS_UNAVAILABLE": "Conecta la clave de API de un proveedor de vídeo para continuar.",
+      "CRUN_BILLING_UNSUPPORTED": "La facturación de vídeo no está disponible para esta conexión.",
+      "CRUN_CONTRACT_UNAVAILABLE": "Hay que revisar los ajustes del modelo de vídeo.",
+      "PRICING_UNAVAILABLE": "No hay un precio fijo disponible para el vídeo.",
+      "CRUN_RATE_LIMITED": "La tarificación de vídeo está saturada. Inténtalo de nuevo en breve.",
+      "CRUN_PROVIDER_UNAVAILABLE": "No se pudo contactar con el proveedor de vídeo.",
+      "CRUN_ENHANCEMENT_REQUIRED": "Quita las habilidades y el conocimiento seleccionados para generar con este modelo."
+    }
+  },
+  "focusedPreview": {
+    "title": "Vista previa ampliada",
+    "open": "Abrir la vista previa",
+    "back": "Volver a la galería",
+    "previous": "Recurso anterior",
+    "next": "Recurso siguiente",
+    "related": "Recursos relacionados",
+    "recent": "Recursos recientes",
+    "loadedOnly": "Los recursos relacionados que se muestran aquí pueden estar incompletos. Los recursos recientes se muestran aparte.",
+    "unavailable": "Este recurso ya no está disponible en el espacio de trabajo actual."
+  },
+  "composerContext": {
+    "ariaLabel": "Sugerencias para este prompt",
+    "clearSelection": "Quitar la selección",
+    "moreLike": "Más como",
+    "moreLikeAria": "Más como {name}",
+    "savedLooks": "Looks guardados"
+  },
+  "audioReference": "Referencia de audio",
+  "audioReferenceUnsupported": "Elige un modelo con referencia de audio, adjunta como máximo tres clips de audio e incluye una imagen o un vídeo.",
+  "referenceMentionNotice": "Adjuntos pero no mencionados: {tokens}. Se incluirán igualmente."
+}

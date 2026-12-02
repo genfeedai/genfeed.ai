@@ -23,6 +23,7 @@ import adminVoices from '../../messages/en/pages/adminVoices.json';
 import adminWorkflows from '../../messages/en/pages/adminWorkflows.json';
 import agentFailures from '../../messages/en/pages/agentFailures.json';
 import analytics from '../../messages/en/pages/analytics.json';
+import ingredientTabs from '../../messages/en/pages/ingredientTabs.json';
 import library from '../../messages/en/pages/library.json';
 import models from '../../messages/en/pages/models.json';
 import platformSettings from '../../messages/en/pages/platformSettings.json';
@@ -42,13 +43,24 @@ const messages = {
   activities,
   analytics: {
     accounts: analytics.accounts,
+    brandOverview: analytics.brandOverview,
     brandsList: analytics.brandsList,
+    metricLabels: analytics.metricLabels,
+    organizationOverview: analytics.organizationOverview,
+    platformDetail: analytics.platformDetail,
+    postsList: analytics.postsList,
+    topPosts: analytics.topPosts,
     overview: analytics.overview,
     performanceDataset: analytics.performanceDataset,
   },
   library,
   models,
-  posts: { list: posts.list, detail: posts.detail },
+  posts: {
+    detail: posts.detail,
+    engagementPreview: posts.engagementPreview,
+    list: posts.list,
+    threadPreview: posts.threadPreview,
+  },
   studioPlayground: { crun: studioPlayground.crun },
   warmupAccounts,
   agentFailures,
@@ -71,6 +83,7 @@ const messages = {
   adminModelDetail,
   adminModelPricing,
   systemEmailPerformance,
+  ingredientTabs,
 };
 
 export default messages;

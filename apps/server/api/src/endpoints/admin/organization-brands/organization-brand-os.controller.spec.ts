@@ -1,5 +1,4 @@
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
-import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { AdminOrganizationBrandOsController } from '@api/endpoints/admin/organization-brands/organization-brand-os.controller';
 import { BrandOsRevisionStatus } from '@genfeedai/contracts';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
@@ -48,10 +47,10 @@ function createController(
 }
 
 describe('admin organization brand os', () => {
-  it('requires both IP allow-list and platform super-admin guards', () => {
+  it('uses the admin access gate (IP allow-list and super admin, or a platform operator session)', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, AdminOrganizationBrandOsController),
-    ).toEqual([IpWhitelistGuard, SuperAdminGuard]);
+    ).toEqual([AdminAccessGuard]);
   });
 
   it('applies the kit fields, then approves the draft and reports the approved revision', async () => {

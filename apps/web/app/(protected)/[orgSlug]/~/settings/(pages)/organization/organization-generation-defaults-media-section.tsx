@@ -7,6 +7,7 @@ import {
 } from '@ui/primitives/select';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { useTranslations } from 'next-intl';
 import type { MediaSectionProps } from '@/features/settings/props/organization-generation-defaults-media-section.props';
 
 export default function OrganizationGenerationDefaultsMediaSection({
@@ -22,15 +23,19 @@ export default function OrganizationGenerationDefaultsMediaSection({
   onDefaultImageToVideoModelChange,
   onDefaultMusicModelChange,
 }: MediaSectionProps) {
+  const translate = useTranslations(
+    'pages.organizationSettings.generationDefaults',
+  );
+
   return (
     <SettingsSection
       variant="subsection"
-      description="These are the organization-level baseline models for image, video, image-to-video, and music generation. Brands can inherit them or override them in brand settings."
-      title="Media"
+      description={translate('theseAreTheOrganizationLevel')}
+      title={translate('media')}
     >
       <SettingsRow
         htmlFor="org-default-image-model"
-        label="Default Image Model"
+        label={translate('defaultImageModel')}
       >
         <Select
           onValueChange={(value) =>
@@ -39,10 +44,12 @@ export default function OrganizationGenerationDefaultsMediaSection({
           value={defaultImageModel || 'none'}
         >
           <SelectTrigger id="org-default-image-model" className="w-full">
-            <SelectValue placeholder="Select an image model" />
+            <SelectValue placeholder={translate('selectAnImageModel')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">Use system default</SelectItem>
+            <SelectItem value="none">
+              {translate('useSystemDefault')}
+            </SelectItem>
             {imageModels.map((model) => (
               <SelectItem key={model.id} value={model.key}>
                 {model.label}
@@ -54,7 +61,7 @@ export default function OrganizationGenerationDefaultsMediaSection({
 
       <SettingsRow
         htmlFor="org-default-video-model"
-        label="Default Video Model"
+        label={translate('defaultVideoModel')}
       >
         <Select
           onValueChange={(value) =>
@@ -63,10 +70,12 @@ export default function OrganizationGenerationDefaultsMediaSection({
           value={defaultVideoModel || 'none'}
         >
           <SelectTrigger id="org-default-video-model" className="w-full">
-            <SelectValue placeholder="Select a video model" />
+            <SelectValue placeholder={translate('selectAVideoModel')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">Use system default</SelectItem>
+            <SelectItem value="none">
+              {translate('useSystemDefault')}
+            </SelectItem>
             {videoModels.map((model) => (
               <SelectItem key={model.id} value={model.key}>
                 {model.label}
@@ -78,7 +87,7 @@ export default function OrganizationGenerationDefaultsMediaSection({
 
       <SettingsRow
         htmlFor="org-default-image-to-video-model"
-        label="Default Image-to-Video Model"
+        label={translate('defaultImageToVideoModel')}
       >
         <Select
           onValueChange={(value) =>
@@ -90,10 +99,12 @@ export default function OrganizationGenerationDefaultsMediaSection({
             id="org-default-image-to-video-model"
             className="w-full"
           >
-            <SelectValue placeholder="Select an image-to-video model" />
+            <SelectValue placeholder={translate('selectAnImageToVideo')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">Use system default</SelectItem>
+            <SelectItem value="none">
+              {translate('useSystemDefault')}
+            </SelectItem>
             {videoModels.map((model) => (
               <SelectItem key={model.id} value={model.key}>
                 {model.label}
@@ -105,7 +116,7 @@ export default function OrganizationGenerationDefaultsMediaSection({
 
       <SettingsRow
         htmlFor="org-default-music-model"
-        label="Default Music Model"
+        label={translate('defaultMusicModel')}
       >
         <Select
           onValueChange={(value) =>
@@ -114,10 +125,12 @@ export default function OrganizationGenerationDefaultsMediaSection({
           value={defaultMusicModel || 'none'}
         >
           <SelectTrigger id="org-default-music-model" className="w-full">
-            <SelectValue placeholder="Select a music model" />
+            <SelectValue placeholder={translate('selectAMusicModel')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">Use system default</SelectItem>
+            <SelectItem value="none">
+              {translate('useSystemDefault')}
+            </SelectItem>
             {musicModels.map((model) => (
               <SelectItem key={model.id} value={model.key}>
                 {model.label}

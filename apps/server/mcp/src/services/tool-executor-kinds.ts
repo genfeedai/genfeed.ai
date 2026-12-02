@@ -63,7 +63,6 @@ export type ExecutorKind =
   | 'account-management'
   | 'social-messages'
   | 'clipper-projects'
-  | 'editor'
   | 'workspace-app'
   | 'brand-kit'
   | 'owner-settings'
@@ -75,4 +74,5 @@ export type ExecutorKind =
   | 'remix'
   | 'scheduler'
   | 'skills-pro'
+  | 'operator'
   | 'unknown';

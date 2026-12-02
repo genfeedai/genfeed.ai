@@ -1,5 +1,6 @@
 import { EditorProjectsController } from '@api/collections/editor-projects/editor-projects.controller';
 import { EditorProjectsService } from '@api/collections/editor-projects/editor-projects.service';
+import { EditorProjectDraftService } from '@api/collections/editor-projects/services/editor-project-draft.service';
 import { EditorRenderService } from '@api/collections/editor-projects/services/editor-render.service';
 import { RemotionCompositionsService } from '@api/collections/editor-projects/services/remotion-compositions.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -33,6 +34,7 @@ describe('EditorProjectsController tenant reads (#6176)', () => {
           useValue: { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
         },
         { provide: ConfigService, useValue: {} },
+        { provide: EditorProjectDraftService, useValue: {} },
         { provide: EditorProjectsService, useValue: { findAll: mock } },
         { provide: EditorRenderService, useValue: {} },
         { provide: IngredientsService, useValue: {} },

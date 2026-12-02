@@ -189,10 +189,17 @@ describe('planClipEdit', () => {
 
 describe('summarizeClip', () => {
   it('marks a finished raw-cut clip as editable', () => {
-    expect(summarizeClip({ ...FINISHED_CLIP, id: 'clip-1' })).toEqual({
+    expect(
+      summarizeClip({
+        ...FINISHED_CLIP,
+        id: 'clip-1',
+        ingredientId: 'video-1',
+      }),
+    ).toEqual({
       clipperResultId: 'clip-1',
       duration: 20,
       endTime: 30,
+      ingredientId: 'video-1',
       isEditable: true,
       mode: 'raw-cut',
       startTime: 10,

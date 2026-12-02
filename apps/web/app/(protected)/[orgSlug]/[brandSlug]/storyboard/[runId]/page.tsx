@@ -1,6 +1,6 @@
 import StudioStoryboardRunRoute from '@app/(protected)/[orgSlug]/[brandSlug]/storyboard/[runId]/StudioStoryboardRunRoute';
 import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
-import BrandLoader from '@ui/feedback/brand-loader/BrandLoader';
+import Loading from '@ui/loading/default/Loading';
 import { Suspense } from 'react';
 import type { StoryboardRunPageProps } from '@/props/pages/page.props';
 
@@ -10,7 +10,7 @@ export default function StudioStoryboardRunPage({
   params,
 }: StoryboardRunPageProps) {
   return (
-    <Suspense fallback={<BrandLoader />}>
+    <Suspense fallback={<Loading />}>
       <StudioStoryboardRunRoute params={params} />
     </Suspense>
   );

@@ -12,17 +12,21 @@ import {
 import { Skeleton } from '@ui/primitives/skeleton';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import OrganizationAutomationCard from '../organization-automation-card';
 import OrganizationMcpApprovalCard from '../organization-mcp-approval-card';
 import SettingsAgentsPage from './settings-agents-page';
 
-const REPLY_STYLE_OPTIONS: Array<{ label: string; value: AgentReplyStyle }> = [
-  { label: 'Concise', value: AgentReplyStyle.CONCISE },
-  { label: 'Detailed', value: AgentReplyStyle.DETAILED },
-  { label: 'Friendly', value: AgentReplyStyle.FRIENDLY },
-  { label: 'Professional', value: AgentReplyStyle.PROFESSIONAL },
+const REPLY_STYLE_OPTIONS: Array<{
+  labelKey: string;
+  value: AgentReplyStyle;
+}> = [
+  { labelKey: 'replyStyleConcise', value: AgentReplyStyle.CONCISE },
+  { labelKey: 'replyStyleDetailed', value: AgentReplyStyle.DETAILED },
+  { labelKey: 'replyStyleFriendly', value: AgentReplyStyle.FRIENDLY },
+  { labelKey: 'replyStyleProfessional', value: AgentReplyStyle.PROFESSIONAL },
 ];
 
 function resolveReplyStyle(raw?: string | null): AgentReplyStyle {
@@ -38,6 +42,8 @@ function resolveReplyStyle(raw?: string | null): AgentReplyStyle {
 }
 
 export default function SettingsOrganizationPolicyPage() {
+  const translate = useTranslations('pages.organizationSettings.policy');
+
   const {
     isLoading: isSettingsLoading,
     settings,
@@ -68,8 +74,11 @@ export default function SettingsOrganizationPolicyPage() {
 
   return (
     <div className="flex flex-col gap-10">
-      <SettingsSection title="Assistant Reply Style">
-        <SettingsRow htmlFor="org-reply-style" label="Organization Default">
+      <SettingsSection title={translate('assistantReplyStyle')}>
+        <SettingsRow
+          htmlFor="org-reply-style"
+          label={translate('organizationDefault')}
+        >
           {isSettingsLoading ? (
             <Skeleton className="h-9 w-full rounded" />
           ) : (
@@ -79,12 +88,12 @@ export default function SettingsOrganizationPolicyPage() {
               onValueChange={handleReplyStyleChange}
             >
               <SelectTrigger className="w-full rounded" id="org-reply-style">
-                <SelectValue placeholder="Select a reply style" />
+                <SelectValue placeholder={translate('selectAReplyStyle')} />
               </SelectTrigger>
               <SelectContent>
                 {REPLY_STYLE_OPTIONS.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
-                    {option.label}
+                    {translate(option.labelKey)}
                   </SelectItem>
                 ))}
               </SelectContent>

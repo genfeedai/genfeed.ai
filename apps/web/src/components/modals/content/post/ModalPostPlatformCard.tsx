@@ -17,7 +17,7 @@ import { Label } from '@ui/primitives/label';
 import { SelectField } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
 import { Sparkles } from 'lucide-react';
-
+import { useTranslations } from 'next-intl';
 import ModalPostPlatformInstagram from './ModalPostPlatformInstagram';
 import ModalPostPlatformTitleField from './ModalPostPlatformTitleField';
 import { platformColors, platformIcons } from './platform-map.constants';
@@ -66,6 +66,8 @@ export default function ModalPostPlatformCard({
   scheduleTimezone,
   handleGenerateContent,
 }: Props) {
+  const translate = useTranslations('ui.modalPostFields');
+
   const Icon = platformIcons[config.platform];
   const color = platformColors[config.platform];
   const hasCredential = !!config.credentialId;
@@ -93,18 +95,18 @@ export default function ModalPostPlatformCard({
         </div>
         {!hasCredential && (
           <span className="text-xs text-warning">
-            Connect account to enable
+            {translate('connectAccountToEnable')}
           </span>
         )}
         {hasCredential && !isCredentialValid && (
           <span className="text-xs text-warning">
-            Reconnect account to publish
+            {translate('reconnectAccountToPublish')}
           </span>
         )}
       </div>
 
       {isYoutube && (
-        <FormControl label="YouTube Visibility">
+        <FormControl label={translate('youtubeVisibility')}>
           <SelectField
             name={`youtubeStatus-${config.credentialId || config.platform}`}
             value={config.visibility}
@@ -119,9 +121,13 @@ export default function ModalPostPlatformCard({
             }}
             isDisabled={!isEnabled || isLoading}
           >
-            <option value={PostVisibility.PUBLIC}>Public</option>
-            <option value={PostVisibility.PRIVATE}>Private</option>
-            <option value={PostVisibility.UNLISTED}>Unlisted</option>
+            <option value={PostVisibility.PUBLIC}>{translate('public')}</option>
+            <option value={PostVisibility.PRIVATE}>
+              {translate('private')}
+            </option>
+            <option value={PostVisibility.UNLISTED}>
+              {translate('unlisted')}
+            </option>
           </SelectField>
         </FormControl>
       )}
@@ -200,14 +206,16 @@ export default function ModalPostPlatformCard({
               : 'text-foreground/70',
           )}
         >
-          {formatNumberWithCommas(currentLength)}/
-          {formatNumberWithCommas(charLimit)} characters
+          {translate('characterCount', {
+            count: formatNumberWithCommas(currentLength),
+            limit: formatNumberWithCommas(charLimit),
+          })}
         </p>
       </div>
 
       <Checkbox
         name={`override-${config.platform}`}
-        label="Override schedule time"
+        label={translate('overrideScheduleTime')}
         className="checkbox-xs"
         isChecked={config.overrideSchedule}
         onChange={(event) => {

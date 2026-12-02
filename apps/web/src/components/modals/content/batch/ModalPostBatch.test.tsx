@@ -331,6 +331,6 @@ describe('ModalPostBatch', () => {
       await screen.findByRole('button', { name: 'Reconnect Account' }),
     );
 
-    expect(mockPush).toHaveBeenCalledWith('/acme/brand-slug/settings/profile');
+    expect(mockPush).toHaveBeenCalledWith('/acme/brand-slug/settings/socials');
   });
 });

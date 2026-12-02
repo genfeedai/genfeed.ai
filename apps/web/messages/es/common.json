@@ -1,0 +1,542 @@
+{
+  "settings": {
+    "profile": {
+      "appearanceAriaLabel": "Apariencia",
+      "fields": {
+        "email": "Correo electrónico",
+        "name": "Nombre",
+        "notSet": "Sin definir",
+        "nameRequired": "Escribe un nombre.",
+        "nameSaveError": "No se pudo guardar tu nombre.",
+        "nameSaved": "Nombre guardado."
+      },
+      "videoEmail": {
+        "description": "Enviar un correo cuando una generación de vídeo termine o falle.",
+        "label": "Correos de vídeo"
+      },
+      "agentEmail": {
+        "description": "Enviar un correo cuando falle una ejecución del agente.",
+        "label": "Correos del agente",
+        "loadError": "No se pudo cargar la preferencia de correo del agente.",
+        "saveError": "No se pudo guardar la preferencia de correo del agente."
+      },
+      "homeApp": {
+        "fieldAriaLabel": "Aplicación de inicio",
+        "label": "Aplicación de inicio"
+      },
+      "rail": {
+        "label": "Barra lateral",
+        "reset": "Restablecer la barra lateral"
+      },
+      "mcpApproval": {
+        "cardTitle": "Aprobaciones de MCP",
+        "label": "Exigir aprobación para las solicitudes MCP",
+        "switchDescription": "Activado: las solicitudes MCP que gastan créditos (imagen, vídeo, etc.) esperan tu aprobación. Desactivado: se ejecutan de inmediato. Las comprobaciones de créditos y los presupuestos se siguen aplicando. Publicar y programar nunca esperan aquí: tu agente te pide confirmar en la conversación. El envío de mensajes y respuestas siempre espera.",
+        "organizationRequired": "Tu organización exige aprobación, así que esto sigue activado. Un propietario o administrador puede cambiarlo en los ajustes de la organización.",
+        "confirm": "Permite que tus propias solicitudes MCP que gastan créditos se ejecuten sin aprobación",
+        "saveError": "No se pudo guardar tu ajuste de aprobación de MCP."
+      },
+      "agentMode": {
+        "fieldAriaLabel": "Modo de agente predeterminado",
+        "label": "Modo del agente",
+        "placeholder": "Selecciona un modo de agente predeterminado"
+      },
+      "workflowEmail": {
+        "cardTitle": "Notificaciones por correo",
+        "description": "Enviar un correo cuando un workflow termine o falle.",
+        "label": "Correos de workflows",
+        "loadError": "No se pudo cargar la preferencia de correo de workflows.",
+        "saveError": "No se pudo guardar la preferencia de correo de workflows."
+      },
+      "sections": {
+        "profile": "Perfil",
+        "preferences": "Preferencias",
+        "agent": "Agente"
+      },
+      "language": {
+        "label": "Idioma",
+        "placeholder": "Selecciona un idioma",
+        "saved": "Idioma guardado.",
+        "saveError": "No se pudo guardar tu idioma."
+      },
+      "appearance": {
+        "label": "Apariencia",
+        "placeholder": "Selecciona una apariencia"
+      },
+      "theme": {
+        "dark": "Oscuro",
+        "light": "Claro",
+        "system": "Sistema"
+      },
+      "agentModeOption": {
+        "auto": "Automático",
+        "manual": "Manual",
+        "plan": "Plan"
+      },
+      "agentModeHelp": {
+        "auto": "Automático: el agente genera, escribe contexto de marca y ejecuta acciones protegidas sin preguntar. Enviar a personas y publicar siguen pidiendo confirmación.",
+        "manual": "Manual: el agente pregunta antes de gastar créditos, escribir contexto de marca o ejecutar una acción protegida.",
+        "plan": "Plan: el agente redacta un plan con una estimación de créditos y solo lo ejecuta después de tu aprobación."
+      }
+    }
+  },
+  "sidebar": {
+    "clearBrandSelection": "Borrar la selección de marca",
+    "collapse": "Contraer la barra lateral",
+    "expand": "Expandir la barra lateral",
+    "search": "Buscar",
+    "workspace": "Espacio de trabajo"
+  },
+  "menu": {
+    "overview": "Resumen",
+    "inbox": "Bandeja de entrada",
+    "tasks": "Tareas",
+    "activity": "Actividad",
+    "accounts": "Cuentas",
+    "brands": "Marcas",
+    "breakouts": "Éxitos virales",
+    "hooks": "Ganchos",
+    "insights": "Información",
+    "newsletter": "Boletín",
+    "outliers": "Valores atípicos",
+    "performanceLab": "Laboratorio de rendimiento",
+    "posts": "Publicaciones",
+    "streaks": "Rachas",
+    "intelligence": "Inteligencia",
+    "agents": "Agentes",
+    "agent": "Agente",
+    "programs": "Programas",
+    "runs": "Ejecuciones",
+    "workflows": "Flujos de trabajo",
+    "genfeedApiKeys": "Claves de API de Genfeed",
+    "providerKeys": "Claves de proveedor",
+    "webhooks": "Webhooks",
+    "ads": "Anuncios",
+    "feed": "Feed",
+    "trends": "Tendencias",
+    "assets": "Recursos",
+    "imported": "Importados",
+    "prompts": "Prompts",
+    "references": "Referencias",
+    "analytics": "Analíticas",
+    "approvals": "Aprobaciones",
+    "calendar": "Calendario",
+    "campaigns": "Campañas",
+    "affiliates": "Afiliados",
+    "agentSettings": "Ajustes del agente",
+    "brandKit": "Kit de marca",
+    "credits": "Créditos",
+    "earnings": "Ganancias",
+    "general": "General",
+    "knowledge": "Conocimiento",
+    "links": "Enlaces",
+    "members": "Miembros",
+    "memory": "Memoria",
+    "models": "Modelos",
+    "modules": "Módulos",
+    "profile": "Perfil",
+    "publishing": "Publicación",
+    "skills": "Habilidades",
+    "socials": "Redes sociales",
+    "subscription": "Suscripción",
+    "usage": "Uso",
+    "automation": "Automatización",
+    "billing": "Facturación",
+    "organization": "Organización",
+    "account": "Cuenta",
+    "personal": "Personal",
+    "notifications": "Notificaciones",
+    "progress": "Progreso",
+    "help": "Ayuda",
+    "desktop": "Escritorio",
+    "about": "Acerca de",
+    "brandGroup": "Marca",
+    "discovery": "Descubrir",
+    "editor": "Editor",
+    "library": "Biblioteca",
+    "messages": "Mensajes",
+    "workspace": "Espacio de trabajo",
+    "connectors": "Conectores"
+  },
+  "appRail": {
+    "apps": "Aplicaciones",
+    "search": "Buscar aplicaciones",
+    "noApps": "Aún no hay aplicaciones instaladas.",
+    "noMatches": "No hay aplicaciones que coincidan.",
+    "pin": "Fijar {app}",
+    "unpin": "Dejar de fijar {app}",
+    "more": "Más aplicaciones",
+    "noMoreApps": "Todas las aplicaciones están en tu barra.",
+    "moveUp": "Subir {app}",
+    "moveDown": "Bajar {app}",
+    "unpinned": "{app} se quitó de tu barra.",
+    "homeTitle": "Aplicación de inicio",
+    "homeDescription": "La aplicación que se abre al iniciar sesión.",
+    "homeDefault": "Predeterminada ({app})",
+    "saveFailed": "No se pudieron guardar los cambios de tu barra. Se enviarán de nuevo en tu próximo cambio.",
+    "reordered": "{app} se movió a la posición {position} de {total}.",
+    "navigation": "Navegación de aplicaciones",
+    "goTo": "Ir a {app}",
+    "connectors": "Conectores",
+    "help": "Ayuda",
+    "settings": "Ajustes",
+    "opening": "Abriendo la aplicación.",
+    "locked": "{app} — bloqueada. Genera tu primer recurso para desbloquearla.",
+    "workspaceBadge": "{count, plural, one {# tarea sin leer que requiere atención} other {# tareas sin leer que requieren atención}}",
+    "agent": {
+      "label": "Agente",
+      "description": "Pregunta y ejecuta."
+    },
+    "workspace": {
+      "label": "Espacio de trabajo",
+      "description": "Centro de mando."
+    },
+    "playground": {
+      "label": "Playground",
+      "description": "Genera y mejora recursos."
+    },
+    "storyboard": {
+      "label": "Storyboard",
+      "description": "Planifica escenas y planos."
+    },
+    "turbo": {
+      "label": "Turbo",
+      "description": "Produce contenido en volumen."
+    },
+    "motion": {
+      "label": "Motion",
+      "description": "Compón visuales animados."
+    },
+    "clipper": {
+      "label": "Clipper",
+      "description": "Corta lo mejor de vídeos largos."
+    },
+    "editor": {
+      "label": "Editor",
+      "description": "Termina vídeos en una línea de tiempo."
+    },
+    "library": {
+      "label": "Biblioteca",
+      "description": "Usa tus recursos de origen."
+    },
+    "publishing": {
+      "label": "Publicación",
+      "description": "Borradores y publicaciones."
+    },
+    "messages": {
+      "label": "Mensajes",
+      "description": "Responde a tu audiencia."
+    },
+    "discovery": {
+      "label": "Tendencias",
+      "description": "Encuentra lo que funciona."
+    },
+    "analytics": {
+      "label": "Analíticas",
+      "description": "Mide los resultados."
+    },
+    "automation": {
+      "label": "Automatización",
+      "description": "Ejecuta flujos de trabajo."
+    },
+    "admin": {
+      "label": "Admin",
+      "description": "Gestión de la plataforma."
+    },
+    "adminBack": {
+      "label": "Volver",
+      "description": "Sal de Admin y vuelve a tu espacio de trabajo."
+    },
+    "adminOverview": {
+      "label": "Resumen",
+      "description": "Panel, analíticas y actividad."
+    },
+    "adminCustomers": {
+      "label": "Clientes",
+      "description": "Organizaciones, usuarios, suscripciones y recompensas de afiliados."
+    },
+    "adminContent": {
+      "label": "Contenido",
+      "description": "Publicaciones, generaciones, plantillas y catálogo de elementos."
+    },
+    "adminAutomation": {
+      "label": "IA y automatización",
+      "description": "Modelos, entrenamientos, aprendizaje, agentes y flujos de trabajo."
+    },
+    "adminEconomics": {
+      "label": "Economía",
+      "description": "Ingresos, coste de proveedores y márgenes."
+    },
+    "adminPlatform": {
+      "label": "Plataforma",
+      "description": "Ajustes de superadmin, acceso, flags y mensajería."
+    },
+    "preview": {
+      "error": "No se pudo cargar esta vista previa.",
+      "apps": {
+        "storyboard": "ejecuciones de storyboard",
+        "turbo": "proyectos de Turbo",
+        "motion": "proyectos de Motion",
+        "clipper": "proyectos de clips",
+        "editor": "proyectos del editor"
+      },
+      "projects": {
+        "title": "Proyectos recientes",
+        "empty": "Aún no hay {app}.",
+        "selectBrand": "Selecciona una marca para ver sus {app}.",
+        "needsYou": "Requiere tu atención",
+        "shotCount": "{count, plural, one {# plano} other {# planos}}",
+        "itemCount": "{count, plural, one {# elemento} other {# elementos}}",
+        "revision": "Revisión {number}",
+        "clipsCount": "{count, plural, one {# clip} other {# clips}}",
+        "draft": "Borrador"
+      },
+      "workspace": {
+        "posts": "Publicaciones",
+        "inReview": "En revisión",
+        "ready": "Listo",
+        "inbox": "Requiere tu atención",
+        "empty": "Tu bandeja de entrada está vacía."
+      },
+      "analytics": {
+        "error": "No se pudieron cargar las analíticas.",
+        "views": "Visualizaciones",
+        "engagement": "Interacción",
+        "posts": "Publicaciones",
+        "platforms": "Plataformas",
+        "trend": "Visualizaciones, últimos 14 días"
+      },
+      "agent": {
+        "empty": "Aún no hay hilos.",
+        "groups": {
+          "needsYou": "Requiere tu atención",
+          "working": "En curso",
+          "readyForReview": "Listo para revisar",
+          "recent": "Recientes"
+        }
+      },
+      "messages": {
+        "empty": "Aún no hay conversaciones.",
+        "unknown": "Remitente desconocido",
+        "unread": "{count, plural, one {# mensaje sin leer} other {# mensajes sin leer}}"
+      },
+      "discovery": {
+        "title": "Tendencias para esta marca",
+        "empty": "Aún no hay tendencias para esta marca.",
+        "views": "{count} visualizaciones"
+      },
+      "publishing": {
+        "title": "Próximamente",
+        "empty": "Nada programado.",
+        "untitled": "Publicación sin título"
+      },
+      "library": {
+        "title": "Recientes",
+        "empty": "Aún no hay recursos."
+      },
+      "playground": {
+        "title": "Generaciones recientes",
+        "empty": "Aún no hay generaciones."
+      },
+      "automation": {
+        "title": "Flujos de trabajo",
+        "empty": "Aún no hay flujos de trabajo.",
+        "nextRun": "Próxima ejecución {date}",
+        "nodes": "{count, plural, one {# paso} other {# pasos}}",
+        "scheduled": "Programado"
+      }
+    }
+  },
+  "apps": {
+    "title": "Aplicaciones",
+    "breadcrumbLabel": "Ruta de navegación",
+    "selectApp": "Seleccionar {app}",
+    "selectedApp": "{app}, seleccionada",
+    "status": {
+      "installed": "Instalada",
+      "available": "Disponible"
+    },
+    "search": "Buscar aplicaciones",
+    "installedTitle": "Instaladas",
+    "availableTitle": "Disponibles para añadir",
+    "whatYouCanDo": "Qué puedes hacer",
+    "badges": {
+      "organizationDisabled": "Oculta",
+      "subscriptionRequired": "Plan de pago",
+      "unavailable": "No disponible"
+    },
+    "pinned": "Fijada",
+    "categories": {
+      "create": "Crear",
+      "publish": "Publicar y crecer",
+      "automate": "Automatizar"
+    },
+    "categoryDescriptions": {
+      "create": "Genera, planifica y edita imágenes, vídeo y secuencias.",
+      "publish": "Descubre qué funciona y mantente al día con tu audiencia.",
+      "automate": "Ejecuta flujos de trabajo y programas sobre tu contenido."
+    },
+    "catalog": {
+      "playground": {
+        "description": "Genera imágenes, vídeo, audio y texto a partir de un prompt.",
+        "summary": "Tu lienzo abierto para generaciones puntuales. Escribe un prompt, elige un modelo y perfecciona el resultado hasta que encaje. Todo lo que creas se guarda en tu Biblioteca.",
+        "highlightOne": "Genera imágenes, vídeos, audio y texto",
+        "highlightTwo": "Mejora un resultado con prompts de seguimiento",
+        "highlightThree": "Cada recurso se guarda en tu Biblioteca"
+      },
+      "storyboard": {
+        "description": "Planifica una historia escena por escena y luego genérala.",
+        "summary": "Divide una idea en escenas y planos, revisa el plan y luego genera los fotogramas y clips de cada uno. Ideal para anuncios, vídeos explicativos e historias cortas.",
+        "highlightOne": "Convierte un brief en escenas y planos",
+        "highlightTwo": "Edita el plan antes de gastar créditos",
+        "highlightThree": "Genera cada escena a partir del plan"
+      },
+      "turbo": {
+        "description": "Crea contenido en masa a partir de un solo brief.",
+        "summary": "Pon en cola un lote de imágenes y vídeos a la vez en lugar de generarlos uno a uno. Pensado para llenar rápidamente un calendario de contenido.",
+        "highlightOne": "Lanza muchas generaciones desde un brief",
+        "highlightTwo": "Revisa el lote y quédate con lo que funciona",
+        "highlightThree": "Envía los ganadores a tu Biblioteca"
+      },
+      "motion": {
+        "description": "Crea visuales animados y renderízalos en vídeo.",
+        "summary": "Crea proyectos de animación como títulos animados, subtítulos y gráficos de marca y renderízalos en un vídeo listo para publicar.",
+        "highlightOne": "Compón visuales animados",
+        "highlightTwo": "Previsualiza antes de renderizar",
+        "highlightThree": "Renderiza a vídeo"
+      },
+      "clipper": {
+        "description": "Convierte vídeos y audios largos en clips cortos.",
+        "summary": "Importa un vídeo largo o una grabación y corta los mejores momentos en clips cortos listos para redes sociales.",
+        "highlightOne": "Importa un vídeo largo o un archivo de audio",
+        "highlightTwo": "Elige los momentos destacados que cortar",
+        "highlightThree": "Exporta clips listos para publicar"
+      },
+      "editor": {
+        "description": "Monta y termina vídeos en una línea de tiempo.",
+        "summary": "Combina clips, imágenes y audio en una línea de tiempo, recórtalos y ordénalos, y luego exporta el vídeo terminado.",
+        "highlightOne": "Ordena los clips en una línea de tiempo",
+        "highlightTwo": "Recorta y superpone el audio",
+        "highlightThree": "Exporta el vídeo terminado"
+      },
+      "messages": {
+        "description": "Lee y responde a tu audiencia en una sola bandeja de entrada.",
+        "summary": "Consulta en un solo lugar los comentarios y mensajes de tus canales conectados y responde sin salir de Genfeed.",
+        "highlightOne": "Una sola bandeja para todos tus canales",
+        "highlightTwo": "Responde en el mismo lugar",
+        "highlightThree": "Mantente al día con tu audiencia"
+      },
+      "automation": {
+        "description": "Ejecuta flujos de trabajo y tareas recurrentes.",
+        "summary": "Crea o instala flujos de trabajo que generan, programan y publican contenido por sí solos, para que el trabajo recurrente ocurra sin que tú lo inicies.",
+        "highlightOne": "Explora e instala flujos de trabajo listos para usar",
+        "highlightTwo": "Ejecuta según un calendario",
+        "highlightThree": "Combina pasos de generación y publicación"
+      }
+    },
+    "noMatches": "Ninguna aplicación coincide con tu búsqueda.",
+    "showAll": "Mostrar todas las aplicaciones",
+    "workflowsTitle": "Flujos de trabajo",
+    "workflowsDescription": "Explora la biblioteca de flujos de trabajo e instala uno para esta marca.",
+    "openWorkflows": "Abrir la biblioteca de flujos de trabajo",
+    "install": "Añadir",
+    "uninstall": "Quitar",
+    "open": "Abrir",
+    "installFailed": "No se pudo añadir {app}. Inténtalo de nuevo.",
+    "uninstallFailed": "No se pudo quitar {app}. Inténtalo de nuevo.",
+    "loadFailed": "No se pudieron cargar tus aplicaciones. Recarga la página para intentarlo de nuevo.",
+    "loadingApp": "Cargando la aplicación",
+    "organizationDisabled": "Oculta por tu organización.",
+    "manageModules": "Ajustes de la organización",
+    "subscriptionRequired": "Requiere un plan de pago.",
+    "viewPlans": "Ver planes",
+    "unavailable": "No disponible en este momento."
+  },
+  "appsMenu": {
+    "trigger": "Aplicaciones",
+    "desktop": {
+      "title": "Aplicación de escritorio",
+      "subtitle": "Mac · Apple Silicon",
+      "download": "Descargar"
+    },
+    "mcp": {
+      "title": "Conector MCP",
+      "subtitle": "Usa Genfeed desde Claude Code o Codex",
+      "connect": "Conectar",
+      "manage": "Gestionar",
+      "connected": "Conectado",
+      "verified": "Verificado",
+      "unknownAgent": "Agente"
+    },
+    "cli": {
+      "title": "CLI",
+      "subtitle": "Ejecuta Genfeed desde tu terminal",
+      "install": "Instalar",
+      "hide": "Ocultar",
+      "packageManager": "Gestor de paquetes",
+      "bun": "bun",
+      "npm": "npm",
+      "copy": "Copiar el comando de instalación",
+      "next": "Después ejecuta genfeed login y aprueba el acceso en tu navegador."
+    },
+    "more": {
+      "label": "Más aplicaciones en tu espacio de trabajo",
+      "action": "Abrir Aplicaciones"
+    }
+  },
+  "navigationProgress": {
+    "loading": "Cargando la página"
+  },
+  "forgotPasswordForm": {
+    "requestFailed": "No se pudo solicitar el enlace de restablecimiento. Inténtalo de nuevo.",
+    "sentDescription": "Si existe una cuenta para <strong>{email}</strong>, enviaremos un enlace para restablecer la contraseña.",
+    "checkEmail": "Revisa tu correo",
+    "description": "Introduce el correo de tu cuenta y te enviaremos un enlace de restablecimiento seguro.",
+    "title": "Restablece tu contraseña",
+    "email": "Correo electrónico",
+    "emailPlaceholder": "tu@ejemplo.com",
+    "sendLink": "Enviar enlace"
+  },
+  "resetPasswordForm": {
+    "linkInvalidOrExpired": "Este enlace para restablecer la contraseña no es válido o ha caducado. Solicita uno nuevo para continuar.",
+    "linkMissingToken": "A este enlace para restablecer la contraseña le falta un token. Solicita uno nuevo para continuar.",
+    "passwordTooShort": "La contraseña debe tener al menos 8 caracteres.",
+    "passwordsDoNotMatch": "Las contraseñas no coinciden.",
+    "resetFailed": "No se pudo restablecer tu contraseña. Solicita un enlace nuevo e inténtalo de nuevo.",
+    "doneDescription": "Tu contraseña se ha restablecido. Inicia sesión con tu nueva contraseña para continuar.",
+    "doneTitle": "Contraseña actualizada",
+    "signIn": "Iniciar sesión",
+    "expiredTitle": "El enlace de restablecimiento ha caducado",
+    "requestNewLink": "Solicitar un nuevo enlace de restablecimiento",
+    "description": "Introduce una nueva contraseña para tu cuenta de Genfeed.",
+    "title": "Elige una nueva contraseña",
+    "newPassword": "Nueva contraseña",
+    "newPasswordPlaceholder": "Introduce una nueva contraseña",
+    "confirmPassword": "Confirmar contraseña",
+    "confirmPasswordPlaceholder": "Confirma tu nueva contraseña",
+    "resetPassword": "Restablecer contraseña"
+  },
+  "signUpForm": {
+    "magicLinkSent": "Hemos enviado un enlace de registro a <strong>{email}</strong>. Haz clic en el enlace del correo para crear tu cuenta.",
+    "magicLinkDescription": "Introduce tu correo y te enviaremos un enlace de registro seguro.",
+    "magicLinkTitle": "Regístrate con un enlace mágico",
+    "createDescription": "Empieza a usar Genfeed",
+    "createTitle": "Crea tu cuenta",
+    "alreadyHaveAccount": "¿Ya tienes una cuenta?",
+    "sendLinkFailed": "No se pudo enviar el enlace de registro. Inténtalo de nuevo.",
+    "createFailed": "No se pudo crear la cuenta. Inténtalo de nuevo.",
+    "googleFailed": "No se pudo completar el registro con Google. Inténtalo de nuevo."
+  },
+  "managedCreditsSuccess": {
+    "managedCreditsReady": "Créditos gestionados listos",
+    "addTheManagedKeyTo": "Añade la clave gestionada a tu instalación autoalojada de Genfeed.",
+    "provisioningCheckout": "Aprovisionando el pago",
+    "waitingForStripeToFinish": "Esperando a que Stripe termine de aprovisionar los créditos y la clave...",
+    "provisioningResultNotReady": "El resultado del aprovisionamiento aún no está listo",
+    "creditsAdded": "Créditos añadidos",
+    "thisAccountAlreadyHasA": "Esta cuenta ya tiene una clave de API gestionada, por lo que el secreto no se puede volver a mostrar. Usa tu clave existente o crea una nueva en Genfeed Cloud.",
+    "localEnvValues": "Valores .env locales",
+    "provisionedFor": "Aprovisionado para {email}. Copia esta clave ahora y guárdala en tu entorno local.",
+    "yourAccount": "tu cuenta"
+  }
+}

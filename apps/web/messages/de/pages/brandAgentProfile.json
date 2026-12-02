@@ -1,0 +1,46 @@
+{
+  "prompting": {
+    "addSeed": "Seed hinzufügen",
+    "addStarter": "Starter hinzufügen",
+    "angle": "Blickwinkel",
+    "audience": "Zielgruppe",
+    "empty": "Noch keine Prompt-Seeds oder Starter. Generieren Sie die Markenstimme oder fügen Sie einen hinzu.",
+    "formats": "Bevorzugte Formate",
+    "intent": "Absicht",
+    "intents": {
+      "analyze": "Analysieren",
+      "create": "Erstellen",
+      "plan": "Planen"
+    },
+    "label": "Bezeichnung",
+    "prompt": "Prompt",
+    "remove": "Entfernen",
+    "seedsTitle": "Prompt-Seeds",
+    "startersTitle": "Gesprächsstarter",
+    "title": "Prompt-Seeds und Starter",
+    "topic": "Thema"
+  },
+  "topics": {
+    "label": "Themen",
+    "placeholder": "Produkteinführungen, Recruiting, Betrieb"
+  },
+  "generateErrorTitle": "Ihre Markenstimme konnte nicht generiert werden",
+  "generateSuccess": "Markenstimme generiert und gespeichert",
+  "saveErrorTitle": "Ihre Markenstimme konnte nicht gespeichert werden",
+  "corpus": {
+    "learnedFrom": "Gelernt aus {label}.",
+    "thinTitle": "Markenstimme gespeichert, klingt aber noch nicht nach Ihnen",
+    "evidence": "Stimmbelege: {label}",
+    "notEnoughPosts": "Noch nicht genug eigene Beiträge"
+  },
+  "failures": {
+    "brandNotFound": "Wir konnten diese Marke nicht finden. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
+    "emptyOutput": "Das Modell hat nichts Verwertbares zurückgegeben. Versuchen Sie es erneut oder fügen Sie der Marke zuerst eine Website, eine Beschreibung oder eine Zielgruppe hinzu.",
+    "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+    "incompleteProfile": "Dem generierten Profil fehlten wichtige Angaben. Versuchen Sie es erneut oder fügen Sie der Marke zuerst eine Website, eine Beschreibung oder eine Zielgruppe hinzu.",
+    "malformedOutput": "Das Modell hat ein Profil zurückgegeben, das wir nicht lesen konnten. Versuchen Sie es erneut – das klärt sich meist beim nächsten Versuch.",
+    "saveFailed": "Ihre Änderungen wurden nicht gespeichert. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "sourceRequired": "Fügen Sie vor dem Generieren eine Website-URL oder Markendetails hinzu.",
+    "sourceUrlInvalid": "Diese Website-URL konnte nicht gelesen werden. Prüfen Sie sie und versuchen Sie es erneut."
+  }
+}

@@ -1,7 +1,7 @@
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
-import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
+import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { findBlockingBrandOsRevision } from '@api/endpoints/admin/organization-brands/organization-brand-os.util';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { hashBrandGenerationRulesReviewV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
@@ -58,13 +58,14 @@ const approveBrandOsSchema = z
  * revision.
  */
 @Controller('admin/organizations/:organizationId/brands/:brandId/brand-os')
-@UseGuards(IpWhitelistGuard, SuperAdminGuard)
+@UseGuards(AdminAccessGuard)
 export class AdminOrganizationBrandOsController {
   constructor(
     private readonly brandsService: BrandsService,
     private readonly revisions: BrandOsRevisionsService,
   ) {}
 
+  @McpOperatorAccess()
   @Post('approve')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)

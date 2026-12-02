@@ -1,8 +1,5 @@
 import type { BaseApiClient } from './base-api-client';
 
-/** Generation modes supported by {@link ClipperClient.generateClips}. */
-export type ClipperGenerationMode = 'avatar' | 'raw-cut';
-
 export interface AnalyzeClipperProjectParams {
   youtubeUrl: string;
   language?: string;
@@ -21,27 +18,6 @@ export interface CreateClipperProjectFromYoutubeParams {
   maxClips?: number;
   minViralityScore?: number;
   name?: string;
-}
-
-export interface GenerateClipperHighlightPayload {
-  id: string;
-  title: string;
-  summary: string;
-}
-
-export interface GenerateClipsParams {
-  projectId: string;
-  selectedHighlightIds: string[];
-  editedHighlights: GenerateClipperHighlightPayload[];
-  mode?: ClipperGenerationMode;
-  avatarId?: string;
-  voiceId?: string;
-  avatarProvider?: string;
-}
-
-export interface ListClipperProjectsParams {
-  limit?: number;
-  offset?: number;
 }
 
 /**
@@ -125,49 +101,6 @@ export class ClipperClient {
         return this.base.unwrapObject(response);
       },
       this.base.failWithDetail('Failed to get clip project'),
-    );
-  }
-
-  generateClips(params: GenerateClipsParams): Promise<Record<string, unknown>> {
-    this.base.logger.debug('Generating clips', { params });
-
-    return this.base.request(
-      'generating clips',
-      async (http) => {
-        const response = await http.post(
-          `/clipper-projects/${params.projectId}/generate`,
-          {
-            avatarId: params.avatarId,
-            avatarProvider: params.avatarProvider,
-            editedHighlights: params.editedHighlights,
-            mode: params.mode,
-            selectedHighlightIds: params.selectedHighlightIds,
-            voiceId: params.voiceId,
-          },
-        );
-        return this.base.unwrapObject(response);
-      },
-      this.base.failWithDetail('Failed to generate clips'),
-    );
-  }
-
-  listClipperProjects(
-    params: ListClipperProjectsParams = {},
-  ): Promise<Array<Record<string, unknown>>> {
-    this.base.logger.debug('Listing clip projects', { params });
-
-    return this.base.request(
-      'listing clip projects',
-      async (http) => {
-        const response = await http.get('/clipper-projects', {
-          params: {
-            'page[limit]': params.limit ?? 10,
-            'page[offset]': params.offset ?? 0,
-          },
-        });
-        return this.base.unwrapList<Record<string, unknown>>(response);
-      },
-      this.base.failWith('Failed to list clip projects'),
     );
   }
 }

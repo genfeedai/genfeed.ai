@@ -109,7 +109,8 @@ vi.mock('next-intl', async () => {
   return {
     useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
     useTranslations: (namespace: string) =>
-      namespace === 'ui.emptyStates.posts'
+      namespace === 'ui.emptyStates.posts' ||
+      namespace === 'pages.posts.contentLibrary'
         ? translateFromCatalog(namespace)
         : (key: string) => key,
   };

@@ -43,6 +43,8 @@ export default function BrandWritingVoiceEditor({
   onRefreshBrand,
   section,
 }: BrandWritingVoiceEditorProps) {
+  const translateText = useTranslations('pages.brandKitSettings.writingVoice');
+
   const {
     AUTO_MODEL_SELECT_VALUE,
     enabledModelIds,
@@ -103,19 +105,14 @@ export default function BrandWritingVoiceEditor({
                 isDisabled={isGenerating}
                 icon={<Sparkles className="size-3.5" />}
               >
-                Generate
+                {translateText('generate')}
               </Button>
             </div>
           }
         >
           <div className="flex flex-col gap-2">
             <p className="text-xs leading-5 text-muted-foreground">
-              Generate learns how you write from this brand&apos;s own posts
-              (imported account history and published posts) and uses the
-              website or brand details for positioning. It fills tone, style,
-              writing rules, and real exemplar posts. Inline edits save
-              automatically. For speech/video audio, set a default speaking
-              voice under Agent settings.
+              {translateText('generateLearnsHowYouWrite')}
             </p>
             {voiceCorpus ? (
               <p className="text-xs leading-5 text-foreground">
@@ -136,22 +133,22 @@ export default function BrandWritingVoiceEditor({
 
       {(!section || section === 'agent') && (
         <>
-          <SettingsSection title="Persona">
+          <SettingsSection title={translateText('persona')}>
             <EditableText
-              ariaLabel="Persona"
+              ariaLabel={translateText('persona')}
               className="w-full"
               displayClassName="text-sm leading-6"
               isDisabled={isGenerating}
               isMultiline
               onSave={(value) => handleFieldSave('persona', value)}
-              placeholder="What should this brand's agents optimize for?"
+              placeholder={translateText('whatShouldThisBrandS')}
               value={form.persona}
             />
           </SettingsSection>
 
           <SettingsSection
-            description="Auto inherits the organization content model. Override only when this brand needs a different baseline."
-            title="Content model"
+            description={translateText('autoInheritsTheOrganizationContent')}
+            title={translateText('contentModel')}
           >
             <Select
               value={form.defaultModel || AUTO_MODEL_SELECT_VALUE}
@@ -164,13 +161,17 @@ export default function BrandWritingVoiceEditor({
             >
               <SelectTrigger
                 id="brand-agent-default-model"
-                aria-label="Brand Content Generation Model Override"
+                aria-label={translateText(
+                  'brandContentGenerationModelOverride',
+                )}
                 className="w-full"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={AUTO_MODEL_SELECT_VALUE}>Auto</SelectItem>
+                <SelectItem value={AUTO_MODEL_SELECT_VALUE}>
+                  {translateText('auto')}
+                </SelectItem>
                 {enabledModelIds.map((model) => (
                   <SelectItem key={model} value={model}>
                     {model}
@@ -183,7 +184,7 @@ export default function BrandWritingVoiceEditor({
       )}
 
       {(!section || section === 'voice') && (
-        <SettingsSection title="Voice fields">
+        <SettingsSection title={translateText('voiceFields')}>
           <AgentProfileVoiceFields
             voiceCanonicalSource={form.voiceCanonicalSource}
             voiceTone={form.voiceTone}
@@ -205,50 +206,59 @@ export default function BrandWritingVoiceEditor({
       )}
 
       {(!section || section === 'strategy') && (
-        <SettingsSection title="Strategy">
+        <SettingsSection title={translateText('strategy')}>
           <SettingsRow
             htmlFor="brand-agent-content-types"
-            label="Content Types"
+            label={translateText('contentTypes')}
           >
             <EditableText
-              ariaLabel="Content Types"
+              ariaLabel={translateText('contentTypes')}
               displayClassName="text-sm"
               isDisabled={isGenerating}
               onSave={(value) => handleFieldSave('strategyContentTypes', value)}
-              placeholder="thread, short video, article"
+              placeholder={translateText('threadShortVideoArticle')}
               value={form.strategyContentTypes}
             />
           </SettingsRow>
 
-          <SettingsRow htmlFor="brand-agent-platforms" label="Target Platforms">
+          <SettingsRow
+            htmlFor="brand-agent-platforms"
+            label={translateText('targetPlatforms')}
+          >
             <EditableText
-              ariaLabel="Target Platforms"
+              ariaLabel={translateText('targetPlatforms')}
               displayClassName="text-sm"
               isDisabled={isGenerating}
               onSave={(value) => handleFieldSave('strategyPlatforms', value)}
-              placeholder="twitter, linkedin, youtube"
+              placeholder={translateText('twitterLinkedinYoutube')}
               value={form.strategyPlatforms}
             />
           </SettingsRow>
 
-          <SettingsRow htmlFor="brand-agent-frequency" label="Frequency">
+          <SettingsRow
+            htmlFor="brand-agent-frequency"
+            label={translateText('frequency')}
+          >
             <EditableText
-              ariaLabel="Frequency"
+              ariaLabel={translateText('frequency')}
               displayClassName="text-sm"
               isDisabled={isGenerating}
               onSave={(value) => handleFieldSave('frequency', value)}
-              placeholder="daily"
+              placeholder={translateText('daily')}
               value={form.frequency}
             />
           </SettingsRow>
 
-          <SettingsRow htmlFor="brand-agent-goals" label="Goals">
+          <SettingsRow
+            htmlFor="brand-agent-goals"
+            label={translateText('goals')}
+          >
             <EditableText
-              ariaLabel="Goals"
+              ariaLabel={translateText('goals')}
               displayClassName="text-sm"
               isDisabled={isGenerating}
               onSave={(value) => handleFieldSave('strategyGoals', value)}
-              placeholder="awareness, lead gen"
+              placeholder={translateText('awarenessLeadGen')}
               value={form.strategyGoals}
             />
           </SettingsRow>
@@ -279,14 +289,16 @@ export default function BrandWritingVoiceEditor({
 
       {section !== 'agent' && (
         <Collapsible>
-          <CollapsibleTrigger>Platform overrides</CollapsibleTrigger>
+          <CollapsibleTrigger>
+            {translateText('platformOverrides')}
+          </CollapsibleTrigger>
           <CollapsibleContent>
-            <SettingsSection title="Platform overrides">
+            <SettingsSection title={translateText('platformOverrides')}>
               <div className="flex flex-col gap-5">
                 <div className="flex flex-col gap-3">
                   <SettingsRow
                     htmlFor="brand-agent-platform-override-select"
-                    label="Platform"
+                    label={translateText('platform')}
                   >
                     <Select
                       value={selectedPlatform}
@@ -295,10 +307,12 @@ export default function BrandWritingVoiceEditor({
                     >
                       <SelectTrigger
                         id="brand-agent-platform-override-select"
-                        aria-label="Platform override channel"
+                        aria-label={translateText('platformOverrideChannel')}
                         className="w-full"
                       >
-                        <SelectValue placeholder="Select a platform">
+                        <SelectValue
+                          placeholder={translateText('selectAPlatform')}
+                        >
                           {selectedPlatformOption ? (
                             <span className="flex min-w-0 items-center gap-2">
                               {getPlatformIcon(
@@ -345,7 +359,7 @@ export default function BrandWritingVoiceEditor({
                   </p>
                   {configuredPlatforms.length > 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      Configured:{' '}
+                      {translateText('configured')}{' '}
                       {configuredPlatforms
                         .map((platform) => platform.label)
                         .join(', ')}

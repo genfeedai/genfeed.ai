@@ -240,6 +240,10 @@ interface PresentationCase {
 // generic call is refused by design; tool-registry.approval.spec.ts covers it.
 const CASES = getToolsForSurface('mcp').flatMap((tool): PresentationCase[] => {
   if (tool.name === 'answer_approval') return [];
+  // The operator tools preview before they write and take typed arguments a
+  // generic call cannot build; operator.tool.spec.ts covers their results.
+  if (tool.name === 'get_operator' || tool.name === 'manage_operator')
+    return [];
   const operations = getMcpCatalogOperations(tool.name);
   if (operations.length === 0)
     return [{ args: argsFor(tool), label: tool.name, name: tool.name }];

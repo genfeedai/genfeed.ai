@@ -1,0 +1,406 @@
+{
+  "board": {
+    "bulk": {
+      "clearSelection": "Auswahl aufheben",
+      "delete": "Löschen",
+      "scheduleNextSlot": "Zum nächsten Slot planen",
+      "scheduleNextSlotError": "Diese Veröffentlichung konnte nicht für den nächsten verfügbaren Slot geplant werden",
+      "selectedCount": "{count, plural, one {# ausgewählt} other {# ausgewählt}}"
+    },
+    "columns": {
+      "draft": "Entwurf",
+      "failed": "Fehlgeschlagen",
+      "published": "Veröffentlicht",
+      "review": "Wartet auf Prüfung",
+      "reviewLink": "Prüfwarteschlange öffnen",
+      "scheduled": "Geplant"
+    },
+    "dropBlocked": "Diese Veröffentlichung kann gerade nicht verschoben werden",
+    "dropMissingSchedule": "Diese Veröffentlichung hat kein geplantes Datum, auf das sie verschoben werden könnte",
+    "dropRefused": "Diese Spalte kann nicht durch Ziehen einer Karte geändert werden",
+    "loadError": "Das Veröffentlichungsboard konnte nicht geladen werden",
+    "refresh": "Aktualisieren"
+  },
+  "composer": {
+    "account": "Veröffentlichungskonto",
+    "artifactLabel": "Beitrag",
+    "created": "Beitrag erstellt",
+    "description": "Schreiben oder generieren Sie den Beitrag und prüfen Sie ihn vor dem Speichern in der Vorschau.",
+    "failed": "Der Beitrag konnte nicht erstellt werden.",
+    "noAccount": "Noch kein Konto",
+    "placeholder": "Beitrag schreiben",
+    "platform": "Plattform",
+    "post": "Beitrag",
+    "save": "Beitrag erstellen",
+    "scheduledDate": "Veröffentlichungszeit",
+    "title": "Neuer Beitrag"
+  },
+  "desk": {
+    "loadErrorDescription": "Beim Laden ist etwas schiefgegangen. Es wurde nichts geändert.",
+    "loadErrorTitle": "Dieser Inhalt konnte nicht geladen werden",
+    "missingDescription": "Er wurde möglicherweise gelöscht oder gehört zu einer anderen Organisation oder Marke.",
+    "missingTitle": "Inhalt nicht gefunden",
+    "newsletterMissingDescription": "Sie wurde möglicherweise archiviert oder gelöscht.",
+    "newsletterMissingTitle": "Newsletter nicht gefunden"
+  },
+  "detail": {
+    "backToPosts": "Zurück zu Beiträgen",
+    "header": {
+      "askAgent": "Agent fragen",
+      "delete": "Löschen",
+      "edit": "Bearbeiten",
+      "expandingToThread": "Wird erweitert…",
+      "expandToThread": "Zu Thread erweitern",
+      "performance": "Performance",
+      "preview": "Vorschau",
+      "publishing": "Wird veröffentlicht…",
+      "publishNow": "Jetzt veröffentlichen",
+      "remix": "Remixen",
+      "repurpose": "Wiederverwenden",
+      "schedule": "Planen",
+      "scheduling": "Wird geplant…",
+      "threadLengthOption": "{count} Tweets",
+      "threadLengthPrompt": "Länge des Threads wählen",
+      "viewLivePost": "Live-Beitrag ansehen",
+      "postDetail": "Beitragsdetails"
+    },
+    "loadingLabel": "Beitrag wird geladen",
+    "needsYou": {
+      "failedAction": "Veröffentlichung wiederholen",
+      "failedDescription": "Die Veröffentlichung dieses Beitrags ist fehlgeschlagen.",
+      "overdueAction": "Jetzt veröffentlichen",
+      "overdueDescription": "Die geplante Zeit ist verstrichen.",
+      "pendingReviewAction": "Prüfen",
+      "pendingReviewDescription": "Wartet auf Prüfung, bevor er veröffentlicht werden kann.",
+      "title": "Sie sind gefragt"
+    },
+    "notFound": "Beitrag nicht gefunden",
+    "openEditor": "Editor öffnen",
+    "title": "Beitragsdetails",
+    "tweetFieldLabel": "Beitrag",
+    "composerLabel": "Beitragseditor",
+    "performance": "Performance",
+    "publishedThread": "Veröffentlichter Thread",
+    "tiktokInboxDraftThread": "TikTok-Posteingangsentwurf",
+    "profileVisibility": {
+      "ariaLabel": "Öffentliches Profil",
+      "label": "Auf meinem öffentlichen Genfeed-Profil ausblenden",
+      "hint": "Der Beitrag bleibt im sozialen Netzwerk online. Nur die Genfeed-Profilseite listet ihn nicht mehr auf."
+    },
+    "contentLabel": "Inhalt",
+    "choosePlatform": "Wählen Sie eine Plattform, um diesen Beitrag in der Vorschau zu sehen.",
+    "threadFooter": {
+      "ariaLabel": "Ende des Threads",
+      "replyTab": "Antwort",
+      "grokTab": "@grok",
+      "grokTabOn": "@grok · An",
+      "replyHint": "Antworten werden nach Ihrem ersten Beitrag der Reihe nach veröffentlicht.",
+      "addReply": "Antwort hinzufügen",
+      "grokFeedbackLabel": "Thread beenden, indem @grok um Feedback gebeten wird",
+      "grokQuestionAria": "Frage an @grok",
+      "grokHint": "Wird als letzte Antwort des Threads veröffentlicht.",
+      "addFirstComment": "Ersten Kommentar hinzufügen",
+      "firstComment": "Erster Kommentar",
+      "firstCommentHint": "Wird direkt nach dem Beitrag veröffentlicht",
+      "remove": "Entfernen",
+      "firstCommentPlaceholder": "Fügen Sie Kontext, einen Link oder eine Frage hinzu…"
+    },
+    "agent": {
+      "contextLabel": "Beitrag · {label}",
+      "placeholder": "Fragen Sie zu diesem Beitrag…",
+      "untitled": "Beitrag ohne Titel",
+      "anyPlatform": "Social Media",
+      "suggestions": {
+        "hooks": {
+          "label": "Bessere Hooks",
+          "prompt": "Schreibe drei stärkere Einstiegssätze für diesen {platform}-Beitrag und sag, welchen du wählen würdest und warum."
+        },
+        "review": {
+          "label": "Vor dem Veröffentlichen prüfen",
+          "prompt": "Prüfe diesen {platform}-Beitrag vor der Veröffentlichung: Hook, Klarheit, Call-to-Action, Länge und alles, was gegen die Regeln von {platform} verstößt. Nenne konkrete Korrekturen."
+        },
+        "timing": {
+          "label": "Beste Zeit zum Veröffentlichen",
+          "prompt": "Wann sollte dieser {platform}-Beitrag erscheinen? Schlage die besten Zeitfenster für meine Zielgruppe vor und erkläre, warum."
+        }
+      }
+    },
+    "unavailable": {
+      "description": "Er wurde möglicherweise gelöscht, oder Sie haben keinen Zugriff darauf.",
+      "errorDescription": "Beim Laden ist etwas schiefgegangen. Ihr Beitrag ist nicht betroffen.",
+      "errorTitle": "Dieser Beitrag konnte nicht geladen werden",
+      "title": "Dieser Beitrag ist nicht verfügbar",
+      "tryAgain": "Erneut versuchen"
+    },
+    "tiktokDelivery": {
+      "directAction": "Veröffentlichen",
+      "directDescription": "Jetzt auf Ihrem Profil veröffentlichen.",
+      "inboxAction": "Senden",
+      "inboxDescription": "An Ihren TikTok-Posteingang senden und in der App fertigstellen.",
+      "title": "Wie soll dies zu TikTok gelangen?"
+    },
+    "cardBody": {
+      "publishedOn": "Veröffentlicht am {date}",
+      "title": "Titel",
+      "enterPostTitle": "Titel des Beitrags eingeben",
+      "viewsCount": "{count, plural, one {# Aufruf} other {# Aufrufe}}"
+    }
+  },
+  "list": {
+    "captured": {
+      "audience": {
+        "private": "Privat",
+        "public": "Öffentlich",
+        "unavailable": "Zielgruppe nicht verfügbar",
+        "unlisted": "Nicht gelistet"
+      },
+      "columns": {
+        "audience": "Zielgruppe",
+        "content": "Inhalt",
+        "platform": "Plattform",
+        "published": "Veröffentlicht",
+        "source": "Quelle"
+      },
+      "description": "Importierte Datensätze von Beiträgen, die bereits auf einer Social-Plattform veröffentlicht wurden. Sie können nicht geplant, neu geplant oder wiederholt werden.",
+      "empty": {
+        "description": "Beiträge, die per Link importiert oder von der Browser-Erweiterung erfasst wurden, erscheinen hier.",
+        "label": "Keine importierten Beiträge"
+      },
+      "loadError": "Importierte Beiträge konnten nicht geladen werden. Aktualisieren Sie, um es erneut zu versuchen.",
+      "openAnalytics": "Analysen für {title} öffnen",
+      "sourceBadge": "Importiert",
+      "tableLabel": "Importierte Beiträge",
+      "untitled": "Importierter Beitrag"
+    },
+    "channelCount": "{count, plural, one {# Kanal} other {# Kanäle}}",
+    "empty": {
+      "description": "Erstellen und planen Sie Beiträge, um sie hier zu sehen.",
+      "label": "Keine Beiträge gefunden"
+    },
+    "loadError": "Beiträge konnten nicht geladen werden. Aktualisieren Sie, um es erneut zu versuchen.",
+    "postCount": "{count, plural, one {# Beitrag} other {# Beiträge}}",
+    "rail": {
+      "accounts": {
+        "label": "Konten",
+        "needsReconnect": "Erneute Verbindung nötig"
+      },
+      "keys": {
+        "legend": "Tastenkürzel",
+        "next": "Nächster / vorheriger",
+        "open": "Öffnen",
+        "previous": "Vorheriger",
+        "refresh": "Aktualisieren",
+        "enterKey": "Eingabe",
+        "jKey": "j",
+        "kKey": "k",
+        "rKey": "r"
+      },
+      "nextAt": "Nächster um {time}",
+      "noMedia": "Keine Medien",
+      "open": "Beitrag öffnen",
+      "openVariations": "Beitragsvarianten öffnen",
+      "outcome": {
+        "failed": "{count, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}",
+        "pending": "{count, plural, one {# ausstehend} other {# ausstehend}}",
+        "published": "{count, plural, one {# veröffentlicht} other {# veröffentlicht}}"
+      },
+      "overflow": "+{count}",
+      "segments": {
+        "all": "Alle",
+        "draft": "Entwurf",
+        "failed": "Fehlgeschlagen",
+        "published": "Veröffentlicht",
+        "publishing": "Wird veröffentlicht",
+        "scheduled": "Geplant"
+      }
+    },
+    "toolbar": {
+      "channelAria": "Kanal",
+      "failed": "Fehlgeschlagen",
+      "notPosted": "Nicht veröffentlicht",
+      "pending": "Ausstehend",
+      "posted": "Veröffentlicht",
+      "publishing": "Wird veröffentlicht",
+      "publishingStateAria": "Veröffentlichungsstatus",
+      "searchChannels": "Kanäle suchen",
+      "searchPlaceholder": "Beiträge suchen",
+      "sortAria": "Sortieren",
+      "sourceAria": "Quelle",
+      "sourceExtension": "Importiert",
+      "statusAria": "Status",
+      "typeAria": "Typ",
+      "typeArticle": "Artikel",
+      "typeNewsletter": "Newsletter",
+      "typePost": "Social-Beiträge"
+    },
+    "unscheduled": "Nicht geplant",
+    "untitled": "Beitrag ohne Titel",
+    "views": {
+      "all": {
+        "description": "Beiträge in jedem Veröffentlichungsstatus und für jedes Kanalziel.",
+        "title": "Alle Beiträge"
+      },
+      "failed": {
+        "description": "Beiträge mit mindestens einem fehlgeschlagenen Kanalziel.",
+        "title": "Fehlgeschlagen"
+      },
+      "notPosted": {
+        "description": "Entwürfe, geplante Beiträge und laufende Veröffentlichungen.",
+        "title": "Nicht veröffentlicht"
+      },
+      "posted": {
+        "description": "Beiträge, die bereits auf mindestens einer Zielplattform live sind.",
+        "title": "Veröffentlicht"
+      }
+    },
+    "viewToggle": {
+      "board": "Board",
+      "grid": "Raster",
+      "list": "Liste"
+    },
+    "actions": "Aktionen",
+    "collection": {
+      "all": "Alle",
+      "needsYou": "Sie sind gefragt",
+      "open": "Öffnen",
+      "retry": "Wiederholen",
+      "retryFailed": "Dieser Beitrag konnte nicht wiederholt werden. Bitte versuchen Sie es erneut.",
+      "reopen": "Wieder öffnen",
+      "reopenAsDraft": "Als Entwurf wieder öffnen",
+      "reopenFailed": "Dieser Beitrag konnte nicht wieder geöffnet werden. Bitte versuchen Sie es erneut.",
+      "evaluate": "Bewerten",
+      "evaluationScore": "Bewertung: {score}",
+      "qualityScore": "Qualitätsscore: {score}/100 – {label}",
+      "scoreAverage": "Durchschnittlich",
+      "scoreExcellent": "Ausgezeichnet",
+      "scoreGood": "Gut",
+      "scoreNeedsWork": "Verbesserungsbedarf",
+      "openTarget": "{platform}-Beitrag öffnen",
+      "variations": "{platform}-Beitrag remixen",
+      "setStatus": "Status auf {status} setzen",
+      "statusFailed": "Der Beitragsstatus konnte nicht aktualisiert werden.",
+      "textOnlyMark": "Aa",
+      "notScheduled": "Nicht geplant",
+      "board": {
+        "label": "Beitrags-Board",
+        "empty": "Keine {status}-Beiträge",
+        "scrollLeft": "Board nach links scrollen",
+        "scrollRight": "Board nach rechts scrollen"
+      },
+      "statusTime": {
+        "published": "Veröffentlicht am {date}",
+        "scheduled": "Erscheint am {date}"
+      }
+    },
+    "admin": {
+      "columnPost": "Beitrag",
+      "columnPlatform": "Plattform",
+      "columnStatus": "Status",
+      "columnDate": "Datum",
+      "notScheduled": "Nicht geplant",
+      "empty": "Keine Beiträge gefunden",
+      "untitled": "Ohne Titel",
+      "viewOn": "Auf {platform} ansehen",
+      "viewPost": "Beitrag ansehen",
+      "platformFilter": "Plattform",
+      "status": {
+        "draft": "Entwurf",
+        "failed": "Fehlgeschlagen",
+        "pending": "Ausstehend",
+        "private": "Privat",
+        "processing": "Wird veröffentlicht",
+        "public": "Veröffentlicht",
+        "scheduled": "Geplant",
+        "unlisted": "Nicht gelistet"
+      }
+    },
+    "gridCards": {
+      "morePostActions": "Weitere Beitragsaktionen"
+    },
+    "page": {
+      "cardView": "Kartenansicht",
+      "tableView": "Tabellenansicht",
+      "postsCouldNotBeRefreshed": "Beiträge konnten nicht aktualisiert werden.",
+      "postsCouldNotBeLoaded": "Beiträge konnten nicht geladen werden."
+    },
+    "release": {
+      "content": "Inhalt",
+      "status": "Status",
+      "scheduled": "Geplant"
+    },
+    "builders": {
+      "cardActions": {
+        "editPost": "Beitrag bearbeiten",
+        "rewriteCaptionWithAgent": "Bildunterschrift mit dem Agenten umschreiben",
+        "suggestScheduleWithAgent": "Zeitplan mit dem Agenten vorschlagen",
+        "viewIngredient": "Zutat ansehen",
+        "deletePost": "Beitrag löschen",
+        "createRemix": "Remix erstellen",
+        "repurposeToAnotherChannel": "Für einen anderen Kanal umwidmen",
+        "openOnPlatform": "Auf der Plattform öffnen"
+      },
+      "tableActions": {
+        "view": "Ansehen",
+        "rewriteCaptionWithAgent": "Bildunterschrift mit dem Agenten umschreiben",
+        "suggestScheduleWithAgent": "Zeitplan mit dem Agenten vorschlagen",
+        "viewIngredient": "Zutat ansehen",
+        "editPost": "Beitrag bearbeiten",
+        "delete": "Löschen",
+        "createRemix": "Remix erstellen",
+        "repurposeToAnotherChannel": "Für einen anderen Kanal umwidmen"
+      },
+      "columns": {
+        "viewIngredient": "Zutat ansehen",
+        "content": "Inhalt",
+        "untitled": "Ohne Titel",
+        "platform": "Plattform",
+        "status": "Status",
+        "scheduled": "Geplant",
+        "eval": "Bewertung",
+        "views": "Aufrufe",
+        "likes": "Likes",
+        "comments": "Kommentare",
+        "engRate": "Int. %"
+      }
+    }
+  },
+  "grid": {
+    "emptyDescription": "Verbinden Sie in den Einstellungen ein Konto, um Lanes pro Konto zu sehen.",
+    "emptyLabel": "Keine Konten zum Anzeigen",
+    "emptyLane": "Auf diesem Konto ist noch nichts",
+    "expiredToken": "Dieses Konto muss erneut verbunden werden. Geplante Ziele darauf schlagen fehl.",
+    "failed": "Fehlgeschlagen",
+    "gapLabel": "Leerer Slot",
+    "queued": "{count, plural, one {# in der Warteschlange} other {# in der Warteschlange}}",
+    "reconnect": "Erneut verbinden",
+    "review": "Prüfen",
+    "untitled": "Veröffentlichung ohne Titel"
+  },
+  "calendar": {
+    "theScheduleGridCouldNot": "Das Zeitplanraster konnte nicht gestartet werden. Versuchen Sie es erneut oder öffnen Sie die Listenansicht.",
+    "calendarFailedToLoad": "Kalender konnte nicht geladen werden"
+  },
+  "engagementPreview": {
+    "estimatedEngagement": "Geschätzte Interaktion",
+    "reach": "Reichweite",
+    "likes": "Likes",
+    "comments": "Kommentare",
+    "basedOnPlatformAveragesActual": "Basierend auf Plattformdurchschnitten · Tatsächliche Ergebnisse können abweichen"
+  },
+  "engagementRules": {
+    "metric": "Kennzahl",
+    "action": "Aktion",
+    "mode": "Modus",
+    "enableRule": "Regel aktivieren",
+    "createRule": "Regel erstellen"
+  },
+  "threadPreview": {
+    "emptyPost": "Leerer Beitrag",
+    "threadPreview": "Thread-Vorschau",
+    "readyCount": "{ready}/{total} bereit"
+  },
+  "contentLibrary": {
+    "content": "Inhalt",
+    "status": "Status"
+  }
+}

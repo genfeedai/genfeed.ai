@@ -35,12 +35,12 @@ describe('dedicated editorial OG coverage', () => {
     const versioned = new URL(
       getEditorialArticleCoverUrl(slug, owned) as string,
     );
-    expect(versioned.searchParams.get('v')).toBe('founder-20260930');
+    expect(versioned.searchParams.get('v')).toBe('founder-20261202');
     expect(versioned.searchParams.get('width')).toBe('1280');
     const published = `https://cdn.genfeed.ai/assets/cards/articles/${slug}.jpg`;
     expect(getEditorialArticleCard(slug, published)).toBe('card-0003');
     expect(getEditorialArticleCoverUrl(slug, published)).toBe(
-      `${published}?v=founder-20260930`,
+      `${published}?v=founder-20261202`,
     );
     for (const custom of [
       'https://example.com/assets/cards/articles/card-0003.webp',

@@ -180,11 +180,6 @@ export const IMPLICIT_LOCALE_ALLOWANCES: ImplicitLocaleAllowance[] = [
     1,
   ),
   legacyUiAllowance(
-    'apps/web/src/features/posts/detail/components/PostDetailCardBody.tsx',
-    'to-locale-string',
-    1,
-  ),
-  legacyUiAllowance(
     'apps/web/src/features/trends/list/components/HookRemixModal.tsx',
     'to-locale-string',
     1,

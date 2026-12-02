@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react';
 const TRACE_SHAPES = 'path, circle, ellipse, line, polygon, polyline, rect';
 
 /**
- * Same language as BrandMark: the logo outline traces in, the filled mark
+ * The logo outline traces in, the filled mark
  * settles over it, then a success check pops in. Plays once.
  */
 const ANIMATION_STYLES = `

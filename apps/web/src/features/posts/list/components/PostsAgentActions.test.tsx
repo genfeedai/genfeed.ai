@@ -1,3 +1,4 @@
+import { translateFromCatalog } from '@app-tests/next-intl.stub';
 import { PageScope, PostStatus } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it, vi } from 'vitest';
@@ -24,6 +25,7 @@ describe('Posts agent actions', () => {
     const onRewriteWithAgent = vi.fn();
     const onSuggestScheduleWithAgent = vi.fn();
     const actions = buildPostsTableActions({
+      translate: translateFromCatalog('pages.posts.list.builders.tableActions'),
       ...baseHandlers,
       onRewriteWithAgent,
       onSuggestScheduleWithAgent,
@@ -49,6 +51,7 @@ describe('Posts agent actions', () => {
     const onRewriteWithAgent = vi.fn();
     const onSuggestScheduleWithAgent = vi.fn();
     const { secondaryCardActions } = buildPostsCardActions({
+      translate: translateFromCatalog('pages.posts.list.builders.cardActions'),
       ...baseHandlers,
       editableStatuses: [PostStatus.DRAFT],
       onRewriteWithAgent,

@@ -32,6 +32,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import type { PublishingPostingSetsSectionProps } from '@/features/scheduler/props/posting-set-picker.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
@@ -55,6 +56,10 @@ export default function PublishingPostingSetsSection({
   brandId,
   timezone,
 }: PublishingPostingSetsSectionProps) {
+  const translate = useTranslations(
+    'pages.brandPublishingSettings.postingSets',
+  );
+
   const notifications = NotificationsService.getInstance();
   const { brand } = useBrandDetail();
   const getPostingSetsService = useAuthedService((token: string) =>
@@ -222,13 +227,13 @@ export default function PublishingPostingSetsSection({
   );
 
   return (
-    <SettingsSection title="Posting sets">
+    <SettingsSection title={translate('postingSets')}>
       {isLoading ? (
         <div className="space-y-3">
           {POSTING_SET_SKELETON_KEYS.map((key) => (
             <SkeletonCard
               key={key}
-              label="Loading posting set"
+              label={translate('loadingPostingSet')}
               showActions={false}
               showDescription={false}
               showImage={false}
@@ -237,7 +242,7 @@ export default function PublishingPostingSetsSection({
         </div>
       ) : postingSets.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No posting sets yet. Create one from connected accounts below.
+          {translate('noPostingSetsYetCreate')}
         </p>
       ) : (
         <div className="space-y-3">
@@ -252,13 +257,14 @@ export default function PublishingPostingSetsSection({
                   <div>
                     <p className="text-sm font-medium">{postingSet.label}</p>
                     <p className="text-xs text-muted-foreground">
-                      {postingSet.targets.length} target
-                      {postingSet.targets.length === 1 ? '' : 's'}
+                      {translate('targetCount', {
+                        count: postingSet.targets.length,
+                      })}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
-                      label="Expand preview"
+                      label={translate('expandPreview')}
                       size={ButtonSize.SM}
                       variant={ButtonVariant.SECONDARY}
                       withWrapper={false}
@@ -267,7 +273,7 @@ export default function PublishingPostingSetsSection({
                       }}
                     />
                     <Button
-                      label="Delete"
+                      label={translate('delete')}
                       size={ButtonSize.SM}
                       variant={ButtonVariant.SECONDARY}
                       withWrapper={false}
@@ -329,25 +335,25 @@ export default function PublishingPostingSetsSection({
 
       <div className="flex flex-col gap-3">
         <p className="text-sm font-medium text-foreground">
-          Create posting set
+          {translate('createPostingSet')}
         </p>
         <Input
-          aria-label="New posting set label"
-          placeholder="Set label"
+          aria-label={translate('newPostingSetLabel')}
+          placeholder={translate('setLabel')}
           value={newLabel}
           onChange={(event) => setNewLabel(event.target.value)}
         />
         {connectedCredentials.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            Connect a social account to include it in a posting set.
+            {translate('connectASocialAccountTo')}
           </p>
         ) : (
           <Select
             value={selectedCredentialIds[0]}
             onValueChange={(value) => toggleCredential(value)}
           >
-            <SelectTrigger aria-label="Add account to posting set">
-              <SelectValue placeholder="Add a connected account" />
+            <SelectTrigger aria-label={translate('addAccountToPostingSet')}>
+              <SelectValue placeholder={translate('addAConnectedAccount')} />
             </SelectTrigger>
             <SelectContent>
               {connectedCredentials.map((credential) => (

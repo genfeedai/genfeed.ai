@@ -1,0 +1,16 @@
+{
+  "apply": "Aplicar",
+  "applySelected": "Aplicar los campos seleccionados",
+  "empty": "Vacío",
+  "importSelectedAssets": "Importar los recursos seleccionados",
+  "noProposal": "Sin propuesta",
+  "replaceExisting": "Reemplazar el logotipo y el banner existentes",
+  "replaceExistingAria": "Reemplazar el logotipo y el banner existentes",
+  "select": "Seleccionar",
+  "socialUrls": "URL de redes sociales",
+  "socialUrlsPlaceholder": "URL de redes sociales (opcional, separadas por comas)",
+  "sourceEvidence": "Pruebas de la fuente",
+  "title": "Revisión del kit de marca",
+  "websiteUrl": "URL del sitio web",
+  "websiteUrlPlaceholder": "https://ejemplo.com"
+}

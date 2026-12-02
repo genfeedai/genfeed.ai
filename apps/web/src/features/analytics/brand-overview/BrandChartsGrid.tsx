@@ -7,6 +7,7 @@ import { Skeleton } from '@ui/primitives/skeleton';
 import { ArrowRight } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import type { PlatformComparisonData } from '@/features/analytics/props/analytics.props';
 import type { PlatformTimeSeriesDataPoint } from '@/props/analytics/charts.props';
@@ -52,9 +53,14 @@ export default function BrandChartsGrid({
   platformComparisonData,
   timeSeriesData,
 }: BrandChartsGridProps) {
+  const translate = useTranslations('pages.analytics.brandOverview');
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <WorkspaceSurface density="compact" title="Platform Comparison">
+      <WorkspaceSurface
+        density="compact"
+        title={translate('platformComparison')}
+      >
         <PlatformComparisonChart
           data={platformComparisonData}
           isLoading={isLoading}
@@ -83,7 +89,10 @@ export default function BrandChartsGrid({
         )}
       </WorkspaceSurface>
 
-      <WorkspaceSurface density="compact" title="Performance Trends">
+      <WorkspaceSurface
+        density="compact"
+        title={translate('performanceTrends')}
+      >
         <PlatformTimeSeriesChart
           data={timeSeriesData}
           platforms={connectedPlatforms.flatMap((platform) => {

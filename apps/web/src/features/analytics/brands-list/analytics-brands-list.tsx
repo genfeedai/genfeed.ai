@@ -52,15 +52,17 @@ export interface AnalyticsBrandsListProps {
 const SEARCH_DEBOUNCE_MS = 300;
 
 const SORT_OPTIONS = [
-  { label: 'Engagement', value: AnalyticsMetric.ENGAGEMENT },
-  { label: 'Views', value: AnalyticsMetric.VIEWS },
-  { label: 'Posts', value: AnalyticsMetric.POSTS },
+  { labelKey: 'engagement', value: AnalyticsMetric.ENGAGEMENT },
+  { labelKey: 'views', value: AnalyticsMetric.VIEWS },
+  { labelKey: 'posts', value: AnalyticsMetric.POSTS },
 ] as const;
 
 export default function AnalyticsBrandsList({
   basePath = '/analytics',
   isBrandScoped = true,
 }: AnalyticsBrandsListProps) {
+  const translate = useTranslations('pages.analytics.brandsList');
+
   const kpiT = useTranslations('pages.analytics.brandsList.kpi');
   const metricT = useTranslations('pages.analytics.metricLabels');
   const { isSignedIn } = useAuthIdentity();
@@ -182,9 +184,12 @@ export default function AnalyticsBrandsList({
         // Sort orders the list, it does not narrow it.
         isCounted: false,
         key: 'sort',
-        label: 'Sort by',
+        label: translate('sortBy'),
         onChange: (value) => setFilter('sort', value),
-        options: SORT_OPTIONS,
+        options: SORT_OPTIONS.map(({ labelKey, value }) => ({
+          label: metricT(labelKey),
+          value,
+        })),
         selection: 'single',
         value: sortBy,
       },
@@ -197,20 +202,20 @@ export default function AnalyticsBrandsList({
         onClear={() => setFilter('sort', undefined)}
       />
     );
-  }, [sortBy, setFilter]);
+  }, [metricT, sortBy, setFilter, translate]);
 
   const search = useMemo(
     () => (
       <SearchField
-        ariaLabel="Search brands"
+        ariaLabel={translate('searchBrands')}
         onChange={(e) => setFilter('query', e.target.value)}
-        placeholder="Search brands..."
+        placeholder={translate('searchBrands2')}
         value={searchTerm}
       >
         {filterMenu}
       </SearchField>
     ),
-    [filterMenu, searchTerm, setFilter],
+    [filterMenu, searchTerm, setFilter, translate],
   );
 
   useAnalyticsSearch(search);
@@ -246,13 +251,13 @@ export default function AnalyticsBrandsList({
         ]}
       />
       <Table
-        ariaLabel="Brands"
+        ariaLabel={translate('brands')}
         items={brandsData}
         isLoading={isLoading}
         error={
           isError
             ? {
-                title: 'Brand analytics could not be loaded.',
+                title: translate('brandAnalyticsCouldNotBe'),
                 onRetry: triggerRefresh,
               }
             : undefined
@@ -267,7 +272,7 @@ export default function AnalyticsBrandsList({
         })}
         columns={[
           {
-            header: 'Brand',
+            header: translate('brand'),
             key: 'name',
             render: (brand) => (
               <div className="flex items-center gap-3">
@@ -283,8 +288,9 @@ export default function AnalyticsBrandsList({
                     {brand.organizationName}
                   </div>
                   <div className="text-xs text-foreground/50 mt-0.5">
-                    {brand.activePlatforms.length} platform
-                    {brand.activePlatforms.length !== 1 ? 's' : ''}
+                    {translate('platformCount', {
+                      count: brand.activePlatforms.length,
+                    })}
                   </div>
                 </div>
               </div>
@@ -292,7 +298,9 @@ export default function AnalyticsBrandsList({
           },
           {
             header: (
-              <AnalyticsMetricLabel metric="posts">Posts</AnalyticsMetricLabel>
+              <AnalyticsMetricLabel metric="posts">
+                {translate('posts')}
+              </AnalyticsMetricLabel>
             ),
             key: 'totalPosts',
             render: (brand) => (
@@ -300,13 +308,17 @@ export default function AnalyticsBrandsList({
                 <div className="font-mono font-semibold">
                   {formatCompactNumberIntl(brand.totalPosts)}
                 </div>
-                <div className="text-xs text-foreground/50">published</div>
+                <div className="text-xs text-foreground/50">
+                  {translate('published')}
+                </div>
               </div>
             ),
           },
           {
             header: (
-              <AnalyticsMetricLabel metric="views">Views</AnalyticsMetricLabel>
+              <AnalyticsMetricLabel metric="views">
+                {translate('views')}
+              </AnalyticsMetricLabel>
             ),
             key: 'totalViews',
             render: (brand) => (
@@ -314,14 +326,16 @@ export default function AnalyticsBrandsList({
                 <div className="font-mono font-semibold">
                   {formatCompactNumberIntl(brand.totalViews)}
                 </div>
-                <div className="text-xs text-foreground/50">total</div>
+                <div className="text-xs text-foreground/50">
+                  {translate('total')}
+                </div>
               </div>
             ),
           },
           {
             header: (
               <AnalyticsMetricLabel metric="engagement">
-                Engagement
+                {translate('engagement')}
               </AnalyticsMetricLabel>
             ),
             key: 'totalEngagement',
@@ -330,14 +344,16 @@ export default function AnalyticsBrandsList({
                 <div className="font-mono font-semibold">
                   {formatCompactNumberIntl(brand.totalEngagement)}
                 </div>
-                <div className="text-xs text-foreground/50">interactions</div>
+                <div className="text-xs text-foreground/50">
+                  {translate('interactions')}
+                </div>
               </div>
             ),
           },
           {
             header: (
               <AnalyticsMetricLabel metric="engagementRate">
-                Eng. Rate
+                {translate('engRate')}
               </AnalyticsMetricLabel>
             ),
             key: 'avgEngagementRate',
@@ -346,12 +362,14 @@ export default function AnalyticsBrandsList({
                 <div className="font-mono font-semibold">
                   {formatPercentageSimple(brand.avgEngagementRate, 2)}
                 </div>
-                <div className="text-xs text-foreground/50">average</div>
+                <div className="text-xs text-foreground/50">
+                  {translate('average')}
+                </div>
               </div>
             ),
           },
           {
-            header: 'Growth',
+            header: translate('growth'),
             key: 'growth',
             render: (brand) => (
               <div className="text-center">
@@ -367,7 +385,9 @@ export default function AnalyticsBrandsList({
                   {brand.growth > 0 ? '+' : ''}
                   {formatPercentageSimple(brand.growth, 2)}
                 </div>
-                <div className="text-xs text-foreground/50">vs last period</div>
+                <div className="text-xs text-foreground/50">
+                  {translate('vsLastPeriod')}
+                </div>
               </div>
             ),
           },

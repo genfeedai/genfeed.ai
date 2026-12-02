@@ -1,0 +1,15 @@
+{
+  "unlockTitle": "Desbloquear «{article}»",
+  "unlockDescription": "Pago único de {price, plural, one {# crédito} other {# créditos}} de los créditos de tu espacio de trabajo. Conservas el acceso para siempre.",
+  "unlock": "Desbloquear por {price, plural, one {# crédito} other {# créditos}}",
+  "unlocking": "Desbloqueando…",
+  "subscribersTitle": "«{article}» es para suscriptores",
+  "subscribersDescription": "Suscríbete a este creador para leerlo y todo lo demás que publique.",
+  "openTitle": "Puedes leer «{article}»",
+  "openDescription": "El artículo completo está abierto para ti en genfeed.ai.",
+  "read": "Leer el artículo",
+  "needCreditsTitle": "Créditos insuficientes",
+  "needCreditsDescription": "Tu espacio de trabajo necesita más créditos para desbloquear este artículo.",
+  "buyCredits": "Comprar créditos",
+  "failed": "No se pudo desbloquear el artículo. Inténtalo de nuevo."
+}

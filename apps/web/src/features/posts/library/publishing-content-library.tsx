@@ -96,6 +96,8 @@ const EMPTY_COLLECTIONS: PublishingContentCollections = {
 };
 
 export default function PublishingContentLibrary() {
+  const translateText = useTranslations('pages.posts.contentLibrary');
+
   const translate = useTranslations('pages.posts.list.collection');
   const emptyT = useTranslations('ui.emptyStates.posts');
   const { brandId, isReady, organizationId, pageScope } = useCollectionScope();
@@ -628,7 +630,7 @@ export default function PublishingContentLibrary() {
   const columns: TableColumn<PublishingContentLibraryItem>[] = [
     {
       className: 'w-full md:w-auto',
-      header: 'Content',
+      header: translateText('content'),
       key: 'title',
       sortable: false,
       render: (item) => (
@@ -658,7 +660,7 @@ export default function PublishingContentLibrary() {
     },
     {
       className: 'hidden md:table-cell',
-      header: 'Status',
+      header: translateText('status'),
       key: 'status',
       // One column: the badge says where the post is; hovering it says when
       // it went out or when it goes out.
@@ -859,7 +861,7 @@ export default function PublishingContentLibrary() {
         release={selectedRelease}
         error={drawerError}
         pendingAction={pendingAction}
-        reconnectHref={activeHref(APP_ROUTES.SETTINGS.PROFILE)}
+        reconnectHref={activeHref(APP_ROUTES.SETTINGS.SOCIALS)}
         onChangeCampaign={(campaignId) => {
           if (selectedRelease)
             void mutateRelease('release:campaign', (service) =>

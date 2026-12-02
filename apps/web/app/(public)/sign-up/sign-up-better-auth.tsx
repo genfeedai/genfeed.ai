@@ -139,14 +139,13 @@ export default function SignUpBetterAuth({
       });
       if (result?.error) {
         setErrorMessage(
-          result.error.message ??
-            'Failed to send sign-up link. Please try again.',
+          result.error.message ?? translate('signUpForm.sendLinkFailed'),
         );
       } else {
         setIsEmailSent(true);
       }
     } catch {
-      setErrorMessage('Failed to send sign-up link. Please try again.');
+      setErrorMessage(translate('signUpForm.sendLinkFailed'));
     }
   }
 
@@ -176,7 +175,7 @@ export default function SignUpBetterAuth({
       });
       if (result?.error) {
         setErrorMessage(
-          result.error.message ?? 'Failed to create account. Please try again.',
+          result.error.message ?? translate('signUpForm.createFailed'),
         );
         return;
       }
@@ -195,7 +194,7 @@ export default function SignUpBetterAuth({
       // never submitted twice.
       return SUBMIT_REDIRECTING;
     } catch {
-      setErrorMessage('Failed to create account. Please try again.');
+      setErrorMessage(translate('signUpForm.createFailed'));
     }
   }
 
@@ -214,12 +213,11 @@ export default function SignUpBetterAuth({
       });
       if (result?.error) {
         setSocialErrorMessage(
-          result.error.message ??
-            'Failed to sign up with Google. Please try again.',
+          result.error.message ?? translate('signUpForm.googleFailed'),
         );
       }
     } catch {
-      setSocialErrorMessage('Failed to sign up with Google. Please try again.');
+      setSocialErrorMessage(translate('signUpForm.googleFailed'));
     } finally {
       setIsSocialSubmitting(false);
     }
@@ -357,15 +355,13 @@ export default function SignUpBetterAuth({
   if (mode === 'magic-link' && isEmailSent) {
     return (
       <AuthFormLayout
-        description={
-          <>
-            We sent a sign-up link to <strong>{email}</strong>. Click the link
-            in the email to create your account.
-          </>
-        }
+        description={translate.rich('signUpForm.magicLinkSent', {
+          email,
+          strong: (chunks) => <strong>{chunks}</strong>,
+        })}
         aside={<AuthShowcaseAside />}
         logoSize="compact"
-        title="Check your email"
+        title={translate('loginForm.checkEmail')}
       >
         <AuthCheckEmail backHref={chooserHref} />
       </AuthFormLayout>
@@ -375,19 +371,19 @@ export default function SignUpBetterAuth({
   if (mode === 'magic-link') {
     return (
       <AuthFormLayout
-        description="Enter your email and we'll send you a secure sign-up link."
+        description={translate('signUpForm.magicLinkDescription')}
         aside={<AuthShowcaseAside />}
         logoSize="compact"
-        title="Sign up with a magic link"
+        title={translate('signUpForm.magicLinkTitle')}
       >
         <div className="w-full space-y-6">
           <Form onSubmit={handleMagicLink}>
-            <Field label="Email" isRequired>
+            <Field label={translate('signUpForm.email')} isRequired>
               <Input
                 type="email"
                 name="email"
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder={translate('signUpForm.emailPlaceholder')}
                 value={email}
                 onChange={(e: ChangeEvent<HTMLInputElement>) =>
                   setEmail(e.target.value)
@@ -412,7 +408,7 @@ export default function SignUpBetterAuth({
                 className={AUTH_PRIMARY_BUTTON_CLASS_NAME}
                 withWrapper={false}
               >
-                Send link
+                {translate('loginForm.sendLink')}
               </Button>
             </AuthFormActions>
           </Form>
@@ -423,10 +419,10 @@ export default function SignUpBetterAuth({
 
   return (
     <AuthFormLayout
-      description="Start using Genfeed"
+      description={translate('signUpForm.createDescription')}
       aside={<AuthShowcaseAside />}
       logoSize="compact"
-      title="Create your account"
+      title={translate('signUpForm.createTitle')}
     >
       <div className="w-full space-y-6">
         <div className="space-y-3">
@@ -440,7 +436,7 @@ export default function SignUpBetterAuth({
               className={AUTH_SECONDARY_BUTTON_CLASS_NAME}
               withWrapper={false}
             >
-              Google
+              {translate('loginForm.google')}
             </Button>
           ) : null}
 
@@ -453,7 +449,7 @@ export default function SignUpBetterAuth({
             >
               <Link href={magicLinkHref}>
                 <Sparkles className="size-4" aria-hidden="true" />
-                <span>Magic Link</span>
+                <span>{translate('loginForm.magicLink')}</span>
               </Link>
             </Button>
           ) : null}
@@ -478,9 +474,9 @@ export default function SignUpBetterAuth({
         ) : null}
 
         <AuthFooterPrompt>
-          Already have an account?{' '}
+          {translate('signUpForm.alreadyHaveAccount')}{' '}
           <Link href={loginHref} className={AUTH_LINK_CLASS_NAME}>
-            Sign in
+            {translate('loginForm.signIn')}
           </Link>
         </AuthFooterPrompt>
       </div>

@@ -45,7 +45,7 @@ describe('locale.constant', () => {
     });
 
     it.each([
-      ['an unlisted language', 'de'],
+      ['an unlisted language', 'it'],
       ['an empty string', ''],
       ['a region-only tag', 'XA'],
       ['undefined', undefined],
@@ -71,8 +71,14 @@ describe('locale.constant', () => {
       expect(resolveLocaleFromLanguage('  en  ')).toBe('en');
     });
 
+    it('matches each shipped language', () => {
+      expect(resolveLocaleFromLanguage('fr')).toBe('fr');
+      expect(resolveLocaleFromLanguage('De')).toBe('de');
+      expect(resolveLocaleFromLanguage('es')).toBe('es');
+    });
+
     it('returns undefined for an unlisted language', () => {
-      expect(resolveLocaleFromLanguage('de')).toBeUndefined();
+      expect(resolveLocaleFromLanguage('it')).toBeUndefined();
     });
 
     it('returns undefined for an empty value', () => {
@@ -94,7 +100,7 @@ describe('locale.constant', () => {
 
   describe('getSelectableLocales', () => {
     it('hides the pseudo-locale from customers', () => {
-      expect(getSelectableLocales(false)).toEqual([DEFAULT_LOCALE]);
+      expect(getSelectableLocales(false)).toEqual(['en', 'fr', 'de', 'es']);
     });
 
     it('offers the pseudo-locale when it is visible', () => {
@@ -137,7 +143,7 @@ describe('locale.constant', () => {
       // against a catalog that no longer exists.
       expect(
         resolvePreferredLocale({
-          organizationLocale: 'de',
+          organizationLocale: 'it',
           userLocale: 'fr-CA',
         }),
       ).toBeUndefined();

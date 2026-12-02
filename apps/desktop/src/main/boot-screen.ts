@@ -74,8 +74,8 @@ export const getDesktopBootBackground = (
 
 /**
  * Canonical G mark from `apps/web/public/logo.svg` / CDN branding, animated as
- * the same trace-then-fill loop as the shared `BrandLoader`. The mark is the
- * loader: no separate spinner.
+ * a trace-then-fill loop. This window opens before the web app loads, so it
+ * has no shared components; the mark is the loader: no separate spinner.
  */
 export const buildDesktopLoadingScreenHtml = (): string =>
   buildDesktopBootHtml({

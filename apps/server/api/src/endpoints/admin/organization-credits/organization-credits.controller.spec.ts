@@ -1,5 +1,4 @@
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
-import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { AdminOrganizationCreditsController } from '@api/endpoints/admin/organization-credits/organization-credits.controller';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { BadRequestException } from '@nestjs/common';
@@ -42,10 +41,10 @@ const ledgerRequest = {
 } as never;
 
 describe('admin organization credit grant', () => {
-  it('requires both IP allow-list and platform super-admin guards', () => {
+  it('uses the admin access gate (IP allow-list and super admin, or a platform operator session)', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, AdminOrganizationCreditsController),
-    ).toEqual([IpWhitelistGuard, SuperAdminGuard]);
+    ).toEqual([AdminAccessGuard]);
   });
 
   it('grants credits to the path organization and reports the balance', async () => {

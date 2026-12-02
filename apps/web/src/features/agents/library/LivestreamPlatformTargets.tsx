@@ -3,6 +3,7 @@
 import { CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Input } from '@ui/primitives/input';
+import { useTranslations } from 'next-intl';
 
 type LivestreamFormState = {
   contextTemplate: string;
@@ -36,70 +37,74 @@ export default function LivestreamPlatformTargets({
   youtubeLastPostedAt,
   twitchLastPostedAt,
 }: Props) {
+  const translate = useTranslations('pages.livestreamBots.platformTargets');
+
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card padding={CardPadding.XL}>
-        <h2 className="text-lg font-semibold">YouTube Live</h2>
+        <h2 className="text-lg font-semibold">{translate('youtubeLive')}</h2>
         <p className="mb-4 text-sm text-muted-foreground">
-          Primary delivery target for the show.
+          {translate('primaryDeliveryTargetForThe')}
         </p>
         <div className="grid gap-4">
           <Input
-            label="YouTube Channel ID"
+            label={translate('youtubeChannelId')}
             value={form.youtubeChannelId}
             onChange={(event) =>
               onFormChange({ youtubeChannelId: event.target.value })
             }
           />
           <Input
-            label="YouTube Credential ID"
+            label={translate('youtubeCredentialId')}
             value={form.youtubeCredentialId}
             onChange={(event) =>
               onFormChange({ youtubeCredentialId: event.target.value })
             }
           />
           <Input
-            label="Resolved Live Chat ID"
+            label={translate('resolvedLiveChatId')}
             value={form.youtubeLiveChatId}
             onChange={(event) =>
               onFormChange({ youtubeLiveChatId: event.target.value })
             }
           />
           <p className="text-xs text-muted-foreground">
-            Last YouTube delivery: {youtubeLastPostedAt || 'None yet'}
+            {translate('lastYoutubeDelivery')}{' '}
+            {youtubeLastPostedAt || translate('noneYet')}
           </p>
         </div>
       </Card>
 
       <Card padding={CardPadding.XL}>
-        <h2 className="text-lg font-semibold">Twitch</h2>
+        <h2 className="text-lg font-semibold">{translate('twitch')}</h2>
         <p className="mb-4 text-sm text-muted-foreground">
-          Secondary delivery target for simultaneous streams.
+          {translate('secondaryDeliveryTargetForSimultaneous')}
         </p>
         <div className="grid gap-4">
           <Input
-            label="Twitch Broadcaster ID"
+            label={translate('twitchBroadcasterId')}
             value={form.twitchChannelId}
             onChange={(event) =>
               onFormChange({ twitchChannelId: event.target.value })
             }
           />
           <Input
-            label="Twitch Credential ID"
+            label={translate('twitchCredentialId')}
             value={form.twitchCredentialId}
             onChange={(event) =>
               onFormChange({ twitchCredentialId: event.target.value })
             }
           />
           <Input
-            label="Twitch Sender ID"
+            label={translate('twitchSenderId')}
             value={form.twitchSenderId}
             onChange={(event) =>
               onFormChange({ twitchSenderId: event.target.value })
             }
           />
           <p className="text-xs text-muted-foreground">
-            Last Twitch delivery: {twitchLastPostedAt || 'None yet'}
+            {translate('lastTwitchDelivery')}{' '}
+            {twitchLastPostedAt || translate('noneYet')}
           </p>
         </div>
       </Card>

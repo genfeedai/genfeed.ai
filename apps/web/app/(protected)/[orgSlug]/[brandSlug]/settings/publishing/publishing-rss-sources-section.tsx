@@ -25,6 +25,7 @@ import {
 } from '@ui/primitives/select';
 import { Switch } from '@ui/primitives/switch';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useCallback, useState } from 'react';
 import { useRssSources } from '@/hooks/data/content/use-rss-sources';
 import type { PublishingRssSourcesSectionProps } from '@/props/scheduler/rss-sources-section.props';
@@ -58,6 +59,8 @@ export default function PublishingRssSourcesSection({
   credentials,
   timezone,
 }: PublishingRssSourcesSectionProps) {
+  const translate = useTranslations('pages.brandPublishingSettings.rssSources');
+
   const notifications = NotificationsService.getInstance();
   const { create, isLoading, pollNow, remove, sources, update } = useRssSources(
     { brandId },
@@ -173,12 +176,14 @@ export default function PublishingRssSourcesSection({
   );
 
   return (
-    <SettingsSection title="RSS sources">
+    <SettingsSection title={translate('rssSources')}>
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading RSS sources…</p>
+        <p className="text-sm text-muted-foreground">
+          {translate('loadingRssSources')}
+        </p>
       ) : sources.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No RSS sources yet. Add a feed URL below.
+          {translate('noRssSourcesYetAdd')}
         </p>
       ) : (
         <div className="space-y-3">
@@ -202,21 +207,29 @@ export default function PublishingRssSourcesSection({
               </div>
               <dl className="grid gap-3 sm:grid-cols-4">
                 <div>
-                  <dt className="text-xs text-muted-foreground">Last polled</dt>
+                  <dt className="text-xs text-muted-foreground">
+                    {translate('lastPolled')}
+                  </dt>
                   <dd className="mt-1 text-sm">
                     {formatInstant(source.lastPolledAt)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Imported</dt>
+                  <dt className="text-xs text-muted-foreground">
+                    {translate('imported')}
+                  </dt>
                   <dd className="mt-1 text-sm">{source.importedCount}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Skipped</dt>
+                  <dt className="text-xs text-muted-foreground">
+                    {translate('skipped')}
+                  </dt>
                   <dd className="mt-1 text-sm">{source.skippedCount}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Failed</dt>
+                  <dt className="text-xs text-muted-foreground">
+                    {translate('failed')}
+                  </dt>
                   <dd className="mt-1 text-sm">{source.failedCount}</dd>
                 </div>
               </dl>
@@ -225,7 +238,7 @@ export default function PublishingRssSourcesSection({
               ) : null}
               <div className="flex flex-wrap justify-end gap-2">
                 <Button
-                  label="Poll now"
+                  label={translate('pollNow')}
                   size={ButtonSize.SM}
                   variant={ButtonVariant.SECONDARY}
                   withWrapper={false}
@@ -234,7 +247,7 @@ export default function PublishingRssSourcesSection({
                   }}
                 />
                 <Button
-                  label="Delete"
+                  label={translate('delete')}
                   size={ButtonSize.SM}
                   variant={ButtonVariant.SECONDARY}
                   withWrapper={false}
@@ -249,16 +262,18 @@ export default function PublishingRssSourcesSection({
       )}
 
       <div className="flex flex-col gap-3">
-        <p className="text-sm font-medium text-foreground">Add RSS source</p>
+        <p className="text-sm font-medium text-foreground">
+          {translate('addRssSource')}
+        </p>
         <Input
-          aria-label="RSS feed URL"
-          placeholder="https://example.com/feed.xml"
+          aria-label={translate('rssFeedUrl')}
+          placeholder={translate('httpsExampleComFeedXml')}
           value={feedUrl}
           onChange={(event) => setFeedUrl(event.target.value)}
         />
         <Input
-          aria-label="RSS source label"
-          placeholder="Source label"
+          aria-label={translate('rssSourceLabel')}
+          placeholder={translate('sourceLabel')}
           value={label}
           onChange={(event) => setLabel(event.target.value)}
         />
@@ -267,16 +282,18 @@ export default function PublishingRssSourcesSection({
             value={importPolicy}
             onValueChange={(value) => setImportPolicy(parseImportPolicy(value))}
           >
-            <SelectTrigger aria-label="Import policy">
-              <SelectValue placeholder="Import policy" />
+            <SelectTrigger aria-label={translate('importPolicy')}>
+              <SelectValue placeholder={translate('importPolicy')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={RssImportPolicy.DRAFT}>Draft</SelectItem>
+              <SelectItem value={RssImportPolicy.DRAFT}>
+                {translate('draft')}
+              </SelectItem>
               <SelectItem value={RssImportPolicy.SCHEDULED}>
-                Scheduled
+                {translate('scheduled')}
               </SelectItem>
               <SelectItem value={RssImportPolicy.PUBLISH_NOW}>
-                Publish now
+                {translate('publishNow')}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -284,22 +301,26 @@ export default function PublishingRssSourcesSection({
             value={approvalMode}
             onValueChange={(value) => setApprovalMode(parseApprovalMode(value))}
           >
-            <SelectTrigger aria-label="Approval mode">
-              <SelectValue placeholder="Approval mode" />
+            <SelectTrigger aria-label={translate('approvalMode')}>
+              <SelectValue placeholder={translate('approvalMode')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={RssApprovalMode.APPROVAL}>Approval</SelectItem>
-              <SelectItem value={RssApprovalMode.AUTO}>Auto</SelectItem>
+              <SelectItem value={RssApprovalMode.APPROVAL}>
+                {translate('approval')}
+              </SelectItem>
+              <SelectItem value={RssApprovalMode.AUTO}>
+                {translate('auto')}
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-2">
           <p className="text-xs font-medium text-muted-foreground">
-            Target channels
+            {translate('targetChannels')}
           </p>
           {credentials.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Connect an account before saving an RSS source.
+              {translate('connectAnAccountBeforeSaving')}
             </p>
           ) : (
             <div className="flex flex-col gap-2">

@@ -17,6 +17,7 @@ import {
 } from '@/components/analytics/trends';
 import TrendVideoGallery from '@/components/analytics/trends/trend-video-gallery';
 import HookRemixModal from '@/features/trends/list/components/HookRemixModal';
+import CorpusHealthButton from '@/features/trends/shared/corpus-health-button';
 
 import TrendingTopicsSection from './TrendingTopicsSection';
 import TrendsPageHeader from './TrendsPageHeader';
@@ -73,6 +74,13 @@ export default function DiscoveryTrends() {
         }
         actions={
           <SubbarControls
+            secondaryActions={
+              <CorpusHealthButton
+                health={corpusHealth}
+                isUnavailable={isCorpusHealthUnavailable}
+                scope={relevance === 'market' ? 'global' : 'all'}
+              />
+            }
             filters={
               <FilterMenu
                 facets={[
@@ -153,10 +161,7 @@ export default function DiscoveryTrends() {
           </p>
         ) : null}
         <TrendsPageHeader
-          corpusScope={relevance === 'market' ? 'global' : 'all'}
-          corpusHealth={corpusHealth}
           formattedLastSyncedAt={formattedLastSyncedAt}
-          isCorpusHealthUnavailable={isCorpusHealthUnavailable}
           videoCount={viralVideos.length}
           platformCount={TRENDS_PLATFORMS.length}
           leadingPlatform={leadingPlatform}

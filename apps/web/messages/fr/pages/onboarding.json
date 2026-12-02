@@ -1,0 +1,420 @@
+{
+  "brand": {
+    "scan": {
+      "title": "Relisez votre guide de marque",
+      "pending": "L’analyse de votre site web attend de démarrer.",
+      "running": "Lecture de votre site web pour trouver les informations de marque…",
+      "slow": "Votre site web met plus de temps à répondre. Vous pouvez relire les informations enregistrées ou continuer à attendre.",
+      "ready": "Les informations de votre site sont prêtes à être relues.",
+      "partial": "Certaines informations du site ont été trouvées. Vérifiez ce qui manque avant d’approuver.",
+      "failed": "Nous n’avons pas pu terminer la lecture de votre site. Votre guide enregistré reste inchangé.",
+      "timedOut": "L’analyse de votre site a expiré. Réessayez ou ajoutez les informations manuellement.",
+      "retry": "Relancer l’analyse",
+      "reviewExisting": "Relire les informations enregistrées",
+      "manual": "Ajouter les informations manuellement",
+      "wait": "Continuer à attendre",
+      "start": "Analyser le site web",
+      "rescan": "Analyser à nouveau le site web"
+    },
+    "review": {
+      "title": "Relisez et approuvez votre guide de marque",
+      "description": "Vérifiez les sources, corrigez les informations et approuvez la version que vous voulez réutiliser.",
+      "saved": "Votre guide de marque a été enregistré.",
+      "approved": "Votre guide de marque est approuvé.",
+      "conflict": "Ce guide a changé pendant que vous le modifiiez. Vos modifications non enregistrées sont toujours là.",
+      "reload": "Recharger la version enregistrée"
+    },
+    "preview": {
+      "title": "Vos premiers contenus",
+      "generate": "Créer le premier aperçu",
+      "regenerate": "Générer un nouvel aperçu",
+      "needsReview": "À relire",
+      "unverified": "Cet aperçu n’a pas passé la validation de marque. Relisez-le avant de l’utiliser.",
+      "partial": "Une partie de votre aperçu est prête. Vous pouvez la relire pendant que le contenu manquant est récupéré.",
+      "failed": "Nous n’avons pas pu terminer votre aperçu. Votre guide de marque enregistré reste disponible.",
+      "approvedGuide": "Guide approuvé",
+      "provisionalGuide": "Guide provisoire",
+      "continue": "Continuer vers votre espace de travail",
+      "connectionOptional": "Connectez vos comptes de publication quand vous serez prêt."
+    },
+    "actions": {
+      "continue": "Continuer",
+      "skip": "Passer"
+    },
+    "errors": {
+      "continue": "Nous n’avons pas pu configurer votre espace de travail. Vérifiez votre connexion et réessayez.",
+      "skip": "Nous n’avons pas pu passer l’onboarding. Vérifiez votre connexion et réessayez.",
+      "title": "L’onboarding n’a pas pu continuer"
+    },
+    "fields": {
+      "website": {
+        "label": "URL du site web",
+        "placeholder": "https://votresite.com"
+      }
+    },
+    "loading": {
+      "title": "Configuration de votre espace de travail"
+    }
+  },
+  "expert": {
+    "common": {
+      "badge": "Parcours expert · Étape {current} sur {total}",
+      "continue": "Continuer",
+      "skip": "Passer",
+      "skipHint": "Vous pourrez terminer plus tard : ce sera la première tâche de votre espace de travail.",
+      "errorTitle": "Une erreur s’est produite",
+      "retry": "Réessayer"
+    },
+    "positioning": {
+      "title": "Votre positionnement, avec vos mots",
+      "description": "Répondez à quelques questions sur ce en quoi vous croyez et ce que vous avez prouvé. Chaque contenu que Genfeed rédige sera confronté à ces réponses.",
+      "free": "Cet entretien est gratuit pendant l’onboarding.",
+      "questionCounter": "Question {current} sur {total}",
+      "answerLabel": "Votre réponse",
+      "answerPlaceholder": "Écrivez-la comme vous la diriez à voix haute.",
+      "exampleLabel": "Exemple",
+      "save": "Enregistrer la réponse",
+      "skipQuestion": "Passer la question",
+      "finish": "Évaluer mon positionnement",
+      "finishHint": "Vous avez répondu aux questions de positionnement. Évaluez-les maintenant, ou continuez pour combler les lacunes de la marque.",
+      "keepGoing": "Continuer",
+      "loading": "Préparation de votre entretien…",
+      "scoreTitle": "Score de positionnement",
+      "scoreOutOf": "{score} / 100",
+      "weakestTitle": "Dimension la plus faible : {label}",
+      "weakestHint": "Renforcez-la en priorité : répondez dans Paramètres → Entretien, ou enregistrez-la pour votre corpus :",
+      "dimensionScore": "{score}/10",
+      "errors": {
+        "start": "Nous n’avons pas pu démarrer votre entretien de positionnement.",
+        "answer": "Nous n’avons pas pu enregistrer cette réponse. Réessayez.",
+        "finish": "Nous n’avons pas pu évaluer votre positionnement. Réessayez."
+      }
+    },
+    "corpus": {
+      "title": "Apportez votre corpus",
+      "description": "Ajoutez les contenus qui vous ressemblent le plus : conférences, newsletters, publications, notes d’appels. Genfeed les cite comme votre connaissance de référence.",
+      "modes": {
+        "url": "Lien",
+        "text": "Coller du texte",
+        "file": "Importer un fichier"
+      },
+      "urlLabel": "URL publique",
+      "urlPlaceholder": "https://votresite.com/transcription-conference",
+      "titleLabel": "Titre",
+      "titlePlaceholder": "p. ex. transcription de la keynote 2024",
+      "textLabel": "Texte",
+      "textPlaceholder": "Collez une newsletter, une transcription ou des notes d’appel.",
+      "fileHint": "PDF, DOCX, TXT ou Markdown, jusqu’à 2 Mo.",
+      "chooseFile": "Choisir un fichier",
+      "add": "Ajouter au corpus",
+      "empty": "Aucune source pour l’instant. Ajoutez-en au moins une pour continuer, ou passez et ajoutez-les plus tard.",
+      "readyCount": "{ready} sur {total} prêtes",
+      "retry": "Réessayer",
+      "states": {
+        "queued": "En file d’attente",
+        "processing": "Traitement",
+        "ready": "Prête",
+        "failed": "Échec"
+      },
+      "errors": {
+        "add": "Nous n’avons pas pu ajouter cette source.",
+        "load": "Nous n’avons pas pu charger vos sources.",
+        "retry": "Nous n’avons pas pu relancer cette source."
+      }
+    },
+    "firstSystem": {
+      "title": "Votre premier système de contenu",
+      "description": "Genfeed rédige une semaine de contenu à partir de votre positionnement et de votre corpus. Rien n’est publié sans votre approbation : les éléments approuvés vont dans votre file de relecture.",
+      "cost": "La génération utilise {credits} crédits.",
+      "generate": "Générer mon premier système",
+      "generating": "Rédaction à partir de votre positionnement et de votre corpus…",
+      "missingTitle": "Il manque encore quelques éléments",
+      "missingPositioning": "Terminez votre entretien de positionnement",
+      "missingCorpus": "Ajoutez au moins une source de corpus prête",
+      "grounded": "Fondé sur {sources} sources du corpus et votre profil de positionnement.",
+      "connectToSchedule": "Connecter {platforms} pour programmer",
+      "approve": "Approuver",
+      "edit": "Modifier",
+      "reject": "Rejeter",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "topicLabel": "Sujet",
+      "status": {
+        "pending": "À relire",
+        "executing": "Rédaction",
+        "completed": "Dans la file de relecture",
+        "failed": "Échec",
+        "skipped": "Rejeté"
+      },
+      "enterWorkspace": "Entrer dans l’espace de travail",
+      "errors": {
+        "load": "Nous n’avons pas pu charger l’état de votre parcours expert.",
+        "generate": "Nous n’avons pas pu générer votre premier système. Votre onboarding est terminé : relancez depuis les tâches de votre espace de travail.",
+        "review": "Nous n’avons pas pu mettre à jour cet élément."
+      }
+    }
+  },
+  "journey": {
+    "availableToUnlock": "Disponible à débloquer",
+    "backToOnboarding": "Retour à l’onboarding",
+    "completed": "Terminé",
+    "journeyTotal": "Total du parcours",
+    "journeyUnlocked": "Parcours débloqué",
+    "missionReward": "+{count} crédits",
+    "progress": "Progression",
+    "recommendedNext": "Recommandé ensuite",
+    "remainingCredits": "{count} crédits de parcours encore disponibles",
+    "review": "Relire",
+    "title": "Parcours d’activation"
+  },
+  "providers": {
+    "keyValidationNotice": "N’utilisez que de vraies clés. Organisation → Clés API vérifie chaque clé auprès du fournisseur avant l’enregistrement ; les valeurs factices sont donc refusées. Les clés de votre fichier .env sont lues au démarrage du conteneur.",
+    "openRouterDescription": "Nécessaire pour la génération de texte et l’agent. Définissez OPENROUTER_API_KEY dans votre .env."
+  },
+  "firstDrafts": {
+    "url": {
+      "title": "Ajoutez le lien de votre marque",
+      "description": "Votre site web ou profil social nous aide à comprendre ce que vous faites et votre façon de vous exprimer.",
+      "label": "Site web ou profil social",
+      "placeholder": "votremarque.com ou un profil social",
+      "submit": "Envoyer le lien de la marque",
+      "noWebsite": "Je n’ai pas encore de lien",
+      "connect": {
+        "title": "Connectez vos comptes (facultatif)",
+        "description": "La connexion importe vos publications récentes pour que Genfeed apprenne votre style. Vous pouvez passer et connecter plus tard."
+      }
+    },
+    "working": {
+      "scanning": "Lecture de votre marque…",
+      "drafting": "Création de vos publications et médias…"
+    },
+    "review": {
+      "title": "Vos premières publications",
+      "description": "Rédigées à partir de {brand}. Rien n’est publié tant que vous n’avez pas connecté un compte et approuvé.",
+      "round": "Tour {round} sur {max}",
+      "notRight": "Ça ne me convient pas",
+      "unavailable": "Nous n’avons pas pu rédiger de publications pour le moment. Vous pouvez continuer et les créer dans votre espace de travail.",
+      "partial": "Certaines publications n’ont pas pu être créées. Vos autres brouillons sont enregistrés.",
+      "imageFailed": "Image indisponible. Vos brouillons de texte sont enregistrés.",
+      "schedule": "Connecter et programmer {count, plural, one {# publication} other {# publications}}",
+      "generic": "Nous avions peu d’éléments pour travailler, ces publications sont donc génériques. Dites-nous ce qui ne va pas et nous les referons.",
+      "imagePending": "Création de votre image…",
+      "imageUnavailable": "Image indisponible. Votre brouillon est enregistré.",
+      "imageNeedsCredits": "Cette image nécessite des crédits. Votre brouillon est enregistré. Ajoutez des crédits dans la facturation une fois votre espace de travail configuré.",
+      "videoWithCredits": "Vous voulez cela en vidéo ? La vidéo est disponible avec des crédits payants.",
+      "masterTitle": "Image de campagne",
+      "masterDescription": "Créée en premier à partir de votre kit de marque. Chaque image ci-dessous la réutilise, pour que toutes les plateformes partagent le même style.",
+      "derivedTitle": "Créées à partir de votre image de campagne",
+      "retryMedia": "Réessayer le média",
+      "writeAnother": "En écrire une autre",
+      "writingAnother": "Rédaction d’une autre…",
+      "lastRewrite": "C’était la dernière réécriture pour cette publication.",
+      "leftOut": "Nous n’avons pas pu rédiger celle-ci cette fois. Vos autres publications sont enregistrées.",
+      "tryAgain": "Réessayer",
+      "understood": {
+        "both": "Vous vendez {offer} à {audience}.",
+        "offer": "Vous vendez {offer}.",
+        "audience": "Vos publications s’adressent à {audience}."
+      }
+    },
+    "platforms": {
+      "twitter": "X",
+      "instagram": "Instagram",
+      "tiktok": "TikTok",
+      "linkedin": "LinkedIn"
+    },
+    "imageAlt": "Image générée pour {platform}",
+    "context": {
+      "title": "Dites-nous ce que nous avons manqué",
+      "description": "Quelques détails pour que les prochaines publications vous ressemblent. Tout est facultatif.",
+      "descriptionNoWebsite": "Pas encore de lien ? Quelques détails suffisent pour rédiger vos premières publications.",
+      "audience": {
+        "label": "À qui s’adressent les publications ?",
+        "placeholder": "Des fondateurs qui livrent vite"
+      },
+      "offer": {
+        "label": "Que vendez-vous ou proposez-vous ?",
+        "placeholder": "Un outil de planification pour les créateurs"
+      },
+      "goals": {
+        "label": "Que doivent faire les publications ?",
+        "grow": "Développer mon audience",
+        "sell": "Vendre mon produit",
+        "authority": "Bâtir mon autorité"
+      },
+      "tone": {
+        "label": "Ton",
+        "keep": "Garder ma voix",
+        "casual": "Plus décontracté",
+        "professional": "Plus professionnel"
+      },
+      "suggested": "Suggéré d’après votre site",
+      "scanFailed": "Nous n’avons pas pu lire ce lien, parlez-nous plutôt un peu de la marque.",
+      "submit": "Refaire les publications",
+      "cancel": "Garder les publications"
+    },
+    "errors": {
+      "generate": "Nous n’avons pas pu rédiger vos publications. Vérifiez votre connexion et réessayez.",
+      "continue": "Nous n’avons pas pu terminer la configuration. Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer",
+      "connect": "Nous n’avons pas pu lancer la connexion. Réessayez.",
+      "schedule": "Nous n’avons pas pu programmer certaines publications. Réessayez, ou terminez dans votre espace de travail.",
+      "recovery": "Nous n’avons pas pu récupérer l’exécution complète. Votre contenu enregistré ne sera pas généré à nouveau.",
+      "feedback": "Nous n’avons pas pu enregistrer votre choix. Réessayez.",
+      "mediaRetry": "Nous n’avons pas pu créer le média. Vos brouillons sont enregistrés. Réessayez.",
+      "rewrite": "Nous n’avons pas pu écrire une autre publication. Vos autres publications sont enregistrées. Réessayez.",
+      "invalidUrl": "Cela ne ressemble pas à une adresse web. Essayez par exemple votremarque.com, ou passez le lien.",
+      "replay": "Vous avez déjà terminé l’onboarding : cette relecture affiche vos publications enregistrées et ne génère rien de nouveau."
+    },
+    "loading": "Configuration de votre espace de travail",
+    "verdict": {
+      "label": "Publieriez-vous ceci ?",
+      "up": "Je le publierais",
+      "down": "Pas pour moi",
+      "kept": "Conservé",
+      "undo": "Annuler"
+    },
+    "schedule": {
+      "title": "Connecter et programmer",
+      "description": "Connectez les comptes des publications que vous utiliserez. Nous les programmons pour les prochains jours. Vous pourrez tout modifier plus tard.",
+      "connect": "Connecter {platform}",
+      "when": "Publication {date}",
+      "submit": "Programmer {count, plural, one {# publication} other {# publications}}",
+      "skip": "Passer",
+      "finish": "Aller à mon espace de travail",
+      "state": {
+        "ready": "Compte connecté",
+        "scheduled": "Programmée",
+        "failed": "Impossible de programmer",
+        "unsupported": "À créer dans votre espace de travail"
+      }
+    },
+    "steps": {
+      "output": "Voir votre résultat",
+      "agent": "Connecter l’agent",
+      "channels": "Connecter vos canaux",
+      "prompt": "Aller à votre agent"
+    },
+    "actions": {
+      "label": "Actions d’onboarding",
+      "back": "Retour",
+      "skip": "Passer l’onboarding",
+      "continue": "Continuer",
+      "finish": "Terminer",
+      "skipStep": "Passer"
+    },
+    "skip": {
+      "title": "Passer l’onboarding ?",
+      "description": "Confirmer votre marque et relire ces publications aide Genfeed à créer un meilleur contenu pour vous.",
+      "stay": "Continuer la relecture"
+    },
+    "connections": {
+      "connected": "Connecté",
+      "connect": "Connecter",
+      "connectedLabel": "{platform} connecté"
+    },
+    "progress": "Progression de l’onboarding",
+    "gettingStarted": "Premiers pas",
+    "brandFallback": "Votre marque",
+    "masterAlt": "Image de campagne pour {brand}",
+    "appName": "Genfeed",
+    "agent": {
+      "title": "Connecter l’agent",
+      "description": "À partir de maintenant, votre agent fait le travail. Choisissez celui que vous utilisez déjà.",
+      "clientLabel": "Client de l’agent",
+      "clients": {
+        "claude-code": {
+          "description": "Exécutez une commande dans Claude Code, puis connectez-vous depuis /mcp."
+        },
+        "codex": {
+          "description": "Exécutez une commande, puis connectez-vous depuis votre navigateur."
+        },
+        "generic": {
+          "description": "Collez l’adresse du serveur dans n’importe quel client compatible avec le MCP distant."
+        }
+      },
+      "copyCommand": "Copier la commande",
+      "copyAddress": "Copier l’adresse",
+      "copied": "Copié",
+      "copyFailed": "Nous n’avons pas pu copier. Sélectionnez le texte et copiez-le à la main.",
+      "waiting": "En attente de la connexion de {client}",
+      "connectedTitle": "{client} est connecté",
+      "connectedDescription": "Il peut voir votre marque, sa voix et votre bibliothèque.",
+      "statusError": "Nous n’avons pas pu vérifier la connexion. Nous continuons d’essayer."
+    },
+    "channels": {
+      "title": "Connectez vos canaux",
+      "description": "Pour que votre agent puisse y publier. Vous pourrez en ajouter d’autres plus tard."
+    },
+    "prompt": {
+      "title": "Allez maintenant voir votre agent",
+      "description": "Collez ceci dans {client}. Ce qu’il crée apparaît dans votre espace de travail.",
+      "copy": "Copier le premier prompt",
+      "textWithImages": "Regarde ma marque Genfeed et les tendances de la semaine. Rédige trois publications pour {brand}, génère une image pour chacune et enregistre-les pour que je les relise. Ne les publie pas.",
+      "credits": {
+        "label": "Vos crédits",
+        "balance": "{count, plural, one {# crédit} other {# crédits}}",
+        "unavailable": "Votre solde n’est pas disponible pour le moment.",
+        "empty": "Vous n’avez plus de crédits. Ajoutez-en pour que votre agent puisse continuer.",
+        "topUp": "Ajouter des crédits",
+        "note": "Votre agent puise dans le même solde. Les crédits gratuits expirent au bout de 3 jours sur un compte qui n’a jamais payé."
+      }
+    }
+  },
+  "plans": {
+    "title": "Vos premières publications sont prêtes. Choisissez une offre pour les publier.",
+    "body": "Vos brouillons restent enregistrés. La publication et la programmation commencent avec votre premier paiement, une offre ou un pack de crédits.",
+    "choiceLabel": "Offre",
+    "planCredits": "{target}. {credits} chaque mois.",
+    "perMonth": "{price}/mois",
+    "creditsTitle": "Crédits uniquement",
+    "creditsDescription": "Sans abonnement. {credits} crédits pour commencer, achetez-en d’autres quand vous en avez besoin.",
+    "creditsPrice": "{price} pour commencer",
+    "continue": "Continuer avec {plan}",
+    "stripeNote": "Le paiement passe par Stripe Checkout.",
+    "unavailable": "Indisponible pour le moment.",
+    "checkoutFailed": "Le paiement ne s’est pas ouvert. Veuillez réessayer.",
+    "draftsPrompt": "Pas encore prêt ?",
+    "draftsLink": "Lire d’abord mes brouillons",
+    "doneForYouPrompt": "Vous voulez que notre équipe crée le contenu ?",
+    "doneForYouLink": "Réserver un appel",
+    "skillsPrompt": "Vous préférez le gérer vous-même ? Les skills Genfeed sont gratuits et open source.",
+    "skillsLink": "Obtenir les skills",
+    "paidTitle": "Tout est prêt",
+    "paidBody": "Votre espace de travail est réglé. Vos premières publications sont dans Publication, prêtes à être programmées.",
+    "openWorkspace": "Ouvrir mon espace de travail",
+    "loadFailed": "Vos options d’offre n’ont pas pu être chargées.",
+    "retry": "Réessayer"
+  },
+  "success": {
+    "starterCredits": "{gift} crédits maintenant, {trial} de plus quand vous ajoutez une carte vérifiée. Les crédits gratuits durent {hours} heures.",
+    "welcome": "Bienvenue sur Genfeed !",
+    "starterCreditsReady": "Crédits de départ prêts",
+    "brandPreview": "Aperçu de votre marque",
+    "whatToCreate": "Que souhaitez-vous créer ?",
+    "enterWorkspace": "Accéder à l’espace de travail",
+    "contentTypes": {
+      "image": "Images",
+      "video": "Vidéos",
+      "avatar": "Avatars",
+      "music": "Musique"
+    }
+  },
+  "finishWithTheSetupThat": "Terminez avec la configuration qui vous convient.",
+  "yourSelfHostedInstallIs": "Votre installation auto-hébergée est prête à utiliser les valeurs par défaut du serveur, mais vous pouvez toujours passer à Genfeed Cloud si vous souhaitez une voie gérée avec le même contexte de marque repris à l’inscription.",
+  "yourPlan": "Votre offre",
+  "subscription": "Abonnement",
+  "status": "Statut",
+  "creditsBalance": "Solde de crédits",
+  "installSummary": "Résumé de l’installation",
+  "auth": "Authentification",
+  "workspace": "Espace de travail",
+  "localTools": "Outils locaux",
+  "defaultAccess": "Accès par défaut",
+  "hostedProviders": "Fournisseurs hébergés",
+  "defaultBehavior": "Comportement par défaut : utiliser les fournisseurs configurés sur ce serveur. Ajoutez plus tard votre propre clé dans <path>Paramètres → Organisation → Clés API</path> si vous souhaitez remplacer par vos clés (BYOK) ou s’il manque un fournisseur dont vous avez besoin sur cette installation.",
+  "addMyOwnApiKeys": "Ajouter mes propres clés API",
+  "wantGenfeedCloudToManage": "Vous voulez que Genfeed Cloud gère pour vous les clés des fournisseurs, les crédits et l’infrastructure ? Commencez plutôt par la voie gérée et reprenez cette configuration de marque dans l’onboarding cloud.",
+  "back": "Retour",
+  "step3Of3": "Étape 3 sur 3"
+}

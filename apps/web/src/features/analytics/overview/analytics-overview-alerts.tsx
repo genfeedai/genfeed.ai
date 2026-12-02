@@ -9,6 +9,7 @@ import {
 } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { format } from 'date-fns';
+import { useTranslations } from 'next-intl';
 
 type AnalyticsOverviewAlertsProps = {
   cachedLabel: string;
@@ -29,6 +30,8 @@ export default function AnalyticsOverviewAlerts({
   retryAllData,
   runHealthChecks,
 }: AnalyticsOverviewAlertsProps) {
+  const translate = useTranslations('pages.analytics.overview');
+
   return (
     <>
       {healthAlertMessage && (
@@ -36,12 +39,14 @@ export default function AnalyticsOverviewAlerts({
           <AlertTitle>{healthAlertMessage}</AlertTitle>
           {healthCheckedAt && (
             <AlertDescription>
-              Last checked {format(new Date(healthCheckedAt), 'PPpp')}
+              {translate('lastChecked', {
+                time: format(new Date(healthCheckedAt), 'PPpp'),
+              })}
             </AlertDescription>
           )}
           <AlertActions>
             <Button
-              label="Retry checks"
+              label={translate('retryChecks')}
               variant={ButtonVariant.SECONDARY}
               onClick={runHealthChecks}
             />
@@ -51,13 +56,17 @@ export default function AnalyticsOverviewAlerts({
 
       {isUsingAnyCache && (
         <Alert variant="warning">
-          <AlertTitle>Live analytics are temporarily unavailable.</AlertTitle>
+          <AlertTitle>
+            {translate('liveAnalyticsAreTemporarilyUnavailable')}
+          </AlertTitle>
           <AlertDescription>
-            Showing cached data{cachedLabel ? ` from ${cachedLabel}` : ''}.
+            {cachedLabel
+              ? translate('showingCachedDataFrom', { label: cachedLabel })
+              : translate('showingCachedData')}
           </AlertDescription>
           <AlertActions>
             <Button
-              label="Retry data"
+              label={translate('retryData')}
               variant={ButtonVariant.SECONDARY}
               onClick={retryAllData}
             />
@@ -67,13 +76,13 @@ export default function AnalyticsOverviewAlerts({
 
       {hasAnalyticsError && !isUsingAnyCache && (
         <Alert variant="destructive">
-          <AlertTitle>Analytics failed to load.</AlertTitle>
+          <AlertTitle>{translate('analyticsFailedToLoad')}</AlertTitle>
           <AlertDescription>
-            Please retry or check service status.
+            {translate('pleaseRetryOrCheckService')}
           </AlertDescription>
           <AlertActions>
             <Button
-              label="Retry analytics"
+              label={translate('retryAnalytics')}
               variant={ButtonVariant.SECONDARY}
               onClick={retryAllData}
             />
