@@ -7,6 +7,7 @@ import type { AgentCampaignToolHandler } from '@api/services/agent-orchestrator/
 import type { AgentClipperToolHandler } from '@api/services/agent-orchestrator/tools/agent-clipper-tool-handler.service';
 import type { AgentConnectionToolHandler } from '@api/services/agent-orchestrator/tools/agent-connection-tool-handler.service';
 import type { AgentDashboardToolHandler } from '@api/services/agent-orchestrator/tools/agent-dashboard-tool-handler.service';
+import type { AgentEditorToolHandler } from '@api/services/agent-orchestrator/tools/agent-editor-tool-handler.service';
 import type { AgentKnowledgeToolHandler } from '@api/services/agent-orchestrator/tools/agent-knowledge-tool-handler.service';
 import type { AgentLivestreamToolHandler } from '@api/services/agent-orchestrator/tools/agent-livestream-tool-handler.service';
 import type { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrator/tools/agent-media-generation-tool-handler.service';
@@ -41,6 +42,7 @@ export type AgentToolDispatchHandlers = {
   clipperHandler: AgentClipperToolHandler;
   connectionHandler: AgentConnectionToolHandler;
   dashboardHandler: AgentDashboardToolHandler;
+  editorHandler: AgentEditorToolHandler;
   knowledgeHandler: AgentKnowledgeToolHandler;
   livestreamHandler: AgentLivestreamToolHandler;
   mediaGenerationHandler: AgentMediaGenerationToolHandler;
@@ -426,6 +428,18 @@ function dispatchStudioFamily(
       return handlers.clipperHandler.editClip(params, ctx);
     case 'get_clip_context':
       return handlers.clipperHandler.getClipContext(params, ctx);
+    case 'run_clipper':
+      return handlers.clipperHandler.runClipper(params, ctx);
+    case 'get_clipper_projects':
+      return handlers.clipperHandler.getProjects(params, ctx);
+    case 'open_in_editor':
+      return handlers.editorHandler.openInEditor(params, ctx);
+    case 'get_editor_projects':
+      return handlers.editorHandler.getProjects(params, ctx);
+    case 'get_editor_project':
+      return handlers.editorHandler.getProject(params, ctx);
+    case 'start_editor_render':
+      return handlers.editorHandler.startRender(params, ctx);
     case 'suggest_next_steps':
       return handlers.prepareHandler.suggestNextSteps(params);
     case 'suggest_ingredient_alternatives':

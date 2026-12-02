@@ -1,12 +1,20 @@
 import type { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import { ClipperClipEditService } from '@api/collections/clipper-projects/services/clipper-clip-edit.service';
 import type { ClipperGenerationService } from '@api/collections/clipper-projects/services/clipper-generation.service';
+import type { ClipperGenerationDispatchService } from '@api/collections/clipper-projects/services/clipper-generation-dispatch.service';
 import type { ClipperProjectIngestionService } from '@api/collections/clipper-projects/services/clipper-project-ingestion.service';
 import type { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
+import type { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
+import type {
+  AgentEndpoint,
+  AgentEndpointInvocation,
+} from '@api/services/agent-generation-gateway/agent-endpoint.interface';
+import type { AgentEndpointInvoker } from '@api/services/agent-generation-gateway/agent-endpoint-invoker.service';
 import { AgentClipperToolHandler } from '@api/services/agent-orchestrator/tools/agent-clipper-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ctx = {
@@ -57,7 +65,46 @@ const RAW_CUT = {
 
 const AVATAR = { ...RAW_CUT, id: 'clip-2', mode: 'avatar' };
 
+const LISTED_PROJECTS = [
+  {
+    createdAt: '2026-12-02T10:00:00.000Z',
+    highlights: PROJECT.highlights,
+    id: 'project-1',
+    name: 'Founder story',
+    organizationId: 'org-1',
+    progress: 100,
+    sourceVideoUrl: 'https://www.youtube.com/watch?v=abc123def45',
+    status: 'completed',
+  },
+  {
+    createdAt: '2026-12-01T10:00:00.000Z',
+    id: 'project-2',
+    organizationId: 'org-1',
+    progress: 40,
+    status: 'analyzing',
+  },
+  {
+    createdAt: '2026-12-01T09:00:00.000Z',
+    id: 'project-other-org',
+    organizationId: 'org-2',
+    progress: 0,
+    status: 'pending',
+  },
+];
+
 interface Harness {
+  admissions: Array<{ moduleId: string; operation: string | undefined }>;
+  dispatched: Array<{
+    body: Record<string, unknown>;
+    organizationId: string;
+    projectId: string;
+    userId: string;
+  }>;
+  invocations: Array<{
+    endpoint: AgentEndpoint<unknown, unknown>;
+    invocation: AgentEndpointInvocation;
+  }>;
+  isClipperSwitchedOff: { value: boolean };
   generated: Array<{ endTime: number; startTime: number; title: string }>;
   analyzeYoutube: ReturnType<typeof vi.fn>;
   handler: AgentClipperToolHandler;
@@ -76,6 +123,10 @@ function buildHarness(): Harness {
   const queuedCount = { value: 1 };
   const reconciled: string[] = [];
   const shouldGenerationFail = { value: false };
+  const admissions: Harness['admissions'] = [];
+  const dispatched: Harness['dispatched'] = [];
+  const invocations: Harness['invocations'] = [];
+  const isClipperSwitchedOff = { value: false };
 
   const resultsService = {
     findByProject: vi.fn(async (projectId: string, organizationId: string) =>
@@ -99,6 +150,21 @@ function buildHarness(): Harness {
   } as unknown as ClipperResultsService;
 
   const projectsService = {
+    findAll: vi.fn(
+      async (
+        query: { where: { organizationId: string } },
+        options: { limit: number; page: number },
+      ) => {
+        const docs = LISTED_PROJECTS.filter(
+          (project) => project.organizationId === query.where.organizationId,
+        );
+        const start = (options.page - 1) * options.limit;
+        return {
+          docs: docs.slice(start, start + options.limit),
+          totalDocs: docs.length,
+        };
+      },
+    ),
     findOne: vi.fn(async (query: { id: string; organizationId: string }) =>
       query.id === PROJECT.id && query.organizationId === PROJECT.organizationId
         ? PROJECT
@@ -151,14 +217,63 @@ function buildHarness(): Harness {
     projectId: 'project-new',
     status: 'pending',
   }));
+  const generationDispatchService = {
+    generateClips: vi.fn(
+      async (
+        organizationId: string,
+        userId: string,
+        projectId: string,
+        body: Record<string, unknown>,
+      ) => {
+        dispatched.push({ body, organizationId, projectId, userId });
+        return { queuedClipCount: 2, status: 'generating' };
+      },
+    ),
+  } as unknown as ClipperGenerationDispatchService;
+  const moduleAccess = {
+    assertAccess: vi.fn(
+      async (_organizationId: string, moduleId: string, operation?: string) => {
+        admissions.push({ moduleId, operation });
+        if (isClipperSwitchedOff.value)
+          throw new ForbiddenException('Clipper is off');
+      },
+    ),
+  } as unknown as OrganizationModuleAccessService;
+  // Stands in for the in-process route: admission by the endpoint's module,
+  // then the endpoint's own handler, as the calling member.
+  const invoker = {
+    invoke: vi.fn(
+      async (
+        endpoint: AgentEndpoint<unknown, unknown>,
+        invocation: AgentEndpointInvocation,
+      ) => {
+        invocations.push({ endpoint, invocation });
+        if (isClipperSwitchedOff.value)
+          throw new ForbiddenException('Clipper is off');
+        const { brandId = '', organizationId, userId } = invocation.principal;
+        return endpoint.handle({
+          dto: invocation.body,
+          request: {} as never,
+          user: { brandId, id: userId, organizationId, userId },
+        });
+      },
+    ),
+  } as unknown as AgentEndpointInvoker;
   return {
+    admissions,
     analyzeYoutube,
+    dispatched,
     generated,
     handler: new AgentClipperToolHandler(
       service,
+      generationDispatchService,
       { analyzeYoutube } as unknown as ClipperProjectIngestionService,
+      invoker,
+      moduleAccess,
       projectsService,
     ),
+    invocations,
+    isClipperSwitchedOff,
     patches,
     projectPatches,
     queuedCount,
@@ -276,6 +391,152 @@ describe('AgentClipperToolHandler', () => {
         success: false,
       });
       expect(harness.analyzeYoutube).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('run_clipper', () => {
+    const editedHighlights = [
+      { id: 'highlight-1', summary: 'Why this works', title: 'The turnaround' },
+    ];
+
+    it('generates the picked highlights through the clipper route as the calling member', async () => {
+      const result = await harness.handler.runClipper(
+        {
+          editedHighlights,
+          mode: 'raw-cut',
+          organizationId: 'org-2',
+          projectId: 'project-1',
+          selectedHighlightIds: ['highlight-1'],
+        },
+        { ...ctx, brandId: 'brand-1' },
+      );
+
+      expect(result).toEqual({
+        creditsUsed: 0,
+        data: {
+          clipperPath: '/clipper/project-1',
+          projectId: 'project-1',
+          queuedClipCount: 2,
+          status: 'generating',
+        },
+        success: true,
+      });
+      expect(harness.dispatched).toEqual([
+        {
+          body: {
+            editedHighlights,
+            mode: 'raw-cut',
+            selectedHighlightIds: ['highlight-1'],
+          },
+          organizationId: 'org-1',
+          projectId: 'project-1',
+          userId: 'user-1',
+        },
+      ]);
+      expect(harness.invocations[0]?.endpoint).toMatchObject({
+        hasRolesGuard: true,
+        organizationModule: { moduleId: 'clipper' },
+        originalUrl: '/v1/clipper-projects/project-1/generate',
+      });
+      expect(harness.invocations[0]?.invocation.principal).toEqual({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      });
+    });
+
+    it('needs a project', async () => {
+      const result = await harness.handler.runClipper(
+        { editedHighlights, selectedHighlightIds: ['highlight-1'] },
+        ctx,
+      );
+
+      expect(result).toMatchObject({
+        error: 'projectId is required',
+        success: false,
+      });
+      expect(harness.dispatched).toEqual([]);
+    });
+
+    it('relays the refusal when the organization cannot use Clipper', async () => {
+      harness.isClipperSwitchedOff.value = true;
+
+      const result = await harness.handler.runClipper(
+        {
+          editedHighlights,
+          projectId: 'project-1',
+          selectedHighlightIds: ['highlight-1'],
+        },
+        ctx,
+      );
+
+      expect(result).toMatchObject({
+        error: 'Clipper is off',
+        success: false,
+      });
+      expect(harness.dispatched).toEqual([]);
+    });
+  });
+
+  describe('get_clipper_projects', () => {
+    it("lists only the calling organization's projects with their Clipper paths", async () => {
+      const result = await harness.handler.getProjects({}, ctx);
+
+      expect(result).toEqual({
+        creditsUsed: 0,
+        data: {
+          projects: [
+            {
+              clipperPath: '/clipper/project-1',
+              createdAt: '2026-12-02T10:00:00.000Z',
+              highlightCount: 1,
+              id: 'project-1',
+              name: 'Founder story',
+              progress: 100,
+              sourceVideoUrl: 'https://www.youtube.com/watch?v=abc123def45',
+              status: 'completed',
+            },
+            {
+              clipperPath: '/clipper/project-2',
+              createdAt: '2026-12-01T10:00:00.000Z',
+              highlightCount: 0,
+              id: 'project-2',
+              name: null,
+              progress: 40,
+              sourceVideoUrl: null,
+              status: 'analyzing',
+            },
+          ],
+          totalProjects: 2,
+        },
+        success: true,
+      });
+      expect(harness.admissions).toEqual([
+        { moduleId: 'clipper', operation: 'read' },
+      ]);
+    });
+
+    it('pages by offset', async () => {
+      const result = await harness.handler.getProjects(
+        { limit: 1, offset: 1 },
+        ctx,
+      );
+
+      expect(result.data).toMatchObject({
+        projects: [{ id: 'project-2' }],
+        totalProjects: 2,
+      });
+    });
+
+    it('reads nothing when Clipper is switched off', async () => {
+      harness.isClipperSwitchedOff.value = true;
+
+      const result = await harness.handler.getProjects({}, ctx);
+
+      expect(result).toMatchObject({
+        error: 'Clipper is off',
+        success: false,
+      });
     });
   });
 
