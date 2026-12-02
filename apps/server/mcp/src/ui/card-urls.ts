@@ -8,7 +8,7 @@ export function record(value: unknown): Record<string, unknown> {
 export function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
-export function parseSafeUrl(value: unknown): URL | undefined {
+function parseSafeUrl(value: unknown): URL | undefined {
   try {
     const url = new URL(text(value));
     return ['http:', 'https:'].includes(url.protocol) &&
