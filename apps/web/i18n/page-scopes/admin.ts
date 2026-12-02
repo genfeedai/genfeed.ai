@@ -23,6 +23,7 @@ import adminVoices from '../../messages/en/pages/adminVoices.json';
 import adminWorkflows from '../../messages/en/pages/adminWorkflows.json';
 import agentFailures from '../../messages/en/pages/agentFailures.json';
 import analytics from '../../messages/en/pages/analytics.json';
+import ingredientTabs from '../../messages/en/pages/ingredientTabs.json';
 import library from '../../messages/en/pages/library.json';
 import models from '../../messages/en/pages/models.json';
 import platformSettings from '../../messages/en/pages/platformSettings.json';
@@ -82,6 +83,7 @@ const messages = {
   adminModelDetail,
   adminModelPricing,
   systemEmailPerformance,
+  ingredientTabs,
 };
 
 export default messages;

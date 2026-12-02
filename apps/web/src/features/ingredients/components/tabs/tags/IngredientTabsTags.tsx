@@ -23,6 +23,7 @@ import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import Spinner from '@ui/primitives/spinner';
 import { Plus, Tag } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { resolveLibraryTagColors } from '@/components/tags/library-tag-picker/library-tag-colors.util';
 import { LIBRARY_TAGS_QUERY_KEY } from '@/components/tags/library-tag-picker/library-tags-query-key';
@@ -33,6 +34,8 @@ export default function IngredientTabsTags({
   ingredient,
   onTagsUpdate,
 }: ExtendedIngredientTabsTagsProps) {
+  const translate = useTranslations('pages.ingredientTabs');
+
   const { isSignedIn } = useAuthIdentity();
   const collectionScope = useCollectionScope();
   const { brandId, organizationId } = collectionScope;
@@ -156,11 +159,13 @@ export default function IngredientTabsTags({
     <div className="space-y-4">
       {/* Current Tags */}
       <Card>
-        <h3 className="text-lg font-semibold mb-4">Current Tags</h3>
+        <h3 className="text-lg font-semibold mb-4">
+          {translate('currentTags')}
+        </h3>
 
         {tags.length === 0 ? (
           <p className="text-muted-foreground text-center py-4">
-            No tags assigned
+            {translate('noTagsAssigned')}
           </p>
         ) : (
           <div className="flex flex-wrap gap-2">
@@ -199,16 +204,18 @@ export default function IngredientTabsTags({
 
       {/* Add Tags Section */}
       <Card>
-        <h3 className="text-lg font-semibold mb-4">Add Tags</h3>
+        <h3 className="text-lg font-semibold mb-4">{translate('addTags')}</h3>
 
         {/* Create New Tag */}
         <div className="mb-4 flex flex-col gap-1.5">
-          <Label htmlFor="ingredient-tabs-new-tag-name">Create New Tag</Label>
+          <Label htmlFor="ingredient-tabs-new-tag-name">
+            {translate('createNewTag')}
+          </Label>
           <div className="flex gap-2">
             <Input
               id="ingredient-tabs-new-tag-name"
               type="text"
-              placeholder="Enter tag name…"
+              placeholder={translate('enterTagName')}
               className="flex-1"
               value={newTagName}
               onChange={(e) => setNewTagName(e.target.value)}
@@ -229,19 +236,19 @@ export default function IngredientTabsTags({
 
         <div className="flex items-center gap-4 my-4">
           <div className="flex-1 h-px bg-border" />
-          <span className="text-sm text-foreground/60">OR</span>
+          <span className="text-sm text-foreground/60">{translate('or')}</span>
           <div className="flex-1 h-px bg-border" />
         </div>
 
         {/* Search Existing Tags */}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="ingredient-tabs-search-tags">
-            Select Existing Tags
+            {translate('selectExistingTags')}
           </Label>
           <Input
             id="ingredient-tabs-search-tags"
             type="text"
-            placeholder="Search tags…"
+            placeholder={translate('searchTags')}
             className="mb-3"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -287,29 +294,31 @@ export default function IngredientTabsTags({
 
       {/* Tag Statistics */}
       <Card>
-        <h3 className="text-lg font-semibold mb-4">Tag Statistics</h3>
+        <h3 className="text-lg font-semibold mb-4">
+          {translate('tagStatistics')}
+        </h3>
         <MetricCardGrid columns={4}>
           <MetricCard
             appearance="inset"
-            label="Total Tags"
+            label={translate('totalTags')}
             size="sm"
             value={tags.length}
           />
           <MetricCard
             appearance="inset"
-            label="Available"
+            label={translate('available')}
             size="sm"
             value={availableTags.length}
           />
           <MetricCard
             appearance="inset"
-            label="Categories"
+            label={translate('categories')}
             size="sm"
             value={new Set(tags.map((t) => t.category)).size}
           />
           <MetricCard
             appearance="inset"
-            label="Most Used"
+            label={translate('mostUsed')}
             size="sm"
             value={tags[0]?.label || '-'}
           />

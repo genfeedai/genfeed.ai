@@ -388,5 +388,22 @@
   },
   "success": {
     "starterCredits": "{gift} créditos ahora, {trial} más cuando añadas una tarjeta verificada. Los créditos gratuitos duran {hours} horas."
-  }
+  },
+  "finishWithTheSetupThat": "Termina con la configuración que mejor te encaje.",
+  "yourSelfHostedInstallIs": "Tu instalación autoalojada está lista para usar los valores predeterminados del servidor, pero aún puedes pasarte a Genfeed Cloud si quieres una vía gestionada con el mismo contexto de marca en el registro.",
+  "yourPlan": "Tu plan",
+  "subscription": "Suscripción",
+  "status": "Estado",
+  "creditsBalance": "Saldo de créditos",
+  "installSummary": "Resumen de la instalación",
+  "auth": "Autenticación",
+  "workspace": "Espacio de trabajo",
+  "localTools": "Herramientas locales",
+  "defaultAccess": "Acceso predeterminado",
+  "hostedProviders": "Proveedores alojados",
+  "defaultBehavior": "Comportamiento predeterminado: se usan los proveedores configurados en este servidor. Añade tu propia clave más adelante en <path>Ajustes → Organización → Claves API</path> si quieres sobrescribirlos con BYOK o si a esta instalación le falta un proveedor que necesitas.",
+  "addMyOwnApiKeys": "Añadir mis propias claves API",
+  "wantGenfeedCloudToManage": "¿Quieres que Genfeed Cloud gestione por ti las claves de los proveedores, los créditos y la infraestructura? Empieza mejor por la vía gestionada y lleva esta configuración de marca al onboarding en la nube.",
+  "back": "Atrás",
+  "step3Of3": "Paso 3 de 3"
 }

@@ -45,6 +45,7 @@ import brandSocialMedia from './pages/brandSocialMedia.json';
 import brandVideoKit from './pages/brandVideoKit.json';
 import connectors from './pages/connectors.json';
 import connectSocial from './pages/connectSocial.json';
+import contentRuns from './pages/contentRuns.json';
 import costUsage from './pages/costUsage.json';
 import creatorArticleUnlock from './pages/creatorArticleUnlock.json';
 import creatorEarnings from './pages/creatorEarnings.json';
@@ -55,6 +56,7 @@ import desktopSettings from './pages/desktopSettings.json';
 import generationReceipts from './pages/generationReceipts.json';
 import help from './pages/help.json';
 import identityDefaults from './pages/identityDefaults.json';
+import ingredientTabs from './pages/ingredientTabs.json';
 import library from './pages/library.json';
 import livestreamBots from './pages/livestreamBots.json';
 import models from './pages/models.json';
@@ -176,6 +178,8 @@ const pages = {
   organizationSettings,
   agentCampaigns,
   livestreamBots,
+  contentRuns,
+  ingredientTabs,
 } as const;
 
 export default pages;

@@ -388,5 +388,22 @@
   },
   "success": {
     "starterCredits": "{gift} credits now, {trial} more when you add a verified card. Free credits last {hours} hours."
-  }
+  },
+  "finishWithTheSetupThat": "Finish with the setup that fits.",
+  "yourSelfHostedInstallIs": "Your self-hosted install is ready to use the server defaults, but you can still switch to Genfeed Cloud if you want a managed path with the same brand context carried into signup.",
+  "yourPlan": "Your plan",
+  "subscription": "Subscription",
+  "status": "Status",
+  "creditsBalance": "Credits balance",
+  "installSummary": "Install summary",
+  "auth": "Auth",
+  "workspace": "Workspace",
+  "localTools": "Local tools",
+  "defaultAccess": "Default access",
+  "hostedProviders": "Hosted providers",
+  "defaultBehavior": "Default behavior: use the providers configured on this server. Add your own key later in <path>Settings → Organization → API Keys</path> if you want BYOK overrides or this install is missing a provider you need.",
+  "addMyOwnApiKeys": "Add my own API keys",
+  "wantGenfeedCloudToManage": "Want Genfeed Cloud to manage provider keys, credits, and infra for you? Start with the managed path instead and carry this brand setup forward into cloud onboarding.",
+  "back": "Back",
+  "step3Of3": "Step 3 of 3"
 }

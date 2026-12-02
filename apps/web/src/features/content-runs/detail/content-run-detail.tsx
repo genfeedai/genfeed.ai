@@ -41,6 +41,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { type ReactNode, useMemo, useState } from 'react';
 
 export interface ContentRunDetailPageProps {
@@ -76,9 +77,12 @@ function getRunId(run: ContentRunRecord): string {
   return run.id;
 }
 
-function formatDateTime(value?: Date | string): string {
+function formatDateTime(
+  value: Date | string | undefined,
+  notSet: string,
+): string {
   if (!value) {
-    return 'Not set';
+    return notSet;
   }
 
   const date = new Date(value);
@@ -107,11 +111,17 @@ function formatPercent(value: number | undefined): string {
   return `${value.toFixed(2)}%`;
 }
 
-function getBriefTitle(brief?: ContentRunBrief): string {
-  return brief?.angle ?? brief?.hypothesis ?? brief?.sourceId ?? 'Untitled run';
+function getBriefTitle(
+  brief: ContentRunBrief | undefined,
+  untitled: string,
+): string {
+  return brief?.angle ?? brief?.hypothesis ?? brief?.sourceId ?? untitled;
 }
 
-function getTimelineSteps(run: ContentRunRecord): TimelineStep[] {
+function getTimelineSteps(
+  run: ContentRunRecord,
+  translate: ReturnType<typeof useTranslations>,
+): TimelineStep[] {
   const hasBrief = Boolean(run.brief);
   const hasVariants = Boolean(run.variants?.length);
   const hasPublish = Boolean(run.publish);
@@ -121,39 +131,49 @@ function getTimelineSteps(run: ContentRunRecord): TimelineStep[] {
 
   return [
     {
-      description: hasBrief ? 'Captured' : 'Waiting',
+      description: hasBrief
+        ? translate('timeline.captured')
+        : translate('timeline.waiting'),
       key: 'brief',
-      label: 'Brief',
+      label: translate('timeline.brief'),
       state: hasBrief ? 'complete' : 'pending',
     },
     {
       description: hasVariants
-        ? `${run.variants?.length ?? 0} variants`
-        : 'Queued',
+        ? translate('timeline.variantCount', {
+            count: run.variants?.length ?? 0,
+          })
+        : translate('timeline.queued'),
       key: 'variants',
-      label: 'Remix',
+      label: translate('timeline.remix'),
       state: hasVariants ? 'complete' : hasBrief ? 'current' : 'pending',
     },
     {
-      description: hasPublish ? 'Publish context saved' : 'Not published',
+      description: hasPublish
+        ? translate('timeline.publishSaved')
+        : translate('timeline.notPublished'),
       key: 'publish',
-      label: 'Publish',
+      label: translate('timeline.publish'),
       state: hasPublish ? 'complete' : hasVariants ? 'current' : 'pending',
     },
     {
-      description: hasAnalytics ? 'Performance attached' : 'No sync yet',
+      description: hasAnalytics
+        ? translate('timeline.performanceAttached')
+        : translate('timeline.noSyncYet'),
       key: 'analytics',
-      label: 'Analytics',
+      label: translate('timeline.analytics'),
       state: hasAnalytics ? 'complete' : hasPublish ? 'current' : 'pending',
     },
     {
       description: hasError
-        ? 'Needs review'
+        ? translate('timeline.needsReview')
         : hasRecommendations
-          ? `${run.recommendations?.length ?? 0} actions`
-          : 'Pending',
+          ? translate('timeline.actionCount', {
+              count: run.recommendations?.length ?? 0,
+            })
+          : translate('timeline.pending'),
       key: 'actions',
-      label: 'Next',
+      label: translate('timeline.next'),
       state: hasError ? 'error' : hasRecommendations ? 'complete' : 'pending',
     },
   ];
@@ -227,20 +247,22 @@ function DetailRow({ label, value }: { label: string; value?: ReactNode }) {
 }
 
 function BriefSection({ brief }: { brief?: ContentRunBrief }) {
+  const translate = useTranslations('pages.contentRuns');
+
   if (!brief) {
-    return <EmptyState title="No brief has been attached to this run." />;
+    return <EmptyState title={translate('noBriefHasBeenAttached')} />;
   }
 
   return (
     <div className="space-y-4">
       <dl>
-        <DetailRow label="Angle" value={brief.angle} />
-        <DetailRow label="Audience" value={brief.audience} />
-        <DetailRow label="Hypothesis" value={brief.hypothesis} />
-        <DetailRow label="Channel fit" value={brief.channelFit} />
-        <DetailRow label="Risk" value={brief.risk} />
+        <DetailRow label={translate('angle')} value={brief.angle} />
+        <DetailRow label={translate('audience')} value={brief.audience} />
+        <DetailRow label={translate('hypothesis')} value={brief.hypothesis} />
+        <DetailRow label={translate('channelFit')} value={brief.channelFit} />
+        <DetailRow label={translate('risk')} value={brief.risk} />
         <DetailRow
-          label="Confidence"
+          label={translate('confidence')}
           value={
             typeof brief.confidence === 'number'
               ? formatPercent(brief.confidence * 100)
@@ -262,8 +284,10 @@ function BriefSection({ brief }: { brief?: ContentRunBrief }) {
 }
 
 function VariantsSection({ variants }: { variants?: ContentRunVariant[] }) {
+  const translate = useTranslations('pages.contentRuns');
+
   if (!variants?.length) {
-    return <EmptyState title="No remix variants have been stored yet." />;
+    return <EmptyState title={translate('noRemixVariantsHaveBeen')} />;
   }
 
   return (
@@ -298,28 +322,33 @@ function VariantsSection({ variants }: { variants?: ContentRunVariant[] }) {
 }
 
 function PublishSection({ publish }: { publish?: ContentRunPublishContext }) {
+  const translate = useTranslations('pages.contentRuns');
+
   if (!publish) {
-    return <EmptyState title="No publish context has been captured yet." />;
+    return <EmptyState title={translate('noPublishContextHasBeen')} />;
   }
 
   return (
     <div className="grid gap-3">
       <Panel as="article" className="p-4">
         <dl>
-          <DetailRow label="Platform" value={publish.platform} />
-          <DetailRow label="Channel" value={publish.channel} />
-          <DetailRow label="Variant" value={publish.variantId} />
-          <DetailRow label="Experiment" value={publish.experimentId} />
+          <DetailRow label={translate('platform')} value={publish.platform} />
+          <DetailRow label={translate('channel')} value={publish.channel} />
+          <DetailRow label={translate('variant')} value={publish.variantId} />
           <DetailRow
-            label="Scheduled"
-            value={formatDateTime(publish.scheduledFor)}
+            label={translate('experiment')}
+            value={publish.experimentId}
           />
           <DetailRow
-            label="Published"
-            value={formatDateTime(publish.publishedAt)}
+            label={translate('scheduled')}
+            value={formatDateTime(publish.scheduledFor, translate('notSet'))}
           />
           <DetailRow
-            label="Posts"
+            label={translate('published')}
+            value={formatDateTime(publish.publishedAt, translate('notSet'))}
+          />
+          <DetailRow
+            label={translate('posts')}
             value={publish.postIds?.length ? publish.postIds.join(', ') : '-'}
           />
         </dl>
@@ -333,30 +362,32 @@ function AnalyticsSection({
 }: {
   analytics?: ContentRunAnalyticsSummary;
 }) {
+  const translate = useTranslations('pages.contentRuns');
+
   if (!analytics) {
-    return <EmptyState title="No analytics summary has been synced yet." />;
+    return <EmptyState title={translate('noAnalyticsSummaryHasBeen')} />;
   }
 
   return (
     <div className="grid gap-3">
       <MetricCardGrid columns={4}>
         <MetricCard
-          label="Impressions"
+          label={translate('impressions')}
           size="sm"
           value={formatMetric(analytics.impressions)}
         />
         <MetricCard
-          label="Engagements"
+          label={translate('engagements')}
           size="sm"
           value={formatMetric(analytics.engagements)}
         />
         <MetricCard
-          label="Engagement rate"
+          label={translate('engagementRate')}
           size="sm"
           value={formatPercent(analytics.engagementRate)}
         />
         <MetricCard
-          label="Winning variant"
+          label={translate('winningVariant')}
           size="xs"
           value={analytics.winningVariantId ?? '-'}
         />
@@ -385,10 +416,10 @@ function RecommendationsSection({
 }: {
   recommendations?: ContentRunRecommendation[];
 }) {
+  const translate = useTranslations('pages.contentRuns');
+
   if (!recommendations?.length) {
-    return (
-      <EmptyState title="No recommended actions have been generated yet." />
-    );
+    return <EmptyState title={translate('noRecommendedActionsHaveBeen')} />;
   }
 
   return (
@@ -406,7 +437,7 @@ function RecommendationsSection({
             ) : null}
           </div>
           <h3 className="mt-3 text-sm font-medium">
-            {recommendation.action ?? 'Review recommendation'}
+            {recommendation.action ?? translate('reviewRecommendation')}
           </h3>
           {recommendation.rationale ? (
             <p className="mt-2 text-sm text-foreground/70">
@@ -420,12 +451,17 @@ function RecommendationsSection({
 }
 
 function TimelinePanel({ run }: { run: ContentRunRecord }) {
-  const steps = useMemo(() => getTimelineSteps(run), [run]);
+  const translate = useTranslations('pages.contentRuns');
+
+  const steps = useMemo(
+    () => getTimelineSteps(run, translate),
+    [run, translate],
+  );
 
   return (
     <aside>
       <Card padding={CardPadding.LG} gap={CardGap.NONE}>
-        <h2 className="text-sm font-semibold">Lifecycle</h2>
+        <h2 className="text-sm font-semibold">{translate('lifecycle')}</h2>
         <div className="mt-4 space-y-3">
           {steps.map((step) => (
             <div
@@ -458,28 +494,36 @@ function NavigationPanel({
   isRemixing: boolean;
   onCreateRemixPack: () => void;
 }) {
+  const translate = useTranslations('pages.contentRuns');
+
   const { href } = useOrgUrl();
   const links = [
     {
       href: href(APP_ROUTES.AUTOMATION.CONTENT_RUNS),
-      label: 'All Content Runs',
+      label: translate('allContentRuns'),
       icon: CirclePlay,
     },
     {
       href: href(APP_ROUTES.PUBLISHING.OVERVIEW),
-      label: 'Publish',
+      label: translate('publish'),
       icon: Send,
     },
-    { href: href('/analytics/posts'), label: 'Analytics', icon: ChartColumn },
+    {
+      href: href('/analytics/posts'),
+      label: translate('analytics'),
+      icon: ChartColumn,
+    },
   ];
 
   return (
     <aside>
       <Card padding={CardPadding.LG} gap={CardGap.NONE}>
-        <h2 className="text-sm font-semibold">Actions and Views</h2>
+        <h2 className="text-sm font-semibold">
+          {translate('actionsAndViews')}
+        </h2>
         <div className="mt-4 grid gap-2">
           <Button
-            ariaLabel="Create remix pack from this content run"
+            ariaLabel={translate('createRemixPackFromThis')}
             className="w-full justify-between"
             isLoading={isRemixing}
             onClick={onCreateRemixPack}
@@ -488,7 +532,8 @@ function NavigationPanel({
           >
             <span className="flex items-center gap-2">
               <Sparkles className="size-4" />
-              Create Remix Pack
+
+              {translate('createRemixPack')}
             </span>
           </Button>
           {links.map((item) => {
@@ -520,6 +565,8 @@ function NavigationPanel({
 export default function ContentRunDetailPage({
   runId,
 }: ContentRunDetailPageProps) {
+  const translate = useTranslations('pages.contentRuns');
+
   const [isRemixing, setIsRemixing] = useState(false);
   const [remixError, setRemixError] = useState<string | null>(null);
   const getContentRunsService = useAuthedService((token: string) =>
@@ -551,7 +598,7 @@ export default function ContentRunDetailPage({
         updated,
       );
     } catch {
-      setRemixError('Remix pack could not be created.');
+      setRemixError(translate('remixPackCouldNotBe'));
     } finally {
       setIsRemixing(false);
     }
@@ -563,7 +610,9 @@ export default function ContentRunDetailPage({
     return (
       <Container>
         <Card padding={CardPadding.XL}>
-          <div className="text-sm text-foreground/60">Loading content run…</div>
+          <div className="text-sm text-foreground/60">
+            {translate('loadingContentRun')}
+          </div>
         </Card>
       </Container>
     );
@@ -572,7 +621,7 @@ export default function ContentRunDetailPage({
   if (!run) {
     return (
       <Container>
-        <Alert variant="destructive">Content run could not be loaded.</Alert>
+        <Alert variant="destructive">{translate('contentRunCouldNotBe')}</Alert>
       </Container>
     );
   }
@@ -594,7 +643,7 @@ export default function ContentRunDetailPage({
             <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div>
                 <h2 className="text-2xl font-semibold">
-                  {getBriefTitle(run.brief)}
+                  {getBriefTitle(run.brief, translate('untitledRun'))}
                 </h2>
                 <p className="mt-2 text-sm text-foreground/60">
                   {getRunId(run)}
@@ -602,19 +651,25 @@ export default function ContentRunDetailPage({
               </div>
               <dl className="grid gap-3 text-sm sm:grid-cols-3">
                 <div>
-                  <dt className="text-xs text-muted-foreground">Created</dt>
+                  <dt className="text-xs text-muted-foreground">
+                    {translate('created')}
+                  </dt>
                   <dd className="mt-1 text-foreground/80">
-                    {formatDateTime(run.createdAt)}
+                    {formatDateTime(run.createdAt, translate('notSet'))}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Credits</dt>
+                  <dt className="text-xs text-muted-foreground">
+                    {translate('credits')}
+                  </dt>
                   <dd className="mt-1 text-foreground/80">
                     {formatMetric(run.creditsUsed)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Duration</dt>
+                  <dt className="text-xs text-muted-foreground">
+                    {translate('duration')}
+                  </dt>
                   <dd className="mt-1 text-foreground/80">
                     {run.duration ? `${run.duration}ms` : '-'}
                   </dd>
@@ -627,32 +682,35 @@ export default function ContentRunDetailPage({
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <main className="grid gap-5">
             <Section
-              title="Source Brief"
+              title={translate('sourceBrief')}
               icon={<FileText className="size-4" />}
             >
               <BriefSection brief={run.brief} />
             </Section>
 
             <Section
-              title="Remix Variants"
+              title={translate('remixVariants')}
               icon={<Sparkles className="size-4" />}
             >
               <VariantsSection variants={run.variants} />
             </Section>
 
-            <Section title="Publish Events" icon={<Send className="size-4" />}>
+            <Section
+              title={translate('publishEvents')}
+              icon={<Send className="size-4" />}
+            >
               <PublishSection publish={run.publish} />
             </Section>
 
             <Section
-              title="Analytics Summary"
+              title={translate('analyticsSummary')}
               icon={<ChartColumn className="size-4" />}
             >
               <AnalyticsSection analytics={run.analyticsSummary} />
             </Section>
 
             <Section
-              title="Recommended Next Actions"
+              title={translate('recommendedNextActions')}
               icon={<RefreshCw className="size-4" />}
             >
               <RecommendationsSection recommendations={run.recommendations} />
