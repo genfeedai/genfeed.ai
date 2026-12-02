@@ -11,16 +11,19 @@ const PACK_LOADERS: Partial<Record<AppLocale, () => Promise<IntlMessageTree>>> =
     de: async () => ({
       agent: (await import('../messages/de/agent.json')).default,
       common: (await import('../messages/de/common.json')).default,
+      pages: (await import('../messages/de/pages')).default,
       ui: (await import('../messages/de/ui.json')).default,
     }),
     es: async () => ({
       agent: (await import('../messages/es/agent.json')).default,
       common: (await import('../messages/es/common.json')).default,
+      pages: (await import('../messages/es/pages')).default,
       ui: (await import('../messages/es/ui.json')).default,
     }),
     fr: async () => ({
       agent: (await import('../messages/fr/agent.json')).default,
       common: (await import('../messages/fr/common.json')).default,
+      pages: (await import('../messages/fr/pages')).default,
       ui: (await import('../messages/fr/ui.json')).default,
     }),
   };

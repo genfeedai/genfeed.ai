@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import agent from '../messages/en/agent.json';
 import common from '../messages/en/common.json';
+import pages from '../messages/en/pages';
 import ui from '../messages/en/ui.json';
 import { loadLocalePack } from './locale-packs';
 
@@ -76,11 +77,12 @@ function closingBrace(text: string, open: number): number {
   return text.length;
 }
 
-const NAMESPACES = ['common', 'agent', 'ui'] as const;
+const NAMESPACES = ['common', 'agent', 'pages', 'ui'] as const;
 
 const english: Record<(typeof NAMESPACES)[number], Record<string, string>> = {
   agent: flatten(agent as Tree),
   common: flatten(common as Tree),
+  pages: flatten(pages as Tree),
   ui: flatten(ui as Tree),
 };
 
@@ -127,6 +129,20 @@ describe.each(['fr', 'de', 'es'] as const)('the %s pack', (locale) => {
       expect(missing).toEqual([]);
     },
   );
+
+  it('translates every key of each page it carries', async () => {
+    const pack = await loadLocalePack(locale);
+    const translated = flatten((pack?.pages ?? {}) as Tree);
+    const carried = new Set(
+      Object.keys(translated).map((key) => key.split('.')[0]),
+    );
+
+    const missing = Object.keys(english.pages).filter(
+      (key) => carried.has(key.split('.')[0]) && !(key in translated),
+    );
+
+    expect(missing).toEqual([]);
+  });
 
   it('translates the whole personal settings page and the menu', async () => {
     const pack = await loadLocalePack(locale);

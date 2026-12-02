@@ -1,0 +1,323 @@
+{
+  "board": {
+    "bulk": {
+      "clearSelection": "Effacer la sélection",
+      "delete": "Supprimer",
+      "scheduleNextSlot": "Planifier au prochain créneau",
+      "scheduleNextSlotError": "Impossible de planifier cette publication au prochain créneau disponible",
+      "selectedCount": "{count, plural, one {# sélectionné} other {# sélectionnés}}"
+    },
+    "columns": {
+      "draft": "Brouillon",
+      "failed": "Échec",
+      "published": "Publié",
+      "review": "En attente de relecture",
+      "reviewLink": "Ouvrir la file de relecture",
+      "scheduled": "Planifié"
+    },
+    "dropBlocked": "Cette publication ne peut pas être déplacée pour le moment",
+    "dropMissingSchedule": "Cette publication n’a pas de date planifiée vers laquelle la déplacer",
+    "dropRefused": "Cette colonne ne peut pas être modifiée en faisant glisser une carte",
+    "loadError": "Impossible de charger le tableau des publications",
+    "refresh": "Actualiser"
+  },
+  "composer": {
+    "account": "Compte de publication",
+    "artifactLabel": "Publication",
+    "created": "Publication créée",
+    "description": "Rédigez ou générez la publication, puis prévisualisez-la avant d’enregistrer.",
+    "failed": "Impossible de créer la publication.",
+    "noAccount": "Aucun compte pour l’instant",
+    "placeholder": "Rédigez la publication",
+    "platform": "Plateforme",
+    "post": "Publication",
+    "save": "Créer la publication",
+    "scheduledDate": "Heure de publication",
+    "title": "Nouvelle publication"
+  },
+  "desk": {
+    "loadErrorDescription": "Un problème est survenu pendant le chargement. Rien n’a été modifié.",
+    "loadErrorTitle": "Impossible de charger ce contenu",
+    "missingDescription": "Il a peut-être été supprimé, ou il appartient à une autre organisation ou marque.",
+    "missingTitle": "Contenu introuvable",
+    "newsletterMissingDescription": "Elle a peut-être été archivée ou supprimée.",
+    "newsletterMissingTitle": "Newsletter introuvable"
+  },
+  "detail": {
+    "backToPosts": "Retour aux publications",
+    "header": {
+      "askAgent": "Demander à l’agent",
+      "delete": "Supprimer",
+      "edit": "Modifier",
+      "expandingToThread": "Développement…",
+      "expandToThread": "Développer en fil",
+      "performance": "Performances",
+      "preview": "Aperçu",
+      "publishing": "Publication…",
+      "publishNow": "Publier maintenant",
+      "remix": "Remixer",
+      "repurpose": "Réutiliser",
+      "schedule": "Planifier",
+      "scheduling": "Planification…",
+      "threadLengthOption": "{count} tweets",
+      "threadLengthPrompt": "Choisissez la longueur du fil",
+      "viewLivePost": "Voir la publication en ligne"
+    },
+    "loadingLabel": "Chargement de la publication",
+    "needsYou": {
+      "failedAction": "Relancer la publication",
+      "failedDescription": "La publication de ce contenu a échoué.",
+      "overdueAction": "Publier maintenant",
+      "overdueDescription": "L’heure planifiée est passée.",
+      "pendingReviewAction": "Relire",
+      "pendingReviewDescription": "En attente de relecture avant de pouvoir être publié.",
+      "title": "Votre action est requise"
+    },
+    "notFound": "Publication introuvable",
+    "openEditor": "Ouvrir l’éditeur",
+    "title": "Détail de la publication",
+    "tweetFieldLabel": "Publication",
+    "composerLabel": "Éditeur de publication",
+    "performance": "Performances",
+    "publishedThread": "Fil publié",
+    "tiktokInboxDraftThread": "Brouillon dans la boîte TikTok",
+    "profileVisibility": {
+      "ariaLabel": "Profil public",
+      "label": "Masquer de mon profil public Genfeed",
+      "hint": "La publication reste en ligne sur le réseau social. Seule la page de profil Genfeed cesse de la répertorier."
+    },
+    "contentLabel": "Contenu",
+    "choosePlatform": "Choisissez une plateforme pour prévisualiser cette publication.",
+    "threadFooter": {
+      "ariaLabel": "Fin du fil",
+      "replyTab": "Réponse",
+      "grokTab": "@grok",
+      "grokTabOn": "@grok · Activé",
+      "replyHint": "Les réponses sont publiées dans l’ordre après votre première publication.",
+      "addReply": "Ajouter une réponse",
+      "grokFeedbackLabel": "Terminer le fil en demandant son avis à @grok",
+      "grokQuestionAria": "Question pour @grok",
+      "grokHint": "Publié comme dernière réponse du fil.",
+      "addFirstComment": "Ajouter un premier commentaire",
+      "firstComment": "Premier commentaire",
+      "firstCommentHint": "Publié juste après la publication",
+      "remove": "Retirer",
+      "firstCommentPlaceholder": "Ajoutez du contexte, un lien ou une question…"
+    },
+    "agent": {
+      "contextLabel": "Publication · {label}",
+      "placeholder": "Posez une question sur cette publication…",
+      "untitled": "Publication sans titre",
+      "anyPlatform": "réseaux sociaux",
+      "suggestions": {
+        "hooks": {
+          "label": "De meilleures accroches",
+          "prompt": "Écris trois premières lignes plus percutantes pour cette publication {platform}, et dis laquelle tu choisirais et pourquoi."
+        },
+        "review": {
+          "label": "Relire avant de publier",
+          "prompt": "Relis cette publication {platform} avant sa mise en ligne : l’accroche, la clarté, l’appel à l’action, la longueur et tout ce qui enfreint les règles de {platform}. Liste des corrections concrètes."
+        },
+        "timing": {
+          "label": "Meilleur moment pour publier",
+          "prompt": "Quand cette publication {platform} devrait-elle sortir ? Propose les meilleurs créneaux pour mon audience et explique pourquoi."
+        }
+      }
+    },
+    "unavailable": {
+      "description": "Elle a peut-être été supprimée, ou vous n’y avez peut-être pas accès.",
+      "errorDescription": "Un problème est survenu pendant le chargement. Votre publication n’est pas affectée.",
+      "errorTitle": "Impossible de charger cette publication",
+      "title": "Cette publication n’est pas disponible",
+      "tryAgain": "Réessayer"
+    },
+    "tiktokDelivery": {
+      "directAction": "Publier",
+      "directDescription": "La publier maintenant sur votre profil.",
+      "inboxAction": "Envoyer",
+      "inboxDescription": "L’envoyer dans votre boîte TikTok et la finaliser dans l’app.",
+      "title": "Comment cela doit-il arriver sur TikTok ?"
+    }
+  },
+  "list": {
+    "captured": {
+      "audience": {
+        "private": "Privé",
+        "public": "Public",
+        "unavailable": "Audience indisponible",
+        "unlisted": "Non répertorié"
+      },
+      "columns": {
+        "audience": "Audience",
+        "content": "Contenu",
+        "platform": "Plateforme",
+        "published": "Publié",
+        "source": "Source"
+      },
+      "description": "Enregistrements importés de publications déjà publiées sur une plateforme sociale. Ils ne peuvent pas être planifiés, replanifiés ni relancés.",
+      "empty": {
+        "description": "Les publications importées par lien ou enregistrées par l’extension de navigateur apparaîtront ici.",
+        "label": "Aucune publication importée"
+      },
+      "loadError": "Impossible de charger les publications importées. Actualisez pour réessayer.",
+      "openAnalytics": "Ouvrir les statistiques de {title}",
+      "sourceBadge": "Importé",
+      "tableLabel": "Publications importées",
+      "untitled": "Publication importée"
+    },
+    "channelCount": "{count, plural, one {# canal} other {# canaux}}",
+    "empty": {
+      "description": "Créez et planifiez des publications pour les voir ici.",
+      "label": "Aucune publication trouvée"
+    },
+    "loadError": "Impossible de charger les publications. Actualisez pour réessayer.",
+    "postCount": "{count, plural, one {# publication} other {# publications}}",
+    "rail": {
+      "accounts": {
+        "label": "Comptes",
+        "needsReconnect": "Reconnexion nécessaire"
+      },
+      "keys": {
+        "legend": "Raccourcis clavier",
+        "next": "Suivant / précédent",
+        "open": "Ouvrir",
+        "previous": "Précédent",
+        "refresh": "Actualiser",
+        "enterKey": "Entrée",
+        "jKey": "j",
+        "kKey": "k",
+        "rKey": "r"
+      },
+      "nextAt": "Prochaine à {time}",
+      "noMedia": "Aucun média",
+      "open": "Ouvrir la publication",
+      "openVariations": "Ouvrir les variantes de la publication",
+      "outcome": {
+        "failed": "{count, plural, one {# en échec} other {# en échec}}",
+        "pending": "{count, plural, one {# en attente} other {# en attente}}",
+        "published": "{count, plural, one {# publiée} other {# publiées}}"
+      },
+      "overflow": "+{count}",
+      "segments": {
+        "all": "Toutes",
+        "draft": "Brouillon",
+        "failed": "Échec",
+        "published": "Publiées",
+        "publishing": "En cours de publication",
+        "scheduled": "Planifiées"
+      }
+    },
+    "toolbar": {
+      "channelAria": "Canal",
+      "failed": "Échec",
+      "notPosted": "Non publiées",
+      "pending": "En attente",
+      "posted": "Publiées",
+      "publishing": "En cours de publication",
+      "publishingStateAria": "État de publication",
+      "searchChannels": "Rechercher des canaux",
+      "searchPlaceholder": "Rechercher des publications",
+      "sortAria": "Trier",
+      "sourceAria": "Source",
+      "sourceExtension": "Importées",
+      "statusAria": "Statut",
+      "typeAria": "Type",
+      "typeArticle": "Articles",
+      "typeNewsletter": "Newsletters",
+      "typePost": "Publications sociales"
+    },
+    "unscheduled": "Non planifiée",
+    "untitled": "Publication sans titre",
+    "views": {
+      "all": {
+        "description": "Publications dans tous les états de publication et sur toutes les destinations.",
+        "title": "Toutes les publications"
+      },
+      "failed": {
+        "description": "Publications avec au moins une destination en échec.",
+        "title": "Échec"
+      },
+      "notPosted": {
+        "description": "Brouillons, publications planifiées et publications en cours.",
+        "title": "Non publiées"
+      },
+      "posted": {
+        "description": "Publications déjà en ligne sur au moins une plateforme de destination.",
+        "title": "Publiées"
+      }
+    },
+    "viewToggle": {
+      "board": "Tableau",
+      "grid": "Grille",
+      "list": "Liste"
+    },
+    "actions": "Actions",
+    "collection": {
+      "all": "Toutes",
+      "needsYou": "Votre action est requise",
+      "open": "Ouvrir",
+      "retry": "Réessayer",
+      "retryFailed": "Impossible de relancer cette publication. Veuillez réessayer.",
+      "reopen": "Rouvrir",
+      "reopenAsDraft": "Rouvrir en brouillon",
+      "reopenFailed": "Impossible de rouvrir cette publication. Veuillez réessayer.",
+      "evaluate": "Évaluer",
+      "evaluationScore": "Évaluation : {score}",
+      "qualityScore": "Score de qualité : {score}/100 – {label}",
+      "scoreAverage": "Moyen",
+      "scoreExcellent": "Excellent",
+      "scoreGood": "Bon",
+      "scoreNeedsWork": "À améliorer",
+      "openTarget": "Ouvrir la publication {platform}",
+      "variations": "Remixer la publication {platform}",
+      "setStatus": "Passer le statut à {status}",
+      "statusFailed": "Impossible de mettre à jour le statut de la publication.",
+      "textOnlyMark": "Aa",
+      "notScheduled": "Non planifiée",
+      "board": {
+        "label": "Tableau des publications",
+        "empty": "Aucune publication {status}",
+        "scrollLeft": "Faire défiler le tableau vers la gauche",
+        "scrollRight": "Faire défiler le tableau vers la droite"
+      },
+      "statusTime": {
+        "published": "Publiée le {date}",
+        "scheduled": "Sort le {date}"
+      }
+    },
+    "admin": {
+      "columnPost": "Publication",
+      "columnPlatform": "Plateforme",
+      "columnStatus": "Statut",
+      "columnDate": "Date",
+      "notScheduled": "Non planifiée",
+      "empty": "Aucune publication trouvée",
+      "untitled": "Sans titre",
+      "viewOn": "Voir sur {platform}",
+      "viewPost": "Voir la publication",
+      "platformFilter": "Plateforme",
+      "status": {
+        "draft": "Brouillon",
+        "failed": "Échec",
+        "pending": "En attente",
+        "private": "Privée",
+        "processing": "En cours de publication",
+        "public": "Publiée",
+        "scheduled": "Planifiée",
+        "unlisted": "Non répertoriée"
+      }
+    }
+  },
+  "grid": {
+    "emptyDescription": "Connectez un compte dans les Paramètres pour voir les voies par compte.",
+    "emptyLabel": "Aucun compte à afficher",
+    "emptyLane": "Rien sur ce compte pour l’instant",
+    "expiredToken": "Ce compte doit être reconnecté. Les destinations planifiées qui l’utilisent échoueront.",
+    "failed": "Échec",
+    "gapLabel": "Créneau vide",
+    "queued": "{count, plural, one {# en file} other {# en file}}",
+    "reconnect": "Reconnecter",
+    "review": "Relire",
+    "untitled": "Publication sans titre"
+  }
+}
