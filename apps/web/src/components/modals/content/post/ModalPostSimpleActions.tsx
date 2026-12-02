@@ -33,6 +33,8 @@ export default function ModalPostSimpleActions({
   onViewDetailsClick,
   onCancel,
 }: ModalPostSimpleActionsProps) {
+  const translateText = useTranslations('ui.modalPostFields');
+
   const translate = useTranslations('ui.postComposer');
   const [isSchedulePickerOpen, setIsSchedulePickerOpen] = useState(false);
   const isBlocked = isSubmitting || isOverLimit || isTitleError || !isFormValid;
@@ -89,7 +91,7 @@ export default function ModalPostSimpleActions({
           {showViewDetailsButton && onViewDetails && (
             <Button
               type="button"
-              label="View Details"
+              label={translateText('viewDetails')}
               variant={ButtonVariant.SECONDARY}
               onClick={onViewDetailsClick}
               isDisabled={isSubmitting}
@@ -100,7 +102,7 @@ export default function ModalPostSimpleActions({
         <div className="flex gap-2">
           <Button
             type="button"
-            label="Cancel"
+            label={translateText('cancel')}
             variant={ButtonVariant.SECONDARY}
             onClick={onCancel}
             isDisabled={isSubmitting}

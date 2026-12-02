@@ -22,6 +22,10 @@ vi.mock('next-intl', async () => {
           clearAll: 'Clear all',
           csvHint: 'Opens anywhere',
           exportAs: 'Export as {format}',
+          fields: {
+            title: 'Title',
+            videoLabel: 'Video Label',
+          },
           fieldsCount: 'Fields · {selected} of {total}',
           fieldsLabel: 'Fields to export',
           formatLabel: 'Export format',

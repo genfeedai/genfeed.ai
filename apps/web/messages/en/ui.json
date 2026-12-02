@@ -727,7 +727,32 @@
     "selectAll": "Select all",
     "clearAll": "Clear all",
     "cancel": "Cancel",
-    "exportAs": "Export as {format}"
+    "exportAs": "Export as {format}",
+    "fields": {
+      "id": "ID",
+      "title": "Title",
+      "description": "Description",
+      "status": "Status",
+      "platform": "Platform",
+      "scheduledDate": "Scheduled Date",
+      "publicationDate": "Post Date",
+      "views": "Views",
+      "likes": "Likes",
+      "comments": "Comments",
+      "tags": "Tags",
+      "videoLabel": "Video Label",
+      "videoDescription": "Video Description",
+      "extension": "Extension",
+      "model": "Model",
+      "style": "Style",
+      "isRepeat": "Is Repeat",
+      "repeatFrequency": "Repeat Frequency",
+      "repeatInterval": "Repeat Interval",
+      "repeatCount": "Repeat Count",
+      "maxRepeats": "Max Repeats",
+      "createdAt": "Created At",
+      "updatedAt": "Updated At"
+    }
   },
   "creditsStatus": {
     "buyCredits": "Buy credits",
@@ -1580,5 +1605,95 @@
     "whenEnabledThisSoundWill": "When enabled, this sound will be pre-selected in the prompt bar",
     "cancel": "Cancel",
     "modelTypeThisSoundApplies": "Model type this sound applies to"
+  },
+  "modalTraining": {
+    "label": "Label",
+    "eGMyCharacter": "e.g., My Character",
+    "descriptionOptional": "Description (optional)",
+    "briefDescriptionOfTheTraining": "Brief description of the training",
+    "triggerWord": "Trigger Word",
+    "eGXq7z": "e.g., XQ7Z",
+    "generateRandomTrigger": "Generate Random Trigger",
+    "category": "Category",
+    "subject": "Subject",
+    "style": "Style",
+    "trainingSteps": "Training Steps",
+    "steps": "Steps",
+    "n1000Low": "1,000 (Low)",
+    "n2000Medium": "2,000 (Medium)",
+    "n3000Default": "3,000 (Default)",
+    "n4000High": "4,000 (High)",
+    "n5000Best": "5,000 (Best)",
+    "dropTheImagesHere": "Drop the images here…",
+    "dropImagesHereOrClick": "Drop images here or click to upload",
+    "supportedJpgJpegPngWebp": "Supported: JPG, JPEG, PNG, WEBP, GIF",
+    "uploadedFiles": "Uploaded Files",
+    "noFilesUploadedYetUpload": "No files uploaded yet. Upload at least 10 images to start.",
+    "createNewTraining": "Create New Training",
+    "cancel": "Cancel",
+    "trainingImages": "Training Images ({count} / {max})",
+    "uploadRequirements": "Minimum 10 images required • Up to {max} files • Max {size}MB each",
+    "completedCount": "{count} completed",
+    "uploadingCount": "{count} uploading",
+    "failedCount": "{count} failed"
+  },
+  "modalInvite": {
+    "emailAddress": "Email Address",
+    "memberExampleCom": "member@example.com",
+    "firstName": "First Name",
+    "john": "John",
+    "lastName": "Last Name",
+    "doe": "Doe",
+    "role": "Role",
+    "cancel": "Cancel",
+    "sendInvitation": "Send Invitation",
+    "editMemberBrands": "Edit Member Brands",
+    "brands": "Brands",
+    "save": "Save",
+    "assignAccountsTo": "Assign accounts to <strong>{name}</strong>"
+  },
+  "modalPostFields": {
+    "connectAccountToEnable": "Connect account to enable",
+    "reconnectAccountToPublish": "Reconnect account to publish",
+    "youtubeVisibility": "YouTube Visibility",
+    "public": "Public",
+    "private": "Private",
+    "unlisted": "Unlisted",
+    "overrideScheduleTime": "Override schedule time",
+    "title": "Title",
+    "enterPostCaption": "Enter post caption",
+    "visibility": "Visibility",
+    "viewDetails": "View Details",
+    "cancel": "Cancel",
+    "characterCount": "{count}/{limit} characters"
+  },
+  "modalAvatar": {
+    "generateVideo": "Generate Video",
+    "avatar": "Avatar",
+    "text": "Text",
+    "enterAText": "Enter a text",
+    "cancel": "Cancel",
+    "video": "Video"
+  },
+  "modalVoiceClone": {
+    "voiceName": "Voice name",
+    "myVoice": "My Voice",
+    "recordAShortCleanVoice": "Record a short clean voice sample directly from your microphone.",
+    "microphoneRecordingIsNotSupported": "Microphone recording is not supported in this browser.",
+    "recordedSampleReady": "Recorded sample ready: {name}"
+  },
+  "modalTrim": {
+    "trimVideo": "Trim Video",
+    "previewClip": "Preview Clip",
+    "playTheSelectedClip": "Play the selected clip",
+    "cancel": "Cancel",
+    "confirm": "Confirm"
+  },
+  "modalImageToVideo": {
+    "convertImageToVideo": "Convert image to video",
+    "theSelectedImageWillBe": "The selected image will be locked as a reference for the video prompt. Adjust the prompt or style options, then generate to start an image-to-video conversion while staying on the image workspace."
+  },
+  "modalGalleryReferences": {
+    "noBrandReferencesFound": "No brand references found."
   }
 }
