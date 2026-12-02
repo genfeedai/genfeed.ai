@@ -158,7 +158,7 @@ function CampaignStatsStrip({ campaigns }: { campaigns: AgentCampaign[] }) {
         value: nextOrchestration ? formatDate(nextOrchestration) : '—',
       },
     ];
-  }, [campaigns, translateTime]);
+  }, [campaigns, translateTime, translate]);
 
   return <SurfaceSummaryStrip items={items} testId="campaign-stats-strip" />;
 }

@@ -150,7 +150,7 @@ export default function OutreachCampaignsTable({
         ),
       },
     ],
-    [translate],
+    [translate, translateText],
   );
 
   const actions = useMemo(
@@ -209,7 +209,7 @@ export default function OutreachCampaignsTable({
         variant: ButtonVariant.DESTRUCTIVE,
       },
     ],
-    [href, onStart, onPause, onComplete, onDelete],
+    [href, onStart, onPause, onComplete, onDelete, translateText],
   );
 
   const rowSidebar = useMemo(

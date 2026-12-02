@@ -102,7 +102,7 @@ export default function OutreachCampaignTargetsTable({
           ),
       },
     ],
-    [],
+    [translate],
   );
 
   const targetActions = useMemo<TableAction<CampaignTarget>[]>(
@@ -114,7 +114,7 @@ export default function OutreachCampaignTargetsTable({
         tooltip: translate('viewReply'),
       },
     ],
-    [],
+    [translate],
   );
 
   const dmTargetColumns = useMemo(
@@ -154,7 +154,7 @@ export default function OutreachCampaignTargetsTable({
         ),
       },
     ],
-    [],
+    [translate],
   );
 
   return (

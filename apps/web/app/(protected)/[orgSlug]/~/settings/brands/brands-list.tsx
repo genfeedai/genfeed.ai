@@ -277,7 +277,7 @@ function BrandsListContent() {
         render: (brand: Brand) => <TableDateCell value={brand.createdAt} />,
       },
     ],
-    [],
+    [translateText],
   );
 
   const rowSidebar = useMemo<TableRowSidebar<Brand>>(
@@ -325,7 +325,14 @@ function BrandsListContent() {
         tooltip: translateText('delete'),
       },
     ],
-    [canMoveBrands, handleDelete, openBrandSettings, openConfirm, translate],
+    [
+      canMoveBrands,
+      handleDelete,
+      openBrandSettings,
+      openConfirm,
+      translate,
+      translateText,
+    ],
   );
 
   return (
