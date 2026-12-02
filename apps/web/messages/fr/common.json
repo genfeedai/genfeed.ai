@@ -272,7 +272,7 @@
     "preview": {
       "error": "Impossible de charger cet aperçu.",
       "apps": {
-        "storyboard": "exécutions de storyboard",
+        "storyboard": "storyboards",
         "turbo": "projets Turbo",
         "motion": "projets Motion",
         "clipper": "projets de clips",
