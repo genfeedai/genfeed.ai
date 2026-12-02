@@ -1,7 +1,6 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { openTopbarSearch } from '../../utils/app-chrome';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
@@ -13,19 +12,18 @@ import { assertRouteRenders } from '../../utils/route-assertions';
  * collections, so each page renders without bespoke mocks.
  */
 
-// In the top bar a preset range reads "Last 30 days"; a custom one its dates.
+// A preset range reads "Last 30 days"; a custom one its dates.
 const DATE_RANGE_NAME =
   /^(Last \d+ days|[A-Z][a-z]{2} \d{1,2}(, \d{4})? - [A-Z][a-z]{2} \d{1,2}, \d{4})$/;
 
-/** The Filters menu sits inside the page's search field. */
+/** The Filters menu sits inside the search field in the page header's controls row. */
 function filtersButton(page: Page) {
   return page
-    .getByTestId('section-topbar-search-field')
+    .getByTestId('page-header-tools')
     .getByRole('button', { name: /^Filters/ });
 }
 
 async function openFiltersMenu(page: Page): Promise<void> {
-  await openTopbarSearch(page);
   await filtersButton(page).click();
 }
 
@@ -64,7 +62,6 @@ test.describe('Admin page header', () => {
       `${APP_ROUTES.ADMIN.AUTOMATION.TRAININGS}?organization=org-e2e-1`,
     );
 
-    await openTopbarSearch(adminPage);
     await expect(filtersButton(adminPage)).toContainText('1');
 
     await openFiltersMenu(adminPage);
@@ -79,7 +76,7 @@ test.describe('Admin page header', () => {
     await expect(adminPage).not.toHaveURL(/organization=/);
   });
 
-  test('the organizations list puts the date range right before the primary action', async ({
+  test('the organizations list puts the primary action right of the title and the date range in the controls row', async ({
     adminPage,
   }) => {
     await assertRouteRenders(
@@ -87,20 +84,34 @@ test.describe('Admin page header', () => {
       APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS,
     );
 
-    const actions = adminPage.getByTestId('section-topbar-actions');
-    const dateRange = actions.getByRole('button', { name: DATE_RANGE_NAME });
-    const primaryAction = actions.getByRole('button', {
-      name: 'Provision concierge account',
-    });
-    await expect(dateRange).toBeVisible();
+    const header = adminPage.getByTestId('page-header');
+    const title = header.getByTestId('page-header-title');
+    const primaryAction = header
+      .getByTestId('page-header-primary')
+      .getByRole('button', { name: 'Provision concierge account' });
+    const dateRange = header
+      .getByTestId('page-header-tools')
+      .getByRole('button', { name: DATE_RANGE_NAME });
+    await expect(title).toBeVisible();
     await expect(primaryAction).toBeVisible();
+    await expect(dateRange).toBeVisible();
 
-    const dateRangeBox = await dateRange.boundingBox();
+    const titleBox = await title.boundingBox();
     const primaryActionBox = await primaryAction.boundingBox();
-    expect(dateRangeBox).not.toBeNull();
+    const dateRangeBox = await dateRange.boundingBox();
+    expect(titleBox).not.toBeNull();
     expect(primaryActionBox).not.toBeNull();
-    expect(dateRangeBox?.x ?? Number.POSITIVE_INFINITY).toBeLessThan(
-      primaryActionBox?.x ?? Number.NEGATIVE_INFINITY,
+    expect(dateRangeBox).not.toBeNull();
+    // The main button shares the title's row, to its right.
+    expect(primaryActionBox?.x ?? 0).toBeGreaterThan(
+      (titleBox?.x ?? 0) + (titleBox?.width ?? 0) - 1,
+    );
+    expect(
+      Math.abs((primaryActionBox?.y ?? 0) - (titleBox?.y ?? 0)),
+    ).toBeLessThan(24);
+    // The date range sits in the controls row under the title.
+    expect(dateRangeBox?.y ?? 0).toBeGreaterThan(
+      (titleBox?.y ?? 0) + (titleBox?.height ?? 0) - 1,
     );
   });
 });

@@ -53,7 +53,7 @@ test.describe('Admin Automation', () => {
     const table = main.getByRole('table');
     await expect(table.getByText('Bot of the operator')).toBeVisible();
 
-    // Filters is a top bar control, outside `main`.
+    // Filters sit in the page header, outside the table.
     await chooseFilterOption(adminPage, 'Organization', /Beta Media$/);
 
     await expect(adminPage).toHaveURL(/[?&]organization=org-e2e-beta(&|$)/);

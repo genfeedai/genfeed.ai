@@ -44,9 +44,6 @@ export interface SearchbarProps {
   onSearch?: (value: string) => void;
   /** Delay before `onSearch` fires. Defaults to `SEARCHBAR_DEBOUNCE_MS`. */
   debounceMs?: number;
-  /** Fire a pending `onSearch` when the field unmounts instead of dropping
-   * it: for a field in a popover, which unmounts as soon as it closes. */
-  isCommittedOnUnmount?: boolean;
   placeholder?: string;
   ariaLabel?: string;
   name?: string;
@@ -73,7 +70,6 @@ export default function Searchbar({
   onChange,
   onSearch,
   debounceMs = SEARCHBAR_DEBOUNCE_MS,
-  isCommittedOnUnmount = false,
   placeholder = 'Search…',
   ariaLabel = 'Search',
   name = 'search',
@@ -138,17 +134,12 @@ export default function Searchbar({
     }
   }, [committedValue, cancelPending]);
 
-  // use-effect-audit: ignore cancels (or commits) the pending search timer on unmount
+  // use-effect-audit: ignore cancels the pending search timer on unmount
   useEffect(
     () => () => {
-      const pendingValue = pendingValueRef.current;
-      if (isCommittedOnUnmount && pendingValue !== null) {
-        commit(pendingValue);
-        return;
-      }
       cancelPending();
     },
-    [cancelPending, commit, isCommittedOnUnmount],
+    [cancelPending],
   );
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {

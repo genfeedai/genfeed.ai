@@ -1,0 +1,145 @@
+import { render, screen, within } from '@testing-library/react';
+import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
+import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+
+vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
+  useSidebarNavigation: () => ({ hasCanonicalBreadcrumb: true }),
+}));
+
+type Slots = {
+  primary: HTMLElement | null;
+  title: HTMLElement | null;
+  tools: HTMLElement | null;
+};
+
+function renderInPageHeader(children: ReactNode, slots: Slots | null) {
+  return render(
+    <PageHeaderSlotContext.Provider
+      value={
+        slots
+          ? {
+              primaryElement: slots.primary,
+              titleElement: slots.title,
+              toolsElement: slots.tools,
+            }
+          : null
+      }
+    >
+      {children}
+    </PageHeaderSlotContext.Provider>,
+  );
+}
+
+describe('SectionTopbar in the page header', () => {
+  let slots: { primary: HTMLElement; title: HTMLElement; tools: HTMLElement };
+
+  beforeEach(() => {
+    slots = {
+      primary: document.createElement('div'),
+      title: document.createElement('div'),
+      tools: document.createElement('div'),
+    };
+    document.body.append(slots.title, slots.primary, slots.tools);
+  });
+
+  afterEach(() => {
+    slots.title.remove();
+    slots.primary.remove();
+    slots.tools.remove();
+  });
+
+  it('shows the page title in the header and paints no bar of its own', () => {
+    const { container } = renderInPageHeader(
+      <SectionTopbar title="Posts" />,
+      slots,
+    );
+
+    expect(
+      within(slots.title).getByRole('heading', { level: 1, name: 'Posts' }),
+    ).not.toHaveClass('sr-only');
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('puts the controls in the controls row under the title', () => {
+    const { container } = renderInPageHeader(
+      <SectionTopbar
+        title="Posts"
+        actions={<button type="button">Filters</button>}
+        leading={<button type="button">Previous period</button>}
+        overflow={<button type="button">More actions</button>}
+        refresh={<button type="button">Refresh</button>}
+      />,
+      slots,
+    );
+
+    for (const name of [
+      'Filters',
+      'Previous period',
+      'More actions',
+      'Refresh',
+    ]) {
+      expect(
+        within(slots.tools).getByRole('button', { name }),
+      ).toBeInTheDocument();
+    }
+    expect(container).not.toContainElement(
+      screen.getByRole('button', { name: 'Filters' }),
+    );
+  });
+
+  it('puts the main button to the right of the title', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Organizations"
+        actions={
+          <SubbarControls
+            filters={<button type="button">Filters</button>}
+            primaryAction={<button type="button">Provision account</button>}
+          />
+        }
+      />,
+      slots,
+    );
+
+    expect(
+      within(slots.primary).getByRole('button', { name: 'Provision account' }),
+    ).toBeInTheDocument();
+    expect(
+      within(slots.tools).getByRole('button', { name: 'Filters' }),
+    ).toBeInTheDocument();
+  });
+
+  it('paints nothing until the header has mounted', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Posts"
+        actions={<button type="button">Filters</button>}
+      />,
+      { primary: null, title: null, tools: null },
+    );
+
+    expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
+  });
+
+  it('keeps the main button in the controls where there is no page header', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Posts"
+        actions={
+          <SubbarControls
+            primaryAction={<button type="button">New post</button>}
+          />
+        }
+      />,
+      null,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'New post' }),
+    ).toBeInTheDocument();
+  });
+});

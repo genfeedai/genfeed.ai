@@ -498,9 +498,6 @@ const UI_TEST_MESSAGES = {
     viewMenu: {
       label: 'View',
     },
-    sectionTopbar: {
-      search: 'Search',
-    },
     threadList: {
       earlier: 'Earlier',
       last7Days: 'Previous 7 days',

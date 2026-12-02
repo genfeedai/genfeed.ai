@@ -3,9 +3,7 @@
 import { ComponentSize } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { SearchFieldProps } from '@genfeedai/props/ui/forms/search-field.props';
-import TopbarSearch from '@ui/layout/section-topbar/TopbarSearch';
 import FormSearchbar from '@ui/primitives/searchbar';
-import { useIsInTopbar } from '@ui/primitives/topbar-slot.context';
 import { useLayoutEffect, useRef } from 'react';
 
 // The 5rem fallback in the classes below holds until the control is measured.
@@ -16,26 +14,8 @@ const TRAILING_WIDTH_VAR = '--search-trailing-width';
  * field with the page's Filters menu attached inside its trailing edge, so
  * finding and narrowing are one control and no filter trigger or applied-filter
  * chip sits outside it. The clear button sits just left of the Filters menu.
- *
- * In the app's top bar it is an icon that opens the field, which does not fit
- * the bar's row.
  */
-export default function SearchField(props: SearchFieldProps) {
-  const isInTopbar = useIsInTopbar();
-
-  if (isInTopbar) {
-    return (
-      <TopbarSearch isActive={Boolean(props.value?.trim())}>
-        <SearchFieldControl {...props} />
-      </TopbarSearch>
-    );
-  }
-
-  return <SearchFieldControl {...props} />;
-}
-
-/** The field itself; it mounts with the top bar's popover, so it measures then. */
-function SearchFieldControl({
+export default function SearchField({
   ariaLabel,
   children,
   className,
@@ -44,8 +24,6 @@ function SearchFieldControl({
   placeholder,
   value,
 }: SearchFieldProps) {
-  // In the top bar the field lives in a popover that unmounts when it closes.
-  const isInTopbar = useIsInTopbar();
   const fieldRef = useRef<HTMLDivElement>(null);
   const trailingRef = useRef<HTMLDivElement>(null);
   const hasTrailingControl = Boolean(children);
@@ -88,7 +66,6 @@ function SearchFieldControl({
             ? 'right-[calc(var(--search-trailing-width,5rem)+0.5rem)]'
             : undefined
         }
-        isCommittedOnUnmount={isInTopbar}
         inputClassName={
           children
             ? 'pr-[calc(var(--search-trailing-width,5rem)+3rem)]'

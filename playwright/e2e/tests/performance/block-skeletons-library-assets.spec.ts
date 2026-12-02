@@ -1,6 +1,5 @@
 import { expect, test } from '../../fixtures/auth.fixture';
 import { holdRequests } from '../../utils/block-skeleton-helpers';
-import { revealSearchFilters } from '../../utils/filter-menu';
 
 const ROUTE = '/test-org/brand-1/library/assets';
 
@@ -18,7 +17,6 @@ test.describe('Library assets — block skeletons', () => {
     await held.whenHeld;
 
     // The browser frame (search and filters) does not wait for the list.
-    await revealSearchFilters(page);
     await expect(
       page.getByRole('button', { name: 'Filters' }).filter({ visible: true }),
     ).toBeVisible();

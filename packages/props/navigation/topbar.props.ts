@@ -10,11 +10,6 @@ export interface TopbarProps {
   orgSlug?: string;
   /** Brand slug for tenant-scoped topbar controls */
   brandSlug?: string;
-  /**
-   * Receives the element where pages render their controls (from `md` up).
-   * The shell passes it only when the top bar holds the page's controls.
-   */
-  pageControlsRef?: (element: HTMLElement | null) => void;
 }
 
 export interface TopbarLogoProps {

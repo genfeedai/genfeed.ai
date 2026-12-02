@@ -1,5 +1,6 @@
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { pageIdentity } from '../../utils/app-chrome';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 const BRAND_BASE = '/test-org/brand-1';
@@ -28,7 +29,7 @@ type PageContextContract = {
   /** Buttons matched by accessible name — survives icon-only compaction. */
   pageButtons?: string[];
   pageLabels?: string[];
-  breadcrumbLabels?: string[];
+  pageTitles?: string[];
   sidebarLabels?: string[];
 };
 
@@ -37,7 +38,7 @@ const CONTRACTS: PageContextContract[] = [
     route: `${BRAND_BASE}/workspace`,
     currentApp: 'workspace',
     sectionLabel: 'Workspace',
-    breadcrumbLabels: ['Overview'],
+    pageTitles: ['Overview'],
   },
   {
     route: `${BRAND_BASE}/library/assets?type=image`,
@@ -52,7 +53,7 @@ const CONTRACTS: PageContextContract[] = [
     currentApp: 'storyboard',
     hasSecondaryNav: false,
     sectionLabel: 'Storyboard',
-    breadcrumbLabels: ['Storyboard'],
+    pageTitles: ['Storyboard'],
   },
   {
     // The Remotion timeline is the Editor app (#5461).
@@ -64,7 +65,7 @@ const CONTRACTS: PageContextContract[] = [
     // canvas shows the prompt hero.
     canvasHeading: 'What are we editing?',
     canvasHeadingLevel: 2,
-    breadcrumbLabels: ['Editor'],
+    pageTitles: ['Editor'],
     pageButtons: ['Create project'],
   },
   {
@@ -72,7 +73,7 @@ const CONTRACTS: PageContextContract[] = [
     currentApp: 'publishing',
     sectionLabel: 'Publishing',
     pageLabels: ['Not posted'],
-    // New post is a top bar control; it may show only its icon, so assert
+    // New post is the page header's main button; it may show only its icon, so assert
     // the button rather than its visible text.
     pageButtons: ['New post'],
   },
@@ -80,14 +81,14 @@ const CONTRACTS: PageContextContract[] = [
     route: `${BRAND_BASE}/publishing/campaigns`,
     currentApp: 'publishing',
     sectionLabel: 'Publishing',
-    breadcrumbLabels: ['Campaigns'],
+    pageTitles: ['Campaigns'],
   },
   {
     // The brand's own newsletter audience lives under Publishing (#9723).
     route: `${BRAND_BASE}/publishing/newsletter`,
     currentApp: 'publishing',
     sectionLabel: 'Publishing',
-    breadcrumbLabels: ['Newsletter'],
+    pageTitles: ['Newsletter'],
     sidebarLabels: ['Posts', 'Newsletter'],
   },
   {
@@ -218,10 +219,10 @@ test.describe('Shell page context contract', () => {
         ).toBeVisible();
       }
 
-      // A page's own buttons sit in its canvas or in its top bar controls.
+      // A page's own buttons sit in its canvas or in its page header.
       const pageSurface = authenticatedPage
         .getByRole('region', { name: 'Primary workspace canvas' })
-        .or(authenticatedPage.getByTestId('topbar-page-controls'));
+        .or(authenticatedPage.getByTestId('page-header'));
       for (const name of contract.pageButtons ?? []) {
         await expect(
           pageSurface
@@ -239,14 +240,8 @@ test.describe('Shell page context contract', () => {
             .first(),
         ).toBeVisible();
       }
-      for (const label of contract.breadcrumbLabels ?? []) {
-        const breadcrumb = authenticatedPage.getByRole('navigation', {
-          name: 'Breadcrumb',
-        });
-        await expect(breadcrumb).toBeVisible();
-        await expect(
-          breadcrumb.getByText(label, { exact: true }),
-        ).toBeVisible();
+      for (const label of contract.pageTitles ?? []) {
+        await expect(pageIdentity(authenticatedPage, label)).toBeVisible();
       }
     });
   }

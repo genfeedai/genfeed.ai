@@ -101,9 +101,9 @@ test.describe('Calendar — Scheduling', () => {
     await mockCalendarPosts(authenticatedPage);
     await calendarPage.gotoPosts();
 
-    // One bar holds the period navigation, filters, views and actions; nothing
-    // sits between it and the grid.
-    const subbar = authenticatedPage.getByTestId('section-topbar');
+    // One page header holds the title, main button, period navigation, filters
+    // and views; nothing sits between it and the grid.
+    const subbar = authenticatedPage.getByTestId('page-header');
     await expect(subbar).toHaveCount(1);
     await expect(
       subbar.getByRole('button', { name: 'Previous period' }),

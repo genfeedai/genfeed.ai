@@ -16,7 +16,8 @@ import { CalendarPage } from '../../pages/calendar.page';
 import { OverviewPage } from '../../pages/overview.page';
 import { PostsPage } from '../../pages/posts.page';
 import { StudioPage } from '../../pages/studio.page';
-import { filtersTrigger, revealSearchFilters } from '../../utils/filter-menu';
+import { pageIdentity } from '../../utils/app-chrome';
+import { filtersTrigger } from '../../utils/filter-menu';
 
 const contentLoopPost = generateMockPost({
   createdAt: '2025-02-18T09:00:00.000Z',
@@ -96,12 +97,11 @@ test.describe('Core Content Loop', () => {
     await studioPage.gotoSurface('storyboard');
 
     await expect(authenticatedPage).toHaveURL(/\/storyboard/);
-    const breadcrumb = authenticatedPage.getByRole('navigation', {
-      name: 'Breadcrumb',
-    });
     // Storyboard is its own app: no Studio parent in the breadcrumb (#5502).
-    await expect(breadcrumb).toContainText('Storyboard');
-    await expect(breadcrumb).not.toContainText('Studio');
+    await expect(pageIdentity(authenticatedPage, 'Storyboard')).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('navigation', { name: 'Breadcrumb' }),
+    ).not.toContainText('Studio');
     await expect(
       authenticatedPage.getByRole('heading', { name: 'Start a storyboard' }),
     ).toBeVisible();
@@ -164,7 +164,6 @@ test.describe('Core Content Loop', () => {
     // The review queue is batch-scoped: the Batch facet of the one Filters
     // menu is the surface's stable landmark (the old "Batch <id>" heading was
     // retired in #2572).
-    await revealSearchFilters(authenticatedPage);
     await filtersTrigger(authenticatedPage).click();
     await expect(
       authenticatedPage.getByRole('menuitem', { name: /^Batch/ }),
@@ -173,14 +172,10 @@ test.describe('Core Content Loop', () => {
 
     await mockCalendarPosts(authenticatedPage, [contentLoopPost]);
     await postsPage.gotoCalendar();
-    // The calendar has its own route (`/publishing/calendar`). The topbar
-    // breadcrumb owns visible page identity under
-    // ADR-CONVERSATION-SHELL-CONTRACTS v3.2, so assert it alongside the
-    // canonical URL and the calendar grid.
+    // The calendar has its own route (`/publishing/calendar`). Its page header
+    // names it, so assert that alongside the canonical URL and the calendar grid.
     await calendarPage.assertPostsTabActive();
-    await expect(
-      authenticatedPage.getByRole('navigation', { name: 'Breadcrumb' }),
-    ).toContainText('Calendar');
+    await expect(pageIdentity(authenticatedPage, 'Calendar')).toBeVisible();
     await calendarPage.assertCalendarVisible();
 
     await analyticsPage.goto();

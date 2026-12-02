@@ -9,7 +9,6 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { DiscoveryPage } from '../../pages/discovery.page';
-import { openTopbarSearch } from '../../utils/app-chrome';
 import { chooseFilterOption } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
@@ -159,7 +158,6 @@ test.describe('Discovery section', () => {
 
       await expect(authenticatedPage).toHaveURL(/discovery\/ads/);
       await expect(discoveryPage.mainContent).toBeVisible();
-      await openTopbarSearch(authenticatedPage);
       await expect(
         authenticatedPage.getByRole('button', { name: /^Filters/ }),
       ).toBeVisible();
@@ -290,7 +288,6 @@ test.describe('Discovery section', () => {
 
       // The active source and the row filtering it drives must both survive
       // the reload — not only the URL param.
-      await openTopbarSearch(authenticatedPage);
       await expect(
         authenticatedPage.getByRole('button', { name: /^Filters/ }),
       ).toContainText('1');

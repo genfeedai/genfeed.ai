@@ -6,7 +6,6 @@ import {
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { brandPath } from '../utils/app-chrome';
-import { revealSearchFilters } from '../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../utils/route-assertions';
 
 /**
@@ -352,8 +351,6 @@ export class PostsPage {
   }
 
   async openFilters(): Promise<void> {
-    // From `md` up, Filters sits in the top bar's search popover.
-    await revealSearchFilters(this.page);
     await this.filtersButton.filter({ visible: true }).first().click();
   }
 

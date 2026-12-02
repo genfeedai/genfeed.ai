@@ -4,7 +4,7 @@ import {
   mockSkillsCatalog,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath, openTopbarSearch } from '../../utils/app-chrome';
+import { brandPath } from '../../utils/app-chrome';
 import { filtersTrigger, openFilterFacet } from '../../utils/filter-menu';
 
 test.describe('Brand Skills settings', () => {
@@ -48,7 +48,6 @@ test.describe('Brand Skills settings', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    await openTopbarSearch(authenticatedPage);
     const search = authenticatedPage.getByPlaceholder('Search skills');
     await expect(search).toBeVisible();
     const field = search.locator('xpath=../..');

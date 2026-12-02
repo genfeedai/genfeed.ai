@@ -9,7 +9,7 @@ import {
   DialogContent,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import { TopbarSlotContext } from '@ui/primitives/topbar-slot.context';
+import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
 import {
   cloneElement,
   type ReactElement,
@@ -30,6 +30,7 @@ import {
 import CollapsedSidebarToggle from './CollapsedSidebarToggle';
 import DesktopRail from './DesktopRail';
 import DesktopSidebar from './DesktopSidebar';
+import PageHeader from './PageHeader';
 import { useAppLayout } from './useAppLayout';
 
 const EMPTY_ARRAY: never[] = [];
@@ -103,23 +104,24 @@ export default function AppLayout({
   // scroll (desktop only; mobile keeps document scrolling under the fixed
   // topbar).
   const hasChrome = Boolean(railComponent);
-  // The page's controls render in the top bar from `md` up, so no page has a
-  // bar of its own under it. Phones keep the page's bar.
-  const [pageControlsElement, setPageControlsElement] =
-    useState<HTMLElement | null>(null);
-  const hasTopbarSlot =
+  // From `md` up every page starts with a header: its title, its main button
+  // and one row of controls. Phones keep the page's own bar.
+  const [titleElement, setTitleElement] = useState<HTMLElement | null>(null);
+  const [primaryElement, setPrimaryElement] = useState<HTMLElement | null>(
+    null,
+  );
+  const [toolsElement, setToolsElement] = useState<HTMLElement | null>(null);
+  const hasPageHeader =
     hasChrome && Boolean(topbarComponent) && isDesktopNavigation;
-  const topbarSlotValue = useMemo(
-    () => (hasTopbarSlot ? { element: pageControlsElement } : null),
-    [hasTopbarSlot, pageControlsElement],
+  const pageHeaderSlotValue = useMemo(
+    () =>
+      hasPageHeader ? { primaryElement, titleElement, toolsElement } : null,
+    [hasPageHeader, primaryElement, titleElement, toolsElement],
   );
   const TopbarComponent = topbarComponent;
   const topbarContent =
     TopbarComponent && topbarProps ? (
-      <TopbarComponent
-        {...topbarProps}
-        pageControlsRef={hasTopbarSlot ? setPageControlsElement : undefined}
-      />
+      <TopbarComponent {...topbarProps} />
     ) : null;
   const desktopSidebarToggle = menuComponent
     ? { isCollapsed: isDesktopCollapsed, onToggle: handleToggleDesktopSidebar }
@@ -145,7 +147,7 @@ export default function AppLayout({
       hasCanonicalPageIdentity={Boolean(topbarContent)}
       items={menuItems}
     >
-      <TopbarSlotContext.Provider value={topbarSlotValue}>
+      <PageHeaderSlotContext.Provider value={pageHeaderSlotValue}>
         <div
           ref={layoutRootRef}
           className={cn(
@@ -334,6 +336,13 @@ export default function AppLayout({
                       {bannerComponent}
                     </div>
                   ) : null}
+                  {hasPageHeader ? (
+                    <PageHeader
+                      onPrimaryElement={setPrimaryElement}
+                      onTitleElement={setTitleElement}
+                      onToolsElement={setToolsElement}
+                    />
+                  ) : null}
                   {lockViewportHeight ? (
                     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                       {children}
@@ -346,7 +355,7 @@ export default function AppLayout({
             </div>
           </section>
         </div>
-      </TopbarSlotContext.Provider>
+      </PageHeaderSlotContext.Provider>
     </SidebarNavigationProvider>
   );
 

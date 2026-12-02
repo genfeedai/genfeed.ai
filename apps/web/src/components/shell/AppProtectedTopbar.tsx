@@ -1,5 +1,6 @@
 'use client';
 
+import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-context';
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_DISPLAY_LABELS } from '@genfeedai/contracts/constants';
@@ -9,7 +10,7 @@ import { Button } from '@ui/primitives/button';
 import { Menu, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense } from 'react';
 import CloudSyncIndicator from '@/components/cloud-sync-indicator/CloudSyncIndicator';
 import { isPersonalSettingsPage } from '@/components/layouts/protected/app-protected-layout.settings-scope';
 import OrganizationSwitcher from '@/components/menus/organization-switcher/OrganizationSwitcher';
@@ -56,7 +57,6 @@ function AppProtectedTopbarContent({
   isMenuOpen,
   onMenuToggle,
   orgSlug,
-  pageControlsRef,
 }: AppProtectedTopbarProps = {}) {
   const pathname = usePathname();
   // Settings routes (/:org/~/settings or /:org/:brand/settings) show
@@ -70,22 +70,11 @@ function AppProtectedTopbarContent({
 
   const { breadcrumbRef, fit, leadingRef, rowRef, trailingRef } =
     useTopbarFit();
-  // The page's controls render into this slot; a divider follows them.
-  const [hasPageControls, setHasPageControls] = useState(false);
-  const pageControlsSlotRef = useCallback(
-    (element: HTMLDivElement | null) => {
-      pageControlsRef?.(element);
-      if (!element) {
-        return;
-      }
-      const sync = () => setHasPageControls(element.childElementCount > 0);
-      sync();
-      const observer = new MutationObserver(sync);
-      observer.observe(element, { childList: true });
-      return () => observer.disconnect();
-    },
-    [pageControlsRef],
-  );
+  // The page header carries the page's title, so the breadcrumb stays only
+  // where it is also a way back: a parent page, or a nested menu group.
+  const { breadcrumbParentLabel, nestedGroupId } = useSidebarNavigation();
+  const hasBreadcrumb =
+    isAppsRoute || Boolean(breadcrumbParentLabel) || Boolean(nestedGroupId);
 
   const ToggleIcon = isMenuOpen ? X : Menu;
   const isAdminChrome = chrome === 'admin';
@@ -97,8 +86,7 @@ function AppProtectedTopbarContent({
     <header className="h-full w-full">
       {/* One row: organization and brand on the leading edge, the breadcrumb
           centred when both sides fit around it (else right after the
-          switchers, else out of the row), then the page's controls, a
-          divider and the account controls on the trailing edge. Every
+          switchers, else out of the row), then the account controls on the trailing edge. Every
           control is h-8. */}
       <div
         data-testid="app-protected-topbar-inner"
@@ -153,7 +141,8 @@ function AppProtectedTopbarContent({
 
         <div
           className={cn(
-            'min-w-0 flex-1 md:flex',
+            'min-w-0 flex-1',
+            hasBreadcrumb ? 'md:flex' : 'md:hidden',
             fit === 'center' && 'md:flex-none md:justify-center',
             // Out of the row, but still measured so it can come back.
             fit === 'hidden' &&
@@ -187,22 +176,6 @@ function AppProtectedTopbarContent({
           )}
           ref={trailingRef}
         >
-          {pageControlsRef ? (
-            <>
-              <div
-                className="flex items-center gap-1.5 empty:hidden"
-                data-testid="topbar-page-controls"
-                ref={pageControlsSlotRef}
-              />
-              {hasPageControls ? (
-                <span
-                  aria-hidden="true"
-                  className="mx-1 h-5 w-px shrink-0 bg-border"
-                  data-testid="topbar-page-controls-divider"
-                />
-              ) : null}
-            </>
-          ) : null}
           <div className="flex min-w-0 items-center gap-1 md:gap-1.5">
             {!isAdminChrome ? <CreditsLiveSync /> : null}
 

@@ -10,6 +10,7 @@ import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import CollectionView from '@ui/collection/CollectionView';
 import SearchField from '@ui/content/search-field/SearchField';
 import Container from '@ui/layout/container/Container';
+import PrimaryAction from '@ui/layout/primary-action/PrimaryAction';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import {
   Alert,
@@ -17,7 +18,6 @@ import {
   AlertDescription,
   AlertTitle,
 } from '@ui/primitives/alert';
-import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { LayoutGrid, TableProperties, TrendingUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -373,49 +373,41 @@ function SignalDesk() {
         icon={TrendingUp}
         label={translateDesk('title')}
         leading={
-          <SearchField
-            onSearch={setSearch}
-            placeholder={translateDesk('searchPlaceholder')}
-            value={search}
-          >
-            <DeskFilterRail
-              activePlatforms={state.filters.platforms}
-              contentType={state.filters.contentType}
-              isAttached
-              items={items}
-              onContentTypeChange={handleContentTypeChange}
-              onSort={handleSort}
-              onSourceChange={handleSourceTabChange}
-              onTogglePlatform={handleTogglePlatform}
-              onClearPlatforms={handleClearPlatforms}
-              sort={state.sort}
-              source={sourceParam}
-              summary={summary}
-            />
-          </SearchField>
+          <>
+            <SearchField
+              onSearch={setSearch}
+              placeholder={translateDesk('searchPlaceholder')}
+              value={search}
+            >
+              <DeskFilterRail
+                activePlatforms={state.filters.platforms}
+                contentType={state.filters.contentType}
+                isAttached
+                items={items}
+                onContentTypeChange={handleContentTypeChange}
+                onSort={handleSort}
+                onSourceChange={handleSourceTabChange}
+                onTogglePlatform={handleTogglePlatform}
+                onClearPlatforms={handleClearPlatforms}
+                sort={state.sort}
+                source={sourceParam}
+                summary={summary}
+              />
+            </SearchField>
+            <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+              {isLoading
+                ? translateDesk('signalsLoading')
+                : translateDesk('signalsCount', {
+                    count: filteredBySearch.length,
+                  })}
+            </span>
+          </>
         }
         refresh={
           <ButtonRefresh isRefreshing={isRefreshing} onClick={handleRefresh} />
         }
         right={
           <>
-            <Badge variant="secondary">
-              {isLoading
-                ? translateDesk('signalsLoading')
-                : translateDesk('signalsCount', {
-                    count: filteredBySearch.length,
-                  })}
-            </Badge>
-            <ResearchScanBadge status={trendsScanStatus} />
-            <ResearchScanButton
-              isScanning={isScanning}
-              onScan={() => {
-                scanNiche().catch(() => {
-                  /* surfaced as a notification */
-                });
-              }}
-              status={trendsScanStatus}
-            />
             <ViewMenu
               activeView={view}
               onChange={setView}
@@ -426,6 +418,18 @@ function SignalDesk() {
               onSourcesChanged={refresh}
               sources={sources}
             />
+            <PrimaryAction>
+              <ResearchScanBadge status={trendsScanStatus} />
+              <ResearchScanButton
+                isScanning={isScanning}
+                onScan={() => {
+                  scanNiche().catch(() => {
+                    /* surfaced as a notification */
+                  });
+                }}
+                status={trendsScanStatus}
+              />
+            </PrimaryAction>
           </>
         }
       >

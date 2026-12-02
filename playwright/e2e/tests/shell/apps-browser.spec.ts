@@ -1,5 +1,5 @@
 import { expect, test } from '../../fixtures/auth.fixture';
-import { openTopbarSearch, orgPath } from '../../utils/app-chrome';
+import { orgPath } from '../../utils/app-chrome';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 import { viewMenuTrigger } from '../../utils/view-menu';
 
@@ -17,12 +17,11 @@ test('organization Apps browser keeps scope, search and previews usable on deskt
   await expect(
     page.getByText('Plan a story scene by scene, then generate it.'),
   ).toBeVisible();
-  // The top bar holds only the search: no filters, tabs or view toggle.
+  // The page header holds only the search: no filters, tabs or view toggle.
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(page.getByRole('combobox')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Filters/ })).toHaveCount(0);
   await expect(viewMenuTrigger(page)).toHaveCount(0);
-  await openTopbarSearch(page);
   await expect(page.getByPlaceholder('Search apps')).toBeVisible();
   await expect(page.getByTestId('organization-switcher-trigger')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveText(
@@ -56,7 +55,6 @@ test('organization Apps browser keeps scope, search and previews usable on deskt
     )
     .toBe(true);
 
-  await openTopbarSearch(page);
   await page.getByPlaceholder('Search apps').fill('inbox');
   await expect(apps).toHaveCount(1);
   await expect(detail).toHaveCount(0);

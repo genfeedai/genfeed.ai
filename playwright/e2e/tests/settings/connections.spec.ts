@@ -9,7 +9,6 @@ import {
   chooseFilterOption,
   filtersTrigger,
   openFilterFacet,
-  revealSearchFilters,
 } from '../../utils/filter-menu';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
@@ -306,7 +305,6 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(MODELS_ROUTE);
 
       // Model type and category are facets of the one Filters menu.
-      await revealSearchFilters(authenticatedPage);
       await expect(filtersTrigger(authenticatedPage)).toBeVisible();
       await expect(settingsPage.canvas.getByRole('combobox')).toHaveCount(0);
       await expect(settingsPage.canvas.getByRole('tablist')).toHaveCount(0);
@@ -422,9 +420,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await expect(
         brandRow.getByRole('link', { name: 'Open Brand 1 settings' }),
       ).toBeVisible();
-      // The page's main action sits in the app top bar.
+      // The page's main action sits beside the page title.
       await expect(
-        authenticatedPage.getByTestId('section-topbar').getByRole('button', {
+        authenticatedPage.getByTestId('page-header').getByRole('button', {
           exact: true,
           name: 'Add Brand',
         }),

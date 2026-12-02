@@ -42,6 +42,24 @@ export function orgSettingsRoute(path: string): string {
 }
 
 /**
+ * A page's identity: its title in the page header, or the leaf of the top bar
+ * breadcrumb. The top bar keeps the breadcrumb only where it is also a way
+ * back (a parent page or a nested menu), so a page names itself in its header.
+ */
+export function pageIdentity(page: Page, label: string): Locator {
+  return page
+    .getByTestId('page-header-title')
+    .filter({ hasText: label })
+    .or(
+      page
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .getByText(label, { exact: true }),
+    )
+    .filter({ visible: true })
+    .first();
+}
+
+/**
  * Current sidebar chrome. Legacy `[data-testid="sidebar"]` / bare `aside`
  * locators match multiple landmarks and trip Playwright strict mode.
  */
@@ -105,34 +123,4 @@ export async function expectNoAccountCredits(page: Page): Promise<void> {
       .click();
     await expect(page.getByTestId('mobile-app-rail')).toHaveCount(0);
   }
-}
-
-/**
- * A page's Refresh sits in the app top bar and shows only once the list may be
- * stale, two minutes after it loaded. Call `page.clock.install()` before the
- * page loads, then this to move past that point.
- */
-export async function revealTopbarRefresh(page: Page): Promise<void> {
-  // The page's controls must be mounted, so their two-minute timer is set.
-  await expect(page.getByTestId('section-topbar')).toBeAttached();
-  await page.clock.fastForward('02:00');
-}
-
-/**
- * From `md` up a page's search field (with its Filters inside) sits behind the
- * Search icon in the app top bar. Opens it, unless it is open already.
- */
-export async function openTopbarSearch(page: Page): Promise<void> {
-  // The router keeps the previous page mounted but hidden, with its icon.
-  const icon = page
-    .getByTestId('section-topbar-search')
-    .filter({ visible: true });
-  // The icon's state, not the field: a closing field is still on screen.
-  if ((await icon.getAttribute('data-active')) !== 'true') {
-    await icon.click();
-  }
-  await expect(icon).toHaveAttribute('data-active', 'true');
-  await expect(
-    page.getByTestId('section-topbar-search-field').filter({ visible: true }),
-  ).toBeVisible();
 }

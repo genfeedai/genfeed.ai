@@ -1,14 +1,15 @@
 'use client';
 
 import type { ResearchScanStatus } from '@genfeedai/contracts/interfaces';
-import { Badge } from '@ui/primitives/badge';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useTranslations } from 'next-intl';
 import { isWeeklyScanWindow } from './research-scan-window';
 
 /**
  * How many scans an organization has left in one library. Both research pages
  * show it in their header so a person knows what a scan costs before they
- * spend it. A library with no limit shows that instead of a count.
+ * spend it. A library with no limit shows that instead of a count. It is quiet
+ * text beside the scan button, and turns to a warning once none are left.
  */
 export default function ResearchScanBadge({
   status,
@@ -23,9 +24,12 @@ export default function ResearchScanBadge({
 
   if (!status.limit || status.remaining === null) {
     return (
-      <Badge data-testid="research-scan-badge" variant="secondary">
+      <span
+        className="whitespace-nowrap text-xs text-muted-foreground"
+        data-testid="research-scan-badge"
+      >
         {translate('unlimited')}
-      </Badge>
+      </span>
     );
   }
 
@@ -35,13 +39,16 @@ export default function ResearchScanBadge({
   };
 
   return (
-    <Badge
+    <span
+      className={cn(
+        'whitespace-nowrap text-xs',
+        status.remaining === 0 ? 'text-warning' : 'text-muted-foreground',
+      )}
       data-testid="research-scan-badge"
-      variant={status.remaining === 0 ? 'warning' : 'secondary'}
     >
       {isWeeklyScanWindow(status.limit)
         ? translate('leftWeek', values)
         : translate('leftDay', values)}
-    </Badge>
+    </span>
   );
 }

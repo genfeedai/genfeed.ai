@@ -61,10 +61,6 @@ function TopbarMock() {
   return <div data-testid="topbar-mock" />;
 }
 
-function SlotTopbar({ pageControlsRef }: TopbarProps): ReactElement {
-  return <div data-testid="topbar-page-controls" ref={pageControlsRef} />;
-}
-
 describe('AppLayout', () => {
   const localStorageStore = new Map<string, string>();
 
@@ -329,9 +325,9 @@ describe('AppLayout', () => {
     expect(mainContent).toHaveAttribute('data-scroll-container', 'shell');
   });
 
-  it("renders a page's controls in the top bar instead of a bar of its own", () => {
+  it("renders a page's title and controls in the page header instead of the top bar", () => {
     render(
-      <AppLayout railComponent={<RailComponent />} topbarComponent={SlotTopbar}>
+      <AppLayout railComponent={<RailComponent />} topbarComponent={TopbarMock}>
         <Container
           label="Inbox"
           right={<button type="button">Filters</button>}
@@ -342,17 +338,18 @@ describe('AppLayout', () => {
       </AppLayout>,
     );
 
-    const slot = screen.getByTestId('topbar-page-controls');
+    const header = screen.getByTestId('page-header');
     expect(
-      within(slot).getByRole('button', { name: 'Filters' }),
+      within(header).getByRole('heading', { level: 1, name: 'Inbox' }),
+    ).not.toHaveClass('sr-only');
+    expect(
+      within(header).getByRole('button', { name: 'Filters' }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('app-main-content')).not.toContainElement(
+    expect(screen.getByTestId('app-topbar-shell')).not.toContainElement(
       screen.getByRole('button', { name: 'Filters' }),
     );
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Inbox' }),
-    ).toHaveClass('sr-only');
   });
+
   it('starts every route at the top of the panel scroll', () => {
     const { rerender } = render(
       <AppLayout railComponent={<RailComponent />}>

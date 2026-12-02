@@ -1,4 +1,4 @@
-import { brandPath, revealTopbarRefresh } from '@e2e/utils/app-chrome';
+import { brandPath } from '@e2e/utils/app-chrome';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
@@ -6,19 +6,16 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 
-test('Library top bar controls lead with the "..." menu, then Refresh, and keep secondary actions in the menu', async ({
+test('Library page header controls lead with the "..." menu, then Refresh, and keep secondary actions in the menu', async ({
   authenticatedPage: page,
 }) => {
   await page.setViewportSize({ height: 900, width: 1440 });
   await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
   await mockLibraryData(page);
-  await page.clock.install();
   await page.goto(brandPath(APP_ROUTES.LIBRARY.ASSETS), {
     waitUntil: 'domcontentloaded',
   });
 
-  // Refresh shows once the list may be stale.
-  await revealTopbarRefresh(page);
   const bar = page.getByTestId('section-topbar-actions');
   const more = bar.getByRole('button', { name: 'More actions', exact: true });
   const refresh = bar.getByRole('button', { name: 'Refresh', exact: true });
