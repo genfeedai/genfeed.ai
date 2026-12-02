@@ -35,7 +35,7 @@ export interface WorkflowExecutionResult {
 export interface NodeExecutionSummary {
   nodeId: string;
   nodeType: string;
-  status: WorkflowExecutionStatus;
+  status: WorkflowExecutionStatus | 'SKIPPED';
   output?: Record<string, unknown>;
   error?: string;
   startedAt?: Date;

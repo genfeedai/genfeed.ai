@@ -313,7 +313,7 @@ export class WorkflowExecutorService {
           output: nodeResult.output,
           retryCount: nodeResult.retryCount ?? 0,
           startedAt: nodeResult.startedAt ?? undefined,
-          status: nodeResult.status as WorkflowExecutionStatus,
+          status: nodeResult.status,
         })),
         startedAt: execution.startedAt ?? new Date(),
         status:
@@ -377,6 +377,17 @@ export class WorkflowExecutorService {
       });
     }
 
+    // A continuation cannot change the branches admitted on the run.
+    if (
+      normalizedWorkflow.nodes.some(
+        (node) => typeof node.data?.config?.variationIndex === 'number',
+      )
+    ) {
+      resumeEvent.data = {
+        ...resumeEvent.data,
+        variations: execution.inputValues?.variations,
+      };
+    }
     return this.executeWorkflowDocumentWithActionOrigin(
       { ...normalizedWorkflow, userId: actorUserId },
       resumeEvent,

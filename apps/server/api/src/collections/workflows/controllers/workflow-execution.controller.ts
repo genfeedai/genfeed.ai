@@ -10,6 +10,7 @@ import {
 } from '@api/collections/workflows/dto/execute-workflow.dto';
 import { WorkflowExecutionAuthorizationService } from '@api/collections/workflows/services/workflow-execution-authorization.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
+import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
@@ -33,9 +34,12 @@ import {
 import type { CreditEstimate } from '@genfeedai/workflows/engine';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
+  HttpCode,
+  Optional,
   Param,
   Patch,
   Post,
@@ -65,6 +69,8 @@ export class WorkflowExecutionController {
     private readonly workflowExecutorService: WorkflowExecutorService,
     private readonly workflowExecutionsService: WorkflowExecutionsService,
     readonly _loggerService: LoggerService,
+    @Optional()
+    private readonly workflowAdmissionPlan?: WorkflowGenerationAdmissionPlanService,
   ) {}
 
   /**
@@ -202,6 +208,57 @@ export class WorkflowExecutionController {
 
       return { data: estimate };
     }, 'Failed to estimate credits');
+  }
+
+  @Post(':workflowId/variations-quote')
+  @HttpCode(200)
+  @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
+  async getVariationsQuote(
+    @Param('workflowId') workflowId: string,
+    @Body() dto: ExecuteWorkflowDto,
+    @CurrentUser() user: User,
+  ) {
+    return wrapError(async () => {
+      if (dto.selectedNodeIds?.length || !this.workflowAdmissionPlan) {
+        throw new BadRequestException(
+          'Variation quotes require a full workflow run',
+        );
+      }
+      const userId = user.userId ?? user.id;
+      await this.workflowExecutionAuthorizationService.authorize({
+        expectedContextVersion: dto.expectedContextVersion,
+        organizationId: user.organizationId,
+        requestedBrandId: user.brandId || undefined,
+        threadId: dto.threadId,
+        userId,
+        workflowId,
+      });
+      const workflow = await this.workflowsService.findOne({
+        id: workflowId,
+        organizationId: user.organizationId,
+      });
+      if (!workflow?.versionId) {
+        throw new BadRequestException('Workflow version is unavailable');
+      }
+      return {
+        data: await this.workflowAdmissionPlan.quoteVariations({
+          actorUserId: userId,
+          ...(user.apiKeyId
+            ? { apiKeyId: user.apiKeyId, actorScopes: user.scopes ?? [] }
+            : {}),
+          organizationId: user.organizationId,
+          selection: { mode: 'full', respectLocks: false },
+          trigger: {
+            data: dto.inputValues ?? {},
+            platform: 'manual',
+            type: 'manual',
+          },
+          workflowId,
+          workflowVersionId: workflow.versionId,
+        }),
+      };
+    }, 'Failed to quote workflow variations');
   }
 
   @TenantReadPolicy('selected')

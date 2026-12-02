@@ -39,6 +39,7 @@ export interface NodeStatusChangeEvent {
 export interface ExecutionOptions {
   executionId?: string;
   nodeIds?: string[];
+  variations?: number;
   resumeFromNodeId?: string;
   respectLocks?: boolean;
   maxRetries?: number;
@@ -61,6 +62,7 @@ export interface ExecutableNode {
   inputs: string[];
   isLocked?: boolean;
   cachedOutput?: unknown;
+  variationIndex?: number;
 }
 
 export interface ExecutableEdge {

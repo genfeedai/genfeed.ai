@@ -81,7 +81,7 @@ export class WorkflowExecutionProgressService {
     nodeId: string,
     nodeType: string,
     updates: {
-      status: WorkflowExecutionStatus;
+      status: WorkflowExecutionStatus | 'SKIPPED';
       output?: Record<string, unknown>;
       error?: string;
       startedAt?: Date;

@@ -63,7 +63,7 @@ export class WorkflowEngineConverterService {
   ): ExecutableWorkflow {
     const primaryBrandId = workflowDoc.brandId ?? undefined;
     const nodes: ExecutableNode[] = (workflowDoc.nodes || []).map((node) => {
-      const persistedConfig = this.mergeNodeConfig(node);
+      const { variationIndex, ...persistedConfig } = this.mergeNodeConfig(node);
       const inputVariableKeys = (
         node.data as unknown as { inputVariableKeys?: unknown } | undefined
       )?.inputVariableKeys;
@@ -91,6 +91,7 @@ export class WorkflowEngineConverterService {
             ? nodeConfig.actionId
             : node.type),
         type: executorType,
+        ...(typeof variationIndex === 'number' ? { variationIndex } : {}),
       };
     });
 

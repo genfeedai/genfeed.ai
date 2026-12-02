@@ -36,6 +36,7 @@ import type {
 import {
   getExecutableNodeOperationId,
   planPartialExecution,
+  planWorkflowInputVariations,
 } from '@genfeedai/workflows/engine';
 import { Traced } from '@libs/tracing/traced';
 
@@ -162,8 +163,11 @@ export class WorkflowNodeGraphRunnerService {
     | { kind: 'ready'; state: GraphExecutionState }
     | { kind: 'return'; result: ExecutionRunResult }
   > {
-    const { executionId, options, ownedClaimKeys, triggerEvent, workflow } =
-      input;
+    const { executionId, options, ownedClaimKeys, triggerEvent } = input;
+    const { skippedNodeIds, workflow } = planWorkflowInputVariations(
+      input.workflow,
+      triggerEvent.data,
+    );
     const state: GraphExecutionState = {
       completedNodes: new Set<string>(),
       executionId,
@@ -176,7 +180,7 @@ export class WorkflowNodeGraphRunnerService {
       nodeResults: new Map<string, NodeExecutionResult>(),
       options,
       ownedClaimKeys,
-      skippedNodes: new Set<string>(),
+      skippedNodes: new Set(skippedNodeIds),
       startedAt: options.startedAt,
       totalCreditsUsed: 0,
       triggerEvent,
@@ -204,6 +208,7 @@ export class WorkflowNodeGraphRunnerService {
         state.nodeResults,
         state.completedNodes,
       );
+    await this.recordSkippedVariations(input.workflow, state);
     this.restorePersistedGraphBranches(state);
     await this.nodeProgressTracker.injectTriggerNode({
       completedNodes: state.completedNodes,
@@ -250,6 +255,35 @@ export class WorkflowNodeGraphRunnerService {
       state.executionOrder = partialPlan.executionOrder;
     }
     return { kind: 'ready', state };
+  }
+
+  private async recordSkippedVariations(
+    definition: ExecutableWorkflow,
+    state: GraphExecutionState,
+  ): Promise<void> {
+    for (const node of definition.nodes) {
+      if (!state.skippedNodes.has(node.id)) continue;
+      const completedAt = new Date();
+      state.nodeResults.set(node.id, {
+        completedAt,
+        creditsUsed: 0,
+        nodeId: node.id,
+        retryCount: 0,
+        startedAt: state.startedAt,
+        status: 'skipped',
+      });
+      await this.progressService.trackNodeResult(
+        state.executionId,
+        node.id,
+        getExecutableNodeOperationId(node),
+        {
+          completedAt,
+          creditsUsed: 0,
+          startedAt: state.startedAt,
+          status: 'SKIPPED',
+        },
+      );
+    }
   }
 
   private restorePersistedGraphBranches(state: GraphExecutionState): void {

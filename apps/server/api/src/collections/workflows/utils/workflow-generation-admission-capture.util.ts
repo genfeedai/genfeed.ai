@@ -29,7 +29,9 @@ import { BusinessLogicException } from '@api/exceptions/business-logic.exception
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import type { Prisma } from '@genfeedai/prisma';
 import {
+  InvalidWorkflowVariationsError,
   planPartialExecution,
+  planWorkflowInputVariations,
   topologicalSort,
 } from '@genfeedai/workflows/engine';
 
@@ -229,9 +231,17 @@ export async function captureWorkflowGenerationAdmissionSource(
     converter.convertToExecutableWorkflow(document),
     input.trigger.data,
   );
-  return buildWorkflowGenerationAdmissionSource(
-    input,
-    projectWorkflowAdmissionExecutable(executable),
-    version.contentHash,
-  );
+  try {
+    return buildWorkflowGenerationAdmissionSource(
+      input,
+      projectWorkflowAdmissionExecutable(
+        planWorkflowInputVariations(executable, input.trigger.data).workflow,
+      ),
+      version.contentHash,
+    );
+  } catch (error: unknown) {
+    if (error instanceof InvalidWorkflowVariationsError)
+      unavailable(error.message);
+    throw error;
+  }
 }

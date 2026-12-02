@@ -93,7 +93,7 @@ export function projectWorkflowAdmissionExecutable(
   workflow.nodes = projectArray(
     workflow.nodes,
     ['id', 'type', 'label', 'config', 'inputs'],
-    ['isLocked', 'cachedOutput'],
+    ['isLocked', 'cachedOutput', 'variationIndex'],
   );
   workflow.edges = projectArray(
     workflow.edges,

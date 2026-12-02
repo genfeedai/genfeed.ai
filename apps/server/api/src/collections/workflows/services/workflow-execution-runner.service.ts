@@ -38,14 +38,20 @@ import type {
   ExecutionRunResult,
 } from '@genfeedai/workflows/engine';
 import {
+  InvalidWorkflowVariationsError,
+  planWorkflowInputVariations,
+} from '@genfeedai/workflows/engine';
+import {
   applyWorkflowEtaProgress,
   precomputeWorkflowEtaPlan,
   type WorkflowEtaPlan,
 } from '@helpers/generation-eta.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
+import { BadRequestException } from '@nestjs/common';
 
 type PreparedWorkflowExecution = {
+  activeWorkflow: ExecutableWorkflow;
   etaPlan: WorkflowEtaPlan;
   executableWorkflow: ExecutableWorkflow;
   executionId: string;
@@ -281,7 +287,7 @@ export class WorkflowExecutionRunnerService {
       await assertNoRetiredWorkflowModels(
         this.prisma,
         prepared.organizationId,
-        prepared.executableWorkflow.nodes.filter(
+        prepared.activeWorkflow.nodes.filter(
           (node) =>
             !graphOptions?.selectedNodeIds ||
             graphOptions.selectedNodeIds.includes(node.id),
@@ -347,6 +353,18 @@ export class WorkflowExecutionRunnerService {
       input.event.data,
       { selectedNodeIds: input.selectedNodeIds },
     );
+    let activeWorkflow: ExecutableWorkflow;
+    try {
+      activeWorkflow = planWorkflowInputVariations(
+        executableWorkflow,
+        input.event.data,
+      ).workflow;
+    } catch (error: unknown) {
+      if (error instanceof InvalidWorkflowVariationsError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
     if (typeof input.metadata?.scheduledFireJobId === 'string') {
       executableWorkflow = {
         ...executableWorkflow,
@@ -354,8 +372,8 @@ export class WorkflowExecutionRunnerService {
       };
     }
     const etaPlan = precomputeWorkflowEtaPlan(
-      executableWorkflow.nodes,
-      executableWorkflow.edges,
+      activeWorkflow.nodes,
+      activeWorkflow.edges,
     );
     const initialEta = applyWorkflowEtaProgress(etaPlan, {
       currentPhase: input.existingExecutionId ? 'Resuming' : 'Queued',
@@ -386,7 +404,7 @@ export class WorkflowExecutionRunnerService {
             costEstimate: await captureWorkflowCostEstimate(
               this.prisma,
               input.event.organizationId,
-              executableWorkflow.nodes.filter(
+              activeWorkflow.nodes.filter(
                 (node) =>
                   !input.selectedNodeIds ||
                   input.selectedNodeIds.includes(node.id),
@@ -422,7 +440,7 @@ export class WorkflowExecutionRunnerService {
       await this.executionsService.captureMissingCostEstimate(
         executionId,
         input.event.organizationId,
-        executableWorkflow.nodes.filter(
+        activeWorkflow.nodes.filter(
           (node) =>
             !input.selectedNodeIds || input.selectedNodeIds.includes(node.id),
         ),
@@ -434,6 +452,7 @@ export class WorkflowExecutionRunnerService {
       input.event.organizationId,
     );
     return {
+      activeWorkflow,
       etaPlan,
       executableWorkflow,
       executionId,
