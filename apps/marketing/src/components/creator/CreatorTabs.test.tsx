@@ -57,4 +57,21 @@ describe('CreatorTabs', () => {
         .map((link) => link.getAttribute('data-scroll')),
     ).toEqual(['false', 'false', 'false']);
   });
+
+  it('shows the filter on the same row as the tabs', () => {
+    render(
+      <CreatorTabs
+        active="posts"
+        counts={COUNTS}
+        filter={<button type="button">Filters</button>}
+        handle="acme"
+      />,
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Profile sections' });
+    const filters = screen.getByRole('button', { name: 'Filters' });
+
+    expect(nav.parentElement).toContainElement(filters);
+    expect(nav).not.toContainElement(filters);
+  });
 });

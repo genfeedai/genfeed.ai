@@ -23,4 +23,20 @@ describe('CreatorFooter', () => {
 
     expect(url.searchParams.has('ref')).toBe(false);
   });
+
+  it('keeps one line of links so the page is not a crawl dead end', () => {
+    render(<CreatorFooter handle="acme" />);
+
+    const hrefs = screen
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'));
+
+    expect(hrefs).toEqual([
+      '/pricing',
+      'https://docs.genfeed.ai',
+      '/terms',
+      '/privacy',
+      'https://app.genfeed.ai/sign-up',
+    ]);
+  });
 });

@@ -12,8 +12,7 @@ const CAPTION_CLASS =
   'bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white' /* design-system-allow-content-color -- overlay on the article's cover */;
 
 /**
- * An article on the wall: its cover as a tile the size of a post's, the title
- * on it, and an Article mark where a post carries its platform.
+ * An article on the wall: its cover as a 16:9 tile, the title on it, and an Article mark where a post carries its platform.
  */
 export default function CreatorArticleTile({
   article,
@@ -24,7 +23,7 @@ export default function CreatorArticleTile({
   return (
     <Link
       aria-label={`Article: ${article.label}`}
-      className={`group relative block aspect-[4/5] overflow-hidden rounded-lg bg-card outline-media ${focusRingClassName}`}
+      className={`group relative block aspect-video overflow-hidden rounded-lg bg-card outline-media ${focusRingClassName}`}
       href={creatorArticlePath(handle, slug)}
     >
       <span className="absolute inset-0 block transition-transform duration-500 group-hover:scale-105">
@@ -46,9 +45,9 @@ export default function CreatorArticleTile({
         variant="secondary"
       />
       <span
-        className={`absolute inset-x-0 bottom-0 flex flex-col gap-1 p-3 pt-12 ${CAPTION_CLASS}`}
+        className={`absolute inset-x-0 bottom-0 flex flex-col gap-1 p-3 pt-10 ${CAPTION_CLASS}`}
       >
-        <span className="line-clamp-3 text-sm font-semibold leading-snug">
+        <span className="line-clamp-2 text-sm font-semibold leading-snug">
           {article.label}
         </span>
         {article.readingTime ? (

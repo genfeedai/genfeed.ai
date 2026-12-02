@@ -27,6 +27,12 @@ export interface UnderlineNavItem {
 export interface UnderlineNavProps {
   ariaLabel: string;
   items: ReadonlyArray<UnderlineNavItem>;
+  /**
+   * A control that belongs to the sections, such as a Filters menu. It sits on
+   * the same row as the sections, right-aligned, instead of on a row of its
+   * own under the divider.
+   */
+  trailing?: ReactNode;
 }
 
 /**
@@ -36,43 +42,51 @@ export interface UnderlineNavProps {
  * The underline sits above the divider instead of overlapping it with a
  * negative margin: the overlap made the row one pixel taller than its box,
  * and a scroll container turns that into a vertical scrollbar.
+ *
+ * The divider belongs to the row, not to the links, so a `trailing` control
+ * shares the row with the sections and the divider runs under both.
  */
-function UnderlineNav({ ariaLabel, items }: UnderlineNavProps) {
+function UnderlineNav({ ariaLabel, items, trailing }: UnderlineNavProps) {
   return (
-    <nav
-      aria-label={ariaLabel}
-      className="flex gap-1 overflow-x-auto border-b border-foreground/10"
-    >
-      {items.map(({ badge, href, isActive, label, onSelect, scroll }) => (
-        <Link
-          aria-current={isActive ? 'page' : undefined}
-          className={cn(
-            'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors',
-            isActive
-              ? 'border-foreground font-medium text-foreground'
-              : 'border-transparent text-foreground/60 hover:text-foreground',
-          )}
-          href={href}
-          key={href}
-          scroll={scroll}
-          onClick={(event) => {
-            const isPlainClick =
-              event.button === 0 &&
-              !event.metaKey &&
-              !event.ctrlKey &&
-              !event.shiftKey &&
-              !event.altKey;
-            if (onSelect && isPlainClick) {
-              event.preventDefault();
-              onSelect();
-            }
-          }}
-        >
-          {label}
-          {badge ? <> {badge}</> : null}
-        </Link>
-      ))}
-    </nav>
+    <div className="flex items-stretch border-b border-foreground/10">
+      <nav
+        aria-label={ariaLabel}
+        className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
+      >
+        {items.map(({ badge, href, isActive, label, onSelect, scroll }) => (
+          <Link
+            aria-current={isActive ? 'page' : undefined}
+            className={cn(
+              'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors',
+              isActive
+                ? 'border-foreground font-medium text-foreground'
+                : 'border-transparent text-foreground/60 hover:text-foreground',
+            )}
+            href={href}
+            key={href}
+            scroll={scroll}
+            onClick={(event) => {
+              const isPlainClick =
+                event.button === 0 &&
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey;
+              if (onSelect && isPlainClick) {
+                event.preventDefault();
+                onSelect();
+              }
+            }}
+          >
+            {label}
+            {badge ? <> {badge}</> : null}
+          </Link>
+        ))}
+      </nav>
+      {trailing ? (
+        <div className="ml-2 flex shrink-0 items-center">{trailing}</div>
+      ) : null}
+    </div>
   );
 }
 

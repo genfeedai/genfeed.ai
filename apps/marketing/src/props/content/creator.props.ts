@@ -79,6 +79,8 @@ export interface ViewTrackerProps {
 export interface CreatorTabsProps {
   active: CreatorProfileView;
   counts: CreatorTabCounts;
+  /** The chosen kind's filter, shown right-aligned on the tabs' row. */
+  filter?: ReactNode;
   handle: string;
 }
 
@@ -87,6 +89,8 @@ export interface CreatorProfileLayoutProps {
   brand: Brand;
   children: ReactNode;
   counts: CreatorTabCounts;
+  /** The chosen kind's filter, shown right-aligned on the tabs' row. */
+  filter?: ReactNode;
   handle: string;
   reach?: CreatorReach | null;
 }

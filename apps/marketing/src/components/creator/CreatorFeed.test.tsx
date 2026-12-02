@@ -42,6 +42,25 @@ describe('CreatorFeed', () => {
     ).toEqual(['/@acme/posts/p1', '/@acme/articles/the-frontier-tax']);
   });
 
+  it('lays the wall out as one column on a phone, widening into masonry columns', () => {
+    render(<CreatorFeed brand={brand} handle="acme" items={ITEMS} />);
+
+    const list = screen.getByRole('list');
+    expect(list).toHaveClass('columns-1', 'sm:columns-2', 'lg:columns-4');
+    expect(list).not.toHaveClass('grid');
+  });
+
+  it('shows an article as a 16:9 tile and keeps a post portrait', () => {
+    render(<CreatorFeed brand={brand} handle="acme" items={ITEMS} />);
+
+    expect(
+      screen.getByRole('link', { name: 'Article: The Frontier Tax' }),
+    ).toHaveClass('aspect-video');
+    expect(
+      screen.getByRole('link', { name: /Shipping the wall today/ }),
+    ).toHaveClass('aspect-[4/5]');
+  });
+
   it('marks an article tile with its kind, title and reading time', () => {
     render(<CreatorFeed brand={brand} handle="acme" items={ITEMS} />);
 

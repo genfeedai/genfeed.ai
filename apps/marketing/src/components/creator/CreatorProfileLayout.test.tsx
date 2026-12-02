@@ -9,7 +9,12 @@ vi.mock('./CreatorHeader', () => ({
   ),
 }));
 vi.mock('./CreatorTabs', () => ({
-  default: () => <nav aria-label="Profile sections" />,
+  default: ({ filter }: { filter?: React.ReactNode }) => (
+    <div>
+      <nav aria-label="Profile sections" />
+      {filter}
+    </div>
+  ),
 }));
 
 const brand = {
@@ -56,5 +61,14 @@ describe('CreatorProfileLayout', () => {
     expect(screen.getByTestId('header').getAttribute('data-has-banner')).toBe(
       'false',
     );
+  });
+
+  it('hands the filter to the tabs, not to the content below them', () => {
+    renderLayout({ filter: <button type="button">Filters</button> });
+
+    const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
+    const filters = screen.getByRole('button', { name: 'Filters' });
+
+    expect(tabs.parentElement).toContainElement(filters);
   });
 });

@@ -131,6 +131,19 @@ export async function CreatorProfile({
         active={active}
         brand={brand}
         counts={counts}
+        filter={
+          active === 'posts' ? (
+            <CreatorWallFilter
+              active={activePlatform}
+              handle={canonicalHandle}
+              platforms={[
+                ...new Set(
+                  (brand.socials ?? []).map((social) => social.platform),
+                ),
+              ]}
+            />
+          ) : null
+        }
         handle={canonicalHandle}
         reach={reach}
       >
@@ -138,17 +151,6 @@ export async function CreatorProfile({
           <ProfileEmptyState handle={canonicalHandle} />
         ) : (
           <div className="space-y-5">
-            {active === 'posts' ? (
-              <CreatorWallFilter
-                active={activePlatform}
-                handle={canonicalHandle}
-                platforms={[
-                  ...new Set(
-                    (brand.socials ?? []).map((social) => social.platform),
-                  ),
-                ]}
-              />
-            ) : null}
             {wall.kind === 'feed' && wall.items.length > 0 ? (
               <CreatorFeed
                 brand={brand}

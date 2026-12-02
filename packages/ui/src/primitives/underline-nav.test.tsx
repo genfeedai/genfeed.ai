@@ -42,4 +42,28 @@ describe('UnderlineNav', () => {
     fireEvent.click(link, { button: 1 });
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
+
+  it('puts a trailing control on the row of the sections, outside the navigation', () => {
+    render(
+      <UnderlineNav
+        ariaLabel="Sections"
+        items={ITEMS}
+        trailing={<button type="button">Filters</button>}
+      />,
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Sections' });
+    const filters = screen.getByRole('button', { name: 'Filters' });
+
+    expect(within(nav).queryByRole('button')).toBeNull();
+    expect(filters.closest('div')?.parentElement).toBe(nav.parentElement);
+  });
+
+  it('renders no spacer when there is no trailing control', () => {
+    const { container } = render(
+      <UnderlineNav ariaLabel="Sections" items={ITEMS} />,
+    );
+
+    expect(container.firstElementChild?.children).toHaveLength(1);
+  });
 });
