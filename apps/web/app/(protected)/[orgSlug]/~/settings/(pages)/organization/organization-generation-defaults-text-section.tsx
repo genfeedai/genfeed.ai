@@ -7,6 +7,7 @@ import {
 } from '@ui/primitives/select';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { useTranslations } from 'next-intl';
 import type { TextSectionProps } from '@/features/settings/props/organization-generation-defaults-text-section.props';
 
 export default function OrganizationGenerationDefaultsTextSection({
@@ -18,15 +19,19 @@ export default function OrganizationGenerationDefaultsTextSection({
   onDefaultModelReviewChange,
   onDefaultModelUpdateChange,
 }: TextSectionProps) {
+  const translate = useTranslations(
+    'pages.organizationSettings.generationDefaults',
+  );
+
   return (
     <SettingsSection
       variant="subsection"
-      description="Controls the baseline models used for content writing, review, and revision workflows. Brand-level content model overrides can replace the generation step for a specific brand."
-      title="Text Content"
+      description={translate('controlsTheBaselineModelsUsed')}
+      title={translate('textContent')}
     >
       <SettingsRow
         htmlFor="org-default-content-model"
-        label="Content Generation Model"
+        label={translate('contentGenerationModel')}
       >
         <Select
           onValueChange={(value) =>
@@ -35,10 +40,12 @@ export default function OrganizationGenerationDefaultsTextSection({
           value={defaultModel || 'none'}
         >
           <SelectTrigger id="org-default-content-model" className="w-full">
-            <SelectValue placeholder="Select a text model" />
+            <SelectValue placeholder={translate('selectATextModel')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">Use system default</SelectItem>
+            <SelectItem value="none">
+              {translate('useSystemDefault')}
+            </SelectItem>
             {enabledModelIds.map((model) => (
               <SelectItem key={model} value={model}>
                 {model}
@@ -50,7 +57,7 @@ export default function OrganizationGenerationDefaultsTextSection({
 
       <SettingsRow
         htmlFor="org-default-content-review-model"
-        label="Content Review Model"
+        label={translate('contentReviewModel')}
       >
         <Select
           onValueChange={(value) =>
@@ -62,10 +69,12 @@ export default function OrganizationGenerationDefaultsTextSection({
             id="org-default-content-review-model"
             className="w-full"
           >
-            <SelectValue placeholder="Select a review model" />
+            <SelectValue placeholder={translate('selectAReviewModel')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">Use system default</SelectItem>
+            <SelectItem value="none">
+              {translate('useSystemDefault')}
+            </SelectItem>
             {enabledModelIds.map((model) => (
               <SelectItem key={model} value={model}>
                 {model}
@@ -77,7 +86,7 @@ export default function OrganizationGenerationDefaultsTextSection({
 
       <SettingsRow
         htmlFor="org-default-content-revision-model"
-        label="Content Revision Model"
+        label={translate('contentRevisionModel')}
       >
         <Select
           onValueChange={(value) =>
@@ -89,10 +98,12 @@ export default function OrganizationGenerationDefaultsTextSection({
             id="org-default-content-revision-model"
             className="w-full"
           >
-            <SelectValue placeholder="Select a revision model" />
+            <SelectValue placeholder={translate('selectARevisionModel')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">Use system default</SelectItem>
+            <SelectItem value="none">
+              {translate('useSystemDefault')}
+            </SelectItem>
             {enabledModelIds.map((model) => (
               <SelectItem key={model} value={model}>
                 {model}
@@ -103,8 +114,7 @@ export default function OrganizationGenerationDefaultsTextSection({
       </SettingsRow>
 
       <p className="text-xs text-muted-foreground">
-        Auto keeps the system-selected defaults for each text stage. Use these
-        only when you want a workspace-wide override for content writing flows.
+        {translate('autoKeepsTheSystemSelected')}
       </p>
     </SettingsSection>
   );

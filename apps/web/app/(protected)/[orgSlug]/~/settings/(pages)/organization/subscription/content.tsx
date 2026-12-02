@@ -112,6 +112,10 @@ export default function SettingsSubscriptionPage() {
 }
 
 function SettingsSubscriptionContent() {
+  const translateText = useTranslations(
+    'pages.organizationSettings.subscription',
+  );
+
   const translate = useTranslations('common');
   const { isReady, organizationId, settings } = useBrand();
   const {
@@ -157,25 +161,34 @@ function SettingsSubscriptionContent() {
   const planEntitlement = getPlanEntitlementForTier(settings?.subscriptionTier);
   const limits = [
     {
-      label: 'Organizations',
+      label: translateText('organizations'),
       value: formatPlanLimit(planEntitlement.organizationLimit),
     },
-    { label: 'Brands', value: formatPlanLimit(planEntitlement.brandLimit) },
-    { label: 'Channels', value: formatPlanLimit(planEntitlement.channelLimit) },
-    { label: 'Seats', value: formatPlanLimit(planEntitlement.seatLimit) },
-    { label: 'API', value: getApiAccessLabel(planEntitlement) },
     {
-      label: 'Bring your own keys',
+      label: translateText('brands'),
+      value: formatPlanLimit(planEntitlement.brandLimit),
+    },
+    {
+      label: translateText('channels'),
+      value: formatPlanLimit(planEntitlement.channelLimit),
+    },
+    {
+      label: translateText('seats'),
+      value: formatPlanLimit(planEntitlement.seatLimit),
+    },
+    { label: translateText('api'), value: getApiAccessLabel(planEntitlement) },
+    {
+      label: translateText('bringYourOwnKeys'),
       value: planEntitlement.byokAccess ? 'Included' : 'Paid plans',
     },
   ];
 
   return (
     <div className="flex flex-col gap-4 pb-10">
-      <h1 className="sr-only">Subscription</h1>
+      <h1 className="sr-only">{translateText('subscription')}</h1>
 
       <Card
-        label="Current Plan"
+        label={translateText('currentPlan')}
         padding={CardPadding.LG}
         gap={CardGap.LG}
         headerAction={
@@ -185,7 +198,7 @@ function SettingsSubscriptionContent() {
             disabled={billingAccount?.capabilities.canOpenPortal === false}
             icon={<ExternalLink className="size-4" />}
           >
-            Open Billing Portal
+            {translateText('openBillingPortal')}
           </Button>
         }
       >
@@ -209,7 +222,7 @@ function SettingsSubscriptionContent() {
             </div>
             {!isBelowPro && subscription?.currentPeriodEnd && (
               <Text as="p" size="sm" color="muted">
-                Current period ends{' '}
+                {translateText('currentPeriodEnds')}{' '}
                 <span className="font-medium text-foreground">
                   <DateText
                     hasTime={false}
@@ -221,7 +234,7 @@ function SettingsSubscriptionContent() {
           </div>
         ) : (
           <Text as="p" color="muted">
-            No active subscription. Subscribe to unlock all features.
+            {translateText('noActiveSubscriptionSubscribeTo')}
           </Text>
         )}
 
@@ -243,7 +256,7 @@ function SettingsSubscriptionContent() {
           <div className="flex flex-col gap-4 border-t border-border pt-4">
             <div className="flex items-center justify-between gap-3">
               <Text as="p" size="sm" weight="semibold">
-                Billing account
+                {translateText('billingAccount')}
               </Text>
               <Badge
                 variant={billingAccount.isIdentityStale ? 'warning' : 'success'}
@@ -253,27 +266,26 @@ function SettingsSubscriptionContent() {
             </div>
             {billingAccount.isIdentityStale ? (
               <Text as="p" size="sm" color="destructive">
-                Billing identity is stale. Checkout is blocked until the mapping
-                is repaired.
+                {translateText('billingIdentityIsStaleCheckout')}
               </Text>
             ) : null}
             <div className="grid grid-cols-3 gap-4">
               <StatCell
-                label="Available"
+                label={translateText('available')}
                 value={formatCredits(billingAccount.wallet.available)}
               />
               <StatCell
-                label="Held"
+                label={translateText('held')}
                 value={formatCredits(billingAccount.wallet.held)}
               />
               <StatCell
-                label="Settled"
+                label={translateText('settled')}
                 value={formatCredits(billingAccount.wallet.settled)}
               />
             </div>
             <div className="flex flex-col gap-2">
               <Text as="p" size="xs" color="muted">
-                Funded organizations
+                {translateText('fundedOrganizations')}
               </Text>
               {billingAccount.linkedOrganizations.map((link) => (
                 <div
@@ -287,7 +299,7 @@ function SettingsSubscriptionContent() {
                     {link.organizationId === organizationId
                       ? formatOwnUsage(link.usage)
                       : formatCreditsUsed(link.usage)}{' '}
-                    used
+                    {translateText('used')}
                   </Text>
                 </div>
               ))}

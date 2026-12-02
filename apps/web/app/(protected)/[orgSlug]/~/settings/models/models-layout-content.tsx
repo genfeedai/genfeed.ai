@@ -24,9 +24,9 @@ import { LazyModalTrainingNew } from '@/components/lazy/modal/LazyModal';
 // The Filters menu switches between the catalog, the organization's trainings
 // and its managed custom models, and carries the catalog's category filter.
 const MODEL_TYPE_OPTIONS = [
-  { value: 'all', label: 'Catalog' },
-  { value: 'trainings', label: 'Trainings' },
-  { value: 'custom', label: null },
+  { value: 'all', labelKey: 'catalog' },
+  { value: 'trainings', labelKey: 'trainings' },
+  { value: 'custom', labelKey: null },
 ] as const;
 
 type ModelTypeValue = (typeof MODEL_TYPE_OPTIONS)[number]['value'];
@@ -36,6 +36,8 @@ export default function ModelsLayoutContent({
 }: {
   children: ReactNode;
 }) {
+  const translate = useTranslations('pages.organizationSettings.modelsLayout');
+
   const translateCustomModels = useTranslations(
     'common.settings.organizationCustomModels',
   );
@@ -99,7 +101,9 @@ export default function ModelsLayoutContent({
     label: translateFilters('modelType'),
     onChange: handleTypeChange,
     options: MODEL_TYPE_OPTIONS.map((option) => ({
-      label: option.label ?? translateCustomModels('title'),
+      label: option.labelKey
+        ? translate(option.labelKey)
+        : translateCustomModels('title'),
       value: option.value,
     })),
     selection: 'single',
@@ -119,7 +123,7 @@ export default function ModelsLayoutContent({
 
   return (
     <Container
-      label="Models"
+      label={translate('models')}
       icon={Cpu}
       leading={
         hasSearch ? (
@@ -147,7 +151,7 @@ export default function ModelsLayoutContent({
           primaryAction={
             isTrainingsTab && canTrain ? (
               <Button
-                label="Training"
+                label={translate('training')}
                 icon={<Plus />}
                 variant={ButtonVariant.DEFAULT}
                 onClick={() => openModal(ModalEnum.TRAINING_UPLOAD)}

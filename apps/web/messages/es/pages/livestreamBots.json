@@ -1,0 +1,46 @@
+{
+  "configCard": {
+    "botLabel": "Nombre del bot",
+    "description": "Descripción",
+    "scheduledCadenceMinutes": "Cadencia programada (minutos)",
+    "minimumGapSeconds": "Intervalo mínimo (segundos)",
+    "maxAutoPostsPerHour": "Máx. de publicaciones automáticas por hora",
+    "transcriptAssistedContextEnabled": "Contexto asistido por transcripción activado",
+    "livestreamContextSource": "Fuente de contexto del directo",
+    "chooseContextSource": "Elige una fuente de contexto",
+    "restreamOauthCredential": "Credencial OAuth de Restream",
+    "selectConnectedRestreamAccount": "Selecciona la cuenta de Restream conectada",
+    "restreamCredentialId": "ID de credencial de Restream",
+    "connectRestreamForThisBrand": "Conectar Restream para esta marca",
+    "primaryLinkLabel": "Etiqueta del enlace principal",
+    "primaryLinkUrl": "URL del enlace principal",
+    "saveBotConfiguration": "Guardar la configuración del bot"
+  },
+  "page": {
+    "livestreamChatBot": "Bot de chat del directo",
+    "start": "Iniciar",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "stop": "Detener",
+    "currentTopic": "Tema actual",
+    "promotionAngle": "Enfoque promocional",
+    "applyOverride": "Aplicar el cambio manual",
+    "processTranscript": "Procesar la transcripción",
+    "leaveBlankToLetThe": "Déjalo en blanco para que el bot genere el siguiente mensaje.",
+    "sendNow": "Enviar ahora"
+  },
+  "platformTargets": {
+    "youtubeLive": "YouTube Live",
+    "primaryDeliveryTargetForThe": "Destino principal de entrega del programa.",
+    "youtubeChannelId": "ID del canal de YouTube",
+    "youtubeCredentialId": "ID de credencial de YouTube",
+    "resolvedLiveChatId": "ID del chat en directo resuelto",
+    "lastYoutubeDelivery": "Última entrega en YouTube:",
+    "twitch": "Twitch",
+    "secondaryDeliveryTargetForSimultaneous": "Destino secundario de entrega para directos simultáneos.",
+    "twitchBroadcasterId": "ID del emisor de Twitch",
+    "twitchCredentialId": "ID de credencial de Twitch",
+    "twitchSenderId": "ID del remitente de Twitch",
+    "lastTwitchDelivery": "Última entrega en Twitch:"
+  }
+}

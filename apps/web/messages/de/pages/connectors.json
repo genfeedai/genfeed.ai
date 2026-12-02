@@ -5,5 +5,41 @@
   "agentsSearchLabel": "Agenten suchen",
   "agentsSearchPlaceholder": "Agenten suchen",
   "agentsSectionLabel": "Agenten",
-  "agentsNoMatch": "Kein Agent passt zu „{search}“."
+  "agentsNoMatch": "Kein Agent passt zu „{search}“.",
+  "apiKeys": {
+    "connected": "Verbunden",
+    "replaceKey": "Schlüssel ersetzen",
+    "addKey": "Schlüssel hinzufügen",
+    "apiKey": "API-Schlüssel",
+    "enterApiKey": "API-Schlüssel eingeben …",
+    "apiSecret": "API-Secret",
+    "enterApiSecret": "API-Secret eingeben …",
+    "getApiKey": "API-Schlüssel erhalten",
+    "cancel": "Abbrechen"
+  },
+  "providers": {
+    "integrations": "Integrationen"
+  },
+  "webhooks": {
+    "outboundWebhookEndpoint": "Ausgehender Webhook-Endpunkt",
+    "enableEndpoint": "Endpunkt aktivieren",
+    "disabledEndpointsDoNotReceive": "Deaktivierte Endpunkte erhalten keine Veröffentlichungs-Webhook-Ereignisse.",
+    "endpointUrl": "Endpunkt-URL",
+    "httpsExampleComWebhooksGenfeed": "https://example.com/webhooks/genfeed",
+    "signingSecret": "Signaturgeheimnis",
+    "leaveBlankToKeepThe": "Leer lassen, um das vorhandene Geheimnis zu behalten",
+    "events": "Ereignisse",
+    "noSelectionMeansEveryEvent": "Ohne Auswahl werden alle Ereignisse gesendet",
+    "save": "Speichern",
+    "testDelivery": "Zustellung testen",
+    "saveAnEnabledEndpointBefore": "Speichern Sie einen aktivierten Endpunkt, bevor Sie einen Test senden.",
+    "deliveryStatus": "Zustellstatus",
+    "event": "Ereignis",
+    "deliveryId": "Zustell-ID",
+    "queued": "In Warteschlange",
+    "completed": "Abgeschlossen",
+    "attempt": "Versuch",
+    "httpStatus": "HTTP-Status",
+    "error": "Fehler"
+  }
 }

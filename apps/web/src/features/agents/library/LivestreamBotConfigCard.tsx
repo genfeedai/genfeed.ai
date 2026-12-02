@@ -67,24 +67,26 @@ export default function LivestreamBotConfigCard({
   onSave,
   restreamCredentials = [],
 }: Props) {
+  const translateText = useTranslations('pages.livestreamBots.configCard');
+
   const translate = useTranslations('common.livestreamBot');
   return (
     <Card padding={CardPadding.XL}>
       <div className="grid gap-4 md:grid-cols-2">
         <Input
-          label="Bot Label"
+          label={translateText('botLabel')}
           value={form.label}
           onChange={(event) => onFormChange({ label: event.target.value })}
         />
         <Input
-          label="Description"
+          label={translateText('description')}
           value={form.description}
           onChange={(event) =>
             onFormChange({ description: event.target.value })
           }
         />
         <Input
-          label="Scheduled Cadence (minutes)"
+          label={translateText('scheduledCadenceMinutes')}
           type="number"
           value={String(form.scheduledCadenceMinutes)}
           onChange={(event) =>
@@ -94,7 +96,7 @@ export default function LivestreamBotConfigCard({
           }
         />
         <Input
-          label="Minimum Gap (seconds)"
+          label={translateText('minimumGapSeconds')}
           type="number"
           value={String(form.minimumMessageGapSeconds)}
           onChange={(event) =>
@@ -104,7 +106,7 @@ export default function LivestreamBotConfigCard({
           }
         />
         <Input
-          label="Max Auto Posts Per Hour"
+          label={translateText('maxAutoPostsPerHour')}
           type="number"
           value={String(form.maxAutoPostsPerHour)}
           onChange={(event) =>
@@ -115,7 +117,7 @@ export default function LivestreamBotConfigCard({
         />
         <Checkbox
           checked={form.transcriptEnabled}
-          label="Transcript-assisted context enabled"
+          label={translateText('transcriptAssistedContextEnabled')}
           className="pt-7"
           onCheckedChange={(checked) =>
             onFormChange({ transcriptEnabled: Boolean(checked) })
@@ -129,8 +131,10 @@ export default function LivestreamBotConfigCard({
             value={form.transcriptSource}
             onValueChange={(value) => onFormChange({ transcriptSource: value })}
           >
-            <SelectTrigger aria-label="Livestream context source">
-              <SelectValue placeholder="Choose context source" />
+            <SelectTrigger
+              aria-label={translateText('livestreamContextSource')}
+            >
+              <SelectValue placeholder={translateText('chooseContextSource')} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={LivestreamTranscriptSource.MANUAL}>
@@ -166,8 +170,12 @@ export default function LivestreamBotConfigCard({
                 })
               }
             >
-              <SelectTrigger aria-label="Restream OAuth credential">
-                <SelectValue placeholder="Select connected Restream account" />
+              <SelectTrigger
+                aria-label={translateText('restreamOauthCredential')}
+              >
+                <SelectValue
+                  placeholder={translateText('selectConnectedRestreamAccount')}
+                />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NONE_RESTREAM}>
@@ -187,12 +195,12 @@ export default function LivestreamBotConfigCard({
           ) : (
             <div className="space-y-2">
               <Input
-                label="Restream credential id"
+                label={translateText('restreamCredentialId')}
                 value={form.restreamCredentialId}
                 onChange={(event) =>
                   onFormChange({ restreamCredentialId: event.target.value })
                 }
-                placeholder="Connect Restream for this brand"
+                placeholder={translateText('connectRestreamForThisBrand')}
               />
               {onConnectRestream ? (
                 <Button
@@ -230,12 +238,12 @@ export default function LivestreamBotConfigCard({
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <Input
-          label="Primary Link Label"
+          label={translateText('primaryLinkLabel')}
           value={form.linkLabel}
           onChange={(event) => onFormChange({ linkLabel: event.target.value })}
         />
         <Input
-          label="Primary Link URL"
+          label={translateText('primaryLinkUrl')}
           value={form.linkUrl}
           onChange={(event) => onFormChange({ linkUrl: event.target.value })}
         />
@@ -274,7 +282,7 @@ export default function LivestreamBotConfigCard({
       <div className="mt-6 flex justify-end">
         <Button
           isLoading={isSaving}
-          label="Save Bot Configuration"
+          label={translateText('saveBotConfiguration')}
           variant={ButtonVariant.DEFAULT}
           onClick={onSave}
         />

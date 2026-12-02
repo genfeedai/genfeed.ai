@@ -85,6 +85,8 @@ export default function OutreachCampaignWizardStep3({
   onDmCustomInstructionsChange,
   onDmTemplateTextChange,
 }: Props) {
+  const translateText = useTranslations('pages.outreachCampaign.wizard');
+
   const translate = useTranslations('common.outreachCampaign');
 
   return (
@@ -101,7 +103,7 @@ export default function OutreachCampaignWizardStep3({
               onCheckedChange={(checked) =>
                 onDmUseAiGenerationChange(checked === true)
               }
-              aria-label="Use AI generation for outreach DMs"
+              aria-label={translateText('useAiGenerationForOutreach')}
             />
           </div>
 
@@ -116,7 +118,7 @@ export default function OutreachCampaignWizardStep3({
                 </Label>
                 <Textarea
                   id="campaign-wizard-dm-context"
-                  placeholder="What are you selling? Describe your product..."
+                  placeholder={translateText('whatAreYouSellingDescribe')}
                   value={dmContext}
                   onChange={(e) => onDmContextChange(e.target.value)}
                   rows={3}
@@ -132,7 +134,7 @@ export default function OutreachCampaignWizardStep3({
                 </Label>
                 <Input
                   id="campaign-wizard-dm-offer"
-                  placeholder="e.g., 30-Day Content Sprint"
+                  placeholder={translateText('eG30DayContent')}
                   value={dmOffer}
                   onChange={(e) => onDmOfferChange(e.target.value)}
                 />
@@ -147,7 +149,7 @@ export default function OutreachCampaignWizardStep3({
                 </Label>
                 <Input
                   id="campaign-wizard-dm-cta-link"
-                  placeholder="https://academy.genfeed.ai"
+                  placeholder={translateText('httpsAcademyGenfeedAi')}
                   value={dmCtaLink}
                   onChange={(e) => onDmCtaLinkChange(e.target.value)}
                 />
@@ -162,7 +164,7 @@ export default function OutreachCampaignWizardStep3({
                 </Label>
                 <Textarea
                   id="campaign-wizard-dm-custom-instructions"
-                  placeholder="Keep it casual, mention the free trial..."
+                  placeholder={translateText('keepItCasualMentionThe')}
                   value={dmCustomInstructions}
                   onChange={(e) => onDmCustomInstructionsChange(e.target.value)}
                   rows={3}
@@ -179,7 +181,7 @@ export default function OutreachCampaignWizardStep3({
               </Label>
               <Textarea
                 id="campaign-wizard-dm-template"
-                placeholder="Hey {{username}}! {{offer}} — check it out: {{cta}}"
+                placeholder={translateText('heyUsernameOfferCheckIt')}
                 value={dmTemplateText}
                 onChange={(e) => onDmTemplateTextChange(e.target.value)}
                 rows={4}
@@ -199,7 +201,7 @@ export default function OutreachCampaignWizardStep3({
               onCheckedChange={(checked) =>
                 onUseAiGenerationChange(checked === true)
               }
-              aria-label="Use AI generation for replies"
+              aria-label={translateText('useAiGenerationForReplies')}
             />
           </div>
 
@@ -217,7 +219,7 @@ export default function OutreachCampaignWizardStep3({
                   onValueChange={(value) => onToneChange(value as ReplyTone)}
                 >
                   <SelectTrigger id="campaign-wizard-reply-tone">
-                    <SelectValue placeholder="Select a tone" />
+                    <SelectValue placeholder={translateText('selectATone')} />
                   </SelectTrigger>
                   <SelectContent>
                     {toneOptions.map((option) => (
@@ -243,7 +245,7 @@ export default function OutreachCampaignWizardStep3({
                   }
                 >
                   <SelectTrigger id="campaign-wizard-reply-length">
-                    <SelectValue placeholder="Select a length" />
+                    <SelectValue placeholder={translateText('selectALength')} />
                   </SelectTrigger>
                   <SelectContent>
                     {lengthOptions.map((option) => (
@@ -264,7 +266,7 @@ export default function OutreachCampaignWizardStep3({
                 </Label>
                 <Textarea
                   id="campaign-wizard-custom-instructions"
-                  placeholder="Always mention our product name..."
+                  placeholder={translateText('alwaysMentionOurProductName')}
                   value={customInstructions}
                   onChange={(e) => onCustomInstructionsChange(e.target.value)}
                   rows={3}
@@ -280,7 +282,7 @@ export default function OutreachCampaignWizardStep3({
                 </Label>
                 <Textarea
                   id="campaign-wizard-context"
-                  placeholder="We are a SaaS startup that helps..."
+                  placeholder={translateText('weAreASaasStartup')}
                   value={context}
                   onChange={(e) => onContextChange(e.target.value)}
                   rows={3}
@@ -296,7 +298,7 @@ export default function OutreachCampaignWizardStep3({
                 </Label>
                 <Input
                   id="campaign-wizard-cta-link"
-                  placeholder="https://your-product.com"
+                  placeholder={translateText('httpsYourProductCom')}
                   value={ctaLink}
                   onChange={(e) => onCtaLinkChange(e.target.value)}
                 />
@@ -312,7 +314,7 @@ export default function OutreachCampaignWizardStep3({
               </Label>
               <Textarea
                 id="campaign-wizard-template-text"
-                placeholder="Your reply template here..."
+                placeholder={translateText('yourReplyTemplateHere')}
                 value={templateText}
                 onChange={(e) => onTemplateTextChange(e.target.value)}
                 rows={4}

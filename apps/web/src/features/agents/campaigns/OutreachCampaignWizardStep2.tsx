@@ -68,6 +68,8 @@ export default function OutreachCampaignWizardStep2({
   scheduledLocalDateTime,
   timezone,
 }: OutreachCampaignWizardStep2Props) {
+  const translateText = useTranslations('pages.outreachCampaign.wizard');
+
   const translate = useTranslations('common.outreachCampaign');
   const timezoneOptions = TIMEZONES.some((zone) => zone.value === timezone)
     ? TIMEZONES
@@ -81,7 +83,7 @@ export default function OutreachCampaignWizardStep2({
         </Label>
         <Input
           id="campaign-wizard-name"
-          placeholder="e.g., Product Launch Q1"
+          placeholder={translateText('eGProductLaunchQ1')}
           value={label}
           onChange={(e) => onLabelChange(e.target.value)}
           required
@@ -110,7 +112,7 @@ export default function OutreachCampaignWizardStep2({
         </Label>
         <Select value={credential} onValueChange={onCredentialChange} required>
           <SelectTrigger id="campaign-wizard-credential">
-            <SelectValue placeholder="Select a credential" />
+            <SelectValue placeholder={translateText('selectACredential')} />
           </SelectTrigger>
           <SelectContent>
             {filteredCredentials.map((cred) => (
@@ -177,7 +179,7 @@ export default function OutreachCampaignWizardStep2({
             </Label>
             <Input
               id="campaign-wizard-keywords"
-              placeholder="startup, saas, tech"
+              placeholder={translateText('startupSaasTech')}
               value={keywords}
               onChange={(e) => onKeywordsChange(e.target.value)}
             />
@@ -192,7 +194,7 @@ export default function OutreachCampaignWizardStep2({
             </Label>
             <Input
               id="campaign-wizard-hashtags"
-              placeholder="buildinpublic, startup"
+              placeholder={translateText('buildinpublicStartup')}
               value={hashtags}
               onChange={(e) => onHashtagsChange(e.target.value)}
             />
@@ -208,7 +210,7 @@ export default function OutreachCampaignWizardStep2({
               </Label>
               <Input
                 id="campaign-wizard-subreddits"
-                placeholder="entrepreneur, startups"
+                placeholder={translateText('entrepreneurStartups')}
                 value={subreddits}
                 onChange={(e) => onSubredditsChange(e.target.value)}
               />

@@ -15,6 +15,7 @@ import { Input } from '@ui/primitives/input';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { Trash2 } from 'lucide-react';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import type { Props } from '@/features/settings/props/byok-provider-card.props';
 
@@ -98,6 +99,8 @@ export default function ByokProviderCard({
   onValidateAndSave,
   onRemoveKey,
 }: Props) {
+  const translate = useTranslations('pages.connectors.apiKeys');
+
   const { isExpanded, isRemoving, isValidating, isSaving } = cardState;
   const isConnected = providerStatus.hasKey && providerStatus.isEnabled;
 
@@ -139,7 +142,7 @@ export default function ByokProviderCard({
             </p>
             {isConnected ? (
               <Badge className="mt-2" status="active">
-                Connected
+                {translate('connected')}
               </Badge>
             ) : null}
           </div>
@@ -153,7 +156,7 @@ export default function ByokProviderCard({
                   variant={ButtonVariant.SECONDARY}
                   onClick={onToggleExpand}
                 >
-                  Replace Key
+                  {translate('replaceKey')}
                 </Button>
               ) : null}
               <Button
@@ -167,7 +170,7 @@ export default function ByokProviderCard({
             </>
           ) : canAddKey ? (
             <Button variant={ButtonVariant.SECONDARY} onClick={onToggleExpand}>
-              Add Key
+              {translate('addKey')}
             </Button>
           ) : null}
         </div>
@@ -199,14 +202,14 @@ export default function ByokProviderCard({
             <div className="space-y-3">
               <div>
                 <span className="mb-1 block text-xs text-muted-foreground">
-                  API Key
+                  {translate('apiKey')}
                 </span>
                 <Input
                   type="password"
                   autoComplete="off"
                   value={apiKeyValue}
                   onChange={(e) => onApiKeyChange(e.target.value)}
-                  placeholder="Enter API key..."
+                  placeholder={translate('enterApiKey')}
                   className="w-full"
                   autoFocus
                 />
@@ -214,14 +217,14 @@ export default function ByokProviderCard({
               {providerStatus.requiresSecret ? (
                 <div>
                   <span className="mb-1 block text-xs text-muted-foreground">
-                    API Secret
+                    {translate('apiSecret')}
                   </span>
                   <Input
                     type="password"
                     autoComplete="off"
                     value={apiSecretValue}
                     onChange={(e) => onApiSecretChange(e.target.value)}
-                    placeholder="Enter API secret..."
+                    placeholder={translate('enterApiSecret')}
                     className="w-full"
                   />
                 </div>
@@ -236,7 +239,7 @@ export default function ByokProviderCard({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Get API key
+                  {translate('getApiKey')}
                 </a>
               </PrimitiveButton>
             </div>
@@ -248,7 +251,7 @@ export default function ByokProviderCard({
               onClick={onToggleExpand}
               isDisabled={isValidating || isSaving}
             >
-              Cancel
+              {translate('cancel')}
             </Button>
             <Button onClick={onValidateAndSave} isDisabled={isSaveDisabled}>
               {isValidating

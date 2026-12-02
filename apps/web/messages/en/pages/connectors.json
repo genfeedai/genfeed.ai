@@ -5,5 +5,41 @@
   "agentsSearchLabel": "Search agents",
   "agentsSearchPlaceholder": "Search agents",
   "agentsSectionLabel": "Agents",
-  "agentsNoMatch": "No agent matches \"{search}\"."
+  "agentsNoMatch": "No agent matches \"{search}\".",
+  "apiKeys": {
+    "connected": "Connected",
+    "replaceKey": "Replace Key",
+    "addKey": "Add Key",
+    "apiKey": "API Key",
+    "enterApiKey": "Enter API key...",
+    "apiSecret": "API Secret",
+    "enterApiSecret": "Enter API secret...",
+    "getApiKey": "Get API key",
+    "cancel": "Cancel"
+  },
+  "providers": {
+    "integrations": "Integrations"
+  },
+  "webhooks": {
+    "outboundWebhookEndpoint": "Outbound Webhook Endpoint",
+    "enableEndpoint": "Enable endpoint",
+    "disabledEndpointsDoNotReceive": "Disabled endpoints do not receive publish webhook events.",
+    "endpointUrl": "Endpoint URL",
+    "httpsExampleComWebhooksGenfeed": "https://example.com/webhooks/genfeed",
+    "signingSecret": "Signing secret",
+    "leaveBlankToKeepThe": "Leave blank to keep the existing secret",
+    "events": "Events",
+    "noSelectionMeansEveryEvent": "No selection means every event",
+    "save": "Save",
+    "testDelivery": "Test delivery",
+    "saveAnEnabledEndpointBefore": "Save an enabled endpoint before sending a test.",
+    "deliveryStatus": "Delivery Status",
+    "event": "Event",
+    "deliveryId": "Delivery ID",
+    "queued": "Queued",
+    "completed": "Completed",
+    "attempt": "Attempt",
+    "httpStatus": "HTTP status",
+    "error": "Error"
+  }
 }

@@ -10,6 +10,7 @@ import { logger } from '@services/core/logger.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from '@ui/primitives/skeleton';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { useAgentModelAccess } from '@/features/settings/hooks/use-agent-model-access/use-agent-model-access';
 import type {
@@ -41,23 +42,23 @@ type OverrideField =
 const EMPTY_CATALOG_MODELS: IModel[] = [];
 
 const QUALITY_TIER_OPTIONS: Array<{
-  description: string;
-  label: string;
+  descriptionKey: string;
+  labelKey: string;
   value: NonNullable<AgentPolicyState['qualityTierDefault']>;
 }> = [
   {
-    description: 'Lower credit usage and lighter model routing.',
-    label: 'Budget',
+    descriptionKey: 'budgetDescription',
+    labelKey: 'budget',
     value: 'budget',
   },
   {
-    description: 'Default routing for most teams.',
-    label: 'Balanced',
+    descriptionKey: 'balancedDescription',
+    labelKey: 'balanced',
     value: 'balanced',
   },
   {
-    description: 'Bias toward quality-first execution.',
-    label: 'High Quality',
+    descriptionKey: 'highQualityDescription',
+    labelKey: 'highQuality',
     value: 'high_quality',
   },
 ];
@@ -191,6 +192,7 @@ function SettingsCardSkeleton() {
 }
 
 export default function SettingsAgentsPage() {
+  const translate = useTranslations('pages.organizationSettings.policy');
   const { organizationId } = useBrand();
   const { isLoading: isSettingsLoading, refresh, settings } = useOrganization();
   const [state, dispatch] = useReducer(
@@ -506,7 +508,11 @@ export default function SettingsAgentsPage() {
           updateAndPersist({ qualityTierDefault: value })
         }
         qualityTierDefault={qualityTierDefault}
-        qualityTierOptions={QUALITY_TIER_OPTIONS}
+        qualityTierOptions={QUALITY_TIER_OPTIONS.map((option) => ({
+          description: translate(option.descriptionKey),
+          label: translate(option.labelKey),
+          value: option.value,
+        }))}
       />
 
       <CreditGovernanceCard

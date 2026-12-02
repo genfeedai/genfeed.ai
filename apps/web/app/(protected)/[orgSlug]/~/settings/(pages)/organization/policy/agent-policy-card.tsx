@@ -8,6 +8,7 @@ import {
 } from '@ui/primitives';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { useTranslations } from 'next-intl';
 import type {
   AgentPolicyCardProps,
   AgentPolicyState,
@@ -21,8 +22,10 @@ export default function AgentPolicyCard({
   qualityTierDefault,
   qualityTierOptions,
 }: AgentPolicyCardProps) {
+  const translate = useTranslations('pages.organizationSettings.policy');
+
   return (
-    <SettingsSection title="Autonomous Agent Policy">
+    <SettingsSection title={translate('autonomousAgentPolicy')}>
       <SettingsRow
         description={
           qualityTierOptions.find(
@@ -30,7 +33,7 @@ export default function AgentPolicyCard({
           )?.description
         }
         htmlFor="org-quality-tier-default"
-        label="Default Quality Tier"
+        label={translate('defaultQualityTier')}
       >
         <Select
           value={qualityTierDefault}
@@ -57,7 +60,10 @@ export default function AgentPolicyCard({
         </Select>
       </SettingsRow>
 
-      <SettingsRow htmlFor="org-autonomy-default" label="Default Autonomy Mode">
+      <SettingsRow
+        htmlFor="org-autonomy-default"
+        label={translate('defaultAutonomyMode')}
+      >
         <div
           className="w-full"
           data-agent-confirm="Changes how much the agents may do without asking you first"
@@ -74,10 +80,10 @@ export default function AgentPolicyCard({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={AgentAutonomyMode.SUPERVISED}>
-                Generate then Review
+                {translate('generateThenReview')}
               </SelectItem>
               <SelectItem value={AgentAutonomyMode.AUTO_PUBLISH}>
-                Auto-Publish
+                {translate('autoPublish')}
               </SelectItem>
             </SelectContent>
           </Select>

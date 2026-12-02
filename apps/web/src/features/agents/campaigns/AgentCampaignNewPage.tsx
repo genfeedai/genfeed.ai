@@ -113,6 +113,8 @@ function ProgramTemplatePicker({
 }
 
 export default function AgentCampaignNewPage() {
+  const translateText = useTranslations('pages.agentCampaigns.newPage');
+
   const translate = useTranslations('common.agentCampaign');
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -276,14 +278,14 @@ export default function AgentCampaignNewPage() {
 
   if (!isBrandReady || !brandId) {
     return (
-      <Container icon={LayoutDashboard} label="New Program">
+      <Container icon={LayoutDashboard} label={translateText('newProgram')}>
         <BrandRequiredState isLoading={pageScope !== 'org'} />
       </Container>
     );
   }
 
   return (
-    <Container icon={LayoutDashboard} label="New Program">
+    <Container icon={LayoutDashboard} label={translateText('newProgram')}>
       <Form spacing="section" className="max-w-3xl" onSubmit={handleSubmit}>
         <ProgramTemplatePicker
           selectedTemplateId={selectedTemplateId}
@@ -296,7 +298,7 @@ export default function AgentCampaignNewPage() {
           </Label>
           <Input
             id="agent-campaign-label"
-            placeholder="e.g. Q1 Product Launch"
+            placeholder={translateText('eGQ1ProductLaunch')}
             required
             value={form.label}
             onChange={(event) => handleChange('label', event.target.value)}
@@ -307,7 +309,7 @@ export default function AgentCampaignNewPage() {
           <Label htmlFor="agent-campaign-brief">{translate('brief')}</Label>
           <Textarea
             id="agent-campaign-brief"
-            placeholder="Describe the Program goals and context..."
+            placeholder={translateText('describeTheProgramGoalsAnd')}
             rows={3}
             value={form.brief}
             onChange={(event) => handleChange('brief', event.target.value)}
@@ -432,7 +434,7 @@ export default function AgentCampaignNewPage() {
           />
           <Button
             isDisabled={isSubmitting}
-            label="Cancel"
+            label={translateText('cancel')}
             type="button"
             variant={ButtonVariant.SECONDARY}
             onClick={() => router.push(href(APP_ROUTES.AUTOMATION.CAMPAIGNS))}
