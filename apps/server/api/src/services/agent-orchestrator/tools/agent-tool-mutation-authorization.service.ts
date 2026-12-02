@@ -51,7 +51,11 @@ import {
   normalizeAgentAutonomyMode,
 } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
-import { evaluateMutationPolicy } from '@genfeedai/mcp-kit';
+import {
+  evaluateMutationPolicy,
+  MCP_ORIGIN_UNVERIFIED_ERROR,
+  UNSUPPORTED_APPROVAL_ERROR,
+} from '@genfeedai/mcp-kit';
 import {
   type McpApproval,
   McpApprovalStatus,
@@ -631,7 +635,7 @@ export class AgentToolMutationAuthorizationService {
         kind: 'return',
         result: {
           creditsUsed: 0,
-          error: decision.error,
+          error: this.describeRejection(toolName, decision.error, context),
           mutationPolicy: effectivePolicy,
           success: false,
         },
@@ -639,6 +643,29 @@ export class AgentToolMutationAuthorizationService {
     }
 
     return this.createMutationApproval(toolName, parameters, context);
+  }
+
+  /**
+   * An MCP call whose origin proof did not match runs as an ordinary caller, so
+   * a write the MCP surface runs at once waits for an approval that no host can
+   * show. Say so, instead of blaming the host, and log it for the operator.
+   */
+  private describeRejection(
+    toolName: CuratedActionName,
+    error: string,
+    context: ToolExecutionContext,
+  ): string {
+    if (
+      error !== UNSUPPORTED_APPROVAL_ERROR ||
+      !getActionOriginContext().isMcpOriginProofRejected
+    ) {
+      return error;
+    }
+    this.loggerService.error(
+      `Refused ${toolName} for organization ${context.organizationId}: the request carried an MCP origin proof that does not match this API's GENFEEDAI_API_KEY`,
+      this.constructorName,
+    );
+    return MCP_ORIGIN_UNVERIFIED_ERROR;
   }
 
   /**

@@ -22,6 +22,12 @@ export interface ActionOriginContext {
   generationEntry?: GenerationEntry;
   actorUserId?: string;
   apiKeyId?: string;
+  /**
+   * The request carried the MCP adapter's origin proof header and it did not
+   * match, so the API refused to treat the call as MCP. A key mismatch between
+   * the two services looks exactly like this.
+   */
+  isMcpOriginProofRejected?: boolean;
   origin: ActionOrigin;
 }
 
