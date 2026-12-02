@@ -979,10 +979,18 @@ describe('OAuthAuthorizeService', () => {
       await expect(validate(dto)).resolves.toEqual([]);
     });
 
-    it('caps state at 512 characters', async () => {
+    it('accepts the 689-character state that ChatGPT sends', async () => {
       const dto = plainToInstance(
         OAuthAuthorizeRequestDto,
-        authorizeQuery({ state: 's'.repeat(513) }),
+        authorizeQuery({ state: 's'.repeat(689) }),
+      );
+      await expect(validate(dto)).resolves.toEqual([]);
+    });
+
+    it('caps state at 2048 characters', async () => {
+      const dto = plainToInstance(
+        OAuthAuthorizeRequestDto,
+        authorizeQuery({ state: 's'.repeat(2049) }),
       );
       const errors = await validate(dto);
       expect(errors.map((error) => error.property)).toEqual(['state']);

@@ -34,11 +34,13 @@ export class OAuthAuthorizeRequestDto {
   /**
    * RFC 6749 §4.1.1 makes `state` RECOMMENDED, not required, and sets no
    * length floor. PKCE `S256` (mandatory above) is the CSRF protection, so
-   * PKCE-only clients may omit it (#4553).
+   * PKCE-only clients may omit it (#4553). The server stores only a hash of
+   * it and echoes it back unchanged, and ChatGPT's connector sends one of
+   * about 700 characters, so the cap matches the other 2048-character fields.
    */
   @IsOptional()
   @IsString()
-  @MaxLength(512)
+  @MaxLength(2048)
   state?: string;
 
   @IsOptional()
