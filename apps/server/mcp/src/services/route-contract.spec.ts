@@ -44,6 +44,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/brands/controllers/brand-settings.controller.ts',
     prefix: 'brands/:id/settings',
   },
+  credentialSettings: {
+    file: 'collections/credentials/controllers/credential-settings.controller.ts',
+    prefix: 'credentials/:credentialId/settings',
+  },
   organizationSettings: {
     file: 'collections/organizations/controllers/organizations-settings.controller.ts',
     prefix: 'organizations',
@@ -704,6 +708,30 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: '',
     controller: 'brandSettings',
     tools: ['manage_brand_settings'],
+  },
+  {
+    method: 'Get',
+    sub: 'disconnect-preview',
+    controller: 'credentialSettings',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Delete',
+    sub: '',
+    controller: 'credentialSettings',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Get',
+    sub: ':credentialId/posting-times',
+    controller: 'credentialsPublishing',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Put',
+    sub: ':credentialId/posting-times',
+    controller: 'credentialsPublishing',
+    tools: ['manage_channel_settings'],
   },
   {
     method: 'Get',

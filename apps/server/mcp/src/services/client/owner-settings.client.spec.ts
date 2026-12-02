@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BaseApiClient } from './base-api-client';
 import {
   BRAND_SETTINGS_REFUSED_MESSAGE,
+  CHANNEL_SETTINGS_REFUSED_MESSAGE,
   ORGANIZATION_SETTINGS_REFUSED_MESSAGE,
   OwnerSettingsClient,
   withoutSecretSettings,
@@ -179,6 +180,118 @@ describe('OwnerSettingsClient brand settings', () => {
         );
       }
       expect(BRAND_SETTINGS_REFUSED_MESSAGE).toContain('brand-settings:write');
+    },
+  );
+});
+
+function createChannelClient(status?: number) {
+  const requests: Array<{ body?: unknown; method: string; url: string }> = [];
+  const refuse = () => {
+    if (status) {
+      throw Object.assign(new Error('refused'), {
+        response: { data: {}, status },
+      });
+    }
+  };
+  const http = {
+    interceptors: { request: { use: () => 0 } },
+    get: async (url: string) => {
+      requests.push({ method: 'get', url });
+      refuse();
+      return url.endsWith('/posting-times')
+        ? { data: { times: [{ hour: 9, minute: 0 }] } }
+        : {
+            data: {
+              data: {
+                channel: {
+                  handle: 'acme',
+                  id: 'cred-1',
+                  platform: 'instagram',
+                },
+                scheduledPosts: [],
+                scheduledPostsTotal: 0,
+              },
+            },
+          };
+    },
+    delete: async (url: string) => {
+      requests.push({ method: 'delete', url });
+      refuse();
+      return { data: {} };
+    },
+    put: async (url: string, body: unknown) => {
+      requests.push({ body, method: 'put', url });
+      refuse();
+      return { data: { times: (body as { times: unknown[] }).times } };
+    },
+  } as unknown as AxiosInstance;
+  const logger = {
+    debug: () => 0,
+    error: () => 0,
+    warn: () => 0,
+  } as unknown as LoggerService;
+  const base = new BaseApiClient(
+    logger,
+    { axiosRef: { create: () => http } } as unknown as HttpService,
+    { get: () => undefined } as unknown as ConfigService,
+  );
+  return { client: new OwnerSettingsClient(base), requests };
+}
+
+describe('OwnerSettingsClient channel settings', () => {
+  it('previews a disconnect through the channel settings route', async () => {
+    const { client, requests } = createChannelClient();
+
+    const preview = await client.previewChannelDisconnect('cred-1');
+
+    expect(requests).toEqual([
+      { method: 'get', url: '/credentials/cred-1/settings/disconnect-preview' },
+    ]);
+    expect(preview.channel.handle).toBe('acme');
+  });
+
+  it('disconnects through the channel settings route', async () => {
+    const { client, requests } = createChannelClient();
+
+    await client.disconnectChannel('cred-1');
+
+    expect(requests).toEqual([
+      { method: 'delete', url: '/credentials/cred-1/settings' },
+    ]);
+  });
+
+  it('reads and replaces posting times on the existing posting-times route', async () => {
+    const { client, requests } = createChannelClient();
+
+    expect(await client.readPostingTimes('cred-1')).toEqual([
+      { hour: 9, minute: 0 },
+    ]);
+    expect(
+      await client.replacePostingTimes('cred-1', [{ hour: 18, minute: 30 }]),
+    ).toEqual([{ hour: 18, minute: 30 }]);
+    expect(requests.at(-1)).toEqual({
+      body: { times: [{ hour: 18, minute: 30 }] },
+      method: 'put',
+      url: '/credentials/cred-1/posting-times',
+    });
+  });
+
+  it.each([401, 403])(
+    'names the missing scope, role and brand when the API answers %s',
+    async (status) => {
+      const { client } = createChannelClient(status);
+
+      for (const failure of await Promise.all([
+        client.previewChannelDisconnect('cred-1').catch((e) => e),
+        client.disconnectChannel('cred-1').catch((e) => e),
+      ])) {
+        expect((failure as McpUpstreamError).message).toBe(
+          CHANNEL_SETTINGS_REFUSED_MESSAGE,
+        );
+      }
+      expect(CHANNEL_SETTINGS_REFUSED_MESSAGE).toContain(
+        'brand-settings:write',
+      );
     },
   );
 });

@@ -117,4 +117,42 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
       required: ['action', 'brandId'],
     },
   },
+  {
+    name: 'manage_channel_settings',
+    description:
+      'Change the settings of one connected channel (a social account), by credentialId from get_context or check_channel: disconnect removes it from its brand (owner or admin, brand-settings:write, inside the brand limit chosen at consent; posts already published stay); posting_times reads the preferred posting times, or replaces them when times is sent (the same route the app uses, so it needs a posting scope, not an owner). disconnect changes nothing on the first call: it returns the scheduled posts that would lose their channel, and after the person agrees in this conversation, repeat it with confirmed true. Tokens and secrets are never read or written here. Connecting a channel is connect_account or connect_oauth.',
+    creditCost: 0,
+    requiredRole: 'user',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['disconnect', 'posting_times'] },
+        confirmed: {
+          type: 'boolean',
+          description:
+            'For disconnect only. Set true only after the person has explicitly agreed, in this conversation, to disconnect this channel.',
+        },
+        credentialId: {
+          type: 'string',
+          description: 'The ID of the connected channel.',
+        },
+        times: {
+          type: 'array',
+          description:
+            'For posting_times: the full list that replaces the stored one (hour 0-23, minute 0-59, in the brand timezone). Omit to read. An empty list clears them.',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              hour: { type: 'integer', minimum: 0, maximum: 23 },
+              minute: { type: 'integer', minimum: 0, maximum: 59 },
+            },
+            required: ['hour', 'minute'],
+          },
+        },
+      },
+      required: ['action', 'credentialId'],
+    },
+  },
 ];

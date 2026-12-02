@@ -420,7 +420,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'setup_brand',
     description:
-      'Set a brand up. onboard creates a brand from a URL or details; interview_start, interview_answer and interview_skip run the brand interview; connect_account and connect_oauth link a social account; brand_kit manages the kit: the brand name, visual identity, writing voice and strategy sections, and approving the draft (input.action picks what); brand_settings changes the handle, description, active state and default models or deletes it (owner or admin, brand-settings:write); voice_draft and voice_save draft and save the brand voice; generation_settings sets the brand defaults for generation.',
+      'Set a brand up. onboard creates a brand from a URL or details; interview_start, interview_answer and interview_skip run the brand interview; connect_account and connect_oauth link a social account; brand_kit manages the kit: the brand name, visual identity, writing voice and strategy sections, and approving the draft (input.action picks what); brand_settings changes the handle, description, active state and default models or deletes it (owner or admin, brand-settings:write); channel_settings disconnects a connected channel or reads and replaces its posting times (input.action picks what); voice_draft and voice_save draft and save the brand voice; generation_settings sets the brand defaults for generation.',
     claudeActions: [
       'onboard',
       'interview_start',
@@ -436,6 +436,7 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'connect_oauth', executes: 'initiate_oauth_connect' },
       { action: 'brand_kit', executes: 'manage_brand_kit' },
       { action: 'brand_settings', executes: 'manage_brand_settings' },
+      { action: 'channel_settings', executes: 'manage_channel_settings' },
       { action: 'voice_draft', executes: 'draft_brand_voice_profile' },
       { action: 'voice_save', executes: 'save_brand_voice_profile' },
       { action: 'generation_settings', executes: 'set_generation_settings' },

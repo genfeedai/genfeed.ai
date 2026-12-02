@@ -49,6 +49,7 @@ describe('ToolRegistryService.classify', () => {
     ['manage_brand_kit', 'brand-kit'],
     ['manage_organization_settings', 'owner-settings'],
     ['manage_brand_settings', 'brand-settings'],
+    ['manage_channel_settings', 'channel-settings'],
     ['request_media_upload', 'agent-executor'],
     ['complete_media_upload', 'agent-executor'],
     ['find_tools', 'tool-discovery'],

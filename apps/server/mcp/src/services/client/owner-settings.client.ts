@@ -37,12 +37,44 @@ export const ORGANIZATION_SETTINGS_REFUSED_MESSAGE =
 export const BRAND_SETTINGS_REFUSED_MESSAGE =
   'This connection cannot change brand settings here. Changing them needs the brand-settings:write scope, an owner or admin role in the brand organization, and a brand inside the connection. Reconnect the Genfeed connector without limiting its scopes to read-only, use the standard /mcp endpoint, or change the setting in the Genfeed web app (Brand Settings).';
 
+export const CHANNEL_SETTINGS_REFUSED_MESSAGE =
+  'This connection cannot disconnect a channel here. Disconnecting needs the brand-settings:write scope, an owner or admin role in the organization, and a channel of a brand inside the connection. Reconnect the Genfeed connector without limiting its scopes to read-only, use the standard /mcp endpoint, or disconnect the channel in the Genfeed web app (Brand Settings, Channels).';
+
+export interface ChannelPostingTime {
+  hour: number;
+  minute: number;
+}
+
+/** What disconnecting a channel changes, as the API reports it. No tokens. */
+export interface ChannelDisconnectPreview {
+  channel: {
+    brandId?: string | null;
+    handle?: string | null;
+    id: string;
+    platform?: string;
+  };
+  scheduledPosts: Array<{
+    id: string;
+    label?: string | null;
+    scheduledDate?: string | null;
+  }>;
+  scheduledPostsTotal: number;
+}
+
 /** What the person is asked to confirm before a brand is deleted. */
 export interface BrandSummary {
   id: string;
   isActive?: boolean;
   label?: string;
   slug?: string;
+}
+
+function postingTimesOf(body: unknown): ChannelPostingTime[] {
+  const record = (body ?? {}) as {
+    data?: { times?: ChannelPostingTime[] };
+    times?: ChannelPostingTime[];
+  };
+  return record.times ?? record.data?.times ?? [];
 }
 
 interface WhoamiOrganization {
@@ -170,6 +202,69 @@ export class OwnerSettingsClient {
         'Failed to delete the brand',
         BRAND_SETTINGS_REFUSED_MESSAGE,
       ),
+    );
+  }
+
+  previewChannelDisconnect(
+    credentialId: string,
+  ): Promise<ChannelDisconnectPreview> {
+    return this.base.request(
+      'previewing the channel disconnect',
+      async (http) => {
+        const response = await http.get(
+          `/credentials/${encodeURIComponent(credentialId)}/settings/disconnect-preview`,
+        );
+        return this.base.unwrapData<ChannelDisconnectPreview>(response);
+      },
+      this.refusal(
+        'Failed to read the channel',
+        CHANNEL_SETTINGS_REFUSED_MESSAGE,
+      ),
+    );
+  }
+
+  disconnectChannel(credentialId: string): Promise<void> {
+    return this.base.request(
+      'disconnecting the channel',
+      async (http) => {
+        await http.delete(
+          `/credentials/${encodeURIComponent(credentialId)}/settings`,
+        );
+      },
+      this.refusal(
+        'Failed to disconnect the channel',
+        CHANNEL_SETTINGS_REFUSED_MESSAGE,
+      ),
+    );
+  }
+
+  readPostingTimes(credentialId: string): Promise<ChannelPostingTime[]> {
+    return this.base.request(
+      'reading posting times',
+      async (http) => {
+        const response = await http.get(
+          `/credentials/${encodeURIComponent(credentialId)}/posting-times`,
+        );
+        return postingTimesOf(response.data);
+      },
+      this.base.failWithDetail('Failed to read the posting times'),
+    );
+  }
+
+  replacePostingTimes(
+    credentialId: string,
+    times: ChannelPostingTime[],
+  ): Promise<ChannelPostingTime[]> {
+    return this.base.request(
+      'changing posting times',
+      async (http) => {
+        const response = await http.put(
+          `/credentials/${encodeURIComponent(credentialId)}/posting-times`,
+          { times },
+        );
+        return postingTimesOf(response.data);
+      },
+      this.base.failWithDetail('Failed to change the posting times'),
     );
   }
 

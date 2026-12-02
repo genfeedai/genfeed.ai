@@ -1435,6 +1435,13 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'content',
   },
   {
+    category: 'social',
+    mutationPolicy: 'direct',
+    name: 'manage_channel_settings',
+    surfaces: ['mcp'],
+    toolset: 'brand',
+  },
+  {
     category: 'other',
     name: 'manage_knowledge',
     surfaces: ['mcp'],

@@ -106,6 +106,14 @@ function build() {
       if (key === 'ownerSettings')
         return {
           deleteBrand: async () => undefined,
+          disconnectChannel: async () => undefined,
+          previewChannelDisconnect: async () => ({
+            channel: { id: 'credential-private' },
+            scheduledPosts: [],
+            scheduledPostsTotal: 0,
+          }),
+          readPostingTimes: async () => [{ hour: 9, minute: 0 }],
+          replacePostingTimes: async () => [{ hour: 9, minute: 0 }],
           readBrand: async () => ({ id: 'brand-private', label: 'Example' }),
           updateBrandSettings: async () => ({
             id: 'brand-private',
@@ -160,6 +168,10 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   if (tool.name === 'manage_brand_kit')
     args.fields = { primaryColor: '#AABBCC' };
   if (tool.name === 'manage_organization_settings') args.action = 'read';
+  if (tool.name === 'manage_channel_settings') {
+    args.action = 'posting_times';
+    args.credentialId = 'credential-private';
+  }
   if (tool.name === 'manage_brand_settings') {
     args.action = 'update';
     args.settings = { description: 'Example' };

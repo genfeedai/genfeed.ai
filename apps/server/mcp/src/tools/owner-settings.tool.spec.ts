@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   handleBrandSettingsTool,
+  handleChannelSettingsTool,
   handleOrganizationSettingsTool,
 } from './owner-settings.tool';
 
@@ -205,5 +206,94 @@ describe('handleBrandSettingsTool', () => {
 
     expect(client.deleteBrand).toHaveBeenCalledWith('brand-1');
     expect(result.structuredContent.data).toMatchObject({ changed: true });
+  });
+});
+
+describe('handleChannelSettingsTool', () => {
+  function channelClient(scheduledPostsTotal = 2) {
+    return {
+      disconnectChannel: vi.fn(async () => undefined),
+      previewChannelDisconnect: vi.fn(async () => ({
+        channel: { handle: 'acme', id: 'cred-1', platform: 'instagram' },
+        scheduledPosts: [],
+        scheduledPostsTotal,
+      })),
+      readPostingTimes: vi.fn(async () => [{ hour: 9, minute: 0 }]),
+      replacePostingTimes: vi.fn(async () => [{ hour: 18, minute: 30 }]),
+    };
+  }
+
+  it('disconnects nothing on the first call and says what is at stake', async () => {
+    const client = channelClient();
+
+    const result = await handleChannelSettingsTool(client, {
+      action: 'disconnect',
+      credentialId: 'cred-1',
+    });
+
+    expect(client.disconnectChannel).not.toHaveBeenCalled();
+    expect(result.structuredContent.data).toMatchObject({
+      changed: false,
+      needsConfirmation: true,
+    });
+    expect(result.content[0].text).toContain('2 scheduled posts');
+    expect(result.content[0].text).toContain('confirmed true');
+  });
+
+  it('disconnects once the person has confirmed', async () => {
+    const client = channelClient();
+
+    const result = await handleChannelSettingsTool(client, {
+      action: 'disconnect',
+      confirmed: true,
+      credentialId: 'cred-1',
+    });
+
+    expect(client.disconnectChannel).toHaveBeenCalledWith('cred-1');
+    expect(result.structuredContent.data).toMatchObject({
+      changed: true,
+      scheduledPostsAffected: 2,
+    });
+  });
+
+  it('reads posting times when none are sent and replaces them when sent', async () => {
+    const client = channelClient();
+
+    const read = await handleChannelSettingsTool(client, {
+      action: 'posting_times',
+      credentialId: 'cred-1',
+    });
+    const write = await handleChannelSettingsTool(client, {
+      action: 'posting_times',
+      credentialId: 'cred-1',
+      times: [{ hour: 18, minute: 30 }],
+    });
+
+    expect(read.structuredContent.data).toMatchObject({
+      times: [{ hour: 9, minute: 0 }],
+    });
+    expect(client.replacePostingTimes).toHaveBeenCalledWith('cred-1', [
+      { hour: 18, minute: 30 },
+    ]);
+    expect(write.structuredContent.data).toMatchObject({ changed: true });
+  });
+
+  it('refuses an invalid clock time before any call', async () => {
+    const client = channelClient();
+
+    await expect(
+      handleChannelSettingsTool(client, {
+        action: 'posting_times',
+        credentialId: 'cred-1',
+        times: [{ hour: 25, minute: 0 }],
+      }),
+    ).rejects.toThrow();
+    expect(client.replacePostingTimes).not.toHaveBeenCalled();
+  });
+
+  it('needs a channel: it never falls back to a default one', async () => {
+    await expect(
+      handleChannelSettingsTool(channelClient(), { action: 'disconnect' }),
+    ).rejects.toThrow();
   });
 });
