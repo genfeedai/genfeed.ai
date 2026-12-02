@@ -27,6 +27,7 @@ import {
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
 import { Check, Circle, Sparkles } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import {
   type FormEvent,
   useCallback,
@@ -103,6 +104,8 @@ function InlineListAnswer({
   isDisabled?: boolean;
   brandContext: BrandExampleContext;
 }) {
+  const translate = useTranslations('pages.brandKitSettings.setupFlow');
+
   const chips = useMemo(() => parseListDraft(value), [value]);
   const personalizedExamples = useMemo(
     () => personalizeBrandInterviewExamples(examples, brandContext),
@@ -152,8 +155,8 @@ function InlineListAnswer({
 
       <Textarea
         id="interview-answer-list"
-        aria-label="Interview list answer"
-        placeholder="One item per line (or comma-separated)…"
+        aria-label={translate('interviewListAnswer')}
+        placeholder={translate('oneItemPerLineOr')}
         className="min-h-32 text-sm"
         value={value}
         disabled={isDisabled}
@@ -199,6 +202,8 @@ function InlineAnswer({
   isDisabled?: boolean;
   brandContext: BrandExampleContext;
 }) {
+  const translate = useTranslations('pages.brandKitSettings.setupFlow');
+
   const personalizedExamples = useMemo(
     () => personalizeBrandInterviewExamples(question.examples, brandContext),
     [brandContext, question.examples],
@@ -213,10 +218,10 @@ function InlineAnswer({
       >
         <SelectTrigger
           id="interview-answer-enum"
-          aria-label="Interview answer"
+          aria-label={translate('interviewAnswer')}
           className="w-full"
         >
-          <SelectValue placeholder="Choose one…" />
+          <SelectValue placeholder={translate('chooseOne')} />
         </SelectTrigger>
         <SelectContent>
           {question.enumOptions.map((opt) => (
@@ -245,7 +250,7 @@ function InlineAnswer({
     <div className="flex flex-col gap-3">
       <Textarea
         id="interview-answer-text"
-        aria-label="Interview answer"
+        aria-label={translate('interviewAnswer')}
         placeholder={
           personalizedExamples[0] ||
           'Write a full answer — longer answers help agents sound like this brand.'
@@ -305,6 +310,8 @@ function InterviewStepsSidebar({
   onSelect: (fieldKey: string) => void;
   isDisabled?: boolean;
 }) {
+  const translate = useTranslations('pages.brandKitSettings.setupFlow');
+
   const groups = useMemo(() => {
     // Expert Path sessions ask positioning first, mirroring the catalog order.
     const order: BrandInterviewGroup[] = [
@@ -328,14 +335,13 @@ function InterviewStepsSidebar({
   return (
     <Card className="xl:sticky xl:top-4">
       <div className="mb-3 space-y-1">
-        <h2 className="text-sm font-semibold">Steps</h2>
+        <h2 className="text-sm font-semibold">{translate('steps')}</h2>
         <p className="text-xs text-muted-foreground">
-          Jump back to answered steps anytime. Upcoming stays locked until you
-          reach them.
+          {translate('jumpBackToAnsweredSteps')}
         </p>
       </div>
 
-      <nav aria-label="Interview steps" className="space-y-4">
+      <nav aria-label={translate('interviewSteps')} className="space-y-4">
         {groups.map(({ group, items }) => (
           <div key={group} className="space-y-1.5">
             <p className="px-1 text-2xs font-medium uppercase tracking-label text-muted-foreground">
@@ -385,12 +391,12 @@ function InterviewStepsSidebar({
                         ) : null}
                         {step.status === 'current' ? (
                           <span className="mt-0.5 block text-2xs font-medium uppercase tracking-label text-primary">
-                            Current
+                            {translate('current')}
                           </span>
                         ) : null}
                         {step.status === 'skipped' ? (
                           <span className="mt-0.5 block text-2xs uppercase tracking-label text-muted-foreground">
-                            Skipped
+                            {translate('skipped')}
                           </span>
                         ) : null}
                       </span>
@@ -412,6 +418,8 @@ function InterviewStepsSidebar({
  * (localStorage) so a refresh does not wipe mid-type answers.
  */
 export default function BrandGuidedSetupPage() {
+  const translate = useTranslations('pages.brandKitSettings.setupFlow');
+
   const { brand, brandId, hasBrandId, isLoading, handleRefreshBrand } =
     useBrandDetail();
 
@@ -629,7 +637,9 @@ export default function BrandGuidedSetupPage() {
   if (!brand) {
     return (
       <Card>
-        <p className="text-sm text-muted-foreground">Brand not found.</p>
+        <p className="text-sm text-muted-foreground">
+          {translate('brandNotFound')}
+        </p>
       </Card>
     );
   }
@@ -641,14 +651,15 @@ export default function BrandGuidedSetupPage() {
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="space-y-2">
               <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-                Brand context
+                {translate('brandContext')}
               </p>
               <h1 className="text-xl font-semibold tracking-tight text-balance">
-                Interview {brand.label || 'this brand'}
+                {translate('interviewTitle', {
+                  brand: brand.label || translate('thisBrand'),
+                })}
               </h1>
               <p className="max-w-2xl text-sm text-muted-foreground">
-                Fill identity, voice, and strategy gaps one question at a time.
-                Answers update brand context so agents write like you.
+                {translate('fillIdentityVoiceAndStrategy')}
               </p>
             </div>
             <Button
@@ -661,7 +672,7 @@ export default function BrandGuidedSetupPage() {
               }}
               icon={<Sparkles className="size-3.5" />}
             >
-              Start interview
+              {translate('startInterview')}
             </Button>
           </div>
 
@@ -670,7 +681,9 @@ export default function BrandGuidedSetupPage() {
               <ProgressBar label={`${idleScore}%`} percent={idleScore} />
             ) : null}
             <p className="text-xs text-muted-foreground">
-              New interview: {INTERVIEW_CREDIT_COST} credits. Resume is free.
+              {translate('newInterviewCost', {
+                credits: INTERVIEW_CREDIT_COST,
+              })}
             </p>
             {error ? (
               <p className="text-sm text-destructive" role="alert">
@@ -690,13 +703,13 @@ export default function BrandGuidedSetupPage() {
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="space-y-2">
               <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-                Brand context
+                {translate('brandContext')}
               </p>
               <h1 className="text-xl font-semibold tracking-tight text-balance">
-                Interview complete
+                {translate('interviewComplete')}
               </h1>
               <p className="text-sm text-muted-foreground">
-                Brand context is updated. Completeness is {completenessScore}%.
+                {translate('brandContextUpdated', { score: completenessScore })}
               </p>
             </div>
             <Button
@@ -705,7 +718,7 @@ export default function BrandGuidedSetupPage() {
                 window.location.reload();
               }}
             >
-              Run again
+              {translate('runAgain')}
             </Button>
           </div>
           <div className="mt-6 max-w-xl">
@@ -727,7 +740,7 @@ export default function BrandGuidedSetupPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
                 <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-                  Brand context
+                  {translate('brandContext')}
                 </p>
                 <h1 className="text-xl font-semibold tracking-tight text-balance">
                   {brand.label || 'Brand interview'}
@@ -798,7 +811,7 @@ export default function BrandGuidedSetupPage() {
                       void handleSkip();
                     }}
                   >
-                    Skip
+                    {translate('skip')}
                   </Button>
                 ) : (
                   <Button
@@ -812,7 +825,7 @@ export default function BrandGuidedSetupPage() {
                       }
                     }}
                   >
-                    Back to current
+                    {translate('backToCurrent')}
                   </Button>
                 )}
               </div>

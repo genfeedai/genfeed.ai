@@ -7,5 +7,12 @@
   "context": "Kontext",
   "learning": "Lernen",
   "receipts": "Generierungsbelege",
-  "writingVoice": "Schreibstil"
+  "writingVoice": "Schreibstil",
+  "defaultModels": {
+    "video": "Video",
+    "image": "Bild",
+    "imageToVideo": "Bild zu Video",
+    "music": "Musik",
+    "defaultModels": "Standardmodelle"
+  }
 }

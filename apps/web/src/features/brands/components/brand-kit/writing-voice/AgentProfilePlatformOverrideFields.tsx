@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { useTranslations } from 'next-intl';
 
 const AUTO_MODEL_SELECT_VALUE = '__auto__';
 
@@ -21,6 +22,8 @@ export default function AgentProfilePlatformOverrideFields({
   override,
   platformValue,
 }: AgentProfilePlatformOverrideFieldsProps) {
+  const translate = useTranslations('pages.brandKitSettings.writingVoice');
+
   return (
     <>
       <div className="flex flex-col gap-1.5">
@@ -28,7 +31,7 @@ export default function AgentProfilePlatformOverrideFields({
           className="text-xs"
           htmlFor={`${platformValue}-canonical-source`}
         >
-          Voice Source Override
+          {translate('voiceSourceOverride')}
         </Label>
         <Select
           disabled={isDisabled}
@@ -49,18 +52,18 @@ export default function AgentProfilePlatformOverrideFields({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={AUTO_MODEL_SELECT_VALUE}>
-              Inherit brand voice source
+              {translate('inheritBrandVoiceSource')}
             </SelectItem>
-            <SelectItem value="brand">Brand</SelectItem>
-            <SelectItem value="founder">Founder</SelectItem>
-            <SelectItem value="hybrid">Hybrid</SelectItem>
+            <SelectItem value="brand">{translate('brand')}</SelectItem>
+            <SelectItem value="founder">{translate('founder')}</SelectItem>
+            <SelectItem value="hybrid">{translate('hybrid')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs" htmlFor={`${platformValue}-default-model`}>
-          Model Override
+          {translate('modelOverride')}
         </Label>
         <Select
           disabled={isDisabled}
@@ -80,7 +83,9 @@ export default function AgentProfilePlatformOverrideFields({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={AUTO_MODEL_SELECT_VALUE}>Auto</SelectItem>
+            <SelectItem value={AUTO_MODEL_SELECT_VALUE}>
+              {translate('auto')}
+            </SelectItem>
             {enabledModelIds.map((model) => (
               <SelectItem key={model} value={model}>
                 {model}
@@ -92,7 +97,7 @@ export default function AgentProfilePlatformOverrideFields({
 
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs" htmlFor={`${platformValue}-tone`}>
-          Tone Override
+          {translate('toneOverride')}
         </Label>
         <EditableText
           ariaLabel={`${platformValue} Tone Override`}
@@ -105,7 +110,7 @@ export default function AgentProfilePlatformOverrideFields({
 
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs" htmlFor={`${platformValue}-style`}>
-          Style Override
+          {translate('styleOverride')}
         </Label>
         <EditableText
           ariaLabel={`${platformValue} Style Override`}
@@ -118,7 +123,7 @@ export default function AgentProfilePlatformOverrideFields({
 
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs" htmlFor={`${platformValue}-frequency`}>
-          Frequency Override
+          {translate('frequencyOverride')}
         </Label>
         <EditableText
           ariaLabel={`${platformValue} Frequency Override`}
@@ -131,28 +136,28 @@ export default function AgentProfilePlatformOverrideFields({
 
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs" htmlFor={`${platformValue}-audience`}>
-          Audience Override
+          {translate('audienceOverride')}
         </Label>
         <EditableText
           ariaLabel={`${platformValue} Audience Override`}
           displayClassName="text-sm"
           isDisabled={isDisabled}
           onSave={(value) => onSave(platformValue, 'audience', value)}
-          placeholder="developers, operators"
+          placeholder={translate('developersOperators')}
           value={override.audience}
         />
       </div>
 
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs" htmlFor={`${platformValue}-goals`}>
-          Goals Override
+          {translate('goalsOverride')}
         </Label>
         <EditableText
           ariaLabel={`${platformValue} Goals Override`}
           displayClassName="text-sm"
           isDisabled={isDisabled}
           onSave={(value) => onSave(platformValue, 'goals', value)}
-          placeholder="engagement, leads"
+          placeholder={translate('engagementLeads')}
           value={override.goals}
         />
       </div>
@@ -162,42 +167,42 @@ export default function AgentProfilePlatformOverrideFields({
           className="text-xs"
           htmlFor={`${platformValue}-messaging-pillars`}
         >
-          Messaging Pillars Override
+          {translate('messagingPillarsOverride')}
         </Label>
         <EditableText
           ariaLabel={`${platformValue} Messaging Pillars Override`}
           displayClassName="text-sm"
           isDisabled={isDisabled}
           onSave={(value) => onSave(platformValue, 'messagingPillars', value)}
-          placeholder="clarity, proof"
+          placeholder={translate('clarityProof')}
           value={override.messagingPillars}
         />
       </div>
 
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs" htmlFor={`${platformValue}-approved-hooks`}>
-          Approved Hooks Override
+          {translate('approvedHooksOverride')}
         </Label>
         <EditableText
           ariaLabel={`${platformValue} Approved Hooks Override`}
           displayClassName="text-sm"
           isDisabled={isDisabled}
           onSave={(value) => onSave(platformValue, 'approvedHooks', value)}
-          placeholder="clarity, proof"
+          placeholder={translate('clarityProof')}
           value={override.approvedHooks}
         />
       </div>
 
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs" htmlFor={`${platformValue}-banned-phrases`}>
-          Banned Phrases Override
+          {translate('bannedPhrasesOverride')}
         </Label>
         <EditableText
           ariaLabel={`${platformValue} Banned Phrases Override`}
           displayClassName="text-sm"
           isDisabled={isDisabled}
           onSave={(value) => onSave(platformValue, 'bannedPhrases', value)}
-          placeholder="clickbait, jargon"
+          placeholder={translate('clickbaitJargon')}
           value={override.bannedPhrases}
         />
       </div>
@@ -207,14 +212,14 @@ export default function AgentProfilePlatformOverrideFields({
           className="text-xs"
           htmlFor={`${platformValue}-do-not-sound-like`}
         >
-          Avoid Override
+          {translate('avoidOverride')}
         </Label>
         <EditableText
           ariaLabel={`${platformValue} Avoid Override`}
           displayClassName="text-sm"
           isDisabled={isDisabled}
           onSave={(value) => onSave(platformValue, 'doNotSoundLike', value)}
-          placeholder="clickbait, jargon"
+          placeholder={translate('clickbaitJargon')}
           value={override.doNotSoundLike}
         />
       </div>
