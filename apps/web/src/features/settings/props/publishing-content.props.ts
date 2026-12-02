@@ -1,5 +1,3 @@
-import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
-
 export type PublishingConfig = {
   autoPublish?: {
     confidenceThreshold?: number;
@@ -14,30 +12,17 @@ export type PublishingConfig = {
   };
 };
 
-export type FormState = {
-  cronExpression: string;
-  /** True once the user changed a field since the form was last seeded. */
-  hasEdits: boolean;
-  timezone: string;
-  isScheduleEnabled: boolean;
-  isAutoPublishEnabled: boolean;
+/** The publishing defaults as the rows show them. */
+export type PublishingFormValues = {
   confidenceThreshold: string;
-  isSaving: boolean;
+  cronExpression: string;
+  isAutoPublishEnabled: boolean;
+  isScheduleEnabled: boolean;
+  timezone: string;
 };
 
-export type FormAction =
-  | { type: 'RESET'; config: PublishingConfig | undefined }
-  | { type: 'SET_CRON'; value: string }
-  | { type: 'SET_TIMEZONE'; value: string }
-  | { type: 'SET_SCHEDULE_ENABLED'; value: boolean }
-  | { type: 'SET_AUTO_PUBLISH_ENABLED'; value: boolean }
-  | { type: 'SET_CONFIDENCE_THRESHOLD'; value: string }
-  | { type: 'SET_SAVING'; value: boolean }
-  | { type: 'MARK_SAVED' };
-
-/** Publishing readiness of a brand's connected accounts. */
-export type PublishingReadinessSnapshot = {
-  contexts: AccountPublishingContext[];
-  /** Connected accounts whose readiness could not be read. */
-  failedCredentialIds: string[];
-};
+export interface PublishingFormProps {
+  brandId: string;
+  config: PublishingConfig | undefined;
+  onSaved: () => Promise<unknown>;
+}
