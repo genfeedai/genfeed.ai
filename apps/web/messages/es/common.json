@@ -344,5 +344,145 @@
         "scheduled": "Programado"
       }
     }
+  },
+  "apps": {
+    "title": "Aplicaciones",
+    "breadcrumbLabel": "Ruta de navegación",
+    "selectApp": "Seleccionar {app}",
+    "selectedApp": "{app}, seleccionada",
+    "status": {
+      "installed": "Instalada",
+      "available": "Disponible"
+    },
+    "search": "Buscar aplicaciones",
+    "installedTitle": "Instaladas",
+    "availableTitle": "Disponibles para añadir",
+    "whatYouCanDo": "Qué puedes hacer",
+    "badges": {
+      "organizationDisabled": "Oculta",
+      "subscriptionRequired": "Plan de pago",
+      "unavailable": "No disponible"
+    },
+    "pinned": "Fijada",
+    "categories": {
+      "create": "Crear",
+      "publish": "Publicar y crecer",
+      "automate": "Automatizar"
+    },
+    "categoryDescriptions": {
+      "create": "Genera, planifica y edita imágenes, vídeo y secuencias.",
+      "publish": "Descubre qué funciona y mantente al día con tu audiencia.",
+      "automate": "Ejecuta flujos de trabajo y programas sobre tu contenido."
+    },
+    "catalog": {
+      "playground": {
+        "description": "Genera imágenes, vídeo, audio y texto a partir de un prompt.",
+        "summary": "Tu lienzo abierto para generaciones puntuales. Escribe un prompt, elige un modelo y perfecciona el resultado hasta que encaje. Todo lo que creas se guarda en tu Biblioteca.",
+        "highlightOne": "Genera imágenes, vídeos, audio y texto",
+        "highlightTwo": "Mejora un resultado con prompts de seguimiento",
+        "highlightThree": "Cada recurso se guarda en tu Biblioteca"
+      },
+      "storyboard": {
+        "description": "Planifica una historia escena por escena y luego genérala.",
+        "summary": "Divide una idea en escenas y planos, revisa el plan y luego genera los fotogramas y clips de cada uno. Ideal para anuncios, vídeos explicativos e historias cortas.",
+        "highlightOne": "Convierte un brief en escenas y planos",
+        "highlightTwo": "Edita el plan antes de gastar créditos",
+        "highlightThree": "Genera cada escena a partir del plan"
+      },
+      "turbo": {
+        "description": "Crea contenido en masa a partir de un solo brief.",
+        "summary": "Pon en cola un lote de imágenes y vídeos a la vez en lugar de generarlos uno a uno. Pensado para llenar rápidamente un calendario de contenido.",
+        "highlightOne": "Lanza muchas generaciones desde un brief",
+        "highlightTwo": "Revisa el lote y quédate con lo que funciona",
+        "highlightThree": "Envía los ganadores a tu Biblioteca"
+      },
+      "motion": {
+        "description": "Crea visuales animados y renderízalos en vídeo.",
+        "summary": "Crea proyectos de animación como títulos animados, subtítulos y gráficos de marca y renderízalos en un vídeo listo para publicar.",
+        "highlightOne": "Compón visuales animados",
+        "highlightTwo": "Previsualiza antes de renderizar",
+        "highlightThree": "Renderiza a vídeo"
+      },
+      "clipper": {
+        "description": "Convierte vídeos y audios largos en clips cortos.",
+        "summary": "Importa un vídeo largo o una grabación y corta los mejores momentos en clips cortos listos para redes sociales.",
+        "highlightOne": "Importa un vídeo largo o un archivo de audio",
+        "highlightTwo": "Elige los momentos destacados que cortar",
+        "highlightThree": "Exporta clips listos para publicar"
+      },
+      "editor": {
+        "description": "Monta y termina vídeos en una línea de tiempo.",
+        "summary": "Combina clips, imágenes y audio en una línea de tiempo, recórtalos y ordénalos, y luego exporta el vídeo terminado.",
+        "highlightOne": "Ordena los clips en una línea de tiempo",
+        "highlightTwo": "Recorta y superpone el audio",
+        "highlightThree": "Exporta el vídeo terminado"
+      },
+      "messages": {
+        "description": "Lee y responde a tu audiencia en una sola bandeja de entrada.",
+        "summary": "Consulta en un solo lugar los comentarios y mensajes de tus canales conectados y responde sin salir de Genfeed.",
+        "highlightOne": "Una sola bandeja para todos tus canales",
+        "highlightTwo": "Responde en el mismo lugar",
+        "highlightThree": "Mantente al día con tu audiencia"
+      },
+      "automation": {
+        "description": "Ejecuta flujos de trabajo y tareas recurrentes.",
+        "summary": "Crea o instala flujos de trabajo que generan, programan y publican contenido por sí solos, para que el trabajo recurrente ocurra sin que tú lo inicies.",
+        "highlightOne": "Explora e instala flujos de trabajo listos para usar",
+        "highlightTwo": "Ejecuta según un calendario",
+        "highlightThree": "Combina pasos de generación y publicación"
+      }
+    },
+    "noMatches": "Ninguna aplicación coincide con tu búsqueda.",
+    "showAll": "Mostrar todas las aplicaciones",
+    "workflowsTitle": "Flujos de trabajo",
+    "workflowsDescription": "Explora la biblioteca de flujos de trabajo e instala uno para esta marca.",
+    "openWorkflows": "Abrir la biblioteca de flujos de trabajo",
+    "install": "Añadir",
+    "uninstall": "Quitar",
+    "open": "Abrir",
+    "installFailed": "No se pudo añadir {app}. Inténtalo de nuevo.",
+    "uninstallFailed": "No se pudo quitar {app}. Inténtalo de nuevo.",
+    "loadFailed": "No se pudieron cargar tus aplicaciones. Recarga la página para intentarlo de nuevo.",
+    "loadingApp": "Cargando la aplicación",
+    "organizationDisabled": "Oculta por tu organización.",
+    "manageModules": "Ajustes de la organización",
+    "subscriptionRequired": "Requiere un plan de pago.",
+    "viewPlans": "Ver planes",
+    "unavailable": "No disponible en este momento."
+  },
+  "appsMenu": {
+    "trigger": "Aplicaciones",
+    "desktop": {
+      "title": "Aplicación de escritorio",
+      "subtitle": "Mac · Apple Silicon",
+      "download": "Descargar"
+    },
+    "mcp": {
+      "title": "Conector MCP",
+      "subtitle": "Usa Genfeed desde Claude Code o Codex",
+      "connect": "Conectar",
+      "manage": "Gestionar",
+      "connected": "Conectado",
+      "verified": "Verificado",
+      "unknownAgent": "Agente"
+    },
+    "cli": {
+      "title": "CLI",
+      "subtitle": "Ejecuta Genfeed desde tu terminal",
+      "install": "Instalar",
+      "hide": "Ocultar",
+      "packageManager": "Gestor de paquetes",
+      "bun": "bun",
+      "npm": "npm",
+      "copy": "Copiar el comando de instalación",
+      "next": "Después ejecuta genfeed login y aprueba el acceso en tu navegador."
+    },
+    "more": {
+      "label": "Más aplicaciones en tu espacio de trabajo",
+      "action": "Abrir Aplicaciones"
+    }
+  },
+  "navigationProgress": {
+    "loading": "Cargando la página"
   }
 }

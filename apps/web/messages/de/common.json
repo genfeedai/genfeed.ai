@@ -344,5 +344,145 @@
         "scheduled": "Geplant"
       }
     }
+  },
+  "apps": {
+    "title": "Apps",
+    "breadcrumbLabel": "Brotkrümelnavigation",
+    "selectApp": "{app} auswählen",
+    "selectedApp": "{app}, ausgewählt",
+    "status": {
+      "installed": "Installiert",
+      "available": "Verfügbar"
+    },
+    "search": "Apps durchsuchen",
+    "installedTitle": "Installiert",
+    "availableTitle": "Zum Hinzufügen verfügbar",
+    "whatYouCanDo": "Was Sie tun können",
+    "badges": {
+      "organizationDisabled": "Ausgeblendet",
+      "subscriptionRequired": "Bezahlter Tarif",
+      "unavailable": "Nicht verfügbar"
+    },
+    "pinned": "Angeheftet",
+    "categories": {
+      "create": "Erstellen",
+      "publish": "Veröffentlichen & wachsen",
+      "automate": "Automatisieren"
+    },
+    "categoryDescriptions": {
+      "create": "Bilder, Videos und Sequenzen erzeugen, planen und bearbeiten.",
+      "publish": "Finden Sie heraus, was funktioniert, und bleiben Sie mit Ihrem Publikum in Kontakt.",
+      "automate": "Führen Sie Workflows und Programme für Ihre Inhalte aus."
+    },
+    "catalog": {
+      "playground": {
+        "description": "Bilder, Videos, Audio und Text aus einem Prompt erzeugen.",
+        "summary": "Ihre offene Fläche für einzelne Generierungen. Schreiben Sie einen Prompt, wählen Sie ein Modell und verfeinern Sie das Ergebnis, bis es passt. Alles, was Sie erstellen, wird in Ihrer Bibliothek gespeichert.",
+        "highlightOne": "Bilder, Videos, Audio und Text erzeugen",
+        "highlightTwo": "Ein Ergebnis mit Folge-Prompts verfeinern",
+        "highlightThree": "Jedes Asset wird in Ihrer Bibliothek gespeichert"
+      },
+      "storyboard": {
+        "description": "Planen Sie eine Geschichte Szene für Szene und erzeugen Sie sie dann.",
+        "summary": "Zerlegen Sie eine Idee in Szenen und Einstellungen, prüfen Sie den Plan und erzeugen Sie dann die Bilder und Clips für jede einzelne. Gut für Anzeigen, Erklärvideos und Kurzgeschichten.",
+        "highlightOne": "Aus einem Briefing Szenen und Einstellungen machen",
+        "highlightTwo": "Bearbeiten Sie den Plan, bevor Sie Credits ausgeben",
+        "highlightThree": "Jede Szene aus dem Plan erzeugen"
+      },
+      "turbo": {
+        "description": "Erstellen Sie Inhalte in großer Menge aus einem Briefing.",
+        "summary": "Stellen Sie einen ganzen Stapel Bilder und Videos auf einmal in die Warteschlange, statt sie einzeln zu erzeugen. Gemacht, um einen Redaktionskalender schnell zu füllen.",
+        "highlightOne": "Viele Generierungen aus einem Briefing starten",
+        "highlightTwo": "Den Stapel prüfen und behalten, was funktioniert",
+        "highlightThree": "Die Gewinner in Ihre Bibliothek schicken"
+      },
+      "motion": {
+        "description": "Animierte Visuals gestalten und als Video rendern.",
+        "summary": "Erstellen Sie Motion-Projekte wie animierte Titel, Untertitel und Marken-Grafiken und rendern Sie sie zu Videos, die Sie veröffentlichen können.",
+        "highlightOne": "Animierte Visuals gestalten",
+        "highlightTwo": "Vorschau vor dem Rendern",
+        "highlightThree": "Als Video rendern"
+      },
+      "clipper": {
+        "description": "Verwandeln Sie lange Videos und Audio in kurze Clips.",
+        "summary": "Laden Sie ein langes Video oder eine Aufnahme hoch und schneiden Sie die besten Momente zu kurzen Clips für Social Media.",
+        "highlightOne": "Ein langes Video oder eine Audiodatei importieren",
+        "highlightTwo": "Die Highlights zum Schneiden auswählen",
+        "highlightThree": "Clips exportieren, die bereit zur Veröffentlichung sind"
+      },
+      "editor": {
+        "description": "Videos auf einer Timeline zusammenstellen und fertigstellen.",
+        "summary": "Kombinieren Sie Clips, Bilder und Audio auf einer Timeline, schneiden und ordnen Sie sie an und exportieren Sie dann das fertige Video.",
+        "highlightOne": "Clips auf einer Timeline anordnen",
+        "highlightTwo": "Audio schneiden und überlagern",
+        "highlightThree": "Das fertige Video exportieren"
+      },
+      "messages": {
+        "description": "Lesen und beantworten Sie Nachrichten Ihres Publikums in einem Posteingang.",
+        "summary": "Sehen Sie Kommentare und Nachrichten Ihrer verbundenen Kanäle an einem Ort und antworten Sie, ohne Genfeed zu verlassen.",
+        "highlightOne": "Ein Posteingang für alle Kanäle",
+        "highlightTwo": "Direkt antworten",
+        "highlightThree": "Bleiben Sie nah an Ihrem Publikum"
+      },
+      "automation": {
+        "description": "Workflows und wiederkehrende Aufgaben ausführen.",
+        "summary": "Erstellen oder installieren Sie Workflows, die Inhalte selbstständig erzeugen, planen und veröffentlichen, damit wiederkehrende Arbeit ohne Ihr Zutun läuft.",
+        "highlightOne": "Fertige Workflows durchsuchen und installieren",
+        "highlightTwo": "Nach Zeitplan ausführen",
+        "highlightThree": "Erzeugungs- und Veröffentlichungsschritte kombinieren"
+      }
+    },
+    "noMatches": "Keine App passt zu Ihrer Suche.",
+    "showAll": "Alle Apps anzeigen",
+    "workflowsTitle": "Workflows",
+    "workflowsDescription": "Durchsuchen Sie die Workflow-Bibliothek und installieren Sie einen Workflow für diese Marke.",
+    "openWorkflows": "Workflow-Bibliothek öffnen",
+    "install": "Hinzufügen",
+    "uninstall": "Entfernen",
+    "open": "Öffnen",
+    "installFailed": "{app} konnte nicht hinzugefügt werden. Versuchen Sie es erneut.",
+    "uninstallFailed": "{app} konnte nicht entfernt werden. Versuchen Sie es erneut.",
+    "loadFailed": "Ihre Apps konnten nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen.",
+    "loadingApp": "App wird geladen",
+    "organizationDisabled": "Von Ihrer Organisation ausgeblendet.",
+    "manageModules": "Organisationseinstellungen",
+    "subscriptionRequired": "Erfordert einen bezahlten Tarif.",
+    "viewPlans": "Tarife ansehen",
+    "unavailable": "Derzeit nicht verfügbar."
+  },
+  "appsMenu": {
+    "trigger": "Apps",
+    "desktop": {
+      "title": "Desktop-App",
+      "subtitle": "Mac · Apple Silicon",
+      "download": "Herunterladen"
+    },
+    "mcp": {
+      "title": "MCP-Konnektor",
+      "subtitle": "Nutzen Sie Genfeed aus Claude Code oder Codex",
+      "connect": "Verbinden",
+      "manage": "Verwalten",
+      "connected": "Verbunden",
+      "verified": "Verifiziert",
+      "unknownAgent": "Agent"
+    },
+    "cli": {
+      "title": "CLI",
+      "subtitle": "Genfeed aus Ihrem Terminal ausführen",
+      "install": "Installieren",
+      "hide": "Ausblenden",
+      "packageManager": "Paketmanager",
+      "bun": "bun",
+      "npm": "npm",
+      "copy": "Installationsbefehl kopieren",
+      "next": "Führen Sie danach genfeed login aus und genehmigen Sie den Zugriff in Ihrem Browser."
+    },
+    "more": {
+      "label": "Weitere Apps in Ihrem Arbeitsbereich",
+      "action": "Apps öffnen"
+    }
+  },
+  "navigationProgress": {
+    "loading": "Seite wird geladen"
   }
 }
