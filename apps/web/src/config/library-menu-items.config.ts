@@ -1,6 +1,12 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
-import { AtSign, Download, Gauge, LibraryBig } from 'lucide-react';
+import {
+  AtSign,
+  Download,
+  Gauge,
+  LibraryBig,
+  MessageSquareText,
+} from 'lucide-react';
 
 /**
  * Library pages that list assets. Type, Starred, Recent and shelves are query
@@ -16,7 +22,8 @@ export const LIBRARY_ASSET_ROUTES = [
 ] as const;
 
 /**
- * Library destinations (#5502): Overview, Assets, Imported and References.
+ * Library destinations (#5502): Overview, Assets, Imported, References and
+ * Prompts.
  *
  * Recent, Starred, generation state and Trash are views picked from the asset
  * browser toolbar (`/library/assets?starred=true`, `/library/trash`, ...), so
@@ -57,6 +64,13 @@ export const LIBRARY_PLACE_MENU_ITEMS: MenuItemConfig[] = [
     label: 'References',
     outline: AtSign,
     solid: AtSign,
+  },
+  {
+    group: '',
+    href: APP_ROUTES.LIBRARY.PROMPTS,
+    label: 'Prompts',
+    outline: MessageSquareText,
+    solid: MessageSquareText,
   },
 ];
 

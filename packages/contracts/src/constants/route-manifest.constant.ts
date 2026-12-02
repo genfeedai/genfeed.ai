@@ -931,6 +931,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/library/assets', scopes: ['brand'] },
       { path: '/library/imported', scopes: ['brand'] },
       { path: '/library/overview', scopes: ['brand'] },
+      { path: '/library/prompts', scopes: ['brand'] },
       { path: '/library/references', scopes: ['brand'] },
       { path: '/library/trash', scopes: ['brand'], help: 'libraryTrash' },
       {
