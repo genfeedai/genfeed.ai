@@ -136,6 +136,7 @@ describe('ActionOriginInterceptor', () => {
     ).resolves.toEqual({
       actorUserId: 'user-1',
       apiKeyId: 'key-1',
+      isMcpOriginProofRejected: true,
       origin: ActionOrigin.API,
       generationEntry: {
         channel: GenerationEntryChannel.API,

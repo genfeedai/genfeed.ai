@@ -40,6 +40,9 @@ export class ActionOriginInterceptor implements NestInterceptor {
     const origin = this.resolveOrigin(request, metadata);
     const generationEntry = this.resolveGenerationEntry(origin, request);
     const context = {
+      ...(this.hasRejectedMcpOriginProof(request)
+        ? { isMcpOriginProofRejected: true }
+        : {}),
       ...(generationEntry ? { generationEntry } : {}),
       ...(metadata?.apiKeyId ? { apiKeyId: metadata.apiKeyId } : {}),
       ...(metadata?.userId || metadata?.id
@@ -107,6 +110,13 @@ export class ActionOriginInterceptor implements NestInterceptor {
     }
 
     return ActionOrigin.UI;
+  }
+
+  private hasRejectedMcpOriginProof(request: ActionOriginRequest): boolean {
+    return (
+      request.headers[MCP_ACTION_ORIGIN_PROOF_HEADER] !== undefined &&
+      !this.hasTrustedMcpOriginProof(request)
+    );
   }
 
   private hasTrustedMcpOriginProof(request: ActionOriginRequest): boolean {
