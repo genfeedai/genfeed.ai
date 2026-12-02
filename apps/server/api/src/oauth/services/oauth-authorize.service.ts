@@ -25,6 +25,7 @@ import {
 } from '@genfeedai/contracts';
 import { MCP_ADMIN_EMAIL_DOMAIN } from '@genfeedai/contracts/constants';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
+import type { McpAccessMode } from '@genfeedai/mcp-kit';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
@@ -95,6 +96,44 @@ function appendRedirectParams(
 /** A supplied `state` is echoed unchanged; a missing or empty one is absent. */
 function suppliedState(state: string | undefined): string | undefined {
   return state ? state : undefined;
+}
+
+type ConsentOrganization = {
+  members: Array<{ role: { key: string } }>;
+};
+
+/**
+ * Brand Kit editing is a standard-endpoint opt-in. With no brand picked it
+ * covers every brand. Each write still reads the live membership and role in
+ * the organization it targets, so here it is enough that the user can edit
+ * Brand Kits somewhere the connection reaches.
+ */
+function assertBrandKitConsent(
+  dto: OAuthAuthorizeDecisionDto,
+  accessMode: McpAccessMode,
+  organization: ConsentOrganization,
+  organizations: ConsentOrganization[],
+): void {
+  if (accessMode !== 'standard') {
+    throw oauthError(
+      'invalid_scope',
+      'Brand Kit editing requires a standard MCP connection',
+    );
+  }
+  if (dto.brandId) return;
+  const reachable =
+    dto.allowOrganizationSwitching === true ? organizations : [organization];
+  const canEditKit = reachable.some(({ members }) =>
+    members.some(({ role }) =>
+      BRAND_OS_EDIT_ROLES.some((editRole) => editRole === role.key),
+    ),
+  );
+  if (!canEditKit) {
+    throw oauthError(
+      'access_denied',
+      'Only organization owners and admins can edit Brand Kits',
+    );
+  }
 }
 
 @Traced()
@@ -202,32 +241,8 @@ export class OAuthAuthorizeService {
     const accessMode = resolveMcpAccessModeForResource(resource);
     const isAdminResource = accessMode === 'admin';
     const hasBrandKitConsent = dto.allowBrandKitEdits === true;
-    if (hasBrandKitConsent && accessMode !== 'standard') {
-      throw oauthError(
-        'invalid_scope',
-        'Brand Kit editing requires a standard MCP connection',
-      );
-    }
-    // Consent with no brand picked covers every brand. Each write still reads
-    // the live membership and role in the organization it targets, so here it
-    // is enough that the user can edit Brand Kits somewhere the connection
-    // reaches.
-    if (hasBrandKitConsent && !dto.brandId) {
-      const reachable =
-        dto.allowOrganizationSwitching === true
-          ? organizations
-          : [organization];
-      const canEditKit = reachable.some(({ members }) =>
-        members.some(({ role }) =>
-          BRAND_OS_EDIT_ROLES.some((editRole) => editRole === role.key),
-        ),
-      );
-      if (!canEditKit) {
-        throw oauthError(
-          'access_denied',
-          'Only organization owners and admins can edit Brand Kits',
-        );
-      }
+    if (hasBrandKitConsent) {
+      assertBrandKitConsent(dto, accessMode, organization, organizations);
     }
     if (dto.brandId) {
       await this.assertBrandChoice(
