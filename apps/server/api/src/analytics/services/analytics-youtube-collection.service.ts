@@ -42,6 +42,7 @@ import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interface
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  AnalyticsMetricsDelayedError,
   classifyAnalyticsCollectionError,
   delayedAnalyticsCollectionFailure,
 } from '../analytics-collection-state';
@@ -183,7 +184,7 @@ export class AnalyticsYouTubeCollectionService {
         throw firstProcessingError;
       }
       if (delayedTargets.length > 0) {
-        throw new Error(
+        throw new AnalyticsMetricsDelayedError(
           `YouTube analytics are not available for post ${delayedTargets[0]?.id ?? 'unknown'}`,
         );
       }
@@ -219,6 +220,12 @@ export class AnalyticsYouTubeCollectionService {
    */
   private logYouTubeBatchFailure(postCount: number, error: unknown): void {
     const message = `Failed to process YouTube analytics batch for ${postCount} posts`;
+    if (error instanceof AnalyticsMetricsDelayedError) {
+      // YouTube has not produced the numbers yet. The post is recorded as
+      // delayed and retried, so this is the normal wait, not a fault.
+      this.logger.warn(message, { failureCode: 'analytics.metrics_delayed' });
+      return;
+    }
     const attribution = classifyAnalyticsCollectionError(error, 'YouTube');
     if (isAnalyticsAttributionFailure(attribution.code)) {
       // The post's account is missing, ambiguous or out of scope. The state is
