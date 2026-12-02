@@ -17,7 +17,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
     description:
       'Create a post draft from supplied text for review. On MCP this never publishes or schedules: confirmed and existing-content publishing are rejected, and scheduledAt is ignored. Use create_scheduled_release for release drafts or confirmed scheduling. Existing-content publishing is available only in the Genfeed app.',
     mcpDescription:
-      'Save a reviewable draft from text or media. To attach Library media to a generated draft, pass its postId, the same brandId, and mediaUrls. This replaces the ordered media and keeps the draft’s text and generation receipt. This tool never publishes or schedules.',
+      'Save a reviewable draft from text or media. To attach Library media to a generated draft, pass its postId, the same brandId, and mediaUrls. This replaces the ordered media and keeps the draft’s text and generation receipt; an empty mediaUrls list removes the media. This tool never publishes or schedules.',
     mcpHiddenParameters: [
       'caption',
       'confirmed',
@@ -69,7 +69,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         mediaUrls: {
           description:
-            'Hosted Library asset URLs in slide order. Required when passing postId; the list becomes that draft’s media.',
+            'Hosted Library asset URLs in slide order. Required when passing postId; the list becomes that draft’s media, and an empty list removes it.',
           items: { type: 'string' },
           type: 'array',
         },

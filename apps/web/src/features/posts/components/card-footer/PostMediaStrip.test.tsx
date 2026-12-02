@@ -30,6 +30,23 @@ describe('PostMediaStrip', () => {
     ).toBeInTheDocument();
   });
 
+  it('opens a tile at its position', () => {
+    const onOpen = vi.fn();
+    render(<PostMediaStrip media={media} onChange={vi.fn()} onOpen={onOpen} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open media 2' }));
+
+    expect(onOpen).toHaveBeenCalledWith(1);
+  });
+
+  it('offers no open button without a handler', () => {
+    render(<PostMediaStrip media={media} onChange={vi.fn()} />);
+
+    expect(
+      screen.queryByRole('button', { name: 'Open media 1' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('moves an item later with its button', () => {
     const onChange = vi.fn();
     render(<PostMediaStrip media={media} onChange={onChange} />);

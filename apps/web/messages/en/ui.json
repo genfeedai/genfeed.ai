@@ -930,6 +930,7 @@
     "changeMedia": "Change media ({count})",
     "mediaStrip": "Attached media",
     "mediaItem": "Attached media {position}",
+    "openMedia": "Open media {position}",
     "moveEarlier": "Move media {position} earlier",
     "moveLater": "Move media {position} later",
     "removeMedia": "Remove media {position}",

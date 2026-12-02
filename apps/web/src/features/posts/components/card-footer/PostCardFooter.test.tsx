@@ -10,6 +10,30 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+vi.mock('@ui/layouts/lightbox/MediaLightbox', () => ({
+  default: ({
+    items,
+    open,
+    startIndex,
+  }: {
+    items: IIngredient[];
+    open: boolean;
+    startIndex: number;
+  }) =>
+    open ? (
+      <div aria-label="Lightbox" role="dialog">
+        {`Showing ${startIndex + 1} of ${items.length}`}
+      </div>
+    ) : null,
+}));
+
+vi.mock(
+  '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail',
+  () => ({
+    default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} />,
+  }),
+);
+
 describe('PostCardFooter', () => {
   it('exposes media selection as a named visible action', () => {
     const onSelectMedia = vi.fn();
@@ -37,6 +61,25 @@ describe('PostCardFooter', () => {
 
     rerender(<PostCardFooter onSelectMedia={vi.fn()} selectedMedia={media} />);
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('opens the clicked asset in the lightbox', () => {
+    const media = [{ id: 'a' }, { id: 'b' }, { id: 'c' }] as IIngredient[];
+    render(
+      <PostCardFooter
+        onChangeMedia={vi.fn()}
+        onSelectMedia={vi.fn()}
+        selectedMedia={media}
+      />,
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open media 3' }));
+
+    expect(screen.getByRole('dialog', { name: 'Lightbox' })).toHaveTextContent(
+      'Showing 3 of 3',
+    );
   });
 
   it('reports save state as text and offers Save only when dirty', () => {

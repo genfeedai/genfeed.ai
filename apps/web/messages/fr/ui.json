@@ -930,6 +930,7 @@
     "changeMedia": "Changer les médias ({count})",
     "mediaStrip": "Médias joints",
     "mediaItem": "Média joint {position}",
+    "openMedia": "Ouvrir le média {position}",
     "moveEarlier": "Avancer le média {position}",
     "moveLater": "Reculer le média {position}",
     "removeMedia": "Retirer le média {position}",

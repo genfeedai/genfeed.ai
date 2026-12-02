@@ -39,17 +39,25 @@ import {
 import { z } from 'zod';
 
 /**
- * The catalog was called with no brand anywhere. This is the caller's missing
- * argument, so it is an answer that names the way out, not a workflow fault.
+ * The catalog or a quote was called with no brand anywhere. This is the
+ * caller's missing argument, so it is an answer that names the way out, not a
+ * workflow fault.
  */
 const BRAND_SCOPE_REQUIRED = {
   creditsUsed: 0,
   data: { code: 'brand_context_required', recoveryAction: 'select_brand' },
   error:
-    'Select a brand first. Pass brandId from get_brands to read the visual-code catalog.',
+    'Select a brand first. Pass brandId from get_brands: in input for the visual-code catalog, in input.input for a create quote.',
   success: false,
 } as const;
 const terminal: string[] = [...VISUAL_CODE_TERMINAL_STATUSES];
+/** The brand a quote names inside the request it prices. */
+function quotedBrandId(input: Record<string, unknown>): unknown {
+  const request = input.input;
+  return typeof request === 'object' && request !== null
+    ? (request as Record<string, unknown>).brandId
+    : undefined;
+}
 @Traced()
 @Injectable()
 export class VisualProjectsService implements OnModuleInit {
@@ -127,9 +135,10 @@ export class VisualProjectsService implements OnModuleInit {
   }
   /**
    * The brand a call runs under. The catalog names its brand in its own input,
-   * and `authorizeBrand` checks that brand, so an organization-wide caller with
-   * no active brand can still read it. Every other operation needs the caller's
-   * brand scope.
+   * and a create quote names it in the request it prices (`input.input`); in
+   * both `authorizeBrand` checks that brand, so an organization-wide caller
+   * with no active brand can still use them. Every other operation needs the
+   * caller's brand scope.
    */
   private scopeBrandId(
     operation: string,
@@ -139,7 +148,9 @@ export class VisualProjectsService implements OnModuleInit {
     const candidates =
       operation === 'catalog'
         ? [contextBrandId, input.brandId]
-        : [contextBrandId];
+        : operation === 'quote'
+          ? [contextBrandId, quotedBrandId(input)]
+          : [contextBrandId];
     return candidates.find(
       (value): value is string =>
         typeof value === 'string' && value.trim().length > 0,
@@ -173,7 +184,8 @@ export class VisualProjectsService implements OnModuleInit {
         name as keyof typeof VISUAL_CODE_ACTION_ALIASES
       ];
     const brandId = this.scopeBrandId(operation, context.brandId, parameters);
-    if (!brandId && operation === 'catalog') return BRAND_SCOPE_REQUIRED;
+    if (!brandId && (operation === 'catalog' || operation === 'quote'))
+      return BRAND_SCOPE_REQUIRED;
     const user: AuthenticatedUser = {
       id: context.userId,
       userId: context.userId,
