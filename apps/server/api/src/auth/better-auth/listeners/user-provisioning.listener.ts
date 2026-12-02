@@ -1,5 +1,7 @@
 import type { UserSetupResult } from '@api/collections/users/services/user-setup.service';
 import { UserSetupService } from '@api/collections/users/services/user-setup.service';
+import { UsersService } from '@api/collections/users/services/users.service';
+import { formatSignupLocation } from '@api/collections/users/utils/signup-location-label.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
 import { SignupPrefillWorkflowService } from '@api/services/signup-prefill/signup-prefill-workflow.service';
@@ -45,6 +47,7 @@ export class UserProvisioningListener {
     private readonly signupPrefillWorkflowService: SignupPrefillWorkflowService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly logger: LoggerService,
+    private readonly usersService: UsersService,
   ) {}
 
   @OnEvent(BETTER_AUTH_USER_CREATED_EVENT)
@@ -131,29 +134,33 @@ export class UserProvisioningListener {
     event: IBetterAuthUserCreatedEvent,
     setupResult: UserSetupResult,
   ): void {
-    void this.activityRecorder
-      .dispatch({
-        deduplicationKey: `message.user-created/${event.userId}`,
-        messages: [
-          {
-            destination: null,
-            message: {
-              action: 'user_notification',
-              payload: {
-                avatar: readHttpsUrl(event.avatar),
-                email: event.email ?? undefined,
-                id: event.userId,
-                name: event.name || undefined,
-                organizationLabel: setupResult.organization?.label || undefined,
+    void this.findSignupLocation(event.userId)
+      .then((location) =>
+        this.activityRecorder.dispatch({
+          deduplicationKey: `message.user-created/${event.userId}`,
+          messages: [
+            {
+              destination: null,
+              message: {
+                action: 'user_notification',
+                payload: {
+                  avatar: readHttpsUrl(event.avatar),
+                  email: event.email ?? undefined,
+                  id: event.userId,
+                  location,
+                  name: event.name || undefined,
+                  organizationLabel:
+                    setupResult.organization?.label || undefined,
+                },
+                type: 'discord',
               },
-              type: 'discord',
             },
-          },
-        ],
-        organizationId: null,
-        source: { id: event.userId, type: 'user' },
-        topic: 'operator.alerts',
-      })
+          ],
+          organizationId: null,
+          source: { id: event.userId, type: 'user' },
+          topic: 'operator.alerts',
+        }),
+      )
       .catch((error: unknown) => {
         this.logger.error(`${this.context} operator signup alert failed`, {
           error: error instanceof Error ? error.message : error,
@@ -163,5 +170,26 @@ export class UserProvisioningListener {
           extra: { userId: event.userId },
         });
       });
+  }
+
+  /**
+   * "City, Region, Country" of the signup IP Better Auth stored before this
+   * hook ran, or undefined for an account without one (checkout-first,
+   * admin-created) or an address the offline database does not cover. A lookup
+   * failure must never hold back the alert itself.
+   */
+  private async findSignupLocation(
+    userId: string,
+  ): Promise<string | undefined> {
+    try {
+      const network = await this.usersService.findSignupNetwork(userId);
+      return formatSignupLocation(network?.location) ?? undefined;
+    } catch (error: unknown) {
+      this.logger.warn(`${this.context} signup location unavailable`, {
+        error: error instanceof Error ? error.message : error,
+        userId,
+      });
+      return undefined;
+    }
   }
 }

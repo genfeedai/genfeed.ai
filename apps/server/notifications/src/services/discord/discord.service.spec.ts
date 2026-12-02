@@ -1147,6 +1147,7 @@ describe('DiscordService', () => {
         avatar: 'https://cdn/avatar-user.png',
         email: 'jane@example.com',
         id: 'u-1',
+        location: 'Lisbon, Portugal',
         name: 'Jane Doe',
         organizationLabel: 'Acme Studio',
       });
@@ -1159,6 +1160,7 @@ describe('DiscordService', () => {
           { inline: true, name: 'Name', value: 'Jane Doe' },
           { inline: true, name: 'Email', value: 'jane@example.com' },
           { inline: true, name: 'Organization', value: 'Acme Studio' },
+          { inline: true, name: 'Location', value: 'Lisbon, Portugal' },
         ],
         thumbnail: { url: 'https://cdn/avatar-user.png' },
         title: 'New User Signed Up',
