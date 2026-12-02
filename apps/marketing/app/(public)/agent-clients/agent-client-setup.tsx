@@ -1,5 +1,3 @@
-'use client';
-
 import {
   getAgentClientManualBlocks,
   getAgentClientMcpBlocks,
@@ -23,7 +21,7 @@ export default function AgentClientSetup({
   locale = DEFAULT_MARKETING_LOCALE,
 }: AgentClientVisualProps): React.ReactElement {
   const { installation } = client;
-  const { setup } = getAgentClientsCopy(locale);
+  const { commands, setup } = getAgentClientsCopy(locale);
   return (
     <section
       className="container mx-auto scroll-mt-28 px-6 py-12 sm:py-20"
@@ -71,15 +69,17 @@ export default function AgentClientSetup({
         <div className="min-w-0 space-y-5">
           {installation.command ? (
             <CommandBlock
+              copyAriaLabel={commands.copyLabel(installation.method)}
+              copyText={commands.copy}
               label={installation.method}
-              locale={locale}
               value={installation.command}
             />
           ) : null}
           {client.chatPrompt ? (
             <CommandBlock
+              copyAriaLabel={commands.copyLabel(setup.pasteInto(client.name))}
+              copyText={commands.copy}
               label={setup.pasteInto(client.name)}
-              locale={locale}
               value={client.chatPrompt}
             />
           ) : null}
@@ -89,8 +89,9 @@ export default function AgentClientSetup({
                 {setup.skillsOnlyCopy}
               </p>
               <CommandBlock
+                copyAriaLabel={commands.copyLabel(setup.skillsOnlyLabel)}
+                copyText={commands.copy}
                 label={setup.skillsOnlyLabel}
-                locale={locale}
                 value={client.skillsCommand}
               />
             </>
@@ -101,15 +102,17 @@ export default function AgentClientSetup({
                 {setup.setupPromptIntro(client.name)}
               </p>
               <CommandBlock
+                copyAriaLabel={commands.copyLabel(setup.setupPromptLabel)}
+                copyText={commands.copy}
                 label={setup.setupPromptLabel}
-                locale={locale}
                 value={client.setupPrompt}
               />
             </>
           ) : null}
           <CommandBlock
+            copyAriaLabel={commands.copyLabel(setup.connectorUrl)}
+            copyText={commands.copy}
             label={setup.connectorUrl}
-            locale={locale}
             value={client.connectUrl}
           />
           <div className="flex items-start gap-3 text-sm leading-6 text-foreground/80">
@@ -132,9 +135,10 @@ export default function AgentClientSetup({
                   ) : null}
                   {getAgentClientMcpBlocks(client, locale).map((block) => (
                     <CommandBlock
+                      copyAriaLabel={commands.copyLabel(block.label)}
+                      copyText={commands.copy}
                       key={block.label}
                       {...block}
-                      locale={locale}
                     />
                   ))}
                 </AccordionContent>
@@ -148,9 +152,10 @@ export default function AgentClientSetup({
                     </p>
                     {getAgentClientManualBlocks(client, locale).map((block) => (
                       <CommandBlock
+                        copyAriaLabel={commands.copyLabel(block.label)}
+                        copyText={commands.copy}
                         key={block.label}
                         {...block}
-                        locale={locale}
                       />
                     ))}
                   </AccordionContent>
