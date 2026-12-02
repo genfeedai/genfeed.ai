@@ -1,0 +1,46 @@
+{
+  "configCard": {
+    "botLabel": "Bot Label",
+    "description": "Description",
+    "scheduledCadenceMinutes": "Scheduled Cadence (minutes)",
+    "minimumGapSeconds": "Minimum Gap (seconds)",
+    "maxAutoPostsPerHour": "Max Auto Posts Per Hour",
+    "transcriptAssistedContextEnabled": "Transcript-assisted context enabled",
+    "livestreamContextSource": "Livestream context source",
+    "chooseContextSource": "Choose context source",
+    "restreamOauthCredential": "Restream OAuth credential",
+    "selectConnectedRestreamAccount": "Select connected Restream account",
+    "restreamCredentialId": "Restream credential id",
+    "connectRestreamForThisBrand": "Connect Restream for this brand",
+    "primaryLinkLabel": "Primary Link Label",
+    "primaryLinkUrl": "Primary Link URL",
+    "saveBotConfiguration": "Save Bot Configuration"
+  },
+  "page": {
+    "livestreamChatBot": "Livestream Chat Bot",
+    "start": "Start",
+    "pause": "Pause",
+    "resume": "Resume",
+    "stop": "Stop",
+    "currentTopic": "Current Topic",
+    "promotionAngle": "Promotion Angle",
+    "applyOverride": "Apply Override",
+    "processTranscript": "Process Transcript",
+    "leaveBlankToLetThe": "Leave blank to let the bot generate the next prompt.",
+    "sendNow": "Send Now"
+  },
+  "platformTargets": {
+    "youtubeLive": "YouTube Live",
+    "primaryDeliveryTargetForThe": "Primary delivery target for the show.",
+    "youtubeChannelId": "YouTube Channel ID",
+    "youtubeCredentialId": "YouTube Credential ID",
+    "resolvedLiveChatId": "Resolved Live Chat ID",
+    "lastYoutubeDelivery": "Last YouTube delivery:",
+    "twitch": "Twitch",
+    "secondaryDeliveryTargetForSimultaneous": "Secondary delivery target for simultaneous streams.",
+    "twitchBroadcasterId": "Twitch Broadcaster ID",
+    "twitchCredentialId": "Twitch Credential ID",
+    "twitchSenderId": "Twitch Sender ID",
+    "lastTwitchDelivery": "Last Twitch delivery:"
+  }
+}

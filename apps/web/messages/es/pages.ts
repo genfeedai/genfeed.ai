@@ -2,6 +2,7 @@ import about from './pages/about.json';
 import accountHistoryImport from './pages/accountHistoryImport.json';
 import activities from './pages/activities.json';
 import adsResearch from './pages/adsResearch.json';
+import agentCampaigns from './pages/agentCampaigns.json';
 import analytics from './pages/analytics.json';
 import articles from './pages/articles.json';
 import autopilot from './pages/autopilot.json';
@@ -31,10 +32,14 @@ import generationReceipts from './pages/generationReceipts.json';
 import help from './pages/help.json';
 import identityDefaults from './pages/identityDefaults.json';
 import library from './pages/library.json';
+import livestreamBots from './pages/livestreamBots.json';
 import models from './pages/models.json';
 import onboarding from './pages/onboarding.json';
 import organizationLanding from './pages/organizationLanding.json';
 import organizationRouting from './pages/organizationRouting.json';
+import organizationSettings from './pages/organizationSettings.json';
+import outreachCampaign from './pages/outreachCampaign.json';
+import platformFlags from './pages/platformFlags.json';
 import platforms from './pages/platforms.json';
 import posts from './pages/posts.json';
 import productEmailPreferences from './pages/productEmailPreferences.json';
@@ -42,6 +47,7 @@ import publishing from './pages/publishing.json';
 import remixBrief from './pages/remixBrief.json';
 import replyDrip from './pages/replyDrip.json';
 import socialIntelligence from './pages/socialIntelligence.json';
+import socialWarmup from './pages/socialWarmup.json';
 import studioClipper from './pages/studioClipper.json';
 import studioEditor from './pages/studioEditor.json';
 import studioEditorLock from './pages/studioEditorLock.json';
@@ -58,6 +64,7 @@ export default {
   accountHistoryImport,
   activities,
   adsResearch,
+  agentCampaigns,
   analytics,
   articles,
   autopilot,
@@ -87,10 +94,14 @@ export default {
   help,
   identityDefaults,
   library,
+  livestreamBots,
   models,
   onboarding,
   organizationLanding,
   organizationRouting,
+  organizationSettings,
+  outreachCampaign,
+  platformFlags,
   platforms,
   posts,
   productEmailPreferences,
@@ -98,6 +109,7 @@ export default {
   remixBrief,
   replyDrip,
   socialIntelligence,
+  socialWarmup,
   studioClipper,
   studioEditor,
   studioEditorLock,

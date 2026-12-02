@@ -10,6 +10,7 @@ import KPISection from '@ui/kpi/kpi-section/KPISection';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { ArrowLeft } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 const STATUS_BADGE_VARIANTS: Record<
   AgentCampaignStatus,
@@ -32,11 +33,13 @@ export default function AgentCampaignDetailHeader({
   onBack,
   status,
 }: Props) {
+  const translate = useTranslations('pages.agentCampaigns.detailHeader');
+
   return (
     <>
       <div className="flex items-center gap-4">
         <Button
-          ariaLabel="Back to Programs"
+          ariaLabel={translate('backToPrograms')}
           label={<ArrowLeft />}
           variant={ButtonVariant.SECONDARY}
           onClick={onBack}
@@ -48,23 +51,23 @@ export default function AgentCampaignDetailHeader({
       </div>
 
       <KPISection
-        title="Program Overview"
+        title={translate('programOverview')}
         gridCols={{ desktop: 4, mobile: 2 }}
         items={[
           {
-            label: 'Agents Running',
+            label: translate('agentsRunning'),
             value: status?.agentsRunning ?? 0,
           },
           {
-            label: 'Content Produced',
+            label: translate('contentProduced'),
             value: status?.contentProduced ?? 0,
           },
           {
-            label: 'Credits Used',
+            label: translate('creditsUsed'),
             value: campaign.creditsUsed.toLocaleString(),
           },
           {
-            label: 'Credits Allocated',
+            label: translate('creditsAllocated'),
             value: campaign.creditsAllocated.toLocaleString(),
           },
         ]}

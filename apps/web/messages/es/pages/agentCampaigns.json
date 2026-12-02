@@ -1,0 +1,32 @@
+{
+  "contentQuota": {
+    "contentQuota": "Cuota de contenido",
+    "posts": "Publicaciones",
+    "images": "Imágenes",
+    "videos": "Vídeos"
+  },
+  "detailHeader": {
+    "backToPrograms": "Volver a los programas",
+    "programOverview": "Resumen del programa",
+    "agentsRunning": "Agentes en ejecución",
+    "contentProduced": "Contenido producido",
+    "creditsUsed": "Créditos usados",
+    "creditsAllocated": "Créditos asignados"
+  },
+  "newPage": {
+    "newProgram": "Nuevo programa",
+    "eGQ1ProductLaunch": "p. ej. Lanzamiento de producto T1",
+    "describeTheProgramGoalsAnd": "Describe los objetivos y el contexto del programa…",
+    "cancel": "Cancelar"
+  },
+  "list": {
+    "activePrograms": "Programas activos",
+    "totalCreditsUsed": "Total de créditos usados",
+    "creditsAllocated": "Créditos asignados",
+    "nextOrchestration": "Próxima orquestación",
+    "programs": "Programas",
+    "newProgram": "Nuevo programa",
+    "noProgramsYet": "Aún no hay programas",
+    "createYourFirstMultiAgent": "Crea tu primer programa multiagente para coordinar la producción de contenido."
+  }
+}

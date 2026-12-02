@@ -11,6 +11,7 @@ import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import { Badge } from '@ui/primitives/badge';
 import { ExternalLink } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 
 const targetStatusVariants: Record<
@@ -37,24 +38,26 @@ export default function OutreachCampaignTargetsTable({
   targets,
   isRefreshing,
 }: Props) {
+  const translate = useTranslations('pages.outreachCampaign.targets');
+
   const targetColumns = useMemo(
     () => [
       {
-        header: 'Author',
+        header: translate('author'),
         key: 'author',
         render: (target: CampaignTarget) => (
           <div className="flex flex-col">
             <span className="font-medium">@{target.authorUsername}</span>
             {target.matchedKeyword && (
               <span className="text-xs text-foreground/60">
-                Keyword: {target.matchedKeyword}
+                {translate('keyword')} {target.matchedKeyword}
               </span>
             )}
           </div>
         ),
       },
       {
-        header: 'Content',
+        header: translate('content'),
         key: 'content',
         render: (target: CampaignTarget) => (
           <div className="max-w-xs truncate text-sm text-foreground/80">
@@ -63,7 +66,7 @@ export default function OutreachCampaignTargetsTable({
         ),
       },
       {
-        header: 'Status',
+        header: translate('status'),
         key: 'status',
         render: (target: CampaignTarget) => (
           <Badge variant={targetStatusVariants[target.status] || 'secondary'}>
@@ -72,19 +75,21 @@ export default function OutreachCampaignTargetsTable({
         ),
       },
       {
-        header: 'Engagement',
+        header: translate('engagement'),
         key: 'engagement',
         render: (target: CampaignTarget) => (
           <div className="flex flex-col text-sm">
-            <span>{(target.likes || 0).toLocaleString()} likes</span>
+            <span>
+              {(target.likes || 0).toLocaleString()} {translate('likes')}
+            </span>
             <span className="text-xs text-foreground/60">
-              {(target.retweets || 0).toLocaleString()} RTs
+              {(target.retweets || 0).toLocaleString()} {translate('rts')}
             </span>
           </div>
         ),
       },
       {
-        header: 'Reply',
+        header: translate('reply'),
         key: 'reply',
         // The reply itself opens from the row's icon action.
         render: (target: CampaignTarget) =>
@@ -106,7 +111,7 @@ export default function OutreachCampaignTargetsTable({
         href: (target) => target.replyUrl || undefined,
         icon: <ExternalLink />,
         isExternal: true,
-        tooltip: 'View Reply',
+        tooltip: translate('viewReply'),
       },
     ],
     [],
@@ -115,7 +120,7 @@ export default function OutreachCampaignTargetsTable({
   const dmTargetColumns = useMemo(
     () => [
       {
-        header: 'Recipient',
+        header: translate('recipient'),
         key: 'recipient',
         render: (target: CampaignTarget) => (
           <span className="font-medium">
@@ -124,7 +129,7 @@ export default function OutreachCampaignTargetsTable({
         ),
       },
       {
-        header: 'DM Message',
+        header: translate('dmMessage'),
         key: 'dmText',
         render: (target: CampaignTarget) => (
           <div className="max-w-xs truncate text-sm text-foreground/80">
@@ -133,7 +138,7 @@ export default function OutreachCampaignTargetsTable({
         ),
       },
       {
-        header: 'Status',
+        header: translate('status'),
         key: 'status',
         render: (target: CampaignTarget) => (
           <Badge variant={targetStatusVariants[target.status] || 'secondary'}>
@@ -142,7 +147,7 @@ export default function OutreachCampaignTargetsTable({
         ),
       },
       {
-        header: 'Sent At',
+        header: translate('sentAt'),
         key: 'sentAt',
         render: (target: CampaignTarget) => (
           <TableDateCell value={target.dmSentAt} />

@@ -25,6 +25,7 @@ import adminUsers from './pages/adminUsers.json';
 import adminVoices from './pages/adminVoices.json';
 import adminWorkflows from './pages/adminWorkflows.json';
 import adsResearch from './pages/adsResearch.json';
+import agentCampaigns from './pages/agentCampaigns.json';
 import agentFailures from './pages/agentFailures.json';
 import analytics from './pages/analytics.json';
 import articles from './pages/articles.json';
@@ -55,10 +56,12 @@ import generationReceipts from './pages/generationReceipts.json';
 import help from './pages/help.json';
 import identityDefaults from './pages/identityDefaults.json';
 import library from './pages/library.json';
+import livestreamBots from './pages/livestreamBots.json';
 import models from './pages/models.json';
 import onboarding from './pages/onboarding.json';
 import organizationLanding from './pages/organizationLanding.json';
 import organizationRouting from './pages/organizationRouting.json';
+import organizationSettings from './pages/organizationSettings.json';
 import outreachCampaign from './pages/outreachCampaign.json';
 import platformFlags from './pages/platformFlags.json';
 import platformSettings from './pages/platformSettings.json';
@@ -170,6 +173,9 @@ const pages = {
   warmupAccounts,
   workflows,
   workspaceOverview,
+  organizationSettings,
+  agentCampaigns,
+  livestreamBots,
 } as const;
 
 export default pages;
