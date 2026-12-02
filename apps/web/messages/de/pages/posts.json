@@ -378,9 +378,7 @@
   },
   "calendar": {
     "theScheduleGridCouldNot": "Das Zeitplanraster konnte nicht gestartet werden. Versuchen Sie es erneut oder öffnen Sie die Listenansicht.",
-    "calendarFailedToLoad": "Kalender konnte nicht geladen werden",
-    "previousPeriod": "Voriger Zeitraum",
-    "nextPeriod": "Nächster Zeitraum"
+    "calendarFailedToLoad": "Kalender konnte nicht geladen werden"
   },
   "engagementPreview": {
     "estimatedEngagement": "Geschätzte Interaktion",

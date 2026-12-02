@@ -218,7 +218,9 @@
     "activeFilterCount": "{count, plural, one {# aktiver Filter} other {# aktive Filter}}",
     "noFilterOptions": "Keine Optionen verfügbar",
     "clearFilters": "Filter zurücksetzen",
-    "newArticle": "Neuer Artikel"
+    "newArticle": "Neuer Artikel",
+    "previousPeriod": "Voriger Zeitraum",
+    "nextPeriod": "Nächster Zeitraum"
   },
   "overview": {
     "blockedCount": "{count, plural, one {# blockierte Veröffentlichung} other {# blockierte Veröffentlichungen}}",

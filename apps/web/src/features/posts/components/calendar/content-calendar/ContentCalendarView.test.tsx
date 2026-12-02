@@ -21,7 +21,7 @@ vi.mock('next-intl', async () => {
 
   return {
     useTranslations: (namespace: string) =>
-      namespace === 'pages.posts.calendar'
+      namespace.startsWith('pages.')
         ? translateFromAppCatalog(namespace)
         : translateFromCatalog(namespace),
   };
@@ -863,10 +863,7 @@ describe('ContentCalendarView', () => {
       const arrow = node.querySelector<HTMLButtonElement>(
         '.gen-calendar-event-open',
       );
-      expect(arrow).toHaveAttribute(
-        'aria-label',
-        'pages.publishing.calendar.openPost',
-      );
+      expect(arrow).toHaveAttribute('aria-label', 'Open post');
       arrow?.click();
       expect(onEventOpen).toHaveBeenCalledTimes(1);
       expect(onEventOpen).toHaveBeenCalledWith(item);

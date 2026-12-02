@@ -315,7 +315,6 @@ function FullCalendarMount({
 
 function FullCalendarHost({ options, calendarRef }: FullCalendarHostProps) {
   const translate = useTranslations('pages.posts.calendar');
-
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [retryCount, setRetryCount] = useState(0);
 
@@ -371,8 +370,6 @@ export default function ContentCalendarView<T extends CalendarItem>({
   preferredTimes = [],
   timezone = 'UTC',
 }: ContentCalendarProps<T>) {
-  const translateText = useTranslations('pages.posts.calendar');
-
   const translate = useTranslations('pages.publishing.calendar');
   const calendarRef = useRef<FullCalendarInstance | null>(null);
   const visibleDateRef = useRef<Date | undefined>(undefined);
@@ -877,8 +874,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
     () => (
       <div className="flex shrink-0 items-center gap-2">
         <Button
-          tooltip={translateText('previousPeriod')}
-          aria-label={translateText('previousPeriod')}
+          tooltip={translate('previousPeriod')}
+          aria-label={translate('previousPeriod')}
           size={ButtonSize.ICON}
           variant={ButtonVariant.GHOST}
           onClick={() => calendarRef.current?.prev()}
@@ -886,8 +883,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
           <ChevronLeft className="size-3.5" />
         </Button>
         <Button
-          tooltip={translateText('nextPeriod')}
-          aria-label={translateText('nextPeriod')}
+          tooltip={translate('nextPeriod')}
+          aria-label={translate('nextPeriod')}
           size={ButtonSize.ICON}
           variant={ButtonVariant.GHOST}
           onClick={() => calendarRef.current?.next()}
@@ -904,7 +901,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
         </Button>
       </div>
     ),
-    [dateTitle, translate, translateText],
+    [dateTitle, translate],
   );
 
   // Views are a dropdown, never tabs.

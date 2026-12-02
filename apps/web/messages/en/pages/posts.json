@@ -378,9 +378,7 @@
   },
   "calendar": {
     "theScheduleGridCouldNot": "The schedule grid could not start. Try again, or open the list view.",
-    "calendarFailedToLoad": "Calendar failed to load",
-    "previousPeriod": "Previous period",
-    "nextPeriod": "Next period"
+    "calendarFailedToLoad": "Calendar failed to load"
   },
   "engagementPreview": {
     "estimatedEngagement": "Estimated Engagement",

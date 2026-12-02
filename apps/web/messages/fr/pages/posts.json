@@ -378,9 +378,7 @@
   },
   "calendar": {
     "theScheduleGridCouldNot": "La grille de planification n’a pas pu démarrer. Réessayez ou ouvrez la vue en liste.",
-    "calendarFailedToLoad": "Échec du chargement du calendrier",
-    "previousPeriod": "Période précédente",
-    "nextPeriod": "Période suivante"
+    "calendarFailedToLoad": "Échec du chargement du calendrier"
   },
   "engagementPreview": {
     "estimatedEngagement": "Engagement estimé",

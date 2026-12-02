@@ -378,9 +378,7 @@
   },
   "calendar": {
     "theScheduleGridCouldNot": "No se pudo iniciar la cuadrícula de programación. Inténtalo de nuevo o abre la vista de lista.",
-    "calendarFailedToLoad": "No se pudo cargar el calendario",
-    "previousPeriod": "Periodo anterior",
-    "nextPeriod": "Periodo siguiente"
+    "calendarFailedToLoad": "No se pudo cargar el calendario"
   },
   "engagementPreview": {
     "estimatedEngagement": "Interacción estimada",
