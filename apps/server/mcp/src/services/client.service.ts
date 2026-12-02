@@ -132,8 +132,7 @@ import { Injectable, Optional } from '@nestjs/common';
 
 /**
  * Composition root for the MCP → Genfeed API client. Per-domain clients share
- * one {@link BaseApiClient} (one axios instance), so {@link setBearerToken}
- * reaches all of them. This class only delegates; it owns no request logic.
+ * one {@link BaseApiClient}, so {@link setBearerToken} reaches all of them.
  */
 @Injectable()
 export class ClientService {
@@ -146,7 +145,6 @@ export class ClientService {
   private readonly editor: EditorClient;
   readonly workspaceApp: WorkspaceAppClient;
   readonly brandKit: BrandKitClient;
-  /** The reviewed `/admin/*` routes behind the operator tools. */
   readonly operator: OperatorClient;
   /** The scheduler proxy; release batches (#10134) call it directly. */
   readonly scheduler: SchedulerClient;

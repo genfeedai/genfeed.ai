@@ -58,6 +58,7 @@ export class AdminOrganizationMembersService {
 
   /** Every member of one organization, oldest first, for an operator. */
   async listMembers(organizationId: string): Promise<AdminMemberSummary[]> {
+    // sql-risk-audit: ignore unbounded-read -- one organization's own member rows, bounded by its seat count; a cap would silently hide members from the operator
     const rows = await this.prisma.member.findMany({
       orderBy: { createdAt: 'asc' },
       select: {

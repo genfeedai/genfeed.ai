@@ -107,6 +107,7 @@ export class UsersService extends BaseService<
    */
   async promoteFirstAccountToSuperAdmin(userId: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
+      // sql-risk-audit: ignore raw-sql-review -- advisory lock only: no table or tenant data is read, constant key, released at commit
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('platform-superadmin-bootstrap'))`;
       const account = await tx.user.findFirst({
         select: { createdAt: true },
