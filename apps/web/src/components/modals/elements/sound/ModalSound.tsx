@@ -23,6 +23,8 @@ import ElementPlatformFields from '@/components/modals/elements/shared/ElementPl
 import { useCrudModal } from '@/hooks/ui/use-crud-modal/use-crud-modal';
 
 export default function ModalSound({ onConfirm }: ModalSoundProps) {
+  const translate = useTranslations('ui.modalSound');
+
   const t = useTranslations('ui.createModal');
   const { form, formRef, isSubmitting, onSubmit, closeModal } = useCrudModal<
     ISound,
@@ -61,56 +63,59 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
   return (
     <Modal id={ModalEnum.SOUND} title={t('sound')}>
       <Form ref={formRef} onSubmit={onSubmit}>
-        <FormControl label="Label">
+        <FormControl label={translate('label')}>
           <Input
             type="text"
             name="label"
             control={form.control}
             onChange={updateModalSound}
-            placeholder="Enter display label"
+            placeholder={translate('enterDisplayLabel')}
             isRequired={true}
             isDisabled={isSubmitting}
           />
         </FormControl>
 
-        <FormControl label="Key">
+        <FormControl label={translate('key')}>
           <Input
             type="text"
             name="key"
             control={form.control}
             onChange={updateModalSound}
-            placeholder="lowercase-with-hyphens"
+            placeholder={translate('lowercaseWithHyphens')}
             isRequired={true}
             isDisabled={isSubmitting}
           />
 
           <p className="text-xs text-foreground/70 mt-1">
-            Unique identifier (lowercase, alphanumeric with hyphens)
+            {translate('uniqueIdentifierLowercaseAlphanumericWith')}
           </p>
         </FormControl>
 
-        <FormControl label="Type" helpText="Model type this sound applies to">
+        <FormControl
+          label={translate('type')}
+          helpText={translate('modelTypeThisSoundApplies')}
+        >
           <SelectField
             name="type"
             control={form.control}
             onChange={updateModalSound}
             isDisabled={isSubmitting}
             isRequired={true}
-            placeholder="Select a type"
+            placeholder={translate('selectAType')}
           >
-            <option value={ModelCategory.VIDEO}>Video</option>
-            <option value={ModelCategory.IMAGE}>Image</option>
-            <option value={ModelCategory.TEXT}>Text/Voice</option>
-            <option value={ModelCategory.MUSIC}>Music</option>
+            <option value={ModelCategory.VIDEO}>{translate('video')}</option>
+            <option value={ModelCategory.IMAGE}>{translate('image')}</option>
+            <option value={ModelCategory.TEXT}>{translate('textVoice')}</option>
+            <option value={ModelCategory.MUSIC}>{translate('music')}</option>
           </SelectField>
         </FormControl>
 
-        <FormControl label="Description">
+        <FormControl label={translate('description')}>
           <Input
             name="description"
             control={form.control}
             onChange={updateModalSound}
-            placeholder="Enter description (optional)"
+            placeholder={translate('enterDescriptionOptional')}
             isDisabled={isSubmitting}
           />
         </FormControl>
@@ -119,11 +124,11 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
           <Checkbox
             name="isActive"
             control={form.control}
-            label="Automatically select this sound"
+            label={translate('automaticallySelectThisSound')}
             isDisabled={isSubmitting}
           />
           <p className="text-xs text-foreground/70">
-            When enabled, this sound will be pre-selected in the prompt bar
+            {translate('whenEnabledThisSoundWill')}
           </p>
         </div>
 
@@ -137,7 +142,7 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.SECONDARY}
             onClick={() => closeModal()}
             isLoading={isSubmitting}

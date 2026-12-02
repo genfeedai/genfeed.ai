@@ -1,0 +1,95 @@
+{
+  "errors": {
+    "prepareFailed": "Das markengerechte Remix-Briefing konnte nicht vorbereitet werden.",
+    "saveFailed": "Das markengerechte Remix-Briefing konnte nicht gespeichert werden.",
+    "selectBrand": "Wählen Sie eine Marke, bevor Sie einen markengerechten Remix vorbereiten.",
+    "title": "Remix-Briefing nicht verfügbar"
+  },
+  "identity": {
+    "chooseAvatar": "Avatar wählen",
+    "chooseVoice": "Stimme wählen",
+    "help": "Für eine Avatar-Ausgabe werden ein dauerhafter Avatar und eine nutzbare Sprechstimme benötigt.",
+    "incomplete": "Wählen Sie einen Avatar und eine Stimme, um fortzufahren.",
+    "title": "Avatar-Identität",
+    "avatarLabel": "Avatar-Identität",
+    "voiceLabel": "Stimmidentität"
+  },
+  "intent": {
+    "spokenScriptHelp": "Dieses Skript wird vom Avatar genau wie geschrieben gesprochen.",
+    "hook": "Hook",
+    "callToAction": "Handlungsaufforderung",
+    "visualDirection": "Visuelle Ausrichtung"
+  },
+  "loading": {
+    "description": "Markenstandards und Quellmuster werden aufgelöst.",
+    "title": "Remix-Briefing wird vorbereitet"
+  },
+  "output": {
+    "fidelityHelp": "Geführt hält das Quellmuster flexibel und steuert dennoch den Markenlook.",
+    "fidelityLabel": "Treue",
+    "reviewRequired": "{target} · manuelle Prüfung erforderlich",
+    "title": "Ausgabe",
+    "types": {
+      "avatar": "Avatar",
+      "copy": "Text",
+      "image": "Bild",
+      "video": "Video"
+    },
+    "variationCountMany": "{count} Varianten",
+    "variationCountOne": "1 Variante",
+    "targetPlatform": "Zielplattform",
+    "outputType": "Ausgabetyp",
+    "aspectRatio": "Seitenverhältnis",
+    "variationCount": "Anzahl der Varianten"
+  },
+  "readiness": {
+    "readyDescription": "Bereit, im Studio fortzufahren."
+  },
+  "recipeRevision": "Rezept v{recipeVersion} · Revision {revision}",
+  "reviewPolicy": "Jede Ausgabe durchläuft eine manuelle Prüfung. Nichts wird automatisch veröffentlicht oder ausgegeben.",
+  "subtitle": "Remix für {brand}",
+  "references": {
+    "empty": "Noch keine Bibliotheksreferenzen.",
+    "help": "Hängen Sie Bibliotheks-Assets an, denen der Remix folgen soll.",
+    "managedByBrand": "Markenstandard",
+    "roleLabel": "Rolle",
+    "title": "Referenzen",
+    "addLibraryAsset": "Bibliotheks-Asset hinzufügen",
+    "referenceRole": "Referenzrolle"
+  },
+  "source": {
+    "patternTitle": "Quellmuster"
+  },
+  "actions": {
+    "cancel": "Abbrechen",
+    "continue": "Studio öffnen",
+    "generate": "Generieren",
+    "retry": "Erneut versuchen",
+    "saveIdea": "Idee speichern",
+    "close": "Schließen"
+  },
+  "concept": {
+    "addScene": "Szene hinzufügen",
+    "angle": "Blickwinkel",
+    "duration": "Dauer (Sekunden)",
+    "help": "Das Speichern behält diese Idee. Die Generierung startet erst, wenn Sie Generieren wählen.",
+    "hook": "Hook",
+    "incomplete": "Fügen Sie vor dem Generieren einen Blickwinkel, einen Hook, ein Skript und mindestens eine Storyboard-Szene hinzu.",
+    "narration": "Erzählung",
+    "removeScene": "Szene entfernen",
+    "scene": "Szene {ordinal}",
+    "script": "Skript",
+    "storyboard": "Storyboard",
+    "title": "Konzept",
+    "visualIntent": "Visuelle Absicht"
+  },
+  "description": "Behalten Sie das erfolgreiche Muster. Ersetzen Sie die Umsetzung durch Ihre Marke, Ihre Assets und Ihre Identität.",
+  "destination": {
+    "label": "Zielkonto",
+    "brandDefaults": "Markenstandards",
+    "help": "Verwendet die gespeicherte Persona dieses Kontos, sofern Sie keinen Avatar und keine Stimme wählen. Die Veröffentlichung bleibt manuell.",
+    "loading": "Verbundene Konten werden geladen…",
+    "error": "Verbundene Konten konnten nicht geladen werden.",
+    "empty": "Keine verbundenen Konten für diese Plattform"
+  }
+}

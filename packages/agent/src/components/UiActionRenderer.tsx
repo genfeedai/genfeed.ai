@@ -38,6 +38,7 @@ import { PublishPostCard } from '@genfeedai/agent/components/PublishPostCard';
 import { ReviewGateCard } from '@genfeedai/agent/components/ReviewGateCard';
 import { SchedulePostCard } from '@genfeedai/agent/components/SchedulePostCard';
 import { StudioHandoffCard } from '@genfeedai/agent/components/StudioHandoffCard';
+import { StudioProjectCard } from '@genfeedai/agent/components/StudioProjectCard';
 import { TrendingTopicsCard } from '@genfeedai/agent/components/TrendingTopicsCard';
 import { TurboRunCard } from '@genfeedai/agent/components/TurboRunCard';
 import { TurboRunResultCard } from '@genfeedai/agent/components/TurboRunResultCard';
@@ -235,6 +236,9 @@ export function UiActionRenderer({
       break;
     case 'studio_handoff_card':
       card = <StudioHandoffCard action={action} />;
+      break;
+    case 'studio_project_card':
+      card = <StudioProjectCard action={action} onUiAction={liveOnUiAction} />;
       break;
     case 'brand_create_card':
       card = <BrandCreateCard action={action} onCreate={liveOnBrandCreate} />;

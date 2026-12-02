@@ -88,7 +88,9 @@ licensed-self-host bindings.
   locally.
 - **SaaS admin access is a platform role.** `/admin` is gated by
   `users.platformRole = 'SUPERADMIN'`, separate from organization owner/admin
-  roles. Deployment operators manage `users.platformRole` separately.
+  roles. On Genfeed Cloud the role is set by Genfeed. On a self-hosted install
+  the first account created becomes the superadmin; later accounts are users.
+  See [MCP operator layer](./mcp-operator-layer.md).
 - **Product modules and features are Admin flags.** Every deployment switches
   them at `/admin/platform/flags` (stored on the platform-settings row); all default on.
   Nested flags (Studio surfaces such as Motion or Clips, Library canvas,

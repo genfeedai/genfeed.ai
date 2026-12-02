@@ -892,7 +892,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     category: 'other',
     name: 'get_clipper_projects',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'clipper',
   },
   {
@@ -941,13 +941,13 @@ export const CURATED_ACTION_CATALOG = [
   {
     category: 'other',
     name: 'get_editor_project',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'editor',
   },
   {
     category: 'other',
     name: 'get_editor_projects',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'editor',
   },
   {
@@ -1111,6 +1111,13 @@ export const CURATED_ACTION_CATALOG = [
     name: 'get_model3d',
     surfaces: ['mcp'],
     toolset: 'models3d',
+  },
+  {
+    category: 'other',
+    isReadOnly: true,
+    name: 'get_operator',
+    surfaces: ['mcp'],
+    toolset: 'core',
   },
   {
     category: 'other',
@@ -1418,12 +1425,28 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'brand-kit',
   },
   {
+    actionClass: 'brand-context',
+    category: 'social',
+    mcpBrandRequired: true,
+    mutationPolicy: 'direct',
+    name: 'manage_brand_settings',
+    surfaces: ['mcp'],
+    toolset: 'brand',
+  },
+  {
     category: 'campaign',
     mcpCardKind: 'summary',
     mutationPolicy: 'direct',
     name: 'manage_campaign',
     surfaces: ['mcp'],
     toolset: 'content',
+  },
+  {
+    category: 'social',
+    mutationPolicy: 'direct',
+    name: 'manage_channel_settings',
+    surfaces: ['mcp'],
+    toolset: 'brand',
   },
   {
     category: 'other',
@@ -1437,6 +1460,21 @@ export const CURATED_ACTION_CATALOG = [
     name: 'manage_livestream_bot',
     surfaces: ['agent'],
     toolset: 'engagement',
+  },
+  {
+    annotationHint: 'destructive',
+    category: 'other',
+    mutationPolicy: 'direct',
+    name: 'manage_operator',
+    surfaces: ['mcp'],
+    toolset: 'core',
+  },
+  {
+    category: 'other',
+    mutationPolicy: 'direct',
+    name: 'manage_organization_settings',
+    surfaces: ['mcp'],
+    toolset: 'workspace',
   },
   {
     category: 'other',
@@ -1492,7 +1530,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'other',
     mutationPolicy: 'direct',
     name: 'open_in_editor',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'editor',
   },
   {
@@ -1783,7 +1821,7 @@ export const CURATED_ACTION_CATALOG = [
     isOpenWorld: true,
     mutationPolicy: 'approval-required',
     name: 'run_clipper',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'clipper',
   },
   {
@@ -1979,7 +2017,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'other',
     mutationPolicy: 'direct',
     name: 'start_editor_render',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'editor',
   },
   {

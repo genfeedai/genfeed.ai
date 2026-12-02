@@ -67,14 +67,6 @@ export class OAuthAuthorizeDecisionDto {
   @IsBoolean()
   allowOrganizationSwitching?: boolean;
 
-  /**
-   * Opt in to Brand Kit edits for the selected brand, or for every brand when
-   * none is selected (one organization, or all of them when switching).
-   */
-  @IsOptional()
-  @IsBoolean()
-  allowBrandKitEdits?: boolean;
-
   @IsBoolean()
   approved!: boolean;
 }

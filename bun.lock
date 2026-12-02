@@ -799,7 +799,7 @@
     },
     "packages/cli": {
       "name": "@genfeedai/cli",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "bin": {
         "genfeed": "dist/index.js",
         "gf": "dist/index.js",
@@ -1298,7 +1298,6 @@
         "@radix-ui/react-scroll-area": "1.2.10",
         "@radix-ui/react-separator": "1.1.8",
         "@radix-ui/react-slot": "1.2.4",
-        "@radix-ui/react-tabs": "1.1.13",
         "@radix-ui/react-toast": "1.2.15",
         "@radix-ui/react-toggle": "1.1.10",
         "@radix-ui/react-toggle-group": "1.1.11",

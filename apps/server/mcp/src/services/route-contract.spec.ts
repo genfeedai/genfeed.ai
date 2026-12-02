@@ -40,6 +40,18 @@ const BASE_CRUD_CREATE = '__BASE_CRUD_CREATE__';
  * inherit their collection routes from `BaseCRUDController`.
  */
 const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
+  brandSettings: {
+    file: 'collections/brands/controllers/brand-settings.controller.ts',
+    prefix: 'brands/:id/settings',
+  },
+  credentialSettings: {
+    file: 'collections/credentials/controllers/credential-settings.controller.ts',
+    prefix: 'credentials/:credentialId/settings',
+  },
+  organizationSettings: {
+    file: 'collections/organizations/controllers/organizations-settings.controller.ts',
+    prefix: 'organizations',
+  },
   brandKitEdits: {
     file: 'collections/brands/controllers/brand-kit-edits.controller.ts',
     prefix: 'brands/:id/brand-kit',
@@ -211,6 +223,30 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
   skillLibrary: {
     file: 'collections/skills/controllers/skill-library.controller.ts',
     prefix: 'skills',
+  },
+  adminOrganizations: {
+    file: 'endpoints/admin/organizations-report/organizations-report.controller.ts',
+    prefix: 'admin/organizations',
+  },
+  adminOrganizationApps: {
+    file: 'endpoints/admin/organization-apps-report/organization-apps-report.controller.ts',
+    prefix: 'admin/organization-apps',
+  },
+  adminOrganizationBrands: {
+    file: 'endpoints/admin/organization-brands/organization-brands.controller.ts',
+    prefix: 'admin/organizations/:organizationId/brands',
+  },
+  adminOrganizationBrandOs: {
+    file: 'endpoints/admin/organization-brands/organization-brand-os.controller.ts',
+    prefix: 'admin/organizations/:organizationId/brands/:brandId/brand-os',
+  },
+  adminOrganizationMembers: {
+    file: 'endpoints/admin/organization-members/organization-members.controller.ts',
+    prefix: 'admin/organizations/:organizationId/members',
+  },
+  adminOrganizationCredits: {
+    file: 'endpoints/admin/organization-credits/organization-credits.controller.ts',
+    prefix: 'admin/organizations/:organizationId/credits',
   },
 };
 
@@ -388,6 +424,80 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: 'install',
     controller: 'skillsPro',
     tools: ['install_skills_pro_skill'],
+  },
+
+  // ── Operator layer on /mcp/admin: the reviewed /admin/* routes ──
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'adminOrganizations',
+    tools: ['get_operator'],
+  },
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'adminOrganizationApps',
+    tools: ['get_operator'],
+  },
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'adminOrganizationBrands',
+    tools: ['get_operator', 'manage_operator'],
+  },
+  {
+    method: 'Get',
+    sub: ':brandId',
+    controller: 'adminOrganizationBrands',
+    tools: ['get_operator', 'manage_operator'],
+  },
+  {
+    method: 'Post',
+    sub: '',
+    controller: 'adminOrganizationBrands',
+    tools: ['manage_operator'],
+  },
+  {
+    method: 'Patch',
+    sub: ':brandId',
+    controller: 'adminOrganizationBrands',
+    tools: ['manage_operator'],
+  },
+  {
+    method: 'Post',
+    sub: 'approve',
+    controller: 'adminOrganizationBrandOs',
+    tools: ['manage_operator'],
+  },
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'adminOrganizationMembers',
+    tools: ['get_operator', 'manage_operator'],
+  },
+  {
+    method: 'Post',
+    sub: '',
+    controller: 'adminOrganizationMembers',
+    tools: ['manage_operator'],
+  },
+  {
+    method: 'Get',
+    sub: 'usage',
+    controller: 'adminOrganizationCredits',
+    tools: ['get_operator', 'manage_operator'],
+  },
+  {
+    method: 'Get',
+    sub: 'ledger',
+    controller: 'adminOrganizationCredits',
+    tools: ['get_operator'],
+  },
+  {
+    method: 'Post',
+    sub: '',
+    controller: 'adminOrganizationCredits',
+    tools: ['manage_operator'],
   },
 
   // ── Agent executor (shared route for all CuratedActionName tools) ──
@@ -633,46 +743,10 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     tools: ['get_clipper_highlights'],
   },
   {
-    method: 'Post',
-    sub: ':projectId/generate',
-    controller: 'clipperProjectGeneration',
-    tools: ['run_clipper'],
-  },
-  {
     method: 'Get',
     sub: ':id',
     controller: 'clipperProjects',
     tools: ['get_clipper_project'],
-  },
-  {
-    method: 'Get',
-    sub: '',
-    controller: 'clipperProjects',
-    tools: ['get_clipper_projects'],
-  },
-  {
-    method: 'Post',
-    sub: '',
-    controller: 'editorProjects',
-    tools: ['open_in_editor'],
-  },
-  {
-    method: 'Get',
-    sub: '',
-    controller: 'editorProjects',
-    tools: ['get_editor_projects'],
-  },
-  {
-    method: 'Get',
-    sub: ':id',
-    controller: 'editorProjects',
-    tools: ['get_editor_project'],
-  },
-  {
-    method: 'Post',
-    sub: ':id/render',
-    controller: 'editorProjects',
-    tools: ['start_editor_render'],
   },
 
   // ── Workspace: tasks, review inbox, activity ──
@@ -685,6 +759,54 @@ const ROUTE_CONTRACT: ContractRoute[] = [
   { method: 'Get', sub: ':id', controller: 'tasks', tools: ['get_task'] },
   { method: 'Post', sub: '', controller: 'tasks', tools: ['create_task'] },
   { method: 'Patch', sub: ':id', controller: 'tasks', tools: ['manage_task'] },
+  {
+    method: 'Patch',
+    sub: '',
+    controller: 'brandSettings',
+    tools: ['manage_brand_settings'],
+  },
+  {
+    method: 'Delete',
+    sub: '',
+    controller: 'brandSettings',
+    tools: ['manage_brand_settings'],
+  },
+  {
+    method: 'Get',
+    sub: 'disconnect-preview',
+    controller: 'credentialSettings',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Delete',
+    sub: '',
+    controller: 'credentialSettings',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Get',
+    sub: ':credentialId/posting-times',
+    controller: 'credentialsPublishing',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Put',
+    sub: ':credentialId/posting-times',
+    controller: 'credentialsPublishing',
+    tools: ['manage_channel_settings'],
+  },
+  {
+    method: 'Get',
+    sub: ':organizationId/settings',
+    controller: 'organizationSettings',
+    tools: ['manage_organization_settings'],
+  },
+  {
+    method: 'Patch',
+    sub: ':organizationId/settings',
+    controller: 'organizationSettings',
+    tools: ['manage_organization_settings'],
+  },
   {
     method: 'Patch',
     sub: 'visual-identity',

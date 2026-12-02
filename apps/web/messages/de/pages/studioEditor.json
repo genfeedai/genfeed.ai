@@ -1,0 +1,56 @@
+{
+  "allProjects": "Alle Projekte",
+  "cancel": "Abbrechen",
+  "createFailed": "Das Projekt konnte nicht erstellt werden. Versuchen Sie es erneut.",
+  "createProject": "Projekt erstellen",
+  "delete": "Löschen",
+  "deleteFailed": "Projekt konnte nicht gelöscht werden",
+  "emptyDescription": "Benennen Sie links eines, dann erscheint es hier.",
+  "emptySearch": "Kein Projekt passt zu Ihrer Suche.",
+  "emptyTitle": "Noch keine Projekte",
+  "format": "Format",
+  "heroDescription": "Benennen Sie ein Projekt, wählen Sie eine Arbeitsfläche und ordnen Sie dann Clips, Audio und Effekte auf der Timeline an.",
+  "heroTitle": "Was schneiden wir?",
+  "inspector": "Inspektor",
+  "loadFailed": "Projekte konnten nicht geladen werden",
+  "loadFailedTitle": "Die Projekte konnten nicht geladen werden",
+  "namePlaceholder": "Benennen Sie Ihr Projekt oder lassen Sie das Feld leer, um ohne Titel zu starten",
+  "nameTooLong": "Halten Sie den Namen unter {max} Zeichen.",
+  "new": "Neu",
+  "projectActions": "Weitere Aktionen für {name}",
+  "projectName": "Projektname",
+  "projects": "Projekte",
+  "rename": "Umbenennen",
+  "renameDescription": "Wählen Sie einen neuen Namen für dieses Projekt.",
+  "renameFailed": "Projekt konnte nicht umbenannt werden",
+  "renameTitle": "Projekt umbenennen",
+  "save": "Speichern",
+  "search": "Projekte suchen",
+  "sourceVideos": "{count, plural, one {# Video ist bereit, auf der Timeline geöffnet zu werden.} other {# Videos sind bereit, der Reihe nach auf der Timeline geöffnet zu werden.}}",
+  "starters": {
+    "landscape": {
+      "title": "Querformat-Video",
+      "description": "16:9 für YouTube und das Web"
+    },
+    "portrait": {
+      "title": "Vertikaler Short",
+      "description": "9:16 für Reels, TikTok und Shorts"
+    },
+    "square": {
+      "title": "Quadratischer Beitrag",
+      "description": "1:1 für Feeds"
+    }
+  },
+  "toolbar": {
+    "redo": "Wiederholen",
+    "redoTooltip": "Wiederholen (Umschalt+Cmd/Strg+Z)",
+    "saveFailed": "Noch nicht gespeichert. Neuer Versuch",
+    "saved": "Alle Änderungen gespeichert",
+    "saving": "Wird gespeichert…",
+    "undo": "Rückgängig",
+    "undoTooltip": "Rückgängig (Cmd/Strg+Z)",
+    "unsaved": "Nicht gespeicherte Änderungen"
+  },
+  "untitled": "Unbenanntes Projekt",
+  "videoEdit": "Videobearbeitung"
+}

@@ -75,7 +75,7 @@ describe('committed brand icons', () => {
     }
   });
 
-  it('does not keep a second public loading.svg next to BrandLoader', () => {
+  it('does not keep a public loading.svg now that loaders use the shared spinner', () => {
     for (const relativePath of FORBIDDEN_PUBLIC_LOADER_FILES) {
       expect(existsSync(path.join(REPO_ROOT, relativePath)), relativePath).toBe(
         false,

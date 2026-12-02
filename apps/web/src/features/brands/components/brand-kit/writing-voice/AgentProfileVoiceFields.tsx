@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { useTranslations } from 'next-intl';
 
 const CANONICAL_SOURCES = ['brand', 'founder', 'hybrid'] as const;
 
@@ -30,12 +31,14 @@ export default function AgentProfileVoiceFields({
   voiceValues,
   voiceWritingRules,
 }: AgentProfileVoiceFieldsProps) {
+  const translate = useTranslations('pages.brandKitSettings.writingVoice');
+
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="brand-agent-canonical-source">
-            Canonical Voice Source
+            {translate('canonicalVoiceSource')}
           </Label>
           <Select
             disabled={isDisabled}
@@ -52,17 +55,17 @@ export default function AgentProfileVoiceFields({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="brand">Brand</SelectItem>
-              <SelectItem value="founder">Founder</SelectItem>
-              <SelectItem value="hybrid">Hybrid</SelectItem>
+              <SelectItem value="brand">{translate('brand')}</SelectItem>
+              <SelectItem value="founder">{translate('founder')}</SelectItem>
+              <SelectItem value="hybrid">{translate('hybrid')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-agent-tone">Tone</Label>
+          <Label htmlFor="brand-agent-tone">{translate('tone')}</Label>
           <EditableText
-            ariaLabel="Tone"
+            ariaLabel={translate('tone')}
             displayClassName="text-sm"
             isDisabled={isDisabled}
             onSave={(value) => onFieldSave('voiceTone', value)}
@@ -71,9 +74,9 @@ export default function AgentProfileVoiceFields({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-agent-style">Style</Label>
+          <Label htmlFor="brand-agent-style">{translate('style')}</Label>
           <EditableText
-            ariaLabel="Style"
+            ariaLabel={translate('style')}
             displayClassName="text-sm"
             isDisabled={isDisabled}
             onSave={(value) => onFieldSave('voiceStyle', value)}
@@ -82,120 +85,128 @@ export default function AgentProfileVoiceFields({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-agent-audience">Audience</Label>
+          <Label htmlFor="brand-agent-audience">{translate('audience')}</Label>
           <EditableText
-            ariaLabel="Audience"
+            ariaLabel={translate('audience')}
             displayClassName="text-sm"
             isDisabled={isDisabled}
             onSave={(value) => onFieldSave('voiceAudience', value)}
-            placeholder="founders, marketers"
+            placeholder={translate('foundersMarketers')}
             value={voiceAudience}
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-agent-values">Values</Label>
+          <Label htmlFor="brand-agent-values">{translate('values')}</Label>
           <EditableText
-            ariaLabel="Values"
+            ariaLabel={translate('values')}
             displayClassName="text-sm"
             isDisabled={isDisabled}
             onSave={(value) => onFieldSave('voiceValues', value)}
-            placeholder="clarity, speed"
+            placeholder={translate('claritySpeed')}
             value={voiceValues}
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="brand-agent-messaging-pillars">
-            Messaging Pillars
+            {translate('messagingPillars')}
           </Label>
           <EditableText
-            ariaLabel="Messaging Pillars"
+            ariaLabel={translate('messagingPillars')}
             displayClassName="text-sm"
             isDisabled={isDisabled}
             onSave={(value) => onFieldSave('voiceMessagingPillars', value)}
-            placeholder="clarity, proof, systems thinking"
+            placeholder={translate('clarityProofSystemsThinking')}
             value={voiceMessagingPillars}
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="brand-agent-do-not-sound-like">
-            Do Not Sound Like
+            {translate('doNotSoundLike')}
           </Label>
           <EditableText
-            ariaLabel="Do Not Sound Like"
+            ariaLabel={translate('doNotSoundLike')}
             displayClassName="text-sm"
             isDisabled={isDisabled}
             onSave={(value) => onFieldSave('voiceDoNotSoundLike', value)}
-            placeholder="buzzwords, hype-heavy copy, corporate jargon"
+            placeholder={translate('buzzwordsHypeHeavyCopyCorporate')}
             value={voiceDoNotSoundLike}
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-agent-approved-hooks">Approved Hooks</Label>
+          <Label htmlFor="brand-agent-approved-hooks">
+            {translate('approvedHooks')}
+          </Label>
           <EditableText
-            ariaLabel="Approved Hooks"
+            ariaLabel={translate('approvedHooks')}
             displayClassName="text-sm"
             isDisabled={isDisabled}
             onSave={(value) => onFieldSave('voiceApprovedHooks', value)}
-            placeholder="Say the quiet part out loud, Most teams get this wrong"
+            placeholder={translate('sayTheQuietPartOut')}
             value={voiceApprovedHooks}
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-agent-banned-phrases">Banned Phrases</Label>
+          <Label htmlFor="brand-agent-banned-phrases">
+            {translate('bannedPhrases')}
+          </Label>
           <EditableText
-            ariaLabel="Banned Phrases"
+            ariaLabel={translate('bannedPhrases')}
             displayClassName="text-sm"
             isDisabled={isDisabled}
             onSave={(value) => onFieldSave('voiceBannedPhrases', value)}
-            placeholder="game-changing AI, unlock your potential"
+            placeholder={translate('gameChangingAiUnlockYour')}
             value={voiceBannedPhrases}
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-agent-writing-rules">Writing Rules</Label>
+          <Label htmlFor="brand-agent-writing-rules">
+            {translate('writingRules')}
+          </Label>
           <EditableText
-            ariaLabel="Writing Rules"
+            ariaLabel={translate('writingRules')}
             displayClassName="text-sm"
             isDisabled={isDisabled}
             isMultiline
             onSave={(value) => onFieldSave('voiceWritingRules', value)}
-            placeholder={'One rule per line\nLead with a claim, then the proof'}
+            placeholder={translate('oneRulePerLineLead')}
             value={voiceWritingRules}
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="brand-agent-exemplar-texts">Exemplar Texts</Label>
+          <Label htmlFor="brand-agent-exemplar-texts">
+            {translate('exemplarTexts')}
+          </Label>
           <EditableText
-            ariaLabel="Exemplar Texts"
+            ariaLabel={translate('exemplarTexts')}
             displayClassName="text-sm leading-6"
             isDisabled={isDisabled}
             isMultiline
             onSave={(value) => onFieldSave('voiceExemplarTexts', value)}
-            placeholder={
-              'One real post per block, separated by a line with ---\nWe ship systems, not vibes'
-            }
+            placeholder={translate('oneRealPostPerBlock')}
             value={voiceExemplarTexts}
           />
         </div>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="brand-agent-sample-output">Sample Output</Label>
+        <Label htmlFor="brand-agent-sample-output">
+          {translate('sampleOutput')}
+        </Label>
         <EditableText
-          ariaLabel="Sample Output"
+          ariaLabel={translate('sampleOutput')}
           className="w-full"
           displayClassName="text-sm leading-6"
           isDisabled={isDisabled}
           isMultiline
           onSave={(value) => onFieldSave('voiceSampleOutput', value)}
-          placeholder="Write a representative example of how this brand should sound."
+          placeholder={translate('writeARepresentativeExampleOf')}
           value={voiceSampleOutput}
         />
       </div>

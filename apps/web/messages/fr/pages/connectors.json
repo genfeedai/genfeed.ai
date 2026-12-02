@@ -1,0 +1,45 @@
+{
+  "title": "Connecteurs",
+  "sectionErrorTitle": "Cette section n’a pas pu se charger",
+  "sectionErrorDescription": "Vos autres sections de Connecteurs fonctionnent toujours.",
+  "agentsSearchLabel": "Rechercher des agents",
+  "agentsSearchPlaceholder": "Rechercher des agents",
+  "agentsSectionLabel": "Agents",
+  "agentsNoMatch": "Aucun agent ne correspond à « {search} ».",
+  "apiKeys": {
+    "connected": "Connecté",
+    "replaceKey": "Remplacer la clé",
+    "addKey": "Ajouter une clé",
+    "apiKey": "Clé API",
+    "enterApiKey": "Saisissez la clé API…",
+    "apiSecret": "Secret API",
+    "enterApiSecret": "Saisissez le secret API…",
+    "getApiKey": "Obtenir une clé API",
+    "cancel": "Annuler"
+  },
+  "providers": {
+    "integrations": "Intégrations"
+  },
+  "webhooks": {
+    "outboundWebhookEndpoint": "Point de terminaison de webhook sortant",
+    "enableEndpoint": "Activer le point de terminaison",
+    "disabledEndpointsDoNotReceive": "Les points de terminaison désactivés ne reçoivent pas les événements de publication.",
+    "endpointUrl": "URL du point de terminaison",
+    "httpsExampleComWebhooksGenfeed": "https://example.com/webhooks/genfeed",
+    "signingSecret": "Secret de signature",
+    "leaveBlankToKeepThe": "Laissez vide pour conserver le secret actuel",
+    "events": "Événements",
+    "noSelectionMeansEveryEvent": "Sans sélection, tous les événements sont envoyés",
+    "save": "Enregistrer",
+    "testDelivery": "Tester l’envoi",
+    "saveAnEnabledEndpointBefore": "Enregistrez un point de terminaison activé avant d’envoyer un test.",
+    "deliveryStatus": "Statut des envois",
+    "event": "Événement",
+    "deliveryId": "ID d’envoi",
+    "queued": "En file d’attente",
+    "completed": "Terminé",
+    "attempt": "Tentative",
+    "httpStatus": "Statut HTTP",
+    "error": "Erreur"
+  }
+}

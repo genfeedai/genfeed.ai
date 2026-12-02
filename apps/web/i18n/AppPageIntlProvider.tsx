@@ -1,6 +1,6 @@
 'use client';
 
-import { PSEUDO_LOCALE } from '@genfeedai/contracts/constants';
+import { DEFAULT_LOCALE, PSEUDO_LOCALE } from '@genfeedai/contracts/constants';
 import {
   NextIntlClientProvider,
   useLocale,
@@ -8,9 +8,35 @@ import {
   useTimeZone,
 } from 'next-intl';
 import { useMemo } from 'react';
-import type { PageIntlProviderProps } from '@/props/providers/intl-provider.props';
-import { mergeMessageTrees } from './message-tree';
+import type {
+  IntlMessageTree,
+  PageIntlProviderProps,
+} from '@/props/providers/intl-provider.props';
+import { fillFromEnglish, mergeMessageTrees } from './message-tree';
 import { pseudoLocalizeMessages } from './pseudo';
+
+/**
+ * The page scope is English source. A language with a pack keeps the pack's
+ * translation of every key the scope carries and falls back to English for
+ * the rest, so a route never shows English over a translated catalog.
+ */
+function localizePages(
+  pages: IntlMessageTree,
+  inherited: IntlMessageTree,
+  locale: string,
+): IntlMessageTree {
+  if (locale === PSEUDO_LOCALE) {
+    return pseudoLocalizeMessages(pages);
+  }
+  if (locale === DEFAULT_LOCALE) {
+    return pages;
+  }
+  const localized = inherited.pages;
+  return fillFromEnglish(
+    pages,
+    typeof localized === 'object' && localized !== null ? localized : {},
+  );
+}
 
 export default function AppPageIntlProvider({
   children,
@@ -22,7 +48,7 @@ export default function AppPageIntlProvider({
   const messages = useMemo(
     () =>
       mergeMessageTrees(inherited, {
-        pages: locale === PSEUDO_LOCALE ? pseudoLocalizeMessages(pages) : pages,
+        pages: localizePages(pages, inherited, locale),
       }),
     [inherited, locale, pages],
   );

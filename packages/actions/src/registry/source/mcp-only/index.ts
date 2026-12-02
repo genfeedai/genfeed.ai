@@ -13,7 +13,9 @@ import { MCP_EDITOR_TOOLS } from './editor.tools';
 import { MCP_GENERATION_TOOLS } from './generation.tools';
 import { MCP_MODELS3D_TOOLS } from './models3d.tools';
 import { MCP_ONBOARDING_TOOLS } from './onboarding.tools';
+import { MCP_OPERATOR_TOOLS } from './operator.tools';
 import { MCP_OTHER_TOOLS } from './other.tools';
+import { MCP_OWNER_SETTINGS_TOOLS } from './owner-settings.tools';
 import { MCP_PRESET_TOOLS } from './presets.tools';
 import { MCP_REMIX_TOOLS } from './remix.tools';
 import { MCP_SCHEDULER_TOOLS } from './scheduler.tools';
@@ -36,6 +38,7 @@ export const MCP_ONLY_TOOLS: SourceTool[] = [
   ...MCP_WORKFLOW_TOOLS,
   ...MCP_SOCIAL_TOOLS,
   ...MCP_ADMIN_TOOLS,
+  ...MCP_OPERATOR_TOOLS,
   ...MCP_AGENT_CONTROL_TOOLS,
   ...MCP_ADS_TOOLS,
   ...MCP_CAMPAIGN_TOOLS,
@@ -49,4 +52,5 @@ export const MCP_ONLY_TOOLS: SourceTool[] = [
   ...MCP_STORYBOARD_VIDEO_TOOLS,
   ...MCP_SKILLS_PRO_TOOLS,
   ...MCP_WORKSPACE_TOOLS,
+  ...MCP_OWNER_SETTINGS_TOOLS,
 ];

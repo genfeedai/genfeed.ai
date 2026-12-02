@@ -44,6 +44,10 @@ export default function BrandDetailDefaultModelsCard({
   brand,
   onRefreshBrand,
 }: BrandDetailDefaultModelsCardProps) {
+  const translateText = useTranslations(
+    'pages.brandAgentSettings.defaultModels',
+  );
+
   const translate = useTranslations('pages.models.retired');
   const notifications = NotificationsService.getInstance();
   const { organizationId } = useBrand();
@@ -63,28 +67,28 @@ export default function BrandDetailDefaultModelsCard({
       brandValue: brand.defaultVideoModel,
       category: ModelCategory.VIDEO,
       field: 'defaultVideoModel',
-      label: 'Video',
+      label: translateText('video'),
       orgValue: settings?.defaultVideoModel,
     },
     {
       brandValue: brand.defaultImageModel,
       category: ModelCategory.IMAGE,
       field: 'defaultImageModel',
-      label: 'Image',
+      label: translateText('image'),
       orgValue: settings?.defaultImageModel,
     },
     {
       brandValue: brand.defaultImageToVideoModel,
       category: ModelCategory.VIDEO,
       field: 'defaultImageToVideoModel',
-      label: 'Image-to-Video',
+      label: translateText('imageToVideo'),
       orgValue: settings?.defaultImageToVideoModel,
     },
     {
       brandValue: brand.defaultMusicModel,
       category: ModelCategory.MUSIC,
       field: 'defaultMusicModel',
-      label: 'Music',
+      label: translateText('music'),
       orgValue: settings?.defaultMusicModel,
     },
   ];
@@ -135,7 +139,7 @@ export default function BrandDetailDefaultModelsCard({
   }
 
   return (
-    <SettingsSection title="Default Models">
+    <SettingsSection title={translateText('defaultModels')}>
       <div className="flex flex-col gap-3">
         {rows.map((row) => {
           const value = row.brandValue || row.orgValue;

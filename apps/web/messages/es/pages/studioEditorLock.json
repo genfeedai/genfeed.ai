@@ -1,0 +1,7 @@
+{
+  "conflictDescription": "Se generó a partir de una plantilla de composición aprobada, por lo que tus cambios recientes no se guardaron. Duplícalo para editar una copia.",
+  "description": "Se generó a partir de una plantilla de composición aprobada, así que no se puede cambiar. Duplícalo para editar una copia.",
+  "duplicateToEdit": "Duplicar para editar",
+  "readOnlyBadge": "(solo lectura)",
+  "title": "Este proyecto es de solo lectura"
+}

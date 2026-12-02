@@ -34,23 +34,23 @@ const platformOptions = [
 
 const typeOptions = [
   {
-    description: 'Add specific URLs to target',
-    label: 'Manual',
+    descriptionKey: 'typeManualDescription',
+    labelKey: 'typeManual',
     value: CampaignType.MANUAL,
   },
   {
-    description: 'AI discovers relevant content',
-    label: 'Discovery',
+    descriptionKey: 'typeDiscoveryDescription',
+    labelKey: 'typeDiscovery',
     value: CampaignType.DISCOVERY,
   },
   {
-    description: 'Schedule replies in advance',
-    label: 'Scheduled Blast',
+    descriptionKey: 'typeScheduledBlastDescription',
+    labelKey: 'typeScheduledBlast',
     value: CampaignType.SCHEDULED_BLAST,
   },
   {
-    description: 'Send cold DMs to target users',
-    label: 'DM Outreach',
+    descriptionKey: 'typeDmOutreachDescription',
+    labelKey: 'typeDmOutreach',
     value: CampaignType.DM_OUTREACH,
   },
 ];
@@ -68,13 +68,15 @@ export default function OutreachCampaignWizardStep1({
   onPlatformChange,
   onTypeChange,
 }: Props) {
+  const translateText = useTranslations('pages.outreachCampaign.wizard');
+
   const selectionLabels = useTranslations('ui.selectionGroups');
   const translate = useTranslations('pages.outreachCampaign');
 
   return (
     <div className="space-y-6">
       <div>
-        <p className="mb-2 text-sm font-medium">Platform</p>
+        <p className="mb-2 text-sm font-medium">{translateText('platform')}</p>
         <OptionTileGroup
           ariaLabel={selectionLabels('platform')}
           columns={2}
@@ -105,9 +107,9 @@ export default function OutreachCampaignWizardStep1({
           {typeOptions.map((option) => (
             <OutreachCapabilityOption
               campaignType={option.value}
-              description={option.description}
+              description={translateText(option.descriptionKey)}
               key={option.value}
-              label={option.label}
+              label={translateText(option.labelKey)}
               layout="stack"
               platform={platform}
               value={option.value}

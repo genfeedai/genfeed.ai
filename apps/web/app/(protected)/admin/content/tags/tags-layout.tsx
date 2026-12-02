@@ -68,7 +68,6 @@ export default function TagsLayout({
                   ? activeFilter
                   : 'all',
               ),
-              fullWidth: false,
               tabs,
             }
           : undefined

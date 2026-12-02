@@ -1,0 +1,16 @@
+{
+  "organizationLabel": "Identité de l’organisation",
+  "avatarLabel": "Avatar par défaut",
+  "none": "Aucune valeur par défaut d’organisation",
+  "avatarDescription": "Utilisé par les agents et les workflows lorsqu’aucune valeur propre à la marque n’existe.",
+  "noAvatars": "Aucun élément d’avatar n’est disponible pour l’instant. Marquez d’abord une image comme avatar depuis la page de l’élément.",
+  "voiceLabel": "Voix par défaut",
+  "reconnectHeygen": "Reconnecter HeyGen",
+  "reselectVoice": "Sélectionnez de nouveau cette voix pour vérifier sa connexion.",
+  "reselectAvatar": "Sélectionnez de nouveau cet avatar pour vérifier sa connexion.",
+  "summary": "Avatar actuel : {avatar}. Voix actuelle : {voice}. Ces valeurs ne sont utilisées que lorsqu’une marque ne définit pas ses propres valeurs par défaut d’identité.",
+  "brandLabel": "Identité de la marque",
+  "brandDescription": "Valeurs par défaut de l’avatar et de la voix parlée (synthèse vocale). Les valeurs vides héritent de celles de l’organisation. Le ton rédactionnel se règle dans Voix de marque.",
+  "publicPreset": "Préréglage public",
+  "personalConnection": "HeyGen personnel"
+}

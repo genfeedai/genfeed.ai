@@ -37,16 +37,19 @@ describe('CreateOrganizationSettingDto', () => {
       expect(dto).toBeInstanceOf(CreateOrganizationSettingDto);
     });
 
-    it('accepts a supported default locale', async () => {
-      expect(await defaultLocaleErrorsFor('en')).toEqual([]);
-    });
+    it.each(['en', 'fr', 'de', 'es'])(
+      'accepts the supported default locale %s',
+      async (locale) => {
+        expect(await defaultLocaleErrorsFor(locale)).toEqual([]);
+      },
+    );
 
     it('accepts an omitted default locale', async () => {
       expect(await defaultLocaleErrorsFor(undefined)).toEqual([]);
     });
 
     it('rejects a default locale outside the allowlist', async () => {
-      const defaultLocaleErrors = await defaultLocaleErrorsFor('fr');
+      const defaultLocaleErrors = await defaultLocaleErrorsFor('it');
 
       expect(defaultLocaleErrors).toHaveLength(1);
       expect(defaultLocaleErrors[0]?.constraints).toHaveProperty('isIn');

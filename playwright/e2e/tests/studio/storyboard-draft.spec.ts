@@ -72,9 +72,9 @@ async function openStoryboardTab(
 ) {
   const output = await showOutputPane(page);
   await setContextOpen(page, output, true);
-  const tabs = page.getByRole('tablist', { name: 'Storyboard details' });
+  const tabs = page.getByRole('radiogroup', { name: 'Storyboard details' });
   await expect(tabs).toBeVisible();
-  await tabs.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+  await tabs.getByRole('radio', { name: new RegExp(`^${name}`) }).click();
 }
 /** Brings the board back after a Context visit. */
 async function showStoryboardBoard(page: Page) {

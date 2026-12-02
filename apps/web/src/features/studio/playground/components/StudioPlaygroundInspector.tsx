@@ -9,7 +9,7 @@ import {
 import type { ViewOption } from '@genfeedai/props/ui/navigation/view-option.props';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Button } from '@ui/primitives/button';
-import { PanelTabs } from '@ui/primitives/tabs';
+import { PanelTabs } from '@ui/primitives/panel-tabs';
 import { FileText, History, Link2, Maximize2, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';

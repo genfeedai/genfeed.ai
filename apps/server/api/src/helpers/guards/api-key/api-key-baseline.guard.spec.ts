@@ -1,6 +1,8 @@
+import { AuthWhoamiController } from '@api/auth/controllers/auth-whoami.controller';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { CredentialsController } from '@api/collections/credentials/controllers/credentials.controller';
+import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
@@ -13,9 +15,15 @@ import {
 import {
   API_KEY_SCOPE_PRESETS,
   MCP_CLAUDE_SCOPE_CEILING,
+  OPERATOR_API_KEY_ACCESS_METADATA_KEY,
+  OPERATOR_API_KEY_KIND,
   PARTNER_API_KEY_KIND,
 } from '@genfeedai/contracts/constants';
-import { type ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  type ExecutionContext,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 class UndecoratedController {
@@ -34,6 +42,14 @@ class BrandsWriteController {
 
   @RequiredScopes(ApiKeyScope.BRANDS_READ)
   brandsReadRoute(): void {}
+}
+
+class OperatorRoutesController {
+  @McpOperatorAccess()
+  reviewedRead(): void {}
+
+  @McpOperatorAccess()
+  reviewedWrite(): void {}
 }
 
 type Handler = (...args: never[]) => unknown;
@@ -306,6 +322,99 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
 
     it('still lets a self-service key with the same scopes read an undecorated route', async () => {
       const guard = buildGuard(keyWithScopes(PARTNER));
+
+      await expect(
+        guard.canActivate(
+          routeContext('GET', UndecoratedController, undecorated),
+        ),
+      ).resolves.toBe(true);
+    });
+  });
+
+  describe('operator keys', () => {
+    const operatorKey = (
+      access: 'read' | 'write' | undefined = 'read',
+    ): ApiKeyDocument =>
+      keyWithScopes(ADMIN, {
+        kind: OPERATOR_API_KEY_KIND,
+        ...(access ? { [OPERATOR_API_KEY_ACCESS_METADATA_KEY]: access } : {}),
+      });
+    const reviewed = OperatorRoutesController.prototype.reviewedRead;
+
+    it('lets an operator key resolve its identity through whoami, as the MCP server does', async () => {
+      const guard = buildGuard(operatorKey());
+
+      await expect(
+        guard.canActivate(
+          routeContext(
+            'GET',
+            AuthWhoamiController,
+            AuthWhoamiController.prototype.whoami,
+          ),
+        ),
+      ).resolves.toBe(true);
+    });
+
+    it('lets a read-only operator key read a reviewed operator route', async () => {
+      const guard = buildGuard(operatorKey());
+
+      await expect(
+        guard.canActivate(
+          routeContext('GET', OperatorRoutesController, reviewed),
+        ),
+      ).resolves.toBe(true);
+    });
+
+    it.each(['POST', 'PATCH', 'DELETE'])(
+      'refuses a read-only operator key on %s of a reviewed route',
+      async (method) => {
+        const guard = buildGuard(operatorKey());
+
+        await expect(
+          guard.canActivate(
+            routeContext(method, OperatorRoutesController, reviewed),
+          ),
+        ).rejects.toThrow(
+          new ForbiddenException('This operator key is read-only'),
+        );
+      },
+    );
+
+    it('treats a key with no access recorded as read-only', async () => {
+      const guard = buildGuard(operatorKey(undefined));
+
+      await expect(
+        guard.canActivate(
+          routeContext('POST', OperatorRoutesController, reviewed),
+        ),
+      ).rejects.toThrow(
+        new ForbiddenException('This operator key is read-only'),
+      );
+    });
+
+    it.each([
+      ['GET', undecorated],
+      ['GET', readAccess],
+      ['DELETE', undecorated],
+    ])(
+      'refuses an operator key on %s of a route nobody reviewed for operators %#',
+      async (method, handler) => {
+        const guard = buildGuard(operatorKey());
+
+        await expect(
+          guard.canActivate(
+            routeContext(method, UndecoratedController, handler),
+          ),
+        ).rejects.toThrow(
+          new UnauthorizedException(
+            'Operator keys reach only the reviewed operator routes',
+          ),
+        );
+      },
+    );
+
+    it('still lets an ordinary admin-scope key reach an undecorated route', async () => {
+      const guard = buildGuard(keyWithScopes(ADMIN));
 
       await expect(
         guard.canActivate(

@@ -241,7 +241,7 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
   const openCredentials = useCallback(() => {
     push(
       hasActiveBrand
-        ? activeHref(APP_ROUTES.SETTINGS.PROFILE)
+        ? activeHref(APP_ROUTES.SETTINGS.SOCIALS)
         : orgHref(APP_ROUTES.SETTINGS.BRANDS),
     );
   }, [activeHref, hasActiveBrand, orgHref, push]);

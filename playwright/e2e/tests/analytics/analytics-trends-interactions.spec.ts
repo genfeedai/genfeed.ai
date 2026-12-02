@@ -55,12 +55,72 @@ test.describe('Analytics — Trends (deep interactions)', () => {
     });
   }
 
+  test('source health is one warning button that opens every platform in a dialog', async ({
+    authenticatedPage,
+  }) => {
+    const at = '2026-12-02T08:40:00.000Z';
+    const receipt = (platform: string, outcome: string, reason?: string) => ({
+      completedAt: at,
+      dataset: 'videos',
+      lastAttemptAt: at,
+      lastSuccessfulRefreshAt: outcome.endsWith('failed') ? null : at,
+      outcome,
+      platform,
+      reason: reason ?? null,
+      scope: 'global',
+    });
+    await authenticatedPage.route(/\/corpus\/health(?:\?.*)?$/, (route) =>
+      route.fulfill({
+        body: JSON.stringify({
+          generatedAt: at,
+          providerFailures: [],
+          refreshHealth: [
+            receipt('instagram', 'native_available'),
+            receipt('tiktok', 'native_failed', 'provider_failed'),
+          ],
+          segments: [],
+          status: 'degraded',
+          summary: {
+            activeTrends: 2,
+            failingProviders: 1,
+            freshSegments: 1,
+            platforms: ['instagram', 'tiktok'],
+            referenceRecords: 4,
+            staleSegments: 0,
+            totalSegments: 2,
+          },
+        }),
+        contentType: 'application/json',
+        status: 200,
+      }),
+    );
+
+    await authenticatedPage.goto(`${BRAND}/discovery/trends`);
+    await expect(
+      authenticatedPage.getByText('INSTAGRAM · AVAILABLE'),
+    ).toHaveCount(0);
+    await authenticatedPage
+      .getByRole('button', { name: '1 platform degraded' })
+      .click();
+
+    const dialog = authenticatedPage.getByRole('dialog', {
+      name: 'Source health',
+    });
+    await expect(dialog.getByText('Instagram')).toBeVisible();
+    await expect(dialog.getByText('Available')).toBeVisible();
+    await expect(dialog.getByText('TikTok')).toBeVisible();
+    await expect(dialog.getByText('Degraded')).toBeVisible();
+    await expect(
+      dialog.getByText('The collection provider request failed.'),
+    ).toBeVisible();
+  });
+
   test('trends list filters by platform and opens a trend', async ({
     authenticatedPage,
   }) => {
     await assertRouteRenders(authenticatedPage, `${BRAND}/discovery/trends`);
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');
     await tryClick(authenticatedPage, '[role="option"]');
     await exerciseDateRange(authenticatedPage);
@@ -87,8 +147,8 @@ test.describe('Analytics — Trends (deep interactions)', () => {
       `${BRAND}/discovery/trends/mock-id`,
     );
 
-    await tryClick(authenticatedPage, '[role="tab"]');
-    await tryClick(authenticatedPage, '[role="tab"]:nth-of-type(2)');
+    await tryClick(authenticatedPage, '[role="radio"]');
+    await tryClick(authenticatedPage, '[role="radio"]:nth-of-type(2)');
     await exerciseDateRange(authenticatedPage);
     await tryClick(authenticatedPage, 'a[href*="/discovery/trends"]');
 
@@ -102,12 +162,12 @@ test.describe('Analytics — Trends (deep interactions)', () => {
     await assertRouteRenders(authenticatedPage, `${BRAND}/analytics/streaks`);
 
     await exerciseDateRange(authenticatedPage);
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await exerciseRefresh(authenticatedPage);
 
     await assertRouteRenders(authenticatedPage, `${BRAND}/analytics/hooks`);
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');
     await tryClick(authenticatedPage, '[role="option"]:has-text("TikTok")');
     await exerciseRefresh(authenticatedPage);

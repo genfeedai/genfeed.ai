@@ -1,0 +1,23 @@
+{
+  "failure": {
+    "description": "L’organisation demandée n’a pas pu être confirmée. Aucune donnée de locataire n’a été chargée.",
+    "title": "Échec du changement d’organisation"
+  },
+  "pending": {
+    "loading": "Chargement de votre espace de travail",
+    "switching": "Changement d’organisation"
+  },
+  "sessionFailure": {
+    "description": "Votre session n’a pas pu être chargée ; aucune donnée de l’espace de travail n’a donc été demandée. Réessayez.",
+    "title": "Votre session n’a pas pu être chargée"
+  },
+  "unavailable": {
+    "chooseOrganization": "Choisissez une organisation à laquelle vous avez accès",
+    "currentWorkspace": "Espace de travail actuel",
+    "description": "Cette organisation n’existe pas ou votre compte n’est pas autorisé à y accéder.",
+    "openWorkspace": "Ouvrir l’espace de travail",
+    "openWorkspaceAria": "Ouvrir l’espace de travail {organization}",
+    "returnSetup": "Retour à la configuration de l’espace de travail",
+    "title": "Organisation indisponible"
+  }
+}

@@ -69,6 +69,7 @@
     "**/*.e2e-spec.ts",
     "src/ui/preview-client.tsx",
     "src/ui/card-parts.tsx",
+    "src/ui/card-summary.tsx",
     "src/ui/next-image.tsx"
   ],
   "extends": "../tsconfig.typecheck.base.json",

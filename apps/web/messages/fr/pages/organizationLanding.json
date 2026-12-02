@@ -1,0 +1,13 @@
+{
+  "newBrand": "Nouvelle marque",
+  "platformCount": "{count, plural, one {# plateforme} other {# plateformes}}",
+  "redirecting": "Ouverture de votre espace de travail",
+  "title": "Projets",
+  "noBrandAccess": "Aucune marque attribuée. Demandez l’accès à un administrateur de l’organisation.",
+  "brandUnavailable": "Marque indisponible.",
+  "workspaceSetupTitle": "La configuration de l’espace de travail demande votre attention",
+  "workspaceSetupDescription": "Genfeed n’a pas encore pu déterminer d’organisation active. Relancez l’initialisation de l’espace de travail.",
+  "workspaceSetupWithBrand": "Genfeed n’a pas encore pu déterminer d’organisation active. Relancez l’initialisation de l’espace de travail ou poursuivez la configuration de la marque.",
+  "retryWorkspace": "Réessayer l’espace de travail",
+  "continueSetup": "Continuer la configuration"
+}

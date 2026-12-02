@@ -314,6 +314,29 @@ describe('AgentStoryboardToolHandler', () => {
           ],
         },
       },
+      nextActions: [
+        {
+          app: 'storyboard',
+          ctas: [
+            {
+              action: 'send_prompt',
+              label: 'Render it',
+              payload: { prompt: 'Quote and render storyboard run-1.' },
+            },
+          ],
+          facts: ['1 segment', '0:04'],
+          id: 'studio-project-storyboard-run-1',
+          openHref: '/storyboard/run-1',
+          previewAspect: 'landscape',
+          previews: [
+            { caption: 'Hook', durationSeconds: 4, id: 'segment-hook' },
+          ],
+          projectId: 'run-1',
+          projectState: 'draft',
+          title: 'Why creators quit',
+          type: 'studio_project_card',
+        },
+      ],
     });
   });
 

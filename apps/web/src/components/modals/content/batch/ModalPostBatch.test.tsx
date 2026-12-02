@@ -258,7 +258,7 @@ describe('ModalPostBatch', () => {
       screen.queryByRole('button', { name: /^Next/ }),
     ).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: /Preview/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /Preview/ }));
 
     expect(screen.getByText('preview panel')).toBeVisible();
   });
@@ -331,6 +331,6 @@ describe('ModalPostBatch', () => {
       await screen.findByRole('button', { name: 'Reconnect Account' }),
     );
 
-    expect(mockPush).toHaveBeenCalledWith('/acme/brand-slug/settings/profile');
+    expect(mockPush).toHaveBeenCalledWith('/acme/brand-slug/settings/socials');
   });
 });

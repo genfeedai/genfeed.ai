@@ -13,7 +13,7 @@ export interface SpinnerProps
   ariaLabel?: string;
 }
 
-/** Inline spinner for a button or a label. A region or page uses `Loading`. */
+/** The one rotating ring: inline in a button or beside a label, and inside `Loading` for a region or page. */
 export default function Spinner({
   size = ComponentSize.MD,
   ariaLabel = 'Loading',

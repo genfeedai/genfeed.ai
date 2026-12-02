@@ -1,5 +1,6 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { useTranslations } from 'next-intl';
 import type { EditorTextPanelHeaderProps } from '@/features/studio/props/editor-text-panel-header.props';
 
 function EditorTextPanelHeader({
@@ -8,6 +9,8 @@ function EditorTextPanelHeader({
   onAddText,
   isReadOnly = false,
 }: EditorTextPanelHeaderProps) {
+  const translate = useTranslations('pages.studioEditorPanels.textPanel');
+
   return (
     <div className="flex items-center justify-between px-3 py-2 border-b border-border">
       <Button
@@ -22,7 +25,8 @@ function EditorTextPanelHeader({
         >
           ▸
         </span>
-        Text Overlays
+
+        {translate('textOverlays')}
       </Button>
       <Button
         withWrapper={false}
@@ -30,9 +34,9 @@ function EditorTextPanelHeader({
         size={ButtonSize.XS}
         onClick={onAddText}
         isDisabled={isReadOnly}
-        tooltip="Add text layer"
+        tooltip={translate('addTextLayer')}
       >
-        + Add Text
+        {translate('addText')}
       </Button>
     </div>
   );

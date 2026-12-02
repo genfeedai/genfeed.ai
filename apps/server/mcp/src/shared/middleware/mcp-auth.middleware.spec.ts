@@ -328,7 +328,7 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
       error: {
         code: -32001,
         message:
-          'Authorize the admin connector with its own browser OAuth connection, signed in as a Genfeed staff owner or admin. Existing standard tokens and manual API keys cannot be used here.',
+          'Authorize the admin connector with its own browser OAuth connection, signed in as a Genfeed staff owner or admin, or connect a headless agent with an operator key minted by a platform superadmin. Existing standard tokens and ordinary API keys cannot be used here.',
       },
     });
     rejected();

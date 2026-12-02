@@ -3,6 +3,7 @@
 import type { IAnalytics } from '@genfeedai/contracts/interfaces';
 import { formatCompactNumberIntl } from '@helpers/formatting/format/format.helper';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
+import { useTranslations } from 'next-intl';
 
 type BrandKPISectionProps = {
   analytics: IAnalytics | null;
@@ -15,21 +16,23 @@ export default function BrandKPISection({
   isLoading,
   platformCount,
 }: BrandKPISectionProps) {
+  const translate = useTranslations('pages.analytics.brandOverview');
+
   return (
     <KPISection
-      title="Brand Performance"
+      title={translate('brandPerformance')}
       gridCols={{ desktop: 3, mobile: 1 }}
       className="bg-background"
       isLoading={isLoading}
       items={[
         {
           analyticsMetric: 'posts' as const,
-          label: 'Total Posts',
+          label: translate('totalPosts'),
           value: analytics?.totalPosts || 0,
         },
         {
           analyticsMetric: 'views' as const,
-          label: 'Total Views',
+          label: translate('totalViews'),
           trend: analytics?.viewsGrowth || undefined,
           value: analytics?.totalViews || 0,
         },
@@ -39,24 +42,24 @@ export default function BrandKPISection({
             : analytics?.totalLikes
               ? ('likes' as const)
               : ('engagement' as const),
-          label: 'Total Engagement',
+          label: translate('totalEngagement'),
           trend: analytics?.engagementGrowth || undefined,
           value: analytics?.totalEngagement || analytics?.totalLikes || 0,
         },
         {
           analyticsMetric: 'engagementRate' as const,
-          label: 'Engagement Rate',
+          label: translate('engagementRate'),
           value: analytics?.avgEngagementRate
             ? `${analytics.avgEngagementRate.toFixed(2)}%`
             : '0%',
         },
         {
-          label: 'Active Platforms',
+          label: translate('activePlatforms'),
           value: platformCount,
         },
         {
           analyticsMetric: 'views' as const,
-          label: 'Avg Views/Post',
+          label: translate('avgViewsPost'),
           analyticsMetricVariant: 'perPost' as const,
           value:
             analytics?.totalPosts && analytics?.totalViews

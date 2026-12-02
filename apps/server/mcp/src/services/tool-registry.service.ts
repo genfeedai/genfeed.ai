@@ -112,7 +112,6 @@ import {
   handleClipperProjectsTool,
 } from '@mcp/tools/clipper-projects.tool';
 import { CONTENT_TOOL_NAMES, handleContentTool } from '@mcp/tools/content.tool';
-import { EDITOR_TOOL_NAMES, handleEditorTool } from '@mcp/tools/editor.tool';
 import { handleGoogleAdsTool } from '@mcp/tools/google-ads.tool';
 import {
   confirmationRequiredToolResult,
@@ -130,6 +129,15 @@ import {
   ONBOARDING_TOOL_NAMES,
   resolveOnboardBrandCall,
 } from '@mcp/tools/onboarding.tool';
+import {
+  handleOperatorTool,
+  OPERATOR_TOOL_NAMES,
+} from '@mcp/tools/operator.tool';
+import {
+  handleBrandSettingsTool,
+  handleChannelSettingsTool,
+  handleOrganizationSettingsTool,
+} from '@mcp/tools/owner-settings.tool';
 import { handlePresetTool, PRESET_TOOL_NAMES } from '@mcp/tools/presets.tool';
 import { handleRemixTool, REMIX_TOOL_NAMES } from '@mcp/tools/remix.tool';
 import { mcpToolFailureResult } from '@mcp/tools/requested-organization.util';
@@ -439,6 +447,9 @@ export class ToolRegistryService implements OnModuleInit {
     if (WORKFLOW_CONTROL_TOOL_NAMES.has(name)) return 'workflow-control';
     if (WORKSPACE_APP_TOOL_NAMES.has(name)) return 'workspace-app';
     if (name === 'manage_brand_kit') return 'brand-kit';
+    if (name === 'manage_organization_settings') return 'owner-settings';
+    if (name === 'manage_brand_settings') return 'brand-settings';
+    if (name === 'manage_channel_settings') return 'channel-settings';
     if (AGENT_EXECUTOR_TOOL_NAMES.has(name)) return 'agent-executor';
     if (ONBOARDING_TOOL_NAMES.has(name)) return 'onboarding';
     if (CONTENT_TOOL_NAMES.has(name)) return 'content';
@@ -451,13 +462,13 @@ export class ToolRegistryService implements OnModuleInit {
     if (ACCOUNT_MANAGEMENT_TOOL_NAMES.has(name)) return 'account-management';
     if (SOCIAL_MESSAGES_TOOL_NAMES.has(name)) return 'social-messages';
     if (CLIPPER_PROJECTS_TOOL_NAMES.has(name)) return 'clipper-projects';
-    if (EDITOR_TOOL_NAMES.has(name)) return 'editor';
     if (STORYBOARD_TOOL_NAMES.has(name)) return 'storyboard-capabilities';
     if (PRESET_TOOL_NAMES.has(name)) return 'presets';
     if (MODELS3D_TOOL_NAMES.has(name)) return 'models3d';
     if (REMIX_TOOL_NAMES.has(name)) return 'remix';
     if (SCHEDULER_TOOL_NAMES.has(name)) return 'scheduler';
     if (SKILLS_PRO_TOOL_NAMES.has(name)) return 'skills-pro';
+    if (OPERATOR_TOOL_NAMES.has(name)) return 'operator';
     return 'unknown';
   }
 
@@ -548,8 +559,6 @@ export class ToolRegistryService implements OnModuleInit {
         return handleSocialMessagesTool(this.clientService, name, args);
       case 'clipper-projects':
         return handleClipperProjectsTool(this.clientService, name, args);
-      case 'editor':
-        return handleEditorTool(this.clientService, name, args);
       case 'workspace-app':
         return handleWorkspaceAppTool(
           this.clientService.workspaceApp,
@@ -558,6 +567,18 @@ export class ToolRegistryService implements OnModuleInit {
         );
       case 'brand-kit':
         return handleBrandKitTool(this.clientService.brandKit, args);
+      case 'brand-settings':
+        return handleBrandSettingsTool(this.clientService.ownerSettings, args);
+      case 'channel-settings':
+        return handleChannelSettingsTool(
+          this.clientService.ownerSettings,
+          args,
+        );
+      case 'owner-settings':
+        return handleOrganizationSettingsTool(
+          this.clientService.ownerSettings,
+          args,
+        );
       case 'storyboard-capabilities':
         return handleStoryboardTool(this.clientService, name, args);
       case 'presets':
@@ -575,6 +596,8 @@ export class ToolRegistryService implements OnModuleInit {
         );
       case 'skills-pro':
         return handleSkillsProTool(this.clientService, name, args);
+      case 'operator':
+        return handleOperatorTool(this.clientService.operator, name, args);
       default:
         throw new Error(`Unknown tool: ${name}`);
     }

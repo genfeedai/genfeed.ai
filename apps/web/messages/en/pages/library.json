@@ -318,6 +318,43 @@
     "moreVersions": "+{count} more",
     "viewMoreVersions": "View more versions"
   },
+  "prompts": {
+    "clearFilters": "Clear filters",
+    "detailsFor": "Details for {title}",
+    "dialog": {
+      "cancel": "Cancel",
+      "description": "Fill in the values. The prompt opens in the Playground, ready to generate.",
+      "open": "Open in Playground"
+    },
+    "details": {
+      "catalog": "Genfeed catalog",
+      "makes": "Makes",
+      "prompt": "Prompt",
+      "source": "Source",
+      "values": "Values"
+    },
+    "empty": "No prompts match these filters.",
+    "exampleAlt": "{title} example",
+    "filters": {
+      "anything": "Anything",
+      "makes": "Makes"
+    },
+    "kind": {
+      "image": "Image prompt",
+      "imageEdit": "Image edit prompt",
+      "prompt": "Prompt",
+      "video": "Video prompt"
+    },
+    "makes": {
+      "image": "Image",
+      "imageEdit": "Image edit",
+      "video": "Video"
+    },
+    "searchLabel": "Search prompts",
+    "searchPlaceholder": "Search",
+    "title": "Prompts",
+    "use": "Use"
+  },
   "references": {
     "title": "References",
     "elements": {

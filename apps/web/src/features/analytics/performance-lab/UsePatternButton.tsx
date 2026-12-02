@@ -7,11 +7,14 @@ import { usePrefetchOnIntent } from '@hooks/navigation/use-prefetch-on-intent/us
 import { Button } from '@ui/primitives/button';
 import { Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import type { UsePatternButtonProps } from '@/props/analytics/performance-lab.props';
 
 export default function UsePatternButton({ pattern }: UsePatternButtonProps) {
+  const translate = useTranslations('pages.analytics.performanceLab');
+
   const { push } = useRouter();
   const { href } = useOrgUrl();
   const isAutomationAvailable = useIsAppAvailable('automation');
@@ -41,7 +44,7 @@ export default function UsePatternButton({ pattern }: UsePatternButtonProps) {
       {...getIntentProps(workflowHref)}
     >
       <Sparkles className="size-3.5" />
-      Remix with this
+      {translate('remixWithThis')}
     </Button>
   );
 }

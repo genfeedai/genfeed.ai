@@ -5,10 +5,10 @@ import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { ContainerProps } from '@genfeedai/props/ui/ui.props';
 import { deferredLogger } from '@genfeedai/services/core/deferred-logger';
+import HeaderTabs from '@ui/layout/container/header-tabs';
 import ContainerTitle from '@ui/layout/container-title/ContainerTitle';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import { usePageHeaderSlot } from '@ui/primitives/page-header-slot.context';
-import { Tabs } from '@ui/primitives/tabs';
 import type { ReactNode } from 'react';
 import {
   createContext,
@@ -86,7 +86,6 @@ export default function Container({
     : shouldPromoteBodyTabs || shouldLiftBodyTabsAlone
       ? {
           activeTab,
-          fullWidth: false,
           onTabChange,
           tabs,
         }
@@ -185,10 +184,9 @@ export default function Container({
       : undefined;
 
   const moduleTabsNode = resolvedHeaderTabs ? (
-    <Tabs
-      {...resolvedHeaderTabs}
-      className={cn(resolvedHeaderTabs.className, 'mb-0 w-full justify-end')}
-    />
+    <div className="flex w-full min-w-0 justify-end">
+      <HeaderTabs {...resolvedHeaderTabs} />
+    </div>
   ) : null;
 
   // Classic pages share one inset token on every edge: px-5/py-5, sm:px-6/sm:py-6.

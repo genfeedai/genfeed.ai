@@ -14,6 +14,13 @@ import {
   buildGenfeedAgentSetupPrompt,
   GENFEED_SKILLS_INSTALL_COMMAND,
 } from '@genfeedai/helpers/integrations/connect-genfeed.helper';
+import {
+  AGENT_CLIENT_SLUGS,
+  type AgentClientSlug,
+} from '@website-src/i18n/copy/agent-client-slugs';
+import { getAgentClientsCopy } from '@website-src/i18n/copy/agent-clients';
+import { AGENT_CLIENTS_COPY_EN } from '@website-src/i18n/copy/agent-clients.en';
+import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
 /**
  * Hosted MCP endpoint the connect helper is called with on marketing pages.
@@ -30,26 +37,12 @@ export const GENFEED_MCP_DOCS_URL = 'https://docs.genfeed.ai/api-reference/mcp';
 
 export const GENFEED_AUTH_DOCS_URL = 'https://genfeed.ai/auth.md';
 
-export const AGENT_CLIENT_MANUAL_KEY_HEADING = 'Advanced: scoped API key';
+export const AGENT_CLIENT_MANUAL_KEY_HEADING =
+  AGENT_CLIENTS_COPY_EN.setup.manualKeyHeading;
 export const AGENT_CLIENT_SKILLS_ONLY_COPY =
-  'Packaged Genfeed plugins already include the playbook. Use this skills-only alternative when connecting through MCP without a Genfeed plugin.';
+  AGENT_CLIENTS_COPY_EN.setup.skillsOnlyCopy;
 
-export const AGENT_CLIENT_SLUGS = [
-  'claude',
-  'claude-code',
-  'claude-cowork',
-  'chatgpt',
-  'codex',
-  'cursor',
-  'gemini',
-  'openclaw',
-  'hermes',
-  'grok',
-  'grok-bot',
-  'muse',
-] as const;
-
-export type AgentClientSlug = (typeof AGENT_CLIENT_SLUGS)[number];
+export { AGENT_CLIENT_SLUGS, type AgentClientSlug };
 
 export interface AgentClientFaq {
   answer: string;
@@ -91,19 +84,11 @@ export interface AgentClient {
   title: string;
 }
 
-export const AGENT_CLIENT_CAPABILITIES = [
-  'Draft posts and hold them for review before anything publishes.',
-  'Generate images and video from the same brand context.',
-  'Schedule and publish to channels already connected in Genfeed.',
-  'Read performance and run the workflows the account is allowed to use.',
-] as const;
+export const AGENT_CLIENT_CAPABILITIES =
+  AGENT_CLIENTS_COPY_EN.shared.capabilities;
 
-export const AGENT_CLIENT_EXAMPLE_PROMPTS = [
-  'Draft three LinkedIn posts from my latest blog article and hold them for review.',
-  'Generate a vertical product video for TikTok and schedule it for Friday at 9am.',
-  'Show last week’s best-performing posts across my connected channels.',
-  'Turn this podcast transcript into an X thread and a YouTube Shorts script.',
-] as const;
+export const AGENT_CLIENT_EXAMPLE_PROMPTS =
+  AGENT_CLIENTS_COPY_EN.shared.examplePrompts;
 
 const HELPER_CLIENT: Record<AgentClientSlug, ConnectGenfeedClient> = {
   chatgpt: 'generic',
@@ -135,31 +120,32 @@ const CLIENT_LOGOS = {
   hermes: '/agent-logos/hermes.png',
 } as const satisfies Record<AgentClientSlug, string>;
 
-interface AgentClientCopy {
-  about: string;
-  description: string;
-  extraFaq: readonly AgentClientFaq[];
+interface AgentClientBase {
   isChatConnector?: boolean;
   name: string;
   slug: AgentClientSlug;
 }
 
-function buildClient(copy: AgentClientCopy): AgentClient {
-  const helperClient = HELPER_CLIENT[copy.slug];
+function buildClient(
+  base: AgentClientBase,
+  locale: MarketingLocale,
+): AgentClient {
+  const words = getAgentClientsCopy(locale);
+  const texts = words.clients[base.slug];
+  const helperClient = HELPER_CLIENT[base.slug];
   const connectUrl = GENFEED_PUBLIC_MCP_URL;
   const oauth = buildConnectGenfeedInstructions(
     helperClient,
     connectUrl,
     'oauth',
   );
-  if (copy.slug === 'hermes') {
+  if (base.slug === 'hermes') {
     oauth.configuration = `mcp_servers:\n  genfeed:\n    url: ${connectUrl}\n    auth: oauth`;
     oauth.primaryCommand = 'hermes mcp login genfeed';
-    oauth.authorizationInstruction =
-      'Merge this entry into ~/.hermes/config.yaml without replacing other servers. Run the login command from a fresh terminal and approve browser sign-in, then restart Hermes or run /reload-mcp.';
+    oauth.authorizationInstruction = words.setup.hermesAuthorization;
   }
   const isOAuthOnly =
-    copy.isChatConnector ||
+    base.isChatConnector ||
     [
       'chatgpt',
       'claude',
@@ -167,283 +153,123 @@ function buildClient(copy: AgentClientCopy): AgentClient {
       'claude-cowork',
       'grok',
       'hermes',
-    ].includes(copy.slug);
-  const installation: AgentInstallation = { ...agentInstallations[copy.slug] };
-  if (copy.slug === 'cursor')
+    ].includes(base.slug);
+  const installation: AgentInstallation = {
+    ...agentInstallations[base.slug],
+    ...words.installations[base.slug],
+  };
+  if (base.slug === 'cursor')
     installation.destination = buildCursorInstallUrl(connectUrl);
-  if (copy.slug === 'hermes')
+  if (base.slug === 'hermes')
     installation.destination = buildHermesInstallUrl(connectUrl);
   const manualKey = isOAuthOnly
     ? undefined
     : buildConnectGenfeedInstructions(helperClient, connectUrl, 'manual-key');
-  const chatPrompt = copy.isChatConnector
+  if (manualKey && locale !== 'en') {
+    manualKey.authorizationInstruction = words.setup.manualKeyInstruction;
+  }
+  const chatPrompt = base.isChatConnector
     ? buildConnectGenfeedChatPrompt(connectUrl)
     : undefined;
   const connectInstruction = installation.instruction;
+  const faq = words.shared.faq;
   return {
-    about: copy.about,
-    capabilities: AGENT_CLIENT_CAPABILITIES,
-    examplePrompts: AGENT_CLIENT_EXAMPLE_PROMPTS,
+    about: texts.about,
+    capabilities: words.shared.capabilities,
+    examplePrompts: words.shared.examplePrompts,
     chatPrompt,
     connectInstruction,
     connectUrl: connectUrl,
-    description: copy.description,
+    description: texts.description,
     setupPrompt: isOAuthOnly
       ? undefined
-      : buildGenfeedAgentSetupPrompt(GENFEED_PUBLIC_MCP_URL, copy.name),
+      : buildGenfeedAgentSetupPrompt(GENFEED_PUBLIC_MCP_URL, base.name),
     skillsCommand:
       isOAuthOnly || installation.command === GENFEED_SKILLS_INSTALL_COMMAND
         ? undefined
         : GENFEED_SKILLS_INSTALL_COMMAND,
-    logo: CLIENT_LOGOS[copy.slug],
+    logo: CLIENT_LOGOS[base.slug],
     faq: [
       {
         answer: connectInstruction,
-        question: `How do I connect ${copy.name} to Genfeed?`,
+        question: faq.connect(base.name),
       },
       {
-        answer: copy.about,
-        question: `What is ${copy.name}?`,
+        answer: texts.about,
+        question: faq.what(base.name),
       },
       {
-        answer: `Connect this client to: ${connectUrl}.`,
-        question: 'What URL do I connect?',
+        answer: faq.urlAnswer(connectUrl),
+        question: faq.url,
       },
       {
-        answer: isOAuthOnly
-          ? 'No. You approve OAuth in your browser. Never paste an API key or password into the chat.'
-          : 'No. Browser OAuth is the default. A scoped API key is the advanced fallback for clients without OAuth, and it stays in the GENFEED_API_KEY environment variable.',
-        question: `Do I need an API key to use Genfeed with ${copy.name}?`,
+        answer: isOAuthOnly ? faq.apiKeyAnswerOauth : faq.apiKeyAnswerDefault,
+        question: faq.apiKey(base.name),
       },
       {
-        answer: `No. ${copy.name} drafts posts and Genfeed holds them for review. You approve before anything publishes, unless you set up a workflow that publishes directly.`,
-        question: `Can ${copy.name} publish without my approval?`,
+        answer: faq.publishAnswer(base.name),
+        question: faq.publish(base.name),
       },
-      ...copy.extraFaq,
+      ...texts.extraFaq,
       {
-        answer:
-          'You can create an account and try it on your brand at no cost. Publishing starts with your first payment, a plan or credits from $10; see https://genfeed.ai/pricing.',
-        question: 'Do I have to pay to start?',
+        answer: faq.paidAnswer,
+        question: faq.paid,
       },
       {
-        answer: `The agent repository is ${GENFEED_AGENT_REPOSITORY_URL}. Connection, OAuth, API keys, and scopes are documented at ${GENFEED_MCP_DOCS_URL}.`,
-        question: 'Where is the source and the setup guide?',
+        answer: faq.sourceAnswer(
+          GENFEED_AGENT_REPOSITORY_URL,
+          GENFEED_MCP_DOCS_URL,
+        ),
+        question: faq.source,
       },
     ],
     helperClient,
     installation,
     manualKey,
-    name: copy.name,
+    name: base.name,
     oauth,
     preview:
       chatPrompt ?? installation.command ?? oauth.primaryCommand ?? connectUrl,
-    slug: copy.slug,
-    title: `Genfeed for ${copy.name}`,
+    slug: base.slug,
+    title: words.content.title(base.name),
   };
 }
 
-const AGENT_CLIENT_COPY: readonly AgentClientCopy[] = [
-  {
-    about:
-      'Claude is Anthropic’s AI assistant on the web, desktop, and mobile. It can add a remote MCP server as a custom connector, so Genfeed tools work inside a normal Claude chat.',
-    description:
-      'Draft, generate, schedule and measure content in Claude with your Genfeed brands. Connect through a remote MCP connector and approve every post.',
-    extraFaq: [
-      {
-        answer:
-          'No. Claude uses the generic remote MCP configuration on this page. Claude Code is the client with a dedicated install command.',
-        question: 'Does Claude get its own install command?',
-      },
-    ],
-    name: 'Claude',
-    slug: 'claude',
-  },
-  {
-    about:
-      'Claude Code is Anthropic’s agentic coding tool for the terminal and IDE. It adds a remote MCP server with one command, so the session that ships code can also draft posts, schedule existing assets and read analytics.',
-    description:
-      'Manage brands, drafts, media, scheduling and analytics in Claude Code. Add the remote MCP server with one command and sign in with your browser.',
-    extraFaq: [
-      {
-        answer:
-          'Run the verify command after browser sign-in, then ask Claude Code to list your brands. Never paste a key into chat.',
-        question: 'How do I know Claude Code is connected?',
-      },
-    ],
-    name: 'Claude Code',
-    slug: 'claude-code',
-  },
-  {
-    about:
-      'Claude Cowork is Anthropic’s desktop agent for knowledge work outside the terminal. It uses the same remote MCP connectors as Claude, so Genfeed connects with the shared URL.',
-    description:
-      'Plan campaigns, generate assets and schedule them with Claude Cowork and Genfeed. Connect the remote MCP server and review every draft first.',
-    extraFaq: [
-      {
-        answer:
-          'No. Cowork uses the same URL as every other client: https://mcp.genfeed.ai/mcp.',
-        question: 'Does Cowork use a different endpoint?',
-      },
-    ],
-    name: 'Claude Cowork',
-    slug: 'claude-cowork',
-  },
-  {
-    about:
-      'ChatGPT is OpenAI’s AI assistant. It can connect remote MCP servers, so Genfeed tools run from a ChatGPT conversation.',
-    description:
-      'Bring Genfeed into ChatGPT. Connect your brand context, generate images and video, and turn a conversation into content ready for review.',
-    extraFaq: [
-      {
-        answer:
-          'ChatGPT connects through a custom MCP app. Follow the ChatGPT setup on this page; account and workspace permissions determine availability.',
-        question: 'Is there a ChatGPT install command?',
-      },
-    ],
-    name: 'ChatGPT',
-    slug: 'chatgpt',
-  },
-  {
-    about:
-      'Codex is OpenAI’s coding agent for the terminal and IDE. It reads MCP servers from ~/.codex/config.toml and adds them with codex mcp add.',
-    description:
-      'Give Codex a creative toolkit. Install Genfeed to work with your brands, generate campaign assets, and manage content from the same workspace.',
-    extraFaq: [
-      {
-        answer:
-          'Yes. The configuration block on this page is the TOML the connect helper emits for Codex, next to the install command.',
-        question: 'Where does the Codex config come from?',
-      },
-    ],
-    name: 'Codex',
-    slug: 'codex',
-  },
-  {
-    about:
-      'Cursor is an AI code editor. Its agent loads remote MCP servers, so Genfeed tools sit next to your code.',
-    description:
-      'Bring Genfeed’s creative tools into Cursor. Add the connector to access brand context, generate media, and prepare launch content in your editor.',
-    extraFaq: [
-      {
-        answer:
-          'Use Add to Cursor to open the native connector installation flow, then complete browser OAuth. You can also add the server manually in Cursor MCP settings.',
-        question: 'Does Cursor have a separate CLI?',
-      },
-    ],
-    name: 'Cursor',
-    slug: 'cursor',
-  },
-  {
-    about:
-      'Gemini CLI is Google’s terminal agent. Its Genfeed extension adds the playbook and hosted MCP connector; these instructions do not connect the Gemini web app.',
-    description:
-      'Extend Gemini CLI with Genfeed. Install the extension to bring brand context, media generation, and content workflows into your terminal.',
-    extraFaq: [
-      {
-        answer:
-          'Install the Genfeed extension in Gemini CLI with the command on this page. It includes the playbook and connects to the same hosted MCP server.',
-        question: 'Can Gemini use the same server as Claude?',
-      },
-    ],
-    name: 'Gemini CLI',
-    slug: 'gemini',
-  },
-  {
-    about:
-      'OpenClaw is an open-source personal AI agent you run yourself. It loads remote MCP servers, so Genfeed tools are available wherever OpenClaw already listens.',
-    description:
-      'Connect your OpenClaw agent to Genfeed. Add the playbook and creative tools for brand-aware media, content, and repeatable workflows.',
-    extraFaq: [
-      {
-        answer:
-          'No. OpenClaw uses the generic remote MCP configuration and the same connect URL as every other client.',
-        question: 'Is OpenClaw configured differently?',
-      },
-    ],
-    name: 'OpenClaw',
-    slug: 'openclaw',
-  },
-  {
-    about:
-      'Hermes is Nous Research’s open-source agent. It connects to remote MCP servers through Hermes Desktop or the terminal client’s config.yaml.',
-    description:
-      'Connect Hermes to Genfeed with browser OAuth. Bring your brand context, content drafts and publishing tools into your agent.',
-    extraFaq: [
-      {
-        question: 'How do I connect from the Hermes terminal client?',
-        answer:
-          'Add Genfeed under mcp_servers in ~/.hermes/config.yaml with the hosted URL and auth: oauth. Run hermes mcp login genfeed from a fresh terminal, then restart Hermes or use /reload-mcp.',
-      },
-    ],
-    name: 'Hermes',
-    slug: 'hermes',
-  },
-  {
-    about:
-      'Grok is xAI’s AI assistant. It supports remote MCP servers, so Genfeed tools can run from a Grok conversation.',
-    description:
-      'Connect Grok to your Genfeed workspace. Explore your brands, generate media, and develop campaigns from one conversation.',
-    extraFaq: [
-      {
-        answer:
-          'No. Grok is the chat assistant. Grok Bot is the always-on teammate with its own cloud computer and has its own page at https://genfeed.ai/grok-bot. Both use the same MCP URL.',
-        question: 'Is Grok the same as Grok Bot?',
-      },
-    ],
-    name: 'Grok',
-    slug: 'grok',
-  },
-  {
-    about:
-      'Grok Bot is the always-on AI teammate from xAI and Cursor. Each Bot runs on its own cloud computer and uses plugins and remote MCP servers, so routines keep running while you are offline.',
-    description:
-      'Give Grok Bot a connected creative workspace. Use Genfeed’s brand context and media tools in the routines you already run.',
-    extraFaq: [
-      {
-        answer:
-          'Yes. Ask the Bot to turn a request into a routine. Each run drafts in Genfeed and holds posts for your review, so nothing publishes while you are away unless you allow it.',
-        question: 'Can Grok Bot post on a schedule?',
-      },
-      {
-        answer:
-          'No. Grok is xAI’s chat assistant (https://genfeed.ai/grok). Grok Bot is the always-on teammate that runs routines on its own cloud computer.',
-        question: 'Is Grok Bot the same as Grok?',
-      },
-    ],
-    isChatConnector: true,
-    name: 'Grok Bot',
-    slug: 'grok-bot',
-  },
-  {
-    about:
-      'Meta Muse is Meta’s personal AI agent. It completes tasks through connectors and can build a custom connector from a remote MCP server URL you give it in chat. It is separate from Meta AI, the assistant inside Facebook, Instagram, and Messenger.',
-    description:
-      'Bring Genfeed into Meta Muse. Connect once to work with your brands, generate creative assets, and prepare campaigns from a conversation.',
-    extraFaq: [
-      {
-        answer:
-          'Not yet. Genfeed connects as a Muse custom connector. Paste the prompt on this page into a Muse chat and approve the sign-in link it sends back.',
-        question: 'Is Genfeed in the Muse connector directory?',
-      },
-      {
-        answer:
-          'No. Meta AI is the assistant inside Facebook, Instagram, and Messenger. Meta Muse is the separate agent that takes actions through connectors.',
-        question: 'Is Meta Muse the same as Meta AI?',
-      },
-    ],
-    isChatConnector: true,
-    name: 'Meta Muse',
-    slug: 'muse',
-  },
+const AGENT_CLIENT_BASES: readonly AgentClientBase[] = [
+  { name: 'Claude', slug: 'claude' },
+  { name: 'Claude Code', slug: 'claude-code' },
+  { name: 'Claude Cowork', slug: 'claude-cowork' },
+  { name: 'ChatGPT', slug: 'chatgpt' },
+  { name: 'Codex', slug: 'codex' },
+  { name: 'Cursor', slug: 'cursor' },
+  { name: 'Gemini CLI', slug: 'gemini' },
+  { name: 'OpenClaw', slug: 'openclaw' },
+  { name: 'Hermes', slug: 'hermes' },
+  { name: 'Grok', slug: 'grok' },
+  { isChatConnector: true, name: 'Grok Bot', slug: 'grok-bot' },
+  { isChatConnector: true, name: 'Meta Muse', slug: 'muse' },
 ];
 
-export const agentClients: readonly AgentClient[] = AGENT_CLIENT_COPY.map(
-  (copy) => buildClient(copy),
+export const agentClients: readonly AgentClient[] = AGENT_CLIENT_BASES.map(
+  (base) => buildClient(base, 'en'),
 );
 
-const clientsBySlug = new Map(
-  agentClients.map((client) => [client.slug, client]),
-);
+const clientsByLocale = new Map<MarketingLocale, readonly AgentClient[]>([
+  ['en', agentClients],
+]);
+
+/** Every agent page's data in one language, built once. */
+export function getAgentClients(
+  locale: MarketingLocale = 'en',
+): readonly AgentClient[] {
+  const cached = clientsByLocale.get(locale);
+  if (cached) {
+    return cached;
+  }
+  const built = AGENT_CLIENT_BASES.map((base) => buildClient(base, locale));
+  clientsByLocale.set(locale, built);
+  return built;
+}
 
 export const AGENT_CLIENT_FAMILIES = [
   {
@@ -480,8 +306,11 @@ export const AGENT_CLIENT_FAMILIES = [
   slugs: readonly AgentClientSlug[];
 }[];
 
-export function getAgentClient(slug: AgentClientSlug): AgentClient {
-  const client = clientsBySlug.get(slug);
+export function getAgentClient(
+  slug: AgentClientSlug,
+  locale: MarketingLocale = 'en',
+): AgentClient {
+  const client = getAgentClients(locale).find((entry) => entry.slug === slug);
   if (!client) {
     throw new Error(`Missing agent client page: ${slug}`);
   }
@@ -494,12 +323,14 @@ export function getAllAgentClientSlugs(): AgentClientSlug[] {
 
 export function getAgentClientCommandBlocks(
   client: AgentClient,
+  locale: MarketingLocale = 'en',
 ): readonly AgentClientCommandBlock[] {
+  const words = getAgentClientsCopy(locale);
   const blocks: AgentClientCommandBlock[] = [];
 
   if (client.chatPrompt) {
     blocks.push({
-      label: `Paste into ${client.name}`,
+      label: words.setup.pasteInto(client.name),
       value: client.chatPrompt,
     });
   }
@@ -513,18 +344,21 @@ export function getAgentClientCommandBlocks(
 
   if (client.skillsCommand) {
     blocks.push({
-      label: 'Skills-only alternative',
+      label: words.setup.skillsOnlyLabel,
       value: client.skillsCommand,
     });
   }
   if (client.setupPrompt) {
-    blocks.push({ label: 'Setup prompt', value: client.setupPrompt });
+    blocks.push({
+      label: words.setup.setupPromptLabel,
+      value: client.setupPrompt,
+    });
   }
 
-  blocks.push({ label: 'Connect URL', value: client.connectUrl });
+  blocks.push({ label: words.commands.connectUrl, value: client.connectUrl });
 
   if (!client.chatPrompt && (client.oauth.primaryCommand || client.manualKey)) {
-    blocks.push(...getAgentClientMcpBlocks(client));
+    blocks.push(...getAgentClientMcpBlocks(client, locale));
   }
 
   return blocks;
@@ -532,58 +366,68 @@ export function getAgentClientCommandBlocks(
 
 export function getAgentClientMcpBlocks(
   client: AgentClient,
+  locale: MarketingLocale = 'en',
 ): readonly AgentClientCommandBlock[] {
+  const { commands } = getAgentClientsCopy(locale);
   const blocks: AgentClientCommandBlock[] = [];
   const configuration = {
-    label: client.slug === 'hermes' ? '~/.hermes/config.yaml' : 'Configuration',
+    label:
+      client.slug === 'hermes'
+        ? '~/.hermes/config.yaml'
+        : commands.configuration,
     value: client.oauth.configuration,
   };
   if (client.slug === 'hermes') blocks.push(configuration);
   if (client.oauth.primaryCommand) {
     blocks.push({
-      label: client.slug === 'hermes' ? 'Authorize Hermes' : 'Install command',
+      label:
+        client.slug === 'hermes'
+          ? commands.authorizeHermes
+          : commands.installCommand,
       value: client.oauth.primaryCommand,
     });
   }
   if (client.slug !== 'hermes') blocks.push(configuration);
   if (client.oauth.verifyCommand) {
-    blocks.push({ label: 'Verify', value: client.oauth.verifyCommand });
+    blocks.push({ label: commands.verify, value: client.oauth.verifyCommand });
   }
   return blocks;
 }
 
 export function getAgentClientManualBlocks(
   client: AgentClient,
+  locale: MarketingLocale = 'en',
 ): readonly AgentClientCommandBlock[] {
   const { manualKey } = client;
   if (!manualKey) {
     return [];
   }
+  const { commands } = getAgentClientsCopy(locale);
 
   const blocks: AgentClientCommandBlock[] = [];
 
   if (manualKey.environmentCommand) {
     blocks.push({
-      label: 'Environment',
+      label: commands.environment,
       value: manualKey.environmentCommand,
     });
   }
 
   if (manualKey.primaryCommand) {
     blocks.push({
-      label: 'Install command',
+      label: commands.installCommand,
       value: manualKey.primaryCommand,
     });
   }
 
   blocks.push({
-    label: 'Configuration',
+    label: commands.configuration,
     value: manualKey.configuration,
   });
 
   if (manualKey.verifyCommand) {
     blocks.push({
-      label: 'Verify',
+      label: commands.verify,
       value: manualKey.verifyCommand,
     });
   }
@@ -591,12 +435,18 @@ export function getAgentClientManualBlocks(
   return blocks;
 }
 
-export function buildAgentClientJsonLd(client: AgentClient, url: string) {
+export function buildAgentClientJsonLd(
+  client: AgentClient,
+  url: string,
+  locale: MarketingLocale = 'en',
+) {
+  const { content } = getAgentClientsCopy(locale);
   return {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'WebPage',
+        ...(locale === 'en' ? {} : { inLanguage: locale }),
         about: {
           '@type': 'SoftwareApplication',
           applicationCategory: 'BusinessApplication',
@@ -616,13 +466,15 @@ export function buildAgentClientJsonLd(client: AgentClient, url: string) {
       },
       {
         '@type': 'HowTo',
-        name: `How to connect ${client.name} to Genfeed`,
-        step: getAgentClientCommandBlocks(client).map((block, index) => ({
-          '@type': 'HowToStep',
-          name: block.label,
-          position: index + 1,
-          text: block.value,
-        })),
+        name: content.howTo(client.name),
+        step: getAgentClientCommandBlocks(client, locale).map(
+          (block, index) => ({
+            '@type': 'HowToStep',
+            name: block.label,
+            position: index + 1,
+            text: block.value,
+          }),
+        ),
       },
       {
         '@type': 'FAQPage',
@@ -637,8 +489,8 @@ export function buildAgentClientJsonLd(client: AgentClient, url: string) {
         itemListElement: [
           {
             '@type': 'ListItem',
-            item: 'https://genfeed.ai/agent',
-            name: 'Genfeed Agent',
+            item: `https://genfeed.ai${locale === 'en' ? '' : `/${locale}`}/agent`,
+            name: content.breadcrumb,
             position: 1,
           },
           { '@type': 'ListItem', item: url, name: client.name, position: 2 },

@@ -15,7 +15,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  const { translateFromCatalog: translateFromAppCatalog } = await import(
+    '@app-tests/next-intl.stub'
+  );
+
+  return {
+    useTranslations: (namespace: string) =>
+      namespace.startsWith('pages.')
+        ? translateFromAppCatalog(namespace)
+        : translateFromCatalog(namespace),
+  };
 });
 
 const calendarMocks = vi.hoisted(() => {
@@ -854,10 +863,7 @@ describe('ContentCalendarView', () => {
       const arrow = node.querySelector<HTMLButtonElement>(
         '.gen-calendar-event-open',
       );
-      expect(arrow).toHaveAttribute(
-        'aria-label',
-        'pages.publishing.calendar.openPost',
-      );
+      expect(arrow).toHaveAttribute('aria-label', 'Open post');
       arrow?.click();
       expect(onEventOpen).toHaveBeenCalledTimes(1);
       expect(onEventOpen).toHaveBeenCalledWith(item);

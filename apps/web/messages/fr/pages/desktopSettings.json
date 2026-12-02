@@ -1,0 +1,49 @@
+{
+  "title": "Bureau",
+  "unavailable": "Les dossiers d’espace de travail et les outils d’édition font partie de l’application Genfeed Desktop.",
+  "workspace": {
+    "title": "Espace de travail",
+    "description": "Le dossier dans lequel Desktop travaille sur cet ordinateur. Les fichiers terminés vont dans la Bibliothèque de la marque associée ; tout le reste reste sur le disque.",
+    "empty": "Aucun espace de travail n’est ouvert. Ouvrez un dossier existant ou démarrez un nouveau projet.",
+    "active": "Actif",
+    "library": "Bibliothèque : {brand}",
+    "libraryUnknown": "Bibliothèque : une autre marque",
+    "libraryUnpaired": "Non associé à une marque",
+    "openFolder": "Ouvrir un dossier…",
+    "newProject": "Nouveau projet",
+    "showInFileManager": "Afficher dans le gestionnaire de fichiers",
+    "projectName": "Nom du projet",
+    "projectNameHelp": "Créé dans {home}",
+    "projectNamePlaceholder": "Résumé de l’épisode 13",
+    "create": "Créer",
+    "cancel": "Annuler",
+    "recent": "Récents",
+    "open": "Ouvrir",
+    "forget": "Oublier {name}",
+    "forgetHint": "Oublier (les fichiers restent sur le disque)",
+    "homeTitle": "Les nouveaux projets sont créés dans",
+    "homeHelp": "Les dossiers existants ne bougent pas lorsque vous modifiez ceci.",
+    "changeHome": "Modifier…",
+    "errors": {
+      "loadFailed": "Les dossiers de l’espace de travail n’ont pas pu être lus.",
+      "actionFailed": "Cela n’a pas fonctionné. Réessayez."
+    }
+  },
+  "tools": {
+    "title": "Outils d’édition",
+    "description": "Les programmes qu’appelle un montage ou un rendu local. Desktop se contente de les rechercher ; il n’installe jamais rien.",
+    "check": "Vérifier à nouveau",
+    "attention": "{count, plural, one {# outil demande votre attention.} other {# outils demandent votre attention.}} Une compétence qui en a besoin s’arrête avant de démarrer et le nomme.",
+    "found": "Trouvé",
+    "missing": "Manquant",
+    "tooOld": "Trop ancien",
+    "version": "Version {version}",
+    "installed": "Installé",
+    "needsVersion": "Nécessite {minimum} ou plus récent",
+    "tooOldVersion": "Version {version}, nécessite {minimum} ou plus récent",
+    "copyCommand": "Copier la commande d’installation pour {label}",
+    "errors": {
+      "loadFailed": "Les outils d’édition n’ont pas pu être vérifiés."
+    }
+  }
+}

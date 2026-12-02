@@ -75,6 +75,8 @@ function intentBadgeVariant(
 }
 
 export default function RepliesPage() {
+  const translateText = useTranslations('pages.replyDrip');
+
   const translate = useTranslations('common.automation.replies');
   const { search, setSearch } = useAdminSearchParam();
   const router = useRouter();
@@ -307,12 +309,12 @@ export default function RepliesPage() {
 
   if (pageScope === 'org' && !brandId) {
     return (
-      <Container label="Replies">
+      <Container label={translateText('replies')}>
         <EmptyState
-          title="Choose a brand to review replies"
+          title={translateText('chooseABrandToReview')}
           icon={MessageCircleReply}
           action={{
-            label: 'Manage brands',
+            label: translateText('manageBrands'),
             onClick: () => router.push(`/${orgSlug}/~/settings/brands`),
             variant: ButtonVariant.SECONDARY,
           }}
@@ -328,7 +330,7 @@ export default function RepliesPage() {
   return (
     <Container
       className="flex flex-col gap-6"
-      label="Replies"
+      label={translateText('replies')}
       refresh={
         <ButtonRefresh
           onClick={() => void loadInbox()}
@@ -393,7 +395,7 @@ export default function RepliesPage() {
         />
       }
     >
-      <Card label="Inbox status" gap={CardGap.LG}>
+      <Card label={translateText('inboxStatus')} gap={CardGap.LG}>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">
             <MessageCircleReply className="mr-1 size-3.5" />

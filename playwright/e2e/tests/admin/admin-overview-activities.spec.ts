@@ -24,7 +24,7 @@ test.describe('Admin Overview Activities', () => {
 
   test('activities view stays interactive', async ({ adminPage }) => {
     await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.OVERVIEW.ACTIVITIES);
-    await tryClick(adminPage, '[role="tab"]');
+    await tryClick(adminPage, '[role="radio"]');
     await tryClick(adminPage, 'button');
     await expect(adminPage.locator('body')).toBeVisible();
   });

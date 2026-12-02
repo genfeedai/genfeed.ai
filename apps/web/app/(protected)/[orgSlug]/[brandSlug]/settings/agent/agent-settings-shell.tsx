@@ -32,7 +32,6 @@ export default function AgentSettingsShell({
       moduleChrome
       headerTabs={{
         ariaLabel: t('sectionsLabel'),
-        fullWidth: false,
         tabs: [
           {
             href: href(APP_ROUTES.SETTINGS.AGENT),

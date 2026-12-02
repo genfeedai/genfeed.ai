@@ -644,6 +644,7 @@ export class DiscordService {
             { name: 'Name', value: name },
             { name: 'Email', value: user.email ?? '' },
             { name: 'Organization', value: user.organizationLabel ?? '' },
+            { name: 'Location', value: user.location ?? '' },
           ],
           summary: name ? `**${name}** ${verb}.` : `A new user ${verb}.`,
           thumbnailUrl: user.avatar,

@@ -34,7 +34,7 @@ test.describe('Analytics — Brands', () => {
   }) => {
     await assertRouteRenders(authenticatedPage, `${BRAND}/analytics/brands`);
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');
     await tryClick(authenticatedPage, 'button:has-text("Last 7 days")');
 
@@ -49,7 +49,7 @@ test.describe('Analytics — Brands', () => {
       `${BRAND}/analytics/brands/mock-id`,
     );
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[data-testid="date-range-trigger"]');
     await tryClick(authenticatedPage, '[data-testid="platform-filter"]');
 
@@ -64,7 +64,7 @@ test.describe('Analytics — Brands', () => {
       `${BRAND}/analytics/brands/mock-id/platforms/tiktok`,
     );
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();

@@ -6,6 +6,7 @@ import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import { Copy, Sparkles } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 
 export default function ModalPrompt({
@@ -23,6 +24,8 @@ export default function ModalPrompt({
   isOpen,
   openKey,
 }: ModalPromptProps) {
+  const translate = useTranslations('ui.modalPrompt');
+
   const clipboardService = ClipboardService.getInstance();
   const shouldAutoOpen =
     isOpen ?? Boolean(originalPrompt || enhancedPrompt || error);
@@ -58,26 +61,33 @@ export default function ModalPrompt({
   const rows = [
     {
       copyValue: originalPrompt,
-      label: 'Original Prompt',
-      value: originalPrompt || 'No prompt available.',
+      label: translate('originalPrompt'),
+      value: originalPrompt || translate('noPromptAvailable'),
     },
-    { label: 'Style', value: style || 'None' },
-    { label: 'Mood', value: mood || 'None' },
-    { label: 'Camera', value: camera || 'None' },
-    { label: 'Font Family', value: fontFamily || 'None' },
+    { label: translate('style'), value: style || translate('none') },
+    { label: translate('mood'), value: mood || translate('none') },
+    { label: translate('camera'), value: camera || translate('none') },
+    { label: translate('fontFamily'), value: fontFamily || translate('none') },
     {
-      label: 'Blacklists',
+      label: translate('blacklists'),
       value:
-        blacklists && blacklists.length > 0 ? blacklists.join(', ') : 'None',
+        blacklists && blacklists.length > 0
+          ? blacklists.join(', ')
+          : translate('none'),
     },
     {
-      label: 'Sounds',
-      value: sounds && sounds.length > 0 ? sounds.join(', ') : 'None',
+      label: translate('sounds'),
+      value:
+        sounds && sounds.length > 0 ? sounds.join(', ') : translate('none'),
     },
   ];
 
   return (
-    <Modal id={ModalEnum.PROMPT} title="Prompt Details" error={error}>
+    <Modal
+      id={ModalEnum.PROMPT}
+      title={translate('promptDetails')}
+      error={error}
+    >
       <div className="space-y-6">
         <div>
           <div className="flex items-center justify-between mb-2">
@@ -87,7 +97,7 @@ export default function ModalPrompt({
                 label={<Copy />}
                 variant={ButtonVariant.SECONDARY}
                 size={ButtonSize.MICRO}
-                tooltip="Copy prompt"
+                tooltip={translate('copyPrompt')}
                 onClick={() => handleCopy(rows[0].copyValue || '')}
               />
             )}
@@ -107,7 +117,7 @@ export default function ModalPrompt({
                     label={<Copy />}
                     variant={ButtonVariant.SECONDARY}
                     size={ButtonSize.MICRO}
-                    tooltip="Copy prompt"
+                    tooltip={translate('copyPrompt')}
                     onClick={() => handleCopy(row.copyValue || '')}
                   />
                 )}
@@ -122,14 +132,14 @@ export default function ModalPrompt({
 
       <ModalActions>
         <Button
-          label="Close"
+          label={translate('close')}
           variant={ButtonVariant.SECONDARY}
           onClick={closeModalPrompt}
         />
 
         {onUsePrompt && (
           <Button
-            label="Use Prompt"
+            label={translate('usePrompt')}
             variant={ButtonVariant.DEFAULT}
             onClick={handleUsePrompt}
             icon={<Sparkles />}

@@ -49,7 +49,10 @@ export default function HomeFaq({
               <AccordionTrigger className="py-5 text-left text-base font-medium hover:no-underline">
                 {item.question}
               </AccordionTrigger>
-              <AccordionContent className="pb-5 leading-relaxed text-muted-foreground">
+              <AccordionContent
+                forceMount
+                className="pb-5 leading-relaxed text-muted-foreground"
+              >
                 {item.answer}
               </AccordionContent>
             </AccordionItem>

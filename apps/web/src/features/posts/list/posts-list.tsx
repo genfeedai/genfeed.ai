@@ -63,6 +63,8 @@ export default function PostsList({
   onRewriteWithAgent,
   onSuggestScheduleWithAgent,
 }: PostsListProps) {
+  const translateText = useTranslations('pages.posts.list.page');
+
   const translate = useTranslations('pages.posts.list.collection');
   const translateRemoval = useTranslations('ui.postRemoval');
   const { setLeadingNode } = usePostsLayout();
@@ -160,12 +162,12 @@ export default function PostsList({
         options={[
           {
             icon: <LayoutGrid />,
-            label: 'Card View',
+            label: translateText('cardView'),
             type: VIEW_TYPE_GRID,
           },
           {
             icon: <Table />,
-            label: 'Table View',
+            label: translateText('tableView'),
             type: VIEW_TYPE_TABLE,
           },
         ]}
@@ -173,7 +175,7 @@ export default function PostsList({
         onChange={setViewType}
       />,
     );
-  }, [isAdminScope, viewType, setViewToggleNode, setViewType]);
+  }, [isAdminScope, viewType, setViewToggleNode, setViewType, translateText]);
 
   // use-effect-audit: ignore releases timers, requests or subscriptions on unmount
   useEffect(() => {
@@ -232,13 +234,13 @@ export default function PostsList({
       {isError && posts.length > 0 ? (
         <ErrorFallback
           compact
-          title="Posts could not be refreshed."
+          title={translateText('postsCouldNotBeRefreshed')}
           resetErrorBoundary={() => findAllPosts()}
         />
       ) : null}
       {isError && posts.length === 0 ? (
         <ErrorFallback
-          title="Posts could not be loaded."
+          title={translateText('postsCouldNotBeLoaded')}
           resetErrorBoundary={() => findAllPosts()}
         />
       ) : isLoading && posts.length === 0 ? (

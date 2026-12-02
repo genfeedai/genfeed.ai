@@ -1,0 +1,67 @@
+{
+  "inspector": {
+    "openFullPage": "Abrir en página completa",
+    "description": "Descripción",
+    "comments": "Comentarios ({count})",
+    "noComments": "Aún no hay comentarios.",
+    "status": "Estado",
+    "priority": "Prioridad",
+    "tabs": {
+      "details": "Detalles",
+      "activity": "Actividad",
+      "records": "Registros"
+    }
+  },
+  "status": {
+    "backlog": "Pendientes",
+    "blocked": "Bloqueada",
+    "cancelled": "Cancelada",
+    "done": "Hecha",
+    "failed": "Fallida",
+    "inProgress": "En curso",
+    "inReview": "En revisión",
+    "todo": "Por hacer",
+    "dismissed": "Descartada",
+    "changesRequested": "Cambios solicitados"
+  },
+  "priority": {
+    "critical": "Crítica",
+    "high": "Alta",
+    "low": "Baja",
+    "medium": "Media"
+  },
+  "list": {
+    "assigned": "Asignada",
+    "noTasksKanban": "Sin tareas",
+    "openTaskError": "No se pudo abrir la tarea.",
+    "updateTaskError": "No se pudo actualizar la tarea. Inténtalo de nuevo.",
+    "allStatuses": "Todos los estados",
+    "listView": "Vista de lista",
+    "kanbanView": "Vista kanban",
+    "title": "Tareas",
+    "noMatchingTasks": "Ninguna tarea coincide",
+    "noTasksYet": "Aún no hay tareas",
+    "newTask": "Nueva tarea",
+    "taskColumn": "Tarea",
+    "statusColumn": "Estado",
+    "priorityColumn": "Prioridad",
+    "statusForTask": "Estado de {title}",
+    "priorityForTask": "Prioridad de {title}",
+    "createTaskTitle": "Crear tarea",
+    "creating": "Creando…",
+    "titleLabel": "Título",
+    "descriptionLabel": "Descripción",
+    "taskTitlePlaceholder": "Título de la tarea",
+    "descriptionPlaceholder": "Descripción opcional",
+    "search": "Buscar tareas"
+  },
+  "composer": {
+    "label": "Escribir un comentario",
+    "placeholder": "Escribe un comentario. Escribe @ para mencionar a un compañero.",
+    "hint": "Intro para publicar, Mayús+Intro para una nueva línea",
+    "mention": "Mencionar",
+    "submit": "Comentar",
+    "agent": "Agente",
+    "teammate": "Compañero"
+  }
+}

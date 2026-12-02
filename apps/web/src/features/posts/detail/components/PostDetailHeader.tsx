@@ -115,6 +115,8 @@ export default function PostDetailHeader({
   isPublishBlocked = false,
   isSavingSchedule = false,
 }: PostDetailHeaderProps) {
+  const translateText = useTranslations('pages.posts.detail.header');
+
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const translate = useTranslations('pages.posts.detail.header');
   const [isThreadDialogOpen, setIsThreadDialogOpen] = useState(false);
@@ -337,7 +339,9 @@ export default function PostDetailHeader({
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <p className="text-sm text-foreground/60">Post detail</p>
+        <p className="text-sm text-foreground/60">
+          {translateText('postDetail')}
+        </p>
         <Heading className="text-2xl font-semibold">
           {getPostLabel(post)}
         </Heading>

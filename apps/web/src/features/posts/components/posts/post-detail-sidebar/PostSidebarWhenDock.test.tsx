@@ -56,7 +56,7 @@ describe('PostSidebarWhenDock', () => {
       <PostSidebarWhenDock {...baseProps} onScheduleSave={onScheduleSave} />,
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Schedule' }));
+    await user.click(screen.getByRole('radio', { name: 'Schedule' }));
 
     const scheduleButton = screen.getByRole('button', { name: 'Schedule' });
     expect(scheduleButton).toBeDisabled();
@@ -108,20 +108,14 @@ describe('PostSidebarWhenDock', () => {
       />,
     );
 
-    expect(screen.getByRole('tab', { name: 'Schedule' })).toHaveAttribute(
-      'data-state',
-      'active',
-    );
+    expect(screen.getByRole('radio', { name: 'Schedule' })).toBeChecked();
   });
 
   it('switches to Schedule when an existing schedule loads after the first render', () => {
     const { rerender } = render(
       <PostSidebarWhenDock {...baseProps} scheduleDraft="" />,
     );
-    expect(screen.getByRole('tab', { name: 'Now' })).toHaveAttribute(
-      'data-state',
-      'active',
-    );
+    expect(screen.getByRole('radio', { name: 'Now' })).toBeChecked();
 
     rerender(
       <PostSidebarWhenDock
@@ -130,10 +124,7 @@ describe('PostSidebarWhenDock', () => {
       />,
     );
 
-    expect(screen.getByRole('tab', { name: 'Schedule' })).toHaveAttribute(
-      'data-state',
-      'active',
-    );
+    expect(screen.getByRole('radio', { name: 'Schedule' })).toBeChecked();
   });
 
   it('keeps the mode the user picked when a schedule loads later', async () => {
@@ -142,8 +133,8 @@ describe('PostSidebarWhenDock', () => {
       <PostSidebarWhenDock {...baseProps} scheduleDraft="" />,
     );
     // A real choice: leave the default, then come back to Now.
-    await user.click(screen.getByRole('tab', { name: 'Schedule' }));
-    await user.click(screen.getByRole('tab', { name: 'Now' }));
+    await user.click(screen.getByRole('radio', { name: 'Schedule' }));
+    await user.click(screen.getByRole('radio', { name: 'Now' }));
 
     rerender(
       <PostSidebarWhenDock
@@ -152,10 +143,7 @@ describe('PostSidebarWhenDock', () => {
       />,
     );
 
-    expect(screen.getByRole('tab', { name: 'Now' })).toHaveAttribute(
-      'data-state',
-      'active',
-    );
+    expect(screen.getByRole('radio', { name: 'Now' })).toBeChecked();
   });
 
   it('disables publishing and names the missing item while TikTok is not ready', () => {

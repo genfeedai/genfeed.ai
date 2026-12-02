@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
+import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import type {
   ReplyCampaignDraft,
@@ -51,11 +52,11 @@ const STATUS_VARIANTS: Record<string, BadgeProps['variant']> = {
 };
 
 const MESSAGE_TYPE_OPTIONS: Array<{
-  label: string;
+  labelKey: 'publicReply' | 'directMessage';
   value: ReplyCampaignDraft['messageType'];
 }> = [
-  { label: 'Public reply', value: 'reply' },
-  { label: 'Direct message', value: 'dm' },
+  { labelKey: 'publicReply', value: 'reply' },
+  { labelKey: 'directMessage', value: 'dm' },
 ];
 
 const MESSAGE_TIME = new Intl.DateTimeFormat('en-US', {
@@ -101,8 +102,15 @@ function parsePositiveInt(value: string, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-function describePacing(campaign: SocialReplyCampaignModel): string {
-  return `≤${campaign.maxPerHour}/hr · ≤${campaign.maxPerDay}/day · ${campaign.minDelaySeconds}s apart`;
+function describePacing(
+  campaign: SocialReplyCampaignModel,
+  translate: ReturnType<typeof useTranslations>,
+): string {
+  return translate('pacingSummary', {
+    perDay: campaign.maxPerDay,
+    perHour: campaign.maxPerHour,
+    seconds: campaign.minDelaySeconds,
+  });
 }
 
 function CampaignRow({
@@ -114,6 +122,8 @@ function CampaignRow({
   campaign: SocialReplyCampaignModel;
   onTransition: ReplyCampaignsPageProps['onTransition'];
 }) {
+  const translate = useTranslations('pages.replyDrip');
+
   const transitions = getAvailableTransitions(campaign.status);
   const isBusy = busyCampaignId === campaign.id;
 
@@ -126,7 +136,7 @@ function CampaignRow({
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{campaign.name}</p>
           <p className="mt-0.5 text-xs text-gray-800">
-            {describePacing(campaign)}
+            {describePacing(campaign, translate)}
           </p>
         </div>
         <Badge variant={STATUS_VARIANTS[campaign.status] ?? 'default'}>
@@ -138,11 +148,17 @@ function CampaignRow({
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
-          {campaign.sentCount}/{campaign.totalRecipients} sent ·{' '}
-          {campaign.skippedCount} skipped · {campaign.failedCount} failed
+          {translate('progressSummary', {
+            failed: campaign.failedCount,
+            sent: campaign.sentCount,
+            skipped: campaign.skippedCount,
+            total: campaign.totalRecipients,
+          })}
         </span>
         {campaign.nextRunAt ? (
-          <span>Next tick {formatRunTime(campaign.nextRunAt)}</span>
+          <span>
+            {translate('nextTick', { time: formatRunTime(campaign.nextRunAt) })}
+          </span>
         ) : null}
       </div>
 
@@ -182,6 +198,8 @@ function ReplyCampaignsContent({
   onCreate,
   onTransition,
 }: ReplyCampaignsPageProps) {
+  const translate = useTranslations('pages.replyDrip');
+
   const { pageScope } = useCollectionScope();
   const [draft, setDraft] = useState<ReplyCampaignDraft>(EMPTY_DRAFT);
 
@@ -240,9 +258,9 @@ function ReplyCampaignsContent({
         </Alert>
       ) : null}
 
-      <Card label="New reply drip">
+      <Card label={translate('newReplyDrip')}>
         <Input
-          label="Name"
+          label={translate('name')}
           onChange={(event) => {
             setDraft((current) => ({ ...current, name: event.target.value }));
           }}
@@ -250,7 +268,9 @@ function ReplyCampaignsContent({
         />
 
         <div className="space-y-1.5">
-          <p className="text-2xs font-medium text-foreground/60">Reply body</p>
+          <p className="text-2xs font-medium text-foreground/60">
+            {translate('replyBody')}
+          </p>
           <Textarea
             onChange={(event) => {
               setDraft((current) => ({
@@ -258,7 +278,7 @@ function ReplyCampaignsContent({
                 bodyTemplate: event.target.value,
               }));
             }}
-            placeholder="Thanks for watching — here is the link you asked for."
+            placeholder={translate('thanksForWatchingHereIs')}
             rows={4}
             value={draft.bodyTemplate}
           />
@@ -266,7 +286,9 @@ function ReplyCampaignsContent({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <p className="text-2xs font-medium text-foreground/60">Platform</p>
+            <p className="text-2xs font-medium text-foreground/60">
+              {translate('platform')}
+            </p>
             <Select
               onValueChange={(value) => {
                 setDraft((current) => ({
@@ -277,7 +299,7 @@ function ReplyCampaignsContent({
               value={selectedPlatform}
             >
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Platform" />
+                <SelectValue placeholder={translate('platform')} />
               </SelectTrigger>
               <SelectContent>
                 {platformOptions.map((option) => (
@@ -291,7 +313,7 @@ function ReplyCampaignsContent({
 
           <div className="space-y-1.5">
             <p className="text-2xs font-medium text-foreground/60">
-              Message type
+              {translate('messageType')}
             </p>
             <Select
               onValueChange={(value) => {
@@ -303,12 +325,12 @@ function ReplyCampaignsContent({
               value={draft.messageType}
             >
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Message type" />
+                <SelectValue placeholder={translate('messageType')} />
               </SelectTrigger>
               <SelectContent>
                 {MESSAGE_TYPE_OPTIONS.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
-                    {option.label}
+                    {translate(option.labelKey)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -318,7 +340,7 @@ function ReplyCampaignsContent({
 
         <div className="grid grid-cols-3 gap-2">
           <Input
-            label="Per hour"
+            label={translate('perHour')}
             onChange={(event) => {
               setDraft((current) => ({
                 ...current,
@@ -329,7 +351,7 @@ function ReplyCampaignsContent({
             value={draft.maxPerHour}
           />
           <Input
-            label="Per day"
+            label={translate('perDay')}
             onChange={(event) => {
               setDraft((current) => ({
                 ...current,
@@ -340,7 +362,7 @@ function ReplyCampaignsContent({
             value={draft.maxPerDay}
           />
           <Input
-            label="Gap (s)"
+            label={translate('gapS')}
             onChange={(event) => {
               setDraft((current) => ({
                 ...current,
@@ -356,10 +378,13 @@ function ReplyCampaignsContent({
           className="text-xs text-gray-800"
           data-testid="reply-campaign-roster"
         >
-          {enrolledIds.length} open conversation
-          {enrolledIds.length === 1 ? '' : 's'}{' '}
-          {pageScope === 'org' ? 'across this organization' : 'on this brand'}
-          {selectedPlatform ? ` · ${selectedPlatform}` : ''} will be enrolled.
+          {translate('rosterSummary', {
+            count: enrolledIds.length,
+            platform: selectedPlatform ? ` · ${selectedPlatform}` : '',
+            scope: translate(
+              pageScope === 'org' ? 'scopeOrganization' : 'scopeBrand',
+            ),
+          })}
         </p>
 
         <div>
@@ -371,16 +396,15 @@ function ReplyCampaignsContent({
             }}
             size={ButtonSize.SM}
           >
-            Create drip
+            {translate('createDrip')}
           </Button>
         </div>
       </Card>
 
-      <Card label="Reply drips">
+      <Card label={translate('replyDrips')}>
         {campaigns.length === 0 && !isLoading ? (
           <p className="text-xs text-gray-800">
-            No reply drips yet. Sync messages so open conversations are
-            available to enroll, then create one above.
+            {translate('noReplyDripsYetSync')}
           </p>
         ) : null}
 
@@ -398,11 +422,13 @@ function ReplyCampaignsContent({
 }
 
 export default function ReplyCampaignsPage() {
+  const translate = useTranslations('pages.replyDrip');
+
   const replyCampaigns = useReplyCampaigns();
 
   return (
     <Container
-      label="Reply drip"
+      label={translate('replyDrip')}
       refresh={
         <ButtonRefresh
           onClick={replyCampaigns.refresh}

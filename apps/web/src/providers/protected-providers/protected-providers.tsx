@@ -1,5 +1,7 @@
 'use client';
 
+import AccountLocaleScope from '@app-i18n/AccountLocaleScope';
+import LocaleSuggestion from '@app-i18n/LocaleSuggestion';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client';
 import { AssetSelectionProvider } from '@genfeedai/contexts/ui/asset-selection-context';
 import { BackgroundTaskProvider } from '@genfeedai/contexts/ui/background-task-context';
@@ -213,10 +215,13 @@ export default function ProtectedProviders({
   // `useBrand()` falls back to its default context and the personal preference
   // still applies.
   content = (
-    <GlobalModalsProvider renderModal={renderModal}>
-      <ThemePreferenceSync />
-      {content}
-    </GlobalModalsProvider>
+    <AccountLocaleScope>
+      <GlobalModalsProvider renderModal={renderModal}>
+        <ThemePreferenceSync />
+        <LocaleSuggestion />
+        {content}
+      </GlobalModalsProvider>
+    </AccountLocaleScope>
   );
 
   if (includeAssetSelectionProvider) {

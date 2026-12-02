@@ -1,5 +1,5 @@
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
-import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
+import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import {
   type AdminAddMemberResult,
   AdminOrganizationMembersService,
@@ -12,6 +12,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Param,
   Post,
   UseGuards,
@@ -36,10 +37,23 @@ const addMemberSchema = z
  * invitation flow, sends no email.
  */
 @Controller('admin/organizations/:organizationId/members')
-@UseGuards(IpWhitelistGuard, SuperAdminGuard)
+@UseGuards(AdminAccessGuard)
 export class AdminOrganizationMembersController {
   constructor(private readonly members: AdminOrganizationMembersService) {}
 
+  @McpOperatorAccess()
+  @Get()
+  @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
+  async list(@Param('organizationId') organizationId: string) {
+    if (!identifier.safeParse(organizationId).success) {
+      throw new BadRequestException('Invalid identifier');
+    }
+    return runWithTenantContext({ organizationId }, async () => ({
+      data: await this.members.listMembers(organizationId),
+    }));
+  }
+
+  @McpOperatorAccess()
   @Post()
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })

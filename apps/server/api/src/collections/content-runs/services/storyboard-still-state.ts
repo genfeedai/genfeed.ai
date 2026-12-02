@@ -112,6 +112,13 @@ export function storyboardStillInput(plan: StoryboardPlan, shotId: string) {
   return { ...input, fingerprint: storyboardConfigHash(input) };
 }
 
+/** The output size the still model is priced and run at: a tier name for slides, megapixels for sketches. */
+export function storyboardStillResolution(modelKey: string): string {
+  return modelKey === SLIDESHOW_GENERATION_CONFIG.modelKey
+    ? SLIDESHOW_GENERATION_CONFIG.resolution
+    : DRAFT_GENERATION_CONFIG.outputMegapixels;
+}
+
 /** How each kind of cutaway is drawn: B-roll, so finished, not a sketch. */
 const STORYBOARD_CUTAWAY_STILL_STYLE: Record<
   StoryboardCutaway['kind'],

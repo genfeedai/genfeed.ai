@@ -38,6 +38,8 @@ import OutreachCampaignsTable from './OutreachCampaignsTable';
 const EMPTY_CAMPAIGNS: OutreachCampaign[] = [];
 
 export default function OutreachCampaignsList() {
+  const translateText = useTranslations('pages.outreachCampaign.listPage');
+
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -254,7 +256,7 @@ export default function OutreachCampaignsList() {
 
   return (
     <Container
-      label="Outreach sequences"
+      label={translateText('outreachSequences')}
       icon={Rocket}
       refresh={
         <ButtonRefresh
@@ -268,7 +270,7 @@ export default function OutreachCampaignsList() {
         <Button
           label={
             <>
-              <Plus /> New sequence
+              <Plus /> {translateText('newSequence')}
             </>
           }
           variant={ButtonVariant.DEFAULT}

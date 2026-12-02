@@ -53,6 +53,8 @@ export default function OutreachCampaignsTable({
   onComplete,
   onDelete,
 }: Props) {
+  const translateText = useTranslations('pages.outreachCampaign.table');
+
   const translate = useTranslations('pages.outreachCampaign');
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const { href } = useOrgUrl();
@@ -76,7 +78,7 @@ export default function OutreachCampaignsTable({
         ),
       },
       {
-        header: 'Status',
+        header: translateText('status'),
         key: 'status',
         render: (campaign: OutreachCampaign) => (
           <Badge variant={statusVariants[campaign.status]}>
@@ -85,26 +87,30 @@ export default function OutreachCampaignsTable({
         ),
       },
       {
-        header: 'Platform',
+        header: translateText('platform'),
         key: 'platform',
         render: (campaign: OutreachCampaign) => (
           <PlatformBadge platform={campaign.platform} />
         ),
       },
       {
-        header: 'Targets',
+        header: translateText('targets'),
         key: 'targets',
         render: (campaign: OutreachCampaign) => (
           <div className="flex flex-col text-sm">
-            <span>{campaign.totalTargets.toLocaleString('en-US')} total</span>
+            <span>
+              {campaign.totalTargets.toLocaleString('en-US')}{' '}
+              {translateText('total')}
+            </span>
             <span className="text-xs text-foreground/60">
-              {campaign.totalSuccessful.toLocaleString('en-US')} replied
+              {campaign.totalSuccessful.toLocaleString('en-US')}{' '}
+              {translateText('replied')}
             </span>
           </div>
         ),
       },
       {
-        header: 'Progress',
+        header: translateText('progress'),
         key: 'progress',
         render: (campaign: OutreachCampaign) => {
           const total = campaign.totalTargets;
@@ -128,19 +134,23 @@ export default function OutreachCampaignsTable({
         },
       },
       {
-        header: 'Rate Limits',
+        header: translateText('rateLimits'),
         key: 'rateLimits',
         render: (campaign: OutreachCampaign) => (
           <div className="flex flex-col text-sm">
-            <span>{campaign.rateLimits?.maxPerHour || 10}/hr</span>
+            <span>
+              {campaign.rateLimits?.maxPerHour || 10}
+              {translateText('hr')}
+            </span>
             <span className="text-xs text-foreground/60">
-              {campaign.rateLimits?.maxPerDay || 50}/day
+              {campaign.rateLimits?.maxPerDay || 50}
+              {translateText('day')}
             </span>
           </div>
         ),
       },
     ],
-    [translate],
+    [translate, translateText],
   );
 
   const actions = useMemo(
@@ -178,7 +188,7 @@ export default function OutreachCampaignsTable({
         icon: <Check />,
         onClick: onComplete,
         size: ButtonSize.SM,
-        tooltip: 'Mark Complete',
+        tooltip: translateText('markComplete'),
         variant: ButtonVariant.SECONDARY,
       },
       {
@@ -188,18 +198,18 @@ export default function OutreachCampaignsTable({
           href(`${APP_ROUTES.MESSAGES.OUTREACH}/${campaign.id}`),
         icon: <Settings />,
         size: ButtonSize.SM,
-        tooltip: 'Configure',
+        tooltip: translateText('configure'),
         variant: ButtonVariant.SECONDARY,
       },
       {
         icon: <Trash2 />,
         onClick: onDelete,
         size: ButtonSize.SM,
-        tooltip: 'Delete',
+        tooltip: translateText('delete'),
         variant: ButtonVariant.DESTRUCTIVE,
       },
     ],
-    [href, onStart, onPause, onComplete, onDelete],
+    [href, onStart, onPause, onComplete, onDelete, translateText],
   );
 
   const rowSidebar = useMemo(

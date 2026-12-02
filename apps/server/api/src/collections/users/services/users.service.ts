@@ -8,6 +8,7 @@ import {
   type PrismaFindAllInput,
 } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
+import { PlatformRole } from '@genfeedai/contracts';
 import type {
   ISignupAttribution,
   IUserSignupNetwork,
@@ -94,6 +95,46 @@ export class UsersService extends BaseService<
     populate: PopulateOption[] = [{ path: 'settings' }],
   ): Promise<User | null> {
     return await super.findOne(params, populate);
+  }
+
+  /**
+   * A self-hosted install has no staff domain and no migration that names its
+   * operator, so its first real account becomes the platform superadmin. The
+   * seeded local identity does not count. Serialised by an advisory lock so two
+   * simultaneous first sign-ups cannot both qualify; an install that already has
+   * a superadmin, or an older account, is left alone. Returns whether the
+   * account was promoted.
+   */
+  async promoteFirstAccountToSuperAdmin(userId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      // sql-risk-audit: ignore raw-sql-review -- advisory lock only: no table or tenant data is read, constant key, released at commit
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('platform-superadmin-bootstrap'))`;
+      const account = await tx.user.findFirst({
+        select: { createdAt: true },
+        where: { id: userId, isDeleted: false },
+      });
+      if (!account) return false;
+
+      const earlier = await tx.user.findFirst({
+        select: { id: true },
+        where: {
+          id: { not: userId },
+          isDefault: false,
+          isDeleted: false,
+          OR: [
+            { platformRole: PlatformRole.SUPERADMIN },
+            { createdAt: { lt: account.createdAt } },
+          ],
+        },
+      });
+      if (earlier) return false;
+
+      await tx.user.update({
+        data: { platformRole: PlatformRole.SUPERADMIN },
+        where: { id: userId },
+      });
+      return true;
+    });
   }
 
   async findSignupNetwork(userId: string): Promise<IUserSignupNetwork | null> {

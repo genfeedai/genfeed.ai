@@ -4,7 +4,6 @@ import { cn } from '@genfeedai/helpers';
 import * as AccordionPrimitive from '@radix-ui/react-accordion';
 import { ChevronDown } from 'lucide-react';
 import type { ComponentPropsWithRef } from 'react';
-import { useMounted } from '../lib/hooks';
 import { focusRingInsetClassName } from './focus-ring';
 
 function Accordion({
@@ -12,12 +11,6 @@ function Accordion({
   children,
   ...props
 }: ComponentPropsWithRef<typeof AccordionPrimitive.Root>) {
-  const isMounted = useMounted();
-
-  if (!isMounted) {
-    return null;
-  }
-
   return (
     <AccordionPrimitive.Root ref={ref} {...props}>
       {children}
@@ -74,10 +67,11 @@ function AccordionContent({
 }: ComponentPropsWithRef<typeof AccordionPrimitive.Content>) {
   return (
     // grid-rows transition from @starting-style: interruptible (retargets from
-    // the current height) and needs no keyframes; Radix unmounts on close.
+    // the current height) and needs no keyframes; Radix unmounts on close unless
+    // `forceMount` keeps the answer in the server HTML, hidden while closed.
     <AccordionPrimitive.Content
       ref={ref}
-      className="grid grid-rows-[1fr] overflow-hidden text-sm transition-[grid-template-rows] duration-200 ease-out starting:grid-rows-[0fr]"
+      className="grid grid-rows-[1fr] overflow-hidden text-sm transition-[grid-template-rows] duration-200 ease-out starting:grid-rows-[0fr] data-[state=closed]:hidden"
       {...props}
     >
       <div className="flex min-h-0 flex-col">

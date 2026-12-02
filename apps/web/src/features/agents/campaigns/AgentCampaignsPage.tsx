@@ -111,6 +111,8 @@ function isCampaignNeedingAttention(campaign: AgentCampaign): boolean {
 /* ------------------------------------------------------------------ */
 
 function CampaignStatsStrip({ campaigns }: { campaigns: AgentCampaign[] }) {
+  const translate = useTranslations('pages.agentCampaigns.list');
+
   const translateTime = useTranslations('common.agentCampaign.relativeTime');
   const items: SurfaceSummaryItem[] = useMemo(() => {
     const activeCampaigns = campaigns.filter((c) => c.status === 'active');
@@ -132,19 +134,19 @@ function CampaignStatsStrip({ campaigns }: { campaigns: AgentCampaign[] }) {
       {
         accent: `${campaigns.length} total`,
         icon: <CirclePlay className="size-4 text-muted-foreground" />,
-        label: 'Active Programs',
+        label: translate('activePrograms'),
         value: String(activeCampaigns.length),
       },
       {
         accent: `of ${totalCreditsAllocated.toLocaleString()} allocated`,
         icon: <DollarSign className="size-4 text-muted-foreground" />,
-        label: 'Total Credits Used',
+        label: translate('totalCreditsUsed'),
         value: totalCreditsUsed.toLocaleString(),
       },
       {
         accent: `${Math.round(totalCreditsAllocated > 0 ? (totalCreditsUsed / totalCreditsAllocated) * 100 : 0)}% utilization`,
         icon: <Zap className="size-4 text-muted-foreground" />,
-        label: 'Credits Allocated',
+        label: translate('creditsAllocated'),
         value: totalCreditsAllocated.toLocaleString(),
       },
       {
@@ -152,11 +154,11 @@ function CampaignStatsStrip({ campaigns }: { campaigns: AgentCampaign[] }) {
           ? formatRelativeTime(nextOrchestration, translateTime)
           : 'no scheduled runs',
         icon: <Clock className="size-4 text-muted-foreground" />,
-        label: 'Next Orchestration',
+        label: translate('nextOrchestration'),
         value: nextOrchestration ? formatDate(nextOrchestration) : '—',
       },
     ];
-  }, [campaigns, translateTime]);
+  }, [campaigns, translateTime, translate]);
 
   return <SurfaceSummaryStrip items={items} testId="campaign-stats-strip" />;
 }
@@ -284,6 +286,8 @@ function getCampaignKey(campaign: AgentCampaign): string {
 /* ------------------------------------------------------------------ */
 
 export default function AgentCampaignsPage() {
+  const translateText = useTranslations('pages.agentCampaigns.list');
+
   const translate = useTranslations('common.agentCampaign.collection');
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -315,7 +319,7 @@ export default function AgentCampaignsPage() {
 
   return (
     <Container
-      label="Programs"
+      label={translateText('programs')}
       icon={LayoutDashboard}
       right={
         isEmpty ? undefined : (
@@ -326,7 +330,7 @@ export default function AgentCampaignsPage() {
               size={ButtonSize.SM}
             >
               <Link href={href(APP_ROUTES.AUTOMATION.CAMPAIGNS_NEW)}>
-                <Plus /> New Program
+                <Plus /> {translateText('newProgram')}
               </Link>
             </Button>
           </div>
@@ -340,16 +344,15 @@ export default function AgentCampaignsPage() {
           </div>
           <div className="text-center">
             <p className="text-sm font-medium text-foreground/60">
-              No programs yet
+              {translateText('noProgramsYet')}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Create your first multi-agent program to coordinate content
-              production.
+              {translateText('createYourFirstMultiAgent')}
             </p>
           </div>
           <Button asChild variant={ButtonVariant.DEFAULT} size={ButtonSize.SM}>
             <Link href={href(APP_ROUTES.AUTOMATION.CAMPAIGNS_NEW)}>
-              <Plus /> New Program
+              <Plus /> {translateText('newProgram')}
             </Link>
           </Button>
         </div>

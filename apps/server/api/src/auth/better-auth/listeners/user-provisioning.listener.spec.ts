@@ -2,14 +2,21 @@ import type {
   UserSetupResult,
   UserSetupService,
 } from '@api/collections/users/services/user-setup.service';
+import type { UsersService } from '@api/collections/users/services/users.service';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
 import type { SignupPrefillWorkflowService } from '@api/services/signup-prefill/signup-prefill-workflow.service';
+import { isSelfHostedDeployment } from '@genfeedai/config';
 import type { LoggerService } from '@libs/logger/logger.service';
 import * as Sentry from '@sentry/nestjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UserProvisioningListener } from './user-provisioning.listener';
+
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config')>()),
+  isSelfHostedDeployment: vi.fn(() => false),
+}));
 
 vi.mock('@sentry/nestjs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/nestjs')>()),
@@ -55,6 +62,10 @@ describe('UserProvisioningListener', () => {
   let notificationsService: {
     dispatch: ReturnType<typeof vi.fn>;
   };
+  let usersService: {
+    findSignupNetwork: ReturnType<typeof vi.fn>;
+    promoteFirstAccountToSuperAdmin: ReturnType<typeof vi.fn>;
+  };
   let logger: {
     error: ReturnType<typeof vi.fn>;
     log: ReturnType<typeof vi.fn>;
@@ -75,6 +86,10 @@ describe('UserProvisioningListener', () => {
     notificationsService = {
       dispatch: vi.fn().mockResolvedValue(undefined),
     };
+    usersService = {
+      findSignupNetwork: vi.fn().mockResolvedValue(null),
+      promoteFirstAccountToSuperAdmin: vi.fn().mockResolvedValue(true),
+    };
     logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
 
     listener = new UserProvisioningListener(
@@ -83,6 +98,7 @@ describe('UserProvisioningListener', () => {
       signupPrefillQueueService as unknown as SignupPrefillWorkflowService,
       notificationsService as unknown as ActivityRecorderService,
       logger as unknown as LoggerService,
+      usersService as unknown as UsersService,
     );
   });
 
@@ -102,7 +118,9 @@ describe('UserProvisioningListener', () => {
     );
     expect(logger.log).toHaveBeenCalledTimes(1);
     expect(logger.error).not.toHaveBeenCalled();
-    expect(notificationsService.dispatch).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+    );
     expect(notificationsService.dispatch).toHaveBeenCalledWith(
       expect.objectContaining({
         messages: [
@@ -120,6 +138,33 @@ describe('UserProvisioningListener', () => {
     );
   });
 
+  it('never promotes an account on Genfeed Cloud', async () => {
+    await listener.handleUserCreated({ email: 'a@example.com', userId: 'u_1' });
+
+    expect(usersService.promoteFirstAccountToSuperAdmin).not.toHaveBeenCalled();
+  });
+
+  it('offers the new account for superadmin on a self-hosted install', async () => {
+    vi.mocked(isSelfHostedDeployment).mockReturnValueOnce(true);
+
+    await listener.handleUserCreated({ email: 'a@example.com', userId: 'u_1' });
+
+    expect(usersService.promoteFirstAccountToSuperAdmin).toHaveBeenCalledWith(
+      'u_1',
+    );
+  });
+
+  it('still provisions the account when the superadmin step fails', async () => {
+    vi.mocked(isSelfHostedDeployment).mockReturnValueOnce(true);
+    usersService.promoteFirstAccountToSuperAdmin.mockRejectedValueOnce(
+      new Error('db down'),
+    );
+
+    await listener.handleUserCreated({ email: 'a@example.com', userId: 'u_1' });
+
+    expect(userSetupService.initializeUserResources).toHaveBeenCalledOnce();
+  });
+
   it('puts the provider name, picture and workspace name in the operator alert', async () => {
     await listener.handleUserCreated({
       avatar: 'https://lh3.googleusercontent.com/a/photo',
@@ -128,6 +173,9 @@ describe('UserProvisioningListener', () => {
       userId: 'u_1',
     });
 
+    await vi.waitFor(() =>
+      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+    );
     const dispatched = notificationsService.dispatch.mock.calls[0][0];
     expect(dispatched.messages[0].message.payload).toEqual({
       avatar: 'https://lh3.googleusercontent.com/a/photo',
@@ -145,6 +193,9 @@ describe('UserProvisioningListener', () => {
       userId: 'u_1',
     });
 
+    await vi.waitFor(() =>
+      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+    );
     const dispatched = notificationsService.dispatch.mock.calls[0][0];
     expect(dispatched.messages[0].message.payload.avatar).toBeUndefined();
   });
@@ -156,6 +207,9 @@ describe('UserProvisioningListener', () => {
       userId: 'u_1',
     });
 
+    await vi.waitFor(() =>
+      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+    );
     const dispatched = notificationsService.dispatch.mock.calls[0][0];
     expect(dispatched.messages[0].message.payload.avatar).toBeUndefined();
   });
@@ -261,7 +315,9 @@ describe('UserProvisioningListener', () => {
         userId: 'u_6',
       });
 
-      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() =>
+        expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+      );
       expect(notificationsService.dispatch).toHaveBeenCalledWith(
         expect.objectContaining({
           messages: [
@@ -277,6 +333,46 @@ describe('UserProvisioningListener', () => {
           ],
         }),
       );
+    });
+
+    it('puts the signup city, region and country in the operator alert', async () => {
+      usersService.findSignupNetwork.mockResolvedValue({
+        id: 'u_10',
+        ipAddress: '203.0.113.9',
+        location: { city: 'Lisbon', country: 'Portugal', region: 'Lisbon' },
+      });
+
+      await listener.handleUserCreated({
+        email: 'new@genfeed.ai',
+        userId: 'u_10',
+      });
+
+      await vi.waitFor(() =>
+        expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+      );
+      expect(usersService.findSignupNetwork).toHaveBeenCalledWith('u_10');
+      const payload =
+        notificationsService.dispatch.mock.calls[0][0].messages[0].message
+          .payload;
+      expect(payload.location).toBe('Lisbon, Portugal');
+    });
+
+    it('still sends the alert without a location when the lookup fails', async () => {
+      usersService.findSignupNetwork.mockRejectedValue(new Error('no mmdb'));
+
+      await listener.handleUserCreated({
+        email: 'new@genfeed.ai',
+        userId: 'u_11',
+      });
+
+      await vi.waitFor(() =>
+        expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+      );
+      const payload =
+        notificationsService.dispatch.mock.calls[0][0].messages[0].message
+          .payload;
+      expect(payload.location).toBeUndefined();
+      expect(logger.warn).toHaveBeenCalledTimes(1);
     });
 
     it('is skipped when the handler never provisions a user (replay-safe: no separate debounce needed)', async () => {
@@ -301,7 +397,9 @@ describe('UserProvisioningListener', () => {
         }),
       ).resolves.toBeUndefined();
 
-      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() =>
+        expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+      );
       await vi.waitFor(() => expect(logger.error).toHaveBeenCalledTimes(1));
       expect(logger.error).toHaveBeenCalledWith(
         expect.stringContaining('operator signup alert failed'),
@@ -328,7 +426,9 @@ describe('UserProvisioningListener', () => {
       await drainMicrotasks();
 
       // The stall path was genuinely exercised, and the listener settled anyway.
-      expect(notificationsService.dispatch).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() =>
+        expect(notificationsService.dispatch).toHaveBeenCalledTimes(1),
+      );
       expect(outcome).toBe('provisioned');
       await handled;
     });

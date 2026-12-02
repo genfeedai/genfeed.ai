@@ -11,9 +11,6 @@ export interface TabItem {
   badge?: ReactNode;
   isDisabled?: boolean;
   testId?: string;
-  /** Adds a close control beside the tab; `closeLabel` names it. */
-  onClose?: () => void;
-  closeLabel?: string;
 }
 
 export interface RouteTabItem extends NavigationTab {
@@ -24,19 +21,19 @@ export interface RouteTabItem extends NavigationTab {
 
 export type TabsItem = TabItem | RouteTabItem | string;
 
+/**
+ * A page header's navigation: links to pages when the items have an `href`, a
+ * view switcher when they do not. `Container` draws it with `SegmentedControl`.
+ */
 export interface TabsProps {
   ariaLabel?: string;
-  children?: ReactNode;
   items?: TabsItem[];
   tabs?: TabsItem[];
   activeTab?: string;
   onTabChange?: (tabId: string) => void;
   className?: string;
-  contentClassName?: string;
-  /** Placement of the tab list inside its root; defaults to `ml-auto` (right-aligned). */
+  /** Layout of the bar itself, such as `mr-auto` or `self-start`. */
   listClassName?: string;
-  fullWidth?: boolean;
-  stopClickPropagation?: boolean;
   testId?: string;
 }
 

@@ -1,0 +1,67 @@
+{
+  "inspector": {
+    "openFullPage": "Als ganze Seite öffnen",
+    "description": "Beschreibung",
+    "comments": "Kommentare ({count})",
+    "noComments": "Noch keine Kommentare.",
+    "status": "Status",
+    "priority": "Priorität",
+    "tabs": {
+      "details": "Details",
+      "activity": "Aktivität",
+      "records": "Datensätze"
+    }
+  },
+  "status": {
+    "backlog": "Backlog",
+    "blocked": "Blockiert",
+    "cancelled": "Abgebrochen",
+    "done": "Erledigt",
+    "failed": "Fehlgeschlagen",
+    "inProgress": "In Bearbeitung",
+    "inReview": "In Prüfung",
+    "todo": "Zu erledigen",
+    "dismissed": "Verworfen",
+    "changesRequested": "Änderungen angefordert"
+  },
+  "priority": {
+    "critical": "Kritisch",
+    "high": "Hoch",
+    "low": "Niedrig",
+    "medium": "Mittel"
+  },
+  "list": {
+    "assigned": "Zugewiesen",
+    "noTasksKanban": "Keine Aufgaben",
+    "openTaskError": "Die Aufgabe konnte nicht geöffnet werden.",
+    "updateTaskError": "Die Aufgabe konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "allStatuses": "Alle Status",
+    "listView": "Listenansicht",
+    "kanbanView": "Kanban-Ansicht",
+    "title": "Aufgaben",
+    "noMatchingTasks": "Keine passenden Aufgaben",
+    "noTasksYet": "Noch keine Aufgaben",
+    "newTask": "Neue Aufgabe",
+    "taskColumn": "Aufgabe",
+    "statusColumn": "Status",
+    "priorityColumn": "Priorität",
+    "statusForTask": "Status für {title}",
+    "priorityForTask": "Priorität für {title}",
+    "createTaskTitle": "Aufgabe erstellen",
+    "creating": "Wird erstellt…",
+    "titleLabel": "Titel",
+    "descriptionLabel": "Beschreibung",
+    "taskTitlePlaceholder": "Aufgabentitel",
+    "descriptionPlaceholder": "Optionale Beschreibung",
+    "search": "Aufgaben suchen"
+  },
+  "composer": {
+    "label": "Kommentar schreiben",
+    "placeholder": "Schreiben Sie einen Kommentar. Tippen Sie @, um einen Teamkollegen zu erwähnen.",
+    "hint": "Eingabe zum Senden, Umschalt+Eingabe für eine neue Zeile",
+    "mention": "Erwähnen",
+    "submit": "Kommentieren",
+    "agent": "Agent",
+    "teammate": "Teamkollege"
+  }
+}

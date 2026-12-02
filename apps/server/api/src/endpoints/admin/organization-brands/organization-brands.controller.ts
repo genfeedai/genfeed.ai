@@ -1,7 +1,7 @@
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
-import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
+import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { SignupPrefillService } from '@api/services/signup-prefill/signup-prefill.service';
@@ -66,13 +66,14 @@ const scanBrandSchema = z
  * through them. These routes take the organization explicitly.
  */
 @Controller('admin/organizations/:organizationId/brands')
-@UseGuards(IpWhitelistGuard, SuperAdminGuard)
+@UseGuards(AdminAccessGuard)
 export class AdminOrganizationBrandsController {
   constructor(
     private readonly brandsService: BrandsService,
     private readonly signupPrefillService: SignupPrefillService,
   ) {}
 
+  @McpOperatorAccess()
   @Post()
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
@@ -124,6 +125,22 @@ export class AdminOrganizationBrandsController {
     });
   }
 
+  @McpOperatorAccess()
+  @Get()
+  @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
+  async list(@Param('organizationId') organizationId: string) {
+    if (!identifier.safeParse(organizationId).success) {
+      throw new BadRequestException('Invalid identifier');
+    }
+    const brands = await runWithTenantContext({ organizationId }, () =>
+      this.brandsService.findForOrganization(organizationId),
+    );
+    return {
+      data: brands.map((brand) => this.toSummary(brand, organizationId)),
+    };
+  }
+
+  @McpOperatorAccess()
   @Get(':brandId')
   async read(
     @Param('organizationId') organizationId: string,
@@ -139,6 +156,7 @@ export class AdminOrganizationBrandsController {
     return { data: this.toSummary(brand, organizationId) };
   }
 
+  @McpOperatorAccess()
   @Patch(':brandId')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 20, scope: 'user', windowMs: 60_000 })

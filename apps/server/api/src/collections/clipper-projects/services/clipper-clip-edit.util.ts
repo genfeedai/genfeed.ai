@@ -131,6 +131,7 @@ export function planClipEdit(input: {
 
 export interface ClipSummarySubject extends ClipEditSubject {
   id: string;
+  ingredientId?: string | null;
 }
 
 /** The fields of a clip an agent needs to decide whether and how to edit it. */
@@ -144,6 +145,7 @@ export function summarizeClip(
     duration:
       startTime !== null && endTime !== null ? endTime - startTime : null,
     endTime,
+    ingredientId: subject.ingredientId ?? null,
     isEditable:
       subject.mode === 'raw-cut' && isTerminalClipStatus(subject.status),
     mode: subject.mode ?? null,

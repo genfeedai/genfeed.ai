@@ -20,18 +20,12 @@ function buildClient() {
       projectId: 'proj-1',
       status: 'processing',
     }),
-    generateClips: vi.fn().mockResolvedValue({
-      clipCount: 2,
-      clipperResultIds: ['clip-1', 'clip-2'],
-      status: 'generating',
-    }),
     getClipperHighlights: vi.fn().mockResolvedValue({
       highlights: [],
       projectId: 'proj-1',
       status: 'analyzed',
     }),
     getClipperProject: vi.fn().mockResolvedValue({ id: 'proj-1' }),
-    listClipperProjects: vi.fn().mockResolvedValue([{ id: 'proj-1' }]),
   };
 }
 
@@ -48,14 +42,12 @@ function call(
 }
 
 describe('CLIPPER_PROJECTS_TOOL_NAMES', () => {
-  it('lists exactly the six clip tools', () => {
+  it('lists the clip tools MCP proxies itself', () => {
     expect([...CLIPPER_PROJECTS_TOOL_NAMES].sort()).toEqual([
       'analyze_clipper_project',
       'create_clipper_project_from_youtube',
       'get_clipper_highlights',
       'get_clipper_project',
-      'get_clipper_projects',
-      'run_clipper',
     ]);
   });
 });
@@ -157,87 +149,6 @@ describe('handleClipperProjectsTool', () => {
       const client = buildClient();
       await call(client, 'get_clipper_project', { projectId: 'proj-1' });
       expect(client.getClipperProject).toHaveBeenCalledWith('proj-1');
-    });
-
-    it('get_clipper_projects reports an empty result', async () => {
-      const client = buildClient();
-      client.listClipperProjects.mockResolvedValue([]);
-      const result = await call(client, 'get_clipper_projects', {});
-      expect(result.content[0].text).toContain('No clip projects found');
-    });
-  });
-
-  describe('run_clipper', () => {
-    const baseArgs = {
-      editedHighlights: [{ id: 'h1', summary: 'sum', title: 'title' }],
-      projectId: 'proj-1',
-      selectedHighlightIds: ['h1'],
-    };
-
-    it('requires avatarId and voiceId in avatar mode (the default)', async () => {
-      const client = buildClient();
-      await expect(call(client, 'run_clipper', baseArgs)).rejects.toThrow(
-        /avatarId and voiceId are required for avatar mode/,
-      );
-      expect(client.generateClips).not.toHaveBeenCalled();
-    });
-
-    it('forwards avatar-mode generation with mode defaulted to avatar', async () => {
-      const client = buildClient();
-      await call(client, 'run_clipper', {
-        ...baseArgs,
-        avatarId: 'av-1',
-        voiceId: 'vo-1',
-      });
-
-      expect(client.generateClips).toHaveBeenCalledWith(
-        expect.objectContaining({
-          avatarId: 'av-1',
-          editedHighlights: [{ id: 'h1', summary: 'sum', title: 'title' }],
-          mode: 'avatar',
-          projectId: 'proj-1',
-          selectedHighlightIds: ['h1'],
-          voiceId: 'vo-1',
-        }),
-      );
-    });
-
-    it('allows raw-cut mode without avatar/voice (forward-compat for #1238)', async () => {
-      const client = buildClient();
-      await call(client, 'run_clipper', { ...baseArgs, mode: 'raw-cut' });
-
-      expect(client.generateClips).toHaveBeenCalledWith(
-        expect.objectContaining({ mode: 'raw-cut' }),
-      );
-    });
-
-    it('rejects an invalid mode', async () => {
-      const client = buildClient();
-      await expect(
-        call(client, 'run_clipper', { ...baseArgs, mode: 'bogus' }),
-      ).rejects.toThrow(/mode must be "avatar" or "raw-cut"/);
-    });
-
-    it('rejects an empty editedHighlights array', async () => {
-      const client = buildClient();
-      await expect(
-        call(client, 'run_clipper', {
-          ...baseArgs,
-          editedHighlights: [],
-          mode: 'raw-cut',
-        }),
-      ).rejects.toThrow(/editedHighlights must be a non-empty array/);
-    });
-
-    it('rejects an editedHighlights entry missing a field', async () => {
-      const client = buildClient();
-      await expect(
-        call(client, 'run_clipper', {
-          ...baseArgs,
-          editedHighlights: [{ id: 'h1', title: 'title' }],
-          mode: 'raw-cut',
-        }),
-      ).rejects.toThrow(/summary is required/);
     });
   });
 });

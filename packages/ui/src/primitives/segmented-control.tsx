@@ -7,8 +7,15 @@ import {
 } from '@ui-sdk/react/segmented-control';
 import { Toggle, ToggleGroup } from '@ui-sdk/react/toggle';
 import type { VariantProps } from 'class-variance-authority';
+import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
 import type { ReactElement, ReactNode } from 'react';
+import { Suspense } from 'react';
 import ButtonTooltip from './button-tooltip';
+import {
+  getActiveRouteValue,
+  type SegmentedRouteMatchMode,
+} from './segmented-control.route';
 import {
   segmentedItemVariants,
   segmentedListVariants,
@@ -17,6 +24,8 @@ import {
 export interface SegmentedControlOption<TValue extends string = string> {
   /** Accessible name when the option has no text (icon-only options). */
   ariaLabel?: string;
+  /** Shown after the label, such as a count. */
+  badge?: ReactNode;
   icon?: ReactNode;
   isDisabled?: boolean;
   label?: ReactNode;
@@ -26,14 +35,39 @@ export interface SegmentedControlOption<TValue extends string = string> {
   value: TValue;
 }
 
+/** An option that is a link to its own page or to a query on the same page. */
+export interface SegmentedControlLinkOption<TValue extends string = string>
+  extends SegmentedControlOption<TValue> {
+  href: string;
+  /** `exact` only matches the link's own path; `prefix` also matches below it. */
+  matchMode?: SegmentedRouteMatchMode;
+  /** Extra paths (or path plus query) that count as this option. */
+  matchPaths?: readonly string[];
+  /**
+   * `false` keeps the page where it is when the link navigates. Next scrolls a
+   * changed page to its top by default, which throws a reader who switched a
+   * section back out of the content they were reading.
+   */
+  scroll?: boolean;
+}
+
 interface SegmentedControlBaseProps<TValue extends string>
   extends VariantProps<typeof segmentedListVariants> {
   ariaLabel: string;
   /** Layout only: width, margin, alignment. */
   className?: string;
   isDisabled?: boolean;
-  options: readonly SegmentedControlOption<TValue>[];
   testId?: string;
+}
+
+interface ChoiceProps<TValue extends string>
+  extends SegmentedControlBaseProps<TValue> {
+  options: readonly SegmentedControlOption<TValue>[];
+}
+
+interface LinkProps<TValue extends string>
+  extends SegmentedControlBaseProps<TValue> {
+  options: readonly SegmentedControlLinkOption<TValue>[];
 }
 
 interface SingleSelection<TValue extends string> {
@@ -57,22 +91,156 @@ interface MultipleSelection<TValue extends string> {
   value: readonly TValue[];
 }
 
+/**
+ * Links to pages, the active one given. It renders on the server, so it fits
+ * public pages whose sections have to stay crawlable.
+ */
+interface LinkSelection<TValue extends string> {
+  isDeselectable?: never;
+  onValueChange?: never;
+  type: 'link';
+  value: TValue | undefined;
+}
+
+/** Links to pages, the active one read from the current URL. */
+interface RouteSelection {
+  isDeselectable?: never;
+  onValueChange?: never;
+  type: 'route';
+  value?: never;
+}
+
 export type SegmentedControlProps<TValue extends string = string> =
-  SegmentedControlBaseProps<TValue> &
+  | (ChoiceProps<TValue> &
+      (
+        | SingleSelection<TValue>
+        | DeselectableSelection<TValue>
+        | MultipleSelection<TValue>
+      ))
+  | (LinkProps<TValue> & (LinkSelection<TValue> | RouteSelection));
+
+function OptionContent({ option }: { option: SegmentedControlOption }) {
+  return (
+    <>
+      {option.icon}
+      {option.label}
+      {option.badge}
+    </>
+  );
+}
+
+function LinkSegmentedControl<TValue extends string>({
+  ariaLabel,
+  className,
+  isFullWidth,
+  options,
+  size,
+  testId,
+  value,
+}: LinkProps<TValue> & { value: TValue | undefined }) {
+  const itemClassName = segmentedItemVariants({ isFullWidth, size });
+  return (
+    <nav
+      aria-label={ariaLabel}
+      className={cn(segmentedListVariants({ isFullWidth, size }), className)}
+      data-testid={testId}
+    >
+      {options.map((option) => {
+        const isActive = option.value === value;
+        const item = option.isDisabled ? (
+          <span
+            aria-disabled="true"
+            className={itemClassName}
+            data-disabled=""
+            data-state="inactive"
+            data-testid={option.testId}
+            key={option.value}
+          >
+            <OptionContent option={option} />
+          </span>
+        ) : (
+          <Link
+            aria-current={isActive ? 'page' : undefined}
+            aria-label={option.ariaLabel}
+            className={itemClassName}
+            data-state={isActive ? 'active' : 'inactive'}
+            data-testid={option.testId}
+            href={option.href}
+            key={option.value}
+            scroll={option.scroll}
+          >
+            <OptionContent option={option} />
+          </Link>
+        );
+        return option.tooltip ? (
+          <ButtonTooltip
+            key={option.value}
+            label={option.tooltip}
+            position="bottom"
+          >
+            {item}
+          </ButtonTooltip>
+        ) : (
+          item
+        );
+      })}
+    </nav>
+  );
+}
+
+function RouteSegmentedControl<TValue extends string>(
+  props: LinkProps<TValue>,
+) {
+  const pathname = usePathname() ?? '';
+  const search = useSearchParams()?.toString() ?? '';
+  const value = getActiveRouteValue(
+    props.options.map((option) => ({
+      href: option.href,
+      isDisabled: option.isDisabled,
+      matchMode: option.matchMode,
+      matchPaths: option.matchPaths,
+      value: option.value,
+    })),
+    pathname,
+    search,
+  ) as TValue | undefined;
+  return <LinkSegmentedControl {...props} value={value} />;
+}
+
+/**
+ * The one choice control: a joined bar of segments, the selected one lifted.
+ * It is the page-header tab bar, the view switcher, a single or multiple
+ * choice and the section links of a page, so nothing else draws that look.
+ *
+ * - Single (default) keeps one option selected unless `isDeselectable` is set.
+ * - `multiple` toggles each option independently.
+ * - `link` makes each option a link and takes the active one as `value`; it
+ *   renders on the server.
+ * - `route` makes each option a link and reads the active one from the URL.
+ */
+function SegmentedControl<TValue extends string = string>(
+  props: SegmentedControlProps<TValue>,
+) {
+  if (props.type === 'link') {
+    return <LinkSegmentedControl {...props} />;
+  }
+  if (props.type === 'route') {
+    return (
+      <Suspense fallback={null}>
+        <RouteSegmentedControl {...props} />
+      </Suspense>
+    );
+  }
+  return <ChoiceSegmentedControl {...props} />;
+}
+
+function ChoiceSegmentedControl<TValue extends string = string>(
+  props: ChoiceProps<TValue> &
     (
       | SingleSelection<TValue>
       | DeselectableSelection<TValue>
       | MultipleSelection<TValue>
-    );
-
-/**
- * A data-driven choice control: a joined bar of segments.
- *
- * Single mode always keeps one option selected unless `isDeselectable` is set.
- * Multiple mode toggles each option independently.
- */
-function SegmentedControl<TValue extends string = string>(
-  props: SegmentedControlProps<TValue>,
+    ),
 ) {
   const {
     ariaLabel,
@@ -138,8 +306,7 @@ function SegmentedControl<TValue extends string = string>(
               key={option.value}
               value={option.value}
             >
-              {option.icon}
-              {option.label}
+              <OptionContent option={option} />
             </SegmentedControlItem>,
           ),
         )}
@@ -190,8 +357,7 @@ function SegmentedControl<TValue extends string = string>(
             key={option.value}
             value={option.value}
           >
-            {option.icon}
-            {option.label}
+            <OptionContent option={option} />
           </Toggle>,
         ),
       )}

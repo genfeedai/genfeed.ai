@@ -1,0 +1,371 @@
+{
+  "actionInspector": {
+    "account": "Compte",
+    "accounts": "Comptes",
+    "brand": "Marque",
+    "close": "Fermer la configuration",
+    "connectAccounts": "Connectez X ou LinkedIn pour cette marque afin de choisir des comptes.",
+    "minScore": "Score minimal",
+    "minScorePlaceholder": "Retenir en dessous de ce score",
+    "model": "Modèle",
+    "noStrategy": "Aucune stratégie",
+    "promptFromRecent": "Utiliser un prompt récent",
+    "selectAccount": "Sélectionner un compte",
+    "selectAccounts": "Sélectionner des comptes connectés",
+    "selectBrand": "Sélectionner une marque",
+    "selectModel": "Choisir un modèle",
+    "selectTimezone": "Sélectionner un fuseau horaire",
+    "strategy": "Stratégie",
+    "timezone": "Fuseau horaire",
+    "topics": "Sujets",
+    "topicsPlaceholder": "Un sujet par ligne"
+  },
+  "actionNode": {
+    "brand": "Marque",
+    "configured": "Configuré",
+    "inputsToConfigure": "{count, plural, one {# entrée · Sélectionner pour configurer} other {# entrées · Sélectionner pour configurer}}",
+    "items": "{count, plural, one {# élément} other {# éléments}}",
+    "moreValues": "+{count} valeurs de plus",
+    "noConfigurationRequired": "Aucune configuration requise",
+    "notSet": "Non défini",
+    "off": "Désactivé",
+    "on": "Activé",
+    "selectBrand": "Sélectionner une marque",
+    "unavailableDescription": "Ce nœud fait référence à une action qui n’est plus disponible.",
+    "unavailableTitle": "Action indisponible"
+  },
+  "addNode": {
+    "empty": "Aucun nœud trouvé",
+    "label": "Ajouter un nœud",
+    "searchLabel": "Rechercher des nœuds",
+    "searchPlaceholder": "Rechercher des nœuds"
+  },
+  "agentLayout": {
+    "canvas": "Canevas"
+  },
+  "nodePalette": {
+    "image": {
+      "description": "Choisir une image dans la bibliothèque",
+      "label": "Image"
+    },
+    "video": {
+      "description": "Choisir une vidéo dans la bibliothèque",
+      "label": "Vidéo"
+    }
+  },
+  "templates": {
+    "actions": {
+      "copying": "Copie…",
+      "install": "Installer",
+      "installing": "Installation…",
+      "tryAgain": "Réessayer",
+      "useTemplate": "Utiliser le modèle",
+      "viewDetails": "Voir les détails"
+    },
+    "cadences": {
+      "dailyEvening": "Tous les jours à 18 h 00",
+      "dailyMorning": "Tous les jours à 9 h 00",
+      "dailyNoon": "Tous les jours à midi",
+      "mondaysMorning": "Le lundi à 9 h 00",
+      "monthlyFirst": "Le 1er de chaque mois à 9 h 00",
+      "twiceDaily": "Deux fois par jour (9 h 00 et 18 h 00)",
+      "weekdaysMorning": "En semaine à 9 h 00"
+    },
+    "categories": {
+      "adAutomation": "Publicités",
+      "ads": "Publicités",
+      "agents": "Agents",
+      "all": "Toutes les catégories",
+      "analytics": "Analyses",
+      "automation": "Automatisation",
+      "batch": "Lots",
+      "campaigns": "Campagnes",
+      "content": "Contenu",
+      "editing": "Montage",
+      "entertainment": "Divertissement",
+      "generation": "Génération",
+      "integration": "Intégration",
+      "launch": "Lancement",
+      "library": "Bibliothèque",
+      "product": "Produit",
+      "realEstate": "Immobilier",
+      "routines": "Routines",
+      "social": "Réseaux sociaux",
+      "system": "Système",
+      "trends": "Tendances",
+      "video": "Vidéo"
+    },
+    "category": "Catégorie",
+    "clearFilters": "Effacer les filtres",
+    "emptyCatalog": "Aucun modèle de workflow n’est encore disponible.",
+    "errors": {
+      "bootstrap": "Impossible d’installer le modèle de workflow",
+      "copyFeatured": "Impossible de copier le workflow à la une",
+      "install": "Impossible d’installer le workflow système",
+      "load": "Impossible de charger les modèles.",
+      "loadCatalog": "Impossible de charger les workflows officiels.",
+      "loadFeatured": "Impossible de charger les workflows à la une.",
+      "loadTemplates": "Impossible de charger les modèles de départ."
+    },
+    "exampleOutput": {
+      "imageAlt": "Exemple de résultat de {name}",
+      "videoLabel": "Vidéo d’exemple de résultat de {name}"
+    },
+    "noMatches": "Aucun workflow ne correspond à ces filtres.",
+    "retry": "Réessayer",
+    "schedule": "Planification",
+    "scheduled": "Planifié",
+    "searchPlaceholder": "Rechercher des modèles",
+    "sections": {
+      "all": "Tous les modèles",
+      "browseByType": "Parcourir par type",
+      "featured": "À la une"
+    },
+    "source": "Source",
+    "sources": {
+      "all": "Toutes les sources",
+      "available": "Disponibles",
+      "installed": "Installés"
+    },
+    "templateCount": "{count, plural, one {# modèle} other {# modèles}}",
+    "untitledWorkflow": "Workflow sans titre"
+  },
+  "actionSchema": {
+    "invalidJson": "Saisissez un JSON valide.",
+    "noConfigurableInputs": "Cette action n’a aucune entrée configurable.",
+    "required": "(obligatoire)",
+    "select": "Sélectionner…",
+    "separateValues": "Séparez les valeurs par des virgules"
+  },
+  "castPrompt": {
+    "action": "Action",
+    "cameraMovement": "Mouvement de caméra",
+    "family": "Famille de prompts",
+    "preset": "Préréglage",
+    "startFrameReference": "Référence de l’image de départ",
+    "subject": "Sujet",
+    "vocabularyLibrary": "Bibliothèque de vocabulaire"
+  },
+  "outputGallery": {
+    "connectImages": "Connectez des nœuds image pour voir la galerie",
+    "copy": "Copier",
+    "download": "Télécharger",
+    "lightboxTitle": "Résultat généré {index} sur {total}",
+    "next": "Image suivante",
+    "previous": "Image précédente",
+    "resultAlt": "Résultat généré {index}"
+  },
+  "status": {
+    "activeRuns": "Exécutions actives",
+    "creditEstimate": "{credits} crédits",
+    "estimatedCost": "Coût estimé du workflow en crédits",
+    "running": "En cours",
+    "viewCostBreakdown": "Voir le détail des coûts"
+  },
+  "videoQa": {
+    "connectVideo": "Connectez une vidéo à inspecter",
+    "contactSheet": "Générer la planche contact",
+    "contactSheetAlt": "Planche contact du contrôle qualité vidéo",
+    "duration": "Durée : {value}",
+    "fail": "Échec",
+    "inspect": "Inspecter la vidéo",
+    "inspecting": "Inspection…",
+    "loudness": "{value} LUFS",
+    "loudnessNa": "Volume sonore : n/d",
+    "loudnessTarget": "Cible de volume sonore (LUFS)",
+    "pass": "Réussite",
+    "resolutionFallback": "Résolution : —"
+  },
+  "edgeToolbar": {
+    "deleteEdge": "Supprimer la liaison",
+    "pauseEdge": "Mettre la liaison en pause",
+    "resumeEdge": "Reprendre la liaison"
+  },
+  "surfaceInspector": {
+    "executionNotFound": "Exécution introuvable",
+    "executionNotFoundDescription": "L’exécution que vous cherchez n’existe pas."
+  },
+  "modelPicker": {
+    "all": "Tous les modèles",
+    "close": "Fermer",
+    "description": "Choisissez le modèle utilisé par cette étape.",
+    "empty": "Aucun modèle ne correspond à votre recherche.",
+    "error": "Impossible de charger les modèles. Réessayez dans un instant.",
+    "loading": "Chargement des modèles…",
+    "recent": "Récents",
+    "search": "Rechercher des modèles",
+    "searchLabel": "Rechercher des modèles",
+    "tier": {
+      "basic": "Basique",
+      "standard": "Standard",
+      "high": "Premium",
+      "ultra": "Ultra"
+    },
+    "title": "Choisir un modèle"
+  },
+  "promptPicker": {
+    "description": "Réutilisez un prompt de vos générations précédentes.",
+    "empty": "Aucun prompt précédent pour l’instant. Les prompts avec lesquels vous générez apparaissent ici.",
+    "error": "Impossible de charger les prompts. Réessayez dans un instant.",
+    "loading": "Chargement des prompts…",
+    "search": "Rechercher des prompts",
+    "searchLabel": "Rechercher des prompts",
+    "title": "Prompts récents"
+  },
+  "inputForm": {
+    "required": "{label} est obligatoire",
+    "selectPlaceholder": "Sélectionner {label}"
+  },
+  "missingInput": {
+    "cancel": "Annuler",
+    "description": "Cette exécution a besoin d’une valeur pour chaque entrée ci-dessous. Rien n’est généré tant que chaque entrée obligatoire n’en a pas une.",
+    "submit": "Exécuter avec ces entrées",
+    "title": "Des entrées obligatoires sont manquantes"
+  },
+  "geometryEditor": {
+    "annotationCanvas": "Canevas d’annotation",
+    "annotationCount": "{count, plural, one {# annotation} other {# annotations}}",
+    "annotationDescription": "Dessinez des formes, des flèches et du texte sur l’image. Les positions sont enregistrées en fractions de l’image : elles restent en place quelle que soit la taille.",
+    "annotationsHeading": "Annotations",
+    "annotationTitle": "Annoter l’image",
+    "announce": {
+      "cleared": "Effacé",
+      "pointAdded": "Point {index} ajouté",
+      "pointDeleted": "Point {index} supprimé",
+      "shapeAdded": "{name} ajouté",
+      "shapeDeleted": "{name} supprimé"
+    },
+    "cancel": "Annuler",
+    "clear": "Effacer",
+    "clearAll": "Tout effacer",
+    "deletePoint": "Supprimer le point {index}",
+    "deleteShape": "Supprimer {name}",
+    "emptyAnnotation": "Choisissez un outil, puis dessinez sur l’image.",
+    "emptyTrajectory": "Cliquez sur l’image pour ajouter le premier point.",
+    "fix": "Corriger",
+    "issues": {
+      "emptyText": "{subject} est vide. Saisissez son texte ou supprimez-le.",
+      "heading": "À corriger avant l’exécution",
+      "noArea": "{subject} n’a pas de surface. Agrandissez-le en le faisant glisser ou supprimez-le.",
+      "notAfterPrevious": "{subject} n’est pas postérieur au point précédent dans le temps.",
+      "outsideImage": "{subject} dépasse de l’image.",
+      "pastEnd": "{subject} tombe sur l’image {frame}, au-delà de la fin du clip.",
+      "pathTooShort": "Le tracé nécessite au moins 2 points.",
+      "tooFewPoints": "{subject} nécessite au moins 2 points.",
+      "unsupportedMode": "Seul le transfert vidéo fonctionne pour l’instant. Passez le mode sur transfert vidéo."
+    },
+    "keyboardAnnotation": "Clavier : les flèches déplacent le curseur ou la sélection (maintenez Maj pour de plus grands pas). Entrée place la forme choisie. Suppr retire la sélection. Ctrl Z annule.",
+    "keyboardTrajectory": "Clavier : les flèches déplacent le curseur ou la sélection (maintenez Maj pour de plus grands pas). Entrée place un point. Suppr retire la sélection. Ctrl Z annule.",
+    "kind": {
+      "arrow": "Flèche",
+      "ellipse": "Ellipse",
+      "freehand": "Main levée",
+      "point": "Point",
+      "rectangle": "Rectangle",
+      "text": "Texte"
+    },
+    "labelPlaceholder": "Saisissez l’étiquette",
+    "labelText": "Texte de l’étiquette",
+    "pathHeading": "Tracé",
+    "pointCount": "{count, plural, one {# point} other {# points}}",
+    "pointDetail": "image {frame} · {x} %, {y} %",
+    "pointRow": "Point {index}",
+    "saveAnnotations": "Enregistrer les annotations",
+    "saveTrajectory": "Enregistrer la trajectoire",
+    "textOnCanvas": "Texte",
+    "tool": {
+      "arrow": "Flèche",
+      "ellipse": "Ellipse",
+      "freehand": "Main levée",
+      "label": "Outil",
+      "point": "Ajouter un point",
+      "rectangle": "Rectangle",
+      "select": "Sélectionner et déplacer",
+      "text": "Texte"
+    },
+    "trajectoryCanvas": "Canevas de trajectoire",
+    "trajectoryDescription": "Cliquez sur l’image pour tracer le chemin que suit le sujet pendant {seconds} secondes. Les points sont répartis uniformément sur {frames} images.",
+    "trajectoryTitle": "Modifier la trajectoire de mouvement",
+    "undo": "Annuler",
+    "undoTooltip": "Annuler (Ctrl Z)"
+  },
+  "nodeControls": {
+    "annotation": {
+      "actionAdd": "Ajouter des annotations",
+      "actionEdit": "Modifier les annotations",
+      "description": "Ajoutez des formes, des flèches et du texte aux images.",
+      "field": "Annotations",
+      "fieldHelp": "Enregistrées en fractions de l’image. L’exécution est bloquée tant qu’une forme est invalide.",
+      "groupDescription": "Formes, flèches et texte dessinés sur l’image avant qu’elle ne passe à l’étape suivante.",
+      "groupLabel": "Annotations",
+      "title": "Annotation"
+    },
+    "closeInspector": "Fermer la configuration",
+    "connectImage": "Connectez d’abord une image.",
+    "expandPreview": "Agrandir l’aperçu",
+    "inputImageAlt": "Image d’entrée",
+    "inspectorLabel": "Configuration de {title}",
+    "moreInInspector": "Plus dans l’inspecteur : durée, format d’image, intensité.",
+    "moreIssues": "{first} (+{count} de plus)",
+    "motion": {
+      "actionDraw": "Dessiner la trajectoire",
+      "actionEdit": "Modifier la trajectoire",
+      "aspectRatio": "Format d’image",
+      "aspectRatioLandscape": "16:9 (paysage)",
+      "aspectRatioPortrait": "9:16 (portrait)",
+      "aspectRatioSquare": "1:1 (carré)",
+      "camera": {
+        "dolly_in": "Travelling avant",
+        "dolly_out": "Travelling arrière",
+        "pan_down": "Panoramique vers le bas",
+        "pan_left": "Panoramique vers la gauche",
+        "pan_right": "Panoramique vers la droite",
+        "pan_up": "Panoramique vers le haut",
+        "rotate_ccw": "Rotation antihoraire",
+        "rotate_cw": "Rotation horaire",
+        "static": "Fixe",
+        "zoom_in": "Zoom avant",
+        "zoom_out": "Zoom arrière"
+      },
+      "cameraIntensity": "Intensité de la caméra",
+      "cameraIntensityHelp": "Jusqu’où la caméra se déplace.",
+      "cameraMovement": "Mouvement de caméra",
+      "characterOrientation": "Orientation du personnage",
+      "characterOrientationImage": "Depuis l’image",
+      "characterOrientationVideo": "Depuis la vidéo",
+      "description": "Générez une vidéo avec un contrôle précis du mouvement.",
+      "duration": "Durée",
+      "durationFive": "5 secondes",
+      "durationTen": "10 secondes",
+      "generate": "Générer",
+      "generating": "Génération",
+      "keepOriginalSound": "Conserver le son d’origine",
+      "mode": "Mode",
+      "modeCamera": "Caméra",
+      "modeCombined": "Combiné (caméra + trajectoire)",
+      "modeHelp": "Trajectoire : vous tracez vous-même le chemin. Transfert vidéo : copie le mouvement d’une vidéo de référence.",
+      "modeTrajectory": "Trajectoire",
+      "modeVideoTransfer": "Transfert vidéo",
+      "motionGroupDescription": "La façon dont le sujet se déplace.",
+      "motionGroupLabel": "Mouvement",
+      "motionStrength": "Intensité du mouvement",
+      "motionStrengthHelp": "Subtil à 0, fort à 100.",
+      "needsImage": "Connectez une image pour générer",
+      "needsImageAndVideo": "Connectez une image et une vidéo de mouvement",
+      "outputGroupLabel": "Sortie",
+      "outputLabel": "Sortie vidéo à mouvement contrôlé",
+      "quality": "Qualité",
+      "qualityPro": "Pro · qualité supérieure",
+      "qualityStandard": "Standard · plus rapide",
+      "regenerate": "Générer à nouveau",
+      "title": "Contrôle du mouvement",
+      "trajectory": "Trajectoire",
+      "trajectoryHelp": "Normalisée par rapport à l’image : elle survit à un redimensionnement. L’exécution est bloquée tant qu’un point est invalide.",
+      "trajectorySummary": "{points, plural, =0 {Aucun tracé dessiné pour l’instant} one {# point · {seconds} s · {frames} images} other {# points · {seconds} s · {frames} images}}",
+      "transferGroupDescription": "Utilisé lorsque le mode est Transfert vidéo.",
+      "transferGroupLabel": "Transfert vidéo",
+      "videoLength": "Vidéo de mouvement : 3 à 30 secondes"
+    },
+    "runBlocked": "Exécution bloquée. {message}"
+  }
+}

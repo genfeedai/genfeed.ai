@@ -246,14 +246,15 @@ describe('runCheckProductRouteInventory', () => {
     // Desktop local mode and its /desktop/local page were removed.
     // Library types, Starred, Recent and shelves became filters on All
     // assets, the org-scoped copies of personal settings went, settings
-    // models and admin ingredients take `?type=`.
+    // models and admin ingredients take `?type=`. Brand Socials and Links
+    // became their own settings pages.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
-      protectedPageCount: 241,
-      protectedRouteCount: 264,
-      publicRouteCount: 131,
-      websitePublicRouteCount: 106,
+      protectedPageCount: 247,
+      protectedRouteCount: 270,
+      publicRouteCount: 132,
+      websitePublicRouteCount: 107,
     });
   });
 });

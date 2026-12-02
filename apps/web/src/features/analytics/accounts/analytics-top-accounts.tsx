@@ -24,6 +24,8 @@ import type { AnalyticsTopAccountsProps } from '@/features/analytics/props/analy
 export default function AnalyticsTopAccounts({
   organizationId: organizationIdProp,
 }: AnalyticsTopAccountsProps) {
+  const translateText = useTranslations('pages.analytics.accounts');
+
   const translate = useTranslations('pages.analytics.accounts');
   const { href } = useOrgUrl();
   const scope = useCollectionScope();
@@ -81,7 +83,9 @@ export default function AnalyticsTopAccounts({
       data-testid="analytics-top-accounts"
       actions={
         <Button asChild variant={ButtonVariant.GHOST}>
-          <Link href={href(APP_ROUTES.ANALYTICS.ACCOUNTS)}>View all</Link>
+          <Link href={href(APP_ROUTES.ANALYTICS.ACCOUNTS)}>
+            {translateText('viewAll')}
+          </Link>
         </Button>
       }
       density="compact"

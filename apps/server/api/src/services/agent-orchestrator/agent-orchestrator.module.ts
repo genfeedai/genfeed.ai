@@ -23,6 +23,7 @@ import { ContextsModule } from '@api/collections/contexts/contexts.module';
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { DashboardLayoutsModule } from '@api/collections/dashboard-layouts/dashboard-layouts.module';
+import { EditorProjectsModule } from '@api/collections/editor-projects/editor-projects.module';
 import { ImagesCoreModule } from '@api/collections/images/images-core.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { McpApprovalsModule } from '@api/collections/mcp-approvals/mcp-approvals.module';
@@ -114,6 +115,7 @@ import { AgentClipperToolHandler } from '@api/services/agent-orchestrator/tools/
 import { AgentConnectionRequestService } from '@api/services/agent-orchestrator/tools/agent-connection-request.service';
 import { AgentConnectionToolHandler } from '@api/services/agent-orchestrator/tools/agent-connection-tool-handler.service';
 import { AgentDashboardToolHandler } from '@api/services/agent-orchestrator/tools/agent-dashboard-tool-handler.service';
+import { AgentEditorToolHandler } from '@api/services/agent-orchestrator/tools/agent-editor-tool-handler.service';
 import { AgentGenerationCostToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-cost-tool-handler.service';
 import { AgentGenerationOptionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-options-tool-handler.service';
 import { AgentGenerationScopeService } from '@api/services/agent-orchestrator/tools/agent-generation-scope.service';
@@ -231,6 +233,7 @@ import { Module } from '@nestjs/common';
     RequestContextModule,
     BrandsCoreModule,
     ClipperProjectsCoreModule,
+    EditorProjectsModule,
     BotsModule,
     MembersModule,
     ModelsModule,
@@ -317,6 +320,7 @@ import { Module } from '@nestjs/common';
     AgentPrepareToolHandler,
     AgentPrepBriefToolHandler,
     AgentClipperToolHandler,
+    AgentEditorToolHandler,
     AgentSpawnToolHandler,
     AgentToolCatalogHandler,
     AgentCampaignToolHandler,

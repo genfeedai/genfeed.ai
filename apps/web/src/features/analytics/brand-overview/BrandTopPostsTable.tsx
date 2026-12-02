@@ -19,6 +19,7 @@ import TableDateCell from '@ui/display/table/TableDateCell';
 import { ArrowRight, Video } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 
 type PostWithAnalytics = Post & {
@@ -39,6 +40,8 @@ export default function BrandTopPostsTable({
   onSelectPost,
   topPosts,
 }: BrandTopPostsTableProps) {
+  const translate = useTranslations('pages.analytics.brandOverview');
+
   const { href } = useOrgUrl();
 
   return (
@@ -48,24 +51,24 @@ export default function BrandTopPostsTable({
           href={getPublishingPostsHref({ status: PostStatus.PUBLIC })}
           className="text-sm text-primary hover:underline flex items-center gap-1"
         >
-          View All
+          {translate('viewAll')}
         </Link>
       }
       density="compact"
       flush
-      title="Recent Posts (Top 5)"
+      title={translate('recentPostsTop5')}
       tone="outlined"
     >
       <Table
         framed={false}
         items={topPosts}
         isLoading={isLoadingPosts}
-        emptyLabel="No published posts found for this brand"
+        emptyLabel={translate('noPublishedPostsFoundFor')}
         getRowKey={(post) => post.id}
         onRowClick={(post) => onSelectPost(post.id)}
         columns={[
           {
-            header: 'Preview',
+            header: translate('preview'),
             key: 'thumbnail',
             render: (post) => {
               const ingredient = post.ingredients?.[0];
@@ -76,7 +79,7 @@ export default function BrandTopPostsTable({
                   {thumbnailUrl ? (
                     <Image
                       src={thumbnailUrl}
-                      alt="Post thumbnail"
+                      alt={translate('postThumbnail')}
                       width={64}
                       height={64}
                       className="size-16 object-cover"
@@ -101,7 +104,7 @@ export default function BrandTopPostsTable({
             },
           },
           {
-            header: 'Platform',
+            header: translate('platform'),
             key: 'platform',
             render: (post) => (
               <div className="flex items-center justify-center">
@@ -112,13 +115,15 @@ export default function BrandTopPostsTable({
             ),
           },
           {
-            header: 'Published',
+            header: translate('published'),
             key: 'publishedAt',
             render: (post) => <TableDateCell value={post.publishedAt} />,
           },
           {
             header: (
-              <AnalyticsMetricLabel metric="views">Views</AnalyticsMetricLabel>
+              <AnalyticsMetricLabel metric="views">
+                {translate('views')}
+              </AnalyticsMetricLabel>
             ),
             key: 'totalViews',
             render: (post) => {
@@ -132,7 +137,9 @@ export default function BrandTopPostsTable({
           },
           {
             header: (
-              <AnalyticsMetricLabel metric="likes">Likes</AnalyticsMetricLabel>
+              <AnalyticsMetricLabel metric="likes">
+                {translate('likes')}
+              </AnalyticsMetricLabel>
             ),
             key: 'totalLikes',
             render: (post) => {
@@ -147,7 +154,7 @@ export default function BrandTopPostsTable({
           {
             header: (
               <AnalyticsMetricLabel metric="comments">
-                Comments
+                {translate('comments')}
               </AnalyticsMetricLabel>
             ),
             key: 'totalComments',
@@ -165,7 +172,7 @@ export default function BrandTopPostsTable({
           {
             header: (
               <AnalyticsMetricLabel metric="engagementRate">
-                Eng. Rate
+                {translate('engRate')}
               </AnalyticsMetricLabel>
             ),
             key: 'engagementRate',
@@ -186,7 +193,7 @@ export default function BrandTopPostsTable({
           {
             icon: <ArrowRight className="size-4" />,
             onClick: (post) => onSelectPost(post.id),
-            tooltip: 'View Post Details',
+            tooltip: translate('viewPostDetails'),
           },
         ]}
       />

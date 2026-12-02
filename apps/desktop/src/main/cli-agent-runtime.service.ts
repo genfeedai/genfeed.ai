@@ -31,6 +31,10 @@ import {
   writeClaudeMcpConfig,
 } from './cli-agent-args.util';
 import {
+  buildDesktopCliAgentPageContextPrompt,
+  parseDesktopCliAgentPageContext,
+} from './cli-agent-page-context.util';
+import {
   buildDesktopCliAgentSystemPrompt,
   DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS,
   DESKTOP_CLI_AGENT_KILL_GRACE_MS,
@@ -170,9 +174,12 @@ export function parseDesktopCliAgentTurnRequest(
     throw new DesktopCliAgentRequestError('Invalid model name.');
   }
 
+  const pageContext = parseDesktopCliAgentPageContext(value.pageContext);
+
   return {
     brandId: readOptionalEntityId(value.brandId, 'brand id'),
     ...(model ? { model } : {}),
+    ...(pageContext ? { pageContext } : {}),
     prompt,
     runtimeKey: value.runtimeKey,
     threadId: readOptionalEntityId(value.threadId, 'thread id'),
@@ -434,6 +441,11 @@ export class DesktopCliAgentRuntimeService {
     let mcpConfig: ClaudeMcpConfigFile | null = null;
     let args: string[];
     let stdinText: string;
+    // The page is read per turn, so a resumed session still sees the page the
+    // user is on now, not the one it started on.
+    const pageContextPrompt = buildDesktopCliAgentPageContextPrompt(
+      request.pageContext,
+    );
 
     if (runtime.provider === 'claude') {
       mcpConfig = writeClaudeMcpConfig({
@@ -446,7 +458,9 @@ export class DesktopCliAgentRuntimeService {
         mcpConfigPath: mcpConfig.path,
         model: request.model,
         resumeSessionId: params.resumeSessionId,
-        systemPrompt: params.systemPrompt,
+        systemPrompt: pageContextPrompt
+          ? `${params.systemPrompt}\n\n${pageContextPrompt}`
+          : params.systemPrompt,
       });
       stdinText = request.prompt;
     } else {
@@ -457,10 +471,14 @@ export class DesktopCliAgentRuntimeService {
         resumeSessionId: params.resumeSessionId,
       });
       // Codex has no append-system-prompt flag; the instructions open the
-      // session and persist across `codex exec resume`.
-      stdinText = params.resumeSessionId
-        ? request.prompt
-        : `${params.systemPrompt}\n\n---\n\n${request.prompt}`;
+      // session and persist across `codex exec resume`. The page block is
+      // per turn, so it leads every message instead.
+      const instructions = params.resumeSessionId
+        ? pageContextPrompt
+        : [params.systemPrompt, pageContextPrompt].filter(Boolean).join('\n\n');
+      stdinText = instructions
+        ? `${instructions}\n\n---\n\n${request.prompt}`
+        : request.prompt;
     }
 
     let child: ChildProcess;

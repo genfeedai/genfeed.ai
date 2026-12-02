@@ -4,6 +4,14 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PatternLabPage from '@/features/analytics/performance-lab/PatternLabPage';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 const usePatternContextMock = vi.fn();
 const useAnalyticsToolbarMock = vi.fn();
 const replaceMock = vi.fn();

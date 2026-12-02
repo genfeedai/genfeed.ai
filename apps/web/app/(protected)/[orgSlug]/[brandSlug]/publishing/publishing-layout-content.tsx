@@ -2,6 +2,7 @@
 
 import { PostsLayoutContext } from '@contexts/posts/posts-layout-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-context';
 import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import {
   createArtifactEditorRoute,
@@ -54,6 +55,9 @@ function PublishingLayoutContentContent({ children }: { children: ReactNode }) {
   const { href } = useOrgUrl();
   const { credentials } = useBrand();
   const translate = useTranslations('pages.publishing.layout');
+  // Posts, Calendar and the other Publishing pages share this layout, so the
+  // page header names the page the menu has open, not the section.
+  const { breadcrumbPageLabel } = useSidebarNavigation();
 
   const { contextValue: mainContextValue, slots } = usePostsLayoutSlots();
   const {
@@ -124,7 +128,7 @@ function PublishingLayoutContentContent({ children }: { children: ReactNode }) {
         // narrows the page (see the `@…/publishing:` tiers below and in the
         // posts library toolbar) instead of wrapping onto a second row.
         className="@container/publishing"
-        label={translate('title')}
+        label={breadcrumbPageLabel || translate('title')}
         icon={Newspaper}
         titleVisibility="sr-only"
         leading={leadingNode}

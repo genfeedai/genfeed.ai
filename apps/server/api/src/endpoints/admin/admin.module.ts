@@ -7,6 +7,7 @@ import { AdminFeaturedWorkflowsModule } from '@api/endpoints/admin/featured-work
 import { AdminHarnessActivationModule } from '@api/endpoints/admin/harness/harness-activation.module';
 import { AdminModelPricingModule } from '@api/endpoints/admin/model-pricing/model-pricing.module';
 import { AdminOnboardingFunnelModule } from '@api/endpoints/admin/onboarding-funnel/onboarding-funnel.module';
+import { AdminOperatorKeysModule } from '@api/endpoints/admin/operator-keys/operator-keys.module';
 import { AdminOrganizationApiKeysModule } from '@api/endpoints/admin/organization-api-keys/organization-api-keys.module';
 import { AdminOrganizationAppsReportModule } from '@api/endpoints/admin/organization-apps-report/organization-apps-report.module';
 import { AdminOrganizationBrandsModule } from '@api/endpoints/admin/organization-brands/organization-brands.module';
@@ -47,6 +48,7 @@ import { Module } from '@nestjs/common';
     AdminSkillSyncModule,
     AdminWorkflowSyncModule,
     AdminSystemBrandModule,
+    AdminOperatorKeysModule,
     AdminOrganizationApiKeysModule,
     AdminOrganizationAppsReportModule,
     AdminOrganizationBrandsModule,

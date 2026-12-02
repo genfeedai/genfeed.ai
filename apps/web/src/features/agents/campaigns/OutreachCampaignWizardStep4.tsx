@@ -3,6 +3,7 @@
 import { CampaignType } from '@genfeedai/contracts';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import { useTranslations } from 'next-intl';
 
 type Props = {
   campaignType: CampaignType;
@@ -23,6 +24,8 @@ export default function OutreachCampaignWizardStep4({
   onMaxPerDayChange,
   onDelayBetweenRepliesSecondsChange,
 }: Props) {
+  const translate = useTranslations('pages.outreachCampaign.wizard');
+
   return (
     <div className="space-y-6">
       <div className="space-y-1.5">
@@ -30,7 +33,7 @@ export default function OutreachCampaignWizardStep4({
           htmlFor="campaign-wizard-max-per-hour"
           className="text-foreground"
         >
-          Max Replies per Hour
+          {translate('maxRepliesPerHour')}
         </Label>
         <Input
           id="campaign-wizard-max-per-hour"
@@ -49,7 +52,7 @@ export default function OutreachCampaignWizardStep4({
           htmlFor="campaign-wizard-max-per-day"
           className="text-foreground"
         >
-          Max Replies per Day
+          {translate('maxRepliesPerDay')}
         </Label>
         <Input
           id="campaign-wizard-max-per-day"
@@ -68,7 +71,7 @@ export default function OutreachCampaignWizardStep4({
           htmlFor="campaign-wizard-delay-between-replies"
           className="text-foreground"
         >
-          Delay Between Replies (seconds)
+          {translate('delayBetweenRepliesSeconds')}
         </Label>
         <Input
           id="campaign-wizard-delay-between-replies"
@@ -85,8 +88,7 @@ export default function OutreachCampaignWizardStep4({
 
       {campaignType === CampaignType.DM_OUTREACH && (
         <p className="text-sm text-foreground/60">
-          Recommended DM limits: 5/hour, 20/day, 120s delay to avoid account
-          restrictions.
+          {translate('recommendedDmLimits5Hour')}
         </p>
       )}
     </div>

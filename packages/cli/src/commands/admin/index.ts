@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import ora from 'ora';
 import { clearAdminTokenCache, revokeAdminSession, verifyAdminSession } from '@/api/admin-client';
+import { createOperatorKeyCommand, createPartnerKeyCommand } from '@/commands/admin/api-keys';
 import { createBrandOsApproveCommand } from '@/commands/admin/brand-os';
 import { createBrandScanCommand } from '@/commands/admin/brand-scan';
 import { createMarketplaceCommand } from '@/commands/admin/marketplace';
@@ -27,12 +28,10 @@ import {
   findPricingFixTargets,
   fixModelPricing,
   grantOrganizationCredits,
-  mintPartnerApiKey,
   type OrganizationBrandInput,
   type OrganizationBrandSummary,
   type OrganizationBrandUpdate,
   type PriceSyncProvider,
-  parsePartnerKeyLevels,
   readHarnessActivation,
   readNotificationStatus,
   readOrganizationAppsReport,
@@ -98,17 +97,6 @@ interface CreditsGrantOptions {
   expiresInDays?: number;
   idempotencyKey?: string;
   reason: string;
-  yes?: boolean;
-}
-
-interface PartnerKeyCreateOptions {
-  allowedBrand?: string[];
-  brand?: string;
-  description?: string;
-  expiresInDays?: number;
-  label: string;
-  level?: string[];
-  org: string;
   yes?: boolean;
 }
 
@@ -1084,84 +1072,6 @@ function createMemberCommand(): Command {
     );
 }
 
-function createPartnerKeyCommand(): Command {
-  return new Command('partner-key')
-    .description('Mint partner API keys (scopes a user cannot grant to their own key)')
-    .addCommand(
-      new Command('create')
-        .description(
-          'Mint a partner key for an organization (preview unless --yes). Default: images=write, brands=write'
-        )
-        .requiredOption('--org <organizationId>', 'Organization id')
-        .requiredOption('--label <label>', 'Key name shown in the organization settings')
-        .option(
-          '--level <resource=level...>',
-          'Override the levels, e.g. images=write brands=read (none, read or write)'
-        )
-        .option('--brand <brandId>', 'Default brand for generation calls')
-        .option(
-          '--allowed-brand <brandId...>',
-          'Limit the key to these brands (default: every brand in the organization)'
-        )
-        .option('--description <text>', 'What the key is for')
-        .option('--expires-in-days <days>', 'Expire the key after N days', Number)
-        .option('--yes', 'Mint the key')
-        .option('--json', 'Output as JSON')
-        .action(async (options: PartnerKeyCreateOptions, command: Command) => {
-          try {
-            const levels = options.level ? parsePartnerKeyLevels(options.level) : undefined;
-            if (!options.yes) {
-              print(formatHeader('Partner key (preview)\n'));
-              print(formatLabel('Organization', options.org));
-              print(formatLabel('Label', options.label));
-              print(
-                formatLabel(
-                  'Levels',
-                  levels
-                    ? Object.entries(levels)
-                        .map(([resource, level]) => `${resource}=${level}`)
-                        .join(', ')
-                    : 'images=write, brands=write (partner default)'
-                )
-              );
-              if (options.brand) print(formatLabel('Default brand', options.brand));
-              print(
-                formatLabel(
-                  'Brands',
-                  options.allowedBrand ? options.allowedBrand.join(', ') : 'every brand'
-                )
-              );
-              print(formatWarning('Re-run with --yes to mint the key. It is shown once.'));
-              return;
-            }
-            const minted = await mintPartnerApiKey(options.org, {
-              allowedBrandIds: options.allowedBrand,
-              defaultBrandId: options.brand,
-              description: options.description,
-              expiresInDays: options.expiresInDays,
-              label: options.label,
-              levels,
-            });
-            if (wantsJson(command)) {
-              printJson(minted);
-              return;
-            }
-            print(formatSuccess(`Minted partner key ${minted.apiKeyId}`));
-            print(formatLabel('Scopes', minted.scopes.join(', ')));
-            print(formatLabel('Owner', minted.userId));
-            if (minted.allowedBrandIds) {
-              print(formatLabel('Brands', minted.allowedBrandIds.join(', ')));
-            }
-            if (minted.expiresAt) print(formatLabel('Expires', minted.expiresAt));
-            print(formatLabel('Key', minted.key));
-            print(formatWarning('Store this key now. It will not be shown again.'));
-          } catch (error) {
-            handleError(error);
-          }
-        })
-    );
-}
-
 export const adminCommand = new Command('admin')
   .description(
     'Super admin one-offs over the API: organization apps, harness packs, pricing, seeds and the system brand'
@@ -1300,5 +1210,6 @@ export const adminCommand = new Command('admin')
   .addCommand(createCreditsCommand())
   .addCommand(createMemberCommand())
   .addCommand(createPartnerKeyCommand())
+  .addCommand(createOperatorKeyCommand())
   .addCommand(createWarmupCommand())
   .addCommand(createMarketplaceCommand());

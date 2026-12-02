@@ -1,0 +1,16 @@
+{
+  "organizationLabel": "Organisationsidentität",
+  "avatarLabel": "Standard-Avatar",
+  "none": "Kein Organisationsstandard",
+  "avatarDescription": "Wird von Agenten und Workflows verwendet, wenn keine markenspezifische Vorgabe existiert.",
+  "noAvatars": "Noch keine Avatar-Assets verfügbar. Markieren Sie zuerst ein Bild auf seiner Asset-Seite als Avatar.",
+  "voiceLabel": "Standardstimme",
+  "reconnectHeygen": "HeyGen erneut verbinden",
+  "reselectVoice": "Wählen Sie diese Stimme erneut aus, um ihre Verbindung zu verifizieren.",
+  "reselectAvatar": "Wählen Sie diesen Avatar erneut aus, um seine Verbindung zu verifizieren.",
+  "summary": "Aktueller Avatar: {avatar}. Aktuelle Stimme: {voice}. Diese Werte werden nur verwendet, wenn eine Marke keine eigenen Identitätsstandards definiert.",
+  "brandLabel": "Markenidentität",
+  "brandDescription": "Standards für Avatar und Sprechstimme (TTS). Leere Werte übernehmen die Organisationsstandards. Der Schreibton liegt unter Markenstimme.",
+  "publicPreset": "Öffentliches Preset",
+  "personalConnection": "Persönliches HeyGen"
+}

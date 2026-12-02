@@ -19,6 +19,8 @@ export default function OutreachCampaignsKPI({
   totalReplies,
   successRate,
 }: Props) {
+  const translateText = useTranslations('pages.outreachCampaign.kpi');
+
   const translate = useTranslations('pages.outreachCampaign');
 
   return (
@@ -32,16 +34,16 @@ export default function OutreachCampaignsKPI({
           value: campaigns.length,
         },
         {
-          label: 'Active',
+          label: translateText('active'),
           value: activeCampaignsCount,
           tone: 'success' as const,
         },
         {
-          label: 'Total Replies',
+          label: translateText('totalReplies'),
           value: totalReplies.toLocaleString(),
         },
         {
-          label: 'Success Rate',
+          label: translateText('successRate'),
           value: `${successRate}%`,
           tone: successRate >= 80 ? ('success' as const) : ('warning' as const),
         },

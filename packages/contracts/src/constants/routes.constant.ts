@@ -208,6 +208,8 @@ export const APP_ROUTES = {
     MUSIC: '/library/assets?type=audio',
     /** #5502 Library home: what needs attention, linking into Assets filters. */
     OVERVIEW: '/library/overview',
+    /** Catalog prompts to browse and open in the Playground. */
+    PROMPTS: '/library/prompts',
     /** Assets touched most recently, newest first. */
     RECENT: '/library/assets?sort=recent',
     /**
@@ -342,6 +344,10 @@ export const APP_ROUTES = {
     PERSONAL: '/settings/personal',
     /** A brand's own profile: the public page, its accounts and its posts. */
     PROFILE: '/settings/profile',
+    /** A brand's connected accounts, as a table. */
+    SOCIALS: '/settings/socials',
+    /** A brand's website links, as a table. */
+    LINKS: '/settings/links',
     /**
      * Org agent/automation defaults. Menu label is Agents — keep the slug
      * identical.
@@ -353,6 +359,12 @@ export const APP_ROUTES = {
      */
     MEMORY: '/settings/memory',
     PUBLISHING: '/settings/publishing',
+    /** Named groups of connected accounts to publish to together, as a table. */
+    POSTING_SETS: '/settings/posting-sets',
+    /** Feeds that turn into posts for chosen channels, as a table. */
+    RSS_SOURCES: '/settings/rss-sources',
+    /** Whether each connected account can publish, as a table. */
+    READINESS: '/settings/readiness',
     /**
      * Organization settings home. Bare `/:orgSlug/~/settings` redirects here
      * the same way Workspace ROOT redirects to Overview.
@@ -688,8 +700,13 @@ export function createOrganizationAppRoute(
  */
 const BRAND_ONLY_SETTINGS_PREFIXES = [
   APP_ROUTES.SETTINGS.PROFILE,
+  APP_ROUTES.SETTINGS.SOCIALS,
+  APP_ROUTES.SETTINGS.LINKS,
   APP_ROUTES.SETTINGS.AGENT,
   APP_ROUTES.SETTINGS.PUBLISHING,
+  APP_ROUTES.SETTINGS.POSTING_SETS,
+  APP_ROUTES.SETTINGS.RSS_SOURCES,
+  APP_ROUTES.SETTINGS.READINESS,
   APP_ROUTES.SETTINGS.SKILLS,
   APP_ROUTES.SETTINGS.KNOWLEDGE,
   '/settings/brand-kit/setup',

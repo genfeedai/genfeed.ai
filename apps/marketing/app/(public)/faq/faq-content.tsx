@@ -102,7 +102,10 @@ export default function FAQContent({
                         <AccordionTrigger className="p-4 text-base font-medium hover:no-underline text-left">
                           {item.question}
                         </AccordionTrigger>
-                        <AccordionContent className="px-4 pb-4 text-muted-foreground leading-relaxed">
+                        <AccordionContent
+                          forceMount
+                          className="px-4 pb-4 text-muted-foreground leading-relaxed"
+                        >
                           {item.answer}
                         </AccordionContent>
                       </AccordionItem>

@@ -244,7 +244,6 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
       headerTabs={{
         activeTab,
         onTabChange: setActiveTab,
-        fullWidth: false,
         tabs: ['overview', 'generations', 'workflows'].map((id) => ({
           id,
           label: translate(`tabs.${id}`),

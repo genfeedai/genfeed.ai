@@ -191,15 +191,6 @@ describe('control-guard detection', () => {
     expect(categoriesFor(file)).toContain('tabs-bypass');
   });
 
-  it('allows the shared tabs component to own the Radix adapter', () => {
-    const primitiveFile = write(
-      'packages/ui/src/primitives/tabs.tsx',
-      'import * as Tabs from "@radix-ui/react-tabs";\nexport default Tabs;',
-    );
-
-    expect(categoriesFor(primitiveFile)).not.toContain('tabs-bypass');
-  });
-
   it('does not treat non-product role selectors as tab implementations', () => {
     const playwrightFile = write(
       'playwright/e2e/pages/posts.page.ts',

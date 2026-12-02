@@ -1,8 +1,8 @@
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ADMIN_CREDIT_GRANT_SOURCE } from '@api/collections/credits/services/free-trial-state.util';
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
-import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
+import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import {
   serializeCollection,
@@ -70,7 +70,7 @@ const ledgerQuerySchema = z
   );
 
 @Controller('admin/organizations/:organizationId/credits')
-@UseGuards(IpWhitelistGuard, SuperAdminGuard)
+@UseGuards(AdminAccessGuard)
 export class AdminOrganizationCreditsController {
   constructor(
     private readonly credits: CreditsUtilsService,
@@ -83,6 +83,7 @@ export class AdminOrganizationCreditsController {
    * an organization the operator is not a member of, so an unexplained charge
    * can be traced to its source.
    */
+  @McpOperatorAccess()
   @Get('ledger')
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async ledger(
@@ -119,6 +120,7 @@ export class AdminOrganizationCreditsController {
    * and per source, the same figures the organization sees on its own usage
    * page.
    */
+  @McpOperatorAccess()
   @Get('usage')
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   async usage(
@@ -135,6 +137,7 @@ export class AdminOrganizationCreditsController {
     });
   }
 
+  @McpOperatorAccess()
   @Post()
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })

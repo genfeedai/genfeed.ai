@@ -71,7 +71,7 @@ type ManualApplyFieldKey = Extract<
 
 type ManualApplyFieldConfig = {
   key: ManualApplyFieldKey;
-  label: string;
+  labelKey: string;
 };
 
 const GUIDANCE_EXTENSIONS = ['.csv', '.json', '.md', '.markdown', '.txt'];
@@ -85,14 +85,14 @@ const FONT_FAMILY_OPTIONS: ReadonlyArray<{
 }));
 
 const APPLY_FIELD_CONFIGS: ManualApplyFieldConfig[] = [
-  { key: 'description', label: 'Description' },
-  { key: 'primaryColor', label: 'Primary color' },
-  { key: 'secondaryColor', label: 'Secondary color' },
-  { key: 'backgroundColor', label: 'Background color' },
-  { key: 'fontFamily', label: 'Font' },
-  { key: 'promptGuidelines', label: 'Brand guidance' },
-  { key: 'voiceTone', label: 'Voice tone' },
-  { key: 'voiceStyle', label: 'Voice style' },
+  { key: 'description', labelKey: 'field_description' },
+  { key: 'primaryColor', labelKey: 'field_primaryColor' },
+  { key: 'secondaryColor', labelKey: 'field_secondaryColor' },
+  { key: 'backgroundColor', labelKey: 'field_backgroundColor' },
+  { key: 'fontFamily', labelKey: 'field_fontFamily' },
+  { key: 'promptGuidelines', labelKey: 'field_promptGuidelines' },
+  { key: 'voiceTone', labelKey: 'field_voiceTone' },
+  { key: 'voiceStyle', labelKey: 'field_voiceStyle' },
 ];
 
 /** Select values are the Prisma FontFamily labels; unknown fonts pass through. */
@@ -288,6 +288,8 @@ export default function BrandDetailManualKitCard({
   onUploadLogo,
   onUploadReference,
 }: BrandDetailManualKitCardProps) {
+  const translate = useTranslations('pages.brandKitSettings.manualKit');
+
   const brandOsTranslate = useTranslations('pages.brandOsSettings');
   const notifications = NotificationsService.getInstance();
   const [form, setForm] = useState<ManualKitFormState>(() =>
@@ -515,16 +517,16 @@ export default function BrandDetailManualKitCard({
   return (
     <SettingsSection
       data-testid="brand-manual-kit-card"
-      title="Manual Brand Kit"
+      title={translate('manualBrandKit')}
     >
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-3">
-          <FormControl label="Description">
+          <FormControl label={translate('description')}>
             <Textarea
-              aria-label="Manual brand description"
+              aria-label={translate('manualBrandDescription')}
               className="min-h-[88px]"
               name="description"
-              placeholder="What this brand is about"
+              placeholder={translate('whatThisBrandIsAbout')}
               value={form.description}
               onChange={handleFieldChange}
             />
@@ -532,41 +534,43 @@ export default function BrandDetailManualKitCard({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <ColorField
-              ariaLabel="Manual primary color"
-              label="Primary color"
+              ariaLabel={translate('manualPrimaryColor')}
+              label={translate('primaryColor')}
               name="primaryColor"
               placeholder="#000000"
               value={form.primaryColor}
               onHexChange={handleColorChange}
             />
             <ColorField
-              ariaLabel="Manual secondary color"
-              label="Secondary color"
+              ariaLabel={translate('manualSecondaryColor')}
+              label={translate('secondaryColor')}
               name="secondaryColor"
-              placeholder="#FFFFFF"
+              placeholder={translate('ffffff')}
               value={form.secondaryColor}
               onHexChange={handleColorChange}
             />
             <ColorField
-              ariaLabel="Manual background color"
-              label="Background color"
+              ariaLabel={translate('manualBackgroundColor')}
+              label={translate('backgroundColor')}
               name="backgroundColor"
               placeholder="#000000"
               value={form.backgroundColor}
               onHexChange={handleColorChange}
             />
             <div className="flex w-full min-w-0 flex-col gap-1.5">
-              <Label htmlFor="manual-kit-font-family">Font family</Label>
+              <Label htmlFor="manual-kit-font-family">
+                {translate('fontFamily')}
+              </Label>
               <Select
                 value={form.fontFamily || undefined}
                 onValueChange={handleFontFamilyChange}
               >
                 <SelectTrigger
-                  aria-label="Manual font family"
+                  aria-label={translate('manualFontFamily')}
                   className="w-full"
                   id="manual-kit-font-family"
                 >
-                  <SelectValue placeholder="Font" />
+                  <SelectValue placeholder={translate('font')} />
                 </SelectTrigger>
                 <SelectContent>
                   {FONT_FAMILY_OPTIONS.map((option) => (
@@ -577,32 +581,32 @@ export default function BrandDetailManualKitCard({
                 </SelectContent>
               </Select>
             </div>
-            <FormControl label="Voice tone">
+            <FormControl label={translate('voiceTone')}>
               <Input
-                aria-label="Manual voice tone"
+                aria-label={translate('manualVoiceTone')}
                 name="voiceTone"
-                placeholder="Warm, direct"
+                placeholder={translate('warmDirect')}
                 value={form.voiceTone}
                 onChange={handleFieldChange}
               />
             </FormControl>
-            <FormControl label="Voice style">
+            <FormControl label={translate('voiceStyle')}>
               <Input
-                aria-label="Manual voice style"
+                aria-label={translate('manualVoiceStyle')}
                 name="voiceStyle"
-                placeholder="Short sentences"
+                placeholder={translate('shortSentences')}
                 value={form.voiceStyle}
                 onChange={handleFieldChange}
               />
             </FormControl>
           </div>
 
-          <FormControl label="Brand guidance">
+          <FormControl label={translate('brandGuidance')}>
             <Textarea
-              aria-label="Manual brand guidance"
+              aria-label={translate('manualBrandGuidance')}
               className="min-h-[120px]"
               name="guidanceText"
-              placeholder="Paste tone-of-voice notes, do's and don'ts, positioning"
+              placeholder={translate('pasteToneOfVoiceNotes')}
               value={form.guidanceText}
               onChange={handleFieldChange}
             />
@@ -612,7 +616,7 @@ export default function BrandDetailManualKitCard({
             <FileText className="size-4" />
             <span>{form.guidanceDocumentName || 'Upload guidance file'}</span>
             <Input
-              aria-label="Upload guidance file"
+              aria-label={translate('uploadGuidanceFile')}
               className="sr-only"
               type="file"
               accept=".txt,.md,.markdown,.json,.csv,text/plain,text/markdown,application/json,text/csv"
@@ -649,7 +653,7 @@ export default function BrandDetailManualKitCard({
           <Button
             className="w-full [&_svg]:size-3.5"
             icon={<Upload className="size-3.5" />}
-            label="Upload reference"
+            label={translate('uploadReference')}
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}
             wrapperClassName="w-full"
@@ -660,19 +664,27 @@ export default function BrandDetailManualKitCard({
         <Card variant={CardVariant.INSET} padding={CardPadding.SM}>
           <div className="text-sm">
             <div className="flex items-center justify-between gap-3">
-              <span className="font-medium">Attached assets</span>
+              <span className="font-medium">{translate('attachedAssets')}</span>
               <span className="text-muted-foreground">
                 {attachedAssetCount}
               </span>
             </div>
             <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
-              {brand.logo || brand.logoUrl ? <span>Logo</span> : null}
-              {brand.banner || brand.bannerUrl ? <span>Banner</span> : null}
+              {brand.logo || brand.logoUrl ? (
+                <span>{translate('logo')}</span>
+              ) : null}
+              {brand.banner || brand.bannerUrl ? (
+                <span>{translate('banner')}</span>
+              ) : null}
               {(brand.references ?? []).length > 0 ? (
-                <span>{brand.references?.length} references</span>
+                <span>
+                  {translate('referenceCount', {
+                    count: brand.references?.length ?? 0,
+                  })}
+                </span>
               ) : null}
               {attachedAssetCount === 0 ? (
-                <span>No assets attached</span>
+                <span>{translate('noAssetsAttached')}</span>
               ) : null}
             </div>
           </div>
@@ -685,7 +697,7 @@ export default function BrandDetailManualKitCard({
           icon={<FileText />}
           isDisabled={isDrafting || isApplying}
           isLoading={isDrafting}
-          label="Create Manual Draft"
+          label={translate('createManualDraft')}
           wrapperClassName="w-full"
           onClick={() => {
             void handleCreateDraft();
@@ -700,7 +712,9 @@ export default function BrandDetailManualKitCard({
           >
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold">Draft Review</h3>
+                <h3 className="text-sm font-semibold">
+                  {translate('draftReview')}
+                </h3>
                 <p className="text-xs text-muted-foreground">
                   {draft.readiness.status} - {draft.readiness.score}%
                 </p>
@@ -709,7 +723,8 @@ export default function BrandDetailManualKitCard({
             </div>
 
             <div className="space-y-2">
-              {APPLY_FIELD_CONFIGS.map(({ key, label }) => {
+              {APPLY_FIELD_CONFIGS.map(({ key, labelKey }) => {
+                const label = translate(labelKey);
                 const proposedValue = draft.fields[key]?.proposedValue;
                 if (proposedValue === undefined) {
                   return null;
@@ -725,7 +740,7 @@ export default function BrandDetailManualKitCard({
                     className="flex cursor-pointer items-start gap-2 rounded-md bg-background p-2 text-sm shadow-border hover:bg-background/70 font-normal leading-normal"
                   >
                     <Checkbox
-                      aria-label={`Select ${label}`}
+                      aria-label={translate('selectField', { label })}
                       className="mt-1"
                       isChecked={selectedFields.includes(key)}
                       onCheckedChange={() => toggleSelectedField(key)}
@@ -747,8 +762,9 @@ export default function BrandDetailManualKitCard({
                 size="sm"
                 variant="note"
               >
-                {draft.assetCandidates.length} asset source
-                {draft.assetCandidates.length === 1 ? '' : 's'} included
+                {translate('assetSourcesIncluded', {
+                  count: draft.assetCandidates.length,
+                })}
               </Alert>
             ) : null}
 
@@ -767,7 +783,7 @@ export default function BrandDetailManualKitCard({
               icon={<CircleCheck />}
               isDisabled={selectedFields.length === 0 || isApplying}
               isLoading={isApplying}
-              label="Apply Selected"
+              label={translate('applySelected')}
               wrapperClassName="w-full"
               onClick={() => {
                 void handleApplyDraft();

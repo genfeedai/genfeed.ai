@@ -1,11 +1,14 @@
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
+import { useTranslations } from 'next-intl';
 import type { Props } from '@/features/analytics/props/hook-analysis-section.props';
 
 const REACH_LIMIT = 5;
 
 export default function HookAnalysisSection({ analysisData }: Props) {
+  const translate = useTranslations('pages.analytics.hooks');
+
   const hooksByReach = [...analysisData.hookEffectiveness]
     .sort((left, right) => right.avgViews - left.avgViews)
     .slice(0, REACH_LIMIT);
@@ -15,7 +18,7 @@ export default function HookAnalysisSection({ analysisData }: Props) {
       <Card>
         <div className="p-6 space-y-4">
           <h3 className="text-sm font-semibold">
-            Top Performing Hook Patterns
+            {translate('topPerformingHookPatterns')}
           </h3>
           <div className="space-y-3">
             {analysisData.topHooks.length > 0 ? (
@@ -30,15 +33,17 @@ export default function HookAnalysisSection({ analysisData }: Props) {
                   <div className="space-y-1">
                     <p className="text-sm">{hook.hook}</p>
                     <p className="text-xs text-foreground/60">
-                      {formatCompactNumber(hook.avgEngagement)} avg engagement •{' '}
-                      {hook.postCount} posts
+                      {translate('avgEngagementPosts', {
+                        engagement: formatCompactNumber(hook.avgEngagement),
+                        count: hook.postCount,
+                      })}
                     </p>
                   </div>
                 </div>
               ))
             ) : (
               <p className="text-sm text-foreground/60">
-                No top hook patterns detected yet.
+                {translate('noTopHookPatternsDetected')}
               </p>
             )}
           </div>
@@ -47,7 +52,7 @@ export default function HookAnalysisSection({ analysisData }: Props) {
 
       <Card>
         <div className="p-6 space-y-4">
-          <h3 className="text-sm font-semibold">Hooks by Reach</h3>
+          <h3 className="text-sm font-semibold">{translate('hooksByReach')}</h3>
           <div className="space-y-3">
             {hooksByReach.length > 0 ? (
               hooksByReach.map((hook) => (
@@ -58,20 +63,22 @@ export default function HookAnalysisSection({ analysisData }: Props) {
                   <div className="min-w-0">
                     <p className="line-clamp-1 font-medium">{hook.hook}</p>
                     <p className="text-xs text-foreground/60">
-                      {hook.postCount} posts
+                      {translate('postCount', { count: hook.postCount })}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-lg font-semibold">
                       {formatCompactNumber(hook.avgViews)}
                     </p>
-                    <p className="text-xs text-foreground/60">avg views</p>
+                    <p className="text-xs text-foreground/60">
+                      {translate('avgViews')}
+                    </p>
                   </div>
                 </div>
               ))
             ) : (
               <p className="text-sm text-foreground/60">
-                No hook reach data yet.
+                {translate('noHookReachDataYet')}
               </p>
             )}
           </div>

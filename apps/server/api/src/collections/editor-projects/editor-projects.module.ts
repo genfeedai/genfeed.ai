@@ -1,6 +1,7 @@
 import { EditorProjectsController } from '@api/collections/editor-projects/editor-projects.controller';
 import { EditorProjectsService } from '@api/collections/editor-projects/editor-projects.service';
 import { RemotionCompositionsController } from '@api/collections/editor-projects/remotion-compositions.controller';
+import { EditorProjectDraftService } from '@api/collections/editor-projects/services/editor-project-draft.service';
 import { EditorRenderService } from '@api/collections/editor-projects/services/editor-render.service';
 import { RemotionCompositionsService } from '@api/collections/editor-projects/services/remotion-compositions.service';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
@@ -15,7 +16,11 @@ import { Module } from '@nestjs/common';
 
 @Module({
   controllers: [EditorProjectsController, RemotionCompositionsController],
-  exports: [EditorProjectsService],
+  exports: [
+    EditorProjectDraftService,
+    EditorProjectsService,
+    EditorRenderService,
+  ],
   imports: [
     MediaUrlsModule,
     WorkflowsCoreModule,
@@ -27,6 +32,7 @@ import { Module } from '@nestjs/common';
     SharedModule,
   ],
   providers: [
+    EditorProjectDraftService,
     EditorProjectsService,
     EditorRenderService,
     RemotionCompositionsService,

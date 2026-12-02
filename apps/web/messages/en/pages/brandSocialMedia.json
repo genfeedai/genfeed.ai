@@ -137,5 +137,7 @@
     "notStarted": "Not started",
     "risky": "Risky",
     "warming": "Warming"
-  }
+  },
+  "socialsTitle": "Socials",
+  "invalidBrandId": "Invalid brand ID."
 }

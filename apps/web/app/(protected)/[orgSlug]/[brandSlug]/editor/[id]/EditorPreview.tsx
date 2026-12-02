@@ -7,6 +7,7 @@ import {
   editorStillScale,
 } from '@genfeedai/utils/media/editor-render-style.util';
 import { Player, type PlayerRef } from '@remotion/player';
+import { useTranslations } from 'next-intl';
 import {
   type ComponentType,
   type ReactNode,
@@ -91,6 +92,8 @@ function EditorComposition({
   backgroundColor,
   tracks,
 }: EditorCompositionProps) {
+  const translateText = useTranslations('pages.studioEditorPanels.preview');
+
   useVideoConfig();
 
   const videoTracks = tracks.filter(
@@ -114,9 +117,9 @@ function EditorComposition({
         }}
       >
         <div style={{ color: '#666', fontSize: 18, textAlign: 'center' }}>
-          <div>Add a video track to start editing</div>
+          <div>{translateText('addAVideoTrackTo')}</div>
           <div style={{ fontSize: 14, marginTop: 8 }}>
-            Audio and text layers can be added once the project is open.
+            {translateText('audioAndTextLayersCan')}
           </div>
         </div>
       </AbsoluteFill>

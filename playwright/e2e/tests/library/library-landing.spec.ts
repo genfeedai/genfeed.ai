@@ -60,7 +60,7 @@ test.describe('Library', () => {
     const rail = authenticatedPage.getByTestId('desktop-sidebar-rail');
 
     // #5502: Recent and Starred are a toolbar filter, not navigation.
-    for (const label of ['Overview', 'Assets', 'References']) {
+    for (const label of ['Overview', 'Assets', 'References', 'Prompts']) {
       await expect(
         rail.getByRole('link', { name: label, exact: true }),
       ).toBeVisible();

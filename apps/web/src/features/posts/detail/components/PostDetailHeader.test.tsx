@@ -26,6 +26,7 @@ vi.mock('next-intl', () => ({
       expandingToThread: 'Expanding…',
       expandToThread: 'Expand to Thread',
       performance: 'Performance',
+      postDetail: 'Post detail',
       preview: 'Preview',
       publishing: 'Publishing…',
       publishNow: 'Publish now',

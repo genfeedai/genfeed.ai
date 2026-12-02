@@ -1,0 +1,545 @@
+{
+  "settings": {
+    "profile": {
+      "appearanceAriaLabel": "Darstellung",
+      "fields": {
+        "email": "E-Mail",
+        "name": "Name",
+        "notSet": "Nicht festgelegt",
+        "nameRequired": "Geben Sie einen Namen ein.",
+        "nameSaveError": "Ihr Name konnte nicht gespeichert werden.",
+        "nameSaved": "Name gespeichert."
+      },
+      "videoEmail": {
+        "description": "Eine E-Mail senden, wenn eine Videogenerierung abgeschlossen ist oder fehlschlägt.",
+        "label": "Video-E-Mails"
+      },
+      "agentEmail": {
+        "description": "Eine E-Mail senden, wenn ein Agentenlauf fehlschlägt.",
+        "label": "Agenten-E-Mails",
+        "loadError": "Die E-Mail-Einstellung für den Agenten konnte nicht geladen werden.",
+        "saveError": "Die E-Mail-Einstellung für den Agenten konnte nicht gespeichert werden."
+      },
+      "homeApp": {
+        "fieldAriaLabel": "Start-App",
+        "label": "Start-App"
+      },
+      "rail": {
+        "label": "Leiste",
+        "reset": "Leiste auf Standard zurücksetzen"
+      },
+      "mcpApproval": {
+        "cardTitle": "MCP-Freigaben",
+        "label": "Freigabe für MCP-Anfragen verlangen",
+        "switchDescription": "An: MCP-Anfragen, die Credits verbrauchen (Bild, Video usw.), warten auf Ihre Freigabe. Aus: Sie laufen sofort. Credit-Prüfungen und Kostenvoranschläge gelten weiterhin. Veröffentlichen und Planen warten hier nie: Ihr Agent bittet Sie im Gespräch um Bestätigung. Das Senden von Nachrichten und Antworten wartet immer.",
+        "organizationRequired": "Ihre Organisation verlangt eine Freigabe, daher bleibt dies eingeschaltet. Ein Inhaber oder Administrator kann das in den Organisationseinstellungen ändern.",
+        "confirm": "Erlaubt Ihren eigenen MCP-Anfragen, die Credits verbrauchen, ohne Freigabe zu laufen",
+        "saveError": "Ihre MCP-Freigabe-Einstellung konnte nicht gespeichert werden."
+      },
+      "agentMode": {
+        "fieldAriaLabel": "Standard-Agentenmodus",
+        "label": "Agentenmodus",
+        "placeholder": "Standard-Agentenmodus auswählen"
+      },
+      "workflowEmail": {
+        "cardTitle": "E-Mail-Benachrichtigungen",
+        "description": "Eine E-Mail senden, wenn ein Workflow abgeschlossen ist oder fehlschlägt.",
+        "label": "Workflow-E-Mails",
+        "loadError": "Die E-Mail-Einstellung für Workflows konnte nicht geladen werden.",
+        "saveError": "Die E-Mail-Einstellung für Workflows konnte nicht gespeichert werden."
+      },
+      "sections": {
+        "profile": "Profil",
+        "preferences": "Einstellungen",
+        "agent": "Agent"
+      },
+      "language": {
+        "label": "Sprache",
+        "placeholder": "Sprache auswählen",
+        "saved": "Sprache gespeichert.",
+        "saveError": "Ihre Sprache konnte nicht gespeichert werden."
+      },
+      "appearance": {
+        "label": "Darstellung",
+        "placeholder": "Darstellung auswählen"
+      },
+      "theme": {
+        "dark": "Dunkel",
+        "light": "Hell",
+        "system": "System"
+      },
+      "agentModeOption": {
+        "auto": "Automatisch",
+        "manual": "Manuell",
+        "plan": "Plan"
+      },
+      "agentModeHelp": {
+        "auto": "Automatisch: Der Agent generiert, schreibt Markenkontext und führt geschützte Aktionen ohne Rückfrage aus. Das Senden an Personen und das Veröffentlichen müssen weiterhin bestätigt werden.",
+        "manual": "Manuell: Der Agent fragt nach, bevor er Credits ausgibt, Markenkontext schreibt oder eine geschützte Aktion ausführt.",
+        "plan": "Plan: Der Agent entwirft einen Plan mit Credit-Schätzung und führt ihn erst nach Ihrer Freigabe aus."
+      }
+    }
+  },
+  "sidebar": {
+    "clearBrandSelection": "Markenauswahl aufheben",
+    "collapse": "Seitenleiste einklappen",
+    "expand": "Seitenleiste ausklappen",
+    "search": "Suchen",
+    "workspace": "Arbeitsbereich"
+  },
+  "menu": {
+    "overview": "Übersicht",
+    "inbox": "Posteingang",
+    "tasks": "Aufgaben",
+    "activity": "Aktivität",
+    "accounts": "Konten",
+    "brands": "Marken",
+    "breakouts": "Durchbrüche",
+    "hooks": "Hooks",
+    "insights": "Erkenntnisse",
+    "newsletter": "Newsletter",
+    "outliers": "Ausreißer",
+    "performanceLab": "Performance Lab",
+    "posts": "Beiträge",
+    "streaks": "Serien",
+    "intelligence": "Intelligence",
+    "agents": "Agenten",
+    "agent": "Agent",
+    "programs": "Programme",
+    "runs": "Läufe",
+    "workflows": "Workflows",
+    "genfeedApiKeys": "Genfeed-API-Schlüssel",
+    "providerKeys": "Anbieter-Schlüssel",
+    "webhooks": "Webhooks",
+    "ads": "Anzeigen",
+    "feed": "Feed",
+    "trends": "Trends",
+    "assets": "Assets",
+    "imported": "Importiert",
+    "prompts": "Prompts",
+    "references": "Referenzen",
+    "analytics": "Analysen",
+    "approvals": "Freigaben",
+    "calendar": "Kalender",
+    "campaigns": "Kampagnen",
+    "affiliates": "Partner",
+    "agentSettings": "Agent-Einstellungen",
+    "brandKit": "Brand Kit",
+    "credits": "Credits",
+    "earnings": "Einnahmen",
+    "general": "Allgemein",
+    "knowledge": "Wissen",
+    "links": "Links",
+    "members": "Mitglieder",
+    "memory": "Gedächtnis",
+    "models": "Modelle",
+    "modules": "Module",
+    "postingSets": "Posting-Sets",
+    "profile": "Profil",
+    "publishing": "Veröffentlichung",
+    "readiness": "Bereitschaft",
+    "rssSources": "RSS-Quellen",
+    "skills": "Skills",
+    "socials": "Social Media",
+    "subscription": "Abonnement",
+    "usage": "Nutzung",
+    "automation": "Automatisierung",
+    "billing": "Abrechnung",
+    "organization": "Organisation",
+    "account": "Konto",
+    "personal": "Persönlich",
+    "notifications": "Benachrichtigungen",
+    "progress": "Fortschritt",
+    "help": "Hilfe",
+    "desktop": "Desktop",
+    "about": "Über Genfeed",
+    "brandGroup": "Marke",
+    "discovery": "Entdecken",
+    "editor": "Editor",
+    "library": "Bibliothek",
+    "messages": "Nachrichten",
+    "workspace": "Arbeitsbereich",
+    "connectors": "Konnektoren"
+  },
+  "appRail": {
+    "apps": "Apps",
+    "search": "Apps durchsuchen",
+    "noApps": "Noch keine Apps installiert.",
+    "noMatches": "Keine passenden Apps.",
+    "pin": "{app} anheften",
+    "unpin": "{app} lösen",
+    "more": "Weitere Apps",
+    "noMoreApps": "Alle Apps sind in Ihrer Leiste.",
+    "moveUp": "{app} nach oben",
+    "moveDown": "{app} nach unten",
+    "unpinned": "{app} wurde aus Ihrer Leiste entfernt.",
+    "homeTitle": "Start-App",
+    "homeDescription": "Die App, die sich nach der Anmeldung öffnet.",
+    "homeDefault": "Standard ({app})",
+    "saveFailed": "Die Änderungen an Ihrer Leiste konnten nicht gespeichert werden. Sie werden bei Ihrer nächsten Änderung erneut gesendet.",
+    "reordered": "{app} wurde an Position {position} von {total} verschoben.",
+    "navigation": "App-Navigation",
+    "goTo": "Zu {app}",
+    "connectors": "Konnektoren",
+    "help": "Hilfe",
+    "settings": "Einstellungen",
+    "opening": "App wird geöffnet.",
+    "locked": "{app} — gesperrt. Erzeugen Sie Ihr erstes Asset, um sie freizuschalten.",
+    "workspaceBadge": "{count, plural, one {# ungelesene Aufgabe braucht Ihre Aufmerksamkeit} other {# ungelesene Aufgaben brauchen Ihre Aufmerksamkeit}}",
+    "agent": {
+      "label": "Agent",
+      "description": "Fragen und ausführen."
+    },
+    "workspace": {
+      "label": "Arbeitsbereich",
+      "description": "Kommandozentrale."
+    },
+    "playground": {
+      "label": "Playground",
+      "description": "Assets erzeugen und verfeinern."
+    },
+    "storyboard": {
+      "label": "Storyboard",
+      "description": "Szenen und Einstellungen planen."
+    },
+    "turbo": {
+      "label": "Turbo",
+      "description": "Inhalte in großer Menge produzieren."
+    },
+    "motion": {
+      "label": "Motion",
+      "description": "Animierte Visuals gestalten."
+    },
+    "clipper": {
+      "label": "Clipper",
+      "description": "Highlights aus langen Videos schneiden."
+    },
+    "editor": {
+      "label": "Editor",
+      "description": "Videos auf der Timeline fertigstellen."
+    },
+    "library": {
+      "label": "Bibliothek",
+      "description": "Quell-Assets verwenden."
+    },
+    "publishing": {
+      "label": "Veröffentlichung",
+      "description": "Entwürfe und Beiträge."
+    },
+    "messages": {
+      "label": "Nachrichten",
+      "description": "Dem Publikum antworten."
+    },
+    "discovery": {
+      "label": "Trends",
+      "description": "Gewinner finden."
+    },
+    "analytics": {
+      "label": "Analysen",
+      "description": "Ergebnisse messen."
+    },
+    "automation": {
+      "label": "Automatisierung",
+      "description": "Workflows ausführen."
+    },
+    "admin": {
+      "label": "Admin",
+      "description": "Plattformverwaltung."
+    },
+    "adminBack": {
+      "label": "Zurück",
+      "description": "Admin verlassen und zum Arbeitsbereich zurückkehren."
+    },
+    "adminOverview": {
+      "label": "Übersicht",
+      "description": "Dashboard, Analysen und Aktivität."
+    },
+    "adminCustomers": {
+      "label": "Kunden",
+      "description": "Organisationen, Nutzer, Abonnements und Partnerprämien."
+    },
+    "adminContent": {
+      "label": "Inhalte",
+      "description": "Beiträge, Generierungen, Vorlagen und Elementkatalog."
+    },
+    "adminAutomation": {
+      "label": "KI & Automatisierung",
+      "description": "Modelle, Trainings, Lernen, Agenten und Workflows."
+    },
+    "adminEconomics": {
+      "label": "Wirtschaftlichkeit",
+      "description": "Umsatz, Anbieterkosten und Margen."
+    },
+    "adminPlatform": {
+      "label": "Plattform",
+      "description": "Superadmin-Einstellungen, Zugriff, Flags und Nachrichten."
+    },
+    "preview": {
+      "error": "Diese Vorschau konnte nicht geladen werden.",
+      "apps": {
+        "storyboard": "Storyboard-Läufe",
+        "turbo": "Turbo-Projekte",
+        "motion": "Motion-Projekte",
+        "clipper": "Clip-Projekte",
+        "editor": "Editor-Projekte"
+      },
+      "projects": {
+        "title": "Letzte Projekte",
+        "empty": "Noch keine {app}.",
+        "selectBrand": "Wählen Sie eine Marke, um deren {app} zu sehen.",
+        "needsYou": "Braucht Sie",
+        "shotCount": "{count, plural, one {# Einstellung} other {# Einstellungen}}",
+        "itemCount": "{count, plural, one {# Element} other {# Elemente}}",
+        "revision": "Revision {number}",
+        "clipsCount": "{count, plural, one {# Clip} other {# Clips}}",
+        "draft": "Entwurf"
+      },
+      "workspace": {
+        "posts": "Beiträge",
+        "inReview": "In Prüfung",
+        "ready": "Bereit",
+        "inbox": "Braucht Ihre Aufmerksamkeit",
+        "empty": "Ihr Posteingang ist leer."
+      },
+      "analytics": {
+        "error": "Analysen konnten nicht geladen werden.",
+        "views": "Aufrufe",
+        "engagement": "Engagement",
+        "posts": "Beiträge",
+        "platforms": "Plattformen",
+        "trend": "Aufrufe, letzte 14 Tage"
+      },
+      "agent": {
+        "empty": "Noch keine Threads.",
+        "groups": {
+          "needsYou": "Braucht Sie",
+          "working": "In Arbeit",
+          "readyForReview": "Bereit zur Prüfung",
+          "recent": "Zuletzt"
+        }
+      },
+      "messages": {
+        "empty": "Noch keine Unterhaltungen.",
+        "unknown": "Unbekannter Absender",
+        "unread": "{count, plural, one {# ungelesene Nachricht} other {# ungelesene Nachrichten}}"
+      },
+      "discovery": {
+        "title": "Im Trend für diese Marke",
+        "empty": "Noch keine Trends für diese Marke.",
+        "views": "{count} Aufrufe"
+      },
+      "publishing": {
+        "title": "Als Nächstes",
+        "empty": "Nichts geplant.",
+        "untitled": "Beitrag ohne Titel"
+      },
+      "library": {
+        "title": "Zuletzt",
+        "empty": "Noch keine Assets."
+      },
+      "playground": {
+        "title": "Letzte Generierungen",
+        "empty": "Noch keine Generierungen."
+      },
+      "automation": {
+        "title": "Workflows",
+        "empty": "Noch keine Workflows.",
+        "nextRun": "Nächster Lauf {date}",
+        "nodes": "{count, plural, one {# Schritt} other {# Schritte}}",
+        "scheduled": "Geplant"
+      }
+    }
+  },
+  "apps": {
+    "title": "Apps",
+    "breadcrumbLabel": "Brotkrümelnavigation",
+    "selectApp": "{app} auswählen",
+    "selectedApp": "{app}, ausgewählt",
+    "status": {
+      "installed": "Installiert",
+      "available": "Verfügbar"
+    },
+    "search": "Apps durchsuchen",
+    "installedTitle": "Installiert",
+    "availableTitle": "Zum Hinzufügen verfügbar",
+    "whatYouCanDo": "Was Sie tun können",
+    "badges": {
+      "organizationDisabled": "Ausgeblendet",
+      "subscriptionRequired": "Bezahlter Tarif",
+      "unavailable": "Nicht verfügbar"
+    },
+    "pinned": "Angeheftet",
+    "categories": {
+      "create": "Erstellen",
+      "publish": "Veröffentlichen & wachsen",
+      "automate": "Automatisieren"
+    },
+    "categoryDescriptions": {
+      "create": "Bilder, Videos und Sequenzen erzeugen, planen und bearbeiten.",
+      "publish": "Finden Sie heraus, was funktioniert, und bleiben Sie mit Ihrem Publikum in Kontakt.",
+      "automate": "Führen Sie Workflows und Programme für Ihre Inhalte aus."
+    },
+    "catalog": {
+      "playground": {
+        "description": "Bilder, Videos, Audio und Text aus einem Prompt erzeugen.",
+        "summary": "Ihre offene Fläche für einzelne Generierungen. Schreiben Sie einen Prompt, wählen Sie ein Modell und verfeinern Sie das Ergebnis, bis es passt. Alles, was Sie erstellen, wird in Ihrer Bibliothek gespeichert.",
+        "highlightOne": "Bilder, Videos, Audio und Text erzeugen",
+        "highlightTwo": "Ein Ergebnis mit Folge-Prompts verfeinern",
+        "highlightThree": "Jedes Asset wird in Ihrer Bibliothek gespeichert"
+      },
+      "storyboard": {
+        "description": "Planen Sie eine Geschichte Szene für Szene und erzeugen Sie sie dann.",
+        "summary": "Zerlegen Sie eine Idee in Szenen und Einstellungen, prüfen Sie den Plan und erzeugen Sie dann die Bilder und Clips für jede einzelne. Gut für Anzeigen, Erklärvideos und Kurzgeschichten.",
+        "highlightOne": "Aus einem Briefing Szenen und Einstellungen machen",
+        "highlightTwo": "Bearbeiten Sie den Plan, bevor Sie Credits ausgeben",
+        "highlightThree": "Jede Szene aus dem Plan erzeugen"
+      },
+      "turbo": {
+        "description": "Erstellen Sie Inhalte in großer Menge aus einem Briefing.",
+        "summary": "Stellen Sie einen ganzen Stapel Bilder und Videos auf einmal in die Warteschlange, statt sie einzeln zu erzeugen. Gemacht, um einen Redaktionskalender schnell zu füllen.",
+        "highlightOne": "Viele Generierungen aus einem Briefing starten",
+        "highlightTwo": "Den Stapel prüfen und behalten, was funktioniert",
+        "highlightThree": "Die Gewinner in Ihre Bibliothek schicken"
+      },
+      "motion": {
+        "description": "Animierte Visuals gestalten und als Video rendern.",
+        "summary": "Erstellen Sie Motion-Projekte wie animierte Titel, Untertitel und Marken-Grafiken und rendern Sie sie zu Videos, die Sie veröffentlichen können.",
+        "highlightOne": "Animierte Visuals gestalten",
+        "highlightTwo": "Vorschau vor dem Rendern",
+        "highlightThree": "Als Video rendern"
+      },
+      "clipper": {
+        "description": "Verwandeln Sie lange Videos und Audio in kurze Clips.",
+        "summary": "Laden Sie ein langes Video oder eine Aufnahme hoch und schneiden Sie die besten Momente zu kurzen Clips für Social Media.",
+        "highlightOne": "Ein langes Video oder eine Audiodatei importieren",
+        "highlightTwo": "Die Highlights zum Schneiden auswählen",
+        "highlightThree": "Clips exportieren, die bereit zur Veröffentlichung sind"
+      },
+      "editor": {
+        "description": "Videos auf einer Timeline zusammenstellen und fertigstellen.",
+        "summary": "Kombinieren Sie Clips, Bilder und Audio auf einer Timeline, schneiden und ordnen Sie sie an und exportieren Sie dann das fertige Video.",
+        "highlightOne": "Clips auf einer Timeline anordnen",
+        "highlightTwo": "Audio schneiden und überlagern",
+        "highlightThree": "Das fertige Video exportieren"
+      },
+      "messages": {
+        "description": "Lesen und beantworten Sie Nachrichten Ihres Publikums in einem Posteingang.",
+        "summary": "Sehen Sie Kommentare und Nachrichten Ihrer verbundenen Kanäle an einem Ort und antworten Sie, ohne Genfeed zu verlassen.",
+        "highlightOne": "Ein Posteingang für alle Kanäle",
+        "highlightTwo": "Direkt antworten",
+        "highlightThree": "Bleiben Sie nah an Ihrem Publikum"
+      },
+      "automation": {
+        "description": "Workflows und wiederkehrende Aufgaben ausführen.",
+        "summary": "Erstellen oder installieren Sie Workflows, die Inhalte selbstständig erzeugen, planen und veröffentlichen, damit wiederkehrende Arbeit ohne Ihr Zutun läuft.",
+        "highlightOne": "Fertige Workflows durchsuchen und installieren",
+        "highlightTwo": "Nach Zeitplan ausführen",
+        "highlightThree": "Erzeugungs- und Veröffentlichungsschritte kombinieren"
+      }
+    },
+    "noMatches": "Keine App passt zu Ihrer Suche.",
+    "showAll": "Alle Apps anzeigen",
+    "workflowsTitle": "Workflows",
+    "workflowsDescription": "Durchsuchen Sie die Workflow-Bibliothek und installieren Sie einen Workflow für diese Marke.",
+    "openWorkflows": "Workflow-Bibliothek öffnen",
+    "install": "Hinzufügen",
+    "uninstall": "Entfernen",
+    "open": "Öffnen",
+    "installFailed": "{app} konnte nicht hinzugefügt werden. Versuchen Sie es erneut.",
+    "uninstallFailed": "{app} konnte nicht entfernt werden. Versuchen Sie es erneut.",
+    "loadFailed": "Ihre Apps konnten nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen.",
+    "loadingApp": "App wird geladen",
+    "organizationDisabled": "Von Ihrer Organisation ausgeblendet.",
+    "manageModules": "Organisationseinstellungen",
+    "subscriptionRequired": "Erfordert einen bezahlten Tarif.",
+    "viewPlans": "Tarife ansehen",
+    "unavailable": "Derzeit nicht verfügbar."
+  },
+  "appsMenu": {
+    "trigger": "Apps",
+    "desktop": {
+      "title": "Desktop-App",
+      "subtitle": "Mac · Apple Silicon",
+      "download": "Herunterladen"
+    },
+    "mcp": {
+      "title": "MCP-Konnektor",
+      "subtitle": "Nutzen Sie Genfeed aus Claude Code oder Codex",
+      "connect": "Verbinden",
+      "manage": "Verwalten",
+      "connected": "Verbunden",
+      "verified": "Verifiziert",
+      "unknownAgent": "Agent"
+    },
+    "cli": {
+      "title": "CLI",
+      "subtitle": "Genfeed aus Ihrem Terminal ausführen",
+      "install": "Installieren",
+      "hide": "Ausblenden",
+      "packageManager": "Paketmanager",
+      "bun": "bun",
+      "npm": "npm",
+      "copy": "Installationsbefehl kopieren",
+      "next": "Führen Sie danach genfeed login aus und genehmigen Sie den Zugriff in Ihrem Browser."
+    },
+    "more": {
+      "label": "Weitere Apps in Ihrem Arbeitsbereich",
+      "action": "Apps öffnen"
+    }
+  },
+  "navigationProgress": {
+    "loading": "Seite wird geladen"
+  },
+  "forgotPasswordForm": {
+    "requestFailed": "Der Link zum Zurücksetzen konnte nicht angefordert werden. Bitte versuchen Sie es erneut.",
+    "sentDescription": "Falls ein Konto für <strong>{email}</strong> existiert, senden wir einen Link zum Zurücksetzen des Passworts.",
+    "checkEmail": "Prüfen Sie Ihr Postfach",
+    "description": "Geben Sie die E-Mail-Adresse Ihres Kontos ein und wir senden Ihnen einen sicheren Link zum Zurücksetzen.",
+    "title": "Passwort zurücksetzen",
+    "email": "E-Mail",
+    "emailPlaceholder": "sie@beispiel.de",
+    "sendLink": "Link senden"
+  },
+  "resetPasswordForm": {
+    "linkInvalidOrExpired": "Dieser Link zum Zurücksetzen des Passworts ist ungültig oder abgelaufen. Fordern Sie einen neuen Link an, um fortzufahren.",
+    "linkMissingToken": "Diesem Link zum Zurücksetzen des Passworts fehlt ein Token. Fordern Sie einen neuen Link an, um fortzufahren.",
+    "passwordTooShort": "Das Passwort muss mindestens 8 Zeichen lang sein.",
+    "passwordsDoNotMatch": "Die Passwörter stimmen nicht überein.",
+    "resetFailed": "Ihr Passwort konnte nicht zurückgesetzt werden. Fordern Sie einen neuen Link an und versuchen Sie es erneut.",
+    "doneDescription": "Ihr Passwort wurde zurückgesetzt. Melden Sie sich mit Ihrem neuen Passwort an, um fortzufahren.",
+    "doneTitle": "Passwort aktualisiert",
+    "signIn": "Anmelden",
+    "expiredTitle": "Link zum Zurücksetzen abgelaufen",
+    "requestNewLink": "Neuen Link zum Zurücksetzen anfordern",
+    "description": "Geben Sie ein neues Passwort für Ihr Genfeed-Konto ein.",
+    "title": "Neues Passwort wählen",
+    "newPassword": "Neues Passwort",
+    "newPasswordPlaceholder": "Neues Passwort eingeben",
+    "confirmPassword": "Passwort bestätigen",
+    "confirmPasswordPlaceholder": "Neues Passwort bestätigen",
+    "resetPassword": "Passwort zurücksetzen"
+  },
+  "signUpForm": {
+    "magicLinkSent": "Wir haben einen Registrierungslink an <strong>{email}</strong> gesendet. Klicken Sie auf den Link in der E-Mail, um Ihr Konto zu erstellen.",
+    "magicLinkDescription": "Geben Sie Ihre E-Mail-Adresse ein und wir senden Ihnen einen sicheren Registrierungslink.",
+    "magicLinkTitle": "Mit einem Magic Link registrieren",
+    "createDescription": "Starten Sie mit Genfeed",
+    "createTitle": "Erstellen Sie Ihr Konto",
+    "alreadyHaveAccount": "Sie haben bereits ein Konto?",
+    "sendLinkFailed": "Der Registrierungslink konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+    "createFailed": "Das Konto konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
+    "googleFailed": "Die Registrierung mit Google ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+  },
+  "managedCreditsSuccess": {
+    "managedCreditsReady": "Verwaltete Credits bereit",
+    "addTheManagedKeyTo": "Fügen Sie den verwalteten Schlüssel zu Ihrer selbst gehosteten Genfeed-Installation hinzu.",
+    "provisioningCheckout": "Checkout wird bereitgestellt",
+    "waitingForStripeToFinish": "Warten, bis Stripe die Bereitstellung von Credits und Schlüssel abgeschlossen hat...",
+    "provisioningResultNotReady": "Ergebnis der Bereitstellung noch nicht bereit",
+    "creditsAdded": "Credits hinzugefügt",
+    "thisAccountAlreadyHasA": "Dieses Konto hat bereits einen verwalteten API-Schlüssel, daher kann das Geheimnis nicht erneut angezeigt werden. Verwenden Sie Ihren vorhandenen Schlüssel oder erstellen Sie in Genfeed Cloud einen neuen.",
+    "localEnvValues": "Lokale .env-Werte",
+    "provisionedFor": "Bereitgestellt für {email}. Kopieren Sie diesen Schlüssel jetzt und speichern Sie ihn in Ihrer lokalen Umgebung.",
+    "yourAccount": "Ihr Konto"
+  }
+}

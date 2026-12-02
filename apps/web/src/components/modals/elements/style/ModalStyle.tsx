@@ -26,6 +26,8 @@ import ElementPlatformFields from '@/components/modals/elements/shared/ElementPl
 import { useCrudModal } from '@/hooks/ui/use-crud-modal/use-crud-modal';
 
 export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
+  const translate = useTranslations('ui.modalStyle');
+
   const t = useTranslations('ui.createModal');
   const { form, formRef, isSubmitting, onSubmit, closeModal } = useCrudModal<
     IElementStyle,
@@ -76,37 +78,37 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
           </Alert>
         )}
 
-        <FormControl label="Label">
+        <FormControl label={translate('label')}>
           <Input
             type="text"
             name="label"
             control={form.control}
             onChange={updateModalStyle}
-            placeholder="Enter display label"
+            placeholder={translate('enterDisplayLabel')}
             isRequired={true}
             isDisabled={isSubmitting}
           />
         </FormControl>
 
-        <FormControl label="Key">
+        <FormControl label={translate('key')}>
           <Input
             type="text"
             name="key"
             control={form.control}
             onChange={updateModalStyle}
-            placeholder="lowercase-with-hyphens"
+            placeholder={translate('lowercaseWithHyphens')}
             isRequired={true}
             isDisabled={isSubmitting}
           />
           <p className="text-xs text-foreground/70 mt-1">
-            Unique identifier (lowercase, alphanumeric with hyphens)
+            {translate('uniqueIdentifierLowercaseAlphanumericWith')}
           </p>
         </FormControl>
 
-        <FormControl label="Models">
+        <FormControl label={translate('models')}>
           <div className="flex gap-2 mb-2">
             <Button
-              label="Select All"
+              label={translate('selectAll')}
               variant={ButtonVariant.GHOST}
               size={ButtonSize.XS}
               isDisabled={isSubmitting}
@@ -122,7 +124,7 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
             />
 
             <Button
-              label="Select None"
+              label={translate('selectNone')}
               variant={ButtonVariant.GHOST}
               size={ButtonSize.XS}
               isDisabled={isSubmitting}
@@ -164,16 +166,16 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
             ))}
           </div>
           <p className="text-xs text-foreground/70 mt-1">
-            Select one or more models this style applies to
+            {translate('selectOneOrMoreModels')}
           </p>
         </FormControl>
 
-        <FormControl label="Description">
+        <FormControl label={translate('description')}>
           <Input
             name="description"
             control={form.control}
             onChange={updateModalStyle}
-            placeholder="Enter description (optional)"
+            placeholder={translate('enterDescriptionOptional')}
             isDisabled={isSubmitting}
           />
         </FormControl>
@@ -192,7 +194,7 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.SECONDARY}
             onClick={() => closeModal()}
             isLoading={isSubmitting}

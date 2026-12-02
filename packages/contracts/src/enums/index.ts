@@ -111,6 +111,7 @@ export * from './platform.util';
 export * from './platform-prisma.mapper';
 export * from './platform-role.enum';
 export * from './platform-setting.enum';
+export * from './platform-status-state.enum';
 export * from './post.enum';
 export * from './post-prepared-upload.enum';
 export * from './post-provider-publish-receipt.enum';

@@ -7,6 +7,7 @@ import type {
 import { Badge } from '@ui/primitives/badge';
 import { Progress } from '@ui/primitives/progress';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { useTranslations } from 'next-intl';
 import UsePatternButton from '@/features/analytics/performance-lab/UsePatternButton';
 import type {
   PatternCardProps,
@@ -37,6 +38,8 @@ const SOURCE_LABEL: Record<ICreativePattern['source'], string> = {
 };
 
 function ScoreBar({ score }: ScoreBarProps) {
+  const translate = useTranslations('pages.analytics.performanceLab');
+
   const clampedScore = Math.min(100, Math.max(0, score));
   const tone =
     clampedScore >= 75
@@ -51,7 +54,7 @@ function ScoreBar({ score }: ScoreBarProps) {
     <div className="space-y-1">
       <div className="flex items-center justify-between">
         <span className="text-2xs text-foreground/50 uppercase tracking-label">
-          Avg Score
+          {translate('avgScore')}
         </span>
         <span className="text-xs font-mono font-medium text-foreground/80">
           {clampedScore}
@@ -68,6 +71,8 @@ function ScoreBar({ score }: ScoreBarProps) {
 }
 
 export default function PatternCard({ pattern }: PatternCardProps) {
+  const translate = useTranslations('pages.analytics.performanceLab');
+
   const typeVariant = PATTERN_TYPE_VARIANT[pattern.patternType];
   const typeLabel = PATTERN_TYPE_LABEL[pattern.patternType];
   const sourceLabel = SOURCE_LABEL[pattern.source];
@@ -82,7 +87,7 @@ export default function PatternCard({ pattern }: PatternCardProps) {
           <Badge variant="secondary">{sourceLabel}</Badge>
         </div>
         <span className="text-2xs text-muted-foreground font-mono">
-          n={pattern.sampleSize}
+          {translate('sampleSize', { count: pattern.sampleSize })}
         </span>
       </div>
 
@@ -112,7 +117,7 @@ export default function PatternCard({ pattern }: PatternCardProps) {
       {previewExamples.length > 0 && (
         <div className="space-y-1.5">
           <span className="text-2xs text-muted-foreground uppercase tracking-label">
-            Examples
+            {translate('examples')}
           </span>
           <ul className="space-y-1">
             {previewExamples.map((example) => (

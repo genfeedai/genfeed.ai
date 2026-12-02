@@ -1,0 +1,16 @@
+{
+  "organizationLabel": "Identidad de la organización",
+  "avatarLabel": "Avatar predeterminado",
+  "none": "Sin predeterminado de la organización",
+  "avatarDescription": "Lo usan los agentes y los flujos de trabajo cuando no hay una definida para la marca.",
+  "noAvatars": "Aún no hay recursos de avatar disponibles. Marca primero una imagen como avatar desde la página del recurso.",
+  "voiceLabel": "Voz predeterminada",
+  "reconnectHeygen": "Reconectar HeyGen",
+  "reselectVoice": "Vuelve a seleccionar esta voz para verificar su conexión.",
+  "reselectAvatar": "Vuelve a seleccionar este avatar para verificar su conexión.",
+  "summary": "Avatar actual: {avatar}. Voz actual: {voice}. Estos valores solo se usan cuando una marca no define sus propios valores predeterminados de identidad.",
+  "brandLabel": "Identidad de la marca",
+  "brandDescription": "Valores predeterminados de avatar y voz hablada (TTS). Los valores vacíos heredan los de la organización. El tono de escritura está en Voz de marca.",
+  "publicPreset": "Ajuste público",
+  "personalConnection": "HeyGen personal"
+}

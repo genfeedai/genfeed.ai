@@ -5,10 +5,13 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import CreditTopUpPanel from './credit-top-up-panel';
 
 export default function ManagedCreditsCheckoutCard() {
+  const translate = useTranslations('pages.organizationSettings.credits');
+
   const { currentUser } = useCurrentUser();
   const [email, setEmail] = useState(currentUser?.email ?? '');
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
@@ -59,22 +62,22 @@ export default function ManagedCreditsCheckoutCard() {
 
   return (
     <CreditTopUpPanel
-      title="Buy credits"
+      title={translate('buyCredits')}
       helperContent={
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <Label
             htmlFor="provisioning-email"
             className="shrink-0 text-foreground"
           >
-            Receipt email
+            {translate('receiptEmail')}
           </Label>
           <Input
             id="provisioning-email"
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@example.com"
-            aria-label="Provisioning email"
+            placeholder={translate('youExampleCom')}
+            aria-label={translate('provisioningEmail')}
             className="h-9 max-w-sm flex-1"
           />
         </div>
