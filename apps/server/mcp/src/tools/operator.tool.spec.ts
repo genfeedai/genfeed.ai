@@ -4,7 +4,7 @@ import {
   handleOperatorTool,
 } from '@mcp/tools/operator.tool';
 
-function build(overrides: Partial<Record<keyof OperatorClient, unknown>> = {}) {
+function build() {
   const client = {
     addMember: vi.fn().mockResolvedValue({ memberId: 'm-1' }),
     approveBrandOs: vi.fn().mockResolvedValue({ status: 'APPROVED' }),
@@ -22,10 +22,18 @@ function build(overrides: Partial<Record<keyof OperatorClient, unknown>> = {}) {
       .mockResolvedValue([{ email: 'a@example.com', roleKey: 'admin' }]),
     listOrganizations: vi.fn().mockResolvedValue([{ slug: 'acme' }]),
     updateBrand: vi.fn().mockResolvedValue({ primaryColor: '#111111' }),
-    ...overrides,
   };
   return client;
 }
+
+const previewOf = (result: {
+  structuredContent: { data: unknown };
+}): { changes: unknown; effect: string } =>
+  (
+    result.structuredContent.data as {
+      preview: { changes: unknown; effect: string };
+    }
+  ).preview;
 
 const run = (
   client: ReturnType<typeof build>,
@@ -179,9 +187,7 @@ describe('manage_operator', () => {
     });
 
     expect(client.addMember).not.toHaveBeenCalled();
-    expect(result.structuredContent.data.preview.effect).toContain(
-      'Already a member',
-    );
+    expect(previewOf(result).effect).toContain('Already a member');
   });
 
   it('adds a member only when confirmed, lower-casing the email', async () => {
@@ -241,7 +247,7 @@ describe('manage_operator', () => {
     });
 
     expect(client.updateBrand).not.toHaveBeenCalled();
-    expect(result.structuredContent.data.preview.changes).toEqual({
+    expect(previewOf(result).changes).toEqual({
       primaryColor: { from: '#000000', to: '#111111' },
     });
   });
