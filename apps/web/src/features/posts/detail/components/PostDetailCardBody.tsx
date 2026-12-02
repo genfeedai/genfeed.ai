@@ -66,6 +66,8 @@ export default function PostDetailCardBody({
   isThread = false,
   footer,
 }: PostDetailCardBodyProps) {
+  const translateText = useTranslations('pages.posts.detail.cardBody');
+
   const translate = useTranslations('pages.posts.detail');
   // A draft written by generation is plain text with blank lines. TipTap and
   // HtmlContent read a string as HTML, where newlines are whitespace, so the
@@ -96,7 +98,7 @@ export default function PostDetailCardBody({
           <div className="flex items-center justify-between mb-2">
             {publishedDisplay && (
               <span className="text-xs text-success">
-                Published {publishedDisplay}
+                {translateText('publishedOn', { date: publishedDisplay })}
               </span>
             )}
           </div>
@@ -104,7 +106,7 @@ export default function PostDetailCardBody({
           <div className="space-y-3">
             {/* Title field for non-Twitter platforms (only in edit mode) */}
             {isEditable && isParent && !isTwitter && onLabelChange && (
-              <FormControl label="Title">
+              <FormControl label={translateText('title')}>
                 <Input
                   name="postTitle"
                   value={labelValue || ''}
@@ -115,7 +117,7 @@ export default function PostDetailCardBody({
                       currentLabelsRef.current.set(post.id, value);
                     }
                   }}
-                  placeholder="Enter post title"
+                  placeholder={translateText('enterPostTitle')}
                 />
               </FormControl>
             )}
@@ -201,7 +203,9 @@ export default function PostDetailCardBody({
               !hasAnalytics && (
                 <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
                   <div className="text-xs text-foreground/60">
-                    {post.totalViews?.toLocaleString() || 0} views
+                    {translateText('viewsCount', {
+                      count: post.totalViews ?? 0,
+                    })}
                   </div>
                 </div>
               )}

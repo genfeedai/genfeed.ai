@@ -16,7 +16,7 @@
   "newPage": {
     "newProgram": "Neues Programm",
     "eGQ1ProductLaunch": "z. B. Produktlaunch Q1",
-    "describeTheProgramGoalsAnd": "Beschreibe die Ziele und den Kontext des Programms …",
+    "describeTheProgramGoalsAnd": "Beschreiben Sie die Ziele und den Kontext des Programms …",
     "cancel": "Abbrechen"
   },
   "list": {
@@ -27,6 +27,6 @@
     "programs": "Programme",
     "newProgram": "Neues Programm",
     "noProgramsYet": "Noch keine Programme",
-    "createYourFirstMultiAgent": "Erstelle dein erstes Multi-Agent-Programm, um die Content-Produktion zu koordinieren."
+    "createYourFirstMultiAgent": "Erstellen Sie Ihr erstes Multi-Agent-Programm, um die Content-Produktion zu koordinieren."
   }
 }

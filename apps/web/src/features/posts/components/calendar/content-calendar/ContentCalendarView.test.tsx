@@ -15,7 +15,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  const { translateFromCatalog: translateFromAppCatalog } = await import(
+    '@app-tests/next-intl.stub'
+  );
+
+  return {
+    useTranslations: (namespace: string) =>
+      namespace === 'pages.posts.calendar'
+        ? translateFromAppCatalog(namespace)
+        : translateFromCatalog(namespace),
+  };
 });
 
 const calendarMocks = vi.hoisted(() => {

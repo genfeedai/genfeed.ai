@@ -119,6 +119,8 @@ function StateCard({
   message: string;
   onRetry?: () => void;
 }) {
+  const translate = useTranslations('pages.socialIntelligence.inbox');
+
   return (
     <Card variant={CardVariant.BORDERED}>
       <div className="flex items-center justify-between gap-4">
@@ -128,7 +130,7 @@ function StateCard({
         {onRetry ? (
           <Button
             icon={<RefreshCw className="size-3.5" />}
-            label="Retry"
+            label={translate('retry')}
             onClick={onRetry}
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}
@@ -143,6 +145,8 @@ export default function SocialIntelligenceInbox({
   brandId,
   organizationId,
 }: SocialIntelligenceInboxProps) {
+  const translateText = useTranslations('pages.socialIntelligence.inbox');
+
   const translate = useTranslations('pages.socialIntelligence');
   const inbox = useSocialIntelligence({
     brandId: brandId ?? '',
@@ -487,7 +491,7 @@ export default function SocialIntelligenceInbox({
                     {coverage.partial ? (
                       <Checkbox
                         isChecked={confirmed}
-                        label="I understand this theme has partial source coverage"
+                        label={translateText('iUnderstandThisThemeHas')}
                         onCheckedChange={(checked) =>
                           setConfirmedThemes((current) => {
                             const next = new Set(current);
@@ -506,7 +510,7 @@ export default function SocialIntelligenceInbox({
                       <Button
                         isDisabled={inbox.isReviewing}
                         isLoading={busyAction === `${theme.id}:acknowledged`}
-                        label="Acknowledge"
+                        label={translateText('acknowledge')}
                         onClick={() =>
                           void handleReview(
                             bundle.topic.id,
@@ -520,7 +524,7 @@ export default function SocialIntelligenceInbox({
                       <Button
                         isDisabled={inbox.isReviewing}
                         isLoading={busyAction === `${theme.id}:deferred`}
-                        label="Defer"
+                        label={translateText('defer')}
                         onClick={() =>
                           void handleReview(
                             bundle.topic.id,
@@ -534,7 +538,7 @@ export default function SocialIntelligenceInbox({
                       <Button
                         isDisabled={contentActionDisabled}
                         isLoading={busyAction === `${theme.id}:brief`}
-                        label="Create brief"
+                        label={translateText('createBrief')}
                         onClick={() => void handleCreateBrief(bundle, theme)}
                         size={ButtonSize.SM}
                       />
@@ -543,7 +547,7 @@ export default function SocialIntelligenceInbox({
                           contentActionDisabled || !selected?.sourcePostId
                         }
                         isLoading={busyAction === `${theme.id}:response`}
-                        label="Create response"
+                        label={translateText('createResponse')}
                         onClick={() => void handleCreateResponse(bundle, theme)}
                         size={ButtonSize.SM}
                         variant={ButtonVariant.SECONDARY}
@@ -576,6 +580,7 @@ export default function SocialIntelligenceInbox({
     inbox,
     selectedEvidence,
     translate,
+    translateText,
   ]);
 
   return (

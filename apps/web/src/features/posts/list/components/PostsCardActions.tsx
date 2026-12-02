@@ -18,6 +18,7 @@ export type BuildPostsCardActionsParams = {
   onSuggestScheduleWithAgent?: (post: IPost) => void;
   onViewIngredient: (post: IPost) => void;
   onOpenPlatformUrl: (post: IPost) => void;
+  translate: (key: string) => string;
 };
 
 export type PostsCardActions = {
@@ -37,6 +38,7 @@ export function buildPostsCardActions({
   onSuggestScheduleWithAgent,
   onViewIngredient,
   onOpenPlatformUrl,
+  translate,
 }: BuildPostsCardActionsParams): PostsCardActions {
   const primaryCardAction: PostCardAction | undefined =
     scope === PageScope.SUPERADMIN
@@ -46,7 +48,7 @@ export function buildPostsCardActions({
           isVisible: (post: IPost) =>
             editableStatuses.includes(post.status as PostStatus),
           key: 'edit',
-          label: 'Edit post',
+          label: translate('editPost'),
           onClick: onEdit,
         };
 
@@ -59,7 +61,7 @@ export function buildPostsCardActions({
                   icon: postCardIcons.rewriteWithAgent,
                   isVisible: (post: IPost) => post.status !== PostStatus.PUBLIC,
                   key: 'rewrite-with-agent',
-                  label: 'Rewrite caption with agent',
+                  label: translate('rewriteCaptionWithAgent'),
                   onClick: onRewriteWithAgent,
                 } satisfies PostCardAction,
               ]
@@ -70,7 +72,7 @@ export function buildPostsCardActions({
                   icon: postCardIcons.suggestScheduleWithAgent,
                   isVisible: (post: IPost) => post.status !== PostStatus.PUBLIC,
                   key: 'suggest-schedule-with-agent',
-                  label: 'Suggest schedule with agent',
+                  label: translate('suggestScheduleWithAgent'),
                   onClick: onSuggestScheduleWithAgent,
                 } satisfies PostCardAction,
               ]
@@ -91,35 +93,35 @@ export function buildPostsCardActions({
               Boolean(post.ingredients?.length) &&
               post.status !== PostStatus.PUBLIC,
             key: 'view-ingredient',
-            label: 'View ingredient',
+            label: translate('viewIngredient'),
             onClick: onViewIngredient,
           },
           {
             destructive: true,
             icon: postCardIcons.delete,
             key: 'delete',
-            label: 'Delete post',
+            label: translate('deletePost'),
             onClick: onDelete,
           },
           {
             icon: postCardIcons.remix,
             isVisible: (post: IPost) => post.status === PostStatus.PUBLIC,
             key: 'remix',
-            label: 'Create remix',
+            label: translate('createRemix'),
             onClick: onRemix,
           },
           {
             icon: postCardIcons.repurpose,
             isVisible: (post: IPost) => !post.parent,
             key: 'repurpose',
-            label: 'Repurpose to another channel',
+            label: translate('repurposeToAnotherChannel'),
             onClick: onRepurpose,
           },
           {
             icon: postCardIcons.viewPlatform,
             isVisible: (post: IPost) => Boolean(post.platformUrl),
             key: 'open-platform',
-            label: 'Open on platform',
+            label: translate('openOnPlatform'),
             onClick: onOpenPlatformUrl,
           },
         ]
@@ -128,7 +130,7 @@ export function buildPostsCardActions({
             icon: postCardIcons.viewPlatform,
             isVisible: (post: IPost) => Boolean(post.platformUrl),
             key: 'open-platform',
-            label: 'Open on platform',
+            label: translate('openOnPlatform'),
             onClick: onOpenPlatformUrl,
           },
         ];

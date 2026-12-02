@@ -314,19 +314,21 @@ function FullCalendarMount({
 }
 
 function FullCalendarHost({ options, calendarRef }: FullCalendarHostProps) {
+  const translate = useTranslations('pages.posts.calendar');
+
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [retryCount, setRetryCount] = useState(0);
 
   if (loadError) {
     return (
       <ErrorFallback
-        description="The schedule grid could not start. Try again, or open the list view."
+        description={translate('theScheduleGridCouldNot')}
         error={loadError}
         resetErrorBoundary={() => {
           setLoadError(null);
           setRetryCount((count) => count + 1);
         }}
-        title="Calendar failed to load"
+        title={translate('calendarFailedToLoad')}
       />
     );
   }
@@ -369,6 +371,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
   preferredTimes = [],
   timezone = 'UTC',
 }: ContentCalendarProps<T>) {
+  const translateText = useTranslations('pages.posts.calendar');
+
   const translate = useTranslations('pages.publishing.calendar');
   const calendarRef = useRef<FullCalendarInstance | null>(null);
   const visibleDateRef = useRef<Date | undefined>(undefined);
@@ -873,8 +877,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
     () => (
       <div className="flex shrink-0 items-center gap-2">
         <Button
-          tooltip="Previous period"
-          aria-label="Previous period"
+          tooltip={translateText('previousPeriod')}
+          aria-label={translateText('previousPeriod')}
           size={ButtonSize.ICON}
           variant={ButtonVariant.GHOST}
           onClick={() => calendarRef.current?.prev()}
@@ -882,8 +886,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
           <ChevronLeft className="size-3.5" />
         </Button>
         <Button
-          tooltip="Next period"
-          aria-label="Next period"
+          tooltip={translateText('nextPeriod')}
+          aria-label={translateText('nextPeriod')}
           size={ButtonSize.ICON}
           variant={ButtonVariant.GHOST}
           onClick={() => calendarRef.current?.next()}
@@ -900,7 +904,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
         </Button>
       </div>
     ),
-    [dateTitle, translate],
+    [dateTitle, translate, translateText],
   );
 
   // Views are a dropdown, never tabs.

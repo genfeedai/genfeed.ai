@@ -61,7 +61,8 @@
       "scheduling": "Planification…",
       "threadLengthOption": "{count} tweets",
       "threadLengthPrompt": "Choisissez la longueur du fil",
-      "viewLivePost": "Voir la publication en ligne"
+      "viewLivePost": "Voir la publication en ligne",
+      "postDetail": "Détail de la publication"
     },
     "loadingLabel": "Chargement de la publication",
     "needsYou": {
@@ -137,6 +138,12 @@
       "inboxAction": "Envoyer",
       "inboxDescription": "L’envoyer dans votre boîte TikTok et la finaliser dans l’app.",
       "title": "Comment cela doit-il arriver sur TikTok ?"
+    },
+    "cardBody": {
+      "publishedOn": "Publiée le {date}",
+      "title": "Titre",
+      "enterPostTitle": "Saisissez le titre de la publication",
+      "viewsCount": "{count, plural, one {# vue} other {# vues}}"
     }
   },
   "list": {
@@ -306,6 +313,55 @@
         "scheduled": "Planifiée",
         "unlisted": "Non répertoriée"
       }
+    },
+    "gridCards": {
+      "morePostActions": "Plus d’actions pour la publication"
+    },
+    "page": {
+      "cardView": "Vue en cartes",
+      "tableView": "Vue en tableau",
+      "postsCouldNotBeRefreshed": "Impossible d’actualiser les publications.",
+      "postsCouldNotBeLoaded": "Impossible de charger les publications."
+    },
+    "release": {
+      "content": "Contenu",
+      "status": "Statut",
+      "scheduled": "Planifiée"
+    },
+    "builders": {
+      "cardActions": {
+        "editPost": "Modifier la publication",
+        "rewriteCaptionWithAgent": "Réécrire la légende avec l’agent",
+        "suggestScheduleWithAgent": "Proposer un horaire avec l’agent",
+        "viewIngredient": "Voir l’élément",
+        "deletePost": "Supprimer la publication",
+        "createRemix": "Créer un remix",
+        "repurposeToAnotherChannel": "Réutiliser sur un autre canal",
+        "openOnPlatform": "Ouvrir sur la plateforme"
+      },
+      "tableActions": {
+        "view": "Voir",
+        "rewriteCaptionWithAgent": "Réécrire la légende avec l’agent",
+        "suggestScheduleWithAgent": "Proposer un horaire avec l’agent",
+        "viewIngredient": "Voir l’élément",
+        "editPost": "Modifier la publication",
+        "delete": "Supprimer",
+        "createRemix": "Créer un remix",
+        "repurposeToAnotherChannel": "Réutiliser sur un autre canal"
+      },
+      "columns": {
+        "viewIngredient": "Voir l’élément",
+        "content": "Contenu",
+        "untitled": "Sans titre",
+        "platform": "Plateforme",
+        "status": "Statut",
+        "scheduled": "Planifiée",
+        "eval": "Éval.",
+        "views": "Vues",
+        "likes": "J’aime",
+        "comments": "Commentaires",
+        "engRate": "Eng. %"
+      }
     }
   },
   "grid": {
@@ -319,5 +375,34 @@
     "reconnect": "Reconnecter",
     "review": "Relire",
     "untitled": "Publication sans titre"
+  },
+  "calendar": {
+    "theScheduleGridCouldNot": "La grille de planification n’a pas pu démarrer. Réessayez ou ouvrez la vue en liste.",
+    "calendarFailedToLoad": "Échec du chargement du calendrier",
+    "previousPeriod": "Période précédente",
+    "nextPeriod": "Période suivante"
+  },
+  "engagementPreview": {
+    "estimatedEngagement": "Engagement estimé",
+    "reach": "Portée",
+    "likes": "J’aime",
+    "comments": "Commentaires",
+    "basedOnPlatformAveragesActual": "Basé sur les moyennes de la plateforme · Les résultats réels peuvent varier"
+  },
+  "engagementRules": {
+    "metric": "Indicateur",
+    "action": "Action",
+    "mode": "Mode",
+    "enableRule": "Activer la règle",
+    "createRule": "Créer la règle"
+  },
+  "threadPreview": {
+    "emptyPost": "Publication vide",
+    "threadPreview": "Aperçu du fil",
+    "readyCount": "{ready}/{total} prêtes"
+  },
+  "contentLibrary": {
+    "content": "Contenu",
+    "status": "Statut"
   }
 }

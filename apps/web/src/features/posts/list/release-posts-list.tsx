@@ -121,6 +121,8 @@ export default function ReleasePostsList({
   search,
   sort,
 }: ReleasePostsListProps): React.JSX.Element {
+  const translateText = useTranslations('pages.posts.list.release');
+
   const translate = useTranslations('pages.posts.list');
   const translateRail = useTranslations('pages.posts.list.rail');
   const { brandId, isReady, organizationId } = useCollectionScope();
@@ -698,7 +700,7 @@ export default function ReleasePostsList({
           columns={[
             {
               key: 'title',
-              header: 'Content',
+              header: translateText('content'),
               sortable: false,
               render: (release) => (
                 <div
@@ -721,7 +723,7 @@ export default function ReleasePostsList({
             },
             {
               key: 'status',
-              header: 'Status',
+              header: translateText('status'),
               render: (release) => {
                 const outcome = releaseOutcomeSummary(release);
                 return (
@@ -753,7 +755,7 @@ export default function ReleasePostsList({
             },
             {
               key: 'scheduledDate',
-              header: 'Scheduled',
+              header: translateText('scheduled'),
               render: (release) => (
                 <TableDateCell
                   timeZone={browserTimezone}

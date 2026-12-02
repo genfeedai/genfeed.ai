@@ -7,5 +7,13 @@
   "previousWindow": "Ventana anterior",
   "responseUnavailable": "Respuesta no disponible para esta prueba",
   "sourceCoverage": "Cobertura de fuentes",
-  "title": "Bandeja de inteligencia social"
+  "title": "Bandeja de inteligencia social",
+  "inbox": {
+    "retry": "Reintentar",
+    "iUnderstandThisThemeHas": "Entiendo que este tema tiene cobertura parcial de fuentes",
+    "acknowledge": "Confirmar",
+    "defer": "Aplazar",
+    "createBrief": "Crear brief",
+    "createResponse": "Crear respuesta"
+  }
 }

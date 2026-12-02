@@ -7,5 +7,13 @@
   "previousWindow": "Fenêtre précédente",
   "responseUnavailable": "Réponse indisponible pour cette preuve",
   "sourceCoverage": "Couverture des sources",
-  "title": "Boîte de réception de veille sociale"
+  "title": "Boîte de réception de veille sociale",
+  "inbox": {
+    "retry": "Réessayer",
+    "iUnderstandThisThemeHas": "Je comprends que ce thème ne couvre que partiellement les sources",
+    "acknowledge": "Prendre acte",
+    "defer": "Reporter",
+    "createBrief": "Créer un brief",
+    "createResponse": "Créer une réponse"
+  }
 }

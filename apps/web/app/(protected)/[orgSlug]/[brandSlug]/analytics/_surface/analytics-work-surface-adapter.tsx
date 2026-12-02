@@ -79,6 +79,8 @@ function AnalyticsComposerQueryChip({
 }: {
   readonly reference: AnalyticsQueryReference;
 }) {
+  const translate = useTranslations('pages.analytics.surface');
+
   return (
     <Badge
       casing="normal"
@@ -88,7 +90,7 @@ function AnalyticsComposerQueryChip({
       data-testid="analytics-composer-query-reference"
       title={`${reference.route} · ${reference.dateRange.startDate} to ${reference.dateRange.endDate}`}
     >
-      <span className="truncate">Visible analytics query</span>
+      <span className="truncate">{translate('visibleAnalyticsQuery')}</span>
     </Badge>
   );
 }

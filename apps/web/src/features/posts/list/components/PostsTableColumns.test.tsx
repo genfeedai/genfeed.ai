@@ -3,6 +3,7 @@ import type { IPost } from '@genfeedai/contracts/interfaces';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
+import { translateFromCatalog } from '@app-tests/next-intl.stub';
 import { describe, expect, it, vi } from 'vitest';
 import { buildPostsTableColumns } from './PostsTableColumns';
 
@@ -13,6 +14,7 @@ vi.mock('next-intl', async () => {
 
 function renderStatus(post: Partial<IPost>) {
   const column = buildPostsTableColumns({
+    translate: translateFromCatalog('pages.posts.list.builders.columns'),
     browserTimezone: 'UTC',
     hasPublicPosts: false,
     onEvaluated: vi.fn(),

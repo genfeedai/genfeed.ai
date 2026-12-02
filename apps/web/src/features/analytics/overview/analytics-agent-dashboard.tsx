@@ -10,6 +10,7 @@ import type {
   IUser,
 } from '@genfeedai/contracts/interfaces';
 import { Button } from '@ui/primitives/button';
+import { useTranslations } from 'next-intl';
 
 interface AnalyticsAgentDashboardProps {
   agentBlocks: AgentUIBlock[];
@@ -49,6 +50,8 @@ export default function AnalyticsAgentDashboard({
   scope = 'organization',
   updateLocalUser,
 }: AnalyticsAgentDashboardProps) {
+  const translate = useTranslations('pages.analytics.overview');
+
   useAgentDashboardPersistence({
     blocks: agentBlocks,
     currentUser,
@@ -69,7 +72,7 @@ export default function AnalyticsAgentDashboard({
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <span className="text-sm text-foreground/60">
-          Agent-customized view
+          {translate('agentCustomizedView')}
         </span>
         <Button
           withWrapper={false}
@@ -77,7 +80,7 @@ export default function AnalyticsAgentDashboard({
           variant={ButtonVariant.SECONDARY}
           onClick={onResetToDefaults}
         >
-          Reset to defaults
+          {translate('resetToDefaults')}
         </Button>
       </div>
       <DashboardOpenUIRenderer blocks={agentBlocks} />

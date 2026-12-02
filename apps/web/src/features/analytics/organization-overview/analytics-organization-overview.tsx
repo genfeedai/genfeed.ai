@@ -79,26 +79,28 @@ function OrganizationMetricStrip({
   analytics: ReturnType<typeof useAnalytics>['analytics'];
   isLoading: boolean;
 }) {
+  const translate = useTranslations('pages.analytics.organizationOverview');
+
   const router = useRouter();
 
   const metrics: OrganizationMetricCard[] = [
     {
-      label: 'Total Brands',
+      label: translate('totalBrands'),
       value: formatCompactNumberIntl(analytics?.totalBrands),
     },
     {
       analyticsMetric: 'posts',
-      label: 'Total Posts',
+      label: translate('totalPosts'),
       value: formatCompactNumberIntl(analytics?.totalPosts),
     },
     {
       analyticsMetric: 'views',
-      label: 'Total Views',
+      label: translate('totalViews'),
       trend: analytics?.viewsGrowth ?? undefined,
       value: formatCompactNumberIntl(analytics?.totalViews),
     },
     {
-      label: 'Total Members',
+      label: translate('totalMembers'),
       value: formatCompactNumberIntl(analytics?.totalUsers),
     },
   ];
@@ -119,9 +121,9 @@ function OrganizationMetricStrip({
       <EmptyState
         surface="card"
         icon={Building2}
-        title="No organization activity yet"
+        title={translate('noOrganizationActivityYet')}
         action={{
-          label: 'Create your first brand',
+          label: translate('createYourFirstBrand'),
           onClick: () => router.push(APP_ROUTES.ONBOARDING.BRAND),
         }}
       />
@@ -129,7 +131,7 @@ function OrganizationMetricStrip({
   }
 
   return (
-    <section aria-label="Organization metrics">
+    <section aria-label={translate('organizationMetrics')}>
       <DashboardGrid>
         {metrics.map((metric) => (
           <MetricCard
@@ -150,6 +152,8 @@ export default function AnalyticsOrganizationOverview({
   basePath = '/analytics',
   organizationId: organizationIdProp,
 }: AnalyticsOrganizationOverviewProps) {
+  const translate = useTranslations('pages.analytics.organizationOverview');
+
   const { isSignedIn } = useAuthIdentity();
   const router = useRouter();
   const translateCharts = useTranslations('ui.analyticsCharts');
@@ -304,7 +308,7 @@ export default function AnalyticsOrganizationOverview({
           framed={false}
           items={brandsData}
           isLoading={loadingBrands}
-          emptyLabel="No brands found"
+          emptyLabel={translate('noBrandsFound')}
           getRowKey={(brand) => brand.id}
           getRowLink={(brand) => ({
             href: `${basePath}/brands/${brand.id}`,
@@ -324,7 +328,7 @@ export default function AnalyticsOrganizationOverview({
           }}
           columns={[
             {
-              header: 'Brand',
+              header: translate('brand'),
               key: 'name',
               render: (brand) => (
                 <div className="flex items-center gap-3">
@@ -337,8 +341,9 @@ export default function AnalyticsOrganizationOverview({
                   <div>
                     <div className="font-medium">{brand.name}</div>
                     <div className="text-xs text-foreground/60">
-                      {brand.activePlatforms.length} platform
-                      {brand.activePlatforms.length !== 1 ? 's' : ''}
+                      {translate('platformCount', {
+                        count: brand.activePlatforms.length,
+                      })}
                     </div>
                   </div>
                 </div>
@@ -348,7 +353,7 @@ export default function AnalyticsOrganizationOverview({
               className: 'text-right tabular-nums',
               header: (
                 <AnalyticsMetricLabel metric="posts">
-                  Posts
+                  {translate('posts')}
                 </AnalyticsMetricLabel>
               ),
               key: 'totalPosts',
@@ -362,7 +367,7 @@ export default function AnalyticsOrganizationOverview({
               className: 'text-right tabular-nums',
               header: (
                 <AnalyticsMetricLabel metric="views">
-                  Views
+                  {translate('views')}
                 </AnalyticsMetricLabel>
               ),
               key: 'totalViews',
@@ -376,7 +381,7 @@ export default function AnalyticsOrganizationOverview({
               className: 'text-right tabular-nums',
               header: (
                 <AnalyticsMetricLabel metric="engagement">
-                  Engagement
+                  {translate('engagement')}
                 </AnalyticsMetricLabel>
               ),
               key: 'totalEngagement',
@@ -390,7 +395,7 @@ export default function AnalyticsOrganizationOverview({
               className: 'text-right tabular-nums',
               header: (
                 <AnalyticsMetricLabel metric="engagementRate">
-                  Eng. Rate
+                  {translate('engRate')}
                 </AnalyticsMetricLabel>
               ),
               key: 'avgEngagementRate',
@@ -402,7 +407,7 @@ export default function AnalyticsOrganizationOverview({
             },
             {
               className: 'text-right tabular-nums',
-              header: 'Growth',
+              header: translate('growth'),
               key: 'growth',
               render: (brand) => (
                 <span className={`font-medium ${getGrowthClass(brand.growth)}`}>

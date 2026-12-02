@@ -7,5 +7,13 @@
   "previousWindow": "Previous window",
   "responseUnavailable": "Response unavailable for this evidence",
   "sourceCoverage": "Source coverage",
-  "title": "Social intelligence inbox"
+  "title": "Social intelligence inbox",
+  "inbox": {
+    "retry": "Retry",
+    "iUnderstandThisThemeHas": "I understand this theme has partial source coverage",
+    "acknowledge": "Acknowledge",
+    "defer": "Defer",
+    "createBrief": "Create brief",
+    "createResponse": "Create response"
+  }
 }
