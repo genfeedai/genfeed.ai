@@ -42,12 +42,14 @@ export default function BrandSocials() {
       icon={Share2}
       label={t('socialsTitle')}
       right={
-        <Button
-          icon={<Plus className="size-3.5" />}
-          label={t('connectAccount')}
-          onClick={() => setIsConnectOpen(true)}
-          variant={ButtonVariant.DEFAULT}
-        />
+        brand ? (
+          <Button
+            icon={<Plus className="size-3.5" />}
+            label={t('connectAccount')}
+            onClick={() => setIsConnectOpen(true)}
+            variant={ButtonVariant.DEFAULT}
+          />
+        ) : undefined
       }
     >
       {isLoading ? (

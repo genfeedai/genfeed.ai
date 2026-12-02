@@ -49,6 +49,7 @@ describe('BrandLinks', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.brandDetail = {
+      brand: { id: 'brand-1' },
       brandId: 'brand-1',
       handleRefreshBrand: vi.fn(),
       hasBrandId: true,
@@ -104,5 +105,14 @@ describe('BrandLinks', () => {
     expect(
       screen.getAllByRole('button', { name: 'Add link' }).length,
     ).toBeGreaterThan(1);
+  });
+
+  it('shows an error instead of the empty state when the brand failed to load', () => {
+    mocks.brandDetail = { ...mocks.brandDetail, brand: null, links: [] };
+    render(<BrandLinks />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Brand not found.');
+    expect(screen.queryByText('No website links yet.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add link' })).toBeNull();
   });
 });

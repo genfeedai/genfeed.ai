@@ -11,5 +11,6 @@
   "urlColumn": "URL",
   "editLinkAction": "Bearbeiten",
   "noWebsiteLinksDescription": "Links zu deiner Website, deinem Shop oder deinen Notizen, die auf deinem öffentlichen Profil erscheinen.",
-  "invalidBrandId": "Ungültige Marken-ID."
+  "invalidBrandId": "Ungültige Marken-ID.",
+  "brandNotFound": "Marke nicht gefunden."
 }

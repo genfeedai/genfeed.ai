@@ -123,6 +123,11 @@ export default function BrandDetail() {
 
   const saveText = (field: string, saved: string | undefined) => {
     const value = draftOr(field, saved).trim();
+    // A brand always has a name: an emptied Name goes back to the saved one.
+    if (field === 'label' && value === '') {
+      releaseDraft(field, draft[field] ?? '');
+      return;
+    }
     if (value !== (saved ?? '')) {
       void handleUpdateAccount(field, value)
         .catch(() => undefined)

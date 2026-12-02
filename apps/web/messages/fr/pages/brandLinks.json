@@ -11,5 +11,6 @@
   "urlColumn": "URL",
   "editLinkAction": "Modifier",
   "noWebsiteLinksDescription": "Liens vers votre site, votre boutique ou vos notes, affichés sur votre profil public.",
-  "invalidBrandId": "Identifiant de marque invalide."
+  "invalidBrandId": "Identifiant de marque invalide.",
+  "brandNotFound": "Marque introuvable."
 }

@@ -96,4 +96,14 @@ describe('BrandSocials', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Invalid brand ID.');
   });
+
+  it('offers no Connect account button while there is no brand to connect to', () => {
+    mocks.brandDetail = { ...mocks.brandDetail, brand: null };
+    render(<BrandSocials />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Brand not found.');
+    expect(
+      screen.queryByRole('button', { name: 'Connect account' }),
+    ).toBeNull();
+  });
 });

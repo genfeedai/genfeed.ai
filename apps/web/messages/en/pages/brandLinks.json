@@ -11,5 +11,6 @@
   "urlColumn": "URL",
   "editLinkAction": "Edit",
   "noWebsiteLinksDescription": "Links to your website, shop or notes, shown on your public profile.",
-  "invalidBrandId": "Invalid brand ID."
+  "invalidBrandId": "Invalid brand ID.",
+  "brandNotFound": "Brand not found."
 }

@@ -38,6 +38,7 @@ function formatLinkHost(url: string): string {
 export default function BrandLinks() {
   const t = useTranslations('pages.brandLinks');
   const {
+    brand,
     brandId,
     hasBrandId,
     isLoading,
@@ -106,6 +107,9 @@ export default function BrandLinks() {
     [openLinkModal, t],
   );
 
+  // A failed brand read leaves no links; that is not the same as having none.
+  const isBrandMissing = !isLoading && !brand;
+
   if (!hasBrandId) {
     return (
       <Container>
@@ -119,32 +123,38 @@ export default function BrandLinks() {
       icon={LinkIcon}
       label={t('linksTitle')}
       right={
-        <Button
-          icon={<Plus className="size-3.5" />}
-          label={t('addLink')}
-          onClick={() => openLinkModal()}
-          variant={ButtonVariant.DEFAULT}
-        />
+        isBrandMissing ? undefined : (
+          <Button
+            icon={<Plus className="size-3.5" />}
+            label={t('addLink')}
+            onClick={() => openLinkModal()}
+            variant={ButtonVariant.DEFAULT}
+          />
+        )
       }
     >
-      <AppTable<ILink>
-        actions={actions}
-        ariaLabel={t('linksTitle')}
-        columns={columns}
-        empty={{
-          action: {
-            icon: Plus,
-            label: t('addLink'),
-            onClick: () => openLinkModal(),
-          },
-          description: t('noWebsiteLinksDescription'),
-          icon: LinkIcon,
-          title: t('noWebsiteLinks'),
-        }}
-        getRowKey={(link) => link.id}
-        isLoading={isLoading}
-        items={rows}
-      />
+      {isBrandMissing ? (
+        <Alert variant="destructive">{t('brandNotFound')}</Alert>
+      ) : (
+        <AppTable<ILink>
+          actions={actions}
+          ariaLabel={t('linksTitle')}
+          columns={columns}
+          empty={{
+            action: {
+              icon: Plus,
+              label: t('addLink'),
+              onClick: () => openLinkModal(),
+            },
+            description: t('noWebsiteLinksDescription'),
+            icon: LinkIcon,
+            title: t('noWebsiteLinks'),
+          }}
+          getRowKey={(link) => link.id}
+          isLoading={isLoading}
+          items={rows}
+        />
+      )}
 
       <LazyModalBrandLink
         brandId={brandId}

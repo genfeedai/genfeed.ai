@@ -251,6 +251,20 @@ describe('BrandDetail', () => {
     expect(screen.getByLabelText('Handle')).toHaveValue('brand-handle');
   });
 
+  it('never saves an empty name and shows the saved one again', async () => {
+    render(<BrandDetail />);
+
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: '  ' },
+    });
+    fireEvent.blur(screen.getByLabelText('Name'));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Name')).toHaveValue('Brand One');
+    });
+    expect(mocks.persisted).toEqual({});
+  });
+
   it('changes the handle through the handle flow', () => {
     render(<BrandDetail />);
 
