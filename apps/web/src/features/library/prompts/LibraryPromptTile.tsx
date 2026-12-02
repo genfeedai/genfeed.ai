@@ -33,11 +33,13 @@ export default function LibraryPromptTile({
   const kind = kindLabel(prompt.mediaType);
 
   return (
+    // ui-guard-allow:clickable-element -- pointer shortcut that opens the details panel; the Details button is the keyboard path
     <div
       className={cn(
         'group group/tile relative aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-card bg-card shadow-border',
         isSelected && SELECTED_CARD_CLASS,
       )}
+      data-masonry-item="true"
       data-testid="library-prompt-tile"
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest('button')) {
@@ -57,7 +59,7 @@ export default function LibraryPromptTile({
         />
       ) : (
         <div className="absolute inset-0 flex flex-col gap-2 p-4">
-          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <span className="text-xs font-medium uppercase tracking-label text-muted-foreground">
             {kind}
           </span>
           <p className="line-clamp-6 text-sm text-muted-foreground">
