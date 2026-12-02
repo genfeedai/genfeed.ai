@@ -5,6 +5,7 @@ import { Label } from '@ui/primitives/label';
 import { Skeleton } from '@ui/primitives/skeleton';
 import Spinner from '@ui/primitives/spinner';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 
 type Props = {
   generatedImageUrl: string | null;
@@ -15,6 +16,8 @@ export default function IllustrationPreview({
   generatedImageUrl,
   dimensions,
 }: Props) {
+  const translate = useTranslations('ui.modalIllustration');
+
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-2 bg-card shadow-border p-4">
@@ -26,7 +29,7 @@ export default function IllustrationPreview({
           {generatedImageUrl ? (
             <Image
               src={generatedImageUrl}
-              alt="Generated illustration"
+              alt={translate('generatedIllustration')}
               className="h-auto w-full object-contain outline-media"
               width={dimensions.width}
               height={dimensions.height}

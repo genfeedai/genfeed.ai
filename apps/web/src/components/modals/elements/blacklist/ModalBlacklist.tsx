@@ -29,6 +29,8 @@ export default function ModalBlacklist({
   onConfirm,
   onClose,
 }: ModalBlacklistProps) {
+  const translate = useTranslations('ui.modalBlacklist');
+
   const t = useTranslations('ui.createModal');
   const { form, formRef, isSubmitting, onSubmit, closeModal } = useCrudModal<
     ElementBlacklist,
@@ -80,60 +82,60 @@ export default function ModalBlacklist({
           </Alert>
         )}
 
-        <FormControl label="Label">
+        <FormControl label={translate('label')}>
           <Input
             type="text"
             name="label"
             control={form.control}
             onChange={updateModalBlacklist}
-            placeholder="Enter display label"
+            placeholder={translate('enterDisplayLabel')}
             isRequired={true}
             isDisabled={isSubmitting}
           />
         </FormControl>
 
-        <FormControl label="Key">
+        <FormControl label={translate('key')}>
           <Input
             type="text"
             name="key"
             control={form.control}
             onChange={updateModalBlacklist}
-            placeholder="lowercase-with-hyphens"
+            placeholder={translate('lowercaseWithHyphens')}
             isRequired={true}
             isDisabled={isSubmitting}
           />
 
           <p className="text-xs text-foreground/70 mt-1">
-            Unique identifier (lowercase, alphanumeric with hyphens)
+            {translate('uniqueIdentifierLowercaseAlphanumericWith')}
           </p>
         </FormControl>
 
-        <FormControl label="Type">
+        <FormControl label={translate('type')}>
           <SelectField
             name="category"
             control={form.control}
             onChange={updateModalBlacklist}
             isDisabled={isSubmitting}
             isRequired={true}
-            placeholder="Select a type"
+            placeholder={translate('selectAType')}
           >
-            <option value={ModelCategory.VIDEO}>Video</option>
-            <option value={ModelCategory.IMAGE}>Image</option>
-            <option value={ModelCategory.TEXT}>Text/Voice</option>
-            <option value={ModelCategory.MUSIC}>Music</option>
+            <option value={ModelCategory.VIDEO}>{translate('video')}</option>
+            <option value={ModelCategory.IMAGE}>{translate('image')}</option>
+            <option value={ModelCategory.TEXT}>{translate('textVoice')}</option>
+            <option value={ModelCategory.MUSIC}>{translate('music')}</option>
           </SelectField>
 
           <p className="text-xs text-foreground/70 mt-1">
-            Model category this blacklist applies to
+            {translate('modelCategoryThisBlacklistApplies')}
           </p>
         </FormControl>
 
-        <FormControl label="Description">
+        <FormControl label={translate('description')}>
           <Input
             name="description"
             control={form.control}
             onChange={updateModalBlacklist}
-            placeholder="Enter description (optional)"
+            placeholder={translate('enterDescriptionOptional')}
             isDisabled={isSubmitting}
           />
         </FormControl>
@@ -141,7 +143,7 @@ export default function ModalBlacklist({
         <div className="flex flex-col gap-1.5">
           <Checkbox
             name="isDefault"
-            label="Automatically select this blacklist item"
+            label={translate('automaticallySelectThisBlacklistItem')}
             isChecked={form.watch('isDefault')}
             onChange={(e) => {
               form.setValue('isDefault', e.target.checked, {
@@ -151,8 +153,7 @@ export default function ModalBlacklist({
             isDisabled={isSubmitting}
           />
           <p className="text-xs text-foreground/70">
-            When enabled, this blacklist item will be pre-selected in the prompt
-            bar
+            {translate('whenEnabledThisBlacklistItem')}
           </p>
         </div>
 
@@ -170,7 +171,7 @@ export default function ModalBlacklist({
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.SECONDARY}
             onClick={() => closeModal()}
             isLoading={isSubmitting}

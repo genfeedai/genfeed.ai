@@ -26,10 +26,13 @@ import {
   TAG_CATEGORY_OPTIONS,
   TAG_SCOPE_COLORS,
 } from '@ui-constants/tags.constant';
+import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useCallback, useMemo, useRef } from 'react';
 import { useCrudModal } from '@/hooks/ui/use-crud-modal/use-crud-modal';
 
 export default function ModalTag({ onConfirm }: ModalTagProps) {
+  const translate = useTranslations('ui.modalTag');
+
   const defaultValues = useMemo(
     () => ({
       backgroundColor: TAG_SCOPE_COLORS[TagCategory.INGREDIENT].bg,
@@ -92,7 +95,11 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
   );
 
   return (
-    <Modal id={ModalEnum.TAG} title="Add Tag" onClose={handleModalClosed}>
+    <Modal
+      id={ModalEnum.TAG}
+      title={translate('addTag')}
+      onClose={handleModalClosed}
+    >
       <Form ref={formRef} onSubmit={onSubmit}>
         {hasFormErrors(form.formState.errors) && (
           <Alert variant="destructive">
@@ -104,7 +111,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
           </Alert>
         )}
 
-        <FormControl label="Label">
+        <FormControl label={translate('label')}>
           <Input
             type="text"
             name="label"
@@ -114,7 +121,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
           />
         </FormControl>
 
-        <FormControl label="Key">
+        <FormControl label={translate('key')}>
           <Input
             type="text"
             name="key"
@@ -126,14 +133,14 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
               updateModalTag(e);
             }}
             isDisabled={isSubmitting}
-            placeholder="lowercase-with-hyphens"
+            placeholder={translate('lowercaseWithHyphens')}
           />
           <p className="text-xs text-foreground/70 mt-1">
-            Unique identifier (lowercase, alphanumeric with hyphens)
+            {translate('uniqueIdentifierLowercaseAlphanumericWith')}
           </p>
         </FormControl>
 
-        <FormControl label="Tag Category">
+        <FormControl label={translate('tagCategory')}>
           <SelectField
             name="category"
             control={form.control}
@@ -148,18 +155,18 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
           </SelectField>
         </FormControl>
 
-        <FormControl label="Description">
+        <FormControl label={translate('description')}>
           <Textarea
             name="description"
             control={form.control}
             onChange={updateModalTag}
             isDisabled={isSubmitting}
-            placeholder="Enter tag description (optional)"
+            placeholder={translate('enterTagDescriptionOptional')}
           />
         </FormControl>
 
         <FormRow>
-          <FormControl label="Background Color">
+          <FormControl label={translate('backgroundColor')}>
             <Input
               type="color"
               name="backgroundColor"
@@ -169,7 +176,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
             />
           </FormControl>
 
-          <FormControl label="Text Color">
+          <FormControl label={translate('textColor')}>
             <Input
               type="color"
               name="textColor"
@@ -182,7 +189,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.SECONDARY}
             onClick={cancelModalTag}
             isLoading={isSubmitting}
@@ -190,7 +197,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
 
           <Button
             type="submit"
-            label="Save"
+            label={translate('save')}
             variant={ButtonVariant.DEFAULT}
             isLoading={isSubmitting}
             isDisabled={isSubmitting || !form.formState.isValid}

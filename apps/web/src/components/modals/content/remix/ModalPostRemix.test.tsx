@@ -9,6 +9,14 @@ import '@testing-library/jest-dom/vitest';
 import { Textarea } from '@ui/primitives/textarea';
 import ModalPostRemix from '@/components/modals/content/remix/ModalPostRemix';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 type Remix = { description: string; label?: string };
 
 /** What the caller observes: each submitted remix and each close. */

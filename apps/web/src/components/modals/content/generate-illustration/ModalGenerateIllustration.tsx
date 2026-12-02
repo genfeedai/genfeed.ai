@@ -3,6 +3,7 @@
 import { ModalEnum } from '@genfeedai/contracts';
 import type { ModalGenerateIllustrationProps } from '@genfeedai/props/modals/modal.props';
 import Modal from '@ui/modals/modal/Modal';
+import { useTranslations } from 'next-intl';
 import IllustrationActions from './IllustrationActions';
 import IllustrationPreview from './IllustrationPreview';
 import IllustrationPromptSection from './IllustrationPromptSection';
@@ -16,6 +17,8 @@ export default function ModalGenerateIllustration({
   onConfirm,
   onClose,
 }: ModalGenerateIllustrationProps) {
+  const translate = useTranslations('ui.modalIllustration');
+
   const {
     prompt,
     setPrompt,
@@ -41,7 +44,7 @@ export default function ModalGenerateIllustration({
   return (
     <Modal
       id={ModalEnum.GENERATE_ILLUSTRATION}
-      title="Generate Illustration"
+      title={translate('generateIllustration')}
       error={error}
       modalBoxClassName="max-w-lg"
     >

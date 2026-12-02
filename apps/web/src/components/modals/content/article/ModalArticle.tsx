@@ -35,6 +35,7 @@ import PromptBarCompactSelect from '@ui/prompt-bars/components/toolbar/PromptBar
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
 import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolbar';
 import PromptEditor from '@ui/prompt-editor/PromptEditor';
+import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useFocusFirstInput } from '@/hooks/ui/use-focus-first-input/use-focus-first-input';
@@ -42,17 +43,14 @@ import { useFormSubmitWithState } from '@/hooks/utils/use-form-submit/use-form-s
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
-const ARTICLE_COUNT_OPTIONS = [
-  { label: '1 Article', value: '1' },
-  { label: '2 Articles', value: '2' },
-  { label: '3 Articles', value: '3' },
-  { label: '4 Articles', value: '4' },
-];
+const ARTICLE_COUNT_VALUES = [1, 2, 3, 4];
 
 export default function ModalArticle({
   onConfirm,
   onCreated,
 }: ModalArticleProps) {
+  const translate = useTranslations('ui.modalArticle');
+
   const getArticlesService = useAuthedService((token: string) =>
     ArticlesService.getInstance(token),
   );
@@ -157,7 +155,9 @@ export default function ModalArticle({
         const articleIds = generatedArticles.map((article) => article.id);
 
         notificationsService.success(
-          `Generated ${generatedArticles.length} article${generatedArticles.length > 1 ? 's' : ''} successfully`,
+          translate('generatedArticlesSuccess', {
+            count: generatedArticles.length,
+          }),
         );
 
         logger.info('POST /articles/generate success', {
@@ -190,7 +190,9 @@ export default function ModalArticle({
         error,
       );
       notificationsService.error(
-        useAI ? 'Failed to generate article' : 'Failed to create article',
+        useAI
+          ? translate('failedToGenerateArticle')
+          : translate('failedToCreateArticle'),
       );
     }
   };
@@ -222,7 +224,7 @@ export default function ModalArticle({
   const count = form.watch('count');
   const countNumber =
     typeof count === 'string' ? parseInt(count, 10) : count || 1;
-  const generateLabel = `Generate ${countNumber} Article${countNumber > 1 ? 's' : ''}`;
+  const generateLabel = translate('generateArticles', { count: countNumber });
   const isSubmitDisabled =
     isSubmitting ||
     (useAI
@@ -238,7 +240,7 @@ export default function ModalArticle({
   };
 
   return (
-    <Modal id={ModalEnum.ARTICLE} title="Create New Article">
+    <Modal id={ModalEnum.ARTICLE} title={translate('createNewArticle')}>
       <Form ref={formRef} onSubmit={onSubmit}>
         {hasFormErrors(form.formState.errors) && (
           <Alert variant="destructive">
@@ -258,16 +260,16 @@ export default function ModalArticle({
               density="compact"
               beforeBody={
                 <p className="px-3.5 pt-2.5 text-2xs font-medium text-foreground/60">
-                  Article Idea
+                  {translate('articleIdea')}
                 </p>
               }
             >
               <PromptEditor
-                ariaLabel="Article Idea"
+                ariaLabel={translate('articleIdea')}
                 isAutoFocused
                 value={form.watch('prompt') ?? ''}
                 isDisabled={isSubmitting}
-                placeholder="Describe what you want to write about… (e.g., 'AI in healthcare', 'Latest trends in web development')"
+                placeholder={translate('describeWhatYouWantTo')}
                 onValueChange={(value) =>
                   form.setValue('prompt', value, { shouldValidate: true })
                 }
@@ -277,10 +279,13 @@ export default function ModalArticle({
               <PromptBarToolbar
                 leading={
                   <PromptBarCompactSelect
-                    ariaLabel="Number of Articles"
+                    ariaLabel={translate('numberOfArticles')}
                     icon="count"
                     isDisabled={isSubmitting}
-                    options={ARTICLE_COUNT_OPTIONS}
+                    options={ARTICLE_COUNT_VALUES.map((value) => ({
+                      label: translate('articleCount', { count: value }),
+                      value: String(value),
+                    }))}
                     value={count || '1'}
                     onChange={(value) =>
                       form.setValue('count', value, { shouldValidate: true })
@@ -302,24 +307,24 @@ export default function ModalArticle({
         ) : (
           <>
             {/* Manual Creation Fields */}
-            <FormControl label="Title">
+            <FormControl label={translate('title')}>
               <Input
                 type="text"
                 name="label"
                 control={form.control}
                 onChange={updateModalArticle}
-                placeholder="Enter article title"
+                placeholder={translate('enterArticleTitle')}
                 isRequired={true}
                 isDisabled={isSubmitting}
               />
             </FormControl>
 
-            <FormControl label="Content">
+            <FormControl label={translate('content')}>
               <Textarea
                 name="content"
                 control={form.control}
                 onChange={updateModalArticle}
-                placeholder="Start writing your article…"
+                placeholder={translate('startWritingYourArticle')}
                 isRequired={true}
                 isDisabled={isSubmitting}
                 onKeyDown={processKeyDownModalArticle}
@@ -334,12 +339,14 @@ export default function ModalArticle({
             onCheckedChange={handleToggleAI}
             isDisabled={isSubmitting}
           />
-          <span className="flex items-center gap-2 text-sm">Enhance</span>
+          <span className="flex items-center gap-2 text-sm">
+            {translate('enhance')}
+          </span>
         </div>
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.SECONDARY}
             onClick={() => closeModal(false)}
             isLoading={isSubmitting}
@@ -352,7 +359,7 @@ export default function ModalArticle({
                 isSubmitting ? (
                   <span className="inline-flex items-center gap-2">
                     <Spinner size={ComponentSize.XS} />
-                    <span>Creating…</span>
+                    <span>{translate('creating')}</span>
                   </span>
                 ) : (
                   'Create'

@@ -6,6 +6,14 @@ import '@testing-library/jest-dom/vitest';
 import { Button } from '@ui/primitives/button';
 import ModalGenerateIllustration from '@/components/modals/content/generate-illustration/ModalGenerateIllustration';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 const handleGenerate = vi.fn();
 const handleClose = vi.fn();
 const handleConfirmImage = vi.fn();
