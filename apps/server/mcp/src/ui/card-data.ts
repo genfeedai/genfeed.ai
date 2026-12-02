@@ -10,6 +10,7 @@ import type {
   McpCalendarDay,
   McpCard,
   McpCardFact,
+  McpCardIssue,
   McpCardKind,
   McpCardLayout,
   McpCardMetric,
@@ -17,6 +18,7 @@ import type {
   McpMediaKind,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
+  accountOf,
   approvalButtons,
   channelLabel,
   fact,
@@ -549,28 +551,38 @@ function readinessCard(row: Record<string, unknown>): McpCard {
     ...checkFact('App review', row.appReviewStatus),
     ...checkFact('Quota', row.quotaStatus),
   ];
-  // Passed checks fold into one line; only what holds the channel back is listed.
-  const open = checks.filter((check) => check.status !== 'completed');
+  // Passed checks fold into one line. A check that could not be verified is
+  // not a failure: it joins one "Not verified" line instead of its own row.
+  const failed = checks.filter(
+    (check) => !['completed', 'unknown'].includes(check.status ?? ''),
+  );
+  const unverified = checks.filter((check) => check.status === 'unknown');
   return summaryCard(
     channelLabel(providerKey),
     [
       ...(row.canSchedule === false
         ? [{ label: 'Scheduling', status: 'blocked', value: 'Blocked' }]
         : []),
-      ...(open.length
-        ? open
-        : checks.length
-          ? [
-              {
-                label: 'Checks',
-                status: 'completed',
-                value: `All ${checks.length} passed`,
-              },
-            ]
-          : []),
+      ...failed,
+      ...(failed.length === 0 && unverified.length === 0 && checks.length
+        ? [
+            {
+              label: 'Checks',
+              status: 'completed',
+              value: `All ${checks.length} passed`,
+            },
+          ]
+        : []),
+      ...(unverified.length
+        ? fact(
+            'Not verified',
+            unverified.map((check) => check.label).join(', '),
+          )
+        : []),
       ...fact('Last check', utcStamp(text(row, 'lastSuccessfulValidationAt'))),
     ],
     {
+      account: accountOf(row, providerKey),
       description:
         text(row, 'requiredAction') ||
         (lead ? text(lead, 'correctiveAction', 'message') : ''),
@@ -642,17 +654,6 @@ function buildCapabilitiesView(payload: unknown): McpCardView {
   };
 }
 
-function issueFact(
-  label: string,
-  singular: string,
-  count: number,
-  status: string,
-): McpCardFact {
-  return count
-    ? { label, status, value: `${count} ${singular}${count === 1 ? '' : 's'}` }
-    : { label, status: 'completed', value: `No ${singular}s` };
-}
-
 /** `check_channel` (validate): can this post go to this channel, and if not why. */
 function buildValidationView(payload: unknown): McpCardView {
   const data = record(payload);
@@ -661,30 +662,35 @@ function buildValidationView(payload: unknown): McpCardView {
   const warnings = rows(data.warnings);
   const state = text(data, 'validationState');
   const readinessState = text(record(data.readiness), 'state');
-  const issues = [
-    ...errors.map((item) => `Error: ${text(item, 'message')}`),
-    ...warnings.map((item) => `Warning: ${text(item, 'message')}`),
+  const issues: McpCardIssue[] = [
+    ...errors.map((item) => ({
+      message: text(item, 'message'),
+      severity: 'error' as const,
+    })),
+    ...warnings.map((item) => ({
+      message: text(item, 'message'),
+      severity: 'warning' as const,
+    })),
   ];
   const card = summaryCard(
     `${channelLabel(platform, text(record(data.capability), 'label'))} check`,
-    [
-      issueFact('Errors', 'error', errors.length, 'failed'),
-      issueFact('Warnings', 'warning', warnings.length, 'needs_attention'),
-      ...(readinessState
-        ? [
-            {
-              label: 'Publishing readiness',
-              status: readinessState,
-              value: READINESS_LABELS[readinessState] ?? words(readinessState),
-            },
-          ]
-        : []),
-    ],
+    readinessState
+      ? [
+          {
+            label: 'Publishing readiness',
+            status: readinessState,
+            value: READINESS_LABELS[readinessState] ?? words(readinessState),
+          },
+        ]
+      : [],
     {
+      account: accountOf(data, platform),
       description:
-        issues.join('\n') ||
-        (data.valid === true ? 'Ready to schedule on this channel.' : ''),
+        issues.length || data.valid !== true
+          ? ''
+          : 'Ready to schedule on this channel.',
       id: platform,
+      issues,
       platform,
       status: state === 'warning' ? 'needs_attention' : state,
     },
@@ -709,6 +715,7 @@ function buildReleaseView(resource: Record<string, unknown>): McpCardView {
     return platform
       ? [
           {
+            account: accountOf(target, platform),
             label: platform,
             platform,
             status:

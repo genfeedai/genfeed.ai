@@ -23,7 +23,7 @@ export default function PreviewShell({
   className,
 }: PlatformPreviewShellProps) {
   const translate = useTranslations('ui.platformPreview');
-  const { statusLabel, headerAction } = useContext(PreviewPresentation);
+  const { statusLabel, statusTone, headerAction } = useContext(PreviewPresentation);
   const status = getPreviewStatus(target);
   return (
     <article
@@ -38,12 +38,19 @@ export default function PreviewShell({
         >
           <AuthorRow meta={accountMeta} target={target} />
           <div className="flex shrink-0 items-center gap-1.5">
-            <Badge
-              variant="outline"
-              className={statusLabel ? 'status' : status.className}
-            >
-              {statusLabel || translate(status.messageKey)}
-            </Badge>
+            {statusLabel && statusTone ? (
+              <span className="status inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Badge aria-hidden="true" isDot variant={statusTone} />
+                {statusLabel}
+              </span>
+            ) : (
+              <Badge
+                variant="outline"
+                className={statusLabel ? 'status' : status.className}
+              >
+                {statusLabel || translate(status.messageKey)}
+              </Badge>
+            )}
             {headerAction}
           </div>
         </div>

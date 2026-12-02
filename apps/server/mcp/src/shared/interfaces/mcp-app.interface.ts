@@ -17,6 +17,24 @@ export type McpCardLayout =
   | 'organizations'
   | 'posts';
 
+/**
+ * A connected social account as the app shows it: its picture with the
+ * platform badge, its name and its handle. Rendered by the shared
+ * `ConnectedAccount`, so a card never draws its own account row.
+ */
+export interface McpCardAccount {
+  avatarUrl?: string;
+  handle?: string;
+  name?: string;
+  platform: string;
+}
+
+/** One problem a check found, shown as its own line under the account. */
+export interface McpCardIssue {
+  message: string;
+  severity: 'error' | 'warning';
+}
+
 interface McpCardAuthor {
   name?: string;
   handle?: string;
@@ -36,6 +54,8 @@ interface McpCardFactItem {
   /** Shows the avatar frame (initials when there is no picture), for brands and people. */
   hasAvatar?: boolean;
   label: string;
+  /** The connected account behind a channel; the entry then shows it like the app does. */
+  account?: McpCardAccount;
   /** A social platform; the entry then shows the platform badge. */
   platform?: string;
   /** A product status ('scheduled', 'needs_review'), shown as an iconed badge. */
@@ -48,7 +68,7 @@ export interface McpCardFact {
   value: string;
   /** Replaces the plain value with a row of chips. */
   items?: McpCardFactItem[];
-  /** Shows the value as an iconed status badge ('completed', 'needs_attention'). */
+  /** Shows the value as a quiet status: a dot and a plain label ('completed', 'needs_attention'). */
   status?: string;
 }
 
@@ -99,6 +119,10 @@ export interface McpCard {
   /** Names the `url` link on a summary card ("Review in Genfeed"). */
   linkLabel?: string;
   thumbnailUrl?: string;
+  /** The connected account a card is about; it leads the card instead of a platform icon. */
+  account?: McpCardAccount;
+  /** What a check found, one line each, errors first. */
+  issues?: McpCardIssue[];
   /** Brand logo or account avatar shown at the head of a summary card. */
   avatarUrl?: string;
   actions?: McpCardAction[];

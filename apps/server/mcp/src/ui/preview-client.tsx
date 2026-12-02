@@ -10,6 +10,7 @@ import {
 } from '@genfeedai/contracts';
 import type {
   McpCard,
+  McpCardAccount,
   McpCardAction,
   McpCardMedia,
   McpCardView,
@@ -39,15 +40,22 @@ import {
   localDayKey,
   parseDay,
 } from '@mcp/ui/card-calendar';
-import { FactValue, MetricList, StatusBadge } from '@mcp/ui/card-parts';
+import {
+  FactValue,
+  MetricList,
+  presentStatus,
+  StatusText,
+} from '@mcp/ui/card-parts';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
+import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
+import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
 import PlatformPreview from '@ui/posts/platform-preview/PlatformPreview';
-import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
+import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import {
   Collapsible,
@@ -128,6 +136,15 @@ function trustedAvatarUrl(
     ? url.href
     : undefined;
 }
+/** The connected account a row names; an avatar must come from a trusted origin. */
+function readAccount(value: unknown, platform: string): McpCardAccount | undefined {
+  const account = record(value);
+  const handle = text(account.handle);
+  const name = text(account.name);
+  const avatarUrl = safeUrl(account.avatarUrl);
+  if (!platform || (!handle && !name && !avatarUrl)) return undefined;
+  return { platform, avatarUrl, handle, name };
+}
 function card(value: unknown): McpCard | undefined {
   const row = record(value);
   if (
@@ -156,6 +173,16 @@ function card(value: unknown): McpCard | undefined {
     thumbnailUrl: safeUrl(row.thumbnailUrl),
     mediaUrl: safeUrl(row.mediaUrl),
     avatarUrl: safeUrl(row.avatarUrl),
+    account: readAccount(row.account, text(row.platform)),
+    issues: Array.isArray(row.issues)
+      ? row.issues.slice(0, 12).flatMap((value) => {
+          const item = record(value);
+          return text(item.message) &&
+            (item.severity === 'error' || item.severity === 'warning')
+            ? [{ message: text(item.message), severity: item.severity }]
+            : [];
+        })
+      : undefined,
     actions: Array.isArray(row.actions)
       ? row.actions.slice(0, 4).flatMap((value): McpCardAction[] => {
           const item = record(value);
@@ -230,6 +257,10 @@ function card(value: unknown): McpCard | undefined {
                           ? [
                               {
                                 label: text(chip.label),
+                                account: readAccount(
+                                  chip.account,
+                                  text(chip.platform),
+                                ),
                                 avatarUrl: safeUrl(chip.avatarUrl),
                                 hasAvatar: chip.hasAvatar === true || undefined,
                                 platform: text(chip.platform) || undefined,
@@ -431,10 +462,9 @@ function BrandList({
               key={item.id || item.title}
               className="flex min-w-0 items-center gap-3 py-2 first:pt-0 last:pb-0"
             >
-              <Avatar
+              <BrandAvatar
                 name={item.title}
                 onLoadingStatusChange={() => bridge.resize()}
-                shape="square"
                 size="md"
                 src={avatarUrl}
               />
@@ -451,7 +481,7 @@ function BrandList({
                 )}
               </div>
               {item.status && item.status.toLowerCase() !== 'active' ? (
-                <StatusBadge status={item.status} />
+                <StatusText status={item.status} />
               ) : null}
               {action && (
                 // ui-guard-allow:selection-button -- action button showing a state, not a choice group
@@ -625,6 +655,66 @@ function MediaPreview({
     );
   return null;
 }
+/** What leads a summary card: the account it is about, a brand tile, or its title. */
+function SummaryIdentity({
+  bridge,
+  hasIdentity,
+  item,
+}: {
+  bridge: PreviewBridge;
+  hasIdentity: boolean;
+  item: McpCard;
+}) {
+  const account = item.account && {
+    ...item.account,
+    avatarUrl: trustedAvatarUrl(item.account.avatarUrl, bridge.origins),
+  };
+  const handle = item.facts?.find((fact) => fact.label === 'Handle')?.value;
+  if (account)
+    return (
+      <ConnectedAccount
+        account={account}
+        layout="stacked"
+        meta={
+          item.title !== formatPlatformLabel(item.platform)
+            ? item.title
+            : undefined
+        }
+        size="lg"
+      />
+    );
+  if (hasIdentity)
+    return (
+      <span className="flex min-w-0 items-center gap-3">
+        <BrandAvatar
+          name={item.title}
+          onLoadingStatusChange={() => bridge.resize()}
+          size="lg"
+          src={trustedAvatarUrl(item.avatarUrl, bridge.origins)}
+        />
+        <span className="min-w-0 leading-tight">
+          <Heading as="h2" size="sm" className="truncate">
+            {item.title}
+          </Heading>
+          {handle ? (
+            <Text as="p" size="xs" color="muted" className="truncate">
+              @{handle.replace(LEADING_AT_SIGN_PATTERN, '')}
+            </Text>
+          ) : null}
+        </span>
+      </span>
+    );
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      {item.platform ? (
+        <ConnectedAccountAvatar account={{ platform: item.platform }} size="lg" />
+      ) : null}
+      <Heading as="h2" size="sm" className="min-w-0">
+        {item.title}
+      </Heading>
+    </span>
+  );
+}
 function SummaryCard({
   item,
   bridge,
@@ -634,63 +724,33 @@ function SummaryCard({
   resolvedDecision,
   when,
 }: SummaryCardProps) {
-  const avatarUrl = trustedAvatarUrl(item.avatarUrl, bridge.origins);
   const hasIdentity = Boolean(
     item.actions?.some((action) => action.kind === 'select_brand') ||
       item.avatarUrl ||
       item.hasAvatar,
   );
   const link = safeUrl(item.url);
-  const handle = item.facts?.find((fact) => fact.label === 'Handle')?.value;
   const facts = (item.facts || []).filter(
     (fact) => !hasIdentity || fact.label !== 'Handle',
   );
   const metrics = item.metrics ?? [];
   const statusNode = resolvedDecision ? (
-    <StatusBadge
+    <StatusText
       status={resolvedDecision === 'approve' ? 'approved' : 'rejected'}
       label={resolvedDecision === 'approve' ? 'Approved' : 'Declined'}
     />
   ) : item.status ? (
-    <StatusBadge status={item.status} />
+    <StatusText status={item.status} />
   ) : null;
   const actions = item.actions && !resolvedDecision ? item.actions : [];
+  const issues = item.issues ?? [];
   return (
     <article className="content-card min-w-0">
-      <Card
-        data-testid="preview-card"
-        isHeaderInside
-        className="h-full"
-        bodyClassName="h-full"
-        icon={
-          hasIdentity ? (
-            <Avatar
-              name={item.title}
-              onLoadingStatusChange={() => bridge.resize()}
-              shape="square"
-              size="lg"
-              src={avatarUrl}
-            />
-          ) : item.platform ? (
-            <PlatformBadge
-              platform={item.platform}
-              showLabel={false}
-              size={ComponentSize.LG}
-              variant="solid"
-            />
-          ) : undefined
-        }
-        label={item.title}
-        labelAs="h2"
-        isLabelWrapped
-        description={
-          hasIdentity && handle
-            ? `@${handle.replace(LEADING_AT_SIGN_PATTERN, '')}`
-            : undefined
-        }
-        headerAction={
-          statusNode || (link && item.linkLabel) ? (
-            <div className="flex items-center gap-1">
+      <Card data-testid="preview-card" className="h-full" bodyClassName="h-full">
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <SummaryIdentity bridge={bridge} hasIdentity={hasIdentity} item={item} />
+          {statusNode || (link && item.linkLabel) ? (
+            <div className="flex shrink-0 items-center gap-1">
               {statusNode}
               {link && item.linkLabel ? (
                 <IconAction
@@ -701,45 +761,29 @@ function SummaryCard({
                 />
               ) : null}
             </div>
-          ) : undefined
-        }
-        actions={
-          actions.length
-            ? [
-                ...actions.map((action) => {
-                  const isBrand = action.kind === 'select_brand';
-                  const isDecline =
-                    action.kind === 'resolve_approval' &&
-                    action.decision === 'decline';
-                  return (
-                    // ui-guard-allow:selection-button -- action button showing a state, not a choice group
-                    <Button
-                      key={
-                        isBrand
-                          ? `${action.kind}-${action.brandId}`
-                          : `${action.kind}-${action.approvalId}-${action.decision}`
-                      }
-                      variant={
-                        (isBrand && isSelected) || isDecline
-                          ? ButtonVariant.SECONDARY
-                          : ButtonVariant.DEFAULT
-                      }
-                      withWrapper={false}
-                      isDisabled={(isBrand && isSelected) || isActionPending}
-                      ariaLabel={`${action.label} ${item.title}`}
-                      onClick={() => onAction(action)}
-                    >
-                      {isBrand && isSelected ? 'Selected' : action.label}
-                    </Button>
-                  );
-                }),
-              ]
-            : undefined
-        }
-      >
+          ) : null}
+        </div>
         {item.description && (
           <Description content={item.description} bridge={bridge} />
         )}
+        {issues.length ? (
+          <ul className="flex flex-col gap-1.5">
+            {issues.map((issue) => (
+              <li
+                key={`${issue.severity}-${issue.message}`}
+                className="flex items-start gap-2 text-sm"
+              >
+                <Badge
+                  aria-hidden="true"
+                  isDot
+                  variant={issue.severity === 'error' ? 'destructive' : 'warning'}
+                  className="mt-1.5"
+                />
+                <span className="min-w-0 break-words">{issue.message}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {metrics.length ? <MetricList metrics={metrics} /> : null}
         {facts.length ? (
           <DefinitionList variant="compact" className="facts">
@@ -765,6 +809,37 @@ function SummaryCard({
             {when}
           </Text>
         )}
+        {actions.length ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {actions.map((action) => {
+              const isBrand = action.kind === 'select_brand';
+              const isDecline =
+                action.kind === 'resolve_approval' &&
+                action.decision === 'decline';
+              return (
+                // ui-guard-allow:selection-button -- action button showing a state, not a choice group
+                <Button
+                  key={
+                    isBrand
+                      ? `${action.kind}-${action.brandId}`
+                      : `${action.kind}-${action.approvalId}-${action.decision}`
+                  }
+                  variant={
+                    (isBrand && isSelected) || isDecline
+                      ? ButtonVariant.SECONDARY
+                      : ButtonVariant.DEFAULT
+                  }
+                  withWrapper={false}
+                  isDisabled={(isBrand && isSelected) || isActionPending}
+                  ariaLabel={`${action.label} ${item.title}`}
+                  onClick={() => onAction(action)}
+                >
+                  {isBrand && isSelected ? 'Selected' : action.label}
+                </Button>
+              );
+            })}
+          </div>
+        ) : null}
       </Card>
     </article>
   );
@@ -854,6 +929,7 @@ function CardPreview({
           minute: '2-digit',
         })
       : '';
+    const postStatus = presentStatus(current.status);
     return (
       <article className="post min-w-0 space-y-2">
         {title && (
@@ -868,7 +944,16 @@ function CardPreview({
             platform: current.platform || 'social',
             caption: current.description,
             title,
-            author: { ...current.author, avatarUrl },
+            author: current.account
+              ? {
+                  avatarUrl: trustedAvatarUrl(
+                    current.account.avatarUrl,
+                    bridge.origins,
+                  ),
+                  handle: current.account.handle,
+                  name: current.account.name,
+                }
+              : { ...current.author, avatarUrl },
             media: media.filter(
               (item): item is McpCardMedia & { kind: 'image' | 'video' } =>
                 item.kind !== 'audio',
@@ -876,9 +961,12 @@ function CardPreview({
           }}
           statusLabel={
             postedAt
-              ? `${current.status} · ${postedAt}`
-              : current.status || 'Preview'
+              ? `${postStatus.label} · ${postedAt}`
+              : current.status
+                ? postStatus.label
+                : 'Preview'
           }
+          statusTone={postStatus.variant}
           headerAction={
             link ? (
               <IconAction
@@ -973,10 +1061,10 @@ function CardPreview({
   const headerControls = (
     <div className="flex items-center gap-1">
       {current.isPending ? (
-        <StatusBadge status="processing" />
+        <StatusText status="processing" />
       ) : current.status &&
         !(isMedia && current.status.toLowerCase() === 'completed') ? (
-        <StatusBadge status={current.status} />
+        <StatusText status={current.status} />
       ) : null}
       {isArticle && article ? (
         <IconAction
@@ -1013,7 +1101,6 @@ function CardPreview({
         label={title}
         labelAs="h2"
         isLabelWrapped
-        isHeaderInside
         gap={CardGap.SM}
         icon={
           !isMedia && current.platform ? (
@@ -1354,20 +1441,25 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             view.total > 1 && <Badge value={view.total} variant="outline" />}
         </header>
         {view?.layout === 'calendar' && (
-          <div id="summary" className="mb-3 flex flex-wrap gap-2">
-            <Badge variant="info" icon={<CalendarClock />}>
-              {view.total} scheduled
-            </Badge>
-            <Badge variant="warning" icon={<CalendarOff />}>
-              {days.filter((day) => !day.posts.length).length} open{' '}
-              {days.filter((day) => !day.posts.length).length === 1
-                ? 'day'
-                : 'days'}
-            </Badge>
-            <Badge variant="secondary" icon={<FilePen />}>
-              {view.calendar?.draftsCount || 0}{' '}
-              {(view.calendar?.draftsCount || 0) === 1 ? 'draft' : 'drafts'}
-            </Badge>
+          <div
+            id="summary"
+            className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+          >
+            <StatusText status="scheduled" label={`${view.total} scheduled`} />
+            <StatusText
+              status="needs_attention"
+              label={`${days.filter((day) => !day.posts.length).length} open ${
+                days.filter((day) => !day.posts.length).length === 1
+                  ? 'day'
+                  : 'days'
+              }`}
+            />
+            <StatusText
+              status="draft"
+              label={`${view.calendar?.draftsCount || 0} ${
+                (view.calendar?.draftsCount || 0) === 1 ? 'draft' : 'drafts'
+              }`}
+            />
           </div>
         )}
         {view?.organizations && (
@@ -1428,7 +1520,6 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                 <Card
                   labelAs="h2"
                   isLabelWrapped
-                  isHeaderInside
                   isSelected={day.date === localDayKey(new Date())}
                   className={
                     day.date !== localDayKey(new Date()) && !day.posts.length
@@ -1439,9 +1530,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   bodyClassName="min-h-24"
                   headerAction={
                     day.date === localDayKey(new Date()) ? (
-                      <Badge variant="info" icon={<CalendarCheck />}>
-                        Today
-                      </Badge>
+                      <StatusText status="info" label="Today" />
                     ) : undefined
                   }
                   label={parseDay(day.date).toLocaleDateString(undefined, {
@@ -1451,33 +1540,36 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   })}
                 >
                   {day.posts.length ? (
-                    day.posts.map((post) => (
-                      <Card
-                        variant={CardVariant.INSET}
-                        padding={CardPadding.SM}
-                        gap={CardGap.SM}
-                        className="slot"
-                        key={post.id || `${post.date}-${post.description}`}
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          {post.platform && (
-                            <PlatformBadge platform={post.platform} />
-                          )}
-                          <Text size="xs" color="muted">
-                            {formatDate(post.date, { timeStyle: 'short' })}
+                    <ul className="flex flex-col divide-y divide-border">
+                      {day.posts.map((post) => (
+                        <li
+                          key={post.id || `${post.date}-${post.description}`}
+                          className="slot flex flex-col gap-1 py-2 first:pt-0 last:pb-0"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            {post.platform ? (
+                              <ConnectedAccount
+                                account={
+                                  post.account ?? { platform: post.platform }
+                                }
+                                className="text-sm"
+                                size="xs"
+                              />
+                            ) : (
+                              <span />
+                            )}
+                            <Text size="xs" color="muted">
+                              {formatDate(post.date, { timeStyle: 'short' })}
+                            </Text>
+                          </div>
+                          <Text as="p" size="sm" className="line-clamp-3">
+                            {post.description || post.title}
                           </Text>
-                        </div>
-                        <Text as="p" size="sm" className="line-clamp-3">
-                          {post.description || post.title}
-                        </Text>
-                      </Card>
-                    ))
+                        </li>
+                      ))}
+                    </ul>
                   ) : (
-                    <Text
-                      size="xs"
-                      color="muted"
-                      className="rounded-lg border border-dashed border-border p-2 text-center"
-                    >
+                    <Text size="xs" color="muted">
                       Nothing scheduled
                     </Text>
                   )}

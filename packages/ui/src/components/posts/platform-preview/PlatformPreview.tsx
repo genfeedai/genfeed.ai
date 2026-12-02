@@ -100,6 +100,7 @@ export default function PlatformPreview({
   emptyMessage,
   renderMedia,
   statusLabel,
+  statusTone,
   headerAction,
   showValidation,
   presentation = 'full',
@@ -196,6 +197,7 @@ export default function PlatformPreview({
         value={{
           renderMedia,
           statusLabel,
+          statusTone,
           headerAction,
           showValidation,
           presentation,
