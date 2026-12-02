@@ -59,7 +59,7 @@ export default function CreatorWallFilter({
   const base = creatorProfileTypePath(handle, 'posts');
 
   return (
-    <div className="flex justify-end">
+    <div>
       <nav aria-label="Filter posts by platform" className="sr-only">
         <ul>
           <li>

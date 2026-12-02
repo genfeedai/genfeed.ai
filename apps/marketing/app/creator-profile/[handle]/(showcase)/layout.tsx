@@ -2,16 +2,14 @@ import type { CreatorRouteProps } from '@props/content/creator.props';
 import type { LayoutProps } from '@props/layout/layout.props';
 import PublicShell from '@ui/shell/PublicShell';
 import CreatorFooter from '@web-components/creator/CreatorFooter';
-import CreatorTopbar from '@web-components/creator/CreatorTopbar';
 import { getPublicReferralCodeBySlug } from './creator-loader';
 
-const TOPBAR = <CreatorTopbar />;
-
 /**
- * Creator profiles and their articles carry a slim bar and a one-line footer:
- * readers arrive from social to see the creator, and the footer keeps every
- * page from being a crawl dead end. Invite links sit outside this group and
- * keep their bare frame. The footer holds the secondary Join Genfeed action.
+ * Creator profiles, their posts and their articles carry no top bar, only a
+ * one-line footer: readers arrive from social to see the creator, so the page
+ * opens on the creator, and the footer keeps every page from being a crawl dead
+ * end. Invite links sit outside this group and keep their bare frame. The
+ * footer holds the Join Genfeed action.
  */
 export default async function CreatorShowcaseLayout({
   children,
@@ -21,7 +19,7 @@ export default async function CreatorShowcaseLayout({
   const referralCode = await getPublicReferralCodeBySlug(handle);
 
   return (
-    <PublicShell mainClassName="pt-0" topbar={TOPBAR}>
+    <PublicShell mainClassName="pt-0">
       {children}
       <CreatorFooter handle={handle} referralCode={referralCode} />
     </PublicShell>

@@ -7,13 +7,15 @@ import CreatorTabs from './CreatorTabs';
 
 /**
  * The creator showcase: the banner across the top, the creator's header
- * overlapping it, then the tabs and their content on one column.
+ * overlapping it, then the tabs, with the kind's filter on their row, and the content on one
+ * column.
  */
 export default function CreatorProfileLayout({
   active,
   brand,
   children,
   counts,
+  filter,
   handle,
   reach,
 }: CreatorProfileLayoutProps): React.ReactElement {
@@ -36,7 +38,12 @@ export default function CreatorProfileLayout({
         profileUrl={`${EnvironmentService.apps.website}${creatorProfilePath(handle)}`}
         reach={reach}
       />
-      <CreatorTabs active={active} counts={counts} handle={handle} />
+      <CreatorTabs
+        active={active}
+        counts={counts}
+        filter={filter}
+        handle={handle}
+      />
       <div className="min-w-0">{children}</div>
     </div>
   );
