@@ -17,7 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
-import { Tabs } from '@ui/primitives/tabs';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -131,20 +131,17 @@ export default function PostSidebarWhenDock({
       </div>
 
       {onPublishNow ? (
-        <Tabs
+        <SegmentedControl
           ariaLabel={translate('publishTiming')}
-          items={[
-            { id: 'now', label: translate('now') },
-            { id: 'schedule', label: translate('schedule') },
-          ]}
-          activeTab={activeMode}
-          onTabChange={(tabId) => {
+          onValueChange={(mode) => {
             setHasChosenMode(true);
-            setMode(tabId as PublishMode);
+            setMode(mode);
           }}
-          fullWidth={false}
-          className="justify-start"
-          listClassName="ml-0"
+          options={[
+            { label: translate('now'), value: 'now' },
+            { label: translate('schedule'), value: 'schedule' },
+          ]}
+          value={activeMode}
         />
       ) : null}
 

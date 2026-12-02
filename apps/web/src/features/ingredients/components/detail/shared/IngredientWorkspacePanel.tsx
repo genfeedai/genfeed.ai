@@ -1,7 +1,8 @@
 'use client';
 
 import type { TabItem } from '@genfeedai/contracts/interfaces';
-import { Tabs } from '@ui/primitives/tabs';
+import { capitalize } from '@genfeedai/helpers/formatting/format/format.helper';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import type { ReactNode } from 'react';
 
 interface IngredientWorkspacePanelProps {
@@ -28,16 +29,23 @@ export default function IngredientWorkspacePanel({
           </h2>
         </div>
 
-        <Tabs
-          activeTab={activeTab}
-          contentClassName="mt-5 space-y-5"
-          fullWidth={false}
-          listClassName="mr-auto ml-0 max-w-full overflow-x-auto"
-          onTabChange={onTabChange}
-          tabs={tabs}
-        >
-          {children}
-        </Tabs>
+        <SegmentedControl
+          ariaLabel={title}
+          onValueChange={onTabChange}
+          options={tabs.map((tab) => {
+            const Icon = tab.icon;
+            return {
+              badge: tab.badge,
+              icon: Icon ? <Icon /> : undefined,
+              isDisabled: tab.isDisabled,
+              label: capitalize(tab.label),
+              testId: tab.testId,
+              value: tab.id,
+            };
+          })}
+          value={activeTab}
+        />
+        <div className="space-y-5">{children}</div>
       </div>
     </section>
   );

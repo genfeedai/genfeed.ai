@@ -374,7 +374,6 @@ export default function BrandContentRulesPage() {
       fullWidth
       headerTabs={{
         activeTab,
-        fullWidth: false,
         onTabChange: (tab) => setActiveTab(tab as ContentRulesTabId),
         tabs,
       }}

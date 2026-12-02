@@ -465,7 +465,7 @@ describe('WorkspacePageContent', () => {
     expect(screen.queryByTestId('workspace-snapshot')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /filters/i })).toBeVisible();
     expect(
-      screen.queryByRole('tab', { name: /unread/i }),
+      screen.queryByRole('radio', { name: /unread/i }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /refresh/i })).toBeVisible();
     expect(mocks.subscribe).toHaveBeenCalled();
@@ -484,7 +484,7 @@ describe('WorkspacePageContent', () => {
       { timeout: 5000 },
     );
     expect(taskInspector).toBeVisible();
-    selectTab(within(taskInspector).getByRole('tab', { name: 'Activity' }));
+    selectTab(within(taskInspector).getByRole('radio', { name: 'Activity' }));
     expect(await screen.findByText('Generated image preview')).toBeVisible();
     expect(await screen.findByText('Visual continuity QA')).toBeVisible();
     expect(

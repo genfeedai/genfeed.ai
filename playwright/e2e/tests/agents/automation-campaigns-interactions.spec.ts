@@ -85,7 +85,7 @@ test.describe('Automation — Program Interactions', () => {
       `${BRAND_BASE}/campaigns/mock-id`,
     );
 
-    await tryClick(authenticatedPage, 'button[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);
@@ -229,7 +229,7 @@ test.describe('Automation — Program Interactions', () => {
       `${brandPath(APP_ROUTES.MESSAGES.OUTREACH)}/mock-id`,
     );
 
-    await tryClick(authenticatedPage, 'button[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);

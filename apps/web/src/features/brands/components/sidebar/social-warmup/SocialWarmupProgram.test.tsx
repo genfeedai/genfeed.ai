@@ -141,10 +141,7 @@ const MANUAL_CHECK_TITLE = 'Use TikTok manually';
 const FIRST_UPLOAD_CHECK_TITLE = 'Observe the first upload';
 
 function openFullBlueprint() {
-  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Full blueprint' }), {
-    button: 0,
-    ctrlKey: false,
-  });
+  fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
 }
 
 describe('SocialWarmupProgram', () => {
@@ -293,10 +290,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Full blueprint' }), {
-      button: 0,
-      ctrlKey: false,
-    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
     fireEvent.click(
       within(
         screen.getByRole('article', { name: FIRST_UPLOAD_CHECK_TITLE }),
@@ -370,10 +364,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Full blueprint' }), {
-      button: 0,
-      ctrlKey: false,
-    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Refresh signals' })[0],
     );
@@ -404,10 +395,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Full blueprint' }), {
-      button: 0,
-      ctrlKey: false,
-    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Refresh signals' })[0],
     );
@@ -436,10 +424,7 @@ describe('SocialWarmupProgram', () => {
       screen.queryByRole('button', { name: /override/i }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: /show /i })[0]);
-    expect(screen.getByRole('tab', { name: 'Full blueprint' })).toHaveAttribute(
-      'data-state',
-      'active',
-    );
+    expect(screen.getByRole('radio', { name: 'Full blueprint' })).toBeChecked();
   });
 
   it('shows graduation copy that does not guarantee reach or safety', () => {
@@ -453,10 +438,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Full blueprint' }), {
-      button: 0,
-      ctrlKey: false,
-    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
     expect(screen.getByText(/does not guarantee reach/i)).toBeInTheDocument();
     expect(
       screen.getByText(/does not guarantee reach/i).textContent,

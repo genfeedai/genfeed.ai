@@ -7,7 +7,6 @@ import {
   DOCS_API_URL,
   DOCS_ORIGIN,
   DOCS_REFERENCE_URL,
-  QUICK_START_TABS,
   SELF_HOST_COMMAND,
 } from '@data/developers.data';
 import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
@@ -24,12 +23,6 @@ import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper
 import CommandBlock from '@public/agent-clients/agent-client-command-block';
 import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
-import {
-  TabsContent,
-  TabsList,
-  TabsRoot,
-  TabsTrigger,
-} from '@ui/primitives/tabs';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
@@ -39,6 +32,7 @@ import MarketingEntrance from '@web-components/MarketingEntrance';
 import PageLayout from '@web-components/PageLayout';
 import { ArrowRight, BookOpen, Check } from 'lucide-react';
 import Link from 'next/link';
+import QuickStart from './quick-start';
 
 const GITHUB_URL = EnvironmentService.github.core;
 
@@ -48,49 +42,6 @@ const OUTPUT_ASSET = HOME_OUTPUT_CAROUSEL_ASSETS.find(
 
 const SECTION = 'gsap-section mx-auto max-w-6xl px-6 pb-16';
 const LINK = 'font-semibold text-foreground underline-offset-4 hover:underline';
-
-function QuickStart(): React.ReactElement {
-  return (
-    <div className="overflow-hidden rounded-lg bg-card shadow-border-strong">
-      <TabsRoot defaultValue={QUICK_START_TABS[0].id}>
-        <div className="border-b border-foreground/5 bg-background/90 p-2">
-          <TabsList aria-label="Quick start">
-            {QUICK_START_TABS.map((tab) => (
-              <TabsTrigger className="flex-1" key={tab.id} value={tab.id}>
-                {tab.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-        {QUICK_START_TABS.map((tab) => (
-          <TabsContent
-            className="flex flex-col gap-3 p-4"
-            key={tab.id}
-            value={tab.id}
-          >
-            {tab.blocks.map((block) => (
-              <CommandBlock
-                key={block.label}
-                label={block.label}
-                value={block.value}
-              />
-            ))}
-            {tab.response ? (
-              <CommandBlock
-                label={tab.response.label}
-                value={tab.response.value}
-              />
-            ) : null}
-            <Text as="p" className="text-sm text-foreground/70">
-              <span className="font-semibold text-foreground">Returns. </span>
-              {tab.returns}
-            </Text>
-          </TabsContent>
-        ))}
-      </TabsRoot>
-    </div>
-  );
-}
 
 function FinishedOutput(): React.ReactElement | null {
   if (!OUTPUT_ASSET) {

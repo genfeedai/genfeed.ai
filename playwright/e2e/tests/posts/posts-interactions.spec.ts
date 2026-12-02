@@ -83,11 +83,11 @@ test.describe('Posts — deep interactions', () => {
     });
     await settle(authenticatedPage);
 
-    await tryClick(authenticatedPage, '[role="tab"]:has-text("Scheduled")');
+    await tryClick(authenticatedPage, '[role="radio"]:has-text("Scheduled")');
     await settle(authenticatedPage);
-    await tryClick(authenticatedPage, '[role="tab"]:has-text("Published")');
+    await tryClick(authenticatedPage, '[role="radio"]:has-text("Published")');
     await settle(authenticatedPage);
-    await tryClick(authenticatedPage, '[role="tab"]:has-text("Drafts")');
+    await tryClick(authenticatedPage, '[role="radio"]:has-text("Drafts")');
     await settle(authenticatedPage);
 
     await tryClick(authenticatedPage, 'button[aria-label*="refresh" i]');
@@ -133,7 +133,7 @@ test.describe('Posts — deep interactions', () => {
     await expect(authenticatedPage).toHaveURL(/publishing\/posts\/mock-id/);
 
     // Exercise any detail tabs / action buttons that render.
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await settle(authenticatedPage);
     await tryClick(authenticatedPage, 'button:has-text("Edit")');
     await settle(authenticatedPage);
@@ -312,7 +312,7 @@ test.describe('Posts — deep interactions', () => {
     await settle(authenticatedPage);
     await expect(authenticatedPage).toHaveURL(/analytics\/posts/);
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await settle(authenticatedPage);
 
     await assertHealthy(authenticatedPage);

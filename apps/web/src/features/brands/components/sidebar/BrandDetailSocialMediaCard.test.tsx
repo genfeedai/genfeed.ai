@@ -536,7 +536,7 @@ describe('BrandDetailSocialMediaCard', () => {
     expect(screen.getByTestId('posting-times-editor')).toHaveTextContent(
       'credential-1',
     );
-    expect(screen.getByRole('tab', { name: 'Import' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Import' })).toBeInTheDocument();
   });
 
   it('shows no section tabs for an account with posting times only', () => {
@@ -560,7 +560,7 @@ describe('BrandDetailSocialMediaCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
 
     expect(screen.getByTestId('posting-times-editor')).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Import' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Import' })).toBeNull();
   });
 
   it('starts authorization as soon as a platform is chosen', async () => {

@@ -62,8 +62,8 @@ test.describe('Analytics — Overview & dashboards (deep interactions)', () => {
     await assertRouteRenders(authenticatedPage, `${BRAND}/analytics`);
 
     await exerciseDateRange(authenticatedPage);
-    await tryClick(authenticatedPage, '[role="tab"]');
-    await tryClick(authenticatedPage, '[role="tab"]:nth-of-type(2)');
+    await tryClick(authenticatedPage, '[role="radio"]');
+    await tryClick(authenticatedPage, '[role="radio"]:nth-of-type(2)');
     await tryClick(authenticatedPage, '[role="combobox"]');
     await exerciseRefresh(authenticatedPage);
 
@@ -78,7 +78,7 @@ test.describe('Analytics — Overview & dashboards (deep interactions)', () => {
 
     await exerciseRefresh(authenticatedPage);
     await exerciseDateRange(authenticatedPage);
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
@@ -119,7 +119,7 @@ test.describe('Analytics — Overview & dashboards (deep interactions)', () => {
       `${BRAND}/analytics/performance-lab`,
     );
 
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');
     await tryClick(authenticatedPage, '[role="option"]');
     await exerciseDateRange(authenticatedPage);

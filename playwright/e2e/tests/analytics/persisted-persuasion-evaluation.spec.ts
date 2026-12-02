@@ -151,7 +151,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
         page.getByText(videoLabel, { exact: true }).first(),
       ).toBeVisible();
       await page.getByText(videoLabel, { exact: true }).first().click();
-      await page.getByRole('tab', { name: 'Evaluation', exact: true }).click();
+      await page
+        .getByRole('radio', { name: 'Evaluation', exact: true })
+        .click();
       await page.getByRole('button', { name: 'Run', exact: true }).click();
       await expect(page.getByText('Persuasion', { exact: true })).toBeVisible();
       await expect(page.getByText(observation, { exact: true })).toBeVisible();
@@ -166,7 +168,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       });
       await page.keyboard.press('Escape');
       await page.getByText(videoLabel, { exact: true }).first().click();
-      await page.getByRole('tab', { name: 'Evaluation', exact: true }).click();
+      await page
+        .getByRole('radio', { name: 'Evaluation', exact: true })
+        .click();
       await expect(page.getByText(observation, { exact: true })).toBeVisible();
       await cleanSurface(page);
       await page.screenshot({

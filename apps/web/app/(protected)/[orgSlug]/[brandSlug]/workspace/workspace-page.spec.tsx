@@ -728,7 +728,7 @@ describe('WorkspacePageContent', () => {
     ).not.toBeInTheDocument();
     // Status is a Filters option, not tabs.
     expect(screen.getByRole('button', { name: /filters/i })).toBeVisible();
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
 
     expect(screen.getByText('Review launch draft')).toBeInTheDocument();
     expect(screen.queryByText('Published recap')).not.toBeInTheDocument();
@@ -889,7 +889,7 @@ describe('WorkspacePageContent', () => {
     });
 
     const reportInspector = screen.getByTestId('workspace-task-inspector');
-    selectTab(within(reportInspector).getByRole('tab', { name: 'Activity' }));
+    selectTab(within(reportInspector).getByRole('radio', { name: 'Activity' }));
 
     expect(
       within(reportInspector).getByRole('link', {
@@ -897,7 +897,7 @@ describe('WorkspacePageContent', () => {
       }),
     ).toHaveAttribute('href', '/acme-org/~/agent/thread-report-123');
 
-    selectTab(within(reportInspector).getByRole('tab', { name: 'Records' }));
+    selectTab(within(reportInspector).getByRole('radio', { name: 'Records' }));
 
     await waitFor(() => {
       expect(
@@ -942,7 +942,7 @@ describe('WorkspacePageContent', () => {
     });
 
     const inspector = screen.getByTestId('workspace-task-inspector');
-    selectTab(within(inspector).getByRole('tab', { name: 'Activity' }));
+    selectTab(within(inspector).getByRole('radio', { name: 'Activity' }));
 
     expect(
       within(inspector).getByText('Generated outputs'),
@@ -996,7 +996,7 @@ describe('WorkspacePageContent', () => {
 
     const inspector = screen.getByTestId('workspace-task-inspector');
 
-    selectTab(within(inspector).getByRole('tab', { name: 'Records' }));
+    selectTab(within(inspector).getByRole('radio', { name: 'Records' }));
     expect(within(inspector).getByText('Issue: GEN-42')).toBeInTheDocument();
 
     await openMoreActions(inspector);
