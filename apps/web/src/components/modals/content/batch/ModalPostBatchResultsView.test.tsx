@@ -1,3 +1,4 @@
+import { CredentialPlatform } from '@genfeedai/contracts';
 import type { PlatformSubmissionStatus } from '@genfeedai/contracts/interfaces/modals/platform-submission-status.interface';
 import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
@@ -17,10 +18,10 @@ function status(
   return {
     credentialId: 'c1',
     handle: 'genfeedai',
-    platform: 'instagram',
+    platform: CredentialPlatform.INSTAGRAM,
     status: 'completed',
     ...overrides,
-  } as PlatformSubmissionStatus;
+  };
 }
 
 describe('ModalPostBatchResultsView', () => {
@@ -33,12 +34,12 @@ describe('ModalPostBatchResultsView', () => {
           status({
             credentialId: 'b',
             error: 'Video is too long.',
-            platform: 'tiktok',
+            platform: CredentialPlatform.TIKTOK,
             status: 'failed',
           }),
           status({
             credentialId: 'c',
-            platform: 'youtube',
+            platform: CredentialPlatform.YOUTUBE,
             status: 'submitting',
           }),
         ]}

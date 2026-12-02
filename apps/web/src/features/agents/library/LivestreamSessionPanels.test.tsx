@@ -1,4 +1,4 @@
-import type { LivestreamSession } from '@models/automation/livestream-session.model';
+import type { LivestreamDeliveryRecord } from '@models/automation/livestream-session.model';
 import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,23 +9,23 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
-const deliveries = [
+const deliveries: LivestreamDeliveryRecord[] = [
   {
     createdAt: '09:41',
     id: 'd1',
     message: 'Replied to 3 live comments.',
     platform: 'youtube',
     status: 'sent',
-    type: 'question',
+    type: 'context_aware_question',
   },
   {
     id: 'd2',
     message: 'Rate limited by the provider.',
     platform: 'twitch',
     status: 'failed',
-    type: 'question',
+    type: 'context_aware_question',
   },
-] as NonNullable<LivestreamSession['deliveryHistory']>;
+];
 
 describe('LivestreamSessionPanels', () => {
   it('lists each delivery with its platform and state', () => {
