@@ -1,8 +1,8 @@
 import type { TrendCorpusFreshnessHealth } from '@props/trends/trends-page.props';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
-import CorpusHealthPanel from './corpus-health-panel';
+import CorpusHealthButton from './corpus-health-button';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -25,7 +25,7 @@ const emptyHealth: TrendCorpusFreshnessHealth = {
   },
 };
 
-describe('CorpusHealthPanel', () => {
+describe('CorpusHealthButton', () => {
   const successful = {
     platform: 'tiktok',
     dataset: 'videos' as const,
@@ -36,20 +36,31 @@ describe('CorpusHealthPanel', () => {
     lastAttemptAt: '2026-10-08T11:59:00Z',
     lastSuccessfulRefreshAt: '2026-10-08T12:00:00Z',
   };
+
+  function openDialog() {
+    fireEvent.click(screen.getByRole('button'));
+    return screen.getByRole('dialog', { name: 'Source health' });
+  }
+
   it('never labels an unrecorded empty corpus healthy', () => {
     render(
-      <CorpusHealthPanel health={emptyHealth} selectedPlatforms={['tiktok']} />,
+      <CorpusHealthButton
+        health={emptyHealth}
+        selectedPlatforms={['tiktok']}
+      />,
     );
     expect(
-      screen.getByRole('region', { name: 'Source health' }),
+      screen.getByRole('button', { name: 'No collection recorded' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('No collection recorded')).toBeInTheDocument();
-    expect(screen.getByText('tiktok · not recorded')).toBeInTheDocument();
+    const dialog = openDialog();
+    expect(within(dialog).getByText('TikTok')).toBeInTheDocument();
+    expect(within(dialog).getByText('Not recorded')).toBeInTheDocument();
     expect(screen.queryByText(/healthy/)).not.toBeInTheDocument();
   });
+
   it('keeps account failures out of global market health and shows collection without requiring preview references', () => {
     render(
-      <CorpusHealthPanel
+      <CorpusHealthButton
         scope="global"
         health={{
           ...emptyHealth,
@@ -66,14 +77,20 @@ describe('CorpusHealthPanel', () => {
         }}
       />,
     );
-    expect(screen.getByText('tiktok · available')).toBeInTheDocument();
-    expect(screen.getByText('Collection recorded')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Sources healthy' }),
+    ).toBeInTheDocument();
+    const dialog = openDialog();
+    expect(within(dialog).getByText('Available')).toBeInTheDocument();
     expect(screen.queryByText(/Reconnect/)).not.toBeInTheDocument();
-    expect(screen.getByText(/2026-10-08 12:00 UTC/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/2026-10-08 12:00 UTC/),
+    ).toBeInTheDocument();
   });
-  it('keeps a successful video dataset distinct from a failed sound dataset', () => {
+
+  it('warns on the button and explains the failure in the dialog', () => {
     render(
-      <CorpusHealthPanel
+      <CorpusHealthButton
         health={{
           ...emptyHealth,
           refreshHealth: [
@@ -89,14 +106,18 @@ describe('CorpusHealthPanel', () => {
         }}
       />,
     );
-    expect(screen.getByText('tiktok · degraded')).toBeInTheDocument();
-    expect(screen.getByText('Available')).toBeInTheDocument();
-    expect(screen.getByText('Failed')).toBeInTheDocument();
-    expect(screen.getByText(/Provider credits/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '1 platform degraded' }),
+    ).toBeInTheDocument();
+    const dialog = openDialog();
+    expect(within(dialog).getByText('Available')).toBeInTheDocument();
+    expect(within(dialog).getByText('Degraded')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Provider credits/)).toBeInTheDocument();
   });
-  it('filters receipt details as well as platform badges', () => {
+
+  it('filters receipt details to the selected platforms', () => {
     render(
-      <CorpusHealthPanel
+      <CorpusHealthButton
         selectedPlatforms={['youtube']}
         health={{
           ...emptyHealth,
@@ -104,12 +125,14 @@ describe('CorpusHealthPanel', () => {
         }}
       />,
     );
-    expect(screen.queryByText(/tiktok/)).not.toBeInTheDocument();
-    expect(screen.getByText('youtube · available')).toBeInTheDocument();
+    const dialog = openDialog();
+    expect(within(dialog).queryByText('TikTok')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('YouTube')).toBeInTheDocument();
   });
+
   it('hides preview coverage when all failures belong to unselected platforms', () => {
     render(
-      <CorpusHealthPanel
+      <CorpusHealthButton
         selectedPlatforms={['youtube']}
         health={{
           ...emptyHealth,
@@ -127,6 +150,7 @@ describe('CorpusHealthPanel', () => {
         }}
       />,
     );
+    openDialog();
     expect(
       screen.queryByText('Source preview coverage'),
     ).not.toBeInTheDocument();
@@ -134,7 +158,7 @@ describe('CorpusHealthPanel', () => {
 
   it('separates preview coverage from provider health and never prints raw errors', () => {
     render(
-      <CorpusHealthPanel
+      <CorpusHealthButton
         health={{
           ...emptyHealth,
           refreshHealth: [successful],
@@ -152,11 +176,24 @@ describe('CorpusHealthPanel', () => {
         }}
       />,
     );
-    expect(screen.getByText('Collection recorded')).toBeInTheDocument();
-    expect(screen.getByText('Source preview coverage')).toBeInTheDocument();
+    const dialog = openDialog();
     expect(
-      screen.getByText(/Source previews use fallback data/),
+      within(dialog).getByText('Source preview coverage'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/Source previews use fallback data/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/secret/)).not.toBeInTheDocument();
+  });
+
+  it('says so when the health request failed', () => {
+    render(<CorpusHealthButton health={null} isUnavailable />);
+    expect(
+      screen.getByRole('button', { name: 'Unavailable' }),
+    ).toBeInTheDocument();
+    const dialog = openDialog();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Collection health could not be loaded',
+    );
   });
 });

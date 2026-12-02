@@ -2,23 +2,9 @@
 
 import { CredentialPlatform, IngredientCategory } from '@genfeedai/contracts';
 import type { IPostPlatformConfig } from '@genfeedai/contracts/interfaces';
-import {
-  InstagramIcon,
-  TiktokIcon,
-  XTwitterIcon,
-  YoutubeIcon,
-} from '@genfeedai/helpers/ui/icons/brands';
 
 const SCHEDULER_ALLOWED_MINUTES: readonly number[] = [0, 15, 30, 45];
 export const SCHEDULER_ALLOWED_MINUTES_SET = new Set(SCHEDULER_ALLOWED_MINUTES);
-
-// Platform icon mapping
-export const PLATFORM_ICONS = {
-  [CredentialPlatform.YOUTUBE]: YoutubeIcon,
-  [CredentialPlatform.INSTAGRAM]: InstagramIcon,
-  [CredentialPlatform.TWITTER]: XTwitterIcon,
-  [CredentialPlatform.TIKTOK]: TiktokIcon,
-};
 
 // All supported platforms
 const ALL_PLATFORMS = [

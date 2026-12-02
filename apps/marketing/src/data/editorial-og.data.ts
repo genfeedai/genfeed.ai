@@ -492,6 +492,9 @@ export const ARTICLE_OG_CARDS = {
   'measure-b2b-content-against-pipeline-playbook': 'card-0057',
 } as const;
 
+/** Query value that makes browsers and the image proxy refetch replaced card artwork. Bump it when a card on the CDN is replaced. */
+const ARTICLE_CARD_VERSION = 'founder-20261202';
+
 function parseEditorialArticleCard(slug: string, source?: string) {
   if (!source || !Object.hasOwn(ARTICLE_OG_CARDS, slug)) return null;
   const url = URL.parse(source);
@@ -511,6 +514,6 @@ export function getEditorialArticleCard(slug: string, source?: string) {
 export function getEditorialArticleCoverUrl(slug: string, source?: string) {
   const card = parseEditorialArticleCard(slug, source);
   if (!card) return source;
-  card.url.searchParams.set('v', 'founder-20260930');
+  card.url.searchParams.set('v', ARTICLE_CARD_VERSION);
   return card.url.toString();
 }

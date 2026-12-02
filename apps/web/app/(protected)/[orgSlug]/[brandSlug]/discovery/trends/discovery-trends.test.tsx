@@ -2,7 +2,13 @@ import '@testing-library/jest-dom/vitest';
 import { selectFilterOption } from '@app-tests/filter-menu.helpers';
 import { Platform, Timeframe } from '@genfeedai/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -376,8 +382,19 @@ describe('DiscoveryTrends', () => {
     expect(screen.getByText('#AIAgents')).toBeInTheDocument();
     expect(screen.getByText('Launch audio')).toBeInTheDocument();
     expect(screen.getByText(/Highest term volume:/)).toBeInTheDocument();
-    expect(screen.getByText('Collection recorded')).toBeInTheDocument();
-    expect(screen.getByText('youtube · available')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Sources healthy' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sources healthy' }));
+    expect(
+      within(screen.getByRole('dialog', { name: 'Source health' })).getByText(
+        'YouTube',
+      ),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
     expect(screen.queryByText(/Native Api/)).not.toBeInTheDocument();
 
     // A real anchor, not a click handler: the router prefetches the trend
@@ -602,9 +619,9 @@ describe('DiscoveryTrends', () => {
 
     renderDiscoveryTrends();
 
-    expect(
-      await screen.findByText('No collection recorded'),
-    ).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'No collection recorded' }),
+    );
     expect(
       screen.getByText(/Source previews use fallback data/),
     ).toBeInTheDocument();
@@ -621,7 +638,7 @@ describe('DiscoveryTrends', () => {
 
     renderDiscoveryTrends();
 
-    expect(await screen.findByText('Unavailable')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Unavailable' }));
     expect(
       screen.getByText(/Collection health could not be loaded/),
     ).toBeInTheDocument();

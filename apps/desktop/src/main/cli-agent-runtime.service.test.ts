@@ -255,6 +255,77 @@ describe('DesktopCliAgentRuntimeService', () => {
     expect(service.hasActiveTurns()).toBe(false);
   });
 
+  it('tells Claude which creative app and project is open, without saving it as the message', async () => {
+    const service = createService();
+
+    await service.startTurn(
+      {
+        pageContext: {
+          creativeApp: {
+            app: 'turbo',
+            openProjectId: 'proj-1',
+            projects: [{ id: 'proj-1', title: 'Launch teaser' }],
+          },
+          route: '/turbo/proj-1',
+        },
+        prompt: 'Make it 9:16',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-page-0001',
+      },
+      (event) => events.push(event),
+    );
+
+    const systemPrompt =
+      spawnCalls[0]?.args[
+        (spawnCalls[0]?.args.indexOf('--append-system-prompt') ?? 0) + 1
+      ];
+    expect(systemPrompt).toContain('project proj-1 open');
+    expect(systemPrompt).toContain('"Launch teaser"');
+    expect(systemPrompt).toContain('- Route: /turbo/proj-1');
+    expect(child.stdinText).toBe('Make it 9:16');
+    child.emitLines([
+      {
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        result: 'Done.',
+        session_id: 'sess-1',
+      },
+    ]);
+    child.close(0);
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+    expect(appended[0]?.input.userMessage).toBe('Make it 9:16');
+  });
+
+  it('puts the page ahead of every Codex message, including a resumed one', async () => {
+    cloud.getAgentThread = async () =>
+      thread({
+        externalRuntime: {
+          runtimeKey: 'local/codex-cli',
+          sessionId: 'codex-thread-1',
+          updatedAt: '2026-09-25T00:00:00.000Z',
+        },
+      });
+    const service = createService();
+
+    await service.startTurn(
+      {
+        pageContext: { route: '/library', selectedText: 'Spring sale' },
+        prompt: 'Shorten this',
+        runtimeKey: 'local/codex-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-page-0002',
+      },
+      () => {},
+    );
+
+    expect(child.stdinText).toContain('- Selected text: Spring sale');
+    expect(child.stdinText).not.toContain('You are the Genfeed agent');
+    expect(child.stdinText.endsWith('---\n\nShorten this')).toBe(true);
+    child.close(0);
+  });
+
   it('creates a thread for the runtime and resumes only matching sessions', async () => {
     const service = createService();
 
@@ -582,6 +653,35 @@ describe('DesktopCliAgentRuntimeService', () => {
 });
 
 describe('parseDesktopCliAgentTurnRequest', () => {
+  it('keeps a clamped page context and drops what the CLI has no use for', () => {
+    const parsed = parseDesktopCliAgentTurnRequest({
+      pageContext: {
+        pageControls: [{ label: 'Switch', ref: 'a' }],
+        route: '/playground',
+        selectedText: 'x'.repeat(5_000),
+      },
+      prompt: 'Hi',
+      runtimeKey: 'local/claude-cli',
+      turnId: 'turn-12345678',
+    });
+
+    expect(parsed.pageContext).toEqual({
+      route: '/playground',
+      selectedText: `${'x'.repeat(4_000)}...`,
+    });
+  });
+
+  it('ignores a page context it cannot read instead of failing the turn', () => {
+    expect(
+      parseDesktopCliAgentTurnRequest({
+        pageContext: 'not an object',
+        prompt: 'Hi',
+        runtimeKey: 'local/claude-cli',
+        turnId: 'turn-12345678',
+      }),
+    ).not.toHaveProperty('pageContext');
+  });
+
   const valid = {
     prompt: 'Hi',
     runtimeKey: 'local/claude-cli',
