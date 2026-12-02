@@ -143,6 +143,7 @@
 
   /* Surfaces that DESIGN.md names without a shadcn counterpart. */
   --color-tertiary: hsl(var(--tertiary));
+  --color-menu: hsl(var(--menu));
   --color-elevated: hsl(var(--popover));
   --color-hover: hsl(var(--gray-300));
 

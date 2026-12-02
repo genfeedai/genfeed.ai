@@ -72,11 +72,12 @@ export default function DesktopSidebar({
       data-motion="allow"
       data-testid="desktop-sidebar-rail"
       className={cn(
-        // The one tinted band of the shell (gray-200 light, card dark), so the
-        // menu reads apart from both the rail and the page. The right edge is
+        // The one tinted band of the shell (the `menu` token: near-black in
+        // dark, off-white in light), so the menu reads apart from both the
+        // rail and the page. The right edge is
         // the divider, painted inside the clip so it rides the curtain and is
         // gone at width 0 instead of popping out as a border would.
-        'hidden flex-col overflow-hidden bg-tertiary md:flex',
+        'hidden flex-col overflow-hidden bg-menu md:flex',
         'after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-10 after:w-px after:bg-border',
         embedded ? 'relative h-full min-h-0 shrink-0' : 'fixed bottom-0 z-30',
       )}
