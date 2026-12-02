@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import { Tabs } from '@ui/primitives/tabs';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import AccountHistoryImportPanel from '@/features/brands/components/integrations/AccountHistoryImportPanel';
@@ -46,15 +46,15 @@ function AccountSettingsSections({
   return (
     <div className="flex min-h-0 flex-col gap-4">
       {sections.length > 1 ? (
-        <Tabs
-          activeTab={activeSection}
+        <SegmentedControl
           ariaLabel={translate('settings')}
-          listClassName="mr-auto shrink-0"
-          onTabChange={(id) => setActiveSection(id as AccountSettingsSection)}
-          tabs={sections.map((section) => ({
-            id: section,
+          className="shrink-0"
+          onValueChange={setActiveSection}
+          options={sections.map((section) => ({
             label: translate(`settingsSections.${section}`),
+            value: section,
           }))}
+          value={activeSection}
         />
       ) : null}
 

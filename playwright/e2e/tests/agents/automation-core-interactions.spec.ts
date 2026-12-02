@@ -92,7 +92,7 @@ test.describe('Automation — Core Interactions', () => {
       `${BRAND_BASE}/library/twitter-reply`,
     );
 
-    await tryClick(authenticatedPage, 'button[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, 'button:has-text("Save")');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
@@ -126,7 +126,7 @@ test.describe('Automation — Core Interactions', () => {
       '/test-org/brand-1/analytics/overview',
     );
 
-    await tryClick(authenticatedPage, 'button[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, 'button[aria-label="Last 30 days"]');
     await tryClick(authenticatedPage, 'button[aria-label="Last 7 days"]');
 
@@ -140,7 +140,7 @@ test.describe('Automation — Core Interactions', () => {
       '/test-org/brand-1/settings/agent',
     );
 
-    await tryClick(authenticatedPage, 'button[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, 'button:has-text("Save")');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
@@ -166,7 +166,7 @@ test.describe('Automation — Core Interactions', () => {
       `${BRAND_BASE}/content-runs/run-1`,
     );
 
-    await tryClick(authenticatedPage, 'button[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);

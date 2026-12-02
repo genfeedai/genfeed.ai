@@ -31,7 +31,7 @@ test.describe('Library — Images', () => {
     );
 
     await tryClick(authenticatedPage, '[data-testid="ingredient-item"]');
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();

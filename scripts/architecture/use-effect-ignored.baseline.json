@@ -497,7 +497,6 @@
     "packages/ui/src/primitives/date-time-picker.tsx": 1,
     "packages/ui/src/primitives/editable-text.tsx": 2,
     "packages/ui/src/primitives/searchbar.tsx": 3,
-    "packages/ui/src/primitives/tabs.tsx": 1,
     "packages/ui/src/primitives/textarea.tsx": 2,
     "packages/ui/src/primitives/tooltip.tsx": 1,
     "packages/ui/src/utils/modal-global-side-effects.ts": 3,

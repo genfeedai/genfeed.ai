@@ -22,7 +22,7 @@ import { useUnitEconomicsReport } from '@protected/economics/unit-economics/use-
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import { Alert } from '@ui/primitives/alert';
 import DateRangePicker from '@ui/primitives/date-range-picker';
-import { Tabs } from '@ui/primitives/tabs';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Building2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Suspense, useState } from 'react';
@@ -137,37 +137,43 @@ function OrganizationDetailPageContent({
           isLoading={isProfileLoading}
           profile={profile}
         />
-        <Tabs
+        <SegmentedControl
           ariaLabel={translate('detailTitle')}
-          fullWidth={false}
-          listClassName="self-start"
-          tabs={[
+          className="self-start"
+          options={[
             {
               href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}`,
               label: translate('analyticsTab'),
               matchMode: 'exact',
+              value: 'analytics',
             },
             {
               href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/spending`,
               label: translate('spendingTab'),
+              value: 'spending',
             },
             {
               href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/learning`,
               label: translate('learningTab'),
+              value: 'learning',
             },
             {
               href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/library`,
               label: translate('libraryTab'),
+              value: 'library',
             },
             {
               href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/community`,
               label: translate('communityTab'),
+              value: 'community',
             },
             {
               href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/settings`,
               label: translate('settingsTab'),
+              value: 'settings',
             },
           ]}
+          type="route"
         />
         {isLibraryTab ? (
           <OrganizationLibrary organizationId={organizationId} />

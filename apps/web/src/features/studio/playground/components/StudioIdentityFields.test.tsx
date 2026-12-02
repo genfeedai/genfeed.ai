@@ -144,7 +144,7 @@ describe('Studio identity catalog recovery', () => {
       identities.error as string,
     );
     expect(screen.getByRole('radio', { name: 'Saved photo' })).toBeEnabled();
-    await user.click(screen.getByRole('tab', { name: /^Voice/ }));
+    await user.click(screen.getByRole('radio', { name: /^Voice/ }));
     await user.click(screen.getByRole('button', { name: 'Use Saved voice' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith({
       voiceRef: identities.voiceOptions[0].voiceRef,
@@ -163,10 +163,7 @@ describe('Studio identity catalog recovery', () => {
       />,
     );
     await openPicker(user);
-    expect(screen.getByRole('tab', { name: /^Avatar/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(screen.getByRole('radio', { name: /^Avatar/ })).toBeChecked();
     expect(
       screen.queryByRole('button', { name: 'Use Saved voice' }),
     ).not.toBeInTheDocument();
@@ -175,10 +172,7 @@ describe('Studio identity catalog recovery', () => {
       avatarRef: undefined,
       avatarPhotoUrl: 'https://assets.test/photo.jpg',
     });
-    expect(screen.getByRole('tab', { name: /^Voice/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(screen.getByRole('radio', { name: /^Voice/ })).toBeChecked();
     expect(
       screen.getByRole('button', { name: 'Use Saved voice' }),
     ).toBeVisible();
@@ -200,7 +194,7 @@ describe('Studio identity catalog recovery', () => {
       />,
     );
     await openPicker(user);
-    await user.click(screen.getByRole('tab', { name: /^Voice/ }));
+    await user.click(screen.getByRole('radio', { name: /^Voice/ }));
     expect(
       screen.getByRole('button', { name: 'Preview Saved voice' }),
     ).toBeEnabled();
@@ -285,10 +279,7 @@ describe('Studio identity catalog recovery', () => {
         />,
       );
       await openPicker(user);
-      expect(screen.getByRole('tab', { name: /^Voice/ })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
+      expect(screen.getByRole('radio', { name: /^Voice/ })).toBeChecked();
       expect(screen.getByRole('button', { name: 'Use Lucian' })).toBeVisible();
       expect(screen.getByRole('button', { name: 'Use Clone' })).toBeVisible();
       expect(
@@ -481,7 +472,7 @@ describe('Studio identity catalog recovery', () => {
     );
     await openPicker(user);
     expect(screen.getByRole('radio', { name: 'Not ready' })).toBeDisabled();
-    await user.click(screen.getByRole('tab', { name: /^Voice/ }));
+    await user.click(screen.getByRole('radio', { name: /^Voice/ }));
     view.rerender(
       <StudioIdentityFields
         settings={settings}
@@ -582,7 +573,7 @@ describe('Studio identity catalog recovery', () => {
     expect(
       screen.getByRole('button', { name: 'Retry HeyGen identities' }),
     ).toBeDisabled();
-    await user.click(screen.getByRole('tab', { name: /^Voice/ }));
+    await user.click(screen.getByRole('radio', { name: /^Voice/ }));
     expect(
       screen.getByRole('button', { name: 'Use Saved voice' }),
     ).toBeEnabled();

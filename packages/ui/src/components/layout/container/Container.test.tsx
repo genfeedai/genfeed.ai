@@ -71,7 +71,7 @@ describe('Container', () => {
     expect(
       screen.getByRole('button', { name: 'Refresh details' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Recent' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Recent' })).toBeInTheDocument();
     expect(screen.queryByTestId('section-topbar')).not.toBeInTheDocument();
     expect(
       screen.getAllByTestId('container')[1].lastElementChild,
@@ -222,7 +222,6 @@ describe('Container', () => {
         titleVisibility="sr-only"
         headerTabs={{
           activeTab: 'overview',
-          fullWidth: false,
           items: [
             { href: '/test', id: 'overview', label: 'Overview' },
             { href: '/test/details', id: 'details', label: 'Details' },
@@ -256,7 +255,6 @@ describe('Container', () => {
         label="Models"
         headerTabs={{
           activeTab: 'overview',
-          fullWidth: false,
           items: [
             { href: '/test', id: 'overview', label: 'Overview' },
             { href: '/test/details', id: 'details', label: 'Details' },
@@ -425,7 +423,7 @@ describe('Container', () => {
 
     const topbar = screen.getByTestId('section-topbar');
     expect(topbar).toContainElement(
-      screen.getByRole('tab', { name: 'Accounts' }),
+      screen.getByRole('radio', { name: 'Accounts' }),
     );
     expect(screen.getByTestId('container')).toHaveAttribute(
       'data-module-chrome',

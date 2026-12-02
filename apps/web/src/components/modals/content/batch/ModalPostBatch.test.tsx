@@ -258,7 +258,7 @@ describe('ModalPostBatch', () => {
       screen.queryByRole('button', { name: /^Next/ }),
     ).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: /Preview/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /Preview/ }));
 
     expect(screen.getByText('preview panel')).toBeVisible();
   });

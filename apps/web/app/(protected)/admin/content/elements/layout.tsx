@@ -186,7 +186,6 @@ function ElementsLayoutContent({ children }: LayoutProps) {
       title={currentElement.label}
       icon={Tag}
       tabs={{
-        fullWidth: false,
         tabs: Object.keys(ELEMENT_LABELS).reduce<
           Array<{ href: string; label: string }>
         >((tabs, type) => {

@@ -260,7 +260,7 @@ test.describe('Overview — deep interactions', () => {
 
     // Activities list ships stats + filter controls; touch them where present.
     await tryClick(authenticatedPage, 'button:has-text("All")');
-    await tryClick(authenticatedPage, '[role="tab"]');
+    await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, 'select');
 
     await expect(authenticatedPage.locator('body')).toBeVisible();

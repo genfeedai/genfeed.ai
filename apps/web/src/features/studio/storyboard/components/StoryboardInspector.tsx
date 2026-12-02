@@ -3,8 +3,8 @@
 import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import Spinner from '@ui/primitives/spinner';
-import { Tabs } from '@ui/primitives/tabs';
 import { ImagePlus, TriangleAlert } from 'lucide-react';
 import NextImage from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -38,40 +38,37 @@ export default function StoryboardInspector({
   const [tab, setTab] = useState<InspectorTab>('shots');
   return (
     <div className="flex flex-col gap-4 p-4" data-testid="storyboard-inspector">
-      <Tabs
+      <SegmentedControl
         ariaLabel={translate('tabs')}
-        items={[
+        onValueChange={setTab}
+        options={[
           {
-            id: 'shots',
-            label: translateWorkspace('shots'),
             badge: <span className="tabular-nums">{shots.length}</span>,
+            label: translateWorkspace('shots'),
+            value: 'shots',
           },
-          { id: 'details', label: translate('details') },
+          { label: translate('details'), value: 'details' },
           {
-            id: 'references',
-            label: translate('references'),
             badge: <span className="tabular-nums">{referenceCount}</span>,
+            label: translate('references'),
+            value: 'references',
           },
           {
-            id: 'cast',
-            label: translate('cast'),
             badge: <span className="tabular-nums">{castCount}</span>,
+            label: translate('cast'),
+            value: 'cast',
           },
           ...(assets
             ? [
                 {
-                  id: 'assets',
-                  label: translate('assets'),
                   badge: <span className="tabular-nums">{assetCount}</span>,
+                  label: translate('assets'),
+                  value: 'assets' as const,
                 },
               ]
             : []),
         ]}
-        activeTab={tab}
-        onTabChange={(next) => setTab(next as InspectorTab)}
-        fullWidth={false}
-        className="justify-start"
-        listClassName="ml-0"
+        value={tab}
       />
       {tab === 'shots' ? (
         shots.length ? (

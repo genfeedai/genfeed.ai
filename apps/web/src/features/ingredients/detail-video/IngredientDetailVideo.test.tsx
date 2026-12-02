@@ -92,11 +92,6 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
   default: () => <div data-testid="ingredient-quick-actions" />,
 }));
 
-vi.mock('@ui/primitives/tabs', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@ui/primitives/tabs')>()),
-  Tabs: () => <div data-testid="tabs" />,
-}));
-
 vi.mock('@ui/display/video-player/VideoPlayer', () => ({
   default: () => <div data-testid="video-player" />,
 }));
@@ -169,7 +164,7 @@ describe('IngredientDetailVideo', () => {
         childIngredients={childIngredients}
       />,
     );
-    expect(screen.getByTestId('tabs')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Info' })).toBeInTheDocument();
   });
 
   it('should handle user interactions correctly', () => {
