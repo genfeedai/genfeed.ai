@@ -78,6 +78,7 @@ import socialWarmup from './pages/socialWarmup.json';
 import studioClipper from './pages/studioClipper.json';
 import studioEditor from './pages/studioEditor.json';
 import studioEditorLock from './pages/studioEditorLock.json';
+import studioEditorPanels from './pages/studioEditorPanels.json';
 import studioMotion from './pages/studioMotion.json';
 import studioPlayground from './pages/studioPlayground.json';
 import studioStoryboard from './pages/studioStoryboard.json';
@@ -180,6 +181,7 @@ const pages = {
   livestreamBots,
   contentRuns,
   ingredientTabs,
+  studioEditorPanels,
 } as const;
 
 export default pages;

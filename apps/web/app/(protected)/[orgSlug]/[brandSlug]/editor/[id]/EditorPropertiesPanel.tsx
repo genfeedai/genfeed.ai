@@ -6,6 +6,7 @@ import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Slider } from '@ui/primitives/slider';
 import { Toggle } from '@ui/primitives/toggle';
+import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import type { EditorPropertiesPanelProps } from '@/features/studio/props/editor-properties-panel.props';
 import { formatPreciseFrameTime } from './editor-time-format.util';
@@ -18,6 +19,8 @@ function EditorPropertiesPanel({
   selectedClipId,
   onTrackUpdate,
 }: EditorPropertiesPanelProps) {
+  const translate = useTranslations('pages.studioEditorPanels.properties');
+
   const selectedTrack = selectedTrackId
     ? tracks.find((t) => t.id === selectedTrackId)
     : null;
@@ -70,7 +73,7 @@ function EditorPropertiesPanel({
   if (!selectedTrack || !selectedClip) {
     return (
       <div className="p-4 text-center text-muted-foreground">
-        <span className="text-xs">Select a clip to view its properties</span>
+        <span className="text-xs">{translate('selectAClipToView')}</span>
       </div>
     );
   }
@@ -85,7 +88,7 @@ function EditorPropertiesPanel({
   return (
     <div className="p-3 space-y-4">
       <h3 className="text-xs font-semibold text-muted-foreground uppercase">
-        Clip Properties
+        {translate('clipProperties')}
       </h3>
 
       <div className="space-y-2">
@@ -95,7 +98,7 @@ function EditorPropertiesPanel({
 
         <div>
           <span className="text-xs text-muted-foreground block mb-1">
-            Track Name
+            {translate('trackName')}
           </span>
           <Input
             type="text"
@@ -108,13 +111,13 @@ function EditorPropertiesPanel({
 
       <div className="space-y-2 border-t border-border pt-3">
         <h4 className="text-xs font-semibold text-muted-foreground uppercase">
-          Timing
+          {translate('timing')}
         </h4>
 
         <div className="grid grid-cols-2 gap-2">
           <div>
             <span className="text-xs text-muted-foreground block mb-1">
-              Start
+              {translate('start')}
             </span>
             <div className="text-sm font-mono bg-background shadow-border rounded px-2 py-1">
               {formatPreciseFrameTime(selectedClip.startFrame, fps)}
@@ -122,7 +125,7 @@ function EditorPropertiesPanel({
           </div>
           <div>
             <span className="text-xs text-muted-foreground block mb-1">
-              Duration
+              {translate('duration')}
             </span>
             <div className="text-sm font-mono bg-background shadow-border rounded px-2 py-1">
               {formatPreciseFrameTime(selectedClip.durationFrames, fps)}
@@ -133,7 +136,7 @@ function EditorPropertiesPanel({
         <div className="grid grid-cols-2 gap-2">
           <div>
             <span className="text-xs text-muted-foreground block mb-1">
-              Start Frame
+              {translate('startFrame')}
             </span>
             <Input
               type="number"
@@ -150,7 +153,7 @@ function EditorPropertiesPanel({
           </div>
           <div>
             <span className="text-xs text-muted-foreground block mb-1">
-              Duration (frames)
+              {translate('durationFrames')}
             </span>
             <Input
               type="number"
@@ -175,12 +178,12 @@ function EditorPropertiesPanel({
         selectedTrack.type === EditorTrackType.AUDIO) && (
         <div className="space-y-2 border-t border-border pt-3">
           <h4 className="text-xs font-semibold text-muted-foreground uppercase">
-            Audio
+            {translate('audio')}
           </h4>
 
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs text-muted-foreground font-normal">
-              Track Volume: {selectedTrack.volume}%
+              {translate('trackVolume', { volume: selectedTrack.volume })}
             </Label>
             <Slider
               disabled={isReadOnly}
@@ -195,7 +198,7 @@ function EditorPropertiesPanel({
           {selectedClip.volume !== undefined && (
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs text-muted-foreground font-normal">
-                Clip Volume: {selectedClip.volume}%
+                {translate('clipVolume', { volume: selectedClip.volume })}
               </Label>
               <Slider
                 disabled={isReadOnly}
@@ -237,7 +240,7 @@ function EditorPropertiesPanel({
       {selectedClip.effects.length > 0 && (
         <div className="space-y-2 border-t border-border pt-3">
           <h4 className="text-xs font-semibold text-muted-foreground uppercase">
-            Effects ({selectedClip.effects.length})
+            {translate('effectsCount', { count: selectedClip.effects.length })}
           </h4>
           <div className="space-y-1">
             {selectedClip.effects.map((effect) => (

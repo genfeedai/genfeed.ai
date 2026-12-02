@@ -1,6 +1,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
+import { useTranslations } from 'next-intl';
 import type { EditorTextTrackListProps } from '@/features/studio/props/editor-text-track-list.props';
 
 function EditorTextTrackList({
@@ -11,11 +12,13 @@ function EditorTextTrackList({
   onDeleteTrack,
   isReadOnly = false,
 }: EditorTextTrackListProps) {
+  const translate = useTranslations('pages.studioEditorPanels.textTracks');
+
   if (textTracks.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-6 text-muted-foreground">
         <span className="text-xs text-center">
-          No text layers yet. Use Add Text to create one.
+          {translate('noTextLayersYetUse')}
         </span>
       </div>
     );
@@ -40,7 +43,10 @@ function EditorTextTrackList({
                 {clip.textOverlay?.text || 'Empty Text'}
               </span>
               <span className="text-xs text-muted-foreground">
-                {track.name} · {Math.round(clip.durationFrames / fps)}s
+                {translate('trackDuration', {
+                  name: track.name,
+                  seconds: Math.round(clip.durationFrames / fps),
+                })}
               </span>
             </Button>
             <Button
@@ -51,7 +57,7 @@ function EditorTextTrackList({
               isDisabled={isReadOnly}
               className={`absolute right-2 top-2 ${hoverRevealClassName()}`}
             >
-              Delete
+              {translate('delete')}
             </Button>
           </div>
         )),

@@ -1,0 +1,99 @@
+{
+  "effects": {
+    "effects": "Effects",
+    "selectAClipOnThe": "Select a clip on the timeline to apply effects.",
+    "effectsCanOnlyBeApplied": "Effects can only be applied to video clips.",
+    "availableEffects": "Available Effects",
+    "allEffectsApplied": "All effects applied",
+    "applied": "Applied ({count})",
+    "effectLabels": {
+      "blur": "Blur",
+      "brightness": "Brightness",
+      "contrast": "Contrast",
+      "saturation": "Saturation",
+      "grayscale": "Grayscale",
+      "sepia": "Sepia"
+    },
+    "effectDescriptions": {
+      "blur": "Apply gaussian blur",
+      "brightness": "Adjust brightness level",
+      "contrast": "Adjust contrast level",
+      "saturation": "Adjust color saturation",
+      "grayscale": "Convert to grayscale",
+      "sepia": "Apply sepia tone"
+    }
+  },
+  "notFound": {
+    "projectNotFound": "Project not found"
+  },
+  "preview": {
+    "addAVideoTrackTo": "Add a video track to start editing",
+    "audioAndTextLayersCan": "Audio and text layers can be added once the project is open."
+  },
+  "properties": {
+    "selectAClipToView": "Select a clip to view its properties",
+    "clipProperties": "Clip Properties",
+    "trackName": "Track Name",
+    "timing": "Timing",
+    "start": "Start",
+    "duration": "Duration",
+    "startFrame": "Start Frame",
+    "durationFrames": "Duration (frames)",
+    "audio": "Audio",
+    "trackVolume": "Track Volume: {volume}%",
+    "clipVolume": "Clip Volume: {volume}%",
+    "effectsCount": "Effects ({count})"
+  },
+  "textPanel": {
+    "textOverlays": "Text Overlays",
+    "addTextLayer": "Add text layer",
+    "addText": "+ Add Text"
+  },
+  "textProperties": {
+    "properties": "Properties",
+    "text": "Text",
+    "font": "Font",
+    "selectAFont": "Select a font",
+    "weight": "Weight",
+    "selectAFontWeight": "Select a font weight",
+    "light": "Light",
+    "regular": "Regular",
+    "semiBold": "Semi-Bold",
+    "bold": "Bold",
+    "black": "Black",
+    "color": "Color",
+    "customColor": "Custom color",
+    "background": "Background",
+    "none": "None",
+    "size": "Size: {size}px",
+    "xPosition": "X Position: {value}%",
+    "yPosition": "Y Position: {value}%"
+  },
+  "textTracks": {
+    "noTextLayersYetUse": "No text layers yet. Use Add Text to create one.",
+    "delete": "Delete",
+    "trackDuration": "{name} · {seconds}s"
+  },
+  "timeline": {
+    "timelineClip": "Timeline clip",
+    "resizeClipStart": "Resize clip start",
+    "resizeClipEnd": "Resize clip end",
+    "timelineRulerClickToSeek": "Timeline ruler - click to seek",
+    "timelinePlayhead": "Timeline playhead",
+    "noTracksAddAVideo": "No tracks. Add a video or audio track to get started."
+  },
+  "toolbar": {
+    "back": "Back",
+    "goToStart": "Go to start",
+    "previousFrame": "Previous frame",
+    "nextFrame": "Next frame",
+    "goToEnd": "Go to end",
+    "addVideoTrack": "Add Video Track",
+    "video": "Video",
+    "addAudioTrack": "Add Audio Track",
+    "audio": "Audio",
+    "format": "Format",
+    "zoom": "Zoom",
+    "save": "Save"
+  }
+}

@@ -4,6 +4,7 @@ import { ButtonVariant, EditorTrackType } from '@genfeedai/contracts';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Toggle } from '@ui/primitives/toggle';
+import { useTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
 import type {
   ClipBlockProps,
@@ -136,6 +137,8 @@ function ClipBlock({
   onMove,
   onResize,
 }: ClipBlockProps) {
+  const translateText = useTranslations('pages.studioEditorPanels.timeline');
+
   const clipRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState<'start' | 'end' | null>(null);
@@ -221,7 +224,7 @@ function ClipBlock({
       ref={clipRef}
       role="button"
       tabIndex={-1}
-      aria-label="Timeline clip"
+      aria-label={translateText('timelineClip')}
       className={`absolute top-1 bottom-1 ${bgColor} ${
         isSelected ? 'ring-2 ring-primary ring-offset-1' : ''
       } ${isDragging || isResizing ? 'opacity-80' : ''} ${
@@ -241,7 +244,7 @@ function ClipBlock({
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}
             tabIndex={-1}
-            ariaLabel="Resize clip start"
+            ariaLabel={translateText('resizeClipStart')}
             className={
               'absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/20' // design-system-allow-content-color
             }
@@ -251,7 +254,7 @@ function ClipBlock({
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}
             tabIndex={-1}
-            ariaLabel="Resize clip end"
+            ariaLabel={translateText('resizeClipEnd')}
             className={
               'absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/20' // design-system-allow-content-color
             }
@@ -296,6 +299,8 @@ function EditorTimeline({
   onClipSelect,
   selectedClipId,
 }: EditorTimelineProps) {
+  const translateText = useTranslations('pages.studioEditorPanels.timeline');
+
   const containerRef = useRef<HTMLDivElement>(null);
   const [_isDraggingPlayhead, setIsDraggingPlayhead] = useState(false);
 
@@ -356,7 +361,7 @@ function EditorTimeline({
           withWrapper={false}
           className="flex-1 relative text-left"
           onClick={handleTimelineClick}
-          ariaLabel="Timeline ruler - click to seek"
+          ariaLabel={translateText('timelineRulerClickToSeek')}
         >
           <TimeRuler totalFrames={totalFrames} fps={fps} zoom={zoom} />
         </Button>
@@ -384,7 +389,7 @@ function EditorTimeline({
           variant={ButtonVariant.UNSTYLED}
           withWrapper={false}
           tabIndex={-1}
-          ariaLabel="Timeline playhead"
+          ariaLabel={translateText('timelinePlayhead')}
           className="absolute top-0 bottom-0 w-0.5 bg-foreground z-10 cursor-ew-resize"
           style={{ left: `${192 + currentFrame * zoom}px` }}
           onMouseDown={handlePlayheadDrag}
@@ -396,7 +401,7 @@ function EditorTimeline({
       {/* Empty state */}
       {tracks.length === 0 && (
         <div className="flex items-center justify-center h-32 text-muted-foreground">
-          No tracks. Add a video or audio track to get started.
+          {translateText('noTracksAddAVideo')}
         </div>
       )}
     </div>
