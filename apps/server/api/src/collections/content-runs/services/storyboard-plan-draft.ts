@@ -152,7 +152,7 @@ export function fitStoryboardDurations(
  * they run past the end, to a tenth of a second. Cuts that no longer have
  * any length are dropped.
  */
-export const STORYBOARD_SECTION_LABEL_MAX_CHARACTERS = 40;
+const STORYBOARD_SECTION_LABEL_MAX_CHARACTERS = 40;
 const TRAILING_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 
 /**
