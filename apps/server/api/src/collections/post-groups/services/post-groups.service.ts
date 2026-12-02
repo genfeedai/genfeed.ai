@@ -6,8 +6,8 @@ import {
   scheduleFailedTargets,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
 import {
-  isCaptionOnlyEdit,
-  isEveryTargetPublished,
+  changesReleaseDelivery,
+  classifyReleaseEdit,
 } from '@api/collections/post-groups/services/post-group-caption-edit.util';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
@@ -419,30 +419,9 @@ export class PostGroupsService {
         existing.id,
         currentTargets.map((target) => target.targetExecutionState),
       );
-      const nextStatus = input.status ?? currentStatus;
-      const changesPublishState =
-        nextStatus === ReleaseStatus.PUBLISHED ||
-        nextStatus === ReleaseStatus.PUBLISHING ||
-        nextStatus === ReleaseStatus.PARTIALLY_PUBLISHED;
-      const changesScheduleIntent =
-        !changesPublishState &&
-        (currentStatus !== ReleaseStatus.DRAFT ||
-          nextStatus !== ReleaseStatus.DRAFT ||
-          input.recurrence !== undefined ||
-          input.scheduledDate !== undefined ||
-          input.timezone !== undefined);
-      isPublishedCaptionEdit =
-        isCaptionOnlyEdit(input) && isEveryTargetPublished(currentTargets);
-      assertApiKeyPublishingScope(
-        apiKeyContext ?? {},
-        isPublishedCaptionEdit
-          ? 'draft'
-          : changesPublishState
-            ? 'publish'
-            : changesScheduleIntent
-              ? 'schedule'
-              : 'draft',
-      );
+      const edit = classifyReleaseEdit(input, currentStatus, currentTargets);
+      isPublishedCaptionEdit = edit.isPublishedCaptionEdit;
+      assertApiKeyPublishingScope(apiKeyContext ?? {}, edit.capability);
       const updated = (await tx.postGroup.update({
         data: {
           ...(input.attachments !== undefined && {
@@ -510,16 +489,7 @@ export class PostGroupsService {
         analyticsByTarget,
       );
     });
-    if (
-      !isPublishedCaptionEdit &&
-      (input.attachments !== undefined ||
-        input.baseContent !== undefined ||
-        input.brandId !== undefined ||
-        input.media !== undefined ||
-        input.recurrence !== undefined ||
-        input.scheduledDate !== undefined ||
-        input.timezone !== undefined)
-    ) {
+    if (!isPublishedCaptionEdit && changesReleaseDelivery(input)) {
       await invalidateReleaseApprovals(
         this.publishApprovalsService,
         release,
