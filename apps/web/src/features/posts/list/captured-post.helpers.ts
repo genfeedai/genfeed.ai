@@ -1,4 +1,8 @@
 import { PostVisibility } from '@genfeedai/contracts';
+import {
+  stripHtmlToPlainText,
+  stripHtmlToSingleLine,
+} from '@genfeedai/helpers/security/strip-html.helper';
 
 export type CapturedAudience = PostVisibility | 'unavailable';
 
@@ -29,11 +33,13 @@ export function capturedPostTitle(
   post: CapturedPostText,
   fallback: string,
 ): string {
-  return post.label?.trim() || post.description?.trim() || fallback;
+  return (
+    post.label?.trim() || stripHtmlToSingleLine(post.description) || fallback
+  );
 }
 
 /** The full text, shown only when the title is a shortened form of it. */
 export function capturedPostSummary(post: CapturedPostText): string {
-  const description = post.description?.trim() ?? '';
+  const description = stripHtmlToPlainText(post.description);
   return description && description !== post.label?.trim() ? description : '';
 }

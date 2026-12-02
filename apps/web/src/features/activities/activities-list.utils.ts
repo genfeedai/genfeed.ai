@@ -30,6 +30,7 @@ import {
   type GenerationFailureReason,
 } from '@genfeedai/utils/media/generation-failure.util';
 import { EnvironmentService } from '@services/core/environment.service';
+import { htmlToPlainLines } from '@/lib/text/html-to-plain-line';
 
 const SAFE_IDENTIFIER_PATTERN = /^[a-zA-Z0-9_-]+$/;
 const PUBLISHED_ACTIVITY_PATTERN = /Published to (\w+):\s*(https?:\/\/\S+)/i;
@@ -382,9 +383,12 @@ export function getActivityDescription(
   const key = activity.key?.trim() ?? '';
 
   // A post's events are folded into one row; it reads as the post itself.
-  const postText = activity.postGroup ? activity.preview?.text : undefined;
-  if (postText?.trim()) {
-    return postText.trim().split('\n')[0];
+  // Post copy is stored as editor HTML, so it is flattened to plain text first.
+  const postText = activity.postGroup
+    ? htmlToPlainLines(activity.preview?.text)
+    : undefined;
+  if (postText) {
+    return postText.split('\n')[0];
   }
 
   if (key === ActivityKey.POST_GENERATED) {
@@ -392,8 +396,9 @@ export function getActivityDescription(
     const fromValue =
       (typeof parsed?.description === 'string' && parsed.description) ||
       (typeof parsed?.label === 'string' && parsed.label);
-    if (fromValue && !fromValue.trim().startsWith('{')) {
-      return fromValue.trim();
+    const plainFromValue = fromValue ? htmlToPlainLines(fromValue) : '';
+    if (plainFromValue && !plainFromValue.startsWith('{')) {
+      return plainFromValue;
     }
   }
 

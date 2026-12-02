@@ -11,6 +11,7 @@ import { BrandsService } from '@services/social/brands.service';
 import PlatformBadge from '@ui/components/display/platform-badge/PlatformBadge';
 import { useTranslations } from 'next-intl';
 import { fetchPosts } from '@/features/posts/list/components/posts-query.helpers';
+import { htmlToPlainLines } from '@/lib/text/html-to-plain-line';
 import type { AppRailPreviewContentProps } from '@/props/ui/app-rail.props';
 import {
   RailPreviewLinkRow,
@@ -27,7 +28,11 @@ interface PublishingServices {
 }
 
 function postTitle(post: IPost, fallback: string): string {
-  return post.label?.trim() || post.description?.trim() || fallback;
+  return (
+    post.label?.trim() ||
+    htmlToPlainLines(post.description).replace(/\n/g, ' ') ||
+    fallback
+  );
 }
 
 /** Publishing: what goes out next. */
