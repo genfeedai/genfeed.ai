@@ -152,6 +152,31 @@ export function fitStoryboardDurations(
  * they run past the end, to a tenth of a second. Cuts that no longer have
  * any length are dropped.
  */
+export const STORYBOARD_SECTION_LABEL_MAX_CHARACTERS = 40;
+const TRAILING_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
+
+/**
+ * A section label is a short name, so a model reply that runs a few characters
+ * over the limit is cut to fit rather than failing the whole draft. Every other
+ * field stays under the strict schema.
+ */
+export function fitStoryboardSectionLabels(reply: unknown): unknown {
+  if (Array.isArray(reply)) return reply.map(fitStoryboardSectionLabels);
+  if (reply === null || typeof reply !== 'object') return reply;
+  return Object.fromEntries(
+    Object.entries(reply).map(([key, value]) => [
+      key,
+      key === 'sectionLabel' && typeof value === 'string'
+        ? value
+            .trim()
+            .slice(0, STORYBOARD_SECTION_LABEL_MAX_CHARACTERS)
+            .replace(TRAILING_HIGH_SURROGATE, '')
+            .trimEnd()
+        : fitStoryboardSectionLabels(value),
+    ]),
+  );
+}
+
 export function fitStoryboardCuts(
   drafted: ReadonlyArray<{
     startSeconds: number;
