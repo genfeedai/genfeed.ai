@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import { OutputPaneHeaderContext } from '@ui/layout/agent-output-layout/output-pane-header.context';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
@@ -123,6 +124,38 @@ describe('SectionTopbar in the page header', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
+  });
+
+  it('shows the title of an output pane in the page header and keeps its controls in the pane', () => {
+    const paneHeader = document.createElement('div');
+    document.body.append(paneHeader);
+    renderInPageHeader(
+      <OutputPaneHeaderContext.Provider value={{ slot: paneHeader }}>
+        <SectionTopbar
+          title="Turbo"
+          titleVisibility="sr-only"
+          actions={
+            <SubbarControls
+              filters={<button type="button">Filters</button>}
+              primaryAction={<button type="button">All projects</button>}
+            />
+          }
+        />
+      </OutputPaneHeaderContext.Provider>,
+      slots,
+    );
+
+    for (const name of ['Filters', 'All projects']) {
+      expect(
+        within(paneHeader).getByRole('button', { name }),
+      ).toBeInTheDocument();
+    }
+    expect(
+      within(slots.title).getByTestId('page-header-title'),
+    ).toHaveTextContent('Turbo');
+    expect(slots.primary).toBeEmptyDOMElement();
+    expect(slots.tools).toBeEmptyDOMElement();
+    paneHeader.remove();
   });
 
   it('keeps the main button in the controls where there is no page header', () => {

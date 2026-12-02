@@ -26,7 +26,8 @@ import { createPortal } from 'react-dom';
  * title, the page's main button (`SubbarControls` `primaryAction`) to its
  * right, and one controls row under it. The bar's controls render there, so the
  * page has no bar of its own and the top bar keeps only the switchers and the
- * account icons.
+ * account icons. Inside an agent output pane the title still goes there, but
+ * the controls stay in the pane's own header.
  *
  * Prefer this over hand-rolled toolbars. Pages may render it directly, or let
  * {@link Container} emit it from `headerTabs` / promoted body `tabs` / `right`.
@@ -70,23 +71,79 @@ export default function SectionTopbar({
     </div>
   );
 
+  // The controls in one row: the pane header of an agent output column, or the
+  // bar's own row when the title is chrome-only.
+  const controls = (
+    <>
+      {hasLeading ? (
+        <div
+          data-testid="section-topbar-leading"
+          className="mr-auto flex min-w-0 shrink-0 items-center"
+        >
+          {leading}
+        </div>
+      ) : null}
+      {hasActions || hasTabs ? (
+        <div
+          data-testid="section-topbar-actions"
+          className={cn(
+            'flex items-center gap-2',
+            actions || hasTabs
+              ? cn(
+                  'min-w-0 flex-wrap justify-end',
+                  hasLeading ? 'flex-auto' : 'flex-1',
+                )
+              : 'shrink-0',
+          )}
+        >
+          {leadActionsNode}
+          {hasTabs ? (
+            <div
+              data-testid="section-topbar-tabs"
+              className="min-w-0 max-w-full overflow-x-auto scrollbar-thin"
+            >
+              {tabs}
+            </div>
+          ) : null}
+          {actions}
+        </div>
+      ) : null}
+    </>
+  );
+
+  const pageTitleNode = pageHeader?.titleElement
+    ? createPortal(
+        <h1
+          className="truncate text-2xl font-semibold tracking-tight text-foreground"
+          data-testid="page-header-title"
+        >
+          {title}
+        </h1>,
+        pageHeader.titleElement,
+      )
+    : null;
+
+  // A bar inside an agent output pane: the page title still shows in the page
+  // header, but the controls belong to the pane, so they join the pane's own
+  // header instead of the page above both columns.
+  if (pageHeader && outputPaneHeader) {
+    return (
+      <>
+        {pageTitleNode}
+        {outputPaneHeader.slot
+          ? createPortal(controls, outputPaneHeader.slot)
+          : null}
+      </>
+    );
+  }
+
   // The shell's page header: the title always shows there, and the controls
   // follow it. Until the header mounts there is nothing to paint.
   if (pageHeader) {
     const hasLeft = hasLeading || hasTabs;
     return (
       <>
-        {pageHeader.titleElement
-          ? createPortal(
-              <h1
-                className="truncate text-2xl font-semibold tracking-tight text-foreground"
-                data-testid="page-header-title"
-              >
-                {title}
-              </h1>,
-              pageHeader.titleElement,
-            )
-          : null}
+        {pageTitleNode}
         {pageHeader.toolsElement && (hasLeft || hasActions)
           ? createPortal(
               <>
@@ -131,44 +188,6 @@ export default function SectionTopbar({
   }
 
   if (!hasVisibleTitle) {
-    const controls = (
-      <>
-        {hasLeading ? (
-          <div
-            data-testid="section-topbar-leading"
-            className="mr-auto flex min-w-0 shrink-0 items-center"
-          >
-            {leading}
-          </div>
-        ) : null}
-        {hasActions || hasTabs ? (
-          <div
-            data-testid="section-topbar-actions"
-            className={cn(
-              'flex items-center gap-2',
-              actions || hasTabs
-                ? cn(
-                    'min-w-0 flex-wrap justify-end',
-                    hasLeading ? 'flex-auto' : 'flex-1',
-                  )
-                : 'shrink-0',
-            )}
-          >
-            {leadActionsNode}
-            {hasTabs ? (
-              <div
-                data-testid="section-topbar-tabs"
-                className="min-w-0 max-w-full overflow-x-auto scrollbar-thin"
-              >
-                {tabs}
-              </div>
-            ) : null}
-            {actions}
-          </div>
-        ) : null}
-      </>
-    );
-
     // Inside an output pane the controls join the pane's own header, so the
     // pane has one bar. Until that header mounts there is nothing to paint.
     if (outputPaneHeader) {
