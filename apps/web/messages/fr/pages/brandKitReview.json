@@ -1,0 +1,16 @@
+{
+  "apply": "Appliquer",
+  "applySelected": "Appliquer les champs sélectionnés",
+  "empty": "Vide",
+  "importSelectedAssets": "Importer les éléments sélectionnés",
+  "noProposal": "Aucune proposition",
+  "replaceExisting": "Remplacer le logo et la bannière existants",
+  "replaceExistingAria": "Remplacer le logo et la bannière existants",
+  "select": "Sélectionner",
+  "socialUrls": "URL des réseaux sociaux",
+  "socialUrlsPlaceholder": "URL des réseaux sociaux (facultatif, séparées par des virgules)",
+  "sourceEvidence": "Preuves de la source",
+  "title": "Examen du kit de marque",
+  "websiteUrl": "URL du site web",
+  "websiteUrlPlaceholder": "https://exemple.com"
+}

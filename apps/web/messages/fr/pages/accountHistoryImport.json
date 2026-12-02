@@ -1,0 +1,20 @@
+{
+  "description": "Genfeed importe ce que ce compte a publié au cours des 90 derniers jours afin d’apprendre ce qui fonctionne pour cette marque. Les publications importées sont les vôtres, pas générées par Genfeed, et alimentent les analyses de cette marque, pas Découverte.",
+  "loading": "Chargement des comptes connectés…",
+  "notImported": "Rien n’a encore été importé depuis ce compte.",
+  "notGenerated": "Importé · non généré par Genfeed",
+  "importNow": "Importer maintenant",
+  "completedSummary": "{count, plural, one {# publication importée} other {# publications importées}} sur les {windowDays} derniers jours le {date}.",
+  "failedSummary": "Échec de l’import : {error}",
+  "pendingSummary": "Import des {windowDays} derniers jours demandé le {date}. Les publications apparaissent dès qu’il est terminé.",
+  "skippedSummary": "L’import a été ignoré lors de la connexion de ce compte.",
+  "status": {
+    "scheduled": "Planifié",
+    "running": "Import en cours",
+    "completed": "Importé",
+    "failed": "Échec",
+    "skipped": "Ignoré"
+  },
+  "queued": "Import en file d’attente. Il se terminera en arrière-plan.",
+  "error": "Une erreur s’est produite. Réessayez."
+}

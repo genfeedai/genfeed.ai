@@ -35,7 +35,7 @@
     "compareNeedTwo": "Ajoutez au moins deux identifiants de campagne dans le paramètre ids pour comparer.",
     "complete": "Terminer",
     "completeFailed": "Impossible de terminer cette campagne.",
-    "completeMessage": "Les prochains envois de la campagne s’arrêtent. Les publications déjà en ligne le restent. Les statistiques continuent d’être mises à jour.",
+    "completeMessage": "Les prochains envois de la campagne s’arrêtent. Les publications déjà en ligne le restent. Les analyses continuent d’être mises à jour.",
     "completeTitle": "Terminer cette campagne ?",
     "completed": "Campagne terminée. {succeeded} réussies, {ineligible} non éligibles, {failed} en échec.",
     "create": "Créer la campagne",
@@ -267,12 +267,12 @@
     "addChannelTooltip": "Adapter le contenu de cette publication en brouillon pour un autre canal",
     "analytics": {
       "caption": "Métriques d’analyse normalisées par destination de canal",
-      "emptyDescription": "Les métriques apparaissent une fois qu’une destination publiée dispose d’un instantané de statistiques collecté.",
+      "emptyDescription": "Les métriques apparaissent une fois qu’une destination publiée dispose d’un instantané d’analyses collecté.",
       "emptyTitle": "Aucune statistique par destination pour l’instant",
       "evidence": "Preuve",
       "snapshot": "Instantané du {date}",
       "target": "Destination",
-      "title": "Statistiques"
+      "title": "Analyses"
     },
     "campaign": {
       "label": "Campagne",
@@ -399,7 +399,7 @@
       "scheduled": "Planifiées"
     },
     "views": {
-      "analytics": "Statistiques",
+      "analytics": "Analyses",
       "copyLink": "Copier le lien",
       "details": "Paramètres",
       "history": "Historique",
@@ -664,7 +664,7 @@
       "pending": "En attente"
     },
     "performance": {
-      "awaiting": "En attente des statistiques",
+      "awaiting": "En attente des analyses",
       "underperforming": "Sous-performe",
       "winning": "Performe bien"
     }
@@ -773,7 +773,7 @@
     },
     "analytics": {
       "title": "Newsletter",
-      "loadError": "Impossible de charger les statistiques de la newsletter.",
+      "loadError": "Impossible de charger les analyses de la newsletter.",
       "columns": {
         "issue": "Numéro",
         "status": "Statut",

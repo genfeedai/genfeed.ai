@@ -1,0 +1,46 @@
+{
+  "prompting": {
+    "addSeed": "Ajouter une amorce",
+    "addStarter": "Ajouter une suggestion",
+    "angle": "Angle",
+    "audience": "Audience",
+    "empty": "Aucune amorce de prompt ni suggestion pour l’instant. Générez la voix de marque ou ajoutez-en une.",
+    "formats": "Formats préférés",
+    "intent": "Intention",
+    "intents": {
+      "analyze": "Analyser",
+      "create": "Créer",
+      "plan": "Planifier"
+    },
+    "label": "Libellé",
+    "prompt": "Prompt",
+    "remove": "Supprimer",
+    "seedsTitle": "Amorces de prompt",
+    "startersTitle": "Suggestions de conversation",
+    "title": "Amorces de prompt et suggestions",
+    "topic": "Sujet"
+  },
+  "topics": {
+    "label": "Sujets",
+    "placeholder": "lancements de produits, recrutement, opérations"
+  },
+  "generateErrorTitle": "Échec de la génération de votre voix de marque",
+  "generateSuccess": "Voix de marque générée et enregistrée",
+  "saveErrorTitle": "Échec de l’enregistrement de votre voix de marque",
+  "corpus": {
+    "learnedFrom": "Apprise à partir de {label}.",
+    "thinTitle": "Voix de marque enregistrée, mais elle ne vous ressemblera pas encore",
+    "evidence": "Preuves de la voix : {label}",
+    "notEnoughPosts": "Pas encore assez de vos propres publications"
+  },
+  "failures": {
+    "brandNotFound": "Nous n’avons pas trouvé cette marque. Actualisez la page et réessayez.",
+    "emptyOutput": "Le modèle n’a rien renvoyé d’exploitable. Réessayez, ou ajoutez d’abord un site web, une description ou une audience à la marque.",
+    "generic": "Une erreur s’est produite. Veuillez réessayer.",
+    "incompleteProfile": "Il manquait des informations essentielles au profil généré. Réessayez, ou ajoutez d’abord un site web, une description ou une audience à la marque.",
+    "malformedOutput": "Le modèle a renvoyé un profil que nous n’avons pas pu lire. Réessayez : cela se règle généralement à la tentative suivante.",
+    "saveFailed": "Vos modifications n’ont pas été enregistrées. Vérifiez votre connexion et réessayez.",
+    "sourceRequired": "Ajoutez l’URL d’un site web ou des informations sur la marque avant de générer.",
+    "sourceUrlInvalid": "Cette URL de site web n’a pas pu être lue. Vérifiez-la et réessayez."
+  }
+}

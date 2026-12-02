@@ -1,0 +1,6 @@
+{
+  "approvalGate": {
+    "title": "Vous avez le dernier mot",
+    "description": "Rien n’est publié sans votre approbation tant que ce garde-fou est actif. Activer la publication automatique le supprime : les contenus approuvés sont publiés automatiquement."
+  }
+}

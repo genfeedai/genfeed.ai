@@ -1,0 +1,19 @@
+{
+  "title": "{creator} abonnieren",
+  "description": "{price, plural, one {# Credit} other {# Credits}} pro Monat aus den Credits Ihres Workspaces. Jederzeit kündbar; Sie behalten den Zugriff bis zum Ende des bezahlten Monats.",
+  "subscribe": "Für {price, plural, one {# Credit} other {# Credits}} pro Monat abonnieren",
+  "subscribing": "Abonnement wird eingerichtet…",
+  "subscribedTitle": "Sie haben {creator} abonniert",
+  "renews": "Verlängerung am {date} für {price, plural, one {# Credit} other {# Credits}}.",
+  "ends": "Endet am {date}. Bis dahin behalten Sie den Zugriff.",
+  "pastDueTitle": "Verlängerung fehlgeschlagen",
+  "pastDueDescription": "Ihr Workspace hatte nicht genug Credits für diesen Monat. Fügen Sie Credits hinzu, dann versuchen wir es automatisch erneut.",
+  "cancel": "Verlängerung kündigen",
+  "keep": "Mein Abonnement behalten",
+  "updating": "Wird gespeichert…",
+  "needCreditsTitle": "Nicht genug Credits",
+  "needCreditsDescription": "Das Abonnement verwendet gekaufte Credits. Kostenlose Testcredits können nicht gesendet werden.",
+  "buyCredits": "Credits kaufen",
+  "ownTeam": "Sie können keinen Creator abonnieren, zu dessen Workspace Sie gehören.",
+  "failed": "Das hat nicht funktioniert. Versuchen Sie es gleich erneut."
+}

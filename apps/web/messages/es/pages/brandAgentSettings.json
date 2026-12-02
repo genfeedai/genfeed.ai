@@ -1,0 +1,11 @@
+{
+  "brandMissing": "Marca no encontrada.",
+  "sectionsLabel": "Secciones de los ajustes del agente",
+  "defaults": "Valores predeterminados",
+  "defaultsTitle": "Valores predeterminados del agente",
+  "defaultsVoiceNote": "El tono, el estilo, la audiencia y los pilares de mensaje están en Voz de marca.",
+  "context": "Contexto",
+  "learning": "Aprendizaje",
+  "receipts": "Recibos de generación",
+  "writingVoice": "Voz de escritura"
+}

@@ -1,0 +1,12 @@
+{
+  "authorize": "Autorizar la cuenta",
+  "connecting": "Abriendo el proveedor…",
+  "description": "Autoriza esta cuenta de publicación en tu navegador y vuelve al agente o a la CLI que inició la conexión.",
+  "failed": "No se pudo iniciar la autorización del proveedor.",
+  "failedTitle": "Falló la conexión",
+  "missingAuth": "Inicia sesión antes de conectar una cuenta.",
+  "missingScope": "Se necesitan una marca y una plataforma para continuar.",
+  "platformLabel": "Plataforma",
+  "returnHint": "Tras aprobar el acceso, vuelve a tu cliente original. La tarea pendiente se reanuda desde este identificador de conexión.",
+  "title": "Conectar una cuenta de publicación"
+}

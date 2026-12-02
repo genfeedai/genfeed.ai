@@ -1,0 +1,11 @@
+{
+  "brandMissing": "Marque introuvable.",
+  "sectionsLabel": "Sections des paramètres de l’agent",
+  "defaults": "Valeurs par défaut",
+  "defaultsTitle": "Valeurs par défaut de l’agent",
+  "defaultsVoiceNote": "Le ton, le style, l’audience et les piliers de message se règlent dans Voix de marque.",
+  "context": "Contexte",
+  "learning": "Apprentissage",
+  "receipts": "Reçus de génération",
+  "writingVoice": "Voix rédactionnelle"
+}

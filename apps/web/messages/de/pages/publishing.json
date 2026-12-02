@@ -35,7 +35,7 @@
     "compareNeedTwo": "Fügen Sie im ids-Parameter mindestens zwei Kampagnen-IDs zum Vergleichen hinzu.",
     "complete": "Abschließen",
     "completeFailed": "Diese Kampagne konnte nicht abgeschlossen werden.",
-    "completeMessage": "Künftige Auslieferungen der Kampagne werden gestoppt. Bereits veröffentlichte Beiträge bleiben online. Analytics werden weiter aktualisiert.",
+    "completeMessage": "Künftige Auslieferungen der Kampagne werden gestoppt. Bereits veröffentlichte Beiträge bleiben online. Analysen werden weiter aktualisiert.",
     "completeTitle": "Diese Kampagne abschließen?",
     "completed": "Kampagne abgeschlossen. {succeeded} erfolgreich, {ineligible} nicht berechtigt, {failed} fehlgeschlagen.",
     "create": "Kampagne erstellen",
@@ -266,13 +266,13 @@
     "addChannel": "Kanal hinzufügen",
     "addChannelTooltip": "Den Inhalt dieses Beitrags als Entwurf für einen anderen Kanal anpassen",
     "analytics": {
-      "caption": "Normalisierte Analytics-Kennzahlen pro Kanalziel",
-      "emptyDescription": "Kennzahlen erscheinen, sobald für ein veröffentlichtes Ziel ein Analytics-Snapshot erfasst wurde.",
-      "emptyTitle": "Noch keine Analytics pro Ziel",
+      "caption": "Normalisierte Analysen-Kennzahlen pro Kanalziel",
+      "emptyDescription": "Kennzahlen erscheinen, sobald für ein veröffentlichtes Ziel ein Analysen-Snapshot erfasst wurde.",
+      "emptyTitle": "Noch keine Analysen pro Ziel",
       "evidence": "Nachweis",
       "snapshot": "Snapshot vom {date}",
       "target": "Ziel",
-      "title": "Analytics"
+      "title": "Analysen"
     },
     "campaign": {
       "label": "Kampagne",
@@ -399,7 +399,7 @@
       "scheduled": "Geplant"
     },
     "views": {
-      "analytics": "Analytics",
+      "analytics": "Analysen",
       "copyLink": "Link kopieren",
       "details": "Einstellungen",
       "history": "Verlauf",
@@ -664,7 +664,7 @@
       "pending": "Ausstehend"
     },
     "performance": {
-      "awaiting": "Wartet auf Analytics",
+      "awaiting": "Wartet auf Analysen",
       "underperforming": "Unterdurchschnittlich",
       "winning": "Erfolgreich"
     }
@@ -773,7 +773,7 @@
     },
     "analytics": {
       "title": "Newsletter",
-      "loadError": "Newsletter-Analytics konnten nicht geladen werden.",
+      "loadError": "Newsletter-Analysen konnten nicht geladen werden.",
       "columns": {
         "issue": "Ausgabe",
         "status": "Status",

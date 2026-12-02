@@ -1,0 +1,9 @@
+{
+  "title": "Konnektoren",
+  "sectionErrorTitle": "Dieser Bereich konnte nicht geladen werden",
+  "sectionErrorDescription": "Ihre anderen Konnektoren-Bereiche funktionieren weiterhin.",
+  "agentsSearchLabel": "Agenten suchen",
+  "agentsSearchPlaceholder": "Agenten suchen",
+  "agentsSectionLabel": "Agenten",
+  "agentsNoMatch": "Kein Agent passt zu „{search}“."
+}

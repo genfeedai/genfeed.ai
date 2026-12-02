@@ -1,0 +1,9 @@
+{
+  "noConnectedAccounts": "Noch keine Konten verbunden.",
+  "accountConnected": "Verbunden",
+  "accountNeedsReconnect": "Erneutes Verbinden nötig",
+  "websiteLinksTitle": "Website-Links",
+  "addLink": "Link hinzufügen",
+  "noWebsiteLinks": "Noch keine Website-Links.",
+  "editLink": "{label} bearbeiten"
+}

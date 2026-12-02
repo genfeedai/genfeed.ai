@@ -1,0 +1,95 @@
+{
+  "errors": {
+    "prepareFailed": "No se pudo preparar el briefing de remix fiel a la marca.",
+    "saveFailed": "No se pudo guardar el briefing de remix fiel a la marca.",
+    "selectBrand": "Selecciona una marca antes de preparar un remix fiel a la marca.",
+    "title": "Briefing de remix no disponible"
+  },
+  "identity": {
+    "chooseAvatar": "Elegir un avatar",
+    "chooseVoice": "Elegir una voz",
+    "help": "Un resultado con avatar necesita un avatar duradero y una voz de habla utilizable.",
+    "incomplete": "Elige un avatar y una voz para continuar.",
+    "title": "Identidad del avatar",
+    "avatarLabel": "Identidad del avatar",
+    "voiceLabel": "Identidad de voz"
+  },
+  "intent": {
+    "spokenScriptHelp": "Este guion lo dice el avatar exactamente como está escrito.",
+    "hook": "Gancho",
+    "callToAction": "Llamada a la acción",
+    "visualDirection": "Dirección visual"
+  },
+  "loading": {
+    "description": "Resolviendo los valores predeterminados de la marca y el patrón de origen.",
+    "title": "Preparando el briefing de remix"
+  },
+  "output": {
+    "fidelityHelp": "El modo guiado mantiene flexible el patrón de origen y sigue orientando el estilo de la marca.",
+    "fidelityLabel": "Fidelidad",
+    "reviewRequired": "{target} · requiere revisión manual",
+    "title": "Resultado",
+    "types": {
+      "avatar": "Avatar",
+      "copy": "Texto",
+      "image": "Imagen",
+      "video": "Vídeo"
+    },
+    "variationCountMany": "{count} variantes",
+    "variationCountOne": "1 variante",
+    "targetPlatform": "Plataforma de destino",
+    "outputType": "Tipo de resultado",
+    "aspectRatio": "Relación de aspecto",
+    "variationCount": "Número de variantes"
+  },
+  "readiness": {
+    "readyDescription": "Listo para continuar en el Studio."
+  },
+  "recipeRevision": "Receta v{recipeVersion} · revisión {revision}",
+  "reviewPolicy": "Cada resultado pasa por revisión manual. Nada se publica ni se gasta automáticamente.",
+  "subtitle": "Remix para {brand}",
+  "references": {
+    "empty": "Aún no hay referencias de la Biblioteca.",
+    "help": "Adjunta los recursos de la Biblioteca que debe seguir el remix.",
+    "managedByBrand": "Predeterminado de la marca",
+    "roleLabel": "Rol",
+    "title": "Referencias",
+    "addLibraryAsset": "Añadir recurso de la Biblioteca",
+    "referenceRole": "Rol de la referencia"
+  },
+  "source": {
+    "patternTitle": "Patrón de origen"
+  },
+  "actions": {
+    "cancel": "Cancelar",
+    "continue": "Abrir el Studio",
+    "generate": "Generar",
+    "retry": "Reintentar",
+    "saveIdea": "Guardar idea",
+    "close": "Cerrar"
+  },
+  "concept": {
+    "addScene": "Añadir escena",
+    "angle": "Enfoque",
+    "duration": "Duración (segundos)",
+    "help": "Al guardar se conserva esta idea. La generación solo empieza cuando eliges Generar.",
+    "hook": "Gancho",
+    "incomplete": "Añade un enfoque, un gancho, un guion y al menos una escena del storyboard antes de generar.",
+    "narration": "Narración",
+    "removeScene": "Quitar escena",
+    "scene": "Escena {ordinal}",
+    "script": "Guion",
+    "storyboard": "Storyboard",
+    "title": "Concepto",
+    "visualIntent": "Intención visual"
+  },
+  "description": "Conserva el patrón ganador. Sustituye la ejecución por tu marca, tus recursos y tu identidad.",
+  "destination": {
+    "label": "Cuenta de destino",
+    "brandDefaults": "Predeterminados de la marca",
+    "help": "Usa el personaje guardado de esta cuenta, salvo que elijas un avatar y una voz. La publicación sigue siendo manual.",
+    "loading": "Cargando las cuentas conectadas…",
+    "error": "No se pudieron cargar las cuentas conectadas.",
+    "empty": "No hay cuentas conectadas para esta plataforma"
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "budget": {
+    "droppedSection": "{header} : supprimé ({original} caractères)",
+    "fits": "Tout tient dans le budget.",
+    "title": "Budget de contexte",
+    "trimmedSection": "{header} : {kept} caractères conservés sur {original}",
+    "trimmedTitle": "Raccourci pour tenir",
+    "usage": "{used} caractères sur {cap}"
+  },
+  "description": "Tout ce que l’agent reçoit sur cette marque dans le chat : le même contexte, les mêmes mémoires, compétences, modèle et prompt qu’un tour de chat.",
+  "edit": {
+    "interview": "Lancer l’entretien",
+    "kit": "Ouvrir le kit de marque",
+    "knowledge": "Ouvrir les connaissances",
+    "memory": "Voir les mémoires",
+    "profile": "Ouvrir le profil",
+    "skills": "Ouvrir les compétences",
+    "voice": "Ouvrir la voix de marque"
+  },
+  "empty": {
+    "guidelines": "Aucune consigne pour l’instant. Ajoutez des consignes de marque dans le kit de marque.",
+    "identity": "Aucune description de marque pour l’instant. Ajoutez-en une sur la page Profil.",
+    "knowledge": "Rien de récupéré. Ajoutez des sources de connaissances ou prévisualisez un message pour voir ce qu’un tour récupérerait.",
+    "memories": "Aucune mémoire enregistrée n’atteint encore l’agent. Demandez à l’agent de retenir une préférence et elle apparaîtra ici.",
+    "patterns": "Aucun schéma éprouvé pour l’instant. Ils apparaissent une fois que les publications publiées ont collecté des données de performance.",
+    "performanceInsights": "Aucune analyse de performance pour l’instant. Elles apparaissent une fois que les publications publiées ont collecté des statistiques.",
+    "persona": "Aucune consigne personnalisée pour l’instant. Définissez un persona dans la voix de marque.",
+    "prompting": "Aucune amorce de prompt ni suggestion de conversation pour l’instant. Générez-en dans la voix de marque ou lancez /interview.",
+    "recentPosts": "Aucune publication récente au cours des 14 derniers jours.",
+    "skills": "Aucune compétence active pour cette marque. Activez-en sur la page Compétences.",
+    "strategy": "Aucune stratégie pour l’instant. Lancez /interview ou ouvrez la voix de marque.",
+    "visualIdentity": "Aucune identité visuelle pour l’instant. Ajoutez des couleurs, des polices et un logo dans le kit de marque.",
+    "voice": "Aucune voix pour l’instant. Lancez /interview ou ouvrez la voix de marque."
+  },
+  "fields": {
+    "angle": "Angle",
+    "approvedHooks": "Accroches approuvées",
+    "audience": "Audience",
+    "bannedPhrases": "Expressions interdites",
+    "colors": "Couleurs",
+    "contentTypes": "Types de contenu",
+    "conversationStarters": "Suggestions de conversation",
+    "doNotSoundLike": "Éviter de ressembler à",
+    "exemplars": "Exemples types",
+    "font": "Police",
+    "frequency": "Fréquence",
+    "goals": "Objectifs",
+    "hashtags": "Hashtags",
+    "messagingPillars": "Piliers de message",
+    "platforms": "Plateformes",
+    "referenceImages": "Images de référence",
+    "sampleOutput": "Exemple de sortie",
+    "seeds": "Amorces de prompt",
+    "style": "Style",
+    "taglines": "Slogans",
+    "tone": "Ton",
+    "topics": "Sujets",
+    "topicsNotInjected": "Enregistrés sur la marque, pas encore intégrés au prompt.",
+    "values": "Valeurs",
+    "writingRules": "Règles de rédaction"
+  },
+  "insights": {
+    "confidence": "{confidence} % de confiance",
+    "empty": "Aucune analyse de performance pour l’instant. Elles apparaissent une fois que les publications publiées ont collecté des statistiques.",
+    "loadError": "Impossible de charger les analyses de performance.",
+    "title": "Analyses de performance"
+  },
+  "layers": {
+    "guidelines": "Consignes de marque",
+    "identity": "Identité",
+    "knowledge": "Connaissances récupérées",
+    "memories": "Mémoires injectées",
+    "patterns": "Schémas éprouvés",
+    "performanceInsights": "Analyses de performance",
+    "persona": "Consignes personnalisées",
+    "prompting": "Amorces de prompt et suggestions",
+    "recentPosts": "Publications récentes",
+    "skills": "Compétences",
+    "strategy": "Stratégie",
+    "visualIdentity": "Identité visuelle",
+    "voice": "Voix"
+  },
+  "loadError": "Impossible de charger ce que l’agent sait de cette marque.",
+  "memories": {
+    "archive": "Archiver",
+    "archiveError": "Impossible d’archiver cette mémoire",
+    "archived": "Mémoire archivée",
+    "brandEmpty": "Aucune mémoire de marque pour l’instant.",
+    "brandTitle": "Mémoires de la marque",
+    "injectedDescription": "Les mémoires classées pour ce tour, dans l’ordre où l’agent les lit.",
+    "loadError": "Impossible de charger les mémoires.",
+    "personalEmpty": "Vous n’avez pas encore de mémoires personnelles.",
+    "personalTitle": "Vos mémoires personnelles",
+    "score": "score {score}",
+    "scope": {
+      "brand": "Marque",
+      "org": "Organisation",
+      "personal": "Personnel"
+    }
+  },
+  "model": {
+    "credits": "{credits} crédits par tour",
+    "title": "Modèle"
+  },
+  "origin": {
+    "brand_knowledge": "Connaissances",
+    "context_memory": "Contexte enregistré"
+  },
+  "preview": {
+    "clear": "Effacer",
+    "label": "Prévisualiser un message",
+    "placeholder": "p. ex. Rédige une publication de lancement pour la semaine prochaine",
+    "submit": "Prévisualiser"
+  },
+  "prompt": {
+    "copy": "Copier",
+    "hide": "Masquer le prompt brut",
+    "memoryBlock": "Message de mémoire enregistrée",
+    "show": "Afficher le prompt brut",
+    "title": "Prompt brut"
+  },
+  "refresh": "Actualiser",
+  "retry": "Réessayer",
+  "status": {
+    "empty": "Vide",
+    "injected": "Dans le prompt",
+    "storedOnly": "Enregistré, absent du prompt"
+  },
+  "title": "Contexte de l’agent"
+}

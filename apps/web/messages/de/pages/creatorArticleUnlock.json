@@ -1,0 +1,15 @@
+{
+  "unlockTitle": "„{article}“ freischalten",
+  "unlockDescription": "Einmalig {price, plural, one {# Credit} other {# Credits}} aus den Credits Ihres Workspaces. Sie behalten den Zugriff dauerhaft.",
+  "unlock": "Für {price, plural, one {# Credit} other {# Credits}} freischalten",
+  "unlocking": "Wird freigeschaltet…",
+  "subscribersTitle": "„{article}“ ist für Abonnenten",
+  "subscribersDescription": "Abonnieren Sie diesen Creator, um ihn und alles andere, was er veröffentlicht, zu lesen.",
+  "openTitle": "Sie können „{article}“ lesen",
+  "openDescription": "Der vollständige Artikel steht Ihnen auf genfeed.ai offen.",
+  "read": "Artikel lesen",
+  "needCreditsTitle": "Nicht genug Credits",
+  "needCreditsDescription": "Ihr Workspace braucht mehr Credits, um diesen Artikel freizuschalten.",
+  "buyCredits": "Credits kaufen",
+  "failed": "Der Artikel konnte nicht freigeschaltet werden. Versuchen Sie es erneut."
+}

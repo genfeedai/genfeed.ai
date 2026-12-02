@@ -1,0 +1,6 @@
+{
+  "approvalGate": {
+    "title": "Tú tienes la última palabra",
+    "description": "Mientras esta barrera esté activa, no se publica nada sin tu aprobación. Activar la publicación automática la elimina: lo aprobado se publica automáticamente."
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "home": {
+    "accountsLabel": "Comptes",
+    "actionsTitle": "Travailler cette destination",
+    "brandMissing": "Marque introuvable.",
+    "calendar": {
+      "cta": "Ouvrir le calendrier",
+      "label": "Calendrier"
+    },
+    "connection": {
+      "cta": "Gérer la connexion",
+      "ctaReconnect": "Reconnecter le compte",
+      "descriptionAttention": "{account} demande votre attention. Reconnectez-le ou consultez les paramètres des réseaux sociaux.",
+      "descriptionConnected": "{account} est connecté. Ouvrez les paramètres des réseaux sociaux pour le gérer ou le reconnecter.",
+      "descriptionHealthy": "{account} est en bonne santé. Reconnectez-le depuis les paramètres des réseaux sociaux si les publications se bloquent.",
+      "descriptionNeedsReconnect": "{account} doit être reconnecté. Ouvrez les paramètres des réseaux sociaux pour le reconnecter.",
+      "healthAttention": "Demande votre attention",
+      "healthConnected": "Connecté",
+      "healthHealthy": "Sain",
+      "healthNeedsReconnect": "Reconnexion requise",
+      "label": "Connexion",
+      "unnamedAccount": "Ce compte"
+    },
+    "create": {
+      "cta": "Créer",
+      "label": "Créer"
+    },
+    "empty": {
+      "connect": "Connecter {platform}",
+      "description": "Connectez cette destination pour voir sa file, sa boîte d’engagement et son état.",
+      "manage": "Ouvrir les paramètres des réseaux sociaux",
+      "title": "{platform} n’est pas connecté"
+    },
+    "engage": {
+      "cta": "Ouvrir les messages",
+      "label": "Interaction"
+    },
+    "live": {
+      "cta": "Ouvrir le direct",
+      "label": "Direct"
+    },
+    "queue": {
+      "cta": "Ouvrir la file",
+      "label": "File d’attente"
+    },
+    "replies": {
+      "cta": "Ouvrir les réponses",
+      "label": "Réponses"
+    },
+    "title": "Accueil {platform}",
+    "winners": {
+      "cta": "Ouvrir les analyses",
+      "label": "Meilleures publications"
+    }
+  }
+}
