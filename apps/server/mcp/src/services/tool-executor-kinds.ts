@@ -63,7 +63,6 @@ export type ExecutorKind =
   | 'account-management'
   | 'social-messages'
   | 'clipper-projects'
-  | 'editor'
   | 'workspace-app'
   | 'brand-kit'
   | 'storyboard-capabilities'

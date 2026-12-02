@@ -32,15 +32,8 @@ import {
   type AnalyzeClipperProjectParams,
   ClipperClient,
   type CreateClipperProjectFromYoutubeParams,
-  type GenerateClipsParams,
-  type ListClipperProjectsParams,
 } from '@mcp/services/client/clipper.client';
 import { ContentClient } from '@mcp/services/client/content.client';
-import {
-  EditorClient,
-  type ListEditorProjectsParams,
-  type OpenInEditorParams,
-} from '@mcp/services/client/editor.client';
 import { LinkedInClient } from '@mcp/services/client/linkedin.client';
 import type { LinkedInConnectionStatus } from '@mcp/services/client/linkedin.client.types';
 import { MediaClient } from '@mcp/services/client/media.client';
@@ -142,7 +135,6 @@ export class ClientService {
   private readonly analytics: AnalyticsClient;
   private readonly content: ContentClient;
   private readonly clipper: ClipperClient;
-  private readonly editor: EditorClient;
   readonly workspaceApp: WorkspaceAppClient;
   readonly brandKit: BrandKitClient;
   readonly operator: OperatorClient;
@@ -173,7 +165,6 @@ export class ClientService {
     this.analytics = new AnalyticsClient(this.base);
     this.content = new ContentClient(this.base);
     this.clipper = new ClipperClient(this.base);
-    this.editor = new EditorClient(this.base);
     this.workspaceApp = new WorkspaceAppClient(this.base);
     this.brandKit = new BrandKitClient(this.base);
     this.operator = new OperatorClient(this.base);
@@ -419,34 +410,6 @@ export class ClientService {
 
   getClipperProject(projectId: string): Promise<Record<string, unknown>> {
     return this.clipper.getClipperProject(projectId);
-  }
-
-  generateClips(params: GenerateClipsParams): Promise<Record<string, unknown>> {
-    return this.clipper.generateClips(params);
-  }
-
-  listClipperProjects(
-    params: ListClipperProjectsParams = {},
-  ): Promise<Array<Record<string, unknown>>> {
-    return this.clipper.listClipperProjects(params);
-  }
-
-  openInEditor(params: OpenInEditorParams): Promise<Record<string, unknown>> {
-    return this.editor.openInEditor(params);
-  }
-
-  listEditorProjects(
-    params: ListEditorProjectsParams = {},
-  ): Promise<Array<Record<string, unknown>>> {
-    return this.editor.listEditorProjects(params);
-  }
-
-  getEditorProject(projectId: string): Promise<Record<string, unknown>> {
-    return this.editor.getEditorProject(projectId);
-  }
-
-  startEditorRender(projectId: string): Promise<Record<string, unknown>> {
-    return this.editor.startEditorRender(projectId);
   }
 
   listPresets() {
