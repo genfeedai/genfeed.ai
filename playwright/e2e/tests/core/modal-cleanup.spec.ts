@@ -5,6 +5,7 @@ import {
   mockWorkspaceTasks,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { pageIdentity } from '../../utils/app-chrome';
 
 interface ModalGlobalState {
   appRootAriaHidden: string | null;
@@ -59,9 +60,7 @@ test.describe('Modal cleanup', () => {
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(APP_ROUTES.WORKSPACE.OVERVIEW);
-    await expect(
-      authenticatedPage.getByRole('navigation', { name: 'Breadcrumb' }),
-    ).toContainText('Overview');
+    await expect(pageIdentity(authenticatedPage, 'Overview')).toBeVisible();
 
     const sidebar = authenticatedPage
       .getByTestId('desktop-sidebar-rail')

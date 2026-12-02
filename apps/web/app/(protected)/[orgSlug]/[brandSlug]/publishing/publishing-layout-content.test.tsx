@@ -25,6 +25,25 @@ const openModalMock = vi.fn();
 const pushMock = vi.fn();
 const hrefMock = vi.fn((path: string) => `/acme/main${path}`);
 
+const sidebarNavigation = vi.hoisted(() => ({ pageLabel: '' }));
+
+vi.mock(
+  '@genfeedai/contexts/ui/sidebar-navigation-context',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@genfeedai/contexts/ui/sidebar-navigation-context')
+      >();
+    return {
+      ...actual,
+      useSidebarNavigation: () => ({
+        ...actual.useSidebarNavigation(),
+        breadcrumbPageLabel: sidebarNavigation.pageLabel,
+      }),
+    };
+  },
+);
+
 const brandMock = vi.hoisted(() => ({
   label: 'Acme Creator',
   credentials: [] as { id: string; platform: string }[],
@@ -113,6 +132,7 @@ function RefreshFixture({ reload }: { reload: () => void }) {
 describe('PublishingLayoutContent', () => {
   beforeEach(() => {
     modalCallbacks.articleMount.mockClear();
+    sidebarNavigation.pageLabel = '';
     brandMock.label = 'Acme Creator';
     brandMock.credentials = [];
     modalCallbacks.post = undefined;
@@ -149,6 +169,23 @@ describe('PublishingLayoutContent', () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     }
+  });
+
+  it.each([
+    ['Calendar', 'Calendar'],
+    ['Posts', 'Posts'],
+    ['', 'Publishing'],
+  ])('names the page after the open menu item %j: %s', (pageLabel, title) => {
+    sidebarNavigation.pageLabel = pageLabel;
+    render(
+      <PublishingLayoutContent>
+        <div>calendar</div>
+      </PublishingLayoutContent>,
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: title }),
+    ).toBeInTheDocument();
   });
 
   it('lets Campaigns own their chrome instead of the Posts New post menu', () => {
