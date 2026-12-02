@@ -113,6 +113,12 @@ export default function AnalyticsBrandOverview({
           sort: '-createdAt',
         });
       } catch (error) {
+        if (isMissingBrand(error)) {
+          logger.warn('Brand posts requested for a missing brand', {
+            reportToSentry: false,
+          });
+          return EMPTY_POSTS;
+        }
         logger.error('Failed to fetch brand posts', error);
         throw error;
       }
@@ -132,6 +138,12 @@ export default function AnalyticsBrandOverview({
             cred.platform?.toLowerCase() ? [cred.platform.toLowerCase()] : [],
           );
       } catch (error) {
+        if (isMissingBrand(error)) {
+          logger.warn('Brand credentials requested for a missing brand', {
+            reportToSentry: false,
+          });
+          return EMPTY_PLATFORMS;
+        }
         logger.error('Failed to fetch brand credentials', error);
         throw error;
       }
