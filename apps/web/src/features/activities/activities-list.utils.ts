@@ -25,12 +25,12 @@ import type {
   IActivityPopulated,
 } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
-import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import {
   classifyGenerationFailure,
   type GenerationFailureReason,
 } from '@genfeedai/utils/media/generation-failure.util';
 import { EnvironmentService } from '@services/core/environment.service';
+import { htmlToPlainLines } from '@/lib/text/html-to-plain-line';
 
 const SAFE_IDENTIFIER_PATTERN = /^[a-zA-Z0-9_-]+$/;
 const PUBLISHED_ACTIVITY_PATTERN = /Published to (\w+):\s*(https?:\/\/\S+)/i;
@@ -385,7 +385,7 @@ export function getActivityDescription(
   // A post's events are folded into one row; it reads as the post itself.
   // Post copy is stored as editor HTML, so it is flattened to plain text first.
   const postText = activity.postGroup
-    ? stripHtmlToPlainText(activity.preview?.text)
+    ? htmlToPlainLines(activity.preview?.text)
     : undefined;
   if (postText) {
     return postText.split('\n')[0];
@@ -396,7 +396,7 @@ export function getActivityDescription(
     const fromValue =
       (typeof parsed?.description === 'string' && parsed.description) ||
       (typeof parsed?.label === 'string' && parsed.label);
-    const plainFromValue = fromValue ? stripHtmlToPlainText(fromValue) : '';
+    const plainFromValue = fromValue ? htmlToPlainLines(fromValue) : '';
     if (plainFromValue && !plainFromValue.startsWith('{')) {
       return plainFromValue;
     }
