@@ -13,11 +13,11 @@ import {
   isThemePreference,
   LOCALE_LABELS,
   THEME_PREFERENCES,
-  type ThemePreference,
 } from '@genfeedai/contracts/constants';
 import type { ISetting } from '@genfeedai/contracts/interfaces';
 import { PERSONAL_SETTINGS_ANCHOR } from '@/config/personal-settings-anchor';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
+import { useAppLocale } from '@app-i18n/app-locale';
 import { useAuthUser } from '@hooks/auth/use-auth-user/use-auth-user';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { User } from '@models/auth/user.model';
@@ -48,27 +48,6 @@ const SELECTABLE_LOCALES = getSelectableLocales(
   process.env.NODE_ENV !== 'production',
 );
 
-const THEME_LABELS: Record<ThemePreference, string> = {
-  dark: 'Dark',
-  light: 'Light',
-  system: 'System',
-};
-
-const AGENT_MODE_LABELS: Record<AgentThreadMode, string> = {
-  [AgentThreadMode.AUTO]: 'Auto',
-  [AgentThreadMode.MANUAL]: 'Manual',
-  [AgentThreadMode.PLAN]: 'Plan',
-};
-
-const AGENT_MODE_DESCRIPTIONS: Record<AgentThreadMode, string> = {
-  [AgentThreadMode.AUTO]:
-    'Auto — the Agent generates, writes brand context, and runs gated actions without asking. Sending to people or publishing still confirms.',
-  [AgentThreadMode.MANUAL]:
-    'Manual — the Agent asks before spending credits, writing brand context, or running a gated action.',
-  [AgentThreadMode.PLAN]:
-    'Plan — the Agent drafts a plan with a credit estimate and runs it only after you approve.',
-};
-
 function isAgentThreadMode(value: string): value is AgentThreadMode {
   return (Object.values(AgentThreadMode) as string[]).includes(value);
 }
@@ -78,6 +57,7 @@ export default function SettingsProfilePage() {
   const { user, isLoaded } = useAuthUser();
   const { currentUser, mutateUser } = useCurrentUser();
   const { setTheme, theme } = useTheme();
+  const { locale: activeLocale, setLocale } = useAppLocale();
   const notifications = NotificationsService.getInstance();
 
   const getUsersService = useAuthedService((token: string) =>
@@ -142,6 +122,25 @@ export default function SettingsProfilePage() {
     ],
   );
 
+  const handleLocaleChange = useCallback(
+    async (value: string) => {
+      if (!SELECTABLE_LOCALES.includes(value as AppLocale)) {
+        return;
+      }
+
+      const previousLocale = activeLocale;
+      setLocale(value as AppLocale);
+
+      if (await patchSettings({ locale: value as AppLocale })) {
+        notifications.success(translate('settings.profile.language.saved'));
+      } else {
+        setLocale(previousLocale);
+        notifications.error(translate('settings.profile.language.saveError'));
+      }
+    },
+    [activeLocale, notifications, patchSettings, setLocale, translate],
+  );
+
   if (!isLoaded) {
     return (
       <div className="flex items-center justify-center min-h-form">
@@ -151,12 +150,11 @@ export default function SettingsProfilePage() {
   }
 
   const agentMode = currentUser?.settings?.agentMode ?? AgentThreadMode.MANUAL;
-  // A stored locale that is not selectable here (the pseudo-locale in a
-  // production build) would leave the trigger blank, so the picker shows the
-  // default and offers the way back out.
-  const storedLocale = currentUser?.settings?.locale ?? DEFAULT_LOCALE;
-  const locale = SELECTABLE_LOCALES.includes(storedLocale)
-    ? storedLocale
+  // A language that is not selectable here (the pseudo-locale in a production
+  // build) would leave the trigger blank, so the picker shows the default and
+  // offers the way back out.
+  const locale = SELECTABLE_LOCALES.includes(activeLocale)
+    ? activeLocale
     : DEFAULT_LOCALE;
   const storedTheme = currentUser?.settings?.theme;
   const selectedTheme = isThemePreference(theme)
@@ -193,12 +191,9 @@ export default function SettingsProfilePage() {
           id={PERSONAL_SETTINGS_ANCHOR.LANGUAGE}
           label={translate('settings.profile.language.label')}
         >
-          {/* The preference is saved; the app interface currently uses a static locale. */}
           <Select
             disabled={isSaving}
-            onValueChange={(value) =>
-              patchSettings({ locale: value as AppLocale })
-            }
+            onValueChange={handleLocaleChange}
             value={locale}
           >
             <SelectTrigger
@@ -246,7 +241,7 @@ export default function SettingsProfilePage() {
             <SelectContent>
               {THEME_PREFERENCES.map((preference) => (
                 <SelectItem key={preference} value={preference}>
-                  {THEME_LABELS[preference]}
+                  {translate(`settings.profile.theme.${preference}`)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -260,7 +255,7 @@ export default function SettingsProfilePage() {
 
       <SettingsSection title={translate('settings.profile.sections.agent')}>
         <SettingsRow
-          description={AGENT_MODE_DESCRIPTIONS[agentMode]}
+          description={translate(`settings.profile.agentModeHelp.${agentMode}`)}
           htmlFor="personal-agent-mode"
           label={translate('settings.profile.agentMode.label')}
         >
@@ -290,7 +285,7 @@ export default function SettingsProfilePage() {
             <SelectContent>
               {Object.values(AgentThreadMode).map((mode) => (
                 <SelectItem key={mode} value={mode}>
-                  {AGENT_MODE_LABELS[mode]}
+                  {translate(`settings.profile.agentModeOption.${mode}`)}
                 </SelectItem>
               ))}
             </SelectContent>

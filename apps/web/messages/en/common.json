@@ -1210,11 +1210,28 @@
       },
       "language": {
         "label": "Language",
-        "placeholder": "Select a language"
+        "placeholder": "Select a language",
+        "saved": "Language saved.",
+        "saveError": "Could not save your language."
       },
       "appearance": {
         "label": "Appearance",
         "placeholder": "Select an appearance"
+      },
+      "theme": {
+        "dark": "Dark",
+        "light": "Light",
+        "system": "System"
+      },
+      "agentModeOption": {
+        "auto": "Auto",
+        "manual": "Manual",
+        "plan": "Plan"
+      },
+      "agentModeHelp": {
+        "auto": "Auto — the Agent generates, writes brand context, and runs gated actions without asking. Sending to people or publishing still confirms.",
+        "manual": "Manual — the Agent asks before spending credits, writing brand context, or running a gated action.",
+        "plan": "Plan — the Agent drafts a plan with a credit estimate and runs it only after you approve."
       }
     },
     "skills": {
@@ -1528,6 +1545,15 @@
       "title": "Language",
       "label": "Default language",
       "placeholder": "Select a language"
+    },
+    "menu": {
+      "account": "Account",
+      "personal": "Personal",
+      "notifications": "Notifications",
+      "progress": "Progress",
+      "help": "Help",
+      "desktop": "Desktop",
+      "about": "About"
     }
   },
   "workspaceOverlay": {

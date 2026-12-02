@@ -14,3 +14,31 @@ export function mergeMessageTrees(
   }
   return messages;
 }
+
+/**
+ * Resolve a partial locale pack key by key against the English source, so a
+ * key with no translation degrades to English instead of a blank string.
+ */
+export function fillFromEnglish(
+  english: IntlMessageTree,
+  localized: IntlMessageTree,
+): IntlMessageTree {
+  const merged: Record<string, IntlMessageTree | string> = {};
+
+  for (const [key, englishValue] of Object.entries(english)) {
+    const localizedValue = localized[key];
+
+    if (typeof englishValue === 'string') {
+      merged[key] =
+        typeof localizedValue === 'string' ? localizedValue : englishValue;
+      continue;
+    }
+
+    merged[key] = fillFromEnglish(
+      englishValue,
+      typeof localizedValue === 'object' ? localizedValue : {},
+    );
+  }
+
+  return merged;
+}

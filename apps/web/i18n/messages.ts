@@ -1,8 +1,10 @@
 import { type AppLocale, PSEUDO_LOCALE } from '@genfeedai/contracts/constants';
+import type { IntlMessageTree } from '@/props/providers/intl-provider.props';
 import agent from '../messages/en/agent.json';
 import common from '../messages/en/common.json';
 import pages from '../messages/en/pages';
 import ui from '../messages/en/ui.json';
+import { fillFromEnglish } from './message-tree';
 import { pseudoLocalizeMessages } from './pseudo';
 
 /**
@@ -29,37 +31,11 @@ const EN_MESSAGES = {
 
 export type AppMessages = typeof EN_MESSAGES;
 
-type MessageTree = {
-  readonly [key: string]: MessageTree | string;
-};
-
-function mergeMessageTree(
-  english: MessageTree,
-  localized: MessageTree,
-): MessageTree {
-  const merged: Record<string, MessageTree | string> = {};
-
-  for (const [key, englishValue] of Object.entries(english)) {
-    const localizedValue = localized[key];
-
-    if (typeof englishValue === 'string') {
-      merged[key] =
-        typeof localizedValue === 'string' ? localizedValue : englishValue;
-      continue;
-    }
-
-    merged[key] = mergeMessageTree(
-      englishValue,
-      typeof localizedValue === 'object' ? localizedValue : {},
-    );
-  }
-
-  return merged;
-}
-
 /** Resolve a partial locale pack key-by-key against the English source. */
-export function mergeMessagesWithEnglish(localized: MessageTree): AppMessages {
-  return mergeMessageTree(EN_MESSAGES, localized) as AppMessages;
+export function mergeMessagesWithEnglish(
+  localized: IntlMessageTree,
+): AppMessages {
+  return fillFromEnglish(EN_MESSAGES, localized) as AppMessages;
 }
 
 export function loadMessages(locale: AppLocale): AppMessages {
