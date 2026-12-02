@@ -1,3 +1,4 @@
+import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import { PostEntity } from '@api/collections/posts/entities/post.entity';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
@@ -257,6 +258,16 @@ export class CronYoutubeStatusService implements OnModuleInit {
         }
       }
     } catch (error: unknown) {
+      // The channel was disconnected or removed, so there is no credential to
+      // ask YouTube with. The post keeps its state until the owner reconnects;
+      // that is an expected account state, not a fault to report.
+      if (error instanceof CredentialRefreshTargetMissingException) {
+        this.logger.warn(
+          `${url} post ${post.id} has no connected YouTube credential, status not checked`,
+          { brandId: post.brandId, postId: post.id },
+        );
+        return;
+      }
       // If video not found on YouTube, mark post as deleted
       const errorMessage = getErrorMessage(error, {
         fallback: String,

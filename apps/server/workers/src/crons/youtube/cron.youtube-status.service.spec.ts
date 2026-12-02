@@ -19,6 +19,7 @@ describe('YouTube status workflows', () => {
   });
 });
 
+import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
@@ -118,6 +119,24 @@ function youtubeHarness() {
 }
 
 describe('YouTube publication confirmation', () => {
+  it('leaves a post alone and does not report an error when its channel has no credential', async () => {
+    const h = youtubeHarness();
+    h.youtube.getVideoStatus.mockRejectedValue(
+      new CredentialRefreshTargetMissingException(
+        'Youtube credential not found',
+      ),
+    );
+
+    await h.reconcile();
+
+    expect(h.logger.error).not.toHaveBeenCalled();
+    expect(h.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('no connected YouTube credential'),
+      expect.objectContaining({ postId: 'post-1' }),
+    );
+    expect(h.scheduler.transitionPost).not.toHaveBeenCalled();
+  });
+
   it.each(['public', 'private', 'unlisted'])(
     'guards the queried video and creates public-only finalization for %s',
     async (privacyStatus) => {
