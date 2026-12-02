@@ -1,0 +1,72 @@
+{
+  "actions": {
+    "exportCsv": "Exportar créditos",
+    "refresh": "Actualizar"
+  },
+  "errors": {
+    "export": "No se pudo exportar el uso. Inténtalo de nuevo.",
+    "loadTitle": "No se pudo cargar el uso. Prueba a actualizar."
+  },
+  "filters": {
+    "allBrands": "Todas las marcas",
+    "brand": "Marca",
+    "dateRange": "Intervalo de fechas",
+    "lastDays": "Últimos {days} días"
+  },
+  "metrics": {
+    "creditsUsed": {
+      "label": "Créditos usados"
+    },
+    "generations": {
+      "label": "Generaciones"
+    },
+    "activeDays": {
+      "label": "Días activos"
+    }
+  },
+  "notifications": {
+    "exported": "Informe de créditos exportado"
+  },
+  "title": "Uso",
+  "tabs": {
+    "overview": "Resumen",
+    "generations": "Generaciones",
+    "workflows": "Flujos de trabajo"
+  },
+  "notRecorded": "Sin registrar",
+  "entryTypes": {
+    "llm": "Generación de texto",
+    "media": "Generación de medios",
+    "credit": "Cargo de créditos"
+  },
+  "charts": {
+    "creditsUsed": "Consumo diario de créditos (GEN)",
+    "generationCount": "Generaciones por día",
+    "loading": "Cargando el gráfico…"
+  },
+  "tables": {
+    "brandSplit": {
+      "label": "Uso por marca"
+    },
+    "emptyLabel": "Sin uso en este periodo",
+    "headers": {
+      "brand": "Marca",
+      "creditsUsed": "Créditos usados",
+      "generations": "Generaciones",
+      "model": "Modelo",
+      "type": "Tipo",
+      "when": "Cuándo"
+    },
+    "ledger": {
+      "label": "Historial de generaciones",
+      "entries": "entradas",
+      "creditNotice": "Los cargos de créditos se registran por separado. «Sin registrar» significa que una generación no tiene un importe de créditos asociado. Las exportaciones incluyen hasta 10 000 entradas."
+    }
+  },
+  "workflowAccounting": {
+    "execution": "Ejecución",
+    "title": "Uso de flujos de trabajo",
+    "empty": "Sin flujos de trabajo en este periodo",
+    "limit": "Los últimos 100 flujos de trabajo de este periodo. Estos totales son una vista aparte del uso; no los sumes a los totales de generaciones."
+  }
+}

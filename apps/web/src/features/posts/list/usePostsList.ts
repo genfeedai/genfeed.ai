@@ -119,6 +119,13 @@ export function usePostsList({
   // `?? []` inline would mint a fresh array on every render. Memoize the
   // fallbacks so an omitted prop stays referentially stable.
   const translateCollection = useTranslations('pages.posts.list.collection');
+  const translateColumns = useTranslations('pages.posts.list.builders.columns');
+  const translateTableActions = useTranslations(
+    'pages.posts.list.builders.tableActions',
+  );
+  const translateCardActions = useTranslations(
+    'pages.posts.list.builders.cardActions',
+  );
   const hydratedPosts = useMemo(
     () => initialPosts ?? EMPTY_POSTS,
     [initialPosts],
@@ -562,6 +569,7 @@ export function usePostsList({
         onOpenIngredient: openIngredientSidebar,
         onStatusChanged: () => findAllPosts(),
         scope,
+        translate: translateColumns,
       }),
     [
       hasPublicPosts,
@@ -570,6 +578,7 @@ export function usePostsList({
       handlePostEvaluated,
       openIngredientSidebar,
       findAllPosts,
+      translateColumns,
     ],
   );
 
@@ -586,6 +595,7 @@ export function usePostsList({
         onSuggestScheduleWithAgent,
         onViewIngredient: handleViewIngredient,
         scope,
+        translate: translateTableActions,
       }),
     [
       scope,
@@ -598,6 +608,7 @@ export function usePostsList({
       handleRetryPost,
       onSuggestScheduleWithAgent,
       handleViewIngredient,
+      translateTableActions,
     ],
   );
 
@@ -642,6 +653,7 @@ export function usePostsList({
           onSuggestScheduleWithAgent,
           onViewIngredient: handleViewIngredient,
           scope,
+          translate: translateCardActions,
         }),
       [
         editableStatuses,
@@ -655,6 +667,7 @@ export function usePostsList({
         onSuggestScheduleWithAgent,
         handleViewIngredient,
         scope,
+        translateCardActions,
       ],
     );
 

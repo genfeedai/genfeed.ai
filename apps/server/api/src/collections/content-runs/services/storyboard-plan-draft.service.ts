@@ -13,6 +13,7 @@ import {
 import {
   assembleStoryboardDraft,
   buildStoryboardDraftMessages,
+  fitStoryboardSectionLabels,
   STORYBOARD_MIN_SHOTS,
   type StoryboardDraftActor,
   StoryboardDraftOutputError,
@@ -125,7 +126,9 @@ export class StoryboardPlanDraftService {
         },
       });
       const output = storyboardDraftOutputSchema.parse(
-        JSON.parse(response.choices[0]?.message.content ?? ''),
+        fitStoryboardSectionLabels(
+          JSON.parse(response.choices[0]?.message.content ?? ''),
+        ),
       );
       return assembleStoryboardDraft(request, output);
     } catch (error: unknown) {
@@ -157,7 +160,9 @@ export class StoryboardPlanDraftService {
         },
       });
       const output = storyboardSlideshowDraftOutputSchema.parse(
-        JSON.parse(response.choices[0]?.message.content ?? ''),
+        fitStoryboardSectionLabels(
+          JSON.parse(response.choices[0]?.message.content ?? ''),
+        ),
       );
       return assembleStoryboardSlideshowDraft(request, output);
     } catch (error: unknown) {
@@ -190,7 +195,9 @@ export class StoryboardPlanDraftService {
         },
       });
       const output = storyboardLongFormDraftOutputSchema.parse(
-        JSON.parse(response.choices[0]?.message.content ?? ''),
+        fitStoryboardSectionLabels(
+          JSON.parse(response.choices[0]?.message.content ?? ''),
+        ),
       );
       return assembleStoryboardLongFormDraft(request, output);
     } catch (error: unknown) {
@@ -220,7 +227,9 @@ export class StoryboardPlanDraftService {
         },
       });
       const output = storyboardLongFormTranslationOutputSchema.parse(
-        JSON.parse(response.choices[0]?.message.content ?? ''),
+        fitStoryboardSectionLabels(
+          JSON.parse(response.choices[0]?.message.content ?? ''),
+        ),
       );
       return applyStoryboardLongFormTranslation(request.plan, output);
     } catch (error: unknown) {

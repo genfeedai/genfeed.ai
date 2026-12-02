@@ -28,6 +28,7 @@ import { Label } from '@ui/primitives/label';
 import { Switch } from '@ui/primitives/switch';
 import { Text } from '@ui/typography/text';
 import { RefreshCw, Send } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { WebhookFormState } from '@/features/settings/props/webhooks-content.props';
 
@@ -112,6 +113,8 @@ function statusVariant(
 }
 
 export default function SettingsWebhooksPage() {
+  const translate = useTranslations('pages.connectors.webhooks');
+
   const { organizationId, isReady } = useBrand();
   const queryClient = useQueryClient();
   // The settings read through React Query, so coming back to the page paints
@@ -296,7 +299,7 @@ export default function SettingsWebhooksPage() {
 
   return (
     <div className="grid gap-4">
-      <Card label="Outbound Webhook Endpoint">
+      <Card label={translate('outboundWebhookEndpoint')}>
         {isLoading ? (
           <div data-testid="webhook-form-loading">
             <SkeletonCard showImage={false} />
@@ -308,8 +311,8 @@ export default function SettingsWebhooksPage() {
           >
             <Switch
               isChecked={form.isWebhookEnabled}
-              label="Enable endpoint"
-              description="Disabled endpoints do not receive publish webhook events."
+              label={translate('enableEndpoint')}
+              description={translate('disabledEndpointsDoNotReceive')}
               onCheckedChange={(checked) =>
                 setForm((current) => ({
                   ...current,
@@ -319,10 +322,12 @@ export default function SettingsWebhooksPage() {
             />
 
             <div className="grid gap-2">
-              <Label htmlFor="webhook-endpoint">Endpoint URL</Label>
+              <Label htmlFor="webhook-endpoint">
+                {translate('endpointUrl')}
+              </Label>
               <Input
                 id="webhook-endpoint"
-                placeholder="https://example.com/webhooks/genfeed"
+                placeholder={translate('httpsExampleComWebhooksGenfeed')}
                 value={form.webhookEndpoint}
                 onChange={(event) =>
                   setForm((current) => ({
@@ -334,11 +339,13 @@ export default function SettingsWebhooksPage() {
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="webhook-secret">Signing secret</Label>
+              <Label htmlFor="webhook-secret">
+                {translate('signingSecret')}
+              </Label>
               <Input
                 id="webhook-secret"
                 type="password"
-                placeholder="Leave blank to keep the existing secret"
+                placeholder={translate('leaveBlankToKeepThe')}
                 value={form.webhookSecret}
                 onChange={(event) =>
                   setForm((current) => ({
@@ -351,9 +358,9 @@ export default function SettingsWebhooksPage() {
 
             <div className="grid gap-2">
               <div className="flex items-center justify-between gap-3">
-                <Label>Events</Label>
+                <Label>{translate('events')}</Label>
                 <span className="text-xs text-muted-foreground">
-                  No selection means every event
+                  {translate('noSelectionMeansEveryEvent')}
                 </span>
               </div>
               <div className="grid gap-2 md:grid-cols-2">
@@ -374,7 +381,7 @@ export default function SettingsWebhooksPage() {
                 isLoading={isSaving}
                 onClick={saveSettings}
               >
-                Save
+                {translate('save')}
               </Button>
               <Button
                 icon={<Send />}
@@ -383,11 +390,11 @@ export default function SettingsWebhooksPage() {
                 onClick={testDelivery}
                 variant={SECONDARY_BUTTON_VARIANT}
               >
-                Test delivery
+                {translate('testDelivery')}
               </Button>
               {!isWebhookConfigured ? (
                 <Text as="span" className="text-xs text-foreground/60">
-                  Save an enabled endpoint before sending a test.
+                  {translate('saveAnEnabledEndpointBefore')}
                 </Text>
               ) : null}
             </div>
@@ -396,7 +403,7 @@ export default function SettingsWebhooksPage() {
       </Card>
 
       <Card
-        label="Delivery Status"
+        label={translate('deliveryStatus')}
         headerAction={
           deliveryStatus ? (
             <Badge variant={statusVariant(deliveryStatus.status)}>
@@ -412,25 +419,29 @@ export default function SettingsWebhooksPage() {
         ) : (
           <dl className="grid gap-3 text-sm md:grid-cols-2">
             <div>
-              <dt className="text-muted-foreground">Event</dt>
+              <dt className="text-muted-foreground">{translate('event')}</dt>
               <dd className="font-medium">{deliveryStatus?.event ?? 'None'}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Delivery ID</dt>
+              <dt className="text-muted-foreground">
+                {translate('deliveryId')}
+              </dt>
               <dd className="break-all font-mono text-xs">
                 {deliveryStatus?.deliveryId ?? 'None'}
               </dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Queued</dt>
+              <dt className="text-muted-foreground">{translate('queued')}</dt>
               <dd>{formatDate(deliveryStatus?.queuedAt)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Completed</dt>
+              <dt className="text-muted-foreground">
+                {translate('completed')}
+              </dt>
               <dd>{formatDate(deliveryStatus?.completedAt)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Attempt</dt>
+              <dt className="text-muted-foreground">{translate('attempt')}</dt>
               <dd>
                 {typeof deliveryStatus?.attempt === 'number'
                   ? deliveryStatus.attempt
@@ -438,11 +449,13 @@ export default function SettingsWebhooksPage() {
               </dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">HTTP status</dt>
+              <dt className="text-muted-foreground">
+                {translate('httpStatus')}
+              </dt>
               <dd>{formatHttpStatus(deliveryStatus)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Error</dt>
+              <dt className="text-muted-foreground">{translate('error')}</dt>
               <dd>{deliveryStatus?.error ?? 'None'}</dd>
             </div>
           </dl>

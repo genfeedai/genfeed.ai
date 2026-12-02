@@ -1,0 +1,187 @@
+{
+  "badges": {
+    "scopePrefix": "Geltungsbereich: {scope}"
+  },
+  "brandMissing": "Marke nicht gefunden.",
+  "description": "Das Agenten-Laufzeitprofil dieser Marke: Struktur, Stilregler und Beispiele. Auf die Marke beschränkt (nicht organisationsweit).",
+  "fields": {
+    "aggression": {
+      "helper": "Wie scharf oder sanft der Ton wirkt.",
+      "label": "Aggressivität"
+    },
+    "audience": {
+      "helper": "Ein Zielgruppensegment pro Zeile.",
+      "label": "ICP / Zielgruppe"
+    },
+    "avoid": {
+      "helper": "Ein zu vermeidendes Beispiel pro Zeile.",
+      "label": "Negativbeispiele"
+    },
+    "bannedPhrases": {
+      "helper": "Eine unzulässige Formulierung pro Zeile.",
+      "label": "Verbotene Formulierungen"
+    },
+    "beliefs": {
+      "helper": "Eine Grundüberzeugung pro Zeile.",
+      "label": "Überzeugungen"
+    },
+    "description": {
+      "helper": "Wofür dieses Profil gedacht ist.",
+      "label": "Beschreibung"
+    },
+    "endings": {
+      "helper": "Ein Schlusssatz pro Zeile.",
+      "label": "Schlusssätze"
+    },
+    "enemies": {
+      "helper": "Eine Sache, gegen die dieses Konto argumentiert, pro Zeile.",
+      "label": "Feindbilder"
+    },
+    "good": {
+      "helper": "Ein Referenzbeispiel pro Zeile.",
+      "label": "Gute Beispiele"
+    },
+    "guardrails": {
+      "helper": "Eine Leitplanke pro Zeile.",
+      "label": "Leitplanken"
+    },
+    "label": {
+      "helper": "Name dieser Inhaltsregeln.",
+      "label": "Bezeichnung"
+    },
+    "lineRules": {
+      "helper": "Eine Formatierungsregel pro Zeile.",
+      "label": "Zeilenregeln"
+    },
+    "longFormSkeleton": {
+      "helper": "Ein Beat pro Zeile für Threads und Artikel.",
+      "label": "Gerüst für Langformat"
+    },
+    "offers": {
+      "helper": "Eine Sache, die dieses Konto verkauft oder anbietet, pro Zeile.",
+      "label": "Angebote"
+    },
+    "platforms": {
+      "helper": "Eine Plattform pro Zeile (x, linkedin, instagram, tiktok).",
+      "label": "Plattformen"
+    },
+    "proofPoints": {
+      "helper": "Ein Beleg pro Zeile.",
+      "label": "Belege"
+    },
+    "sarcasm": {
+      "helper": "Wie viel trockenen Humor Sie zulassen.",
+      "label": "Sarkasmus"
+    },
+    "scope": {
+      "helper": "Auf dieser Einstellungsseite an die Marke gebunden.",
+      "label": "Geltungsbereich"
+    },
+    "shortFormSkeleton": {
+      "helper": "Ein Beat pro Zeile für One-Liner und kurze Beiträge.",
+      "label": "Gerüst für Kurzformat"
+    },
+    "stance": {
+      "helper": "Der Standpunkt des Kontos.",
+      "label": "Haltung"
+    },
+    "style": {
+      "helper": "Stil von Sätzen und Absätzen.",
+      "label": "Stil"
+    },
+    "tone": {
+      "helper": "Allgemeiner Ton der Ansprache.",
+      "label": "Ton"
+    },
+    "transitions": {
+      "helper": "Eine Übergangsformulierung pro Zeile.",
+      "label": "Übergänge"
+    },
+    "vocabulary": {
+      "helper": "Ein bevorzugtes Wort oder eine bevorzugte Wendung pro Zeile.",
+      "label": "Vokabular"
+    }
+  },
+  "learning": {
+    "accountId": "Konto-ID",
+    "actionFailed": "Die Aktion ist fehlgeschlagen. Aktualisieren Sie den Status, bevor Sie es erneut versuchen.",
+    "actions": {
+      "disable": "Deaktivieren",
+      "pause": "Pausieren",
+      "shadow": "Shadow-Modus"
+    },
+    "activePolicy": "ID der aktiven Richtlinie",
+    "ambiguous": "Das Ergebnis der Aktion ist unbekannt. Wiederholen Sie dieselbe Aktion, um das maßgebliche Ergebnis zu erhalten.",
+    "armVersion": "Version des Arm-Katalogs",
+    "baselineCount": "Anzahl der Basislinien im Geltungsbereich",
+    "completed": "Aktion abgeschlossen.",
+    "completedRefreshFailed": "Die Aktion wurde abgeschlossen, aber die Statusaktualisierung ist fehlgeschlagen. Aktualisieren Sie den Status, bevor Sie eine weitere Aktion ausführen.",
+    "configVersion": "Konfigurationsversion",
+    "conflict": "Der Status hat sich geändert oder die Aktion stand im Konflikt. Prüfen Sie den aktualisierten Status, bevor Sie eine andere Aktion wählen.",
+    "consentVersion": "Version der Beitragseinwilligung",
+    "decisionId": "ID der gewählten Entscheidung",
+    "description": "Prüfen Sie den Kontostatus und separate Deskriptor-Belege oder beschränken Sie ein Konto ausdrücklich mit Sicherheitskontrollen. Der Modus allein belegt weder eine aktivierte private Richtlinie noch erfolgreiches Lernen.",
+    "descriptorHash": "Deskriptor-Hash",
+    "drift": "Drift-Status",
+    "empty": "Keine verbundenen Konten.",
+    "epoch": "Epoche",
+    "exclusions": "Gründe für Nichtverfügbarkeit",
+    "exposureSource": "Expositionsquelle",
+    "failure": "Fehlergrund",
+    "featureVersion": "Version des Feature-Schemas",
+    "format": "Format",
+    "lastReward": "Letzte gültige Belohnung am",
+    "loadError": "Der Lernstatus konnte nicht geladen werden.",
+    "loading": "Lernstatus wird geladen…",
+    "metricMask": "Metrikmaske und Gewichte",
+    "mode": "Modus",
+    "noConsent": "Keine aktuelle Beitragseinwilligung",
+    "noEvidence": "Belege für den Geltungsbereich sind nicht verfügbar; Verlauf und Berechtigung sind unbekannt.",
+    "noneReported": "Keine gemeldet",
+    "objective": "Ziel",
+    "operationIncomplete": "Der Vorgang ist nicht abgeschlossen. Aktualisieren Sie den Status oder wiederholen Sie dieselbe Aktion, um das Ergebnis zu prüfen.",
+    "pinnedPolicy": "ID der angehefteten Richtlinie",
+    "pinnedRelease": "ID des angehefteten empfangenden Release",
+    "platform": "Plattform",
+    "readOnly": "Der Lernstatus ist für Ihre Rolle schreibgeschützt.",
+    "receiving": "Empfangspräferenz",
+    "receivingExplanation": "Der Empfang geteilter Strategien erteilt keine Beitragseinwilligung. Diese Präferenzen sind hier schreibgeschützt.",
+    "refresh": "Status aktualisieren",
+    "retryAction": "Dieselbe Aktion wiederholen",
+    "retryLoad": "Laden erneut versuchen",
+    "revision": "Revision",
+    "safetyExplanation": "Pausieren, Shadow und Deaktivieren senden eine ausdrückliche Sicherheitsaktion für dieses Konto in der angezeigten Revision. Das Anhalten bereits eingereihter Generierungen wird von dieser Ansicht nicht sichergestellt.",
+    "scopeUnavailable": "Wählen Sie eine aufgelöste Organisation und die passende Marke, um den Lernstatus zu sehen.",
+    "scopedEvidence": "Deskriptor-Belege",
+    "selectedArm": "ID des gewählten Arms",
+    "selectedPolicy": "ID der gewählten Richtlinie",
+    "selectedStrategy": "Gewählte Strategie",
+    "selectionExplanation": "Diese gewählte Strategie belegt nicht, dass sie auf die Generierung angewendet wurde.",
+    "selectionUnavailable": "Die Auswahl ist nicht verfügbar.",
+    "threshold": "Die Schwelle von 20 Stichproben ist informativ. Sie zu erreichen bedeutet allein nicht trainiert, berechtigt oder angewendet.",
+    "title": "Lernen",
+    "unauthorized": "Sie sind nicht berechtigt, diese Aktion auszuführen.",
+    "unavailable": "Nicht verfügbar",
+    "window": "Version des Belohnungsfensters"
+  },
+  "positioningScorecard": {
+    "title": "Positionierungs-Scorecard",
+    "scoreValue": "{score}/100",
+    "dimensionScore": "{score}/10",
+    "weakestTitle": "Am schwächsten: {label}",
+    "interviewLink": "Im Interview beantworten"
+  },
+  "promote": "Gewinner ins Gedächtnis übernehmen",
+  "promoting": "Wird übernommen…",
+  "save": "Inhaltsregeln speichern",
+  "saving": "Wird gespeichert…",
+  "tabs": {
+    "delivery": "Ausdruck",
+    "examples": "Beispiele",
+    "identity": "Identität",
+    "learning": "Lernen",
+    "structure": "Struktur",
+    "thesis": "These"
+  },
+  "title": "Inhaltsregeln"
+}

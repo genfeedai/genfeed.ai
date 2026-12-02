@@ -8,6 +8,7 @@ import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-conte
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { OAuthAuthorizeController } from '@api/oauth/controllers/oauth-authorize.controller';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { isSelfHostedDeployment } from '@genfeedai/config';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { PRISMA_MODEL_METADATA } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
@@ -28,6 +29,11 @@ import type {
   OAuthClientService,
 } from './oauth-client.service';
 import type { OAuthRefreshTokenService } from './oauth-refresh-token.service';
+
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config')>()),
+  isSelfHostedDeployment: vi.fn(() => false),
+}));
 
 const clientId = 'oauth_client_123';
 const redirectUri = 'https://claude.ai/oauth/callback';
@@ -118,6 +124,7 @@ function buildHarness() {
       emailVerified: true,
       id: 'user-1',
       isDeleted: false,
+      platformRole: 'SUPERADMIN',
     },
   ];
   const brands = [
@@ -206,21 +213,25 @@ function buildHarness() {
         }: {
           where: {
             banned: boolean;
-            email: { endsWith: string; mode: 'insensitive' };
-            emailVerified: boolean;
+            email?: { endsWith: string; mode: 'insensitive' };
+            emailVerified?: boolean;
             id: string;
             isDeleted: boolean;
+            platformRole: string;
           };
         }) =>
           users.find(
             (candidate) =>
               candidate.id === where.id &&
               candidate.banned === where.banned &&
-              candidate.emailVerified === where.emailVerified &&
+              candidate.platformRole === where.platformRole &&
+              (where.emailVerified === undefined ||
+                candidate.emailVerified === where.emailVerified) &&
               candidate.isDeleted === where.isDeleted &&
-              candidate.email
-                .toLowerCase()
-                .endsWith(where.email.endsWith.toLowerCase()),
+              (where.email === undefined ||
+                candidate.email
+                  .toLowerCase()
+                  .endsWith(where.email.endsWith.toLowerCase())),
           ) ?? null,
       ),
     },
@@ -1160,6 +1171,7 @@ describe('Admin endpoint grant', () => {
     ['an unverified email', { emailVerified: false }],
     ['a banned account', { banned: true }],
     ['a deleted account', { isDeleted: true }],
+    ['no platform role', { platformRole: 'USER' }],
   ])(
     'refuses the admin endpoint to an owner with %s',
     async (_label, patch) => {
@@ -1171,6 +1183,24 @@ describe('Admin endpoint grant', () => {
       expect(harness.apiKeysService.createWithKey).not.toHaveBeenCalled();
     },
   );
+
+  it('issues the admin scope to a self-hosted superadmin without a staff email', async () => {
+    vi.mocked(isSelfHostedDeployment).mockReturnValueOnce(true);
+    const harness = ownerHarness('owner');
+    harness.users[0].email = 'owner@example.com';
+    harness.users[0].emailVerified = false;
+    const key = await mintScopes(harness, { scope: undefined }, adminResource);
+    expect(key.scopes).toContain('admin');
+  });
+
+  it('refuses a self-hosted account without the platform role', async () => {
+    vi.mocked(isSelfHostedDeployment).mockReturnValueOnce(true);
+    const harness = ownerHarness('owner');
+    harness.users[0].platformRole = 'USER';
+    await expect(
+      mintScopes(harness, { scope: undefined }, adminResource),
+    ).rejects.toMatchObject({ response: { error: 'access_denied' } });
+  });
 
   it('derives admin from the chosen organization, not another one the user owns', async () => {
     const harness = ownerHarness('owner');

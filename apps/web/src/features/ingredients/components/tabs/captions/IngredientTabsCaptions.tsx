@@ -44,6 +44,8 @@ const formatOptions: IFieldOption[] = [{ label: 'SRT (SubRip)', value: 'srt' }];
 export default function IngredientTabsCaptions({
   ingredient,
 }: IngredientTabsCaptionsProps) {
+  const translateText = useTranslations('pages.ingredientTabs');
+
   const selectionLabels = useTranslations('ui.selectionGroups');
   const translate = useTranslations('ui.ingredientCaptions');
   const { isSignedIn } = useAuthIdentity();
@@ -162,13 +164,15 @@ export default function IngredientTabsCaptions({
     <div className="space-y-4">
       {/* Generate New Caption */}
       <Card>
-        <h3 className="text-lg font-semibold mb-4">Generate Caption</h3>
+        <h3 className="text-lg font-semibold mb-4">
+          {translateText('generateCaption')}
+        </h3>
 
         <div className="grid grid-cols-2 gap-4 mb-4">
           <SelectField
             name="language"
-            label="Language"
-            placeholder="Select language"
+            label={translateText('language')}
+            placeholder={translateText('selectLanguage')}
             value={language}
             onChange={(e: ChangeEvent<HTMLSelectElement>) =>
               setLanguage(e.target.value)
@@ -183,8 +187,8 @@ export default function IngredientTabsCaptions({
 
           <SelectField
             name="format"
-            label="Format"
-            placeholder="Select format"
+            label={translateText('format')}
+            placeholder={translateText('selectFormat')}
             value={format}
             onChange={(e: ChangeEvent<HTMLSelectElement>) =>
               setFormat(e.target.value as CaptionFormat)
@@ -199,7 +203,7 @@ export default function IngredientTabsCaptions({
         </div>
 
         <Button
-          label="Generate Caption"
+          label={translateText('generateCaption')}
           icon={<Plus className="text-xl" />}
           onClick={handleGenerateCaption}
           isLoading={isGenerating}
@@ -212,7 +216,7 @@ export default function IngredientTabsCaptions({
       {captions.length > 0 ? (
         <Card>
           <h3 className="text-lg font-semibold mb-4">
-            Existing Captions ({captions.length})
+            {translateText('existingCaptions', { count: captions.length })}
           </h3>
 
           <OptionTileGroup
@@ -245,7 +249,7 @@ export default function IngredientTabsCaptions({
                   onClick={() => handleDownloadCaption(caption)}
                   variant={ButtonVariant.GHOST}
                   size={ButtonSize.SM}
-                  tooltip="Download Caption"
+                  tooltip={translateText('downloadCaption')}
                 />
               </div>
             ))}
@@ -254,14 +258,16 @@ export default function IngredientTabsCaptions({
           {selectedCaption && (
             <>
               <div className="p-4 bg-tertiary mb-4">
-                <p className="text-sm font-semibold mb-2">Caption Preview</p>
+                <p className="text-sm font-semibold mb-2">
+                  {translateText('captionPreview')}
+                </p>
                 <p className="text-sm whitespace-pre-wrap line-clamp-6">
                   {selectedCaption.content || 'Caption content available'}
                 </p>
               </div>
 
               <Button
-                label="Generate Video"
+                label={translateText('generateVideo')}
                 icon={<Sparkles className="text-xl" />}
                 onClick={handleGenerateVideoWithCaption}
                 isLoading={isGeneratingVideo}
@@ -273,8 +279,7 @@ export default function IngredientTabsCaptions({
         </Card>
       ) : (
         <Alert variant="info">
-          No captions generated yet. Use the form above to generate your first
-          caption.
+          {translateText('noCaptionsGeneratedYetUse')}
         </Alert>
       )}
     </div>

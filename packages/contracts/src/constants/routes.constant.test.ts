@@ -123,7 +123,7 @@ describe('routes.constant', () => {
     ]) {
       expect(APP_ROUTES.AUTOMATION).not.toHaveProperty(key);
     }
-    for (const key of ['ORGANIZATION_CREDENTIALS', 'POLICY', 'LINKS']) {
+    for (const key of ['ORGANIZATION_CREDENTIALS', 'POLICY']) {
       expect(APP_ROUTES.SETTINGS).not.toHaveProperty(key);
     }
     expect(APP_ROUTES.LIBRARY).not.toHaveProperty('INGREDIENTS');
@@ -335,6 +335,39 @@ describe('routes.constant', () => {
     expect(
       createOrganizationAppRoute('acme', APP_ROUTES.PUBLISHING.POSTS),
     ).toBe('/acme/~/publishing/posts');
+  });
+
+  it('keeps the brand socials and links pages on the brand path', () => {
+    expect(
+      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.SOCIALS),
+    ).toBe('/acme/coffee/settings/socials');
+    expect(
+      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.LINKS),
+    ).toBe('/acme/coffee/settings/links');
+    expect(
+      createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.SOCIALS),
+    ).toBe(createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING));
+  });
+
+  it('keeps posting sets, RSS sources and readiness on the brand path', () => {
+    expect(
+      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.POSTING_SETS),
+    ).toBe('/acme/coffee/settings/posting-sets');
+    expect(
+      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.RSS_SOURCES),
+    ).toBe('/acme/coffee/settings/rss-sources');
+    expect(
+      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.READINESS),
+    ).toBe('/acme/coffee/settings/readiness');
+    for (const route of [
+      APP_ROUTES.SETTINGS.POSTING_SETS,
+      APP_ROUTES.SETTINGS.RSS_SOURCES,
+      APP_ROUTES.SETTINGS.READINESS,
+    ]) {
+      expect(createOrganizationAppRoute('acme', route)).toBe(
+        createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING),
+      );
+    }
   });
 
   it('keeps brand publishing and brand kit on the brand path', () => {

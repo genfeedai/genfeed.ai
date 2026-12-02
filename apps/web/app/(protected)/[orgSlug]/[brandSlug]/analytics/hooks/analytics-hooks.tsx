@@ -46,6 +46,8 @@ const DEFAULT_ANALYSIS = createDefaultAnalysis();
 export default function AnalyticsHooks({
   brandId: propBrandId,
 }: AnalyticsHooksProps) {
+  const translate = useTranslations('pages.analytics.hooks');
+
   const { brandId: contextBrandId, organizationId } = useBrand();
   const { dateRange, filters, refreshTrigger, setFilter } =
     useAnalyticsContext();
@@ -144,13 +146,13 @@ export default function AnalyticsHooks({
 
         <section className="space-y-4">
           <Table<IViralHookVideo>
-            label="Post hook breakdown"
+            label={translate('postHookBreakdown')}
             items={pageItems}
             isLoading={isLoading}
             columns={[
               {
                 className: 'min-w-48',
-                header: 'Post',
+                header: translate('post'),
                 key: 'title',
                 render: (video) => (
                   <p className="font-semibold line-clamp-1">{video.title}</p>
@@ -158,20 +160,20 @@ export default function AnalyticsHooks({
               },
               {
                 className: 'min-w-64',
-                header: 'Hook',
+                header: translate('hook'),
                 key: 'hook',
                 render: (video) =>
                   video.hook ? (
                     <p className="text-sm line-clamp-2">{video.hook}</p>
                   ) : (
                     <p className="text-xs text-foreground/60">
-                      No hook detected
+                      {translate('noHookDetected')}
                     </p>
                   ),
               },
               {
                 className: 'w-32',
-                header: 'Platforms',
+                header: translate('platforms'),
                 key: 'platforms',
                 render: (video) => (
                   <div className="flex gap-2">
@@ -189,7 +191,7 @@ export default function AnalyticsHooks({
                 className: 'w-28',
                 header: (
                   <AnalyticsMetricLabel metric="views">
-                    Views
+                    {translate('views')}
                   </AnalyticsMetricLabel>
                 ),
                 key: 'totalViews',
@@ -203,7 +205,7 @@ export default function AnalyticsHooks({
                 className: 'w-28',
                 header: (
                   <AnalyticsMetricLabel metric="engagement">
-                    Engagement
+                    {translate('engagement')}
                   </AnalyticsMetricLabel>
                 ),
                 key: 'totalEngagement',

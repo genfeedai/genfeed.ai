@@ -38,19 +38,18 @@ import { useTopPosts } from '@/hooks/data/analytics/use-top-posts/use-top-posts'
 import { useClientPagination } from '@/hooks/data/pagination/use-client-pagination/use-client-pagination';
 
 const METRIC_OPTIONS: Array<{
-  label: string;
+  labelKey: string;
   value:
     | AnalyticsMetric.VIEWS
     | AnalyticsMetric.ENGAGEMENT
     | AnalyticsMetric.LIKES;
 }> = [
-  { label: 'Views', value: AnalyticsMetric.VIEWS },
-  { label: 'Engagement', value: AnalyticsMetric.ENGAGEMENT },
-  { label: 'Likes', value: AnalyticsMetric.LIKES },
+  { labelKey: 'views', value: AnalyticsMetric.VIEWS },
+  { labelKey: 'engagement', value: AnalyticsMetric.ENGAGEMENT },
+  { labelKey: 'likes', value: AnalyticsMetric.LIKES },
 ];
 
 const PLATFORM_OPTIONS = [
-  { label: 'All', value: 'all' },
   { label: 'Instagram', value: 'instagram' },
   { label: 'TikTok', value: 'tiktok' },
   { label: 'YouTube', value: 'youtube' },
@@ -58,7 +57,7 @@ const PLATFORM_OPTIONS = [
   { label: 'Facebook', value: 'facebook' },
 ] as const;
 
-type PlatformFilterValue = (typeof PLATFORM_OPTIONS)[number]['value'];
+type PlatformFilterValue = 'all' | (typeof PLATFORM_OPTIONS)[number]['value'];
 
 const SHOW_ALL = 'all';
 const SHOW_WINNERS = 'winners';
@@ -66,6 +65,9 @@ const SOURCE_ALL = 'all';
 const POSTS_PAGE_SIZE = 12;
 
 export default function AnalyticsPostsList() {
+  const translate = useTranslations('pages.analytics.postsList');
+  const metricT = useTranslations('pages.analytics.metricLabels');
+
   const { replace } = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -188,9 +190,12 @@ export default function AnalyticsPostsList() {
               // Rank by orders the posts, it does not narrow them.
               isCounted: false,
               key: 'metric',
-              label: 'Rank by',
+              label: translate('rankBy'),
               onChange: (value) => setFilter('metric', value),
-              options: METRIC_OPTIONS,
+              options: METRIC_OPTIONS.map(({ labelKey, value }) => ({
+                label: metricT(labelKey),
+                value,
+              })),
               selection: 'single',
               value: metric,
             },
@@ -198,10 +203,13 @@ export default function AnalyticsPostsList() {
       {
         defaultValue: 'all',
         key: 'platform',
-        label: 'Platform',
+        label: translate('platform'),
         onChange: (value) =>
           setFilter('platform', value === 'all' ? undefined : value),
-        options: PLATFORM_OPTIONS.map((option) => ({
+        options: [
+          { label: translate('all'), value: 'all' as const },
+          ...PLATFORM_OPTIONS,
+        ].map((option) => ({
           icon:
             option.value === 'all' ? (
               <LayoutGrid className="size-4 shrink-0 text-foreground/70" />
@@ -249,9 +257,11 @@ export default function AnalyticsPostsList() {
   }, [
     isWinnersView,
     metric,
+    metricT,
     platform,
     setFilter,
     source,
+    translate,
     translateSource,
     translateWinners,
   ]);
@@ -261,7 +271,7 @@ export default function AnalyticsPostsList() {
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {focusedPostId ? (
           <Button
-            label="Clear Focus"
+            label={translate('clearFocus')}
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}
             onClick={() => setFocusedPost()}
@@ -278,20 +288,20 @@ export default function AnalyticsPostsList() {
         />
       </div>
     );
-  }, [brandId, translateTrack, focusedPostId, setFocusedPost]);
+  }, [brandId, translateTrack, focusedPostId, setFocusedPost, translate]);
 
   const searchNode = useMemo(
     () => (
       <SearchField
-        ariaLabel="Search posts"
+        ariaLabel={translate('searchPosts')}
         onSearch={(value) => setFilter('query', value)}
-        placeholder="Search posts..."
+        placeholder={translate('searchPosts2')}
         value={search}
       >
         {filterMenu}
       </SearchField>
     ),
-    [filterMenu, search, setFilter],
+    [filterMenu, search, setFilter, translate],
   );
 
   useAnalyticsToolbar(toolbar);
@@ -349,12 +359,12 @@ export default function AnalyticsPostsList() {
             error={
               error
                 ? {
-                    title: 'Post analytics could not be loaded.',
+                    title: translate('postAnalyticsCouldNotBe'),
                     onRetry: () => refetch(),
                   }
                 : undefined
             }
-            emptyLabel="No posts found for this period"
+            emptyLabel={translate('noPostsFoundForThis')}
             hasAudience={Boolean(source)}
             onSelectPost={setFocusedPost}
           />

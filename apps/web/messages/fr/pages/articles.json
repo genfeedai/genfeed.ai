@@ -1,0 +1,37 @@
+{
+  "list": {
+    "title": "Titre",
+    "author": "Auteur",
+    "status": "Statut",
+    "words": "Mots",
+    "created": "Créé",
+    "create": "Créer un article",
+    "loadError": "Échec du chargement des articles",
+    "traffic": "Voir le trafic du site web",
+    "emptyLabel": "Aucun article trouvé",
+    "emptyTitle": "Aucun article pour l’instant",
+    "emptyDescription": "Créez votre premier article pour commencer à bâtir votre bibliothèque de contenu.",
+    "totalLabel": "articles",
+    "open": "Ouvrir {label}"
+  },
+  "traffic": {
+    "title": "Trafic de l’article",
+    "loading": "Chargement du trafic du site web…",
+    "loadError": "Impossible de charger le trafic de l’article.",
+    "retry": "Réessayer",
+    "views": "Vues du site web",
+    "chartViews": "Vues",
+    "resourceActions": "Actions sur les ressources",
+    "noTraffic": "Aucune vue du site web sur cette période pour l’instant",
+    "unavailable": {
+      "not_configured": "Le suivi du trafic du site web n’est pas encore configuré pour cet espace de travail.",
+      "not_published": "Le trafic est disponible une fois cet article publié sur le site public.",
+      "not_canonical": "Cet article ne possède pas l’URL publique. Le trafic est indisponible.",
+      "upstream_error": "Le trafic du site web est temporairement indisponible. Réessayez dans un instant."
+    },
+    "methodology": "Pages vues enregistrées, y compris les visites répétées, le trafic interne et automatisé. Les actions sur les ressources incluent les liens de compétences, les copies de commandes d’installation, Skills Pro et la configuration des agents et de MCP. Les totaux quotidiens sont en UTC ; aujourd’hui est partiel. Les données sont limitées par la rétention et la collecte des analyses."
+  },
+  "edit": {
+    "category": "Catégorie"
+  }
+}

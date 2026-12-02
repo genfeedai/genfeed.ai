@@ -1,3 +1,4 @@
+import { translateFromCatalog } from '@app-tests/next-intl.stub';
 import { PageScope, PostStatus } from '@genfeedai/contracts';
 import { ACCOUNT_GENERATION_POST_SOURCE } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
@@ -25,6 +26,7 @@ const failedGeneration = {
 describe('failed post retry actions', () => {
   it('names the card retry after what it retries', () => {
     const { secondaryCardActions } = buildPostsCardActions({
+      translate: translateFromCatalog('pages.posts.list.builders.cardActions'),
       ...handlers,
       editableStatuses: [PostStatus.DRAFT],
       scope: PageScope.PUBLISHING,
@@ -40,6 +42,7 @@ describe('failed post retry actions', () => {
 
   it('names the table retry after what it retries and routes it through onRetry', () => {
     const actions = buildPostsTableActions({
+      translate: translateFromCatalog('pages.posts.list.builders.tableActions'),
       ...handlers,
       scope: PageScope.PUBLISHING,
     });

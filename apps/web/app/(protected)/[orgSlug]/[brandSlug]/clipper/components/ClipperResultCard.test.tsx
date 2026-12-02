@@ -13,21 +13,11 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => {
-    const copy: Record<string, string> = {
-      edit: 'Edit',
-      generationFailed:
-        'Generation failed. The clip will be retried automatically.',
-      inLibrary: 'In Library',
-      mediaReadinessFailed: 'This clip did not pass media readiness checks.',
-      publish: 'Publish',
-      reviewRequired: 'Review required',
-      retryLibraryLink: 'Retry Library link',
-    };
-    return copy[key] ?? key;
-  },
-}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+
+  return { useTranslations: translateFromCatalog };
+});
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({

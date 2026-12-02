@@ -66,12 +66,14 @@ test.describe('Agent dock', () => {
         dock.getByRole('textbox', { name: 'Conversation prompt' }),
       ).toBeVisible();
       // The panel shares the shell's one panel with the page: it sits beside
-      // the canvas, starts and ends with it, and the top bar spans above both.
+      // the page, starts with the page header and ends with the canvas, and
+      // the top bar spans above both.
       const canvas = page.getByRole('region', {
         name: 'Primary workspace canvas',
       });
-      const [canvasBox, panelBox, topbarBox] = await Promise.all([
+      const [canvasBox, headerBox, panelBox, topbarBox] = await Promise.all([
         canvas.boundingBox(),
+        page.getByTestId('page-header').boundingBox(),
         page.locator('#workspace-context-inspector').boundingBox(),
         page.getByTestId('app-topbar-shell').boundingBox(),
       ]);
@@ -79,7 +81,7 @@ test.describe('Agent dock', () => {
         (canvasBox?.x ?? 0) + (canvasBox?.width ?? 0) - 1,
       );
       expect(
-        Math.abs((panelBox?.y ?? 0) - (canvasBox?.y ?? 0)),
+        Math.abs((panelBox?.y ?? 0) - (headerBox?.y ?? 0)),
       ).toBeLessThanOrEqual(1);
       expect(
         Math.abs(

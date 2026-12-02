@@ -42,21 +42,28 @@ import ClipperSourcePreview from './components/ClipperSourcePreview';
 import HighlightReviewCard from './components/HighlightReviewCard';
 import { useStudioClipperPage } from './useStudioClipperPage';
 
-const PROVIDER_OPTIONS: ProviderOption[] = [
+const PROVIDER_OPTIONS: Array<
+  Omit<ProviderOption, 'description'> & {
+    descriptionKey:
+      | 'providerBestQuality'
+      | 'providerAtomAvatars'
+      | 'providerManagedGeneration';
+  }
+> = [
   {
-    description: 'Best Quality',
+    descriptionKey: 'providerBestQuality',
     disabled: false,
     label: 'HeyGen',
     value: 'heygen',
   },
   {
-    description: 'Atom avatars',
+    descriptionKey: 'providerAtomAvatars',
     disabled: false,
     label: 'Argil',
     value: 'argil',
   },
   {
-    description: 'Managed generation',
+    descriptionKey: 'providerManagedGeneration',
     disabled: false,
     label: 'GenfeedAI',
     value: 'genfeedai',
@@ -111,7 +118,7 @@ function ClipperProjectWorkspace({ projectId }: { projectId: string }) {
   return (
     <AgentOutputShell>
       <Container
-        label="Clipper"
+        label={t('clipper')}
         right={
           <Button
             asChild
@@ -251,10 +258,10 @@ function ClipperProjectControls({
         onStartQuick={handleStartFromYoutube}
         quickStartHint={
           generationMode === 'raw-cut'
-            ? 'Uses the source footage and burns captions. No avatar defaults required.'
+            ? t('quickStartHintRawCut')
             : identityDefaults.isComplete
-              ? 'Uses configured avatar and voice defaults.'
-              : 'No saved HeyGen defaults. Review highlights first to enter IDs manually.'
+              ? t('quickStartHintConfigured')
+              : t('quickStartHintNoDefaults')
         }
         sourceFile={sourceFile}
         sourceKind={sourceKind}
@@ -294,7 +301,7 @@ function ClipperProjectControls({
           <div className="flex items-center gap-3">
             <Search className="size-5 text-primary" />
             <h2 className="text-2xl font-semibold text-foreground">
-              Review Highlights
+              {t('reviewHighlights')}
             </h2>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -387,7 +394,7 @@ function ClipperProjectControls({
             {generationMode === 'avatar' ? (
               <Card gap={CardGap.LG} className="mt-4">
                 <h3 className="text-sm font-medium text-foreground">
-                  Avatar Configuration
+                  {t('avatarConfiguration')}
                 </h3>
                 {!isManagedProvider ? (
                   <div className="grid grid-cols-2 gap-4">
@@ -396,7 +403,7 @@ function ClipperProjectControls({
                         htmlFor="avatar-id-review"
                         className="text-xs text-muted-foreground font-normal"
                       >
-                        Avatar ID
+                        {t('avatarId')}
                       </Label>
                       <Input
                         id="avatar-id-review"
@@ -411,7 +418,7 @@ function ClipperProjectControls({
                         htmlFor="voice-id-review"
                         className="text-xs text-muted-foreground font-normal"
                       >
-                        Voice ID
+                        {t('voiceId')}
                       </Label>
                       <Input
                         id="voice-id-review"
@@ -451,7 +458,7 @@ function ClipperProjectControls({
                 >
                   {PROVIDER_OPTIONS.map((opt) => (
                     <OptionTile
-                      description={opt.description}
+                      description={t(opt.descriptionKey)}
                       isDisabled={opt.disabled}
                       key={opt.value}
                       size="sm"
@@ -473,7 +480,7 @@ function ClipperProjectControls({
               <Button
                 variant={ButtonVariant.LINK}
                 onClick={resetToInput}
-                label="Back"
+                label={t('back')}
               />
 
               <Button
@@ -529,7 +536,7 @@ function ClipperProjectControls({
 
   return (
     <div className="flex min-h-64 items-center justify-center text-sm text-muted-foreground">
-      Loading project…
+      {t('loadingProject')}
     </div>
   );
 }

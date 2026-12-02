@@ -33,6 +33,7 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 
@@ -49,6 +50,8 @@ export default function AnalyticsPlatformDetail({
   platform,
   basePath = '/analytics',
 }: AnalyticsPlatformDetailProps) {
+  const translate = useTranslations('pages.analytics.platformDetail');
+
   const router = useRouter();
   const { href } = useOrgUrl();
 
@@ -133,7 +136,7 @@ export default function AnalyticsPlatformDetail({
           variant={ButtonVariant.GHOST}
           size={ButtonSize.SM}
           icon={<ArrowLeft className="size-4" />}
-          label="Back to Brand"
+          label={translate('backToBrand')}
         />
       }
     >
@@ -146,38 +149,38 @@ export default function AnalyticsPlatformDetail({
           {
             icon: Video,
             analyticsMetric: 'posts' as const,
-            label: 'Total Posts',
+            label: translate('totalPosts'),
             value: posts.length,
           },
           {
             icon: Eye,
             analyticsMetric: 'views' as const,
-            label: 'Total Views',
+            label: translate('totalViews'),
             value: formatCompactNumberIntl(totalViews),
           },
           {
             icon: ChartColumn,
             analyticsMetric: 'views' as const,
-            label: 'Avg Views/Post',
+            label: translate('avgViewsPost'),
             analyticsMetricVariant: 'perPost' as const,
             value: formatCompactNumberIntl(avgViewsPerPost),
           },
           {
             icon: Heart,
             analyticsMetric: 'engagement' as const,
-            label: 'Total Engagement',
+            label: translate('totalEngagement'),
             value: formatCompactNumberIntl(totalEngagement),
           },
           {
             icon: Flame,
             analyticsMetric: 'engagementRate' as const,
-            label: 'Engagement Rate',
+            label: translate('engagementRate'),
             value: formatPercentageSimple(avgEngagementRate, 2),
           },
           {
             icon: Trophy,
             analyticsMetric: 'views' as const,
-            label: 'Best Performing',
+            label: translate('bestPerforming'),
             value: bestPost
               ? formatCompactNumberIntl(bestPost.totalViews || 0)
               : 0,
@@ -195,14 +198,14 @@ export default function AnalyticsPlatformDetail({
             onRowClick={(post) => setSelectedPostId(post.id)}
             columns={[
               {
-                header: 'Preview',
+                header: translate('preview'),
                 key: 'thumbnail',
                 render: (post) => (
                   <div className="flex items-center gap-3">
                     {post.ingredients?.[0]?.thumbnailUrl ? (
                       <Image
                         src={post.ingredients?.[0]?.thumbnailUrl}
-                        alt="Post thumbnail"
+                        alt={translate('postThumbnail')}
                         width={64}
                         height={64}
                         className="size-16 object-cover"
@@ -224,14 +227,14 @@ export default function AnalyticsPlatformDetail({
                 ),
               },
               {
-                header: 'Published',
+                header: translate('published'),
                 key: 'publishedAt',
                 render: (post) => <TableDateCell value={post.publishedAt} />,
               },
               {
                 header: (
                   <AnalyticsMetricLabel metric="views">
-                    Views
+                    {translate('views')}
                   </AnalyticsMetricLabel>
                 ),
                 key: 'totalViews',
@@ -244,7 +247,7 @@ export default function AnalyticsPlatformDetail({
               {
                 header: (
                   <AnalyticsMetricLabel metric="likes">
-                    Likes
+                    {translate('likes')}
                   </AnalyticsMetricLabel>
                 ),
                 key: 'totalLikes',
@@ -257,7 +260,7 @@ export default function AnalyticsPlatformDetail({
               {
                 header: (
                   <AnalyticsMetricLabel metric="comments">
-                    Comments
+                    {translate('comments')}
                   </AnalyticsMetricLabel>
                 ),
                 key: 'totalComments',
@@ -270,7 +273,7 @@ export default function AnalyticsPlatformDetail({
               {
                 header: (
                   <AnalyticsMetricLabel metric="shares">
-                    Shares
+                    {translate('shares')}
                   </AnalyticsMetricLabel>
                 ),
                 key: 'totalShares',
@@ -283,7 +286,7 @@ export default function AnalyticsPlatformDetail({
               {
                 header: (
                   <AnalyticsMetricLabel metric="engagementRate">
-                    Eng. Rate
+                    {translate('engRate')}
                   </AnalyticsMetricLabel>
                 ),
                 key: 'engagementRate',
@@ -298,7 +301,7 @@ export default function AnalyticsPlatformDetail({
               {
                 icon: <ArrowRight className="size-4" />,
                 onClick: (post) => setSelectedPostId(post.id),
-                tooltip: 'View Post Details',
+                tooltip: translate('viewPostDetails'),
               },
             ]}
           />

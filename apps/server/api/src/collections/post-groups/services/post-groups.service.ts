@@ -5,6 +5,10 @@ import {
   invalidateReleaseApprovals,
   scheduleFailedTargets,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
+import {
+  changesReleaseDelivery,
+  classifyReleaseEdit,
+} from '@api/collections/post-groups/services/post-group-caption-edit.util';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
@@ -382,6 +386,9 @@ export class PostGroupsService {
     apiKeyContext?: ApiKeyPublishingContext,
   ): Promise<IReleaseGroup> {
     const input = this.contractService.parseUpdateInput(body);
+    // A text-only edit of a release that is already out sends nothing: it fixes
+    // the stored record, so it needs no publish scope and no re-approval.
+    let isPublishedCaptionEdit = false;
 
     const release = await this.prisma.$transaction(async (tx) => {
       const existing = await this.persistenceService.getGroupOrThrow(
@@ -412,26 +419,9 @@ export class PostGroupsService {
         existing.id,
         currentTargets.map((target) => target.targetExecutionState),
       );
-      const nextStatus = input.status ?? currentStatus;
-      const changesPublishState =
-        nextStatus === ReleaseStatus.PUBLISHED ||
-        nextStatus === ReleaseStatus.PUBLISHING ||
-        nextStatus === ReleaseStatus.PARTIALLY_PUBLISHED;
-      const changesScheduleIntent =
-        !changesPublishState &&
-        (currentStatus !== ReleaseStatus.DRAFT ||
-          nextStatus !== ReleaseStatus.DRAFT ||
-          input.recurrence !== undefined ||
-          input.scheduledDate !== undefined ||
-          input.timezone !== undefined);
-      assertApiKeyPublishingScope(
-        apiKeyContext ?? {},
-        changesPublishState
-          ? 'publish'
-          : changesScheduleIntent
-            ? 'schedule'
-            : 'draft',
-      );
+      const edit = classifyReleaseEdit(input, currentStatus, currentTargets);
+      isPublishedCaptionEdit = edit.isPublishedCaptionEdit;
+      assertApiKeyPublishingScope(apiKeyContext ?? {}, edit.capability);
       const updated = (await tx.postGroup.update({
         data: {
           ...(input.attachments !== undefined && {
@@ -499,15 +489,7 @@ export class PostGroupsService {
         analyticsByTarget,
       );
     });
-    if (
-      input.attachments !== undefined ||
-      input.baseContent !== undefined ||
-      input.brandId !== undefined ||
-      input.media !== undefined ||
-      input.recurrence !== undefined ||
-      input.scheduledDate !== undefined ||
-      input.timezone !== undefined
-    ) {
+    if (!isPublishedCaptionEdit && changesReleaseDelivery(input)) {
       await invalidateReleaseApprovals(
         this.publishApprovalsService,
         release,

@@ -1,0 +1,76 @@
+{
+  "title": "Ingresos",
+  "headline": "Créditos que los lectores enviaron a tus creadores",
+  "description": "Las propinas, las suscripciones de creadores y los desbloqueos de pago llegan aquí como créditos ganados. Los créditos ganados nunca caducan y tu equipo gasta primero los créditos comprados.",
+  "credits": "{amount, plural, one {# crédito} other {# créditos}}",
+  "loadErrorTitle": "Los ingresos no se cargaron",
+  "loadErrorDescription": "Inténtalo de nuevo en un momento.",
+  "retry": "Reintentar",
+  "stats": {
+    "earnedBalance": "Créditos ganados en tu saldo",
+    "thisMonth": "Ganados este mes",
+    "totalEarned": "Ganados en total"
+  },
+  "bySourceTitle": "Por origen",
+  "kind": {
+    "tip": "Propinas",
+    "subscription": "Suscripciones",
+    "unlock": "Desbloqueos"
+  },
+  "sourceLabel": "{kind} · {count, plural, one {# pago} other {# pagos}}",
+  "byArticleTitle": "Artículos principales",
+  "receivedTitle": "Recibidos",
+  "receivedEmpty": "Aún no hay pagos. Los lectores pueden dejar propina desde tu perfil público y tus artículos.",
+  "sentTitle": "Pagado a creadores",
+  "sentEmpty": "Tu equipo aún no ha pagado a ningún creador.",
+  "columns": {
+    "date": "Fecha",
+    "payment": "Pago",
+    "article": "Artículo",
+    "count": "Pagos",
+    "gross": "Pagado",
+    "fee": "Comisión",
+    "net": "Recibido",
+    "amount": "Importe"
+  },
+  "plans": {
+    "title": "Suscripciones de pago",
+    "description": "Permite que los lectores se suscriban a un perfil público por un precio mensual en créditos. A los suscriptores se les cobra cada mes hasta que cancelan.",
+    "subscribers": "@{handle} · {count, plural, one {# suscriptor de pago} other {# suscriptores de pago}}",
+    "priceLabel": "Precio mensual para {creator}",
+    "priceHelp": "Créditos enteros entre {min} y {max}. Un precio nuevo se aplica a los nuevos suscriptores.",
+    "openLabel": "Abierto a nuevos suscriptores",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado",
+    "saveFailed": "No se pudo guardar el precio. Los propietarios y administradores pueden cambiarlo."
+  },
+  "mine": {
+    "title": "Tus suscripciones",
+    "renews": "{creator} · se renueva el {date} por {price, plural, one {# crédito} other {# créditos}}",
+    "ends": "{creator} · termina el {date}",
+    "pastDue": "Falló la renovación",
+    "cancel": "Cancelar",
+    "keep": "Mantener",
+    "updateFailed": "No se pudo actualizar la suscripción."
+  },
+  "team": {
+    "title": "Suscripciones del equipo",
+    "description": "Las suscripciones de creadores que paga tu espacio de trabajo. Cada una se renueva cada mes con tus créditos compartidos hasta que se cancela.",
+    "columns": {
+      "reader": "Miembro",
+      "creator": "Creador",
+      "price": "Precio mensual",
+      "nextCharge": "Próximo cobro"
+    },
+    "you": "Tú",
+    "price": "{amount, plural, one {# crédito} other {# créditos}}",
+    "ends": "Termina el {date}",
+    "pastDue": "Falló la renovación",
+    "cancel": "Cancelar",
+    "keep": "Mantener",
+    "cancelled": "La suscripción a {creator} terminará el {date}. El acceso dura hasta entonces.",
+    "kept": "La suscripción a {creator} seguirá renovándose.",
+    "updateFailed": "No se pudo actualizar la suscripción. Los propietarios y administradores pueden gestionar las suscripciones del equipo."
+  }
+}

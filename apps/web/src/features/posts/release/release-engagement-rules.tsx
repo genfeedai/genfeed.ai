@@ -115,6 +115,8 @@ export default function ReleaseEngagementRules({
   reconnectHref,
   target,
 }: ReleaseEngagementRulesProps) {
+  const translateText = useTranslations('pages.posts.engagementRules');
+
   const translate = useTranslations('pages.publishing.release');
   const notifications = NotificationsService.getInstance();
   const { href } = useOrgUrl();
@@ -253,7 +255,7 @@ export default function ReleaseEngagementRules({
           onValueChange={(value) => setMetric(parseMetric(value))}
         >
           <SelectTrigger aria-label={`Metric for ${target.platform}`}>
-            <SelectValue placeholder="Metric" />
+            <SelectValue placeholder={translateText('metric')} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={EngagementMetric.LIKES}>
@@ -285,7 +287,7 @@ export default function ReleaseEngagementRules({
           onValueChange={(value) => setActionType(parseAction(value))}
         >
           <SelectTrigger aria-label={`Action for ${target.platform}`}>
-            <SelectValue placeholder="Action" />
+            <SelectValue placeholder={translateText('action')} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={EngagementRuleAction.REPOST}>
@@ -301,7 +303,7 @@ export default function ReleaseEngagementRules({
           onValueChange={(value) => setMode(parseMode(value))}
         >
           <SelectTrigger aria-label={`Mode for ${target.platform}`}>
-            <SelectValue placeholder="Mode" />
+            <SelectValue placeholder={translateText('mode')} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={EngagementRuleMode.APPROVAL}>
@@ -315,7 +317,7 @@ export default function ReleaseEngagementRules({
         <Switch
           aria-label={`Enable new rule for ${target.platform}`}
           isChecked={isEnabled}
-          label="Enable rule"
+          label={translateText('enableRule')}
           onChange={(event: ChangeEvent<HTMLInputElement>) => {
             setIsEnabled(event.target.checked);
           }}
@@ -323,7 +325,7 @@ export default function ReleaseEngagementRules({
         <Button
           isDisabled={isSaving}
           isLoading={isSaving}
-          label="Create rule"
+          label={translateText('createRule')}
           size={ButtonSize.SM}
           variant={ButtonVariant.SECONDARY}
           onClick={() => {

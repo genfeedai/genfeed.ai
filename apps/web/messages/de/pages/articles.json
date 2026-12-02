@@ -1,0 +1,37 @@
+{
+  "list": {
+    "title": "Titel",
+    "author": "Autor",
+    "status": "Status",
+    "words": "Wörter",
+    "created": "Erstellt",
+    "create": "Artikel erstellen",
+    "loadError": "Artikel konnten nicht geladen werden",
+    "traffic": "Website-Traffic ansehen",
+    "emptyLabel": "Keine Artikel gefunden",
+    "emptyTitle": "Noch keine Artikel",
+    "emptyDescription": "Erstellen Sie Ihren ersten Artikel, um Ihre Inhaltsbibliothek aufzubauen.",
+    "totalLabel": "Artikel",
+    "open": "{label} öffnen"
+  },
+  "traffic": {
+    "title": "Artikel-Traffic",
+    "loading": "Website-Traffic wird geladen…",
+    "loadError": "Der Artikel-Traffic konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "views": "Website-Aufrufe",
+    "chartViews": "Aufrufe",
+    "resourceActions": "Ressourcen-Aktionen",
+    "noTraffic": "Noch keine Website-Aufrufe in diesem Zeitraum",
+    "unavailable": {
+      "not_configured": "Das Website-Traffic-Reporting ist für diesen Workspace noch nicht eingerichtet.",
+      "not_published": "Der Traffic ist verfügbar, sobald dieser Artikel auf der öffentlichen Website veröffentlicht ist.",
+      "not_canonical": "Dieser Artikel besitzt die öffentliche URL nicht. Der Traffic ist nicht verfügbar.",
+      "upstream_error": "Der Website-Traffic ist vorübergehend nicht verfügbar. Versuchen Sie es gleich erneut."
+    },
+    "methodology": "Erfasste Seitenaufrufe, einschließlich wiederholter Besuche, internem und automatisiertem Traffic. Ressourcen-Aktionen umfassen Skill-Links, Kopien von Installationsbefehlen, Skills Pro sowie Agenten- und MCP-Einrichtung. Tagessummen verwenden UTC; heute ist unvollständig. Die Daten sind durch Analyse-Aufbewahrung und -Erfassung begrenzt."
+  },
+  "edit": {
+    "category": "Kategorie"
+  }
+}

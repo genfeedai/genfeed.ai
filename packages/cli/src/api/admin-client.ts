@@ -115,7 +115,7 @@ export async function verifyAdminSession(): Promise<void> {
  * Genfeed API of the active profile.
  */
 export async function adminRequest<T>(
-  method: 'GET' | 'PATCH' | 'POST' | 'PUT',
+  method: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT',
   path: string,
   body?: unknown,
   baseUrl?: string
@@ -152,6 +152,9 @@ export async function adminRequest<T>(
     throw new ApiError(message, response.status);
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
 }
 
@@ -161,6 +164,10 @@ export function adminGet<T>(path: string, baseUrl?: string): Promise<T> {
 
 export function adminPost<T>(path: string, body?: unknown, baseUrl?: string): Promise<T> {
   return adminRequest<T>('POST', path, body ?? {}, baseUrl);
+}
+
+export function adminDelete(path: string): Promise<void> {
+  return adminRequest<void>('DELETE', path);
 }
 
 export function adminPatch<T>(path: string, body: unknown): Promise<T> {

@@ -1,0 +1,76 @@
+{
+  "title": "Revenus",
+  "headline": "Crédits que les lecteurs ont envoyés à vos créateurs",
+  "description": "Les pourboires, abonnements de créateurs et déblocages payants arrivent ici sous forme de crédits gagnés. Les crédits gagnés n’expirent jamais, et votre équipe dépense d’abord les crédits achetés.",
+  "credits": "{amount, plural, one {# crédit} other {# crédits}}",
+  "loadErrorTitle": "Les revenus n’ont pas pu être chargés",
+  "loadErrorDescription": "Réessayez dans un instant.",
+  "retry": "Réessayer",
+  "stats": {
+    "earnedBalance": "Crédits gagnés dans votre solde",
+    "thisMonth": "Gagnés ce mois-ci",
+    "totalEarned": "Gagnés depuis le début"
+  },
+  "bySourceTitle": "Par source",
+  "kind": {
+    "tip": "Pourboires",
+    "subscription": "Abonnements",
+    "unlock": "Déblocages"
+  },
+  "sourceLabel": "{kind} · {count, plural, one {# paiement} other {# paiements}}",
+  "byArticleTitle": "Meilleurs articles",
+  "receivedTitle": "Reçus",
+  "receivedEmpty": "Aucun paiement pour l’instant. Les lecteurs peuvent donner un pourboire depuis votre profil public et vos articles.",
+  "sentTitle": "Versé aux créateurs",
+  "sentEmpty": "Votre équipe n’a encore payé aucun créateur.",
+  "columns": {
+    "date": "Date",
+    "payment": "Paiement",
+    "article": "Article",
+    "count": "Paiements",
+    "gross": "Payé",
+    "fee": "Frais",
+    "net": "Reçu",
+    "amount": "Montant"
+  },
+  "plans": {
+    "title": "Abonnements payants",
+    "description": "Laissez les lecteurs s’abonner à un profil public pour un prix mensuel en crédits. Les abonnés sont débités chaque mois jusqu’à leur résiliation.",
+    "subscribers": "@{handle} · {count, plural, one {# abonné payant} other {# abonnés payants}}",
+    "priceLabel": "Prix mensuel pour {creator}",
+    "priceHelp": "Crédits entiers entre {min} et {max}. Un nouveau prix s’applique aux nouveaux abonnés.",
+    "openLabel": "Ouvert aux nouveaux abonnés",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré",
+    "saveFailed": "Le prix n’a pas pu être enregistré. Les propriétaires et les administrateurs peuvent le modifier."
+  },
+  "mine": {
+    "title": "Vos abonnements",
+    "renews": "{creator} · se renouvelle le {date} pour {price, plural, one {# crédit} other {# crédits}}",
+    "ends": "{creator} · se termine le {date}",
+    "pastDue": "Échec du renouvellement",
+    "cancel": "Résilier",
+    "keep": "Conserver",
+    "updateFailed": "L’abonnement n’a pas pu être mis à jour."
+  },
+  "team": {
+    "title": "Abonnements de l’équipe",
+    "description": "Les abonnements de créateurs que votre espace de travail paie. Chacun se renouvelle chaque mois avec vos crédits partagés, jusqu’à sa résiliation.",
+    "columns": {
+      "reader": "Membre",
+      "creator": "Créateur",
+      "price": "Prix mensuel",
+      "nextCharge": "Prochain prélèvement"
+    },
+    "you": "Vous",
+    "price": "{amount, plural, one {# crédit} other {# crédits}}",
+    "ends": "Se termine le {date}",
+    "pastDue": "Échec du renouvellement",
+    "cancel": "Résilier",
+    "keep": "Conserver",
+    "cancelled": "L’abonnement à {creator} se terminera le {date}. L’accès reste actif jusque-là.",
+    "kept": "L’abonnement à {creator} continuera de se renouveler.",
+    "updateFailed": "L’abonnement n’a pas pu être mis à jour. Les propriétaires et les administrateurs peuvent gérer les abonnements de l’équipe."
+  }
+}

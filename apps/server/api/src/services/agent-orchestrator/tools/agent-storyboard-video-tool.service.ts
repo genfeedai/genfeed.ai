@@ -52,6 +52,7 @@ function renderSummary(render: StoryboardShotRender | undefined) {
     isCurrent: render.isCurrent,
     modelKey: render.modelKey,
     hasClip: Boolean(render.assetId),
+    assetId: render.assetId ?? null,
     ...(render.qa
       ? {
           qa: {
@@ -102,6 +103,7 @@ function summarizeVideoRun(run: StoryboardRun) {
         videoPrompt: shot.videoPrompt ?? null,
         notes: shot.notes ?? null,
         stillState: shot.stillFreshness,
+        stillAssetId: shot.stillAssetId ?? null,
         draft: render(shot.id, 'draft'),
         final: render(shot.id, 'final'),
       })),

@@ -29,6 +29,8 @@ interface LivestreamChatBotPageProps {
 export default function LivestreamChatBotPage({
   defaultPlatform,
 }: LivestreamChatBotPageProps) {
+  const translateText = useTranslations('pages.livestreamBots.page');
+
   const translate = useTranslations('common.livestreamBot');
   const { brandId } = useBrand();
   const connectPlatform = usePlatformOAuthConnect({ brandId });
@@ -82,7 +84,7 @@ export default function LivestreamChatBotPage({
   );
 
   return (
-    <Container label="Livestream Chat Bot">
+    <Container label={translateText('livestreamChatBot')}>
       <div className="space-y-6">
         <LivestreamBotConfigCard
           form={form}
@@ -118,25 +120,25 @@ export default function LivestreamChatBotPage({
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
-                label="Start"
+                label={translateText('start')}
                 variant={ButtonVariant.DEFAULT}
                 disabled={isLoading}
                 onClick={() => void handleSessionAction('start')}
               />
               <Button
-                label="Pause"
+                label={translateText('pause')}
                 variant={ButtonVariant.SECONDARY}
                 disabled={isLoading}
                 onClick={() => void handleSessionAction('pause')}
               />
               <Button
-                label="Resume"
+                label={translateText('resume')}
                 variant={ButtonVariant.SECONDARY}
                 disabled={isLoading}
                 onClick={() => void handleSessionAction('resume')}
               />
               <Button
-                label="Stop"
+                label={translateText('stop')}
                 variant={ButtonVariant.DESTRUCTIVE}
                 disabled={isLoading}
                 onClick={() => void handleSessionAction('stop')}
@@ -148,17 +150,17 @@ export default function LivestreamChatBotPage({
             <div className="space-y-4">
               <h3 className="font-medium">{translate('manualOverride')}</h3>
               <Input
-                label="Current Topic"
+                label={translateText('currentTopic')}
                 value={manualTopic}
                 onChange={(event) => setManualTopic(event.target.value)}
               />
               <Input
-                label="Promotion Angle"
+                label={translateText('promotionAngle')}
                 value={promotionAngle}
                 onChange={(event) => setPromotionAngle(event.target.value)}
               />
               <Button
-                label="Apply Override"
+                label={translateText('applyOverride')}
                 variant={ButtonVariant.SECONDARY}
                 onClick={() => void handleApplyOverride()}
               />
@@ -182,7 +184,7 @@ export default function LivestreamChatBotPage({
                 />
               </div>
               <Button
-                label="Process Transcript"
+                label={translateText('processTranscript')}
                 variant={ButtonVariant.SECONDARY}
                 onClick={() => void handleIngestTranscript()}
               />
@@ -212,13 +214,13 @@ export default function LivestreamChatBotPage({
                 </Label>
                 <Textarea
                   id="send-now-message"
-                  placeholder="Leave blank to let the bot generate the next prompt."
+                  placeholder={translateText('leaveBlankToLetThe')}
                   value={sendNowMessage}
                   onChange={(event) => setSendNowMessage(event.target.value)}
                 />
               </div>
               <Button
-                label="Send Now"
+                label={translateText('sendNow')}
                 variant={ButtonVariant.DEFAULT}
                 onClick={() => void handleSendNow()}
               />

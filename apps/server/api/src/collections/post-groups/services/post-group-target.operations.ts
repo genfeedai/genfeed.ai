@@ -860,6 +860,18 @@ export async function applyReleaseTargetUpdates(
         }),
       });
     }
+    // The stored text of a target that is already out follows a caption edit
+    // too (the owner fixed it on the channel). Nothing is sent or re-queued.
+    if (context.input.baseContent !== undefined) {
+      await tx.post.updateMany({
+        data: { description: context.input.baseContent },
+        where: scopedWhere(context.organizationId, {
+          groupId: context.groupId,
+          parentId: null,
+          targetExecutionState: TargetExecutionState.PUBLISHED,
+        }),
+      });
+    }
     // Neither branch above routes an already-SCHEDULED target through
     // `PostLifecycleService`, so a media/caption-only edit that leaves
     // `status` untouched would otherwise leave a now-invalid target

@@ -1,0 +1,19 @@
+{
+  "currentWindow": "Ventana actual",
+  "excludedSources": "Excluidas / ausentes: {sources}",
+  "includedSources": "Incluidas: {sources}",
+  "monitoredSources": "{count, plural, one {# fuente monitorizada} other {# fuentes monitorizadas}}",
+  "openSource": "Abrir la fuente",
+  "previousWindow": "Ventana anterior",
+  "responseUnavailable": "Respuesta no disponible para esta prueba",
+  "sourceCoverage": "Cobertura de fuentes",
+  "title": "Bandeja de inteligencia social",
+  "inbox": {
+    "retry": "Reintentar",
+    "iUnderstandThisThemeHas": "Entiendo que este tema tiene cobertura parcial de fuentes",
+    "acknowledge": "Confirmar",
+    "defer": "Aplazar",
+    "createBrief": "Crear brief",
+    "createResponse": "Crear respuesta"
+  }
+}

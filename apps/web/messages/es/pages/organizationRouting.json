@@ -1,0 +1,23 @@
+{
+  "failure": {
+    "description": "No se pudo confirmar la organización solicitada. No se cargaron datos del inquilino.",
+    "title": "Falló el cambio de organización"
+  },
+  "pending": {
+    "loading": "Cargando tu espacio de trabajo",
+    "switching": "Cambiando de organización"
+  },
+  "sessionFailure": {
+    "description": "No se pudo cargar tu sesión, así que no se solicitaron datos del espacio de trabajo. Inténtalo de nuevo.",
+    "title": "No se pudo cargar tu sesión"
+  },
+  "unavailable": {
+    "chooseOrganization": "Elige una organización a la que tengas acceso",
+    "currentWorkspace": "Espacio de trabajo actual",
+    "description": "Esta organización no existe o tu cuenta no tiene autorización para acceder a ella.",
+    "openWorkspace": "Abrir el espacio de trabajo",
+    "openWorkspaceAria": "Abrir el espacio de trabajo {organization}",
+    "returnSetup": "Volver a la configuración del espacio de trabajo",
+    "title": "Organización no disponible"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "title": "Bot-Konto-Verknüpfungen",
+  "manage": "Bot-Konto-Verknüpfungen verwalten",
+  "description": "Verknüpfen Sie eine private Bot-Unterhaltung mit Ihrem Genfeed-Konto. Das gewährt keinen Zugriff auf Organisation oder Marke.",
+  "confirmTitle": "Bestätigen Sie Ihr Bot-Konto",
+  "sender": "{platform}-Konto: {remoteUserId}",
+  "confirm": "Kontoverknüpfung bestätigen",
+  "confirmed": "Konto verknüpft. Kehren Sie zu Ihrer privaten Bot-Unterhaltung zurück.",
+  "loadError": "Ihre verknüpften Konten konnten nicht geladen werden.",
+  "retry": "Erneut versuchen",
+  "loading": "Bot-Konto-Verknüpfungen werden geladen…",
+  "empty": "Keine Bot-Konten verknüpft. Senden Sie /link in Ihrer privaten Bot-Unterhaltung, um zu beginnen.",
+  "unlink": "Konto trennen",
+  "unlinked": "Konto getrennt.",
+  "mutationError": "Die Kontoverknüpfung konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+  "revoked": "Getrennt"
+}

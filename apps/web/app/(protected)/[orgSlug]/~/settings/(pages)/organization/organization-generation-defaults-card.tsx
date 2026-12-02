@@ -7,6 +7,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { Button } from '@ui/primitives/button';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import RetiredModelAlert from '@/components/models/RetiredModelAlert';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
@@ -19,6 +20,10 @@ import OrganizationGenerationDefaultsMediaSection from './organization-generatio
 import OrganizationGenerationDefaultsTextSection from './organization-generation-defaults-text-section';
 
 export default function OrganizationGenerationDefaultsCard() {
+  const translate = useTranslations(
+    'pages.organizationSettings.generationDefaults',
+  );
+
   const notifications = NotificationsService.getInstance();
   const { organizationId } = useBrand();
   const { refresh, settings } = useOrganization();
@@ -117,7 +122,7 @@ export default function OrganizationGenerationDefaultsCard() {
   ];
 
   return (
-    <SettingsSection title="Generation Defaults">
+    <SettingsSection title={translate('generationDefaults')}>
       <div className="flex flex-col gap-10">
         {retiredDefaults.map((model) => (
           <RetiredModelAlert key={model.key} modelLabel={model.label} />
@@ -180,8 +185,7 @@ export default function OrganizationGenerationDefaultsCard() {
         />
 
         <p className="text-xs text-muted-foreground">
-          Brand-level defaults can override these values. Leaving a field on
-          auto keeps the existing inheritance and system fallback behavior.
+          {translate('brandLevelDefaultsCanOverride')}
         </p>
 
         <div className="flex flex-wrap gap-2">

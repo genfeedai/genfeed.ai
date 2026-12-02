@@ -3,6 +3,14 @@ import { vi } from 'vitest';
 import type { IHighlight } from '@/props/studio/clipper.props';
 import HighlightReviewCard from './HighlightReviewCard';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 const mockHighlight: IHighlight = {
   clip_type: 'hook',
   end_time: 45,

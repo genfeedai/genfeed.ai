@@ -92,6 +92,8 @@ function integrationsReducer(
 
 /** Provider BYOK keys — OpenAI, Replicate, etc. (not Genfeed product API keys). */
 export default function SettingsIntegrationsPage() {
+  const translateText = useTranslations('pages.connectors.providers');
+
   const translate = useTranslations('common.settings.integrations');
   const { organizationId, isReady, settings } = useBrand();
   const { orgHref } = useOrgUrl();
@@ -234,7 +236,7 @@ export default function SettingsIntegrationsPage() {
 
   return (
     <div className="space-y-4 pb-10">
-      <h1 className="sr-only">Integrations</h1>
+      <h1 className="sr-only">{translateText('integrations')}</h1>
 
       {desktop ? <DesktopServerSettings /> : null}
 

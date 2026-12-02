@@ -1,0 +1,17 @@
+{
+  "title": "Liens de comptes de bot",
+  "manage": "Gérer les liens de comptes de bot",
+  "description": "Liez une conversation privée avec un bot à votre compte Genfeed. Cela n’accorde aucun accès à l’organisation ou à la marque.",
+  "confirmTitle": "Confirmez votre compte de bot",
+  "sender": "Compte {platform} : {remoteUserId}",
+  "confirm": "Confirmer le lien du compte",
+  "confirmed": "Compte lié. Retournez à votre conversation privée avec le bot.",
+  "loadError": "Impossible de charger vos comptes liés.",
+  "retry": "Réessayer",
+  "loading": "Chargement des liens de comptes de bot…",
+  "empty": "Aucun compte de bot lié. Envoyez /link dans votre conversation privée avec le bot pour commencer.",
+  "unlink": "Délier le compte",
+  "unlinked": "Compte délié.",
+  "mutationError": "Le lien du compte n’a pas pu être mis à jour. Veuillez réessayer.",
+  "revoked": "Délié"
+}

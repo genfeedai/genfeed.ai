@@ -4,6 +4,7 @@ import { CardTone } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import Card from '@ui/card/Card';
+import { useTranslations } from 'next-intl';
 import { memo } from 'react';
 import { InsightListCard } from '@/features/analytics/components/insights';
 import { useInsights } from '@/hooks/data/analytics/use-insights/use-insights';
@@ -14,6 +15,8 @@ const InsightsOverview = memo(function InsightsOverview({
   brandId: propBrandId,
   className,
 }: InsightsOverviewProps) {
+  const translate = useTranslations('pages.analytics.insights');
+
   const { brandId: scopedBrandId, organizationId } = useCollectionScope();
   const brandId = propBrandId || scopedBrandId;
 
@@ -32,7 +35,7 @@ const InsightsOverview = memo(function InsightsOverview({
         <Card tone={CardTone.WARNING}>
           <div role="status" className="space-y-1">
             <p className="text-sm font-medium text-warning">
-              Analytics insights unavailable
+              {translate('analyticsInsightsUnavailable')}
             </p>
             <p className="text-sm text-foreground/70">
               {unavailableReason || 'Provider data is unavailable right now.'}

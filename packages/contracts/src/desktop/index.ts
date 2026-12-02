@@ -1,5 +1,6 @@
 import type { AgentExternalRuntimeKey } from '../constants/agent-external-runtime.constant';
 import type { IAgentThreadExternalRuntime } from '../interfaces/ai/agent-external-turn.interface';
+import type { CreativeAppAgentContext } from '../interfaces/studio/creative-app-context.interface';
 
 export const DESKTOP_HTTP_HEADERS = {
   minimumVersion: 'x-genfeed-desktop-minimum-version',
@@ -395,6 +396,28 @@ export interface IDesktopTerminalExitEvent {
 
 /* CLI agent runtime (user's own Claude Code / Codex subscription) */
 
+/**
+ * What the page shows, for a local CLI turn: the part of the hosted agent's
+ * page context a CLI can use. It is untrusted text from the page and grants
+ * no scope. Page controls, social, research and analytics references stay
+ * hosted-only: they point at records and change cards a local turn has no
+ * card to answer.
+ */
+export interface IDesktopCliAgentPageContext {
+  contentFormat?: string;
+  /** Which creative app the page is, the open project, and the brand's projects. */
+  creativeApp?: CreativeAppAgentContext;
+  draftBody?: string;
+  draftInstructions?: string;
+  draftSummary?: string;
+  draftTitle?: string;
+  draftType?: string;
+  route?: string;
+  selectedText?: string;
+  /** Viewer's IANA timezone. */
+  timezone?: string;
+}
+
 export interface IDesktopCliAgentTurnRequest {
   brandId?: string | null;
   /**
@@ -402,6 +425,8 @@ export interface IDesktopCliAgentTurnRequest {
    * empty, the CLI picks its own model.
    */
   model?: string | null;
+  /** The visible page, so "this project" means the one open. Optional. */
+  pageContext?: IDesktopCliAgentPageContext;
   prompt: string;
   runtimeKey: AgentExternalRuntimeKey;
   /** Existing Genfeed thread; omitted to create one for this runtime. */

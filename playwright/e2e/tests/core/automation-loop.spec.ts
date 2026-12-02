@@ -17,6 +17,7 @@ import {
   testWorkflowTemplates,
 } from '../../fixtures/test-data.fixture';
 import { WorkflowPage } from '../../pages/workflow.page';
+import { pageIdentity } from '../../utils/app-chrome';
 
 const WORKFLOWS_ROUTE = createBrandAppRoute(
   'test-org',
@@ -82,7 +83,17 @@ test.describe('Core Automation Loop', () => {
 
     await workflowPage.gotoTemplates();
 
-    await expect(automationPage.getByText('Templates').first()).toBeVisible();
+    // Templates is a view of the Workflows page: the header names Workflows and
+    // the Library / Templates switch beside the search shows the view.
+    await expect(automationPage).toHaveURL(
+      /\/automation\/workflows\/templates$/,
+    );
+    await expect(pageIdentity(automationPage, 'Workflows')).toBeVisible();
+    await expect(
+      automationPage
+        .getByTestId('page-header')
+        .getByRole('link', { exact: true, name: 'Templates' }),
+    ).toBeVisible();
     // A template that is also in the system catalog is one installable row
     // (#7065), so "Use template" is a button that installs and opens it.
     await automationPage

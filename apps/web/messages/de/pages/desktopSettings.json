@@ -1,0 +1,49 @@
+{
+  "title": "Desktop",
+  "unavailable": "Workspace-Ordner und Bearbeitungswerkzeuge gehören zur Genfeed-Desktop-App.",
+  "workspace": {
+    "title": "Workspace",
+    "description": "Der Ordner, in dem Desktop auf diesem Computer arbeitet. Fertige Dateien landen in der Bibliothek der verbundenen Marke; alles andere bleibt auf der Festplatte.",
+    "empty": "Es ist kein Workspace geöffnet. Öffnen Sie einen vorhandenen Ordner oder starten Sie ein neues Projekt.",
+    "active": "Aktiv",
+    "library": "Bibliothek: {brand}",
+    "libraryUnknown": "Bibliothek: eine andere Marke",
+    "libraryUnpaired": "Nicht mit einer Marke verbunden",
+    "openFolder": "Ordner öffnen…",
+    "newProject": "Neues Projekt",
+    "showInFileManager": "Im Dateimanager anzeigen",
+    "projectName": "Projektname",
+    "projectNameHelp": "Erstellt in {home}",
+    "projectNamePlaceholder": "Rückblick auf Folge 13",
+    "create": "Erstellen",
+    "cancel": "Abbrechen",
+    "recent": "Zuletzt verwendet",
+    "open": "Öffnen",
+    "forget": "{name} entfernen",
+    "forgetHint": "Entfernen (die Dateien bleiben auf der Festplatte)",
+    "homeTitle": "Neue Projekte werden erstellt in",
+    "homeHelp": "Vorhandene Ordner bleiben, wo sie sind, wenn Sie dies ändern.",
+    "changeHome": "Ändern…",
+    "errors": {
+      "loadFailed": "Die Workspace-Ordner konnten nicht gelesen werden.",
+      "actionFailed": "Das hat nicht funktioniert. Versuchen Sie es erneut."
+    }
+  },
+  "tools": {
+    "title": "Bearbeitungswerkzeuge",
+    "description": "Programme, die ein lokaler Schnitt oder ein lokales Rendering aufruft. Desktop sucht nur nach ihnen; es installiert nie etwas.",
+    "check": "Erneut prüfen",
+    "attention": "{count, plural, one {# Werkzeug braucht Aufmerksamkeit.} other {# Werkzeuge brauchen Aufmerksamkeit.}} Ein Skill, der eines braucht, hält vor dem Start an und nennt es.",
+    "found": "Gefunden",
+    "missing": "Fehlt",
+    "tooOld": "Zu alt",
+    "version": "Version {version}",
+    "installed": "Installiert",
+    "needsVersion": "Benötigt {minimum} oder neuer",
+    "tooOldVersion": "Version {version}, benötigt {minimum} oder neuer",
+    "copyCommand": "Installationsbefehl für {label} kopieren",
+    "errors": {
+      "loadFailed": "Die Bearbeitungswerkzeuge konnten nicht geprüft werden."
+    }
+  }
+}

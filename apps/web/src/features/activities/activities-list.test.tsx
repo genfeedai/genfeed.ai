@@ -519,7 +519,7 @@ describe('ActivitiesList', () => {
     );
   });
 
-  it('opens a disconnected social account on the brand Profile', () => {
+  it('opens a disconnected social account on the brand Socials', () => {
     mockActivities = [
       buildActivity({
         id: 'social-disconnected',
@@ -538,7 +538,7 @@ describe('ActivitiesList', () => {
 
     expect(screen.getAllByRole('link')[0]).toHaveAttribute(
       'href',
-      '/acme/news/settings/profile',
+      '/acme/news/settings/socials',
     );
   });
 

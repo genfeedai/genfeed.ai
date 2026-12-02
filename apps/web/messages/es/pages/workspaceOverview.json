@@ -1,0 +1,207 @@
+{
+  "clipperContinuitySummary": "Clip {index}: personaje {character}, vestuario {outfit}, producto {product}",
+  "continuityStatus": "Continuidad: {status}",
+  "evidenceNumber": "Prueba {number}",
+  "inspector": {
+    "activeRuns": "{count, plural, one {# ejecución activa} other {# ejecuciones activas}}",
+    "approvals": "Aprobaciones: {count}",
+    "assessmentSkipped": "Evaluación omitida: {reason}",
+    "brand": "Marca: {value}",
+    "characterConfidence": "Personaje: {verdict} ({confidence})",
+    "clipNumber": "Clip {number}",
+    "completed": "Completado",
+    "created": "Creado",
+    "driftFindings": "{count, plural, one {# desviación detectada} other {# desviaciones detectadas}}",
+    "evidenceFrame": "Fotograma de prueba {number}",
+    "generatedContent": "Contenido generado: {count}",
+    "issue": "Problema: {value}",
+    "openReportThread": "Abrir el hilo del informe",
+    "organization": "Organización: {value}",
+    "outfitConfidence": "Vestuario: {verdict} ({confidence})",
+    "outputs": "Resultados: {count}",
+    "percentComplete": "{percent} % completado",
+    "priority": "Prioridad: {value}",
+    "productConfidence": "Producto: {verdict} ({confidence})",
+    "progress": "Progreso",
+    "reportLocationDescription": "El informe de esta tarea está en el hilo del agente vinculado, no en el registro de la tarea del espacio de trabajo.",
+    "reportThreads": "Hilos de informe: {count}",
+    "reviewState": "Estado de revisión: {value}",
+    "routing": "Enrutamiento",
+    "runs": "Ejecuciones: {count}",
+    "thread": "Hilo: {value}",
+    "updated": "Actualizado",
+    "labels": {
+      "resultPreview": "Vista previa del resultado",
+      "visualContinuityQa": "Control de calidad de continuidad visual",
+      "reportLocation": "Ubicación del informe",
+      "failure": "Fallo",
+      "requestedChanges": "Cambios solicitados",
+      "taskMetadata": "Metadatos de la tarea",
+      "linkedRecords": "Registros vinculados"
+    },
+    "autoRouted": "Enrutado automáticamente por la orquestación del espacio de trabajo.",
+    "queued": "en cola",
+    "reviewStateNone": "ninguno",
+    "loading": "Cargando…",
+    "unavailable": "No disponible",
+    "notAssessed": "no evaluado",
+    "confidencePercent": "{percent} % de confianza"
+  },
+  "liveRuns": "Ejecuciones en directo",
+  "runCards": {
+    "credits": "{credits} créditos",
+    "open": "Abrir",
+    "openLabel": "Abrir {label}",
+    "progress": "{percent} % hecho",
+    "status": {
+      "cancelled": "Cancelada",
+      "completed": "Completada",
+      "failed": "Fallida",
+      "live": "En directo",
+      "queued": "En cola"
+    },
+    "title": "Agentes en ejecución",
+    "viewAll": "Ver todo"
+  },
+  "noActiveTasks": "No hay tareas activas en el espacio de trabajo ahora mismo.",
+  "openInbox": "Abrir la bandeja de entrada",
+  "openReview": "Abrir la revisión",
+  "recentOutputsEmpty": "Los resultados recientes aparecerán aquí cuando el espacio de trabajo empiece a enrutar trabajo.",
+  "requestChangesPrompt": "Revisa esta tarea desde la bandeja de entrada del espacio de trabajo.",
+  "inbox": {
+    "unread": "No leídos",
+    "markRead": "Marcar como leído",
+    "markAllRead": "Marcar todo como leído",
+    "readError": "No se pudo cargar o guardar el estado de lectura de la bandeja de entrada. Inténtalo de nuevo.",
+    "retry": "Reintentar",
+    "statusLabel": "Estado",
+    "views": {
+      "unread": {
+        "label": "No leídos"
+      },
+      "recent": {
+        "label": "Recientes"
+      },
+      "all": {
+        "label": "Todos"
+      }
+    },
+    "groups": {
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "earlier": "Anteriores"
+    },
+    "columns": {
+      "task": "Tarea",
+      "status": "Estado",
+      "path": "Ruta",
+      "updated": "Actualizado"
+    }
+  },
+  "sections": {
+    "inbox": {
+      "title": "Bandeja de entrada",
+      "description": "El trabajo sin leer, los movimientos recientes y la cola completa."
+    },
+    "overview": {
+      "title": "Resumen",
+      "description": "Tareas, aprobaciones, trabajo en curso y traspasos de operador en una sola superficie de control."
+    }
+  },
+  "tools": {
+    "agent": {
+      "label": "Agente",
+      "description": "Todas las conversaciones e hilos están aquí."
+    },
+    "studio": {
+      "label": "Studio",
+      "description": "Storyboard, clips y superficies de producción Turbo."
+    },
+    "workflows": {
+      "label": "Flujos de trabajo",
+      "description": "Constructor de flujos de trabajo para una automatización repetible."
+    },
+    "runs": {
+      "label": "Ejecuciones",
+      "description": "Vista de operador de las ejecuciones en directo y del estado de ejecución."
+    }
+  },
+  "library": {
+    "overview": {
+      "label": "Resumen",
+      "description": "Explora todas las fuentes reutilizables y los recursos generados."
+    },
+    "media": {
+      "label": "Medios",
+      "description": "Imágenes, vídeos y recursos de movimiento generados."
+    },
+    "audioCaptions": {
+      "label": "Audio y subtítulos",
+      "description": "Voz, música y subtítulos listos para reutilizar."
+    }
+  },
+  "recentActivity": {
+    "empty": "Aún no hay actividad.",
+    "title": "Actividad reciente"
+  },
+  "recentTasks": {
+    "empty": "No hay tareas recientes.",
+    "title": "Tareas recientes"
+  },
+  "recentViewAll": "Ver todo →",
+  "relativeTime": {
+    "unknown": "desconocido",
+    "justNow": "ahora mismo",
+    "minutesAgo": "hace {minutes} min",
+    "hoursAgo": "hace {hours} h",
+    "daysAgo": "hace {days} d"
+  },
+  "actions": {
+    "approve": "Aprobar",
+    "requestChanges": "Solicitar cambios",
+    "dismiss": "Descartar",
+    "planNextSteps": "Planificar los próximos pasos",
+    "moreActions": "Más acciones",
+    "openInWrite": "Abrir Redacción",
+    "openInGenerate": "Abrir Generación",
+    "openInEditor": "Abrir el editor",
+    "openInAutomation": "Abrir la automatización",
+    "openIssue": "Abrir el problema",
+    "openTool": "Abrir la herramienta",
+    "openReport": "Abrir el informe",
+    "requestedChangesReason": "Cambios solicitados: {reason}"
+  },
+  "openDetailsFor": "Abrir los detalles de {title}",
+  "needsAttention": "Requiere atención",
+  "inboxEmpty": {
+    "unread": {
+      "label": "Estás al día",
+      "description": "El trabajo nuevo llegará aquí cuando algo te necesite."
+    },
+    "recent": {
+      "label": "Aún no hay actividad en la bandeja de entrada",
+      "description": "Tus cinco tareas de la bandeja de entrada actualizadas más recientemente aparecerán aquí a medida que el trabajo avance por la cola."
+    },
+    "all": {
+      "label": "La bandeja de entrada está vacía",
+      "description": "Las tareas entran en la bandeja de entrada cuando necesitan revisión, una decisión o seguimiento."
+    }
+  },
+  "sidebarCards": {
+    "inProgress": {
+      "label": "En curso"
+    },
+    "recentOutputs": {
+      "label": "Resultados recientes"
+    },
+    "recentActivity": {
+      "label": "Actividad reciente"
+    },
+    "librarySnapshot": {
+      "label": "Resumen de la Biblioteca"
+    },
+    "operatorTools": {
+      "label": "Herramientas de operador"
+    }
+  }
+}

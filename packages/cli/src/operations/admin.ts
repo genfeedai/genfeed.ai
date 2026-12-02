@@ -16,7 +16,7 @@ import type {
   ModelPricingAttentionLevel,
   ModelPricingFixResult,
 } from '@genfeedai/contracts/interfaces';
-import { adminGet, adminPatch, adminPost } from '@/api/admin-client';
+import { adminDelete, adminGet, adminPatch, adminPost } from '@/api/admin-client';
 import {
   extractPagination,
   flattenCollection,
@@ -305,6 +305,52 @@ export async function mintPartnerApiKey(
     input
   );
   return response.data;
+}
+
+export interface OperatorKeyInput {
+  allowedIps?: string[];
+  expiresInDays?: number;
+  label: string;
+}
+
+export interface OperatorKeySummary {
+  access: 'read';
+  allowedIps: string[];
+  createdAt: string;
+  expiresAt: string | null;
+  id: string;
+  isRevoked: boolean;
+  label: string;
+  lastFour: string;
+  lastUsedAt: string | null;
+  lastUsedIp: string | null;
+  organizationId: string;
+  revokedAt: string | null;
+}
+
+export interface OperatorKeyMinted extends OperatorKeySummary {
+  /** Shown once; only a hash is stored. */
+  key: string;
+}
+
+/**
+ * Mint a read-only operator key for a headless agent, bound to the
+ * organization the admin session is signed in to. The key is returned once.
+ */
+export async function mintOperatorKey(input: OperatorKeyInput): Promise<OperatorKeyMinted> {
+  const response = await adminPost<DataEnvelope<OperatorKeyMinted>>('/admin/operator-keys', input);
+  return response.data;
+}
+
+/** The operator keys the signed-in admin minted in the current organization. */
+export async function listOperatorKeys(): Promise<OperatorKeySummary[]> {
+  const response = await adminGet<DataEnvelope<OperatorKeySummary[]>>('/admin/operator-keys');
+  return response.data;
+}
+
+/** Revoke an operator key. The next call with it is refused. */
+export async function revokeOperatorKey(id: string): Promise<void> {
+  await adminDelete(`/admin/operator-keys/${encodeURIComponent(id)}`);
 }
 
 /** Add a member to any organization with a role, without sending an invitation email. */

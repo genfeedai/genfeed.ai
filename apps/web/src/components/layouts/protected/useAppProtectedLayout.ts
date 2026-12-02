@@ -23,6 +23,7 @@ import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { ProtectedBootstrapData } from '@props/layout/protected-bootstrap.props';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   ADMIN_RAIL_CATEGORIES,
@@ -44,6 +45,7 @@ import {
   getAppSecondaryMenuItems,
   PUBLISHING_INSERT_AFTER_LABEL,
 } from '@/config/menu-items.config';
+import { translateMenuItems } from '@/config/menu-labels';
 import { MESSAGES_MENU_ITEMS } from '@/config/messages-menu-items.config';
 import { ORG_MENU_ITEMS } from '@/config/org-menu-items.config';
 import { PUBLISHING_MENU_ITEMS } from '@/config/publishing-menu-items.config';
@@ -463,6 +465,46 @@ export function useAppProtectedLayout(
     [adminCategoryId, taskContextSearchParams],
   );
 
+  const translateMenu = useTranslations('common.menu');
+  const translatedMenus = useMemo(
+    () => ({
+      analyticsMenuItems: translateMenuItems(analyticsMenuItems, translateMenu),
+      automationMenuItems: translateMenuItems(
+        automationMenuItems,
+        translateMenu,
+      ),
+      connectorsMenuItems: translateMenuItems(
+        connectorsMenuItems,
+        translateMenu,
+      ),
+      discoveryMenuItems: translateMenuItems(discoveryMenuItems, translateMenu),
+      libraryMenuItems: translateMenuItems(libraryMenuItems, translateMenu),
+      menuItems: translateMenuItems(menuItems, translateMenu),
+      orgMenuItems: translateMenuItems(orgMenuItems, translateMenu),
+      publishingMenuItems: translateMenuItems(
+        publishingMenuItems,
+        translateMenu,
+      ),
+      secondaryMenuItems: translateMenuItems(secondaryMenuItems, translateMenu),
+      settingsMenuItems: translateMenuItems(settingsMenuItems, translateMenu),
+      studioMenuItems: translateMenuItems(studioMenuItems, translateMenu),
+    }),
+    [
+      analyticsMenuItems,
+      automationMenuItems,
+      connectorsMenuItems,
+      discoveryMenuItems,
+      libraryMenuItems,
+      menuItems,
+      orgMenuItems,
+      publishingMenuItems,
+      secondaryMenuItems,
+      settingsMenuItems,
+      studioMenuItems,
+      translateMenu,
+    ],
+  );
+
   const isWorkspaceRoute = isProtectedWorkspaceRoute(pathname);
 
   const isDesktopShell = isDesktopClient();
@@ -498,17 +540,7 @@ export function useAppProtectedLayout(
     activeThreadId,
     // menu items
     adminMenuItems,
-    analyticsMenuItems,
-    connectorsMenuItems,
-    libraryMenuItems,
-    menuItems,
-    orgMenuItems,
-    publishingMenuItems,
-    discoveryMenuItems,
-    secondaryMenuItems,
-    settingsMenuItems,
-    studioMenuItems,
-    automationMenuItems,
+    ...translatedMenus,
     messagesMenuItems: MESSAGES_MENU_ITEMS,
     // handlers
     handleNavigate,

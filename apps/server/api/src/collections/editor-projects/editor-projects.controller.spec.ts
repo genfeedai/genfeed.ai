@@ -1,5 +1,6 @@
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import { EditorProjectsService } from '@api/collections/editor-projects/editor-projects.service';
+import { EditorProjectDraftService } from '@api/collections/editor-projects/services/editor-project-draft.service';
 import { EditorRenderService } from '@api/collections/editor-projects/services/editor-render.service';
 import { RemotionCompositionsService } from '@api/collections/editor-projects/services/remotion-compositions.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -84,6 +85,7 @@ describe('EditorProjectsController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [EditorProjectsController],
       providers: [
+        EditorProjectDraftService,
         {
           provide: ConfigService,
           useValue: {

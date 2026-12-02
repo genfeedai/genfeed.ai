@@ -3,8 +3,9 @@
  *
  * Locale is carried by cookie, not by a URL segment: the studio routes are
  * `/:orgSlug/:brandSlug/...` and a `[locale]` segment would collide with the
- * brand-scoped matching in `apps/web/proxy.ts`. The static app shell uses
- * DEFAULT_LOCALE from its `i18n/request.ts` configuration.
+ * brand-scoped matching in `apps/web/proxy.ts`. The static app shell renders
+ * DEFAULT_LOCALE; a viewer's saved language is applied in the browser after
+ * load (`apps/web/i18n/AppIntlProvider.tsx`).
  */
 
 /**
@@ -12,13 +13,19 @@
  * `en` catalog at load time. It exists to prove the pipeline and to make
  * untranslated strings visible in QA — it is never a shipped language.
  */
-export type AppLocale = 'en' | 'en-XA';
+export type AppLocale = 'en' | 'fr' | 'de' | 'es' | 'en-XA';
 
 export const DEFAULT_LOCALE: AppLocale = 'en';
 
 export const PSEUDO_LOCALE: AppLocale = 'en-XA';
 
-export const SUPPORTED_LOCALES: readonly AppLocale[] = ['en', 'en-XA'] as const;
+export const SUPPORTED_LOCALES: readonly AppLocale[] = [
+  'en',
+  'fr',
+  'de',
+  'es',
+  'en-XA',
+] as const;
 
 export const LOCALE_STORAGE_KEY = 'locale';
 
@@ -27,13 +34,16 @@ export const LOCALE_COOKIE_NAME = 'locale';
 export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
 
 /**
- * Display names for the language picker. English names on purpose: until real
- * translations land there is no catalog to source an endonym from, and the
+ * Display names for the language picker. Each language names itself (an
+ * endonym), so a viewer can find theirs whatever the interface says now. The
  * pseudo-locale has no natural name at all.
  */
 export const LOCALE_LABELS: Readonly<Record<AppLocale, string>> = {
+  de: 'Deutsch',
   en: 'English',
   'en-XA': 'Pseudo-English (QA)',
+  es: 'Español',
+  fr: 'Français',
 };
 
 export function isSupportedLocale(value: unknown): value is AppLocale {

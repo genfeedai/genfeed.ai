@@ -33,6 +33,8 @@ function settingsScenesQueryKey(organizationId: string) {
 const SCENE_SORT_KEYS = ['label', 'key'];
 
 function ScenesListContent() {
+  const translate = useTranslations('pages.organizationSettings.scenes');
+
   const { organizationId } = useBrand();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -78,14 +80,14 @@ function ScenesListContent() {
 
   const columns: TableColumn<ElementScene>[] = [
     {
-      header: 'Label',
+      header: translate('label'),
       key: 'label',
       sortable: true,
       subtext: (scene: ElementScene) => scene.description,
     },
     {
       className: 'font-mono text-sm',
-      header: 'Key',
+      header: translate('key'),
       key: 'key',
       sortable: true,
     },
@@ -95,7 +97,7 @@ function ScenesListContent() {
 
   return (
     <Container
-      label="Scenes"
+      label={translate('scenes')}
       leading={
         <SearchField
           ariaLabel={searchT('scenes')}
@@ -115,7 +117,7 @@ function ScenesListContent() {
         sortDirection={sortDirection}
         sortKey={sortKey}
         rowSidebar={rowSidebar}
-        emptyLabel="No scenes found"
+        emptyLabel={translate('noScenesFound')}
       />
 
       <div className="mt-4">

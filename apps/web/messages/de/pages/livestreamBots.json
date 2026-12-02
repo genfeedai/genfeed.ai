@@ -1,0 +1,47 @@
+{
+  "configCard": {
+    "botLabel": "Bot-Bezeichnung",
+    "description": "Beschreibung",
+    "scheduledCadenceMinutes": "Geplanter Takt (Minuten)",
+    "minimumGapSeconds": "Mindestabstand (Sekunden)",
+    "maxAutoPostsPerHour": "Max. automatische Beiträge pro Stunde",
+    "transcriptAssistedContextEnabled": "Transkript-gestützter Kontext aktiviert",
+    "livestreamContextSource": "Kontextquelle für den Livestream",
+    "chooseContextSource": "Kontextquelle auswählen",
+    "restreamOauthCredential": "Restream-OAuth-Zugangsdaten",
+    "selectConnectedRestreamAccount": "Verbundenes Restream-Konto auswählen",
+    "restreamCredentialId": "Restream-Zugangsdaten-ID",
+    "connectRestreamForThisBrand": "Restream für diese Marke verbinden",
+    "primaryLinkLabel": "Bezeichnung des Hauptlinks",
+    "primaryLinkUrl": "URL des Hauptlinks",
+    "saveBotConfiguration": "Bot-Konfiguration speichern"
+  },
+  "page": {
+    "livestreamChatBot": "Livestream-Chatbot",
+    "start": "Starten",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen",
+    "stop": "Stoppen",
+    "currentTopic": "Aktuelles Thema",
+    "promotionAngle": "Werbewinkel",
+    "applyOverride": "Überschreibung anwenden",
+    "processTranscript": "Transkript verarbeiten",
+    "leaveBlankToLetThe": "Leer lassen, damit der Bot den nächsten Prompt erstellt.",
+    "sendNow": "Jetzt senden"
+  },
+  "platformTargets": {
+    "youtubeLive": "YouTube Live",
+    "primaryDeliveryTargetForThe": "Primäres Zustellziel für die Show.",
+    "youtubeChannelId": "YouTube-Kanal-ID",
+    "youtubeCredentialId": "YouTube-Zugangsdaten-ID",
+    "resolvedLiveChatId": "Aufgelöste Live-Chat-ID",
+    "lastYoutubeDelivery": "Letzte YouTube-Zustellung:",
+    "twitch": "Twitch",
+    "secondaryDeliveryTargetForSimultaneous": "Sekundäres Zustellziel für parallele Streams.",
+    "twitchBroadcasterId": "Twitch-Broadcaster-ID",
+    "twitchCredentialId": "Twitch-Zugangsdaten-ID",
+    "twitchSenderId": "Twitch-Absender-ID",
+    "lastTwitchDelivery": "Letzte Twitch-Zustellung:",
+    "noneYet": "Noch keine"
+  }
+}

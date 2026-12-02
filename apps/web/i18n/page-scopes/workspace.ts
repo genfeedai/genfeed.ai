@@ -6,7 +6,10 @@ import tasks from '../../messages/en/pages/tasks.json';
 import workspaceOverview from '../../messages/en/pages/workspaceOverview.json';
 
 const messages = {
-  analytics: { accounts: analytics.accounts },
+  analytics: {
+    accounts: analytics.accounts,
+    organizationOverview: analytics.organizationOverview,
+  },
   workspaceOverview,
   tasks,
   activities,

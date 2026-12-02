@@ -1,0 +1,56 @@
+{
+  "home": {
+    "accountsLabel": "Konten",
+    "actionsTitle": "Dieses Ziel bearbeiten",
+    "brandMissing": "Marke nicht gefunden.",
+    "calendar": {
+      "cta": "Kalender öffnen",
+      "label": "Kalender"
+    },
+    "connection": {
+      "cta": "Verbindung verwalten",
+      "ctaReconnect": "Konto erneut verbinden",
+      "descriptionAttention": "{account} braucht Aufmerksamkeit. Verbinden Sie es erneut oder prüfen Sie die Social-Einstellungen.",
+      "descriptionConnected": "{account} ist verbunden. Öffnen Sie die Social-Einstellungen, um es zu verwalten oder erneut zu verbinden.",
+      "descriptionHealthy": "{account} ist in Ordnung. Verbinden Sie es in den Social-Einstellungen erneut, wenn die Veröffentlichung stockt.",
+      "descriptionNeedsReconnect": "{account} muss erneut verbunden werden. Öffnen Sie die Social-Einstellungen, um es erneut zu verbinden.",
+      "healthAttention": "Braucht Aufmerksamkeit",
+      "healthConnected": "Verbunden",
+      "healthHealthy": "Gesund",
+      "healthNeedsReconnect": "Erneutes Verbinden nötig",
+      "label": "Verbindung",
+      "unnamedAccount": "Dieses Konto"
+    },
+    "create": {
+      "cta": "Erstellen",
+      "label": "Erstellen"
+    },
+    "empty": {
+      "connect": "{platform} verbinden",
+      "description": "Verbinden Sie dieses Ziel, um seine Warteschlange, den Interaktions-Posteingang und den Zustand zu sehen.",
+      "manage": "Social-Einstellungen öffnen",
+      "title": "{platform} ist nicht verbunden"
+    },
+    "engage": {
+      "cta": "Nachrichten öffnen",
+      "label": "Interaktion"
+    },
+    "live": {
+      "cta": "Live öffnen",
+      "label": "Live"
+    },
+    "queue": {
+      "cta": "Warteschlange öffnen",
+      "label": "Warteschlange"
+    },
+    "replies": {
+      "cta": "Antworten öffnen",
+      "label": "Antworten"
+    },
+    "title": "{platform}-Startseite",
+    "winners": {
+      "cta": "Analysen öffnen",
+      "label": "Top-Beiträge"
+    }
+  }
+}

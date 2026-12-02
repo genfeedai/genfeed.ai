@@ -1,0 +1,49 @@
+{
+  "title": "Escritorio",
+  "unavailable": "Las carpetas del espacio de trabajo y las herramientas de edición forman parte de la aplicación Genfeed Desktop.",
+  "workspace": {
+    "title": "Espacio de trabajo",
+    "description": "La carpeta en la que Desktop trabaja en este ordenador. Los archivos terminados van a la Biblioteca de la marca con la que está vinculado; todo lo demás se queda en el disco.",
+    "empty": "No hay ningún espacio de trabajo abierto. Abre una carpeta que ya tengas o empieza un proyecto nuevo.",
+    "active": "Activo",
+    "library": "Biblioteca: {brand}",
+    "libraryUnknown": "Biblioteca: otra marca",
+    "libraryUnpaired": "Sin vincular a una marca",
+    "openFolder": "Abrir carpeta…",
+    "newProject": "Nuevo proyecto",
+    "showInFileManager": "Mostrar en el gestor de archivos",
+    "projectName": "Nombre del proyecto",
+    "projectNameHelp": "Se crea en {home}",
+    "projectNamePlaceholder": "Resumen del episodio 13",
+    "create": "Crear",
+    "cancel": "Cancelar",
+    "recent": "Recientes",
+    "open": "Abrir",
+    "forget": "Olvidar {name}",
+    "forgetHint": "Olvidar (los archivos se quedan en el disco)",
+    "homeTitle": "Los proyectos nuevos se crean en",
+    "homeHelp": "Las carpetas existentes se quedan donde están si cambias esto.",
+    "changeHome": "Cambiar…",
+    "errors": {
+      "loadFailed": "No se pudieron leer las carpetas del espacio de trabajo.",
+      "actionFailed": "No funcionó. Inténtalo de nuevo."
+    }
+  },
+  "tools": {
+    "title": "Herramientas de edición",
+    "description": "Programas que llama una edición o un renderizado local. Desktop solo los busca; nunca instala nada.",
+    "check": "Comprobar de nuevo",
+    "attention": "{count, plural, one {# herramienta necesita atención.} other {# herramientas necesitan atención.}} Una habilidad que necesita una se detiene antes de empezar y la nombra.",
+    "found": "Encontrada",
+    "missing": "Falta",
+    "tooOld": "Demasiado antigua",
+    "version": "Versión {version}",
+    "installed": "Instalada",
+    "needsVersion": "Necesita {minimum} o posterior",
+    "tooOldVersion": "Versión {version}, necesita {minimum} o posterior",
+    "copyCommand": "Copiar el comando de instalación de {label}",
+    "errors": {
+      "loadFailed": "No se pudieron comprobar las herramientas de edición."
+    }
+  }
+}

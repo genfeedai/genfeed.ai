@@ -212,6 +212,30 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/skills/controllers/skill-library.controller.ts',
     prefix: 'skills',
   },
+  adminOrganizations: {
+    file: 'endpoints/admin/organizations-report/organizations-report.controller.ts',
+    prefix: 'admin/organizations',
+  },
+  adminOrganizationApps: {
+    file: 'endpoints/admin/organization-apps-report/organization-apps-report.controller.ts',
+    prefix: 'admin/organization-apps',
+  },
+  adminOrganizationBrands: {
+    file: 'endpoints/admin/organization-brands/organization-brands.controller.ts',
+    prefix: 'admin/organizations/:organizationId/brands',
+  },
+  adminOrganizationBrandOs: {
+    file: 'endpoints/admin/organization-brands/organization-brand-os.controller.ts',
+    prefix: 'admin/organizations/:organizationId/brands/:brandId/brand-os',
+  },
+  adminOrganizationMembers: {
+    file: 'endpoints/admin/organization-members/organization-members.controller.ts',
+    prefix: 'admin/organizations/:organizationId/members',
+  },
+  adminOrganizationCredits: {
+    file: 'endpoints/admin/organization-credits/organization-credits.controller.ts',
+    prefix: 'admin/organizations/:organizationId/credits',
+  },
 };
 
 interface ContractRoute {
@@ -388,6 +412,80 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: 'install',
     controller: 'skillsPro',
     tools: ['install_skills_pro_skill'],
+  },
+
+  // ── Operator layer on /mcp/admin: the reviewed /admin/* routes ──
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'adminOrganizations',
+    tools: ['get_operator'],
+  },
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'adminOrganizationApps',
+    tools: ['get_operator'],
+  },
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'adminOrganizationBrands',
+    tools: ['get_operator', 'manage_operator'],
+  },
+  {
+    method: 'Get',
+    sub: ':brandId',
+    controller: 'adminOrganizationBrands',
+    tools: ['get_operator', 'manage_operator'],
+  },
+  {
+    method: 'Post',
+    sub: '',
+    controller: 'adminOrganizationBrands',
+    tools: ['manage_operator'],
+  },
+  {
+    method: 'Patch',
+    sub: ':brandId',
+    controller: 'adminOrganizationBrands',
+    tools: ['manage_operator'],
+  },
+  {
+    method: 'Post',
+    sub: 'approve',
+    controller: 'adminOrganizationBrandOs',
+    tools: ['manage_operator'],
+  },
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'adminOrganizationMembers',
+    tools: ['get_operator', 'manage_operator'],
+  },
+  {
+    method: 'Post',
+    sub: '',
+    controller: 'adminOrganizationMembers',
+    tools: ['manage_operator'],
+  },
+  {
+    method: 'Get',
+    sub: 'usage',
+    controller: 'adminOrganizationCredits',
+    tools: ['get_operator', 'manage_operator'],
+  },
+  {
+    method: 'Get',
+    sub: 'ledger',
+    controller: 'adminOrganizationCredits',
+    tools: ['get_operator'],
+  },
+  {
+    method: 'Post',
+    sub: '',
+    controller: 'adminOrganizationCredits',
+    tools: ['manage_operator'],
   },
 
   // ── Agent executor (shared route for all CuratedActionName tools) ──
@@ -633,46 +731,10 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     tools: ['get_clipper_highlights'],
   },
   {
-    method: 'Post',
-    sub: ':projectId/generate',
-    controller: 'clipperProjectGeneration',
-    tools: ['run_clipper'],
-  },
-  {
     method: 'Get',
     sub: ':id',
     controller: 'clipperProjects',
     tools: ['get_clipper_project'],
-  },
-  {
-    method: 'Get',
-    sub: '',
-    controller: 'clipperProjects',
-    tools: ['get_clipper_projects'],
-  },
-  {
-    method: 'Post',
-    sub: '',
-    controller: 'editorProjects',
-    tools: ['open_in_editor'],
-  },
-  {
-    method: 'Get',
-    sub: '',
-    controller: 'editorProjects',
-    tools: ['get_editor_projects'],
-  },
-  {
-    method: 'Get',
-    sub: ':id',
-    controller: 'editorProjects',
-    tools: ['get_editor_project'],
-  },
-  {
-    method: 'Post',
-    sub: ':id/render',
-    controller: 'editorProjects',
-    tools: ['start_editor_render'],
   },
 
   // ── Workspace: tasks, review inbox, activity ──

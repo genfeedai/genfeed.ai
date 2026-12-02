@@ -1,0 +1,72 @@
+{
+  "actions": {
+    "exportCsv": "Credits exportieren",
+    "refresh": "Aktualisieren"
+  },
+  "errors": {
+    "export": "Die Nutzung konnte nicht exportiert werden. Versuchen Sie es erneut.",
+    "loadTitle": "Die Nutzung konnte nicht geladen werden. Versuchen Sie, zu aktualisieren."
+  },
+  "filters": {
+    "allBrands": "Alle Marken",
+    "brand": "Marke",
+    "dateRange": "Zeitraum",
+    "lastDays": "Letzte {days} Tage"
+  },
+  "metrics": {
+    "creditsUsed": {
+      "label": "Verbrauchte Credits"
+    },
+    "generations": {
+      "label": "Generierungen"
+    },
+    "activeDays": {
+      "label": "Aktive Tage"
+    }
+  },
+  "notifications": {
+    "exported": "Credit-Bericht exportiert"
+  },
+  "title": "Nutzung",
+  "tabs": {
+    "overview": "Übersicht",
+    "generations": "Generierungen",
+    "workflows": "Workflows"
+  },
+  "notRecorded": "Nicht erfasst",
+  "entryTypes": {
+    "llm": "Textgenerierung",
+    "media": "Mediengenerierung",
+    "credit": "Credit-Abbuchung"
+  },
+  "charts": {
+    "creditsUsed": "Täglicher Credit-Verbrauch (GEN)",
+    "generationCount": "Generierungen pro Tag",
+    "loading": "Diagramm wird geladen…"
+  },
+  "tables": {
+    "brandSplit": {
+      "label": "Nutzung nach Marke"
+    },
+    "emptyLabel": "Keine Nutzung in diesem Zeitraum",
+    "headers": {
+      "brand": "Marke",
+      "creditsUsed": "Verbrauchte Credits",
+      "generations": "Generierungen",
+      "model": "Modell",
+      "type": "Typ",
+      "when": "Wann"
+    },
+    "ledger": {
+      "label": "Generierungsverlauf",
+      "entries": "Einträge",
+      "creditNotice": "Credit-Abbuchungen werden separat erfasst. „Nicht erfasst“ bedeutet, dass eine Generierung keinen verknüpften Credit-Betrag hat. Exporte enthalten bis zu 10.000 Einträge."
+    }
+  },
+  "workflowAccounting": {
+    "execution": "Ausführung",
+    "title": "Workflow-Nutzung",
+    "empty": "Keine Workflows in diesem Zeitraum",
+    "limit": "Die letzten 100 Workflows in diesem Zeitraum. Diese Summen sind eine eigene Sicht auf die Nutzung; addieren Sie sie nicht zu den Generierungssummen."
+  }
+}

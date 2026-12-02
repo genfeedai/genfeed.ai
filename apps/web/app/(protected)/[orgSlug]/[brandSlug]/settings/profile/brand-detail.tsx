@@ -1,72 +1,47 @@
 'use client';
 
-import {
-  AssetCategory,
-  AssetScope,
-  ButtonSize,
-  ButtonVariant,
-  ModalEnum,
-} from '@genfeedai/contracts';
+import { AssetCategory, AssetScope } from '@genfeedai/contracts';
 import { creatorProfilePath, MODEL_KEYS } from '@genfeedai/contracts/constants';
-import type { ILink } from '@genfeedai/contracts/interfaces';
 import { isPublicAssetScope } from '@genfeedai/helpers';
-import { openModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { useElements } from '@hooks/data/elements/use-elements/use-elements';
 import { EnvironmentService } from '@services/core/environment.service';
-import CollectionSection from '@ui/collection/CollectionSection';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import Container from '@ui/layout/container/Container';
 import { Alert } from '@ui/primitives/alert';
-import { Button } from '@ui/primitives/button';
-import { UnderlineNav } from '@ui/primitives/underline-nav';
-import { Plus } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
+import { ColorInput } from '@ui/primitives/color-input';
+import { Input } from '@ui/primitives/input';
+import { Switch } from '@ui/primitives/switch';
+import { Textarea } from '@ui/primitives/textarea';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
+import { IdCard } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useCallback, useMemo, useState } from 'react';
-import {
-  LazyModalBrandGenerate,
-  LazyModalBrandLink,
-} from '@/components/lazy/modal/LazyModal';
-import BrandProfileArticles from '@/features/brands/components/articles/BrandProfileArticles';
+import { useMemo, useState } from 'react';
+import { LazyModalBrandGenerate } from '@/components/lazy/modal/LazyModal';
 import BrandDetailBanner from '@/features/brands/components/banner/BrandDetailBanner';
-import BrandDetailOverview from '@/features/brands/components/overview/BrandDetailOverview';
-import BrandProfileStats from '@/features/brands/components/overview/BrandProfileStats';
-import BrandDetailExternalLinksCard from '@/features/brands/components/sidebar/BrandDetailExternalLinksCard';
-import BrandDetailSocialMediaCard from '@/features/brands/components/sidebar/BrandDetailSocialMediaCard';
+import BrandLogoField from '@/features/brands/components/overview/BrandLogoField';
 import BrandProfileVisibility from '@/features/brands/components/visibility/BrandProfileVisibility';
-import BrandPublicAnalyticsSetting from '@/features/brands/components/visibility/BrandPublicAnalyticsSetting';
-import { useBrandProfileArticles } from '@/features/brands/hooks/use-brand-profile-articles';
-import { useBrandReach } from '@/features/brands/hooks/use-brand-reach';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 
-type ProfileTab = 'articles' | 'settings';
+const DEFAULT_PRIMARY_COLOR = '#000000';
 
 /**
- * The brand profile, laid out like the public page at genfeed.ai/@handle: the
- * banner, the header (picture, name, handle, description, one visibility
- * control, the stats line), then Articles and Settings tabs. Settings carries
- * what only the owner needs on top of the public view: the Public analytics
- * switch, the connected accounts (the Connect account modal, status, reconnect
- * and per-account settings) and website links. A `?tab=` that names no tab
- * (the old `overview`) shows Articles.
+ * The brand profile as a plain settings page: logo, banner, name, handle,
+ * description, primary color, then the public profile and public analytics
+ * switches. Each text field saves when you leave it. The connected accounts
+ * and the website links are their own pages (Socials and Links), and the
+ * published articles live in Publishing.
  */
 export default function BrandDetail() {
-  const translate = useTranslations('pages.brandSocialMedia');
-  const translateOverview = useTranslations('pages.brandDetailOverview');
-  const [isConnectAccountModalOpen, setIsConnectAccountModalOpen] =
-    useState(false);
+  const t = useTranslations('pages.brandDetailOverview');
   const {
     brand,
     hasBrandId,
     isLoading,
     brandId,
-    links,
-    selectedLink,
     isGeneratingBanner,
     isGeneratingLogo,
     isUpdating,
-    socialConnections,
-    connectedPlatformsCount,
     handleGenerateBanner,
     handleGenerateLogo,
     handleUpdateAccount,
@@ -76,47 +51,12 @@ export default function BrandDetail() {
     handleRefreshBrand,
     generateModalType,
     setGenerateModalType,
-    selectLink,
   } = useBrandDetail();
-
-  const searchParams = useSearchParams();
-  const activeTab: ProfileTab =
-    searchParams?.get('tab') === 'settings' ? 'settings' : 'articles';
-  const currentPage = Number(searchParams?.get('page')) || 1;
-  const {
-    articles,
-    isError: isArticlesError,
-    isPending: isArticlesPending,
-    total: articlesTotal,
-  } = useBrandProfileArticles(
-    brandId,
-    activeTab === 'articles' ? currentPage : 1,
-  );
-  const reach = useBrandReach(brandId);
-
-  // Next syncs a pushState URL into useSearchParams, so the tab changes with
-  // no server round trip and the scroll position stays where it is.
-  const selectTab = useCallback((tab: ProfileTab) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('tab', tab);
-    url.searchParams.delete('page');
-    window.history.pushState(null, '', url);
-  }, []);
-
-  const handleOpenLinkModal = useCallback(
-    (link?: ILink) => {
-      selectLink(link ?? null);
-      openModal(ModalEnum.BRAND_LINK);
-    },
-    [selectLink],
-  );
-
-  const handleLinkConfirm = useCallback(async () => {
-    selectLink(null);
-    await handleRefreshBrand();
-  }, [handleRefreshBrand, selectLink]);
-
   const { imageModels } = useElements();
+
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const draftOr = (field: string, saved: string | undefined) =>
+    draft[field] ?? saved ?? '';
 
   const generateCost = useMemo(() => {
     if (!brand || !generateModalType) {
@@ -133,18 +73,6 @@ export default function BrandDetail() {
     void handleRefreshBrand();
   };
 
-  const profileUrl = brand?.slug
-    ? `${EnvironmentService.apps.website}${creatorProfilePath(brand.slug)}`
-    : '';
-
-  const handleCopyPublicProfile = () => {
-    if (profileUrl) {
-      handleCopy(profileUrl);
-    }
-  };
-
-  const isPublicProfile = isPublicAssetScope(brand?.scope);
-
   if (!hasBrandId) {
     return (
       <Container>
@@ -153,144 +81,213 @@ export default function BrandDetail() {
     );
   }
 
-  return (
-    <Container>
-      {isLoading ? (
+  if (isLoading) {
+    return (
+      <Container icon={IdCard} label={t('profileTitle')}>
         <div className="flex flex-col gap-6" data-testid="brand-detail-loading">
           <SkeletonCard showImage />
           <SkeletonCard showImage={false} />
-          <SkeletonCard showImage={false} />
         </div>
-      ) : !brand ? (
+      </Container>
+    );
+  }
+
+  if (!brand) {
+    return (
+      <Container>
         <Alert variant="destructive">Error! Account not found.</Alert>
-      ) : (
-        <>
-          <div className="flex flex-col gap-6">
-            <BrandDetailBanner
-              brand={brand}
-              isGeneratingBanner={isGeneratingBanner}
-              onUploadBanner={() => handleOpenUploadModal(AssetCategory.BANNER)}
-              onGenerateBanner={handleGenerateBanner}
+      </Container>
+    );
+  }
+
+  const profileUrl = brand.slug
+    ? `${EnvironmentService.apps.website}${creatorProfilePath(brand.slug)}`
+    : '';
+
+  // Fire-and-forget: the hook already reverts and toasts on failure.
+  const save = (field: string, value: boolean | string) => {
+    void handleUpdateAccount(field, value).catch(() => undefined);
+  };
+
+  // Once a text save settles, show the saved brand again (it is reverted when
+  // the save failed) unless the user has typed something newer meanwhile.
+  const releaseDraft = (field: string, submitted: string) => {
+    setDraft((current) => {
+      if (current[field] !== submitted) {
+        return current;
+      }
+      const { [field]: _released, ...rest } = current;
+      return rest;
+    });
+  };
+
+  const saveText = (field: string, saved: string | undefined) => {
+    const value = draftOr(field, saved).trim();
+    // A brand always has a name: an emptied Name goes back to the saved one.
+    if (field === 'label' && value === '') {
+      releaseDraft(field, draft[field] ?? '');
+      return;
+    }
+    if (value !== (saved ?? '')) {
+      void handleUpdateAccount(field, value)
+        .catch(() => undefined)
+        .finally(() => releaseDraft(field, draft[field] ?? value));
+    }
+  };
+
+  const isPublicProfile = isPublicAssetScope(brand.scope);
+
+  return (
+    <Container icon={IdCard} label={t('profileTitle')}>
+      <div
+        className="flex max-w-3xl flex-col gap-10"
+        data-testid="brand-profile-settings"
+      >
+        <SettingsSection>
+          <SettingsRow
+            description={t('logoDescription')}
+            label={t('logoLabel')}
+          >
+            <BrandLogoField
+              isGenerating={isGeneratingLogo}
+              logoUrl={brand.logoUrl}
+              name={brand.label}
+              onGenerate={handleGenerateLogo}
+              onUpload={() => handleOpenUploadModal(AssetCategory.LOGO)}
             />
+          </SettingsRow>
 
-            <BrandDetailOverview
-              brand={brand}
-              footer={
-                <BrandProfileStats accounts={socialConnections} reach={reach} />
-              }
-              isAvatarOverlapping
-              isGeneratingLogo={isGeneratingLogo}
-              onGenerateLogo={handleGenerateLogo}
-              onUpdateBrand={(field, value) =>
-                handleUpdateAccount(field, value)
-              }
-              onUpdateHandle={handleUpdateHandle}
-              onUploadLogo={() => handleOpenUploadModal(AssetCategory.LOGO)}
-              visibility={
-                <BrandProfileVisibility
-                  isPublic={isPublicProfile}
-                  isUpdating={isUpdating}
-                  onCopy={handleCopyPublicProfile}
-                  onToggle={(isPublic) => {
-                    // Fire-and-forget: the hook already reverts and toasts on failure.
-                    void handleUpdateAccount(
-                      'scope',
-                      isPublic ? AssetScope.PUBLIC : AssetScope.BRAND,
-                    ).catch(() => undefined);
-                  }}
-                  profileUrl={profileUrl}
-                />
-              }
-            />
-
-            <UnderlineNav
-              ariaLabel={translateOverview('profileSections')}
-              items={[
-                {
-                  badge: (
-                    <span className="text-foreground/40">{articlesTotal}</span>
-                  ),
-                  href: '?tab=articles',
-                  isActive: activeTab === 'articles',
-                  label: translateOverview('articlesTab'),
-                  onSelect: () => selectTab('articles'),
-                },
-                {
-                  href: '?tab=settings',
-                  isActive: activeTab === 'settings',
-                  label: translateOverview('settingsTab'),
-                  onSelect: () => selectTab('settings'),
-                },
-              ]}
-            />
-
-            {activeTab === 'settings' ? (
-              <div className="flex flex-col gap-12">
-                <BrandPublicAnalyticsSetting
-                  isEnabled={brand.isPublicAnalyticsEnabled !== false}
-                  isUpdating={isUpdating}
-                  onToggle={(isEnabled) => {
-                    // Fire-and-forget: the hook already reverts and toasts on failure.
-                    void handleUpdateAccount(
-                      'isPublicAnalyticsEnabled',
-                      isEnabled,
-                    ).catch(() => undefined);
-                  }}
-                />
-
-                <CollectionSection
-                  actions={
-                    <Button
-                      icon={<Plus className="size-3.5" />}
-                      label={translate('connectAccount')}
-                      onClick={() => setIsConnectAccountModalOpen(true)}
-                      size={ButtonSize.XS}
-                      variant={ButtonVariant.SECONDARY}
-                    />
-                  }
-                  title={translate('connectedAccounts')}
-                >
-                  <BrandDetailSocialMediaCard
-                    brandId={brandId}
-                    connectedPlatformsCount={connectedPlatformsCount}
-                    connections={socialConnections}
-                    isConnectAccountModalOpen={isConnectAccountModalOpen}
-                    onConnectAccountModalOpenChange={
-                      setIsConnectAccountModalOpen
-                    }
-                    onRefresh={() => handleRefreshBrand()}
-                    variant="page"
-                  />
-                </CollectionSection>
-
-                <BrandDetailExternalLinksCard
-                  links={links}
-                  onOpenLinkModal={handleOpenLinkModal}
-                />
-              </div>
-            ) : (
-              <BrandProfileArticles
-                articles={articles}
-                isError={isArticlesError}
-                isPending={isArticlesPending}
+          <SettingsRow
+            description={t('bannerDescription')}
+            isStacked
+            label={t('bannerLabel')}
+          >
+            <div className="max-w-xl">
+              <BrandDetailBanner
+                brand={brand}
+                isGeneratingBanner={isGeneratingBanner}
+                onGenerateBanner={handleGenerateBanner}
+                onUploadBanner={() =>
+                  handleOpenUploadModal(AssetCategory.BANNER)
+                }
               />
-            )}
-          </div>
+            </div>
+          </SettingsRow>
 
-          <LazyModalBrandGenerate
-            type={generateModalType || 'banner'}
-            cost={generateCost}
-            brandId={brandId}
-            onConfirm={handleGenerateConfirm}
-          />
+          <SettingsRow htmlFor="brand-name" label={t('nameLabel')}>
+            <Input
+              id="brand-name"
+              onBlur={() => saveText('label', brand.label)}
+              onChange={(event) =>
+                setDraft((d) => ({ ...d, label: event.target.value }))
+              }
+              value={draftOr('label', brand.label)}
+            />
+          </SettingsRow>
 
-          <LazyModalBrandLink
-            brandId={brandId}
-            link={selectedLink}
-            onConfirm={handleLinkConfirm}
-          />
-        </>
-      )}
+          <SettingsRow
+            description={t('handleDescription')}
+            htmlFor="brand-handle"
+            label={t('handleLabel')}
+          >
+            <Input
+              id="brand-handle"
+              onBlur={() => {
+                const value = draftOr('slug', brand.slug);
+                if (value !== (brand.slug ?? '')) {
+                  void handleUpdateHandle(value)
+                    .catch(() => undefined)
+                    .finally(() => releaseDraft('slug', value));
+                }
+              }}
+              onChange={(event) =>
+                setDraft((d) => ({ ...d, slug: event.target.value }))
+              }
+              value={draftOr('slug', brand.slug)}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            htmlFor="brand-description"
+            isStacked
+            label={t('descriptionLabel')}
+          >
+            <Textarea
+              id="brand-description"
+              onBlur={() => saveText('description', brand.description)}
+              onChange={(event) =>
+                setDraft((d) => ({ ...d, description: event.target.value }))
+              }
+              rows={4}
+              value={draftOr('description', brand.description)}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            description={t('primaryColorDescription')}
+            label={t('primaryColorLabel')}
+          >
+            <div className="flex items-center gap-2">
+              <ColorInput
+                aria-label={t('primaryColorLabel')}
+                onBlur={() => saveText('primaryColor', brand.primaryColor)}
+                onChange={(event) =>
+                  setDraft((d) => ({ ...d, primaryColor: event.target.value }))
+                }
+                value={
+                  draftOr('primaryColor', brand.primaryColor) ||
+                  DEFAULT_PRIMARY_COLOR
+                }
+              />
+              <Input
+                aria-label={t('primaryColorHex')}
+                className="w-28"
+                onBlur={() => saveText('primaryColor', brand.primaryColor)}
+                onChange={(event) =>
+                  setDraft((d) => ({ ...d, primaryColor: event.target.value }))
+                }
+                value={draftOr('primaryColor', brand.primaryColor)}
+              />
+            </div>
+          </SettingsRow>
+
+          <SettingsRow
+            description={t('publicProfileDescription')}
+            label={t('publicProfileLabel')}
+          >
+            <BrandProfileVisibility
+              isPublic={isPublicProfile}
+              isUpdating={isUpdating}
+              onCopy={() => profileUrl && handleCopy(profileUrl)}
+              onToggle={(isPublic) =>
+                save('scope', isPublic ? AssetScope.PUBLIC : AssetScope.BRAND)
+              }
+              profileUrl={profileUrl}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            description={t('publicAnalyticsDescription')}
+            label={t('publicAnalytics')}
+          >
+            <Switch
+              aria-label={t('publicAnalytics')}
+              isChecked={brand.isPublicAnalyticsEnabled !== false}
+              isDisabled={isUpdating}
+              onCheckedChange={(isEnabled) =>
+                save('isPublicAnalyticsEnabled', isEnabled)
+              }
+            />
+          </SettingsRow>
+        </SettingsSection>
+      </div>
+
+      <LazyModalBrandGenerate
+        brandId={brandId}
+        cost={generateCost}
+        onConfirm={handleGenerateConfirm}
+        type={generateModalType || 'banner'}
+      />
     </Container>
   );
 }

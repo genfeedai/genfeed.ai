@@ -1,6 +1,7 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { MembersService } from '@api/collections/members/services/members.service';
 import type { IRequestContext } from '@api/common/interfaces/request-context.interface';
+import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { PopulateBuilder } from '@api/shared/utils/populate/populate.util';
 import { hasExplicitApiKeyAdminScope, MemberRole } from '@genfeedai/contracts';
@@ -30,6 +31,8 @@ export class AuthWhoamiController {
     private readonly logger: LoggerService,
   ) {}
 
+  // The MCP server resolves every bearer token here, an operator key included.
+  @McpOperatorAccess()
   @TenantReadPolicy('owner')
   @Get('whoami')
   async whoami(@Req() req: AuthWhoamiRequest) {

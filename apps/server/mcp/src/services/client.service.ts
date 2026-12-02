@@ -32,19 +32,13 @@ import {
   type AnalyzeClipperProjectParams,
   ClipperClient,
   type CreateClipperProjectFromYoutubeParams,
-  type GenerateClipsParams,
-  type ListClipperProjectsParams,
 } from '@mcp/services/client/clipper.client';
 import { ContentClient } from '@mcp/services/client/content.client';
-import {
-  EditorClient,
-  type ListEditorProjectsParams,
-  type OpenInEditorParams,
-} from '@mcp/services/client/editor.client';
 import { LinkedInClient } from '@mcp/services/client/linkedin.client';
 import type { LinkedInConnectionStatus } from '@mcp/services/client/linkedin.client.types';
 import { MediaClient } from '@mcp/services/client/media.client';
 import { Models3dClient } from '@mcp/services/client/models3d.client';
+import { OperatorClient } from '@mcp/services/client/operator.client';
 import { PresetsClient } from '@mcp/services/client/presets.client';
 import { RemixClient } from '@mcp/services/client/remix.client';
 import {
@@ -131,8 +125,7 @@ import { Injectable, Optional } from '@nestjs/common';
 
 /**
  * Composition root for the MCP → Genfeed API client. Per-domain clients share
- * one {@link BaseApiClient} (one axios instance), so {@link setBearerToken}
- * reaches all of them. This class only delegates; it owns no request logic.
+ * one {@link BaseApiClient}, so {@link setBearerToken} reaches all of them.
  */
 @Injectable()
 export class ClientService {
@@ -142,9 +135,9 @@ export class ClientService {
   private readonly analytics: AnalyticsClient;
   private readonly content: ContentClient;
   private readonly clipper: ClipperClient;
-  private readonly editor: EditorClient;
   readonly workspaceApp: WorkspaceAppClient;
   readonly brandKit: BrandKitClient;
+  readonly operator: OperatorClient;
   /** The scheduler proxy; release batches (#10134) call it directly. */
   readonly scheduler: SchedulerClient;
   private readonly campaigns: CampaignClient;
@@ -172,9 +165,9 @@ export class ClientService {
     this.analytics = new AnalyticsClient(this.base);
     this.content = new ContentClient(this.base);
     this.clipper = new ClipperClient(this.base);
-    this.editor = new EditorClient(this.base);
     this.workspaceApp = new WorkspaceAppClient(this.base);
     this.brandKit = new BrandKitClient(this.base);
+    this.operator = new OperatorClient(this.base);
     this.scheduler = new SchedulerClient(this.base);
     this.campaigns = new CampaignClient(this.base);
     this.presets = new PresetsClient(this.base);
@@ -417,34 +410,6 @@ export class ClientService {
 
   getClipperProject(projectId: string): Promise<Record<string, unknown>> {
     return this.clipper.getClipperProject(projectId);
-  }
-
-  generateClips(params: GenerateClipsParams): Promise<Record<string, unknown>> {
-    return this.clipper.generateClips(params);
-  }
-
-  listClipperProjects(
-    params: ListClipperProjectsParams = {},
-  ): Promise<Array<Record<string, unknown>>> {
-    return this.clipper.listClipperProjects(params);
-  }
-
-  openInEditor(params: OpenInEditorParams): Promise<Record<string, unknown>> {
-    return this.editor.openInEditor(params);
-  }
-
-  listEditorProjects(
-    params: ListEditorProjectsParams = {},
-  ): Promise<Array<Record<string, unknown>>> {
-    return this.editor.listEditorProjects(params);
-  }
-
-  getEditorProject(projectId: string): Promise<Record<string, unknown>> {
-    return this.editor.getEditorProject(projectId);
-  }
-
-  startEditorRender(projectId: string): Promise<Record<string, unknown>> {
-    return this.editor.startEditorRender(projectId);
   }
 
   listPresets() {

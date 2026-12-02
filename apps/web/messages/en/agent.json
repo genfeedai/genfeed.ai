@@ -622,5 +622,18 @@
       "no-bridge": "This page has no controls the agent can change.",
       "unavailable": "This control cannot be changed right now."
     }
+  },
+  "studioProjectCard": {
+    "apps": {
+      "clipper": "Clipper",
+      "editor": "Editor",
+      "motion": "Motion",
+      "storyboard": "Storyboard"
+    },
+    "open": "Open in {app}",
+    "openProject": "Open {title} in {app}",
+    "play": "Play clip {number}",
+    "progress": "{app} progress",
+    "view": "View image {number}"
   }
 }

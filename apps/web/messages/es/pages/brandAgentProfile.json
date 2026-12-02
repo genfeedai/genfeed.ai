@@ -1,0 +1,46 @@
+{
+  "prompting": {
+    "addSeed": "Añadir semilla",
+    "addStarter": "Añadir iniciador",
+    "angle": "Enfoque",
+    "audience": "Audiencia",
+    "empty": "Aún no hay semillas de prompt ni iniciadores. Genera la voz de marca o añade uno.",
+    "formats": "Formatos preferidos",
+    "intent": "Intención",
+    "intents": {
+      "analyze": "Analizar",
+      "create": "Crear",
+      "plan": "Planificar"
+    },
+    "label": "Etiqueta",
+    "prompt": "Prompt",
+    "remove": "Quitar",
+    "seedsTitle": "Semillas de prompt",
+    "startersTitle": "Iniciadores de conversación",
+    "title": "Semillas de prompt e iniciadores",
+    "topic": "Tema"
+  },
+  "topics": {
+    "label": "Temas",
+    "placeholder": "lanzamientos de producto, contratación, operaciones"
+  },
+  "generateErrorTitle": "No se pudo generar tu voz de marca",
+  "generateSuccess": "Voz de marca generada y guardada",
+  "saveErrorTitle": "No se pudo guardar tu voz de marca",
+  "corpus": {
+    "learnedFrom": "Aprendida a partir de {label}.",
+    "thinTitle": "Voz de marca guardada, pero aún no sonará como tú",
+    "evidence": "Pruebas de la voz: {label}",
+    "notEnoughPosts": "Aún no hay suficientes publicaciones tuyas"
+  },
+  "failures": {
+    "brandNotFound": "No encontramos esta marca. Actualiza la página e inténtalo de nuevo.",
+    "emptyOutput": "El modelo no devolvió nada utilizable. Inténtalo de nuevo o añade antes a la marca un sitio web, una descripción o una audiencia.",
+    "generic": "Algo salió mal. Inténtalo de nuevo.",
+    "incompleteProfile": "Al perfil generado le faltaban datos clave. Inténtalo de nuevo o añade antes a la marca un sitio web, una descripción o una audiencia.",
+    "malformedOutput": "El modelo devolvió un perfil que no pudimos leer. Inténtalo de nuevo; suele resolverse en el siguiente intento.",
+    "saveFailed": "Tus cambios no se guardaron. Comprueba tu conexión e inténtalo de nuevo.",
+    "sourceRequired": "Añade la URL de un sitio web o datos de la marca antes de generar.",
+    "sourceUrlInvalid": "No se pudo leer esa URL del sitio web. Compruébala e inténtalo de nuevo."
+  }
+}

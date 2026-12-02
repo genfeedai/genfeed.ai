@@ -7,23 +7,21 @@ import type {
 } from '@/props/studio/clipper.props';
 
 const MODE_OPTIONS: Array<{
-  description: string;
+  descriptionKey: 'modeRawCutDescription' | 'modeAvatarDescription';
   icon: typeof Film;
-  label: string;
+  labelKey: 'modeRawCut' | 'modeAvatar';
   value: ClipperResultMode;
 }> = [
   {
-    description:
-      'Cut the original footage and burn captions. No avatar or voice required.',
+    descriptionKey: 'modeRawCutDescription',
     icon: Film,
-    label: 'Raw cut',
+    labelKey: 'modeRawCut',
     value: 'raw-cut',
   },
   {
-    description:
-      'Regenerate each highlight with your saved HeyGen avatar and voice.',
+    descriptionKey: 'modeAvatarDescription',
     icon: CircleUser,
-    label: 'AI avatar',
+    labelKey: 'modeAvatar',
     value: 'avatar',
   },
 ];
@@ -32,11 +30,13 @@ export default function ClipperModeSelector({
   mode,
   onModeChange,
 }: ClipperModeSelectorProps) {
+  const translate = useTranslations('pages.studioClipper');
+
   const selectionLabels = useTranslations('ui.selectionGroups');
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-medium text-foreground">
-        Generation mode
+        {translate('generationMode')}
       </legend>
       <OptionTileGroup
         ariaLabel={selectionLabels('generationMode')}
@@ -50,11 +50,11 @@ export default function ClipperModeSelector({
 
           return (
             <OptionTile
-              description={option.description}
+              description={translate(option.descriptionKey)}
               icon={<Icon aria-hidden="true" className="size-4" />}
               key={option.value}
               size="lg"
-              title={option.label}
+              title={translate(option.labelKey)}
               value={option.value}
             />
           );

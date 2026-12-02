@@ -217,6 +217,8 @@ export function AdsResearchWatchlistPanel({
   onPoll,
   onRemove,
 }: AdsResearchWatchlistPanelProps) {
+  const translateText = useTranslations('pages.adsResearch');
+
   const translate = useTranslations('pages.adsResearch.watchlist');
   const [advertiserHandle, setAdvertiserHandle] = useState('');
   const [platform, setPlatform] = useState<AdWatchlistPlatform>(
@@ -238,8 +240,8 @@ export function AdsResearchWatchlistPanel({
         <Input
           value={advertiserHandle}
           onChange={(event) => setAdvertiserHandle(event.target.value)}
-          placeholder="Advertiser handle or page name"
-          aria-label="Advertiser handle"
+          placeholder={translateText('advertiserHandleOrPageName')}
+          aria-label={translateText('advertiserHandle')}
           className="h-8 w-[220px] text-xs"
         />
         <Select
@@ -247,10 +249,10 @@ export function AdsResearchWatchlistPanel({
           onValueChange={(value) => setPlatform(value as AdWatchlistPlatform)}
         >
           <SelectTrigger
-            aria-label="Watchlist platform"
+            aria-label={translateText('watchlistPlatform')}
             className="h-8 w-auto min-w-[200px] bg-transparent text-xs"
           >
-            <SelectValue placeholder="Platform" />
+            <SelectValue placeholder={translateText('platform')} />
           </SelectTrigger>
           <SelectContent>
             {WATCHLIST_PLATFORM_OPTIONS.map((option) => (

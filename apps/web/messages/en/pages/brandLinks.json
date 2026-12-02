@@ -5,5 +5,12 @@
   "websiteLinksTitle": "Website links",
   "addLink": "Add link",
   "noWebsiteLinks": "No website links yet.",
-  "editLink": "Edit {label}"
+  "editLink": "Edit {label}",
+  "linksTitle": "Links",
+  "linkColumn": "Link",
+  "urlColumn": "URL",
+  "editLinkAction": "Edit",
+  "noWebsiteLinksDescription": "Links to your website, shop or notes, shown on your public profile.",
+  "invalidBrandId": "Invalid brand ID.",
+  "brandNotFound": "Brand not found."
 }

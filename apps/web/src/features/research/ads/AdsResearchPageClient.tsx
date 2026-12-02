@@ -96,6 +96,8 @@ function AdsDiscoveryNotes({
 }
 
 export default function AdsResearchPageClient() {
+  const translateText = useTranslations('pages.adsResearch');
+
   const translate = useTranslations('pages.adsResearch');
   const translateScans = useTranslations('pages.adsResearch.scans');
   const {
@@ -193,7 +195,7 @@ export default function AdsResearchPageClient() {
   const discoveryTiles = currentPage === 1 ? discoveryWall.tiles : [];
 
   const hasCredentials = credentialOptions.length > 0;
-  const credentialsHref = activeHref(APP_ROUTES.SETTINGS.PROFILE);
+  const credentialsHref = activeHref(APP_ROUTES.SETTINGS.SOCIALS);
   const showConnectStrip =
     source === 'my_accounts' &&
     !isLoading &&
@@ -223,12 +225,12 @@ export default function AdsResearchPageClient() {
         options={[
           {
             icon: <Columns2 className="size-4" />,
-            label: 'Grid view',
+            label: translateText('gridView'),
             type: ViewType.GRID,
           },
           {
             icon: <Table className="size-4" />,
-            label: 'Table view',
+            label: translateText('tableView'),
             type: ViewType.TABLE,
           },
         ]}
@@ -239,7 +241,11 @@ export default function AdsResearchPageClient() {
   );
 
   const adsSearch = (
-    <SearchField onSearch={setSearch} placeholder="Search ads" value={search}>
+    <SearchField
+      onSearch={setSearch}
+      placeholder={translateText('searchAds')}
+      value={search}
+    >
       <AdsResearchFilterMenu
         isAttached
         adAccountId={adAccountId}
@@ -308,7 +314,7 @@ export default function AdsResearchPageClient() {
 
   return (
     <Container
-      label="Ads"
+      label={translateText('ads')}
       leading={adsSearch}
       icon={Megaphone}
       refresh={headerRefresh}

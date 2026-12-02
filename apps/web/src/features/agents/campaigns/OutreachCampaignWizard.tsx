@@ -17,14 +17,16 @@ import OutreachCampaignWizardStep5 from './OutreachCampaignWizardStep5';
 import { useOutreachCampaignWizard } from './useOutreachCampaignWizard';
 
 const STEPS = [
-  { id: 1, label: 'Platform & Type' },
-  { id: 2, label: 'Configuration' },
-  { id: 3, label: 'AI Settings' },
-  { id: 4, label: 'Rate Limits' },
-  { id: 5, label: 'Review' },
+  { id: 1, labelKey: 'stepPlatformAndType' },
+  { id: 2, labelKey: 'stepConfiguration' },
+  { id: 3, labelKey: 'stepAiSettings' },
+  { id: 4, labelKey: 'stepRateLimits' },
+  { id: 5, labelKey: 'stepReview' },
 ];
 
 export default function OutreachCampaignWizard() {
+  const translateText = useTranslations('pages.outreachCampaign.wizard');
+
   const translate = useTranslations('pages.outreachCampaign');
   const {
     currentStep,
@@ -191,7 +193,7 @@ export default function OutreachCampaignWizard() {
 
         <div className="text-center">
           <h2 className="text-xl font-semibold">
-            {STEPS[currentStep - 1].label}
+            {translateText(STEPS[currentStep - 1].labelKey)}
           </h2>
         </div>
 
@@ -201,7 +203,7 @@ export default function OutreachCampaignWizard() {
           <Button
             label={
               <>
-                <ArrowLeft /> Back
+                <ArrowLeft /> {translateText('back')}
               </>
             }
             variant={ButtonVariant.SECONDARY}
@@ -216,7 +218,7 @@ export default function OutreachCampaignWizard() {
             <Button
               label={
                 <>
-                  Next <ArrowRight />
+                  {translateText('next')} <ArrowRight />
                 </>
               }
               variant={ButtonVariant.DEFAULT}
