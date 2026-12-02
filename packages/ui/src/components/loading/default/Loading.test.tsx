@@ -9,7 +9,7 @@ describe('Loading', () => {
     const rootElement = container.firstChild as HTMLElement;
     const loader = screen.getByRole('status', { name: 'Loading' });
 
-    expect(rootElement).toHaveClass('min-h-screen');
+    expect(rootElement).toHaveClass('h-full', 'min-h-64', 'flex-1');
     expect(loader).toHaveClass('genfeed-loader-root');
     expect(loader.querySelector('.genfeed-loader-trace')).toBeInTheDocument();
     expect(container.querySelector('.animate-spin')).not.toBeInTheDocument();
@@ -27,7 +27,7 @@ describe('Loading', () => {
 
     const rootElement = container.firstChild as HTMLElement;
 
-    expect(rootElement).toHaveClass('min-h-[60vh]', 'custom-loader');
+    expect(rootElement).toHaveClass('min-h-48', 'custom-loader');
     expect(screen.getByRole('status', { name: 'Loading posts' })).toHaveClass(
       'genfeed-loader-root',
     );

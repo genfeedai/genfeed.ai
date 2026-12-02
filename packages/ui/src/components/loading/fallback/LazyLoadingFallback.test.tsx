@@ -15,7 +15,7 @@ describe('LazyLoadingFallback', () => {
   it('uses the brand loader for minimal fallbacks', () => {
     const { container } = render(<LazyLoadingFallback variant="minimal" />);
 
-    expect(container.firstChild).toHaveClass('min-h-[60vh]');
+    expect(container.firstChild).toHaveClass('min-h-48');
     expect(screen.getByRole('status', { name: 'Loading' })).toHaveClass(
       'genfeed-loader-root',
     );
@@ -24,7 +24,7 @@ describe('LazyLoadingFallback', () => {
   it('uses the brand loader for full-page fallbacks', () => {
     const { container } = render(<LazyLoadingFallback variant="full" />);
 
-    expect(container.firstChild).toHaveClass('min-h-screen');
+    expect(container.firstChild).toHaveClass('min-h-64');
     expect(screen.getByRole('status', { name: 'Loading' })).toHaveClass(
       'genfeed-loader-root',
     );

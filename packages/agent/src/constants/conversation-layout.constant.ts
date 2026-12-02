@@ -9,6 +9,15 @@ export const AGENT_CONVERSATION_TRACK_CLASS =
   'mx-auto w-full min-w-0 max-w-3xl px-3 sm:px-4';
 
 /**
+ * The composer docked as the column footer: the same max-w-3xl track as the
+ * transcript, with the track's side inset and the gap to the pane's bottom
+ * edge. The loading skeleton uses it too, so the placeholder bar is exactly
+ * where the real bar lands.
+ */
+export const AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS =
+  'mx-auto max-w-3xl px-3 pb-3 sm:px-4';
+
+/**
  * Scroll region: contain overscroll, disable browser scroll anchoring, and
  * reserve equal scrollbar gutters so the transcript stays centered on the
  * composer when a vertical scrollbar is present. Only the transcript scrolls:

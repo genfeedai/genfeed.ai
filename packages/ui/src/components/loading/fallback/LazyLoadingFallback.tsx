@@ -28,7 +28,12 @@ export default function LazyLoadingFallback({
 
   if (variant === 'grid') {
     return (
-      <div className="container min-h-[calc(100vh-334px)] h-auto p-4">
+      <div
+        className={cn(
+          'container min-h-[calc(100vh-334px)] h-auto p-4',
+          className,
+        )}
+      >
         <CollectionGrid maxColumns={3}>
           {Array.from({ length: 6 }).map((_, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: Fixed layout slots have positional identity and no item state.
