@@ -6,6 +6,17 @@
 import type { ICommand } from '@genfeedai/contracts/interfaces/ui/command-palette.interface';
 import { logger } from '@services/core/logger.service';
 
+/**
+ * The commands of the page the user is on come first, in the order they were
+ * ranked. Everything else keeps its order after them.
+ */
+function pageCommandsFirst(commands: ICommand[]): ICommand[] {
+  return [
+    ...commands.filter((command) => command.category === 'page'),
+    ...commands.filter((command) => command.category !== 'page'),
+  ];
+}
+
 class CommandPaletteServiceClass {
   private commands: Map<string, ICommand> = new Map();
   private readonly registryListeners = new Set<() => void>();
@@ -110,8 +121,10 @@ class CommandPaletteServiceClass {
    * Get all registered commands
    */
   getAllCommands(): ICommand[] {
-    return Array.from(this.commands.values()).filter((command) =>
-      this.passesCondition(command),
+    return pageCommandsFirst(
+      Array.from(this.commands.values()).filter((command) =>
+        this.passesCondition(command),
+      ),
     );
   }
 
@@ -131,18 +144,20 @@ class CommandPaletteServiceClass {
       score: this.calculateScore(command, normalizedQuery),
     }));
 
-    return scored
-      .filter((item) => item.score > 0)
-      .sort((a, b) => {
-        // Sort by score, then by priority
-        if (a.score !== b.score) {
-          return b.score - a.score;
-        }
-        const aPriority = a.command.priority || 0;
-        const bPriority = b.command.priority || 0;
-        return bPriority - aPriority;
-      })
-      .map((item) => item.command);
+    return pageCommandsFirst(
+      scored
+        .filter((item) => item.score > 0)
+        .sort((a, b) => {
+          // Sort by score, then by priority
+          if (a.score !== b.score) {
+            return b.score - a.score;
+          }
+          const aPriority = a.command.priority || 0;
+          const bPriority = b.command.priority || 0;
+          return bPriority - aPriority;
+        })
+        .map((item) => item.command),
+    );
   }
 
   /**

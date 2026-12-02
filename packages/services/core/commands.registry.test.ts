@@ -205,7 +205,9 @@ describe('commands.registry', () => {
     it('should have correct number of content commands', () => {
       const contentCommands = createContentCommands(TEST_ORG, TEST_BRAND);
 
-      expect(contentCommands.length).toBe(3);
+      expect(contentCommands.map((command) => command.id)).toEqual([
+        'content-search',
+      ]);
     });
 
     it('should have search command', () => {
@@ -218,27 +220,6 @@ describe('commands.registry', () => {
       expect(searchCmd?.shortcut).toEqual(['⌘', 'F']);
     });
 
-    it('should have upload command', () => {
-      const contentCommands = createContentCommands(TEST_ORG, TEST_BRAND);
-      const uploadCmd = contentCommands.find((c) => c.id === 'content-upload');
-
-      expect(uploadCmd).toBeDefined();
-      expect(uploadCmd?.label).toBe('Upload Files');
-      expect(uploadCmd?.keywords).toContain('upload');
-      expect(uploadCmd?.shortcut).toEqual(['⌘', 'U']);
-    });
-
-    it('should have new folder command', () => {
-      const contentCommands = createContentCommands(TEST_ORG, TEST_BRAND);
-      const folderCmd = contentCommands.find(
-        (c) => c.id === 'content-new-folder',
-      );
-
-      expect(folderCmd).toBeDefined();
-      expect(folderCmd?.label).toBe('Create Folder');
-      expect(folderCmd?.keywords).toContain('folder');
-    });
-
     it('search action should navigate to brand-scoped library', () => {
       const contentCommands = createContentCommands(TEST_ORG, TEST_BRAND);
       const searchCmd = contentCommands.find((c) => c.id === 'content-search');
@@ -248,46 +229,6 @@ describe('commands.registry', () => {
       expect(window.location.href).toBe(
         `https://app.genfeed.ai/${TEST_ORG}/${TEST_BRAND}/library`,
       );
-    });
-
-    it('upload action should trigger upload button click', () => {
-      const mockButton = document.createElement('button');
-      mockButton.setAttribute('data-upload-button', '');
-      mockButton.click = vi.fn();
-      document.body.appendChild(mockButton);
-
-      const contentCommands = createContentCommands(TEST_ORG, TEST_BRAND);
-      const uploadCmd = contentCommands.find((c) => c.id === 'content-upload');
-      uploadCmd?.action();
-
-      expect(mockButton.click).toHaveBeenCalled();
-
-      document.body.removeChild(mockButton);
-    });
-
-    it('new folder action should trigger new folder button click', () => {
-      const mockButton = document.createElement('button');
-      mockButton.setAttribute('data-new-folder-button', '');
-      mockButton.click = vi.fn();
-      document.body.appendChild(mockButton);
-
-      const contentCommands = createContentCommands(TEST_ORG, TEST_BRAND);
-      const folderCmd = contentCommands.find(
-        (c) => c.id === 'content-new-folder',
-      );
-      folderCmd?.action();
-
-      expect(mockButton.click).toHaveBeenCalled();
-
-      document.body.removeChild(mockButton);
-    });
-
-    it('upload action should handle missing button gracefully', () => {
-      const contentCommands = createContentCommands(TEST_ORG, TEST_BRAND);
-      const uploadCmd = contentCommands.find((c) => c.id === 'content-upload');
-
-      // Should not throw
-      expect(() => uploadCmd?.action()).not.toThrow();
     });
   });
 

@@ -617,6 +617,10 @@
     "search": "Search",
     "workspace": "Workspace"
   },
+  "commandPalette": {
+    "commands": "Commands",
+    "onThisPage": "On this page"
+  },
   "settings": {
     "creditsBalance": {
       "unavailableTitle": "Credits unavailable",
