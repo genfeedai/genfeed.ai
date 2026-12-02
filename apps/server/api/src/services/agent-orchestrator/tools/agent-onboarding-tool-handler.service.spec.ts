@@ -197,7 +197,7 @@ describe('AgentOnboardingToolHandler Community behavior', () => {
       ),
     ).toEqual({
       complete_company_info: '/onboarding/brand',
-      connect_social_account: '/settings/profile',
+      connect_social_account: '/settings/socials',
       generate_first_image: '/connectors/api-keys',
       generate_first_video: '/connectors/api-keys',
       publish_first_post: '/connectors/agents',
