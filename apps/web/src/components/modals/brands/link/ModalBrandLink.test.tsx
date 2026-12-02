@@ -5,6 +5,14 @@ import type { PropsWithChildren } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ModalBrandLink from '@/components/modals/brands/link/ModalBrandLink';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 type CrudModalOptions = {
   entity: ILink | null;
   modalId: ModalEnum;

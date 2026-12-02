@@ -17,6 +17,7 @@ import FormControl from '@ui/primitives/field';
 import { Label } from '@ui/primitives/label';
 import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
 import { Repeat2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 
@@ -48,25 +49,16 @@ const AGENT_MODE_PLATFORMS = new Set<string>([
 
 const MODE_OPTIONS = [
   {
-    description: 'Instant, rule-based caption fit for the channel. No AI.',
-    label: 'Adapt as-is',
+    descriptionKey: 'adaptAsIsDescription',
+    labelKey: 'adaptAsIs',
     mode: PostRepurposeMode.DETERMINISTIC,
   },
   {
-    description: 'AI rewrite in your brand voice. Lands in the review queue.',
-    label: 'Rewrite with AI',
+    descriptionKey: 'rewriteWithAiDescription',
+    labelKey: 'rewriteWithAi',
     mode: PostRepurposeMode.AGENT,
   },
 ] as const;
-
-/**
- * Assembled as one sentence rather than JSX fragments split around the label,
- * so the copy stays a single translatable unit with a placeholder once shared
- * packages gain a message catalog.
- */
-function buildRepurposeHint(sourceLabel?: string | null): string {
-  return `Create a draft of “${sourceLabel || 'this post'}” for another channel. Nothing is published or scheduled automatically.`;
-}
 
 export default function ModalPostRepurpose({
   source,
@@ -75,6 +67,8 @@ export default function ModalPostRepurpose({
   onSubmit,
   onClose,
 }: ModalPostRepurposeProps) {
+  const translate = useTranslations('ui.modalPostRepurpose');
+
   useModalAutoOpen(ModalEnum.POST_REPURPOSE, { isOpen, openKey });
 
   const onCloseRef = useRef(onClose);
@@ -125,16 +119,20 @@ export default function ModalPostRepurpose({
   return (
     <Modal
       id={ModalEnum.POST_REPURPOSE}
-      title="Repurpose Post"
+      title={translate('repurposePost')}
       onClose={handleModalClosed}
     >
       <div className="space-y-4">
         <div className="flex items-center gap-2 text-sm text-foreground/70 bg-background/50 p-3">
           <Repeat2 className="size-5 text-primary" />
-          <span>{buildRepurposeHint(source.label)}</span>
+          <span>
+            {translate('repurposeHint', {
+              label: source.label || translate('thisPost'),
+            })}
+          </span>
         </div>
 
-        <FormControl label="Target channel" isRequired>
+        <FormControl label={translate('targetChannel')} isRequired>
           <RadioGroup
             className="flex flex-wrap gap-4"
             value={platform ?? ''}
@@ -163,7 +161,7 @@ export default function ModalPostRepurpose({
           </RadioGroup>
         </FormControl>
 
-        <FormControl label="How to adapt the content">
+        <FormControl label={translate('howToAdaptTheContent')}>
           <RadioGroup
             className="flex flex-col gap-2"
             value={effectiveMode}
@@ -190,12 +188,14 @@ export default function ModalPostRepurpose({
                     disabled={isDisabled}
                   />
                   <span className="flex flex-col gap-0.5">
-                    <span className="text-sm font-medium">{option.label}</span>
+                    <span className="text-sm font-medium">
+                      {translate(option.labelKey)}
+                    </span>
                     <span className="text-xs text-foreground/60">
                       {option.mode === PostRepurposeMode.AGENT &&
                       !isAgentAvailable
-                        ? 'Not available for this channel yet.'
-                        : option.description}
+                        ? translate('notAvailableForThisChannel')
+                        : translate(option.descriptionKey)}
                     </span>
                   </span>
                 </Label>
@@ -206,7 +206,7 @@ export default function ModalPostRepurpose({
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.GHOST}
             size={ButtonSize.LG}
             onClick={handleCancel}
@@ -214,7 +214,7 @@ export default function ModalPostRepurpose({
           />
 
           <Button
-            label="Create draft"
+            label={translate('createDraft')}
             variant={ButtonVariant.DEFAULT}
             size={ButtonSize.LG}
             onClick={handleSubmit}

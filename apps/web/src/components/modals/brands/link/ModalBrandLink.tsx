@@ -20,6 +20,7 @@ import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { SelectField } from '@ui/primitives/select';
+import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import { useCrudModal } from '@/hooks/ui/use-crud-modal/use-crud-modal';
 
@@ -28,9 +29,12 @@ import { useCrudModal } from '@/hooks/ui/use-crud-modal/use-crud-modal';
  * Social profiles (X, IG, YouTube, …) come from connected accounts on
  * the brand's Profile — not free-typed Link rows.
  */
-const LINK_CATEGORY_OPTIONS: Array<{ label: string; value: LinkCategory }> = [
-  { label: 'Website', value: LinkCategory.WEBSITE },
-  { label: 'Other', value: LinkCategory.OTHER },
+const LINK_CATEGORY_OPTIONS: Array<{
+  labelKey: 'website' | 'other';
+  value: LinkCategory;
+}> = [
+  { labelKey: 'website', value: LinkCategory.WEBSITE },
+  { labelKey: 'other', value: LinkCategory.OTHER },
 ];
 
 export default function ModalBrandLink({
@@ -38,6 +42,8 @@ export default function ModalBrandLink({
   link,
   onConfirm,
 }: ModalBrandLinkProps) {
+  const translate = useTranslations('ui.modalBrandLink');
+
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const {
@@ -108,42 +114,42 @@ export default function ModalBrandLink({
           </Alert>
         ) : null}
 
-        <FormControl label="Category">
+        <FormControl label={translate('category')}>
           <SelectField
             name="category"
             control={form.control}
             onChange={updateModalBrandLink}
             isRequired={true}
             isDisabled={isSubmitting}
-            placeholder="Select a category"
+            placeholder={translate('selectACategory')}
           >
             {LINK_CATEGORY_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {translate(option.labelKey)}
               </option>
             ))}
           </SelectField>
         </FormControl>
 
-        <FormControl label="Label">
+        <FormControl label={translate('label')}>
           <Input
             type="text"
             name="label"
             control={form.control}
             onChange={updateModalBrandLink}
-            placeholder="Homepage, Docs, Blog…"
+            placeholder={translate('homepageDocsBlog')}
             isRequired={true}
             isDisabled={isSubmitting}
           />
         </FormControl>
 
-        <FormControl label="URL">
+        <FormControl label={translate('url')}>
           <Input
             type="url"
             name="url"
             control={form.control}
             onChange={updateModalBrandLink}
-            placeholder="https://example.com"
+            placeholder={translate('httpsExampleCom')}
             isRequired={true}
             isDisabled={isSubmitting}
           />
@@ -152,7 +158,7 @@ export default function ModalBrandLink({
         <ModalActions>
           <Button
             type="button"
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.SECONDARY}
             size={ButtonSize.SM}
             isDisabled={isSubmitting}
@@ -162,7 +168,7 @@ export default function ModalBrandLink({
           {link && deleteModalBrandLink ? (
             <Button
               type="button"
-              label="Delete"
+              label={translate('delete')}
               variant={ButtonVariant.DESTRUCTIVE}
               size={ButtonSize.SM}
               onClick={deleteModalBrandLink}
