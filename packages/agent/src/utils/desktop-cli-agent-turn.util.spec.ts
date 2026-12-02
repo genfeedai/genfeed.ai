@@ -93,6 +93,58 @@ describe('runDesktopCliAgentTurn', () => {
     expect(second.requests[0]).not.toHaveProperty('model');
   });
 
+  it('sends the visible page, without the page controls', async () => {
+    useAgentChatStore.setState({
+      activeThreadId: null,
+      pageContext: {
+        creativeApp: { app: 'playground', projects: [] },
+        pageControls: [
+          {
+            actions: ['setValue'],
+            kind: 'select',
+            label: 'Ratio',
+            ref: 'r1',
+            state: {},
+          },
+        ],
+        route: '/acme/brand/playground',
+        selectedText: 'A quiet harbour at dawn',
+        suggestedActions: [],
+      } as never,
+    });
+    const { bridge, requests } = createBridge();
+
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      bridge,
+      content: 'Make it cinematic',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    expect(requests[0]?.pageContext).toEqual({
+      creativeApp: { app: 'playground', projects: [] },
+      route: '/acme/brand/playground',
+      selectedText: 'A quiet harbour at dawn',
+      timezone: expect.any(String),
+    });
+  });
+
+  it('sends no page context when the page has none', async () => {
+    useAgentChatStore.setState({ activeThreadId: null, pageContext: null });
+    const { bridge, requests } = createBridge();
+
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    expect(requests[0]).not.toHaveProperty('pageContext');
+  });
+
   it('streams a local CLI turn into the transcript with tool calls', async () => {
     useAgentChatStore.setState({
       activeThreadId: 'thread-1',

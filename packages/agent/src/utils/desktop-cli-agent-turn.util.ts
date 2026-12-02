@@ -5,13 +5,16 @@ import type {
 } from '@genfeedai/agent/models/agent-chat.model';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
+import type { AgentPageContextState } from '@genfeedai/agent/utils/agent-page-context.util';
 import { syncAgentThreadFromTurn } from '@genfeedai/agent/utils/sync-agent-thread-from-turn';
 import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
 import type {
   DesktopCliAgentEvent,
+  IDesktopCliAgentPageContext,
   IDesktopCliAgentToolCall,
   IGenfeedDesktopBridge,
 } from '@genfeedai/contracts/desktop';
+import { getBrowserTimezone } from '@genfeedai/helpers/formatting/timezone/timezone.helper';
 
 export const DESKTOP_CLI_RUN_ID_PREFIX = 'desktop-cli:';
 
@@ -62,6 +65,46 @@ export function toAgentToolCall(
 }
 
 /**
+ * The part of the visible page a local CLI turn can use, for the turn
+ * request. Page controls and record references stay out: they answer to
+ * change cards and tools the hosted agent owns. Desktop main clamps it again.
+ */
+export function toDesktopCliPageContext(
+  pageContext: AgentPageContextState | null | undefined,
+  timezone: string = getBrowserTimezone(),
+): IDesktopCliAgentPageContext | undefined {
+  if (!pageContext) {
+    return undefined;
+  }
+
+  const context: IDesktopCliAgentPageContext = {
+    ...(pageContext.contentFormat
+      ? { contentFormat: pageContext.contentFormat }
+      : {}),
+    ...(pageContext.creativeApp
+      ? { creativeApp: pageContext.creativeApp }
+      : {}),
+    ...(pageContext.draftBody ? { draftBody: pageContext.draftBody } : {}),
+    ...(pageContext.draftInstructions
+      ? { draftInstructions: pageContext.draftInstructions }
+      : {}),
+    ...(pageContext.draftSummary
+      ? { draftSummary: pageContext.draftSummary }
+      : {}),
+    ...(pageContext.draftTitle ? { draftTitle: pageContext.draftTitle } : {}),
+    ...(pageContext.draftType ? { draftType: pageContext.draftType } : {}),
+    ...(pageContext.route ? { route: pageContext.route } : {}),
+    ...(pageContext.selectedText
+      ? { selectedText: pageContext.selectedText }
+      : {}),
+  };
+
+  return Object.keys(context).length > 0
+    ? { ...context, ...(timezone ? { timezone } : {}) }
+    : undefined;
+}
+
+/**
  * Runs one agent turn on the user's local Claude Code / Codex CLI through the
  * Genfeed Desktop bridge and projects the normalized events into the chat
  * store, so the standard message and tool-call UI renders them. Desktop main
@@ -100,6 +143,7 @@ export function runDesktopCliAgentTurn(params: {
   const thread = initialState.threads.find((item) => item.id === threadId);
   const brandId = options?.brandId ?? thread?.brandId ?? null;
   const requestedModel = thread?.requestedModel?.trim() || null;
+  const pageContext = toDesktopCliPageContext(initialState.pageContext);
   const turnId = createTurnId();
   const runId = `${DESKTOP_CLI_RUN_ID_PREFIX}${turnId}`;
   const startedAt = new Date().toISOString();
@@ -249,6 +293,7 @@ export function runDesktopCliAgentTurn(params: {
         brandId,
         // The model the thread was set to for this CLI; empty lets the CLI decide.
         ...(requestedModel ? { model: requestedModel } : {}),
+        ...(pageContext ? { pageContext } : {}),
         prompt: content,
         runtimeKey,
         threadId,
