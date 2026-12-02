@@ -76,7 +76,7 @@ test.describe('Brand profile, socials and links', () => {
       authenticatedPage.getByLabel('Primary color hex code'),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('navigation', { name: 'Profile sections' }),
+      authenticatedPage.getByRole('tablist'),
     ).toHaveCount(0);
     await expect(
       authenticatedPage.getByRole('button', { name: 'Connect account' }),
