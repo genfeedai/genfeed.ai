@@ -353,7 +353,7 @@ export default function AgentFailuresPage() {
         tone="muted"
       >
         {state === 'loading' ? (
-          <LazyLoadingFallback variant="grid" />
+          <LazyLoadingFallback className="min-h-0" variant="grid" />
         ) : state === 'error' ? (
           <Alert variant="destructive" icon={false}>
             <AlertDescription>{translate('loadError')}</AlertDescription>
