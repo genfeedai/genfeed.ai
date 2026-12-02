@@ -190,6 +190,11 @@ How a turn runs (`src/main/cli-agent-runtime.service.ts`):
 - The system prompt names the org/brand/thread and requires the
   `get_brand_context` MCP tool first in a new thread, then Genfeed MCP tools
   for every Genfeed action.
+- The renderer also sends the visible page with each turn (route, selected
+  text, draft, open creative app and project). Main clamps it again and adds
+  it as untrusted page context: to the Claude system prompt, or ahead of every
+  Codex message. It is never saved as part of the user's message. Page
+  controls and record references stay hosted-only.
 - Streamed JSON is normalized (session, text deltas, tool call
   started/finished with a redacted argument summary, usage, completed/error)
   and sent to the renderer, which renders it with the standard message and
