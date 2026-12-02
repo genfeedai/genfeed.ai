@@ -22,9 +22,11 @@ import connectors from './pages/connectors.json';
 import connectSocial from './pages/connectSocial.json';
 import costUsage from './pages/costUsage.json';
 import creatorArticleUnlock from './pages/creatorArticleUnlock.json';
+import creatorEarnings from './pages/creatorEarnings.json';
 import creatorSubscription from './pages/creatorSubscription.json';
 import creatorTip from './pages/creatorTip.json';
 import credentialPostingTimes from './pages/credentialPostingTimes.json';
+import desktopSettings from './pages/desktopSettings.json';
 import generationReceipts from './pages/generationReceipts.json';
 import help from './pages/help.json';
 import identityDefaults from './pages/identityDefaults.json';
@@ -45,6 +47,7 @@ import studioEditor from './pages/studioEditor.json';
 import studioEditorLock from './pages/studioEditorLock.json';
 import studioMotion from './pages/studioMotion.json';
 import studioPlayground from './pages/studioPlayground.json';
+import studioStoryboard from './pages/studioStoryboard.json';
 import tasks from './pages/tasks.json';
 import turboProjects from './pages/turboProjects.json';
 import workflows from './pages/workflows.json';
@@ -75,9 +78,11 @@ export default {
   connectors,
   costUsage,
   creatorArticleUnlock,
+  creatorEarnings,
   creatorSubscription,
   creatorTip,
   credentialPostingTimes,
+  desktopSettings,
   generationReceipts,
   help,
   identityDefaults,
@@ -98,6 +103,7 @@ export default {
   studioEditorLock,
   studioMotion,
   studioPlayground,
+  studioStoryboard,
   tasks,
   turboProjects,
   workflows,
