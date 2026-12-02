@@ -108,17 +108,10 @@ export class ImageGenerationHandler implements SkillHandler {
       model === ImageTaskModel.REPLICATE ||
       model === ImageTaskModel.IMAGEN4
     ) {
-      const modelId =
-        model === ImageTaskModel.IMAGEN4
-          ? 'google/imagen-4'
-          : 'stability-ai/sdxl:latest';
-      // A retired catalog model has no successor: stop before the provider
-      // call, and before the capacity fallback below can swap it for another.
-      await this.modelRegistrationService.assertNotRetired(
-        modelId,
+      const modelId = await this.resolveReplicateModelId(
+        model,
         context.organizationId,
       );
-
       try {
         const provider = await this.byokProviderFactoryService.resolveProvider(
           context.organizationId,
@@ -247,6 +240,26 @@ export class ImageGenerationHandler implements SkillHandler {
       skillSlug: 'image-generation',
       type: 'image',
     };
+  }
+
+  /**
+   * The Replicate model a task runs. A retired catalog model has no successor:
+   * it stops here, before the provider call and before the capacity fallback
+   * can swap in another model.
+   */
+  private async resolveReplicateModelId(
+    model: ImageTaskModel,
+    organizationId: string,
+  ): Promise<string> {
+    const modelId =
+      model === ImageTaskModel.IMAGEN4
+        ? 'google/imagen-4'
+        : 'stability-ai/sdxl:latest';
+    await this.modelRegistrationService.assertNotRetired(
+      modelId,
+      organizationId,
+    );
+    return modelId;
   }
 
   private async generateManagedImage(
