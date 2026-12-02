@@ -567,7 +567,7 @@
   },
   "avatarTwin": {
     "title": "Crea tu gemelo digital",
-    "subtitle": "Grábate una sola vez. Genfeed entrena un avatar y una voz tuyos en tu propia cuenta de HeyGen, para que cada vídeo pueda protagonizarlo tú.",
+    "subtitle": "Grábate una sola vez. Genfeed entrena un avatar y una voz tuyos en tu propia cuenta de HeyGen, para que puedas protagonizar cada vídeo.",
     "steps": {
       "connect": "Conectar",
       "record": "Grabar",
@@ -583,7 +583,7 @@
     },
     "record": {
       "intro": "Siéntate frente a la cámara con buena luz y en un lugar tranquilo. Lee el guion de abajo a tu ritmo normal. Unos 2 minutos es lo ideal.",
-      "onlyYou": "Graba solo a ti. La persona que aparece en cámara también debe grabar la declaración de consentimiento.",
+      "onlyYou": "Grábate solo tú. La persona que aparece en cámara también debe grabar la declaración de consentimiento.",
       "enableCamera": "Activar la cámara",
       "start": "Iniciar grabación",
       "stop": "Detener",
