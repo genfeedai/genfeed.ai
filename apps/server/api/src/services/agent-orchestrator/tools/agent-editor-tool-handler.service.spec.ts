@@ -11,7 +11,11 @@ import type {
 import type { AgentEndpointInvoker } from '@api/services/agent-generation-gateway/agent-endpoint-invoker.service';
 import { AgentEditorToolHandler } from '@api/services/agent-orchestrator/tools/agent-editor-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
-import { EditorProjectStatus, EditorTrackType } from '@genfeedai/contracts';
+import {
+  EditorProjectStatus,
+  EditorTrackType,
+  IngredientFormat,
+} from '@genfeedai/contracts';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -214,6 +218,30 @@ describe('AgentEditorToolHandler', () => {
           totalDurationFrames: 240,
           updatedAt: UPDATED_AT,
         },
+        nextActions: [
+          {
+            app: 'editor',
+            ctas: [
+              {
+                action: 'send_prompt',
+                label: 'Export it',
+                payload: { prompt: 'Export Editor project project-new.' },
+              },
+            ],
+            facts: ['2 clips', '0:08'],
+            id: 'studio-project-editor-project-new',
+            openHref: '/editor/project-new',
+            previewAspect: 'landscape',
+            previews: [
+              { durationSeconds: 5, id: 'clip-0' },
+              { durationSeconds: 3, id: 'clip-1' },
+            ],
+            projectId: 'project-new',
+            projectState: 'draft',
+            title: 'Launch cut',
+            type: 'studio_project_card',
+          },
+        ],
         success: true,
       });
       expect(harness.created).toEqual([
@@ -265,6 +293,7 @@ describe('AgentEditorToolHandler', () => {
     it("lists only the calling organization's projects", async () => {
       const result = await harness.handler.getProjects({ limit: 2 }, ctx);
 
+      expect(result.nextActions).toBeUndefined();
       expect(result.data).toMatchObject({
         projects: [
           { editorPath: '/editor/project-1', id: 'project-1' },
@@ -319,6 +348,47 @@ describe('AgentEditorToolHandler', () => {
       });
     });
 
+    it('shows a finished project without offering another export', async () => {
+      const result = await harness.handler.getProject(
+        { projectId: 'project-2' },
+        ctx,
+      );
+
+      expect(result.nextActions).toEqual([
+        expect.objectContaining({
+          facts: ['2 clips', '0:08'],
+          openHref: '/editor/project-2',
+          projectState: 'completed',
+          title: 'Project project-2',
+        }),
+      ]);
+      expect(result.nextActions?.[0]).not.toHaveProperty('ctas');
+    });
+
+    it('opens a portrait project with portrait tiles', async () => {
+      harness.projects.push(
+        project('project-portrait', 'org-1', {
+          settings: { fps: 25, format: IngredientFormat.PORTRAIT },
+        }),
+      );
+
+      const result = await harness.handler.getProject(
+        { projectId: 'project-portrait' },
+        ctx,
+      );
+
+      expect(result.nextActions).toEqual([
+        expect.objectContaining({
+          facts: ['2 clips', '0:10'],
+          previewAspect: 'portrait',
+          previews: [
+            { durationSeconds: 6, id: 'clip-0' },
+            { durationSeconds: 3.6, id: 'clip-1' },
+          ],
+        }),
+      ]);
+    });
+
     it('cannot read another organization project', async () => {
       const result = await harness.handler.getProject(
         { projectId: 'project-other-org' },
@@ -346,6 +416,23 @@ describe('AgentEditorToolHandler', () => {
           projectId: 'project-1',
           status: 'rendering',
         },
+        nextActions: [
+          expect.objectContaining({
+            ctas: [
+              {
+                action: 'send_prompt',
+                label: 'Check the export',
+                payload: {
+                  prompt: 'Check the export of Editor project project-1.',
+                },
+              },
+            ],
+            openHref: '/editor/project-1',
+            projectState: 'running',
+            title: 'Project project-1',
+            type: 'studio_project_card',
+          }),
+        ],
         success: true,
       });
       expect(harness.rendered).toEqual([

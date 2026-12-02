@@ -1,6 +1,7 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import { GenerateClipsDto } from '@api/collections/clipper-projects/dto/generate-clips.dto';
+import type { ClipperProjectDocument } from '@api/collections/clipper-projects/schemas/clipper-project.schema';
 import { ClipperClipEditService } from '@api/collections/clipper-projects/services/clipper-clip-edit.service';
 import { ClipperGenerationDispatchService } from '@api/collections/clipper-projects/services/clipper-generation-dispatch.service';
 import { ClipperProjectIngestionService } from '@api/collections/clipper-projects/services/clipper-project-ingestion.service';
@@ -11,8 +12,18 @@ import {
   readOptionalNumber,
   readOptionalString,
 } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import {
+  buildStudioProjectCard,
+  countLabel,
+  studioProjectPath,
+} from '@api/services/agent-orchestrator/utils/studio-project-card.util';
+import {
+  type AgentStudioProjectCardAction,
+  type AgentStudioProjectState,
+  type AgentToolResult,
+  CLIPPER_PROJECT_STATUSES,
+  type ClipperProjectStatus,
+} from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, Injectable } from '@nestjs/common';
 
@@ -38,7 +49,80 @@ const GENERATE_BODY_KEYS = [
 ] as const;
 
 function clipperPath(projectId: string): string {
-  return `${APP_ROUTES.STUDIO.CLIPPER}/${projectId}`;
+  return studioProjectPath('clipper', projectId);
+}
+
+const PROJECT_STATES: Record<ClipperProjectStatus, AgentStudioProjectState> = {
+  analyzed: 'draft',
+  analyzing: 'running',
+  captioning: 'running',
+  clipping: 'running',
+  completed: 'completed',
+  draft: 'draft',
+  failed: 'failed',
+  generating: 'running',
+  pending: 'running',
+  'partially-completed': 'completed',
+  transcribing: 'running',
+};
+
+interface ClipperCardInput {
+  facts?: string[];
+  highlightIds?: readonly string[];
+  name?: string | null;
+  project?: ClipperProjectDocument | null;
+  projectId: string;
+  /** The project's status; an unknown value reads as still running. */
+  status: string;
+}
+
+/**
+ * The thread card for a Clipper project: one portrait tile per highlight (or
+ * per picked highlight once clips are made) and the follow-up for its stage.
+ */
+function clipperProjectCard(
+  input: ClipperCardInput,
+): AgentStudioProjectCardAction {
+  const status: ClipperProjectStatus =
+    CLIPPER_PROJECT_STATUSES.find((known) => known === input.status) ??
+    'pending';
+  const state = PROJECT_STATES[status];
+  const picked = input.highlightIds ? new Set(input.highlightIds) : null;
+  const highlights = (input.project?.highlights ?? []).filter(
+    (highlight) => !picked || picked.has(highlight.id),
+  );
+  const isAnalyzed = status === 'analyzed';
+  return buildStudioProjectCard({
+    app: 'clipper',
+    facts: [
+      ...(input.facts ?? []),
+      ...(status === 'partially-completed' ? ['Some clips failed'] : []),
+    ],
+    followUps: isAnalyzed
+      ? [
+          {
+            label: 'Make the clips',
+            prompt: `Make clips from the best highlights of Clipper project ${input.projectId}.`,
+          },
+        ]
+      : state === 'running'
+        ? [
+            {
+              label: 'Check progress',
+              prompt: `How far along is Clipper project ${input.projectId}?`,
+            },
+          ]
+        : [],
+    previewAspect: 'portrait',
+    previews: highlights.map((highlight) => ({
+      caption: highlight.title,
+      durationSeconds: Math.max(0, highlight.end_time - highlight.start_time),
+      id: highlight.id,
+    })),
+    projectId: input.projectId,
+    projectState: state,
+    title: input.name || input.project?.name || 'Clip project',
+  });
 }
 
 function failure(error: string): AgentToolResult {
@@ -127,9 +211,28 @@ export class AgentClipperToolHandler {
           },
         },
       );
+      const project = await this.projectsService.findOne({
+        id: projectId,
+        isDeleted: false,
+        organizationId: ctx.organizationId,
+      });
+      const selectedIds = Array.isArray(params.selectedHighlightIds)
+        ? params.selectedHighlightIds.filter(
+            (id): id is string => typeof id === 'string',
+          )
+        : [];
       return {
         creditsUsed: 0,
         data: { ...result, clipperPath: clipperPath(projectId), projectId },
+        nextActions: [
+          clipperProjectCard({
+            facts: [`${countLabel(result.clipCount, 'clip')} queued`],
+            ...(selectedIds.length > 0 ? { highlightIds: selectedIds } : {}),
+            project,
+            projectId,
+            status: result.status,
+          }),
+        ],
         success: true,
       };
     } catch (error: unknown) {
@@ -230,6 +333,14 @@ export class AgentClipperToolHandler {
       return {
         creditsUsed: 0,
         data: { projectId: result.projectId, status: result.status },
+        nextActions: [
+          clipperProjectCard({
+            facts: ['Finding the highlights'],
+            name: name ?? null,
+            projectId: result.projectId,
+            status: result.status,
+          }),
+        ],
         success: true,
       };
     } catch (error: unknown) {
@@ -267,6 +378,14 @@ export class AgentClipperToolHandler {
         projectId,
         status: project.status,
       },
+      nextActions: [
+        clipperProjectCard({
+          facts: [countLabel(project.highlights?.length ?? 0, 'highlight')],
+          project,
+          projectId,
+          status: project.status,
+        }),
+      ],
       success: true,
     };
   }

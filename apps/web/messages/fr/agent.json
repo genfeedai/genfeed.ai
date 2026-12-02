@@ -622,5 +622,16 @@
       "no-bridge": "Cette page n’a aucun contrôle que l’agent puisse modifier.",
       "unavailable": "Ce contrôle ne peut pas être modifié pour le moment."
     }
+  },
+  "studioProjectCard": {
+    "apps": {
+      "clipper": "Clipper",
+      "editor": "Éditeur",
+      "motion": "Motion",
+      "storyboard": "Storyboard"
+    },
+    "open": "Ouvrir dans {app}",
+    "openProject": "Ouvrir {title} dans {app}",
+    "progress": "Progression de {app}"
   }
 }

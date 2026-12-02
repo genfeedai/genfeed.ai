@@ -226,7 +226,11 @@ function buildHarness(): Harness {
         body: Record<string, unknown>,
       ) => {
         dispatched.push({ body, organizationId, projectId, userId });
-        return { queuedClipCount: 2, status: 'generating' };
+        return {
+          clipCount: 2,
+          clipperResultIds: ['clip-1', 'clip-2'],
+          status: 'generating',
+        };
       },
     ),
   } as unknown as ClipperGenerationDispatchService;
@@ -367,6 +371,14 @@ describe('AgentClipperToolHandler', () => {
       expect(result).toEqual({
         creditsUsed: 0,
         data: { projectId: 'project-new', status: 'pending' },
+        nextActions: [
+          expect.objectContaining({
+            facts: ['Finding the highlights'],
+            openHref: '/clipper/project-new',
+            projectState: 'running',
+            title: 'Clip project',
+          }),
+        ],
         success: true,
       });
       expect(harness.analyzeYoutube).toHaveBeenCalledWith(
@@ -414,11 +426,41 @@ describe('AgentClipperToolHandler', () => {
       expect(result).toEqual({
         creditsUsed: 0,
         data: {
+          clipCount: 2,
           clipperPath: '/clipper/project-1',
+          clipperResultIds: ['clip-1', 'clip-2'],
           projectId: 'project-1',
-          queuedClipCount: 2,
           status: 'generating',
         },
+        nextActions: [
+          {
+            app: 'clipper',
+            ctas: [
+              {
+                action: 'send_prompt',
+                label: 'Check progress',
+                payload: {
+                  prompt: 'How far along is Clipper project project-1?',
+                },
+              },
+            ],
+            facts: ['2 clips queued'],
+            id: 'studio-project-clipper-project-1',
+            openHref: '/clipper/project-1',
+            previewAspect: 'portrait',
+            previews: [
+              {
+                caption: 'The turnaround',
+                durationSeconds: 20,
+                id: 'highlight-1',
+              },
+            ],
+            projectId: 'project-1',
+            projectState: 'running',
+            title: 'Clip project',
+            type: 'studio_project_card',
+          },
+        ],
         success: true,
       });
       expect(harness.dispatched).toEqual([
@@ -562,6 +604,26 @@ describe('AgentClipperToolHandler', () => {
         projectId: 'project-1',
         status: 'completed',
       });
+      expect(result.nextActions).toEqual([
+        {
+          app: 'clipper',
+          facts: ['1 highlight'],
+          id: 'studio-project-clipper-project-1',
+          openHref: '/clipper/project-1',
+          previewAspect: 'portrait',
+          previews: [
+            {
+              caption: 'The turnaround',
+              durationSeconds: 20,
+              id: 'highlight-1',
+            },
+          ],
+          projectId: 'project-1',
+          projectState: 'completed',
+          title: 'Clip project',
+          type: 'studio_project_card',
+        },
+      ]);
     });
 
     it('cannot read another organization project', async () => {
