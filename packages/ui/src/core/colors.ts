@@ -25,6 +25,7 @@ export const semanticColorRoles = [
   'agent',
   'background',
   'tertiary',
+  'menu',
   'foreground',
   'card',
   'cardForeground',
@@ -77,6 +78,8 @@ export const semanticColorTokens = {
     // Nested fill inside a card (inputs, chips), half a step below gray-200 so
     // a filled input stays quieter than its hover.
     tertiary: { hex: '#1A1A1A', hsl: '0 0% 10%' },
+    // The page menu band: a neutral step off the black canvas (not gray).
+    menu: { hex: '#0D0D0D', hsl: '0 0% 5%' },
     border: { hex: '#262626', hsl: '0 0% 15%' },
     borderStrong: { hex: '#3D3D3D', hsl: '0 0% 24%' },
     // The card plane, one clear step above the pure-black canvas (Codex). A
@@ -117,6 +120,7 @@ export const semanticColorTokens = {
     // every screenshot, thumbnail, and brand colour the product renders on it.
     background: { hex: '#FAFAFA', hsl: '0 0% 98%' },
     tertiary: { hex: '#EDEDED', hsl: '0 0% 93%' },
+    menu: { hex: '#F2F2F2', hsl: '0 0% 95%' },
     border: { hex: '#E6E6E6', hsl: '0 0% 90%' },
     borderStrong: { hex: '#D1D1D1', hsl: '0 0% 82%' },
     card: { hex: '#FFFFFF', hsl: '0 0% 100%' },
