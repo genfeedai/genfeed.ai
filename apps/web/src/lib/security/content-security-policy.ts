@@ -48,6 +48,10 @@ const GOOGLE_TAG_CONNECT_ORIGINS = [
   'https://*.analytics.google.com',
   'https://www.google.com',
   'https://stats.g.doubleclick.net',
+  // Named by production reports for connect-src: the Ads tags the loader
+  // fires also report to these two hosts.
+  'https://ad.doubleclick.net',
+  'https://pagead2.googlesyndication.com',
 ];
 
 const SENTRY_ORIGINS = ['https://*.ingest.sentry.io', 'https://*.sentry.io'];

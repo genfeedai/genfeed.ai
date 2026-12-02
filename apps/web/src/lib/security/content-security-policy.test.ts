@@ -78,6 +78,8 @@ describe('buildContentSecurityPolicy', () => {
         'https://www.googletagmanager.com',
         'https://*.google-analytics.com',
         'https://googleads.g.doubleclick.net',
+        'https://ad.doubleclick.net',
+        'https://pagead2.googlesyndication.com',
       ]),
     );
     expect(directive(policy, 'frame-src')).toContain(
