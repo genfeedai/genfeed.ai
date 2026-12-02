@@ -52,6 +52,7 @@ const RAW_CUT = {
   endTime: 30,
   id: 'clip-1',
   index: 0,
+  ingredientId: 'video-1',
   mode: 'raw-cut',
   organizationId: 'org-1',
   projectId: 'project-1',
@@ -63,7 +64,14 @@ const RAW_CUT = {
   viralityScore: 80,
 };
 
-const AVATAR = { ...RAW_CUT, id: 'clip-2', mode: 'avatar' };
+/** Still being made, so it has no video in the Library yet. */
+const AVATAR = {
+  ...RAW_CUT,
+  id: 'clip-2',
+  ingredientId: null,
+  mode: 'avatar',
+  status: 'captioning',
+};
 
 const LISTED_PROJECTS = [
   {
@@ -333,6 +341,31 @@ describe('AgentClipperToolHandler', () => {
       ).toEqual([
         ['clip-1', true],
         ['clip-2', false],
+      ]);
+    });
+
+    it('shows the project as a card whose finished clips play in the thread', async () => {
+      const result = await harness.handler.getClipContext(
+        { projectId: 'project-1' },
+        ctx,
+      );
+
+      expect(result.nextActions).toEqual([
+        expect.objectContaining({
+          facts: ['2 clips'],
+          openHref: '/clipper/project-1',
+          previews: [
+            {
+              caption: 'The turnaround',
+              durationSeconds: 20,
+              id: 'clip-1',
+              media: { ingredientId: 'video-1', kind: 'video' },
+            },
+            { caption: 'The turnaround', durationSeconds: 20, id: 'clip-2' },
+          ],
+          projectState: 'completed',
+          type: 'studio_project_card',
+        }),
       ]);
     });
 

@@ -604,7 +604,7 @@ test.describe('Agent Chat', () => {
     await expect(analyticsCard.getByText('24')).toBeVisible();
   });
 
-  test('renders a creative-app project card that opens the project in its app (reload)', async ({
+  test('renders a creative-app project card that plays its clips and opens the project in its app (reload)', async ({
     authenticatedPage,
   }) => {
     const agentPage = new AgentPage(authenticatedPage);
@@ -629,7 +629,11 @@ test.describe('Agent Chat', () => {
           openHref: '/editor/project-e2e',
           previewAspect: 'landscape',
           previews: [
-            { durationSeconds: 5, id: 'clip-0' },
+            {
+              durationSeconds: 5,
+              id: 'clip-0',
+              media: { ingredientId: 'video-e2e', kind: 'video' },
+            },
             { durationSeconds: 3, id: 'clip-1' },
           ],
           projectId: 'project-e2e',
@@ -662,6 +666,17 @@ test.describe('Agent Chat', () => {
       card.getByRole('link', { name: 'Open in Editor' }),
     ).toHaveAttribute('href', /\/editor\/project-e2e$/);
     await expect(card.getByRole('button', { name: 'Export it' })).toBeVisible();
+
+    // A finished clip plays in the shared full-width viewer, in the thread.
+    await expect(card.getByRole('button', { name: 'Play clip 2' })).toHaveCount(
+      0,
+    );
+    await card.getByRole('button', { name: 'Play clip 1' }).click();
+    const viewer = authenticatedPage.getByRole('dialog');
+    await expect(viewer).toBeVisible();
+    await authenticatedPage.keyboard.press('Escape');
+    await expect(viewer).toBeHidden();
+    await expect(card).toBeVisible();
   });
 
   test('shows publish fallback when selected content has no post analytics yet (reload)', async ({

@@ -97,6 +97,76 @@ describe('storyboardRunCard', () => {
     });
   });
 
+  it('plays each slide still once it is drawn', () => {
+    expect(
+      storyboardRunCard({
+        ...RUN,
+        slideshow: {
+          format: '4:5',
+          slides: [
+            {
+              description: 'Hook',
+              id: 'slide-1',
+              imageAssetId: 'image-1',
+              imageState: 'fresh',
+            },
+            {
+              description: 'Proof',
+              id: 'slide-2',
+              imageAssetId: 'image-old',
+              imageState: 'stale',
+            },
+          ],
+        },
+      })?.previews,
+    ).toEqual([
+      {
+        caption: 'Hook',
+        id: 'slide-1',
+        media: { ingredientId: 'image-1', kind: 'image' },
+      },
+      { caption: 'Proof', id: 'slide-2' },
+    ]);
+  });
+
+  it('plays a shot from its final render, then its draft, then its still', () => {
+    const ready = (assetId: string) => ({
+      assetId,
+      isCurrent: true,
+      state: 'ready',
+    });
+    expect(
+      storyboardRunCard({
+        ...RUN,
+        format: '16:9',
+        shots: [
+          {
+            draft: ready('draft-1'),
+            final: ready('final-1'),
+            id: 'shot-1',
+          },
+          { draft: ready('draft-2'), final: null, id: 'shot-2' },
+          {
+            draft: { ...ready('draft-3'), isCurrent: false },
+            id: 'shot-3',
+            stillAssetId: 'still-3',
+            stillState: 'fresh',
+          },
+          {
+            final: { assetId: 'final-4', isCurrent: true, state: 'submitted' },
+            id: 'shot-4',
+          },
+        ],
+        state: 'generating',
+      })?.previews,
+    ).toEqual([
+      { id: 'shot-1', media: { ingredientId: 'final-1', kind: 'video' } },
+      { id: 'shot-2', media: { ingredientId: 'draft-2', kind: 'video' } },
+      { id: 'shot-3', media: { ingredientId: 'still-3', kind: 'image' } },
+      { id: 'shot-4' },
+    ]);
+  });
+
   it.each([
     [undefined],
     [{ quote: { credits: 40 } }],

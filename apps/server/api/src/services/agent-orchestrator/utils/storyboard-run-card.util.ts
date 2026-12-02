@@ -8,6 +8,7 @@ import { storyboardRunStateSchema } from '@genfeedai/contracts/api-types/contrac
 import type {
   AgentStudioProjectCardAction,
   AgentStudioProjectPreview,
+  AgentStudioProjectPreviewMedia,
   AgentStudioProjectState,
 } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -57,12 +58,47 @@ function preview(
   caption: string | undefined,
   durationSeconds: number | undefined,
   index: number,
+  media?: AgentStudioProjectPreviewMedia,
 ): AgentStudioProjectPreview {
   return {
     ...(caption ? { caption } : {}),
     ...(durationSeconds === undefined ? {} : { durationSeconds }),
     id: text(id) ?? `item-${index}`,
+    ...(media ? { media } : {}),
   };
+}
+
+/** A slide's current still, once it is drawn. */
+function stillMedia(
+  state: unknown,
+  assetId: unknown,
+): AgentStudioProjectPreviewMedia | undefined {
+  const ingredientId = text(assetId);
+  return state === 'fresh' && ingredientId
+    ? { ingredientId, kind: 'image' }
+    : undefined;
+}
+
+/** A render that finished and is still current. */
+function renderedAssetId(render: unknown): string | undefined {
+  return isRecord(render) &&
+    render.state === 'ready' &&
+    render.isCurrent === true
+    ? text(render.assetId)
+    : undefined;
+}
+
+/**
+ * What a shot tile plays: its final render, else its draft, else its still.
+ * The viewer fetches its own short-lived grant, so no media URL is carried.
+ */
+function shotMedia(
+  shot: Record<string, unknown>,
+): AgentStudioProjectPreviewMedia | undefined {
+  const clipId = renderedAssetId(shot.final) ?? renderedAssetId(shot.draft);
+  return clipId
+    ? { ingredientId: clipId, kind: 'video' }
+    : stillMedia(shot.stillState, shot.stillAssetId);
 }
 
 /** The slides, segments or shots a run summary lists, whichever it has. */
@@ -72,7 +108,13 @@ function readUnits(data: Record<string, unknown>): StoryboardUnits | null {
       aspect: aspectOf(data.slideshow.format),
       noun: 'slide',
       previews: records(data.slideshow.slides).map((slide, index) =>
-        preview(slide.id, text(slide.description), undefined, index),
+        preview(
+          slide.id,
+          text(slide.description),
+          undefined,
+          index,
+          stillMedia(slide.imageState, slide.imageAssetId),
+        ),
       ),
     };
   }
@@ -100,6 +142,7 @@ function readUnits(data: Record<string, unknown>): StoryboardUnits | null {
           text(shot.action),
           seconds(shot.durationSeconds),
           index,
+          shotMedia(shot),
         ),
       ),
     };
