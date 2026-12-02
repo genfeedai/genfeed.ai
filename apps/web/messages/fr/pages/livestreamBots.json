@@ -41,6 +41,7 @@
     "twitchBroadcasterId": "ID du diffuseur Twitch",
     "twitchCredentialId": "ID d’identifiant Twitch",
     "twitchSenderId": "ID de l’expéditeur Twitch",
-    "lastTwitchDelivery": "Dernière diffusion Twitch :"
+    "lastTwitchDelivery": "Dernière diffusion Twitch :",
+    "noneYet": "Aucune pour l’instant"
   }
 }

@@ -32,6 +32,11 @@ export function useLocaleIntl(wanted: AppLocale): LocaleIntl | null {
     if (!pack) {
       return null;
     }
-    return { locale: wanted, messages: fillFromEnglish(SHARED_ENGLISH, pack) };
+    // `pages` stays a partial pack: the route scopes that own the English
+    // source resolve it key by key (`AppPageIntlProvider`).
+    return {
+      locale: wanted,
+      messages: { ...fillFromEnglish(SHARED_ENGLISH, pack), pages: pack.pages },
+    };
   }, [isPackLocale, pack, wanted]);
 }

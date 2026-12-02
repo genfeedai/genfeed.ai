@@ -70,7 +70,7 @@ export default function LivestreamPlatformTargets({
           />
           <p className="text-xs text-muted-foreground">
             {translate('lastYoutubeDelivery')}{' '}
-            {youtubeLastPostedAt || 'None yet'}
+            {youtubeLastPostedAt || translate('noneYet')}
           </p>
         </div>
       </Card>
@@ -103,7 +103,8 @@ export default function LivestreamPlatformTargets({
             }
           />
           <p className="text-xs text-muted-foreground">
-            {translate('lastTwitchDelivery')} {twitchLastPostedAt || 'None yet'}
+            {translate('lastTwitchDelivery')}{' '}
+            {twitchLastPostedAt || translate('noneYet')}
           </p>
         </div>
       </Card>

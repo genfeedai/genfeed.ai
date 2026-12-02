@@ -41,6 +41,7 @@
     "twitchBroadcasterId": "ID del emisor de Twitch",
     "twitchCredentialId": "ID de credencial de Twitch",
     "twitchSenderId": "ID del remitente de Twitch",
-    "lastTwitchDelivery": "Última entrega en Twitch:"
+    "lastTwitchDelivery": "Última entrega en Twitch:",
+    "noneYet": "Aún ninguna"
   }
 }

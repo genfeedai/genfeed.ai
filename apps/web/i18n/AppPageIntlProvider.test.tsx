@@ -97,8 +97,44 @@ function MetricProbe({ onMessages }: ProbeProps) {
   return <span>{analytics('metricDefinitionLabel')}</span>;
 }
 
+function CampaignProbe() {
+  const quota = useTranslations('pages.agentCampaigns.contentQuota');
+  return (
+    <>
+      <span>{quota('posts')}</span>
+      <span>{quota('images')}</span>
+    </>
+  );
+}
+
 describe('AppPageIntlProvider', () => {
   afterEach(cleanup);
+
+  it('keeps the translated pack over the English page scope and falls back per key', () => {
+    render(
+      <NextIntlClientProvider
+        locale="fr"
+        messages={{
+          pages: {
+            agentCampaigns: { contentQuota: { posts: 'Publications' } },
+          },
+        }}
+      >
+        <AppPageIntlProvider
+          pages={{
+            agentCampaigns: {
+              contentQuota: { posts: 'Posts', images: 'Images' },
+            },
+          }}
+        >
+          <CampaignProbe />
+        </AppPageIntlProvider>
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.getByText('Publications')).toBeTruthy();
+    expect(screen.getByText('Images')).toBeTruthy();
+  });
 
   it('adds only the selected pages and inherits the shell, locale and time zone', () => {
     const onMessages = vi.fn();
