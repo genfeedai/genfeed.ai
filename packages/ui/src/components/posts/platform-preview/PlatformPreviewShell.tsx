@@ -42,7 +42,7 @@ export default function PreviewShell({
           <AuthorRow meta={accountMeta} target={target} />
           <div className="flex shrink-0 items-center gap-1.5">
             {statusLabel && statusTone ? (
-              <span className="status inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="status inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
                 <Badge aria-hidden="true" isDot variant={statusTone} />
                 {statusLabel}
               </span>
