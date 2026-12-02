@@ -7,13 +7,9 @@ import BrandDetail from './brand-detail';
 
 const mocks = vi.hoisted(() => ({
   brandDetail: {} as Record<string, unknown>,
-  handleCopy: vi.fn(),
-  handleGenerateBanner: vi.fn(),
-  handleGenerateLogo: vi.fn(),
-  handleOpenUploadModal: vi.fn(),
-  handleRefreshBrand: vi.fn(),
-  handleUpdateAccount: vi.fn(),
-  handleUpdateHandle: vi.fn(),
+  // What the page asked the brand to persist, copied, opened or refreshed.
+  flows: [] as string[],
+  persisted: {} as Record<string, unknown>,
   setGenerateModalType: vi.fn(),
 }));
 
@@ -31,13 +27,27 @@ function createBrandDetailState(overrides: Record<string, unknown> = {}) {
     },
     brandId: 'brand-1',
     generateModalType: 'banner',
-    handleCopy: mocks.handleCopy,
-    handleGenerateBanner: mocks.handleGenerateBanner,
-    handleGenerateLogo: mocks.handleGenerateLogo,
-    handleOpenUploadModal: mocks.handleOpenUploadModal,
-    handleRefreshBrand: mocks.handleRefreshBrand,
-    handleUpdateAccount: mocks.handleUpdateAccount,
-    handleUpdateHandle: mocks.handleUpdateHandle,
+    handleCopy: (url: string) => {
+      mocks.flows.push(`copy ${url}`);
+    },
+    handleGenerateBanner: () => {
+      mocks.flows.push('generate banner');
+    },
+    handleGenerateLogo: () => {
+      mocks.flows.push('generate logo');
+    },
+    handleOpenUploadModal: (category: AssetCategory) => {
+      mocks.flows.push(`upload ${category}`);
+    },
+    handleRefreshBrand: async () => {
+      mocks.flows.push('refresh');
+    },
+    handleUpdateAccount: async (field: string, value: unknown) => {
+      mocks.persisted[field] = value;
+    },
+    handleUpdateHandle: async (value: string) => {
+      mocks.persisted.slug = value;
+    },
     hasBrandId: true,
     isGeneratingBanner: false,
     isGeneratingLogo: false,
@@ -133,11 +143,9 @@ vi.mock('@/components/lazy/modal/LazyModal', () => ({
 
 describe('BrandDetail', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mocks.flows = [];
+    mocks.persisted = {};
     mocks.brandDetail = createBrandDetailState();
-    mocks.handleRefreshBrand.mockResolvedValue(undefined);
-    mocks.handleUpdateAccount.mockResolvedValue(undefined);
-    mocks.handleUpdateHandle.mockResolvedValue(undefined);
   });
 
   it('renders the invalid, loading and not-found states', () => {
@@ -179,17 +187,16 @@ describe('BrandDetail', () => {
     render(<BrandDetail />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Upload Banner' }));
-    expect(mocks.handleOpenUploadModal).toHaveBeenCalledWith(
-      AssetCategory.BANNER,
-    );
     fireEvent.click(screen.getByRole('button', { name: 'Upload Logo' }));
-    expect(mocks.handleOpenUploadModal).toHaveBeenCalledWith(
-      AssetCategory.LOGO,
-    );
     fireEvent.click(screen.getByRole('button', { name: 'Generate Banner' }));
-    expect(mocks.handleGenerateBanner).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Generate Logo' }));
-    expect(mocks.handleGenerateLogo).toHaveBeenCalled();
+
+    expect(mocks.flows).toEqual([
+      `upload ${AssetCategory.BANNER}`,
+      `upload ${AssetCategory.LOGO}`,
+      'generate banner',
+      'generate logo',
+    ]);
   });
 
   it('saves a text field when you leave it, and only when it changed', () => {
@@ -197,32 +204,24 @@ describe('BrandDetail', () => {
 
     const name = screen.getByLabelText('Name');
     fireEvent.blur(name);
-    expect(mocks.handleUpdateAccount).not.toHaveBeenCalled();
+    expect(mocks.persisted).toEqual({});
 
     fireEvent.change(name, { target: { value: 'Updated Brand' } });
     fireEvent.blur(name);
-    expect(mocks.handleUpdateAccount).toHaveBeenCalledWith(
-      'label',
-      'Updated Brand',
-    );
-
     fireEvent.change(screen.getByLabelText('Description'), {
       target: { value: 'Updated description' },
     });
     fireEvent.blur(screen.getByLabelText('Description'));
-    expect(mocks.handleUpdateAccount).toHaveBeenCalledWith(
-      'description',
-      'Updated description',
-    );
-
     fireEvent.change(screen.getByLabelText('Primary color hex code'), {
       target: { value: '#112233' },
     });
     fireEvent.blur(screen.getByLabelText('Primary color hex code'));
-    expect(mocks.handleUpdateAccount).toHaveBeenCalledWith(
-      'primaryColor',
-      '#112233',
-    );
+
+    expect(mocks.persisted).toEqual({
+      description: 'Updated description',
+      label: 'Updated Brand',
+      primaryColor: '#112233',
+    });
   });
 
   it('changes the handle through the handle flow', () => {
@@ -233,30 +232,23 @@ describe('BrandDetail', () => {
     });
     fireEvent.blur(screen.getByLabelText('Handle'));
 
-    expect(mocks.handleUpdateHandle).toHaveBeenCalledWith('new-handle');
+    expect(mocks.persisted).toEqual({ slug: 'new-handle' });
   });
 
   it('switches the public profile and public analytics', () => {
     render(<BrandDetail />);
 
     fireEvent.click(screen.getByRole('switch', { name: 'Public Profile' }));
-    expect(mocks.handleUpdateAccount).toHaveBeenCalledWith(
-      'scope',
-      AssetScope.BRAND,
-    );
-
     fireEvent.click(screen.getByRole('switch', { name: 'Public analytics' }));
-    expect(mocks.handleUpdateAccount).toHaveBeenCalledWith(
-      'isPublicAnalyticsEnabled',
-      false,
-    );
-
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy public profile link' }),
     );
-    expect(mocks.handleCopy).toHaveBeenCalledWith(
-      'https://genfeed.test/@brand-handle',
-    );
+
+    expect(mocks.persisted).toEqual({
+      isPublicAnalyticsEnabled: false,
+      scope: AssetScope.BRAND,
+    });
+    expect(mocks.flows).toEqual(['copy https://genfeed.test/@brand-handle']);
   });
 
   it('refreshes the brand after a generation is confirmed', () => {
@@ -264,7 +256,7 @@ describe('BrandDetail', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Generate modal/ }));
 
+    expect(mocks.flows).toEqual(['refresh']);
     expect(mocks.setGenerateModalType).toHaveBeenCalledWith(null);
-    expect(mocks.handleRefreshBrand).toHaveBeenCalled();
   });
 });
