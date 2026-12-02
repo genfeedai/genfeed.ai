@@ -13,9 +13,32 @@ type BrandKitWriteGrantInput = {
   scopes: readonly string[];
 };
 
+function isOneBrandGrant({
+  allowedBrandIds,
+  defaultBrandId,
+  metadata,
+}: BrandKitWriteGrantInput): boolean {
+  return (
+    allowedBrandIds?.length === 1 &&
+    defaultBrandId === allowedBrandIds[0] &&
+    metadata?.[MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY] !== true
+  );
+}
+
+function isAllBrandsGrant({
+  allowedBrandIds,
+  defaultBrandId,
+}: BrandKitWriteGrantInput): boolean {
+  return (allowedBrandIds ?? []).length === 0 && !defaultBrandId;
+}
+
 /**
- * Brand Kit write permission is only ever granted to an MCP OAuth session for
- * one selected brand on the standard endpoint, never to a plain key.
+ * Brand Kit write permission is only ever granted to an MCP OAuth session on
+ * the standard endpoint, never to a plain key. It covers either one selected
+ * brand (a connection that stays in that brand's organization) or every brand
+ * (no brand limit, in one organization or in all of them). A key limited to
+ * several brands has no grant. Each write still re-checks the target brand's
+ * organization membership and role live.
  */
 export function assertBrandKitWriteGrant(
   input: BrandKitWriteGrantInput,
@@ -24,19 +47,17 @@ export function assertBrandKitWriteGrant(
   if (!input.scopes.includes(ApiKeyScope.BRAND_KIT_WRITE)) {
     return;
   }
-  const { allowedBrandIds, defaultBrandId, metadata } = input;
+  const { metadata } = input;
   if (
     trustedOrigin !== ActionOrigin.MCP ||
     metadata?.kind !== MCP_OAUTH_SESSION_KIND ||
     metadata.mcpAccessMode !== 'standard' ||
     typeof metadata.resource !== 'string' ||
     resolveMcpAccessModeForResource(metadata.resource) !== 'standard' ||
-    metadata[MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY] === true ||
-    allowedBrandIds?.length !== 1 ||
-    defaultBrandId !== allowedBrandIds[0]
+    (!isOneBrandGrant(input) && !isAllBrandsGrant(input))
   ) {
     throw new BadRequestException(
-      'Brand Kit write permission requires an OAuth grant for one selected brand',
+      'Brand Kit write permission requires an OAuth grant for one selected brand or for all brands',
     );
   }
 }

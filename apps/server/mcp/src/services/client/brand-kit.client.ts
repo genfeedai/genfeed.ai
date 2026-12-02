@@ -39,12 +39,14 @@ function textValue(value: unknown): string | undefined {
 
 /**
  * The API refuses a Brand Kit write unless the connection holds the
- * `brand-kit:write` scope (or `brands:write`). That scope is issued only to a
- * connection limited to one selected brand, never to an all-organizations
- * connection, so the refusal names it and says how to get it.
+ * `brand-kit:write` scope (or `brands:write`). That scope is issued only at
+ * sign-in, when the user ticks Brand Kit editing, and only on the standard
+ * endpoint (not the Claude connector or the admin one), so the refusal names
+ * it and says how to get it. Every write is still checked against the
+ * target brand's organization and the user's role there.
  */
 export const BRAND_KIT_EDIT_REFUSED_MESSAGE =
-  'This connection cannot edit the Brand Kit. Editing needs the brand-kit:write scope, which Genfeed grants only to a connection limited to one selected brand, not to an all-organizations connection, whatever your role in the organization. Reconnect the Genfeed connector for this organization, choose the brand and allow Brand Kit editing, or edit the Brand Kit in the Genfeed web app.';
+  'This connection cannot edit the Brand Kit here. Editing needs the brand-kit:write scope, which Genfeed grants at sign-in when Brand Kit editing is allowed, for one selected brand or for all brands, and only to organization owners and admins. Reconnect the Genfeed connector and allow Brand Kit editing, or edit the Brand Kit in the Genfeed web app.';
 
 export class BrandKitClient {
   constructor(private readonly base: BaseApiClient) {}

@@ -8,6 +8,7 @@ import {
 } from '@api/auth/shared/pkce.util';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { BRAND_OS_EDIT_ROLES } from '@api/collections/brands/constants/brand-os-edit-roles.constant';
 import { buildMcpOAuthSessionMetadata } from '@api/oauth/mcp-oauth-session-metadata.util';
 import {
   resolveAdvertisedMcpResource,
@@ -201,11 +202,32 @@ export class OAuthAuthorizeService {
     const accessMode = resolveMcpAccessModeForResource(resource);
     const isAdminResource = accessMode === 'admin';
     const hasBrandKitConsent = dto.allowBrandKitEdits === true;
-    if (hasBrandKitConsent && (accessMode !== 'standard' || !dto.brandId)) {
+    if (hasBrandKitConsent && accessMode !== 'standard') {
       throw oauthError(
         'invalid_scope',
-        'Brand Kit editing requires one selected brand on a standard MCP connection',
+        'Brand Kit editing requires a standard MCP connection',
       );
+    }
+    // Consent with no brand picked covers every brand. Each write still reads
+    // the live membership and role in the organization it targets, so here it
+    // is enough that the user can edit Brand Kits somewhere the connection
+    // reaches.
+    if (hasBrandKitConsent && !dto.brandId) {
+      const reachable =
+        dto.allowOrganizationSwitching === true
+          ? organizations
+          : [organization];
+      const canEditKit = reachable.some(({ members }) =>
+        members.some(({ role }) =>
+          BRAND_OS_EDIT_ROLES.some((editRole) => editRole === role.key),
+        ),
+      );
+      if (!canEditKit) {
+        throw oauthError(
+          'access_denied',
+          'Only organization owners and admins can edit Brand Kits',
+        );
+      }
     }
     if (dto.brandId) {
       await this.assertBrandChoice(
