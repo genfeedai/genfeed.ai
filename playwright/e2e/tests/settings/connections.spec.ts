@@ -467,11 +467,8 @@ test.describe('Settings Connections & Sub-Pages', () => {
         new RegExp(`${brandPath(APP_ROUTES.SETTINGS.PROFILE)}$`),
       );
       await expect(
-        settingsPage.canvas.getByRole('button', {
-          exact: true,
-          name: 'Edit brand name',
-        }),
-      ).toContainText('Brand 1');
+        settingsPage.canvas.getByRole('textbox', { exact: true, name: 'Name' }),
+      ).toHaveValue('Brand 1');
     });
 
     test('should render on mobile viewport', async ({ authenticatedPage }) => {
