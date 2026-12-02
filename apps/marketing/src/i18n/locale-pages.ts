@@ -38,11 +38,25 @@ export type LocalizedPages = Readonly<
  *
  * Add a path in the same change that adds its translated page.
  */
+const ALL_LANGUAGES = ['fr', 'de', 'es'] as const;
+
 export const LOCALIZED_PAGES: LocalizedPages = {
   '/': { locales: ['fr', 'de', 'es'], title: 'Home' },
   '/agent': { locales: ['fr', 'de', 'es'], title: 'Agent' },
+  '/chatgpt': { locales: ALL_LANGUAGES, title: 'ChatGPT' },
+  '/claude': { locales: ALL_LANGUAGES, title: 'Claude' },
+  '/claude-code': { locales: ALL_LANGUAGES, title: 'Claude Code' },
+  '/claude-cowork': { locales: ALL_LANGUAGES, title: 'Claude Cowork' },
+  '/codex': { locales: ALL_LANGUAGES, title: 'Codex' },
+  '/cursor': { locales: ALL_LANGUAGES, title: 'Cursor' },
+  '/gemini': { locales: ALL_LANGUAGES, title: 'Gemini CLI' },
+  '/grok': { locales: ALL_LANGUAGES, title: 'Grok' },
+  '/grok-bot': { locales: ALL_LANGUAGES, title: 'Grok Bot' },
+  '/hermes': { locales: ALL_LANGUAGES, title: 'Hermes' },
   '/faq': { locales: ['fr', 'de', 'es'], title: 'FAQ' },
   '/features': { locales: ['fr', 'de', 'es'], title: 'Features' },
+  '/muse': { locales: ALL_LANGUAGES, title: 'Meta Muse' },
+  '/openclaw': { locales: ALL_LANGUAGES, title: 'OpenClaw' },
   '/pricing': { locales: ['fr', 'de', 'es'], title: 'Pricing' },
 };
 

@@ -29,6 +29,7 @@ import '@/components/agent/page-controls-bridge';
 import AnalyticsOrganizationSync from '@/components/analytics/AnalyticsOrganizationSync';
 import ProductionDataBanner from '@/components/banners/production-data/ProductionDataBanner';
 import { CommandPaletteInitializer } from '@/components/command-palette/command-palette-initializer/CommandPaletteInitializer';
+import { PageCommandsBridge } from '@/components/command-palette/page-commands-bridge/PageCommandsBridge';
 import OnboardingGuard from '@/components/guards/onboarding/OnboardingGuard';
 import IngredientSidebarPanel from '@/components/ingredients/inspector/IngredientSidebarPanel';
 import AppLayout from '@/components/layouts/app/AppLayout';
@@ -563,7 +564,7 @@ function AppLayoutWithDynamicMenu({
         )}
         <CommandPaletteInitializer />
         <SettingsCommandsBridge currentApp={currentApp} />
-        {guardedMainLayout}
+        <PageCommandsBridge>{guardedMainLayout}</PageCommandsBridge>
         <GlobalTaskComposer />
         <LazyCommandPalette />
       </CommandPaletteProvider>

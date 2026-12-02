@@ -5,7 +5,7 @@ import type { ICommandPaletteItemProps } from '@genfeedai/contracts/interfaces/u
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Kbd } from '@genfeedai/ui';
 import { Button } from '@ui/primitives/button';
-import type { ReactNode } from 'react';
+import { isValidElement, type ReactNode } from 'react';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 
 export function CommandPaletteItem({
@@ -35,6 +35,10 @@ export function CommandPaletteItem({
             <IconComponent className="size-5" />
           ) : isStringIcon ? (
             <span className="text-xl">{command.icon as string}</span>
+          ) : isValidElement(command.icon) ? (
+            <span className="flex size-5 items-center justify-center [&>svg]:size-5">
+              {command.icon}
+            </span>
           ) : null}
         </span>
       )}

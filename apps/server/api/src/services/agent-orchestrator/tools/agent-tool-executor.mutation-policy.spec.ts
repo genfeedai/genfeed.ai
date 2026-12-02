@@ -1,8 +1,12 @@
 import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-api-key.fixture';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
-import { UNSUPPORTED_APPROVAL_ERROR } from '@genfeedai/mcp-kit';
+import {
+  MCP_ORIGIN_UNVERIFIED_ERROR,
+  UNSUPPORTED_APPROVAL_ERROR,
+} from '@genfeedai/mcp-kit';
 import 'reflect-metadata';
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import {
   AgentToolExecutorService,
@@ -11,7 +15,7 @@ import {
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
 import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import { buildLogicalWriteKey } from '@genfeedai/actions/server';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ActionOrigin, ApiKeyScope } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -524,6 +528,46 @@ describe('AgentToolExecutorService mutation policy', () => {
     expect(result.error).toBe(UNSUPPORTED_APPROVAL_ERROR);
     expect(publishHandler.createPost).not.toHaveBeenCalled();
     expect(mcpApprovals.createPending).not.toHaveBeenCalled();
+  });
+
+  it('saves a text draft at once when the MCP origin proof is verified', async () => {
+    publishHandler.createPost.mockResolvedValue({
+      creditsUsed: 0,
+      data: { id: 'post-1' },
+      success: true,
+    });
+
+    const result = await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+      service.executeTool('create_post', { content: 'hello' }, context()),
+    );
+
+    expect(result.success).toBe(true);
+    expect(publishHandler.createPost).toHaveBeenCalledTimes(1);
+    expect(mcpApprovals.createPending).not.toHaveBeenCalled();
+  });
+
+  it('names an MCP origin proof mismatch instead of blaming the host, and saves nothing', async () => {
+    const result = await runWithActionOrigin(
+      { isMcpOriginProofRejected: true, origin: ActionOrigin.API },
+      () => service.executeTool('create_post', { content: 'hello' }, context()),
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBe(MCP_ORIGIN_UNVERIFIED_ERROR);
+    expect(publishHandler.createPost).not.toHaveBeenCalled();
+    expect(mcpApprovals.createPending).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('GENFEEDAI_API_KEY'),
+      expect.any(String),
+    );
+  });
+
+  it('keeps the host error for a plain API caller that sent no MCP proof', async () => {
+    const result = await runWithActionOrigin({ origin: ActionOrigin.API }, () =>
+      service.executeTool('create_post', { content: 'hello' }, context()),
+    );
+
+    expect(result.error).toBe(UNSUPPORTED_APPROVAL_ERROR);
   });
 
   it('rejects approval-required tools when host capability is omitted', async () => {

@@ -413,6 +413,37 @@ describe('SocialSourcesService', () => {
     );
   });
 
+  it('warns, not errors, when the account behind a source is gone', async () => {
+    socialSource.findFirst.mockResolvedValue({
+      brandId: 'brand-1',
+      handle: 'openai',
+      id: 'source-1',
+      lastPostExternalId: 'post-9',
+      organizationId: 'org-1',
+      platform: SocialSourcePlatform.TWITTER,
+      userId: 'user-1',
+    });
+    const gone = new NotFoundException('Outlier account');
+    sourceCollector.collectTimeline.mockRejectedValue(gone);
+    socialSource.update.mockResolvedValue({ id: 'source-1' });
+
+    await expect(
+      service.syncSource('source-1', {
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      }),
+    ).rejects.toBe(gone);
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Failed to sync social source',
+      expect.objectContaining({ sourceId: 'source-1' }),
+    );
+    expect(logger.error).not.toHaveBeenCalledWith(
+      'Failed to sync social source',
+      expect.anything(),
+    );
+  });
+
   describe('resyncOwnAccount', () => {
     const ownAccountSource = {
       brandId: 'brand-1',

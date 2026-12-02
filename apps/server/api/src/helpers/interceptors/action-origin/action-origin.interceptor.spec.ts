@@ -10,8 +10,13 @@ import {
   GenerationEntryAttribution,
   GenerationEntryChannel,
 } from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
+import { ConfigService } from '@libs/config/config.service';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
 import { defer, firstValueFrom, of } from 'rxjs';
+import request from 'supertest';
 
 function makeContext(request: Record<string, unknown>): ExecutionContext {
   return {
@@ -45,6 +50,47 @@ describe('ActionOriginInterceptor', () => {
     await firstValueFrom(interceptor.intercept(makeContext(request), next));
     return captured;
   }
+
+  it('gives a real route handler the origin it derived', async () => {
+    @Controller('origin-probe')
+    class OriginProbeController {
+      @Get()
+      read() {
+        return getActionOriginContext();
+      }
+    }
+    const moduleRef = await Test.createTestingModule({
+      controllers: [OriginProbeController],
+      providers: [
+        { provide: APP_INTERCEPTOR, useClass: ActionOriginInterceptor },
+        { provide: ConfigService, useValue: configService },
+      ],
+    }).compile();
+    const app = moduleRef.createNestApplication();
+    app.use(
+      (request: { user?: unknown }, _response: unknown, done: () => void) => {
+        request.user = {
+          apiKeyId: 'key-1',
+          isApiKey: true,
+          userId: 'user-1',
+        };
+        done();
+      },
+    );
+    await app.init();
+    try {
+      const response = await request(app.getHttpServer())
+        .get('/origin-probe')
+        .set(MCP_ACTION_ORIGIN_PROOF_HEADER, trustedProof);
+
+      expect(response.body).toMatchObject({
+        apiKeyId: 'key-1',
+        origin: ActionOrigin.MCP,
+      });
+    } finally {
+      await app.close();
+    }
+  });
 
   it.each([GenerationEntryChannel.WEB, GenerationEntryChannel.DESKTOP])(
     'captures UI %s as a descriptive hint',
@@ -136,6 +182,7 @@ describe('ActionOriginInterceptor', () => {
     ).resolves.toEqual({
       actorUserId: 'user-1',
       apiKeyId: 'key-1',
+      isMcpOriginProofRejected: true,
       origin: ActionOrigin.API,
       generationEntry: {
         channel: GenerationEntryChannel.API,

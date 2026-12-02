@@ -453,7 +453,10 @@ export function projectAdminModelPricing(
     attentionLevel: attention[0]?.level ?? null,
     attention,
     pendingRateChanges,
+    // A retired model never bills (dispatch stops on it), so a rate waiting on
+    // it is nothing to approve and "Fix all pricing" must not touch it.
     isRateApprovalAvailable:
+      String(model.lifecycle) !== ModelLifecycle.RETIRED &&
       (hasRateDrift || hasUnreviewedRates) &&
       pendingContract?.mappingStatus === 'supported',
     providerSyncStatus: model.providerSyncStatus,

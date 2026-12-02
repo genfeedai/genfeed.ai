@@ -1,4 +1,6 @@
+import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
+import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import { ByokProviderFactoryService } from '@api/services/byok/byok-provider-factory.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { LeonardoAIService } from '@api/services/integrations/leonardoai/services/leonardoai.service';
@@ -31,6 +33,10 @@ describe('ImageGenerationHandler', () => {
     generateImage: vi.fn(),
   };
 
+  const mockModelRegistrationService = {
+    assertNotRetired: vi.fn(),
+  };
+
   const baseContext = {
     brandId: 'test-object-id',
     brandVoice: 'voice',
@@ -40,6 +46,7 @@ describe('ImageGenerationHandler', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockModelRegistrationService.assertNotRetired.mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -54,6 +61,10 @@ describe('ImageGenerationHandler', () => {
         {
           provide: ManagedInferenceClientService,
           useValue: mockManagedInferenceClientService,
+        },
+        {
+          provide: ModelRegistrationService,
+          useValue: mockModelRegistrationService,
         },
       ],
     }).compile();
@@ -122,6 +133,33 @@ describe('ImageGenerationHandler', () => {
 
     expect(result.mediaUrls).toEqual(['https://img.test/sdxl.jpg']);
   });
+
+  it.each([
+    [ImageTaskModel.IMAGEN4, 'google/imagen-4'],
+    [ImageTaskModel.SDXL, 'stability-ai/sdxl:latest'],
+  ])(
+    'stops with model_retired when %s is retired, with no provider call or fallback',
+    async (model, modelKey) => {
+      mockModelRegistrationService.assertNotRetired.mockImplementation(
+        async (key: string) => {
+          if (key === modelKey) {
+            throw new RetiredModelException(key, 'Retired model');
+          }
+        },
+      );
+
+      await expect(
+        handler.execute(baseContext, { model, prompt: 'retired test' }),
+      ).rejects.toThrow(
+        'The model Retired model was retired. Pick a new model, then run it again.',
+      );
+      expect(mockReplicateService.runModel).not.toHaveBeenCalled();
+      expect(mockFalService.generateImage).not.toHaveBeenCalled();
+      expect(
+        mockByokProviderFactoryService.resolveProvider,
+      ).not.toHaveBeenCalled();
+    },
+  );
 
   it('throws when prompt is missing', async () => {
     await expect(handler.execute(baseContext, {})).rejects.toThrow(

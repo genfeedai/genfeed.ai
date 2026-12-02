@@ -10,6 +10,7 @@ import {
   SocialSourceOwnAccountResyncWorkflowService,
 } from '@api/collections/social-sources/services/social-source-own-account-resync-workflow.service';
 import { SOCIAL_SOURCE_OWN_ACCOUNT_RESYNC_ACTION_IDS } from '@api/collections/social-sources/services/social-source-own-account-resync-workflow-definition';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { SourceCollectionFailedException } from '@api/services/source-collector/source-collection-failed.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { LoggerService } from '@libs/logger/logger.service';
@@ -234,6 +235,31 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
         rejectedCount: 0,
         sourceId: 'source-1',
       });
+      expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    it('treats an account that is gone as a handled skip', async () => {
+      socialSource.findFirst.mockResolvedValue({
+        brandId: 'brand-1',
+        id: 'source-1',
+        organizationId: 'org-1',
+      });
+      socialSourcesService.resyncOwnAccount.mockRejectedValue(
+        new NotFoundException('Outlier account'),
+      );
+
+      const result = await runAction({
+        request: {
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+          sourceId: 'source-1',
+          userId: 'user-1',
+        },
+      });
+
+      expect(result).toEqual(
+        expect.objectContaining({ importedCount: 0, sourceId: 'source-1' }),
+      );
       expect(logger.error).not.toHaveBeenCalled();
     });
 

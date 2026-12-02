@@ -57,6 +57,7 @@
     --agent: 201 96% 32%;
     --background: 0 0% 98%;
     --tertiary: 0 0% 93%;
+    --menu: 0 0% 95%;
     --border: 0 0% 90%;
     --border-strong: 0 0% 82%;
     --card: 0 0% 100%;
@@ -124,6 +125,7 @@
       --agent: 198 93% 60%;
       --background: 0 0% 0%;
       --tertiary: 0 0% 10%;
+      --menu: 0 0% 5%;
       --border: 0 0% 15%;
       --border-strong: 0 0% 24%;
       --card: 0 0% 7%;
@@ -191,6 +193,7 @@
     --agent: 198 93% 60%;
     --background: 0 0% 0%;
     --tertiary: 0 0% 10%;
+    --menu: 0 0% 5%;
     --border: 0 0% 15%;
     --border-strong: 0 0% 24%;
     --card: 0 0% 7%;

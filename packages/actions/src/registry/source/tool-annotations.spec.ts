@@ -242,7 +242,7 @@ const AUDITED_READ_PRESENTATIONS = [
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: true,
-      openWorldHint: false,
+      openWorldHint: true,
     },
     name: 'verify_skills_pro_entitlement',
     title: 'Verify Skills Pro Entitlement',
@@ -277,8 +277,8 @@ const MERGED_WRITE_PRESENTATIONS = [
   ['find_inspiration', 'Find Inspiration', false, false, false, true],
   ['generate_media', 'Generate Media', false, true, false, true],
   ['generate_text', 'Generate Text', false, true, false, true],
-  ['manage_knowledge', 'Manage Knowledge', false, true, false, false],
-  ['manage_skill', 'Manage Skill', false, true, false, false],
+  ['manage_knowledge', 'Manage Knowledge', false, true, false, true],
+  ['manage_skill', 'Manage Skill', false, true, false, true],
   ['manage_social', 'Manage Social', false, true, false, true],
   ['manage_workflow', 'Manage Workflow', false, true, false, true],
   ['manage_workspace', 'Manage Workspace', false, true, false, false],
@@ -347,16 +347,9 @@ const FROZEN_MCP_PRESENTATIONS = [
     false,
     false,
   ],
-  ['capture_knowledge', 'Capture Knowledge', false, true, false, false],
+  ['capture_knowledge', 'Capture Knowledge', false, true, false, true],
   ['compare_meta_campaigns', 'Compare Meta Campaigns', true, false, true, true],
-  [
-    'complete_media_upload',
-    'Complete Media Upload',
-    false,
-    false,
-    false,
-    false,
-  ],
+  ['complete_media_upload', 'Complete Media Upload', false, false, false, true],
   [
     'connect_social_account',
     'Connect Social Account',
@@ -662,7 +655,7 @@ const FROZEN_MCP_PRESENTATIONS = [
     false,
     true,
     false,
-    false,
+    true,
   ],
   [
     'install_system_workflow',
@@ -768,7 +761,7 @@ const FROZEN_MCP_PRESENTATIONS = [
   ['open_in_editor', 'Open In Editor', false, false, false, false],
   ['post_social_reply', 'Post Social Reply', false, true, false, true],
   ['publish_article', 'Publish Article', false, true, false, false],
-  ['publish_skill', 'Publish Skill', false, true, false, false],
+  ['publish_skill', 'Publish Skill', false, true, false, true],
   [
     'quote_remix_generation',
     'Quote Remix Generation',
@@ -797,7 +790,7 @@ const FROZEN_MCP_PRESENTATIONS = [
     true,
   ],
   ['repurpose_post', 'Repurpose Post', false, true, false, false],
-  ['request_media_upload', 'Request Media Upload', false, false, false, false],
+  ['request_media_upload', 'Request Media Upload', false, false, false, true],
   ['resolve_approval', 'Resolve Approval', false, true, false, false],
   [
     'retry_knowledge_ingestion',
@@ -930,7 +923,7 @@ const FROZEN_MCP_PRESENTATIONS = [
     false,
     false,
     true,
-    false,
+    true,
   ],
 ] as const;
 
@@ -970,7 +963,7 @@ describe('MCP tool annotations', () => {
         isMcpListedToolName(String(row[0])),
       ),
       ['check_channel', 'Check Channel', true, false, true, true],
-      ['upload_media', 'Upload Media', false, false, false, false],
+      ['upload_media', 'Upload Media', false, false, false, true],
       ...MERGED_READ_PRESENTATIONS,
       ...MERGED_WRITE_PRESENTATIONS,
     ].sort((left, right) => String(left[0]).localeCompare(String(right[0])));
@@ -1186,6 +1179,12 @@ describe('MCP tool annotations', () => {
       name.startsWith('generate_') ||
       name === 'transform_media' ||
       name === 'import_source_post' ||
+      name === 'capture_knowledge' ||
+      name === 'request_media_upload' ||
+      name === 'complete_media_upload' ||
+      name === 'publish_skill' ||
+      name === 'install_skills_pro_skill' ||
+      name === 'verify_skills_pro_entitlement' ||
       name === 'render_3d' ||
       name === 'start_remix_generation' ||
       name === 'control_remix_generation' ||
@@ -1222,7 +1221,7 @@ describe('MCP tool annotations', () => {
     expect(getToolByName('complete_media_upload')?.annotations).toMatchObject({
       destructiveHint: false,
       idempotentHint: false,
-      openWorldHint: false,
+      openWorldHint: true,
       readOnlyHint: false,
     });
     expect(getToolByName('complete_media_upload')?.mutationPolicy).toBe(

@@ -2,6 +2,10 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
+import {
+  type PageCommand,
+  PageCommandsContext,
+} from '@ui/primitives/page-commands.context';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', () => ({
@@ -60,5 +64,100 @@ describe('SubbarOverflowMenu', () => {
       'Export',
       'Delete all',
     ]);
+  });
+
+  describe('command palette', () => {
+    function renderInShell(
+      actions: Parameters<typeof SubbarOverflowMenu>[0]['actions'],
+    ) {
+      const registered: PageCommand[][] = [];
+      const unregister = vi.fn();
+      const view = render(
+        <PageCommandsContext.Provider
+          value={{
+            register: (commands) => {
+              registered.push(commands);
+              return unregister;
+            },
+          }}
+        >
+          <SubbarOverflowMenu actions={actions} />
+        </PageCommandsContext.Provider>,
+      );
+
+      return { ...view, registered, unregister };
+    }
+
+    it('offers its actions to the palette while it is mounted', () => {
+      const onUpload = vi.fn();
+      const { registered, unmount, unregister } = renderInShell([
+        { id: 'upload', label: 'Upload', onSelect: onUpload },
+        { href: '/library/review', id: 'review', label: 'Review' },
+      ]);
+
+      expect(registered[0]?.map(({ href, label }) => [label, href])).toEqual([
+        ['Upload', undefined],
+        ['Review', '/library/review'],
+      ]);
+
+      registered[0]?.[0]?.run?.();
+      expect(onUpload).toHaveBeenCalledTimes(1);
+
+      unmount();
+      expect(unregister).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps disabled and destructive actions out of the palette', () => {
+      const { registered } = renderInShell([
+        {
+          id: 'read',
+          isDisabled: true,
+          label: 'Mark all read',
+          onSelect: vi.fn(),
+        },
+        {
+          id: 'delete',
+          isDestructive: true,
+          label: 'Delete all',
+          onSelect: vi.fn(),
+        },
+        { id: 'export', label: 'Export', onSelect: vi.fn() },
+      ]);
+
+      expect(registered[0]?.map((command) => command.label)).toEqual([
+        'Export',
+      ]);
+    });
+
+    it('takes an action back once it is disabled', () => {
+      const { registered, rerender, unregister } = renderInShell([
+        { id: 'read', label: 'Mark all read', onSelect: vi.fn() },
+      ]);
+
+      rerender(
+        <PageCommandsContext.Provider
+          value={{
+            register: (commands) => {
+              registered.push(commands);
+              return unregister;
+            },
+          }}
+        >
+          <SubbarOverflowMenu
+            actions={[
+              {
+                id: 'read',
+                isDisabled: true,
+                label: 'Mark all read',
+                onSelect: vi.fn(),
+              },
+            ]}
+          />
+        </PageCommandsContext.Provider>,
+      );
+
+      expect(unregister).toHaveBeenCalled();
+      expect(registered).toHaveLength(1);
+    });
   });
 });

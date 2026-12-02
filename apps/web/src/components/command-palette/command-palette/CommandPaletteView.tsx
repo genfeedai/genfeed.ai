@@ -10,7 +10,8 @@ import { Kbd } from '@genfeedai/ui';
 import Modal from '@ui/modals/modal/Modal';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Input } from '@ui/primitives/input';
-import type { ReactElement, RefObject } from 'react';
+import { useTranslations } from 'next-intl';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 import { CommandPaletteItem } from '@/components/command-palette/command-palette-item/CommandPaletteItem';
 
 export interface CommandPaletteViewProps extends ICommandPaletteProps {
@@ -23,6 +24,18 @@ export interface CommandPaletteViewProps extends ICommandPaletteProps {
   onClose: () => void;
   onQueryChange: (query: string) => void;
   onSelectCommand: (commandId: string) => void;
+}
+
+function CommandGroupHeading({
+  children,
+}: {
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <div className="px-3 py-2 text-xs font-semibold uppercase tracking-label text-foreground/60">
+      {children}
+    </div>
+  );
 }
 
 export function CommandPaletteView({
@@ -40,7 +53,12 @@ export function CommandPaletteView({
   onQueryChange,
   onSelectCommand,
 }: CommandPaletteViewProps): ReactElement {
+  const translate = useTranslations('common.commandPalette');
   const displayedCommands = commands.slice(0, maxResults);
+  // The service lists the page's commands first, so they are one run at the top.
+  const pageCommandCount = displayedCommands.filter(
+    (command) => command.category === 'page',
+  ).length;
 
   return (
     <Modal
@@ -66,19 +84,25 @@ export function CommandPaletteView({
             <EmptyState size={CardEmptySize.SM} title={noResultsMessage} />
           ) : (
             <div>
-              {!query && displayedCommands.length > 0 && (
-                <div className="px-3 py-2 text-xs font-semibold uppercase tracking-label text-foreground/60">
-                  Commands
-                </div>
-              )}
-
               {displayedCommands.map((command, index) => (
-                <CommandPaletteItem
-                  key={command.id}
-                  command={command}
-                  isSelected={index === selectedIndex}
-                  onClick={() => onSelectCommand(command.id)}
-                />
+                <div key={command.id}>
+                  {index === 0 && pageCommandCount > 0 && (
+                    <CommandGroupHeading>
+                      {translate('onThisPage')}
+                    </CommandGroupHeading>
+                  )}
+                  {index === pageCommandCount &&
+                    (pageCommandCount > 0 || !query) && (
+                      <CommandGroupHeading>
+                        {translate('commands')}
+                      </CommandGroupHeading>
+                    )}
+                  <CommandPaletteItem
+                    command={command}
+                    isSelected={index === selectedIndex}
+                    onClick={() => onSelectCommand(command.id)}
+                  />
+                </div>
               ))}
             </div>
           )}

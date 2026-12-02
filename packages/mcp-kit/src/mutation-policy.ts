@@ -9,6 +9,14 @@ export const TOOL_MUTATION_POLICY = {
 export const UNSUPPORTED_APPROVAL_ERROR =
   'UNSUPPORTED_APPROVAL: host does not support approval-required mutations';
 
+/**
+ * The request named itself as coming from the MCP server, but its origin proof
+ * did not match the API's service key. The API treats it as an ordinary caller,
+ * so a write that MCP runs at once would wait for an approval no host can show.
+ */
+export const MCP_ORIGIN_UNVERIFIED_ERROR =
+  'MCP_ORIGIN_UNVERIFIED: the API could not verify this request came from the MCP server, so the write was refused and nothing was saved. The MCP server and the API must share the same GENFEEDAI_API_KEY.';
+
 export const POLICY_REVOKED_ERROR =
   'MUTATION_POLICY_REVOKED: tool is unavailable or no longer executable on this surface';
 

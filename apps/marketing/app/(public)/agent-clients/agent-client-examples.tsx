@@ -1,48 +1,40 @@
 import { MARKETING_ASSETS } from '@data/marketing-assets.data';
 import type { AgentClientVisualProps } from '@props/agent-client.props';
+import { getAgentClientsCopy } from '@website-src/i18n/copy/agent-clients';
+import { DEFAULT_MARKETING_LOCALE } from '@website-src/i18n/locale-codes';
 import { ArrowRight } from 'lucide-react';
 import Image from 'next/image';
 
 export default function AgentClientExamples({
   client,
+  locale = DEFAULT_MARKETING_LOCALE,
 }: AgentClientVisualProps): React.ReactElement {
+  const { examples } = getAgentClientsCopy(locale);
+
   return (
     <section className="container mx-auto px-6 py-12 sm:py-20">
       <div className="mb-10 max-w-2xl">
         <p className="mb-4 text-xs font-semibold uppercase tracking-label text-foreground/70">
-          02 / From a brief to something real
+          {examples.eyebrow}
         </p>
         <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Plan in {client.name}.<br />
-          Create with Genfeed.
+          {examples.titleBefore(client.name)}
+          <br />
+          {examples.titleAfter}
         </h2>
         <p className="mt-5 text-base leading-7 text-foreground/80">
-          Your brand context, creative tools, and content library travel with
-          you. These examples show the kind of work you can ask for.
+          {examples.intro}
         </p>
       </div>
       <div className="grid gap-6 md:grid-cols-2">
-        {(
-          [
-            [
-              'campaign',
-              'A campaign with your visual identity',
-              'Generate product imagery from my brand guidelines and prepare three creative directions for review.',
-            ],
-            [
-              'creator',
-              'A story built for the screen',
-              'Turn my launch brief into a vertical video concept, with a script and matching visuals.',
-            ],
-          ] as const
-        ).map(([asset, title, prompt]) => (
+        {examples.figures.map(({ alt, asset, prompt, title }) => (
           <figure
             key={asset}
             className="overflow-hidden rounded-xl border border-foreground/10 bg-card"
           >
             <div className="relative aspect-[4/3]">
               <Image
-                alt={MARKETING_ASSETS[asset].alt}
+                alt={alt}
                 className="object-cover"
                 fill
                 sizes="(min-width: 768px) 50vw, 100vw"
@@ -51,7 +43,7 @@ export default function AgentClientExamples({
             </div>
             <figcaption className="p-6">
               <p className="text-xs text-foreground/70">
-                Illustrative generated output
+                {examples.illustrative}
               </p>
               <h3 className="mt-2 text-xl font-semibold">{title}</h3>
               <p className="mt-4 text-base leading-7 text-foreground/80">

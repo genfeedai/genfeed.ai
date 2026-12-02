@@ -14,6 +14,7 @@ export {
 export {
   evaluateMutationPolicy,
   hasReadOnlyToolPrefix,
+  MCP_ORIGIN_UNVERIFIED_ERROR,
   type MutationApprovalStatus,
   type MutationPolicyDecision,
   POLICY_REVOKED_ERROR,

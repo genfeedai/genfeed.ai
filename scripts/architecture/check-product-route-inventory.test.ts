@@ -250,10 +250,10 @@ describe('runCheckProductRouteInventory', () => {
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
-      protectedPageCount: 241,
-      protectedRouteCount: 264,
-      publicRouteCount: 131,
-      websitePublicRouteCount: 106,
+      protectedPageCount: 242,
+      protectedRouteCount: 265,
+      publicRouteCount: 132,
+      websitePublicRouteCount: 107,
     });
   });
 });

@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type { IconComponent } from '../../types/icon';
 
 export interface ICommand {
   id: string;
   label: string;
   description?: string;
-  icon?: string | IconComponent;
+  /** A component, an emoji string, or an element a page already renders. */
+  icon?: string | IconComponent | ReactElement;
   shortcut?: string[];
   keywords?: string[];
   category: CommandCategory;
@@ -25,6 +26,7 @@ export type CommandCategory =
   | 'generation'
   | 'help'
   | 'navigation'
+  | 'page'
   | 'recent'
   | 'search'
   | 'settings';

@@ -260,6 +260,50 @@ describe('CommandPaletteService', () => {
     });
   });
 
+  describe('page commands', () => {
+    it('lists the page commands first, then the rest in their order', () => {
+      CommandPaletteService.registerCommands([
+        makeCommand('go-home', 'Go home'),
+        makeCommand('upload', 'Upload', { category: 'page' }),
+        makeCommand('sign-out', 'Sign out'),
+        makeCommand('tags', 'Manage tags', { category: 'page' }),
+      ]);
+
+      expect(
+        CommandPaletteService.getAllCommands().map((command) => command.id),
+      ).toEqual(['upload', 'tags', 'go-home', 'sign-out']);
+    });
+
+    it('ranks page matches above other matches, whatever their score', () => {
+      CommandPaletteService.registerCommands([
+        makeCommand('upload-files', 'Upload'),
+        makeCommand('page-upload', 'Upload to this page', {
+          category: 'page',
+          keywords: [],
+        }),
+      ]);
+
+      expect(
+        CommandPaletteService.searchCommands('upload').map(
+          (command) => command.id,
+        ),
+      ).toEqual(['page-upload', 'upload-files']);
+    });
+
+    it('drops the page commands when their page unregisters them', () => {
+      const ids = CommandPaletteService.registerCommands([
+        makeCommand('upload', 'Upload', { category: 'page' }),
+        makeCommand('go-home', 'Go home'),
+      ]);
+
+      CommandPaletteService.unregisterCommands(ids.slice(0, 1));
+
+      expect(
+        CommandPaletteService.getAllCommands().map((command) => command.id),
+      ).toEqual(['go-home']);
+    });
+  });
+
   describe('executeCommand', () => {
     it('calls the command action', async () => {
       const action = vi.fn();

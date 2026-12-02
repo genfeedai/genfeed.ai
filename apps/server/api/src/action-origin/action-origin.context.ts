@@ -29,6 +29,9 @@ export function sanitizeActionOriginContext(
     ...(typeof value?.apiKeyId === 'string' && value.apiKeyId.length > 0
       ? { apiKeyId: value.apiKeyId }
       : {}),
+    ...(value?.isMcpOriginProofRejected === true
+      ? { isMcpOriginProofRejected: true }
+      : {}),
     origin: normalizeActionOrigin(value?.origin),
   };
 }

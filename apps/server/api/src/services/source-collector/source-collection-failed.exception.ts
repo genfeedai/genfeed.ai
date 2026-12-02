@@ -148,3 +148,19 @@ export class SourceCollectionFailedException extends HttpException {
     this.failures = failures;
   }
 }
+
+/**
+ * A sync that stopped on a refusal the owner has to act on or that no retry
+ * changes: every collector rejected the read, or the account behind the source
+ * is gone (a 4xx). The source keeps its last posts and records the reason, so
+ * it is a handled skip and not a fault to report. A 5xx or a plain error is
+ * still a defect.
+ */
+export function isHandledSourceSyncRejection(
+  error: unknown,
+): error is SourceCollectionFailedException | HttpException {
+  return (
+    error instanceof SourceCollectionFailedException ||
+    (error instanceof HttpException && error.getStatus() < 500)
+  );
+}

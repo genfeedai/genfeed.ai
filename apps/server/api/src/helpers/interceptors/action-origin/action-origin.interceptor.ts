@@ -40,6 +40,9 @@ export class ActionOriginInterceptor implements NestInterceptor {
     const origin = this.resolveOrigin(request, metadata);
     const generationEntry = this.resolveGenerationEntry(origin, request);
     const context = {
+      ...(this.hasRejectedMcpOriginProof(request)
+        ? { isMcpOriginProofRejected: true }
+        : {}),
       ...(generationEntry ? { generationEntry } : {}),
       ...(metadata?.apiKeyId ? { apiKeyId: metadata.apiKeyId } : {}),
       ...(metadata?.userId || metadata?.id
@@ -47,11 +50,13 @@ export class ActionOriginInterceptor implements NestInterceptor {
         : {}),
       origin,
     };
-    const observable = next.handle();
 
+    // handle() binds the async context it is called in, and Nest runs the route
+    // handler in that bound context. Call it inside the store, or the handler
+    // sees no origin at all.
     return new Observable<unknown>((subscriber) =>
       runWithActionOrigin(context, () => {
-        const subscription = observable.subscribe({
+        const subscription = next.handle().subscribe({
           complete: () => subscriber.complete(),
           error: (error: unknown) => subscriber.error(error),
           next: (value: unknown) => subscriber.next(value),
@@ -107,6 +112,13 @@ export class ActionOriginInterceptor implements NestInterceptor {
     }
 
     return ActionOrigin.UI;
+  }
+
+  private hasRejectedMcpOriginProof(request: ActionOriginRequest): boolean {
+    return (
+      request.headers[MCP_ACTION_ORIGIN_PROOF_HEADER] !== undefined &&
+      !this.hasTrustedMcpOriginProof(request)
+    );
   }
 
   private hasTrustedMcpOriginProof(request: ActionOriginRequest): boolean {

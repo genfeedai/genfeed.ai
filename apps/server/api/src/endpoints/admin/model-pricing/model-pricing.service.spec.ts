@@ -283,6 +283,23 @@ describe('operator model pricing projection', () => {
       expect(row.effectiveSampleCredits).toBe(64);
     });
 
+    it('offers no rate approval on a retired model that still holds a pending rate', () => {
+      const retired = {
+        ...hailuo,
+        lifecycle: 'RETIRED',
+        pendingProviderContractVersion: 'rates-v2',
+        reviewedProviderContractVersion: null,
+      } as unknown as Model;
+      const row = projectAdminModelPricing(
+        retired,
+        [rateContract('rates-v2', rates, { reviewStatus: 'pending' })],
+        3.33,
+        '2026-10-05T00:00:00Z',
+      );
+      expect(row.isRateApprovalAvailable).toBe(false);
+      expect(row.attentionLevel).toBeNull();
+    });
+
     it('shows a never-reviewed model red with its parsed pending rates and an Approve action', () => {
       const unreviewed = {
         ...hailuo,
@@ -873,7 +890,7 @@ describe('inactive models in the pricing report', () => {
     expect(row.attentionLevel).toBe('red');
   });
 
-  it('never flags a retired row, which dispatch replaces with its successor', () => {
+  it('never flags a retired row, which dispatch stops on', () => {
     const row = projectAdminModelPricing(
       { ...inactive, lifecycle: 'RETIRED' } as unknown as Model,
       [],

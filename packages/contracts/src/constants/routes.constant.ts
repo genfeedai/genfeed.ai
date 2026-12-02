@@ -208,6 +208,8 @@ export const APP_ROUTES = {
     MUSIC: '/library/assets?type=audio',
     /** #5502 Library home: what needs attention, linking into Assets filters. */
     OVERVIEW: '/library/overview',
+    /** Catalog prompts to browse and open in the Playground. */
+    PROMPTS: '/library/prompts',
     /** Assets touched most recently, newest first. */
     RECENT: '/library/assets?sort=recent',
     /**

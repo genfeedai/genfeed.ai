@@ -30,11 +30,13 @@ export class RequestPrincipalInterceptor implements NestInterceptor {
       user && (user.userId || user.id) && user.organizationId
         ? toWorkflowSchedulePrincipal(user)
         : undefined;
-    const observable = next.handle();
 
+    // handle() binds the async context it is called in, and Nest runs the route
+    // handler in that bound context. Call it inside the store, or the handler
+    // sees no principal at all.
     return new Observable<unknown>((subscriber) =>
       runWithRequestPrincipal(principal, () => {
-        const subscription = observable.subscribe({
+        const subscription = next.handle().subscribe({
           complete: () => subscriber.complete(),
           error: (error: unknown) => subscriber.error(error),
           next: (value: unknown) => subscriber.next(value),

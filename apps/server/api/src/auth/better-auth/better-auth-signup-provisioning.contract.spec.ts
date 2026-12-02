@@ -183,6 +183,9 @@ function createSignupProvisioningHarness() {
     signupPrefillQueueService as unknown as SignupPrefillWorkflowService,
     notificationsService as unknown as ActivityRecorderService,
     logger as unknown as LoggerService,
+    {
+      findSignupNetwork: vi.fn().mockResolvedValue(null),
+    } as unknown as import('@api/collections/users/services/users.service').UsersService,
   );
 
   const sessionCreated = vi.fn(async (event: { userId: string }) => {
