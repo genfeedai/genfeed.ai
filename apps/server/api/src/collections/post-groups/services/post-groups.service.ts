@@ -25,6 +25,10 @@ import {
   updatePostGroupTarget,
 } from '@api/collections/post-groups/services/post-group-target.operations';
 import {
+  isCaptionOnlyEdit,
+  isEveryTargetPublished,
+} from '@api/collections/post-groups/services/post-group-caption-edit.util';
+import {
   InvalidChannelTargetScheduleException,
   toChannelTargetError,
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
@@ -382,6 +386,9 @@ export class PostGroupsService {
     apiKeyContext?: ApiKeyPublishingContext,
   ): Promise<IReleaseGroup> {
     const input = this.contractService.parseUpdateInput(body);
+    // A text-only edit of a release that is already out sends nothing: it fixes
+    // the stored record, so it needs no publish scope and no re-approval.
+    let isPublishedCaptionEdit = false;
 
     const release = await this.prisma.$transaction(async (tx) => {
       const existing = await this.persistenceService.getGroupOrThrow(
@@ -424,13 +431,17 @@ export class PostGroupsService {
           input.recurrence !== undefined ||
           input.scheduledDate !== undefined ||
           input.timezone !== undefined);
+      isPublishedCaptionEdit =
+        isCaptionOnlyEdit(input) && isEveryTargetPublished(currentTargets);
       assertApiKeyPublishingScope(
         apiKeyContext ?? {},
-        changesPublishState
-          ? 'publish'
-          : changesScheduleIntent
-            ? 'schedule'
-            : 'draft',
+        isPublishedCaptionEdit
+          ? 'draft'
+          : changesPublishState
+            ? 'publish'
+            : changesScheduleIntent
+              ? 'schedule'
+              : 'draft',
       );
       const updated = (await tx.postGroup.update({
         data: {
@@ -500,13 +511,14 @@ export class PostGroupsService {
       );
     });
     if (
-      input.attachments !== undefined ||
-      input.baseContent !== undefined ||
-      input.brandId !== undefined ||
-      input.media !== undefined ||
-      input.recurrence !== undefined ||
-      input.scheduledDate !== undefined ||
-      input.timezone !== undefined
+      !isPublishedCaptionEdit &&
+      (input.attachments !== undefined ||
+        input.baseContent !== undefined ||
+        input.brandId !== undefined ||
+        input.media !== undefined ||
+        input.recurrence !== undefined ||
+        input.scheduledDate !== undefined ||
+        input.timezone !== undefined)
     ) {
       await invalidateReleaseApprovals(
         this.publishApprovalsService,
