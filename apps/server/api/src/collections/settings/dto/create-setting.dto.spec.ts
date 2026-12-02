@@ -88,9 +88,12 @@ describe('CreateSettingDto', () => {
       expect(dto).toBeInstanceOf(CreateSettingDto);
     });
 
-    it('accepts a supported locale', async () => {
-      expect(await localeErrorsFor('en-XA')).toEqual([]);
-    });
+    it.each(['en', 'fr', 'de', 'es', 'en-XA'])(
+      'accepts the %s locale',
+      async (locale) => {
+        expect(await localeErrorsFor(locale)).toEqual([]);
+      },
+    );
 
     it('accepts an omitted locale', async () => {
       expect(await localeErrorsFor(undefined)).toEqual([]);
@@ -99,7 +102,7 @@ describe('CreateSettingDto', () => {
     it('rejects a locale outside the allowlist', async () => {
       // The column is TEXT, so the allowlist is the only thing standing between
       // a typo and a request that renders against a catalog that does not exist.
-      const localeErrors = await localeErrorsFor('de');
+      const localeErrors = await localeErrorsFor('it');
 
       expect(localeErrors).toHaveLength(1);
       expect(localeErrors[0]?.constraints).toHaveProperty('isIn');

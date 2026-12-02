@@ -1,0 +1,99 @@
+{
+  "settings": {
+    "profile": {
+      "appearanceAriaLabel": "Darstellung",
+      "fields": {
+        "email": "E-Mail",
+        "name": "Name",
+        "notSet": "Nicht festgelegt",
+        "nameRequired": "Geben Sie einen Namen ein.",
+        "nameSaveError": "Ihr Name konnte nicht gespeichert werden.",
+        "nameSaved": "Name gespeichert."
+      },
+      "videoEmail": {
+        "description": "Eine E-Mail senden, wenn eine Videogenerierung abgeschlossen ist oder fehlschlägt.",
+        "label": "Video-E-Mails"
+      },
+      "agentEmail": {
+        "description": "Eine E-Mail senden, wenn ein Agentenlauf fehlschlägt.",
+        "label": "Agenten-E-Mails",
+        "loadError": "Die E-Mail-Einstellung für den Agenten konnte nicht geladen werden.",
+        "saveError": "Die E-Mail-Einstellung für den Agenten konnte nicht gespeichert werden."
+      },
+      "homeApp": {
+        "fieldAriaLabel": "Start-App",
+        "label": "Start-App"
+      },
+      "rail": {
+        "label": "Leiste",
+        "reset": "Leiste auf Standard zurücksetzen"
+      },
+      "mcpApproval": {
+        "cardTitle": "MCP-Freigaben",
+        "label": "Freigabe für MCP-Anfragen verlangen",
+        "switchDescription": "An: MCP-Anfragen, die Credits verbrauchen (Bild, Video usw.), warten auf Ihre Freigabe. Aus: Sie laufen sofort. Credit-Prüfungen und Kostenvoranschläge gelten weiterhin. Veröffentlichen und Planen warten hier nie: Ihr Agent bittet Sie im Gespräch um Bestätigung. Das Senden von Nachrichten und Antworten wartet immer.",
+        "organizationRequired": "Ihre Organisation verlangt eine Freigabe, daher bleibt dies eingeschaltet. Ein Inhaber oder Administrator kann das in den Organisationseinstellungen ändern.",
+        "confirm": "Erlaubt Ihren eigenen MCP-Anfragen, die Credits verbrauchen, ohne Freigabe zu laufen",
+        "saveError": "Ihre MCP-Freigabe-Einstellung konnte nicht gespeichert werden."
+      },
+      "agentMode": {
+        "fieldAriaLabel": "Standard-Agentenmodus",
+        "label": "Agentenmodus",
+        "placeholder": "Standard-Agentenmodus auswählen"
+      },
+      "workflowEmail": {
+        "cardTitle": "E-Mail-Benachrichtigungen",
+        "description": "Eine E-Mail senden, wenn ein Workflow abgeschlossen ist oder fehlschlägt.",
+        "label": "Workflow-E-Mails",
+        "loadError": "Die E-Mail-Einstellung für Workflows konnte nicht geladen werden.",
+        "saveError": "Die E-Mail-Einstellung für Workflows konnte nicht gespeichert werden."
+      },
+      "sections": {
+        "profile": "Profil",
+        "preferences": "Einstellungen",
+        "agent": "Agent"
+      },
+      "language": {
+        "label": "Sprache",
+        "placeholder": "Sprache auswählen",
+        "saved": "Sprache gespeichert.",
+        "saveError": "Ihre Sprache konnte nicht gespeichert werden."
+      },
+      "appearance": {
+        "label": "Darstellung",
+        "placeholder": "Darstellung auswählen"
+      },
+      "theme": {
+        "dark": "Dunkel",
+        "light": "Hell",
+        "system": "System"
+      },
+      "agentModeOption": {
+        "auto": "Automatisch",
+        "manual": "Manuell",
+        "plan": "Plan"
+      },
+      "agentModeHelp": {
+        "auto": "Automatisch: Der Agent generiert, schreibt Markenkontext und führt geschützte Aktionen ohne Rückfrage aus. Das Senden an Personen und das Veröffentlichen müssen weiterhin bestätigt werden.",
+        "manual": "Manuell: Der Agent fragt nach, bevor er Credits ausgibt, Markenkontext schreibt oder eine geschützte Aktion ausführt.",
+        "plan": "Plan: Der Agent entwirft einen Plan mit Credit-Schätzung und führt ihn erst nach Ihrer Freigabe aus."
+      }
+    },
+    "menu": {
+      "account": "Konto",
+      "personal": "Persönlich",
+      "notifications": "Benachrichtigungen",
+      "progress": "Fortschritt",
+      "help": "Hilfe",
+      "desktop": "Desktop",
+      "about": "Über Genfeed"
+    }
+  },
+  "sidebar": {
+    "clearBrandSelection": "Markenauswahl aufheben",
+    "collapse": "Seitenleiste einklappen",
+    "expand": "Seitenleiste ausklappen",
+    "search": "Suchen",
+    "workspace": "Arbeitsbereich"
+  }
+}
