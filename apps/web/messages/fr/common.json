@@ -280,7 +280,7 @@
       },
       "projects": {
         "title": "Projets récents",
-        "empty": "Aucun {app} pour le moment.",
+        "empty": "Pas encore de {app}.",
         "selectBrand": "Sélectionnez une marque pour voir ses {app}.",
         "needsYou": "Votre action est requise",
         "shotCount": "{count, plural, one {# plan} other {# plans}}",

@@ -51,34 +51,36 @@ function markKey(key: string): string {
   return `[${key}]`;
 }
 
-describe('translateMenuItems', () => {
-  it.each(Object.entries(SHELL_MENUS))(
-    'has a catalog key for every label and group of the %s menu',
-    (_name, items) => {
-      const untranslated = translateMenuItems(items, markKey).flatMap((item) =>
-        [item.label, item.group ?? '']
-          .filter((text) => text !== '' && !MARKED.test(text))
-          .map((text) => `${item.href}: ${text}`),
-      );
+/** Every label and group of every shell menu, once, as `[menu, text]` rows. */
+const SHELL_TEXTS: Array<[string, string]> = Object.entries(
+  SHELL_MENUS,
+).flatMap(([menu, items]) =>
+  [...new Set(items.flatMap((item) => [item.label, item.group ?? '']))]
+    .filter((text) => text !== '')
+    .map((text): [string, string] => [menu, text]),
+);
 
-      expect(untranslated).toEqual([]);
+const USED_KEYS: Array<[string]> = [
+  ...new Set(SHELL_TEXTS.map(([, text]) => translateMenuLabel(text, markKey))),
+].map((marked): [string] => [marked.replace(MARKED, '$1')]);
+
+describe('translateMenuItems', () => {
+  it.each(SHELL_TEXTS)(
+    'has a catalog key for the %s menu text %s',
+    (_menu, text) => {
+      expect(translateMenuLabel(text, markKey)).toMatch(MARKED);
     },
   );
 
-  it.each([
+  describe.each([
     ['English', en],
     ['French', fr],
     ['German', de],
     ['Spanish', es],
-  ])('finds every used key in the %s catalog', (_language, catalog) => {
-    const known = new Set(Object.keys(catalog.menu));
-    const used = Object.values(SHELL_MENUS).flatMap((items) =>
-      translateMenuItems(items, markKey).flatMap((item) =>
-        [item.label, item.group ?? ''].map((text) => MARKED.exec(text)?.[1]),
-      ),
-    );
-
-    expect(used.filter((key) => key && !known.has(key))).toEqual([]);
+  ])('the %s catalog', (_language, catalog) => {
+    it.each(USED_KEYS)('has the menu key %s', (key) => {
+      expect(catalog.menu).toHaveProperty(key);
+    });
   });
 
   it('keeps routes and leaves a label it has no key for as written', () => {

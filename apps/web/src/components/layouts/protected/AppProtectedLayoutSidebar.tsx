@@ -198,17 +198,19 @@ export default function AppProtectedLayoutSidebar({
   ).find(({ active }) => active);
 
   if (surface) {
+    const sectionTitle = navPanel
+      ? navPanel.sectionLabel
+      : surface.sectionLabel;
+
     return (
       <AppSidebar
         {...sidebarStateProps}
         currentApp={surface.currentApp}
         items={surface.items}
         sectionLabel={
-          navPanel
-            ? navPanel.sectionLabel
-            : surface.sectionLabel === undefined
-              ? undefined
-              : translateMenuLabel(surface.sectionLabel, translateMenu)
+          sectionTitle === undefined
+            ? undefined
+            : translateMenuLabel(sectionTitle, translateMenu)
         }
         sidebarWidth={sidebarWidth}
         {...navPanelProps}
