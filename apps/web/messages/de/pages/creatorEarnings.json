@@ -1,0 +1,76 @@
+{
+  "title": "Einnahmen",
+  "headline": "Credits, die Leser an Ihre Creator gesendet haben",
+  "description": "Trinkgelder, Creator-Abos und kostenpflichtige Freischaltungen landen hier als verdiente Credits. Verdiente Credits verfallen nie, und Ihr Team gibt zuerst gekaufte Credits aus.",
+  "credits": "{amount, plural, one {# Credit} other {# Credits}}",
+  "loadErrorTitle": "Einnahmen konnten nicht geladen werden",
+  "loadErrorDescription": "Versuchen Sie es gleich noch einmal.",
+  "retry": "Erneut versuchen",
+  "stats": {
+    "earnedBalance": "Verdiente Credits in Ihrem Guthaben",
+    "thisMonth": "Diesen Monat verdient",
+    "totalEarned": "Insgesamt verdient"
+  },
+  "bySourceTitle": "Nach Quelle",
+  "kind": {
+    "tip": "Trinkgelder",
+    "subscription": "Abos",
+    "unlock": "Freischaltungen"
+  },
+  "sourceLabel": "{kind} · {count, plural, one {# Zahlung} other {# Zahlungen}}",
+  "byArticleTitle": "Top-Artikel",
+  "receivedTitle": "Erhalten",
+  "receivedEmpty": "Noch keine Zahlungen. Leser können über Ihr öffentliches Profil und Ihre Artikel Trinkgeld geben.",
+  "sentTitle": "An Creator gezahlt",
+  "sentEmpty": "Ihr Team hat noch keinen Creator bezahlt.",
+  "columns": {
+    "date": "Datum",
+    "payment": "Zahlung",
+    "article": "Artikel",
+    "count": "Zahlungen",
+    "gross": "Bezahlt",
+    "fee": "Gebühr",
+    "net": "Erhalten",
+    "amount": "Betrag"
+  },
+  "plans": {
+    "title": "Bezahlte Abos",
+    "description": "Lassen Sie Leser ein öffentliches Profil für einen monatlichen Preis in Credits abonnieren. Abonnenten werden jeden Monat belastet, bis sie kündigen.",
+    "subscribers": "@{handle} · {count, plural, one {# zahlender Abonnent} other {# zahlende Abonnenten}}",
+    "priceLabel": "Monatspreis für {creator}",
+    "priceHelp": "Ganze Credits zwischen {min} und {max}. Ein neuer Preis gilt für neue Abonnenten.",
+    "openLabel": "Offen für neue Abonnenten",
+    "save": "Speichern",
+    "saving": "Wird gespeichert…",
+    "saved": "Gespeichert",
+    "saveFailed": "Der Preis konnte nicht gespeichert werden. Inhaber und Administratoren können ihn ändern."
+  },
+  "mine": {
+    "title": "Ihre Abos",
+    "renews": "{creator} · verlängert sich am {date} für {price, plural, one {# Credit} other {# Credits}}",
+    "ends": "{creator} · endet am {date}",
+    "pastDue": "Verlängerung fehlgeschlagen",
+    "cancel": "Kündigen",
+    "keep": "Behalten",
+    "updateFailed": "Das Abo konnte nicht aktualisiert werden."
+  },
+  "team": {
+    "title": "Team-Abos",
+    "description": "Creator-Abos, die Ihr Workspace bezahlt. Jedes verlängert sich monatlich aus Ihren gemeinsamen Credits, bis es gekündigt wird.",
+    "columns": {
+      "reader": "Mitglied",
+      "creator": "Creator",
+      "price": "Monatspreis",
+      "nextCharge": "Nächste Abbuchung"
+    },
+    "you": "Sie",
+    "price": "{amount, plural, one {# Credit} other {# Credits}}",
+    "ends": "Endet am {date}",
+    "pastDue": "Verlängerung fehlgeschlagen",
+    "cancel": "Kündigen",
+    "keep": "Behalten",
+    "cancelled": "Das Abo bei {creator} endet am {date}. Der Zugriff bleibt bis dahin bestehen.",
+    "kept": "Das Abo bei {creator} wird weiter verlängert.",
+    "updateFailed": "Das Abo konnte nicht aktualisiert werden. Inhaber und Administratoren können Team-Abos verwalten."
+  }
+}
