@@ -1,9 +1,6 @@
 'use client';
 
-import type {
-  AccountPublishingContext,
-  ICredential,
-} from '@genfeedai/contracts/interfaces';
+import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { ClipboardService } from '@services/core/clipboard.service';
@@ -16,7 +13,11 @@ import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Copy, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+import type {
+  PublishingReadinessSnapshot,
+  ReadinessRow,
+} from '@/features/settings/props/publishing-readiness.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import {
   buildPublishingReadinessSummary,
@@ -26,19 +27,6 @@ import {
   getReadinessBadgeVariant,
   READINESS_CHECKS,
 } from './publishing-readiness.util';
-
-/** Publishing readiness of a brand's connected accounts. */
-interface PublishingReadinessSnapshot {
-  contexts: AccountPublishingContext[];
-  /** Connected accounts whose readiness could not be read. */
-  failedCredentialIds: string[];
-}
-
-interface ReadinessRow {
-  context: AccountPublishingContext | undefined;
-  credential: ICredential;
-  hasFailed: boolean;
-}
 
 const EMPTY_READINESS: PublishingReadinessSnapshot = {
   contexts: [],
@@ -91,6 +79,11 @@ export default function BrandReadiness() {
           service.getPublishingContext(credentialId, 'post', signal),
         ),
       );
+      for (const result of results) {
+        if (result.status === 'rejected' && !signal.aborted) {
+          logger.error('Failed to load publishing readiness', result.reason);
+        }
+      }
       return {
         contexts: results.flatMap((result) =>
           result.status === 'fulfilled' && result.value?.account?.id
@@ -108,13 +101,6 @@ export default function BrandReadiness() {
     service: (token: string) => CredentialsService.getInstance(token),
   });
   const { error: readinessError } = readinessQuery;
-  const hasReadiness = readinessQuery.data !== undefined;
-  // use-effect-audit: ignore reports a failed load to the logger or a notification
-  useEffect(() => {
-    if (readinessError && !hasReadiness) {
-      logger.error('Failed to load publishing readiness', readinessError);
-    }
-  }, [hasReadiness, readinessError]);
   // A failed background re-check keeps the readiness on screen.
   const readiness =
     readinessQuery.data ??

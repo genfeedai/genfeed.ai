@@ -530,7 +530,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
         settingsPage.canvas.getByLabel('Recurring schedule'),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('button', { name: 'Save defaults' }),
+        settingsPage.canvas.getByRole('button', { name: /^save/i }),
       ).toHaveCount(0);
     });
 
@@ -541,7 +541,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.POSTING_SETS));
       await expect(
-        settingsPage.canvas.getByRole('button', { name: 'Create Set' }).first(),
+        settingsPage.canvas
+          .getByRole('table', { name: 'Posting sets' })
+          .or(settingsPage.canvas.getByText('No posting sets yet')),
       ).toBeVisible();
 
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.RSS_SOURCES));

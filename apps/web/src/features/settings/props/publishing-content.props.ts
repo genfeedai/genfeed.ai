@@ -20,3 +20,9 @@ export type PublishingFormValues = {
   isScheduleEnabled: boolean;
   timezone: string;
 };
+
+export interface PublishingFormProps {
+  brandId: string;
+  config: PublishingConfig | undefined;
+  onSaved: () => Promise<unknown>;
+}

@@ -30,6 +30,7 @@ import {
 } from 'react';
 import type {
   PublishingConfig,
+  PublishingFormProps,
   PublishingFormValues,
 } from '@/features/settings/props/publishing-content.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
@@ -104,12 +105,6 @@ function SettingsToggleRow({
       />
     </SettingsRow>
   );
-}
-
-interface PublishingFormProps {
-  brandId: string;
-  config: PublishingConfig | undefined;
-  onSaved: () => Promise<unknown>;
 }
 
 /**
