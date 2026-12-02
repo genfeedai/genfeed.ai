@@ -112,8 +112,31 @@ export const MCP_OPERATOR_TOOLS: SourceTool[] = [
           type: 'number',
         },
         fields: {
+          additionalProperties: false,
           description:
-            'With brand_create, brand_update and brand_os_approve: the kit fields to set, such as label, description, primaryColor, secondaryColor, backgroundColor, fontFamily, watermarkText, watermarkOpacity, watermarkPosition.',
+            'With brand_create and brand_update: the kit fields to set. With brand_os_approve: the voice and guideline fields to apply before approving.',
+          properties: {
+            backgroundColor: { type: 'string' },
+            description: { type: 'string' },
+            fontFamily: { type: 'string' },
+            label: { type: 'string' },
+            primaryColor: { type: 'string' },
+            promptGuidelines: { type: 'string' },
+            secondaryColor: { type: 'string' },
+            voiceAudience: { items: { type: 'string' }, type: 'array' },
+            voiceDoNotSoundLike: { items: { type: 'string' }, type: 'array' },
+            voiceMessagingPillars: { items: { type: 'string' }, type: 'array' },
+            voiceSampleOutput: { type: 'string' },
+            voiceStyle: { type: 'string' },
+            voiceTone: { type: 'string' },
+            voiceValues: { items: { type: 'string' }, type: 'array' },
+            watermarkOpacity: { type: 'number' },
+            watermarkPosition: {
+              enum: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+              type: 'string',
+            },
+            watermarkText: { type: 'string' },
+          },
           type: 'object',
         },
         firstName: {
