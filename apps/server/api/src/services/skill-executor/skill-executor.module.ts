@@ -1,4 +1,5 @@
 import { ContentIntelligenceModule } from '@api/collections/content-intelligence/content-intelligence.module';
+import { ModelsModule } from '@api/collections/models/models.module';
 import { SkillsModule } from '@api/collections/skills/skills.module';
 import { TrendsModule } from '@api/collections/trends/trends.module';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
@@ -31,6 +32,7 @@ import { Module } from '@nestjs/common';
     FalModule,
     LeonardoAIModule,
     LlmDispatcherModule,
+    ModelsModule,
     ReplicateModule,
     TrendsModule,
     WorkflowsCoreModule,

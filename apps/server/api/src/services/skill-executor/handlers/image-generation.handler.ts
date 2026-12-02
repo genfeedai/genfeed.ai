@@ -1,3 +1,4 @@
+import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { ManagedInferenceProvider } from '@api/endpoints/v1/managed-inference/dto/managed-inference-request.dto';
 import { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
 import { ByokProviderFactoryService } from '@api/services/byok/byok-provider-factory.service';
@@ -43,6 +44,7 @@ export class ImageGenerationHandler implements SkillHandler {
     private readonly falService: FalService,
     private readonly byokProviderFactoryService: ByokProviderFactoryService,
     private readonly managedInferenceClientService: ManagedInferenceClientService,
+    private readonly modelRegistrationService: ModelRegistrationService,
   ) {}
 
   async execute(
@@ -106,16 +108,16 @@ export class ImageGenerationHandler implements SkillHandler {
       model === ImageTaskModel.REPLICATE ||
       model === ImageTaskModel.IMAGEN4
     ) {
+      const modelId = await this.resolveReplicateModelId(
+        model,
+        context.organizationId,
+      );
       try {
         const provider = await this.byokProviderFactoryService.resolveProvider(
           context.organizationId,
           ByokProvider.REPLICATE,
         );
 
-        const modelId =
-          model === ImageTaskModel.IMAGEN4
-            ? 'google/imagen-4'
-            : 'stability-ai/sdxl:latest';
         const input = {
           prompt: compiledPrompt,
           resolution: `${width}:${height}`,
@@ -238,6 +240,26 @@ export class ImageGenerationHandler implements SkillHandler {
       skillSlug: 'image-generation',
       type: 'image',
     };
+  }
+
+  /**
+   * The Replicate model a task runs. A retired catalog model has no successor:
+   * it stops here, before the provider call and before the capacity fallback
+   * can swap in another model.
+   */
+  private async resolveReplicateModelId(
+    model: ImageTaskModel,
+    organizationId: string,
+  ): Promise<string> {
+    const modelId =
+      model === ImageTaskModel.IMAGEN4
+        ? 'google/imagen-4'
+        : 'stability-ai/sdxl:latest';
+    await this.modelRegistrationService.assertNotRetired(
+      modelId,
+      organizationId,
+    );
+    return modelId;
   }
 
   private async generateManagedImage(
