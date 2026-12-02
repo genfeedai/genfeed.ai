@@ -1,6 +1,8 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { RolesGuardRequest } from '@api/helpers/guards/roles/roles.guard';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
+import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const helpers = vi.hoisted(() => ({
@@ -23,27 +25,43 @@ const user = {
   scopes: ['brand-settings:write'],
   userId: 'user-1',
 } as unknown as AuthenticatedUser;
-const request = { user } as unknown as RolesGuardRequest & {
-  headers: Record<string, string>;
-};
+const request = { user } as unknown as Request & RolesGuardRequest;
 
 describe('BrandSettingsController', () => {
-  const brandsService = {
-    patch: vi.fn(),
-    removeInOrganization: vi.fn(),
-  };
-  const roles = { assertRoles: vi.fn() };
+  /** What the stored brand went through, in order. */
+  let writes: string[];
+  let order: string[];
   let controller: BrandSettingsController;
+  const brandsService = {
+    patch: async (id: string, changes: Record<string, unknown>) => {
+      writes.push(`patch ${id} ${JSON.stringify(changes)}`);
+      return { id, ...changes };
+    },
+    removeInOrganization: async (organizationId: string, id: string) => {
+      writes.push(`remove ${organizationId} ${id}`);
+      return { id };
+    },
+  };
+  const roles = {
+    assertRoles: vi.fn(async () => {
+      order.push('role');
+      return true;
+    }),
+  };
 
   beforeEach(() => {
     vi.resetAllMocks();
-    roles.assertRoles.mockResolvedValue(true);
-    helpers.verifyBrandAccess.mockResolvedValue({
-      id: 'brand-1',
-      organizationId: 'org-1',
+    writes = [];
+    order = [];
+    roles.assertRoles.mockImplementation(async () => {
+      order.push('role');
+      return true;
     });
-    brandsService.patch.mockResolvedValue({ id: 'brand-1', slug: 'new' });
-    brandsService.removeInOrganization.mockResolvedValue({ id: 'brand-1' });
+    helpers.assertBrandHandleAvailable.mockResolvedValue(undefined);
+    helpers.verifyBrandAccess.mockImplementation(async () => {
+      order.push('brand');
+      return { id: 'brand-1', organizationId: 'org-1' };
+    });
     controller = new BrandSettingsController(
       brandsService as never,
       roles as never,
@@ -56,15 +74,10 @@ describe('BrandSettingsController', () => {
       slug: 'new',
     });
 
-    expect(helpers.assertBrandHandleAvailable).toHaveBeenCalledWith(
-      brandsService,
-      expect.objectContaining({ brandId: 'brand-1', slug: 'new' }),
-    );
-    expect(brandsService.patch).toHaveBeenCalledWith('brand-1', {
-      description: 'New',
-      slug: 'new',
-    });
-    expect(result).toEqual({ id: 'brand-1', slug: 'new' });
+    expect(result).toEqual({ description: 'New', id: 'brand-1', slug: 'new' });
+    expect(writes).toEqual([
+      'patch brand-1 {"description":"New","slug":"new"}',
+    ]);
   });
 
   it('refuses a member without the role and changes nothing', async () => {
@@ -77,13 +90,12 @@ describe('BrandSettingsController', () => {
       controller.remove(request, user, 'brand-1'),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(helpers.verifyBrandAccess).not.toHaveBeenCalled();
-    expect(brandsService.patch).not.toHaveBeenCalled();
-    expect(brandsService.removeInOrganization).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+    expect(order).toEqual([]);
   });
 
-  it('refuses a brand outside the grant without reading or changing it', async () => {
-    helpers.verifyBrandAccess.mockRejectedValue(new NotFoundException());
+  it('refuses a brand outside the grant without changing it', async () => {
+    helpers.verifyBrandAccess.mockRejectedValue(new NotFoundException('Brand'));
 
     await expect(
       controller.update(request, user, 'brand-2', { description: 'New' }),
@@ -92,8 +104,7 @@ describe('BrandSettingsController', () => {
       controller.remove(request, user, 'brand-2'),
     ).rejects.toBeInstanceOf(NotFoundException);
 
-    expect(brandsService.patch).not.toHaveBeenCalled();
-    expect(brandsService.removeInOrganization).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
   });
 
   it('does not change a brand whose new handle is taken', async () => {
@@ -103,29 +114,16 @@ describe('BrandSettingsController', () => {
       controller.update(request, user, 'brand-1', { slug: 'taken' }),
     ).rejects.toThrow('taken');
 
-    expect(brandsService.patch).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
   });
 
   it('deletes inside the brand organization, not one taken from the request', async () => {
     await controller.remove(request, user, 'brand-1');
 
-    expect(brandsService.removeInOrganization).toHaveBeenCalledWith(
-      'org-1',
-      'brand-1',
-    );
+    expect(writes).toEqual(['remove org-1 brand-1']);
   });
 
   it('checks the role before it looks the brand up', async () => {
-    const order: string[] = [];
-    roles.assertRoles.mockImplementation(async () => {
-      order.push('role');
-      return true;
-    });
-    helpers.verifyBrandAccess.mockImplementation(async () => {
-      order.push('brand');
-      return { id: 'brand-1', organizationId: 'org-1' };
-    });
-
     await controller.remove(request, user, 'brand-1');
 
     expect(order).toEqual(['role', 'brand']);

@@ -7,7 +7,6 @@ import {
   toBase64Url,
 } from '@api/auth/shared/pkce.util';
 import { platformOperatorUserWhere } from '@api/auth/shared/platform-operator.util';
-import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { buildMcpOAuthSessionMetadata } from '@api/oauth/mcp-oauth-session-metadata.util';
 import {
@@ -94,6 +93,10 @@ function appendRedirectParams(
 function suppliedState(state: string | undefined): string | undefined {
   return state ? state : undefined;
 }
+
+type ConsentOrganization = {
+  members: Array<{ role: { key: string } }>;
+};
 
 /** The settings scopes issued to owners and admins only. */
 const OWNER_SETTINGS_SCOPES: readonly string[] = [
