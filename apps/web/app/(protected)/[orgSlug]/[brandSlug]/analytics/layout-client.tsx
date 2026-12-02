@@ -2,6 +2,7 @@
 
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
 import { Timeframe } from '@genfeedai/contracts';
+import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-context';
 import type { LayoutProps } from '@props/layout/layout.props';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
@@ -25,10 +26,13 @@ function AnalyticsLayoutContent({ children }: LayoutProps) {
     triggerRefresh,
   } = useAnalyticsContext();
   const translate = useTranslations('pages.analytics.layout');
+  // Overview, Hooks, Insights and the other Analytics pages share this layout,
+  // so the page header names the page the menu has open, not the section.
+  const { breadcrumbPageLabel } = useSidebarNavigation();
 
   return (
     <Container
-      label={translate('brand.title')}
+      label={breadcrumbPageLabel || translate('brand.title')}
       icon={ChartColumn}
       leading={searchNode}
       refresh={
