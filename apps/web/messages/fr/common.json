@@ -1,0 +1,99 @@
+{
+  "settings": {
+    "profile": {
+      "appearanceAriaLabel": "Apparence",
+      "fields": {
+        "email": "E-mail",
+        "name": "Nom",
+        "notSet": "Non renseigné",
+        "nameRequired": "Saisissez un nom.",
+        "nameSaveError": "Impossible d’enregistrer votre nom.",
+        "nameSaved": "Nom enregistré."
+      },
+      "videoEmail": {
+        "description": "Envoyer un e-mail quand une génération vidéo se termine ou échoue.",
+        "label": "E-mails vidéo"
+      },
+      "agentEmail": {
+        "description": "Envoyer un e-mail quand une exécution de l’agent échoue.",
+        "label": "E-mails de l’agent",
+        "loadError": "Impossible de charger la préférence d’e-mail de l’agent.",
+        "saveError": "Impossible d’enregistrer la préférence d’e-mail de l’agent."
+      },
+      "homeApp": {
+        "fieldAriaLabel": "Application d’accueil",
+        "label": "Application d’accueil"
+      },
+      "rail": {
+        "label": "Barre latérale",
+        "reset": "Rétablir la barre latérale par défaut"
+      },
+      "mcpApproval": {
+        "cardTitle": "Approbations MCP",
+        "label": "Exiger une approbation pour les demandes MCP",
+        "switchDescription": "Activé : les demandes MCP qui dépensent des crédits (image, vidéo, etc.) attendent votre approbation. Désactivé : elles s’exécutent aussitôt. Les vérifications de crédits et les devis s’appliquent toujours. La publication et la programmation n’attendent jamais ici : votre agent vous demande de confirmer dans la conversation. L’envoi de messages et de réponses attend toujours.",
+        "organizationRequired": "Votre organisation exige une approbation, ce réglage reste donc activé. Un propriétaire ou un administrateur peut le modifier dans les paramètres de l’organisation.",
+        "confirm": "Permet à vos propres demandes MCP qui dépensent des crédits de s’exécuter sans approbation",
+        "saveError": "Impossible d’enregistrer votre réglage d’approbation MCP."
+      },
+      "agentMode": {
+        "fieldAriaLabel": "Mode d’agent par défaut",
+        "label": "Mode de l’agent",
+        "placeholder": "Choisir un mode d’agent par défaut"
+      },
+      "workflowEmail": {
+        "cardTitle": "Notifications par e-mail",
+        "description": "Envoyer un e-mail quand un workflow se termine ou échoue.",
+        "label": "E-mails de workflow",
+        "loadError": "Impossible de charger la préférence d’e-mail de workflow.",
+        "saveError": "Impossible d’enregistrer la préférence d’e-mail de workflow."
+      },
+      "sections": {
+        "profile": "Profil",
+        "preferences": "Préférences",
+        "agent": "Agent"
+      },
+      "language": {
+        "label": "Langue",
+        "placeholder": "Choisir une langue",
+        "saved": "Langue enregistrée.",
+        "saveError": "Impossible d’enregistrer votre langue."
+      },
+      "appearance": {
+        "label": "Apparence",
+        "placeholder": "Choisir une apparence"
+      },
+      "theme": {
+        "dark": "Sombre",
+        "light": "Clair",
+        "system": "Système"
+      },
+      "agentModeOption": {
+        "auto": "Auto",
+        "manual": "Manuel",
+        "plan": "Plan"
+      },
+      "agentModeHelp": {
+        "auto": "Auto : l’agent génère, écrit le contexte de marque et lance les actions protégées sans demander. L’envoi à des personnes et la publication demandent toujours confirmation.",
+        "manual": "Manuel : l’agent demande avant de dépenser des crédits, d’écrire le contexte de marque ou de lancer une action protégée.",
+        "plan": "Plan : l’agent rédige un plan avec une estimation en crédits et ne l’exécute qu’après votre approbation."
+      }
+    },
+    "menu": {
+      "account": "Compte",
+      "personal": "Personnel",
+      "notifications": "Notifications",
+      "progress": "Progression",
+      "help": "Aide",
+      "desktop": "Bureau",
+      "about": "À propos"
+    }
+  },
+  "sidebar": {
+    "clearBrandSelection": "Effacer la sélection de marque",
+    "collapse": "Réduire la barre latérale",
+    "expand": "Développer la barre latérale",
+    "search": "Rechercher",
+    "workspace": "Espace de travail"
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "settings": {
+    "profile": {
+      "appearanceAriaLabel": "Apariencia",
+      "fields": {
+        "email": "Correo electrónico",
+        "name": "Nombre",
+        "notSet": "Sin definir",
+        "nameRequired": "Escribe un nombre.",
+        "nameSaveError": "No se pudo guardar tu nombre.",
+        "nameSaved": "Nombre guardado."
+      },
+      "videoEmail": {
+        "description": "Enviar un correo cuando una generación de vídeo termine o falle.",
+        "label": "Correos de vídeo"
+      },
+      "agentEmail": {
+        "description": "Enviar un correo cuando falle una ejecución del agente.",
+        "label": "Correos del agente",
+        "loadError": "No se pudo cargar la preferencia de correo del agente.",
+        "saveError": "No se pudo guardar la preferencia de correo del agente."
+      },
+      "homeApp": {
+        "fieldAriaLabel": "Aplicación de inicio",
+        "label": "Aplicación de inicio"
+      },
+      "rail": {
+        "label": "Barra lateral",
+        "reset": "Restablecer la barra lateral"
+      },
+      "mcpApproval": {
+        "cardTitle": "Aprobaciones de MCP",
+        "label": "Exigir aprobación para las solicitudes MCP",
+        "switchDescription": "Activado: las solicitudes MCP que gastan créditos (imagen, vídeo, etc.) esperan tu aprobación. Desactivado: se ejecutan de inmediato. Las comprobaciones de créditos y los presupuestos se siguen aplicando. Publicar y programar nunca esperan aquí: tu agente te pide confirmar en la conversación. El envío de mensajes y respuestas siempre espera.",
+        "organizationRequired": "Tu organización exige aprobación, así que esto sigue activado. Un propietario o administrador puede cambiarlo en los ajustes de la organización.",
+        "confirm": "Permite que tus propias solicitudes MCP que gastan créditos se ejecuten sin aprobación",
+        "saveError": "No se pudo guardar tu ajuste de aprobación de MCP."
+      },
+      "agentMode": {
+        "fieldAriaLabel": "Modo de agente predeterminado",
+        "label": "Modo del agente",
+        "placeholder": "Selecciona un modo de agente predeterminado"
+      },
+      "workflowEmail": {
+        "cardTitle": "Notificaciones por correo",
+        "description": "Enviar un correo cuando un workflow termine o falle.",
+        "label": "Correos de workflows",
+        "loadError": "No se pudo cargar la preferencia de correo de workflows.",
+        "saveError": "No se pudo guardar la preferencia de correo de workflows."
+      },
+      "sections": {
+        "profile": "Perfil",
+        "preferences": "Preferencias",
+        "agent": "Agente"
+      },
+      "language": {
+        "label": "Idioma",
+        "placeholder": "Selecciona un idioma",
+        "saved": "Idioma guardado.",
+        "saveError": "No se pudo guardar tu idioma."
+      },
+      "appearance": {
+        "label": "Apariencia",
+        "placeholder": "Selecciona una apariencia"
+      },
+      "theme": {
+        "dark": "Oscuro",
+        "light": "Claro",
+        "system": "Sistema"
+      },
+      "agentModeOption": {
+        "auto": "Automático",
+        "manual": "Manual",
+        "plan": "Plan"
+      },
+      "agentModeHelp": {
+        "auto": "Automático: el agente genera, escribe contexto de marca y ejecuta acciones protegidas sin preguntar. Enviar a personas y publicar siguen pidiendo confirmación.",
+        "manual": "Manual: el agente pregunta antes de gastar créditos, escribir contexto de marca o ejecutar una acción protegida.",
+        "plan": "Plan: el agente redacta un plan con una estimación de créditos y solo lo ejecuta después de tu aprobación."
+      }
+    },
+    "menu": {
+      "account": "Cuenta",
+      "personal": "Personal",
+      "notifications": "Notificaciones",
+      "progress": "Progreso",
+      "help": "Ayuda",
+      "desktop": "Escritorio",
+      "about": "Acerca de"
+    }
+  },
+  "sidebar": {
+    "clearBrandSelection": "Borrar la selección de marca",
+    "collapse": "Contraer la barra lateral",
+    "expand": "Expandir la barra lateral",
+    "search": "Buscar",
+    "workspace": "Espacio de trabajo"
+  }
+}

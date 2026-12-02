@@ -23,6 +23,7 @@ import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { ProtectedBootstrapData } from '@props/layout/protected-bootstrap.props';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   ADMIN_RAIL_CATEGORIES,
@@ -51,6 +52,7 @@ import {
   buildSettingsMenuItems,
   type SettingsScope,
 } from '@/config/settings-menu-items.config';
+import { translateSettingsMenuItems } from '@/config/settings-menu-labels';
 import {
   getStudioAppForPath,
   STUDIO_APP_MENU_ITEMS,
@@ -413,14 +415,19 @@ export function useAppProtectedLayout(
   const isPersonalSettingsPage = computeIsPersonalSettingsPage(rawPathname);
 
   const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
+  const translateSettingsMenu = useTranslations('common.settings.menu');
   const settingsMenuItems = useMemo(
     () =>
-      buildSettingsMenuItems({
-        scope: settingsScope,
-        showCredits,
-        isDesktop: isDesktopClient(),
-        isEnterprise: hasOrganizationBillingHint(),
-      })
+      translateSettingsMenuItems(
+        buildSettingsMenuItems({
+          scope: settingsScope,
+          showCredits,
+          isDesktop: isDesktopClient(),
+          isEnterprise: hasOrganizationBillingHint(),
+        }),
+        settingsScope,
+        translateSettingsMenu,
+      )
         .filter(
           (item) =>
             isSubscriptionAvailable ||
@@ -442,6 +449,7 @@ export function useAppProtectedLayout(
       settingsScope,
       showCredits,
       taskContextSearchParams,
+      translateSettingsMenu,
     ],
   );
 

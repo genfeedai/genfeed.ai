@@ -1,6 +1,7 @@
 import {
   type AppLocale,
   DEFAULT_LOCALE,
+  LOCALE_STORAGE_KEY,
   PSEUDO_LOCALE,
 } from '@genfeedai/contracts/constants';
 import { getBrowserTimezone } from '@helpers/formatting/timezone/timezone.helper';
@@ -18,6 +19,8 @@ import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AppIntlProvider from './AppIntlProvider';
+import { useAppLocale } from './app-locale';
+import { resetLocaleStore } from './locale-store';
 import { loadMessages } from './messages';
 import { pseudoLocalizeMessage } from './pseudo';
 
@@ -77,6 +80,22 @@ function LocaleProbe({ onMessages }: LocaleProbeProps) {
   );
 }
 
+function SettingsLabelProbe() {
+  const translate = useTranslations('common.settings.profile.language');
+
+  return <span>{translate('label')}</span>;
+}
+
+function LanguagePicker({ locale }: { locale: AppLocale }) {
+  const { setLocale } = useAppLocale();
+
+  return (
+    <button onClick={() => setLocale(locale)} type="button">
+      Pick
+    </button>
+  );
+}
+
 function PublishedAtProbe() {
   const format = useFormatter();
 
@@ -118,6 +137,9 @@ async function hydrateServerHtml(tree: ReactNode) {
 describe('AppIntlProvider', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    resetLocaleStore();
+    window.localStorage.clear();
+    document.documentElement.lang = '';
     document.body.innerHTML = '';
   });
 
@@ -217,7 +239,7 @@ describe('AppIntlProvider', () => {
     await act(async () => root.unmount());
   });
 
-  it('keeps the catalog stable across renders and replaces it on locale changes', () => {
+  it('keeps the catalog stable across renders', () => {
     const onMessages = vi.fn();
     const view = render(
       <AppIntlProvider locale={DEFAULT_LOCALE}>
@@ -231,20 +253,66 @@ describe('AppIntlProvider', () => {
         <LocaleProbe onMessages={onMessages} />
       </AppIntlProvider>,
     );
-    expect(onMessages.mock.calls.at(-1)?.[0]).toBe(firstMessages);
 
-    view.rerender(
-      <AppIntlProvider locale={PSEUDO_LOCALE}>
-        <LocaleProbe onMessages={onMessages} />
+    expect(onMessages.mock.calls.at(-1)?.[0]).toBe(firstMessages);
+  });
+
+  it('switches to the pseudo-locale catalog when a language is chosen', async () => {
+    render(
+      <AppIntlProvider locale={DEFAULT_LOCALE}>
+        <LocaleProbe onMessages={vi.fn()} />
+        <LanguagePicker locale={PSEUDO_LOCALE} />
       </AppIntlProvider>,
     );
-    expect(onMessages.mock.calls.at(-1)?.[0]).not.toBe(firstMessages);
-    expect(Object.keys(onMessages.mock.calls.at(-1)?.[0] ?? {}).sort()).toEqual(
-      ['agent', 'common', 'ui'],
-    );
-    expect(onMessages.mock.calls.at(-1)?.[0]).toEqual(
-      sharedMessages(PSEUDO_LOCALE),
-    );
+
+    await act(async () => screen.getByRole('button', { name: 'Pick' }).click());
+
     expect(screen.getByText(pseudoLocalizeMessage('Save'))).toBeTruthy();
+  });
+
+  it('loads a language pack when it is chosen and keeps untranslated keys in English', async () => {
+    render(
+      <AppIntlProvider locale={DEFAULT_LOCALE}>
+        <LocaleProbe onMessages={vi.fn()} />
+        <LanguagePicker locale="fr" />
+        <SettingsLabelProbe />
+      </AppIntlProvider>,
+    );
+    expect(screen.getByText('Language')).toBeTruthy();
+    expect(screen.getByText('Save')).toBeTruthy();
+
+    await act(async () => screen.getByRole('button', { name: 'Pick' }).click());
+
+    expect(await screen.findByText('Langue')).toBeTruthy();
+    expect(screen.getByText('Save')).toBeTruthy();
+    expect(document.documentElement.lang).toBe('fr');
+  });
+
+  it('applies the language this browser remembered after load', async () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, 'de');
+
+    await act(async () => {
+      render(
+        <AppIntlProvider locale={DEFAULT_LOCALE}>
+          <SettingsLabelProbe />
+        </AppIntlProvider>,
+      );
+    });
+
+    expect(await screen.findByText('Sprache')).toBeTruthy();
+  });
+
+  it('ignores a remembered language that is not selectable', async () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, 'it');
+
+    await act(async () => {
+      render(
+        <AppIntlProvider locale={DEFAULT_LOCALE}>
+          <SettingsLabelProbe />
+        </AppIntlProvider>,
+      );
+    });
+
+    expect(screen.getByText('Language')).toBeTruthy();
   });
 });
