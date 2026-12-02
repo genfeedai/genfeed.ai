@@ -1,0 +1,9 @@
+{
+  "title": "Conectores",
+  "sectionErrorTitle": "No se pudo cargar esta sección",
+  "sectionErrorDescription": "Tus otras secciones de Conectores siguen funcionando.",
+  "agentsSearchLabel": "Buscar agentes",
+  "agentsSearchPlaceholder": "Buscar agentes",
+  "agentsSectionLabel": "Agentes",
+  "agentsNoMatch": "Ningún agente coincide con «{search}»."
+}

@@ -1,0 +1,12 @@
+{
+  "authorize": "Autoriser le compte",
+  "connecting": "Ouverture du fournisseur…",
+  "description": "Autorisez ce compte de publication dans votre navigateur, puis retournez à l’agent ou à la CLI qui a lancé la connexion.",
+  "failed": "Impossible de démarrer l’autorisation du fournisseur.",
+  "failedTitle": "Échec de la connexion",
+  "missingAuth": "Connectez-vous avant de connecter un compte.",
+  "missingScope": "Une marque et une plateforme sont requises pour continuer.",
+  "platformLabel": "Plateforme",
+  "returnHint": "Une fois l’accès approuvé, retournez à votre client d’origine. La tâche en attente reprend à partir de cet identifiant de connexion.",
+  "title": "Connecter un compte de publication"
+}

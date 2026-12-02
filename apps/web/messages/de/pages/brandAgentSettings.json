@@ -1,0 +1,11 @@
+{
+  "brandMissing": "Marke nicht gefunden.",
+  "sectionsLabel": "Bereiche der Agenteneinstellungen",
+  "defaults": "Standards",
+  "defaultsTitle": "Agenten-Standards",
+  "defaultsVoiceNote": "Ton, Stil, Zielgruppe und Botschaftssäulen finden Sie unter Markenstimme.",
+  "context": "Kontext",
+  "learning": "Lernen",
+  "receipts": "Generierungsbelege",
+  "writingVoice": "Schreibstil"
+}

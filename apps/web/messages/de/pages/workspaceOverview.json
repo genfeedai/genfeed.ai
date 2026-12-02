@@ -1,0 +1,207 @@
+{
+  "clipperContinuitySummary": "Clip {index}: Charakter {character}, Outfit {outfit}, Produkt {product}",
+  "continuityStatus": "Kontinuität: {status}",
+  "evidenceNumber": "Beleg {number}",
+  "inspector": {
+    "activeRuns": "{count, plural, one {# aktiver Lauf} other {# aktive Läufe}}",
+    "approvals": "Freigaben: {count}",
+    "assessmentSkipped": "Bewertung übersprungen: {reason}",
+    "brand": "Marke: {value}",
+    "characterConfidence": "Charakter: {verdict} ({confidence})",
+    "clipNumber": "Clip {number}",
+    "completed": "Abgeschlossen",
+    "created": "Erstellt",
+    "driftFindings": "{count, plural, one {# Abweichung gefunden} other {# Abweichungen gefunden}}",
+    "evidenceFrame": "Beleg-Frame {number}",
+    "generatedContent": "Generierter Inhalt: {count}",
+    "issue": "Problem: {value}",
+    "openReportThread": "Berichts-Thread öffnen",
+    "organization": "Organisation: {value}",
+    "outfitConfidence": "Outfit: {verdict} ({confidence})",
+    "outputs": "Ausgaben: {count}",
+    "percentComplete": "{percent} % abgeschlossen",
+    "priority": "Priorität: {value}",
+    "productConfidence": "Produkt: {verdict} ({confidence})",
+    "progress": "Fortschritt",
+    "reportLocationDescription": "Der Bericht dieser Aufgabe befindet sich im verknüpften Agenten-Thread, nicht im Aufgabendatensatz des Workspaces.",
+    "reportThreads": "Berichts-Threads: {count}",
+    "reviewState": "Prüfstatus: {value}",
+    "routing": "Routing",
+    "runs": "Läufe: {count}",
+    "thread": "Thread: {value}",
+    "updated": "Aktualisiert",
+    "labels": {
+      "resultPreview": "Ergebnisvorschau",
+      "visualContinuityQa": "QA der visuellen Kontinuität",
+      "reportLocation": "Berichtsort",
+      "failure": "Fehler",
+      "requestedChanges": "Angeforderte Änderungen",
+      "taskMetadata": "Aufgabenmetadaten",
+      "linkedRecords": "Verknüpfte Datensätze"
+    },
+    "autoRouted": "Automatisch durch die Workspace-Orchestrierung geroutet.",
+    "queued": "in Warteschlange",
+    "reviewStateNone": "keiner",
+    "loading": "Wird geladen…",
+    "unavailable": "Nicht verfügbar",
+    "notAssessed": "nicht bewertet",
+    "confidencePercent": "{percent} % Konfidenz"
+  },
+  "liveRuns": "Laufende Läufe",
+  "runCards": {
+    "credits": "{credits} Credits",
+    "open": "Öffnen",
+    "openLabel": "{label} öffnen",
+    "progress": "{percent} % erledigt",
+    "status": {
+      "cancelled": "Abgebrochen",
+      "completed": "Abgeschlossen",
+      "failed": "Fehlgeschlagen",
+      "live": "Läuft gerade",
+      "queued": "In Warteschlange"
+    },
+    "title": "Laufende Agenten",
+    "viewAll": "Alle ansehen"
+  },
+  "noActiveTasks": "Derzeit keine aktiven Workspace-Aufgaben.",
+  "openInbox": "Posteingang öffnen",
+  "openReview": "Prüfung öffnen",
+  "recentOutputsEmpty": "Aktuelle Ausgaben erscheinen hier, sobald der Workspace Arbeit routet.",
+  "requestChangesPrompt": "Bitte überarbeiten Sie diese Aufgabe über den Posteingang des Workspaces.",
+  "inbox": {
+    "unread": "Ungelesen",
+    "markRead": "Als gelesen markieren",
+    "markAllRead": "Alle als gelesen markieren",
+    "readError": "Der Lesestatus des Posteingangs konnte nicht geladen oder gespeichert werden. Versuchen Sie es erneut.",
+    "retry": "Erneut versuchen",
+    "statusLabel": "Status",
+    "views": {
+      "unread": {
+        "label": "Ungelesen"
+      },
+      "recent": {
+        "label": "Neueste"
+      },
+      "all": {
+        "label": "Alle"
+      }
+    },
+    "groups": {
+      "today": "Heute",
+      "yesterday": "Gestern",
+      "earlier": "Früher"
+    },
+    "columns": {
+      "task": "Aufgabe",
+      "status": "Status",
+      "path": "Pfad",
+      "updated": "Aktualisiert"
+    }
+  },
+  "sections": {
+    "inbox": {
+      "title": "Posteingang",
+      "description": "Ungelesene Arbeit, jüngste Bewegungen und die gesamte Warteschlange."
+    },
+    "overview": {
+      "title": "Übersicht",
+      "description": "Aufgaben, Freigaben, laufende Arbeit und Operator-Übergaben auf einer Steuerungsfläche."
+    }
+  },
+  "tools": {
+    "agent": {
+      "label": "Agent",
+      "description": "Alle Unterhaltungen und Threads finden Sie hier."
+    },
+    "studio": {
+      "label": "Studio",
+      "description": "Storyboard, Clips und Turbo-Produktionsflächen."
+    },
+    "workflows": {
+      "label": "Workflows",
+      "description": "Workflow-Builder für wiederholbare Automatisierung."
+    },
+    "runs": {
+      "label": "Läufe",
+      "description": "Operator-Ansicht für laufende Läufe und Ausführungsstatus."
+    }
+  },
+  "library": {
+    "overview": {
+      "label": "Übersicht",
+      "description": "Durchsuchen Sie alle wiederverwendbaren Quellen und generierten Assets."
+    },
+    "media": {
+      "label": "Medien",
+      "description": "Generierte Bilder, Videos und Motion-Assets."
+    },
+    "audioCaptions": {
+      "label": "Audio + Untertitel",
+      "description": "Stimmen-, Musik- und Untertitel-Assets, bereit zur Wiederverwendung."
+    }
+  },
+  "recentActivity": {
+    "empty": "Noch keine Aktivität.",
+    "title": "Letzte Aktivität"
+  },
+  "recentTasks": {
+    "empty": "Keine aktuellen Aufgaben.",
+    "title": "Letzte Aufgaben"
+  },
+  "recentViewAll": "Alle ansehen →",
+  "relativeTime": {
+    "unknown": "unbekannt",
+    "justNow": "gerade eben",
+    "minutesAgo": "vor {minutes} Min.",
+    "hoursAgo": "vor {hours} Std.",
+    "daysAgo": "vor {days} T."
+  },
+  "actions": {
+    "approve": "Genehmigen",
+    "requestChanges": "Änderungen anfordern",
+    "dismiss": "Verwerfen",
+    "planNextSteps": "Nächste Schritte planen",
+    "moreActions": "Weitere Aktionen",
+    "openInWrite": "Schreiben öffnen",
+    "openInGenerate": "Generieren öffnen",
+    "openInEditor": "Editor öffnen",
+    "openInAutomation": "Automatisierung öffnen",
+    "openIssue": "Problem öffnen",
+    "openTool": "Tool öffnen",
+    "openReport": "Bericht öffnen",
+    "requestedChangesReason": "Angeforderte Änderungen: {reason}"
+  },
+  "openDetailsFor": "Details zu {title} öffnen",
+  "needsAttention": "Braucht Aufmerksamkeit",
+  "inboxEmpty": {
+    "unread": {
+      "label": "Sie sind auf dem neuesten Stand",
+      "description": "Neue Arbeit landet hier, sobald etwas Sie braucht."
+    },
+    "recent": {
+      "label": "Noch keine Posteingangsaktivität",
+      "description": "Ihre fünf zuletzt aktualisierten Posteingangsaufgaben erscheinen hier, während die Arbeit durch die Warteschlange läuft."
+    },
+    "all": {
+      "label": "Posteingang ist leer",
+      "description": "Aufgaben landen im Posteingang, wenn sie Prüfung, Entscheidung oder Nachverfolgung brauchen."
+    }
+  },
+  "sidebarCards": {
+    "inProgress": {
+      "label": "In Bearbeitung"
+    },
+    "recentOutputs": {
+      "label": "Letzte Ausgaben"
+    },
+    "recentActivity": {
+      "label": "Letzte Aktivität"
+    },
+    "librarySnapshot": {
+      "label": "Bibliotheks-Überblick"
+    },
+    "operatorTools": {
+      "label": "Operator-Tools"
+    }
+  }
+}

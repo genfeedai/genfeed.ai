@@ -160,7 +160,7 @@
         "label": "Keine importierten Beiträge"
       },
       "loadError": "Importierte Beiträge konnten nicht geladen werden. Aktualisieren Sie, um es erneut zu versuchen.",
-      "openAnalytics": "Analytics für {title} öffnen",
+      "openAnalytics": "Analysen für {title} öffnen",
       "sourceBadge": "Importiert",
       "tableLabel": "Importierte Beiträge",
       "untitled": "Importierter Beitrag"

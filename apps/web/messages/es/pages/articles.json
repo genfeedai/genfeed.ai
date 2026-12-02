@@ -1,0 +1,37 @@
+{
+  "list": {
+    "title": "Título",
+    "author": "Autor",
+    "status": "Estado",
+    "words": "Palabras",
+    "created": "Creado",
+    "create": "Crear artículo",
+    "loadError": "No se pudieron cargar los artículos",
+    "traffic": "Ver el tráfico del sitio web",
+    "emptyLabel": "No se encontraron artículos",
+    "emptyTitle": "Aún no hay artículos",
+    "emptyDescription": "Crea tu primer artículo para empezar a construir tu biblioteca de contenido.",
+    "totalLabel": "artículos",
+    "open": "Abrir {label}"
+  },
+  "traffic": {
+    "title": "Tráfico del artículo",
+    "loading": "Cargando el tráfico del sitio web…",
+    "loadError": "No se pudo cargar el tráfico del artículo.",
+    "retry": "Reintentar",
+    "views": "Visualizaciones del sitio web",
+    "chartViews": "Visualizaciones",
+    "resourceActions": "Acciones sobre recursos",
+    "noTraffic": "Aún no hay visualizaciones del sitio web en este periodo",
+    "unavailable": {
+      "not_configured": "El informe de tráfico del sitio web aún no está configurado para este espacio de trabajo.",
+      "not_published": "El tráfico está disponible cuando este artículo se publica en el sitio web público.",
+      "not_canonical": "Este artículo no es el propietario de la URL pública. El tráfico no está disponible.",
+      "upstream_error": "El tráfico del sitio web no está disponible temporalmente. Inténtalo de nuevo en breve."
+    },
+    "methodology": "Páginas vistas registradas, incluidas las visitas repetidas y el tráfico interno y automatizado. Las acciones sobre recursos incluyen enlaces de habilidades, copias de comandos de instalación, Skills Pro y la configuración de agentes y MCP. Los totales diarios usan UTC; hoy es parcial. Los datos están limitados por la retención y la recopilación de analíticas."
+  },
+  "edit": {
+    "category": "Categoría"
+  }
+}

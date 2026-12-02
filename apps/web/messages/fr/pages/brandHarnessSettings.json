@@ -1,0 +1,187 @@
+{
+  "badges": {
+    "scopePrefix": "portée : {scope}"
+  },
+  "brandMissing": "Marque introuvable.",
+  "description": "Le profil d’exécution de l’agent pour cette marque : structure, réglages de ton et exemples. Limité à la marque (pas à toute l’organisation).",
+  "fields": {
+    "aggression": {
+      "helper": "À quel point le ton est tranchant ou doux.",
+      "label": "Agressivité"
+    },
+    "audience": {
+      "helper": "Un segment d’audience par ligne.",
+      "label": "Cible / audience"
+    },
+    "avoid": {
+      "helper": "Un exemple à éviter par ligne.",
+      "label": "Contre-exemples"
+    },
+    "bannedPhrases": {
+      "helper": "Une expression interdite par ligne.",
+      "label": "Expressions interdites"
+    },
+    "beliefs": {
+      "helper": "Une conviction fondamentale par ligne.",
+      "label": "Convictions"
+    },
+    "description": {
+      "helper": "À quoi sert ce profil.",
+      "label": "Description"
+    },
+    "endings": {
+      "helper": "Une phrase de conclusion par ligne.",
+      "label": "Conclusions"
+    },
+    "enemies": {
+      "helper": "Une chose contre laquelle ce compte s’exprime, par ligne.",
+      "label": "Ennemis"
+    },
+    "good": {
+      "helper": "Un exemple de référence par ligne.",
+      "label": "Bons exemples"
+    },
+    "guardrails": {
+      "helper": "Un garde-fou par ligne.",
+      "label": "Garde-fous"
+    },
+    "label": {
+      "helper": "Nom de ces règles de contenu.",
+      "label": "Libellé"
+    },
+    "lineRules": {
+      "helper": "Une règle de mise en forme par ligne.",
+      "label": "Règles de ligne"
+    },
+    "longFormSkeleton": {
+      "helper": "Un temps fort par ligne pour les threads et les articles.",
+      "label": "Structure du format long"
+    },
+    "offers": {
+      "helper": "Une chose que ce compte vend ou propose, par ligne.",
+      "label": "Offres"
+    },
+    "platforms": {
+      "helper": "Une plateforme par ligne (x, linkedin, instagram, tiktok).",
+      "label": "Plateformes"
+    },
+    "proofPoints": {
+      "helper": "Une preuve par ligne.",
+      "label": "Preuves"
+    },
+    "sarcasm": {
+      "helper": "Quelle dose d’humour pince-sans-rire autoriser.",
+      "label": "Sarcasme"
+    },
+    "scope": {
+      "helper": "Verrouillé sur la marque dans cette page de paramètres.",
+      "label": "Portée"
+    },
+    "shortFormSkeleton": {
+      "helper": "Un temps fort par ligne pour les phrases-chocs et les publications courtes.",
+      "label": "Structure du format court"
+    },
+    "stance": {
+      "helper": "Le point de vue du compte.",
+      "label": "Positionnement"
+    },
+    "style": {
+      "helper": "Style des phrases et des paragraphes.",
+      "label": "Style"
+    },
+    "tone": {
+      "helper": "Ton général de l’expression.",
+      "label": "Ton"
+    },
+    "transitions": {
+      "helper": "Une expression de transition par ligne.",
+      "label": "Transitions"
+    },
+    "vocabulary": {
+      "helper": "Un mot ou une expression préférés par ligne.",
+      "label": "Vocabulaire"
+    }
+  },
+  "learning": {
+    "accountId": "ID du compte",
+    "actionFailed": "L’action a échoué. Actualisez l’état avant de réessayer.",
+    "actions": {
+      "disable": "Désactiver",
+      "pause": "Mettre en pause",
+      "shadow": "Mode ombre"
+    },
+    "activePolicy": "ID de la politique active",
+    "ambiguous": "Le résultat de l’action est inconnu. Relancez la même action pour récupérer son résultat de référence.",
+    "armVersion": "Version du catalogue de bras",
+    "baselineCount": "Nombre de références dans la portée",
+    "completed": "Action terminée.",
+    "completedRefreshFailed": "L’action est terminée, mais l’actualisation de l’état a échoué. Actualisez l’état avant une autre action.",
+    "configVersion": "Version de la configuration",
+    "conflict": "L’état a changé ou l’action est entrée en conflit. Examinez l’état actualisé avant de choisir une autre action.",
+    "consentVersion": "Version du consentement de contribution",
+    "decisionId": "ID de la décision retenue",
+    "description": "Consultez l’état du compte et les preuves du descripteur, ou restreignez explicitement un compte avec des contrôles de sécurité. Le mode seul n’établit ni une politique privée activée ni un apprentissage réussi.",
+    "descriptorHash": "Hachage du descripteur",
+    "drift": "État de dérive",
+    "empty": "Aucun compte connecté.",
+    "epoch": "Époque",
+    "exclusions": "Raisons d’indisponibilité",
+    "exposureSource": "Source d’exposition",
+    "failure": "Motif de l’échec",
+    "featureVersion": "Version du schéma des caractéristiques",
+    "format": "Format",
+    "lastReward": "Dernière récompense valide le",
+    "loadError": "Impossible de charger l’état de l’apprentissage.",
+    "loading": "Chargement de l’état de l’apprentissage…",
+    "metricMask": "Masque de métriques et pondérations",
+    "mode": "Mode",
+    "noConsent": "Aucun consentement de contribution en cours",
+    "noEvidence": "Les preuves de la portée sont indisponibles ; l’historique et l’éligibilité sont inconnus.",
+    "noneReported": "Aucun signalé",
+    "objective": "Objectif",
+    "operationIncomplete": "L’opération n’est pas terminée. Actualisez l’état ou relancez la même action pour en vérifier le résultat.",
+    "pinnedPolicy": "ID de la politique épinglée",
+    "pinnedRelease": "ID de la version réceptrice épinglée",
+    "platform": "Plateforme",
+    "readOnly": "L’état de l’apprentissage est en lecture seule pour votre rôle.",
+    "receiving": "Préférence de réception",
+    "receivingExplanation": "Recevoir des stratégies partagées n’accorde aucun consentement de contribution. Ces préférences sont en lecture seule ici.",
+    "refresh": "Actualiser l’état",
+    "retryAction": "Relancer la même action",
+    "retryLoad": "Réessayer le chargement",
+    "revision": "Révision",
+    "safetyExplanation": "Pause, mode ombre et désactivation envoient une action de sécurité explicite pour ce compte à la révision affichée. Cette vue ne garantit pas le blocage des générations en file d’attente lors d’une pause.",
+    "scopeUnavailable": "Sélectionnez une organisation résolue et la marque correspondante pour voir l’état de l’apprentissage.",
+    "scopedEvidence": "Preuves du descripteur",
+    "selectedArm": "ID du bras sélectionné",
+    "selectedPolicy": "ID de la politique sélectionnée",
+    "selectedStrategy": "Stratégie sélectionnée",
+    "selectionExplanation": "Cette stratégie sélectionnée n’établit pas qu’elle a été appliquée à la génération.",
+    "selectionUnavailable": "La sélection est indisponible.",
+    "threshold": "Le seuil de 20 échantillons est indicatif. L’atteindre ne signifie pas à lui seul entraîné, éligible ou appliqué.",
+    "title": "Apprentissage",
+    "unauthorized": "Vous n’êtes pas autorisé à effectuer cette action.",
+    "unavailable": "Indisponible",
+    "window": "Version de la fenêtre de récompense"
+  },
+  "positioningScorecard": {
+    "title": "Fiche d’évaluation du positionnement",
+    "scoreValue": "{score}/100",
+    "dimensionScore": "{score}/10",
+    "weakestTitle": "Le plus faible : {label}",
+    "interviewLink": "Répondre dans l’entretien"
+  },
+  "promote": "Promouvoir les gagnants en mémoire",
+  "promoting": "Promotion en cours…",
+  "save": "Enregistrer les règles de contenu",
+  "saving": "Enregistrement…",
+  "tabs": {
+    "delivery": "Expression",
+    "examples": "Exemples",
+    "identity": "Identité",
+    "learning": "Apprentissage",
+    "structure": "Structure",
+    "thesis": "Thèse"
+  },
+  "title": "Règles de contenu"
+}

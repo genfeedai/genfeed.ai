@@ -1,0 +1,23 @@
+{
+  "failure": {
+    "description": "Die angeforderte Organisation konnte nicht bestätigt werden. Es wurden keine Mandantendaten geladen.",
+    "title": "Organisationswechsel fehlgeschlagen"
+  },
+  "pending": {
+    "loading": "Ihr Workspace wird geladen",
+    "switching": "Organisation wird gewechselt"
+  },
+  "sessionFailure": {
+    "description": "Ihre Sitzung konnte nicht geladen werden, daher wurden keine Workspace-Daten angefordert. Versuchen Sie es erneut.",
+    "title": "Ihre Sitzung konnte nicht geladen werden"
+  },
+  "unavailable": {
+    "chooseOrganization": "Wählen Sie eine Organisation, auf die Sie Zugriff haben",
+    "currentWorkspace": "Aktueller Workspace",
+    "description": "Diese Organisation existiert nicht oder Ihr Konto ist nicht berechtigt, darauf zuzugreifen.",
+    "openWorkspace": "Workspace öffnen",
+    "openWorkspaceAria": "Workspace {organization} öffnen",
+    "returnSetup": "Zurück zur Workspace-Einrichtung",
+    "title": "Organisation nicht verfügbar"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "description": "Genfeed importiert, was dieses Konto in den letzten 90 Tagen veröffentlicht hat, um zu lernen, was für diese Marke funktioniert. Importierte Beiträge sind Ihre eigenen, nicht von Genfeed generiert, und fließen in die Analysen dieser Marke ein, nicht in Entdecken.",
+  "loading": "Verbundene Konten werden geladen…",
+  "notImported": "Von diesem Konto wurde noch nichts importiert.",
+  "notGenerated": "Importiert · nicht von Genfeed generiert",
+  "importNow": "Jetzt importieren",
+  "completedSummary": "{count, plural, one {# Beitrag} other {# Beiträge}} der letzten {windowDays} Tage am {date} importiert.",
+  "failedSummary": "Import fehlgeschlagen: {error}",
+  "pendingSummary": "Import der letzten {windowDays} Tage am {date} angefordert. Die Beiträge erscheinen, sobald er abgeschlossen ist.",
+  "skippedSummary": "Der Import wurde beim Verbinden dieses Kontos übersprungen.",
+  "status": {
+    "scheduled": "Geplant",
+    "running": "Import läuft",
+    "completed": "Importiert",
+    "failed": "Fehlgeschlagen",
+    "skipped": "Übersprungen"
+  },
+  "queued": "Import in der Warteschlange. Er wird im Hintergrund abgeschlossen.",
+  "error": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
+}

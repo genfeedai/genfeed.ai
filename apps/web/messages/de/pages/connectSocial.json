@@ -1,0 +1,12 @@
+{
+  "authorize": "Konto autorisieren",
+  "connecting": "Anbieter wird geöffnet…",
+  "description": "Autorisieren Sie dieses Veröffentlichungskonto in Ihrem Browser und kehren Sie dann zum Agenten oder zur CLI zurück, die die Verbindung gestartet hat.",
+  "failed": "Die Anbieter-Autorisierung konnte nicht gestartet werden.",
+  "failedTitle": "Verbindung fehlgeschlagen",
+  "missingAuth": "Melden Sie sich an, bevor Sie ein Konto verbinden.",
+  "missingScope": "Zum Fortfahren sind eine Marke und eine Plattform erforderlich.",
+  "platformLabel": "Plattform",
+  "returnHint": "Kehren Sie nach der Zugriffsfreigabe zu Ihrem ursprünglichen Client zurück. Die ausstehende Aufgabe wird mit dieser Verbindungs-ID fortgesetzt.",
+  "title": "Veröffentlichungskonto verbinden"
+}

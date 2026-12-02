@@ -1,0 +1,56 @@
+{
+  "allProjects": "Tous les projets",
+  "cancel": "Annuler",
+  "createFailed": "Impossible de créer le projet. Réessayez.",
+  "createProject": "Créer un projet",
+  "delete": "Supprimer",
+  "deleteFailed": "Échec de la suppression du projet",
+  "emptyDescription": "Nommez-en un à gauche et il apparaîtra ici.",
+  "emptySearch": "Aucun projet ne correspond à votre recherche.",
+  "emptyTitle": "Aucun projet pour l’instant",
+  "format": "Format",
+  "heroDescription": "Nommez un projet et choisissez un canevas, puis disposez clips, audio et effets sur la timeline.",
+  "heroTitle": "Qu’allons-nous monter ?",
+  "inspector": "Inspecteur",
+  "loadFailed": "Échec du chargement des projets",
+  "loadFailedTitle": "Les projets n’ont pas pu être chargés",
+  "namePlaceholder": "Nommez votre projet, ou laissez vide pour démarrer sans titre",
+  "nameTooLong": "Gardez le nom sous {max} caractères.",
+  "new": "Nouveau",
+  "projectActions": "Plus d’actions pour {name}",
+  "projectName": "Nom du projet",
+  "projects": "Projets",
+  "rename": "Renommer",
+  "renameDescription": "Choisissez un nouveau nom pour ce projet.",
+  "renameFailed": "Échec du renommage du projet",
+  "renameTitle": "Renommer le projet",
+  "save": "Enregistrer",
+  "search": "Rechercher des projets",
+  "sourceVideos": "{count, plural, one {# vidéo est prête à être ouverte sur la timeline.} other {# vidéos sont prêtes à être ouvertes sur la timeline, dans l’ordre.}}",
+  "starters": {
+    "landscape": {
+      "title": "Vidéo paysage",
+      "description": "16:9 pour YouTube et le web"
+    },
+    "portrait": {
+      "title": "Short vertical",
+      "description": "9:16 pour Reels, TikTok et Shorts"
+    },
+    "square": {
+      "title": "Publication carrée",
+      "description": "1:1 pour les fils d’actualité"
+    }
+  },
+  "toolbar": {
+    "redo": "Rétablir",
+    "redoTooltip": "Rétablir (Maj+Cmd/Ctrl+Z)",
+    "saveFailed": "Pas encore enregistré. Nouvelle tentative",
+    "saved": "Toutes les modifications sont enregistrées",
+    "saving": "Enregistrement…",
+    "undo": "Annuler",
+    "undoTooltip": "Annuler (Cmd/Ctrl+Z)",
+    "unsaved": "Modifications non enregistrées"
+  },
+  "untitled": "Projet sans titre",
+  "videoEdit": "Montage vidéo"
+}

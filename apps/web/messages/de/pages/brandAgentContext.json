@@ -1,0 +1,130 @@
+{
+  "budget": {
+    "droppedSection": "{header}: entfernt ({original} Zeichen)",
+    "fits": "Alles passt ins Budget.",
+    "title": "Kontextbudget",
+    "trimmedSection": "{header}: {kept} von {original} Zeichen behalten",
+    "trimmedTitle": "Zum Einpassen gekürzt",
+    "usage": "{used} von {cap} Zeichen"
+  },
+  "description": "Alles, was der Agent im Chat über diese Marke erhält: derselbe Kontext, dieselben Erinnerungen, Skills, dasselbe Modell und derselbe Prompt wie bei einem Chat-Zug.",
+  "edit": {
+    "interview": "Interview starten",
+    "kit": "Brand Kit öffnen",
+    "knowledge": "Wissen öffnen",
+    "memory": "Gedächtnis ansehen",
+    "profile": "Profil öffnen",
+    "skills": "Skills öffnen",
+    "voice": "Markenstimme öffnen"
+  },
+  "empty": {
+    "guidelines": "Noch keine Richtlinien. Fügen Sie Markenrichtlinien im Brand Kit hinzu.",
+    "identity": "Noch keine Markenbeschreibung. Fügen Sie auf der Profilseite eine hinzu.",
+    "knowledge": "Nichts abgerufen. Fügen Sie Wissensquellen hinzu oder sehen Sie sich eine Nachricht in der Vorschau an, um zu sehen, was ein Zug abrufen würde.",
+    "memories": "Noch keine gespeicherten Erinnerungen erreichen den Agenten. Bitten Sie den Agenten, sich eine Präferenz zu merken, und sie erscheint hier.",
+    "patterns": "Noch keine bewährten Muster. Sie erscheinen, sobald veröffentlichte Beiträge Performance-Daten gesammelt haben.",
+    "performanceInsights": "Noch keine Performance-Erkenntnisse. Sie erscheinen, sobald veröffentlichte Beiträge Analysedaten gesammelt haben.",
+    "persona": "Noch keine benutzerdefinierten Anweisungen. Legen Sie eine Persona unter Markenstimme fest.",
+    "prompting": "Noch keine Prompt-Seeds oder Gesprächsstarter. Generieren Sie sie unter Markenstimme oder führen Sie /interview aus.",
+    "recentPosts": "Keine aktuellen Beiträge in den letzten 14 Tagen.",
+    "skills": "Für diese Marke sind keine Skills aktiv. Aktivieren Sie auf der Skills-Seite einige.",
+    "strategy": "Noch keine Strategie. Führen Sie /interview aus oder öffnen Sie die Markenstimme.",
+    "visualIdentity": "Noch keine visuelle Identität. Fügen Sie im Brand Kit Farben, Schriften und ein Logo hinzu.",
+    "voice": "Noch keine Stimme. Führen Sie /interview aus oder öffnen Sie die Markenstimme."
+  },
+  "fields": {
+    "angle": "Blickwinkel",
+    "approvedHooks": "Genehmigte Hooks",
+    "audience": "Zielgruppe",
+    "bannedPhrases": "Verbotene Formulierungen",
+    "colors": "Farben",
+    "contentTypes": "Inhaltstypen",
+    "conversationStarters": "Gesprächsstarter",
+    "doNotSoundLike": "Soll nicht klingen wie",
+    "exemplars": "Musterbeispiele",
+    "font": "Schrift",
+    "frequency": "Häufigkeit",
+    "goals": "Ziele",
+    "hashtags": "Hashtags",
+    "messagingPillars": "Botschaftssäulen",
+    "platforms": "Plattformen",
+    "referenceImages": "Referenzbilder",
+    "sampleOutput": "Beispielausgabe",
+    "seeds": "Prompt-Seeds",
+    "style": "Stil",
+    "taglines": "Taglines",
+    "tone": "Ton",
+    "topics": "Themen",
+    "topicsNotInjected": "An der Marke gespeichert, noch nicht Teil des Prompts.",
+    "values": "Werte",
+    "writingRules": "Schreibregeln"
+  },
+  "insights": {
+    "confidence": "{confidence} % Konfidenz",
+    "empty": "Noch keine Performance-Erkenntnisse. Sie erscheinen, sobald veröffentlichte Beiträge Analysedaten gesammelt haben.",
+    "loadError": "Die Performance-Erkenntnisse konnten nicht geladen werden.",
+    "title": "Performance-Erkenntnisse"
+  },
+  "layers": {
+    "guidelines": "Markenrichtlinien",
+    "identity": "Identität",
+    "knowledge": "Abgerufenes Wissen",
+    "memories": "Eingefügte Erinnerungen",
+    "patterns": "Bewährte Muster",
+    "performanceInsights": "Performance-Erkenntnisse",
+    "persona": "Benutzerdefinierte Anweisungen",
+    "prompting": "Prompt-Seeds und Starter",
+    "recentPosts": "Aktuelle Beiträge",
+    "skills": "Skills",
+    "strategy": "Strategie",
+    "visualIdentity": "Visuelle Identität",
+    "voice": "Stimme"
+  },
+  "loadError": "Das Wissen des Agenten über diese Marke konnte nicht geladen werden.",
+  "memories": {
+    "archive": "Archivieren",
+    "archiveError": "Diese Erinnerung konnte nicht archiviert werden",
+    "archived": "Erinnerung archiviert",
+    "brandEmpty": "Noch keine Markenerinnerungen.",
+    "brandTitle": "Markenerinnerungen",
+    "injectedDescription": "Die für diesen Zug eingeordneten Erinnerungen, in der Reihenfolge, in der der Agent sie liest.",
+    "loadError": "Die Erinnerungen konnten nicht geladen werden.",
+    "personalEmpty": "Sie haben noch keine persönlichen Erinnerungen.",
+    "personalTitle": "Ihre persönlichen Erinnerungen",
+    "score": "Score {score}",
+    "scope": {
+      "brand": "Marke",
+      "org": "Organisation",
+      "personal": "Persönlich"
+    }
+  },
+  "model": {
+    "credits": "{credits} Credits pro Runde",
+    "title": "Modell"
+  },
+  "origin": {
+    "brand_knowledge": "Wissen",
+    "context_memory": "Gespeicherter Kontext"
+  },
+  "preview": {
+    "clear": "Löschen",
+    "label": "Nachricht in der Vorschau ansehen",
+    "placeholder": "z. B. Entwirf einen Launch-Beitrag für nächste Woche",
+    "submit": "Vorschau"
+  },
+  "prompt": {
+    "copy": "Kopieren",
+    "hide": "Rohen Prompt ausblenden",
+    "memoryBlock": "Nachricht mit gespeicherten Erinnerungen",
+    "show": "Rohen Prompt anzeigen",
+    "title": "Roher Prompt"
+  },
+  "refresh": "Aktualisieren",
+  "retry": "Erneut versuchen",
+  "status": {
+    "empty": "Leer",
+    "injected": "Im Prompt",
+    "storedOnly": "Gespeichert, nicht im Prompt"
+  },
+  "title": "Agentenkontext"
+}

@@ -1,0 +1,95 @@
+{
+  "errors": {
+    "prepareFailed": "Le brief de remix fidèle à la marque n’a pas pu être préparé.",
+    "saveFailed": "Le brief de remix fidèle à la marque n’a pas pu être enregistré.",
+    "selectBrand": "Sélectionnez une marque avant de préparer un remix fidèle à la marque.",
+    "title": "Brief de remix indisponible"
+  },
+  "identity": {
+    "chooseAvatar": "Choisir un avatar",
+    "chooseVoice": "Choisir une voix",
+    "help": "Une sortie avec avatar nécessite un avatar durable et une voix de synthèse utilisable.",
+    "incomplete": "Choisissez un avatar et une voix pour continuer.",
+    "title": "Identité de l’avatar",
+    "avatarLabel": "Identité de l’avatar",
+    "voiceLabel": "Identité vocale"
+  },
+  "intent": {
+    "spokenScriptHelp": "Ce script est prononcé mot pour mot par l’avatar.",
+    "hook": "Accroche",
+    "callToAction": "Appel à l’action",
+    "visualDirection": "Direction visuelle"
+  },
+  "loading": {
+    "description": "Résolution des valeurs par défaut de la marque et du schéma source.",
+    "title": "Préparation du brief de remix"
+  },
+  "output": {
+    "fidelityHelp": "Le mode guidé garde le schéma source souple tout en orientant le style de la marque.",
+    "fidelityLabel": "Fidélité",
+    "reviewRequired": "{target} · relecture manuelle requise",
+    "title": "Sortie",
+    "types": {
+      "avatar": "Avatar",
+      "copy": "Texte",
+      "image": "Image",
+      "video": "Vidéo"
+    },
+    "variationCountMany": "{count} variantes",
+    "variationCountOne": "1 variante",
+    "targetPlatform": "Plateforme cible",
+    "outputType": "Type de sortie",
+    "aspectRatio": "Format d’image",
+    "variationCount": "Nombre de variantes"
+  },
+  "readiness": {
+    "readyDescription": "Prêt à continuer dans le Studio."
+  },
+  "recipeRevision": "Recette v{recipeVersion} · révision {revision}",
+  "reviewPolicy": "Chaque sortie passe par une relecture manuelle. Rien n’est publié ni dépensé automatiquement.",
+  "subtitle": "Remix pour {brand}",
+  "references": {
+    "empty": "Aucune référence de la Bibliothèque pour l’instant.",
+    "help": "Joignez les éléments de la Bibliothèque que le remix doit suivre.",
+    "managedByBrand": "Valeur par défaut de la marque",
+    "roleLabel": "Rôle",
+    "title": "Références",
+    "addLibraryAsset": "Ajouter un élément de la Bibliothèque",
+    "referenceRole": "Rôle de la référence"
+  },
+  "source": {
+    "patternTitle": "Schéma source"
+  },
+  "actions": {
+    "cancel": "Annuler",
+    "continue": "Ouvrir le Studio",
+    "generate": "Générer",
+    "retry": "Réessayer",
+    "saveIdea": "Enregistrer l’idée",
+    "close": "Fermer"
+  },
+  "concept": {
+    "addScene": "Ajouter une scène",
+    "angle": "Angle",
+    "duration": "Durée (secondes)",
+    "help": "L’enregistrement conserve cette idée. La génération ne démarre que lorsque vous choisissez Générer.",
+    "hook": "Accroche",
+    "incomplete": "Ajoutez un angle, une accroche, un script et au moins une scène de storyboard avant de générer.",
+    "narration": "Narration",
+    "removeScene": "Supprimer la scène",
+    "scene": "Scène {ordinal}",
+    "script": "Script",
+    "storyboard": "Storyboard",
+    "title": "Concept",
+    "visualIntent": "Intention visuelle"
+  },
+  "description": "Gardez le schéma gagnant. Remplacez l’exécution par votre marque, vos éléments et votre identité.",
+  "destination": {
+    "label": "Compte de destination",
+    "brandDefaults": "Valeurs par défaut de la marque",
+    "help": "Utilise le persona enregistré de ce compte, sauf si vous choisissez un avatar et une voix. La publication reste manuelle.",
+    "loading": "Chargement des comptes connectés…",
+    "error": "Impossible de charger les comptes connectés.",
+    "empty": "Aucun compte connecté pour cette plateforme"
+  }
+}

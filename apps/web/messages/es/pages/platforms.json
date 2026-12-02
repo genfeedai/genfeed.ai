@@ -1,0 +1,56 @@
+{
+  "home": {
+    "accountsLabel": "Cuentas",
+    "actionsTitle": "Trabajar este destino",
+    "brandMissing": "Marca no encontrada.",
+    "calendar": {
+      "cta": "Abrir el calendario",
+      "label": "Calendario"
+    },
+    "connection": {
+      "cta": "Gestionar la conexión",
+      "ctaReconnect": "Reconectar la cuenta",
+      "descriptionAttention": "{account} requiere atención. Vuelve a conectarla o revisa los ajustes de redes sociales.",
+      "descriptionConnected": "{account} está conectada. Abre los ajustes de redes sociales para gestionarla o reconectarla.",
+      "descriptionHealthy": "{account} está en buen estado. Vuelve a conectarla desde los ajustes de redes sociales si las publicaciones se atascan.",
+      "descriptionNeedsReconnect": "{account} debe reconectarse. Abre los ajustes de redes sociales para reconectarla.",
+      "healthAttention": "Requiere atención",
+      "healthConnected": "Conectada",
+      "healthHealthy": "Saludable",
+      "healthNeedsReconnect": "Requiere reconexión",
+      "label": "Conexión",
+      "unnamedAccount": "Esta cuenta"
+    },
+    "create": {
+      "cta": "Crear",
+      "label": "Crear"
+    },
+    "empty": {
+      "connect": "Conectar {platform}",
+      "description": "Conecta este destino para ver su cola, su bandeja de interacción y su estado.",
+      "manage": "Abrir los ajustes de redes sociales",
+      "title": "{platform} no está conectado"
+    },
+    "engage": {
+      "cta": "Abrir los mensajes",
+      "label": "Interacción"
+    },
+    "live": {
+      "cta": "Abrir el directo",
+      "label": "Directo"
+    },
+    "queue": {
+      "cta": "Abrir la cola",
+      "label": "Cola"
+    },
+    "replies": {
+      "cta": "Abrir las respuestas",
+      "label": "Respuestas"
+    },
+    "title": "Inicio de {platform}",
+    "winners": {
+      "cta": "Abrir las analíticas",
+      "label": "Mejores publicaciones"
+    }
+  }
+}

@@ -1,0 +1,470 @@
+{
+  "topVideos": {
+    "title": "Top-Videos",
+    "timeframe": "Zeitraum",
+    "timeframes": {
+      "24h": "Letzte 24 Stunden",
+      "72h": "Letzte 72 Stunden",
+      "7d": "Letzte 7 Tage"
+    },
+    "empty": "In diesem Zeitraum wurden noch keine Videos veröffentlicht.",
+    "columns": {
+      "video": "Video",
+      "platform": "Plattform",
+      "views": "Aufrufe",
+      "engagement": "Interaktion",
+      "score": "Score"
+    },
+    "totalLabel": "Videos"
+  },
+  "metricDefinitions": {
+    "comments": "Erfasste Kommentare über alle ausgewählten veröffentlichten Inhalte.",
+    "engagement": "Gesamtzahl der erfassten Interaktionen über die ausgewählten Inhalte.",
+    "engagementRate": "Erfasste Interaktionen geteilt durch die jeweils zutreffende Zielgruppen- oder Aufrufzahl.",
+    "likes": "Erfasste Likes über alle ausgewählten veröffentlichten Inhalte.",
+    "posts": "In der sichtbaren gefilterten Abfrage enthaltene veröffentlichte Beiträge.",
+    "saves": "Erfasste Speicherungen über alle ausgewählten veröffentlichten Inhalte.",
+    "shares": "Erfasste Shares über alle ausgewählten veröffentlichten Inhalte.",
+    "views": "Von der Plattform gemeldete Aufrufe der ausgewählten veröffentlichten Inhalte.",
+    "viewsPerPost": "Von der Plattform gemeldete Aufrufe geteilt durch die Anzahl der ausgewählten veröffentlichten Beiträge."
+  },
+  "metricLabels": {
+    "comments": "Kommentare",
+    "engagement": "Interaktion",
+    "engagementRate": "Interaktionsrate",
+    "likes": "Likes",
+    "posts": "Beiträge",
+    "saves": "Speicherungen",
+    "shares": "Shares",
+    "views": "Aufrufe",
+    "viewsPerPost": "Durchschnittliche Aufrufe pro Beitrag"
+  },
+  "metricDefinitionLabel": "Über {metric}",
+  "scopedExport": {
+    "error": "Analysen-Export fehlgeschlagen",
+    "label": "Gefilterte Daten exportieren",
+    "success": "Gefilterte Analysen exportiert"
+  },
+  "layout": {
+    "brand": {
+      "errorDescription": "Analysen konnten nicht geladen werden.",
+      "title": "Analysen"
+    },
+    "errorTitle": "Analysen-Fehler",
+    "organization": {
+      "errorDescription": "Organisations-Analysen konnten nicht geladen werden.",
+      "title": "Organisations-Analysen"
+    }
+  },
+  "overview": {
+    "checkConnections": "Verbindungen prüfen",
+    "connectAccounts": "Konten verbinden",
+    "createPost": "Beitrag erstellen",
+    "emptyDescription": "Gewinner, Trends und Rankings erscheinen, sobald ein verbundenes Social-Konto veröffentlicht hat und die Analysen synchronisiert sind.",
+    "emptyTitle": "Verbinden Sie Konten, um Analysen zu sehen",
+    "hero": {
+      "createContent": "Inhalte erstellen",
+      "manageConnections": "Verbindungen verwalten",
+      "notConnectedBadge": "Keine Konten verbunden",
+      "notConnectedDescription": "Es ist noch kein Social-Konto verbunden. Verbinden Sie eines, damit veröffentlichte Beiträge Aufrufe und Interaktionen melden können.",
+      "warmingUpBadge": "Wird aufgewärmt",
+      "warmingUpDescription": "Konten sind verbunden, aber es gibt noch nicht genug erfasste Performance. Veröffentlichen Sie weiter und schauen Sie nach der nächsten Synchronisierung wieder vorbei."
+    },
+    "placeholderDescription": "Sobald verbundene Konten Inhalte veröffentlicht haben und die Analysen synchronisiert sind, zeigt dieses Diagramm, welche Plattformen wachsen, stagnieren oder unterdurchschnittlich abschneiden.",
+    "placeholderTitle": "Trendlinien erscheinen hier, sobald Performance-Daten vorliegen",
+    "timeseriesTitle": "Beitragsaufrufe nach Plattform im Zeitverlauf"
+  },
+  "hooksOutlierFilter": {
+    "allPosts": "Alle Beiträge",
+    "breakoutsOnly": "Nur Durchbrüche",
+    "label": "Ausreißer-Filter",
+    "outliersFirst": "Ausreißer zuerst"
+  },
+  "outliers": {
+    "analyzeHook": "Hook analysieren",
+    "baseline": "Basislinie",
+    "breakoutTier": "Durchbruch (10x+)",
+    "calculatedByGenfeed": "Von Genfeed berechnet",
+    "computed": "Berechnet",
+    "contributingPosts": "Einbezogene Beiträge",
+    "empty": "Keine Ausreißer-Beiträge für diese Filter",
+    "excludedPosts": "Ausgeschlossene Beiträge",
+    "instagram": "Instagram",
+    "insufficient": "Nicht genug Daten – dieses Konto braucht mindestens 5 berechtigte Beiträge",
+    "tiktok": "TikTok",
+    "twitter": "Twitter",
+    "youtube": "YouTube",
+    "facebook": "Facebook",
+    "loadingBaseline": "Basislinie wird geladen…",
+    "medianViews": "Median der Aufrufe",
+    "noContributors": "Keine einbezogenen Beiträge in diesem Snapshot.",
+    "noExcluded": "Keine ausgeschlossenen Beiträge.",
+    "openPost": "Beitrag öffnen",
+    "outlierTier": "Ausreißer (3x+)",
+    "pinnedUnknown": "Fixierung unbekannt",
+    "platform": "Plattform",
+    "post": "Beitrag",
+    "promotedUnknown": "Bewerbung unbekannt",
+    "ratio": "Verhältnis",
+    "remix": "Remixen",
+    "sampleSize": "Stichprobengröße",
+    "selectPost": "Wählen Sie einen Beitrag, um seine Basislinie zu prüfen.",
+    "sheetDescription": "Median der Aufrufe der neuesten berechtigten Beiträge, mit Ausschlüssen.",
+    "status": "Status",
+    "tier": "Stufe",
+    "unknownEligibility": "Berechtigung unbekannt",
+    "unknownEligibilityReady": "Der Status „fixiert“ und „beworben“ war für dieses Konto verfügbar.",
+    "views": "Aufrufe",
+    "window": "Zeitfenster",
+    "youtubeMultipleNote": "Dieses Vielfache wird von Genfeed aus den YouTube-Aufrufzahlen berechnet. Es ist keine von YouTube bereitgestellte Kennzahl.",
+    "postsLabel": "Ausreißer-Beiträge",
+    "postsTotalLabel": "Beiträge",
+    "loadError": "Ausreißer-Beiträge konnten nicht geladen werden"
+  },
+  "accounts": {
+    "account": "Konto",
+    "accounts": "Konten",
+    "brand": "Marke",
+    "errorTitle": "Fehler bei den Konto-Analysen",
+    "evaluation": "Bewertung",
+    "evaluationWindow": "Bewertungszeitraum",
+    "evaluationWindowOption": "{weeks, plural, one {# Woche} other {# Wochen}}",
+    "followers": "Follower",
+    "health": "Zustand",
+    "healthHealthy": "Gesund",
+    "healthInsufficientData": "Nicht genug Daten",
+    "healthManual": "Manuell",
+    "healthUnderperforming": "Unterdurchschnittlich",
+    "healthWatch": "Beobachten",
+    "loadError": "Konto-Analysen konnten nicht geladen werden.",
+    "loading": "Konto-Analysen werden geladen…",
+    "metric": "Kennzahl",
+    "noConnectedAccounts": "Keine verbundenen Konten",
+    "noTrend": "Keine Trenddaten für diesen Zeitraum",
+    "posts": "Beiträge",
+    "postsOverWeeks": "{posts, plural, one {# Beitrag} other {# Beiträge}} in {weeks, plural, one {# Woche} other {# Wochen}}",
+    "rankByMetric": "Nach Kennzahl ranken",
+    "saveEvaluation": "Bewertung speichern",
+    "searchAccounts": "Konten suchen",
+    "topAccounts": "Top-Konten",
+    "trend": "Trend",
+    "views": "Aufrufe",
+    "xGrowthActivity": "Veröffentlichungen in diesem Zeitraum",
+    "xGrowthActivityEmpty": "Keine Veröffentlichungen dieses Kontos in diesem Zeitraum",
+    "xGrowthApprovalNone": "Keine Freigabe erfasst",
+    "xGrowthColApproval": "Freigabe",
+    "xGrowthColMetrics": "Kennzahlen",
+    "xGrowthColPost": "Veröffentlichung",
+    "xGrowthColSent": "Gesendet",
+    "xGrowthColType": "Typ",
+    "xGrowthConversions": "Direkte Conversions",
+    "xGrowthConversionsUnavailable": "Nicht verfügbar: Mit diesem Bericht ist keine Tracking-Link-Journey verbunden.",
+    "xGrowthCorrelation": "Dies ist die Entwicklung des Kontos im Zeitverlauf. Es belegt nicht, dass ein Beitrag oder eine Antwort einen Follow ausgelöst hat.",
+    "xGrowthFollowerChange": "{change} Follower",
+    "xGrowthFollowerRange": "Von {start} am {startDate} auf {end} am {endDate}, {observedDays} von {periodDays} Tagen beobachtet.",
+    "xGrowthFollowers": "Follower",
+    "xGrowthKindPost": "Beitrag",
+    "xGrowthKindQuote": "Zitat",
+    "xGrowthKindReply": "Antwort",
+    "xGrowthKindUnknown": "Unbekannt",
+    "xGrowthLoadError": "Der X-Aktivitätsbericht konnte für diesen Zeitraum nicht geladen werden.",
+    "xGrowthMetricsObserved": "{views} Aufrufe",
+    "xGrowthMetricsPartial": "Teilweise erfasst",
+    "xGrowthMetricsPending": "Noch nicht erfasst",
+    "xGrowthMetricsStale": "Veraltet",
+    "xGrowthMetricsUnavailable": "Nicht verfügbar",
+    "xGrowthNotEnough": "Nicht genug Daten",
+    "xGrowthProfileTraffic": "Profil-Traffic",
+    "xGrowthProfileTrafficUnavailable": "Nicht verfügbar: X meldet keine Profilklicks.",
+    "xGrowthReasonLowCoverage": "Die Follower-Zahlen decken diesen Zeitraum nur zu wenig ab ({observedDays} von {periodDays} Tagen).",
+    "xGrowthReasonNoSnapshots": "In diesem Zeitraum wurden keine Follower-Zahlen erfasst.",
+    "xGrowthReasonReset": "Ein starker Rückgang hat nur eine Follower-Zahl zum Vergleichen übrig gelassen.",
+    "xGrowthReasonSingleSnapshot": "In diesem Zeitraum wurde nur eine Follower-Zahl erfasst.",
+    "xGrowthReset": "Die Follower-Zahl ist am {date} stark gefallen ({from} auf {to}), daher wird die Veränderung ab diesem Tag gemessen.",
+    "xGrowthSentNone": "Keine Sendebestätigung",
+    "xGrowthTitle": "X-Aktivität und -Wachstum",
+    "xGrowthTruncated": "Es werden nur die ersten Veröffentlichungen angezeigt; verkürzen Sie den Zeitraum, um den Rest zu sehen."
+  },
+  "performanceDataset": {
+    "coldStartHintLink": "Weitere Konten verbinden",
+    "confidence": {
+      "high": "Hohe Konfidenz",
+      "low": "Niedrige Konfidenz",
+      "medium": "Mittlere Konfidenz",
+      "none": "Keine Konfidenz"
+    },
+    "importedBadge": "Importiert",
+    "summaryLine": "{total, plural, one {# Beitrag} other {# Beiträge}} · {imported} importiert",
+    "title": "Performance-Datensatz"
+  },
+  "trends": {
+    "page": {
+      "heading": "Social-Media-Trends",
+      "trendingTopics": "Trendthemen",
+      "trendingHashtags": "Trend-Hashtags",
+      "trendingSounds": "Trend-Sounds",
+      "subtitle": "Öffentliche Themen, Videos, Hashtags und Sounds, die plattformübergreifend im Trend liegen"
+    },
+    "header": {
+      "latestObserved": "Zuletzt beobachtete Quelle {date}",
+      "tracking": "Verfolgt {videoCount} herausragende Videos auf {platformCount} Plattformen",
+      "highestVolume": "Höchstes Termvolumen:",
+      "mentions": "({count} Erwähnungen)",
+      "keywords": "{count} aktive Keywords überwacht"
+    },
+    "columns": {
+      "platform": "Plattform",
+      "topic": "Thema",
+      "mentions": "Erwähnungen",
+      "growth": "Wachstum",
+      "virality": "Viralität"
+    },
+    "topics": {
+      "description": "Klicken Sie auf einen Trend, um detaillierte Analysen und plattformübergreifende Daten zu sehen.",
+      "empty": "Keine Trendthemen verfügbar.",
+      "emptyDescription": "Versuchen Sie einen anderen Veröffentlichungszeitraum oder prüfen Sie den Erfassungsstatus für diesen Markt.",
+      "emptyBrand": "Noch keine Trends passen zu dieser Marke.",
+      "emptyBrandDescription": "Markentrends werden mit der Markenbeschreibung sowie deren Keywords, Kategorien und Hashtags abgeglichen. Fügen Sie diese der Marke hinzu oder wechseln Sie unter Filter zu Markttrends."
+    },
+    "detail": {
+      "loadingTitle": "Trend wird geladen…",
+      "notFound": "Trend nicht gefunden",
+      "error": "Fehler",
+      "goBack": "Zurück",
+      "backToTrends": "Zurück zu Trends",
+      "trendingTopic": "Trendthema",
+      "trendMetrics": "Trend-Kennzahlen",
+      "remixInAgent": "Im Agent remixen",
+      "relatedHashtags": "Verwandte Hashtags",
+      "sampleContent": "Beispielinhalte",
+      "metrics": {
+        "mentions": {
+          "label": "Erwähnungen"
+        },
+        "growthRate": {
+          "label": "Wachstumsrate"
+        },
+        "viralityScore": {
+          "label": "Viralitäts-Score"
+        },
+        "engagementRate": {
+          "label": "Interaktionsrate"
+        },
+        "reach": {
+          "label": "Reichweite"
+        },
+        "impressions": {
+          "label": "Impressionen"
+        }
+      },
+      "analysis": {
+        "title": "Trendanalyse",
+        "direction": "Richtung",
+        "avgVirality": "Ø Viralität (14 T)",
+        "growthRate": "Wachstumsrate (14 T)",
+        "peak": "Spitze: {mentions} Erwähnungen am {date}"
+      },
+      "related": {
+        "title": "Plattformübergreifende Trends",
+        "description": "Ähnliche Trends auf anderen Plattformen"
+      }
+    },
+    "corpusHealth": {
+      "title": "Quellenstatus",
+      "unavailableDescription": "Der Quellenstatus konnte nicht geladen werden. Zuvor geladene Angaben können veraltet sein. Gespeicherte Elemente bleiben verfügbar.",
+      "description": "Der Status beschreibt die Abdeckung der gespeicherten Quellen. Er bestätigt nicht, dass eine Aktualisierung beim Anbieter erfolgreich war.",
+      "notRecorded": "Nicht erfasst",
+      "status": {
+        "healthy": "gesund",
+        "stale": "veraltet",
+        "degraded": "beeinträchtigt",
+        "empty": "leer",
+        "unavailable": "nicht verfügbar"
+      },
+      "corpusStatus": {
+        "healthy": "Trend-Korpus gesund",
+        "stale": "Trend-Korpus veraltet",
+        "degraded": "Trend-Korpus beeinträchtigt",
+        "empty": "Trend-Korpus leer",
+        "unavailable": "Trend-Korpus nicht verfügbar"
+      },
+      "failure": {
+        "empty_source_preview": "Es wurden keine Quellenvorschauen beobachtet.",
+        "fallback_source_preview": "Gespeicherte Ersatzvorschauen werden verwendet.",
+        "stale_source_preview": "Gespeicherte Quellenvorschauen sind veraltet.",
+        "refresh_failed": "Die letzte Aktualisierung beim Anbieter ist fehlgeschlagen oder nicht verfügbar."
+      },
+      "sourceTimestampLabel": "Zuletzt beobachtet",
+      "lastRefreshLabel": "Letzte Aktualisierung"
+    }
+  },
+  "breakouts": {
+    "loadingBrandContext": "Markenkontext wird geladen…",
+    "loading": "Durchbruch-Reaktionen werden geladen…",
+    "empty": "Für diese Marke wurden keine Durchbruch-Reaktionen erkannt.",
+    "loadError": "Durchbruch-Reaktionen konnten nicht geladen werden. Möglicherweise hat sich Ihr Zugriff geändert.",
+    "detailLoadError": "Diese Reaktion konnte nicht geladen werden. Sie ist möglicherweise nicht verfügbar oder Ihr Zugriff hat sich geändert.",
+    "unknownFormat": "Unbekanntes Format",
+    "sourceCurrent": "Erkannter Durchbruch",
+    "sourceChanged": "Quelle geändert oder nicht verfügbar",
+    "originalPost": "Ursprünglicher Beitrag: {externalId}",
+    "ratioUnavailable": "Performance-Verhältnis nicht verfügbar",
+    "ratioMedian": "{ratio}× der vergleichbare Median",
+    "detectedAt": "Erkannt: {detectedAt}",
+    "responseState": "Reaktionsstatus: {state}",
+    "inspectLabel": "Durchbruch {externalId} untersuchen",
+    "inspect": "Reaktion untersuchen",
+    "closeDetails": "Details schließen",
+    "loadingDetails": "Details der Reaktion werden geladen…",
+    "detail": {
+      "label": "Details der Durchbruch-Reaktion",
+      "heading": "Details der Reaktion",
+      "responseState": "Reaktionsstatus: {state}",
+      "notice": "Die Erkennung bestätigt weder Generierung noch Veröffentlichung. Aktualisieren Sie, um den neuesten Status zu lesen.",
+      "sourceHeading": "Quellennachweis",
+      "unknownFormat": "Unbekanntes Format",
+      "originalPost": "Ursprünglicher Beitrag: {externalId}",
+      "openOriginal": "Ursprünglichen Beitrag öffnen",
+      "sourceChanged": "Der ursprüngliche Beitrag hat sich geändert oder ist nicht verfügbar. Die Ausführung der Reaktion ist angehalten.",
+      "performance": "Performance: {ratio} des vergleichbaren Medians",
+      "unavailable": "Nicht verfügbar",
+      "metrics": "{metric}: {value} · Median: {median} · Frühere Beiträge: {sampleSize}",
+      "provenance": "Herkunft der Reichweite: {scope}",
+      "legacyProvenance": "In diesem Legacy-Beleg nicht aufbewahrt",
+      "evidenceRecorded": "Nachweis erfasst: {evaluatedAt} · {source}",
+      "unknownMetricSource": "Unbekannte Kennzahlenquelle",
+      "triggerUnavailable": "Verifizierter Auslösernachweis ist nicht verfügbar.",
+      "outputsHeading": "Folge-Ausgaben",
+      "outputsConflict": "Der Reaktionsstatus muss abgeglichen werden. Der Ausgabeplan konnte nicht verifiziert werden.",
+      "outputsNotLoaded": "Der detaillierte Ausgabestatus wurde nicht geladen.",
+      "outputsEmpty": "Es wurden keine Folge-Ausgaben reserviert.",
+      "outputTitle": "Ausgabe {ordinal}: {kind} · {format}",
+      "kindQuote": "X-Zitat",
+      "kindFollowUp": "Folgebeitrag",
+      "outputUnavailable": "Der Ausgabestatus ist nicht verfügbar. Die Ausführung ist angehalten.",
+      "openFollowUp": "Folgebeitrag {ordinal} öffnen",
+      "publishedPost": "Veröffentlichter Beitrag: {externalId}",
+      "capacityHeading": "Kapazität",
+      "capacityUnchecked": "Verbleibende Credits und Veröffentlichungs-Slots wurden für keine Strategie geprüft.",
+      "capacityHeld": "Die Kapazität ist angehalten. {reason}",
+      "remainingSlots": "Verbleibende Veröffentlichungs-Slots: {value}",
+      "availableCredits": "Verfügbare Credits der Organisation: {value}",
+      "snapshot": "Orientierender Snapshot vom {capturedAt}. Diese Abfrage reserviert keine Credits oder Veröffentlichungs-Slots.",
+      "statusRead": "Status gelesen: {readAt}",
+      "states": {
+        "not_submitted": "Nicht eingereicht",
+        "generation_in_flight": "Wird generiert",
+        "reconciliation_required": "Abgleich nötig",
+        "generated": "Generiert",
+        "draft": "Entwurf",
+        "awaiting_review": "Wartet auf Prüfung",
+        "scheduled": "Geplant",
+        "paused": "Pausiert",
+        "publishing": "Wird veröffentlicht",
+        "published": "Veröffentlicht",
+        "failed": "Fehlgeschlagen",
+        "suppressed": "Unterdrückt",
+        "expired": "Abgelaufen"
+      },
+      "reasons": {
+        "not_dispatched": "Die Generierung wurde nicht gestartet.",
+        "provider_pending": "Wartet auf die bestehende Generierungsanfrage.",
+        "generation_receipt_missing": "Das Generierungsergebnis muss abgeglichen werden.",
+        "receipt_invalid": "Das gespeicherte Generierungsergebnis konnte nicht verifiziert werden.",
+        "generation_outcome_indeterminate": "Das Ergebnis der Generierung ist ungewiss.",
+        "generation_failed": "Die Generierung ist fehlgeschlagen.",
+        "quality_or_brand_blocked": "Marken- oder Qualitätsprüfungen halten diese Ausgabe zurück.",
+        "media_brand_capability_unavailable": "Die Generierung ist angehalten, weil dieses Medienformat die Markenanforderungen noch nicht erfüllen kann.",
+        "quality_evaluation_pending": "Die Qualitätsbewertung muss abgeglichen werden, bevor dieser Entwurf fortfahren kann.",
+        "platform_quality_blocked": "Dieser Entwurf hat die Qualitätsanforderungen des Kontos nicht erfüllt.",
+        "approved_brand_required": "Ein genehmigter Marken-Snapshot ist erforderlich.",
+        "brand_review_required": "Eine Markenprüfung ist erforderlich.",
+        "artifact_binding_missing": "Der generierte Inhalt wurde keinem Beitrag zugeordnet.",
+        "publication_admission_required": "Die üblichen Veröffentlichungsprüfungen sind weiterhin erforderlich.",
+        "publication_confirmation_missing": "Die Veröffentlichung wurde nicht bestätigt.",
+        "publication_in_flight": "Wartet auf die Veröffentlichungsbestätigung.",
+        "publication_failed": "Die Veröffentlichung ist fehlgeschlagen.",
+        "publication_paused": "Die Veröffentlichung ist pausiert.",
+        "publication_cancelled": "Die Veröffentlichung wurde abgebrochen.",
+        "output_suppressed": "Diese Ausgabe wurde unterdrückt.",
+        "output_expired": "Diese Ausgabe ist abgelaufen.",
+        "confirmed_publication": "Die Veröffentlichung ist bestätigt."
+      },
+      "capacityReasons": {
+        "missing_strategy": "Der ausgewählte Agent ist nicht verfügbar.",
+        "account_unavailable": "Das verbundene Konto ist nicht verfügbar.",
+        "wallet_unavailable": "Das aktuelle Credit-Guthaben ist nicht verfügbar.",
+        "ledger_usage_unavailable": "Aktuelle Ausgaben oder reservierte Credits konnten nicht verifiziert werden.",
+        "policy_unreadable": "Das Agent-Budget oder die Veröffentlichungsrichtlinie konnte nicht verifiziert werden."
+      }
+    },
+    "totalLabel": "Reaktionen"
+  },
+  "winners": {
+    "allPosts": "Alle Beiträge",
+    "columns": {
+      "evidence": "Warum er gewonnen hat",
+      "post": "Beitrag"
+    },
+    "empty": "Keine Gewinner in diesem Zeitraum. Ein Beitrag gewinnt, wenn eine Kennzahl das übliche Ergebnis seines Kontos übertrifft und genügend ausgereifte Beiträge zum Vergleich vorliegen.",
+    "evidence": "{signal} {ratio}× Basislinie ({value} vs. {baseline}, {sampleSize} Beiträge)",
+    "loadError": "Gewinner konnten nicht geladen werden.",
+    "remix": "Diesen Gewinner remixen",
+    "showLabel": "Beiträge anzeigen",
+    "signals": {
+      "comments": "Kommentare",
+      "engagementRate": "Interaktionsrate",
+      "likes": "Likes",
+      "views": "Aufrufe"
+    },
+    "tableLabel": "Gewinnende Beiträge",
+    "tiers": {
+      "breakout": "Durchbruch",
+      "outlier": "Ausreißer"
+    },
+    "untitled": "Beitrag ohne Titel",
+    "winners": "Gewinner"
+  },
+  "sourceFilter": {
+    "all": "Alle Quellen",
+    "audience": "Zielgruppe",
+    "aria": "Beitrags-Analysen nach Quelle filtern",
+    "extension": "Importiert",
+    "menuLabel": "Quelle"
+  },
+  "postCard": {
+    "engagement": "Interaktion",
+    "engagementRate": "Interaktionsrate",
+    "loadingPost": "Beitrag wird geladen",
+    "views": "Aufrufe"
+  },
+  "trackPost": {
+    "title": "Beitrag verfolgen",
+    "description": "Importieren Sie den Link zu einem veröffentlichten X-, YouTube- oder LinkedIn-Beitrag. Importierte Beiträge bleiben getrennt von über Genfeed veröffentlichten Beiträgen.",
+    "url": "Beitragslink",
+    "urlPlaceholder": "https://",
+    "optionalTitle": "Titel (optional)",
+    "optionalDate": "Veröffentlichungsdatum (optional)",
+    "dateHelp": "Bei LinkedIn-Beiträgen stammt das Datum aus dem Aktivitätslink, sofern verfügbar. Verwenden Sie bei Artikeln das ursprüngliche Datum oder lassen Sie das Feld leer, um heute zu verwenden.",
+    "linkedInNotice": "LinkedIn-Kennzahlen sind erst verfügbar, wenn der API-Zugang genehmigt ist.",
+    "cancel": "Abbrechen",
+    "submit": "Beitrag importieren",
+    "error": "Dieser Beitrag konnte nicht importiert werden. Prüfen Sie den Link und versuchen Sie es erneut.",
+    "selectBrand": "Wählen Sie eine Marke, um einen Beitrag zu importieren",
+    "alreadyImported": "Bereits verfolgt – der vorhandene Beitrag wurde geöffnet",
+    "imported": "Beitrag importiert",
+    "tracking": "Wird verfolgt – Kennzahlen erscheinen nach der nächsten Synchronisierung",
+    "connectAccount": "Verbinden Sie das Konto, das diesen Beitrag veröffentlicht hat, um seine Analysen zu synchronisieren",
+    "unavailable": "Link gespeichert – Kennzahlen nicht verfügbar",
+    "badge": "Importiert",
+    "pendingMetrics": "Warten auf Kennzahlen",
+    "unavailableMetrics": "Kennzahlen nicht verfügbar"
+  },
+  "brandsList": {
+    "kpi": {
+      "brands": "Marken",
+      "organizations": "Organisationen",
+      "vsLastPeriod": "ggü. Vorperiode"
+    }
+  }
+}

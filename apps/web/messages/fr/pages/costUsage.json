@@ -1,0 +1,72 @@
+{
+  "actions": {
+    "exportCsv": "Exporter les crédits",
+    "refresh": "Actualiser"
+  },
+  "errors": {
+    "export": "Impossible d’exporter l’utilisation. Réessayez.",
+    "loadTitle": "Impossible de charger l’utilisation. Essayez d’actualiser."
+  },
+  "filters": {
+    "allBrands": "Toutes les marques",
+    "brand": "Marque",
+    "dateRange": "Période",
+    "lastDays": "{days} derniers jours"
+  },
+  "metrics": {
+    "creditsUsed": {
+      "label": "Crédits utilisés"
+    },
+    "generations": {
+      "label": "Générations"
+    },
+    "activeDays": {
+      "label": "Jours actifs"
+    }
+  },
+  "notifications": {
+    "exported": "Rapport de crédits exporté"
+  },
+  "title": "Utilisation",
+  "tabs": {
+    "overview": "Vue d’ensemble",
+    "generations": "Générations",
+    "workflows": "Workflows"
+  },
+  "notRecorded": "Non enregistré",
+  "entryTypes": {
+    "llm": "Génération de texte",
+    "media": "Génération de médias",
+    "credit": "Débit de crédits"
+  },
+  "charts": {
+    "creditsUsed": "Consommation quotidienne de crédits (GEN)",
+    "generationCount": "Générations par jour",
+    "loading": "Chargement du graphique…"
+  },
+  "tables": {
+    "brandSplit": {
+      "label": "Utilisation par marque"
+    },
+    "emptyLabel": "Aucune utilisation sur cette période",
+    "headers": {
+      "brand": "Marque",
+      "creditsUsed": "Crédits utilisés",
+      "generations": "Générations",
+      "model": "Modèle",
+      "type": "Type",
+      "when": "Quand"
+    },
+    "ledger": {
+      "label": "Historique des générations",
+      "entries": "entrées",
+      "creditNotice": "Les débits de crédits sont enregistrés séparément. « Non enregistré » signifie qu’une génération n’a aucun montant de crédits associé. Les exports contiennent jusqu’à 10 000 entrées."
+    }
+  },
+  "workflowAccounting": {
+    "execution": "Exécution",
+    "title": "Utilisation des workflows",
+    "empty": "Aucun workflow sur cette période",
+    "limit": "Les 100 derniers workflows de cette période. Ces totaux forment une vue distincte de l’utilisation ; ne les ajoutez pas aux totaux des générations."
+  }
+}

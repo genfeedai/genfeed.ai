@@ -1,0 +1,16 @@
+{
+  "apply": "Anwenden",
+  "applySelected": "Ausgewählte Felder anwenden",
+  "empty": "Leer",
+  "importSelectedAssets": "Ausgewählte Assets importieren",
+  "noProposal": "Kein Vorschlag",
+  "replaceExisting": "Vorhandenes Logo/Banner ersetzen",
+  "replaceExistingAria": "Vorhandenes Logo und Banner ersetzen",
+  "select": "Auswählen",
+  "socialUrls": "Social-URLs",
+  "socialUrlsPlaceholder": "Social-URLs (optional, durch Kommas getrennt)",
+  "sourceEvidence": "Quellenbelege",
+  "title": "Brand-Kit-Prüfung",
+  "websiteUrl": "Website-URL",
+  "websiteUrlPlaceholder": "https://example.com"
+}

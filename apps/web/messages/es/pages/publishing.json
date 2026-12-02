@@ -416,7 +416,7 @@
       "ingredient": "Ingrediente",
       "notRecorded": "Sin registrar",
       "openDraft": "Abrir el borrador",
-      "openWorkflowRun": "Abrir la ejecución del workflow",
+      "openWorkflowRun": "Abrir la ejecución del flujo de trabajo",
       "post": "Publicación",
       "recipe": "Receta",
       "run": "Ejecución",
@@ -424,8 +424,8 @@
       "title": "Procedencia",
       "topic": "Tema",
       "variant": "Variante",
-      "workflow": "Workflow",
-      "workflowRun": "Ejecución del workflow"
+      "workflow": "Flujo de trabajo",
+      "workflowRun": "Ejecución del flujo de trabajo"
     },
     "preview": {
       "empty": "No hay vista previa disponible para este borrador.",
@@ -443,7 +443,7 @@
       "noPreview": "Sin vista previa",
       "previewImage": "Vista previa del medio que usaría esta solicitud",
       "previewVideo": "Vista previa del vídeo que usaría esta solicitud",
-      "loadFailed": "No se pudieron cargar las aprobaciones de workflows y MCP",
+      "loadFailed": "No se pudieron cargar las aprobaciones de flujos de trabajo y MCP",
       "highlightMissing": "Esa solicitud ya se resolvió o no es visible para ti.",
       "columns": {
         "brand": "Marca",
@@ -454,7 +454,7 @@
       },
       "sources": {
         "agent": "Agente",
-        "workflow": "Workflow",
+        "workflow": "Flujo de trabajo",
         "mcpClient": "Cliente MCP"
       },
       "emptyFilteredTitle": "Nada de estas fuentes",
@@ -475,7 +475,7 @@
       "clearSelection": "Quitar",
       "bulkApproveTitle": "{count, plural, one {¿Aprobar # solicitud?} other {¿Aprobar # solicitudes?}}",
       "bulkRejectTitle": "{count, plural, one {¿Rechazar # solicitud?} other {¿Rechazar # solicitudes?}}",
-      "bulkApproveMessage": "{credits, plural, =0 {Estas solicitudes se ejecutan tal como se pidió la próxima vez que su cliente o workflow continúe.} other {Estas solicitudes se ejecutan tal como se pidió. Usan unos # créditos en total.}}",
+      "bulkApproveMessage": "{credits, plural, =0 {Estas solicitudes se ejecutan tal como se pidió la próxima vez que su cliente o flujo de trabajo continúe.} other {Estas solicitudes se ejecutan tal como se pidió. Usan unos # créditos en total.}}",
       "bulkRejectMessage": "{count, plural, one {Esta solicitud se rechaza y no se ejecutará.} other {Estas solicitudes se rechazan y no se ejecutarán.}}",
       "bulkApproved": "{count, plural, one {# solicitud aprobada} other {# solicitudes aprobadas}}",
       "bulkRejected": "{count, plural, one {# solicitud rechazada} other {# solicitudes rechazadas}}",

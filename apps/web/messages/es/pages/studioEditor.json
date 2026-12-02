@@ -1,0 +1,56 @@
+{
+  "allProjects": "Todos los proyectos",
+  "cancel": "Cancelar",
+  "createFailed": "No se pudo crear el proyecto. Inténtalo de nuevo.",
+  "createProject": "Crear proyecto",
+  "delete": "Eliminar",
+  "deleteFailed": "No se pudo eliminar el proyecto",
+  "emptyDescription": "Ponle nombre a uno a la izquierda y aparecerá aquí.",
+  "emptySearch": "Ningún proyecto coincide con tu búsqueda.",
+  "emptyTitle": "Aún no hay proyectos",
+  "format": "Formato",
+  "heroDescription": "Ponle nombre a un proyecto y elige un lienzo; luego organiza clips, audio y efectos en la línea de tiempo.",
+  "heroTitle": "¿Qué vamos a editar?",
+  "inspector": "Inspector",
+  "loadFailed": "No se pudieron cargar los proyectos",
+  "loadFailedTitle": "No se pudieron cargar los proyectos",
+  "namePlaceholder": "Ponle nombre a tu proyecto o déjalo vacío para empezar sin título",
+  "nameTooLong": "Mantén el nombre por debajo de {max} caracteres.",
+  "new": "Nuevo",
+  "projectActions": "Más acciones para {name}",
+  "projectName": "Nombre del proyecto",
+  "projects": "Proyectos",
+  "rename": "Renombrar",
+  "renameDescription": "Elige un nombre nuevo para este proyecto.",
+  "renameFailed": "No se pudo renombrar el proyecto",
+  "renameTitle": "Renombrar proyecto",
+  "save": "Guardar",
+  "search": "Buscar proyectos",
+  "sourceVideos": "{count, plural, one {# vídeo está listo para abrirse en la línea de tiempo.} other {# vídeos están listos para abrirse en la línea de tiempo, en orden.}}",
+  "starters": {
+    "landscape": {
+      "title": "Vídeo horizontal",
+      "description": "16:9 para YouTube y la web"
+    },
+    "portrait": {
+      "title": "Short vertical",
+      "description": "9:16 para Reels, TikTok y Shorts"
+    },
+    "square": {
+      "title": "Publicación cuadrada",
+      "description": "1:1 para los feeds"
+    }
+  },
+  "toolbar": {
+    "redo": "Rehacer",
+    "redoTooltip": "Rehacer (Mayús+Cmd/Ctrl+Z)",
+    "saveFailed": "Aún sin guardar. Reintentando",
+    "saved": "Todos los cambios guardados",
+    "saving": "Guardando…",
+    "undo": "Deshacer",
+    "undoTooltip": "Deshacer (Cmd/Ctrl+Z)",
+    "unsaved": "Cambios sin guardar"
+  },
+  "untitled": "Proyecto sin título",
+  "videoEdit": "Edición de vídeo"
+}

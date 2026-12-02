@@ -1,0 +1,11 @@
+{
+  "currentWindow": "Aktuelles Fenster",
+  "excludedSources": "Ausgeschlossen / fehlend: {sources}",
+  "includedSources": "Enthalten: {sources}",
+  "monitoredSources": "{count, plural, one {# überwachte Quelle} other {# überwachte Quellen}}",
+  "openSource": "Quelle öffnen",
+  "previousWindow": "Vorheriges Fenster",
+  "responseUnavailable": "Antwort für diesen Beleg nicht verfügbar",
+  "sourceCoverage": "Quellenabdeckung",
+  "title": "Social-Intelligence-Posteingang"
+}

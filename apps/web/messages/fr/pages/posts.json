@@ -160,7 +160,7 @@
         "label": "Aucune publication importée"
       },
       "loadError": "Impossible de charger les publications importées. Actualisez pour réessayer.",
-      "openAnalytics": "Ouvrir les statistiques de {title}",
+      "openAnalytics": "Ouvrir les analyses de {title}",
       "sourceBadge": "Importé",
       "tableLabel": "Publications importées",
       "untitled": "Publication importée"
