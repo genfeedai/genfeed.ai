@@ -200,6 +200,8 @@ export interface IUserCreatedPayload {
   name?: string;
   /** The workspace created for the user, shown instead of its id. */
   organizationLabel?: string;
+  /** Approximate signup location, "City, Region, Country". */
+  location?: string;
   firstName?: string;
   lastName?: string;
   avatar?: string;
