@@ -8,6 +8,7 @@ import HomeMarket from './_market';
 import HomePriceLine from './_price-line';
 import HomePricing from './_pricing';
 import HomeProduct from './_product';
+import HomeProviders from './_providers';
 
 vi.mock('next/image', () => ({
   default: ({
@@ -96,7 +97,12 @@ describe('the home page in French', () => {
     render(<HomeAsks locale="fr" />);
     expect(
       screen.getByRole('link', { name: 'Voir ce que fait l’agent' }),
-    ).toHaveAttribute('href', '/agent');
+    ).toHaveAttribute('href', '/fr/agent');
+
+    render(<HomeProviders locale="fr" />);
+    expect(
+      screen.getByRole('link', { name: 'Voir tous les modèles' }),
+    ).toHaveAttribute('href', '/models');
   });
 
   it('answers the questions in French', () => {

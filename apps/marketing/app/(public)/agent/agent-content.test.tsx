@@ -144,4 +144,23 @@ describe('AgentContent', () => {
 
     window.removeEventListener('genfeed:marketing:button-click', listener);
   });
+
+  it('reads in German, keeps the commands as typed and links the briefs to their pages', () => {
+    render(<AgentContent locale="de" />);
+
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Nutzen Sie Genfeed aus Ihrem Agenten',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('bun add -g @genfeedai/cli')).toBeInTheDocument();
+    expect(screen.getByText('MCP-Server')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Entwickler-Hub' }),
+    ).toHaveAttribute('href', '/developers');
+    expect(
+      screen.getAllByRole('link').map((link) => link.getAttribute('href')),
+    ).toContain('/use-cases/creators');
+  });
 });

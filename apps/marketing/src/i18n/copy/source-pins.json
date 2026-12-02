@@ -1,4 +1,9 @@
 {
+  "agent": {
+    "de": "2d690ec8a3949cd4",
+    "es": "2d690ec8a3949cd4",
+    "fr": "2d690ec8a3949cd4"
+  },
   "chrome": {
     "de": "6cd1dd3cbf7b3035",
     "es": "6cd1dd3cbf7b3035",
@@ -9,6 +14,11 @@
     "es": "e2856ebf724bcee5",
     "fr": "e2856ebf724bcee5"
   },
+  "features": {
+    "de": "5bcc5b1dd4ab8622",
+    "es": "5bcc5b1dd4ab8622",
+    "fr": "5bcc5b1dd4ab8622"
+  },
   "home": {
     "de": "915e63e3c6c13152",
     "es": "915e63e3c6c13152",
@@ -18,10 +28,5 @@
     "de": "19aaaf47ea0bdcf3",
     "es": "19aaaf47ea0bdcf3",
     "fr": "19aaaf47ea0bdcf3"
-  },
-  "features": {
-    "de": "5bcc5b1dd4ab8622",
-    "es": "5bcc5b1dd4ab8622",
-    "fr": "5bcc5b1dd4ab8622"
   }
 }
