@@ -1,4 +1,5 @@
 import type { AgentInstallation } from '@genfeedai/contracts/interfaces/website/agent-installation.interface';
+import { AGENT_CLIENTS_COPY_EN } from '@website-src/i18n/copy/agent-clients.en';
 
 const PLUS_SIGNS_PATTERN = /\+/g;
 const SLASHES_PATTERN = /\//g;
@@ -9,92 +10,36 @@ const repository = 'https://github.com/genfeedai/agent';
 // only with `modal=add-custom-connector`; without it the link stays in the browser.
 const CLAUDE_CONNECTORS_URL =
   'https://claude.ai/customize/connectors?modal=add-custom-connector';
-const connector =
-  'In Claude, open Customize → Connectors → + Add → Add custom connector. Name it Genfeed, paste the URL below and approve browser sign-in. If Add is unavailable, ask your workspace owner.';
+const INSTALL_TEXTS = AGENT_CLIENTS_COPY_EN.installations;
 
+/** The English install steps. A page in another language reads its own words from the copy. */
 export const agentInstallations = {
   chatgpt: {
+    ...INSTALL_TEXTS.chatgpt,
     destination: 'https://chatgpt.com/plugins',
-    destinationLabel: 'Open ChatGPT',
-    instruction:
-      'In ChatGPT on the web, open Settings → Apps and enable Developer mode where your account or workspace allows it. Choose Create, name the app Genfeed, paste the connector URL below and select OAuth. Full read/write MCP access requires Business or Enterprise/Edu and workspace permission; Pro supports read/fetch. If Create is unavailable, ask your workspace admin. Genfeed is not yet listed in the public directory.',
-    label: 'Connect to ChatGPT',
-    method: 'Custom ChatGPT app',
   },
-  claude: {
-    destination: CLAUDE_CONNECTORS_URL,
-    destinationLabel: 'Open Claude Customize',
-    instruction: connector,
-    label: 'Add to Claude',
-    method: 'Claude connector',
-  },
-  'claude-code': {
-    instruction:
-      'Run `claude mcp add --transport http genfeed --scope user https://mcp.genfeed.ai/mcp` in your terminal, then open /mcp in Claude Code, select Genfeed, and complete browser sign-in. The connector URL below is the same address.',
-    label: 'Add to Claude Code',
-    method: 'Claude Code MCP server',
-  },
+  claude: { ...INSTALL_TEXTS.claude, destination: CLAUDE_CONNECTORS_URL },
+  'claude-code': { ...INSTALL_TEXTS['claude-code'] },
   'claude-cowork': {
+    ...INSTALL_TEXTS['claude-cowork'],
     destination: CLAUDE_CONNECTORS_URL,
-    destinationLabel: 'Open Claude Customize',
-    instruction: `${connector} Then enable Genfeed in your Cowork task.`,
-    label: 'Add to Cowork',
-    method: 'Cowork connector',
   },
   codex: {
+    ...INSTALL_TEXTS.codex,
     command: 'codex plugin marketplace add genfeedai/agent',
-    instruction:
-      'Run this command to register the Genfeed plugin source. Refresh or restart Codex, open Plugins, select the Genfeed source, and install Genfeed. Registration alone does not install the plugin. Complete OAuth when prompted.',
-    label: 'Install in Codex',
-    method: 'Codex plugin',
   },
-  cursor: {
-    destinationLabel: 'Add Genfeed to Cursor',
-    instruction:
-      'Open the install link, confirm the Genfeed MCP server in Cursor, and sign in with Genfeed OAuth. This installs the connector; the packaged playbook is available separately in the agent repository.',
-    label: 'Add to Cursor',
-    method: 'Native Cursor install',
-  },
+  cursor: { ...INSTALL_TEXTS.cursor },
   gemini: {
+    ...INSTALL_TEXTS.gemini,
     command: `gemini extensions install ${repository}`,
-    instruction:
-      'Run this command in Gemini CLI to install the Genfeed extension, including its playbook and MCP connector. Complete authentication in the client. This setup is for Gemini CLI, not the Gemini web app.',
-    label: 'Install in Gemini CLI',
-    method: 'Gemini CLI extension',
   },
-  hermes: {
-    destinationLabel: 'Add Genfeed to Hermes',
-    instruction:
-      'Open the install link in Hermes Desktop, confirm the Genfeed MCP server and approve browser sign-in. For the terminal client, follow the CLI setup instructions.',
-    label: 'Add to Hermes',
-    method: 'Hermes MCP connector',
-  },
-  grok: {
-    destination: 'https://grok.com/connectors',
-    destinationLabel: 'Open Grok connectors',
-    instruction:
-      'Open Grok Connectors, choose New Connector → Custom, paste the Genfeed MCP URL, and complete OAuth.',
-    label: 'Add to Grok',
-    method: 'Grok connector',
-  },
-  'grok-bot': {
-    instruction:
-      'Paste the connection prompt below into your Grok Bot chat, then approve the Genfeed sign-in link in your browser.',
-    label: 'Connect Grok Bot',
-    method: 'Connect from chat',
-  },
-  muse: {
-    instruction:
-      'Paste the connection prompt below into Meta Muse, then approve the Genfeed sign-in link in your browser.',
-    label: 'Connect Meta Muse',
-    method: 'Connect from chat',
-  },
+  hermes: { ...INSTALL_TEXTS.hermes },
+  grok: { ...INSTALL_TEXTS.grok, destination: 'https://grok.com/connectors' },
+  'grok-bot': { ...INSTALL_TEXTS['grok-bot'] },
+  muse: { ...INSTALL_TEXTS.muse },
   openclaw: {
+    ...INSTALL_TEXTS.openclaw,
     command: 'npx skills add genfeedai/agent',
-    instruction:
-      'Install the Genfeed playbook with this command, then configure the hosted MCP connector in your OpenClaw runtime using the URL below. Skill installation alone does not connect or authenticate Genfeed.',
-    label: 'Set up OpenClaw',
-    method: 'Playbook + connector',
   },
 } satisfies Record<string, AgentInstallation>;
 

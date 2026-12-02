@@ -6,6 +6,7 @@ import {
   type LocalizedMarketingLocale,
 } from '../locale-codes';
 import { getAgentCopy } from './agent';
+import { getAgentClientsCopy } from './agent-clients';
 import { getChromeCopy } from './chrome';
 import { getFaqCategories, getFaqPageCopy } from './faq';
 import { getFeaturesCopy } from './features';
@@ -23,6 +24,7 @@ import { getPricingCopy } from './pricing';
  */
 export type SourceNamespace =
   | 'agent'
+  | 'agentClients'
   | 'chrome'
   | 'faq'
   | 'features'
@@ -36,6 +38,7 @@ export type SourcePins = Record<
 
 export const SOURCE_NAMESPACES: readonly SourceNamespace[] = [
   'agent',
+  'agentClients',
   'chrome',
   'faq',
   'features',
@@ -78,6 +81,8 @@ function englishSource(namespace: SourceNamespace): unknown {
   switch (namespace) {
     case 'agent':
       return getAgentCopy('en');
+    case 'agentClients':
+      return getAgentClientsCopy('en');
     case 'chrome':
       return getChromeCopy('en');
     case 'faq':

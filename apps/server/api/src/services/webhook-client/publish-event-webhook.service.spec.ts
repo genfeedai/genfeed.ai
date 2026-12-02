@@ -135,6 +135,29 @@ describe('PublishEventWebhookService', () => {
     });
   });
 
+  it('queues the published events with no URL when the provider returns an empty one', async () => {
+    await service.emitPostPublished({
+      externalProviderId: 'v_pub_url~123',
+      occurredAt: new Date('2026-07-07T10:00:00.000Z'),
+      platform: 'tiktok',
+      post: {
+        credentialId: 'cred_123',
+        id: 'post_tt',
+        organizationId: 'org_123',
+        platform: 'tiktok',
+      },
+      url: '',
+    });
+
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(queue.add).toHaveBeenCalledTimes(2);
+    const payload = (queue.add.mock.calls[0][1] as WebhookJobData).payload;
+    expect(payload).toMatchObject({
+      event: 'target.published',
+      target: { externalProviderId: 'v_pub_url~123', url: null },
+    });
+  });
+
   it('uses stable queue ids and retention for retried failed publish emissions', async () => {
     const input = {
       errorMessage: 'Provider timeout 503',

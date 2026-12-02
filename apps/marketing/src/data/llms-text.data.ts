@@ -27,6 +27,11 @@ import { ModelCategory } from '@genfeedai/contracts';
 import { PLAN_COPY, websitePlans } from '@genfeedai/pricing';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import type { PublicModelCatalogItem } from '@public/models/models-loader';
+import { LOCALIZED_MARKETING_LOCALES } from '@website-src/i18n/locale-codes';
+import {
+  LOCALIZED_PAGES,
+  MARKETING_LOCALE_LABELS,
+} from '@website-src/i18n/locale-pages';
 
 const BASE_URL = 'https://genfeed.ai';
 const PRICING_SUMMARY = `${PLAN_COPY.payg.name} (${PLAN_COPY.payg.monthlyPrice}), ${PLAN_COPY.pro.name} (${PLAN_COPY.pro.priceLabel}), ${PLAN_COPY.scale.name} (${PLAN_COPY.scale.priceLabel}), ${PLAN_COPY.enterprise.name} (custom). Try it on your brand, pay when you publish.`;
@@ -216,6 +221,26 @@ export function renderPublicSurfaceIndex(): string {
 // llms.txt (index)
 // ---------------------------------------------------------------------------
 
+/** The translated pages, from the registry that routes them, one list per language. */
+function appendTranslatedPages(lines: string[]): void {
+  lines.push('## Other languages');
+  lines.push('');
+  for (const locale of LOCALIZED_MARKETING_LOCALES) {
+    const pages = Object.entries(LOCALIZED_PAGES)
+      .filter(([, page]) => page.locales.includes(locale))
+      .map(([path, page]) => {
+        const localized = path === '/' ? `/${locale}` : `/${locale}${path}`;
+        return `[${page.title}](${BASE_URL}${localized})`;
+      });
+    if (pages.length > 0) {
+      lines.push(
+        `- ${MARKETING_LOCALE_LABELS[locale]} (${locale}): ${pages.join(', ')}`,
+      );
+    }
+  }
+  lines.push('');
+}
+
 export function buildLlmsIndex(): string {
   const lines: string[] = [];
 
@@ -322,6 +347,8 @@ export function buildLlmsIndex(): string {
     '- [Documentation](https://docs.genfeed.ai): API references, integration guides, and tutorials',
   );
   lines.push('');
+
+  appendTranslatedPages(lines);
 
   lines.push('## Optional');
   lines.push('');
