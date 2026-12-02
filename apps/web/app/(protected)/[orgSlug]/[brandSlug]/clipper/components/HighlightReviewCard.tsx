@@ -21,6 +21,7 @@ import {
 } from '@ui/primitives/select';
 import Spinner from '@ui/primitives/spinner';
 import { Textarea } from '@ui/primitives/textarea';
+import { useTranslations } from 'next-intl';
 import { useCallback, useReducer, useRef } from 'react';
 import type {
   HighlightReviewCardProps,
@@ -37,11 +38,11 @@ const PLATFORM_OPTIONS = [
 ] as const;
 
 const TONE_OPTIONS = [
-  { label: 'Hook', value: 'hook' },
-  { label: 'Story', value: 'story' },
-  { label: 'Educational', value: 'educational' },
-  { label: 'Controversial', value: 'controversial' },
-  { label: 'Motivational', value: 'motivational' },
+  { labelKey: 'tones.hook', value: 'hook' },
+  { labelKey: 'tones.story', value: 'story' },
+  { labelKey: 'tones.educational', value: 'educational' },
+  { labelKey: 'tones.controversial', value: 'controversial' },
+  { labelKey: 'tones.motivational', value: 'motivational' },
 ] as const;
 
 function getViralityVariant(score: number): BadgeVariant {
@@ -87,6 +88,8 @@ export default function HighlightReviewCard({
   projectId,
   clipsService,
 }: HighlightReviewCardProps) {
+  const translate = useTranslations('pages.studioClipper');
+
   const duration = formatMinutesSeconds(
     Math.round(highlight.end_time - highlight.start_time),
   );
@@ -120,7 +123,7 @@ export default function HighlightReviewCard({
     } catch (err: unknown) {
       dispatch({
         type: 'REWRITE_ERROR',
-        error: err instanceof Error ? err.message : 'Rewrite failed',
+        error: err instanceof Error ? err.message : translate('rewriteFailed'),
       });
     }
   }, [
@@ -133,6 +136,7 @@ export default function HighlightReviewCard({
     platform,
     tone,
     onScriptEdit,
+    translate,
   ]);
 
   const handleRestoreOriginal = useCallback(() => {
@@ -181,7 +185,7 @@ export default function HighlightReviewCard({
         onChange={(e) => onScriptEdit(e.target.value)}
         rows={3}
         className="w-full resize-none text-xs"
-        placeholder="Edit the script or caption text for this clip..."
+        placeholder={translate('editTheScriptOrCaption')}
       />
 
       {/* Viral rewrite controls */}
@@ -217,7 +221,7 @@ export default function HighlightReviewCard({
             <SelectContent>
               {TONE_OPTIONS.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {translate(opt.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -236,7 +240,9 @@ export default function HighlightReviewCard({
                 className="text-primary-foreground"
               />
             ) : null}
-            <span>{isRewriting ? 'Rewriting...' : 'Make it viral'}</span>
+            <span>
+              {isRewriting ? translate('rewriting') : translate('makeItViral')}
+            </span>
           </Button>
 
           {/* Restore original */}
@@ -246,7 +252,7 @@ export default function HighlightReviewCard({
               className="text-2xs text-muted-foreground hover:text-foreground"
               onClick={handleRestoreOriginal}
             >
-              Restore original
+              {translate('restoreOriginal')}
             </Button>
           )}
         </div>

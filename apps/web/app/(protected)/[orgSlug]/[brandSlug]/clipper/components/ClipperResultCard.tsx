@@ -32,49 +32,51 @@ const NON_ALPHANUMERIC_CHARS_PATTERN = /[^a-zA-Z0-9]/g;
 
 const STATUS_CONFIG: Record<
   ClipStatus,
-  { label?: string; variant: BadgeVariant }
+  { labelKey?: string; variant: BadgeVariant }
 > = {
   captioning: {
     variant: 'info',
-    label: 'Captioning',
+    labelKey: 'clipStatus.captioning',
   },
   completed: {
     variant: 'success',
-    label: 'Ready',
+    labelKey: 'clipStatus.completed',
   },
   degraded: {
     variant: 'warning',
   },
   extracting: {
     variant: 'warning',
-    label: 'Generating',
+    labelKey: 'clipStatus.extracting',
   },
   failed: {
     variant: 'destructive',
-    label: 'Failed',
+    labelKey: 'clipStatus.failed',
   },
   pending: {
     variant: 'secondary',
-    label: 'Queued',
+    labelKey: 'clipStatus.pending',
   },
   reframing: {
     variant: 'info',
-    label: 'Framing',
+    labelKey: 'clipStatus.reframing',
   },
   validating: {
     variant: 'info',
-    label: 'Validating',
+    labelKey: 'clipStatus.validating',
   },
 };
 
 function ViralityBadge({ score }: ViralityBadgeProps) {
+  const translate = useTranslations('pages.studioClipper');
+
   let color = 'text-muted-foreground';
   if (score >= 80) color = 'text-success';
   else if (score >= 60) color = 'text-warning';
   else if (score >= 40) color = 'text-warning';
 
   return (
-    <SimpleTooltip label="Virality score">
+    <SimpleTooltip label={translate('viralityScore')}>
       <span className={`font-mono text-xs ${color}`}>{score}</span>
     </SimpleTooltip>
   );
@@ -194,13 +196,15 @@ export default function ClipperResultCard({
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           <Badge variant={statusConfig.variant}>
-            {statusConfig.label ?? t('reviewRequired')}
+            {statusConfig.labelKey
+              ? t(statusConfig.labelKey)
+              : t('reviewRequired')}
           </Badge>
           {clip.clipType && <Badge variant="secondary">{clip.clipType}</Badge>}
           <Badge variant="secondary">
             {(clip.mode ?? mode ?? 'avatar') === 'raw-cut'
-              ? 'Raw cut'
-              : 'AI avatar'}
+              ? t('modeRawCut')
+              : t('modeAvatar')}
           </Badge>
           {isInLibrary && <Badge variant="secondary">{t('inLibrary')}</Badge>}
         </div>
@@ -214,7 +218,7 @@ export default function ClipperResultCard({
           }
         >
           <VideoPlayer
-            ariaLabel={`Preview ${clip.title}`}
+            ariaLabel={t('previewClip', { title: clip.title })}
             src={videoUrl}
             className={'bg-black' /* design-system-allow-content-color */}
             config={{
@@ -271,7 +275,7 @@ export default function ClipperResultCard({
               size={ButtonSize.XS}
               className="min-h-11 flex-1 sm:min-h-8"
               onClick={handleEdit}
-              title="Edit in Studio"
+              title={t('editInStudio')}
             >
               <SquarePen className="size-3.5" />
               <span>{t('edit')}</span>
@@ -284,7 +288,7 @@ export default function ClipperResultCard({
               className="min-h-11 flex-1 sm:min-h-8"
               action="clipper.publish"
               onClick={handlePublish}
-              title="Publish to social platforms"
+              title={t('publishToSocialPlatforms')}
             >
               <Rocket className="size-3.5" />
               <span>{t('publish')}</span>
@@ -296,8 +300,8 @@ export default function ClipperResultCard({
               size={ButtonSize.ICON}
               className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
               onClick={handleDownload}
-              aria-label="Download video"
-              title="Download video"
+              aria-label={t('downloadVideo')}
+              title={t('downloadVideo')}
             >
               <Download className="size-3.5" />
             </Button>
@@ -321,7 +325,7 @@ export default function ClipperResultCard({
             size={ButtonSize.XS}
             className="min-h-11 w-full sm:min-h-8"
             onClick={handleRetryLibraryLink}
-            title="Retry saving this clip to Library"
+            title={t('retrySavingThisClipTo')}
           >
             <Library className="size-3.5" />
             <span>{t('retryLibraryLink')}</span>
