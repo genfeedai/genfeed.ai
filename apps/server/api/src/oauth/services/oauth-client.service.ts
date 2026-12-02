@@ -56,8 +56,28 @@ const clientMetadataSchema = z.object({
     )
     .refine((grantTypes) => grantTypes.includes('authorization_code')),
   response_types: z.array(z.literal('code')).default(['code']),
-  token_endpoint_auth_method: z.literal('none').default('none'),
+  token_endpoint_auth_method: z
+    .enum(['none', 'private_key_jwt'])
+    .default('none'),
+  token_endpoint_auth_methods_supported: z.array(z.string()).optional(),
 });
+
+/**
+ * This server authenticates every document client by PKCE alone and never
+ * checks a client assertion. A document that declares `private_key_jwt` (the
+ * ChatGPT connector does, and also lists `none` as supported) is therefore
+ * accepted only when it says it can use `none`, and is recorded as a public
+ * client. A document that requires an assertion and offers no public method
+ * stays refused.
+ */
+function resolveTokenEndpointAuthMethod(
+  metadata: z.infer<typeof clientMetadataSchema>,
+): 'none' | null {
+  if (metadata.token_endpoint_auth_method === 'none') return 'none';
+  return metadata.token_endpoint_auth_methods_supported?.includes('none')
+    ? 'none'
+    : null;
+}
 
 async function readClientMetadata(response: Response): Promise<unknown> {
   const reader = response.body?.getReader();
@@ -430,6 +450,9 @@ export class OAuthClientService {
       );
       if (metadata.client_id !== clientId)
         throw new Error('Client metadata identity mismatch');
+      const tokenEndpointAuthMethod = resolveTokenEndpointAuthMethod(metadata);
+      if (!tokenEndpointAuthMethod)
+        throw new Error('Client metadata needs an unsupported auth method');
       const client: OAuthClientRecord = {
         clientId,
         clientName: metadata.client_name,
@@ -437,7 +460,7 @@ export class OAuthClientService {
         grantTypes: metadata.grant_types,
         redirectUris: metadata.redirect_uris.map(validateRedirectUri),
         responseTypes: metadata.response_types,
-        tokenEndpointAuthMethod: metadata.token_endpoint_auth_method,
+        tokenEndpointAuthMethod,
       };
       this.cacheDocumentClient(clientId, client, response);
       return client;

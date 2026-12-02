@@ -303,6 +303,47 @@ describe('OAuth CIMD clients', () => {
     });
   });
 
+  it('accepts a private_key_jwt document that also supports none, as a public client', async () => {
+    vi.mocked(safeFetch).mockResolvedValue(
+      documentResponse({
+        ...metadata,
+        grant_types: ['authorization_code', 'refresh_token'],
+        jwks_uri: 'https://client.example/oauth/jwks.json',
+        token_endpoint_auth_method: 'private_key_jwt',
+        token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+        token_endpoint_auth_signing_alg: 'RS256',
+      }),
+    );
+    await expect(buildService().requireClient(clientId)).resolves.toMatchObject(
+      { tokenEndpointAuthMethod: 'none' },
+    );
+  });
+
+  it('rejects a private_key_jwt document that offers no public method', async () => {
+    vi.mocked(safeFetch).mockResolvedValue(
+      documentResponse({
+        ...metadata,
+        token_endpoint_auth_method: 'private_key_jwt',
+        token_endpoint_auth_methods_supported: ['private_key_jwt'],
+      }),
+    );
+    await expect(buildService().requireClient(clientId)).rejects.toMatchObject({
+      response: { error: 'invalid_client' },
+    });
+  });
+
+  it('rejects a private_key_jwt document that lists no supported methods', async () => {
+    vi.mocked(safeFetch).mockResolvedValue(
+      documentResponse({
+        ...metadata,
+        token_endpoint_auth_method: 'private_key_jwt',
+      }),
+    );
+    await expect(buildService().requireClient(clientId)).rejects.toMatchObject({
+      response: { error: 'invalid_client' },
+    });
+  });
+
   it('fails closed when the outbound guard rejects a private address or DNS rebinding target', async () => {
     vi.mocked(safeFetch).mockRejectedValue(new Error('blocked destination'));
     await expect(
