@@ -1,8 +1,8 @@
 'use client';
 
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
-import { Timeframe } from '@genfeedai/contracts';
 import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-context';
+import { Timeframe } from '@genfeedai/contracts';
 import type { LayoutProps } from '@props/layout/layout.props';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
