@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { holdRequests } from '../../utils/block-skeleton-helpers';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 const ORG = '/test-org/~';
@@ -374,6 +375,56 @@ test.describe('Agent master conversation layout', () => {
     await expect(
       page.getByRole('navigation', { name: 'Conversation prompts' }),
     ).toHaveCount(0);
+  });
+
+  test('loads the conversation as a skeleton with the bar where the real one lands', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockAgentSocketHandshake(page);
+    await mockMaster(page);
+    // The read that fills the conversation stays open, so the skeleton stays.
+    const held = await holdRequests(page, (url) =>
+      url.pathname.endsWith(`/agent/threads/${MASTER_ID}/messages`),
+    );
+    await page.goto(`${ORG}/agent`);
+    await held.whenHeld;
+
+    const pane = page.getByTestId('agent-output-agent-pane');
+    const skeleton = pane.getByTestId('conversation-skeleton');
+    await expect(skeleton).toBeVisible();
+    const loadingBar = await skeleton
+      .getByTestId('prompt-bar-composer')
+      .boundingBox();
+    const paneBox = await pane.boundingBox();
+    // The placeholder bar is a bar in the conversation track, not a band
+    // across the pane.
+    expect(loadingBar?.width ?? 0).toBeLessThan((paneBox?.width ?? 0) - 48);
+
+    held.release();
+    await expect(
+      page.getByText('Schedule my posts for the week, take 8'),
+    ).toBeVisible();
+    await expect(skeleton).toHaveCount(0);
+    const loadedBar = await pane
+      .getByTestId('agent-column-composer')
+      .getByTestId('prompt-bar-composer')
+      .boundingBox();
+
+    // Same left edge, width and foot: the bar does not jump when the thread
+    // arrives.
+    for (const edge of ['x', 'width'] as const) {
+      expect(
+        Math.abs((loadingBar?.[edge] ?? 0) - (loadedBar?.[edge] ?? 0)),
+      ).toBeLessThanOrEqual(2);
+    }
+    expect(
+      Math.abs(
+        (loadingBar?.y ?? 0) +
+          (loadingBar?.height ?? 0) -
+          ((loadedBar?.y ?? 0) + (loadedBar?.height ?? 0)),
+      ),
+    ).toBeLessThanOrEqual(2);
   });
 
   test('shows a user message as a bubble on the right with its time attached', async ({

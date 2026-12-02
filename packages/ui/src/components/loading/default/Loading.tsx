@@ -4,8 +4,11 @@ import BrandLoader from '@ui/feedback/brand-loader/BrandLoader';
 
 /**
  * Centred loader for a region or a whole page: the brand mark, with an
- * optional message. `isFullSize` (default) fills the viewport; pass
- * `isFullSize={false}` for a region inside a page (it keeps 60vh).
+ * optional message. It is sized by its container, never by the viewport: a
+ * viewport-tall box inside the app's content panel is taller than the panel and
+ * makes it scroll. `isFullSize` (default) fills the space its parent gives it
+ * (the page's content area); pass `isFullSize={false}` for a region inside a
+ * page, which keeps a compact height of its own.
  *
  * Which loading component:
  * - `Spinner` (primitives): inline, inside a button or beside a label.
@@ -29,7 +32,7 @@ export default function Loading({
     <div
       className={cn(
         'flex items-center justify-center text-center',
-        isFullSize ? 'min-h-screen' : 'min-h-[60vh]',
+        isFullSize ? 'h-full min-h-64 flex-1' : 'min-h-48',
         className,
       )}
     >

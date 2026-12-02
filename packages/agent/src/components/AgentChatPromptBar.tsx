@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/agent/components/AgentComposerStatusStack';
 import { ComposerFollowUpQueue } from '@genfeedai/agent/components/ComposerFollowUpQueue';
 import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
+import { AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import type {
   AgentInputRequest,
   AgentProposedPlan,
@@ -222,7 +223,7 @@ export function AgentChatPromptBar({
       className={cn(
         'w-full min-w-0 max-w-full',
         isPortaled && 'pointer-events-auto',
-        isSurfaceColumn && 'mx-auto max-w-3xl px-3 pb-3 sm:px-4',
+        isSurfaceColumn && AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS,
         resolvedLayoutMode === 'fixed' && 'bottom-2 md:bottom-4',
         resolvedLayoutMode === 'surface-fixed' && 'bottom-0',
       )}
