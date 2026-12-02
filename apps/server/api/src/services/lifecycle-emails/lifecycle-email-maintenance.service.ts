@@ -631,7 +631,7 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
               ? createBrandAppRoute(
                   organizationPath,
                   encodeURIComponent(destinationBrand.slug),
-                  APP_ROUTES.SETTINGS.PROFILE,
+                  APP_ROUTES.SETTINGS.SOCIALS,
                 )
               : createBrandAppRoute(
                   organizationPath,

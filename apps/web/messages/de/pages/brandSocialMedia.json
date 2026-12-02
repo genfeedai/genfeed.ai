@@ -137,5 +137,7 @@
     "notStarted": "Nicht gestartet",
     "risky": "Riskant",
     "warming": "Wird aufgewärmt"
-  }
+  },
+  "socialsTitle": "Social Media",
+  "invalidBrandId": "Ungültige Marken-ID."
 }

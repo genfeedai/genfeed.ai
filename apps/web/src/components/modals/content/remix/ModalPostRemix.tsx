@@ -15,6 +15,7 @@ import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { Copy } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
 import LazyRichTextEditor from '@/components/editors/LazyRichTextEditor';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
@@ -27,6 +28,8 @@ export default function ModalPostRemix({
   onSubmit,
   onClose,
 }: ModalPostRemixProps) {
+  const translate = useTranslations('ui.modalPostRemix');
+
   useModalAutoOpen(ModalEnum.POST_REMIX, { isOpen, openKey });
 
   // Refs for callbacks to prevent re-renders
@@ -78,50 +81,49 @@ export default function ModalPostRemix({
   return (
     <Modal
       id={ModalEnum.POST_REMIX}
-      title="Create Remix Post"
+      title={translate('createRemixPost')}
       onClose={handleModalClosed}
     >
       <div className="space-y-4">
         <div className="flex items-center gap-2 text-sm text-foreground/70 bg-background/50 p-3">
           <Copy className="size-5 text-primary" />
-          <span>
-            Create a variant of this post with different wording. The original
-            post&apos;s media, platform, and settings will be copied.
-          </span>
+          <span>{translate('createAVariantOfThis')}</span>
         </div>
 
         {post.status === PostStatus.PUBLIC && (
           <Alert size="sm" variant="success">
-            Original post has {post.totalViews || 0} views -{' '}
-            {post.totalLikes || 0} likes
+            {translate('originalPostStats', {
+              likes: post.totalLikes || 0,
+              views: post.totalViews || 0,
+            })}
           </Alert>
         )}
 
-        <FormControl label="Label">
+        <FormControl label={translate('label')}>
           <Input
             name="remixLabel"
             value={form.label}
             onChange={(e) =>
               setForm((prev) => ({ ...prev, label: e.target.value }))
             }
-            placeholder="Enter label for the remix"
+            placeholder={translate('enterLabelForTheRemix')}
           />
         </FormControl>
 
-        <FormControl label="Description" isRequired>
+        <FormControl label={translate('description')} isRequired>
           <LazyRichTextEditor
             value={form.description}
             onChange={(val) =>
               setForm((prev) => ({ ...prev, description: val }))
             }
             minHeight={{ desktop: 200, mobile: 150 }}
-            placeholder="Enter new description/caption…"
+            placeholder={translate('enterNewDescriptionCaption')}
           />
         </FormControl>
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.GHOST}
             size={ButtonSize.LG}
             onClick={handleCancel}
@@ -129,7 +131,7 @@ export default function ModalPostRemix({
           />
 
           <Button
-            label="Create Remix"
+            label={translate('createRemix')}
             variant={ButtonVariant.DEFAULT}
             size={ButtonSize.LG}
             onClick={handleSubmit}

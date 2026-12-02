@@ -356,7 +356,7 @@ describe('AgentEditorToolHandler', () => {
       });
     });
 
-    it('shows a finished project without offering another export', async () => {
+    it('shows a finished project as its export, without offering another', async () => {
       const result = await harness.handler.getProject(
         { projectId: 'project-2' },
         ctx,
@@ -366,6 +366,14 @@ describe('AgentEditorToolHandler', () => {
         expect.objectContaining({
           facts: ['2 clips', '0:08'],
           openHref: '/editor/project-2',
+          previews: [
+            {
+              caption: 'Final cut',
+              durationSeconds: 8,
+              id: 'export',
+              media: { ingredientId: 'video-9', kind: 'video' },
+            },
+          ],
           projectState: 'completed',
           title: 'Project project-2',
         }),

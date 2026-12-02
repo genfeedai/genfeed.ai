@@ -387,7 +387,18 @@
     "retry": "Try again"
   },
   "success": {
-    "starterCredits": "{gift} credits now, {trial} more when you add a verified card. Free credits last {hours} hours."
+    "starterCredits": "{gift} credits now, {trial} more when you add a verified card. Free credits last {hours} hours.",
+    "welcome": "Welcome to Genfeed!",
+    "starterCreditsReady": "Starter Credits Ready",
+    "brandPreview": "Your brand preview",
+    "whatToCreate": "What do you want to create?",
+    "enterWorkspace": "Enter Workspace",
+    "contentTypes": {
+      "image": "Images",
+      "video": "Videos",
+      "avatar": "Avatars",
+      "music": "Music"
+    }
   },
   "finishWithTheSetupThat": "Finish with the setup that fits.",
   "yourSelfHostedInstallIs": "Your self-hosted install is ready to use the server defaults, but you can still switch to Genfeed Cloud if you want a managed path with the same brand context carried into signup.",

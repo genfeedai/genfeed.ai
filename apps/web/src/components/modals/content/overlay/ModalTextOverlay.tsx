@@ -35,6 +35,8 @@ export default function ModalTextOverlay({
   video,
   onConfirm,
 }: ModalTextOverlayProps) {
+  const translate = useTranslations('ui.modalTextOverlay');
+
   const t = useTranslations('ui.textOverlayFields');
   const notificationsService = NotificationsService.getInstance();
 
@@ -102,16 +104,16 @@ export default function ModalTextOverlay({
   return (
     <Modal
       id={ModalEnum.TEXT_OVERLAY}
-      title="Add Text Overlay"
+      title={translate('addTextOverlay')}
       error={error}
       onClose={() => setError(null)}
     >
       <div className="space-y-4">
-        <FormControl label="Text" error={errors.text} isRequired>
+        <FormControl label={translate('text')} error={errors.text} isRequired>
           <Input
             name="text"
             type="text"
-            placeholder="Enter text to overlay on video"
+            placeholder={translate('enterTextToOverlayOn')}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -125,19 +127,23 @@ export default function ModalTextOverlay({
           />
         </FormControl>
 
-        <FormControl label="Position">
+        <FormControl label={translate('position')}>
           <Select value={position} onValueChange={setPosition}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="top">Top</SelectItem>
-              <SelectItem value="center">Center</SelectItem>
-              <SelectItem value="bottom">Bottom</SelectItem>
-              <SelectItem value="top-left">Top Left</SelectItem>
-              <SelectItem value="top-right">Top Right</SelectItem>
-              <SelectItem value="bottom-left">Bottom Left</SelectItem>
-              <SelectItem value="bottom-right">Bottom Right</SelectItem>
+              <SelectItem value="top">{translate('top')}</SelectItem>
+              <SelectItem value="center">{translate('center')}</SelectItem>
+              <SelectItem value="bottom">{translate('bottom')}</SelectItem>
+              <SelectItem value="top-left">{translate('topLeft')}</SelectItem>
+              <SelectItem value="top-right">{translate('topRight')}</SelectItem>
+              <SelectItem value="bottom-left">
+                {translate('bottomLeft')}
+              </SelectItem>
+              <SelectItem value="bottom-right">
+                {translate('bottomRight')}
+              </SelectItem>
             </SelectContent>
           </Select>
         </FormControl>
@@ -158,16 +164,18 @@ export default function ModalTextOverlay({
           </Select>
         </FormControl>
 
-        <FormControl label="Font Size">
+        <FormControl label={translate('fontSize')}>
           <Select value={fontSize} onValueChange={setFontSize}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="small">Small</SelectItem>
-              <SelectItem value="medium">Medium</SelectItem>
-              <SelectItem value="large">Large</SelectItem>
-              <SelectItem value="extra-large">Extra Large</SelectItem>
+              <SelectItem value="small">{translate('small')}</SelectItem>
+              <SelectItem value="medium">{translate('medium')}</SelectItem>
+              <SelectItem value="large">{translate('large')}</SelectItem>
+              <SelectItem value="extra-large">
+                {translate('extraLarge')}
+              </SelectItem>
             </SelectContent>
           </Select>
         </FormControl>
@@ -175,14 +183,14 @@ export default function ModalTextOverlay({
 
       <ModalActions>
         <Button
-          label="Cancel"
+          label={translate('cancel')}
           variant={ButtonVariant.GHOST}
           onClick={() => closeModalTextOverlay()}
           isDisabled={isSubmitting}
         />
 
         <Button
-          label="Add Text"
+          label={translate('addText')}
           variant={ButtonVariant.DEFAULT}
           onClick={handleSubmit}
           isLoading={isSubmitting}

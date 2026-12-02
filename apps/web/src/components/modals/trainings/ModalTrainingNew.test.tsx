@@ -4,6 +4,14 @@ import type { PropsWithChildren } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import ModalTrainingNew from '@/components/modals/trainings/ModalTrainingNew';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 // Mock dependencies
 vi.mock('@ui/modals/modal/Modal', () => ({
   __esModule: true,

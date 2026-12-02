@@ -3,6 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ModalPrompt from '@/components/modals/content/prompt/ModalPrompt';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 // Mock dependencies
 vi.mock('@ui/modals/modal/Modal', () => ({
   default: ({

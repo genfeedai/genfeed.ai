@@ -4,6 +4,7 @@ import { ButtonVariant, type IngredientCategory } from '@genfeedai/contracts';
 import type { ModalPostProps } from '@genfeedai/props/modals/modal.props';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { useTranslations } from 'next-intl';
 import { getCredentialErrorMessage } from './batch-post.utils';
 
 type ModalPostBatchEmptyStateProps = {
@@ -23,16 +24,18 @@ export default function ModalPostBatchEmptyState({
   onClose,
   onOpenCredentials,
 }: ModalPostBatchEmptyStateProps) {
+  const translate = useTranslations('ui.modalPostBatchEmpty');
+
   if (!ingredient) {
     return (
       <EmptyState
         action={{
-          label: 'Close',
+          label: translate('close'),
           onClick: onClose,
           variant: ButtonVariant.SECONDARY,
         }}
-        description="Please select content to publish."
-        title="No Content Selected"
+        description={translate('pleaseSelectContentToPublish')}
+        title={translate('noContentSelected')}
       />
     );
   }
@@ -58,7 +61,7 @@ export default function ModalPostBatchEmptyState({
         actions={
           <div className="mt-1 flex justify-center gap-3">
             <Button
-              label="Close"
+              label={translate('close')}
               variant={ButtonVariant.SECONDARY}
               onClick={onClose}
             />

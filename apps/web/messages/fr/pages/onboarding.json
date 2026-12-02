@@ -387,7 +387,18 @@
     "retry": "Réessayer"
   },
   "success": {
-    "starterCredits": "{gift} crédits maintenant, {trial} de plus quand vous ajoutez une carte vérifiée. Les crédits gratuits durent {hours} heures."
+    "starterCredits": "{gift} crédits maintenant, {trial} de plus quand vous ajoutez une carte vérifiée. Les crédits gratuits durent {hours} heures.",
+    "welcome": "Bienvenue sur Genfeed !",
+    "starterCreditsReady": "Crédits de départ prêts",
+    "brandPreview": "Aperçu de votre marque",
+    "whatToCreate": "Que souhaitez-vous créer ?",
+    "enterWorkspace": "Accéder à l’espace de travail",
+    "contentTypes": {
+      "image": "Images",
+      "video": "Vidéos",
+      "avatar": "Avatars",
+      "music": "Musique"
+    }
   },
   "finishWithTheSetupThat": "Terminez avec la configuration qui vous convient.",
   "yourSelfHostedInstallIs": "Votre installation auto-hébergée est prête à utiliser les valeurs par défaut du serveur, mais vous pouvez toujours passer à Genfeed Cloud si vous souhaitez une voie gérée avec le même contexte de marque repris à l’inscription.",

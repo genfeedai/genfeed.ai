@@ -7,6 +7,7 @@ import FormControl from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { OptionSelect } from '@ui/primitives/option-select';
 import { Image, RefreshCw } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { DropzoneInputProps, DropzoneRootProps } from 'react-dropzone';
 import type { Control, FieldErrors, UseFormWatch } from 'react-hook-form';
 
@@ -41,14 +42,20 @@ export default function TrainingFormInputs({
   onCategoryChange,
   onStepsChange,
 }: TrainingFormInputsProps) {
+  const translate = useTranslations('ui.modalTraining');
+
   return (
     <div className="space-y-4 mt-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <FormControl label="Label" error={errors.label?.message} isRequired>
+        <FormControl
+          label={translate('label')}
+          error={errors.label?.message}
+          isRequired
+        >
           <Input
             name="label"
             type="text"
-            placeholder="e.g., My Character"
+            placeholder={translate('eGMyCharacter')}
             control={control}
             className="h-10 border border-input px-3 w-full"
             isDisabled={isSubmitting}
@@ -56,13 +63,13 @@ export default function TrainingFormInputs({
         </FormControl>
 
         <FormControl
-          label="Description (optional)"
+          label={translate('descriptionOptional')}
           error={errors.description?.message}
         >
           <Input
             name="description"
             type="text"
-            placeholder="Brief description of the training"
+            placeholder={translate('briefDescriptionOfTheTraining')}
             control={control}
             className="h-10 border border-input px-3 w-full"
             isDisabled={isSubmitting}
@@ -71,7 +78,7 @@ export default function TrainingFormInputs({
       </div>
 
       <FormControl
-        label="Trigger Word"
+        label={translate('triggerWord')}
         error={errors.trigger?.message}
         isRequired
       >
@@ -79,7 +86,7 @@ export default function TrainingFormInputs({
           <Input
             name="trigger"
             type="text"
-            placeholder="e.g., XQ7Z"
+            placeholder={translate('eGXq7z')}
             control={control}
             className="h-10 border border-input px-3 flex-1"
             isDisabled={isSubmitting}
@@ -89,7 +96,7 @@ export default function TrainingFormInputs({
             icon={<RefreshCw />}
             onClick={onGenerateRandomTrigger}
             isDisabled={isSubmitting}
-            tooltip="Generate Random Trigger"
+            tooltip={translate('generateRandomTrigger')}
             tooltipPosition="left"
             variant={ButtonVariant.SECONDARY}
             className=" border-l-0"
@@ -99,17 +106,17 @@ export default function TrainingFormInputs({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <FormControl
-          label="Category"
+          label={translate('category')}
           isRequired
           error={errors.category?.message}
         >
           <OptionSelect
-            ariaLabel="Category"
+            ariaLabel={translate('category')}
             className="w-full"
             isDisabled={isSubmitting}
             options={[
-              { label: 'Subject', value: TrainingCategory.SUBJECT },
-              { label: 'Style', value: TrainingCategory.STYLE },
+              { label: translate('subject'), value: TrainingCategory.SUBJECT },
+              { label: translate('style'), value: TrainingCategory.STYLE },
             ]}
             onValueChange={(value) =>
               onCategoryChange(value as TrainingCategory)
@@ -119,20 +126,20 @@ export default function TrainingFormInputs({
         </FormControl>
 
         <FormControl
-          label="Training Steps"
+          label={translate('trainingSteps')}
           error={errors.steps?.message}
           helpText="More steps = better quality, higher cost"
         >
           <OptionSelect
-            ariaLabel="Steps"
+            ariaLabel={translate('steps')}
             className="w-full"
             isDisabled={isSubmitting}
             options={[
-              { label: '1,000 (Low)', value: '1000' },
-              { label: '2,000 (Medium)', value: '2000' },
-              { label: '3,000 (Default)', value: '3000' },
-              { label: '4,000 (High)', value: '4000' },
-              { label: '5,000 (Best)', value: '5000' },
+              { label: translate('n1000Low'), value: '1000' },
+              { label: translate('n2000Medium'), value: '2000' },
+              { label: translate('n3000Default'), value: '3000' },
+              { label: translate('n4000High'), value: '4000' },
+              { label: translate('n5000Best'), value: '5000' },
             ]}
             onValueChange={(value) => onStepsChange(Number(value))}
             value={String(watch('steps'))}
@@ -142,7 +149,7 @@ export default function TrainingFormInputs({
 
       <div className="space-y-2">
         <h4 className="text-sm font-semibold">
-          Training Images ({filesCount} / {maxFiles})
+          {translate('trainingImages', { count: filesCount, max: maxFiles })}
         </h4>
 
         <div
@@ -156,18 +163,20 @@ export default function TrainingFormInputs({
           <div className="flex flex-col items-center gap-2">
             <Image className="text-4xl opacity-50" />
             {isDragActive ? (
-              <p className="text-sm">Drop the images here…</p>
+              <p className="text-sm">{translate('dropTheImagesHere')}</p>
             ) : (
               <>
                 <p className="text-sm font-medium">
-                  Drop images here or click to upload
+                  {translate('dropImagesHereOrClick')}
                 </p>
                 <p className="text-xs opacity-70">
-                  Minimum 10 images required • Up to {maxFiles} files • Max{' '}
-                  {maxSize}MB each
+                  {translate('uploadRequirements', {
+                    max: maxFiles,
+                    size: maxSize,
+                  })}
                 </p>
                 <p className="text-xs opacity-70">
-                  Supported: JPG, JPEG, PNG, WEBP, GIF
+                  {translate('supportedJpgJpegPngWebp')}
                 </p>
               </>
             )}
