@@ -89,13 +89,18 @@ export default function VideoTransformPopover({
       <PopoverPanelContent
         align="start"
         aria-label={dialogLabel}
-        className="w-[min(22rem,calc(100vw-2rem))] space-y-3 p-3"
+        // A tall tile leaves little room under it: the panel never grows past
+        // the room it has, the pickers scroll, and the action stays in view.
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 p-3"
+        collisionPadding={8}
         // The tile menu that opened this hands focus back to its trigger as it
         // closes; only a click elsewhere or Escape should dismiss the panel.
         onFocusOutside={(event) => event.preventDefault()}
         side="bottom"
       >
-        {children}
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+          {children}
+        </div>
         <Button
           className="w-full"
           isDisabled={isConfirmDisabled}
@@ -104,7 +109,7 @@ export default function VideoTransformPopover({
           onClick={handleConfirm}
           size={ButtonSize.DEFAULT}
           textTransform="none"
-          wrapperClassName="flex w-full"
+          wrapperClassName="flex w-full shrink-0"
         />
       </PopoverPanelContent>
     </Popover>

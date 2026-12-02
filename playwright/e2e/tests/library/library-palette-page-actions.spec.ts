@@ -1,10 +1,27 @@
 import { brandPath } from '@e2e/utils/app-chrome';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { Locator, Page } from '@playwright/test';
 import {
   mockActiveSubscription,
   mockLibraryData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+
+/**
+ * The shortcut handler mounts with the shell, so a key pressed right after
+ * `domcontentloaded` can land before it listens: press again until the
+ * palette is up.
+ */
+async function openPalette(page: Page): Promise<Locator> {
+  const palette = page.getByRole('dialog');
+  await expect(async () => {
+    if (!(await palette.isVisible())) {
+      await page.keyboard.press('Control+k');
+    }
+    await expect(palette).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
+  return palette;
+}
 
 test.describe('Command palette — page actions', () => {
   test('the Library lists its "..." menu actions at the top of the palette, and takes them away on another page', async ({
@@ -22,16 +39,16 @@ test.describe('Command palette — page actions', () => {
         .getByRole('button', { name: 'More actions', exact: true }),
     ).toBeVisible();
 
-    await page.keyboard.press('Control+k');
-    const palette = page.getByRole('dialog');
+    const palette = await openPalette(page);
     await expect(palette.getByText('On this page')).toBeVisible();
     await expect(palette.getByText('Manage tags')).toBeVisible();
     await expect(palette.getByText('Upload', { exact: true })).toBeVisible();
 
-    // The page's commands sit above the general ones.
+    // The page's commands sit above the general ones. The headings are drawn
+    // in capitals by CSS, so read the text itself, not what is rendered.
     const headings = await palette
-      .getByText(/^(On this page|Commands)$/)
-      .allInnerTexts();
+      .getByText(/^(On this page|Commands)$/i)
+      .allTextContents();
     expect(headings).toEqual(['On this page', 'Commands']);
 
     // "Upload Files" and "Create Folder" clicked buttons no page renders.
@@ -49,8 +66,14 @@ test.describe('Command palette — page actions', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    await page.keyboard.press('Control+k');
-    const palette = page.getByRole('dialog');
+    // The page's actions register with its top bar; wait for them first.
+    await expect(
+      page
+        .getByTestId('section-topbar-actions')
+        .getByRole('button', { name: 'More actions', exact: true }),
+    ).toBeVisible();
+
+    const palette = await openPalette(page);
     await palette.getByRole('searchbox').fill('manage tags');
     await page.keyboard.press('Enter');
 
