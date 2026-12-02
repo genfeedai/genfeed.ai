@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import agent from '../messages/en/agent.json';
 import common from '../messages/en/common.json';
+import ui from '../messages/en/ui.json';
 import { loadLocalePack } from './locale-packs';
 
 type Tree = { readonly [key: string]: Tree | string };
@@ -17,18 +18,70 @@ function flatten(tree: Tree, prefix = ''): Record<string, string> {
   return entries;
 }
 
-/** `{name}` slots, not the one-word branches of an ICU plural or select. */
+/**
+ * The argument names and rich-text tags a message needs. Arguments of an ICU
+ * plural or select count, and so do those nested in its branches. The words
+ * that make up a branch do not.
+ */
 function placeholders(message: string): string[] {
-  return (
-    message.match(/(?<!\b(?:zero|one|two|few|many|other|=\d+) )\{\w+\}/g) ?? []
-  ).sort();
+  const names: string[] = [];
+
+  const walk = (text: string): void => {
+    let index = 0;
+    while (index < text.length) {
+      if (text[index] !== '{') {
+        index += 1;
+        continue;
+      }
+      const end = closingBrace(text, index);
+      const inner = text.slice(index + 1, end);
+      const argument = inner.match(
+        /^\s*(\w+)\s*(?:,\s*(?:plural|select|selectordinal)\s*,([\s\S]*))?$/,
+      );
+      if (argument) {
+        names.push(argument[1]);
+        walkBranches(argument[2] ?? '');
+      }
+      index = end + 1;
+    }
+  };
+
+  const walkBranches = (rest: string): void => {
+    let index = 0;
+    for (;;) {
+      const branch = /\s*(?:=\d+|\w+)\s*\{/y;
+      branch.lastIndex = index;
+      const found = branch.exec(rest);
+      if (!found) return;
+      const open = found.index + found[0].length - 1;
+      const end = closingBrace(rest, open);
+      walk(rest.slice(open + 1, end));
+      index = end + 1;
+    }
+  };
+
+  walk(message);
+  return [...names, ...(message.match(/<\/?\w+>/g) ?? [])].sort();
 }
 
-const NAMESPACES = ['common', 'agent'] as const;
+function closingBrace(text: string, open: number): number {
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    if (text[index] === '{') depth += 1;
+    if (text[index] === '}') {
+      depth -= 1;
+      if (depth === 0) return index;
+    }
+  }
+  return text.length;
+}
+
+const NAMESPACES = ['common', 'agent', 'ui'] as const;
 
 const english: Record<(typeof NAMESPACES)[number], Record<string, string>> = {
   agent: flatten(agent as Tree),
   common: flatten(common as Tree),
+  ui: flatten(ui as Tree),
 };
 
 describe.each(['fr', 'de', 'es'] as const)('the %s pack', (locale) => {
@@ -61,16 +114,19 @@ describe.each(['fr', 'de', 'es'] as const)('the %s pack', (locale) => {
     },
   );
 
-  it('translates the whole agent catalog', async () => {
-    const pack = await loadLocalePack(locale);
-    const translated = flatten((pack?.agent ?? {}) as Tree);
+  it.each(['agent', 'ui'] as const)(
+    'translates the whole %s catalog',
+    async (name) => {
+      const pack = await loadLocalePack(locale);
+      const translated = flatten((pack?.[name] ?? {}) as Tree);
 
-    const missing = Object.keys(english.agent).filter(
-      (key) => !(key in translated),
-    );
+      const missing = Object.keys(english[name]).filter(
+        (key) => !(key in translated),
+      );
 
-    expect(missing).toEqual([]);
-  });
+      expect(missing).toEqual([]);
+    },
+  );
 
   it('translates the whole personal settings page and the menu', async () => {
     const pack = await loadLocalePack(locale);
