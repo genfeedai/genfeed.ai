@@ -5,7 +5,6 @@ import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { ContainerProps } from '@genfeedai/props/ui/ui.props';
 import { deferredLogger } from '@genfeedai/services/core/deferred-logger';
-import { useOutputPaneHeader } from '@ui/layout/agent-output-layout/output-pane-header.context';
 import HeaderTabs from '@ui/layout/container/header-tabs';
 import ContainerTitle from '@ui/layout/container-title/ContainerTitle';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
@@ -68,14 +67,8 @@ export default function Container({
   const hasLeading = Boolean(leading);
   const { hasCanonicalBreadcrumb } = useSidebarNavigation();
   // A titled page always fills the shell's page header, so its title shows.
-  // Output inside an agent output pane is not the page: its title stays out of
-  // the page header and its controls go to the pane's own header.
-  const isInOutputPane = useOutputPaneHeader() !== null;
   const hasPageHeaderTitle =
-    Boolean(usePageHeaderSlot()) &&
-    !isInOutputPane &&
-    !isNested &&
-    Boolean(label);
+    Boolean(usePageHeaderSlot()) && !isNested && Boolean(label);
 
   const activeTab = controlledActiveTab ?? internalActiveTab;
   const onTabChange = controlledOnTabChange ?? setInternalActiveTab;

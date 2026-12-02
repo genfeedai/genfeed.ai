@@ -126,7 +126,7 @@ describe('SectionTopbar in the page header', () => {
     expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
   });
 
-  it('keeps the controls of an agent output pane in that pane, not the page header', () => {
+  it('shows the title of an output pane in the page header and keeps its controls in the pane', () => {
     const paneHeader = document.createElement('div');
     document.body.append(paneHeader);
     renderInPageHeader(
@@ -150,7 +150,9 @@ describe('SectionTopbar in the page header', () => {
         within(paneHeader).getByRole('button', { name }),
       ).toBeInTheDocument();
     }
-    expect(slots.title).toBeEmptyDOMElement();
+    expect(
+      within(slots.title).getByTestId('page-header-title'),
+    ).toHaveTextContent('Turbo');
     expect(slots.primary).toBeEmptyDOMElement();
     expect(slots.tools).toBeEmptyDOMElement();
     paneHeader.remove();
