@@ -26,7 +26,8 @@ import { createPortal } from 'react-dom';
  * title, the page's main button (`SubbarControls` `primaryAction`) to its
  * right, and one controls row under it. The bar's controls render there, so the
  * page has no bar of its own and the top bar keeps only the switchers and the
- * account icons.
+ * account icons. Inside an agent output pane the controls stay in the pane's
+ * own header instead.
  *
  * Prefer this over hand-rolled toolbars. Pages may render it directly, or let
  * {@link Container} emit it from `headerTabs` / promoted body `tabs` / `right`.
@@ -71,8 +72,10 @@ export default function SectionTopbar({
   );
 
   // The shell's page header: the title always shows there, and the controls
-  // follow it. Until the header mounts there is nothing to paint.
-  if (pageHeader) {
+  // follow it. Until the header mounts there is nothing to paint. A bar inside
+  // an output pane belongs to that pane (its header holds the controls below),
+  // not to the page above the agent and output columns.
+  if (pageHeader && !outputPaneHeader) {
     const hasLeft = hasLeading || hasTabs;
     return (
       <>

@@ -233,8 +233,9 @@ export default function StudioPlaygroundInspector({
   }
 
   // In the context sidebar the header owns the controls: the section menu,
-  // Preview and Remove sit in the title row, and only the content below
-  // scrolls. A failed generation has nothing to preview.
+  // Preview and Remove sit in the title row. The preview scrolls with the
+  // section under it, so a short window still reaches the whole section above
+  // the actions. A failed generation has nothing to preview.
   const sectionOptions: ViewOption<InspectorTab>[] = [
     {
       icon: <FileText />,
@@ -295,11 +296,11 @@ export default function StudioPlaygroundInspector({
         ) : null}
       </ContextSidebarHeaderSlot>
 
-      <div className="flex shrink-0 flex-col gap-3 border-b border-border px-4 py-4">
-        {previewNode}
-        {factList}
-      </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="flex shrink-0 flex-col gap-3 border-b border-border px-4 py-4">
+          {previewNode}
+          {factList}
+        </div>
         {activePanel?.content}
       </div>
       {actions}
