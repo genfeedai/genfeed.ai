@@ -85,6 +85,7 @@ const ORIGINAL_NAMES = [
   'studioClipper',
   'studioEditor',
   'studioEditorLock',
+  'studioEditorPanels',
   'studioMotion',
   'studioPlayground',
   'studioStoryboard',

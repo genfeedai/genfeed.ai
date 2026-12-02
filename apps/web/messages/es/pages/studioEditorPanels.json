@@ -1,0 +1,99 @@
+{
+  "effects": {
+    "effects": "Efectos",
+    "selectAClipOnThe": "Selecciona un clip en la línea de tiempo para aplicar efectos.",
+    "effectsCanOnlyBeApplied": "Los efectos solo se pueden aplicar a clips de vídeo.",
+    "availableEffects": "Efectos disponibles",
+    "allEffectsApplied": "Todos los efectos aplicados",
+    "applied": "Aplicados ({count})",
+    "effectLabels": {
+      "blur": "Desenfoque",
+      "brightness": "Brillo",
+      "contrast": "Contraste",
+      "saturation": "Saturación",
+      "grayscale": "Escala de grises",
+      "sepia": "Sepia"
+    },
+    "effectDescriptions": {
+      "blur": "Aplicar desenfoque gaussiano",
+      "brightness": "Ajustar el nivel de brillo",
+      "contrast": "Ajustar el nivel de contraste",
+      "saturation": "Ajustar la saturación del color",
+      "grayscale": "Convertir a escala de grises",
+      "sepia": "Aplicar un tono sepia"
+    }
+  },
+  "notFound": {
+    "projectNotFound": "Proyecto no encontrado"
+  },
+  "preview": {
+    "addAVideoTrackTo": "Añade una pista de vídeo para empezar a editar",
+    "audioAndTextLayersCan": "Las capas de audio y texto se pueden añadir cuando el proyecto esté abierto."
+  },
+  "properties": {
+    "selectAClipToView": "Selecciona un clip para ver sus propiedades",
+    "clipProperties": "Propiedades del clip",
+    "trackName": "Nombre de la pista",
+    "timing": "Tiempos",
+    "start": "Inicio",
+    "duration": "Duración",
+    "startFrame": "Fotograma inicial",
+    "durationFrames": "Duración (fotogramas)",
+    "audio": "Audio",
+    "trackVolume": "Volumen de la pista: {volume} %",
+    "clipVolume": "Volumen del clip: {volume} %",
+    "effectsCount": "Efectos ({count})"
+  },
+  "textPanel": {
+    "textOverlays": "Superposiciones de texto",
+    "addTextLayer": "Añadir capa de texto",
+    "addText": "+ Añadir texto"
+  },
+  "textProperties": {
+    "properties": "Propiedades",
+    "text": "Texto",
+    "font": "Fuente",
+    "selectAFont": "Elige una fuente",
+    "weight": "Grosor",
+    "selectAFontWeight": "Elige un grosor de fuente",
+    "light": "Ligera",
+    "regular": "Normal",
+    "semiBold": "Seminegrita",
+    "bold": "Negrita",
+    "black": "Negra",
+    "color": "Color",
+    "customColor": "Color personalizado",
+    "background": "Fondo",
+    "none": "Ninguno",
+    "size": "Tamaño: {size} px",
+    "xPosition": "Posición X: {value} %",
+    "yPosition": "Posición Y: {value} %"
+  },
+  "textTracks": {
+    "noTextLayersYetUse": "Aún no hay capas de texto. Usa «Añadir texto» para crear una.",
+    "delete": "Eliminar",
+    "trackDuration": "{name} · {seconds} s"
+  },
+  "timeline": {
+    "timelineClip": "Clip de la línea de tiempo",
+    "resizeClipStart": "Redimensionar el inicio del clip",
+    "resizeClipEnd": "Redimensionar el final del clip",
+    "timelineRulerClickToSeek": "Regla de la línea de tiempo: haz clic para desplazarte",
+    "timelinePlayhead": "Cabezal de reproducción de la línea de tiempo",
+    "noTracksAddAVideo": "No hay pistas. Añade una pista de vídeo o audio para empezar."
+  },
+  "toolbar": {
+    "back": "Atrás",
+    "goToStart": "Ir al inicio",
+    "previousFrame": "Fotograma anterior",
+    "nextFrame": "Fotograma siguiente",
+    "goToEnd": "Ir al final",
+    "addVideoTrack": "Añadir pista de vídeo",
+    "video": "Vídeo",
+    "addAudioTrack": "Añadir pista de audio",
+    "audio": "Audio",
+    "format": "Formato",
+    "zoom": "Zoom",
+    "save": "Guardar"
+  }
+}

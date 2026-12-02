@@ -11,7 +11,5 @@ export interface EditorEffectsPanelProps {
 
 export interface EffectConfig {
   type: EditorEffectType;
-  label: string;
-  description: string;
   defaultIntensity: number;
 }

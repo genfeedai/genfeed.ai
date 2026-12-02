@@ -4,6 +4,7 @@ import library from '../../messages/en/pages/library.json';
 import studioClipper from '../../messages/en/pages/studioClipper.json';
 import studioEditor from '../../messages/en/pages/studioEditor.json';
 import studioEditorLock from '../../messages/en/pages/studioEditorLock.json';
+import studioEditorPanels from '../../messages/en/pages/studioEditorPanels.json';
 import studioMotion from '../../messages/en/pages/studioMotion.json';
 import studioPlayground from '../../messages/en/pages/studioPlayground.json';
 import studioStoryboard from '../../messages/en/pages/studioStoryboard.json';
@@ -28,6 +29,7 @@ const messages = {
   studioMotion,
   turboProjects,
   generationReceipts,
+  studioEditorPanels,
 };
 
 export default messages;

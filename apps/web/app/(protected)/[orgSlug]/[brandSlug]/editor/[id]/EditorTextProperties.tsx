@@ -12,6 +12,7 @@ import {
 import { Slider } from '@ui/primitives/slider';
 import { Textarea } from '@ui/primitives/textarea';
 import { Toggle } from '@ui/primitives/toggle';
+import { useTranslations } from 'next-intl';
 import type { EditorTextPropertiesProps } from '@/features/studio/props/editor-text-properties.props';
 
 const FONT_OPTIONS = [
@@ -43,17 +44,21 @@ function EditorTextProperties({
   onUpdateTextOverlay,
   isReadOnly = false,
 }: EditorTextPropertiesProps) {
+  const translate = useTranslations('pages.studioEditorPanels.textProperties');
+
   const overlay = selectedTextClip.textOverlay;
   if (!overlay) return null;
 
   return (
     <div className="border-t border-border p-3 space-y-3">
       <h4 className="text-xs font-semibold text-muted-foreground uppercase">
-        Properties
+        {translate('properties')}
       </h4>
 
       <div>
-        <span className="text-xs text-muted-foreground block mb-1">Text</span>
+        <span className="text-xs text-muted-foreground block mb-1">
+          {translate('text')}
+        </span>
         <Textarea
           value={overlay.text}
           onChange={(e) => onUpdateTextOverlay({ text: e.target.value })}
@@ -64,14 +69,16 @@ function EditorTextProperties({
       </div>
 
       <div>
-        <span className="text-xs text-muted-foreground block mb-1">Font</span>
+        <span className="text-xs text-muted-foreground block mb-1">
+          {translate('font')}
+        </span>
         <Select
           disabled={isReadOnly}
           value={overlay.fontFamily || 'Arial'}
           onValueChange={(value) => onUpdateTextOverlay({ fontFamily: value })}
         >
           <SelectTrigger>
-            <SelectValue placeholder="Select a font" />
+            <SelectValue placeholder={translate('selectAFont')} />
           </SelectTrigger>
           <SelectContent>
             {FONT_OPTIONS.map((font) => (
@@ -85,7 +92,7 @@ function EditorTextProperties({
 
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs text-muted-foreground font-normal">
-          Size: {overlay.fontSize}px
+          {translate('size', { size: overlay.fontSize })}
         </Label>
         <Slider
           disabled={isReadOnly}
@@ -98,7 +105,9 @@ function EditorTextProperties({
       </div>
 
       <div>
-        <span className="text-xs text-muted-foreground block mb-1">Weight</span>
+        <span className="text-xs text-muted-foreground block mb-1">
+          {translate('weight')}
+        </span>
         <Select
           disabled={isReadOnly}
           value={String(overlay.fontWeight || 700)}
@@ -107,20 +116,22 @@ function EditorTextProperties({
           }
         >
           <SelectTrigger>
-            <SelectValue placeholder="Select a font weight" />
+            <SelectValue placeholder={translate('selectAFontWeight')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="300">Light</SelectItem>
-            <SelectItem value="400">Regular</SelectItem>
-            <SelectItem value="600">Semi-Bold</SelectItem>
-            <SelectItem value="700">Bold</SelectItem>
-            <SelectItem value="900">Black</SelectItem>
+            <SelectItem value="300">{translate('light')}</SelectItem>
+            <SelectItem value="400">{translate('regular')}</SelectItem>
+            <SelectItem value="600">{translate('semiBold')}</SelectItem>
+            <SelectItem value="700">{translate('bold')}</SelectItem>
+            <SelectItem value="900">{translate('black')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       <div>
-        <span className="text-xs text-muted-foreground block mb-1">Color</span>
+        <span className="text-xs text-muted-foreground block mb-1">
+          {translate('color')}
+        </span>
         <div className="flex flex-wrap gap-1">
           {PRESET_COLORS.map((color) => (
             <Button
@@ -145,7 +156,7 @@ function EditorTextProperties({
             value={overlay.color}
             onChange={(e) => onUpdateTextOverlay({ color: e.target.value })}
             className="size-6 rounded border-border-strong p-0"
-            title="Custom color"
+            title={translate('customColor')}
           />
         </div>
       </div>
@@ -153,7 +164,7 @@ function EditorTextProperties({
       {/* Background color */}
       <div>
         <span className="text-xs text-muted-foreground block mb-1">
-          Background
+          {translate('background')}
         </span>
         <div className="flex items-center gap-2">
           <ColorInput
@@ -177,7 +188,7 @@ function EditorTextProperties({
             size="sm"
             variant="outline"
           >
-            None
+            {translate('none')}
           </Toggle>
         </div>
       </div>
@@ -185,7 +196,7 @@ function EditorTextProperties({
       {/* Position X */}
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs text-muted-foreground font-normal">
-          X Position: {overlay.position.x}%
+          {translate('xPosition', { value: overlay.position.x })}
         </Label>
         <Slider
           disabled={isReadOnly}
@@ -204,7 +215,7 @@ function EditorTextProperties({
       {/* Position Y */}
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs text-muted-foreground font-normal">
-          Y Position: {overlay.position.y}%
+          {translate('yPosition', { value: overlay.position.y })}
         </Label>
         <Slider
           disabled={isReadOnly}

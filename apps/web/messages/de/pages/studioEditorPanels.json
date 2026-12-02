@@ -1,0 +1,99 @@
+{
+  "effects": {
+    "effects": "Effekte",
+    "selectAClipOnThe": "Wählen Sie einen Clip auf der Zeitleiste aus, um Effekte anzuwenden.",
+    "effectsCanOnlyBeApplied": "Effekte können nur auf Videoclips angewendet werden.",
+    "availableEffects": "Verfügbare Effekte",
+    "allEffectsApplied": "Alle Effekte angewendet",
+    "applied": "Angewendet ({count})",
+    "effectLabels": {
+      "blur": "Weichzeichnen",
+      "brightness": "Helligkeit",
+      "contrast": "Kontrast",
+      "saturation": "Sättigung",
+      "grayscale": "Graustufen",
+      "sepia": "Sepia"
+    },
+    "effectDescriptions": {
+      "blur": "Gaußschen Weichzeichner anwenden",
+      "brightness": "Helligkeit anpassen",
+      "contrast": "Kontrast anpassen",
+      "saturation": "Farbsättigung anpassen",
+      "grayscale": "In Graustufen umwandeln",
+      "sepia": "Sepia-Ton anwenden"
+    }
+  },
+  "notFound": {
+    "projectNotFound": "Projekt nicht gefunden"
+  },
+  "preview": {
+    "addAVideoTrackTo": "Fügen Sie eine Videospur hinzu, um mit dem Bearbeiten zu beginnen",
+    "audioAndTextLayersCan": "Audio- und Textebenen können hinzugefügt werden, sobald das Projekt geöffnet ist."
+  },
+  "properties": {
+    "selectAClipToView": "Wählen Sie einen Clip aus, um seine Eigenschaften anzuzeigen",
+    "clipProperties": "Clip-Eigenschaften",
+    "trackName": "Spurname",
+    "timing": "Timing",
+    "start": "Start",
+    "duration": "Dauer",
+    "startFrame": "Start-Frame",
+    "durationFrames": "Dauer (Frames)",
+    "audio": "Audio",
+    "trackVolume": "Spurlautstärke: {volume} %",
+    "clipVolume": "Clip-Lautstärke: {volume} %",
+    "effectsCount": "Effekte ({count})"
+  },
+  "textPanel": {
+    "textOverlays": "Text-Overlays",
+    "addTextLayer": "Textebene hinzufügen",
+    "addText": "+ Text hinzufügen"
+  },
+  "textProperties": {
+    "properties": "Eigenschaften",
+    "text": "Text",
+    "font": "Schriftart",
+    "selectAFont": "Schriftart auswählen",
+    "weight": "Stärke",
+    "selectAFontWeight": "Schriftstärke auswählen",
+    "light": "Leicht",
+    "regular": "Normal",
+    "semiBold": "Halbfett",
+    "bold": "Fett",
+    "black": "Schwarz",
+    "color": "Farbe",
+    "customColor": "Benutzerdefinierte Farbe",
+    "background": "Hintergrund",
+    "none": "Keiner",
+    "size": "Größe: {size} px",
+    "xPosition": "X-Position: {value} %",
+    "yPosition": "Y-Position: {value} %"
+  },
+  "textTracks": {
+    "noTextLayersYetUse": "Noch keine Textebenen. Verwenden Sie „Text hinzufügen“, um eine zu erstellen.",
+    "delete": "Löschen",
+    "trackDuration": "{name} · {seconds} s"
+  },
+  "timeline": {
+    "timelineClip": "Zeitleisten-Clip",
+    "resizeClipStart": "Clip-Anfang anpassen",
+    "resizeClipEnd": "Clip-Ende anpassen",
+    "timelineRulerClickToSeek": "Zeitleistenlineal – zum Springen klicken",
+    "timelinePlayhead": "Abspielposition der Zeitleiste",
+    "noTracksAddAVideo": "Keine Spuren. Fügen Sie eine Video- oder Audiospur hinzu, um zu beginnen."
+  },
+  "toolbar": {
+    "back": "Zurück",
+    "goToStart": "Zum Anfang springen",
+    "previousFrame": "Vorheriges Frame",
+    "nextFrame": "Nächstes Frame",
+    "goToEnd": "Zum Ende springen",
+    "addVideoTrack": "Videospur hinzufügen",
+    "video": "Video",
+    "addAudioTrack": "Audiospur hinzufügen",
+    "audio": "Audio",
+    "format": "Format",
+    "zoom": "Zoom",
+    "save": "Speichern"
+  }
+}
