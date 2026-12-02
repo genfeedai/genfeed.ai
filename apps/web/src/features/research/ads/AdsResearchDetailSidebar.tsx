@@ -58,19 +58,21 @@ type AdPackPanelProps = {
 };
 
 function AdPackPanel({ adPack }: AdPackPanelProps) {
+  const translate = useTranslations('pages.adsResearch');
+
   return (
     // ui-guard-allow:notice-tone-box -- tinted result panel that holds a whole ad pack, not a notice
     <div className="space-y-4 rounded-md bg-success/5 p-4">
       <div className="flex items-center gap-2">
-        <Badge variant="success">Ad Pack Ready</Badge>
+        <Badge variant="success">{translate('adPackReady')}</Badge>
         <span className="text-sm text-muted-foreground">
-          Review before launch
+          {translate('reviewBeforeLaunch')}
         </span>
       </div>
 
       <div>
         <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-          Headlines
+          {translate('headlines')}
         </div>
         <div className="space-y-2">
           {adPack.headlines.map((headline) => (
@@ -87,7 +89,7 @@ function AdPackPanel({ adPack }: AdPackPanelProps) {
 
       <div>
         <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-          Primary Text
+          {translate('primaryText')}
         </div>
         <p className="whitespace-pre-wrap text-sm text-foreground/90">
           {adPack.primaryText}
@@ -97,13 +99,13 @@ function AdPackPanel({ adPack }: AdPackPanelProps) {
       <div className="grid gap-4 md:grid-cols-2">
         <div>
           <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-            CTA
+            {translate('cta')}
           </div>
           <p className="text-sm text-foreground/90">{adPack.cta}</p>
         </div>
         <div>
           <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-            Channel
+            {translate('channel')}
           </div>
           <p className="text-sm text-foreground/90">
             {adPack.campaignRecipe.platform === AdsPlatform.META
@@ -120,7 +122,7 @@ function AdPackPanel({ adPack }: AdPackPanelProps) {
 
       <div>
         <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-          Creative Brief
+          {translate('creativeBrief')}
         </div>
         <p className="text-sm text-foreground/90">
           {adPack.assetCreativeBrief}
@@ -129,14 +131,14 @@ function AdPackPanel({ adPack }: AdPackPanelProps) {
 
       <div>
         <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-          Targeting Notes
+          {translate('targetingNotes')}
         </div>
         <p className="text-sm text-foreground/90">{adPack.targetingNotes}</p>
       </div>
 
       <div>
         <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-          Campaign Recipe
+          {translate('campaignRecipe')}
         </div>
         <p className="text-sm text-foreground/90">
           {adPack.campaignRecipe.budgetStrategy}
@@ -158,6 +160,8 @@ type LaunchPrepPanelProps = {
 };
 
 function LaunchPrepPanel({ prep }: LaunchPrepPanelProps) {
+  const translate = useTranslations('pages.adsResearch');
+
   const { href } = useOrgUrl();
   const isAutomationAvailable = useIsAppAvailable('automation');
 
@@ -166,24 +170,30 @@ function LaunchPrepPanel({ prep }: LaunchPrepPanelProps) {
     <div className="space-y-4 rounded-md bg-warning/5 p-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Badge variant="warning">Launch Plan Ready</Badge>
+          <Badge variant="warning">{translate('launchPlanReady')}</Badge>
           <span className="text-sm text-muted-foreground">
-            No external ad objects were created
+            {translate('noExternalAdObjectsWere')}
           </span>
         </div>
         <Badge variant="secondary">{prep.publishMode}</Badge>
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
-        <SummaryMetricCard label="Campaign plan" value={prep.campaign.name} />
-        <SummaryMetricCard label="Ad set plan" value={prep.adSet.name} />
-        <SummaryMetricCard label="Ad plan" value={prep.ad.name} />
+        <SummaryMetricCard
+          label={translate('campaignPlan')}
+          value={prep.campaign.name}
+        />
+        <SummaryMetricCard
+          label={translate('adSetPlan')}
+          value={prep.adSet.name}
+        />
+        <SummaryMetricCard label={translate('adPlan')} value={prep.ad.name} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>
           <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-            Objective
+            {translate('objective')}
           </div>
           <p className="text-sm text-foreground/90">
             {prep.campaign.objective}
@@ -191,7 +201,7 @@ function LaunchPrepPanel({ prep }: LaunchPrepPanelProps) {
         </div>
         <div>
           <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-            Optimization Goal
+            {translate('optimizationGoal')}
           </div>
           <p className="text-sm text-foreground/90">
             {prep.adSet.optimizationGoal}
@@ -201,7 +211,7 @@ function LaunchPrepPanel({ prep }: LaunchPrepPanelProps) {
 
       <div>
         <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-          Plan Notes
+          {translate('planNotes')}
         </div>
         <ul className="space-y-2 text-sm text-foreground/90">
           {prep.notes.map((note) => (
@@ -222,7 +232,7 @@ function LaunchPrepPanel({ prep }: LaunchPrepPanelProps) {
           href={href(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/${prep.workflowId}`)}
           className="inline-flex items-center gap-2 text-sm font-medium text-primary transition-colors hover:text-primary/80"
         >
-          Open linked workflow
+          {translate('openLinkedWorkflow')}
           <ExternalLink className="size-4" />
         </Link>
       )}
@@ -267,6 +277,8 @@ export function DetailSidebar({
   onUpdateSavedNote,
   savedMutating,
 }: DetailSidebarProps) {
+  const translateText = useTranslations('pages.adsResearch');
+
   const translate = useTranslations('pages.adsResearch.swipeFile');
   const isAutomationAvailable = useIsAppAvailable('automation');
   const savedNote = detail?.savedAdId ? (detail.savedNote ?? '') : '';
@@ -279,7 +291,9 @@ export function DetailSidebar({
   return (
     <div className="space-y-5 p-5" data-testid="ads-research-detail">
       {detailLoading ? (
-        <p className="text-sm text-muted-foreground">Loading ad detail…</p>
+        <p className="text-sm text-muted-foreground">
+          {translateText('loadingAdDetail')}
+        </p>
       ) : !detail ? (
         <p className="text-sm text-muted-foreground">
           {translate('unavailable')}
@@ -322,7 +336,7 @@ export function DetailSidebar({
             {detail.creative.headline && (
               <div>
                 <div className="mb-1 text-2xs uppercase tracking-label text-muted-foreground">
-                  Headline
+                  {translateText('headline')}
                 </div>
                 <p className="text-sm text-foreground/90">
                   {detail.creative.headline}
@@ -333,7 +347,7 @@ export function DetailSidebar({
             {detail.creative.body && (
               <div>
                 <div className="mb-1 text-2xs uppercase tracking-label text-muted-foreground">
-                  Primary Text
+                  {translateText('primaryText')}
                 </div>
                 <p className="whitespace-pre-wrap text-sm text-foreground/90">
                   {detail.creative.body}
@@ -343,18 +357,18 @@ export function DetailSidebar({
 
             <div className="grid gap-3 md:grid-cols-2">
               <SummaryMetricCard
-                label="CTR"
+                label={translateText('ctr')}
                 value={formatMetric(detail.metrics.ctr)}
               />
               <SummaryMetricCard
-                label="ROAS"
+                label={translateText('roas')}
                 value={formatMetric(detail.metrics.roas)}
               />
             </div>
 
             <div>
               <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
-                Detected Patterns
+                {translateText('detectedPatterns')}
               </div>
               {detail.patternSummary && detail.patternSummary.length > 0 ? (
                 <div className="space-y-2">
@@ -382,7 +396,7 @@ export function DetailSidebar({
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  No reusable pattern summary was attached to this ad yet.
+                  {translateText('noReusablePatternSummaryWas')}
                 </p>
               )}
             </div>
@@ -394,7 +408,7 @@ export function DetailSidebar({
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 text-sm font-medium text-primary transition-colors hover:text-primary/80"
               >
-                Open landing page
+                {translateText('openLandingPage')}
                 <ExternalLink className="size-4" />
               </a>
             )}
@@ -464,7 +478,7 @@ export function DetailSidebar({
               onClick={onOpenRemix}
               icon={<Sparkles className="size-4" />}
             >
-              Remix for my brand
+              {translateText('remixForMyBrand')}
             </Button>
             {!detail.isSavedSnapshot && isAutomationAvailable ? (
               <Button
@@ -474,7 +488,7 @@ export function DetailSidebar({
                 onClick={() => onRunAction('workflow')}
                 icon={<Wrench className="size-4" />}
               >
-                Create workflow
+                {translateText('createWorkflow')}
               </Button>
             ) : null}
             {!detail.isSavedSnapshot ? (
@@ -485,7 +499,7 @@ export function DetailSidebar({
                 onClick={() => onRunAction('launch_prep')}
                 icon={<Rocket className="size-4" />}
               >
-                Build launch plan
+                {translateText('buildLaunchPlan')}
               </Button>
             ) : null}
           </div>
@@ -493,7 +507,9 @@ export function DetailSidebar({
           {workflowResult && isAutomationAvailable && (
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
               <div className="mb-2 flex items-center gap-2">
-                <Badge variant="default">Workflow Created</Badge>
+                <Badge variant="default">
+                  {translateText('workflowCreated')}
+                </Badge>
                 <span className="text-sm font-medium text-foreground">
                   {workflowResult.workflowName}
                 </span>
@@ -509,7 +525,7 @@ export function DetailSidebar({
                 )}
                 className="inline-flex items-center gap-2 text-sm font-medium text-primary transition-colors hover:text-primary/80"
               >
-                Open workflow editor
+                {translateText('openWorkflowEditor')}
                 <ExternalLink className="size-4" />
               </Link>
             </div>

@@ -25,11 +25,19 @@ function formatTimestamp(timestampSeconds: number): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-function getCandidateLabel(candidate: ClipperReferenceFrameCandidate): string {
-  return `Reference frame at ${formatTimestamp(candidate.timestampSeconds)} from the source video`;
+function getCandidateLabel(
+  candidate: ClipperReferenceFrameCandidate,
+  translate: ReturnType<typeof useTranslations>,
+): string {
+  return translate('referenceFrameAlt', {
+    time: formatTimestamp(candidate.timestampSeconds),
+  });
 }
 
-function renderDiagnostics(diagnostics: ClipperReferenceFrameDiagnostic[]) {
+function renderDiagnostics(
+  diagnostics: ClipperReferenceFrameDiagnostic[],
+  translate: ReturnType<typeof useTranslations>,
+) {
   if (diagnostics.length === 0) {
     return null;
   }
@@ -46,7 +54,7 @@ function renderDiagnostics(diagnostics: ClipperReferenceFrameDiagnostic[]) {
       ))}
       {hiddenCount > 0 ? (
         <p className="mt-1 text-muted-foreground">
-          {hiddenCount} more diagnostic{hiddenCount === 1 ? '' : 's'} not shown.
+          {translate('hiddenDiagnostics', { count: hiddenCount })}
         </p>
       ) : null}
     </Alert>
@@ -60,6 +68,8 @@ export default function ClipperReferenceFrameSelector({
   pendingCandidateId,
   referenceFrames,
 }: ClipperReferenceFrameSelectorProps) {
+  const translate = useTranslations('pages.studioClipper');
+
   const selectionLabels = useTranslations('ui.selectionGroups');
   const candidates = referenceFrames?.candidates ?? [];
   const diagnostics = [
@@ -76,26 +86,23 @@ export default function ClipperReferenceFrameSelector({
   return (
     <fieldset className="gen-glass-subtle rounded-xl border border-border p-4">
       <legend className="gen-label px-2 text-xs text-foreground">
-        Source reference frame
+        {translate('sourceReferenceFrame')}
       </legend>
       <p className="text-sm text-muted-foreground">
-        Choose the source image that best represents these clip highlights. This
-        is optional and never blocks transcript review.
+        {translate('chooseTheSourceImageThat')}
       </p>
 
       {!referenceFrames ? (
         <p className="mt-3 text-xs text-muted-foreground">
-          Reference frames are not available for this project. You can continue
-          reviewing highlights.
+          {translate('referenceFramesAreNotAvailable')}
         </p>
       ) : referenceFrames.status === 'pending' ? (
         <p className="mt-3 text-xs text-muted-foreground" role="status">
-          Preparing reference frames. You can continue reviewing highlights.
+          {translate('preparingReferenceFramesYouCan')}
         </p>
       ) : isUnavailable ? (
         <p className="mt-3 text-xs text-muted-foreground" role="status">
-          No reference frame previews are available. You can continue reviewing
-          highlights.
+          {translate('noReferenceFramePreviewsAre')}
         </p>
       ) : (
         <OptionTileGroup
@@ -114,7 +121,12 @@ export default function ClipperReferenceFrameSelector({
 
             return (
               <OptionTile
-                ariaLabel={`${isSelected ? 'Selected' : 'Select'} reference frame at ${timestamp}`}
+                ariaLabel={translate(
+                  isSelected
+                    ? 'referenceFrameSelectedAria'
+                    : 'referenceFrameSelectAria',
+                  { time: timestamp },
+                )}
                 isBusy={isPending}
                 isDisabled={!isAvailable || pendingCandidateId !== null}
                 key={candidate.id}
@@ -125,7 +137,7 @@ export default function ClipperReferenceFrameSelector({
                 <span className="relative block aspect-video w-full overflow-hidden bg-muted">
                   {candidate.url ? (
                     <Image
-                      alt={getCandidateLabel(candidate)}
+                      alt={getCandidateLabel(candidate, translate)}
                       className="object-cover outline-media"
                       fill
                       sizes="(min-width: 640px) 240px, 50vw"
@@ -134,7 +146,7 @@ export default function ClipperReferenceFrameSelector({
                     />
                   ) : (
                     <span className="flex h-full items-center justify-center px-2 text-center text-xs text-muted-foreground">
-                      Preview unavailable
+                      {translate('previewUnavailable')}
                     </span>
                   )}
                 </span>
@@ -144,14 +156,14 @@ export default function ClipperReferenceFrameSelector({
                   </span>
                   <span className="text-2xs text-muted-foreground">
                     {isPending
-                      ? 'Saving…'
+                      ? translate('frameSaving')
                       : isSelected
-                        ? 'Selected'
+                        ? translate('frameSelected')
                         : candidate.status === 'failed'
-                          ? 'Unavailable'
+                          ? translate('frameUnavailable')
                           : candidate.status === 'pending'
-                            ? 'Preparing'
-                            : 'Select'}
+                            ? translate('framePreparing')
+                            : translate('frameSelect')}
                   </span>
                 </span>
               </OptionTile>
@@ -162,12 +174,11 @@ export default function ClipperReferenceFrameSelector({
 
       {referenceFrames?.status === 'partial' ? (
         <p className="mt-3 text-xs text-warning" role="status">
-          Some reference frames could not be prepared. Available frames remain
-          selectable.
+          {translate('someReferenceFramesCouldNot')}
         </p>
       ) : null}
 
-      {renderDiagnostics(diagnostics)}
+      {renderDiagnostics(diagnostics, translate)}
 
       {error ? (
         <Alert className="mt-3" size="sm" variant="destructive">
@@ -175,7 +186,7 @@ export default function ClipperReferenceFrameSelector({
           <AlertActions>
             <Button
               isDisabled={pendingCandidateId !== null}
-              label="Retry selection"
+              label={translate('retrySelection')}
               onClick={onRetry}
               type="button"
               variant={ButtonVariant.LINK}
