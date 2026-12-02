@@ -149,12 +149,11 @@ The skill works fully without Genfeed.
 
 ## Checklist
 
-- [ ] Caption length and hashtag placement follow the owner's brand voice when it sets them (some owners want 3 to 5 words with hashtags in the first comment)
 - [ ] Hook lands in the first 125 characters
 - [ ] Caption gives real value
 - [ ] Clear CTA
 - [ ] 3 to 5 relevant hashtags in the caption, none more than 5
-- [ ] No engagement bait, no third-party watermark; no AI-generated, likeness or disclaimer wording in the caption, description or first comment (the platform label field is separate)
+- [ ] No engagement bait, no third-party watermark; AI disclosure set if made with AI
 - [ ] Alt text added
 - [ ] Image quality and brand fit confirmed
 - [ ] Every fact and number is real
