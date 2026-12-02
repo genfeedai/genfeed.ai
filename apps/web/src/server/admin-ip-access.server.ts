@@ -9,6 +9,7 @@ import {
 import { PlatformRole } from '@genfeedai/contracts';
 import type { IUser } from '@genfeedai/contracts/interfaces';
 import type { AccessBootstrapState } from '@services/auth/auth.service';
+import { logger } from '@services/core/logger.service';
 import { headers } from 'next/headers';
 import { getRequestDeployment } from './request-deployment.server';
 
@@ -111,6 +112,11 @@ async function resolveServerRequestIp(): Promise<string> {
   );
 }
 
+/**
+ * A super admin whose IP is not on `ADMIN_ALLOWED_IPS` is redirected without a
+ * word. Naming the IP they came from is what tells an operator which address
+ * to add; it is a warning, never an application error.
+ */
 async function isAdminIpAllowedForServerRequest(): Promise<boolean> {
   const allowedIps = (process.env.ADMIN_ALLOWED_IPS || '')
     .split(',')
@@ -118,7 +124,17 @@ async function isAdminIpAllowedForServerRequest(): Promise<boolean> {
     .filter(Boolean);
   const clientIp = await resolveServerRequestIp();
 
-  return clientIp !== '' && allowedIps.includes(clientIp);
+  const isAllowed = clientIp !== '' && allowedIps.includes(clientIp);
+  if (!isAllowed) {
+    logger.warn(
+      'Admin access refused: visitor IP is not in ADMIN_ALLOWED_IPS',
+      {
+        clientIp: clientIp || 'unknown',
+        reportToSentry: false,
+      },
+    );
+  }
+  return isAllowed;
 }
 
 async function isLocalIdentityDeployment(): Promise<boolean> {

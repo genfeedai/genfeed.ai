@@ -12,6 +12,10 @@ const deploymentMock = vi.hoisted(() => ({
   isSelfHosted: false,
 }));
 
+const loggerMock = vi.hoisted(() => ({ warn: vi.fn() }));
+
+vi.mock('@services/core/logger.service', () => ({ logger: loggerMock }));
+
 vi.mock('next/headers', () => ({
   headers: async () => headersMock.value,
 }));
@@ -70,6 +74,32 @@ describe('resolveServerSuperAdmin', () => {
         superAdminUser,
       ),
     ).resolves.toBe(false);
+  });
+
+  it('names the refused IP in a warning that is not reported', async () => {
+    vi.stubEnv('ADMIN_ALLOWED_IPS', '203.0.113.7');
+    headersMock.value = new Headers({ 'x-forwarded-for': '198.51.100.9' });
+    loggerMock.warn.mockClear();
+
+    await resolveServerSuperAdmin(
+      { ...access, isSuperAdmin: true },
+      superAdminUser,
+    );
+
+    expect(loggerMock.warn).toHaveBeenCalledWith(
+      'Admin access refused: visitor IP is not in ADMIN_ALLOWED_IPS',
+      { clientIp: '198.51.100.9', reportToSentry: false },
+    );
+  });
+
+  it('logs nothing for a regular user, who is not asking for admin', async () => {
+    vi.stubEnv('ADMIN_ALLOWED_IPS', '203.0.113.7');
+    headersMock.value = new Headers({ 'x-forwarded-for': '198.51.100.9' });
+    loggerMock.warn.mockClear();
+
+    await resolveServerSuperAdmin(access, { platformRole: 'user' } as never);
+
+    expect(loggerMock.warn).not.toHaveBeenCalled();
   });
 
   it('denies everyone when ADMIN_ALLOWED_IPS is empty', async () => {
