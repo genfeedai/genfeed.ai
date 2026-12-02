@@ -156,7 +156,9 @@ export class SourceCollectionFailedException extends HttpException {
  * it is a handled skip and not a fault to report. A 5xx or a plain error is
  * still a defect.
  */
-export function isHandledSourceSyncRejection(error: unknown): boolean {
+export function isHandledSourceSyncRejection(
+  error: unknown,
+): error is SourceCollectionFailedException | HttpException {
   return (
     error instanceof SourceCollectionFailedException ||
     (error instanceof HttpException && error.getStatus() < 500)
