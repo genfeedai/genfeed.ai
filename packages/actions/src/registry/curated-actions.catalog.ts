@@ -1440,6 +1440,13 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
+    mutationPolicy: 'direct',
+    name: 'manage_organization_settings',
+    surfaces: ['mcp'],
+    toolset: 'workspace',
+  },
+  {
+    category: 'other',
     name: 'manage_skill',
     surfaces: ['mcp'],
     toolset: 'skills-pro',

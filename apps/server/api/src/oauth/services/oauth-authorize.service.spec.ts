@@ -414,6 +414,105 @@ describe('OAuthAuthorizeService', () => {
     expect(keyInput.scopes).toEqual(['brands:read', 'brand-kit:write']);
   });
 
+  describe('organization and brand settings scopes', () => {
+    async function grantedScopes(
+      roleKey: string,
+      overrides: Partial<OAuthAuthorizeDecisionDto>,
+    ): Promise<string[]> {
+      const harness = buildHarness();
+      harness.organizations.splice(
+        0,
+        1,
+        makeOrganization('org-1', false, true, false, 'user-1', roleKey),
+      );
+      await harness.service.decideAuthorization(
+        makeUser(),
+        decision({ organizationId: 'org-1', ...overrides }),
+      );
+      const [[{ data }]] = vi.mocked(harness.prisma.mcpOAuthAuthCode.create)
+        .mock.calls as unknown as [[{ data: { scopes: string[] } }]];
+      return data.scopes;
+    }
+
+    const settingsScopes = [
+      'organization-settings:write',
+      'brand-settings:write',
+    ];
+
+    it.each(['owner', 'admin'])(
+      'come with a standard grant for an organization %s',
+      async (roleKey) => {
+        expect(await grantedScopes(roleKey, { scope: undefined })).toEqual(
+          expect.arrayContaining(settingsScopes),
+        );
+        expect(
+          await grantedScopes(roleKey, {
+            scope: 'brands:read organization-settings:write',
+          }),
+        ).toEqual(['brands:read', 'organization-settings:write']);
+      },
+    );
+
+    it.each(['user', 'creator', 'analytics', 'support'])(
+      'are left out of a grant for an organization %s, which keeps the rest',
+      async (roleKey) => {
+        const scopes = await grantedScopes(roleKey, {
+          scope: 'brands:read organization-settings:write brand-settings:write',
+        });
+        expect(scopes).toEqual(['brands:read']);
+        expect(await grantedScopes(roleKey, { scope: undefined })).not.toEqual(
+          expect.arrayContaining(settingsScopes),
+        );
+      },
+    );
+
+    it('refuse a member who asks for nothing but a settings scope', async () => {
+      await expect(
+        grantedScopes('user', { scope: 'organization-settings:write' }),
+      ).rejects.toMatchObject({
+        response: { error: 'access_denied' },
+      });
+    });
+
+    it('are never minted on the Claude connector or the admin endpoint', async () => {
+      const requested =
+        'brands:read organization-settings:write brand-settings:write';
+      expect(
+        await grantedScopes('owner', {
+          resource: `${resource}/claude`,
+          scope: requested,
+        }),
+      ).toEqual(['brands:read']);
+      expect(
+        await grantedScopes('owner', {
+          resource: `${resource}/admin`,
+          scope: requested,
+        }),
+      ).not.toEqual(expect.arrayContaining(settingsScopes));
+    });
+
+    it('follow the organization an all-organizations connection can reach', async () => {
+      const harness = buildHarness();
+      harness.organizations.splice(
+        0,
+        2,
+        makeOrganization('org-1', false, true, false, 'user-1', 'user'),
+        makeOrganization('org-2', false, true, false, 'user-1', 'admin'),
+      );
+      await harness.service.decideAuthorization(
+        makeUser(),
+        decision({
+          allowOrganizationSwitching: true,
+          organizationId: 'org-1',
+          scope: undefined,
+        }),
+      );
+      const [[{ data }]] = vi.mocked(harness.prisma.mcpOAuthAuthCode.create)
+        .mock.calls as unknown as [[{ data: { scopes: string[] } }]];
+      expect(data.scopes).toEqual(expect.arrayContaining(settingsScopes));
+    });
+  });
+
   describe('Brand Kit editing', () => {
     async function grantedScopes(
       overrides: Partial<OAuthAuthorizeDecisionDto>,
@@ -1095,6 +1194,8 @@ describe('Admin endpoint grant', () => {
       expect(key.scopes).toEqual([
         ...API_KEY_SCOPE_PRESETS.mcp,
         'brand-kit:write',
+        'organization-settings:write',
+        'brand-settings:write',
       ]);
       expect(key.metadata).toMatchObject({ mcpAccessMode: 'standard' });
     },

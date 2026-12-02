@@ -80,7 +80,12 @@ describe('registerWellKnownRoutes', () => {
       resource_name: 'Genfeed',
       resource_policy_uri: 'https://genfeed.ai/privacy',
       resource_tos_uri: 'https://genfeed.ai/terms',
-      scopes_supported: [...API_KEY_SCOPE_PRESETS.mcp, 'brand-kit:write'],
+      scopes_supported: [
+        ...API_KEY_SCOPE_PRESETS.mcp,
+        'brand-kit:write',
+        'organization-settings:write',
+        'brand-settings:write',
+      ],
     });
   });
 

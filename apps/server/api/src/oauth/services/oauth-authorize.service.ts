@@ -94,6 +94,29 @@ function suppliedState(state: string | undefined): string | undefined {
   return state ? state : undefined;
 }
 
+/** The settings scopes issued to owners and admins only. */
+const OWNER_SETTINGS_SCOPES: readonly string[] = [
+  ApiKeyScope.ORGANIZATION_SETTINGS_WRITE,
+  ApiKeyScope.BRAND_SETTINGS_WRITE,
+];
+
+/**
+ * Whether the user is an owner or admin somewhere the connection reaches. The
+ * settings scopes are issued only then; each write still reads the live role
+ * in the organization it targets.
+ */
+function canChangeSettings(
+  dto: OAuthAuthorizeDecisionDto,
+  organization: ConsentOrganization,
+  organizations: ConsentOrganization[],
+): boolean {
+  const reachable =
+    dto.allowOrganizationSwitching === true ? organizations : [organization];
+  return reachable.some(({ members }) =>
+    members.some(({ role }) => ORGANIZATION_ADMIN_ROLE_KEYS.has(role.key)),
+  );
+}
+
 @Traced()
 @Injectable()
 export class OAuthAuthorizeService {
@@ -207,7 +230,10 @@ export class OAuthAuthorizeService {
         Boolean(dto.brandId),
       );
     }
-    const clampedScopes = this.clampScopes(dto.scope, resource);
+    const clampedScopes = this.withoutUnearnedSettingsScopes(
+      this.clampScopes(dto.scope, resource),
+      canChangeSettings(dto, organization, organizations),
+    );
     // The `admin` scope is issued on the admin endpoint only. It is never
     // requested, never inherited from the standard preset and never added to a
     // grant for any other resource.
@@ -448,6 +474,28 @@ export class OAuthAuthorizeService {
     if (!staffAccount) {
       throw refusal;
     }
+  }
+
+  /**
+   * The organization and brand settings scopes go to owners and admins. A
+   * member whose client asked for everything keeps the rest of the grant; one
+   * who asked for nothing but settings scopes is refused.
+   */
+  private withoutUnearnedSettingsScopes(
+    scopes: string[],
+    canChange: boolean,
+  ): string[] {
+    if (canChange) return scopes;
+    const kept = scopes.filter(
+      (scope) => !OWNER_SETTINGS_SCOPES.includes(scope),
+    );
+    if (kept.length === 0) {
+      throw oauthError(
+        'access_denied',
+        'Only organization owners and admins can change organization and brand settings',
+      );
+    }
+    return kept;
   }
 
   private clampScopes(scope: string | undefined, resource: string): string[] {

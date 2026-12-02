@@ -47,6 +47,7 @@ describe('ToolRegistryService.classify', () => {
     ['get_review_queue', 'workspace-app'],
     ['manage_task', 'workspace-app'],
     ['manage_brand_kit', 'brand-kit'],
+    ['manage_organization_settings', 'owner-settings'],
     ['request_media_upload', 'agent-executor'],
     ['complete_media_upload', 'agent-executor'],
     ['find_tools', 'tool-discovery'],

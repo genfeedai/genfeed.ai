@@ -1206,3 +1206,41 @@ describe('Admin scope on refresh', () => {
     });
   });
 });
+
+describe('Settings scopes on refresh', () => {
+  const settingsScopes = [
+    'posts:draft',
+    'organization-settings:write',
+    'brand-settings:write',
+  ];
+
+  async function refreshOn(boundResource: string, mcpAccessMode?: string) {
+    const { seedApiKey, seedRefreshToken, service } = buildHarness();
+    const key = seedApiKey({
+      metadata: {
+        kind: 'mcp-oauth-session',
+        ...(mcpAccessMode ? { mcpAccessMode } : {}),
+        resource: boundResource,
+      },
+      scopes: settingsScopes,
+    });
+    seedRefreshToken('settings-refresh', {
+      apiKeyId: key.id,
+      resource: boundResource,
+      scopes: settingsScopes,
+    });
+    return service.refresh(
+      refreshGrant('settings-refresh', { resource: boundResource }),
+    );
+  }
+
+  it('keeps what a standard connection consented to', async () => {
+    const token = await refreshOn(resource);
+    expect(token.scope).toBe(settingsScopes.join(' '));
+  });
+
+  it('drops them from the Claude connector and the admin endpoint', async () => {
+    expect((await refreshOn(`${resource}/claude`)).scope).toBe('posts:draft');
+    expect((await refreshOn(`${resource}/admin`, 'admin')).scope).toBe('posts:draft');
+  });
+});

@@ -103,6 +103,17 @@ function build() {
     get(target, key: string) {
       if (key === 'workspaceApp') return workspaceApp;
       if (key === 'brandKit') return { updateSection: async () => undefined };
+      if (key === 'ownerSettings')
+        return {
+          readOrganizationSettings: async () => ({
+            organizationId: 'org-private',
+            settings: { isWatermarkEnabled: true },
+          }),
+          updateOrganizationSettings: async () => ({
+            organizationId: 'org-private',
+            settings: { isWatermarkEnabled: true },
+          }),
+        };
       target[key] ??= vi
         .fn()
         .mockResolvedValue(
@@ -142,6 +153,7 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   if (tool.name === 'manage_task') args.action = 'complete';
   if (tool.name === 'manage_brand_kit')
     args.fields = { primaryColor: '#AABBCC' };
+  if (tool.name === 'manage_organization_settings') args.action = 'read';
   if (tool.name === 'run_clipper') args.mode = 'raw-cut';
   // One release or a batch is required, neither field alone.
   if (tool.name === 'create_scheduled_release' && isRecord(tool.parameters)) {

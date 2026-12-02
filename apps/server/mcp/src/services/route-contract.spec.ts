@@ -40,6 +40,10 @@ const BASE_CRUD_CREATE = '__BASE_CRUD_CREATE__';
  * inherit their collection routes from `BaseCRUDController`.
  */
 const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
+  organizationSettings: {
+    file: 'collections/organizations/controllers/organizations-settings.controller.ts',
+    prefix: 'organizations',
+  },
   brandKitEdits: {
     file: 'collections/brands/controllers/brand-kit-edits.controller.ts',
     prefix: 'brands/:id/brand-kit',
@@ -685,6 +689,18 @@ const ROUTE_CONTRACT: ContractRoute[] = [
   { method: 'Get', sub: ':id', controller: 'tasks', tools: ['get_task'] },
   { method: 'Post', sub: '', controller: 'tasks', tools: ['create_task'] },
   { method: 'Patch', sub: ':id', controller: 'tasks', tools: ['manage_task'] },
+  {
+    method: 'Get',
+    sub: ':organizationId/settings',
+    controller: 'organizationSettings',
+    tools: ['manage_organization_settings'],
+  },
+  {
+    method: 'Patch',
+    sub: ':organizationId/settings',
+    controller: 'organizationSettings',
+    tools: ['manage_organization_settings'],
+  },
   {
     method: 'Patch',
     sub: 'visual-identity',

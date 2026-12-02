@@ -511,9 +511,10 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'manage_workspace',
     description:
-      'Work in the workspace. new_task records a task and task updates, comments on or completes one; neither starts work. new_chat and chat_message talk to the agent.',
+      'Work in the workspace. new_task records a task and task updates, comments on or completes one; neither starts work. new_chat and chat_message talk to the agent. organization reads or changes the organization settings an owner or admin edits in Settings (input.action read or update); it needs the organization-settings:write scope and an owner or admin role.',
     operations: [
       { action: 'new_task', executes: 'create_task' },
+      { action: 'organization', executes: 'manage_organization_settings' },
       { action: 'task', executes: 'manage_task' },
       { action: 'new_chat', executes: 'create_chat' },
       { action: 'chat_message', executes: 'send_chat_message' },

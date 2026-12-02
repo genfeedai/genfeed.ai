@@ -1,0 +1,80 @@
+import type { SourceTool } from '../../../interfaces/source-tool.interface';
+
+const bool = { type: 'boolean' } as const;
+const text = { type: 'string' } as const;
+const texts = { type: 'array', items: text } as const;
+
+/**
+ * Organization settings an owner or admin changes in Settings. Secrets stay
+ * out on purpose (provider keys, the webhook endpoint and secret): a tool
+ * result lands in a model transcript. Plan limits, release access and
+ * onboarding state are not listed either; the API refuses them with its own
+ * message if a call names them.
+ */
+export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
+  {
+    name: 'manage_organization_settings',
+    description:
+      'Read or change the organization settings an owner or admin edits in Settings: MCP approvals, notification channels, watermark, generation and verification toggles, enabled models, default models, timezone, locale and daily publishing caps. read returns the stored settings. update changes only the fields sent and returns the stored settings; owners and admins only. The server keeps refusing plan limits, subscription tier, release access and onboarding state, and the tool adds no rule of its own. Provider keys and webhook secrets are never read or written here; those stay in the Genfeed app. Turning MCP approvals off (isMcpApprovalRequired false) changes nothing on the first call and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true.',
+    creditCost: 0,
+    requiredRole: 'user',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['read', 'update'] },
+        confirmed: {
+          type: 'boolean',
+          description:
+            'For update only, when isMcpApprovalRequired is false. Set true only after the person has explicitly agreed, in this conversation, to let credit-spending MCP requests run without waiting in the approvals queue.',
+        },
+        settings: {
+          type: 'object',
+          description:
+            'For update: the fields to change. Send only what changes.',
+          properties: {
+            agentReplyStyle: text,
+            defaultImageModel: text,
+            defaultImageToVideoModel: text,
+            defaultLocale: text,
+            defaultModel: text,
+            defaultModelReview: text,
+            defaultModelUpdate: text,
+            defaultMusicModel: text,
+            defaultVideoModel: text,
+            defaultVoiceProvider: text,
+            enabledModelIds: texts,
+            isAutoEvaluateEnabled: bool,
+            isBrandVisionChecksEnabled: bool,
+            isBreakoutAutoPublishEnabled: bool,
+            isBreakoutResponsesEnabled: bool,
+            isGenerateArticlesEnabled: bool,
+            isGenerateImagesEnabled: bool,
+            isGenerateMusicEnabled: bool,
+            isGenerateVideosEnabled: bool,
+            isMcpApprovalRequired: {
+              ...bool,
+              description:
+                'Whether MCP requests that spend credits wait in the approvals queue. Turning it off needs confirmed true.',
+            },
+            isNotificationsDiscordEnabled: bool,
+            isNotificationsEmailEnabled: bool,
+            isNotificationsTelegramEnabled: bool,
+            isVerifyIngredientEnabled: bool,
+            isVerifyScriptEnabled: bool,
+            isVerifyVideoEnabled: bool,
+            isVoiceControlEnabled: bool,
+            isWatermarkEnabled: bool,
+            isWhitelabelEnabled: bool,
+            quotaInstagram: { type: 'number' },
+            quotaTiktok: { type: 'number' },
+            quotaTwitter: { type: 'number' },
+            quotaYoutube: { type: 'number' },
+            timezone: text,
+          },
+        },
+      },
+      required: ['action'],
+    },
+  },
+];

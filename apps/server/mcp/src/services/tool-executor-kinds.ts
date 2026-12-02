@@ -66,6 +66,7 @@ export type ExecutorKind =
   | 'editor'
   | 'workspace-app'
   | 'brand-kit'
+  | 'owner-settings'
   | 'storyboard-capabilities'
   | 'presets'
   | 'models3d'
