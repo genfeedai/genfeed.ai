@@ -89,7 +89,7 @@ it('initializes the standard bridge and accepts host theme', async () => {
   );
 });
 
-it('pairs the Genfeed readiness logo with its theme-aware badge background', async () => {
+it('shows the Genfeed readiness logo as the channel avatar', async () => {
   result('get_brand_publishing_readiness', [
     { canSchedule: true, providerKey: 'genfeed', state: 'publish_capable' },
   ]);
@@ -97,9 +97,9 @@ it('pairs the Genfeed readiness logo with its theme-aware badge background', asy
   await vi.runAllTimersAsync();
 
   const icon = document.querySelector(
-    '[data-testid="preview-card"] .bg-primary svg[fill="currentColor"]',
+    '[data-testid="preview-card"] [data-shape="circle"] svg',
   );
-  expect(icon?.classList.contains('text-primary-foreground')).toBe(true);
+  expect(icon).not.toBeNull();
 });
 
 it('renders post content as text and ignores messages from other windows', () => {
@@ -227,7 +227,7 @@ it('uses shared cards, badges, typography and a CSP-compatible product font', ()
       ?.querySelector('[data-testid="preview-card"]')
       ?.classList.contains('shadow-border'),
   ).toBe(true);
-  expect(card?.querySelector('.status')?.textContent).toBe('draft');
+  expect(card?.querySelector('.status')?.textContent).toBe('Draft');
   expect(
     card?.querySelector('.description')?.classList.contains('text-sm'),
   ).toBe(true);
@@ -476,9 +476,9 @@ it('renders posts as a social preview with platform, status and media', () => {
   });
 
   const post = document.querySelector('article.post');
-  expect(post?.textContent).toContain('Your Account');
+  expect(post?.textContent).not.toContain('Your Account');
   expect(post?.textContent).toContain('LinkedIn');
-  expect(post?.querySelector('.status')?.textContent).toBe('scheduled');
+  expect(post?.querySelector('.status')?.textContent).toBe('Scheduled');
   expect(post?.querySelector('.description')?.textContent).toBe('Hello world');
 });
 
@@ -1110,9 +1110,7 @@ it('shows article cards with a status badge and a reader, not raw identifiers', 
   ]);
 
   const article = document.querySelector('article.content-card');
-  expect(article?.querySelector('[data-slot="badge"]')?.textContent).toBe(
-    'Draft',
-  );
+  expect(article?.textContent).toContain('Draft');
   expect(
     article?.querySelector('button[aria-label="Read the full article"]'),
   ).not.toBeNull();
@@ -1198,7 +1196,7 @@ describe('approval card', () => {
 
     const text = document.body.textContent ?? '';
     expect(document.querySelector('h2')?.textContent).toContain('Generate');
-    expect(text).toContain('Pending Approval');
+    expect(text).toContain('Pending approval');
     expect(text).toContain('4 credits');
     // Approving happens in the inbox, behind the review link.
     expect(buttonNamed('Approve')).toBeUndefined();

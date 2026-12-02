@@ -4,7 +4,6 @@ import {
   ButtonVariant,
   CardGap,
   CardPadding,
-  CardVariant,
   ComponentSize,
   formatPlatformLabel,
 } from '@genfeedai/contracts';
@@ -79,16 +78,7 @@ import { Progress } from '@ui/primitives/progress';
 import { SelectField } from '@ui/primitives/select';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import {
-  BookOpen,
-  CalendarCheck,
-  CalendarClock,
-  CalendarOff,
-  ExternalLink,
-  FilePen,
-  Maximize2,
-  Music,
-} from 'lucide-react';
+import { BookOpen, ExternalLink, Maximize2, Music } from 'lucide-react';
 import Image from 'next/image';
 import { NextIntlClientProvider } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -137,7 +127,10 @@ function trustedAvatarUrl(
     : undefined;
 }
 /** The connected account a row names; an avatar must come from a trusted origin. */
-function readAccount(value: unknown, platform: string): McpCardAccount | undefined {
+function readAccount(
+  value: unknown,
+  platform: string,
+): McpCardAccount | undefined {
   const account = record(value);
   const handle = text(account.handle);
   const name = text(account.name);
@@ -707,7 +700,10 @@ function SummaryIdentity({
   return (
     <span className="flex min-w-0 items-center gap-3">
       {item.platform ? (
-        <ConnectedAccountAvatar account={{ platform: item.platform }} size="lg" />
+        <ConnectedAccountAvatar
+          account={{ platform: item.platform }}
+          size="lg"
+        />
       ) : null}
       <Heading as="h2" size="sm" className="min-w-0">
         {item.title}
@@ -746,9 +742,17 @@ function SummaryCard({
   const issues = item.issues ?? [];
   return (
     <article className="content-card min-w-0">
-      <Card data-testid="preview-card" className="h-full" bodyClassName="h-full">
+      <Card
+        data-testid="preview-card"
+        className="h-full"
+        bodyClassName="h-full"
+      >
         <div className="flex min-w-0 items-center justify-between gap-3">
-          <SummaryIdentity bridge={bridge} hasIdentity={hasIdentity} item={item} />
+          <SummaryIdentity
+            bridge={bridge}
+            hasIdentity={hasIdentity}
+            item={item}
+          />
           {statusNode || (link && item.linkLabel) ? (
             <div className="flex shrink-0 items-center gap-1">
               {statusNode}
@@ -776,7 +780,9 @@ function SummaryCard({
                 <Badge
                   aria-hidden="true"
                   isDot
-                  variant={issue.severity === 'error' ? 'destructive' : 'warning'}
+                  variant={
+                    issue.severity === 'error' ? 'destructive' : 'warning'
+                  }
                   className="mt-1.5"
                 />
                 <span className="min-w-0 break-words">{issue.message}</span>
@@ -796,8 +802,10 @@ function SummaryCard({
                     : 'flex flex-wrap items-center gap-x-2 gap-y-1'
                 }
               >
-                <DefinitionTerm>{fact.label}</DefinitionTerm>
-                <DefinitionDetail className="min-w-0">
+                <DefinitionTerm className="text-foreground/70">
+                  {fact.label}
+                </DefinitionTerm>
+                <DefinitionDetail className="min-w-0 text-sm text-foreground">
                   <FactValue fact={fact} />
                 </DefinitionDetail>
               </div>
@@ -1059,7 +1067,7 @@ function CardPreview({
   const isArticle = current.kind === 'article';
   const article = current.body || current.description;
   const headerControls = (
-    <div className="flex items-center gap-1">
+    <div className="flex h-5 items-center gap-1">
       {current.isPending ? (
         <StatusText status="processing" />
       ) : current.status &&
@@ -1548,11 +1556,15 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                         >
                           <div className="flex items-center justify-between gap-2">
                             {post.platform ? (
-                              <ConnectedAccount
-                                account={
-                                  post.account ?? { platform: post.platform }
-                                }
-                                className="text-sm"
+                              <ConnectedAccountAvatar
+                                account={{
+                                  ...(post.account ?? post.author),
+                                  avatarUrl: trustedAvatarUrl(
+                                    (post.account ?? post.author)?.avatarUrl,
+                                    bridge.origins,
+                                  ),
+                                  platform: post.platform,
+                                }}
                                 size="xs"
                               />
                             ) : (

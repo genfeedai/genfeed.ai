@@ -34,7 +34,8 @@ const SEPARATORS_PATTERN = /[_-]+/;
 
 /** "pending_approval" reads "Pending approval": sentence case, never shouted. */
 function sentenceCase(value: string): string {
-  const isShouted = SEPARATORS_PATTERN.test(value) || value === value.toUpperCase();
+  const isShouted =
+    SEPARATORS_PATTERN.test(value) || value === value.toUpperCase();
   const words = (isShouted ? value.replace(/[_-]+/g, ' ') : value).trim();
   const body = isShouted ? words.toLowerCase() : words;
   return body.charAt(0).toUpperCase() + body.slice(1);
@@ -65,13 +66,13 @@ export function presentStatus(status: string): {
 
 /**
  * Every status on every card, the way the app shows one inside a row: a
- * dot in the status colour and the label in plain muted text. No fill, no
+ * dot in the status colour and the label in plain full-contrast text. No fill, no
  * border and no uppercase, so a card never holds a chip inside a chip.
  */
 export function StatusText({ label, status }: StatusBadgeProps) {
   const presented = presentStatus(status);
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-foreground">
       <Badge aria-hidden="true" isDot variant={presented.variant} />
       {label ?? presented.label}
     </span>
@@ -82,46 +83,56 @@ export function StatusText({ label, status }: StatusBadgeProps) {
 export function FactValue({ fact }: FactValueProps) {
   if (fact.status)
     return <StatusText status={fact.status} label={fact.value} />;
-  if (fact.items?.length)
+  if (fact.items?.length) {
+    const accounts = fact.items.filter((item) => item.platform);
+    const tags = fact.items.filter((item) => !item.platform);
     return (
-      <ul className="flex min-w-0 flex-col gap-2">
-        {fact.items.map((item) => (
-          <li
-            key={`${item.platform ?? 'chip'}-${item.label}`}
-            className="flex min-w-0 items-center justify-between gap-3"
-          >
-            {item.platform ? (
-              <>
+      <div className="flex min-w-0 flex-col gap-2">
+        {accounts.length ? (
+          <ul className="flex min-w-0 flex-col gap-2">
+            {accounts.map((item) => (
+              <li
+                key={`${item.platform}-${item.label}`}
+                className="flex min-w-0 items-center justify-between gap-3"
+              >
                 <ConnectedAccount
-                  account={item.account ?? { platform: item.platform }}
+                  account={item.account ?? { platform: item.platform ?? '' }}
                   className="text-sm"
                   size="xs"
                 />
                 {item.status ? <StatusText status={item.status} /> : null}
-              </>
-            ) : (
-              <Badge
-                variant="outline"
-                casing="normal"
-                size="lg"
-                isTruncated
-                icon={
-                  item.avatarUrl || item.hasAvatar ? (
-                    <BrandAvatar
-                      name={item.label}
-                      size="2xs"
-                      src={item.avatarUrl}
-                    />
-                  ) : undefined
-                }
-              >
-                {item.label}
-              </Badge>
-            )}
-          </li>
-        ))}
-      </ul>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {tags.length ? (
+          <ul className="flex min-w-0 flex-wrap gap-1.5">
+            {tags.map((item) => (
+              <li key={item.label} className="flex min-w-0">
+                <Badge
+                  variant="outline"
+                  casing="normal"
+                  size="lg"
+                  isTruncated
+                  icon={
+                    item.avatarUrl || item.hasAvatar ? (
+                      <BrandAvatar
+                        name={item.label}
+                        size="2xs"
+                        src={item.avatarUrl}
+                      />
+                    ) : undefined
+                  }
+                >
+                  {item.label}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
     );
+  }
   return <span className="break-words">{fact.value}</span>;
 }
 

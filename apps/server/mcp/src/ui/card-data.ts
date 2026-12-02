@@ -373,7 +373,24 @@ function buildAccountView(data: Record<string, unknown>): McpCardView {
       summaryCard(
         text(profile, 'organizationName') || 'Genfeed account',
         [
-          ...fact('Active brand', text(profile, 'brandName')),
+          // The active brand is shown as the same brand tile as the list below.
+          ...(text(profile, 'brandName')
+            ? [
+                {
+                  items: [
+                    {
+                      avatarUrl: brandChips.find(
+                        (chip) => chip.label === text(profile, 'brandName'),
+                      )?.avatarUrl,
+                      hasAvatar: true,
+                      label: text(profile, 'brandName'),
+                    },
+                  ],
+                  label: 'Active brand',
+                  value: text(profile, 'brandName'),
+                },
+              ]
+            : []),
           ...brandsFact,
           ...(typeof profile.isOnboardingCompleted === 'boolean'
             ? [
