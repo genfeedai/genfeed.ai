@@ -10,6 +10,8 @@ export type GenerationPlaceholderCreatedCallback = (
 export interface GenerationPlaceholderScope {
   groupId: string;
   groupIndex: number;
+  /** The platform chose the model, so the organization's enabled-model list does not apply. */
+  isAllowlistSkipped?: boolean;
   isByokBypass?: boolean;
   settleCreditsExternally?: boolean;
 }

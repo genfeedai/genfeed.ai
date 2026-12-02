@@ -5,6 +5,14 @@ import { createRef, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import EditorPreview, { type EditorPreviewRef } from './EditorPreview';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 const playerControls = {
   addEventListener: vi.fn(),
   getCurrentFrame: vi.fn(() => 42),

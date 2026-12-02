@@ -40,9 +40,16 @@ export class ModelRegistrationService {
     private readonly modelsService: ModelsService,
   ) {}
 
+  /**
+   * `isAllowlistSkipped` is for a model the platform chose, not the user: the
+   * storyboard still model is a system setting, so it must not depend on each
+   * organization's enabled-model list. Ownership, retirement and activity are
+   * still checked.
+   */
   async validateModelForOrg(
     modelKey: string,
     organizationId: string,
+    options: { isAllowlistSkipped?: boolean } = {},
   ): Promise<ModelDocument> {
     const model = await this.findVisibleModel(modelKey, organizationId);
 
@@ -61,18 +68,20 @@ export class ModelRegistrationService {
       throw new RetiredModelException(modelKey, model.label);
     }
 
-    // Organization enabled-model allowlist check. Seed an empty allowlist
-    // first (same contract as settings GET) so Demo/legacy orgs are not
-    // enable-none until someone opens Org Settings. A non-empty list is an
-    // explicit choice and ensureEnabledModelIds leaves it untouched.
-    const enabledModelIds = await this.readEnabledModelIds(organizationId);
+    if (!options.isAllowlistSkipped) {
+      // Organization enabled-model allowlist check. Seed an empty allowlist
+      // first (same contract as settings GET) so Demo/legacy orgs are not
+      // enable-none until someone opens Org Settings. A non-empty list is an
+      // explicit choice and ensureEnabledModelIds leaves it untouched.
+      const enabledModelIds = await this.readEnabledModelIds(organizationId);
 
-    if (enabledModelIds.length === 0) {
-      throw new ForbiddenException('No models enabled for this workspace');
-    }
+      if (enabledModelIds.length === 0) {
+        throw new ForbiddenException('No models enabled for this workspace');
+      }
 
-    if (!isModelOnAllowlist(model, enabledModelIds)) {
-      throw new ForbiddenException('Model not enabled for this organization');
+      if (!isModelOnAllowlist(model, enabledModelIds)) {
+        throw new ForbiddenException('Model not enabled for this organization');
+      }
     }
 
     if (!model.isActive) {

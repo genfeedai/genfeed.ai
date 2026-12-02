@@ -17,6 +17,7 @@ import {
   STILL_ABANDONED_MS,
   type StillOperation,
   storyboardStillInput,
+  storyboardStillResolution,
 } from '@api/collections/content-runs/services/storyboard-still-state';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
@@ -381,16 +382,21 @@ export class StoryboardStillsService {
     }));
     const modelKey =
       stills[0]?.modelKey ?? DRAFT_GENERATION_CONFIG.draftModelKey;
-    const estimate = await this.estimate.estimate({
-      organizationId,
-      category: 'image',
-      modelKey,
-      prompt: stills[0]?.prompt,
-      aspectRatio: plan.format,
-      dimensions: resolveAgentGenerationDimensions(plan.format),
-      resolution: DRAFT_GENERATION_CONFIG.outputMegapixels,
-      outputs: 1,
-    });
+    // The still model is a platform setting, not an organization choice, so the
+    // organization's enabled-model list does not apply to it.
+    const estimate = await this.estimate.estimate(
+      {
+        organizationId,
+        category: 'image',
+        modelKey,
+        prompt: stills[0]?.prompt,
+        aspectRatio: plan.format,
+        dimensions: resolveAgentGenerationDimensions(plan.format),
+        resolution: storyboardStillResolution(modelKey),
+        outputs: 1,
+      },
+      { isAllowlistSkipped: true },
+    );
     if (
       !estimate.isAvailable ||
       estimate.credits === null ||
@@ -454,7 +460,7 @@ export class StoryboardStillsService {
           autoSelectModel: false,
           ...resolveAgentGenerationDimensions(operation.aspectRatio),
           aspectRatio: operation.aspectRatio,
-          resolution: DRAFT_GENERATION_CONFIG.outputMegapixels,
+          resolution: storyboardStillResolution(operation.modelKey),
           outputs: 1,
           // The sketch prompt is final: no enhancement and no brand look.
           harness: false,
@@ -475,6 +481,7 @@ export class StoryboardStillsService {
         {
           groupId: sourceActionId,
           groupIndex: 0,
+          isAllowlistSkipped: true,
           settleCreditsExternally: true,
         },
         async () => {

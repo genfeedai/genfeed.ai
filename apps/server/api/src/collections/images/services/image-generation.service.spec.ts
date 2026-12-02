@@ -813,6 +813,24 @@ describe('ImageGenerationService', () => {
       expect(falService.generateImage).toHaveBeenCalled();
     });
 
+    it('skips the organization model list only when the caller says the platform chose the model', async () => {
+      const { service, modelRegistrationService } = createService();
+
+      await service.generateImage(
+        buildUser(),
+        baseDto({ model: FAL_MODEL }),
+        buildRequest(),
+        undefined,
+        { groupId: 'group-1', groupIndex: 0, isAllowlistSkipped: true },
+      );
+
+      expect(modelRegistrationService.validateModelForOrg).toHaveBeenCalledWith(
+        FAL_MODEL,
+        ORG,
+        { isAllowlistSkipped: true },
+      );
+    });
+
     it('dispatches a Fal partner selection key to its exact registered endpoint', async () => {
       const {
         service,

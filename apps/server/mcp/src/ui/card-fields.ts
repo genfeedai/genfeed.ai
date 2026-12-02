@@ -1,5 +1,6 @@
 import type {
   McpCard,
+  McpCardAccount,
   McpCardAction,
   McpCardFact,
   McpCardMetric,
@@ -56,6 +57,24 @@ export function fact(label: string, value: unknown): McpCardFact[] {
 export function words(value: string): string {
   const spaced = value.replace(SEPARATORS_PATTERN, ' ').toLowerCase();
   return `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}`;
+}
+
+/** The connected account the API attached to a row, or nothing when it did not. */
+export function accountOf(
+  row: Record<string, unknown>,
+  platform: string,
+): McpCardAccount | undefined {
+  const value = record(row.account);
+  const handle = text(value, 'handle');
+  const name = text(value, 'name');
+  const avatarUrl = safeCardUrl(text(value, 'avatarUrl'));
+  if (!handle && !name && !avatarUrl) return undefined;
+  return {
+    platform,
+    ...(avatarUrl ? { avatarUrl } : {}),
+    ...(handle ? { handle } : {}),
+    ...(name ? { name } : {}),
+  };
 }
 
 export function summaryCard(

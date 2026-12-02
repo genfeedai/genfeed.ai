@@ -321,7 +321,11 @@ describe('MCP Apps card contract', () => {
     ]);
     expect(view?.cards[0]).toMatchObject({ hasAvatar: true, status: 'Admin' });
     expect(view?.cards[0].facts).toEqual([
-      { label: 'Active brand', value: 'Beta' },
+      {
+        items: [{ hasAvatar: true, label: 'Beta' }],
+        label: 'Active brand',
+        value: 'Beta',
+      },
       {
         items: [
           { hasAvatar: true, label: 'Acme' },
@@ -1121,8 +1125,37 @@ describe('MCP Apps card contract', () => {
     expect(view?.cards[0].facts).toEqual([
       { label: 'Scheduling', status: 'blocked', value: 'Blocked' },
       { label: 'Access token', status: 'failed', value: 'Failed' },
-      { label: 'Quota', status: 'unknown', value: 'Unknown' },
+      { label: 'Not verified', value: 'Quota' },
     ]);
+  });
+
+  it('leads a channel with the connected account the API attached', () => {
+    const view = buildCardView('get_brand_publishing_readiness', [
+      {
+        account: {
+          avatarUrl: 'https://cdn.genfeed.ai/avatars/a.png',
+          handle: '@genfeedai',
+          name: 'Genfeed',
+        },
+        canSchedule: true,
+        providerKey: 'youtube',
+        state: 'publish_capable',
+      },
+    ]);
+    expect(view?.cards[0].account).toEqual({
+      avatarUrl: 'https://cdn.genfeed.ai/avatars/a.png',
+      handle: '@genfeedai',
+      name: 'Genfeed',
+      platform: 'youtube',
+    });
+  });
+
+  it('shows no account when the API attached none', () => {
+    expect(
+      buildCardView('get_brand_publishing_readiness', [
+        { providerKey: 'youtube', state: 'publish_capable' },
+      ])?.cards[0].account,
+    ).toBeUndefined();
   });
 
   it('folds a channel whose checks all passed into one line', () => {
@@ -1196,14 +1229,15 @@ describe('MCP Apps card contract', () => {
       warnings: [{ code: 'no_media', message: 'No media attached.' }],
     })?.cards[0];
     expect(card).toMatchObject({
-      description: 'Error: Caption exceeds 280.\nWarning: No media attached.',
+      description: '',
+      issues: [
+        { message: 'Caption exceeds 280.', severity: 'error' },
+        { message: 'No media attached.', severity: 'warning' },
+      ],
       status: 'invalid',
       title: 'X check',
     });
-    expect(card?.facts).toEqual([
-      { label: 'Errors', status: 'failed', value: '1 error' },
-      { label: 'Warnings', status: 'needs_attention', value: '1 warning' },
-    ]);
+    expect(card?.facts).toEqual([]);
   });
 
   it('confirms a clean validation', () => {

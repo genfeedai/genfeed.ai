@@ -53,6 +53,7 @@ import socialWarmup from './pages/socialWarmup.json';
 import studioClipper from './pages/studioClipper.json';
 import studioEditor from './pages/studioEditor.json';
 import studioEditorLock from './pages/studioEditorLock.json';
+import studioEditorPanels from './pages/studioEditorPanels.json';
 import studioMotion from './pages/studioMotion.json';
 import studioPlayground from './pages/studioPlayground.json';
 import studioStoryboard from './pages/studioStoryboard.json';
@@ -117,6 +118,7 @@ export default {
   studioClipper,
   studioEditor,
   studioEditorLock,
+  studioEditorPanels,
   studioMotion,
   studioPlayground,
   studioStoryboard,
