@@ -1,4 +1,4 @@
-import { agentClients } from '@data/agent-clients.data';
+import { getAgentClients } from '@data/agent-clients.data';
 import { getAppSignUpUrl, SIGN_UP_LABEL } from '@data/app-links';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { AgentClientContentProps } from '@props/agent-client.props';
@@ -17,14 +17,29 @@ import {
 import MarketingEntrance from '@web-components/MarketingEntrance';
 import SectionHeader from '@web-components/marketing/SectionHeader';
 import PageLayout from '@web-components/PageLayout';
+import { getAgentClientsCopy } from '@website-src/i18n/copy/agent-clients';
+import {
+  DEFAULT_MARKETING_LOCALE,
+  type MarketingLocale,
+} from '@website-src/i18n/locale-codes';
+import { localizeHref } from '@website-src/i18n/marketing-locales';
 import Link from 'next/link';
+
+function clientHref(slug: string, locale: MarketingLocale): string {
+  return localizeHref(`/${slug}`, locale);
+}
 
 export default function AgentClientContent({
   channels,
   client,
+  locale = DEFAULT_MARKETING_LOCALE,
 }: AgentClientContentProps): React.ReactElement {
   const signUpHref = getAppSignUpUrl();
-  const others = agentClients.filter((entry) => entry.slug !== client.slug);
+  const { content } = getAgentClientsCopy(locale);
+  const isEnglish = locale === DEFAULT_MARKETING_LOCALE;
+  const others = getAgentClients(locale).filter(
+    (entry) => entry.slug !== client.slug,
+  );
 
   return (
     <MarketingEntrance hero={false} sections={false}>
@@ -33,38 +48,38 @@ export default function AgentClientContent({
         description={client.description}
         heroActions={
           <>
-            <AgentClientInstallAction client={client} />
+            <AgentClientInstallAction client={client} locale={locale} />
             <Button
               asChild
               size={ButtonSize.PUBLIC}
               variant={ButtonVariant.SECONDARY}
             >
               <a href={signUpHref} rel="noopener noreferrer" target="_blank">
-                {SIGN_UP_LABEL}
+                {isEnglish ? SIGN_UP_LABEL : content.signUp}
               </a>
             </Button>
           </>
         }
         heroDetails={
           <p className="text-sm leading-6 text-foreground/70">
-            {client.installation.method} · Browser sign-in · Your Genfeed
-            workspace
+            {content.heroDetails(client.installation.method)}
           </p>
         }
-        heroVisual={<AgentClientVisual client={client} />}
+        heroVisual={<AgentClientVisual client={client} locale={locale} />}
+        locale={locale}
         title={client.title}
       >
-        <AgentClientSetup client={client} />
-        <AgentClientExamples client={client} />
+        <AgentClientSetup client={client} locale={locale} />
+        <AgentClientExamples client={client} locale={locale} />
 
         <WebSection className="gsap-section" maxWidth="xl" py="md">
           <SectionHeader
             className="[&_h2]:text-3xl sm:[&_h2]:text-4xl"
             description={client.about}
-            title={`Your creative workspace, inside ${client.name}`}
+            title={content.workspaceTitle(client.name)}
           />
           <p className="mb-6 text-center text-sm font-semibold text-foreground/80">
-            Connected to Genfeed, {client.name} can:
+            {content.lead(client.name)}
           </p>
           <NeuralGrid columns={2}>
             {client.capabilities.map((capability) => (
@@ -85,15 +100,15 @@ export default function AgentClientContent({
         >
           <SectionHeader
             className="[&_h2]:text-3xl sm:[&_h2]:text-4xl"
-            description={`${client.name} drafts and schedules for every channel you connect in Genfeed, and publishes after your review.`}
-            title={`Which platforms can ${client.name} post to?`}
+            description={content.platformsDescription(client.name)}
+            title={content.platformsTitle(client.name)}
           />
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {channels.map((channel) => (
               <li key={channel.slug}>
                 <Link
                   className="flex items-center justify-between rounded-lg border border-foreground/10 px-4 py-3 text-base text-foreground/90 transition-colors hover:bg-foreground/5 hover:text-primary"
-                  href={`/${client.slug}/${channel.slug}`}
+                  href={clientHref(`${client.slug}/${channel.slug}`, locale)}
                 >
                   {channel.name}
                 </Link>
@@ -105,15 +120,15 @@ export default function AgentClientContent({
         <WebSection className="gsap-section" maxWidth="xl" py="md">
           <SectionHeader
             className="[&_h2]:text-3xl sm:[&_h2]:text-4xl"
-            description="Connect your agent to your Genfeed workspace."
-            title="Use Genfeed with other AI agents"
+            description={content.othersDescription}
+            title={content.othersTitle}
           />
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {others.map((entry) => (
               <li key={entry.slug}>
                 <Link
                   className="flex items-center justify-between rounded-lg border border-foreground/10 px-4 py-3 text-base text-foreground/90 transition-colors hover:bg-foreground/5 hover:text-primary"
-                  href={`/${entry.slug}`}
+                  href={clientHref(entry.slug, locale)}
                 >
                   {entry.name}
                 </Link>
@@ -125,22 +140,24 @@ export default function AgentClientContent({
         <WebSection className="gsap-section" maxWidth="md" py="md">
           <SectionHeader
             className="[&_h2]:text-3xl sm:[&_h2]:text-4xl"
-            title={`${client.name} and Genfeed: frequently asked questions`}
+            title={content.faqTitle(client.name)}
           />
           <FaqGrid items={[...client.faq]} />
         </WebSection>
 
         <CtaSection
-          description="Bring your brand context and creative tools into the place you already work."
-          title={`Use Genfeed from ${client.name}.`}
+          description={content.ctaDescription}
+          title={content.ctaTitle(client.name)}
         >
-          <AgentClientInstallAction client={client} />
+          <AgentClientInstallAction client={client} locale={locale} />
           <Button
             asChild
             size={ButtonSize.PUBLIC}
             variant={ButtonVariant.SECONDARY}
           >
-            <Link href="/pricing">View pricing</Link>
+            <Link href={localizeHref('/pricing', locale)}>
+              {content.viewPricing}
+            </Link>
           </Button>
         </CtaSection>
       </PageLayout>
