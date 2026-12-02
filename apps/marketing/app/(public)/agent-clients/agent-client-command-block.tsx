@@ -21,7 +21,6 @@ export default function CommandBlock({
   copyAriaLabel?: string;
   copyText?: string;
 }): React.ReactElement {
-
   return (
     <div className="overflow-hidden rounded-lg border border-foreground/10 bg-card">
       <div className="flex items-center justify-between gap-3 border-b border-foreground/10 px-4 py-2">
