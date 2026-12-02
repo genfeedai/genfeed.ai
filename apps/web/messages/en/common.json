@@ -2409,6 +2409,18 @@
     },
     "runtimeControls": "Runtime Controls",
     "sendOneOffMessage": "Send One-Off Message",
+    "session": {
+      "context": "Current context",
+      "deliveries": "Recent deliveries",
+      "justNow": "just now",
+      "noDeliveries": "No delivery events yet.",
+      "noSource": "none",
+      "noSummary": "No transcript summary yet",
+      "noTopic": "No active topic",
+      "source": "Source",
+      "summary": "Summary",
+      "topic": "Topic"
+    },
     "sessionStatus": "Session status",
     "transcriptChunk": "Transcript Chunk",
     "transcriptIngestion": "Transcript Ingestion"
