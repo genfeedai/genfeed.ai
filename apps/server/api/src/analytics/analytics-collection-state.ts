@@ -128,3 +128,12 @@ export function delayedAnalyticsCollectionFailure(
     message: `${label} has not made analytics available yet.`,
   };
 }
+
+/**
+ * The provider has not produced analytics for the post yet. The post is marked
+ * failed with `analytics.metrics_delayed`, which is retryable, and the next
+ * collection tries again, so callers log it as a warning and still rethrow it.
+ */
+export class AnalyticsMetricsDelayedError extends Error {
+  override readonly name = 'AnalyticsMetricsDelayedError';
+}

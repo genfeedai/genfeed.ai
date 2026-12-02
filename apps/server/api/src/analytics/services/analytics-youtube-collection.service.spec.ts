@@ -248,6 +248,15 @@ describe('AnalyticsYouTubeCollectionService', () => {
 
     expect(log.failed).toHaveLength(1);
     expect(log.persisted).toEqual([]);
+    // The wait for YouTube's numbers is retried, so it is not reported.
+    expect(log.errors).toEqual([]);
+    expect(log.warnings).toEqual([
+      ['No analytics found for video video-1 (post post-1)'],
+      [
+        'Failed to process YouTube analytics batch for 1 posts',
+        { failureCode: 'analytics.metrics_delayed' },
+      ],
+    ]);
   });
 
   it('logs a rejected batch by its sanitized provider category only', async () => {
