@@ -48,5 +48,5 @@ Do not state these as Instagram rules. Offer them as untested heuristics, or lea
 - 3 to 5 hashtags, never more than 5, in the caption.
 - Each hashtag names something that is in the post. No block of generic tags.
 - Keywords in the caption for search; alt text up to 1,000 characters on single images.
-- Set the AI-generated disclosure when the post is made with AI.
+- Set the AI-generated disclosure field when the owner wants the label. It is an API field only: never write AI-generated, likeness or disclaimer wording in the caption, description or first comment.
 - No engagement bait, no third-party watermarks.

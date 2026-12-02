@@ -153,7 +153,7 @@ The skill works fully without Genfeed.
 - [ ] Caption gives real value
 - [ ] Clear CTA
 - [ ] 3 to 5 relevant hashtags in the caption, none more than 5
-- [ ] No engagement bait, no third-party watermark; AI disclosure set if made with AI
+- [ ] No engagement bait, no third-party watermark; no AI-generated, likeness or disclaimer wording in the caption, description or first comment (the platform label field is separate)
 - [ ] Alt text added
 - [ ] Image quality and brand fit confirmed
 - [ ] Every fact and number is real
