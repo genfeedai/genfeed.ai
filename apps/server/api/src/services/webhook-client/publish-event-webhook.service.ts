@@ -464,10 +464,10 @@ export class PublishEventWebhookService {
             }
           : null,
       externalProviderId:
-        input.externalProviderId ??
+        readNonBlankStringOrNull(input.externalProviderId) ??
         readNonBlankStringOrNull(input.post.externalId),
       externalShortcode:
-        input.externalShortcode ??
+        readNonBlankStringOrNull(input.externalShortcode) ??
         readNonBlankStringOrNull(input.post.externalShortcode),
       id: targetId,
       platform:
@@ -484,7 +484,11 @@ export class PublishEventWebhookService {
           : null,
       scheduledAt: toIsoString(input.post.scheduledDate),
       status,
-      url: input.url ?? readNonBlankStringOrNull(input.post.url),
+      // A provider that withholds a public URL (TikTok) reports an empty string,
+      // which the payload schema rejects, so a blank URL is no URL.
+      url:
+        readNonBlankStringOrNull(input.url) ??
+        readNonBlankStringOrNull(input.post.url),
     };
   }
 
