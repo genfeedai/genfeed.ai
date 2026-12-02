@@ -206,6 +206,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     actionClass: 'brand-context',
     category: 'other',
+    isOpenWorld: true,
     mutationPolicy: 'direct',
     name: 'capture_knowledge',
     surfaces: ['agent', 'mcp', 'workflow'],
@@ -255,6 +256,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'non-destructive-write',
     category: 'content',
+    isOpenWorld: true,
     mcpCardKind: 'media',
     mutationPolicy: 'direct',
     name: 'complete_media_upload',
@@ -1386,6 +1388,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
+    isOpenWorld: true,
     mutationPolicy: 'approval-required',
     name: 'install_skills_pro_skill',
     surfaces: ['mcp'],
@@ -1582,6 +1585,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
+    isOpenWorld: true,
     mutationPolicy: 'direct',
     name: 'publish_skill',
     surfaces: ['mcp'],
@@ -1711,6 +1715,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'non-destructive-write',
     category: 'content',
+    isOpenWorld: true,
     mcpBrandRequiredWhenMultiple: true,
     mcpCardKind: 'summary',
     mutationPolicy: 'direct',
@@ -2181,7 +2186,7 @@ export const CURATED_ACTION_CATALOG = [
     annotationOverride: {
       destructiveHint: false,
       idempotentHint: true,
-      openWorldHint: false,
+      openWorldHint: true,
       readOnlyHint: false,
     },
     category: 'other',
