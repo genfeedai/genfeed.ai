@@ -1,12 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 import { AssetCategory, AssetScope } from '@genfeedai/contracts';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandDetail from './brand-detail';
 
 const mocks = vi.hoisted(() => ({
   brandDetail: {} as Record<string, unknown>,
+  failSaves: false,
   // What the page asked the brand to persist, copied, opened or refreshed.
   flows: [] as string[],
   persisted: {} as Record<string, unknown>,
@@ -43,9 +44,15 @@ function createBrandDetailState(overrides: Record<string, unknown> = {}) {
       mocks.flows.push('refresh');
     },
     handleUpdateAccount: async (field: string, value: unknown) => {
+      if (mocks.failSaves) {
+        throw new Error('save failed');
+      }
       mocks.persisted[field] = value;
     },
     handleUpdateHandle: async (value: string) => {
+      if (mocks.failSaves) {
+        throw new Error('save failed');
+      }
       mocks.persisted.slug = value;
     },
     hasBrandId: true,
@@ -143,6 +150,7 @@ vi.mock('@/components/lazy/modal/LazyModal', () => ({
 
 describe('BrandDetail', () => {
   beforeEach(() => {
+    mocks.failSaves = false;
     mocks.flows = [];
     mocks.persisted = {};
     mocks.brandDetail = createBrandDetailState();
@@ -222,6 +230,25 @@ describe('BrandDetail', () => {
       label: 'Updated Brand',
       primaryColor: '#112233',
     });
+  });
+
+  it('shows the saved name and handle again when a save fails', async () => {
+    mocks.failSaves = true;
+    render(<BrandDetail />);
+
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Rejected Brand' },
+    });
+    fireEvent.blur(screen.getByLabelText('Name'));
+    fireEvent.change(screen.getByLabelText('Handle'), {
+      target: { value: 'rejected-handle' },
+    });
+    fireEvent.blur(screen.getByLabelText('Handle'));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Name')).toHaveValue('Brand One');
+    });
+    expect(screen.getByLabelText('Handle')).toHaveValue('brand-handle');
   });
 
   it('changes the handle through the handle flow', () => {

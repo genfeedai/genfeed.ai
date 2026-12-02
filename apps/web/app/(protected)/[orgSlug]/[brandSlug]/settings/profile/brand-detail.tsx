@@ -109,10 +109,24 @@ export default function BrandDetail() {
     void handleUpdateAccount(field, value).catch(() => undefined);
   };
 
+  // Once a text save settles, show the saved brand again (it is reverted when
+  // the save failed) unless the user has typed something newer meanwhile.
+  const releaseDraft = (field: string, submitted: string) => {
+    setDraft((current) => {
+      if (current[field] !== submitted) {
+        return current;
+      }
+      const { [field]: _released, ...rest } = current;
+      return rest;
+    });
+  };
+
   const saveText = (field: string, saved: string | undefined) => {
     const value = draftOr(field, saved).trim();
     if (value !== (saved ?? '')) {
-      save(field, value);
+      void handleUpdateAccount(field, value)
+        .catch(() => undefined)
+        .finally(() => releaseDraft(field, draft[field] ?? value));
     }
   };
 
@@ -176,7 +190,9 @@ export default function BrandDetail() {
               onBlur={() => {
                 const value = draftOr('slug', brand.slug);
                 if (value !== (brand.slug ?? '')) {
-                  void handleUpdateHandle(value).catch(() => undefined);
+                  void handleUpdateHandle(value)
+                    .catch(() => undefined)
+                    .finally(() => releaseDraft('slug', value));
                 }
               }}
               onChange={(event) =>
