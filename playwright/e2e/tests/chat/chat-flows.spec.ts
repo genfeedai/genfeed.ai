@@ -604,6 +604,66 @@ test.describe('Agent Chat', () => {
     await expect(analyticsCard.getByText('24')).toBeVisible();
   });
 
+  test('renders a creative-app project card that opens the project in its app (reload)', async ({
+    authenticatedPage,
+  }) => {
+    const agentPage = new AgentPage(authenticatedPage);
+    const threadId = 'thread-studio-project-e2e';
+
+    await mockThreadReplay(authenticatedPage, {
+      assistantContent: 'I put your two videos on an Editor timeline.',
+      threadId,
+      title: 'Editor timeline thread',
+      uiActions: [
+        {
+          app: 'editor',
+          ctas: [
+            {
+              action: 'send_prompt',
+              label: 'Export it',
+              payload: { prompt: 'Export Editor project project-e2e.' },
+            },
+          ],
+          facts: ['2 clips', '0:08'],
+          id: 'studio-project-editor-project-e2e',
+          openHref: '/editor/project-e2e',
+          previewAspect: 'landscape',
+          previews: [
+            { durationSeconds: 5, id: 'clip-0' },
+            { durationSeconds: 3, id: 'clip-1' },
+          ],
+          projectId: 'project-e2e',
+          projectState: 'draft',
+          title: 'Launch cut',
+          type: 'studio_project_card',
+        },
+      ],
+      userContent: 'put my last two videos in the editor',
+    });
+    await mockTurnAck(authenticatedPage, threadId);
+
+    const threadUrl = await sendAndAwaitThreadRoute(
+      authenticatedPage,
+      agentPage,
+      threadId,
+      'put my last two videos in the editor',
+    );
+
+    await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
+    await assertNoErrorBoundaryFallback(authenticatedPage, threadUrl);
+
+    const card = authenticatedPage
+      .getByTestId('agent-conversation-column')
+      .getByTestId('agent-studio-project-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByText('Launch cut')).toBeVisible();
+    await expect(card.getByText('2 clips · 0:08')).toBeVisible();
+    await expect(
+      card.getByRole('link', { name: 'Open in Editor' }),
+    ).toHaveAttribute('href', /\/editor\/project-e2e$/);
+    await expect(card.getByRole('button', { name: 'Export it' })).toBeVisible();
+  });
+
   test('shows publish fallback when selected content has no post analytics yet (reload)', async ({
     authenticatedPage,
   }) => {

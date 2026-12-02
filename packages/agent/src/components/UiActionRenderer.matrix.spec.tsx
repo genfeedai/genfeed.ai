@@ -102,6 +102,15 @@ const STANDALONE_CASES: Array<[string, Partial<AgentUiAction>]> = [
   ['credits_balance_card', { balance: 120, usagePercent: 40 }],
   ['studio_handoff_card', { editorType: 'Video', studioUrl: '/studio/1' }],
   [
+    'studio_project_card',
+    {
+      app: 'editor',
+      openHref: '/editor/project-1',
+      projectId: 'project-1',
+      projectState: 'draft',
+    },
+  ],
+  [
     'trending_topics_card',
     { trends: [{ id: 'trend-1', label: 'AI video', score: 12 }] },
   ],

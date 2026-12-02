@@ -622,5 +622,16 @@
       "no-bridge": "Diese Seite hat keine Steuerelemente, die der Agent ändern kann.",
       "unavailable": "Dieses Steuerelement kann derzeit nicht geändert werden."
     }
+  },
+  "studioProjectCard": {
+    "apps": {
+      "clipper": "Clipper",
+      "editor": "Editor",
+      "motion": "Motion",
+      "storyboard": "Storyboard"
+    },
+    "open": "In {app} öffnen",
+    "openProject": "{title} in {app} öffnen",
+    "progress": "Fortschritt in {app}"
   }
 }

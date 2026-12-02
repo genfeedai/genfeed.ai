@@ -11,13 +11,36 @@ import {
   readOptionalNumber,
   readOptionalString,
 } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import {
+  buildStudioProjectCard,
+  countLabel,
+  formatStudioDuration,
+  studioProjectPath,
+} from '@api/services/agent-orchestrator/utils/studio-project-card.util';
+import {
+  EditorProjectStatus,
+  EditorTrackType,
+  IngredientFormat,
+} from '@genfeedai/contracts';
+import type {
+  AgentStudioProjectCardAction,
+  AgentStudioProjectState,
+  AgentToolResult,
+} from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, HttpException, Injectable } from '@nestjs/common';
 
 const MAX_LIST_LIMIT = 100;
 const DEFAULT_LIST_LIMIT = 10;
+const DEFAULT_FPS = 30;
+
+const PROJECT_STATES: Record<EditorProjectStatus, AgentStudioProjectState> = {
+  [EditorProjectStatus.CANCELLED]: 'cancelled',
+  [EditorProjectStatus.COMPLETED]: 'completed',
+  [EditorProjectStatus.DRAFT]: 'draft',
+  [EditorProjectStatus.FAILED]: 'failed',
+  [EditorProjectStatus.RENDERING]: 'running',
+};
 
 /** The render route takes no body; the descriptor still needs a DTO type. */
 class EditorRenderBodyDto {}
@@ -27,7 +50,7 @@ function failure(error: string): AgentToolResult {
 }
 
 function editorPath(projectId: string): string {
-  return `${APP_ROUTES.STUDIO.EDITOR}/${projectId}`;
+  return studioProjectPath('editor', projectId);
 }
 
 function readCount(value: unknown, fallback: number, maximum: number): number {
@@ -53,6 +76,61 @@ function summarizeProject(project: EditorProjectDocument) {
   };
 }
 
+function projectState(project: EditorProjectDocument): AgentStudioProjectState {
+  return project.status ? PROJECT_STATES[project.status] : 'draft';
+}
+
+/**
+ * The thread card for an Editor project: one tile per video clip in timeline
+ * order, its length, and the follow-up that fits its state.
+ */
+function editorProjectCard(
+  project: EditorProjectDocument,
+  state: AgentStudioProjectState = projectState(project),
+): AgentStudioProjectCardAction {
+  const fps = project.settings?.fps || DEFAULT_FPS;
+  const clips = (project.tracks ?? [])
+    .filter((track) => track.type === EditorTrackType.VIDEO)
+    .flatMap((track) => track.clips ?? [])
+    .sort((first, second) => first.startFrame - second.startFrame);
+  const totalFrames = project.totalDurationFrames ?? 0;
+  const name = summarizeProject(project).name;
+  return buildStudioProjectCard({
+    app: 'editor',
+    facts: [
+      countLabel(clips.length, 'clip'),
+      totalFrames > 0 ? formatStudioDuration(totalFrames / fps) : '',
+    ],
+    followUps:
+      state === 'running'
+        ? [
+            {
+              label: 'Check the export',
+              prompt: `Check the export of Editor project ${project.id}.`,
+            },
+          ]
+        : state === 'completed'
+          ? []
+          : [
+              {
+                label: 'Export it',
+                prompt: `Export Editor project ${project.id}.`,
+              },
+            ],
+    previewAspect:
+      project.settings?.format === IngredientFormat.PORTRAIT
+        ? 'portrait'
+        : 'landscape',
+    previews: clips.map((clip, index) => ({
+      durationSeconds: clip.durationFrames / fps,
+      id: clip.id || `clip-${index}`,
+    })),
+    projectId: project.id,
+    projectState: state,
+    title: name,
+  });
+}
+
 /**
  * The Studio Editor on the agent, the same four calls MCP has (issue #5461):
  * `open_in_editor` seeds a draft from existing videos, `get_editor_projects`
@@ -60,7 +138,8 @@ function summarizeProject(project: EditorProjectDocument) {
  * export the Editor's Export button runs. The two writes run through the
  * in-process endpoint invoker, so they pass the same role and module
  * admission as `POST /v1/editor-projects` and `POST /v1/editor-projects/:id/render`.
- * Every result carries the project's `/editor` path so the thread can open it.
+ * Every result carries the project's `/editor` path, and the writes and the
+ * single read add a card that opens the project in the Editor.
  */
 @Traced()
 @Injectable()
@@ -111,7 +190,10 @@ export class AgentEditorToolHandler {
           principal: this.principal(ctx),
         },
       );
-      return summarizeProject(project);
+      return {
+        card: editorProjectCard(project),
+        data: summarizeProject(project),
+      };
     });
   }
 
@@ -143,8 +225,10 @@ export class AgentEditorToolHandler {
         false,
       );
       return {
-        projects: result.docs.map(summarizeProject),
-        totalProjects: result.totalDocs,
+        data: {
+          projects: result.docs.map(summarizeProject),
+          totalProjects: result.totalDocs,
+        },
       };
     });
   }
@@ -171,16 +255,19 @@ export class AgentEditorToolHandler {
       });
       if (!project) throw new HttpException('Editor project not found', 404);
       return {
-        ...summarizeProject(project),
-        tracks: (project.tracks ?? []).map((track) => ({
-          clips: (track.clips ?? []).map((clip) => ({
-            durationFrames: clip.durationFrames,
-            ingredientId: clip.ingredientId ?? null,
-            startFrame: clip.startFrame,
+        card: editorProjectCard(project),
+        data: {
+          ...summarizeProject(project),
+          tracks: (project.tracks ?? []).map((track) => ({
+            clips: (track.clips ?? []).map((clip) => ({
+              durationFrames: clip.durationFrames,
+              ingredientId: clip.ingredientId ?? null,
+              startFrame: clip.startFrame,
+            })),
+            name: track.name,
+            type: track.type,
           })),
-          name: track.name,
-          type: track.type,
-        })),
+        },
       };
     });
   }
@@ -193,6 +280,7 @@ export class AgentEditorToolHandler {
     if (!projectId) return failure('projectId is required');
 
     return this.run(async () => {
+      let rendered: EditorProjectDocument | undefined;
       const result = await this.invoker.invoke<
         EditorRenderBodyDto,
         { status: string }
@@ -209,6 +297,7 @@ export class AgentEditorToolHandler {
                 'Use the composition retry action to retry this render.',
               );
             }
+            rendered = project;
             return this.renderService.render(
               projectId,
               user.organizationId,
@@ -225,9 +314,12 @@ export class AgentEditorToolHandler {
         { body: {}, principal: this.principal(ctx) },
       );
       return {
-        editorPath: editorPath(projectId),
-        projectId,
-        status: result.status,
+        ...(rendered ? { card: editorProjectCard(rendered, 'running') } : {}),
+        data: {
+          editorPath: editorPath(projectId),
+          projectId,
+          status: result.status,
+        },
       };
     });
   }
@@ -247,10 +339,19 @@ export class AgentEditorToolHandler {
 
   /** A refusal the HTTP route would answer becomes a failed tool result. */
   private async run(
-    work: () => Promise<Record<string, unknown>>,
+    work: () => Promise<{
+      card?: AgentStudioProjectCardAction;
+      data: Record<string, unknown>;
+    }>,
   ): Promise<AgentToolResult> {
     try {
-      return { creditsUsed: 0, data: await work(), success: true };
+      const { card, data } = await work();
+      return {
+        creditsUsed: 0,
+        data,
+        ...(card ? { nextActions: [card] } : {}),
+        success: true,
+      };
     } catch (error: unknown) {
       if (error instanceof HttpException) return failure(error.message);
       throw error;

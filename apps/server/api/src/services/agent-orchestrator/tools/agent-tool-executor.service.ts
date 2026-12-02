@@ -89,6 +89,7 @@ import {
   type AgentInitiatingPrincipal,
   projectAgentInitiatingPrincipal,
 } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
+import { motionProjectCard } from '@api/services/agent-orchestrator/utils/motion-project-card.util';
 import type {
   AgentThreadModeValue,
   CuratedActionName,
@@ -910,8 +911,15 @@ export class AgentToolExecutorService implements OnModuleInit {
       case 'revise_visual_code_project':
       case 'export_visual_code_project':
       case 'cancel_visual_code_project':
-      case 'retry_visual_code_project':
-        return this.visualProjects.executeAgentAction(toolName, params, ctx);
+      case 'retry_visual_code_project': {
+        const result = await this.visualProjects.executeAgentAction(
+          toolName,
+          params,
+          ctx,
+        );
+        const card = motionProjectCard(result.data);
+        return card ? { ...result, nextActions: [card] } : result;
+      }
 
       default:
         throw new Error('Unsupported visual-code action');
