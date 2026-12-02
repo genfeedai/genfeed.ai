@@ -31,7 +31,7 @@ export class OAuthAuthorizeDecisionDto {
   /** Optional, mirroring `OAuthAuthorizeRequestDto.state` (#4553). */
   @IsOptional()
   @IsString()
-  @MaxLength(512)
+  @MaxLength(2048)
   state?: string;
 
   @IsOptional()
