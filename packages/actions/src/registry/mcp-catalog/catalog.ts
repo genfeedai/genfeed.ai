@@ -130,7 +130,7 @@ export const MCP_CATALOG_TOOLS = [
         action: 'visual_code_quote',
         executes: 'quote_visual_code_generation',
         summary:
-          'Quote a visual-code request without spending credits; show the model, inspection uncertainty, formats and maximum credits before requesting approval.',
+          'Quote a visual-code request without spending credits; show the model, inspection uncertainty, formats and maximum credits before requesting approval. A create quote takes input={operation:"create", input:{brandId, ...}}: brandId goes inside the inner input.',
       },
     ],
   },
