@@ -344,6 +344,10 @@ export const APP_ROUTES = {
     PERSONAL: '/settings/personal',
     /** A brand's own profile: the public page, its accounts and its posts. */
     PROFILE: '/settings/profile',
+    /** A brand's connected accounts, as a table. */
+    SOCIALS: '/settings/socials',
+    /** A brand's website links, as a table. */
+    LINKS: '/settings/links',
     /**
      * Org agent/automation defaults. Menu label is Agents — keep the slug
      * identical.
@@ -690,6 +694,8 @@ export function createOrganizationAppRoute(
  */
 const BRAND_ONLY_SETTINGS_PREFIXES = [
   APP_ROUTES.SETTINGS.PROFILE,
+  APP_ROUTES.SETTINGS.SOCIALS,
+  APP_ROUTES.SETTINGS.LINKS,
   APP_ROUTES.SETTINGS.AGENT,
   APP_ROUTES.SETTINGS.PUBLISHING,
   APP_ROUTES.SETTINGS.SKILLS,

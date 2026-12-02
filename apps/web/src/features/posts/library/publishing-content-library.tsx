@@ -859,7 +859,7 @@ export default function PublishingContentLibrary() {
         release={selectedRelease}
         error={drawerError}
         pendingAction={pendingAction}
-        reconnectHref={activeHref(APP_ROUTES.SETTINGS.PROFILE)}
+        reconnectHref={activeHref(APP_ROUTES.SETTINGS.SOCIALS)}
         onChangeCampaign={(campaignId) => {
           if (selectedRelease)
             void mutateRelease('release:campaign', (service) =>

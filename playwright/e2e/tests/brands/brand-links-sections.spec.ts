@@ -6,12 +6,10 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
-// The Profile page mirrors the public profile and adds what only the owner
-// needs on its Settings tab: the brand's social accounts (a Connect account
-// button in the Accounts header) and its website links, accounts above the
-// website links. Like every other section, the website links title
-// and action sit above the card.
-test.describe('Brand accounts and website links', () => {
+// Brand settings are plain pages. Profile is one list of settings rows;
+// Socials (connected accounts) and Links (website links) are their own Brand
+// menu items, each a table with its main button in the page header.
+test.describe('Brand profile, socials and links', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,
@@ -20,10 +18,10 @@ test.describe('Brand accounts and website links', () => {
     await mockBrandWithMedia(authenticatedPage);
   });
 
-  test('connects accounts from the Accounts header and keeps the links title and action outside the card', async ({
+  test('connects accounts from the Socials page header', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/profile?tab=settings');
+    const route = brandPath('/settings/socials');
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -35,77 +33,33 @@ test.describe('Brand accounts and website links', () => {
         .getByRole('button', { name: 'Connect account' })
         .first(),
     ).toBeVisible({ timeout: 30000 });
-
-    const heading = authenticatedPage.getByRole('heading', {
-      exact: true,
-      name: 'Website links',
-    });
-    await expect(heading).toBeVisible({ timeout: 30000 });
     await expect(
-      heading.locator('xpath=ancestor::*[contains(@class,"rounded-card")]'),
-    ).toHaveCount(0);
-    const linksSection = authenticatedPage.getByRole('region', {
-      name: 'Website links',
-    });
-    await expect(
-      linksSection.getByRole('button', { name: 'Add link' }),
+      authenticatedPage.getByRole('link', { name: 'Socials' }),
     ).toBeVisible();
-    await expect(
-      linksSection
-        .locator('.rounded-card')
-        .getByRole('heading', { name: 'No website links yet.' }),
-    ).toBeVisible();
-
-    await expect(
-      authenticatedPage.getByRole('heading', { name: 'Social & links' }),
-    ).toHaveCount(0);
   });
 
-  test('lists the connected accounts above the website links', async ({
+  test('adds website links from the Links page header, in a table', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/profile?tab=settings');
+    const route = brandPath('/settings/links');
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
     });
     await assertNoErrorBoundaryFallback(authenticatedPage, route);
 
-    const linksHeading = authenticatedPage.getByRole('heading', {
-      exact: true,
-      name: 'Website links',
-    });
-    const accountsHeading = authenticatedPage.getByRole('heading', {
-      exact: true,
-      name: 'Accounts',
-    });
-    await expect(linksHeading).toBeVisible({ timeout: 30000 });
-    await expect(accountsHeading).toBeVisible({ timeout: 30000 });
-
-    const linksBox = await linksHeading.boundingBox();
-    const accountsBox = await accountsHeading.boundingBox();
-    expect(linksBox).not.toBeNull();
-    expect(accountsBox).not.toBeNull();
-    expect(accountsBox?.x).toBeCloseTo(linksBox?.x ?? 0, 0);
-    expect(accountsBox?.y ?? 0).toBeLessThan(linksBox?.y ?? 0);
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Add link' }).first(),
+    ).toBeVisible({ timeout: 30000 });
+    // With no links the table's empty state repeats the same action.
+    await expect(
+      authenticatedPage.getByText('No website links yet.'),
+    ).toBeVisible();
   });
 
-  test('shows the published articles the public profile shows, and a single visibility control', async ({
+  test('shows the profile as one settings page with no tabs', async ({
     authenticatedPage,
   }) => {
-    await mockBrandWithMedia(authenticatedPage, undefined, [
-      {
-        attributes: {
-          createdAt: '2026-11-24T08:00:00.000Z',
-          label: 'Token pricing has a half-life',
-          publishedAt: '2026-11-24T08:00:00.000Z',
-          slug: 'token-pricing-half-life',
-          status: 'PUBLISHED',
-          summary: 'Every price cut resets the clock.',
-        },
-        id: 'article-1',
-      },
-    ]);
     const route = brandPath('/settings/profile');
     await authenticatedPage.goto(route, {
       timeout: 60000,
@@ -113,14 +67,20 @@ test.describe('Brand accounts and website links', () => {
     });
     await assertNoErrorBoundaryFallback(authenticatedPage, route);
 
+    await expect(authenticatedPage.getByLabel('Name')).toBeVisible({
+      timeout: 30000,
+    });
+    await expect(authenticatedPage.getByLabel('Handle')).toBeVisible();
+    await expect(authenticatedPage.getByLabel('Description')).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('link', {
-        name: 'Open Token pricing has a half-life',
-      }),
-    ).toBeVisible({ timeout: 30000 });
-    await expect(
-      authenticatedPage.getByRole('link', { name: /^Articles 1$/ }),
+      authenticatedPage.getByLabel('Primary color hex code'),
     ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('navigation', { name: 'Profile sections' }),
+    ).toHaveCount(0);
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Connect account' }),
+    ).toHaveCount(0);
 
     // Copy link and View public profile sit in the same group as the switch,
     // and stay off while the profile is private.
@@ -138,43 +98,10 @@ test.describe('Brand accounts and website links', () => {
     ).toBeDisabled();
   });
 
-  test('shows the reach line and two tabs, with Connect account only under Settings', async ({
+  test('turns Public analytics off from the profile', async ({
     authenticatedPage,
   }) => {
     const route = brandPath('/settings/profile');
-    await authenticatedPage.goto(route, {
-      timeout: 60000,
-      waitUntil: 'domcontentloaded',
-    });
-    await assertNoErrorBoundaryFallback(authenticatedPage, route);
-
-    await expect(authenticatedPage.getByTestId('metric-summary')).toContainText(
-      '1.2K',
-      { timeout: 30000 },
-    );
-    const tabs = authenticatedPage.getByRole('navigation', {
-      name: 'Profile sections',
-    });
-    await expect(tabs.getByRole('link')).toHaveText([/^Articles/, 'Settings']);
-    await expect(
-      authenticatedPage.getByRole('button', { name: 'Connect account' }),
-    ).toHaveCount(0);
-
-    await tabs.getByRole('link', { name: 'Settings' }).click();
-    // The tab changes in place: the URL follows, with no page reload.
-    await expect(authenticatedPage).toHaveURL(/tab=settings/);
-    // With no accounts the table's empty state repeats the same action.
-    await expect(
-      authenticatedPage
-        .getByRole('button', { name: 'Connect account' })
-        .first(),
-    ).toBeVisible({ timeout: 30000 });
-  });
-
-  test('turns Public analytics off from Settings', async ({
-    authenticatedPage,
-  }) => {
-    const route = brandPath('/settings/profile?tab=settings');
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',

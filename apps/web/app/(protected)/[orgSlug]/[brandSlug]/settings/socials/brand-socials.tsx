@@ -1,0 +1,70 @@
+'use client';
+
+import { ButtonVariant } from '@genfeedai/contracts';
+import { SkeletonCard } from '@ui/display/skeleton/skeleton';
+import Container from '@ui/layout/container/Container';
+import { Alert } from '@ui/primitives/alert';
+import { Button } from '@ui/primitives/button';
+import { Plus, Share2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import BrandDetailSocialMediaCard from '@/features/brands/components/sidebar/BrandDetailSocialMediaCard';
+import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
+
+/**
+ * A brand's connected accounts as a table. Connect account is the page's main
+ * button; the connect dialog, reconnect and per-account settings are the same
+ * ones the brand profile used to carry.
+ */
+export default function BrandSocials() {
+  const t = useTranslations('pages.brandSocialMedia');
+  const [isConnectOpen, setIsConnectOpen] = useState(false);
+  const {
+    brandId,
+    brand,
+    hasBrandId,
+    isLoading,
+    socialConnections,
+    connectedPlatformsCount,
+    handleRefreshBrand,
+  } = useBrandDetail();
+
+  if (!hasBrandId) {
+    return (
+      <Container>
+        <Alert variant="destructive">{t('invalidBrandId')}</Alert>
+      </Container>
+    );
+  }
+
+  return (
+    <Container
+      icon={Share2}
+      label={t('socialsTitle')}
+      right={
+        <Button
+          icon={<Plus className="size-3.5" />}
+          label={t('connectAccount')}
+          onClick={() => setIsConnectOpen(true)}
+          variant={ButtonVariant.DEFAULT}
+        />
+      }
+    >
+      {isLoading ? (
+        <SkeletonCard showImage={false} />
+      ) : !brand ? (
+        <Alert variant="destructive">{t('brandNotFound')}</Alert>
+      ) : (
+        <BrandDetailSocialMediaCard
+          brandId={brandId}
+          connectedPlatformsCount={connectedPlatformsCount}
+          connections={socialConnections}
+          isConnectAccountModalOpen={isConnectOpen}
+          onConnectAccountModalOpenChange={setIsConnectOpen}
+          onRefresh={() => handleRefreshBrand()}
+          variant="page"
+        />
+      )}
+    </Container>
+  );
+}

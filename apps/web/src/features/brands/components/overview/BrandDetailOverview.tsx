@@ -1,17 +1,11 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { BRAND_HANDLE_MAX_LENGTH } from '@genfeedai/contracts/constants';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import type { BrandDetailOverviewProps } from '@props/pages/brand-detail.props';
-import { BrandAvatar } from '@ui/primitives/brand-avatar';
-import { Button } from '@ui/primitives/button';
 import { EditableText } from '@ui/primitives/editable-text';
-import { hoverRevealClassName } from '@ui/styles/hover-reveal';
-import { Sparkles, Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-
-const ICON_BUTTON_CLASS = 'shrink-0 [&_svg]:size-3.5';
+import BrandLogoField from './BrandLogoField';
 
 /**
  * The brand's header, laid out like the public profile at genfeed.ai/@handle:
@@ -48,39 +42,13 @@ export default function BrandDetailOverview({
             '-mt-12 rounded-xl bg-background ring-4 ring-background sm:-mt-16',
         )}
       >
-        <BrandAvatar
-          alt={`${brand.label} logo`}
+        <BrandLogoField
+          isGenerating={isGeneratingLogo}
+          logoUrl={brand.logoUrl}
           name={brand.label}
-          size="3xl"
-          src={brand.logoUrl}
-        >
-          <div
-            className={cn(
-              'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity' /* design-system-allow-content-color */,
-              hoverRevealClassName(),
-            )}
-          >
-            <div className="flex gap-1.5">
-              <Button
-                icon={<Upload className="size-3.5" />}
-                ariaLabel={t('uploadProfilePicture')}
-                variant={ButtonVariant.DEFAULT}
-                size={ButtonSize.ICON}
-                className={ICON_BUTTON_CLASS}
-                onClick={onUploadLogo}
-              />
-              <Button
-                icon={<Sparkles className="size-3.5" />}
-                ariaLabel={t('generateProfilePicture')}
-                variant={ButtonVariant.SECONDARY}
-                size={ButtonSize.ICON}
-                className={ICON_BUTTON_CLASS}
-                onClick={onGenerateLogo}
-                isLoading={isGeneratingLogo}
-              />
-            </div>
-          </div>
-        </BrandAvatar>
+          onGenerate={onGenerateLogo}
+          onUpload={onUploadLogo}
+        />
       </div>
 
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-3 self-start pt-1">
