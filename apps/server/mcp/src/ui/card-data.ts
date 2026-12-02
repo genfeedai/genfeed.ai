@@ -17,8 +17,13 @@ import type {
   McpMediaKind,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
+  buildCapabilitiesView,
+  buildReadinessView,
+  buildValidationView,
+} from '@mcp/ui/card-channel-views';
+import {
+  accountOf,
   approvalButtons,
-  channelLabel,
   fact,
   formatAmount,
   metric,
@@ -27,7 +32,6 @@ import {
   safeCardUrl,
   summaryCard,
   text,
-  utcStamp,
   withoutBrandLogos,
   words,
 } from '@mcp/ui/card-fields';
@@ -371,7 +375,24 @@ function buildAccountView(data: Record<string, unknown>): McpCardView {
       summaryCard(
         text(profile, 'organizationName') || 'Genfeed account',
         [
-          ...fact('Active brand', text(profile, 'brandName')),
+          // The active brand is shown as the same brand tile as the list below.
+          ...(text(profile, 'brandName')
+            ? [
+                {
+                  items: [
+                    {
+                      avatarUrl: brandChips.find(
+                        (chip) => chip.label === text(profile, 'brandName'),
+                      )?.avatarUrl,
+                      hasAvatar: true,
+                      label: text(profile, 'brandName'),
+                    },
+                  ],
+                  label: 'Active brand',
+                  value: text(profile, 'brandName'),
+                },
+              ]
+            : []),
           ...brandsFact,
           ...(typeof profile.isOnboardingCompleted === 'boolean'
             ? [
@@ -511,193 +532,6 @@ function buildOrganizationsView(data: Record<string, unknown>): McpCardView {
   };
 }
 
-/** A readiness check as a status badge: tone from the result, wording its own. */
-function checkFact(label: string, result: unknown): McpCardFact[] {
-  const status = typeof result === 'string' ? result.toLowerCase() : '';
-  if (!status) return [];
-  if (status === 'pass') {
-    return [{ label, status: 'completed', value: 'Passed' }];
-  }
-  if (status === 'warn') {
-    return [{ label, status: 'needs_attention', value: 'Warning' }];
-  }
-  if (status === 'fail') {
-    return [{ label, status: 'failed', value: 'Failed' }];
-  }
-  return [{ label, status: 'unknown', value: 'Unknown' }];
-}
-
-const READINESS_LABELS: Readonly<Record<string, string>> = {
-  blocked: 'Blocked',
-  degraded: 'Degraded',
-  publish_capable: 'Ready',
-  unknown: 'Unknown',
-};
-
-/** One connected channel: can it publish, and which checks hold it back. */
-function readinessCard(row: Record<string, unknown>): McpCard {
-  const diagnostics = rows(row.diagnostics);
-  const lead =
-    diagnostics.find((item) => text(item, 'severity') === 'error') ??
-    diagnostics.find((item) => text(item, 'severity') === 'warning') ??
-    diagnostics[0];
-  const providerKey = text(row, 'providerKey');
-  const checks = [
-    ...checkFact('Access token', row.tokenFreshness),
-    ...checkFact('Permissions', row.permissionScopeStatus),
-    ...checkFact('Callback URL', row.callbackUrlStatus),
-    ...checkFact('App review', row.appReviewStatus),
-    ...checkFact('Quota', row.quotaStatus),
-  ];
-  // Passed checks fold into one line; only what holds the channel back is listed.
-  const open = checks.filter((check) => check.status !== 'completed');
-  return summaryCard(
-    channelLabel(providerKey),
-    [
-      ...(row.canSchedule === false
-        ? [{ label: 'Scheduling', status: 'blocked', value: 'Blocked' }]
-        : []),
-      ...(open.length
-        ? open
-        : checks.length
-          ? [
-              {
-                label: 'Checks',
-                status: 'completed',
-                value: `All ${checks.length} passed`,
-              },
-            ]
-          : []),
-      ...fact('Last check', utcStamp(text(row, 'lastSuccessfulValidationAt'))),
-    ],
-    {
-      description:
-        text(row, 'requiredAction') ||
-        (lead ? text(lead, 'correctiveAction', 'message') : ''),
-      id: text(row, 'credentialId') || providerKey,
-      platform: providerKey,
-      status: text(row, 'state') || 'unknown',
-    },
-  );
-}
-
-/** `get_brand_publishing_readiness`: one card per connected channel. */
-function buildReadinessView(payload: unknown): McpCardView {
-  const channels = rows(
-    Array.isArray(payload) ? payload : record(payload).data,
-  );
-  return {
-    cards: channels.slice(0, 24).map(readinessCard),
-    layout: 'cards',
-    title: 'Publishing readiness',
-    total: channels.length,
-  };
-}
-
-/** What one channel accepts: modes, caption length and media kinds. */
-function capabilityCard(row: Record<string, unknown>): McpCard {
-  const platform = text(row, 'platform');
-  const modes = (Array.isArray(row.publishModes) ? row.publishModes : [])
-    .filter((mode): mode is string => typeof mode === 'string')
-    .map(words);
-  const kinds = (
-    Array.isArray(record(row.media).kinds)
-      ? (record(row.media).kinds as unknown[])
-      : []
-  )
-    .filter((kind): kind is string => typeof kind === 'string')
-    .map(words);
-  const maxLength = record(row.caption).maxLength;
-  return summaryCard(
-    channelLabel(platform, text(row, 'label')),
-    [
-      ...fact('Publish modes', modes.join(', ')),
-      ...fact(
-        'Caption limit',
-        typeof maxLength === 'number' ? `${maxLength} characters` : '',
-      ),
-      ...fact('Media', kinds.join(', ')),
-    ],
-    {
-      description: text(row, 'description'),
-      id: platform,
-      platform,
-      status: text(row, 'status'),
-    },
-  );
-}
-
-/** `check_channel` (capabilities): one channel, or every channel Genfeed supports. */
-function buildCapabilitiesView(payload: unknown): McpCardView {
-  const channels = Array.isArray(payload)
-    ? rows(payload)
-    : text(record(payload), 'platform')
-      ? [record(payload)]
-      : [];
-  return {
-    cards: channels.slice(0, 24).map(capabilityCard),
-    layout: 'cards',
-    title: 'Channels',
-    total: channels.length,
-  };
-}
-
-function issueFact(
-  label: string,
-  singular: string,
-  count: number,
-  status: string,
-): McpCardFact {
-  return count
-    ? { label, status, value: `${count} ${singular}${count === 1 ? '' : 's'}` }
-    : { label, status: 'completed', value: `No ${singular}s` };
-}
-
-/** `check_channel` (validate): can this post go to this channel, and if not why. */
-function buildValidationView(payload: unknown): McpCardView {
-  const data = record(payload);
-  const platform = text(data, 'platform');
-  const errors = rows(data.errors);
-  const warnings = rows(data.warnings);
-  const state = text(data, 'validationState');
-  const readinessState = text(record(data.readiness), 'state');
-  const issues = [
-    ...errors.map((item) => `Error: ${text(item, 'message')}`),
-    ...warnings.map((item) => `Warning: ${text(item, 'message')}`),
-  ];
-  const card = summaryCard(
-    `${channelLabel(platform, text(record(data.capability), 'label'))} check`,
-    [
-      issueFact('Errors', 'error', errors.length, 'failed'),
-      issueFact('Warnings', 'warning', warnings.length, 'needs_attention'),
-      ...(readinessState
-        ? [
-            {
-              label: 'Publishing readiness',
-              status: readinessState,
-              value: READINESS_LABELS[readinessState] ?? words(readinessState),
-            },
-          ]
-        : []),
-    ],
-    {
-      description:
-        issues.join('\n') ||
-        (data.valid === true ? 'Ready to schedule on this channel.' : ''),
-      id: platform,
-      platform,
-      status: state === 'warning' ? 'needs_attention' : state,
-    },
-  );
-  return {
-    cards: [card],
-    isCountHidden: true,
-    layout: 'cards',
-    title: 'Channel check',
-    total: 1,
-  };
-}
-
 /** Scheduled release tools: the release, its status and where it goes. */
 function buildReleaseView(resource: Record<string, unknown>): McpCardView {
   // The release arrives as a JSON:API resource: its fields sit under
@@ -709,6 +543,7 @@ function buildReleaseView(resource: Record<string, unknown>): McpCardView {
     return platform
       ? [
           {
+            account: accountOf(target, platform),
             label: platform,
             platform,
             status:

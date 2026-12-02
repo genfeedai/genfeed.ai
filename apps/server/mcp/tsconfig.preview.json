@@ -31,6 +31,7 @@
   },
   "include": [
     "src/ui/card-parts.tsx",
+    "src/ui/card-summary.tsx",
     "src/ui/preview-client.tsx",
     "src/ui/next-image.tsx"
   ]

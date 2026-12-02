@@ -704,3 +704,35 @@ it('shows the account with the platform logo in its corner and no platform heade
   expect(within(header).getAllByText('Instagram')).toHaveLength(1);
   expect(screen.queryByRole('heading')).not.toBeInTheDocument();
 });
+
+describe('PlatformPreview author', () => {
+  it('shows the platform logo, not a made-up account, when no account is known', () => {
+    render(
+      <PlatformPreview
+        target={{
+          caption: 'Hello world',
+          id: 'target-1',
+          platform: CredentialPlatform.LINKEDIN,
+        }}
+      />,
+    );
+
+    expect(screen.queryByText('Your Account')).not.toBeInTheDocument();
+    expect(screen.getAllByText('LinkedIn').length).toBeGreaterThan(0);
+  });
+
+  it('names the account when one is known', () => {
+    render(
+      <PlatformPreview
+        target={{
+          author: { handle: 'acme', name: 'Acme' },
+          caption: 'Hello world',
+          id: 'target-1',
+          platform: CredentialPlatform.LINKEDIN,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Acme')).toBeInTheDocument();
+  });
+});

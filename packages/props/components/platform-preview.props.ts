@@ -68,6 +68,12 @@ export type PlatformPreviewProps = {
   /** Standalone hosts can provide their existing media player. */
   renderMedia?: (media: PlatformPreviewMedia, index: number) => ReactNode;
   statusLabel?: string;
+  /**
+   * Shows the status as a dot and a plain label, like a status in an app row,
+   * instead of an outlined uppercase chip. `statusLabel` names it and this
+   * picks the dot's colour.
+   */
+  statusTone?: 'destructive' | 'info' | 'secondary' | 'success' | 'warning';
   /** Controls beside the status badge, such as an open-link button. */
   headerAction?: ReactNode;
   /** Disable inferred publishing diagnostics on display-only tool previews. */
@@ -106,6 +112,7 @@ export type PlatformPreviewPresentation = Pick<
   PlatformPreviewProps,
   | 'renderMedia'
   | 'statusLabel'
+  | 'statusTone'
   | 'headerAction'
   | 'showValidation'
   | 'presentation'
