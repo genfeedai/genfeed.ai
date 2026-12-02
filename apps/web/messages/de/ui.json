@@ -1035,6 +1035,49 @@
       "sort": "Sortierung",
       "status": "Status",
       "type": "Typ"
+    },
+    "defaults": {
+      "status": {
+        "uploaded": "Hochgeladen",
+        "completed": "Abgeschlossen",
+        "validated": "Validiert",
+        "archived": "Archiviert",
+        "draft": "Entwurf",
+        "processing": "Wird verarbeitet",
+        "failed": "Fehlgeschlagen"
+      },
+      "type": {
+        "video": "Video",
+        "image": "Bild",
+        "audio": "Audio",
+        "clip": "Clip",
+        "avatar": "Avatar",
+        "voice": "Stimme",
+        "music": "Musik",
+        "imageToVideo": "Bild zu Video"
+      },
+      "sort": {
+        "latest": "Neueste (Standard)",
+        "newest": "Neueste zuerst",
+        "oldest": "Älteste zuerst",
+        "nameAsc": "Name (A-Z)",
+        "nameDesc": "Name (Z-A)",
+        "recentlyUpdated": "Zuletzt aktualisiert"
+      },
+      "favorite": {
+        "allItems": "Alle Elemente",
+        "favoritesOnly": "Nur Favoriten",
+        "nonFavorites": "Keine Favoriten"
+      },
+      "provider": {
+        "all": "Alle Anbieter"
+      },
+      "model": {
+        "all": "Alle Modelle"
+      },
+      "brand": {
+        "all": "Alle Marken"
+      }
     }
   },
   "promptBarBlacklist": {

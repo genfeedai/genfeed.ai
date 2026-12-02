@@ -20,6 +20,7 @@ import { Button } from '@ui/primitives/button';
 import { ArrowLeft, ArrowUpRight, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { type MouseEvent, useMemo, useState } from 'react';
 import { useInstallReadiness } from '@/hooks/data/onboarding/use-install-readiness/use-install-readiness';
 import {
@@ -87,6 +88,8 @@ function formatSelectedAccessLabel(
 }
 
 export default function SummaryContent() {
+  const translate = useTranslations('pages.onboarding');
+
   const sectionRef = useGsapTimeline<HTMLDivElement>({ steps: TIMELINE_STEPS });
   const { currentUser } = useCurrentUser();
   const getUsersService = useAuthedService((token: string) =>
@@ -228,22 +231,24 @@ export default function SummaryContent() {
   return (
     <div ref={sectionRef}>
       <h1 className="step-headline opacity-0 mb-4 text-4xl font-semibold leading-none tracking-tight text-foreground md:text-5xl text-balance">
-        Finish with the setup that fits.
+        {translate('finishWithTheSetupThat')}
       </h1>
 
       <p className="step-description opacity-0 mb-10 max-w-2xl text-lg text-muted-foreground">
-        Your self-hosted install is ready to use the server defaults, but you
-        can still switch to Genfeed Cloud if you want a managed path with the
-        same brand context carried into signup.
+        {translate('yourSelfHostedInstallIs')}
       </p>
 
       <div className="space-y-5">
         {readiness.ui.showBilling ? (
           <div className="summary-card opacity-0 border border-border bg-card p-5 md:p-6">
-            <h2 className="text-lg font-semibold text-foreground">Your plan</h2>
+            <h2 className="text-lg font-semibold text-foreground">
+              {translate('yourPlan')}
+            </h2>
             <div className="mt-5 space-y-3 text-sm">
               <div className="flex items-start justify-between gap-4 border-t border-border pt-3 first:border-t-0 first:pt-0">
-                <span className="text-muted-foreground">Subscription</span>
+                <span className="text-muted-foreground">
+                  {translate('subscription')}
+                </span>
                 <span className="text-right text-foreground">
                   {billingValue(() =>
                     formatSubscriptionTierLabel(billingState?.subscriptionTier),
@@ -251,7 +256,9 @@ export default function SummaryContent() {
                 </span>
               </div>
               <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
-                <span className="text-muted-foreground">Status</span>
+                <span className="text-muted-foreground">
+                  {translate('status')}
+                </span>
                 <span className="text-right text-foreground">
                   {billingValue(() =>
                     formatSubscriptionStatusLabel(
@@ -261,7 +268,9 @@ export default function SummaryContent() {
                 </span>
               </div>
               <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
-                <span className="text-muted-foreground">Credits balance</span>
+                <span className="text-muted-foreground">
+                  {translate('creditsBalance')}
+                </span>
                 <span className="text-right text-foreground">
                   {billingValue(() =>
                     (billingState?.creditsBalance ?? 0).toLocaleString(),
@@ -274,31 +283,39 @@ export default function SummaryContent() {
 
         <div className="summary-card opacity-0 border border-border bg-card p-5 md:p-6">
           <h2 className="text-lg font-semibold text-foreground">
-            Install summary
+            {translate('installSummary')}
           </h2>
           <div className="mt-5 space-y-3 text-sm">
             <div className="flex items-start justify-between gap-4 border-t border-border pt-3 first:border-t-0 first:pt-0">
-              <span className="text-muted-foreground">Auth</span>
+              <span className="text-muted-foreground">{translate('auth')}</span>
               <span className="text-foreground">{readiness.authMode}</span>
             </div>
             <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
-              <span className="text-muted-foreground">Workspace</span>
+              <span className="text-muted-foreground">
+                {translate('workspace')}
+              </span>
               <span className="text-foreground">{workspaceStatus}</span>
             </div>
             <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
-              <span className="text-muted-foreground">Local tools</span>
+              <span className="text-muted-foreground">
+                {translate('localTools')}
+              </span>
               <span className="text-right text-foreground">
                 {localToolsLabel}
               </span>
             </div>
             <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
-              <span className="text-muted-foreground">Default access</span>
+              <span className="text-muted-foreground">
+                {translate('defaultAccess')}
+              </span>
               <span className="text-right text-foreground">
                 {accessModeLabel}
               </span>
             </div>
             <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
-              <span className="text-muted-foreground">Hosted providers</span>
+              <span className="text-muted-foreground">
+                {translate('hostedProviders')}
+              </span>
               <span className="text-right text-foreground">
                 {providersLabel}
               </span>
@@ -307,13 +324,11 @@ export default function SummaryContent() {
 
           <Card variant={CardVariant.INSET} className="mt-5">
             <div className="text-sm text-muted-foreground">
-              Default behavior: use the providers configured on this server. Add
-              your own key later in{' '}
-              <span className="text-foreground">
-                Settings → Organization → API Keys
-              </span>{' '}
-              if you want BYOK overrides or this install is missing a provider
-              you need.
+              {translate.rich('defaultBehavior', {
+                path: (chunks) => (
+                  <span className="text-foreground">{chunks}</span>
+                ),
+              })}
             </div>
           </Card>
 
@@ -331,7 +346,7 @@ export default function SummaryContent() {
                   readiness.access.selectedMode === 'byok' ? CURRENT_RING : ''
                 }`}
               >
-                Add my own API keys
+                {translate('addMyOwnApiKeys')}
               </Link>
             </div>
 
@@ -361,9 +376,7 @@ export default function SummaryContent() {
 
         <div className="summary-card opacity-0 flex flex-col gap-4 border border-border bg-card p-5 md:flex-row md:items-center md:justify-between md:p-6">
           <div className="max-w-2xl text-sm leading-6 text-muted-foreground">
-            Want Genfeed Cloud to manage provider keys, credits, and infra for
-            you? Start with the managed path instead and carry this brand setup
-            forward into cloud onboarding.
+            {translate('wantGenfeedCloudToManage')}
           </div>
 
           <div className="relative w-full md:w-auto">
@@ -398,7 +411,7 @@ export default function SummaryContent() {
             onClick={() => push(APP_ROUTES.ONBOARDING.PROVIDERS)}
             icon={<ArrowLeft className="size-4" />}
           >
-            Back
+            {translate('back')}
           </Button>
 
           <Badge
@@ -408,7 +421,7 @@ export default function SummaryContent() {
             size="xl"
             variant="outline"
           >
-            Step 3 of 3
+            {translate('step3Of3')}
           </Badge>
         </div>
       </div>

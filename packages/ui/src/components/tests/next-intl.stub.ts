@@ -1,3 +1,5 @@
+import { createElement, Fragment, type ReactNode } from 'react';
+
 type MessageNode = string | { readonly [key: string]: MessageNode };
 
 export type MessageCatalog = Readonly<Record<string, MessageNode>>;
@@ -61,10 +63,19 @@ function interpolateMessage(
  * dependency array does not re-run that hook on every render under test.
  */
 export function createTranslateFromCatalog(catalog: MessageCatalog) {
-  const translators = new Map<
-    string,
-    (key: string, values?: Record<string, string | number>) => string
-  >();
+  type Translator = ((
+    key: string,
+    values?: Record<string, string | number>,
+  ) => string) & {
+    rich: (
+      key: string,
+      values?: Record<
+        string,
+        string | number | ((chunks: ReactNode) => ReactNode)
+      >,
+    ) => ReactNode;
+  };
+  const translators = new Map<string, Translator>();
 
   return (namespace: string) => {
     const cached = translators.get(namespace);
@@ -72,7 +83,7 @@ export function createTranslateFromCatalog(catalog: MessageCatalog) {
       return cached;
     }
 
-    const translator = (
+    const translate = (
       key: string,
       values?: Record<string, string | number>,
     ): string => {
@@ -99,6 +110,38 @@ export function createTranslateFromCatalog(catalog: MessageCatalog) {
 
       return interpolateMessage(node, values);
     };
+
+    // `<tag>text</tag>` in a message becomes the node the caller's `tag` function returns.
+    const rich: Translator['rich'] = (key, values) => {
+      const plain: Record<string, string | number> = {};
+      for (const [name, value] of Object.entries(values ?? {})) {
+        if (typeof value !== 'function') {
+          plain[name] = value;
+        }
+      }
+
+      const text = translate(key, plain);
+      const nodes: ReactNode[] = [];
+      let cursor = 0;
+
+      for (const match of text.matchAll(/<(\w+)>([^<]*)<\/\1>/g)) {
+        const [token, tag, chunks] = match;
+        const render = values?.[tag];
+        nodes.push(text.slice(cursor, match.index));
+        nodes.push(
+          createElement(
+            Fragment,
+            { key: nodes.length },
+            typeof render === 'function' ? render(chunks) : chunks,
+          ),
+        );
+        cursor = (match.index ?? 0) + token.length;
+      }
+
+      nodes.push(text.slice(cursor));
+      return createElement(Fragment, null, ...nodes);
+    };
+    const translator: Translator = Object.assign(translate, { rich });
 
     translators.set(namespace, translator);
     return translator;
