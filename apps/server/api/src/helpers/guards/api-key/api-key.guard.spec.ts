@@ -403,6 +403,35 @@ describe('ApiKeyAuthGuard', () => {
       expect(apiKeysService.resolveAnyBrandId).not.toHaveBeenCalled();
     });
 
+    it('puts an operator key on the admin connector, whatever the key service reads', async () => {
+      request = buildMockRequest({ ...request, method: 'GET' });
+      mockContext = createMockExecutionContext({ request });
+      vi.spyOn(apiKeysService, 'findByKey').mockResolvedValue({
+        ...mockApiKey,
+        metadata: { kind: 'operator', operatorAccess: 'read' },
+        scopes: ['admin'],
+      });
+      vi.spyOn(apiKeysService, 'isIpAllowed').mockReturnValue(true);
+      vi.spyOn(apiKeysService, 'checkRateLimit').mockResolvedValue({
+        allowed: true,
+        limit: 60,
+        retryAfterSeconds: 0,
+      });
+      vi.spyOn(reflector, 'getAllAndOverride').mockImplementation(
+        (key: unknown) => (key === 'mcpOperatorAccess' ? true : undefined),
+      );
+      vi.spyOn(apiKeysService, 'updateLastUsed').mockResolvedValue(undefined);
+
+      await guard.canActivate(mockContext);
+
+      expect(mockContext.switchToHttp().getRequest().user).toMatchObject({
+        isApiKey: true,
+        isSuperAdmin: false,
+        mcpAccessMode: 'admin',
+        scopes: ['admin'],
+      });
+    });
+
     it('should return true for valid API key without required scopes', async () => {
       mockContext = createMockExecutionContext({ request });
       vi.spyOn(apiKeysService, 'findByKey').mockResolvedValue(mockApiKey);

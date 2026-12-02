@@ -76,6 +76,38 @@ export const MCP_OAUTH_SESSION_KIND = 'mcp-oauth-session';
 export const PARTNER_API_KEY_KIND = 'partner';
 
 /**
+ * API-key `metadata.kind` of an operator key: a revocable key a platform
+ * superadmin mints for a headless agent. It reaches only the reviewed
+ * `/admin/*` operator routes, and today only to read.
+ */
+export const OPERATOR_API_KEY_KIND = 'operator';
+
+/** Operator-key metadata field: what the key may do. Only `read` exists. */
+export const OPERATOR_API_KEY_ACCESS_METADATA_KEY = 'operatorAccess';
+
+function asMetadataRecord(metadata: unknown): Record<string, unknown> {
+  return metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+    ? (metadata as Record<string, unknown>)
+    : {};
+}
+
+/** Whether a key's metadata marks it as an operator key. */
+export function isOperatorApiKey(metadata: unknown): boolean {
+  return asMetadataRecord(metadata).kind === OPERATOR_API_KEY_KIND;
+}
+
+/**
+ * Whether an operator key may only read. Anything but an explicit `write`
+ * reads as read-only, so a missing or malformed value fails closed.
+ */
+export function isReadOnlyOperatorApiKey(metadata: unknown): boolean {
+  return (
+    isOperatorApiKey(metadata) &&
+    asMetadataRecord(metadata)[OPERATOR_API_KEY_ACCESS_METADATA_KEY] !== 'write'
+  );
+}
+
+/**
  * API-key metadata: the only brands this key may reach (#9130). Absent means
  * every brand in the key's organization, new brands included. Written only
  * from a validated `allowedBrandIds` field, never from caller metadata.

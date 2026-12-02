@@ -48,3 +48,31 @@ already has accounts and no superadmin sets the role by hand:
 ```sql
 UPDATE users SET "platformRole" = 'SUPERADMIN' WHERE lower(email) = lower('you@example.com');
 ```
+
+## Operator keys for headless agents
+
+A bot or automation cannot sit through a browser consent, so a platform
+superadmin mints it an operator key from a signed-in session
+(`POST /admin/operator-keys`, on an allowlisted IP, like every other admin
+write). The agent sends it as a bearer token to `/mcp/admin`. Management
+(mint, list, revoke) is not marked for operators, so an operator key or an
+operator MCP session can never mint another key.
+
+Decisions:
+
+- **Read-only first.** A key can only call the reviewed `/admin/*` routes, and
+  only with a read method. The first write attempt is refused with a clear
+  message; write keys are a later, separate decision.
+- **It is an ordinary hashed API key** (`metadata.kind = operator`) with the
+  `admin` scope, so the existing revocation, expiry, optional IP pin
+  (`allowedIps`) and usage tracking all apply. A revoked or expired key is
+  refused on its next call. The plaintext is shown once; only a hash is stored.
+- **The `admin` scope passes every route's baseline**, so the kind is what holds
+  the key to the reviewed routes. Update and rotation carry the kind forward;
+  a caller can never write `kind` or `operatorAccess` on their own key.
+- **Identity is still re-checked on every call**: the owner must still be a
+  platform operator. Demoting the owner ends the key as well as revoking it.
+- **Bound to one organization**, the one the minter is signed in to, where they
+  must own or administer it (the MCP role comes from that membership). Cross
+  organization reach is the same `/admin/organizations/:id/...` path as OAuth.
+- Keys expire in 90 days unless asked otherwise (365 at most).
