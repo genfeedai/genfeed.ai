@@ -71,5 +71,3 @@ export function PageCommandsBridge({
 function isElement(icon: PageCommand['icon']): icon is ReactElement {
   return typeof icon === 'object' && icon !== null && 'type' in icon;
 }
-
-export default PageCommandsBridge;

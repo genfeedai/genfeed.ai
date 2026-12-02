@@ -3,10 +3,11 @@
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
-  useEffect,
   useId,
   useRef,
+  useSyncExternalStore,
 } from 'react';
 
 /**
@@ -66,11 +67,13 @@ export function usePageCommands(commands: readonly PageCommand[]): void {
     commands.map(({ id, keywords, label }) => [id, label, keywords]),
   );
 
-  // use-effect-audit: ignore registers the page's commands with the command palette and takes them back on unmount
+  // The palette's registry is an external store, so the commands are a
+  // subscription: React subscribes on mount, resubscribes when the commands
+  // change and unsubscribes on unmount. The snapshot is always the same.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the signature is the change key; the handlers are read through the ref
-  useEffect(() => {
+  const subscribe = useCallback(() => {
     if (!value || latest.current.length === 0) {
-      return undefined;
+      return noop;
     }
 
     return value.register(
@@ -83,4 +86,12 @@ export function usePageCommands(commands: readonly PageCommand[]): void {
       }),
     );
   }, [instanceId, signature, value]);
+
+  useSyncExternalStore(subscribe, getNoSnapshot, getNoSnapshot);
+}
+
+function noop(): void {}
+
+function getNoSnapshot(): null {
+  return null;
 }
