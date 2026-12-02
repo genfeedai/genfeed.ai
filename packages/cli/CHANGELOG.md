@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `genfeed admin operator-key create|list|revoke` mints, lists and revokes read-only operator keys for headless agents on the admin MCP.
 - An Ink terminal workspace now opens for interactive `gf` sessions, with persistent agent threads,
   input history, streamed responses, context status, and direct `/` commands for authentication,
   credits, brands, workflows, generation, assets, and jobs.
