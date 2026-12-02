@@ -3,7 +3,6 @@ import 'reflect-metadata';
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { buildCodeChallenge } from '@api/auth/shared/pkce.util';
-import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
@@ -16,11 +15,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { tenantModelsFromMetadata } from '@libs/prisma/discover-tenant-models';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
-import {
-  type ExecutionContext,
-  ForbiddenException,
-  type INestApplication,
-} from '@nestjs/common';
+import { type ExecutionContext, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -125,7 +120,10 @@ function buildHarness() {
       isDeleted: false,
     },
   ];
-  const brands = [{ id: 'brand-1', organizationId: 'org-1' }];
+  const brands = [
+    { id: 'brand-1', organizationId: 'org-1' },
+    { id: 'brand-2', organizationId: 'org-2' },
+  ];
   // A transaction that keeps what its callback wrote, or puts every code and
   // minted key back as they were when the callback throws.
   const runTransaction = async <R>(
@@ -272,11 +270,9 @@ function buildHarness() {
       .fn()
       .mockResolvedValue({ id: 'refresh-1', refreshToken: 'refresh-plain' }),
   } as unknown as OAuthRefreshTokenService;
-  const brandAccessService = { assert: vi.fn().mockResolvedValue(undefined) };
 
   return {
     apiKeysService,
-    brandAccessService,
     logger,
     membershipContexts,
     mintedKeyIds,
@@ -290,7 +286,6 @@ function buildHarness() {
       configService,
       prisma,
       refreshTokenService,
-      brandAccessService as unknown as BrandAccessService,
       logger,
     ),
   };
@@ -416,154 +411,75 @@ describe('OAuthAuthorizeService', () => {
       allowedBrandIds: ['brand-1'],
       defaultBrandId: 'brand-1',
     });
-    expect(keyInput.scopes).toEqual(['brands:read']);
+    expect(keyInput.scopes).toEqual(['brands:read', 'brand-kit:write']);
   });
 
-  it('mints only the explicitly consented Brand Kit permission for the selected brand', async () => {
-    const { service } = buildHarness();
-    const authorization = await service.decideAuthorization(
-      makeUser(),
-      decision({
-        allowBrandKitEdits: true,
-        brandId: 'brand-1',
-        scope: 'brands:read',
-      }),
-    );
-
-    const exchange = {
-      client_id: clientId,
-      code: new URL(authorization.redirectUrl).searchParams.get('code') ?? '',
-      code_verifier: verifier,
-      grant_type: 'authorization_code',
-      redirect_uri: redirectUri,
-      resource,
-    } as const;
-    await expect(
-      service.exchangeToken({ ...exchange, resource: `${resource}/claude` }),
-    ).rejects.toMatchObject({
-      response: { error: 'invalid_grant' },
-    });
-    const grant = await service.exchangeToken(exchange);
-
-    expect(grant.scope).toBe('brands:read brand-kit:write');
-  });
-
-  describe('Brand Kit consent for all brands', () => {
-    async function consent(
-      roles: string[],
-      overrides: Partial<OAuthAuthorizeDecisionDto> = {},
-    ) {
-      const { organizations, prisma, service } = buildHarness();
-      organizations.splice(
-        0,
-        organizations.length,
-        ...roles.map((roleKey, index) =>
-          makeOrganization(
-            `org-${index + 1}`,
-            false,
-            true,
-            false,
-            'user-1',
-            roleKey,
-          ),
-        ),
+  describe('Brand Kit editing', () => {
+    async function grantedScopes(
+      overrides: Partial<OAuthAuthorizeDecisionDto>,
+    ): Promise<string[]> {
+      const { prisma, service } = buildHarness();
+      await service.decideAuthorization(
+        makeUser(),
+        decision({ organizationId: 'org-1', ...overrides }),
       );
-      const result = service.decideAuthorization(
+      const [[{ data }]] = vi.mocked(prisma.mcpOAuthAuthCode.create).mock
+        .calls as unknown as [[{ data: { scopes: string[] } }]];
+      return data.scopes;
+    }
+
+    it('comes with a standard connection that asks for no scope', async () => {
+      expect(await grantedScopes({ scope: undefined })).toContain(
+        'brand-kit:write',
+      );
+    });
+
+    it('comes with one brand, every brand and every organization alike', async () => {
+      const requested = 'brands:read brand-kit:write';
+      expect(await grantedScopes({ scope: requested })).toEqual([
+        'brands:read',
+        'brand-kit:write',
+      ]);
+      expect(
+        await grantedScopes({ brandId: 'brand-1', scope: requested }),
+      ).toEqual(['brands:read', 'brand-kit:write']);
+    });
+
+    it('is left out when the client asks for read scopes only', async () => {
+      expect(await grantedScopes({ scope: 'brands:read' })).toEqual([
+        'brands:read',
+      ]);
+    });
+
+    it('is never minted on the Claude connector', async () => {
+      const scopes = await grantedScopes({
+        resource: `${resource}/claude`,
+        scope: 'brands:read brand-kit:write',
+      });
+      expect(scopes).toEqual(['brands:read']);
+    });
+
+    it('is no longer a consent choice the request can make', async () => {
+      const { service } = buildHarness();
+      const authorization = await service.decideAuthorization(
         makeUser(),
         decision({
           allowBrandKitEdits: true,
-          organizationId: 'org-1',
           scope: 'brands:read',
-          ...overrides,
-        }),
+        } as Partial<OAuthAuthorizeDecisionDto>),
       );
-      return { prisma, result, service };
-    }
-
-    async function grantedScope(
-      outcome: Awaited<ReturnType<typeof consent>>,
-    ): Promise<string | undefined> {
-      const authorization = await outcome.result;
-      return (
-        await outcome.service.exchangeToken({
-          client_id: clientId,
-          code: new URL(authorization.redirectUrl).searchParams.get(
-            'code',
-          ) as string,
-          code_verifier: verifier,
-          grant_type: 'authorization_code',
-          redirect_uri: redirectUri,
-          resource,
-        })
-      ).scope;
-    }
-
-    it('mints the permission for an owner of the organization, with no brand limit', async () => {
-      const outcome = await consent(['owner']);
-      expect(await grantedScope(outcome)).toBe('brands:read brand-kit:write');
-      expect(outcome.prisma.mcpOAuthAuthCode.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ defaultBrandId: null }),
+      const grant = await service.exchangeToken({
+        client_id: clientId,
+        code: new URL(authorization.redirectUrl).searchParams.get(
+          'code',
+        ) as string,
+        code_verifier: verifier,
+        grant_type: 'authorization_code',
+        redirect_uri: redirectUri,
+        resource,
       });
+      expect(grant.scope).toBe('brands:read');
     });
-
-    it('mints it for an all-organizations connection where one organization gives an admin role', async () => {
-      const outcome = await consent(['user', 'admin'], {
-        allowOrganizationSwitching: true,
-        organizationId: undefined,
-      });
-      expect(await grantedScope(outcome)).toBe('brands:read brand-kit:write');
-      expect(outcome.prisma.mcpOAuthAuthCode.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ canSwitchOrganizations: true }),
-      });
-    });
-
-    it('refuses a member who is neither owner nor admin', async () => {
-      const outcome = await consent(['user']);
-      await expect(outcome.result).rejects.toMatchObject({
-        response: { error: 'access_denied' },
-      });
-    });
-
-    it('refuses an all-organizations connection where no role can edit', async () => {
-      const outcome = await consent(['user', 'creator'], {
-        allowOrganizationSwitching: true,
-        organizationId: undefined,
-      });
-      await expect(outcome.result).rejects.toMatchObject({
-        response: { error: 'access_denied' },
-      });
-    });
-
-    it('does not count an admin role in an organization the connection cannot reach', async () => {
-      const outcome = await consent(['user', 'admin']);
-      await expect(outcome.result).rejects.toMatchObject({
-        response: { error: 'access_denied' },
-      });
-    });
-
-    it.each([`${resource}/claude`, `${resource}/admin`])(
-      'refuses it on %s',
-      async (endpoint) => {
-        const outcome = await consent(['owner'], { resource: endpoint });
-        await expect(outcome.result).rejects.toMatchObject({
-          response: { error: 'invalid_scope' },
-        });
-      },
-    );
-  });
-
-  it('refuses Brand Kit consent for a brand the member cannot reach', async () => {
-    const { brandAccessService, service } = buildHarness();
-    brandAccessService.assert.mockRejectedValue(new ForbiddenException());
-    await expect(
-      service.decideAuthorization(
-        makeUser(),
-        decision({
-          allowBrandKitEdits: true,
-          brandId: 'brand-1',
-        }),
-      ),
-    ).rejects.toMatchObject({ response: { error: 'access_denied' } });
   });
 
   it('reaches every brand when no brand is picked at consent', async () => {
@@ -1176,7 +1092,10 @@ describe('Admin endpoint grant', () => {
       const key = await mintScopes(ownerHarness(roleKey), {
         scope: undefined,
       });
-      expect(key.scopes).toEqual([...API_KEY_SCOPE_PRESETS.mcp]);
+      expect(key.scopes).toEqual([
+        ...API_KEY_SCOPE_PRESETS.mcp,
+        'brand-kit:write',
+      ]);
       expect(key.metadata).toMatchObject({ mcpAccessMode: 'standard' });
     },
   );
@@ -1491,17 +1410,11 @@ describe('OAuth consent HTTP tenant context', () => {
     );
   });
 
-  it('checks Brand Kit consent inside the selected workspace tenant', async () => {
-    const brandCheckContexts: (string | undefined)[] = [];
-    harness.brandAccessService.assert.mockImplementation(async () => {
-      brandCheckContexts.push(getTenantContext()?.organizationId);
-    });
-
+  it('limits the code to the picked brand in the selected organization', async () => {
     await request(app.getHttpServer())
       .post('/v1/oauth/authorize/decision')
       .send(
         decision({
-          allowBrandKitEdits: true,
           brandId: 'brand-2',
           organizationId: 'org-2',
           scope: 'brands:read',
@@ -1510,12 +1423,11 @@ describe('OAuth consent HTTP tenant context', () => {
       .expect(201);
 
     expect(harness.membershipContexts).toEqual(['org-1']);
-    expect(brandCheckContexts).toEqual(['org-2']);
     expect(harness.prisma.mcpOAuthAuthCode.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         defaultBrandId: 'brand-2',
         organizationId: 'org-2',
-        scopes: ['brands:read', 'brand-kit:write'],
+        scopes: ['brands:read'],
       }),
     });
   });

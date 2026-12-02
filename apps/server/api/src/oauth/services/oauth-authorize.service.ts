@@ -6,9 +6,7 @@ import {
   safeEqual,
   toBase64Url,
 } from '@api/auth/shared/pkce.util';
-import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
-import { BRAND_OS_EDIT_ROLES } from '@api/collections/brands/constants/brand-os-edit-roles.constant';
 import { buildMcpOAuthSessionMetadata } from '@api/oauth/mcp-oauth-session-metadata.util';
 import {
   resolveAdvertisedMcpResource,
@@ -25,14 +23,12 @@ import {
 } from '@genfeedai/contracts';
 import { MCP_ADMIN_EMAIL_DOMAIN } from '@genfeedai/contracts/constants';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
-import type { McpAccessMode } from '@genfeedai/mcp-kit';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -98,44 +94,6 @@ function suppliedState(state: string | undefined): string | undefined {
   return state ? state : undefined;
 }
 
-type ConsentOrganization = {
-  members: Array<{ role: { key: string } }>;
-};
-
-/**
- * Brand Kit editing is a standard-endpoint opt-in. With no brand picked it
- * covers every brand. Each write still reads the live membership and role in
- * the organization it targets, so here it is enough that the user can edit
- * Brand Kits somewhere the connection reaches.
- */
-function assertBrandKitConsent(
-  dto: OAuthAuthorizeDecisionDto,
-  accessMode: McpAccessMode,
-  organization: ConsentOrganization,
-  organizations: ConsentOrganization[],
-): void {
-  if (accessMode !== 'standard') {
-    throw oauthError(
-      'invalid_scope',
-      'Brand Kit editing requires a standard MCP connection',
-    );
-  }
-  if (dto.brandId) return;
-  const reachable =
-    dto.allowOrganizationSwitching === true ? organizations : [organization];
-  const canEditKit = reachable.some(({ members }) =>
-    members.some(({ role }) =>
-      BRAND_OS_EDIT_ROLES.some((editRole) => editRole === role.key),
-    ),
-  );
-  if (!canEditKit) {
-    throw oauthError(
-      'access_denied',
-      'Only organization owners and admins can edit Brand Kits',
-    );
-  }
-}
-
 @Traced()
 @Injectable()
 export class OAuthAuthorizeService {
@@ -145,7 +103,6 @@ export class OAuthAuthorizeService {
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
     private readonly refreshTokenService: OAuthRefreshTokenService,
-    private readonly brandAccessService: BrandAccessService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -240,17 +197,8 @@ export class OAuthAuthorizeService {
     }
     const accessMode = resolveMcpAccessModeForResource(resource);
     const isAdminResource = accessMode === 'admin';
-    const hasBrandKitConsent = dto.allowBrandKitEdits === true;
-    if (hasBrandKitConsent) {
-      assertBrandKitConsent(dto, accessMode, organization, organizations);
-    }
     if (dto.brandId) {
-      await this.assertBrandChoice(
-        organizationId,
-        userId,
-        dto.brandId,
-        hasBrandKitConsent,
-      );
+      await this.assertBrandChoice(organizationId, dto.brandId);
     }
     if (isAdminResource) {
       await this.assertAdminEndpointEligible(
@@ -266,9 +214,6 @@ export class OAuthAuthorizeService {
     const scopes = isAdminResource
       ? [...clampedScopes, ApiKeyScope.ADMIN]
       : clampedScopes;
-    if (hasBrandKitConsent) {
-      scopes.push(ApiKeyScope.BRAND_KIT_WRITE);
-    }
     // "All organizations": the connection may name any organization the user
     // belongs to on each call. Only meaningful with a second organization to
     // name. The Claude connector gets it too: its access mode stays `claude`
@@ -321,24 +266,10 @@ export class OAuthAuthorizeService {
 
   private assertBrandChoice(
     organizationId: string,
-    userId: string,
     brandId: string,
-    hasBrandKitConsent: boolean,
   ): Promise<void> {
     // The consent organization is already proven by the live membership read.
     return runWithTenantContext({ organizationId }, async () => {
-      if (hasBrandKitConsent) {
-        try {
-          await this.brandAccessService.assert(
-            { organizationId, userId },
-            brandId,
-          );
-        } catch (error) {
-          if (!(error instanceof ForbiddenException)) throw error;
-          throw oauthError('access_denied', 'You cannot edit this brand');
-        }
-        return;
-      }
       const brand = await this.prisma.brand.findFirst({
         select: { id: true },
         where: { id: brandId, isDeleted: false, organizationId },

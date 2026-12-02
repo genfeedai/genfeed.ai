@@ -30,6 +30,7 @@ describe('assertBrandKitWriteGrant', () => {
   it.each([
     ['one selected brand', { allowedBrandIds: ['a'], defaultBrandId: 'a' }],
     ['all brands in one organization', {}],
+    ['all brands with a default brand', { defaultBrandId: 'a' }],
     [
       'all brands in all organizations',
       {
@@ -50,7 +51,6 @@ describe('assertBrandKitWriteGrant', () => {
       },
     ],
     ['several brands', { allowedBrandIds: ['a', 'b'], defaultBrandId: 'a' }],
-    ['a default brand without a limit', { defaultBrandId: 'a' }],
     [
       'the Claude connector',
       {
