@@ -75,9 +75,7 @@ test.describe('Brand profile, socials and links', () => {
     await expect(
       authenticatedPage.getByLabel('Primary color hex code'),
     ).toBeVisible();
-    await expect(
-      authenticatedPage.getByRole('tablist'),
-    ).toHaveCount(0);
+    await expect(authenticatedPage.getByRole('tablist')).toHaveCount(0);
     await expect(
       authenticatedPage.getByRole('button', { name: 'Connect account' }),
     ).toHaveCount(0);
