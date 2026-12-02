@@ -5,6 +5,10 @@ import {
   invalidateReleaseApprovals,
   scheduleFailedTargets,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
+import {
+  isCaptionOnlyEdit,
+  isEveryTargetPublished,
+} from '@api/collections/post-groups/services/post-group-caption-edit.util';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
@@ -24,10 +28,6 @@ import {
   schedulePostGroupTarget,
   updatePostGroupTarget,
 } from '@api/collections/post-groups/services/post-group-target.operations';
-import {
-  isCaptionOnlyEdit,
-  isEveryTargetPublished,
-} from '@api/collections/post-groups/services/post-group-caption-edit.util';
 import {
   InvalidChannelTargetScheduleException,
   toChannelTargetError,

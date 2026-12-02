@@ -29,7 +29,8 @@ export function isEveryTargetPublished(
   return (
     targets.length > 0 &&
     targets.every(
-      (target) => target.targetExecutionState === TargetExecutionState.PUBLISHED,
+      (target) =>
+        target.targetExecutionState === TargetExecutionState.PUBLISHED,
     )
   );
 }
