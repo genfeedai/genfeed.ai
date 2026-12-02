@@ -14,6 +14,7 @@ import {
 import {
   existingConnectGenfeedMetadata,
   existingMcpOAuthMetadata,
+  existingOperatorMetadata,
   withoutReservedMetadata,
 } from '@api/collections/api-keys/utils/api-key-metadata.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -302,6 +303,7 @@ export class ApiKeysController {
               ...existingConnectGenfeedMetadata(existingKey.metadata),
               ...this.trustedExistingOriginMetadata(existingKey),
               ...existingMcpOAuthMetadata(existingKey.metadata),
+              ...existingOperatorMetadata(existingKey.metadata),
               ...apiKeyAllowedBrandsMetadata(existingKey.metadata),
             },
           }
@@ -348,6 +350,7 @@ export class ApiKeysController {
     const metadata = {
       ...withoutReservedMetadata(existingMetadata),
       ...existingMcpOAuthMetadata(existingKey.metadata),
+      ...existingOperatorMetadata(existingKey.metadata),
     };
     const existingOrigin = this.apiKeysService.resolveActionOrigin(existingKey);
     const trustedOrigin =

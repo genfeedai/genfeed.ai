@@ -16,6 +16,8 @@ import {
   findPricingFixTargets,
   fixModelPricing,
   grantOrganizationCredits,
+  listOperatorKeys,
+  mintOperatorKey,
   mintPartnerApiKey,
   parsePartnerKeyLevels,
   prepareWarmupAccount,
@@ -29,6 +31,7 @@ import {
   readOrganizationsReport,
   readPublishPipeline,
   readTrainingsReport,
+  revokeOperatorKey,
   scanOrganizationBrand,
   seedArticles,
   seedTemplates,
@@ -37,13 +40,15 @@ import {
   updateOrganizationBrand,
 } from '../../src/operations/admin';
 
-const { adminPatch, adminPost, mockAdminGet } = vi.hoisted(() => ({
+const { adminDelete, adminPatch, adminPost, mockAdminGet } = vi.hoisted(() => ({
+  adminDelete: vi.fn(),
   adminPatch: vi.fn(),
   adminPost: vi.fn(),
   mockAdminGet: vi.fn(),
 }));
 
 vi.mock('../../src/api/admin-client', () => ({
+  adminDelete,
   adminGet: (path: string) => mockAdminGet(path),
   adminPatch,
   adminPost,
@@ -494,6 +499,25 @@ describe('operations/admin', () => {
         label: 'Partner app',
       });
       expect(minted.key).toBe('gf_live_partner');
+    });
+
+    it('mints, lists and revokes operator keys through the operator-key routes', async () => {
+      const summary = { access: 'read', id: 'key-1', label: 'Grok' };
+      adminPost.mockResolvedValue({ data: { ...summary, key: 'gf_live_operator' } });
+      mockAdminGet.mockResolvedValue({ data: [summary] });
+
+      const minted = await mintOperatorKey({ allowedIps: ['203.0.113.7'], label: 'Grok' });
+      const listed = await listOperatorKeys();
+      await revokeOperatorKey('key/1');
+
+      expect(adminPost).toHaveBeenCalledWith('/admin/operator-keys', {
+        allowedIps: ['203.0.113.7'],
+        label: 'Grok',
+      });
+      expect(minted.key).toBe('gf_live_operator');
+      expect(mockAdminGet).toHaveBeenCalledWith('/admin/operator-keys');
+      expect(listed).toEqual([summary]);
+      expect(adminDelete).toHaveBeenCalledWith('/admin/operator-keys/key%2F1');
     });
 
     it('parses resource=level pairs for a partner key', () => {

@@ -1,5 +1,6 @@
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { MCP_OPERATOR_ACCESS_KEY } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RateLimitError } from '@api/helpers/exceptions/api/api-error.exception';
 import {
@@ -10,6 +11,8 @@ import {
 import { collectRequestedBrandIds } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { MCP_ACTION_ORIGIN_PROOF_HEADER } from '@genfeedai/contracts';
 import {
+  isOperatorApiKey,
+  isReadOnlyOperatorApiKey,
   MCP_ORGANIZATION_HEADER,
   PARTNER_API_KEY_KIND,
   readApiKeyAllowedBrandIds,
@@ -18,6 +21,7 @@ import { parseAuthorizationHeader } from '@libs/auth/authorization-header';
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -161,7 +165,10 @@ export class ApiKeyAuthGuard implements CanActivate {
       apiKeyId,
       canSwitchOrganizations:
         this.apiKeysService.canSwitchOrganizations(apiKey),
-      mcpAccessMode: this.apiKeysService.readMcpAccessMode(apiKey),
+      // An operator key belongs to the admin connector and nothing else.
+      mcpAccessMode: isOperatorApiKey(apiKey.metadata)
+        ? 'admin'
+        : this.apiKeysService.readMcpAccessMode(apiKey),
       brandId: requestScopedBrandId ?? '',
       id: apiKey.userId,
       isApiKey: true,
@@ -176,12 +183,45 @@ export class ApiKeyAuthGuard implements CanActivate {
     return true;
   }
 
+  /**
+   * An operator key holds the `admin` scope so the admin MCP tools unlock, but
+   * that scope passes every route's baseline. So the key is held to the routes
+   * reviewed for operators (`@McpOperatorAccess()`) and, while it is read-only,
+   * to reads: it can never reach a route nobody marked for it, and revoking it
+   * ends it on the next call.
+   */
+  private assertOperatorKeyReach(
+    apiKey: ApiKeyDocument,
+    method: string | undefined,
+    context: ExecutionContext,
+  ): void {
+    if (!isOperatorApiKey(apiKey.metadata)) {
+      return;
+    }
+    const isReviewed = this.reflector.getAllAndOverride<boolean | undefined>(
+      MCP_OPERATOR_ACCESS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isReviewed !== true) {
+      throw new UnauthorizedException(
+        'Operator keys reach only the reviewed operator routes',
+      );
+    }
+    if (
+      isReadOnlyOperatorApiKey(apiKey.metadata) &&
+      resolveApiKeyRouteAccess(method, undefined) !== 'read'
+    ) {
+      throw new ForbiddenException('This operator key is read-only');
+    }
+  }
+
   private assertRouteScopes(
     apiKey: ApiKeyDocument,
     method: string | undefined,
     context: ExecutionContext,
   ): void {
     const targets = [context.getHandler(), context.getClass()];
+    this.assertOperatorKeyReach(apiKey, method, context);
     const requiredScopes = this.reflector.getAllAndOverride<
       string[] | undefined
     >(API_KEY_SCOPES_KEY, targets);

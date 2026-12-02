@@ -5,6 +5,9 @@ import {
 import {
   API_KEY_ALLOWED_BRANDS_METADATA_KEY,
   CONNECT_GENFEED_VERIFICATION_METADATA_KEY,
+  isOperatorApiKey,
+  OPERATOR_API_KEY_ACCESS_METADATA_KEY,
+  OPERATOR_API_KEY_KIND,
 } from '@genfeedai/contracts/constants';
 
 function asMetadataRecord(metadata: unknown): Record<string, unknown> {
@@ -30,6 +33,7 @@ export function withoutReservedMetadata(
     [API_KEY_ALLOWED_BRANDS_METADATA_KEY]: _allowedBrandIds,
     [CONNECT_GENFEED_VERIFICATION_METADATA_KEY]: _connectGenfeedVerification,
     kind: _kind,
+    [OPERATOR_API_KEY_ACCESS_METADATA_KEY]: _operatorAccess,
     mcpAccessMode: _mcpAccessMode,
     resource: _resource,
     grantId: _grantId,
@@ -65,5 +69,22 @@ export function existingMcpOAuthMetadata(
     mcpAccessMode: record.mcpAccessMode,
     grantId: record.grantId,
     clientName: record.clientName,
+  };
+}
+
+/**
+ * An operator key's kind and access, carried onto an update or a rotation. An
+ * operator key holds the `admin` scope, which passes every route's baseline;
+ * only its kind holds it to the reviewed operator routes. A caller-supplied
+ * metadata object must never be able to drop that kind.
+ */
+export function existingOperatorMetadata(
+  metadata: unknown,
+): Record<string, unknown> {
+  if (!isOperatorApiKey(metadata)) return {};
+  return {
+    kind: OPERATOR_API_KEY_KIND,
+    [OPERATOR_API_KEY_ACCESS_METADATA_KEY]:
+      asMetadataRecord(metadata)[OPERATOR_API_KEY_ACCESS_METADATA_KEY],
   };
 }
