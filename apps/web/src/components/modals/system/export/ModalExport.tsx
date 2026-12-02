@@ -19,30 +19,30 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 
-const availableFields: { value: string; label: string }[] = [
-  { label: 'ID', value: 'id' },
-  { label: 'Title', value: 'title' },
-  { label: 'Description', value: 'description' },
-  { label: 'Status', value: 'status' },
-  { label: 'Platform', value: 'platform' },
-  { label: 'Scheduled Date', value: 'scheduledDate' },
-  { label: 'Post Date', value: 'publicationDate' },
-  { label: 'Views', value: 'views' },
-  { label: 'Likes', value: 'likes' },
-  { label: 'Comments', value: 'comments' },
-  { label: 'Tags', value: 'tags' },
-  { label: 'Video Label', value: 'videoLabel' },
-  { label: 'Video Description', value: 'videoDescription' },
-  { label: 'Extension', value: 'extension' },
-  { label: 'Model', value: 'model' },
-  { label: 'Style', value: 'style' },
-  { label: 'Is Repeat', value: 'isRepeat' },
-  { label: 'Repeat Frequency', value: 'repeatFrequency' },
-  { label: 'Repeat Interval', value: 'repeatInterval' },
-  { label: 'Repeat Count', value: 'repeatCount' },
-  { label: 'Max Repeats', value: 'maxRepeats' },
-  { label: 'Created At', value: 'createdAt' },
-  { label: 'Updated At', value: 'updatedAt' },
+const availableFields: { value: string }[] = [
+  { value: 'id' },
+  { value: 'title' },
+  { value: 'description' },
+  { value: 'status' },
+  { value: 'platform' },
+  { value: 'scheduledDate' },
+  { value: 'publicationDate' },
+  { value: 'views' },
+  { value: 'likes' },
+  { value: 'comments' },
+  { value: 'tags' },
+  { value: 'videoLabel' },
+  { value: 'videoDescription' },
+  { value: 'extension' },
+  { value: 'model' },
+  { value: 'style' },
+  { value: 'isRepeat' },
+  { value: 'repeatFrequency' },
+  { value: 'repeatInterval' },
+  { value: 'repeatCount' },
+  { value: 'maxRepeats' },
+  { value: 'createdAt' },
+  { value: 'updatedAt' },
 ];
 
 // Default fields for standard CSV export
@@ -150,7 +150,7 @@ export default function ModalExport({
               <OptionTile
                 key={field.value}
                 size="sm"
-                title={field.label}
+                title={translate(`fields.${field.value}`)}
                 value={field.value}
               />
             ))}

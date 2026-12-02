@@ -9,6 +9,7 @@ import { Input } from '@ui/primitives/input';
 import { CircleCheck, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { type ChangeEvent, type FormEvent, useState } from 'react';
 import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
 import { getAuthCallbackURL, getAuthFlowHref } from '../auth-callback-url';
@@ -19,15 +20,19 @@ import {
 
 const MIN_PASSWORD_LENGTH = 8;
 
-function getTokenErrorMessage(errorCode: string | null): string {
+function getTokenErrorMessage(
+  errorCode: string | null,
+  translate: ReturnType<typeof useTranslations>,
+): string {
   if (errorCode) {
-    return 'This password reset link is invalid or expired. Request a new link to continue.';
+    return translate('linkInvalidOrExpired');
   }
 
-  return 'This password reset link is missing a token. Request a new link to continue.';
+  return translate('linkMissingToken');
 }
 
 export default function ResetPasswordContent() {
+  const translate = useTranslations('common.resetPasswordForm');
   const searchParams = useSearchParams();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -47,17 +52,17 @@ export default function ResetPasswordContent() {
     setErrorMessage(null);
 
     if (!token) {
-      setErrorMessage(getTokenErrorMessage(tokenError));
+      setErrorMessage(getTokenErrorMessage(tokenError, translate));
       return;
     }
 
     if (newPassword.length < MIN_PASSWORD_LENGTH) {
-      setErrorMessage('Password must be at least 8 characters.');
+      setErrorMessage(translate('passwordTooShort'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setErrorMessage('Passwords do not match.');
+      setErrorMessage(translate('passwordsDoNotMatch'));
       return;
     }
 
@@ -70,17 +75,12 @@ export default function ResetPasswordContent() {
       });
 
       if (result?.error) {
-        setErrorMessage(
-          result.error.message ??
-            'Failed to reset your password. Request a new link and try again.',
-        );
+        setErrorMessage(result.error.message ?? translate('resetFailed'));
       } else {
         setIsResetComplete(true);
       }
     } catch {
-      setErrorMessage(
-        'Failed to reset your password. Request a new link and try again.',
-      );
+      setErrorMessage(translate('resetFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -89,9 +89,9 @@ export default function ResetPasswordContent() {
   if (isResetComplete) {
     return (
       <AuthFormLayout
-        description="Your password has been reset. Sign in with your new password to continue."
+        description={translate('doneDescription')}
         logoSize="compact"
-        title="Password updated"
+        title={translate('doneTitle')}
       >
         <div className="w-full space-y-4 text-center">
           <CircleCheck
@@ -104,7 +104,7 @@ export default function ResetPasswordContent() {
             className={AUTH_PRIMARY_BUTTON_CLASS_NAME}
             withWrapper={false}
           >
-            <Link href={loginHref}>Sign in</Link>
+            <Link href={loginHref}>{translate('signIn')}</Link>
           </Button>
         </div>
       </AuthFormLayout>
@@ -114,9 +114,9 @@ export default function ResetPasswordContent() {
   if (hasRecoverableTokenError) {
     return (
       <AuthFormLayout
-        description={getTokenErrorMessage(tokenError)}
+        description={getTokenErrorMessage(tokenError, translate)}
         logoSize="compact"
-        title="Reset link expired"
+        title={translate('expiredTitle')}
       >
         <div className="w-full space-y-4 text-center">
           <RotateCcw
@@ -129,7 +129,7 @@ export default function ResetPasswordContent() {
             className={AUTH_PRIMARY_BUTTON_CLASS_NAME}
             withWrapper={false}
           >
-            <Link href={forgotPasswordHref}>Request a new reset link</Link>
+            <Link href={forgotPasswordHref}>{translate('requestNewLink')}</Link>
           </Button>
         </div>
       </AuthFormLayout>
@@ -138,18 +138,18 @@ export default function ResetPasswordContent() {
 
   return (
     <AuthFormLayout
-      description="Enter a new password for your Genfeed account."
+      description={translate('description')}
       logoSize="compact"
-      title="Choose a new password"
+      title={translate('title')}
     >
       <div className="w-full space-y-6">
         <Form onSubmit={handlePasswordReset}>
-          <Field label="New password" isRequired>
+          <Field label={translate('newPassword')} isRequired>
             <Input
               type="password"
               name="new-password"
               autoComplete="new-password"
-              placeholder="Enter a new password"
+              placeholder={translate('newPasswordPlaceholder')}
               value={newPassword}
               onChange={(event: ChangeEvent<HTMLInputElement>) =>
                 setNewPassword(event.target.value)
@@ -160,12 +160,12 @@ export default function ResetPasswordContent() {
             />
           </Field>
 
-          <Field label="Confirm password" isRequired>
+          <Field label={translate('confirmPassword')} isRequired>
             <Input
               type="password"
               name="confirm-password"
               autoComplete="new-password"
-              placeholder="Confirm your new password"
+              placeholder={translate('confirmPasswordPlaceholder')}
               value={confirmPassword}
               onChange={(event: ChangeEvent<HTMLInputElement>) =>
                 setConfirmPassword(event.target.value)
@@ -180,7 +180,7 @@ export default function ResetPasswordContent() {
             <div className="space-y-2">
               <p className="text-sm text-destructive">{errorMessage}</p>
               <Link href={forgotPasswordHref} className={AUTH_LINK_CLASS_NAME}>
-                Request a new reset link
+                {translate('requestNewLink')}
               </Link>
             </div>
           ) : null}
@@ -195,7 +195,7 @@ export default function ResetPasswordContent() {
             className={AUTH_PRIMARY_BUTTON_CLASS_NAME}
             withWrapper={false}
           >
-            Reset password
+            {translate('resetPassword')}
           </Button>
         </Form>
       </div>

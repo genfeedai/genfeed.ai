@@ -19,6 +19,14 @@ import {
 } from 'vitest';
 import { useModalUpload } from './useModalUpload';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../../tests/next-intl.stub'
+  );
+
+  return { useTranslations: translateFromCatalog };
+});
+
 // jsdom cannot decode or draw images; the crop itself is covered by
 // banner-crop.util.test.ts. Here it stands in as "the banner file was cropped".
 vi.mock('./banner-crop.util', () => ({

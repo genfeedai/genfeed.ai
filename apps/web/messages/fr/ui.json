@@ -727,7 +727,32 @@
     "selectAll": "Tout sélectionner",
     "clearAll": "Tout effacer",
     "cancel": "Annuler",
-    "exportAs": "Exporter en {format}"
+    "exportAs": "Exporter en {format}",
+    "fields": {
+      "id": "ID",
+      "title": "Titre",
+      "description": "Description",
+      "status": "Statut",
+      "platform": "Plateforme",
+      "scheduledDate": "Date programmée",
+      "publicationDate": "Date de publication",
+      "views": "Vues",
+      "likes": "J’aime",
+      "comments": "Commentaires",
+      "tags": "Tags",
+      "videoLabel": "Libellé de la vidéo",
+      "videoDescription": "Description de la vidéo",
+      "extension": "Extension",
+      "model": "Modèle",
+      "style": "Style",
+      "isRepeat": "Répétition",
+      "repeatFrequency": "Fréquence de répétition",
+      "repeatInterval": "Intervalle de répétition",
+      "repeatCount": "Nombre de répétitions",
+      "maxRepeats": "Répétitions max.",
+      "createdAt": "Créé le",
+      "updatedAt": "Mis à jour le"
+    }
   },
   "creditsStatus": {
     "buyCredits": "Acheter des crédits",
@@ -1581,5 +1606,95 @@
     "whenEnabledThisSoundWill": "Une fois activé, ce son sera présélectionné dans la barre de prompt",
     "cancel": "Annuler",
     "modelTypeThisSoundApplies": "Type de modèle auquel s’applique ce son"
+  },
+  "modalTraining": {
+    "label": "Libellé",
+    "eGMyCharacter": "p. ex. Mon personnage",
+    "descriptionOptional": "Description (facultatif)",
+    "briefDescriptionOfTheTraining": "Brève description de l’entraînement",
+    "triggerWord": "Mot déclencheur",
+    "eGXq7z": "p. ex. XQ7Z",
+    "generateRandomTrigger": "Générer un mot déclencheur aléatoire",
+    "category": "Catégorie",
+    "subject": "Sujet",
+    "style": "Style",
+    "trainingSteps": "Étapes d’entraînement",
+    "steps": "Étapes",
+    "n1000Low": "1 000 (Faible)",
+    "n2000Medium": "2 000 (Moyen)",
+    "n3000Default": "3 000 (Par défaut)",
+    "n4000High": "4 000 (Élevé)",
+    "n5000Best": "5 000 (Maximal)",
+    "dropTheImagesHere": "Déposez les images ici…",
+    "dropImagesHereOrClick": "Déposez les images ici ou cliquez pour les importer",
+    "supportedJpgJpegPngWebp": "Formats pris en charge : JPG, JPEG, PNG, WEBP, GIF",
+    "uploadedFiles": "Fichiers importés",
+    "noFilesUploadedYetUpload": "Aucun fichier importé pour l’instant. Importez au moins 10 images pour commencer.",
+    "createNewTraining": "Créer un entraînement",
+    "cancel": "Annuler",
+    "trainingImages": "Images d’entraînement ({count} / {max})",
+    "uploadRequirements": "10 images minimum requises • Jusqu’à {max} fichiers • {size} Mo max. chacun",
+    "completedCount": "{count} terminé(s)",
+    "uploadingCount": "{count} en cours d’import",
+    "failedCount": "{count} échoué(s)"
+  },
+  "modalInvite": {
+    "emailAddress": "Adresse e-mail",
+    "memberExampleCom": "membre@exemple.fr",
+    "firstName": "Prénom",
+    "john": "Jean",
+    "lastName": "Nom",
+    "doe": "Dupont",
+    "role": "Rôle",
+    "cancel": "Annuler",
+    "sendInvitation": "Envoyer l’invitation",
+    "editMemberBrands": "Modifier les marques du membre",
+    "brands": "Marques",
+    "save": "Enregistrer",
+    "assignAccountsTo": "Attribuez des comptes à <strong>{name}</strong>"
+  },
+  "modalPostFields": {
+    "connectAccountToEnable": "Connectez le compte pour l’activer",
+    "reconnectAccountToPublish": "Reconnectez le compte pour publier",
+    "youtubeVisibility": "Visibilité YouTube",
+    "public": "Public",
+    "private": "Privé",
+    "unlisted": "Non répertorié",
+    "overrideScheduleTime": "Remplacer l’heure de programmation",
+    "title": "Titre",
+    "enterPostCaption": "Saisissez la légende de la publication",
+    "visibility": "Visibilité",
+    "viewDetails": "Voir les détails",
+    "cancel": "Annuler",
+    "characterCount": "{count}/{limit} caractères"
+  },
+  "modalAvatar": {
+    "generateVideo": "Générer une vidéo",
+    "avatar": "Avatar",
+    "text": "Texte",
+    "enterAText": "Saisissez un texte",
+    "cancel": "Annuler",
+    "video": "Vidéo"
+  },
+  "modalVoiceClone": {
+    "voiceName": "Nom de la voix",
+    "myVoice": "Ma voix",
+    "recordAShortCleanVoice": "Enregistrez un court échantillon vocal propre directement depuis votre microphone.",
+    "microphoneRecordingIsNotSupported": "L’enregistrement par microphone n’est pas pris en charge par ce navigateur.",
+    "recordedSampleReady": "Échantillon enregistré prêt : {name}"
+  },
+  "modalTrim": {
+    "trimVideo": "Couper la vidéo",
+    "previewClip": "Prévisualiser le clip",
+    "playTheSelectedClip": "Lire le clip sélectionné",
+    "cancel": "Annuler",
+    "confirm": "Confirmer"
+  },
+  "modalImageToVideo": {
+    "convertImageToVideo": "Convertir l’image en vidéo",
+    "theSelectedImageWillBe": "L’image sélectionnée sera verrouillée comme référence pour le prompt vidéo. Ajustez le prompt ou les options de style, puis lancez la génération pour démarrer une conversion image vers vidéo sans quitter l’espace de travail de l’image."
+  },
+  "modalGalleryReferences": {
+    "noBrandReferencesFound": "Aucune référence de marque trouvée."
   }
 }

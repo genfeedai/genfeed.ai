@@ -5,6 +5,7 @@ import type { FileUploadStatus } from '@genfeedai/contracts/interfaces/modals/fi
 import { Badge } from '@ui/primitives/badge';
 import { Progress } from '@ui/primitives/progress';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { useTranslations } from 'next-intl';
 
 type FileStatusVariant = 'success' | 'destructive' | 'info' | 'secondary';
 
@@ -65,27 +66,29 @@ export default function TrainingFileList({
   uploadingCount,
   failedCount,
 }: TrainingFileListProps) {
+  const translate = useTranslations('ui.modalTraining');
+
   return (
     <div className="flex flex-col gap-y-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold">Uploaded Files</h4>
+        <h4 className="text-sm font-semibold">{translate('uploadedFiles')}</h4>
         {files.length > 0 && (
           <div className="flex gap-2">
             {completedCount > 0 && (
               <Badge variant="success" className="tabular-nums">
-                {completedCount} completed
+                {translate('completedCount', { count: completedCount })}
               </Badge>
             )}
 
             {uploadingCount > 0 && (
               <Badge variant="info" className="tabular-nums">
-                {uploadingCount} uploading
+                {translate('uploadingCount', { count: uploadingCount })}
               </Badge>
             )}
 
             {failedCount > 0 && (
               <Badge variant="destructive" className="tabular-nums">
-                {failedCount} failed
+                {translate('failedCount', { count: failedCount })}
               </Badge>
             )}
           </div>
@@ -95,7 +98,7 @@ export default function TrainingFileList({
       {files.length === 0 ? (
         <div className="flex items-center justify-center h-full min-h-52 border-2 border-dashed border-border">
           <p className="text-sm opacity-50">
-            No files uploaded yet. Upload at least 10 images to start.
+            {translate('noFilesUploadedYetUpload')}
           </p>
         </div>
       ) : (
