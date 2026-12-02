@@ -29,10 +29,10 @@ import { useState } from 'react';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 
 const CONTENT_TYPES = [
-  { icon: ImageIcon, id: 'image', title: 'Images' },
-  { icon: Video, id: 'video', title: 'Videos' },
-  { icon: ScanFace, id: 'avatar', title: 'Avatars' },
-  { icon: Music, id: 'music', title: 'Music' },
+  { icon: ImageIcon, id: 'image' },
+  { icon: Video, id: 'video' },
+  { icon: ScanFace, id: 'avatar' },
+  { icon: Music, id: 'music' },
 ] as const;
 
 const TIMELINE_STEPS = [
@@ -125,14 +125,14 @@ export default function SuccessContent() {
       </div>
 
       <h1 className="success-headline opacity-0 mb-4 text-4xl font-semibold leading-none tracking-tight text-foreground md:text-5xl text-balance">
-        Welcome to Genfeed!
+        {translate('welcome')}
       </h1>
 
       <div className="success-credit-reveal opacity-0 mb-8 inline-flex items-center gap-3 rounded-full bg-muted shadow-border px-5 py-3 text-left">
         <Sparkles className="size-5 text-foreground" />
         <div>
           <p className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
-            Starter Credits Ready
+            {translate('starterCreditsReady')}
           </p>
           <p className="text-sm text-foreground">
             {translate('starterCredits', {
@@ -148,7 +148,7 @@ export default function SuccessContent() {
         <div className="success-preview opacity-0 flex justify-center mb-10">
           <Image
             src={previewUrl}
-            alt="Your brand preview"
+            alt={translate('brandPreview')}
             width={288}
             height={288}
             className="size-72 rounded-lg object-cover border border-border outline-media"
@@ -158,10 +158,10 @@ export default function SuccessContent() {
 
       <div className="success-preferences opacity-0 mb-10">
         <p className="text-sm text-muted-foreground mb-4">
-          What do you want to create?
+          {translate('whatToCreate')}
         </p>
         <div className="flex flex-wrap justify-center gap-3">
-          {CONTENT_TYPES.map(({ id, title, icon: Icon }) => {
+          {CONTENT_TYPES.map(({ id, icon: Icon }) => {
             const isSelected = selected.has(id);
 
             return (
@@ -172,7 +172,7 @@ export default function SuccessContent() {
                 onPressedChange={() => toggleType(id)}
               >
                 <Icon className="size-4" />
-                {title}
+                {translate(`contentTypes.${id}`)}
                 {isSelected && (
                   <svg
                     aria-hidden="true"
@@ -201,7 +201,7 @@ export default function SuccessContent() {
           variant={ButtonVariant.DEFAULT}
           onClick={handleEnterWorkspace}
           icon={<Sparkles className="size-4" />}
-          label="Enter Workspace"
+          label={translate('enterWorkspace')}
         />
       </div>
     </div>

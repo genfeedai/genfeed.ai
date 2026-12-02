@@ -195,7 +195,7 @@ describe('buildSettingsMenuItems', () => {
 
   describe('brand scope', () => {
     const items = buildSettingsMenuItems({ scope: SettingsSurface.BRAND });
-    it('keeps nine focused destinations and moves workflow editors out of the menu', () => {
+    it('keeps twelve focused destinations and moves workflow editors out of the menu', () => {
       expect(items.map((item) => [item.label, item.group, item.href])).toEqual([
         ['Profile', 'Brand', APP_ROUTES.SETTINGS.PROFILE],
         ['Socials', 'Brand', APP_ROUTES.SETTINGS.SOCIALS],
@@ -204,6 +204,9 @@ describe('buildSettingsMenuItems', () => {
         ['Knowledge', 'Brand', APP_ROUTES.SETTINGS.KNOWLEDGE],
         ['Agent settings', 'Automation', APP_ROUTES.SETTINGS.AGENT],
         ['Publishing', 'Automation', APP_ROUTES.SETTINGS.PUBLISHING],
+        ['Posting sets', 'Automation', APP_ROUTES.SETTINGS.POSTING_SETS],
+        ['RSS sources', 'Automation', APP_ROUTES.SETTINGS.RSS_SOURCES],
+        ['Readiness', 'Automation', APP_ROUTES.SETTINGS.READINESS],
         ['Skills', 'Automation', APP_ROUTES.SETTINGS.SKILLS],
         ['Usage', 'Usage', APP_ROUTES.SETTINGS.USAGE],
       ]);

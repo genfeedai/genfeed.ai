@@ -359,6 +359,12 @@ export const APP_ROUTES = {
      */
     MEMORY: '/settings/memory',
     PUBLISHING: '/settings/publishing',
+    /** Named groups of connected accounts to publish to together, as a table. */
+    POSTING_SETS: '/settings/posting-sets',
+    /** Feeds that turn into posts for chosen channels, as a table. */
+    RSS_SOURCES: '/settings/rss-sources',
+    /** Whether each connected account can publish, as a table. */
+    READINESS: '/settings/readiness',
     /**
      * Organization settings home. Bare `/:orgSlug/~/settings` redirects here
      * the same way Workspace ROOT redirects to Overview.
@@ -698,6 +704,9 @@ const BRAND_ONLY_SETTINGS_PREFIXES = [
   APP_ROUTES.SETTINGS.LINKS,
   APP_ROUTES.SETTINGS.AGENT,
   APP_ROUTES.SETTINGS.PUBLISHING,
+  APP_ROUTES.SETTINGS.POSTING_SETS,
+  APP_ROUTES.SETTINGS.RSS_SOURCES,
+  APP_ROUTES.SETTINGS.READINESS,
   APP_ROUTES.SETTINGS.SKILLS,
   APP_ROUTES.SETTINGS.KNOWLEDGE,
   '/settings/brand-kit/setup',
