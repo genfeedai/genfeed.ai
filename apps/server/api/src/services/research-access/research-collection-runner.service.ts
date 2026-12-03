@@ -204,9 +204,6 @@ export class ResearchCollectionRunner {
         'research_collection_recovery_pending',
       );
     }
-    // The request is about to reach the scraper: from here the scan counts,
-    // whether or not the start is confirmed.
-    noteResearchRunStarted(job.organizationId);
     const run = await this.startActorOrStop(
       scopedJob,
       actorId,
@@ -215,6 +212,7 @@ export class ResearchCollectionRunner {
       scope,
       submissionAt,
     );
+    noteResearchRunStarted(job.organizationId);
     this.baseService.logRunStarted({
       actorId,
       runId: run.id,
@@ -253,6 +251,8 @@ export class ResearchCollectionRunner {
         await this.stopUnsubmitted(job, 'start_rejected');
         throw error;
       }
+      // A lost response can conceal a paid run. Retain the scan during recovery.
+      noteResearchRunStarted(job.organizationId);
       const leaseExpiresAt = await this.jobs.markAmbiguous(job);
       this.loggerService.warn(
         'Research collection start was ambiguous; refusing another actor start',
