@@ -40,7 +40,7 @@ describe('trends semantic theme surfaces', () => {
     expect(sourcesMenu).not.toContain('divide-white');
     // Light-table tiles keep each signal's own shape on the shared masonry;
     // the media frame lives in DeskMediaPreview, not a fixed 16:9 black box.
-    expect(lightTable).toContain('<OrderedMasonry>');
+    expect(lightTable).toContain('<Masonry>');
     expect(lightTable).not.toContain('border-white');
     expect(lightTable).not.toContain('aspect-video');
   });

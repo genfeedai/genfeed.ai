@@ -6,7 +6,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { Video } from '@genfeedai/models/ingredients/video.model';
 import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import {
   LazyMasonryImage,
   LazyMasonryVideo,
@@ -25,7 +25,7 @@ const NOOP = () => {};
 
 export function IngredientsMediaGridSkeleton() {
   return (
-    <OrderedMasonry>
+    <Masonry>
       {Array.from({ length: 12 }).map((_, index) => (
         <Skeleton
           // biome-ignore lint/suspicious/noArrayIndexKey: Fixed loading slots have positional identity.
@@ -34,7 +34,7 @@ export function IngredientsMediaGridSkeleton() {
           variant="rounded"
         />
       ))}
-    </OrderedMasonry>
+    </Masonry>
   );
 }
 
@@ -192,7 +192,7 @@ export default function IngredientsMediaGrid({
     : null;
 
   const renderMasonry = (columnItems: IIngredient[]) => (
-    <OrderedMasonry>{columnItems.map(renderIngredient)}</OrderedMasonry>
+    <Masonry>{columnItems.map(renderIngredient)}</Masonry>
   );
 
   if (!timeGroups) {

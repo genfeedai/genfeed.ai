@@ -117,21 +117,10 @@ export interface MasonryVideoProps extends BaseMasonryProps<IVideo> {
 
 export interface MasonryProps {
   children: ReactNode;
-  gap?: number;
-  className?: string;
-  columns?: {
-    default: number;
-    sm?: number;
-    md?: number;
-    lg?: number;
-    xl?: number;
-  };
-}
-
-export interface OrderedMasonryProps {
-  children: ReactNode;
   className?: string;
   minColumnWidth?: number;
   maxColumns?: number;
   gap?: number;
+  /** Expose the grid as a list of items, for a page that reads as a list. */
+  isList?: boolean;
 }

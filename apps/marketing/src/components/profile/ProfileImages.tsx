@@ -32,7 +32,7 @@ export default function ProfileImages({
 
   return (
     <div>
-      <Masonry columns={{ default: 1, lg: 3, md: 2 }}>
+      <Masonry maxColumns={3}>
         {visibleImages.map((image: IImage) => {
           const modelKey = mediaModelKey(image);
           const brandId = mediaBrandId(image);
