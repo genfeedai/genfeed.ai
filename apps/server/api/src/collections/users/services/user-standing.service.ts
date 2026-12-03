@@ -4,7 +4,11 @@ import { UserAccessCacheService } from '@api/common/services/user-access-cache.s
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { PlatformRole, SubscriptionStatus } from '@genfeedai/contracts';
+import {
+  PlatformRole,
+  SubscriptionStatus,
+  toPrismaSubscriptionStatus,
+} from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
@@ -14,7 +18,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const LIVE_SUBSCRIPTION_STATUSES = [
   SubscriptionStatus.ACTIVE,
   SubscriptionStatus.TRIALING,
-];
+].map((status) => toPrismaSubscriptionStatus(status));
 
 export interface ChurnResult {
   /** Subscriptions set to end at the close of the paid period. */
