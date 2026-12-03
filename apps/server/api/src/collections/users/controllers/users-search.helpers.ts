@@ -1,3 +1,4 @@
+import type { UserStanding } from '@api/collections/users/dto/users-query.dto';
 import { handleAllowedQuerySort } from '@api/helpers/utils/sort/sort.util';
 import type { Prisma } from '@genfeedai/prisma';
 
@@ -24,6 +25,57 @@ export function buildUserSearchWhere(
       { handle: contains },
     ],
   };
+}
+
+/**
+ * The `where` fragment for the admin "Standing" filter. A ban holds until its
+ * expiry (no expiry is permanent), so a user whose temporary ban has run out
+ * is not banned, the same rule the identity resolver and the badge apply.
+ * Banned wins over churned: a banned user who also unsubscribed shows as
+ * banned. Churned is an unsubscribed user who is not banned; active is
+ * everyone else. No standing adds no constraint.
+ */
+export function buildUserStandingWhere(
+  standing: UserStanding | undefined,
+  now: Date = new Date(),
+): Prisma.UserWhereInput {
+  const isBanned: Prisma.UserWhereInput = {
+    banned: true,
+    OR: [{ banExpires: null }, { banExpires: { gt: now } }],
+  };
+  const isNotBanned: Prisma.UserWhereInput = {
+    OR: [{ banned: false }, { banExpires: { lte: now } }],
+  };
+  const isUnsubscribed: Prisma.UserWhereInput = {
+    lifecycleEmailPreference: {
+      is: { marketingUnsubscribedAt: { not: null } },
+    },
+  };
+  switch (standing) {
+    case 'banned':
+      return isBanned;
+    case 'churned':
+      return { AND: [isNotBanned, isUnsubscribed] };
+    case 'active':
+      return { AND: [isNotBanned, { NOT: isUnsubscribed }] };
+    default:
+      return {};
+  }
+}
+
+/** The relations the superadmin user detail loads. */
+export const USER_DETAIL_POPULATE = [
+  { path: 'settings' },
+  { path: 'signupAttribution' },
+  { path: 'lifecycleEmailPreference' },
+];
+
+/** Search and standing narrowed together, as one `AND` for the user list. */
+export function buildUserListFilters(
+  search: string | undefined,
+  standing: UserStanding | undefined,
+): Prisma.UserWhereInput[] {
+  return [buildUserSearchWhere(search), buildUserStandingWhere(standing)];
 }
 
 /** Columns the superadmin user list can be ordered by. */

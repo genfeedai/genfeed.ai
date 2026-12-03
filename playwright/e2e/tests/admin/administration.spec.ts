@@ -61,6 +61,66 @@ test.describe('Admin Administration', () => {
     await expect(status).toHaveAttribute('data-slot', 'badge');
   });
 
+  test('user detail lets an admin unban a banned user', async ({
+    adminPage,
+  }) => {
+    const userPath = '**/users/user-e2e-2';
+    const userBody = (isBanned: boolean) => ({
+      data: {
+        attributes: {
+          banReason: isBanned ? 'Prompt abuse' : null,
+          banned: isBanned,
+          email: 'grace@example.com',
+          handle: 'grace',
+          isOnboardingCompleted: true,
+          name: 'Grace Hopper',
+        },
+        id: 'user-e2e-2',
+        type: 'user',
+      },
+    });
+
+    await adminPage.route(userPath, (route) =>
+      route.request().resourceType() === 'document'
+        ? route.fallback()
+        : route.fulfill({ json: userBody(true) }),
+    );
+    await adminPage.route('**/users/user-e2e-2/unban', (route) =>
+      route.fulfill({ json: userBody(false) }),
+    );
+
+    await assertRouteRenders(
+      adminPage,
+      `${APP_ROUTES.ADMIN.CUSTOMERS.USERS}/user-e2e-2`,
+    );
+
+    const main = adminPage.getByRole('main');
+    await expect(main.getByText('Banned').first()).toBeVisible();
+    await expect(main.getByText('Prompt abuse')).toBeVisible();
+
+    await main.getByRole('button', { name: 'Unban user' }).click();
+
+    await expect(main.getByRole('button', { name: 'Ban user' })).toBeVisible();
+  });
+
+  test('users list sends the standing filter to the API', async ({
+    adminPage,
+  }) => {
+    const requestedUrls: string[] = [];
+    adminPage.on('request', (request) => requestedUrls.push(request.url()));
+
+    await assertRouteRenders(
+      adminPage,
+      `${APP_ROUTES.ADMIN.CUSTOMERS.USERS}?standing=banned`,
+    );
+
+    expect(
+      requestedUrls.some(
+        (url) => url.includes('/users?') && url.includes('standing=banned'),
+      ),
+    ).toBe(true);
+  });
+
   test('announcements view stays interactive', async ({ adminPage }) => {
     await assertRouteRenders(
       adminPage,

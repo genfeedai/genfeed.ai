@@ -7,8 +7,9 @@ import {
   readObjectRecord,
 } from '@api/collections/users/controllers/users-relationships.helpers';
 import {
+  buildUserListFilters,
   buildUserOrderBy,
-  buildUserSearchWhere,
+  USER_DETAIL_POPULATE,
 } from '@api/collections/users/controllers/users-search.helpers';
 import { AdminUpdateUserProfileDto } from '@api/collections/users/dto/admin-update-user-profile.dto';
 import { CreateAvatarUploadDto } from '@api/collections/users/dto/create-avatar-upload.dto';
@@ -154,9 +155,12 @@ export class UsersController {
     const isDeleted = QueryDefaultsUtil.getIsDeletedDefault(query.isDeleted);
     const data = await this.usersService.findAll(
       {
-        include: { signupAttribution: true },
+        include: { lifecycleEmailPreference: true, signupAttribution: true },
         orderBy: buildUserOrderBy(query.sort),
-        where: { isDeleted, ...buildUserSearchWhere(query.search) },
+        where: {
+          isDeleted,
+          AND: buildUserListFilters(query.search, query.standing),
+        },
       },
       options,
     );
@@ -485,7 +489,7 @@ export class UsersController {
   async findOne(@Req() request: Request, @Param('userId') userId: string) {
     const data = await this.usersService.findOne(
       { id: userId, isDeleted: false },
-      [{ path: 'settings' }, { path: 'signupAttribution' }],
+      USER_DETAIL_POPULATE,
     );
     return data
       ? serializeSingle(request, UserSerializer, data)

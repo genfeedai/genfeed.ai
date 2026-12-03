@@ -293,6 +293,39 @@ describe('UsersList', () => {
     );
   });
 
+  it('sends the standing filter to the API and keeps it in the query key', async () => {
+    mocks.query.value = 'page=2&standing=banned';
+    mocks.findAllPage.mockResolvedValue(paginatedResponse([regularUser]));
+    render(<UsersList />);
+
+    const options = mocks.useQuery.mock.calls[0]?.[0];
+    expect(options.queryKey).toEqual([
+      'admin-users',
+      2,
+      '',
+      undefined,
+      'banned',
+    ]);
+    await options.queryFn({ signal: new AbortController().signal });
+    expect(mocks.findAllPage).toHaveBeenCalledWith(
+      { limit: 15, page: 2, standing: 'banned' },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('ignores a standing that is not one of the three', async () => {
+    mocks.query.value = 'standing=deleted';
+    mocks.findAllPage.mockResolvedValue(paginatedResponse([regularUser]));
+    render(<UsersList />);
+
+    const options = mocks.useQuery.mock.calls[0]?.[0];
+    await options.queryFn({ signal: new AbortController().signal });
+    expect(mocks.findAllPage).toHaveBeenCalledWith(
+      { limit: 15, page: 1 },
+      expect.any(AbortSignal),
+    );
+  });
+
   it.each([
     ['lastActiveAt', 'lastActiveAt: 1'],
     ['-email', 'email: -1'],

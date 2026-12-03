@@ -24,6 +24,22 @@ function getEntityId(
   return getRecordId(record, 'id');
 }
 
+/** A ban holds until its expiry; a ban without one is permanent. */
+function isBanActive(
+  record: Record<string, unknown> | null | undefined,
+): boolean {
+  if (record?.banned !== true) {
+    return false;
+  }
+  const expires = record.banExpires;
+  if (expires === null || expires === undefined) {
+    return true;
+  }
+  const expiresAt =
+    expires instanceof Date ? expires : new Date(String(expires));
+  return Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() > Date.now();
+}
+
 function getMemberOrganizationId(member: Member): string {
   return member.organizationId;
 }
@@ -81,6 +97,12 @@ export class BetterAuthIdentityResolverService {
 
     if (!resolvedUserId) {
       throw new UnauthorizedException('User account not found');
+    }
+
+    // A ban signs the user out and revokes their keys; a token minted before
+    // it still resolves here, so the ban is enforced at the identity too.
+    if (isBanActive(userRecord)) {
+      throw new UnauthorizedException('This account has been suspended');
     }
 
     const isSuperAdmin = isPlatformSuperAdmin(userRecord?.platformRole);

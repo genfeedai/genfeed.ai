@@ -13,6 +13,12 @@ export class User extends BaseEntity implements IUser {
   declare public brands?: IBrand[];
   declare public email: string;
   declare public platformRole?: PlatformRole;
+  declare public banned?: boolean;
+  declare public banReason?: string | null;
+  declare public banExpires?: string | null;
+  declare public lifecycleEmailPreference?: {
+    marketingUnsubscribedAt?: string | null;
+  } | null;
   declare public firstName: string;
   declare public lastName: string;
   declare public username?: string;

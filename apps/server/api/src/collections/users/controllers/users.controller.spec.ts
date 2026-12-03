@@ -294,7 +294,11 @@ describe('UsersController', () => {
 
       expect(usersService.findOne).toHaveBeenCalledWith(
         { id: userId, isDeleted: false },
-        [{ path: 'settings' }, { path: 'signupAttribution' }],
+        [
+          { path: 'settings' },
+          { path: 'signupAttribution' },
+          { path: 'lifecycleEmailPreference' },
+        ],
       );
       expect(result).toBeDefined();
     });
