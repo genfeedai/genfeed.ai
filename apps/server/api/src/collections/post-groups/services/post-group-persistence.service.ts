@@ -22,6 +22,7 @@ import {
   buildReleaseListPageSql,
 } from '@api/collections/post-groups/services/post-group-release-list.query';
 import { toSyntheticReleaseGroup } from '@api/collections/post-groups/services/post-group-release-projection.util';
+import { retireSourceDraft } from '@api/collections/post-groups/services/post-group-source-draft.util';
 import { postCategoryForIngredientCategories } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
   flattenPostIngredients,
@@ -268,6 +269,15 @@ export class PostGroupPersistenceService {
       readinessByCredential,
       validations,
     });
+
+    if (params.input.draftPostId) {
+      await retireSourceDraft(
+        tx,
+        params.organizationId,
+        brandId,
+        params.input.draftPostId,
+      );
+    }
 
     return this.contractService.toReleaseGroup(group, targets);
   }
