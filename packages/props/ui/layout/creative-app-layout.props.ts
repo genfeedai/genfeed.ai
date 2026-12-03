@@ -37,8 +37,11 @@ export interface CreativeAppPromptBarProps {
 
 export interface CreativeProjectsEmptyStateProps {
   description?: string;
-  /** Draw the faded tile grid behind the copy; for "no projects yet", not for "nothing matches". */
-  hasPreview?: boolean;
   icon: IconComponent;
+  /**
+   * The brand has no projects at all ("no projects yet"), not "nothing matches
+   * the search": the workspace hides the list and gives the New pane the page.
+   */
+  isNoProjects?: boolean;
   title: string;
 }

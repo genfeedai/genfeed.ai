@@ -1,7 +1,7 @@
 'use client';
 
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
-import PromptBarSuggestions from '@ui/prompt-bars/components/suggestions/PromptBarSuggestions';
+import CreativeAppStarterCards from '@ui/layout/creative-app-starter-cards/CreativeAppStarterCards';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -67,36 +67,32 @@ export default function StoryboardStarterCards({
       }));
 
   return (
-    <div
-      className="@container flex w-full min-w-0 flex-col gap-3"
-      data-testid="storyboard-starter-cards"
-    >
-      {isBrandApproved ? null : (
-        <p
-          className="text-center text-sm text-muted-foreground"
-          data-testid="storyboard-agent-briefs-approval"
-        >
-          {briefTranslate('needsBrandApproval')}
-        </p>
-      )}
-      <PromptBarSuggestions
-        activeId={hasBriefs ? '' : (activePresetId ?? '')}
-        className="grid grid-cols-1 @lg:grid-cols-3 [&>button]:w-full [&>button]:max-w-none"
-        isDisabled={isDisabled}
-        onSuggestionSelect={(suggestion) => {
-          if (hasBriefs) {
-            const brief = briefs[Number(suggestion.id)];
-            if (brief) onSelectBrief(brief);
-            return;
-          }
-          const preset = STORYBOARD_PRESETS.find(
-            (candidate) => candidate.id === suggestion.id,
-          );
-          if (preset) onSelectPreset(preset);
-        }}
-        suggestions={suggestions}
-        variant="cards"
-      />
-    </div>
+    <CreativeAppStarterCards
+      activeId={hasBriefs ? '' : (activePresetId ?? '')}
+      isDisabled={isDisabled}
+      notice={
+        isBrandApproved ? null : (
+          <p
+            className="text-center text-sm text-muted-foreground"
+            data-testid="storyboard-agent-briefs-approval"
+          >
+            {briefTranslate('needsBrandApproval')}
+          </p>
+        )
+      }
+      onSelect={(suggestion) => {
+        if (hasBriefs) {
+          const brief = briefs[Number(suggestion.id)];
+          if (brief) onSelectBrief(brief);
+          return;
+        }
+        const preset = STORYBOARD_PRESETS.find(
+          (candidate) => candidate.id === suggestion.id,
+        );
+        if (preset) onSelectPreset(preset);
+      }}
+      suggestions={suggestions}
+      testId="storyboard-starter-cards"
+    />
   );
 }

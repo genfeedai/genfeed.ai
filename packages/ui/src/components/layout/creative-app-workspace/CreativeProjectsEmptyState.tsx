@@ -4,23 +4,25 @@ import type { ReactElement } from 'react';
 
 /**
  * The empty state of a creative app's projects list: the Editor's card with
- * its icon, title and one line. Every app's list uses it, for "no projects"
- * and for "nothing matches the search". Only "no projects" draws the faded
- * tiles (`hasPreview`).
+ * its icon, title and one line, padded inside its column. Every app's list uses
+ * it, for "no projects" and for "nothing matches the search". "No projects"
+ * (`isNoProjects`) marks the output empty, so the agent and output layout gives
+ * the whole page to the New pane; only a search with no match stays on screen.
  */
 export default function CreativeProjectsEmptyState({
   description,
-  hasPreview = false,
   icon,
+  isNoProjects = false,
   title,
 }: CreativeProjectsEmptyStateProps): ReactElement {
   return (
-    <EmptyState
-      description={description}
-      icon={icon}
-      preview={hasPreview ? 'tiles' : undefined}
-      surface="card"
-      title={title}
-    />
+    <div className="p-4" data-output-empty={isNoProjects ? 'true' : undefined}>
+      <EmptyState
+        description={description}
+        icon={icon}
+        surface="card"
+        title={title}
+      />
+    </div>
   );
 }

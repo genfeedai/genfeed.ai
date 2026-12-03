@@ -50,6 +50,27 @@ function Harness({
 }
 
 describe('AgentOutputLayout', () => {
+  it('gives the page to the agent while the active output is marked empty', () => {
+    render(<Harness />);
+
+    const layout = screen.getByTestId('agent-output-layout');
+    const outputPane = within(layout).getByTestId('agent-output-output-pane');
+    const agentPane = within(layout).getByTestId('agent-output-agent-pane');
+    const emptyActive = '[data-state=active]_[data-output-empty]';
+
+    // A single-column grid, no output pane, no divider and no seam.
+    expect(layout.querySelector('.group\\/panes')?.className).toContain(
+      `xl:has-[${emptyActive}]:grid-cols-[minmax(0,1fr)]`,
+    );
+    expect(outputPane.className).toContain(`has-[${emptyActive}]:hidden`);
+    expect(agentPane.className).toContain(
+      `xl:group-has-[${emptyActive}]/panes:border-r-0`,
+    );
+    expect(
+      within(layout).getByTestId('agent-output-divider').className,
+    ).toContain(`xl:group-has-[${emptyActive}]/panes:hidden`);
+  });
+
   it('puts the agent on the left and the output on the right', () => {
     render(<Harness />);
 

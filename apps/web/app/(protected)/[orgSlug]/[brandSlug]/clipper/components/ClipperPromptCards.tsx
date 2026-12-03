@@ -2,7 +2,7 @@
 
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import { starterThumbnail } from '@helpers/media/starter/starter-thumbnail.helper';
-import PromptBarSuggestions from '@ui/prompt-bars/components/suggestions/PromptBarSuggestions';
+import CreativeAppStarterCards from '@ui/layout/creative-app-starter-cards/CreativeAppStarterCards';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import type { ClipperPromptCardsProps } from '@/features/clipper/props/clipper-presets.props';
@@ -34,22 +34,16 @@ export default function ClipperPromptCards({
   );
 
   return (
-    <div
-      className="@container w-full min-w-0"
-      data-testid="clipper-prompt-cards"
-    >
-      <PromptBarSuggestions
-        className="grid grid-cols-1 @md:grid-cols-2 [&>button]:w-full [&>button]:max-w-none"
-        isDisabled={isDisabled}
-        onSuggestionSelect={(suggestion) => {
-          const preset = CLIPPER_PRESETS.find(
-            (candidate) => candidate.id === suggestion.id,
-          );
-          if (preset) onSelect(preset);
-        }}
-        suggestions={suggestions}
-        variant="cards"
-      />
-    </div>
+    <CreativeAppStarterCards
+      isDisabled={isDisabled}
+      onSelect={(suggestion) => {
+        const preset = CLIPPER_PRESETS.find(
+          (candidate) => candidate.id === suggestion.id,
+        );
+        if (preset) onSelect(preset);
+      }}
+      suggestions={suggestions}
+      testId="clipper-prompt-cards"
+    />
   );
 }
