@@ -4,7 +4,10 @@ import {
   PLAYGROUND_FABRICATED_EXTEND_WORKFLOW_ID,
   PLAYGROUND_NATIVE_EXTEND_WORKFLOW_ID,
 } from '@api/collections/workflows/services/playground-extend-workflow-definition';
-import { WorkflowEngineConverterService } from '@api/collections/workflows/services/workflow-engine-converter.service';
+import {
+  prepareWorkflowRunGraph,
+  WorkflowEngineConverterService,
+} from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { EXECUTABLE_WORKFLOW_IDENTITY_SELECT } from '@api/collections/workflows/services/workflow-executor.constants';
 import {
   getSystemWorkflowMetadata,
@@ -29,9 +32,7 @@ import { BusinessLogicException } from '@api/exceptions/business-logic.exception
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import type { Prisma } from '@genfeedai/prisma';
 import {
-  InvalidWorkflowVariationsError,
   planPartialExecution,
-  planWorkflowInputVariations,
   topologicalSort,
 } from '@genfeedai/workflows/engine';
 
@@ -226,22 +227,20 @@ export async function captureWorkflowGenerationAdmissionSource(
     userId: input.actorUserId,
   });
   const converter = new WorkflowEngineConverterService();
-  const executable = converter.applyRuntimeInputValues(
+  const { workflow } = prepareWorkflowRunGraph(
+    converter,
     document,
-    converter.convertToExecutableWorkflow(document),
     input.trigger.data,
+    {
+      selectedNodeIds:
+        input.selection.mode === 'partial'
+          ? input.selection.requestedNodeIds
+          : undefined,
+    },
   );
-  try {
-    return buildWorkflowGenerationAdmissionSource(
-      input,
-      projectWorkflowAdmissionExecutable(
-        planWorkflowInputVariations(executable, input.trigger.data).workflow,
-      ),
-      version.contentHash,
-    );
-  } catch (error: unknown) {
-    if (error instanceof InvalidWorkflowVariationsError)
-      unavailable(error.message);
-    throw error;
-  }
+  return buildWorkflowGenerationAdmissionSource(
+    input,
+    projectWorkflowAdmissionExecutable(workflow),
+    version.contentHash,
+  );
 }

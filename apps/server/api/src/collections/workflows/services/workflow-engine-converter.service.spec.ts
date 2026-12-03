@@ -1,4 +1,7 @@
-import { WorkflowEngineConverterService } from '@api/collections/workflows/services/workflow-engine-converter.service';
+import {
+  prepareWorkflowRunGraph,
+  WorkflowEngineConverterService,
+} from '@api/collections/workflows/services/workflow-engine-converter.service';
 import {
   buildHiddenSystemWorkflowMetadata,
   HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
@@ -220,6 +223,31 @@ describe('WorkflowEngineConverterService required runtime inputs', () => {
     }
     throw new Error('expected the run to be rejected');
   };
+
+  it('validates required inputs only on the selected variation and preserves omitted nodes for readback', () => {
+    const document = {
+      ...workflowDoc,
+      nodes: workflowDoc.nodes.map((node, index) => ({
+        ...node,
+        data: {
+          ...node.data,
+          config: { ...node.data.config, variationIndex: index + 1 },
+        },
+      })),
+    };
+    const plan = prepareWorkflowRunGraph(converter, document, {
+      variations: 1,
+      visualAngle: 'high',
+    });
+    expect(plan.workflow.nodes.map((node) => node.id)).toEqual(['angle-input']);
+    expect(plan.skippedNodes.map((node) => node.id)).toEqual(['style-input']);
+    expect(() =>
+      prepareWorkflowRunGraph(converter, document, {
+        variations: 2,
+        visualAngle: 'high',
+      }),
+    ).toThrow(WorkflowMissingInputException);
+  });
 
   it('lists every missing required input with its definition, not only the first', () => {
     const error = capture(() =>

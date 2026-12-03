@@ -36,11 +36,11 @@ import type {
 import {
   getExecutableNodeOperationId,
   planPartialExecution,
-  planWorkflowInputVariations,
 } from '@genfeedai/workflows/engine';
 import { Traced } from '@libs/tracing/traced';
 
 type GraphRunOptions = {
+  skippedVariationNodes?: ExecutableNode[];
   baselineEstimatedDurationMs?: number;
   nodeOutputCache?: Record<string, unknown>;
   respectLocks?: boolean;
@@ -163,11 +163,9 @@ export class WorkflowNodeGraphRunnerService {
     | { kind: 'ready'; state: GraphExecutionState }
     | { kind: 'return'; result: ExecutionRunResult }
   > {
-    const { executionId, options, ownedClaimKeys, triggerEvent } = input;
-    const { skippedNodeIds, workflow } = planWorkflowInputVariations(
-      input.workflow,
-      triggerEvent.data,
-    );
+    const { executionId, options, ownedClaimKeys, triggerEvent, workflow } =
+      input;
+    const skippedNodes = options.skippedVariationNodes ?? [];
     const state: GraphExecutionState = {
       completedNodes: new Set<string>(),
       executionId,
@@ -180,7 +178,7 @@ export class WorkflowNodeGraphRunnerService {
       nodeResults: new Map<string, NodeExecutionResult>(),
       options,
       ownedClaimKeys,
-      skippedNodes: new Set(skippedNodeIds),
+      skippedNodes: new Set(skippedNodes.map((node) => node.id)),
       startedAt: options.startedAt,
       totalCreditsUsed: 0,
       triggerEvent,
@@ -208,7 +206,7 @@ export class WorkflowNodeGraphRunnerService {
         state.nodeResults,
         state.completedNodes,
       );
-    await this.recordSkippedVariations(input.workflow, state);
+    await this.recordSkippedVariations(skippedNodes, state);
     this.restorePersistedGraphBranches(state);
     await this.nodeProgressTracker.injectTriggerNode({
       completedNodes: state.completedNodes,
@@ -258,11 +256,10 @@ export class WorkflowNodeGraphRunnerService {
   }
 
   private async recordSkippedVariations(
-    definition: ExecutableWorkflow,
+    skippedNodes: ExecutableNode[],
     state: GraphExecutionState,
   ): Promise<void> {
-    for (const node of definition.nodes) {
-      if (!state.skippedNodes.has(node.id)) continue;
+    for (const node of skippedNodes) {
       const completedAt = new Date();
       state.nodeResults.set(node.id, {
         completedAt,

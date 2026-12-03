@@ -1,11 +1,13 @@
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import type { WorkflowMediaAllocationInput } from '@api/collections/workflows/services/workflow-media-billing-plan.service';
+import { captureWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import { projectWorkflowAdmissionExecutable } from '@api/collections/workflows/utils/workflow-generation-admission-source.util';
 import { createInitialWorkflowNodeState } from '@api/collections/workflows/utils/workflow-initial-node-state.util';
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
 import { workflowAdmissionAvailableSourceSchema } from '@api/collections/workflows/workflow-generation-admission.schema';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import type { Prisma } from '@genfeedai/prisma';
 import type { ExecutableWorkflow } from '@genfeedai/workflows';
 import { topologicalSort } from '@genfeedai/workflows/engine';
 import { describe, expect, it, vi } from 'vitest';
@@ -118,6 +120,86 @@ function makeService(overrides?: { billing?: unknown; source?: unknown }) {
 }
 
 describe('WorkflowGenerationAdmissionPlanService', () => {
+  it.each([
+    { data: {}, ids: ['image-1', 'image-2', 'image-3'], credits: 21 },
+    { data: { variations: 1 }, ids: ['image-1'], credits: 7 },
+  ])(
+    'quotes and funds the same variation branches ($credits credits)',
+    async ({ data, ids, credits }) => {
+      const version = {
+        id: 'version',
+        contentHash: `sha256:v1:${'b'.repeat(64)}`,
+        organizationId: 'org',
+        userId: 'actor',
+        version: 1,
+        inputSchema: [],
+        graph: {
+          nodes: [1, 2, 3].map((variationIndex) => ({
+            id: `image-${variationIndex}`,
+            type: 'genfeedAction',
+            data: {
+              label: 'Image',
+              config: { actionId: 'imageGen', variationIndex },
+            },
+          })),
+        },
+        workflow: {
+          id: 'workflow',
+          organizationId: 'org',
+          userId: 'actor',
+          brandId: 'brand',
+          isDeleted: false,
+        },
+      };
+      const request = {
+        actorUserId: 'actor',
+        organizationId: 'org',
+        selection: { mode: 'full' as const, respectLocks: false },
+        trigger: { data, platform: 'manual', type: 'manual' },
+        workflowId: 'workflow',
+        workflowVersionId: 'version',
+      };
+      const workflowVersion = { findFirst: vi.fn().mockResolvedValue(version) };
+      const source = await captureWorkflowGenerationAdmissionSource(
+        { workflowVersion } as unknown as Prisma.TransactionClient,
+        request,
+      );
+      const { prisma, billingPlan, generationBilling } = makeService({
+        source,
+      });
+      billingPlan.prepareAllocation.mockImplementation(async ({ node }) => ({
+        allocation: {
+          actionId: 'imageGen',
+          nodeId: node.id,
+          quote: { credits: 7 },
+        },
+      }));
+      const service = new WorkflowGenerationAdmissionPlanService(
+        { ...prisma, workflowVersion } as never,
+        billingPlan as never,
+        generationBilling as never,
+        { assert: vi.fn() } as never,
+      );
+      const quote = await service.quoteVariations(request);
+      expect(quote).toEqual({
+        totalCredits: credits,
+        oneVariationCredits: 7,
+        breakdown: ids.map((nodeId) => ({ nodeId, credits: 7 })),
+      });
+      expect(generationBilling.prepareFunding).not.toHaveBeenCalled();
+      await service.fundExecution('execution-1', 'org');
+      expect(generationBilling.prepareFunding).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          allocations: ids.map((nodeId) => ({
+            actionId: 'imageGen',
+            nodeId,
+            quote: { credits: 7 },
+          })),
+        }),
+      );
+    },
+  );
+
   it('recovers an existing funded execution instead of rewriting the source', async () => {
     const { generationBilling, billingPlan, service } = makeService({
       billing: { state: 'funded' },

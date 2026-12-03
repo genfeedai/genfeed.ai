@@ -19,6 +19,12 @@ import type {
   ExecutableWorkflow,
 } from '@genfeedai/workflows/engine';
 
+import {
+  InvalidWorkflowVariationsError,
+  planWorkflowInputVariations,
+} from '@genfeedai/workflows/engine';
+import { BadRequestException } from '@nestjs/common';
+
 export interface WorkflowDocumentShape {
   brandId?: string | null;
   currentVersion?: {
@@ -385,5 +391,38 @@ export class WorkflowEngineConverterService {
     return value !== null && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, unknown>)
       : {};
+  }
+}
+
+/** Select branches on the pinned definition before missing inputs can remove nodes or edges. */
+export function prepareWorkflowRunGraph(
+  converter: Pick<
+    WorkflowEngineConverterService,
+    'convertToExecutableWorkflow' | 'applyRuntimeInputValues'
+  >,
+  document: WorkflowDocumentShape & {
+    inputVariables?: WorkflowInputVariable[];
+  },
+  inputValues: Record<string, unknown>,
+  options?: { selectedNodeIds?: readonly string[] },
+) {
+  const definition = converter.convertToExecutableWorkflow(document);
+  try {
+    const plan = planWorkflowInputVariations(definition, inputValues);
+    return {
+      workflow: converter.applyRuntimeInputValues(
+        document,
+        plan.workflow,
+        inputValues,
+        options,
+      ),
+      skippedNodes: definition.nodes.filter((node) =>
+        plan.skippedNodeIds.has(node.id),
+      ),
+    };
+  } catch (error: unknown) {
+    if (error instanceof InvalidWorkflowVariationsError)
+      throw new BadRequestException(error.message);
+    throw error;
   }
 }
