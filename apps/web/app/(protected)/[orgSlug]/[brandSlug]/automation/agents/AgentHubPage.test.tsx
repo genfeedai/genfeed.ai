@@ -334,7 +334,12 @@ describe('AgentHubPage', () => {
     const { rerender } = render(<AgentHubPage />);
 
     expect(screen.getByText('Agents')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Add agent' })).toBeVisible();
+    // Neither the header action nor the empty state shows until the read
+    // settles, so an empty list never flashes the action before its CTA.
+    expect(
+      screen.queryByRole('button', { name: 'Add agent' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('No agents yet')).not.toBeInTheDocument();
 
     const all = getSection('all');
     expect(all).toHaveAttribute('aria-busy', 'true');

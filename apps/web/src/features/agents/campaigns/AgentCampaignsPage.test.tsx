@@ -331,6 +331,25 @@ describe('AgentCampaignsPage', () => {
     ).toBeVisible();
   });
 
+  it('shows neither the empty state nor the New program action while loading', () => {
+    mockUseAgentCampaigns.mockReturnValue({
+      pageTotals: EMPTY_PAGE_TOTALS,
+      campaigns: [],
+      error: null,
+      isLoading: true,
+      refresh: vi.fn(),
+    });
+
+    render(<AgentCampaignsPage />);
+
+    expect(screen.queryByText('No programs yet')).toBeNull();
+    expect(screen.queryByRole('link', { name: /New program/ })).toBeNull();
+    expect(screen.getByTestId('campaign-all')).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+  });
+
   it('shows a load error with Retry instead of the empty state', () => {
     const refresh = vi.fn();
     mockUseAgentCampaigns.mockReturnValue({
