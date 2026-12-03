@@ -1,9 +1,9 @@
-import type {
-  GenerationSetup,
-  GenerationSetupFieldKey,
-} from '@genfeedai/contracts/interfaces/studio/generation-setup.interface';
+import type { GenerationSetup } from '@genfeedai/contracts/interfaces/studio/generation-setup.interface';
 import { Camera, Palette, Video } from 'lucide-react';
-import type { GenerationSetupLookOptions } from '@/features/studio/props/generation-setup.props';
+import type {
+  GenerationSetupFieldSetter,
+  GenerationSetupLookOptions,
+} from '@/features/studio/props/generation-setup.props';
 import type { PromptBarContextGroup } from '@/features/studio/props/prompt-bar-context-row.props';
 
 /** The Look picks that read as a tag on the prompt, in the order they show. */
@@ -15,7 +15,7 @@ const PICK_FIELDS = [
 
 interface BuildLookPickChipsInput {
   lookOptions: GenerationSetupLookOptions;
-  onReset: (key: GenerationSetupFieldKey) => void;
+  onSetField: GenerationSetupFieldSetter;
   removeLabel: (label: string) => string;
   setup: GenerationSetup;
 }
@@ -26,7 +26,7 @@ interface BuildLookPickChipsInput {
  */
 export function buildLookPickChips({
   lookOptions,
-  onReset,
+  onSetField,
   removeLabel,
   setup,
 }: BuildLookPickChipsInput): PromptBarContextGroup {
@@ -44,7 +44,7 @@ export function buildLookPickChips({
           icon: <Icon aria-hidden="true" className="size-3.5" />,
           id: `look-pick-${key}`,
           label,
-          onRemove: () => onReset(key),
+          onRemove: () => onSetField(key, ''),
           removeLabel: removeLabel(label),
         },
       ];

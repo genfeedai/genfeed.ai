@@ -54,6 +54,24 @@ export async function expectOpenProjectLayout(page: Page): Promise<void> {
   expect(promptBox.y).toBeGreaterThan(agentBox.y + agentBox.height / 2);
 }
 
+/** An empty creative workspace gives its New pane the whole available width. */
+export async function expectEmptyProjectLayout(page: Page): Promise<void> {
+  const layout = page
+    .getByTestId('agent-output-layout')
+    .filter({ visible: true });
+  const agent = layout.getByTestId('agent-output-agent-pane');
+  await expect(agent).toBeVisible();
+  await expect(layout.getByTestId('agent-output-output-pane')).toBeHidden();
+  const [agentBox, layoutBox] = await Promise.all([
+    agent.boundingBox(),
+    layout.boundingBox(),
+  ]);
+  if (!agentBox || !layoutBox) {
+    throw new Error('The New pane and its layout must be laid out.');
+  }
+  expect(agentBox.width).toBeGreaterThan(layoutBox.width * 0.95);
+}
+
 /**
  * Below xl the layout shows one pane at a time through a view dropdown and
  * opens on the agent, so a spec that reads the output (generations, projects,

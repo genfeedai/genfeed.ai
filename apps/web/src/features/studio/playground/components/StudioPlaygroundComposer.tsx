@@ -273,7 +273,7 @@ export default function StudioPlaygroundComposer({
 
   const lookPickGroup = buildLookPickChips({
     lookOptions: composerSetup.lookOptions,
-    onReset: composerSetup.handleResetField,
+    onSetField: composerSetup.handleSetField,
     removeLabel: (label) => translateSetup('removePick', { label }),
     setup: composerSetup.setupForComposer,
   });

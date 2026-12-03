@@ -6,6 +6,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts';
 import type { Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { expectEmptyProjectLayout } from '../../utils/agent-output-layout';
 
 const BRAND_BASE = '/test-org/brand-1';
 const FIXED_TIME = '2026-09-20T10:00:00.000Z';
@@ -193,13 +194,13 @@ test.describe('Storyboard runs', () => {
     await page.goto(`${BRAND_BASE}/storyboard`);
 
     // An empty brand lands on the one workspace: the prompt and its starter
-    // cards on the left, the (empty) runs list on the right. No separate hero,
+    // cards at full width while there are no runs. No separate hero,
     // preset shelf or /new page.
     await expect(
       page.getByRole('heading', { name: 'Start a storyboard' }),
     ).toBeVisible();
     await expect(page.getByLabel('Brief', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('agent-output-output-pane')).toBeVisible();
+    await expectEmptyProjectLayout(page);
     await expect(page.getByTestId('storyboard-onboarding')).toHaveCount(0);
     await expect(
       page.getByRole('link', { name: 'New storyboard' }),
