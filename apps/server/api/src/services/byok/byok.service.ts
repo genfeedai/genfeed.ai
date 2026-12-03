@@ -15,6 +15,7 @@ import {
   HIGGSFIELD_CREDENTIAL_PROBE_PATH,
 } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
 import { OPENROUTER_FIRST_PARTY_PROVIDER_POLICY } from '@api/services/integrations/openrouter/dto/openrouter.dto';
+import { validateVexqoKey } from '@api/services/integrations/vexqo/vexqo-key-validation';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ByokProvider } from '@genfeedai/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
@@ -181,6 +182,11 @@ const BYOK_PROVIDER_LABELS: Record<
     description: '',
     docsUrl: 'https://console.apify.com/account/integrations',
     label: 'Apify',
+  },
+  [ByokProvider.VEXQO]: {
+    description: '',
+    docsUrl: 'https://vexqo.dev/meta-ad-library-api/',
+    label: 'Vexqo',
   },
   [ByokProvider.GOOGLE]: {
     description: '',
@@ -627,6 +633,8 @@ export class ByokService {
           return await this.validateHiggsField(apiKey, apiSecret);
         case ByokProvider.APIFY:
           return await this.validateApify(apiKey);
+        case ByokProvider.VEXQO:
+          return await validateVexqoKey(this.httpService, apiKey);
         default:
           return { error: `Unsupported provider: ${provider}`, isValid: false };
       }

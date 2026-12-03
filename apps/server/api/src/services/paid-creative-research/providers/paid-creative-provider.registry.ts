@@ -11,6 +11,7 @@ import {
   PAID_CREATIVE_PLATFORMS,
   resolvePaidCreativeProvider,
 } from '@genfeedai/integrations/ads';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 /**
@@ -20,6 +21,7 @@ import { Injectable } from '@nestjs/common';
  * video ads are Google Ads creatives and the Google Ads Transparency Center is
  * their only public archive, so a separate YouTube pool would be fiction.
  */
+@Traced()
 @Injectable()
 export class PaidCreativeProviderRegistry {
   constructor(
@@ -43,15 +45,19 @@ export class PaidCreativeProviderRegistry {
   }
 
   /** Per-platform readiness, for the operator-facing watchlist surface. */
-  getReadiness(): PaidCreativePlatformReadiness[] {
-    return PAID_CREATIVE_PLATFORMS.map((platform) => {
-      const adapter = this.resolve(platform);
+  async getReadiness(
+    organizationId: string,
+  ): Promise<PaidCreativePlatformReadiness[]> {
+    return Promise.all(
+      PAID_CREATIVE_PLATFORMS.map(async (platform) => {
+        const adapter = this.resolve(platform);
 
-      return {
-        ...adapter.getReadiness(),
-        platform,
-        provider: adapter.provider,
-      };
-    });
+        return {
+          ...(await adapter.getReadiness(organizationId)),
+          platform,
+          provider: adapter.provider,
+        };
+      }),
+    );
   }
 }

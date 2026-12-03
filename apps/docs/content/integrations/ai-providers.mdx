@@ -36,11 +36,48 @@ credits: generations run on your organization key (or the fallback key in your
 | `bfl` | Black Forest Labs | Prepared direct image contracts and credential validation | No direct runtime fallback wired | [API dashboard](https://api.bfl.ai) |
 | `runway` | Runway | Prepared direct image/video contracts and credential validation | No direct runtime fallback wired | [Developer dashboard](https://dev.runwayml.com) |
 | `apify`      | Apify       | Social trend and monitored-account ingestion | `APIFY_API_TOKEN`                              | [Integrations](https://console.apify.com/account/integrations) |
+| `vexqo` | Vexqo | Meta competitor ad research | Organization key only | [Meta Ad Library API](https://vexqo.dev/meta-ad-library-api/) |
 
 The keys in the first column are stable organization BYOK identifiers. The
 deployed model registry remains the source of truth for model availability. The
 configuration and execution steps below apply to deployed provider cards and
 routes; prepared direct media entries are not a launch or activation guide.
+
+### Vexqo for Meta competitor research
+
+In **Connectors → Providers**, add your Vexqo key and choose **Validate & Save**.
+Validation reads your account without collecting ads. The key is encrypted using
+Genfeed's existing organization settings. Existing BYOK plan requirements apply.
+
+An enabled, entitled Vexqo key selects Vexqo for that organization's Meta ad
+watchlist polls and scheduled research. Remove the key to use the existing Apify
+path again. A Vexqo error does not silently retry through Apify. If the key cannot
+be read or decrypted, Meta is reported as unavailable; readiness results for
+the other platforms remain available. Other platforms
+continue using their existing providers, and research access and scan limits
+still apply. Discovery reads the resulting saved research; this does not add a
+new live keyword-search button.
+
+The adapter accepts keyword searches and exact advertiser searches using a numeric
+Facebook page ID. Advertiser handles and page slugs without a numeric ID use
+keyword search, so those results are not guaranteed to belong to one advertiser.
+It requests up to 50 distinct ads across at most three countries,
+sequentially, with at most two pages per country and a 120-second request timeout.
+These are bounded samples, not exhaustive advertiser archives. Vexqo bills the
+organization's account for successful requests, including additional pages.
+Automatic retries, paid detail lookups and product enrichment are off.
+
+The compact response contributes copy, source IDs, dates, destination links and
+image/video URLs. Each library ad remains one Genfeed row with media from all
+captured creative groups. Copy fields come from one group rather than combining
+unrelated titles and destinations; the existing row format does not preserve a
+structured variant tree. Media URLs can expire. Missing spend, impressions and
+conversion metrics stay unknown, and a requested country is not treated as
+proof of targeting. A positive `refused_requests` count means Meta returned an
+error in place of some data. Genfeed rejects that potentially incomplete sample,
+even when the HTTP response succeeds and contains ads. Refused or malformed
+responses fail instead of replacing a snapshot with an apparently empty or
+complete archive.
 
 ### Platform-only providers
 

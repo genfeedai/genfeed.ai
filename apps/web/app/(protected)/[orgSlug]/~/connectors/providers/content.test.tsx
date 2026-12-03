@@ -215,6 +215,31 @@ describe('SettingsIntegrationsPage', () => {
     });
   });
 
+  it('offers Vexqo through the existing provider-key flow and refreshes the connected card', async () => {
+    const vexqo = {
+      ...providerStatuses()[0],
+      provider: 'vexqo',
+      label: 'Vexqo',
+      docsUrl: 'https://vexqo.dev/meta-ad-library-api/',
+    };
+    mocks.getByokAllProviders
+      .mockResolvedValueOnce([vexqo])
+      .mockResolvedValue([
+        { ...vexqo, hasKey: true, isEnabled: true, maskedKey: 'fixture-****' },
+      ]);
+    render(<SettingsIntegrationsPage />);
+    await screen.findByText('Vexqo');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Key' }));
+    fireEvent.change(screen.getByPlaceholderText('Enter API key...'), {
+      target: { value: 'fixture-key' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Validate & Save' }));
+    expect(await screen.findByText('fixture-****')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Remove Vexqo key' }),
+    ).toBeInTheDocument();
+  });
+
   it('shows the Scale upgrade prompt and blocks new keys on the free tier', async () => {
     mocks.subscriptionTier = 'free';
 

@@ -91,8 +91,10 @@ export class AdsResearchController {
   }
 
   @Get('watchlist-readiness')
-  listWatchlistReadiness(): PaidCreativePlatformReadiness[] {
-    return this.paidCreativeProviderRegistry.getReadiness();
+  listWatchlistReadiness(
+    @CurrentUser() user: User,
+  ): Promise<PaidCreativePlatformReadiness[]> {
+    return this.paidCreativeProviderRegistry.getReadiness(user.organizationId);
   }
 
   /**

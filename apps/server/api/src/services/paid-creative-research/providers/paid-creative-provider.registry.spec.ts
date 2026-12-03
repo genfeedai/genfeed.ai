@@ -1,4 +1,5 @@
 import type { ApifyAdsService } from '@api/services/integrations/apify/services/modules/apify-ads.service';
+import type { VexqoAdsService } from '@api/services/integrations/vexqo/vexqo-ads.service';
 import { GoogleAdsTransparencyProvider } from '@api/services/paid-creative-research/providers/google-ads-transparency.provider';
 import { MetaAdLibraryProvider } from '@api/services/paid-creative-research/providers/meta-ad-library.provider';
 import { PaidCreativeProviderRegistry } from '@api/services/paid-creative-research/providers/paid-creative-provider.registry';
@@ -31,7 +32,10 @@ function buildApifyAdsService(): ApifyAdsService {
   } as unknown as ApifyAdsService;
 }
 
-function buildRegistry(config: ConfigService): {
+function buildRegistry(
+  config: ConfigService,
+  isVexqoConfigured = async () => false,
+): {
   apifyAdsService: ApifyAdsService;
   registry: PaidCreativeProviderRegistry;
 } {
@@ -41,7 +45,10 @@ function buildRegistry(config: ConfigService): {
     apifyAdsService,
     registry: new PaidCreativeProviderRegistry(
       new GoogleAdsTransparencyProvider(apifyAdsService, config),
-      new MetaAdLibraryProvider(apifyAdsService, config),
+      new MetaAdLibraryProvider(apifyAdsService, config, {
+        isConfigured: isVexqoConfigured,
+        fetchCreatives: async () => undefined,
+      } as unknown as VexqoAdsService),
       new TikTokCreativeCenterProvider(apifyAdsService, config),
       new XAdsRepositoryProvider(config, buildLogger()),
     ),
@@ -69,10 +76,10 @@ describe('PaidCreativeProviderRegistry (#3537)', () => {
     );
   });
 
-  it('reports every platform as unavailable with a machine code when Apify is unconfigured', () => {
+  it('reports every platform as unavailable with a machine code when Apify is unconfigured', async () => {
     const { registry } = buildRegistry(buildConfig());
 
-    const readiness = registry.getReadiness();
+    const readiness = await registry.getReadiness('org-1');
 
     expect(readiness.map((entry) => entry.platform).sort()).toEqual([
       'google',
@@ -88,13 +95,12 @@ describe('PaidCreativeProviderRegistry (#3537)', () => {
     ).toEqual(['paid_creative_apify_token_missing']);
   });
 
-  it('opens only the Apify-backed archives once the token is present', () => {
+  it('opens only the Apify-backed archives once the token is present', async () => {
     const { registry } = buildRegistry(
       buildConfig({ APIFY_API_TOKEN: 'token-1' }),
     );
 
-    const available = registry
-      .getReadiness()
+    const available = (await registry.getReadiness('org-1'))
       .filter((entry) => entry.available)
       .map((entry) => entry.platform)
       .sort();
@@ -102,7 +108,31 @@ describe('PaidCreativeProviderRegistry (#3537)', () => {
     expect(available).toEqual(['google', 'meta', 'tiktok', 'youtube']);
   });
 
-  it('keeps X fail-closed even with every environment flag set', () => {
+  it('keeps other platforms ready when Meta credential lookup fails', async () => {
+    const { registry } = buildRegistry(
+      buildConfig({ APIFY_API_TOKEN: 'token-1' }),
+      async () => {
+        throw new Error('credential lookup failed');
+      },
+    );
+    const readiness = await registry.getReadiness('org-1');
+    expect(readiness).toHaveLength(5);
+    expect(
+      readiness.find((entry) => entry.platform === AdsPlatform.META),
+    ).toMatchObject({
+      available: false,
+      status: 'unavailable',
+      blockers: ['paid_creative_source_unavailable'],
+    });
+    expect(
+      readiness
+        .filter((entry) => entry.available)
+        .map((entry) => entry.platform)
+        .sort(),
+    ).toEqual(['google', 'tiktok', 'youtube']);
+  });
+
+  it('keeps X fail-closed even with every environment flag set', async () => {
     const { registry } = buildRegistry(
       buildConfig({
         APIFY_API_TOKEN: 'token-1',
@@ -111,7 +141,7 @@ describe('PaidCreativeProviderRegistry (#3537)', () => {
       }),
     );
 
-    const readiness = registry.getReadiness();
+    const readiness = await registry.getReadiness('org-1');
     const blocked = readiness.filter((entry) => !entry.available);
 
     expect(blocked.map((entry) => entry.platform).sort()).toEqual(['x']);
@@ -124,7 +154,7 @@ describe('PaidCreativeProviderRegistry (#3537)', () => {
     ).toEqual([]);
   });
 
-  it('requires both X repository approval flags to be explicitly true', () => {
+  it('requires both X repository approval flags to be explicitly true', async () => {
     const { registry } = buildRegistry(
       buildConfig({
         X_ADS_REPOSITORY_COMMERCIAL_USE_APPROVED: 'false',
@@ -133,8 +163,9 @@ describe('PaidCreativeProviderRegistry (#3537)', () => {
     );
 
     expect(
-      registry.getReadiness().find((entry) => entry.platform === AdsPlatform.X)
-        ?.blockers,
+      (await registry.getReadiness('org-1')).find(
+        (entry) => entry.platform === AdsPlatform.X,
+      )?.blockers,
     ).toEqual([
       'x_ads_repository_entitlement_not_confirmed',
       'x_ads_repository_commercial_use_not_approved',

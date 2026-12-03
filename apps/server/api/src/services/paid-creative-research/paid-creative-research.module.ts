@@ -2,6 +2,7 @@ import { AdPerformanceModule } from '@api/collections/ad-performance/ad-performa
 import { AdWatchedAdvertisersCoreModule } from '@api/collections/ad-watched-advertisers/ad-watched-advertisers-core.module';
 import { AutonomousProducerInstallModule } from '@api/collections/workflows/autonomous-producers/autonomous-producer-install.module';
 import { ApifyModule } from '@api/services/integrations/apify/apify.module';
+import { VexqoModule } from '@api/services/integrations/vexqo/vexqo.module';
 import { GoogleAdsTransparencyProvider } from '@api/services/paid-creative-research/providers/google-ads-transparency.provider';
 import { MetaAdLibraryProvider } from '@api/services/paid-creative-research/providers/meta-ad-library.provider';
 import { PaidCreativeProviderRegistry } from '@api/services/paid-creative-research/providers/paid-creative-provider.registry';
@@ -35,6 +36,7 @@ export const PaidCreativeResearchModule = createServiceModule(
       ApifyModule,
       AutonomousProducerInstallModule,
       ResearchAccessModule,
+      VexqoModule,
     ],
     additionalProviders: [
       GoogleAdsTransparencyProvider,
