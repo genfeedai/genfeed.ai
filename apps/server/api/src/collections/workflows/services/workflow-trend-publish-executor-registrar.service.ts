@@ -455,12 +455,7 @@ export class WorkflowTrendPublishExecutorRegistrarService {
           organizationId,
           sentKeys,
         );
-        await rememberSentDigestKeys(
-          cache,
-          organizationId,
-          sentKeys,
-          lookup.trends,
-        );
+        await rememberSentDigestKeys(cache, organizationId, lookup.trends);
         return lookup;
       },
     );

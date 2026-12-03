@@ -319,13 +319,7 @@ describe('assembleTrendDigest sent history', () => {
   };
 
   it('leads with the next clip once the top one was already sent', () => {
-    const sent = new Set([
-      trendDigestItemKey({
-        platform: 'tiktok',
-        topic: video.title ?? '',
-        url: video.videoUrl,
-      }),
-    ]);
+    const sent = new Set(['tiktok:https://tiktok.com/@a/video/1']);
 
     const assembly = assembleTrendDigest(
       { hashtags: [], sounds: [], videos: [video, second] },
@@ -339,15 +333,10 @@ describe('assembleTrendDigest sent history', () => {
   });
 
   it('returns nothing, and says why, when every clip was already sent', () => {
-    const sent = new Set(
-      [video, second].map((raw) =>
-        trendDigestItemKey({
-          platform: 'tiktok',
-          topic: raw.title ?? '',
-          url: raw.videoUrl,
-        }),
-      ),
-    );
+    const sent = new Set([
+      'tiktok:https://tiktok.com/@a/video/1',
+      'tiktok:https://tiktok.com/@b/video/2',
+    ]);
 
     const assembly = assembleTrendDigest(
       { hashtags: [], sounds: [], videos: [video, second] },
