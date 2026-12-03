@@ -24,6 +24,10 @@ Verified project facts in `.agents/memory/` may supersede older project facts he
 
 Any agent that learns a durable project rule writes a new file in `.agents/memory/` and adds a line to `.agents/memory/reference_memory_catalog.md`. Format and wiring: `.agents/memory/README.md`.
 
+## Private Vault — Business Context And Vincent's Working Rules
+
+Business, product and founder context, and Vincent's standing working rules for agents (asking, merging, releases, prod changes, copy, UI prototypes), live in the private `genfeedai/vault` repository, not here. When you have access to it, read its `AGENTS.md` first and follow it. If you cannot read it, say so and ask; never copy its content into this public repo. Where a rule there conflicts with this file or with the session's own instructions, the session instructions win, then this file.
+
 ## Before Editing
 
 Read the task-relevant references linked from the memory map. `.agents/memory/system/CRITICAL-NEVER-DO.md` holds the file-management rules. Research before editing: never change code you haven't read, and search 3+ similar implementations before writing new code.
