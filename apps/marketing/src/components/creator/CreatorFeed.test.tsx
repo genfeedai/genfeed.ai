@@ -42,11 +42,12 @@ describe('CreatorFeed', () => {
     ).toEqual(['/@acme/posts/p1', '/@acme/articles/the-frontier-tax']);
   });
 
-  it('lays the wall out as one column on a phone, widening into masonry columns', () => {
+  it('lays the wall out as one column on a phone, widening to three masonry columns and no more', () => {
     render(<CreatorFeed brand={brand} handle="acme" items={ITEMS} />);
 
     const list = screen.getByRole('list');
-    expect(list).toHaveClass('columns-1', 'sm:columns-2', 'lg:columns-4');
+    expect(list).toHaveClass('columns-1', 'sm:columns-2', 'lg:columns-3');
+    expect(list.className).not.toMatch(/columns-4/);
     expect(list).not.toHaveClass('grid');
   });
 

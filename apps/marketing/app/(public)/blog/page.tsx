@@ -7,7 +7,8 @@ import {
 } from '@genfeedai/contracts/constants';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import { Button } from '@ui/primitives/button';
-import CreatorArticleGrid from '@web-components/creator/CreatorArticleGrid';
+import CreatorArticleTile from '@web-components/creator/CreatorArticleTile';
+import CreatorMasonry from '@web-components/creator/CreatorMasonry';
 import HomeFooter from '@web-components/home/_footer';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -90,9 +91,16 @@ export default async function BlogPage(): Promise<React.ReactElement> {
 
         {articles.length > 0 ? (
           <section aria-label="Articles">
-            <CreatorArticleGrid
-              articles={articles}
-              handle={GENFEED_BRAND_HANDLE}
+            <CreatorMasonry
+              items={articles.map((article) => ({
+                id: article.id,
+                node: (
+                  <CreatorArticleTile
+                    article={article}
+                    handle={GENFEED_BRAND_HANDLE}
+                  />
+                ),
+              }))}
             />
           </section>
         ) : (
