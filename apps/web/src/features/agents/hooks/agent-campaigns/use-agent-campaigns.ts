@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/services/automation/agent-campaigns.service';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import { resolveQueryLoading } from '@hooks/data/query-loading/query-loading';
 import {
   isCollectionFetchReady,
   toBrandListParams,
@@ -50,6 +51,7 @@ export function useAgentCampaigns(
     data: campaignsPage,
     error,
     isLoading,
+    isPending,
     refetch,
   } = useQuery<IPagedItems<AgentCampaign> | null>({
     enabled: isEnabled,
@@ -89,7 +91,7 @@ export function useAgentCampaigns(
     campaigns: campaignsPage?.items ?? EMPTY_ITEMS,
     pageTotals: campaignsPage?.totals ?? EMPTY_PAGE_TOTALS,
     error: isEnabled ? error : null,
-    isLoading: !isEnabled || isLoading,
+    isLoading: resolveQueryLoading({ isLoading, isPending }, !isEnabled),
     refresh: async () => {
       if (!isEnabled) {
         return;
