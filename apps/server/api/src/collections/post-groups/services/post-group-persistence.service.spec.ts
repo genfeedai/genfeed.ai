@@ -49,6 +49,7 @@ describe('PostGroupPersistenceService', () => {
       create: ReturnType<typeof vi.fn>;
       findFirst: ReturnType<typeof vi.fn>;
       findMany: ReturnType<typeof vi.fn>;
+      updateMany: ReturnType<typeof vi.fn>;
     };
     postGroup: {
       create: ReturnType<typeof vi.fn>;
@@ -69,6 +70,7 @@ describe('PostGroupPersistenceService', () => {
         create: vi.fn().mockResolvedValue(undefined),
         findFirst: vi.fn(),
         findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       postGroup: {
         create: vi.fn().mockResolvedValue(makeGroup()),
@@ -650,6 +652,104 @@ describe('PostGroupPersistenceService', () => {
       );
     },
   );
+
+  describe('a release made from a saved draft', () => {
+    const createFromDraft = () =>
+      service.createPostGroup(prisma as never, {
+        input: {
+          baseContent: 'Copy',
+          brandId: 'brand-1',
+          draftPostId: 'draft-1',
+          targets: [
+            {
+              credentialId: 'credential-1',
+              platform: CredentialPlatform.GHOST,
+              visibility: PostVisibility.PUBLIC,
+            },
+          ],
+          timezone: 'UTC',
+          title: 'Copy',
+        },
+        organizationId: 'org-1',
+        scheduledAt: null,
+        status: ReleaseStatus.DRAFT,
+        userId: 'user-1',
+      });
+
+    beforeEach(() => {
+      prisma.credential.findMany.mockResolvedValue([
+        {
+          brandId: 'brand-1',
+          id: 'credential-1',
+          isConnected: true,
+          organizationId: 'org-1',
+          platform: CredentialPlatform.GHOST,
+        },
+      ]);
+      prisma.post.create.mockResolvedValue(makeTarget());
+    });
+
+    it('retires the draft it replaces so no second copy is left behind', async () => {
+      await createFromDraft();
+
+      expect(prisma.post.updateMany).toHaveBeenCalledTimes(1);
+      expect(prisma.post.updateMany).toHaveBeenCalledWith({
+        data: { isDeleted: true },
+        where: expect.objectContaining({
+          brandId: 'brand-1',
+          groupId: null,
+          id: 'draft-1',
+          organizationId: 'org-1',
+          parentId: null,
+          publishedAt: null,
+          status: 'draft',
+        }),
+      });
+    });
+
+    it('refuses a draft that is scheduled, published, another brand or not found', async () => {
+      prisma.post.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(createFromDraft()).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+  });
+
+  it('leaves every other post alone when the release names no draft', async () => {
+    prisma.credential.findMany.mockResolvedValue([
+      {
+        brandId: 'brand-1',
+        id: 'credential-1',
+        isConnected: true,
+        organizationId: 'org-1',
+        platform: CredentialPlatform.GHOST,
+      },
+    ]);
+    prisma.post.create.mockResolvedValue(makeTarget());
+
+    await service.createPostGroup(prisma as never, {
+      input: {
+        baseContent: 'Copy',
+        brandId: 'brand-1',
+        targets: [
+          {
+            credentialId: 'credential-1',
+            platform: CredentialPlatform.GHOST,
+            visibility: PostVisibility.PUBLIC,
+          },
+        ],
+        timezone: 'UTC',
+        title: 'Copy',
+      },
+      organizationId: 'org-1',
+      scheduledAt: null,
+      status: ReleaseStatus.DRAFT,
+      userId: 'user-1',
+    });
+
+    expect(prisma.post.updateMany).not.toHaveBeenCalled();
+  });
 
   it('lists the hydrated releases linked to one newsletter, newest first', async () => {
     prisma.post.findMany

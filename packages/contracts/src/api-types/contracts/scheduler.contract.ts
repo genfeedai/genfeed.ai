@@ -285,6 +285,8 @@ export const createReleaseGroupSchema = z.object({
   baseContent: z.string().min(1),
   brandId: idSchema.optional(),
   campaignId: idSchema.optional(),
+  /** A saved draft this release replaces; it is retired when the release is created. */
+  draftPostId: idSchema.optional(),
   idempotencyKey: idempotencyKeySchema.optional(),
   media: z.array(releaseMediaReferenceSchema).optional(),
   postingSetId: idSchema.optional(),
