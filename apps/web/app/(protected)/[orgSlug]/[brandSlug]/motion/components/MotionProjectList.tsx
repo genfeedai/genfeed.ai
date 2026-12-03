@@ -83,6 +83,7 @@ export default function MotionProjectList(): ReactElement {
           <CreativeProjectsEmptyState
             description={t('emptyDescription')}
             icon={SquarePlay}
+            isNoProjects
             title={t('emptyTitle')}
           />
         ) : null}

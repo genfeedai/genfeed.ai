@@ -47,6 +47,8 @@ export interface AgentOutputLayoutProps {
    * brings it back. The agent stays mounted, so a draft or stream survives.
    */
   readonly isOutputExpandable?: boolean;
+  /** The output pane has nothing to show: the agent takes the whole page. */
+  readonly isOutputHidden?: boolean;
   readonly labels: AgentOutputLayoutLabels;
   /** Docked third pane, shown from the `2xl` breakpoint. */
   readonly preview?: AgentOutputPreviewDefinition;
@@ -94,6 +96,11 @@ export interface AgentOutputShellProps {
   readonly headerActions?: ReactNode;
   /** Lets the operator hide the agent to see the output full size. */
   readonly isOutputExpandable?: boolean;
+  /**
+   * Gives the agent the whole page while the output has nothing to show. The
+   * output stays mounted; Context and Threads still open in its place.
+   */
+  readonly isOutputHidden?: boolean;
   /** Tab label for the page output. Defaults to "Output". */
   readonly outputLabel?: string;
   /** Docked third pane for the output's preview or final result. */

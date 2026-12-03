@@ -38,6 +38,7 @@ export default function AgentOutputShell({
   children,
   headerActions,
   isOutputExpandable,
+  isOutputHidden,
   outputLabel,
   preview,
 }: AgentOutputShellProps) {
@@ -194,6 +195,7 @@ export default function AgentOutputShell({
       }
       headerActions={headerActions}
       isOutputExpandable={isOutputExpandable}
+      isOutputHidden={isOutputHidden}
       labels={{
         agent: translate('agent'),
         collapseOutput: translate('collapseOutput'),

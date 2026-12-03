@@ -27,11 +27,13 @@ function Harness({
   hasAgentHeader = true,
   hasPageActions = true,
   isOutputExpandable,
+  isOutputHidden,
 }: {
   activeTabId?: string;
   hasAgentHeader?: boolean;
   hasPageActions?: boolean;
   isOutputExpandable?: boolean;
+  isOutputHidden?: boolean;
 }) {
   return (
     <AgentOutputLayout
@@ -40,6 +42,7 @@ function Harness({
       agentHeader={hasAgentHeader ? <span>Run thread</span> : undefined}
       headerActions={hasPageActions ? <span>Page action</span> : undefined}
       isOutputExpandable={isOutputExpandable}
+      isOutputHidden={isOutputHidden}
       labels={labels}
       tabs={[
         { content: <p>Board content</p>, id: 'board', label: 'Board' },
@@ -175,6 +178,25 @@ describe('AgentOutputLayout', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show agent' }));
     expect(agentPane).not.toHaveClass('xl:hidden');
+  });
+
+  it('gives the agent the whole page while the output has nothing to show', () => {
+    render(<Harness isOutputHidden />);
+
+    expect(screen.getByText('Agent transcript')).toBeVisible();
+    expect(screen.getByTestId('agent-output-output-pane')).toHaveClass(
+      'hidden',
+    );
+    expect(screen.queryByRole('separator')).toBeNull();
+  });
+
+  it('brings the output pane back for Context while its own view is hidden', () => {
+    render(<Harness activeTabId="threads" isOutputHidden />);
+
+    expect(screen.getByTestId('agent-output-output-pane')).not.toHaveClass(
+      'hidden',
+    );
+    expect(screen.getByText('Threads content')).toBeVisible();
   });
 
   it('has no full-size button unless the page opts in', () => {
