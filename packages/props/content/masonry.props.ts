@@ -117,19 +117,6 @@ export interface MasonryVideoProps extends BaseMasonryProps<IVideo> {
 
 export interface MasonryProps {
   children: ReactNode;
-  gap?: number;
-  className?: string;
-  columns?: {
-    default: number;
-    sm?: number;
-    md?: number;
-    lg?: number;
-    xl?: number;
-  };
-}
-
-export interface OrderedMasonryProps {
-  children: ReactNode;
   className?: string;
   minColumnWidth?: number;
   maxColumns?: number;

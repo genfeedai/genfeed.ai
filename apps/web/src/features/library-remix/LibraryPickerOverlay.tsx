@@ -13,7 +13,7 @@ import type {
 import type { LibraryGridItem } from '@genfeedai/props/ui/content/library-picker.props';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import LibraryGrid from '@ui/content/library-picker/LibraryGrid';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
@@ -39,13 +39,13 @@ type LibraryPickerOverlayProps = {
 function LibraryPickerSkeleton() {
   return (
     <div aria-label="Loading Library sources" role="status">
-      <OrderedMasonry maxColumns={3} minColumnWidth={150}>
+      <Masonry maxColumns={3} minColumnWidth={150}>
         {Array.from({ length: 12 }, (_, index) => `source-${index + 1}`).map(
           (key) => (
             <Skeleton key={key} className="aspect-[4/3] w-full" />
           ),
         )}
-      </OrderedMasonry>
+      </Masonry>
     </div>
   );
 }

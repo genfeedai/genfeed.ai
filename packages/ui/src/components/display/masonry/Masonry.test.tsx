@@ -1,27 +1,97 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import Masonry from '@ui/display/masonry/Masonry';
 import { describe, expect, it } from 'vitest';
 
 describe('Masonry', () => {
-  it('should render without crashing', () => {
+  it('preserves native media ratios in one full-width layout', () => {
     const { container } = render(
       <Masonry>
-        <div>Only</div>
+        <div key="portrait" style={{ aspectRatio: '9 / 16' }}>
+          Portrait
+        </div>
+        <div key="landscape" style={{ aspectRatio: '16 / 9' }}>
+          Landscape
+        </div>
+        <div key="square" style={{ aspectRatio: '1 / 1' }}>
+          Square
+        </div>
       </Masonry>,
     );
-    expect(container.firstChild).toBeInTheDocument();
+
+    const masonry = container.querySelector('[data-masonry-layout="ordered"]');
+    expect(masonry).toHaveStyle({ gap: '8px', width: '100%' });
+    expect(screen.getByText('Portrait')).toHaveStyle({ aspectRatio: '9 / 16' });
+    expect(screen.getByText('Landscape')).toHaveStyle({
+      aspectRatio: '16 / 9',
+    });
+    expect(screen.getByText('Square')).toHaveStyle({ aspectRatio: '1 / 1' });
+    expect(
+      Array.from(masonry?.children ?? [], (item) => item.textContent),
+    ).toEqual(['Portrait', 'Landscape', 'Square']);
   });
 
-  it('should apply correct styles and classes', () => {
+  it('supports readable preview columns without changing the library defaults', () => {
     const { container } = render(
-      <Masonry columns={{ default: 2 }} gap={12}>
-        <div>First</div>
-        <div>Second</div>
+      <Masonry minColumnWidth={420} maxColumns={2} gap={24}>
+        <div key="post">Post</div>
       </Masonry>,
     );
-    const rootElement = container.firstChild as HTMLElement;
-    expect(rootElement).toHaveStyle({ columnCount: '2', columnGap: '12px' });
-    expect(rootElement.children).toHaveLength(2);
-    expect(rootElement.children[0]).toHaveClass('break-inside-avoid');
+    expect(
+      container.querySelector('[data-masonry-layout="ordered"]'),
+    ).toHaveStyle({
+      gap: '24px',
+      gridTemplateColumns:
+        'repeat(auto-fill, minmax(max(min(100%, 420px), calc((100% - 24px) / 2)), 1fr))',
+    });
+  });
+
+  it('never paints more than maxColumns columns before the layout is measured', () => {
+    const { container } = render(
+      <Masonry maxColumns={3}>
+        <div key="tile">Tile</div>
+      </Masonry>,
+    );
+
+    expect(
+      container.querySelector('[data-masonry-layout="ordered"]'),
+    ).toHaveStyle({
+      gridTemplateColumns:
+        'repeat(auto-fill, minmax(max(min(100%, 240px), calc((100% - 16px) / 3)), 1fr))',
+    });
+  });
+
+  it('keeps keyed tile identity and keyboard order when the sort changes', () => {
+    const first = (
+      <button key="first" type="button">
+        First
+      </button>
+    );
+    const second = (
+      <button key="second" type="button">
+        Second
+      </button>
+    );
+    const { rerender } = render(<Masonry>{[first, second]}</Masonry>);
+    const firstButton = screen.getByRole('button', { name: 'First' });
+    const secondButton = screen.getByRole('button', { name: 'Second' });
+
+    rerender(<Masonry>{[second, first]}</Masonry>);
+
+    expect(screen.getAllByRole('button')).toEqual([secondButton, firstButton]);
+    expect(screen.getByRole('button', { name: 'First' })).toBe(firstButton);
+  });
+
+  it('removes every tile when the results become empty', () => {
+    const { container, rerender } = render(
+      <Masonry>
+        <div key="result">Result</div>
+      </Masonry>,
+    );
+    expect(screen.getByText('Result')).toBeInTheDocument();
+
+    rerender(<Masonry>{[]}</Masonry>);
+
+    expect(container.querySelector('[data-masonry-item]')).toBeNull();
+    expect(screen.queryByText('Result')).not.toBeInTheDocument();
   });
 });

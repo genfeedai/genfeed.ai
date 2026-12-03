@@ -1,12 +1,12 @@
 import type { CreatorFeedProps } from '@props/content/creator.props';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import CreatorArticleTile from './CreatorArticleTile';
 import CreatorWallTile from './CreatorWallTile';
 import { CREATOR_MASONRY_MAX_COLUMNS } from './creator-masonry.constant';
 
 /**
  * The creator's wall: posts and articles as one masonry grid, newest first.
- * It is the app's `OrderedMasonry`, so tiles keep their own shape and the
+ * It is the app's `Masonry`, so tiles keep their own shape and the
  * order across the rows is the order the caller gives, which merges the two
  * lists.
  */
@@ -20,7 +20,7 @@ export default function CreatorFeed({
   }
 
   return (
-    <OrderedMasonry maxColumns={CREATOR_MASONRY_MAX_COLUMNS}>
+    <Masonry maxColumns={CREATOR_MASONRY_MAX_COLUMNS}>
       {items.map((item) =>
         item.kind === 'post' ? (
           <CreatorWallTile
@@ -37,6 +37,6 @@ export default function CreatorFeed({
           />
         ),
       )}
-    </OrderedMasonry>
+    </Masonry>
   );
 }

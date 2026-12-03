@@ -10,6 +10,7 @@ import type { IImage } from '@genfeedai/contracts/interfaces';
 import type { ProfileImagesProps } from '@props/content/profile.props';
 import Masonry from '@ui/display/masonry/Masonry';
 import { LazyMasonryImage } from '@ui/lazy/masonry/LazyMasonry';
+import { CREATOR_MASONRY_MAX_COLUMNS } from '@web-components/creator/creator-masonry.constant';
 import ProfileMediaCredit from '@web-components/profile/ProfileMediaCredit';
 import { useGalleryViews } from '@web-hooks/ui/use-gallery-views';
 
@@ -32,7 +33,7 @@ export default function ProfileImages({
 
   return (
     <div>
-      <Masonry columns={{ default: 1, lg: 3, md: 2 }}>
+      <Masonry maxColumns={CREATOR_MASONRY_MAX_COLUMNS}>
         {visibleImages.map((image: IImage) => {
           const modelKey = mediaModelKey(image);
           const brandId = mediaBrandId(image);

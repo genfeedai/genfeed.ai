@@ -6,7 +6,7 @@ import {
   GENFEED_BRAND_HANDLE,
 } from '@genfeedai/contracts/constants';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import { Button } from '@ui/primitives/button';
 import CreatorArticleTile from '@web-components/creator/CreatorArticleTile';
 import { CREATOR_MASONRY_MAX_COLUMNS } from '@web-components/creator/creator-masonry.constant';
@@ -92,7 +92,7 @@ export default async function BlogPage(): Promise<React.ReactElement> {
 
         {articles.length > 0 ? (
           <section aria-label="Articles">
-            <OrderedMasonry maxColumns={CREATOR_MASONRY_MAX_COLUMNS}>
+            <Masonry maxColumns={CREATOR_MASONRY_MAX_COLUMNS}>
               {articles.map((article) => (
                 <CreatorArticleTile
                   article={article}
@@ -100,7 +100,7 @@ export default async function BlogPage(): Promise<React.ReactElement> {
                   key={article.id}
                 />
               ))}
-            </OrderedMasonry>
+            </Masonry>
           </section>
         ) : (
           <p className="text-foreground/70">

@@ -7,7 +7,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants/routes.constant';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import SearchField from '@ui/content/search-field/SearchField';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import Container from '@ui/layout/container/Container';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
@@ -121,7 +121,7 @@ export default function LibraryPromptsPage({
             </Button>
           </div>
         ) : (
-          <OrderedMasonry>
+          <Masonry>
             {visible.map((prompt) => (
               <LibraryPromptTile
                 isSelected={details?.key === prompt.key}
@@ -131,7 +131,7 @@ export default function LibraryPromptsPage({
                 prompt={prompt}
               />
             ))}
-          </OrderedMasonry>
+          </Masonry>
         )}
       </div>
       <LibraryPromptDetailsPanel

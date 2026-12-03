@@ -1,76 +1,67 @@
 'use client';
 
+import { useMasonryGrid } from '@genfeedai/hooks/ui/use-masonry-grid/use-masonry-grid';
 import type { MasonryProps } from '@genfeedai/props/content/masonry.props';
-import { Children, isValidElement, useEffect, useMemo, useRef } from 'react';
+import { Children, isValidElement, useMemo } from 'react';
 
-const BREAKPOINTS = [
-  { key: 'xl' as const, width: 1280 },
-  { key: 'lg' as const, width: 1024 },
-  { key: 'md' as const, width: 768 },
-  { key: 'sm' as const, width: 640 },
-];
+const TILE_WIDTH = 240;
+const TILE_GAP = 8;
+const COLUMNS = { desktop: 5, mobile: 1, tablet: 3 };
 
+/** Keep source and keyboard order while packing mixed native media heights. */
 export default function Masonry({
   children,
-  columns = { default: 1, lg: 4, md: 3, sm: 2 },
-  gap = 4,
-  className = '',
+  className,
+  minColumnWidth = TILE_WIDTH,
+  maxColumns = COLUMNS.desktop,
+  gap = TILE_GAP,
 }: MasonryProps): React.ReactElement {
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const childArray = useMemo(
-    () => Children.toArray(children).filter(Boolean),
+  const tiles = useMemo(
+    () =>
+      Children.toArray(children).map((child, index) => ({
+        child,
+        id:
+          isValidElement(child) && child.key !== null
+            ? child.key
+            : String(index),
+      })),
     [children],
   );
+  const columns = useMemo(
+    () => ({ ...COLUMNS, desktop: maxColumns }),
+    [maxColumns],
+  );
+  const { containerHeight, containerRef, isLayoutReady } = useMasonryGrid(
+    tiles,
+    {
+      columns,
+      gap,
+      minColumnWidth,
+    },
+  );
 
-  // use-effect-audit: ignore subscribes to the window resize event and writes the column count to the DOM
-  useEffect(() => {
-    if (!containerRef.current) {
-      return;
-    }
-
-    const updateColumns = (): void => {
-      if (!containerRef.current) {
-        return;
-      }
-
-      const width = window.innerWidth;
-      const breakpoint = BREAKPOINTS.find(
-        (bp) => columns[bp.key] !== undefined && width >= bp.width,
-      );
-      const cols = breakpoint ? columns[breakpoint.key] : columns.default;
-
-      containerRef.current.style.columnCount = String(cols);
-    };
-
-    updateColumns();
-
-    window.addEventListener('resize', updateColumns);
-    return () => window.removeEventListener('resize', updateColumns);
-  }, [columns]);
-
+  // Before the layout is measured (the server render, the first paint) the
+  // tiles sit in a plain grid. It never shows more than `maxColumns` columns,
+  // so a capped masonry does not paint wide and then jump.
   return (
     <div
       ref={containerRef}
       className={className}
-      style={{ columnCount: columns.default, columnGap: `${gap}px` }}
+      data-masonry-layout="ordered"
+      style={{
+        display: isLayoutReady ? 'block' : 'grid',
+        gap,
+        gridTemplateColumns: `repeat(auto-fill, minmax(max(min(100%, ${minColumnWidth}px), calc((100% - ${(maxColumns - 1) * gap}px) / ${maxColumns})), 1fr))`,
+        height: isLayoutReady ? containerHeight : undefined,
+        position: 'relative',
+        width: '100%',
+      }}
     >
-      {childArray.map((child) => {
-        const childKey =
-          isValidElement(child) && child.key !== null
-            ? child.key
-            : String(child);
-
-        return (
-          <div
-            key={childKey}
-            className="w-full break-inside-avoid"
-            style={{ marginBottom: `${gap}px` }}
-          >
-            {child}
-          </div>
-        );
-      })}
+      {tiles.map(({ child, id }) => (
+        <div key={id} className="masonry-item min-w-0" data-masonry-item={id}>
+          {child}
+        </div>
+      ))}
     </div>
   );
 }
