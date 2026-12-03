@@ -1,4 +1,18 @@
-import type { ExecutableWorkflow } from '../types';
+import type { ExecutableWorkflow, NodeExecutionResult } from '../types';
+
+export function createSkippedNodeResult(
+  nodeId: string,
+  startedAt: Date,
+): NodeExecutionResult {
+  return {
+    nodeId,
+    startedAt,
+    completedAt: new Date(),
+    status: 'skipped',
+    creditsUsed: 0,
+    retryCount: 0,
+  };
+}
 
 export class InvalidWorkflowVariationsError extends Error {}
 

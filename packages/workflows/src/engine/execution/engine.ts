@@ -49,7 +49,10 @@ import {
 import { analyzeForResume, createCacheFromRun } from './resume-handler';
 import { withRetry } from './retry-handler';
 import { topologicalSort } from './topological-sort';
-import { planWorkflowVariations } from './workflow-variations';
+import {
+  createSkippedNodeResult,
+  planWorkflowVariations,
+} from './workflow-variations';
 
 export type NodeExecutor = (
   node: ExecutableNode,
@@ -173,14 +176,7 @@ export class WorkflowEngine {
     const plan = planWorkflowVariations(workflow, options.variations);
     workflow = plan.workflow;
     for (const nodeId of plan.skippedNodeIds) {
-      nodeResults.set(nodeId, {
-        completedAt: startedAt,
-        creditsUsed: 0,
-        nodeId,
-        retryCount: 0,
-        startedAt,
-        status: 'skipped',
-      });
+      nodeResults.set(nodeId, createSkippedNodeResult(nodeId, startedAt));
     }
 
     // Pre-populate cache from nodes with cachedOutput (e.g. from resume)
@@ -248,13 +244,8 @@ export class WorkflowEngine {
           if (node?.cachedOutput !== undefined) {
             nodeCache.set(nodeId, node.cachedOutput);
             nodeResults.set(nodeId, {
-              completedAt: new Date(),
-              creditsUsed: 0,
-              nodeId,
+              ...createSkippedNodeResult(nodeId, startedAt),
               output: node.cachedOutput,
-              retryCount: 0,
-              startedAt,
-              status: 'skipped',
             });
           }
         }

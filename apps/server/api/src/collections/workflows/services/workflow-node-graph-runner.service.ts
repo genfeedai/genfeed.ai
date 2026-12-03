@@ -34,6 +34,7 @@ import type {
   NodeExecutionResult,
 } from '@genfeedai/workflows/engine';
 import {
+  createSkippedNodeResult,
   getExecutableNodeOperationId,
   planPartialExecution,
 } from '@genfeedai/workflows/engine';
@@ -255,28 +256,22 @@ export class WorkflowNodeGraphRunnerService {
     return { kind: 'ready', state };
   }
 
+  @Traced()
   private async recordSkippedVariations(
     skippedNodes: ExecutableNode[],
     state: GraphExecutionState,
   ): Promise<void> {
     for (const node of skippedNodes) {
-      const completedAt = new Date();
-      state.nodeResults.set(node.id, {
-        completedAt,
-        creditsUsed: 0,
-        nodeId: node.id,
-        retryCount: 0,
-        startedAt: state.startedAt,
-        status: 'skipped',
-      });
+      const result = createSkippedNodeResult(node.id, state.startedAt);
+      state.nodeResults.set(node.id, result);
       await this.progressService.trackNodeResult(
         state.executionId,
         node.id,
         getExecutableNodeOperationId(node),
         {
-          completedAt,
-          creditsUsed: 0,
-          startedAt: state.startedAt,
+          completedAt: result.completedAt,
+          creditsUsed: result.creditsUsed,
+          startedAt: result.startedAt,
           status: 'SKIPPED',
         },
       );

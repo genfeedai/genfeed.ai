@@ -1,5 +1,25 @@
 import type { WorkflowExecutionStatus } from '@genfeedai/contracts';
 
+import type { ExecutableWorkflow } from '@genfeedai/workflows/engine';
+import type {
+  applyWorkflowEtaProgress,
+  WorkflowEtaPlan,
+} from '@helpers/generation-eta.helper';
+
+export type PreparedWorkflowExecution = {
+  skippedNodes: ExecutableWorkflow['nodes'];
+  etaPlan: WorkflowEtaPlan;
+  executableWorkflow: ExecutableWorkflow;
+  executionId: string;
+  initialEta: ReturnType<typeof applyWorkflowEtaProgress>;
+  isSystemAction: boolean;
+  keepsWorkflowActive: boolean;
+  organizationId: string;
+  startedAt: Date;
+  workflowId: string;
+  workflowLabel: string;
+};
+
 /**
  * Trigger event payload that initiates workflow execution.
  * The `type` must match a trigger node type in the workflow graph.

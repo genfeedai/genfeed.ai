@@ -9,6 +9,7 @@ import { WorkflowExecutionGraphService } from '@api/collections/workflows/servic
 import { WorkflowExecutionProgressService } from '@api/collections/workflows/services/workflow-execution-progress.service';
 import type {
   DelayResumeJobData,
+  PreparedWorkflowExecution,
   TriggerEvent,
   WorkflowExecutionResult,
 } from '@api/collections/workflows/services/workflow-executor.types';
@@ -34,31 +35,13 @@ import {
   WorkflowStatus,
 } from '@genfeedai/contracts';
 import type { ValidatedAgentScope } from '@genfeedai/contracts/interfaces';
-import type {
-  ExecutableWorkflow,
-  ExecutionRunResult,
-} from '@genfeedai/workflows/engine';
+import type { ExecutionRunResult } from '@genfeedai/workflows/engine';
 import {
   applyWorkflowEtaProgress,
   precomputeWorkflowEtaPlan,
-  type WorkflowEtaPlan,
 } from '@helpers/generation-eta.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-
-type PreparedWorkflowExecution = {
-  skippedNodes: ExecutableWorkflow['nodes'];
-  etaPlan: WorkflowEtaPlan;
-  executableWorkflow: ExecutableWorkflow;
-  executionId: string;
-  initialEta: ReturnType<typeof applyWorkflowEtaProgress>;
-  isSystemAction: boolean;
-  keepsWorkflowActive: boolean;
-  organizationId: string;
-  startedAt: Date;
-  workflowId: string;
-  workflowLabel: string;
-};
 
 /**
  * The nodes a partial run was started for, as recorded on its execution.
