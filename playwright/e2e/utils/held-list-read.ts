@@ -14,7 +14,8 @@ export async function expectHeldList(
     action?: Locator;
   },
 ) {
-  const matches = (url: URL) => url.pathname.endsWith(options.endpoint);
+  const matches = (url: URL) =>
+    url.pathname.replace(/\/$/, '').endsWith(options.endpoint);
   await page.route(matches, (route) =>
     route.fulfill({ json: options.response }),
   );
