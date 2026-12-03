@@ -1,14 +1,7 @@
 import type { Skill } from '@genfeedai/prisma';
 
+export { SKILL_MODALITIES } from '@genfeedai/contracts/constants/skill-modalities.constant';
 export type { Skill } from '@genfeedai/prisma';
-
-export const SKILL_MODALITIES = [
-  'text',
-  'image',
-  'video',
-  'audio',
-  'multi',
-] as const;
 
 export const SKILL_CHANNELS = [
   'tiktok',

@@ -1,3 +1,4 @@
+import { SKILL_MODALITIES } from '@genfeedai/contracts/constants/skill-modalities.constant';
 import type { SourceTool } from '../../../interfaces/source-tool.interface';
 
 export const MCP_SKILLS_PRO_TOOLS: SourceTool[] = [
@@ -10,6 +11,13 @@ export const MCP_SKILLS_PRO_TOOLS: SourceTool[] = [
       properties: {
         description: { type: 'string' },
         instructions: { type: 'string' },
+        modalities: {
+          description:
+            'Media types this skill can be used for. Defaults to text when omitted.',
+          items: { enum: [...SKILL_MODALITIES], type: 'string' },
+          minItems: 1,
+          type: 'array',
+        },
         name: { type: 'string' },
         ownerKind: { enum: ['user', 'organization', 'brand'], type: 'string' },
         slug: { type: 'string' },

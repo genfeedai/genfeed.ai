@@ -4,12 +4,47 @@ import { handleSkillsProTool } from '@mcp/tools/skills-pro.tool';
 describe('Skills Pro MCP tools', () => {
   const verifySkillsProEntitlement = vi.fn();
   const installSkillsProSkill = vi.fn();
+  const createScopedSkill = vi.fn();
   const client = {
+    createScopedSkill,
     installSkillsProSkill,
     verifySkillsProEntitlement,
   } as unknown as ClientService;
 
   beforeEach(() => vi.clearAllMocks());
+
+  const draft = {
+    name: 'Storyboard',
+    slug: 'storyboard',
+    description: 'Image brief',
+    instructions: 'Describe a scene',
+  };
+
+  it.each([{}, { modalities: ['image'] }, { modalities: ['image', 'video'] }])(
+    'forwards the requested draft fields %j',
+    async (options) => {
+      await handleSkillsProTool(client, 'create_skill', {
+        ...draft,
+        ...options,
+      });
+      expect(createScopedSkill).toHaveBeenCalledWith({
+        ...draft,
+        ...options,
+        ownerKind: 'user',
+      });
+    },
+  );
+
+  it.each([
+    { modalities: 'image' },
+    { modalities: [] },
+    { modalities: ['unknown'] },
+  ])('rejects invalid modalities %j', async (options) => {
+    await expect(
+      handleSkillsProTool(client, 'create_skill', { ...draft, ...options }),
+    ).rejects.toThrow('modalities');
+    expect(createScopedSkill).not.toHaveBeenCalled();
+  });
 
   it('verifies an organization entitlement without exposing pack data', async () => {
     verifySkillsProEntitlement.mockResolvedValue({

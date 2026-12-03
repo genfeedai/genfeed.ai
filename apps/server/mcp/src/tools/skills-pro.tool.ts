@@ -1,3 +1,4 @@
+import { SKILL_MODALITIES } from '@genfeedai/contracts/constants/skill-modalities.constant';
 import type { ClientService } from '@mcp/services/client.service';
 import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
 
@@ -25,7 +26,21 @@ export async function handleSkillsProTool(
   }
 
   if (name === 'create_skill') {
+    const { modalities } = args;
+    if (
+      modalities !== undefined &&
+      (!Array.isArray(modalities) ||
+        modalities.length === 0 ||
+        !modalities.every((value) =>
+          SKILL_MODALITIES.some((modality) => modality === value),
+        ))
+    ) {
+      throw new Error(
+        'modalities must be a non-empty array of supported skill modalities',
+      );
+    }
     const result = await client.createScopedSkill({
+      ...(modalities === undefined ? {} : { modalities }),
       description: requiredString(args, 'description'),
       instructions: requiredString(args, 'instructions'),
       name: requiredString(args, 'name'),
