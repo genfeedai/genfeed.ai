@@ -112,7 +112,7 @@ export default function CreatorWallTile({
             alt={title}
             className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
             loading="lazy"
-            sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+            sizes="(min-width: 640px) 33vw, 100vw"
             src={postMediaRenditionPath(handle, post.id, lead.id, 640)}
             srcSet={postMediaSrcSet(handle, post.id, lead.id)}
           />

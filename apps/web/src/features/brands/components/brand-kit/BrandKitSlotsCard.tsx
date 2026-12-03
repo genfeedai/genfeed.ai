@@ -23,9 +23,6 @@ import { useState } from 'react';
 import type { BrandKitSlotsCardProps } from '@/features/brands/props/brand-kit-slots.props';
 import BrandKitSlotTile from './BrandKitSlotTile';
 
-const LOGO_COLUMNS = { default: 2, lg: 3, sm: 3 };
-const PLATFORM_COLUMNS = { default: 1, sm: 2 };
-
 /** A slotless asset predates slots and reads as the primary logo or master banner. */
 function assetsBySlot(
   assets: readonly IAsset[] | undefined,
@@ -151,7 +148,7 @@ export default function BrandKitSlotsCard({
               {t('logosDescription')}
             </p>
           </div>
-          <Masonry columns={LOGO_COLUMNS} gap={12}>
+          <Masonry gap={12} maxColumns={3} minColumnWidth={160}>
             {BRAND_KIT_LOGO_SLOTS.map((spec) => {
               const asset = logos.get(spec.slot);
               return (
@@ -225,7 +222,7 @@ export default function BrandKitSlotsCard({
                 : null}
             </p>
           ) : null}
-          <Masonry columns={PLATFORM_COLUMNS} gap={12}>
+          <Masonry gap={12} maxColumns={2} minColumnWidth={280}>
             {BRAND_KIT_PLATFORM_SLOTS.map((spec) => {
               const asset = banners.get(spec.slot);
               const isMaster = spec.slot === BrandKitSlot.BANNER_MASTER;

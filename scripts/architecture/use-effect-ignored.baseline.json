@@ -470,7 +470,6 @@
     "packages/hooks/utils/use-socket-manager/use-socket-manager.ts": 3,
     "packages/ui/src/components/collection/CollectionCarouselSection.tsx": 1,
     "packages/ui/src/components/display/camera-preview/CameraPreview.tsx": 1,
-    "packages/ui/src/components/display/masonry/Masonry.tsx": 1,
     "packages/ui/src/components/display/model-viewer/ModelViewer.tsx": 1,
     "packages/ui/src/components/display/video-player/VideoPlayer.tsx": 3,
     "packages/ui/src/components/dropdowns/model-selector/useModelFavorites.ts": 3,

@@ -7,7 +7,7 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Table from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
@@ -156,7 +156,7 @@ export function AdsResearchAdGrid({
 
   return (
     <div data-testid="ads-wall">
-      <OrderedMasonry>
+      <Masonry>
         {discoveryTiles}
         {ads.map((item) => {
           const key =
@@ -180,7 +180,7 @@ export function AdsResearchAdGrid({
             />
           );
         })}
-      </OrderedMasonry>
+      </Masonry>
     </div>
   );
 }

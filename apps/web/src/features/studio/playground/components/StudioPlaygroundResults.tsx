@@ -1,6 +1,6 @@
 'use client';
 import { ViewType } from '@genfeedai/contracts';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { useTranslations } from 'next-intl';
@@ -24,7 +24,7 @@ const RESULTS_SKELETON_SLOTS = [
 function ResultsSkeleton(): ReactElement {
   return (
     <div data-testid="studio-results-skeleton">
-      <OrderedMasonry>
+      <Masonry>
         {RESULTS_SKELETON_SLOTS.map((slot) => (
           <Skeleton
             className="aspect-[4/5] w-full rounded-card"
@@ -32,7 +32,7 @@ function ResultsSkeleton(): ReactElement {
             variant="rounded"
           />
         ))}
-      </OrderedMasonry>
+      </Masonry>
     </div>
   );
 }
@@ -54,7 +54,7 @@ function ResultsSheet({
 
   return (
     <div data-testid="studio-grid">
-      <OrderedMasonry>{children}</OrderedMasonry>
+      <Masonry>{children}</Masonry>
     </div>
   );
 }

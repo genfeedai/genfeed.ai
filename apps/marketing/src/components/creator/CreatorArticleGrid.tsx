@@ -1,4 +1,5 @@
 import type { CreatorArticleGridProps } from '@props/content/creator.props';
+import Masonry from '@ui/display/masonry/Masonry';
 import CreatorArticleCard from './CreatorArticleCard';
 
 export default function CreatorArticleGrid({
@@ -11,16 +12,15 @@ export default function CreatorArticleGrid({
   }
 
   return (
-    <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <Masonry gap={16} isList maxColumns={3} minColumnWidth={280}>
       {articles.map((article) => (
-        <li key={article.id}>
-          <CreatorArticleCard
-            article={article}
-            handle={handle}
-            isBylineVisible={isBylineVisible}
-          />
-        </li>
+        <CreatorArticleCard
+          article={article}
+          handle={handle}
+          isBylineVisible={isBylineVisible}
+          key={article.id}
+        />
       ))}
-    </ul>
+    </Masonry>
   );
 }
