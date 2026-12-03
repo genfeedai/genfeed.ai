@@ -22,9 +22,15 @@ import {
   CredentialPlatform,
   fromPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
+import {
+  CREDENTIAL_REFRESH_QUEUE,
+  type CredentialRefreshJobData,
+} from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
+import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable } from '@nestjs/common';
+import type { Queue } from 'bullmq';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -40,8 +46,9 @@ const DEFAULT_REFRESH_LEAD_MS = HOUR_MS;
 const LONG_LIVED_REFRESH_LEAD_MS: Partial<Record<CredentialPlatform, number>> =
   { [CredentialPlatform.THREADS]: 7 * DAY_MS };
 
-/** How many refreshes run at once. */
-const REFRESH_BATCH_SIZE = 50;
+/** Attempts per job, and the wait before the first retry (it doubles). */
+const CREDENTIAL_REFRESH_ATTEMPTS = 3;
+const CREDENTIAL_REFRESH_BACKOFF_MS = 60 * 1000;
 
 interface TokenRefreshService {
   refreshToken(
@@ -55,6 +62,13 @@ export interface RefreshResult {
   credentialId: unknown;
   success: boolean;
   error?: unknown;
+}
+
+function isFinalRefreshFailure(error: unknown): boolean {
+  return (
+    error instanceof CredentialRefreshRejectedException ||
+    error instanceof CredentialRefreshTargetMissingException
+  );
 }
 
 @Injectable()
@@ -80,6 +94,8 @@ export class CronCredentialsService {
     private readonly tiktokService: TiktokService,
     private readonly twitterService: TwitterService,
     private readonly youtubeService: YoutubeService,
+    @InjectQueue(CREDENTIAL_REFRESH_QUEUE)
+    private readonly refreshQueue: Queue<CredentialRefreshJobData>,
   ) {
     this.platformRefreshers = new Map<CredentialPlatform, TokenRefreshService>([
       [CredentialPlatform.FACEBOOK, this.facebookService],
@@ -97,9 +113,10 @@ export class CronCredentialsService {
   }
 
   /**
-   * Run every hour to refresh tokens that will expire soon.
-   * Most tokens are refreshed within the hour before they expire; long-lived
-   * ones (Threads) get a window of days.
+   * Run every hour. Finds the connected credentials whose token expires soon
+   * and queues one refresh job for each. The database stays the source of
+   * truth for what is due: a queue that lost its jobs costs one hourly tick,
+   * and the job re-checks the credential before it refreshes anything.
    */
   async refreshExpiringTokens(): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -113,44 +130,74 @@ export class CronCredentialsService {
         return;
       }
 
-      this.logger.log(
-        `${url} found ${expiringCredentials.length} credentials expiring soon`,
+      // One job per credential per hour: a sweep that runs twice in an hour
+      // does not queue it twice, and one that failed all its attempts is tried
+      // again by the next hour's sweep.
+      const hour = Math.floor(Date.now() / HOUR_MS);
+      await this.refreshQueue.addBulk(
+        expiringCredentials.map((credential) => ({
+          data: { credentialId: credential.id },
+          name: 'refresh',
+          opts: {
+            attempts: CREDENTIAL_REFRESH_ATTEMPTS,
+            backoff: {
+              delay: CREDENTIAL_REFRESH_BACKOFF_MS,
+              type: 'exponential',
+            },
+            jobId: `${credential.id}-${hour}`,
+            removeOnComplete: 100,
+            removeOnFail: 100,
+          },
+        })),
       );
 
-      const results: PromiseSettledResult<RefreshResult>[] = [];
-      for (
-        let offset = 0;
-        offset < expiringCredentials.length;
-        offset += REFRESH_BATCH_SIZE
-      ) {
-        results.push(
-          ...(await Promise.allSettled(
-            expiringCredentials
-              .slice(offset, offset + REFRESH_BATCH_SIZE)
-              .map((credential) => this.refreshCredential(credential, url)),
-          )),
-        );
-      }
-
-      // Count successes and failures
-      const successes = results.filter(
-        (r: PromiseSettledResult<RefreshResult>) =>
-          r.status === 'fulfilled' && r.value.success,
-      ).length;
-      const failures = results.filter(
-        (r: PromiseSettledResult<RefreshResult>) =>
-          r.status === 'rejected' ||
-          (r.status === 'fulfilled' && !r.value.success),
-      ).length;
-
       this.logger.log(`${url} completed`, {
-        failures,
-        successes,
-        total: expiringCredentials.length,
+        queued: expiringCredentials.length,
       });
     } catch (error: unknown) {
       this.logger.error(`${url} failed`, error);
     }
+  }
+
+  /**
+   * One queued job. Reloads the credential, so a job that waited, or a
+   * credential refreshed or disconnected since it was queued, is skipped.
+   * Throws only for a failure worth another attempt; a refusal by the provider
+   * or a credential that is gone is final.
+   */
+  async refreshQueuedCredential(credentialId: string): Promise<void> {
+    const url = `${this.constructorName} refreshQueuedCredential`;
+    const credential = (await this.credentialsService.findOne({
+      id: credentialId,
+      isConnected: true,
+      isDeleted: false,
+    })) as CredentialDocument | null;
+
+    if (!credential || !this.isRefreshDue(credential)) {
+      return;
+    }
+
+    const result = await this.refreshCredential(credential, url);
+    if (
+      !result.success &&
+      result.error !== undefined &&
+      !isFinalRefreshFailure(result.error)
+    ) {
+      throw result.error;
+    }
+  }
+
+  private isRefreshDue(credential: CredentialDocument): boolean {
+    if (!credential.accessTokenExpiry) {
+      return false;
+    }
+    const platform = fromPrismaCredentialPlatform(
+      String(credential.platform ?? ''),
+    );
+    const leadMs =
+      (platform && LONG_LIVED_REFRESH_LEAD_MS[platform]) ||
+      DEFAULT_REFRESH_LEAD_MS;
+    return credential.accessTokenExpiry.getTime() < Date.now() + leadMs;
   }
 
   /**

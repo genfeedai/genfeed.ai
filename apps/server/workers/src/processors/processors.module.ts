@@ -6,6 +6,7 @@ import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatch
 import { AccountGenerationProcessor } from '@workers/processors/api/queues/account-generation/account-generation.processor';
 import { BrandRelocationProcessor } from '@workers/processors/api/queues/brand-relocation/brand-relocation.processor';
 import { ContextEmbeddingProcessor } from '@workers/processors/api/queues/context-embedding/context-embedding.processor';
+import { CredentialRefreshProcessor } from '@workers/processors/api/queues/credential-refresh/credential-refresh.processor';
 import { LlmCostSettlementProcessor } from '@workers/processors/api/queues/llm-cost-settlement/llm-cost-settlement.processor';
 /**
  * Processors Module (Workers)
@@ -76,6 +77,7 @@ import { ConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
 import { HttpModule } from '@nestjs/axios';
 import { forwardRef, Module } from '@nestjs/common';
+import { CronCredentialsModule } from '@workers/crons/credentials/cron.credentials.module';
 import { CronPostsModule } from '@workers/crons/posts/cron.posts.module';
 import { AgentTurnWorkflowProcessor } from '@workers/processors/api/collections/workflows/services/agent-turn-workflow.processor';
 import { BackgroundSystemWorkflowProcessor } from '@workers/processors/api/collections/workflows/services/background-system-workflow.processor';
@@ -113,6 +115,7 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     WorkersQueuesModule,
     NotificationDeliveryRecoveryModule,
     forwardRef(() => CronPostsModule),
+    CronCredentialsModule,
     // Config
     forwardRef(() => ConfigModule),
     // Collection modules (provide services injected by processors)
@@ -179,6 +182,7 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
   providers: [
     ContextEmbeddingProcessor,
     BrandRelocationProcessor,
+    CredentialRefreshProcessor,
     AccountGenerationProcessor,
     TurboRewriteProcessor,
     CreditDeductionProcessor,
