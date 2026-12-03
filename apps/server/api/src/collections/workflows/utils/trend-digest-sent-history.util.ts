@@ -1,5 +1,6 @@
 import type { CacheService } from '@api/services/cache/cache.service';
 import { type TrendDigestItem, trendDigestItemKey } from '@genfeedai/helpers';
+import { traced } from '@libs/tracing/traced';
 
 const DIGEST_SENT_CACHE_PREFIX = 'trends:digest-sent';
 /** A clip stays out of the digest for two weeks after it was shown. */
@@ -38,14 +39,17 @@ async function readEntries(
 }
 
 /** Keys of the videos and topics this org's earlier digests already showed. */
-export async function readSentDigestKeys(
-  cache: CacheService,
-  organizationId: string,
-  now: number = Date.now(),
-): Promise<ReadonlySet<string>> {
-  const entries = await readEntries(cache, organizationId, now);
-  return new Set(entries.map((entry) => entry.key));
-}
+export const readSentDigestKeys = traced(
+  'readSentDigestKeys',
+  async (
+    cache: CacheService,
+    organizationId: string,
+    now: number = Date.now(),
+  ): Promise<ReadonlySet<string>> => {
+    const entries = await readEntries(cache, organizationId, now);
+    return new Set(entries.map((entry) => entry.key));
+  },
+);
 
 /**
  * Remembers what this digest shows so tomorrow's lead story is a different
@@ -54,21 +58,24 @@ export async function readSentDigestKeys(
  * again just before the write, so a digest that finished in between keeps its
  * keys.
  */
-export async function rememberSentDigestKeys(
-  cache: CacheService,
-  organizationId: string,
-  shown: TrendDigestItem[],
-  now: number = Date.now(),
-): Promise<void> {
-  if (shown.length === 0) {
-    return;
-  }
-  const current = await readEntries(cache, organizationId, now);
-  const entries = [
-    ...current,
-    ...shown.map((item) => ({ key: trendDigestItemKey(item), sentAt: now })),
-  ].slice(-DIGEST_SENT_KEY_LIMIT);
-  await cache.set(historyKey(cache, organizationId), entries, {
-    ttl: DIGEST_SENT_TTL_SECONDS,
-  });
-}
+export const rememberSentDigestKeys = traced(
+  'rememberSentDigestKeys',
+  async (
+    cache: CacheService,
+    organizationId: string,
+    shown: TrendDigestItem[],
+    now: number = Date.now(),
+  ): Promise<void> => {
+    if (shown.length === 0) {
+      return;
+    }
+    const current = await readEntries(cache, organizationId, now);
+    const entries = [
+      ...current,
+      ...shown.map((item) => ({ key: trendDigestItemKey(item), sentAt: now })),
+    ].slice(-DIGEST_SENT_KEY_LIMIT);
+    await cache.set(historyKey(cache, organizationId), entries, {
+      ttl: DIGEST_SENT_TTL_SECONDS,
+    });
+  },
+);
