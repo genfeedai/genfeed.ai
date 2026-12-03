@@ -73,14 +73,19 @@ describe('agent instruction extractors', () => {
       filesImportingUiSdkWebCss(
         new Map([
           ['apps/web/src/app.css', '@import "@ui-sdk/core/web.css";'],
+          ['apps/web/src/main.ts', "import '@ui-sdk/core/web.css';"],
           [
             'apps/web/app/styles.css',
             '/* `@ui-sdk/core/web.css` is not imported */\n@layer ui-sdk;',
           ],
+          [
+            'scripts/architecture/check-agent-instructions.ts',
+            "return code.includes('@ui-sdk/core/web.css');",
+          ],
           ['AGENTS.md', 'Do not import `@ui-sdk/core/web.css`.'],
         ]),
       ),
-    ).toEqual(['apps/web/src/app.css']);
+    ).toEqual(['apps/web/src/app.css', 'apps/web/src/main.ts']);
   });
 
   it('compares symlink targets', () => {

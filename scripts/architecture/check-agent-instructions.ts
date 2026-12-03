@@ -469,17 +469,31 @@ export function findForbiddenSchemaFields(schema: string): string[] {
 
 const BLOCK_COMMENT_PATTERN = /\/\*[\s\S]*?\*\//gu;
 const LINE_COMMENT_ONLY_PATTERN = /^\s*\/\/.*$/gmu;
+const CSS_STYLESHEET_IMPORT =
+  /@import\s+(?:url\(\s*)?['"]@ui-sdk\/core\/web\.css['"]/u;
+const JS_STYLESHEET_IMPORT =
+  /(?:^|[^@\w])(?:from\s+|import\s*\(?|require\s*\()\s*['"]@ui-sdk\/core\/web\.css['"]/u;
 
-/** An import of the stylesheet, not a comment that names it in order to forbid it. */
-export function sourceImportsUiSdkWebCss(source: string): boolean {
+/**
+ * A real import of the stylesheet. Naming it in a comment, a diagnostic, or a
+ * test fixture is not an import.
+ */
+export function sourceImportsUiSdkWebCss(
+  file: string,
+  source: string,
+): boolean {
   BLOCK_COMMENT_PATTERN.lastIndex = 0;
   LINE_COMMENT_ONLY_PATTERN.lastIndex = 0;
 
   const code = source
     .replace(BLOCK_COMMENT_PATTERN, '')
     .replace(LINE_COMMENT_ONLY_PATTERN, '');
+  const pattern = file.endsWith('.css')
+    ? CSS_STYLESHEET_IMPORT
+    : JS_STYLESHEET_IMPORT;
 
-  return code.includes('@ui-sdk/core/web.css');
+  pattern.lastIndex = 0;
+  return pattern.test(code);
 }
 
 export function filesImportingUiSdkWebCss(
@@ -489,7 +503,7 @@ export function filesImportingUiSdkWebCss(
 
   for (const [file, source] of files) {
     if (file.endsWith('.md') || file.endsWith('.mdc')) continue;
-    if (sourceImportsUiSdkWebCss(source)) hits.push(file);
+    if (sourceImportsUiSdkWebCss(file, source)) hits.push(file);
   }
 
   return hits.sort();
@@ -758,7 +772,7 @@ function listUiSdkWebCssImports(root: string): string[] {
   return result.stdout
     .split('\n')
     .filter(Boolean)
-    .filter((file) => sourceImportsUiSdkWebCss(readRepoFile(root, file)))
+    .filter((file) => sourceImportsUiSdkWebCss(file, readRepoFile(root, file)))
     .sort();
 }
 
