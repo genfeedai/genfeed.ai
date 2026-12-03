@@ -147,6 +147,34 @@ describe('recurrence preview contract', () => {
     });
   });
 
+  test.each([
+    {
+      timezone: 'Pacific/Auckland',
+      startAt: '2036-04-04T13:00:00.000Z',
+      first: '2036-04-05T13:00:00.000Z',
+    },
+    {
+      timezone: 'Australia/Lord_Howe',
+      startAt: '2026-04-03T14:45:00.000Z',
+      first: '2026-04-04T14:45:00.000Z',
+    },
+  ])(
+    'uses the first occurrence of a repeated local time in $timezone',
+    ({ timezone, startAt, first }) => {
+      expect(
+        previewRecurrenceOccurrences({
+          startAt,
+          timezone,
+          recurrence: {
+            frequency: PostFrequency.DAILY,
+            interval: 1,
+            maxRepeats: 1,
+          },
+        }),
+      ).toMatchObject({ success: true, occurrences: [first] });
+    },
+  );
+
   test('runs an occurrence in a DST gap at the first minute after the gap', () => {
     // 02:30 in New York does not exist on 2026-03-08, when clocks go 02:00 to 03:00.
     const result = previewRecurrenceOccurrences({

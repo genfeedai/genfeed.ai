@@ -6,6 +6,7 @@
  * release is not included. Calendar arithmetic happens in the owning timezone
  * so the local wall-clock time remains stable when the UTC offset changes.
  *
+ * A repeated wall time runs once at its first occurrence.
  * An occurrence whose local time does not exist (a daylight saving gap, such as
  * 02:30 on the spring-forward night) runs at the first minute that does exist,
  * and the series keeps its own local time afterwards. Pass `anchorAt`, the
@@ -273,7 +274,7 @@ function firstExistingInstant(
   local: LocalDateTime,
   formatter: Intl.DateTimeFormat,
 ): Date {
-  const exact = localDateTimeToInstant(local, formatter);
+  const exact = localDateTimeToInstant(local, formatter, 'earlier');
   if (exact) {
     return exact;
   }
@@ -293,6 +294,7 @@ function firstExistingInstant(
         year: next.getUTCFullYear(),
       },
       formatter,
+      'earlier',
     );
     if (instant) {
       return instant;
