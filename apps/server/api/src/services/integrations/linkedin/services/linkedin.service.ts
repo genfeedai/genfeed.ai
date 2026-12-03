@@ -1,4 +1,3 @@
-import { disconnectUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import {
   type ConditionalCredentialWriter,
   SERVER_TOKENS,
@@ -21,10 +20,9 @@ import {
   downloadLinkedInMedia,
   type LinkedInMediaSource,
 } from '@api/services/integrations/linkedin/services/linkedin-media-download.util';
-import {
-  getSafeLinkedInOAuthErrorLog,
-  isLinkedInRefreshRejectedError,
-} from '@api/services/integrations/linkedin/utils/linkedin-oauth-error.util';
+import { toHttpServiceParams } from '@api/services/integrations/linkedin/utils/linkedin-http-params.util';
+import { getSafeLinkedInOAuthErrorLog } from '@api/services/integrations/linkedin/utils/linkedin-oauth-error.util';
+import { disconnectAfterRejectedLinkedInRefresh } from '@api/services/integrations/linkedin/utils/linkedin-refresh-disconnect.util';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import {
   PROVIDER_VERIFICATION_PAGE_SIZE,
@@ -173,29 +171,13 @@ export class LinkedInService {
     return `${this.apiBaseUrl}/${path}`;
   }
 
-  private toHttpServiceParams(
-    searchParams: URLSearchParams,
-  ): Record<string, string | number> {
-    return Object.fromEntries(
-      [...searchParams.entries()].map(([key, value]) => {
-        const numericValue = Number(value);
-        return [
-          key,
-          value.trim() !== '' && Number.isFinite(numericValue)
-            ? numericValue
-            : value,
-        ];
-      }),
-    );
-  }
-
   private async fetchViaHttpService(
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> {
     const parsedUrl = new URL(String(input));
     const url = `${parsedUrl.origin}${parsedUrl.pathname}`;
-    const params = this.toHttpServiceParams(parsedUrl.searchParams);
+    const params = toHttpServiceParams(parsedUrl.searchParams);
     const options = {
       headers: init?.headers as Record<string, string> | undefined,
       params,
@@ -324,32 +306,14 @@ export class LinkedInService {
       return credentials;
     } catch (error: unknown) {
       this.loggerService.error('Refresh token failed', error);
-      // Only a definitive rejection of the grant disconnects the credential.
-      // A network error, a 5xx or a rate limit keeps it connected so the next
-      // run can retry.
-      if (!isLinkedInRefreshRejectedError(error)) {
-        throw error;
-      }
-
-      // Mark credential as disconnected if refresh fails, unless a concurrent
-      // refresh already stored a new token: LinkedIn's docs do not say whether
-      // a refresh retires the refresh token it was given, so a peer's write
-      // wins over this disconnect.
-      const { refreshed } = await disconnectUnlessRefreshedByPeer({
-        isRefreshedByPeer: (stored, loaded) =>
-          stored.accessToken !== loaded.accessToken ||
-          stored.refreshToken !== loaded.refreshToken,
-        loaded: credentials,
+      // Disconnects only when LinkedIn refused the grant, and not when a
+      // concurrent refresh already stored a new token.
+      const refreshed = await disconnectAfterRejectedLinkedInRefresh({
+        brandId,
+        credentials,
+        error,
         organizationId,
-        readStored: () =>
-          this.credentialsService.resolveBrandAccount({
-            brandId,
-            credentialId: credentials.id,
-            isDisconnectedIncluded: true,
-            organizationId,
-            platform: CredentialPlatform.LINKEDIN,
-          }),
-        writer: this.credentialsService,
+        store: this.credentialsService,
       });
       if (refreshed) {
         return refreshed as LinkedInCredential;
