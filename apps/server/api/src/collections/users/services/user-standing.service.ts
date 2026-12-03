@@ -15,6 +15,9 @@ import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** A user holds a handful of subscriptions; this only caps a runaway read. */
+const MAX_SUBSCRIPTIONS_PER_USER = 50;
+
 const LIVE_SUBSCRIPTION_STATUSES = [
   SubscriptionStatus.ACTIVE,
   SubscriptionStatus.TRIALING,
@@ -146,6 +149,7 @@ export class UserStandingService {
           stripeSubscriptionId: { not: null },
           userId,
         },
+        take: MAX_SUBSCRIPTIONS_PER_USER,
       }),
       this.prisma.userSubscription.findMany({
         select: { id: true, stripeSubscriptionId: true },
@@ -156,6 +160,7 @@ export class UserStandingService {
           stripeSubscriptionId: { not: null },
           userId,
         },
+        take: MAX_SUBSCRIPTIONS_PER_USER,
       }),
     ]);
 
@@ -185,12 +190,13 @@ export class UserStandingService {
           // tenant-scope-ignore: the row was read by primary key in this same admin action, across organizations by design.
           await this.prisma.subscription.updateMany({
             data: { cancelAtPeriodEnd: true },
-            where: { id: row.id },
+            where: { id: row.id, userId },
           });
         } else {
+          // sql-risk-audit: ignore bulk-write-tenant-review -- UserSubscription has no organization column; `where` pins the primary key and the owning user.
           await this.prisma.userSubscription.updateMany({
             data: { cancelAtPeriodEnd: true },
-            where: { id: row.id },
+            where: { id: row.id, userId },
           });
         }
         result.cancelledSubscriptions += 1;
