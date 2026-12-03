@@ -264,6 +264,7 @@ describe('useAgentCampaigns', () => {
     });
 
     expect(result.current.campaigns).toEqual([]);
+    expect(result.current.isLoading).toBe(true);
     expect(mockList).not.toHaveBeenCalled();
     await result.current.refresh();
     expect(mockList).not.toHaveBeenCalled();

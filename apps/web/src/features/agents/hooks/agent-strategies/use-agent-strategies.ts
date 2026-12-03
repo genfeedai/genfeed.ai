@@ -80,7 +80,9 @@ export function useAgentStrategies(
 
   return {
     error: isEnabled ? error : null,
-    isLoading,
+    // A held read (scope not ready yet) is still loading: reading `false`
+    // there paints the empty state until the scope resolves.
+    isLoading: !isEnabled || isLoading,
     refresh: async () => {
       if (!isEnabled) {
         return;

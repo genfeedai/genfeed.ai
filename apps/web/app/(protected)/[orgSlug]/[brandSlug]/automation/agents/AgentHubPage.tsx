@@ -475,7 +475,7 @@ export default function AgentHubPage() {
       label="Agents"
       icon={Users}
       right={
-        isEmpty ? undefined : (
+        isEmpty || isLoading ? undefined : (
           <div className="flex items-center gap-2">
             <Button
               icon={<Store className="size-4" />}
