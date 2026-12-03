@@ -206,6 +206,59 @@ describe('Brand viral videos', () => {
   });
 });
 
+describe('Brand digest sources', () => {
+  function setupDigest(keywords: string[]) {
+    const brand = { id: 'brand-1', isDefault: true, label: 'Genfeed' };
+    const service = new TrendsService(
+      {} as never,
+      { find: vi.fn().mockResolvedValue([brand]) } as never,
+      {} as never,
+      {
+        getPreferences: vi.fn().mockResolvedValue({ keywords }),
+      } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {
+        buildTopics: vi.fn().mockResolvedValue([]),
+        tagVideos: vi.fn().mockReturnValue([]),
+      } as never,
+      {} as never,
+    );
+    vi.spyOn(service, 'getBrandViralVideos').mockResolvedValue([]);
+    vi.spyOn(service, 'getTrendsWithAccessControl').mockResolvedValue({
+      trends: [],
+    } as never);
+    const noteBrandRead = vi
+      .spyOn(service, 'noteBrandRead')
+      .mockResolvedValue(undefined);
+    return { noteBrandRead, service };
+  }
+
+  it('counts the digest as a read so the brand keeps its daily niche search', async () => {
+    const { noteBrandRead, service } = setupDigest(['ai influencers']);
+
+    await service.getBrandDigestSources('org-1', { minViralScore: 70 });
+
+    expect(noteBrandRead).toHaveBeenCalledWith('org-1', 'brand-1');
+  });
+
+  it('does not start a niche search for a brand with no niche', async () => {
+    const { noteBrandRead, service } = setupDigest([]);
+
+    expect(
+      await service.getBrandDigestSources('org-1', { minViralScore: 70 }),
+    ).toBeNull();
+    expect(noteBrandRead).not.toHaveBeenCalled();
+  });
+});
+
 describe('Brand observed hashtags and sounds', () => {
   const recent = new Date().toISOString();
   const tech = {

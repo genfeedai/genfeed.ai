@@ -39,7 +39,7 @@ describe('TrendBrandNicheVideoService', () => {
     expect(count).toBe(2);
     expect(apify.searchTikTokByQueries).toHaveBeenCalledWith(
       ['ai influencers'],
-      { limit: 30 },
+      { dateFilter: 'PAST_MONTH', limit: 45 },
       { organizationId: 'org-1', origin: 'social-source' },
     );
     expect(cache.set).toHaveBeenCalledWith(

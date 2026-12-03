@@ -451,6 +451,25 @@ describe('ApifyTikTokService', () => {
       ]);
     });
 
+    it('limits the search to the requested date range', async () => {
+      mockBaseService.runActor.mockResolvedValue([makeTikTokVideo()]);
+
+      await service.searchTikTokByQueries(['ai influencers'], {
+        dateFilter: 'PAST_MONTH',
+        limit: 30,
+      });
+
+      expect(mockBaseService.runActor).toHaveBeenCalledWith(
+        'clockworks/tiktok-scraper',
+        {
+          resultsPerPage: 30,
+          searchQueries: ['ai influencers'],
+          searchSection: '',
+          videoSearchDateFilter: 'PAST_MONTH',
+        },
+      );
+    });
+
     it('bills the organization through the hosted runner when a context is given', async () => {
       researchRunner.run.mockResolvedValue([makeTikTokVideo()]);
 
