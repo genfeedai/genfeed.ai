@@ -443,6 +443,29 @@ describe('AppProtectedTopbar', () => {
     ).toBeTruthy();
   });
 
+  it('keeps the breadcrumb and the account controls on the trailing edge on a plain page', () => {
+    mountShellPanel();
+    render(
+      <AppProtectedTopbar
+        orgSlug="acme"
+        brandSlug="brand"
+        currentApp="playground"
+      />,
+    );
+
+    expect(
+      screen.getByRole('navigation', { name: 'Breadcrumb' }),
+    ).toHaveTextContent('Playground');
+    // In the centred grid the controls take the last column, never the
+    // middle one, so they cannot drift to the centre of the bar.
+    expect(screen.getByTestId('app-protected-topbar-trailing')).toHaveClass(
+      'md:col-start-3',
+    );
+    expect(
+      screen.getByTestId('app-protected-topbar-trailing'),
+    ).toContainElement(screen.getByTestId('topbar-notifications-toggle'));
+  });
+
   it('puts the Apps menu before the panel toggles', () => {
     mountShellPanel();
     render(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
