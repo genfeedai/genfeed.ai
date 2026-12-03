@@ -27,6 +27,7 @@ describe('DiscordService', () => {
     create: vi.fn(),
     findOne: vi.fn(),
     patch: vi.fn(),
+    patchIfUnchanged: vi.fn().mockResolvedValue(true),
     // Multi-account resolution routes through `resolveBrandAccount`; the double
     // answers with whatever `findOne` is primed to return so the existing
     // single-account cases keep describing one connected account.
@@ -224,22 +225,87 @@ describe('DiscordService', () => {
       );
     });
 
-    it('should mark credential as disconnected on refresh failure', async () => {
+    it('disconnects the account when Discord refuses the refresh token', async () => {
       const credentialId = 'test-object-id';
       mockCredentialsService.findOne.mockResolvedValue({
         id: credentialId,
         refreshToken: 'encrypted-token',
       });
       mockHttpService.post.mockReturnValue(
-        throwError(() => new Error('Network error')),
+        throwError(() =>
+          Object.assign(new Error('Bad Request'), {
+            response: { data: { error: 'invalid_grant' }, status: 400 },
+          }),
+        ),
       );
+
+      vi.useFakeTimers();
+      try {
+        const refresh = expect(
+          service.refreshToken(orgId, brandId),
+        ).rejects.toThrow(HttpException);
+        await vi.runAllTimersAsync();
+        await refresh;
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(mockCredentialsService.patchIfUnchanged).toHaveBeenCalledWith(
+        credentialId,
+        orgId,
+        expect.any(Date),
+        { isConnected: false },
+      );
+    });
+
+    it.each([
+      ['a network error', new Error('Network error')],
+      [
+        'a 503',
+        Object.assign(new Error('Unavailable'), { response: { status: 503 } }),
+      ],
+      [
+        'a rate limit',
+        Object.assign(new Error('Too Many'), { response: { status: 429 } }),
+      ],
+    ])('keeps the account connected on %s', async (_name, failure) => {
+      mockCredentialsService.findOne.mockResolvedValue({
+        id: 'test-object-id',
+        refreshToken: 'encrypted-token',
+      });
+      mockHttpService.post.mockReturnValue(throwError(() => failure));
 
       await expect(service.refreshToken(orgId, brandId)).rejects.toThrow(
         HttpException,
       );
-      expect(mockCredentialsService.patch).toHaveBeenCalledWith(credentialId, {
-        isConnected: false,
-      });
+      expect(mockCredentialsService.patch).not.toHaveBeenCalled();
+      expect(mockCredentialsService.patchIfUnchanged).not.toHaveBeenCalled();
+    });
+
+    it('keeps the account connected when a refresh it lost to stored a new token', async () => {
+      const credentialId = 'test-object-id';
+      mockCredentialsService.findOne
+        .mockResolvedValueOnce({
+          id: credentialId,
+          refreshToken: 'encrypted-token',
+        })
+        .mockResolvedValue({
+          id: credentialId,
+          accessToken: 'fresh-access',
+          isConnected: true,
+          refreshToken: 'rotated-token',
+        });
+      mockHttpService.post.mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('Bad Request'), {
+            response: { data: { error: 'invalid_grant' }, status: 400 },
+          }),
+        ),
+      );
+
+      const result = await service.refreshToken(orgId, brandId);
+
+      expect(result).toMatchObject({ accessToken: 'fresh-access' });
+      expect(mockCredentialsService.patchIfUnchanged).not.toHaveBeenCalled();
     });
   });
 });

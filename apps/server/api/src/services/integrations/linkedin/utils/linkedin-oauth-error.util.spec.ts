@@ -1,6 +1,7 @@
 import {
   classifyLinkedInOAuthError,
   getSafeLinkedInOAuthErrorLog,
+  isLinkedInRefreshRejectedError,
   throwMappedLinkedInOAuthError,
 } from '@api/services/integrations/linkedin/utils/linkedin-oauth-error.util';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -128,5 +129,36 @@ describe('LinkedIn OAuth error mapping', () => {
       status: 400,
     });
     expect(JSON.stringify(log)).not.toContain('Authorization code expired');
+  });
+});
+
+describe('isLinkedInRefreshRejectedError', () => {
+  it.each([
+    ['a revoked refresh token (400 invalid_request)', 400, 'invalid_request'],
+    ['an invalid grant', 400, 'invalid_grant'],
+    ['an unauthorized refresh', 401, undefined],
+  ])('is true for %s', (_name, status, code) => {
+    expect(
+      isLinkedInRefreshRejectedError({
+        response: { data: code ? { error: code } : {}, status },
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['a 503', { response: { data: {}, status: 503 } }],
+    ['a rate limit', { response: { data: {}, status: 429 } }],
+    ['a timeout status', { response: { data: {}, status: 408 } }],
+    [
+      'a refused connection',
+      Object.assign(new Error('x'), { code: 'ECONNREFUSED' }),
+    ],
+    [
+      'a misconfigured client',
+      { response: { data: { error: 'invalid_client' }, status: 401 } },
+    ],
+    ['an unclassified error', new Error('boom')],
+  ])('is false for %s', (_name, error) => {
+    expect(isLinkedInRefreshRejectedError(error)).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { disconnectUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { CredentialPlatform, OAuthGrantType } from '@genfeedai/contracts';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { ConfigService } from '@libs/config/config.service';
@@ -24,6 +25,15 @@ export interface DiscordTokenResponse {
   expires_in?: number;
   refresh_token?: string;
   webhook?: DiscordIncomingWebhook;
+}
+
+/** The token endpoint refused the refresh token itself (HTTP 400 or 401). */
+function isDiscordRefreshRejected(error: unknown): boolean {
+  const status =
+    isRecord(error) && isRecord(error.response)
+      ? error.response.status
+      : undefined;
+  return status === 400 || status === 401;
 }
 
 @Traced()
@@ -211,6 +221,8 @@ export class DiscordService {
       );
     }
 
+    let usedRefreshToken: string | undefined;
+
     try {
       const credential = await this.credentialsService.resolveBrandAccount({
         brandId,
@@ -221,6 +233,8 @@ export class DiscordService {
         organizationId,
         platform: CredentialPlatform.DISCORD,
       });
+
+      usedRefreshToken = credential?.refreshToken ?? undefined;
 
       if (!credential?.refreshToken) {
         throw new HttpException(
@@ -279,21 +293,42 @@ export class DiscordService {
 
       this.loggerService.error(`${url} failed`, error);
 
-      // Mark credential as disconnected if refresh fails
-      const credential = await this.credentialsService.resolveBrandAccount({
-        brandId,
-        credentialId,
-        // Token repair has to find the row even after a failed refresh
-        // flipped `isConnected` off.
-        isDisconnectedIncluded: true,
-        organizationId,
-        platform: CredentialPlatform.DISCORD,
-      });
-
-      if (credential) {
-        await this.credentialsService.patch(credential.id, {
-          isConnected: false,
+      // Only the token endpoint refusing the refresh token disconnects the
+      // account; a network error, a 5xx or a rate limit keeps it connected. A
+      // refresh that lost a race to a peer is refused too, so a peer's write
+      // wins over this disconnect.
+      if (isDiscordRefreshRejected(error)) {
+        const loaded = await this.credentialsService.resolveBrandAccount({
+          brandId,
+          credentialId,
+          // Token repair has to find the row even after a failed refresh
+          // flipped `isConnected` off.
+          isDisconnectedIncluded: true,
+          organizationId,
+          platform: CredentialPlatform.DISCORD,
         });
+
+        if (loaded) {
+          const { refreshed } = await disconnectUnlessRefreshedByPeer({
+            isRefreshedByPeer: (stored) =>
+              Boolean(stored.refreshToken) &&
+              stored.refreshToken !== usedRefreshToken,
+            loaded,
+            organizationId,
+            readStored: () =>
+              this.credentialsService.resolveBrandAccount({
+                brandId,
+                credentialId: loaded.id,
+                isDisconnectedIncluded: true,
+                organizationId,
+                platform: CredentialPlatform.DISCORD,
+              }),
+            writer: this.credentialsService,
+          });
+          if (refreshed) {
+            return refreshed;
+          }
+        }
       }
 
       throw new HttpException(

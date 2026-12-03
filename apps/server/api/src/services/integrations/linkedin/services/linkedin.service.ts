@@ -1,4 +1,5 @@
 import {
+  type ConditionalCredentialWriter,
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/server.dependencies';
@@ -19,7 +20,9 @@ import {
   downloadLinkedInMedia,
   type LinkedInMediaSource,
 } from '@api/services/integrations/linkedin/services/linkedin-media-download.util';
+import { toHttpServiceParams } from '@api/services/integrations/linkedin/utils/linkedin-http-params.util';
 import { getSafeLinkedInOAuthErrorLog } from '@api/services/integrations/linkedin/utils/linkedin-oauth-error.util';
+import { disconnectAfterRejectedLinkedInRefresh } from '@api/services/integrations/linkedin/utils/linkedin-refresh-disconnect.util';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import {
   PROVIDER_VERIFICATION_PAGE_SIZE,
@@ -140,7 +143,8 @@ export class LinkedInService {
   constructor(
     private readonly configService: ConfigService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
     @Inject(SERVER_TOKENS.linkedInTrends)
@@ -167,29 +171,13 @@ export class LinkedInService {
     return `${this.apiBaseUrl}/${path}`;
   }
 
-  private toHttpServiceParams(
-    searchParams: URLSearchParams,
-  ): Record<string, string | number> {
-    return Object.fromEntries(
-      [...searchParams.entries()].map(([key, value]) => {
-        const numericValue = Number(value);
-        return [
-          key,
-          value.trim() !== '' && Number.isFinite(numericValue)
-            ? numericValue
-            : value,
-        ];
-      }),
-    );
-  }
-
   private async fetchViaHttpService(
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> {
     const parsedUrl = new URL(String(input));
     const url = `${parsedUrl.origin}${parsedUrl.pathname}`;
-    const params = this.toHttpServiceParams(parsedUrl.searchParams);
+    const params = toHttpServiceParams(parsedUrl.searchParams);
     const options = {
       headers: init?.headers as Record<string, string> | undefined,
       params,
@@ -318,10 +306,18 @@ export class LinkedInService {
       return credentials;
     } catch (error: unknown) {
       this.loggerService.error('Refresh token failed', error);
-      // Mark credential as disconnected if refresh fails
-      await this.credentialsService.patch(credentials.id, {
-        isConnected: false,
+      // Disconnects only when LinkedIn refused the grant, and not when a
+      // concurrent refresh already stored a new token.
+      const refreshed = await disconnectAfterRejectedLinkedInRefresh({
+        brandId,
+        credentials,
+        error,
+        organizationId,
+        store: this.credentialsService,
       });
+      if (refreshed) {
+        return refreshed as LinkedInCredential;
+      }
       throw error;
     }
   }

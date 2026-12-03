@@ -1,5 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
+import { disconnectUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import {
   type ConditionalCredentialWriter,
   SERVER_TOKENS,
@@ -21,17 +22,6 @@ import { BadGatewayException, Inject } from '@nestjs/common';
 import { TwitterApi } from 'twitter-api-v2';
 
 const TWITTER_TOKEN_REFRESH_BUFFER_MS = 15 * 60 * 1000;
-
-/**
- * How long a refresh the provider rejected waits before it re-reads the stored
- * credential. A refresh that lost a race is rejected after the winner already
- * consumed the refresh token, but the winner's database write can still be in
- * flight.
- */
-const TWITTER_REFRESH_RACE_GRACE_MS = 750;
-
-/** How often a disconnect re-reads the credential when a peer keeps writing it. */
-const TWITTER_DISCONNECT_ATTEMPTS = 3;
 
 export function shouldRefreshTwitterAccessToken(
   expiresAt?: Date | string | null,
@@ -187,91 +177,40 @@ export class TwitterTokenRefreshService {
 
   /**
    * Marks the channel disconnected after X refused its refresh token, unless a
-   * concurrent refresh stored a new one. The write matches on the `updatedAt`
-   * this call read, so a peer's write that lands between the read and the
-   * disconnect wins: the call reads again and returns the peer's credential
-   * rather than disconnecting a channel X still serves. Returns that
-   * credential, or null when the channel is (now) disconnected.
+   * concurrent refresh stored a new one (see `disconnectUnlessRefreshedByPeer`).
+   * Returns that credential, or null when the channel is (now) disconnected.
+   * "Refreshed" means the stored refresh token differs from the one this call
+   * loaded and the stored access token is still usable.
    */
   private async disconnectUnlessRefreshedByPeer(
     credentials: CredentialDocument,
     organizationId: string,
     brandId: string,
   ): Promise<CredentialDocument | null> {
-    for (let attempt = 0; attempt < TWITTER_DISCONNECT_ATTEMPTS; attempt += 1) {
-      const { refreshed, stored } = await this.findCredentialRefreshedByPeer(
+    const { isDisconnected, refreshed } = await disconnectUnlessRefreshedByPeer(
+      {
+        isRefreshedByPeer: (stored, loaded) =>
+          Boolean(stored.refreshToken) &&
+          stored.refreshToken !== loaded.refreshToken &&
+          !shouldRefreshTwitterAccessToken(stored.accessTokenExpiry),
+        loaded: credentials,
+        organizationId,
+        readStored: () =>
+          this.findCredential(organizationId, brandId, credentials.id),
+        writer: this.credentialsService,
+      },
+    );
+
+    if (isDisconnected) {
+      await this.recordDisconnected(
         credentials,
         organizationId,
         brandId,
+        'The OAuth refresh token is no longer valid',
       );
-      if (refreshed) {
-        return refreshed;
-      }
-
-      // Already disconnected by a refresh in another process, or deleted.
-      if (!stored || stored.isConnected === false) {
-        return null;
-      }
-
-      const disconnected = await this.credentialsService.patchIfUnchanged(
-        credentials.id,
-        organizationId,
-        new Date(stored.updatedAt),
-        { isConnected: false },
-      );
-      if (disconnected) {
-        await this.recordDisconnected(
-          credentials,
-          organizationId,
-          brandId,
-          'The OAuth refresh token is no longer valid',
-        );
-        return null;
-      }
     }
 
-    // The credential kept changing under this call without a usable token.
-    // Leave it connected: the next refresh reads it again.
-    return null;
-  }
-
-  /**
-   * The credential another refresh stored while this one was in flight, or null
-   * when the stored credential is unchanged and the grant really was rejected.
-   * "Refreshed" means the stored refresh token differs from the one this call
-   * loaded and the stored access token is still usable.
-   */
-  private async findCredentialRefreshedByPeer(
-    loaded: CredentialDocument,
-    organizationId: string,
-    brandId: string,
-  ): Promise<{
-    refreshed: CredentialDocument | null;
-    stored: CredentialDocument | null;
-  }> {
-    let stored: CredentialDocument | null = null;
-
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (attempt > 0) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, TWITTER_REFRESH_RACE_GRACE_MS),
-        );
-      }
-
-      stored = await this.findCredential(organizationId, brandId, loaded.id);
-
-      if (
-        stored?.accessToken &&
-        stored.isConnected !== false &&
-        stored.refreshToken &&
-        stored.refreshToken !== loaded.refreshToken &&
-        !shouldRefreshTwitterAccessToken(stored.accessTokenExpiry)
-      ) {
-        return { refreshed: stored, stored };
-      }
-    }
-
-    return { refreshed: null, stored };
+    return refreshed;
   }
 
   private async markRefreshDisconnected(
