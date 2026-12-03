@@ -41,6 +41,7 @@ import {
   type RawTrendTopic,
   type RawTrendVideo,
   type TrendDigestItem,
+  trendDigestItemKey,
 } from '@genfeedai/helpers';
 import type {
   DigestTrendsLookup,
@@ -72,6 +73,11 @@ const TREND_DIGEST_WORKLOAD_TYPE = 'workflow-trend-digest';
 const DIGEST_CHARGE_DESCRIPTION = 'Daily trends digest';
 /** Long enough to settle right after delivery, short enough to free a stranded hold. */
 const DIGEST_HOLD_TTL_MS = 60 * 60 * 1000;
+const DIGEST_SENT_CACHE_PREFIX = 'trends:digest-sent';
+/** A clip stays out of the digest for two weeks after it was shown. */
+const DIGEST_SENT_TTL_SECONDS = 14 * 24 * 60 * 60;
+/** Bounds the remembered list; the digest shows at most a few rows a day. */
+const DIGEST_SENT_KEY_LIMIT = 200;
 
 @Traced()
 @Injectable()
@@ -441,14 +447,24 @@ export class WorkflowTrendPublishExecutorRegistrarService {
       };
     });
     executor.setTrendsProvider(
-      ({ organizationId, topN, minViralScore, platforms }) =>
-        this.collectDigestTrends(
+      async ({ organizationId, topN, minViralScore, platforms }) => {
+        const sentKeys = await this.readSentDigestKeys(cache, organizationId);
+        const lookup = await this.collectDigestTrends(
           trends,
           topN,
           minViralScore,
           platforms,
           organizationId,
-        ),
+          sentKeys,
+        );
+        await this.rememberSentDigestKeys(
+          cache,
+          organizationId,
+          sentKeys,
+          lookup.trends,
+        );
+        return lookup;
+      },
     );
     executor.setIdempotencyGuard((key, ttlSeconds) =>
       cache.acquireLock(key, ttlSeconds),
@@ -828,6 +844,7 @@ export class WorkflowTrendPublishExecutorRegistrarService {
     minViralScore: number,
     platforms: string[],
     organizationId?: string,
+    excludeKeys?: ReadonlySet<string>,
   ): Promise<DigestTrendsLookup> {
     const empty: DigestTrendsLookup = { sourceTopicCount: 0, trends: [] };
     if (!organizationId) {
@@ -856,14 +873,51 @@ export class WorkflowTrendPublishExecutorRegistrarService {
         topics: sources.topics satisfies RawTrendTopic[],
         videos: sources.videos satisfies RawTrendVideo[],
       },
-      { limit: topN, minViralScore, platforms },
+      { excludeKeys, limit: topN, minViralScore, platforms },
     );
 
     return {
+      alreadySentCount: assembly.alreadySentCount,
       brandLabel: sources.brand.label,
       sourceTopicCount: assembly.sourceTopicCount,
       trends: await this.addAngles(trends, assembly.items, sources.brand),
     };
+  }
+
+  /** Keys of the videos and topics this org's earlier digests already showed. */
+  private async readSentDigestKeys(
+    cache: CacheService,
+    organizationId: string,
+  ): Promise<ReadonlySet<string>> {
+    const stored = await cache.get<string[]>(
+      cache.generateKey(DIGEST_SENT_CACHE_PREFIX, organizationId),
+    );
+    return new Set(Array.isArray(stored) ? stored : []);
+  }
+
+  /**
+   * Remembers what this digest shows so tomorrow's lead story is a different
+   * clip. Recorded when the digest is built, like the once-a-day marker, so a
+   * send that fails is not retried with the same lead.
+   */
+  private async rememberSentDigestKeys(
+    cache: CacheService,
+    organizationId: string,
+    previous: ReadonlySet<string>,
+    shown: TrendDigestItem[],
+  ): Promise<void> {
+    if (shown.length === 0) {
+      return;
+    }
+    const keys = [
+      ...previous,
+      ...shown.map((item) => trendDigestItemKey(item)),
+    ].slice(-DIGEST_SENT_KEY_LIMIT);
+    await cache.set(
+      cache.generateKey(DIGEST_SENT_CACHE_PREFIX, organizationId),
+      keys,
+      { ttl: DIGEST_SENT_TTL_SECONDS },
+    );
   }
 
   /** A failed or partial answer leaves those rows without an idea; it never drops them. */

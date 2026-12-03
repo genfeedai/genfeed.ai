@@ -157,6 +157,19 @@ describe('TrendDigestExecutor', () => {
     expect(mocks.renderer).not.toHaveBeenCalled();
   });
 
+  it('skips with nothing-new when every trend was already in an earlier digest', async () => {
+    mocks.trendsProvider.mockResolvedValueOnce({
+      alreadySentCount: 1,
+      sourceTopicCount: 1,
+      trends: [],
+    });
+    const result = await executor.execute(makeInput());
+    expect((result.data as TrendDigestSkippedOutput).reason).toBe(
+      'nothing-new',
+    );
+    expect(mocks.renderer).not.toHaveBeenCalled();
+  });
+
   it('explains a skip when source topics miss the viral and platform filters', async () => {
     mocks.trendsProvider.mockResolvedValueOnce({
       sourceTopicCount: 50,

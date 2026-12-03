@@ -45,6 +45,11 @@ export type DigestOwnerResolver = (
  * viral-score and platform gates. `sourceTopicCount === 0` is an empty corpus.
  */
 export interface DigestTrendsLookup {
+  /**
+   * Rows that cleared the filters but were left out because an earlier digest
+   * already showed them. With no rows left, the digest is skipped, not resent.
+   */
+  alreadySentCount?: number;
   /** Brand the topics were chosen for. */
   brandLabel?: string;
   sourceTopicCount: number;
@@ -91,6 +96,7 @@ export type TrendDigestSkipReason =
   | 'already-ran-today'
   | 'insufficient-credits'
   | 'no-trends'
+  | 'nothing-new'
   | `no-matching-trends: ${string}`;
 
 export interface TrendDigestSkippedOutput {
@@ -243,6 +249,9 @@ export class TrendDigestExecutor extends BaseExecutor {
       : 0;
 
     if (trends.length === 0) {
+      if ((lookup.alreadySentCount ?? 0) > 0) {
+        return this.skip('nothing-new');
+      }
       if (sourceTopicCount <= 0) {
         return this.skip('no-trends');
       }
