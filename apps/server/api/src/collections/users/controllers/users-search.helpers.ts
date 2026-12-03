@@ -28,14 +28,24 @@ export function buildUserSearchWhere(
 }
 
 /**
- * The `where` fragment for the admin "Standing" filter. Banned wins over
- * churned: a banned user who also unsubscribed shows as banned. Churned is an
- * unsubscribed, unbanned user; active is everyone else. No standing adds no
- * constraint.
+ * The `where` fragment for the admin "Standing" filter. A ban holds until its
+ * expiry (no expiry is permanent), so a user whose temporary ban has run out
+ * is not banned, the same rule the identity resolver and the badge apply.
+ * Banned wins over churned: a banned user who also unsubscribed shows as
+ * banned. Churned is an unsubscribed user who is not banned; active is
+ * everyone else. No standing adds no constraint.
  */
 export function buildUserStandingWhere(
   standing: UserStanding | undefined,
+  now: Date = new Date(),
 ): Prisma.UserWhereInput {
+  const isBanned: Prisma.UserWhereInput = {
+    banned: true,
+    OR: [{ banExpires: null }, { banExpires: { gt: now } }],
+  };
+  const isNotBanned: Prisma.UserWhereInput = {
+    OR: [{ banned: false }, { banExpires: { lte: now } }],
+  };
   const isUnsubscribed: Prisma.UserWhereInput = {
     lifecycleEmailPreference: {
       is: { marketingUnsubscribedAt: { not: null } },
@@ -43,11 +53,11 @@ export function buildUserStandingWhere(
   };
   switch (standing) {
     case 'banned':
-      return { banned: true };
+      return isBanned;
     case 'churned':
-      return { banned: false, ...isUnsubscribed };
+      return { AND: [isNotBanned, isUnsubscribed] };
     case 'active':
-      return { banned: false, NOT: isUnsubscribed };
+      return { AND: [isNotBanned, { NOT: isUnsubscribed }] };
     default:
       return {};
   }
