@@ -1,4 +1,6 @@
+import { disconnectUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import {
+  type ConditionalCredentialWriter,
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/server.dependencies';
@@ -140,7 +142,8 @@ export class LinkedInService {
   constructor(
     private readonly configService: ConfigService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
     @Inject(SERVER_TOKENS.linkedInTrends)
@@ -318,10 +321,29 @@ export class LinkedInService {
       return credentials;
     } catch (error: unknown) {
       this.loggerService.error('Refresh token failed', error);
-      // Mark credential as disconnected if refresh fails
-      await this.credentialsService.patch(credentials.id, {
-        isConnected: false,
+      // Mark credential as disconnected if refresh fails, unless a concurrent
+      // refresh already stored a new token: LinkedIn's docs do not say whether
+      // a refresh retires the refresh token it was given, so a peer's write
+      // wins over this disconnect.
+      const { refreshed } = await disconnectUnlessRefreshedByPeer({
+        isRefreshedByPeer: (stored, loaded) =>
+          stored.accessToken !== loaded.accessToken ||
+          stored.refreshToken !== loaded.refreshToken,
+        loaded: credentials,
+        organizationId,
+        readStored: () =>
+          this.credentialsService.resolveBrandAccount({
+            brandId,
+            credentialId: credentials.id,
+            isDisconnectedIncluded: true,
+            organizationId,
+            platform: CredentialPlatform.LINKEDIN,
+          }),
+        writer: this.credentialsService,
       });
+      if (refreshed) {
+        return refreshed as LinkedInCredential;
+      }
       throw error;
     }
   }

@@ -1,6 +1,8 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
+import { disconnectUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { recordTrendProviderOutcome } from '@api/collections/trends/utils/trend-refresh-evidence.util';
 import {
+  type ConditionalCredentialWriter,
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/server.dependencies';
@@ -93,7 +95,8 @@ export class TiktokService {
     private readonly configService: ConfigService,
 
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
   ) {
@@ -145,6 +148,61 @@ export class TiktokService {
         `${context} - failed to mark credential as disconnected`,
         patchError,
       );
+    }
+  }
+
+  /**
+   * Disconnects the channel after TikTok refused its refresh token, unless a
+   * concurrent refresh already stored a new one. Returns that credential, or
+   * null when the channel was disconnected or left as it was.
+   */
+  private async disconnectUnlessRefreshedByPeer(
+    organizationId: string,
+    brandId: string,
+    credentialId: string | undefined,
+    usedRefreshToken: string | undefined,
+    error: unknown,
+    context: string,
+  ): Promise<CredentialDocument | null> {
+    try {
+      const loaded = await this.findCredential(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      if (!loaded) {
+        return null;
+      }
+
+      const { isDisconnected, refreshed } =
+        await disconnectUnlessRefreshedByPeer({
+          isRefreshedByPeer: (stored) =>
+            Boolean(stored.refreshToken) &&
+            stored.refreshToken !== usedRefreshToken,
+          loaded,
+          organizationId,
+          readStored: () =>
+            this.findCredential(organizationId, brandId, loaded.id),
+          writer: this.credentialsService,
+        });
+
+      if (isDisconnected) {
+        this.loggerService.warn(
+          `${context} - credential marked as disconnected due to auth error`,
+          {
+            credentialId: loaded.id.toString(),
+            errorCode: this.getErrorCode(error),
+          },
+        );
+      }
+
+      return refreshed;
+    } catch (disconnectError: unknown) {
+      this.loggerService.error(
+        `${context} - failed to mark credential as disconnected`,
+        disconnectError,
+      );
+      return null;
     }
   }
 
@@ -469,26 +527,19 @@ export class TiktokService {
 
       // If auth error, mark credential as disconnected
       if (this.isAuthError(error)) {
-        const credential = await this.findCredential(
+        // TikTok rotates the refresh token on every refresh: a refusal after
+        // another refresh stored a new one is the spent token, not a lost
+        // grant, so a peer's write wins over this disconnect.
+        const refreshedByPeer = await this.disconnectUnlessRefreshedByPeer(
           organizationId,
           brandId,
           credentialId,
+          usedRefreshToken,
+          error,
+          url,
         );
-        // Refresh tokens rotate: a refusal after another refresh stored a new
-        // one is the spent token, not a lost grant.
-        if (
-          credential?.accessToken &&
-          credential.refreshToken &&
-          credential.refreshToken !== usedRefreshToken
-        ) {
-          return normalizeCredential(credential);
-        }
-        if (credential) {
-          await this.handleAuthError(
-            credential.id,
-            this.getErrorCode(error),
-            url,
-          );
+        if (refreshedByPeer) {
+          return normalizeCredential(refreshedByPeer);
         }
       }
 

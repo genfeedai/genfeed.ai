@@ -28,6 +28,7 @@ vi.mock('linkedin-api-client', () => ({
 }));
 
 import {
+  type ConditionalCredentialWriter,
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/server.dependencies';
@@ -57,11 +58,12 @@ describe('LinkedInService', () => {
     findOne: vi.fn(),
     mergeWarmupSignals: vi.fn(),
     patch: vi.fn(),
+    patchIfUnchanged: vi.fn().mockResolvedValue(true),
     // Multi-account resolution routes through `resolveBrandAccount`; the double
     // answers with whatever `findOne` is primed to return so the existing
     // single-account cases keep describing one connected account.
     resolveBrandAccount: vi.fn(),
-  } satisfies ServerCredentialStore;
+  } satisfies ServerCredentialStore & ConditionalCredentialWriter;
   mockCredentialsService.resolveBrandAccount.mockImplementation(
     (options: { credentialId?: string | null }) =>
       (mockCredentialsService.findOne as Mock)(options),
@@ -754,12 +756,47 @@ describe('LinkedInService', () => {
         new Error('Refresh failed'),
       );
 
-      await expect(service.refreshToken(orgId, brandId)).rejects.toThrow(
-        'Refresh failed',
+      vi.useFakeTimers();
+      try {
+        const refresh = expect(
+          service.refreshToken(orgId, brandId),
+        ).rejects.toThrow('Refresh failed');
+        await vi.runAllTimersAsync();
+        await refresh;
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(mockCredentialsService.patchIfUnchanged).toHaveBeenCalledWith(
+        credId,
+        orgId,
+        expect.any(Date),
+        { isConnected: false },
       );
-      expect(mockCredentialsService.patch).toHaveBeenCalledWith(credId, {
-        isConnected: false,
-      });
+    });
+
+    it('keeps the account connected when a concurrent refresh stored a new token', async () => {
+      const credId = 'test-object-id';
+      mockCredentialsService.findOne
+        .mockResolvedValueOnce({
+          accessToken: 'old-access',
+          id: credId,
+          refreshToken: 'encrypted-token',
+        })
+        .mockResolvedValue({
+          accessToken: 'fresh-access',
+          id: credId,
+          isConnected: true,
+          refreshToken: 'fresh-token',
+        });
+      mockAuthClientInstance.exchangeRefreshTokenForAccessToken.mockRejectedValue(
+        new Error('Refresh failed'),
+      );
+
+      const result = await service.refreshToken(orgId, brandId);
+
+      expect(result).toMatchObject({ accessToken: 'fresh-access', id: credId });
+      expect(mockCredentialsService.patchIfUnchanged).not.toHaveBeenCalled();
+      expect(mockCredentialsService.patch).not.toHaveBeenCalled();
     });
   });
 
