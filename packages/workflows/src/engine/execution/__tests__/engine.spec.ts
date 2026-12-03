@@ -8,6 +8,7 @@ import type {
 import { createExecutableActionNode } from '../../utils/action-node';
 import { type NodeExecutor, WorkflowEngine } from '../engine';
 import { PermanentExecutionError } from '../execution-error';
+import { planWorkflowVariations } from '../workflow-variations';
 
 // Real @genfeedai/actions output contracts are closed schemas
 // (`additionalProperties: false`), so mock executors must return
@@ -160,6 +161,55 @@ describe('WorkflowEngine', () => {
     it('should return undefined for unregistered type', () => {
       expect(engine.getExecutor('unknown')).toBeUndefined();
     });
+  });
+
+  describe('workflow variations', () => {
+    const workflow = makeWorkflow([
+      makeNode('first', 'imageGen', { variationIndex: 1 }),
+      makeNode('second', 'imageGen', { variationIndex: 2 }),
+      makeNode('third', 'imageGen', { variationIndex: 3 }),
+    ]);
+
+    it.each([
+      {
+        variations: undefined,
+        credits: 15,
+        statuses: ['completed', 'completed', 'completed'],
+      },
+      {
+        variations: 1,
+        credits: 5,
+        statuses: ['completed', 'skipped', 'skipped'],
+      },
+    ])(
+      'selects and estimates the requested branches ($variations)',
+      async ({ variations, credits, statuses }) => {
+        const fixture = createTestEngine({ creditCosts: { imageGen: 5 } });
+        fixture.registerExecutor('imageGen', async () =>
+          buildFixtureOutput('imageGen'),
+        );
+        const plan = planWorkflowVariations(workflow, variations);
+        const result = await fixture.execute(workflow, { variations });
+
+        expect(result.status).toBe('completed');
+        expect(
+          ['first', 'second', 'third'].map(
+            (id) => result.nodeResults.get(id)?.status,
+          ),
+        ).toEqual(statuses);
+        expect(fixture.estimateCredits(plan.workflow.nodes)).toBe(credits);
+        expect(result.totalCreditsUsed).toBe(credits);
+      },
+    );
+
+    it.each([0, 4, 1.5])(
+      'rejects invalid variation count %s',
+      async (variations) => {
+        await expect(engine.execute(workflow, { variations })).rejects.toThrow(
+          'Workflow variations must be an integer from 1 to 3',
+        );
+      },
+    );
   });
 
   describe('topologicalSort (via execute)', () => {

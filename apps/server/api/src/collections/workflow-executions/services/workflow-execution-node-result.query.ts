@@ -134,7 +134,8 @@ export function buildNodeResultProgressQuery(
         COUNT(*) FILTER (
           WHERE node_result.status IN (
             ${SharedWorkflowExecutionStatus.COMPLETED}::text,
-            ${SharedWorkflowExecutionStatus.FAILED}::text
+            ${SharedWorkflowExecutionStatus.FAILED}::text,
+            ${'SKIPPED'}::text
           )
         ) AS completed_count,
         COUNT(*) AS result_count

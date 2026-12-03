@@ -34,6 +34,7 @@ export const workflowAdmissionExecutableSchema = z
             inputs: z.array(z.string()),
             isLocked: z.boolean().optional(),
             cachedOutput: z.json().optional(),
+            variationIndex: z.number().int().positive().optional(),
           })
           .strict(),
       )

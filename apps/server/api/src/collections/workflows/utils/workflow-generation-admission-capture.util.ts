@@ -4,7 +4,10 @@ import {
   PLAYGROUND_FABRICATED_EXTEND_WORKFLOW_ID,
   PLAYGROUND_NATIVE_EXTEND_WORKFLOW_ID,
 } from '@api/collections/workflows/services/playground-extend-workflow-definition';
-import { WorkflowEngineConverterService } from '@api/collections/workflows/services/workflow-engine-converter.service';
+import {
+  prepareWorkflowRunGraph,
+  WorkflowEngineConverterService,
+} from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { EXECUTABLE_WORKFLOW_IDENTITY_SELECT } from '@api/collections/workflows/services/workflow-executor.constants';
 import {
   getSystemWorkflowMetadata,
@@ -224,14 +227,20 @@ export async function captureWorkflowGenerationAdmissionSource(
     userId: input.actorUserId,
   });
   const converter = new WorkflowEngineConverterService();
-  const executable = converter.applyRuntimeInputValues(
+  const { workflow } = prepareWorkflowRunGraph(
+    converter,
     document,
-    converter.convertToExecutableWorkflow(document),
     input.trigger.data,
+    {
+      selectedNodeIds:
+        input.selection.mode === 'partial'
+          ? input.selection.requestedNodeIds
+          : undefined,
+    },
   );
   return buildWorkflowGenerationAdmissionSource(
     input,
-    projectWorkflowAdmissionExecutable(executable),
+    projectWorkflowAdmissionExecutable(workflow),
     version.contentHash,
   );
 }

@@ -3,6 +3,10 @@ import { WorkflowGenerationBillingService } from '@api/collections/credits/servi
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowMediaBillingPlanService } from '@api/collections/workflows/services/workflow-media-billing-plan.service';
 import { assertWorkflowGenerationActorAdmission } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
+import {
+  captureWorkflowGenerationAdmissionSource,
+  type WorkflowGenerationAdmissionCaptureInput,
+} from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import { parseWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-source.util';
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
@@ -47,6 +51,47 @@ export class WorkflowGenerationAdmissionPlanService {
     private readonly generationBilling: WorkflowGenerationBillingService,
     private readonly brandAccess: BrandAccessService,
   ) {}
+
+  /** Read-only preview; preparation has the same pricing path as funding. */
+  async quoteVariations(input: WorkflowGenerationAdmissionCaptureInput) {
+    const quote = async (request: WorkflowGenerationAdmissionCaptureInput) => {
+      const source = await captureWorkflowGenerationAdmissionSource(
+        this.prisma,
+        request,
+      );
+      if (
+        source?.state !== 'available' ||
+        !source.workflow.nodes.some((node) => node.variationIndex !== undefined)
+      )
+        unavailable('Workflow variation quote is unavailable');
+      await assertWorkflowGenerationActorAdmission(
+        this.brandAccess,
+        source,
+        this.prisma,
+      );
+      return this.compileAllocations('variation-quote', source);
+    };
+    const [allocations, single] = await Promise.all([
+      quote(input),
+      quote({
+        ...input,
+        trigger: {
+          ...input.trigger,
+          data: { ...input.trigger.data, variations: 1 },
+        },
+      }),
+    ]);
+    const sum = (nodes: WorkflowGenerationNodeAllocation[]) =>
+      nodes.reduce((credits, node) => credits + (node.quote?.credits ?? 0), 0);
+    return {
+      totalCredits: sum(allocations),
+      oneVariationCredits: sum(single),
+      breakdown: allocations.map(({ nodeId, quote }) => ({
+        nodeId,
+        credits: quote?.credits ?? 0,
+      })),
+    };
+  }
 
   async fundExecution(
     executionId: string,

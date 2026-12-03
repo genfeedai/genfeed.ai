@@ -3,11 +3,13 @@ import { WorkflowExecutionsService } from '@api/collections/workflow-executions/
 import { sumPersistedNodeCredits } from '@api/collections/workflow-executions/services/workflow-node-credits';
 import type { WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
+import { prepareWorkflowRunGraph } from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { WorkflowExecutionFinalizerService } from '@api/collections/workflows/services/workflow-execution-finalizer.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowExecutionProgressService } from '@api/collections/workflows/services/workflow-execution-progress.service';
 import type {
   DelayResumeJobData,
+  PreparedWorkflowExecution,
   TriggerEvent,
   WorkflowExecutionResult,
 } from '@api/collections/workflows/services/workflow-executor.types';
@@ -33,30 +35,13 @@ import {
   WorkflowStatus,
 } from '@genfeedai/contracts';
 import type { ValidatedAgentScope } from '@genfeedai/contracts/interfaces';
-import type {
-  ExecutableWorkflow,
-  ExecutionRunResult,
-} from '@genfeedai/workflows/engine';
+import type { ExecutionRunResult } from '@genfeedai/workflows/engine';
 import {
   applyWorkflowEtaProgress,
   precomputeWorkflowEtaPlan,
-  type WorkflowEtaPlan,
 } from '@helpers/generation-eta.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-
-type PreparedWorkflowExecution = {
-  etaPlan: WorkflowEtaPlan;
-  executableWorkflow: ExecutableWorkflow;
-  executionId: string;
-  initialEta: ReturnType<typeof applyWorkflowEtaProgress>;
-  isSystemAction: boolean;
-  keepsWorkflowActive: boolean;
-  organizationId: string;
-  startedAt: Date;
-  workflowId: string;
-  workflowLabel: string;
-};
 
 /**
  * The nodes a partial run was started for, as recorded on its execution.
@@ -164,8 +149,6 @@ export class WorkflowExecutionRunnerService {
       userId: actorUserId,
     };
     const workflowLabel = this.documentService.getWorkflowLabel(workflowDoc);
-    let executableWorkflow =
-      this.engineAdapter.convertToExecutableWorkflow(workflowDoc);
     const existingExecution = await this.executionsService.getRuntimeState(
       executionId,
       jobData.organizationId,
@@ -174,12 +157,13 @@ export class WorkflowExecutionRunnerService {
     // selected nodes and the inputs upstream of them (#11075).
     const selectedNodeIds = readSelectedNodeIds(existingExecution?.metadata);
     const respectLocks = readRespectLocks(existingExecution?.metadata);
-    executableWorkflow = this.engineAdapter.applyRuntimeInputValues(
-      workflowDoc,
-      executableWorkflow,
-      triggerEvent.data,
-      { selectedNodeIds },
-    );
+    const { workflow: executableWorkflow, skippedNodes } =
+      prepareWorkflowRunGraph(
+        this.engineAdapter,
+        workflowDoc,
+        triggerEvent.data,
+        { selectedNodeIds },
+      );
     await this.assertResumedAgentScope(
       existingExecution?.metadata,
       triggerEvent.userId,
@@ -201,6 +185,9 @@ export class WorkflowExecutionRunnerService {
           nodeOutputCache: jobData.nodeOutputCache,
           // The resumed run follows the lock rule the run it continues started
           // with (#11169).
+          ...(skippedNodes.length
+            ? { skippedVariationNodes: skippedNodes }
+            : {}),
           respectLocks,
           // Without the selection the graph runner plans the whole workflow
           // and runs every node not yet completed, selected or not.
@@ -225,10 +212,10 @@ export class WorkflowExecutionRunnerService {
         completedAt: result.completedAt,
         error: result.error,
         executionId,
-        nodeResults: this.graphService.buildNodeSummaries(
-          result,
-          executableWorkflow.nodes,
-        ),
+        nodeResults: this.graphService.buildNodeSummaries(result, [
+          ...executableWorkflow.nodes,
+          ...skippedNodes,
+        ]),
         startedAt: new Date(),
         status: finalStatus,
         totalCreditsUsed: result.totalCreditsUsed,
@@ -292,6 +279,9 @@ export class WorkflowExecutionRunnerService {
         event,
         prepared.executionId,
         {
+          ...(prepared.skippedNodes.length
+            ? { skippedVariationNodes: prepared.skippedNodes }
+            : {}),
           baselineEstimatedDurationMs: prepared.initialEta.estimatedDurationMs,
           respectLocks: graphOptions?.respectLocks,
           selectedNodeIds: graphOptions?.selectedNodeIds,
@@ -338,15 +328,13 @@ export class WorkflowExecutionRunnerService {
       input.trigger === WorkflowExecutionTrigger.SCHEDULED ||
       input.trigger === WorkflowExecutionTrigger.EVENT ||
       isSystemAction;
-    let executableWorkflow = this.engineAdapter.convertToExecutableWorkflow(
+    const { workflow, skippedNodes } = prepareWorkflowRunGraph(
+      this.engineAdapter,
       input.workflowDoc,
-    );
-    executableWorkflow = this.engineAdapter.applyRuntimeInputValues(
-      input.workflowDoc,
-      executableWorkflow,
       input.event.data,
       { selectedNodeIds: input.selectedNodeIds },
     );
+    let executableWorkflow = workflow;
     if (typeof input.metadata?.scheduledFireJobId === 'string') {
       executableWorkflow = {
         ...executableWorkflow,
@@ -411,7 +399,7 @@ export class WorkflowExecutionRunnerService {
                 : { respectLocks: input.respectLocks }),
             },
             remainingDurationMs: initialEta.remainingDurationMs,
-            totalNodes: executableWorkflow.nodes.length,
+            totalNodes: executableWorkflow.nodes.length + skippedNodes.length,
             trigger: input.trigger,
             workflowId,
             workflowVersionId: input.workflowDoc.versionId,
@@ -434,6 +422,7 @@ export class WorkflowExecutionRunnerService {
       input.event.organizationId,
     );
     return {
+      skippedNodes,
       etaPlan,
       executableWorkflow,
       executionId,
@@ -566,10 +555,10 @@ export class WorkflowExecutionRunnerService {
     ) {
       await this.engineAdapter.applyScheduledDigestCharge(
         prepared.workflowId,
-        this.graphService.buildNodeSummaries(
-          result,
-          prepared.executableWorkflow.nodes,
-        ),
+        this.graphService.buildNodeSummaries(result, [
+          ...prepared.executableWorkflow.nodes,
+          ...prepared.skippedNodes,
+        ]),
       );
     }
     if (prepared.executableWorkflow.emitSharedEvents !== false) {
@@ -610,10 +599,10 @@ export class WorkflowExecutionRunnerService {
       completedAt: result.completedAt,
       error: result.error,
       executionId: prepared.executionId,
-      nodeResults: this.graphService.buildNodeSummaries(
-        result,
-        prepared.executableWorkflow.nodes,
-      ),
+      nodeResults: this.graphService.buildNodeSummaries(result, [
+        ...prepared.executableWorkflow.nodes,
+        ...prepared.skippedNodes,
+      ]),
       startedAt: prepared.startedAt,
       status: finalStatus,
       totalCreditsUsed: result.totalCreditsUsed,

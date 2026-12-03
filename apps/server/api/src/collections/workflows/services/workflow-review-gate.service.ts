@@ -3,6 +3,7 @@ import { WorkflowExecutionsService } from '@api/collections/workflow-executions/
 import type { WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import type { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
+import { prepareWorkflowRunGraph } from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { WorkflowExecutionFinalizerService } from '@api/collections/workflows/services/workflow-execution-finalizer.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowExecutionProgressService } from '@api/collections/workflows/services/workflow-execution-progress.service';
@@ -667,11 +668,9 @@ export class WorkflowReviewGateService {
         input.execution.userId,
       ),
     };
-    let executableWorkflow =
-      this.engineAdapter.convertToExecutableWorkflow(workflowDoc);
-    executableWorkflow = this.engineAdapter.applyRuntimeInputValues(
+    const { workflow: executableWorkflow } = prepareWorkflowRunGraph(
+      this.engineAdapter,
       workflowDoc,
-      executableWorkflow,
       input.execution.inputValues ?? {},
     );
 

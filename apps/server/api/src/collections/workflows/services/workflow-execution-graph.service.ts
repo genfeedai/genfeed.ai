@@ -265,7 +265,10 @@ export class WorkflowExecutionGraphService {
         output: nodeResult.output as Record<string, unknown> | undefined,
         retryCount: nodeResult.retryCount,
         startedAt: nodeResult.startedAt,
-        status: mapEngineNodeStatus(nodeResult.status),
+        status:
+          nodeResult.status === 'skipped'
+            ? 'SKIPPED'
+            : mapEngineNodeStatus(nodeResult.status),
       });
     }
 
