@@ -15,6 +15,7 @@ import {
   HIGGSFIELD_CREDENTIAL_PROBE_PATH,
 } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
 import { OPENROUTER_FIRST_PARTY_PROVIDER_POLICY } from '@api/services/integrations/openrouter/dto/openrouter.dto';
+import { validateVexqoKey } from '@api/services/integrations/vexqo/vexqo-key-validation';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ByokProvider } from '@genfeedai/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
@@ -633,7 +634,7 @@ export class ByokService {
         case ByokProvider.APIFY:
           return await this.validateApify(apiKey);
         case ByokProvider.VEXQO:
-          return await this.validateVexqo(apiKey);
+          return await validateVexqoKey(this.httpService, apiKey);
         default:
           return { error: `Unsupported provider: ${provider}`, isValid: false };
       }
@@ -961,30 +962,6 @@ export class ByokService {
       return { isValid: true };
     } catch {
       return { error: 'Invalid Higgsfield credentials', isValid: false };
-    }
-  }
-
-  private async validateVexqo(
-    apiKey: string,
-  ): Promise<{ isValid: boolean; error?: string }> {
-    if (!apiKey.trim())
-      return { error: 'A Vexqo API key is required', isValid: false };
-    try {
-      // Account reads validate credentials without spending collection credits.
-      await firstValueFrom(
-        this.httpService.get('https://api.vexqo.dev/account', {
-          headers: { 'X-API-Key': apiKey },
-          timeout: 15_000,
-          maxRedirects: 0,
-        }),
-      );
-      return { isValid: true };
-    } catch {
-      // Axios errors contain request headers; never forward or log them.
-      return {
-        error: 'Could not validate the Vexqo key. Check the key and try again.',
-        isValid: false,
-      };
     }
   }
 
