@@ -6,6 +6,7 @@ import {
   type RawTrendHashtag,
   type RawTrendSound,
   type RawTrendVideo,
+  trendDigestItemKey,
 } from './trend-digest-source.helper';
 
 const video: RawTrendVideo = {
@@ -305,5 +306,51 @@ describe('buildTrendDigestItems', () => {
 
     expect(assembly.items).toEqual([]);
     expect(assembly.sourceTopicCount).toBe(0);
+  });
+});
+
+describe('assembleTrendDigest sent history', () => {
+  const second: RawTrendVideo = {
+    ...video,
+    title: 'Dog learns to skateboard',
+    videoUrl: 'https://tiktok.com/@b/video/2',
+    viewCount: 900_000,
+    viralScore: 92,
+  };
+
+  it('leads with the next clip once the top one was already sent', () => {
+    const sent = new Set(['tiktok:https://tiktok.com/@a/video/1']);
+
+    const assembly = assembleTrendDigest(
+      { hashtags: [], sounds: [], videos: [video, second] },
+      { excludeKeys: sent, minViralScore: 70 },
+    );
+
+    expect(assembly.items.map((item) => item.topic)).toEqual([
+      'Dog learns to skateboard',
+    ]);
+    expect(assembly.alreadySentCount).toBe(1);
+  });
+
+  it('returns nothing, and says why, when every clip was already sent', () => {
+    const sent = new Set([
+      'tiktok:https://tiktok.com/@a/video/1',
+      'tiktok:https://tiktok.com/@b/video/2',
+    ]);
+
+    const assembly = assembleTrendDigest(
+      { hashtags: [], sounds: [], videos: [video, second] },
+      { excludeKeys: sent, minViralScore: 70 },
+    );
+
+    expect(assembly.items).toEqual([]);
+    expect(assembly.alreadySentCount).toBe(2);
+    expect(assembly.sourceTopicCount).toBe(2);
+  });
+
+  it('keys a row without a link by its topic, ignoring case', () => {
+    expect(
+      trendDigestItemKey({ platform: 'TikTok', topic: ' Launch Thread ' }),
+    ).toBe('tiktok:launch thread');
   });
 });
