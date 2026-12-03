@@ -8,7 +8,6 @@ import {
   getBrowserTimezone,
   resolveTimeZone,
 } from '@genfeedai/helpers/formatting/timezone/timezone.helper';
-import type { ViewOption } from '@genfeedai/props/ui/navigation/view-option.props';
 import {
   isImageIngredient,
   isVideoIngredient,
@@ -18,12 +17,15 @@ import {
   LazyMasonryImage,
   LazyMasonryVideo,
 } from '@ui/lazy/masonry/LazyMasonry';
-import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
+import { PanelTabs } from '@ui/primitives/panel-tabs';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import EvaluationCard from '@/components/evaluation/card/EvaluationCard';
 import SeoScorecard from '@/components/evaluation/seo-scorecard/SeoScorecard';
 import InspectorSection from '@/components/posts/post-detail-sidebar/InspectorSection';
+import EngagementPreview, {
+  hasEngagementEstimate,
+} from '@/features/posts/components/posts/engagement-preview/EngagementPreview';
 import TikTokPublishingSettings from '@/features/posts/components/posts/tiktok-publishing/TikTokPublishingSettings';
 import YouTubePublishingSettings from '@/features/posts/components/posts/youtube-publishing/YouTubePublishingSettings';
 import { isPostPublished } from '@/features/posts/detail/post-published.helper';
@@ -33,7 +35,7 @@ import PostSidebarDestination from './PostSidebarDestination';
 import PostSidebarLineage, { getReviewDecisionKey } from './PostSidebarLineage';
 import PostSidebarWhenDock from './PostSidebarWhenDock';
 
-type InspectorTab = 'details' | 'preview';
+type InspectorTab = 'publish' | 'checks' | 'engagement' | 'details';
 
 export default function PostDetailSidebar({
   post,
@@ -47,6 +49,7 @@ export default function PostDetailSidebar({
   analyticsStats,
   reviewSummary,
   preview,
+  headerAction,
   isPerformanceShown = true,
   onScheduleChange,
   onScheduleSave,
@@ -62,7 +65,7 @@ export default function PostDetailSidebar({
   const browserTimezone = useMemo(() => getBrowserTimezone(), []);
   const scheduleTimezone = resolveTimeZone(post?.timezone, browserTimezone);
   const contentId = post?.id ?? '';
-  const [activeTab, setActiveTab] = useState<InspectorTab>('details');
+  const [activeTab, setActiveTab] = useState<InspectorTab>('publish');
   const [isTikTokReady, setIsTikTokReady] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const viewableIngredients = useMemo(
@@ -118,200 +121,51 @@ export default function PostDetailSidebar({
       post.category === PostCategory.REEL) &&
     post.ingredients.length > 0;
 
-  const evaluationScore =
-    evaluation?.data?.status === Status.COMPLETED
-      ? evaluation.data.overallScore
-      : undefined;
-  const checksSummary = [
-    typeof evaluationScore === 'number'
-      ? translate('qualitySummary', { score: evaluationScore })
-      : null,
-    typeof post.seoScore === 'number'
-      ? translate('seoSummary', { score: Math.round(post.seoScore) })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
   const firstStat = analyticsStats[0];
-  const isPreviewActive = Boolean(preview) && activeTab === 'preview';
-  const inspectorViews: ViewOption<InspectorTab>[] = [
-    { icon: null, label: translate('tabs.details'), type: 'details' },
-    { icon: null, label: translate('tabs.preview'), type: 'preview' },
-  ];
+  const hasDetails =
+    hasReviewLineage || (isPublished && post.ingredients?.length > 0);
+  const hasPerformance =
+    isPublished && isPerformanceShown && Boolean(firstStat);
+  const hasEstimate = !isPublished && hasEngagementEstimate(post.platform);
 
-  return (
-    <div className={cn('flex flex-col', className)}>
-      {preview ? (
-        <div className="flex pb-3">
-          <ViewMenu
-            activeView={activeTab}
-            onChange={setActiveTab}
-            options={inspectorViews}
-            trigger="label"
-          />
-        </div>
-      ) : null}
-
-      {isPreviewActive ? (
-        <div data-testid="post-inspector-preview">{preview}</div>
-      ) : null}
-
-      {/* Stays mounted behind the Preview tab: unmounting TikTok settings would
-          report "not ready" and block publishing from the dock. */}
-      <div
-        className={cn('flex flex-col', isPreviewActive && 'hidden')}
-        data-testid="post-inspector-details"
-      >
-        <PostSidebarDestination
-          post={post}
-          credential={credential}
-          isPublished={isPublished}
-        />
-
-        {!isPublished && isYouTube ? (
-          <InspectorSection
-            title={translate('youtubeSettings')}
-            isDefaultOpen
-            testId="inspector-youtube"
-          >
-            <YouTubePublishingSettings
-              key={post.id}
-              post={post}
-              isEmbedded
-              onSaved={onSettingsSaved}
-            />
-          </InspectorSection>
-        ) : null}
-
-        {!isPublished && isTikTok ? (
-          <InspectorSection
-            title={translate('tiktokSettings')}
-            summary={
-              isTikTokReady
-                ? translate('tiktokReady')
-                : translate('tiktokNeedsSettings')
-            }
-            isDefaultOpen
-            isMountedWhenClosed
-            testId="inspector-tiktok"
-          >
-            <TikTokPublishingSettings
-              key={post.id}
-              post={post}
-              isEmbedded
-              onSaved={onSettingsSaved}
-              onReadinessChange={handleTikTokReadinessChange}
-            />
-          </InspectorSection>
-        ) : null}
-
-        {isPublished && isPerformanceShown && firstStat ? (
-          <InspectorSection
-            title={translate('performance')}
-            summary={`${firstStat.value} ${firstStat.label}`}
-            isDefaultOpen
-            testId="inspector-performance"
-          >
-            <dl className="flex flex-wrap gap-x-5 gap-y-2 pb-3">
-              {analyticsStats.map((stat) => (
-                <div key={stat.label} className="flex items-baseline gap-1.5">
-                  <dd className="text-sm font-semibold tabular-nums text-foreground">
-                    {stat.value}
-                  </dd>
-                  <dt className="text-xs text-muted-foreground">
-                    {stat.label}
-                  </dt>
-                </div>
-              ))}
-            </dl>
-          </InspectorSection>
-        ) : null}
-
-        {hasReviewLineage && reviewSummary ? (
-          <InspectorSection
-            title={translate('lineage')}
-            summary={
-              reviewSummary.reviewDecision
-                ? translate(
-                    `decisions.${getReviewDecisionKey(reviewSummary.reviewDecision)}`,
-                  )
-                : (reviewSummary.sourceWorkflowName ?? undefined)
-            }
-            testId="inspector-lineage"
-          >
-            <PostSidebarLineage reviewSummary={reviewSummary} />
-          </InspectorSection>
-        ) : null}
-
+  const publishContent = (
+    <div className="flex flex-col">
+      {!isPublished && isYouTube ? (
         <InspectorSection
-          title={translate('checks')}
-          summary={checksSummary || translate('notRun')}
-          isDefaultOpen={!isPublished}
-          testId="inspector-checks"
+          title={translate('youtubeSettings')}
+          isDefaultOpen
+          testId="inspector-youtube"
         >
-          <div className="flex flex-col gap-4">
-            <EvaluationCard
-              variant="embedded"
-              contentId={post.id}
-              contentType="post"
-              evaluation={evaluation ?? undefined}
-              isEvaluating={isEvaluating}
-              isPublished={isPublished}
-              onEvaluate={async () => {
-                await evaluate();
-              }}
-            />
-
-            <SeoScorecard
-              variant="embedded"
-              score={post.seoScore}
-              scorecard={post.seoBreakdown}
-              contentTypeLabel={translate('postLabel')}
-              isScoring={isScoringSeo}
-              hasUnsavedChanges={isSeoDirty}
-              onScore={onScoreSeo}
-            />
-          </div>
+          <YouTubePublishingSettings
+            key={post.id}
+            post={post}
+            isEmbedded
+            onSaved={onSettingsSaved}
+          />
         </InspectorSection>
+      ) : null}
 
-        {isPublished && post.ingredients?.length > 0 ? (
-          <InspectorSection
-            title={translate('ingredients')}
-            summary={String(post.ingredients.length)}
-            testId="inspector-ingredients"
-          >
-            <div className="grid grid-cols-2 gap-4">
-              {viewableIngredients.map((ing, index) =>
-                isImageIngredient(ing) ? (
-                  <div key={ing.id}>
-                    <LazyMasonryImage
-                      image={ing as IImage}
-                      isActionsEnabled={false}
-                      isContainerHovered={true}
-                      onClickIngredient={() => setLightboxIndex(index)}
-                    />
-                  </div>
-                ) : (
-                  <div key={ing.id}>
-                    <LazyMasonryVideo
-                      video={ing as IVideo}
-                      isActionsEnabled={false}
-                      isContainerHovered={true}
-                      onClickIngredient={() => setLightboxIndex(index)}
-                    />
-                  </div>
-                ),
-              )}
-            </div>
-            <MediaLightbox
-              items={viewableIngredients}
-              startIndex={lightboxIndex ?? 0}
-              open={lightboxIndex !== null}
-              onClose={() => setLightboxIndex(null)}
-            />
-          </InspectorSection>
-        ) : null}
-      </div>
+      {!isPublished && isTikTok ? (
+        <InspectorSection
+          title={translate('tiktokSettings')}
+          summary={
+            isTikTokReady
+              ? translate('tiktokReady')
+              : translate('tiktokNeedsSettings')
+          }
+          isDefaultOpen
+          isMountedWhenClosed
+          testId="inspector-tiktok"
+        >
+          <TikTokPublishingSettings
+            key={post.id}
+            post={post}
+            isEmbedded
+            onSaved={onSettingsSaved}
+            onReadinessChange={handleTikTokReadinessChange}
+          />
+        </InspectorSection>
+      ) : null}
 
       <PostSidebarWhenDock
         post={post}
@@ -326,6 +180,174 @@ export default function PostDetailSidebar({
         onScheduleSave={onScheduleSave}
         onPublishNow={onPublishNow}
         {...(canPublishViaTikTokApp ? { onPublishViaTikTokApp } : {})}
+      />
+    </div>
+  );
+
+  const checksContent = (
+    <div className="flex flex-col gap-4 py-4">
+      <EvaluationCard
+        variant="embedded"
+        contentId={post.id}
+        contentType="post"
+        evaluation={evaluation ?? undefined}
+        isEvaluating={isEvaluating}
+        isPublished={isPublished}
+        onEvaluate={async () => {
+          await evaluate();
+        }}
+      />
+
+      <SeoScorecard
+        variant="embedded"
+        score={post.seoScore}
+        scorecard={post.seoBreakdown}
+        contentTypeLabel={translate('postLabel')}
+        isScoring={isScoringSeo}
+        hasUnsavedChanges={isSeoDirty}
+        onScore={onScoreSeo}
+      />
+    </div>
+  );
+
+  const engagementContent = hasPerformance ? (
+    <dl className="flex flex-wrap gap-x-5 gap-y-2 py-4">
+      {analyticsStats.map((stat) => (
+        <div key={stat.label} className="flex items-baseline gap-1.5">
+          <dd className="text-sm font-semibold tabular-nums text-foreground">
+            {stat.value}
+          </dd>
+          <dt className="text-xs text-muted-foreground">{stat.label}</dt>
+        </div>
+      ))}
+    </dl>
+  ) : (
+    <div className="py-4">
+      <EngagementPreview post={post} />
+    </div>
+  );
+
+  const detailsContent = (
+    <div className="flex flex-col">
+      {hasReviewLineage && reviewSummary ? (
+        <InspectorSection
+          title={translate('lineage')}
+          summary={
+            reviewSummary.reviewDecision
+              ? translate(
+                  `decisions.${getReviewDecisionKey(reviewSummary.reviewDecision)}`,
+                )
+              : (reviewSummary.sourceWorkflowName ?? undefined)
+          }
+          testId="inspector-lineage"
+        >
+          <PostSidebarLineage reviewSummary={reviewSummary} />
+        </InspectorSection>
+      ) : null}
+
+      {isPublished && post.ingredients?.length > 0 ? (
+        <InspectorSection
+          title={translate('ingredients')}
+          summary={String(post.ingredients.length)}
+          testId="inspector-ingredients"
+        >
+          <div className="grid grid-cols-2 gap-4">
+            {viewableIngredients.map((ing, index) =>
+              isImageIngredient(ing) ? (
+                <div key={ing.id}>
+                  <LazyMasonryImage
+                    image={ing as IImage}
+                    isActionsEnabled={false}
+                    isContainerHovered={true}
+                    onClickIngredient={() => setLightboxIndex(index)}
+                  />
+                </div>
+              ) : (
+                <div key={ing.id}>
+                  <LazyMasonryVideo
+                    video={ing as IVideo}
+                    isActionsEnabled={false}
+                    isContainerHovered={true}
+                    onClickIngredient={() => setLightboxIndex(index)}
+                  />
+                </div>
+              ),
+            )}
+          </div>
+          <MediaLightbox
+            items={viewableIngredients}
+            startIndex={lightboxIndex ?? 0}
+            open={lightboxIndex !== null}
+            onClose={() => setLightboxIndex(null)}
+          />
+        </InspectorSection>
+      ) : null}
+    </div>
+  );
+
+  const tabItems = [
+    {
+      content: publishContent,
+      id: 'publish',
+      isOpen: true,
+      // TikTok settings report readiness; unmounting them would block publishing.
+      keepMounted: true,
+      label: isPublished
+        ? translate('tabs.published')
+        : translate('tabs.publish'),
+      testId: 'post-inspector-publish',
+    },
+    {
+      content: checksContent,
+      id: 'checks',
+      isOpen: true,
+      label: translate('tabs.checks'),
+      testId: 'post-inspector-checks',
+    },
+    {
+      content: engagementContent,
+      id: 'engagement',
+      isOpen: hasPerformance || hasEstimate,
+      label: isPublished
+        ? translate('tabs.performance')
+        : translate('tabs.engagement'),
+      testId: 'post-inspector-engagement',
+    },
+    {
+      content: detailsContent,
+      id: 'details',
+      isOpen: hasDetails,
+      label: translate('tabs.details'),
+      testId: 'post-inspector-details',
+    },
+  ];
+  const openTabs = tabItems.filter((item) => item.isOpen);
+  const shownTab = openTabs.some((item) => item.id === activeTab)
+    ? activeTab
+    : (openTabs[0]?.id ?? 'publish');
+
+  return (
+    <div className={cn('flex flex-col', className)}>
+      <PostSidebarDestination
+        action={headerAction}
+        post={post}
+        credential={credential}
+        isPublished={isPublished}
+      />
+
+      {preview ? (
+        <div className="py-4" data-testid="post-inspector-preview">
+          {preview}
+        </div>
+      ) : null}
+
+      <PanelTabs
+        activeTab={shownTab}
+        ariaLabel={translate('tabsLabel')}
+        className="h-auto flex-none"
+        items={tabItems}
+        onTabChange={(id) => setActiveTab(id as InspectorTab)}
+        testId="post-inspector-tabs"
       />
     </div>
   );

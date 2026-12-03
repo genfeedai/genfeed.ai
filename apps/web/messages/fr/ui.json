@@ -973,21 +973,22 @@
     "askAgent": "Demander à l’agent"
   },
   "postDetailInspector": {
+    "tabsLabel": "Sections de la publication",
     "tabs": {
-      "details": "Détails",
-      "preview": "Aperçu"
+      "publish": "Publier",
+      "published": "Publié",
+      "checks": "Vérifications",
+      "engagement": "Engagement",
+      "performance": "Performances",
+      "details": "Détails"
     },
     "tiktokSettings": "Réglages TikTok",
     "youtubeSettings": "Réglages YouTube",
     "tiktokReady": "Prêt",
     "tiktokNeedsSettings": "Réglages requis",
-    "performance": "Performances",
     "lineage": "Provenance",
-    "checks": "Vérifications",
     "ingredients": "Éléments",
-    "qualitySummary": "Qualité {score}",
     "seoSummary": "SEO {score}",
-    "notRun": "Non exécuté",
     "postLabel": "publication",
     "tiktokInboxDelivered": "Livré",
     "tiktokInboxFinish": "Ouvrez votre boîte de réception TikTok pour terminer la modification et publier.",

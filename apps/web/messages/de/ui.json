@@ -973,21 +973,22 @@
     "askAgent": "Agent fragen"
   },
   "postDetailInspector": {
+    "tabsLabel": "Abschnitte des Beitrags",
     "tabs": {
-      "details": "Details",
-      "preview": "Vorschau"
+      "publish": "Veröffentlichen",
+      "published": "Veröffentlicht",
+      "checks": "Prüfungen",
+      "engagement": "Engagement",
+      "performance": "Leistung",
+      "details": "Details"
     },
     "tiktokSettings": "TikTok-Einstellungen",
     "youtubeSettings": "YouTube-Einstellungen",
     "tiktokReady": "Bereit",
     "tiktokNeedsSettings": "Einstellungen erforderlich",
-    "performance": "Leistung",
     "lineage": "Herkunft",
-    "checks": "Prüfungen",
     "ingredients": "Zutaten",
-    "qualitySummary": "Qualität {score}",
     "seoSummary": "SEO {score}",
-    "notRun": "Nicht ausgeführt",
     "postLabel": "Beitrag",
     "tiktokInboxDelivered": "Zugestellt",
     "tiktokInboxFinish": "Öffnen Sie Ihren TikTok-Posteingang, um die Bearbeitung abzuschließen und zu veröffentlichen.",

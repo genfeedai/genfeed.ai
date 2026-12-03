@@ -30,6 +30,7 @@ interface DestinationFact {
  * Not collapsible; it replaces the old platform card and the page fact line.
  */
 export default function PostSidebarDestination({
+  action,
   post,
   credential,
   isPublished,
@@ -93,19 +94,22 @@ export default function PostSidebarDestination({
           size="lg"
         />
 
-        {isTikTokInboxDelivered(post) ? (
-          <Badge variant="info" className="shrink-0">
-            {translate('tiktokInboxDelivered')}
-          </Badge>
-        ) : isTikTokProcessing ? (
-          <Badge variant="info" className="shrink-0">
-            {translate('tiktokProcessing')}
-          </Badge>
-        ) : (
-          <Badge status={post.status} className="shrink-0">
-            {post.status}
-          </Badge>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {isTikTokInboxDelivered(post) ? (
+            <Badge variant="info" className="shrink-0">
+              {translate('tiktokInboxDelivered')}
+            </Badge>
+          ) : isTikTokProcessing ? (
+            <Badge variant="info" className="shrink-0">
+              {translate('tiktokProcessing')}
+            </Badge>
+          ) : (
+            <Badge status={post.status} className="shrink-0">
+              {post.status}
+            </Badge>
+          )}
+          {action}
+        </div>
       </div>
 
       {facts.length > 0 ? (
