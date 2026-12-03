@@ -114,4 +114,33 @@ describe('PromptBarContextRow', () => {
     );
     expect(screen.getByText('Plain')).toBeInTheDocument();
   });
+
+  it('shows a chip without a select action as plain text beside its remove control', () => {
+    fitMocks.isCompact = false;
+    const onRemove = vi.fn();
+    render(
+      <PromptBarContextRow
+        ariaLabel="Picks"
+        groups={[
+          {
+            id: 'picks',
+            items: [
+              {
+                id: 'style',
+                label: 'Surrealism',
+                onRemove,
+                removeLabel: 'Remove Surrealism',
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Surrealism')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Surrealism' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Surrealism' }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+  });
 });

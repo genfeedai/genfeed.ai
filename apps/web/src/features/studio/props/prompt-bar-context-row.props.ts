@@ -12,7 +12,8 @@ export interface PromptBarContextItem {
   /** Thumbnail-only chip; the label stays as its accessible name and tooltip. */
   isIconOnly?: boolean;
   isPressed?: boolean;
-  onSelect: () => void;
+  /** Omitted for a chip that only shows a value and offers Remove. */
+  onSelect?: () => void;
   /** Adds a remove control, e.g. to unpin a preset or clear a selection. */
   onRemove?: () => void;
   removeLabel?: string;

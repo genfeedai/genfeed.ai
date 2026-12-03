@@ -81,6 +81,7 @@ export default function GenerationSetupLookMenu({
               onValueChange={(next) => onSetField(key, next)}
               options={options.map((option) => ({
                 description: option.description,
+                group: option.group,
                 isPlatformDefault: option.isPlatformDefault,
                 label: option.label,
                 thumbnailUrl: option.thumbnailUrl,

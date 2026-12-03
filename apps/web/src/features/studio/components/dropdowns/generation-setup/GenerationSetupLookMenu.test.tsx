@@ -114,4 +114,21 @@ describe('GenerationSetupLookMenu', () => {
     expect(screen.queryByRole('menuitem', { name: /Subject/ })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /Action/ })).toBeNull();
   });
+
+  it('heads the options of a field with their sections, once per run', () => {
+    renderMenu({
+      camera: [
+        { group: 'Angle', key: 'eye-level', label: 'Eye Level' },
+        { group: 'Angle', key: 'low-angle', label: 'Low Angle' },
+        { group: 'Shot size', key: 'close-up', label: 'Close-up' },
+      ],
+    });
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: /Camera/ }), {
+      key: 'ArrowRight',
+    });
+
+    expect(screen.getAllByText('Angle')).toHaveLength(1);
+    expect(screen.getAllByText('Shot size')).toHaveLength(1);
+    expect(screen.getByRole('menuitem', { name: 'Close-up' })).toBeVisible();
+  });
 });
