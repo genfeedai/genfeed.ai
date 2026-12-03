@@ -26,8 +26,9 @@ import { createPortal } from 'react-dom';
  * title, the page's main button (`SubbarControls` `primaryAction`) to its
  * right, and one controls row under it. The bar's controls render there, so the
  * page has no bar of its own and the top bar keeps only the switchers and the
- * account icons. Inside an agent output pane the title still goes there, but
- * the controls stay in the pane's own header.
+ * account icons. Inside an agent output pane there is no page header title
+ * (the top bar breadcrumb names the page) and the controls stay in the pane's
+ * own header.
  *
  * Prefer this over hand-rolled toolbars. Pages may render it directly, or let
  * {@link Container} emit it from `headerTabs` / promoted body `tabs` / `right`.
@@ -123,13 +124,15 @@ export default function SectionTopbar({
       )
     : null;
 
-  // A bar inside an agent output pane: the page title still shows in the page
-  // header, but the controls belong to the pane, so they join the pane's own
-  // header instead of the page above both columns.
+  // A bar inside an agent output pane: the top bar breadcrumb names the page,
+  // so the two-column layout paints no title of its own, and the controls
+  // belong to the pane, so they join the pane's own header.
   if (pageHeader && outputPaneHeader) {
     return (
       <>
-        {pageTitleNode}
+        <h1 className="sr-only" data-testid="section-topbar-title">
+          {title}
+        </h1>
         {outputPaneHeader.slot
           ? createPortal(controls, outputPaneHeader.slot)
           : null}

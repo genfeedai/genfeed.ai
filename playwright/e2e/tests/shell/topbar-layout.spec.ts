@@ -1,0 +1,77 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { expect, test } from '../../fixtures/auth.fixture';
+import { brandPath } from '../../utils/app-chrome';
+import { assertRouteRenders } from '../../utils/route-assertions';
+
+/**
+ * The top bar keeps one layout on every page: the organization and brand
+ * switchers on the leading edge, the breadcrumb naming the page, and the
+ * account icons (plugins, notifications, agent) on the trailing edge.
+ *
+ * Auth and every API call are mocked by the fixtures.
+ */
+
+const ROUTES = [
+  { label: 'a plain page', route: brandPath(APP_ROUTES.WORKSPACE.OVERVIEW) },
+  { label: 'the Editor two-column workspace', route: brandPath('/editor') },
+];
+
+test.describe('Shell — top bar layout', () => {
+  test.setTimeout(90_000);
+
+  for (const { label, route } of ROUTES) {
+    test(`shows the breadcrumb and keeps the account icons on the right of ${label}`, async ({
+      authenticatedPage,
+    }) => {
+      await authenticatedPage.setViewportSize({ height: 800, width: 1440 });
+      await assertRouteRenders(authenticatedPage, route);
+
+      const row = authenticatedPage.getByTestId('app-protected-topbar-inner');
+      const breadcrumb = authenticatedPage
+        .getByTestId('app-protected-topbar-breadcrumb')
+        .getByRole('navigation', { name: 'Breadcrumb' });
+      const trailing = authenticatedPage.getByTestId(
+        'app-protected-topbar-trailing',
+      );
+
+      await expect(breadcrumb).toBeVisible({ timeout: 15_000 });
+      await expect(breadcrumb).not.toBeEmpty();
+      await expect(trailing).toBeVisible();
+
+      const rowBox = await row.boundingBox();
+      const breadcrumbBox = await breadcrumb.boundingBox();
+      const trailingBox = await trailing.boundingBox();
+      if (!rowBox || !breadcrumbBox || !trailingBox) {
+        throw new Error('The top bar did not lay out');
+      }
+
+      // The icons end at the trailing edge of the bar (its padding is 8px)...
+      expect(trailingBox.x + trailingBox.width).toBeGreaterThan(
+        rowBox.x + rowBox.width - 24,
+      );
+      // ...and the breadcrumb never sits on top of them.
+      expect(breadcrumbBox.x + breadcrumbBox.width).toBeLessThanOrEqual(
+        trailingBox.x,
+      );
+    });
+  }
+
+  test('names the Editor page in the top bar, not in the content panel', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ height: 800, width: 1440 });
+    await assertRouteRenders(authenticatedPage, brandPath('/editor'));
+
+    await expect(
+      authenticatedPage
+        .getByTestId('app-protected-topbar-breadcrumb')
+        .getByText('Projects', { exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      authenticatedPage.getByTestId('agent-output-output-pane'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByTestId('page-header-title'),
+    ).toHaveCount(0);
+  });
+});
