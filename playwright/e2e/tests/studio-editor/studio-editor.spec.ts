@@ -6,7 +6,10 @@ import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { StudioPage } from '../../pages/studio.page';
-import { expectOpenProjectLayout } from '../../utils/agent-output-layout';
+import {
+  expectEmptyProjectLayout,
+  expectOpenProjectLayout,
+} from '../../utils/agent-output-layout';
 import { brandPath } from '../../utils/app-chrome';
 import {
   assertRouteRenders,
@@ -221,18 +224,14 @@ test.describe('Studio Editor', () => {
       ).toBeVisible();
     });
 
-    test('keeps both columns while there are no projects, and says what to do first', async ({
+    test('gives the New pane full width while there are no projects', async ({
       authenticatedPage,
     }) => {
       await mockEditorProjects(authenticatedPage);
 
       await assertRouteRenders(authenticatedPage, EDIT_ROUTE);
 
-      const outputPane = authenticatedPage.getByTestId(
-        'agent-output-output-pane',
-      );
-      await expect(outputPane).toBeVisible();
-      await expect(outputPane.getByText('No projects yet')).toBeVisible();
+      await expectEmptyProjectLayout(authenticatedPage);
       await expect(createProjectButton(authenticatedPage)).toBeVisible();
     });
 
@@ -419,12 +418,9 @@ test.describe('Studio Editor', () => {
 
       // "Try again" (resetErrorBoundary → loadProjects) actually recovers.
       await errorAlert.getByRole('button', { name: 'Try again' }).click();
-      await expect(
-        authenticatedPage
-          .getByTestId('agent-output-output-pane')
-          .getByText('No projects yet'),
-      ).toBeVisible();
       await expect(errorAlert).toHaveCount(0);
+      await expectEmptyProjectLayout(authenticatedPage);
+      await expect(createProjectButton(authenticatedPage)).toBeVisible();
     });
   });
 });

@@ -1,5 +1,6 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { expectEmptyProjectLayout } from '../../utils/agent-output-layout';
 import { brandPath } from '../../utils/app-chrome';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
@@ -13,7 +14,7 @@ import { assertRouteRenders } from '../../utils/route-assertions';
 
 const ROUTES = [
   { label: 'a plain page', route: brandPath(APP_ROUTES.WORKSPACE.OVERVIEW) },
-  { label: 'the Editor two-column workspace', route: brandPath('/editor') },
+  { label: 'the empty Editor workspace', route: brandPath('/editor') },
 ];
 
 test.describe('Shell — top bar layout', () => {
@@ -67,9 +68,7 @@ test.describe('Shell — top bar layout', () => {
         .getByTestId('app-protected-topbar-breadcrumb')
         .getByText('Projects', { exact: true }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(
-      authenticatedPage.getByTestId('agent-output-output-pane'),
-    ).toBeVisible();
+    await expectEmptyProjectLayout(authenticatedPage);
     await expect(
       authenticatedPage.getByTestId('page-header-title'),
     ).toHaveCount(0);

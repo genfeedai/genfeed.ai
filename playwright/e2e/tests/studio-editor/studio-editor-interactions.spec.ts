@@ -1,4 +1,5 @@
 import { expect, test } from '../../fixtures/auth.fixture';
+import { expectEmptyProjectLayout } from '../../utils/agent-output-layout';
 import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
 
 /**
@@ -21,7 +22,7 @@ const EDITOR_DETAIL = '/test-org/brand-1/editor/test-project-id';
 test.describe('Studio Editor — Interactions', () => {
   test.setTimeout(90_000);
 
-  test('renders the workspace with the prompt and the empty project list', async ({
+  test('renders the full-width prompt workspace when there are no projects', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(EDITOR_LIST, {
@@ -35,12 +36,7 @@ test.describe('Studio Editor — Interactions', () => {
       }),
     ).toBeVisible({ timeout: 15_000 });
 
-    // The default mock returns no projects: both columns stay, and the right
-    // one holds the empty state.
-    await expect(
-      authenticatedPage.getByTestId('agent-output-output-pane'),
-    ).toBeVisible({ timeout: 15_000 });
-    await expect(authenticatedPage.getByText('No projects yet')).toBeVisible();
+    await expectEmptyProjectLayout(authenticatedPage);
 
     await expect(authenticatedPage.locator('body')).toBeVisible();
     await expectNoErrorOverlay(authenticatedPage);

@@ -1,6 +1,9 @@
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { expectOpenProjectLayout } from '../../utils/agent-output-layout';
+import {
+  expectEmptyProjectLayout,
+  expectOpenProjectLayout,
+} from '../../utils/agent-output-layout';
 import { expectStarterThumbnails } from '../../utils/starter-cards';
 
 const settings = { width: 640, height: 360, fps: 30, durationFrames: 30 };
@@ -84,12 +87,11 @@ test('Motion reviews exact output cost and retains source on a revision conflict
     },
   );
   await page.goto('/test-org/brand-1/motion');
-  // No separate list or new page: the prompt is on the left, projects on the right.
+  // No separate list or new page: the empty workspace leads with its prompt.
   await expect(
     page.getByRole('heading', { name: 'What should Motion make?' }),
   ).toBeVisible();
-  // A brand with no projects still gets both columns; the right one says so.
-  await expect(page.getByTestId('agent-output-output-pane')).toBeVisible();
+  await expectEmptyProjectLayout(page);
   await expect(
     page.getByRole('textbox', { name: 'Project name', exact: true }),
   ).toHaveCount(0);

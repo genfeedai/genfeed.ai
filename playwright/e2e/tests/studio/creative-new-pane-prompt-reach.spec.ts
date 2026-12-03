@@ -2,6 +2,7 @@ import { brandPath } from '@e2e/utils/app-chrome';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { expectEmptyProjectLayout } from '../../utils/agent-output-layout';
 
 const CLIPPER_URL = brandPath(APP_ROUTES.STUDIO.CLIPPER);
 const UPLOAD_ERROR =
@@ -155,17 +156,5 @@ test('a brand with no projects gets the New pane at full width', async ({
   await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
   await openClipper(authenticatedPage);
 
-  const agentPane = authenticatedPage.getByTestId('agent-output-agent-pane');
-  const layout = authenticatedPage.getByTestId('agent-output-layout');
-  await expect(
-    authenticatedPage.getByTestId('agent-output-output-pane'),
-  ).toBeHidden();
-  const [agentBox, layoutBox] = await Promise.all([
-    agentPane.boundingBox(),
-    layout.boundingBox(),
-  ]);
-  if (!agentBox || !layoutBox) {
-    throw new Error('The New pane and its layout must be laid out.');
-  }
-  expect(agentBox.width).toBeGreaterThan(layoutBox.width * 0.95);
+  await expectEmptyProjectLayout(authenticatedPage);
 });
