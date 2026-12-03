@@ -1,5 +1,6 @@
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import {
   isCollectionFetchReady,
   toBrandListParams,
@@ -7,7 +8,6 @@ import {
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useVisiblePolling } from '@hooks/ui/use-visible-polling/use-visible-polling';
 import { PostsService } from '@services/content/posts.service';
-import { useQuery } from '@tanstack/react-query';
 
 const AGENT_POSTS_PAGE_SIZE = 50;
 
@@ -29,9 +29,10 @@ export function useAgentDetailPosts(agentId: string) {
     isLoading,
     isError,
     refetch,
-  } = useQuery<IPost[]>({
+  } = useScopedQuery<IPost[]>({
     queryKey: ['agent-posts', scope.organizationId, scope.brandId, agentId],
-    enabled: isReady,
+    enabled: Boolean(agentId),
+    isReady,
     queryFn: async ({ signal }) =>
       (await getService()).findAll(
         {
@@ -48,7 +49,7 @@ export function useAgentDetailPosts(agentId: string) {
     () => {
       void refetch();
     },
-    { intervalMs: 30_000, isEnabled: isReady },
+    { intervalMs: 30_000, isEnabled: Boolean(agentId) && isReady },
   );
 
   return { isError, isLoading, posts, refetch };

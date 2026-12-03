@@ -3,22 +3,21 @@
 import type { ICampaignPerformance } from '@genfeedai/contracts/interfaces';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import {
   isCollectionFetchReady,
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { CampaignsService } from '@services/content/campaigns.service';
-import { useQuery } from '@tanstack/react-query';
 
 export function useCampaignPerformance(campaignId: string | undefined) {
   const { getToken } = useAuthIdentity();
   const collectionScope = useCollectionScope();
   const { brandId, organizationId, pageScope } = collectionScope;
-  const isEnabled =
-    Boolean(campaignId) && isCollectionFetchReady(collectionScope);
 
-  const { data, error, isLoading, refetch } = useQuery({
-    enabled: isEnabled,
+  const { data, error, isLoading, refetch } = useScopedQuery({
+    enabled: Boolean(campaignId),
+    isReady: isCollectionFetchReady(collectionScope),
     queryFn: async (): Promise<ICampaignPerformance> => {
       const token = await resolveAuthToken(getToken);
       if (!token || !campaignId) {
@@ -39,7 +38,7 @@ export function useCampaignPerformance(campaignId: string | undefined) {
   return {
     error,
     refetch,
-    isLoading: isEnabled && isLoading,
+    isLoading,
     performance: data ?? null,
   };
 }

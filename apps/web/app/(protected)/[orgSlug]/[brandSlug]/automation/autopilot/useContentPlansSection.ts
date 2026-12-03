@@ -21,20 +21,13 @@ export function useContentPlansSection() {
   const notificationsService = NotificationsService.getInstance();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
-  const {
-    plans,
-    pageTotals,
-    isLoading: isPlansLoading,
-    refresh,
-  } = useContentPlans({
+  const { plans, pageTotals, isLoading, refresh } = useContentPlans({
     brandId,
-    enabled: isFetchReady,
+    enabled: scope.pageScope !== 'org',
+    isReady: isFetchReady,
     limit: ITEMS_PER_PAGE,
     page: currentPage,
   });
-
-  // The read is held until the scope resolves; that wait is still loading.
-  const isLoading = !scope.isReady || isPlansLoading;
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);

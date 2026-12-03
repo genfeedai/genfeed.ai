@@ -22,7 +22,7 @@ export function useAvatarImages(
   // Cached per organization: coming back to an avatar picker paints the
   // avatars it already has while it refreshes, instead of an empty list.
   const query = useAuthedQuery({
-    enabled: Boolean(organizationId),
+    isReady: Boolean(organizationId),
     queryFn: async (service, signal) => {
       if (!organizationId) {
         return EMPTY_AVATARS;

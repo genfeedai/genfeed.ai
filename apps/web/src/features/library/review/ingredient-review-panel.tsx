@@ -25,6 +25,7 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { buttonVariants } from '@ui/primitives/button.variants';
+import { Skeleton } from '@ui/primitives/skeleton';
 import { Textarea } from '@ui/primitives/textarea';
 import { Check, ExternalLink, MessageSquare, UserCheck, X } from 'lucide-react';
 import Link from 'next/link';
@@ -73,7 +74,7 @@ export default function IngredientReviewPanel({
   const getTasksService = useAuthedService((token: string) =>
     TasksService.getInstance(token),
   );
-  const { requests } = useIngredientReviewRequests(ingredient.id);
+  const { isLoading, requests } = useIngredientReviewRequests(ingredient.id);
   const { membersById } = useAgentThreadMembers(requests.length > 0);
   const [isRequestOpen, setIsRequestOpen] = useState(false);
   const [isAskingChanges, setIsAskingChanges] = useState(false);
@@ -146,6 +147,11 @@ export default function IngredientReviewPanel({
       setIsDeciding(false);
     }
   };
+
+  if (isLoading)
+    return (
+      <Skeleton aria-label={translate('section')} className="h-24 w-full" />
+    );
 
   return (
     <section aria-label={translate('section')} className="flex flex-col gap-3">

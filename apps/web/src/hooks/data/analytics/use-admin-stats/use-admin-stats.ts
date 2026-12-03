@@ -7,7 +7,7 @@ import { EnvironmentService } from '@genfeedai/services/core/environment.service
 import { getPlaywrightAuthState } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useQuery } from '@tanstack/react-query';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { useMemo } from 'react';
 
 export interface ITimeSeriesDataPoint {
@@ -80,8 +80,9 @@ export function useAdminStats(
     isLoading: isLoadingStats,
     isFetching: isFetchingStats,
     refetch: refetchStats,
-  } = useQuery({
-    enabled: shouldFetch,
+  } = useScopedQuery({
+    enabled: !effectiveIsLoaded || effectiveIsSignedIn,
+    isReady: shouldFetch,
     queryKey: ['admin-stats', ...queryOwner],
     queryFn: async ({ signal }) => {
       if (!shouldFetch) return null;
@@ -100,8 +101,9 @@ export function useAdminStats(
     isLoading: isLoadingLeaderboard,
     isFetching: isFetchingLeaderboard,
     refetch: refetchLeaderboard,
-  } = useQuery({
-    enabled: shouldFetch,
+  } = useScopedQuery({
+    enabled: !effectiveIsLoaded || effectiveIsSignedIn,
+    isReady: shouldFetch,
     queryKey: ['admin-leaderboard', ...queryOwner],
     queryFn: async ({ signal }) => {
       if (!shouldFetch) return [];
@@ -123,8 +125,9 @@ export function useAdminStats(
     isLoading: isLoadingTimeseries,
     isFetching: isFetchingTimeseries,
     refetch: refetchTimeseries,
-  } = useQuery({
-    enabled: shouldFetch,
+  } = useScopedQuery({
+    enabled: !effectiveIsLoaded || effectiveIsSignedIn,
+    isReady: shouldFetch,
     queryKey: ['admin-timeseries', ...queryOwner, startDate, endDate],
     queryFn: async ({ signal }) => {
       if (!shouldFetch) return [];
@@ -191,8 +194,7 @@ export function useAdminStats(
   const isError =
     shouldFetch && (isErrorStats || isErrorLeaderboard || isErrorTimeseries);
   const isLoading =
-    shouldFetch &&
-    (isLoadingStats || isLoadingLeaderboard || isLoadingTimeseries);
+    isLoadingStats || isLoadingLeaderboard || isLoadingTimeseries;
   const isRefreshing =
     shouldFetch &&
     ((isFetchingStats && !isLoadingStats) ||

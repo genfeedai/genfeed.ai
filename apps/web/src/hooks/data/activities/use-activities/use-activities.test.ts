@@ -34,6 +34,7 @@ vi.mock(
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   useBrand: vi.fn(() => ({
     brandId: 'brand-1',
+    isReady: true,
     organizationId: 'org-1',
   })),
 }));
@@ -423,7 +424,7 @@ describe('useActivities', () => {
     // When auth is not ready the query is disabled — activities should be empty
     expect(result.current.activities).toEqual([]);
     expect(result.current.pageTotals).toEqual({ totalDocs: 0, totalPages: 1 });
-    expect(result.current.isLoading).toBe(false);
+    expect(result.current.isLoading).toBe(true);
   });
 
   it('surfaces activity query errors for isolated retry states', async () => {

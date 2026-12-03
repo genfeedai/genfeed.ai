@@ -3,22 +3,21 @@
 import type { ICampaignPaidActivation } from '@genfeedai/contracts/interfaces';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import {
   isCollectionFetchReady,
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { CampaignsService } from '@services/content/campaigns.service';
-import { useQuery } from '@tanstack/react-query';
 
 export function useCampaignActivations(campaignId: string | undefined) {
   const { getToken } = useAuthIdentity();
   const collectionScope = useCollectionScope();
   const { brandId, organizationId, pageScope } = collectionScope;
-  const isEnabled =
-    Boolean(campaignId) && isCollectionFetchReady(collectionScope);
 
-  const { data, isLoading, refetch } = useQuery({
-    enabled: isEnabled,
+  const { data, isLoading, refetch } = useScopedQuery({
+    enabled: Boolean(campaignId),
+    isReady: isCollectionFetchReady(collectionScope),
     queryFn: async (): Promise<ICampaignPaidActivation[]> => {
       const token = await resolveAuthToken(getToken);
       if (!token || !campaignId) {
@@ -38,7 +37,7 @@ export function useCampaignActivations(campaignId: string | undefined) {
 
   return {
     activations: data ?? [],
-    isLoading: isEnabled && isLoading,
+    isLoading,
     refetch,
   };
 }

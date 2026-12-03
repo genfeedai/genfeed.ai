@@ -4,8 +4,8 @@ import type { IPost } from '@genfeedai/contracts/interfaces';
 import { PostsService } from '@genfeedai/services/content/posts.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import type { ScopedQueryResult } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { isServiceOperationError } from '@services/core/operation-error';
-import type { UseQueryResult } from '@tanstack/react-query';
 import { useRef } from 'react';
 
 const POST_STATUS_POLL_INTERVAL_MS = 15_000;
@@ -26,7 +26,7 @@ export interface UsePostDetailQueryOptions {
 export function usePostDetailQuery({
   postId,
   shouldPoll,
-}: UsePostDetailQueryOptions): UseQueryResult<IPost | null, Error> {
+}: UsePostDetailQueryOptions): ScopedQueryResult<IPost | null> {
   const postRef = useRef<IPost | null>(null);
   const query = useAuthedQuery<PostsService, IPost | null>({
     queryFn: async (service) => {

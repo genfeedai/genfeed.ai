@@ -1,7 +1,7 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { ApiKeysService } from '@services/management/api-keys.service';
-import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import type {
   UseConnectGenfeedStatusOptions,
@@ -28,8 +28,8 @@ export function useConnectGenfeedStatus(
     isError,
     isLoading,
     refetch,
-  } = useQuery({
-    enabled: isReady && organizationId.length > 0,
+  } = useScopedQuery({
+    isReady: isReady && organizationId.length > 0,
     queryFn: async () => {
       const service = await getApiKeysService();
       return await service.findAll({ limit: 100 });
@@ -50,7 +50,7 @@ export function useConnectGenfeedStatus(
   }, [refetch]);
   const verifiedConnection = connections[0];
 
-  if (!isReady || isLoading) {
+  if (isLoading) {
     return {
       connections,
       error: null,

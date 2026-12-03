@@ -23,7 +23,8 @@ export function useAgentThreadMembers(enabled = true): {
 } {
   const { organizationId } = useBrand();
   const query = useAuthedQuery<MembersService, AgentThreadMember[]>({
-    enabled: enabled && Boolean(organizationId),
+    enabled,
+    isReady: Boolean(organizationId),
     queryFn: async (service, signal) => {
       const members = await service.findAllPages({}, signal);
       return members

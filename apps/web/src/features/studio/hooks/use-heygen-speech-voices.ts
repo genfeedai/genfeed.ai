@@ -39,7 +39,8 @@ export function useHeyGenSpeechVoices({
   // serves the current one, and coming back to a voice surface paints the
   // cached catalog while it refreshes.
   const query = useAuthedQuery({
-    enabled: isEnabled && Boolean(organizationId),
+    enabled: isEnabled,
+    isReady: Boolean(organizationId),
     queryFn: (service, signal) => service.fetchSpeechVoices(signal),
     queryKey: ['heygen', 'speech-voices', organizationId ?? null],
     service: (token: string) => HeyGenService.getInstance(token),
@@ -57,7 +58,7 @@ export function useHeyGenSpeechVoices({
     error: isEnabled && query.isError ? LOAD_ERROR_MESSAGE : null,
     hasPersonalConnection: catalog?.hasPersonalConnection ?? false,
     isLoaded: catalog !== undefined,
-    isLoading: isEnabled && query.isLoading,
+    isLoading: query.isLoading,
     retry,
     voices: catalog?.voices ?? EMPTY_VOICES,
   };

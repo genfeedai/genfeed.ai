@@ -7,13 +7,14 @@ import type {
 import { MoodBoardsService } from '@genfeedai/services/content/mood-boards.service';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 export function useMoodBoard() {
-  const { isSignedIn } = useAuthIdentity();
-  const { brandId } = useCollectionScope();
+  const { isLoaded, isSignedIn } = useAuthIdentity();
+  const { brandId, pageScope } = useCollectionScope();
   const queryClient = useQueryClient();
 
   const getMoodBoardsService = useAuthedService((token: string) =>
@@ -25,7 +26,7 @@ export function useMoodBoard() {
     isLoading,
     error,
     refetch,
-  } = useQuery<IMoodBoard | undefined>({
+  } = useScopedQuery<IMoodBoard | undefined>({
     queryKey: ['mood-board', brandId],
     queryFn: async () => {
       if (!brandId) {
@@ -34,7 +35,8 @@ export function useMoodBoard() {
       const service = await getMoodBoardsService();
       return service.getByBrand(brandId) as Promise<IMoodBoard>;
     },
-    enabled: !!isSignedIn && !!brandId,
+    enabled: pageScope !== 'org' && (!isLoaded || !!isSignedIn),
+    isReady: !!isSignedIn && !!brandId,
   });
 
   const save = useCallback(

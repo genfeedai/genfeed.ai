@@ -3,8 +3,9 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import type { UpdateGenerationHarnessSettings } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { GenerationHarnessService } from '@services/ai/generation-harness.service';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 
 const SETTINGS_QUERY_KEY = 'generation-harness-settings';
@@ -28,8 +29,9 @@ export function useGenerationHarnessSettings(isOpen: boolean) {
   const savingRef = useRef(false);
 
   const queryKey = [SETTINGS_QUERY_KEY, organizationId, brandId ?? null];
-  const query = useQuery({
-    enabled: isOpen && !!organizationId,
+  const query = useScopedQuery({
+    enabled: isOpen,
+    isReady: !!organizationId,
     gcTime: SETTINGS_GC_TIME_MS,
     queryFn: async ({ signal }) => {
       const service = await getService();

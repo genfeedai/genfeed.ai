@@ -17,7 +17,11 @@ const InsightsOverview = memo(function InsightsOverview({
 }: InsightsOverviewProps) {
   const translate = useTranslations('pages.analytics.insights');
 
-  const { brandId: scopedBrandId, organizationId } = useCollectionScope();
+  const {
+    brandId: scopedBrandId,
+    organizationId,
+    pageScope,
+  } = useCollectionScope();
   const brandId = propBrandId || scopedBrandId;
 
   const {
@@ -27,7 +31,11 @@ const InsightsOverview = memo(function InsightsOverview({
     unavailableReason,
     markInsightRead,
     dismissInsight,
-  } = useInsights({ brandId, enabled: !!brandId });
+  } = useInsights({
+    brandId,
+    enabled: !!propBrandId || pageScope !== 'org',
+    isReady: !!brandId,
+  });
 
   return (
     <div className={cn('space-y-6', className)}>

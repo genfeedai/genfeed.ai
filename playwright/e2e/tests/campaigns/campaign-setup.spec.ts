@@ -4,7 +4,8 @@ import {
   CredentialPlatform,
 } from '@genfeedai/contracts';
 import type { Page } from '@playwright/test';
-import { expect, test } from '../../fixtures/auth.fixture';
+import { expect, firstVisitTest, test } from '../../fixtures/auth.fixture';
+import { expectHeldList } from '../../utils/held-list-read';
 
 const campaignId = 'campaign-layout';
 const campaignPath = `/publishing/campaigns/${campaignId}`;
@@ -219,3 +220,23 @@ test('saves campaign creative context and explicit Library membership through th
     page.getByRole('link', { name: 'View asset 1', exact: true }),
   ).toBeVisible();
 });
+
+firstVisitTest(
+  'campaign ads wait for paid activations before showing the empty list',
+  async ({ authenticatedPage: page }) => {
+    await mockCampaign(page);
+    await expectHeldList(page, {
+      action: page.getByRole('button', {
+        name: 'Prepare paused activation',
+        exact: true,
+      }),
+      empty: page.getByText('No paid activations yet.'),
+      endpoint: `/v1/campaigns/${campaignId}/activations`,
+      loading: page
+        .getByRole('status', { name: 'Loading', exact: true })
+        .first(),
+      path: brandPath(`${campaignPath}/ads`),
+      response: { data: [] },
+    });
+  },
+);

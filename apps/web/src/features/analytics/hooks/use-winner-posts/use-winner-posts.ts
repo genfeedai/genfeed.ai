@@ -3,7 +3,7 @@ import type { IWinnerPost } from '@genfeedai/contracts/interfaces';
 import { AnalyticsService } from '@genfeedai/services/analytics/analytics.service';
 import { getDateRangeKeys } from '@helpers/utils/date-range.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useQuery } from '@tanstack/react-query';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { useMemo } from 'react';
 
 export interface UseWinnerPostsOptions {
@@ -28,7 +28,8 @@ export function useWinnerPosts(options: UseWinnerPostsOptions = {}) {
     [dateRange],
   );
 
-  const { data, error, isLoading, refetch } = useQuery({
+  const { data, error, isLoading, refetch } = useScopedQuery({
+    // Without a date range there are no winners to rank.
     enabled: isEnabled && Boolean(startDateKey && endDateKey),
     queryFn: async (): Promise<IWinnerPost[]> => {
       const service = await getAnalyticsService();
@@ -53,7 +54,7 @@ export function useWinnerPosts(options: UseWinnerPostsOptions = {}) {
 
   return {
     error,
-    isLoading: isEnabled && isLoading,
+    isLoading,
     refetch,
     winners: data ?? [],
   };

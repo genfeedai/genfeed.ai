@@ -8,11 +8,13 @@ import type {
 import { ContentPlansService } from '@genfeedai/services/content/content-plans.service';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
-import { useQuery } from '@tanstack/react-query';
+import {
+  type ReadGate,
+  useScopedQuery,
+} from '@hooks/data/use-scoped-query/use-scoped-query';
 
-export interface UseContentPlansOptions {
+export interface UseContentPlansOptions extends ReadGate {
   brandId?: string;
-  enabled?: boolean;
   /** Page size; only meaningful together with `page`. */
   limit?: number;
   /** 1-based server page; the API's default page size applies without it. */
@@ -30,14 +32,16 @@ export function useContentPlans(
   options: UseContentPlansOptions = {},
 ): UseContentPlansReturn {
   const { getToken } = useAuthIdentity();
-  const isEnabled = (options.enabled ?? true) && Boolean(options.brandId);
+  const isScopeReady = (options.isReady ?? true) && Boolean(options.brandId);
+  const isEnabled = (options.enabled ?? true) && isScopeReady;
 
   const {
     data: plansPage,
     isLoading,
     refetch,
-  } = useQuery({
-    enabled: isEnabled,
+  } = useScopedQuery({
+    enabled: options.enabled,
+    isReady: isScopeReady,
     queryFn: async ({ signal }) => {
       const token = await resolveAuthToken(getToken);
       if (!token || !options.brandId) return null;

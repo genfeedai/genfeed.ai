@@ -7,7 +7,7 @@ import type {
 } from '@genfeedai/contracts/types';
 import { StreaksService } from '@genfeedai/services/engagement/streaks.service';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useQuery } from '@tanstack/react-query';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { useMemo } from 'react';
 
 const STREAK_CACHE_TTL_MS = 60_000;
@@ -33,7 +33,7 @@ export function useStreak(options: UseStreakOptions = {}): UseStreakReturn {
     StreaksService.getInstance(token, organizationId),
   );
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, refetch } = useScopedQuery({
     queryKey: ['streak', organizationId, includeCalendar],
     queryFn: async () => {
       if (!organizationId) {
@@ -48,7 +48,7 @@ export function useStreak(options: UseStreakOptions = {}): UseStreakReturn {
 
       return { calendar: calendar.days, streak };
     },
-    enabled: Boolean(organizationId),
+    isReady: Boolean(organizationId),
     staleTime: STREAK_CACHE_TTL_MS,
     initialData: initialStreak
       ? { calendar: {}, streak: initialStreak }
