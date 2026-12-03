@@ -808,7 +808,7 @@ export class TrendsService {
       keywords: preferences?.keywords,
     });
     if (queries.length === 0) return null;
-
+    await this.noteBrandRead(organizationId, brand.id);
     const [videos, corpus] = await Promise.all([
       this.getBrandViralVideos(organizationId, brand.id, {
         limit: 30,

@@ -4,6 +4,7 @@ import type {
   ApifyTikTokComment,
   ApifyTikTokVideo,
   ApifyVideoData,
+  TikTokSearchDateFilter,
 } from '@api/services/integrations/apify/interfaces/apify.interfaces';
 import { ApifyBaseService } from '@api/services/integrations/apify/services/modules/apify-base.service';
 import { ResearchCollectionRunner } from '@api/services/research-access/research-collection-runner.service';
@@ -270,12 +271,14 @@ export class ApifyTikTokService {
 
   /**
    * Search TikTok for the given queries (the "Top" results a person sees when
-   * searching the app) and return normalized videos. Billed to the
-   * organization through the hosted research runner when a context is given.
+   * searching the app) and return normalized videos. Without a date filter the
+   * actor searches all time, so the same long-lived videos come back every run.
+   * Billed to the organization through the hosted research runner when a
+   * context is given.
    */
   async searchTikTokByQueries(
     queries: string[],
-    options?: { limit?: number },
+    options?: { dateFilter?: TikTokSearchDateFilter; limit?: number },
     researchContext?: SocialSourceResearchContext,
   ): Promise<ApifyVideoData[]> {
     const searchQueries = queries.map((query) => query.trim()).filter(Boolean);
@@ -291,6 +294,9 @@ export class ApifyTikTokService {
         ),
         searchQueries,
         searchSection: '',
+        ...(options?.dateFilter
+          ? { videoSearchDateFilter: options.dateFilter }
+          : {}),
       };
 
       const rawVideos = await (researchContext?.organizationId
