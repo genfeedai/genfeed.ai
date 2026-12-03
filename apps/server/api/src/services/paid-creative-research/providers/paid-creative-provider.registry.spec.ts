@@ -32,7 +32,10 @@ function buildApifyAdsService(): ApifyAdsService {
   } as unknown as ApifyAdsService;
 }
 
-function buildRegistry(config: ConfigService): {
+function buildRegistry(
+  config: ConfigService,
+  isVexqoConfigured = async () => false,
+): {
   apifyAdsService: ApifyAdsService;
   registry: PaidCreativeProviderRegistry;
 } {
@@ -43,7 +46,7 @@ function buildRegistry(config: ConfigService): {
     registry: new PaidCreativeProviderRegistry(
       new GoogleAdsTransparencyProvider(apifyAdsService, config),
       new MetaAdLibraryProvider(apifyAdsService, config, {
-        isConfigured: async () => false,
+        isConfigured: isVexqoConfigured,
         fetchCreatives: async () => undefined,
       } as unknown as VexqoAdsService),
       new TikTokCreativeCenterProvider(apifyAdsService, config),
@@ -103,6 +106,30 @@ describe('PaidCreativeProviderRegistry (#3537)', () => {
       .sort();
 
     expect(available).toEqual(['google', 'meta', 'tiktok', 'youtube']);
+  });
+
+  it('keeps other platforms ready when Meta credential lookup fails', async () => {
+    const { registry } = buildRegistry(
+      buildConfig({ APIFY_API_TOKEN: 'token-1' }),
+      async () => {
+        throw new Error('credential lookup failed');
+      },
+    );
+    const readiness = await registry.getReadiness('org-1');
+    expect(readiness).toHaveLength(5);
+    expect(
+      readiness.find((entry) => entry.platform === AdsPlatform.META),
+    ).toMatchObject({
+      available: false,
+      status: 'unavailable',
+      blockers: ['paid_creative_source_unavailable'],
+    });
+    expect(
+      readiness
+        .filter((entry) => entry.available)
+        .map((entry) => entry.platform)
+        .sort(),
+    ).toEqual(['google', 'tiktok', 'youtube']);
   });
 
   it('keeps X fail-closed even with every environment flag set', async () => {

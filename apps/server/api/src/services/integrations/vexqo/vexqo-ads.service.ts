@@ -54,18 +54,14 @@ export class VexqoAdsService {
     const credential = await this.credential(request.organizationId);
     if (!credential) return undefined;
     const query = request.query.trim();
+    const advertiserId = request.externalAdvertiserId?.trim() || query;
     const pageId =
-      request.mode === 'advertiser'
-        ? (request.externalAdvertiserId ?? query)
+      request.mode === 'advertiser' && PAGE_ID_PATTERN.test(advertiserId)
+        ? advertiserId
         : undefined;
-    if (
-      !query ||
-      !Number.isFinite(request.limit) ||
-      request.limit < 1 ||
-      (pageId !== undefined && !PAGE_ID_PATTERN.test(pageId))
-    ) {
+    if (!query || !Number.isFinite(request.limit) || request.limit < 1) {
       throw new BadRequestException(
-        'Vexqo requires a search query or numeric Meta advertiser page ID and a positive limit.',
+        'Vexqo requires a search query and a positive limit.',
       );
     }
     if (!pageId && query.length > 100)
@@ -117,6 +113,8 @@ export class VexqoAdsService {
           throw unavailable();
         }
         const info = archiveObject(body.search_information);
+        // A refusal is an upstream error in place of data. Even an HTTP 200
+        // with valid ads can be incomplete, so it must not become a fresh poll.
         if (
           !Array.isArray(body.ads) ||
           typeof info.has_more !== 'boolean' ||

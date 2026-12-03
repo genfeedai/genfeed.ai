@@ -208,9 +208,11 @@ describe('Vexqo BYOK Meta research', () => {
   it('does not interpret credential lookup failures as opt-out', async () => {
     const { provider, byok, apify } = setup();
     byok.lookupApiKey.mockRejectedValue(new Error('settings unavailable'));
-    await expect(provider.getReadiness('enabled-org')).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
+    expect(await provider.getReadiness('enabled-org')).toMatchObject({
+      available: false,
+      status: 'unavailable',
+      blockers: ['paid_creative_source_unavailable'],
+    });
     await expect(
       provider.fetchCreatives({
         organizationId: 'enabled-org',
@@ -221,18 +223,7 @@ describe('Vexqo BYOK Meta research', () => {
     expect(apify.fetchMetaAdLibraryCreatives.mock.calls).toHaveLength(0);
   });
 
-  it.each([
-    { ads: [] },
-    {
-      ...response([]).data,
-      search_information: {
-        has_more: false,
-        ads_returned: 0,
-        refused_requests: 1,
-      },
-    },
-    { ...response(['1']).data, ads: [{ invalid: true }] },
-  ])(
+  it.each([{ ads: [] }, { ...response(['1']).data, ads: [{ invalid: true }] }])(
     'rejects malformed or refused collections instead of saving empty snapshots',
     async (data) => {
       const { service, http } = setup();
@@ -247,12 +238,75 @@ describe('Vexqo BYOK Meta research', () => {
     },
   );
 
-  it('requires numeric advertiser IDs and validates limits before spending credits', async () => {
+  it.each([[], ['1']])(
+    'rejects source refusals even when ads were returned: %j',
+    async (...ids: string[]) => {
+      const { provider, http, apify } = setup();
+      const partial = response(ids);
+      // A refusal is an upstream error in place of data, so this sample may be
+      // incomplete even with valid ads. Do not persist it as a complete poll.
+      partial.data.search_information.refused_requests = 1;
+      http.get.mockReturnValue(of(partial));
+      await expect(
+        provider.fetchCreatives({
+          organizationId: 'enabled-org',
+          query: 'coffee',
+          limit: 3,
+        }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(apify.fetchMetaAdLibraryCreatives.mock.calls).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    {
+      query: 'brand-slug',
+      externalAdvertiserId: undefined,
+      field: 'q',
+      value: 'brand-slug',
+    },
+    {
+      query: 'Brand Name',
+      externalAdvertiserId: 'brand-slug',
+      field: 'q',
+      value: 'Brand Name',
+    },
+    {
+      query: '123',
+      externalAdvertiserId: undefined,
+      field: 'page_id',
+      value: '123',
+    },
+    {
+      query: 'Brand Name',
+      externalAdvertiserId: '123',
+      field: 'page_id',
+      value: '123',
+    },
+  ])(
+    'collects an advertiser using $field for $query',
+    async ({ query, externalAdvertiserId, field, value }) => {
+      const { service, http } = setup();
+      const records = await service.fetchCreatives({
+        organizationId: 'enabled-org',
+        query,
+        externalAdvertiserId,
+        mode: 'advertiser',
+        limit: 3,
+      });
+      expect(records?.map((row) => row.externalAdId)).toEqual(['1']);
+      const params = new URL(http.get.mock.calls[0][0]).searchParams;
+      expect(params.get(field)).toBe(value);
+      expect(params.has(field === 'q' ? 'page_id' : 'q')).toBe(false);
+    },
+  );
+
+  it('validates limits and keyword length before spending credits', async () => {
     const { service, http } = setup();
     await expect(
       service.fetchCreatives({
         organizationId: 'enabled-org',
-        query: 'brand-slug',
+        query: 'x'.repeat(101),
         mode: 'advertiser',
         limit: 3,
       }),

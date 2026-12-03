@@ -12,6 +12,7 @@ import type {
 export type PaidCreativeReadinessBlocker =
   | 'google_ads_transparency_contract_fixtures_missing'
   | 'paid_creative_apify_token_missing'
+  | 'paid_creative_source_unavailable'
   | 'x_ads_repository_commercial_use_not_approved'
   | 'x_ads_repository_contract_fixtures_missing'
   | 'x_ads_repository_entitlement_not_confirmed';
@@ -24,7 +25,6 @@ export type PaidCreativeIngestionErrorCode =
   | PaidCreativeReadinessBlocker
   | 'paid_creative_platform_unsupported'
   | 'paid_creative_snapshot_write_failed'
-  | 'paid_creative_source_unavailable'
   | 'research_collection_start_unreconciled'
   | 'research_paid_access_required'
   | 'research_scan_limit_reached'

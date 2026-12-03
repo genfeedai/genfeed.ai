@@ -33,7 +33,19 @@ export class MetaAdLibraryProvider extends ApifyArchiveProvider {
   }
 
   async getReadiness(organizationId?: string): Promise<PaidCreativeReadiness> {
-    if (await this.vexqo.isConfigured(organizationId)) {
+    let hasVexqoKey: boolean;
+    try {
+      hasVexqoKey = await this.vexqo.isConfigured(organizationId);
+    } catch {
+      // Unknown credential state must not select Apify or hide other platforms.
+      return {
+        available: false,
+        blockers: ['paid_creative_source_unavailable'],
+        documentationUrl: this.documentationUrl,
+        status: 'unavailable',
+      };
+    }
+    if (hasVexqoKey) {
       return {
         available: true,
         blockers: [],
