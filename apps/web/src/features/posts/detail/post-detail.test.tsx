@@ -73,13 +73,16 @@ vi.mock(
   '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar',
   () => ({
     default: ({
+      headerAction,
       onTikTokReadinessChange,
       preview,
     }: {
+      headerAction?: ReactNode;
       onTikTokReadinessChange?: (isReady: boolean) => void;
       preview?: ReactNode;
     }) => (
       <div data-testid="post-sidebar">
+        {headerAction}
         {preview}
         <button onClick={() => onTikTokReadinessChange?.(true)} type="button">
           Report TikTok ready
@@ -429,6 +432,35 @@ describe('PostDetail', () => {
       'data-presentation',
       'compact',
     );
+  });
+
+  it('drops the preview from the sidebar once the post is published', () => {
+    mockUsePostDetail.mockReturnValue(
+      buildHookData({
+        isPublished: true,
+        post: buildPost({
+          platform: Platform.TWITTER,
+          publicationDate: '2026-03-10T10:00:00.000Z',
+          status: PostStatus.PUBLIC,
+        }),
+      }),
+    );
+
+    render(
+      <ContextSidebarProvider>
+        <ContextSidebarOutlet testId="inspector-outlet" />
+        <PostDetail
+          postId="post-1"
+          scope={PageScope.PUBLISHING}
+          presentation="sidebar"
+        />
+        <SidebarProbe />
+      </ContextSidebarProvider>,
+    );
+
+    const inspector = screen.getByTestId('inspector-outlet');
+    expect(within(inspector).getByTestId('post-sidebar')).toBeInTheDocument();
+    expect(within(inspector).queryByTestId('target-preview')).toBeNull();
   });
 
   it('reports the sidebar close to the page', async () => {

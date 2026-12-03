@@ -41,10 +41,12 @@ export interface PostDetailSidebarProps {
   onSettingsSaved?: () => Promise<void>;
   onTikTokReadinessChange?: (isReady: boolean) => void;
   /**
-   * Preview content. When provided the inspector shows Details | Preview
-   * tabs; without it there are no tabs.
+   * The post as the platform shows it. Pinned above the section tabs so the
+   * selected piece is always in view; leave it out once a post is published.
    */
   preview?: ReactNode;
+  /** A control beside the post's account, such as the Open editor icon. */
+  headerAction?: ReactNode;
   /**
    * Whether a published post's performance numbers show in the inspector.
    * Turn off when the page body already shows them.
@@ -65,6 +67,8 @@ export interface InspectorSectionProps {
 }
 
 export interface PostSidebarDestinationProps {
+  /** A control after the status badge. */
+  action?: ReactNode;
   post: IPost;
   credential: ICredential | undefined;
   isPublished: boolean;

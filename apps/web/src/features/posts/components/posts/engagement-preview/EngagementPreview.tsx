@@ -18,6 +18,11 @@ const PLATFORM_BENCHMARKS: Record<
   [CredentialPlatform.LINKEDIN]: { avgEngRate: 0.35, reachMultiplier: 0.08 },
 };
 
+/** Whether the platform has benchmarks, so an estimate can be shown at all. */
+export function hasEngagementEstimate(platform: string | undefined): boolean {
+  return Boolean(platform && PLATFORM_BENCHMARKS[platform]);
+}
+
 export interface EngagementPreviewProps {
   post: IPost;
   followerCount?: number;
