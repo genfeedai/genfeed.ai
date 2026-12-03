@@ -73,7 +73,7 @@ describe('useOverviewBootstrap', () => {
     expect(mockGetOverviewBootstrap).toHaveBeenCalledTimes(1);
   });
 
-  it('does not fetch when auth is not yet loaded', () => {
+  it('does not fetch, and stays loading, until auth is loaded', () => {
     useAuthMock.mockReturnValue({
       isLoaded: false,
       isSignedIn: false,
@@ -85,7 +85,24 @@ describe('useOverviewBootstrap', () => {
       wrapper: createQueryWrapper(),
     });
 
-    // Query is disabled — service must not be called
+    // Query is disabled — service must not be called. The overview is still
+    // waiting for the session, so it must not read as loaded and empty.
+    expect(mockGetAuthService).not.toHaveBeenCalled();
+    expect(result.current.isLoading).toBe(true);
+  });
+
+  it('is not loading for a viewer who is loaded and signed out', () => {
+    useAuthMock.mockReturnValue({
+      isLoaded: true,
+      isSignedIn: false,
+      orgId: null,
+      userId: null,
+    });
+
+    const { result } = renderHook(() => useOverviewBootstrap(), {
+      wrapper: createQueryWrapper(),
+    });
+
     expect(mockGetAuthService).not.toHaveBeenCalled();
     expect(result.current.isLoading).toBe(false);
   });
