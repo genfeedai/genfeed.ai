@@ -64,6 +64,7 @@ describe('FanvueService', () => {
     const mockCredentialsService = {
       findOne: vi.fn(),
       patch: vi.fn(),
+      patchIfUnchanged: vi.fn().mockResolvedValue(true),
       // Multi-account resolution routes through `resolveBrandAccount`; the double
       // answers with whatever `findOne` is primed to return so the existing
       // single-account cases keep describing one connected account.
@@ -473,11 +474,16 @@ describe('FanvueService', () => {
           ),
         );
 
-        await expect(
-          service.refreshToken(orgId, brandId),
-        ).rejects.toMatchObject({
-          kind,
-        });
+        vi.useFakeTimers();
+        try {
+          const refresh = expect(
+            service.refreshToken(orgId, brandId),
+          ).rejects.toMatchObject({ kind });
+          await vi.runAllTimersAsync();
+          await refresh;
+        } finally {
+          vi.useRealTimers();
+        }
       },
     );
 
@@ -516,12 +522,24 @@ describe('FanvueService', () => {
       credentialsService.findOne.mockResolvedValue(mockCredential as never);
       httpService.post.mockReturnValue(throwError(() => refusal(400)));
 
-      await expect(service.refreshToken(orgId, brandId)).rejects.toMatchObject({
-        kind: PublishErrorKind.CHANNEL_DISCONNECTED,
-      });
-      expect(credentialsService.patch).toHaveBeenCalledWith(mockCredential.id, {
-        isConnected: false,
-      });
+      vi.useFakeTimers();
+      try {
+        const refresh = expect(
+          service.refreshToken(orgId, brandId),
+        ).rejects.toMatchObject({
+          kind: PublishErrorKind.CHANNEL_DISCONNECTED,
+        });
+        await vi.runAllTimersAsync();
+        await refresh;
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(credentialsService.patchIfUnchanged).toHaveBeenCalledWith(
+        mockCredential.id,
+        orgId,
+        expect.any(Date),
+        { isConnected: false },
+      );
       expect(loggerService.error).toHaveBeenCalled();
     });
 

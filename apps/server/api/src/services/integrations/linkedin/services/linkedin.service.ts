@@ -21,7 +21,10 @@ import {
   downloadLinkedInMedia,
   type LinkedInMediaSource,
 } from '@api/services/integrations/linkedin/services/linkedin-media-download.util';
-import { getSafeLinkedInOAuthErrorLog } from '@api/services/integrations/linkedin/utils/linkedin-oauth-error.util';
+import {
+  getSafeLinkedInOAuthErrorLog,
+  isLinkedInRefreshRejectedError,
+} from '@api/services/integrations/linkedin/utils/linkedin-oauth-error.util';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import {
   PROVIDER_VERIFICATION_PAGE_SIZE,
@@ -321,6 +324,13 @@ export class LinkedInService {
       return credentials;
     } catch (error: unknown) {
       this.loggerService.error('Refresh token failed', error);
+      // Only a definitive rejection of the grant disconnects the credential.
+      // A network error, a 5xx or a rate limit keeps it connected so the next
+      // run can retry.
+      if (!isLinkedInRefreshRejectedError(error)) {
+        throw error;
+      }
+
       // Mark credential as disconnected if refresh fails, unless a concurrent
       // refresh already stored a new token: LinkedIn's docs do not say whether
       // a refresh retires the refresh token it was given, so a peer's write

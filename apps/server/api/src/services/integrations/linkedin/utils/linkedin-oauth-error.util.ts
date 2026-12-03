@@ -188,6 +188,23 @@ export function classifyLinkedInOAuthError(
   };
 }
 
+/**
+ * True when LinkedIn definitively refused the refresh token being exchanged: a
+ * 4xx or an OAuth grant error such as `invalid_request` ("The provided
+ * authorization grant or refresh token is invalid, expired or revoked").
+ * A network failure, a 5xx, a rate limit (429), a timeout (408) and a
+ * misconfigured client return false, so a transient failure never disconnects a
+ * healthy channel.
+ */
+export function isLinkedInRefreshRejectedError(error: unknown): boolean {
+  const status = readLinkedInOAuthHttpStatus(error);
+  if (status === 408 || status === 429) {
+    return false;
+  }
+
+  return classifyLinkedInOAuthError(error).kind === 'provider_client';
+}
+
 export function getSafeLinkedInOAuthErrorLog(
   error: unknown,
 ): LinkedInOAuthErrorLog {

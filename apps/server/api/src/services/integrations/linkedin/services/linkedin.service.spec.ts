@@ -753,7 +753,9 @@ describe('LinkedInService', () => {
         refreshToken: 'encrypted-token',
       });
       mockAuthClientInstance.exchangeRefreshTokenForAccessToken.mockRejectedValue(
-        new Error('Refresh failed'),
+        Object.assign(new Error('Refresh failed'), {
+          response: { data: { error: 'invalid_request' }, status: 400 },
+        }),
       );
 
       vi.useFakeTimers();
@@ -774,6 +776,26 @@ describe('LinkedInService', () => {
       );
     });
 
+    it.each([
+      ['a 503', { response: { data: {}, status: 503 } }],
+      ['a rate limit', { response: { data: {}, status: 429 } }],
+      ['a refused connection', { code: 'ECONNREFUSED' }],
+    ])('keeps the account connected on %s', async (_name, failure) => {
+      mockCredentialsService.findOne.mockResolvedValue({
+        id: 'test-object-id',
+        refreshToken: 'encrypted-token',
+      });
+      mockAuthClientInstance.exchangeRefreshTokenForAccessToken.mockRejectedValue(
+        Object.assign(new Error('Refresh failed'), failure),
+      );
+
+      await expect(service.refreshToken(orgId, brandId)).rejects.toThrow(
+        'Refresh failed',
+      );
+      expect(mockCredentialsService.patch).not.toHaveBeenCalled();
+      expect(mockCredentialsService.patchIfUnchanged).not.toHaveBeenCalled();
+    });
+
     it('keeps the account connected when a concurrent refresh stored a new token', async () => {
       const credId = 'test-object-id';
       mockCredentialsService.findOne
@@ -789,7 +811,9 @@ describe('LinkedInService', () => {
           refreshToken: 'fresh-token',
         });
       mockAuthClientInstance.exchangeRefreshTokenForAccessToken.mockRejectedValue(
-        new Error('Refresh failed'),
+        Object.assign(new Error('Refresh failed'), {
+          response: { data: { error: 'invalid_request' }, status: 400 },
+        }),
       );
 
       const result = await service.refreshToken(orgId, brandId);
