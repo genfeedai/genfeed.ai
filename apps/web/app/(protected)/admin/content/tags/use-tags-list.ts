@@ -11,10 +11,11 @@ import type {
   ITag,
 } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { TagsService } from '@services/content/tags.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -121,7 +122,7 @@ export function useTagsList({
     isFetching,
     error: tagsError,
     refetch: refresh,
-  } = useQuery({
+  } = useScopedQuery({
     queryKey: tagsQueryKey,
     queryFn: async ({ signal }) => {
       if (scope === ORGANIZATION && !organizationId) {
@@ -169,8 +170,8 @@ export function useTagsList({
       logger.info(`${url} success`, data);
       return data;
     },
-    enabled:
-      scope === SUPERADMIN || (scope === ORGANIZATION && !!organizationId),
+    enabled: scope === SUPERADMIN || scope === ORGANIZATION,
+    isReady: scope === SUPERADMIN || !!organizationId,
   });
 
   // A different search, category, sort, tab or org/brand scope starts over at

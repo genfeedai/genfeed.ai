@@ -1,3 +1,4 @@
+import { resolveQueryLoading } from '@hooks/data/query-loading/query-loading';
 import {
   type QueryKey,
   type UseQueryOptions,
@@ -34,7 +35,9 @@ export function useScopedQuery<TData>({
   // Spreading the result subscribes to every tracked React Query property.
   return new Proxy(query, {
     get(target, key) {
-      return key === 'isLoading' ? enabled : Reflect.get(target, key);
+      return key === 'isLoading'
+        ? enabled && resolveQueryLoading(target, !isReady)
+        : Reflect.get(target, key);
     },
   });
 }

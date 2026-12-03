@@ -193,7 +193,6 @@ function SettingsSubscriptionContent() {
         padding={CardPadding.LG}
         gap={CardGap.LG}
         headerAction={
-          !isPlanLoading &&
           !isBillingAccountLoading && (
             <Button
               variant={ButtonVariant.DEFAULT}

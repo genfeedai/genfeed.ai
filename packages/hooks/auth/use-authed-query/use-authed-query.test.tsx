@@ -173,6 +173,9 @@ describe('useAuthedQuery', () => {
     rerender({ enabled: true, isReady: true });
     await waitFor(() => expect(result.current.data).toEqual(['row:token-a']));
     expect(result.current.isLoading).toBe(false);
+    rerender({ enabled: true, isReady: false });
+    expect(result.current.data).toEqual(['row:token-a']);
+    expect(result.current.isLoading).toBe(false);
   });
 
   it('re-reads in the background on Refresh and keeps the current rows on screen', async () => {

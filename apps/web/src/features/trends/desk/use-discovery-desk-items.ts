@@ -50,10 +50,6 @@ const EMPTY_FEED: SocialSourcesResponse = {
   },
 };
 
-// `placeholderData`, never `initialData`: the shared QueryClient has a 30s
-// staleTime, and initialData is treated as a fresh cache entry, so the Desk
-// would mount with the empty placeholder and skip the real fetch until a
-// manual refresh invalidated it.
 const FOLLOWING_POSTS_LIMIT = 100;
 const VIRAL_VIDEOS_LIMIT = 12;
 
@@ -86,12 +82,10 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
     error: trendContentError,
     isLoading: isLoadingTrendContent,
     isFetching: isFetchingTrendContent,
-    isPlaceholderData: isPlaceholderTrendContent,
     refetch: refetchTrendContent,
   } = useScopedQuery<TrendContentResponse>({
     enabled: collectionScope.pageScope !== 'org',
     isReady: isBrandReady,
-    placeholderData: EMPTY_TREND_CONTENT,
     queryFn: async () => {
       const service = await getTrendsService();
       return service.getTrendContent({ brandId });
@@ -105,12 +99,10 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
     error: followingFeedError,
     isLoading: isLoadingFollowingFeed,
     isFetching: isFetchingFollowingFeed,
-    isPlaceholderData: isPlaceholderFollowingFeed,
     refetch: refetchFollowingFeed,
   } = useScopedQuery<SocialSourcesResponse>({
     enabled: collectionScope.pageScope !== 'org',
     isReady: isBrandReady,
-    placeholderData: EMPTY_FEED,
     queryFn: async () => {
       const service = await getSocialSourcesService();
       return service.getFollowingFeed({
@@ -130,12 +122,10 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
     error: viralVideosError,
     isLoading: isLoadingViralVideos,
     isFetching: isFetchingViralVideos,
-    isPlaceholderData: isPlaceholderViralVideos,
     refetch: refetchViralVideos,
   } = useScopedQuery<ITrendVideo[]>({
     enabled: collectionScope.pageScope !== 'org',
     isReady: isBrandReady,
-    placeholderData: [],
     queryFn: async () => {
       const service = await getTrendsService();
       return service.getViralVideos({ brandId, limit: VIRAL_VIDEOS_LIMIT });
@@ -186,16 +176,8 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
     viralVideosQueryKey,
   ]);
 
-  // `placeholderData` reports a successful query while the first request is
-  // still in flight, so a cache miss shows up as fetching placeholder data
-  // rather than as `isLoading`. Treat it as the initial load.
   const isLoading =
-    isLoadingTrendContent ||
-    isLoadingFollowingFeed ||
-    isLoadingViralVideos ||
-    (isFetchingTrendContent && isPlaceholderTrendContent) ||
-    (isFetchingFollowingFeed && isPlaceholderFollowingFeed) ||
-    (isFetchingViralVideos && isPlaceholderViralVideos);
+    isLoadingTrendContent || isLoadingFollowingFeed || isLoadingViralVideos;
   const isFetching =
     isFetchingTrendContent || isFetchingFollowingFeed || isFetchingViralVideos;
 
