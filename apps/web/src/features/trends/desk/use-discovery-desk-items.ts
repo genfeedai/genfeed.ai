@@ -9,6 +9,7 @@ import type {
 import { SocialSourcesService } from '@genfeedai/services/social/social-sources.service';
 import { TrendsService } from '@genfeedai/services/social/trends.service';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import {
   isBrandResourceReady,
   useCollectionScope,
@@ -17,7 +18,7 @@ import type {
   TrendContentResponse,
   TrendsSummary,
 } from '@props/trends/trends-page.props';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import type { DiscoveryDeskItem } from '@/features/trends/props/discovery-desk.props';
 import {
@@ -87,8 +88,9 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
     isFetching: isFetchingTrendContent,
     isPlaceholderData: isPlaceholderTrendContent,
     refetch: refetchTrendContent,
-  } = useQuery<TrendContentResponse>({
-    enabled: isBrandReady,
+  } = useScopedQuery<TrendContentResponse>({
+    enabled: collectionScope.pageScope !== 'org',
+    isReady: isBrandReady,
     placeholderData: EMPTY_TREND_CONTENT,
     queryFn: async () => {
       const service = await getTrendsService();
@@ -105,8 +107,9 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
     isFetching: isFetchingFollowingFeed,
     isPlaceholderData: isPlaceholderFollowingFeed,
     refetch: refetchFollowingFeed,
-  } = useQuery<SocialSourcesResponse>({
-    enabled: isBrandReady,
+  } = useScopedQuery<SocialSourcesResponse>({
+    enabled: collectionScope.pageScope !== 'org',
+    isReady: isBrandReady,
     placeholderData: EMPTY_FEED,
     queryFn: async () => {
       const service = await getSocialSourcesService();
@@ -129,8 +132,9 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
     isFetching: isFetchingViralVideos,
     isPlaceholderData: isPlaceholderViralVideos,
     refetch: refetchViralVideos,
-  } = useQuery<ITrendVideo[]>({
-    enabled: isBrandReady,
+  } = useScopedQuery<ITrendVideo[]>({
+    enabled: collectionScope.pageScope !== 'org',
+    isReady: isBrandReady,
     placeholderData: [],
     queryFn: async () => {
       const service = await getTrendsService();

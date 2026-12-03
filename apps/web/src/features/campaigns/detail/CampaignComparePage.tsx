@@ -10,9 +10,10 @@ import { useCampaignPerformance } from '@/features/campaigns/hooks/use-campaign-
 function CampaignCompareColumn({ campaignId }: { campaignId: string }) {
   const translate = useTranslations('pages.publishing.campaigns');
   const { campaign, isLoading } = useCampaign(campaignId);
-  const { performance } = useCampaignPerformance(campaignId);
+  const { isLoading: isPerformanceLoading, performance } =
+    useCampaignPerformance(campaignId);
 
-  if (isLoading || !campaign) {
+  if (isLoading || isPerformanceLoading || !campaign) {
     return <Loading isFullSize={false} />;
   }
 

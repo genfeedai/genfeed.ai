@@ -7,9 +7,10 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { RssSourcesService } from '@services/content/rss-sources.service';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import type {
   UseRssSourcesOptions,
@@ -22,8 +23,8 @@ export function useRssSources(
   options: UseRssSourcesOptions = {},
 ): UseRssSourcesResult {
   const { autoLoad = true, brandId: providedBrandId } = options;
-  const { isSignedIn } = useAuthIdentity();
-  const { brandId: scopedBrandId } = useCollectionScope();
+  const { isLoaded, isSignedIn } = useAuthIdentity();
+  const { brandId: scopedBrandId, pageScope } = useCollectionScope();
   const brandId = providedBrandId ?? scopedBrandId;
   const queryClient = useQueryClient();
 
@@ -38,8 +39,12 @@ export function useRssSources(
     error,
     isLoading,
     refetch,
-  } = useQuery<IRssSource[]>({
-    enabled: autoLoad && !!isSignedIn && !!brandId,
+  } = useScopedQuery<IRssSource[]>({
+    enabled:
+      autoLoad &&
+      (!isLoaded || !!isSignedIn) &&
+      (pageScope !== 'org' || !!providedBrandId),
+    isReady: !!brandId && !!isSignedIn,
     queryFn: async ({ signal }) => {
       if (!brandId) {
         return [];

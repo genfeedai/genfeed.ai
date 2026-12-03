@@ -94,21 +94,24 @@ export function useHeyGenCatalog({
   const scopeKey = ['heygen', 'catalog', organizationId ?? null] as const;
 
   const publicAvatars = useAuthedQuery<HeyGenService, HeyGenAvatarCatalogPage>({
-    enabled: isActive,
+    enabled: isEnabled,
+    isReady: Boolean(organizationId),
     queryFn: (service, signal) => readAvatarPage(service, 'public', signal),
     queryKey: [...scopeKey, 'avatars', 'public'],
     service: createHeyGenService,
   });
   const privateAvatars = useAuthedQuery<HeyGenService, HeyGenAvatarCatalogPage>(
     {
-      enabled: isActive,
+      enabled: isEnabled,
+      isReady: Boolean(organizationId),
       queryFn: (service, signal) => readAvatarPage(service, 'private', signal),
       queryKey: [...scopeKey, 'avatars', 'private'],
       service: createHeyGenService,
     },
   );
   const voicesQuery = useAuthedQuery<HeyGenService, HeyGenCatalogVoice[]>({
-    enabled: isActive,
+    enabled: isEnabled,
+    isReady: Boolean(organizationId),
     queryFn: (service, signal) => service.fetchVoices(signal),
     queryKey: [...scopeKey, 'voices'],
     service: createHeyGenService,
@@ -180,10 +183,9 @@ export function useHeyGenCatalog({
   );
 
   const isLoading =
-    isActive &&
-    (publicAvatars.isLoading ||
-      privateAvatars.isLoading ||
-      voicesQuery.isLoading);
+    publicAvatars.isLoading ||
+    privateAvatars.isLoading ||
+    voicesQuery.isLoading;
 
   const loadMoreAvatars = useCallback(async () => {
     if (!isActive || isLoading || loadMoreController.current) return;

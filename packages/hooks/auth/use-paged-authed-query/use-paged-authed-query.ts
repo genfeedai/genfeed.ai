@@ -8,7 +8,7 @@ import {
   type UseAuthedQueryOptions,
   useAuthedQuery,
 } from '@hooks/auth/use-authed-query/use-authed-query';
-import type { UseQueryResult } from '@tanstack/react-query';
+import type { ScopedQueryResult } from '@hooks/data/use-scoped-query/use-scoped-query';
 
 export interface UsePagedAuthedQueryOptions<TService, TItem>
   extends Omit<UseAuthedQueryOptions<TService, IPagedItems<TItem>>, 'queryFn'> {
@@ -29,9 +29,8 @@ export interface UsePagedAuthedQueryOptions<TService, TItem>
 export function usePagedAuthedQuery<TService, TItem>({
   queryFn,
   ...options
-}: UsePagedAuthedQueryOptions<TService, TItem>): UseQueryResult<
-  IPagedItems<TItem>,
-  Error
+}: UsePagedAuthedQueryOptions<TService, TItem>): ScopedQueryResult<
+  IPagedItems<TItem>
 > {
   return useAuthedQuery<TService, IPagedItems<TItem>>({
     ...options,

@@ -6,6 +6,7 @@ import {
   type IScheduledReleaseBatchReview,
 } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import {
   isCollectionFetchReady,
   useCollectionScope,
@@ -14,7 +15,7 @@ import { ReviewInboxService } from '@services/content/review-inbox.service';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
@@ -49,8 +50,9 @@ export function useScheduledReleaseBatchReview(
   const [isDeciding, setIsDeciding] = useState(false);
   const isDecidingRef = useRef(false);
 
-  const { data, error, isLoading, refetch } = useQuery({
-    enabled: isCollectionFetchReady(collectionScope) && Boolean(approvalId),
+  const { data, error, isLoading, refetch } = useScopedQuery({
+    enabled: Boolean(approvalId),
+    isReady: isCollectionFetchReady(collectionScope),
     queryFn: async ({ signal }) => {
       const service = await getService();
       return service.getBatch(approvalId, signal);

@@ -18,7 +18,7 @@ import { OrganizationsService } from '@genfeedai/services/organization/organizat
 import { getApiErrorMessage } from '@genfeedai/utils/error/error-handler.util';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useQuery } from '@tanstack/react-query';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { openInNewTab } from '@/lib/navigation/open-in-new-tab';
 
 const SUBSCRIPTION_CACHE_TTL_MS = 60_000;
@@ -53,7 +53,7 @@ export function useSubscription(): UseSubscriptionReturn {
     data: subscription = null,
     isLoading: isLoadingSubscription,
     refetch: refetchSubscription,
-  } = useQuery({
+  } = useScopedQuery({
     queryKey: subscriptionQueryKey,
     queryFn: async () => {
       if (!organizationId) {
@@ -66,7 +66,7 @@ export function useSubscription(): UseSubscriptionReturn {
       return data || null;
     },
     staleTime: SUBSCRIPTION_CACHE_TTL_MS,
-    enabled: !!organizationId,
+    isReady: !!organizationId,
   });
 
   const hasActiveSubscription =
@@ -75,12 +75,12 @@ export function useSubscription(): UseSubscriptionReturn {
   // navigation offers Cloud purchases, but its local subscription API is absent.
   // The key carries the organization, so a read made before it is known would
   // be made again under the real key a moment later.
-  const shouldLoadCredits = Boolean(
+  const wantsCredits = Boolean(
     hasOrganizationBillingHint() &&
-      userId &&
-      organizationId &&
       (hasActiveSubscription || shouldShowCreditsNav()),
   );
+
+  const shouldLoadCredits = wantsCredits && !!userId && !!organizationId;
 
   const {
     data: creditsBreakdown = null,
@@ -88,7 +88,7 @@ export function useSubscription(): UseSubscriptionReturn {
     refetch: refetchCredits,
     error: creditsQueryError,
     isError: isCreditsError,
-  } = useQuery({
+  } = useScopedQuery({
     queryKey: creditsQueryKey,
     queryFn: async () => {
       if (!shouldLoadCredits) {
@@ -101,7 +101,8 @@ export function useSubscription(): UseSubscriptionReturn {
       return data as ICreditsBreakdown;
     },
     staleTime: CREDITS_CACHE_TTL_MS,
-    enabled: shouldLoadCredits,
+    enabled: wantsCredits,
+    isReady: !!userId && !!organizationId,
   });
 
   const isLoading = isLoadingSubscription || isLoadingCredits;

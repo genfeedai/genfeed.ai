@@ -1,0 +1,13 @@
+// A raw gated query reports isLoading=false while it waits for scope.
+language js
+
+or {
+  `useQuery($options)`,
+  `useQuery<$type>($options)`
+} as $call where {
+  $options <: or {
+    `{ $..., enabled: $_, $... }`,
+    `{ $..., enabled, $... }`
+  },
+  register_diagnostic(span=$call, message="Use useScopedQuery or useAuthedQuery. Pass read intent as enabled and scope readiness as isReady.", severity="error")
+}

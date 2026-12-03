@@ -12,10 +12,11 @@ import { BrandsService } from '@genfeedai/services/social/brands.service';
 import { getPlaywrightAuthState } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { withSilentOperation } from '@hooks/utils/service-operation/service-operation.util';
 import { useFilteredData } from '@hooks/utils/use-filtered-data/use-filtered-data';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 
 const EMPTY_ACTIVITIES: IActivity[] = [];
@@ -120,7 +121,11 @@ export function useActivities({
 }: ActivitiesOptions = {}): ActivitiesReturn {
   const { isLoaded: isAuthLoaded, isSignedIn, userId } = useAuthIdentity();
   const { isLoading: isAccessStateLoading, isSuperAdmin } = useAccessState();
-  const { brandId, organizationId } = useCollectionScope();
+  const {
+    brandId,
+    organizationId,
+    isReady: isScopeReady,
+  } = useCollectionScope();
   const playwrightAuth = getPlaywrightAuthState();
   const isAuthReady = isAuthLoaded || playwrightAuth?.isLoaded === true;
   const hasAuthenticatedSession =
@@ -162,7 +167,7 @@ export function useActivities({
     isLoading,
     isFetching,
     refetch,
-  } = useQuery({
+  } = useScopedQuery({
     queryKey: [
       'activities',
       userId ?? null,
@@ -208,8 +213,10 @@ export function useActivities({
           return null;
       }
     },
-    enabled:
-      autoLoad &&
+    enabled: autoLoad && (!isAuthReady || hasAuthenticatedSession),
+    isReady:
+      (scope === PageScope.SUPERADMIN || isScopeReady) &&
+      target.kind !== 'none' &&
       isAuthReady &&
       hasAuthenticatedSession &&
       // The platform-wide list is only readable once the super-admin flag is

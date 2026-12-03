@@ -328,7 +328,10 @@ export default function BrandRssSources() {
       icon={Rss}
       label={t('rssSources')}
       right={
-        isBrandMissing ? undefined : (
+        isBrandMissing ||
+        isBrandLoading ||
+        isLoading ||
+        sources.length === 0 ? undefined : (
           <Button
             icon={<Plus className="size-3.5" />}
             label={t('addSource')}

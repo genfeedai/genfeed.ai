@@ -8,12 +8,12 @@ import {
 } from '@genfeedai/services/automation/agent-campaigns.service';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import {
   isCollectionFetchReady,
   toBrandListParams,
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useQuery } from '@tanstack/react-query';
 
 export interface UseAgentCampaignsOptions {
   /** Page size; only meaningful together with `page`. */
@@ -51,8 +51,8 @@ export function useAgentCampaigns(
     error,
     isLoading,
     refetch,
-  } = useQuery<IPagedItems<AgentCampaign> | null>({
-    enabled: isEnabled,
+  } = useScopedQuery<IPagedItems<AgentCampaign> | null>({
+    isReady: isEnabled,
     queryKey: [
       'agent-campaigns',
       brandId ?? null,
@@ -89,7 +89,7 @@ export function useAgentCampaigns(
     campaigns: campaignsPage?.items ?? EMPTY_ITEMS,
     pageTotals: campaignsPage?.totals ?? EMPTY_PAGE_TOTALS,
     error: isEnabled ? error : null,
-    isLoading: !isEnabled || isLoading,
+    isLoading,
     refresh: async () => {
       if (!isEnabled) {
         return;

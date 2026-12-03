@@ -4,8 +4,9 @@ import type { IDashboardLayout } from '@genfeedai/contracts/interfaces';
 import { DashboardLayoutsService } from '@genfeedai/services/content/dashboard-layouts.service';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 const DEFAULT_PAGE_KEY = 'workspace-overview';
@@ -19,8 +20,8 @@ export function useDashboardLayout({
   brandId: providedBrandId,
   pageKey = DEFAULT_PAGE_KEY,
 }: UseDashboardLayoutOptions = {}) {
-  const { isSignedIn } = useAuthIdentity();
-  const { brandId: contextBrandId } = useCollectionScope();
+  const { isLoaded, isSignedIn } = useAuthIdentity();
+  const { brandId: contextBrandId, pageScope } = useCollectionScope();
   const brandId = providedBrandId ?? contextBrandId;
   const queryClient = useQueryClient();
 
@@ -38,7 +39,7 @@ export function useDashboardLayout({
     isLoading,
     error,
     refetch,
-  } = useQuery<IDashboardLayout | null>({
+  } = useScopedQuery<IDashboardLayout | null>({
     queryKey,
     queryFn: async () => {
       if (!brandId) {
@@ -47,7 +48,9 @@ export function useDashboardLayout({
       const service = await getDashboardLayoutsService();
       return service.findForPage(brandId, pageKey);
     },
-    enabled: !!isSignedIn && !!brandId,
+    enabled:
+      (!isLoaded || !!isSignedIn) && (pageScope !== 'org' || !!providedBrandId),
+    isReady: !!isSignedIn && !!brandId,
   });
 
   const resetLayout = useCallback(async (): Promise<void> => {

@@ -8,7 +8,7 @@ import {
 import { getPlaywrightAuthState } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useQuery } from '@tanstack/react-query';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { useMemo } from 'react';
 import { persistQueryMeta } from '@/lib/query-cache/persisted-query-cache';
 import type { PlatformTimeSeriesDataPoint } from '@/props/analytics/charts.props';
@@ -87,7 +87,7 @@ export function useOverviewBootstrap(
     (options.revalidateOnMount ?? initialData === undefined) === false &&
     !!initialData;
 
-  const { data, error, isError, isLoading, refetch } = useQuery({
+  const { data, error, isError, isLoading, refetch } = useScopedQuery({
     queryKey: [
       'overview-bootstrap',
       effectiveUserId,
@@ -98,7 +98,8 @@ export function useOverviewBootstrap(
       const service = await getAuthService();
       return await service.getOverviewBootstrap(options.brandId);
     },
-    enabled: shouldFetch,
+    enabled: !effectiveIsAuthLoaded || effectiveIsSignedIn,
+    isReady: shouldFetch,
     initialData,
     // Kept on the device for the next reload; a review item's media link may be
     // signed and short-lived, so it is left out of the copy.

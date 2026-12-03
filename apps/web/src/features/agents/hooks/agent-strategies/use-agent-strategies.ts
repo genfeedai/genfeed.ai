@@ -8,7 +8,7 @@ import {
 } from '@genfeedai/services/automation/agent-strategies.service';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
-import { useQuery } from '@tanstack/react-query';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 
 export interface UseAgentStrategiesOptions {
   agentType?: string;
@@ -43,8 +43,8 @@ export function useAgentStrategies(
     error,
     isLoading,
     refetch,
-  } = useQuery<IPagedItems<AgentStrategy> | null>({
-    enabled: isEnabled,
+  } = useScopedQuery<IPagedItems<AgentStrategy> | null>({
+    isReady: isEnabled,
     queryKey: [
       'agent-strategies',
       options.brandId,
@@ -80,9 +80,7 @@ export function useAgentStrategies(
 
   return {
     error: isEnabled ? error : null,
-    // A held read (scope not ready yet) is still loading: reading `false`
-    // there paints the empty state until the scope resolves.
-    isLoading: !isEnabled || isLoading,
+    isLoading,
     refresh: async () => {
       if (!isEnabled) {
         return;

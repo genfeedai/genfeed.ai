@@ -5,6 +5,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { Skeleton } from '@ui/primitives/skeleton';
 import { ArrowLeft, Newspaper, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -57,7 +58,9 @@ export default function ScheduledReleaseBatchPage({
         />
       ) : batch.review ? (
         <ScheduledReleaseBatchReview batch={batch} review={batch.review} />
-      ) : batch.isLoading ? null : (
+      ) : batch.isLoading ? (
+        <Skeleton className="h-48 w-full" />
+      ) : (
         <EmptyState
           className="mx-auto max-w-xl"
           icon={TriangleAlert}

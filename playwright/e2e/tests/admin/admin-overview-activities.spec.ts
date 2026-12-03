@@ -2,6 +2,7 @@ import { ActivityKey } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { expectHeldList } from '../../utils/held-list-read';
 import { assertRouteRenders, tryClick } from '../../utils/route-assertions';
 
 /**
@@ -293,5 +294,17 @@ test.describe('Admin Overview Activities', () => {
       table.getByText('Post moved from Scheduled to Publishing'),
     ).toBeVisible();
     await expect(table.getByText('Brand OS export revoked')).toBeVisible();
+  });
+});
+
+test('activities wait for the list before showing No activity yet', async ({
+  adminPage: page,
+}) => {
+  await expectHeldList(page, {
+    empty: page.getByText('No activity yet', { exact: true }),
+    endpoint: '/v1/activities',
+    loading: page.getByRole('status', { name: 'Loading table' }),
+    path: APP_ROUTES.ADMIN.OVERVIEW.ACTIVITIES,
+    response: { data: [], meta: { page: 1, totalCount: 0 } },
   });
 });

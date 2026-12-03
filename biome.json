@@ -118,6 +118,42 @@
   "overrides": [
     {
       "includes": [
+        "apps/web/src/features/agents/hooks/agent-campaigns/use-agent-*.ts",
+        "apps/web/src/features/agents/hooks/agent-strategies/use-agent-*.ts",
+        "apps/web/src/features/analytics/hooks/use-winner-posts/use-*.ts",
+        "apps/web/src/features/analytics/top-videos/use-*.ts",
+        "apps/web/src/features/brands/hooks/use-social-warmup-enrollment/use-*.ts",
+        "apps/web/src/features/campaigns/hooks/use-*.ts",
+        "apps/web/src/features/ingredients/hooks/use-mood-board/use-*.ts",
+        "apps/web/src/features/library/review/use-*.ts",
+        "apps/web/src/features/posts/hooks/use-engagement-rules/use-*.ts",
+        "apps/web/src/features/scheduled-batches/hooks/use-*.ts",
+        "apps/web/src/features/settings/hooks/use-billing-account/use-*.ts",
+        "apps/web/src/features/studio/hooks/use-*.ts",
+        "apps/web/src/features/trends/desk/use-*.ts",
+        "apps/web/src/features/workspace/hooks/use-dashboard-layout/use-*.ts",
+        "apps/web/src/hooks/data/activities/use-activities/use-*.ts",
+        "apps/web/src/hooks/data/analytics/use-admin-stats/use-*.ts",
+        "apps/web/src/hooks/data/analytics/use-analytics/use-*.ts",
+        "apps/web/src/hooks/data/analytics/use-insights/use-*.ts",
+        "apps/web/src/hooks/data/analytics/use-leaderboards/use-*.ts",
+        "apps/web/src/hooks/data/analytics/use-top-posts/use-*.ts",
+        "apps/web/src/hooks/data/content-plans/use-*.ts",
+        "apps/web/src/hooks/data/content/use-rss-sources/use-*.ts",
+        "apps/web/src/hooks/data/ingredients/use-avatar-images/use-*.ts",
+        "apps/web/src/hooks/data/integrations/use-*.ts",
+        "apps/web/src/hooks/data/onboarding/use-install-readiness/use-*.ts",
+        "apps/web/src/hooks/data/overview/use-*.ts",
+        "apps/web/src/hooks/data/streaks/use-streak/use-*.ts",
+        "apps/web/src/hooks/data/subscription/use-subscription/use-*.ts",
+        "packages/hooks/data/generation/use-*.ts",
+        "!**/*.test.ts",
+        "!**/*.spec.ts"
+      ],
+      "plugins": ["./configs/biome/no-raw-gated-query.grit"]
+    },
+    {
+      "includes": [
         "**/*.spec.*",
         "**/*.test.*",
         "**/*.stories.*",

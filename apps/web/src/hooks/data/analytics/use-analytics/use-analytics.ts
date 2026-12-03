@@ -11,8 +11,8 @@ import { OrganizationsService } from '@genfeedai/services/organization/organizat
 import { BrandsService } from '@genfeedai/services/social/brands.service';
 import { createCacheKey } from '@helpers/data/cache/cache.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { createWorkspaceLocalStorageCache } from '@/lib/device-stores/device-store-scope';
 
@@ -139,7 +139,7 @@ export function useAnalytics({
     isLoading,
     isFetching,
     refetch,
-  } = useQuery({
+  } = useScopedQuery({
     queryKey: [
       'analytics',
       'scoped',
@@ -221,6 +221,7 @@ export function useAnalytics({
       return { cachedAt: null, data, isSavedCopy: false };
     },
     enabled: autoLoad,
+    isReady: selectedScope === PageScope.SUPERADMIN || Boolean(selectedScopeId),
   });
 
   const analytics = useMemo(

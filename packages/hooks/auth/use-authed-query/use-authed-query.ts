@@ -3,21 +3,22 @@
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
+  type ReadGate,
+  useScopedQuery,
+} from '@hooks/data/use-scoped-query/use-scoped-query';
+import {
   hashKey,
   type QueryKey,
   type UseQueryOptions,
-  type UseQueryResult,
-  useQuery,
 } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 export interface UseAuthedQueryOptions<TService, TData>
   extends Omit<
-    UseQueryOptions<TData, Error, TData, QueryKey>,
-    'enabled' | 'placeholderData' | 'queryFn' | 'queryKey'
-  > {
-  /** False holds the read (scope not ready yet); it also waits for a user. */
-  enabled?: boolean;
+      UseQueryOptions<TData, Error, TData, QueryKey>,
+      'enabled' | 'placeholderData' | 'queryFn' | 'queryKey'
+    >,
+    ReadGate {
   /**
    * Keep the current rows on screen while the next key loads (a new page,
    * search or sort), but only when the previous key starts with this prefix.
@@ -84,7 +85,7 @@ function startsWithKey(key: QueryKey, prefix: QueryKey): boolean {
  * It is React Query underneath, so a page that was already loaded paints its
  * cached data straight away when you come back, and refreshes in the
  * background once the data is stale. Render the skeleton on `isLoading` (no
- * data yet and a read in flight), never on `isFetching`, which is also true
+ * data yet and a read held or in flight), never on `isFetching`, which is also true
  * for a quiet background refresh.
  *
  * Mutations invalidate by the same `queryKey` prefix: the viewer suffix sits at
@@ -92,21 +93,23 @@ function startsWithKey(key: QueryKey, prefix: QueryKey): boolean {
  */
 export function useAuthedQuery<TService, TData>({
   enabled = true,
+  isReady = true,
   keepPreviousDataWithin,
   queryFn,
   queryKey,
   refreshKey,
   service,
   ...options
-}: UseAuthedQueryOptions<TService, TData>): UseQueryResult<TData, Error> {
+}: UseAuthedQueryOptions<TService, TData>) {
   const { orgId, userId } = useAuthIdentity();
   const getService = useAuthedService(service);
-  const isEnabled = enabled && Boolean(userId);
+  const isEnabled = enabled && isReady && Boolean(userId);
   const viewerKey = viewerKeyPart(userId, orgId);
 
-  const query = useQuery<TData, Error, TData, QueryKey>({
+  const query = useScopedQuery<TData>({
     ...options,
-    enabled: isEnabled,
+    enabled,
+    isReady: isReady && Boolean(userId),
     placeholderData: keepPreviousDataWithin
       ? (previous, previousQuery) =>
           previousQuery &&

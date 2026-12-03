@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { expectHeldList } from '../../utils/held-list-read';
 
 /**
  * A collection page must show its skeleton until the list read settles. The
@@ -89,5 +90,18 @@ test.describe('Automation — loading state', () => {
     release();
 
     await expect(authenticatedPage.getByText('No agents yet')).toBeVisible();
+  });
+});
+
+test('content plans wait for the first page before offering Generate plan', async ({
+  authenticatedPage: page,
+}) => {
+  await expectHeldList(page, {
+    action: page.getByRole('button', { name: 'Generate plan now' }),
+    empty: page.getByText('No plans yet', { exact: true }),
+    endpoint: '/brands/brand-1/content/plans',
+    loading: page.getByTestId('skeleton-table').first(),
+    path: `${BRAND_BASE}/overview`,
+    response: { data: [], meta: { page: 1, totalCount: 0 } },
   });
 });

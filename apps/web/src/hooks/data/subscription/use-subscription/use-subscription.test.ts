@@ -485,7 +485,7 @@ describe('useSubscription', () => {
       expect(result.current.isSubscriptionActive).toBe(true);
     });
 
-    it('should set isSubscriptionActive to false when no user', async () => {
+    it('waits for the organization before loading the subscription', () => {
       mockUseAuthIdentity.mockReturnValueOnce({ userId: null });
       mockUseBrand.mockReturnValueOnce({ organizationId: null });
 
@@ -493,9 +493,7 @@ describe('useSubscription', () => {
         wrapper: createQueryWrapper(),
       });
 
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
-      });
+      expect(result.current.isLoading).toBe(true);
 
       // With no user, organization ID won't be set — subscription stays null
       expect(result.current.subscription).toBeNull();

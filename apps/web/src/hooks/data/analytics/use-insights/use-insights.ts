@@ -5,12 +5,13 @@ import type { Insight } from '@genfeedai/contracts/interfaces/analytics/insight-
 import { InsightsService } from '@genfeedai/services/analytics/insights.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useQuery } from '@tanstack/react-query';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { useCallback } from 'react';
 
 interface UseInsightsOptions {
   brandId?: string;
   enabled?: boolean;
+  isReady?: boolean;
 }
 
 type InsightsStatus = 'available' | 'empty' | 'unavailable';
@@ -34,6 +35,7 @@ interface UseInsightsReturn {
 export function useInsights({
   brandId,
   enabled = true,
+  isReady = true,
 }: UseInsightsOptions = {}): UseInsightsReturn {
   const { refreshTrigger } = useAnalyticsContext();
 
@@ -52,8 +54,9 @@ export function useInsights({
     isFetching,
     error,
     refetch,
-  } = useQuery<Insight[]>({
+  } = useScopedQuery<Insight[]>({
     enabled,
+    isReady,
     queryFn: async ({ signal }) => {
       const service = await getInsightsService();
       return service.getInsights(undefined, signal);

@@ -87,7 +87,7 @@ describe('useOverviewBootstrap', () => {
 
     // Query is disabled — service must not be called
     expect(mockGetAuthService).not.toHaveBeenCalled();
-    expect(result.current.isLoading).toBe(false);
+    expect(result.current.isLoading).toBe(true);
   });
 
   it('returns initial data immediately without fetching when revalidateOnMount is false', () => {

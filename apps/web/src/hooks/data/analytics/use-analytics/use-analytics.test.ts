@@ -399,7 +399,7 @@ describe('useAnalytics', () => {
         () => useAnalytics({ scope: PageScope.BRAND }),
         { wrapper: createQueryWrapper() },
       );
-      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.isLoading).toBe(true);
       expect(mockFindBrandAnalytics).not.toHaveBeenCalled();
       brandContext.mockImplementation(
         () =>
