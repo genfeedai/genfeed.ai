@@ -12,7 +12,6 @@ import {
   getCaptionCeiling,
   getChannelCapability,
   measurePlatformText,
-  PRODUCTIZED_SCHEDULER_PLATFORMS,
   validateChannelTargetSettings,
 } from '@genfeedai/contracts/api-types/contracts';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
@@ -246,14 +245,18 @@ export function buildMediaFromIngredients(
   }));
 }
 
+/** Preview platform of a post that has no channel yet: the generic layout. */
+export const UNASSIGNED_PREVIEW_PLATFORM = 'social';
+
 export function buildPostTargets(
   post: IPost,
   accountName: string,
   accountHandle: string,
 ): PlatformPreviewTarget[] {
-  const platforms = post.platform
-    ? [post.platform]
-    : [...PRODUCTIZED_SCHEDULER_PLATFORMS];
+  // A draft that names no channel is not targeted anywhere. Fanning it out to
+  // every productized platform showed a row of unconnected "Your Account"
+  // targets and made the draft look scheduled everywhere.
+  const platforms = [post.platform || UNASSIGNED_PREVIEW_PLATFORM];
   const media = buildMediaFromIngredients(post.ingredients);
   const children = post.children ?? [];
 
