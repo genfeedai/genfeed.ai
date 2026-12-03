@@ -13,7 +13,6 @@ import {
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  FIRST_COMMENT_PLACEHOLDER,
   GROK_FEEDBACK_QUESTIONS,
   PLATFORM_FORMAT_MAP,
   usePostDetailState,
@@ -78,11 +77,6 @@ describe('constants', () => {
     expect(Array.isArray(GROK_FEEDBACK_QUESTIONS)).toBe(true);
     expect(GROK_FEEDBACK_QUESTIONS.length).toBeGreaterThan(0);
     expect(GROK_FEEDBACK_QUESTIONS[0]).toContain('@grok');
-  });
-
-  it('FIRST_COMMENT_PLACEHOLDER is a string', () => {
-    expect(typeof FIRST_COMMENT_PLACEHOLDER).toBe('string');
-    expect(FIRST_COMMENT_PLACEHOLDER.length).toBeGreaterThan(0);
   });
 
   it('PLATFORM_FORMAT_MAP maps platforms to ingredient formats', () => {

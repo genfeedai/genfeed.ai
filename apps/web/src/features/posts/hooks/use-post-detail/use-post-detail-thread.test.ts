@@ -680,7 +680,7 @@ describe('usePostDetailThread', () => {
       });
 
       expect(mockServicePost).toHaveBeenCalledWith(
-        expect.objectContaining({ label: 'First comment' }),
+        expect.objectContaining({ description: '', label: 'First comment' }),
       );
       expect(notificationsService.success).toHaveBeenCalledWith(
         'First comment added',
