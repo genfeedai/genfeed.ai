@@ -117,6 +117,8 @@ export interface TrendDigestAssembly {
   items: TrendDigestItem[];
   /** Named source rows before the viral-score and platform gates. */
   sourceTopicCount: number;
+  /** Rows that cleared the gates but were left out because they were sent before. */
+  alreadySentCount: number;
 }
 
 export interface TrendDigestSourceOptions {
@@ -126,6 +128,11 @@ export interface TrendDigestSourceOptions {
   platforms?: string[];
   /** Cap the ranked result. Omitted keeps everything above the threshold. */
   limit?: number;
+  /**
+   * `trendDigestItemKey` of rows an earlier digest already showed. They are
+   * dropped before the cap, so the lead story is never the same clip twice.
+   */
+  excludeKeys?: ReadonlySet<string>;
 }
 
 const DEFAULT_VIDEO_PLATFORM = 'tiktok';
@@ -379,15 +386,26 @@ function countSourceTopics(sources: TrendDigestSources): number {
   return count;
 }
 
+/**
+ * Stable identity of a digest row across days: the platform plus the link, or
+ * the topic when the row has no link. Used to remember what was already sent.
+ */
+export function trendDigestItemKey(
+  item: Pick<TrendDigestItem, 'platform' | 'topic' | 'url'>,
+): string {
+  const identity = item.url?.trim() || item.topic.trim().toLowerCase();
+  return `${item.platform.toLowerCase()}:${identity}`;
+}
+
 function rankDigestItems(
   sources: TrendDigestSources,
   options: TrendDigestSourceOptions,
-): TrendDigestItem[] {
+): { alreadySentCount: number; items: TrendDigestItem[] } {
   const allowed = new Set(
     (options.platforms ?? []).map((platform) => platform.toLowerCase()),
   );
 
-  const ranked = [
+  const gated = [
     ...mapVideos(sources.videos),
     ...mapHashtags(sources.hashtags),
     ...mapSounds(sources.sounds),
@@ -396,7 +414,12 @@ function rankDigestItems(
     .filter((item) => item.viralScore >= options.minViralScore)
     .filter(
       (item) => allowed.size === 0 || allowed.has(item.platform.toLowerCase()),
-    )
+    );
+  const excluded = options.excludeKeys;
+  const fresh = excluded
+    ? gated.filter((item) => !excluded.has(trendDigestItemKey(item)))
+    : gated;
+  const ranked = fresh
     // Scores saturate at 100, so views break the tie instead of leaving the
     // order to whichever source was read first.
     .sort(
@@ -405,7 +428,10 @@ function rankDigestItems(
         (b.usageCount ?? 0) - (a.usageCount ?? 0),
     );
 
-  return options.limit == null ? ranked : ranked.slice(0, options.limit);
+  return {
+    alreadySentCount: gated.length - fresh.length,
+    items: options.limit == null ? ranked : ranked.slice(0, options.limit),
+  };
 }
 
 /**
@@ -418,7 +444,7 @@ export function assembleTrendDigest(
   options: TrendDigestSourceOptions,
 ): TrendDigestAssembly {
   return {
-    items: rankDigestItems(sources, options),
+    ...rankDigestItems(sources, options),
     sourceTopicCount: countSourceTopics(sources),
   };
 }
