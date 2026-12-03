@@ -466,6 +466,8 @@ test('requires Redis TLS plus AUTH for shared ECS tasks', () => {
 
   assert.match(elasticacheTf, /transit_encryption_enabled\s+=\s+true/);
   assert.match(elasticacheTf, /transit_encryption_mode\s+=\s+"required"/);
+  // A single node with no snapshot loses every queued job when it is replaced.
+  assert.match(elasticacheTf, /snapshot_retention_limit\s+=\s+[1-9]/);
   assert.match(
     elasticacheTf,
     /auth_token\s+=\s+random_password\.redis_auth_token\.result/,
