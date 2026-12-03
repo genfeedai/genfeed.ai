@@ -703,6 +703,7 @@ describe('PostGroupPersistenceService', () => {
           parentId: null,
           publishedAt: null,
           status: 'draft',
+          targetExecutionState: 'draft',
         }),
       });
     });

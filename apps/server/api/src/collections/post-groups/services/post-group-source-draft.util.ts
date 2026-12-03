@@ -1,5 +1,6 @@
 import type { SchedulerTx } from '@api/collections/post-groups/services/post-group.types';
 import { scopedWhere } from '@api/index';
+import { TargetExecutionState } from '@genfeedai/contracts';
 import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 
@@ -28,6 +29,7 @@ export const retireSourceDraft = traced(
         parentId: null,
         publishedAt: null,
         status: 'draft',
+        targetExecutionState: TargetExecutionState.DRAFT,
       }),
     });
     if (retired.count !== 1) {
