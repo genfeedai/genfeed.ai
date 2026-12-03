@@ -172,16 +172,12 @@ export type ModalPostBatchProps = Omit<ModalPostProps, 'modalId'>;
 /** The schedule form, or the per-channel results once Schedule was pressed. */
 export type ModalPostBatchView = 'compose' | 'results';
 
-/** The schedule modal's right column: who it goes to, or how it will look. */
-export type ModalPostBatchPanel = 'channels' | 'preview';
-
 export interface ModalPostBatchIngredientPreviewProps {
   ingredient: IIngredient;
 }
 
 export interface ModalPostPlatformsTabProps {
-  /** Channels lists the destinations; Preview shows each one's post. */
-  panel: ModalPostBatchPanel;
+  credentials: ICredential[];
   applyEnabledCredentialIds?: (credentialIds: string[]) => void;
   form: UseFormReturn<MultiPostSchema>;
   ingredients?: IIngredient[];
@@ -195,8 +191,8 @@ export interface ModalPostPlatformsTabProps {
   ) => void;
   getMinDateTime: () => Date;
   scheduleTimezone: string;
-  /** Opens the connections page to connect or reconnect a channel. */
-  onAddChannels?: () => void;
+  onConnect: (config: IPostPlatformConfig) => void;
+  isConnecting: boolean;
 }
 
 export interface ModalPostChannelListProps {
@@ -204,13 +200,14 @@ export interface ModalPostChannelListProps {
   credentials: ICredential[];
   /** Media attached to the post; a channel that cannot take it is disabled. */
   media: IIngredient[];
-  /** Platform whose editor is open, if any. */
-  expandedPlatform: string | null;
+  /** Credential whose editor is open, if any. */
+  expandedCredentialId: string | null;
   isLoading: boolean;
   onToggle: (credentialId: string) => void;
   onToggleAll: (isEnabled: boolean) => void;
-  onToggleExpanded: (platform: string) => void;
-  onAddChannels?: () => void;
+  onToggleExpanded: (credentialId: string) => void;
+  onConnect: (config: IPostPlatformConfig) => void;
+  isConnecting: boolean;
   /** The per-channel editor revealed by Edit. */
   renderEditor: (config: IPostPlatformConfig) => ReactNode;
 }
