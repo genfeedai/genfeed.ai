@@ -13,6 +13,7 @@ export enum ByokProvider {
   LEONARDOAI = 'leonardoai',
   HIGGSFIELD = 'higgsfield',
   APIFY = 'apify',
+  VEXQO = 'vexqo',
   GOOGLE = 'google',
   XAI = 'xai',
   BFL = 'bfl',

@@ -34,7 +34,7 @@ export abstract class ApifyArchiveProvider
     protected readonly configService: ConfigService,
   ) {}
 
-  getReadiness(): PaidCreativeReadiness {
+  getReadiness(): PaidCreativeReadiness | Promise<PaidCreativeReadiness> {
     const hasToken = Boolean(this.configService.get('APIFY_API_TOKEN'));
 
     return {

@@ -59,7 +59,9 @@ export interface PaidCreativeProviderAdapter {
   fetchCreatives(
     request: PaidCreativeFetchRequest,
   ): Promise<NormalizedPaidCreativeRecord[]>;
-  getReadiness(): PaidCreativeReadiness;
+  getReadiness(
+    organizationId?: string,
+  ): PaidCreativeReadiness | Promise<PaidCreativeReadiness>;
   readonly provider: PaidCreativeProvider;
 }
 

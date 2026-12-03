@@ -17,6 +17,49 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
   },
 }));
 
+describe('Vexqo credential validation', () => {
+  it('uses a non-collection account read and returns no credential on failure', async () => {
+    const http = {
+      get: vi
+        .fn()
+        .mockReturnValue(of({ data: { account: { id: 'fixture' } } })),
+    };
+    const logger = { error: vi.fn() };
+    const service = new ByokService(
+      {} as never,
+      {} as never,
+      http as never,
+      logger as never,
+      {} as never,
+      crunCache as never,
+    );
+    expect(
+      await service.validateKey(ByokProvider.VEXQO, 'fixture-key'),
+    ).toEqual({ isValid: true });
+    expect(http.get.mock.calls[0]).toEqual([
+      'https://api.vexqo.dev/account',
+      {
+        headers: { 'X-API-Key': 'fixture-key' },
+        timeout: 15000,
+        maxRedirects: 0,
+      },
+    ]);
+    http.get.mockReturnValue(
+      throwError(() => new Error('request with fixture-key failed')),
+    );
+    const failure = await service.validateKey(
+      ByokProvider.VEXQO,
+      'fixture-key',
+    );
+    expect(failure.isValid).toBe(false);
+    expect(failure.error).not.toContain('fixture-key');
+    expect(logger.error.mock.calls).toHaveLength(0);
+    expect((await service.validateKey(ByokProvider.VEXQO, '')).isValid).toBe(
+      false,
+    );
+  });
+});
+
 describe('ByokService subscription entitlement', () => {
   const organizationSettingsService = { findOne: vi.fn() };
   const subscriptionGate = vi.fn();
@@ -758,7 +801,7 @@ describe('ByokService explicit direct-provider credentials', () => {
         },
       });
       const statuses = await service.getStatus('org-direct');
-      expect(statuses).toHaveLength(18);
+      expect(statuses).toHaveLength(19);
       expect(
         statuses.find((status) => status.provider === provider),
       ).toMatchObject({

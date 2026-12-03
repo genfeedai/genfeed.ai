@@ -73,6 +73,7 @@ export const BYOK_MODEL_ROUTES: readonly ByokModelRoute[] = [
 export const BYOK_PROVIDERS_WITHOUT_MODEL_ROUTE: Readonly<
   Partial<Record<ByokProvider, string>>
 > = {
+  [ByokProvider.VEXQO]: 'Meta ad research credential, not a generation model.',
   [ByokProvider.APIFY]:
     'Data ingestion token for social scrapers, not a generation model.',
   [ByokProvider.ELEVENLABS]:

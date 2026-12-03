@@ -399,7 +399,9 @@ export class AdsDiscoveryService {
     input: AdsDiscoveryQuery,
   ): Promise<AdsDiscoveryResponse> {
     const query = validateDiscoveryQuery(input);
-    const readiness = this.registry.resolve(query.platform).getReadiness();
+    const readiness = await this.registry
+      .resolve(query.platform)
+      .getReadiness(organizationId);
     const id = createHash('sha256')
       .update(
         JSON.stringify([

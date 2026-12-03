@@ -99,8 +99,10 @@ export class PaidCreativeResearchIngestionService {
     return this.researchAccessService.decide(organizationId);
   }
 
-  getReadiness(): PaidCreativePlatformReadiness[] {
-    return this.providerRegistry.getReadiness();
+  getReadiness(
+    organizationId: string,
+  ): Promise<PaidCreativePlatformReadiness[]> {
+    return this.providerRegistry.getReadiness(organizationId);
   }
 
   async discoverAdvertisers(
@@ -231,7 +233,7 @@ export class PaidCreativeResearchIngestionService {
     }
 
     const adapter = this.providerRegistry.resolve(platform);
-    const readiness = adapter.getReadiness();
+    const readiness = await adapter.getReadiness(organizationId);
     if (!readiness.available) {
       return this.markUnavailable(
         organizationId,

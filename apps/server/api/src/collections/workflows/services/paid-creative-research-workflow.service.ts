@@ -50,7 +50,10 @@ export class PaidCreativeResearchWorkflowService {
         reason: access.reason,
       };
     }
-    const readiness = this.paidCreativeResearchIngestionService.getReadiness();
+    const readiness =
+      await this.paidCreativeResearchIngestionService.getReadiness(
+        organizationId,
+      );
     const availablePlatforms = readiness.filter((entry) => entry.available);
     return {
       available: availablePlatforms.length > 0,

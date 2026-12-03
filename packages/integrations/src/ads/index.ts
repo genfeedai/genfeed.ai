@@ -6,4 +6,5 @@ export * from './paid-creative-longevity';
 export * from './public-archive';
 export * from './tiktok-creative-center';
 export * from './types';
+export * from './vexqo';
 export * from './x-ads-repository';

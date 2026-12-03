@@ -397,10 +397,12 @@ describe('AdsResearchController', () => {
   });
 
   describe('listWatchlistReadiness', () => {
-    it('reports every watched platform, including the blocked ones (#3537)', () => {
-      const result = controller.listWatchlistReadiness();
+    it('reports every watched platform, including the blocked ones (#3537)', async () => {
+      const result = await controller.listWatchlistReadiness({
+        organizationId: 'org-1',
+      } as User);
 
-      expect(providerRegistry.getReadiness).toHaveBeenCalled();
+      expect(providerRegistry.getReadiness).toHaveBeenCalledWith('org-1');
       expect(result).toEqual([
         {
           available: true,
