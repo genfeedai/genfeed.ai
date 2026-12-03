@@ -112,13 +112,13 @@ function render(ui: ReactElement) {
   return renderView(ui, { wrapper: queryClientWrapper() });
 }
 
-vi.mock('@/components/modals/content/post/ModalPostPlatformsTab', () => ({
-  default: ({
-    panel,
-  }: import('@genfeedai/props/modals/modal.props').ModalPostPlatformsTabProps) => (
-    <p>{`${panel} panel`}</p>
-  ),
-}));
+const startOAuth = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock(
+  '@/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect',
+  () => ({
+    usePlatformOAuthConnect: () => startOAuth,
+  }),
+);
 
 describe('ModalPostBatch', () => {
   const defaultProps = {
@@ -203,7 +203,10 @@ describe('ModalPostBatch', () => {
       render(
         <ModalPostBatch
           {...defaultProps}
-          ingredient={createIngredientFixture({ id: 'invalid-video' })}
+          ingredient={createIngredientFixture({
+            category: IngredientCategory.VIDEO,
+            id: 'invalid-video',
+          })}
           credentials={[
             {
               accessTokenExpiry,
@@ -217,12 +220,10 @@ describe('ModalPostBatch', () => {
 
       expect(
         await screen.findByRole('button', {
-          name: /Connect Account|Reconnect Account/,
+          name: /^Reconnect /,
         }),
       ).toBeVisible();
-      expect(
-        screen.queryByText('Shared title, caption and time'),
-      ).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Schedule/ })).toBeDisabled();
     },
   );
 
@@ -252,15 +253,16 @@ describe('ModalPostBatch', () => {
 
     expect(await screen.findByText('Launch walkthrough')).toBeVisible();
     expect(screen.getByText('Shared title, caption and time')).toBeVisible();
-    expect(screen.getByText('channels panel')).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Channels' })).toBeVisible();
+    expect(
+      screen.getByRole('switch', { name: 'Publish to @genfeed' }),
+    ).toBeChecked();
     expect(screen.getByRole('button', { name: /^Schedule/ })).toBeVisible();
     expect(
       screen.queryByRole('button', { name: /^Next/ }),
     ).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('radio', { name: /Preview/ }));
-
-    expect(screen.getByText('preview panel')).toBeVisible();
+    expect(screen.queryByRole('radio', { name: 'Preview' })).toBeNull();
   });
   it('paints the cached organization timezone at once when reopened', async () => {
     const ingredient = {
@@ -305,7 +307,7 @@ describe('ModalPostBatch', () => {
     ).toBeVisible();
   });
 
-  it('sends the reconnect action to the brand accounts page', async () => {
+  it('starts the selected provider directly for both missing and expired channels', async () => {
     const ingredient = {
       category: IngredientCategory.IMAGE,
       id: 'ingredient-1',
@@ -328,9 +330,15 @@ describe('ModalPostBatch', () => {
     );
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Reconnect Account' }),
+      await screen.findByRole('button', { name: 'Reconnect @insta-handle' }),
     );
-
-    expect(mockPush).toHaveBeenCalledWith('/acme/brand-slug/settings/socials');
+    expect(startOAuth).toHaveBeenCalledWith(CredentialPlatform.INSTAGRAM, {
+      credentialId: 'credential-1',
+    });
+    await userEvent.click(screen.getByRole('button', { name: /^Connect X/ }));
+    expect(startOAuth).toHaveBeenCalledWith(
+      CredentialPlatform.TWITTER,
+      undefined,
+    );
   });
 });

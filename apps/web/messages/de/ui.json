@@ -444,6 +444,7 @@
       "activeCount": "{active} von {total} aktiv",
       "addChannels": "Kanäle hinzufügen",
       "connect": "Verbinden",
+      "connectError": "Verbindung mit {platform} fehlgeschlagen. Versuche es erneut.",
       "connectNamed": "{name} verbinden",
       "edit": "Bearbeiten",
       "editNamed": "{name} bearbeiten",

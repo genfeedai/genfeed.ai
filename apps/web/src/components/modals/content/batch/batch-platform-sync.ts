@@ -82,41 +82,52 @@ export function syncPlatformConfigs(input: {
   platforms: readonly CredentialPlatform[];
   previous: readonly IPostPlatformConfig[];
 }): IPostPlatformConfig[] {
-  return input.platforms.map((platform) => {
-    const credential =
-      input.credentials.find((item) => item.platform === platform) ?? null;
-    const kept = input.hasUserEdited
-      ? input.previous.find((config) => config.platform === platform)
-      : undefined;
-    const isCredentialValid = credential ? credential.isValid : undefined;
-    const defaultCategory =
-      platform === CredentialPlatform.INSTAGRAM
-        ? input.isImage
-          ? PostCategory.IMAGE
-          : PostCategory.VIDEO
-        : undefined;
-    const enabled = kept
-      ? Boolean(kept.enabled && credential?.isValid)
-      : Boolean(credential?.isValid);
+  return input.platforms.flatMap((platform) => {
+    const accounts = input.credentials.filter(
+      (item) => item.platform === platform,
+    );
+    const destinations = accounts.length ? accounts : [undefined];
+    return destinations.map((credential, index) => {
+      const kept =
+        input.hasUserEdited && credential
+          ? input.previous.find(
+              (config) => config.credentialId === credential.id,
+            )
+          : undefined;
+      const isCredentialValid = credential ? credential.isValid : undefined;
+      const defaultCategory =
+        platform === CredentialPlatform.INSTAGRAM
+          ? input.isImage
+            ? PostCategory.IMAGE
+            : PostCategory.VIDEO
+          : undefined;
+      // Keep the original first-account default. Additional accounts require
+      // an explicit selection so opening Schedule never widens the audience.
+      const enabled = Boolean(
+        credential?.isValid &&
+          (input.hasUserEdited ? kept?.enabled : index === 0),
+      );
 
-    return {
-      category: kept?.category ?? defaultCategory,
-      credentialId: credential?.id ?? '',
-      customScheduledDate: kept?.customScheduledDate ?? '',
-      description: kept?.description ?? '',
-      enabled,
-      handle: credential?.externalHandle ?? '',
-      isCredentialValid,
-      isShareToFeedSelected: kept?.isShareToFeedSelected ?? false,
-      isStory: kept?.isStory ?? false,
-      label: kept?.label ?? '',
-      overrideSchedule: kept?.overrideSchedule ?? false,
-      platform,
-      reelAudio: kept?.reelAudio,
-      trialReel: kept?.trialReel,
-      targetExecutionState:
-        kept?.targetExecutionState ?? TargetExecutionState.SCHEDULED,
-      visibility: kept?.visibility ?? defaultPlatformVisibility(platform),
-    };
+      return {
+        category: kept?.category ?? defaultCategory,
+        credentialId: credential?.id ?? '',
+        customScheduledDate: kept?.customScheduledDate ?? '',
+        description: kept?.description ?? '',
+        enabled,
+        handle: credential?.externalHandle ?? '',
+        isCredentialValid,
+        isShareToFeedSelected: kept?.isShareToFeedSelected ?? false,
+        isStory: kept?.isStory ?? false,
+        label: kept?.label ?? '',
+        overrideSchedule: kept?.overrideSchedule ?? false,
+        platform,
+        signatureIds: kept?.signatureIds,
+        reelAudio: kept?.reelAudio,
+        trialReel: kept?.trialReel,
+        targetExecutionState:
+          kept?.targetExecutionState ?? TargetExecutionState.SCHEDULED,
+        visibility: kept?.visibility ?? defaultPlatformVisibility(platform),
+      };
+    });
   });
 }

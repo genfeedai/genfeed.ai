@@ -5,6 +5,7 @@ import {
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import {
   CredentialPlatform,
+  formatPlatformLabel,
   IngredientCategory,
   ModalEnum,
   PostVisibility,
@@ -38,7 +39,9 @@ import { CredentialsService } from '@genfeedai/services/organization/credentials
 import { OrganizationsService } from '@genfeedai/services/organization/organizations.service';
 import { ErrorHandler } from '@genfeedai/utils/error/error-handler.util';
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema';
+import { OAuthBrandRequiredError } from '@hooks/auth/use-platform-oauth-connect/oauth-brand-required.error';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import {
   startTransition,
   useCallback,
@@ -48,6 +51,7 @@ import {
   useState,
 } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { usePlatformOAuthConnect } from '@/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect';
 import { useFocusFirstInput } from '@/hooks/ui/use-focus-first-input/use-focus-first-input';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 import { useFormSubmitWithState } from '@/hooks/utils/use-form-submit/use-form-submit';
@@ -73,10 +77,12 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
     openKey,
   } = props;
 
-  const { organizationId, refreshBrands, selectedBrand } = useBrand();
+  const { organizationId, refreshBrands } = useBrand();
+  const { orgHref } = useOrgUrl();
   const { push } = useRouter();
-  const { brandSlug, orgHref, activeHref } = useOrgUrl();
-  const hasActiveBrand = Boolean(brandSlug || selectedBrand?.slug);
+  const startOAuth = usePlatformOAuthConnect();
+  const translate = useTranslations('ui.postBatch.channels');
+  const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const onConfirmRef = useRef(onConfirm);
@@ -235,16 +241,29 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
     }, 300);
   }, [form]);
 
-  // Account connections live on the brand's Profile, which follows the
-  // brand selected in the top bar. Without an active brand, fall back to the
-  // org-level brands list.
-  const openCredentials = useCallback(() => {
-    push(
-      hasActiveBrand
-        ? activeHref(APP_ROUTES.SETTINGS.SOCIALS)
-        : orgHref(APP_ROUTES.SETTINGS.BRANDS),
-    );
-  }, [activeHref, hasActiveBrand, orgHref, push]);
+  const connectChannel = async (config: IPostPlatformConfig) => {
+    setError(null);
+    setIsConnecting(true);
+    try {
+      await startOAuth(
+        config.platform,
+        config.credentialId ? { credentialId: config.credentialId } : undefined,
+      );
+    } catch (error) {
+      if (error instanceof OAuthBrandRequiredError) {
+        closeModalPost();
+        push(orgHref(APP_ROUTES.SETTINGS.BRANDS));
+        return;
+      }
+      setError(
+        translate('connectError', {
+          platform: formatPlatformLabel(config.platform) ?? config.platform,
+        }),
+      );
+    } finally {
+      setIsConnecting(false);
+    }
+  };
 
   const handleSubmit = useCallback(async () => {
     if (view !== 'compose' || isPublishingRef.current) {
@@ -684,27 +703,6 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
     );
   };
 
-  const invalidCredentialConfigs = useMemo(
-    () =>
-      platformConfigs.filter(
-        (config) =>
-          config.credentialId &&
-          config.credentialId.trim() !== '' &&
-          config.isCredentialValid === false,
-      ),
-    [platformConfigs],
-  );
-
-  const hasValidCredentials = platformConfigs.some(
-    (config) =>
-      config.credentialId &&
-      config.credentialId.trim() !== '' &&
-      config.isCredentialValid !== false,
-  );
-
-  const hasAvailableCredentials = hasValidCredentials;
-  const hasInvalidCredentials = invalidCredentialConfigs.length > 0;
-
   const globalDescription = useWatch({
     control: form.control,
     name: 'globalDescription',
@@ -762,16 +760,14 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
     settings,
     activeIngredients,
     isCarousel,
-    hasAvailableCredentials,
-    hasInvalidCredentials,
-    invalidCredentialConfigs,
     isFormValid,
     globalDescription: globalDescription ?? '',
     globalLabel: globalLabel ?? '',
     error,
     setError,
     closeModalPost,
-    openCredentials,
+    connectChannel,
+    isConnecting,
     platformStatuses,
     isRefreshingTokens,
   };
