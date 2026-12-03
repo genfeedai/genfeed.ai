@@ -2,7 +2,7 @@
 
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import { starterThumbnail } from '@helpers/media/starter/starter-thumbnail.helper';
-import PromptBarSuggestions from '@ui/prompt-bars/components/suggestions/PromptBarSuggestions';
+import CreativeAppStarterCards from '@ui/layout/creative-app-starter-cards/CreativeAppStarterCards';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -49,30 +49,26 @@ export default function TurboPromptCards({
       });
 
   return (
-    <div
-      className="@container flex w-full min-w-0 flex-col gap-3"
-      data-testid="turbo-prompt-cards"
-    >
-      {isBrandApproved ? null : (
-        <p
-          className="text-center text-sm text-muted-foreground"
-          data-testid="turbo-brand-approval"
-        >
-          {translate('needsBrandApproval')}
-        </p>
-      )}
-      <PromptBarSuggestions
-        className="grid grid-cols-1 @lg:grid-cols-3 [&>button]:w-full [&>button]:max-w-none"
-        isDisabled={isDisabled}
-        onSuggestionSelect={(suggestion) => {
-          const starter = hasIdeas
-            ? proposals[Number(suggestion.id)]
-            : TURBO_PRESETS.find((candidate) => candidate.id === suggestion.id);
-          if (starter) onSelect(starter, suggestion.label);
-        }}
-        suggestions={suggestions}
-        variant="cards"
-      />
-    </div>
+    <CreativeAppStarterCards
+      isDisabled={isDisabled}
+      notice={
+        isBrandApproved ? null : (
+          <p
+            className="text-center text-sm text-muted-foreground"
+            data-testid="turbo-brand-approval"
+          >
+            {translate('needsBrandApproval')}
+          </p>
+        )
+      }
+      onSelect={(suggestion) => {
+        const starter = hasIdeas
+          ? proposals[Number(suggestion.id)]
+          : TURBO_PRESETS.find((candidate) => candidate.id === suggestion.id);
+        if (starter) onSelect(starter, suggestion.label);
+      }}
+      suggestions={suggestions}
+      testId="turbo-prompt-cards"
+    />
   );
 }

@@ -2,7 +2,7 @@
 
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import { starterThumbnail } from '@helpers/media/starter/starter-thumbnail.helper';
-import PromptBarSuggestions from '@ui/prompt-bars/components/suggestions/PromptBarSuggestions';
+import CreativeAppStarterCards from '@ui/layout/creative-app-starter-cards/CreativeAppStarterCards';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import type { StoryboardPitchCardsProps } from '@/features/studio/props/storyboard-presets.props';
@@ -32,22 +32,16 @@ export default function StoryboardPitchCards({
   });
 
   return (
-    <div
-      className="@container w-full min-w-0"
-      data-testid="storyboard-pitch-cards"
-    >
-      <PromptBarSuggestions
-        className="grid grid-cols-1 sm:grid-cols-1 @lg:grid-cols-3 [&>button]:w-full [&>button]:max-w-none"
-        isDisabled={isDisabled}
-        onSuggestionSelect={(suggestion) => {
-          const pitch = pitches.find(
-            (candidate) => candidate.id === suggestion.id,
-          );
-          if (pitch) onSelect(pitch);
-        }}
-        suggestions={suggestions}
-        variant="cards"
-      />
-    </div>
+    <CreativeAppStarterCards
+      isDisabled={isDisabled}
+      onSelect={(suggestion) => {
+        const pitch = pitches.find(
+          (candidate) => candidate.id === suggestion.id,
+        );
+        if (pitch) onSelect(pitch);
+      }}
+      suggestions={suggestions}
+      testId="storyboard-pitch-cards"
+    />
   );
 }

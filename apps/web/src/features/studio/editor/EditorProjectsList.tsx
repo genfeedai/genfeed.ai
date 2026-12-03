@@ -311,7 +311,7 @@ export default function EditorProjectsList() {
       ) : (
         <CreativeProjectsEmptyState
           description={translate('emptyDescription')}
-          hasPreview
+          isNoProjects
           icon={Film}
           title={translate('emptyTitle')}
         />

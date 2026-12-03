@@ -125,3 +125,47 @@ for (const viewport of VIEWPORTS) {
     expect(cardsBox.x + cardsBox.width).toBeLessThanOrEqual(viewport.width);
   });
 }
+
+for (const viewport of VIEWPORTS) {
+  test(`the three starter cards stay in one row (${viewport.name})`, async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize(viewport);
+    await openClipper(authenticatedPage);
+    const cards = authenticatedPage
+      .getByRole('toolbar', { name: 'Prompt suggestions' })
+      .getByRole('button');
+    await expect(cards).toHaveCount(3);
+
+    const boxes = await cards.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { x, y } = node.getBoundingClientRect();
+        return { x, y };
+      }),
+    );
+    expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
+    expect(boxes[0].x).toBeLessThan(boxes[1].x);
+    expect(boxes[1].x).toBeLessThan(boxes[2].x);
+  });
+}
+
+test('a brand with no projects gets the New pane at full width', async ({
+  authenticatedPage,
+}) => {
+  await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
+  await openClipper(authenticatedPage);
+
+  const agentPane = authenticatedPage.getByTestId('agent-output-agent-pane');
+  const layout = authenticatedPage.getByTestId('agent-output-layout');
+  await expect(
+    authenticatedPage.getByTestId('agent-output-output-pane'),
+  ).toBeHidden();
+  const [agentBox, layoutBox] = await Promise.all([
+    agentPane.boundingBox(),
+    layout.boundingBox(),
+  ]);
+  if (!agentBox || !layoutBox) {
+    throw new Error('The New pane and its layout must be laid out.');
+  }
+  expect(agentBox.width).toBeGreaterThan(layoutBox.width * 0.95);
+});

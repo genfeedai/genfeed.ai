@@ -1,5 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import {
+  type ConditionalCredentialWriter,
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/server.dependencies';
@@ -63,11 +64,12 @@ describe('TiktokService', () => {
     }),
     mergeWarmupSignals: vi.fn().mockResolvedValue(undefined),
     patch: vi.fn().mockResolvedValue({}),
+    patchIfUnchanged: vi.fn().mockResolvedValue(true),
     // The service resolves its account through the multi-account resolver;
     // the double answers with whatever `findOne` is primed to return so the
     // existing single-account cases keep describing one connected account.
     resolveBrandAccount: vi.fn(),
-  } satisfies ServerCredentialStore;
+  } satisfies ServerCredentialStore & ConditionalCredentialWriter;
   credentialsMock.resolveBrandAccount.mockImplementation(
     (options: { credentialId?: string | null }) =>
       (credentialsMock.findOne as Mock)(options),
@@ -715,18 +717,72 @@ describe('TiktokService', () => {
         ),
       );
 
-      await expect(service.refreshToken('org-id', 'brand-id')).rejects.toThrow(
-        'refused',
+      vi.useFakeTimers();
+      try {
+        const refresh = expect(
+          service.refreshToken('org-id', 'brand-id'),
+        ).rejects.toThrow('refused');
+        await vi.runAllTimersAsync();
+        await refresh;
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(credentialsMock.patchIfUnchanged).toHaveBeenCalledWith(
+        'credential-id',
+        'org-id',
+        expect.any(Date),
+        { isConnected: false },
       );
-      expect(credentialsMock.patch).toHaveBeenCalledWith('credential-id', {
-        isConnected: false,
-      });
+    });
+
+    it('keeps the account connected when the disconnect loses to a refresh that stored a new token', async () => {
+      const unchanged = {
+        accessToken: 'old-access',
+        id: 'credential-id',
+        isConnected: true,
+        refreshToken: 'ref',
+        updatedAt: new Date('2026-12-03T10:00:00.000Z'),
+      };
+      // The refresh, the disconnect's own read and its two reads see the row
+      // as it was; the peer's write lands before the disconnect matches.
+      (credentialsMock.findOne as Mock)
+        .mockResolvedValueOnce(unchanged)
+        .mockResolvedValueOnce(unchanged)
+        .mockResolvedValueOnce(unchanged)
+        .mockResolvedValueOnce(unchanged)
+        .mockResolvedValue({
+          ...unchanged,
+          accessToken: 'fresh-access',
+          refreshToken: 'rotated-ref',
+          updatedAt: new Date('2026-12-03T10:00:01.000Z'),
+        });
+      (credentialsMock.patchIfUnchanged as Mock).mockResolvedValueOnce(false);
+      (httpService.post as Mock).mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('refused'), {
+            response: { data: { error: 'invalid_grant' }, status: 400 },
+          }),
+        ),
+      );
+
+      vi.useFakeTimers();
+      try {
+        const refresh = service.refreshToken('org-id', 'brand-id');
+        await vi.runAllTimersAsync();
+        await expect(refresh).resolves.toMatchObject({
+          accessToken: 'fresh-access',
+          refreshToken: 'rotated-ref',
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(credentialsMock.patch).not.toHaveBeenCalled();
     });
 
     it('uses the tokens another refresh stored when its own was refused after the rotation', async () => {
       (credentialsMock.findOne as Mock)
         .mockResolvedValueOnce({ id: 'credential-id', refreshToken: 'ref' })
-        .mockResolvedValueOnce({
+        .mockResolvedValue({
           accessToken: 'fresh-access',
           id: 'credential-id',
           refreshToken: 'rotated-ref',
