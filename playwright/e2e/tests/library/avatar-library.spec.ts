@@ -5,7 +5,7 @@ import {
   mockActiveSubscription,
   mockAvatarIngredientActions,
 } from '../../fixtures/api-mocks.fixture';
-import { expect, test } from '../../fixtures/auth.fixture';
+import { expect, firstVisitTest, test } from '../../fixtures/auth.fixture';
 import { brandPath } from '../../utils/app-chrome';
 import { holdRequests } from '../../utils/block-skeleton-helpers';
 import { openFilterFacet } from '../../utils/filter-menu';
@@ -106,27 +106,30 @@ test.describe('Avatar Library', () => {
   // list only avatar source images (settings/organization-identity.spec.ts).
   // The Library keeps the asset side of that flow: each avatar opens in the
   // sidebar and offers no default-avatar actions of its own.
-  test('holds Request review until the asset review list settles', async ({
-    authenticatedPage: page,
-  }) => {
-    await gotoAvatarLibrary(page);
-    await useListView(page);
-    const matches = (url: URL) => url.pathname.endsWith('/review-requests');
-    await page.route(matches, (route) => route.fulfill({ json: { data: [] } }));
-    const held = await holdRequests(page, matches);
-    const inspector = await openAvatarRow(page, 'Avatar Action Source');
-    const request = inspector.getByRole('button', { name: 'Request review' });
-    try {
-      await held.whenHeld;
-      await expect(
-        inspector.locator('[aria-label="Review"][aria-busy="true"]'),
-      ).toBeVisible();
-      await expect(request).toHaveCount(0);
-    } finally {
-      held.release();
-    }
-    await expect(request).toBeVisible();
-  });
+  firstVisitTest(
+    'holds Request review until the asset review list settles',
+    async ({ authenticatedPage: page }) => {
+      await gotoAvatarLibrary(page);
+      await useListView(page);
+      const matches = (url: URL) => url.pathname.endsWith('/review-requests');
+      await page.route(matches, (route) =>
+        route.fulfill({ json: { data: [] } }),
+      );
+      const held = await holdRequests(page, matches);
+      const inspector = await openAvatarRow(page, 'Avatar Action Source');
+      const request = inspector.getByRole('button', { name: 'Request review' });
+      try {
+        await held.whenHeld;
+        await expect(
+          inspector.locator('[aria-label="Review"][aria-busy="true"]'),
+        ).toBeVisible();
+        await expect(request).toHaveCount(0);
+      } finally {
+        held.release();
+      }
+      await expect(request).toBeVisible();
+    },
+  );
 
   test('opens avatar source details in the right sidebar', async ({
     authenticatedPage,

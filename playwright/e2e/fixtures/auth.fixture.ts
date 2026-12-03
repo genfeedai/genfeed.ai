@@ -44,6 +44,8 @@ import { test as base } from './coverage.fixture';
  */
 
 interface AuthFixtureOptions {
+  /** First-visit tests install response holds before navigating to the app. */
+  navigateOnSetup: boolean;
   /** Org role the signed-in user carries; `test.use({ memberRole: 'admin' })` for manager-only UI. */
   memberRole: NonNullable<MockUserOptions['role']>;
 }
@@ -391,7 +393,8 @@ async function navigateAfterAuth(page: Page, path: string): Promise<void> {
 
 export const test = base.extend<AuthFixtures & AuthFixtureOptions>({
   memberRole: ['member', { option: true }],
-  adminPage: async ({ page, context }, runFixture) => {
+  navigateOnSetup: [true, { option: true }],
+  adminPage: async ({ page, context, navigateOnSetup }, runFixture) => {
     const networkGuard = await setupStrictNetworkGuard(page);
     const adminOptions: MockUserOptions = {
       email: 'admin@genfeed.ai',
@@ -405,7 +408,8 @@ export const test = base.extend<AuthFixtures & AuthFixtureOptions>({
     // API mocks first (lower priority), then Better Auth mocks (higher priority)
     await setupApiMocks(page);
     await setupBetterAuthMocks(page, adminOptions, MOCK_ADMIN_SESSION);
-    await navigateAfterAuth(page, ADMIN_AUTH_BOOTSTRAP_PATH);
+    if (navigateOnSetup)
+      await navigateAfterAuth(page, ADMIN_AUTH_BOOTSTRAP_PATH);
 
     await runFixture(page);
     networkGuard.assertNoBlockedRequests();
@@ -416,14 +420,17 @@ export const test = base.extend<AuthFixtures & AuthFixtureOptions>({
     await runFixture(context);
   },
 
-  authenticatedPage: async ({ page, context, memberRole }, runFixture) => {
+  authenticatedPage: async (
+    { page, context, memberRole, navigateOnSetup },
+    runFixture,
+  ) => {
     const networkGuard = await setupStrictNetworkGuard(page);
 
     await setupAuthCookies(context);
     // API mocks first (lower priority), then Better Auth mocks (higher priority)
     await setupApiMocks(page);
     await setupBetterAuthMocks(page, { role: memberRole }, MOCK_SESSION);
-    await navigateAfterAuth(page, APP_AUTH_BOOTSTRAP_PATH);
+    if (navigateOnSetup) await navigateAfterAuth(page, APP_AUTH_BOOTSTRAP_PATH);
 
     await runFixture(page);
     networkGuard.assertNoBlockedRequests();
@@ -497,6 +504,8 @@ export const test = base.extend<AuthFixtures & AuthFixtureOptions>({
     networkGuard.assertNoBlockedRequests();
   },
 });
+
+export const firstVisitTest = test.extend({ navigateOnSetup: false });
 
 export { expect } from '@playwright/test';
 

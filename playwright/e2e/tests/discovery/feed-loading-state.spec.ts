@@ -1,4 +1,4 @@
-import { test } from '../../fixtures/auth.fixture';
+import { firstVisitTest as test } from '../../fixtures/auth.fixture';
 import { brandPath } from '../../utils/app-chrome';
 import { expectHeldList } from '../../utils/held-list-read';
 
