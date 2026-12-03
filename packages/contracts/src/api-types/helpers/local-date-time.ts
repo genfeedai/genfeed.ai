@@ -84,12 +84,16 @@ export function matchesLocalDateTime(
 export function localDateTimeToInstant(
   local: LocalDateTime,
   formatter: Intl.DateTimeFormat,
+  overlap?: 'earlier',
 ): Date | null {
   const desiredValue = localDateTimeValue(local);
   if (!Number.isFinite(desiredValue)) {
     return null;
   }
-  let candidateValue = desiredValue;
+  // The target encodes wall time as UTC. Probe the preceding day for the
+  // offset before a backward transition, then converge on the first match.
+  let candidateValue =
+    overlap === 'earlier' ? desiredValue - 24 * 60 * 60 * 1000 : desiredValue;
 
   // Offset iteration works across fractional-hour zones and offset changes.
   for (let iteration = 0; iteration < 4; iteration += 1) {

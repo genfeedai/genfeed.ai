@@ -13,6 +13,11 @@ import {
 } from './research-collection-job.service';
 import { ResearchCollectionRunner } from './research-collection-runner.service';
 
+import {
+  type ResearchScanGrant,
+  runWithResearchScanGrant,
+} from './research-scan.context';
+
 const job: ResearchCollectionJobRecord = {
   actualCostMicroUsd: null,
   actorId: 'apify/facebook-ads-scraper',
@@ -747,6 +752,46 @@ describe('ResearchCollectionRunner', () => {
     await expect(runner.run('org-1', job.actorId, {})).resolves.toEqual([]);
     expect(baseService.assertCollectionAdmission).not.toHaveBeenCalled();
   });
+  it.each([
+    { status: 402, previouslyStarted: false, counted: false },
+    { status: 402, previouslyStarted: true, counted: true },
+    { status: 503, previouslyStarted: false, counted: true },
+  ])(
+    'counts the scan as $counted after HTTP $status with an earlier start of $previouslyStarted',
+    async ({ status, previouslyStarted, counted }) => {
+      newRun();
+      const grant: ResearchScanGrant = {
+        organizationId: job.organizationId,
+        library: 'ads',
+        scanId: 'scan-1',
+        hasStartedRun: previouslyStarted,
+      };
+      http.post.mockReturnValueOnce(
+        throwError(() =>
+          Object.assign(new Error('Start failed'), { response: { status } }),
+        ),
+      );
+      await expect(
+        runWithResearchScanGrant(grant, () =>
+          runner.run(job.organizationId, job.actorId, {}),
+        ),
+      ).rejects.toThrow();
+      expect(grant.hasStartedRun).toBe(counted);
+      expect(http.post).toHaveBeenCalledTimes(1);
+      if (status === 402) {
+        expect(jobs.finish).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            actualCostMicroUsd: 0,
+            terminalReason: 'no_start:start_rejected',
+          }),
+        );
+      } else {
+        expect(jobs.markAmbiguous).toHaveBeenCalledOnce();
+      }
+    },
+  );
+
   it('takes the confirmed submission timestamp after admission latency', async () => {
     newRun();
     http.post.mockReturnValueOnce(
@@ -774,7 +819,18 @@ describe('ResearchCollectionRunner', () => {
         }),
       )
       .mockReturnValueOnce(of({ data: [] }));
-    await expect(runner.run('org-1', job.actorId, {})).resolves.toEqual([]);
+    const grant: ResearchScanGrant = {
+      organizationId: job.organizationId,
+      library: 'ads',
+      scanId: 'scan-1',
+      hasStartedRun: false,
+    };
+    await expect(
+      runWithResearchScanGrant(grant, () =>
+        runner.run(job.organizationId, job.actorId, {}),
+      ),
+    ).resolves.toEqual([]);
+    expect(grant.hasStartedRun).toBe(true);
     expect(
       baseService.assertCollectionAdmission.mock.invocationCallOrder[0],
     ).toBeLessThan(jobs.confirmSubmission.mock.invocationCallOrder[0]);

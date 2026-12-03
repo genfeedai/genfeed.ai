@@ -752,6 +752,63 @@ describe('WorkflowExecutionsService', () => {
     );
   });
 
+  it('recovers a transaction start timeout and settles the execution once', async () => {
+    const billing = { closeTerminal: vi.fn() };
+    const { prisma, service, activityRecorder, workflowEventWebhookService } =
+      makeService(billing);
+    prisma.$transaction.mockRejectedValueOnce(
+      Object.assign(
+        new Error('Unable to start a transaction in the given time'),
+        { code: 'P2028' },
+      ),
+    );
+    await expect(
+      service.completeExecution('execution-1', 'org-1'),
+    ).resolves.not.toBeNull();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    expect(prisma.workflowExecution.updateMany).toHaveBeenCalledTimes(1);
+    expect(activityRecorder.afterCommit).toHaveBeenCalledTimes(1);
+    expect(billing.closeTerminal).toHaveBeenCalledTimes(1);
+    expect(
+      workflowEventWebhookService.emitExecutionOutcome,
+    ).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['Unable to start a transaction in the given time', 5],
+    ['Transaction already closed', 1],
+  ] as const)(
+    'surfaces %s without emitting a terminal outcome',
+    async (message, attempts) => {
+      vi.useFakeTimers();
+      try {
+        const billing = { closeTerminal: vi.fn() };
+        const {
+          prisma,
+          service,
+          activityRecorder,
+          workflowEventWebhookService,
+        } = makeService(billing);
+        const error = Object.assign(new Error(message), { code: 'P2028' });
+        prisma.$transaction.mockRejectedValue(error);
+        const rejection = expect(
+          service.completeExecution('execution-1', 'org-1'),
+        ).rejects.toBe(error);
+        await vi.runAllTimersAsync();
+        await rejection;
+        expect(prisma.$transaction).toHaveBeenCalledTimes(attempts);
+        expect(prisma.workflowExecution.updateMany).not.toHaveBeenCalled();
+        expect(activityRecorder.afterCommit).not.toHaveBeenCalled();
+        expect(billing.closeTerminal).not.toHaveBeenCalled();
+        expect(
+          workflowEventWebhookService.emitExecutionOutcome,
+        ).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it('creates one terminal outcome when concurrent completion attempts race', async () => {
     const { prisma, service, workflowEventWebhookService, activityRecorder } =
       makeService();

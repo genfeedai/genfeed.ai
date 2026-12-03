@@ -60,6 +60,14 @@ export const AGENT_TURN_QUEUE = 'agent-turn';
 export const SCHEDULED_PUBLISH_QUEUE = 'scheduled-publish';
 
 export const NOTIFICATION_DELIVERY_QUEUE = 'notification-delivery';
+
+/**
+ * One job per connected credential whose access token is about to expire. The
+ * hourly `credential-token-refresh` sweep reads the credentials from the
+ * database and enqueues them; this queue only adds retries and a concurrency
+ * limit, so losing its Redis state costs at most one hourly tick.
+ */
+export const CREDENTIAL_REFRESH_QUEUE = 'credential-refresh';
 export const WEBHOOK_CLIENT_QUEUE = 'webhook-client';
 
 export const HEYGEN_POLL_QUEUE = 'heygen-poll';
@@ -101,6 +109,7 @@ export const ALL_QUEUE_NAMES = [
   AGENT_TURN_QUEUE,
   SCHEDULED_PUBLISH_QUEUE,
   NOTIFICATION_DELIVERY_QUEUE,
+  CREDENTIAL_REFRESH_QUEUE,
   WEBHOOK_CLIENT_QUEUE,
   HEYGEN_POLL_QUEUE,
   REPLICATE_POLL_QUEUE,

@@ -4,6 +4,7 @@ import {
   ALL_QUEUE_NAMES,
   BRAND_VISION_QUEUE,
   CONTEXT_EMBEDDING_QUEUE,
+  CREDENTIAL_REFRESH_QUEUE,
   CREDIT_DEDUCTION_QUEUE,
   DEFAULT_QUEUE,
   HEYGEN_POLL_QUEUE,
@@ -33,6 +34,7 @@ describe('queue-names.constant', () => {
     expect(NOTIFICATION_DELIVERY_QUEUE).toBe('notification-delivery');
     expect(REPLICATE_POLL_QUEUE).toBe('replicate-poll');
     expect(HIGGSFIELD_POLL_QUEUE).toBe('higgsfield-poll');
+    expect(CREDENTIAL_REFRESH_QUEUE).toBe('credential-refresh');
     expect(CREDIT_DEDUCTION_QUEUE).toBe('credit-deduction');
     expect(WORKFLOW_EXECUTION_QUEUE).toBe('workflow-execution');
     expect(PLATFORM_SYSTEM_WORKFLOW_QUEUE).toBe('platform-system-workflow');
