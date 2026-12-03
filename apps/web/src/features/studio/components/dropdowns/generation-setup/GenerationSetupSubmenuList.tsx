@@ -105,7 +105,7 @@ export default function GenerationSetupSubmenuList({
             <Fragment key={option.value}>
               {option.group &&
               option.group !== visibleOptions[index - 1]?.group ? (
-                <DropdownMenuLabel className="px-3 pb-1 pt-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+                <DropdownMenuLabel className="px-3 pb-1 pt-2 text-2xs font-medium uppercase tracking-label text-muted-foreground">
                   {option.group}
                 </DropdownMenuLabel>
               ) : null}
@@ -196,10 +196,7 @@ export default function GenerationSetupSubmenuList({
               )}
               <p className="text-xs font-medium">{preview.label}</p>
               {preview.description ? (
-                <p
-                  className="line-clamp-4 text-xs text-muted-foreground"
-                  title={preview.description}
-                >
+                <p className="text-xs text-muted-foreground">
                   {preview.description}
                 </p>
               ) : null}
