@@ -25,9 +25,11 @@ import {
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { SkipRoles } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { assertOwnerOrAdminWithSettingsGrant } from '@api/helpers/utils/auth/api-key-settings-grant.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import {
   returnNotFound,
@@ -92,6 +94,7 @@ export class OrganizationsSettingsController {
     private readonly webhookDispatchService: WebhookDispatchService,
     private readonly accessBootstrapCacheService: AccessBootstrapCacheService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly roles: RolesGuard,
     readonly _loggerService: LoggerService,
   ) {}
 
@@ -209,14 +212,22 @@ export class OrganizationsSettingsController {
   }
 
   @Patch(':organizationId/settings')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  @SetMetadata('roles', ['superadmin', MemberRole.OWNER, MemberRole.ADMIN])
+  @RequiredScopes(ApiKeyScope.ADMIN, ApiKeyScope.ORGANIZATION_SETTINGS_WRITE)
+  // The owner or admin check runs in the handler: a connection that carries
+  // the organization settings scope is judged on live membership, not on the
+  // role cap an API key without `admin` gets.
+  @SkipRoles()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async updateSettings(
     @Req() req: RequestWithContext,
     @Param('organizationId') organizationId: string,
     @Body() settingsDto: UpdateOrganizationSettingDto,
   ): Promise<JsonApiSingleResponse> {
+    await assertOwnerOrAdminWithSettingsGrant(
+      this.roles,
+      req,
+      ApiKeyScope.ORGANIZATION_SETTINGS_WRITE,
+    );
     const isSuperAdmin = getIsSuperAdmin(req.user, req);
     assertOrganizationSettingsPatchAllowed(settingsDto, isSuperAdmin);
     const resolvedOrganizationId = this.resolveOrganizationId(

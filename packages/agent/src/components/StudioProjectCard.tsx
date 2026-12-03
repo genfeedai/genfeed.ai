@@ -4,13 +4,25 @@ import type {
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
 import { normalizeAgentAppHref } from '@genfeedai/agent/utils/normalize-agent-app-href';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  IngredientCategory,
+} from '@genfeedai/contracts';
 import type {
   AgentStudioProjectApp,
+  AgentStudioProjectPreview,
+  AgentStudioProjectPreviewMedia,
   AgentStudioProjectState,
+  IIngredient,
 } from '@genfeedai/contracts/interfaces';
+import { Metadata } from '@genfeedai/models/content/metadata.model';
+import { Image as IngredientImage } from '@genfeedai/models/ingredients/image.model';
+import { Video } from '@genfeedai/models/ingredients/video.model';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { LightboxThumbnail } from '@ui/layouts/lightbox/LightboxMedia';
+import MediaLightbox from '@ui/layouts/lightbox/MediaLightbox';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
@@ -19,12 +31,13 @@ import {
   ExternalLink,
   Film,
   type LucideIcon,
+  Play,
   Scissors,
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { ReactElement } from 'react';
+import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 
 interface StudioProjectCardProps {
   action: AgentUiActionOf<'studio_project_card'>;
@@ -55,6 +68,134 @@ function formatSeconds(seconds: number): string {
   return `${minutes}:${String(total % 60).padStart(2, '0')}`;
 }
 
+type PreviewAspect = 'landscape' | 'portrait';
+
+/**
+ * The ingredient the shared media viewer opens for a tile. It starts from a
+ * pending preview grant, so the viewer asks the API for a short-lived one
+ * scoped to the viewer's organization before it shows anything.
+ */
+function toViewerIngredient(
+  media: AgentStudioProjectPreviewMedia,
+  label: string,
+  aspect: PreviewAspect,
+): IIngredient {
+  const isVideo = media.kind === 'video';
+  const ingredient = {
+    category: isVideo ? IngredientCategory.VIDEO : IngredientCategory.IMAGE,
+    id: media.ingredientId,
+    mediaDelivery: {
+      expiresAt: null,
+      id: media.ingredientId,
+      purpose: 'preview' as const,
+      state: 'PENDING' as const,
+      url: null,
+    },
+    metadata: new Metadata({
+      height: aspect === 'portrait' ? 16 : 9,
+      label,
+      width: aspect === 'portrait' ? 9 : 16,
+    }),
+  };
+  return isVideo ? new Video(ingredient) : new IngredientImage(ingredient);
+}
+
+function PreviewFrame({
+  aspect,
+  children,
+  isDimmed,
+  isFocusable = false,
+}: {
+  aspect: PreviewAspect;
+  children: ReactNode;
+  isDimmed: boolean;
+  /** Inside a tile button: show its keyboard focus on the frame. */
+  isFocusable?: boolean;
+}): ReactElement {
+  return (
+    <span
+      className={cn(
+        'relative flex shrink-0 flex-col justify-end overflow-hidden rounded-md border border-border/60 bg-muted',
+        aspect === 'portrait' ? 'h-32 w-[4.5rem]' : 'h-20 w-36',
+        isDimmed && 'opacity-60',
+        isFocusable &&
+          'group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+function PreviewLabels({
+  index,
+  preview,
+}: {
+  index: number;
+  preview: AgentStudioProjectPreview;
+}): ReactElement {
+  return (
+    <>
+      <span className="absolute left-1.5 top-1.5 rounded bg-background/80 px-1 text-2xs font-medium text-muted-foreground">
+        {index + 1}
+      </span>
+      {preview.durationSeconds !== undefined ? (
+        <span className="absolute right-1 top-1 rounded bg-background/80 px-1 text-2xs text-foreground">
+          {formatSeconds(preview.durationSeconds)}
+        </span>
+      ) : null}
+      {preview.caption ? (
+        <span className="relative line-clamp-2 bg-background/70 px-1.5 py-1 text-2xs leading-3 text-foreground">
+          {preview.caption}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** A tile with finished media: its first frame or still, and a play button. */
+function PlayablePreview({
+  aspect,
+  index,
+  ingredient,
+  label,
+  onOpen,
+  preview,
+}: {
+  aspect: PreviewAspect;
+  index: number;
+  ingredient: IIngredient;
+  label: string;
+  onOpen: () => void;
+  preview: AgentStudioProjectPreview;
+}): ReactElement {
+  const isVideo = preview.media?.kind === 'video';
+
+  return (
+    <Button
+      ariaLabel={label}
+      className="group shrink-0"
+      onClick={onOpen}
+      textTransform="none"
+      variant={ButtonVariant.UNSTYLED}
+      withWrapper={false}
+    >
+      <PreviewFrame aspect={aspect} isDimmed={false} isFocusable>
+        {/* The shared viewer thumbnail asks for the tile's own preview grant. */}
+        <span aria-hidden="true" className="absolute inset-0">
+          <LightboxThumbnail isVideo={isVideo} item={ingredient} />
+        </span>
+        {isVideo ? (
+          <span className="absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/80">
+            <Play aria-hidden="true" className="size-3.5 text-foreground" />
+          </span>
+        ) : null}
+        <PreviewLabels index={index} preview={preview} />
+      </PreviewFrame>
+    </Button>
+  );
+}
+
 /**
  * A project the agent made or changed in a creative app, shown in the thread:
  * the app, the project, its state, a strip of its clips, slides or shots, and
@@ -74,6 +215,27 @@ export function StudioProjectCard({
     action.openHref;
   const isRunning = action.projectState === 'running';
   const previews = (action.previews ?? []).slice(0, MAX_PREVIEWS);
+  const aspect: PreviewAspect = action.previewAspect ?? 'landscape';
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  // One viewer item per tile that has finished media, in strip order.
+  const viewerItems = useMemo(
+    () =>
+      previews.flatMap((preview, index) =>
+        preview.media
+          ? [
+              {
+                index,
+                ingredient: toViewerIngredient(
+                  preview.media,
+                  preview.caption ?? `${action.title} ${index + 1}`,
+                  aspect,
+                ),
+              },
+            ]
+          : [],
+      ),
+    [previews, action.title, aspect],
+  );
   const followUps = (action.ctas ?? []).filter(
     (cta) => cta.action === 'send_prompt' && !cta.href,
   );
@@ -118,7 +280,7 @@ export function StudioProjectCard({
           </p>
         ) : null}
 
-        {previews.length > 0 ? (
+        {previews.length > 0 && viewerItems.length === 0 ? (
           <Link
             aria-label={translate('openProject', {
               app: appLabel,
@@ -128,32 +290,49 @@ export function StudioProjectCard({
             href={openHref}
           >
             {previews.map((preview, index) => (
-              <span
-                className={cn(
-                  'relative flex shrink-0 flex-col justify-end overflow-hidden rounded-md border border-border/60 bg-muted',
-                  action.previewAspect === 'portrait'
-                    ? 'h-32 w-[4.5rem]'
-                    : 'h-20 w-36',
-                  isRunning && 'opacity-60',
-                )}
+              <PreviewFrame
+                aspect={aspect}
+                isDimmed={isRunning}
                 key={preview.id}
               >
-                <span className="absolute left-1.5 top-1.5 text-2xs font-medium text-muted-foreground">
-                  {index + 1}
-                </span>
-                {preview.durationSeconds !== undefined ? (
-                  <span className="absolute right-1 top-1 rounded bg-background/80 px-1 text-2xs text-foreground">
-                    {formatSeconds(preview.durationSeconds)}
-                  </span>
-                ) : null}
-                {preview.caption ? (
-                  <span className="line-clamp-2 px-1.5 pb-1 text-2xs leading-3 text-foreground">
-                    {preview.caption}
-                  </span>
-                ) : null}
-              </span>
+                <PreviewLabels index={index} preview={preview} />
+              </PreviewFrame>
             ))}
           </Link>
+        ) : null}
+
+        {viewerItems.length > 0 ? (
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            {previews.map((preview, index) => {
+              const viewerPosition = viewerItems.findIndex(
+                (item) => item.index === index,
+              );
+              const viewerItem = viewerItems[viewerPosition];
+              if (!viewerItem || !preview.media) {
+                // Not rendered yet: nothing to play, so the tile only marks
+                // its place in the strip.
+                return (
+                  <PreviewFrame aspect={aspect} isDimmed key={preview.id}>
+                    <PreviewLabels index={index} preview={preview} />
+                  </PreviewFrame>
+                );
+              }
+              return (
+                <PlayablePreview
+                  aspect={aspect}
+                  index={index}
+                  ingredient={viewerItem.ingredient}
+                  key={preview.id}
+                  label={translate(
+                    preview.media.kind === 'video' ? 'play' : 'view',
+                    { number: index + 1 },
+                  )}
+                  onOpen={() => setViewerIndex(viewerPosition)}
+                  preview={preview}
+                />
+              );
+            })}
+          </div>
         ) : null}
 
         {action.facts?.length ? (
@@ -190,6 +369,14 @@ export function StudioProjectCard({
           ))}
         </div>
       </div>
+      {viewerIndex !== null && viewerItems.length > 0 ? (
+        <MediaLightbox
+          items={viewerItems.map((item) => item.ingredient)}
+          onClose={() => setViewerIndex(null)}
+          open
+          startIndex={Math.min(viewerIndex, viewerItems.length - 1)}
+        />
+      ) : null}
     </div>
   );
 }

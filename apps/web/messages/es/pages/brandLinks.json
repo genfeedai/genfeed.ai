@@ -5,5 +5,12 @@
   "websiteLinksTitle": "Enlaces del sitio web",
   "addLink": "Añadir enlace",
   "noWebsiteLinks": "Aún no hay enlaces del sitio web.",
-  "editLink": "Editar {label}"
+  "editLink": "Editar {label}",
+  "linksTitle": "Enlaces",
+  "linkColumn": "Enlace",
+  "urlColumn": "URL",
+  "editLinkAction": "Editar",
+  "noWebsiteLinksDescription": "Enlaces a tu sitio web, tienda o notas, visibles en tu perfil público.",
+  "invalidBrandId": "ID de marca no válido.",
+  "brandNotFound": "Marca no encontrada."
 }

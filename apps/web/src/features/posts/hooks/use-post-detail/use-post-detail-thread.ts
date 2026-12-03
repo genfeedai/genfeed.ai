@@ -13,10 +13,7 @@ import type { NotificationsService } from '@genfeedai/services/core/notification
 import { WebSocketPaths } from '@genfeedai/utils/network/websocket.util';
 import { useSocketSubscriptions } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  FIRST_COMMENT_PLACEHOLDER,
-  GROK_FEEDBACK_QUESTIONS,
-} from '@/features/posts/hooks/use-post-detail/use-post-detail-state';
+import { GROK_FEEDBACK_QUESTIONS } from '@/features/posts/hooks/use-post-detail/use-post-detail-state';
 import { requirePostId } from './require-post-id';
 
 export interface UsePostDetailThreadOptions {
@@ -513,7 +510,7 @@ export function usePostDetailThread({
           const newPost = await service.post({
             category: PostCategory.TEXT,
             credentialId: requireCredentialId(post),
-            description: FIRST_COMMENT_PLACEHOLDER,
+            description: '',
             ingredients: [],
             label: 'First comment',
             order: currentChildren.length + 1,

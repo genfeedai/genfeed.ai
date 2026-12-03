@@ -79,6 +79,7 @@ describe('InsightsOverview', () => {
     expect(vi.mocked(useInsights)).toHaveBeenCalledWith({
       brandId: 'brand-123',
       enabled: true,
+      isReady: true,
     });
   });
 

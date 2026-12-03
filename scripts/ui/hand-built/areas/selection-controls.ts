@@ -22,13 +22,13 @@ const BG_PRIMARY_TINT_CLASS_PATTERN = /(^|\s)bg-primary\/\d+(\s|$)/;
 /**
  * Choice controls have shared components: `SegmentedControl` (single or
  * multiple, a segmented bar), `OptionTileGroup` + `OptionTile`
- * (selectable bordered tiles), `Toggle` (one on/off button) and `Tabs`.
+ * (selectable bordered tiles) and `Toggle` (one on/off button).
  * A selection is never painted by hand:
  *
  * - `selection-button`: a `Button` whose `variant` flips on a selection check.
  * - `selection-tile`: an `UNSTYLED` `Button` painting `border-primary` +
  *   `bg-primary/*` for its selected state.
- * - `segmented-restyle`, `option-tile-restyle`, `tabs-restyle`: callers do not
+ * - `segmented-restyle`, `option-tile-restyle`: callers do not
  *   restyle the shared components with `className` (layout classes are fine).
  */
 
@@ -43,10 +43,6 @@ const SEGMENTED_PATHS = [
 const OPTION_TILE_PATHS = [
   '@ui/primitives/option-tile',
   '@genfeedai/ui/primitives/option-tile',
-] as const;
-const TABS_PATHS = [
-  '@ui/primitives/tabs',
-  '@genfeedai/ui/primitives/tabs',
 ] as const;
 
 const SHARED_PACKAGE = /^packages\/ui\//;
@@ -201,18 +197,6 @@ const area: HandBuiltArea = {
       importPaths: OPTION_TILE_PATHS,
       isSizeOwned: false,
       rule: 'option-tile-restyle',
-    }),
-    ...scanRestyle(source, {
-      component: 'TabsList',
-      importPaths: TABS_PATHS,
-      isSizeOwned: false,
-      rule: 'tabs-restyle',
-    }),
-    ...scanRestyle(source, {
-      component: 'TabsTrigger',
-      importPaths: TABS_PATHS,
-      isSizeOwned: false,
-      rule: 'tabs-restyle',
     }),
   ],
 };

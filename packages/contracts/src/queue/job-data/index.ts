@@ -1,6 +1,7 @@
 export * from './brand-relocation-job.interface';
 export * from './brand-vision-job.interface';
 export * from './context-embedding-job.interface';
+export * from './credential-refresh-job.interface';
 export * from './credit-deduction-job.interface';
 export * from './heygen-poll-job.interface';
 export * from './higgsfield-poll-job.interface';

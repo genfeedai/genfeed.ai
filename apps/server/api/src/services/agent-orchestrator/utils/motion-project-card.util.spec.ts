@@ -54,6 +54,28 @@ describe('motionProjectCard', () => {
     ).not.toHaveProperty('progress');
   });
 
+  it('plays each finished output that reached the Library', () => {
+    expect(
+      motionProjectCard(
+        project({
+          outputs: [
+            { format: 'mp4', ingredientId: 'video-1', url: 'https://cdn/a' },
+            { format: 'png', ingredientId: 'still-1', url: 'https://cdn/b' },
+            { format: 'mp4', url: 'https://cdn/c' },
+          ],
+          status: 'completed',
+        }),
+      )?.previews,
+    ).toEqual([
+      {
+        durationSeconds: 5,
+        id: 'output-0',
+        media: { ingredientId: 'video-1', kind: 'video' },
+      },
+      { id: 'output-1', media: { ingredientId: 'still-1', kind: 'image' } },
+    ]);
+  });
+
   it.each([
     [undefined],
     [{ creditsPerSecond: 2, isAvailable: true }],

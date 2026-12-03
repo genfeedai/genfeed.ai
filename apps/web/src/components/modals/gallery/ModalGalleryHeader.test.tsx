@@ -46,8 +46,8 @@ describe('ModalGalleryHeader', () => {
   it('offers the Library and the brand references for an image', () => {
     render(<ModalGalleryHeader {...defaultProps} />);
 
-    expect(screen.getByRole('tab', { name: 'Library' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Branding' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Library' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Branding' })).toBeInTheDocument();
   });
 
   it('shows no tabs for a video, only the upload', () => {
@@ -59,7 +59,7 @@ describe('ModalGalleryHeader', () => {
       />,
     );
 
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Upload' })).toBeInTheDocument();
   });
 

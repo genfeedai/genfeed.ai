@@ -3,38 +3,15 @@ import type {
   MetricListProps,
   StatusBadgeProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
-import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
-import { Avatar } from '@ui/primitives/avatar';
+import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Badge } from '@ui/primitives/badge';
+import { getBadgeStatus } from '@ui/primitives/badge.status';
+import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import {
-  Eye,
-  Info,
-  type LucideIcon,
-  Minus,
-  ShieldCheck,
-  TrendingDown,
-  TrendingUp,
-  User,
-} from 'lucide-react';
+import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
-
-/**
- * Icons for statuses the shared Badge has no icon of its own for: account
- * roles and review states. Canonical statuses (active, scheduled, failed…)
- * keep the icon the shared Badge gives them.
- */
-const STATUS_ICONS: Readonly<Record<string, LucideIcon>> = {
-  admin: ShieldCheck,
-  editor: User,
-  member: User,
-  needs_review: Eye,
-  owner: ShieldCheck,
-  user: User,
-  viewer: User,
-};
 
 /**
  * Domain states the shared Badge has no wording for: a channel that can
@@ -53,59 +30,109 @@ const STATUS_ALIASES: Readonly<
   valid: { label: 'Valid', status: 'completed' },
 };
 
-/** Every status on every card: uppercase, tinted, with an icon. */
-export function StatusBadge({ label, status }: StatusBadgeProps) {
+const SEPARATORS_PATTERN = /[_-]+/;
+
+/** "pending_approval" reads "Pending approval": sentence case, never shouted. */
+function sentenceCase(value: string): string {
+  const isShouted =
+    SEPARATORS_PATTERN.test(value) || value === value.toUpperCase();
+  const words = (isShouted ? value.replace(/[_-]+/g, ' ') : value).trim();
+  const body = isShouted ? words.toLowerCase() : words;
+  return body.charAt(0).toUpperCase() + body.slice(1);
+}
+
+const DOT_TONES = [
+  'destructive',
+  'info',
+  'secondary',
+  'success',
+  'warning',
+] as const;
+type DotTone = (typeof DOT_TONES)[number];
+
+/** A status's plain label and the colour of its dot. */
+export function presentStatus(status: string): {
+  label: string;
+  variant: DotTone;
+} {
   const key = status.trim().toLowerCase().replace(WHITESPACE_RUNS_PATTERN, '_');
   const alias = STATUS_ALIASES[key];
-  const Icon = STATUS_ICONS[key] ?? Info;
+  const { variant } = getBadgeStatus(alias?.status ?? key);
+  return {
+    label: alias?.label ?? sentenceCase(status),
+    variant: DOT_TONES.find((tone) => tone === variant) ?? 'secondary',
+  };
+}
+
+/**
+ * Every status on every card, the way the app shows one inside a row: a
+ * dot in the status colour and the label in plain full-contrast text. No fill, no
+ * border and no uppercase, so a card never holds a chip inside a chip.
+ */
+export function StatusText({ label, status }: StatusBadgeProps) {
+  const presented = presentStatus(status);
   return (
-    <Badge status={alias?.status ?? key} icon={<Icon />} className="shrink-0">
-      {label ?? alias?.label}
-    </Badge>
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-foreground">
+      <Badge aria-hidden="true" isDot variant={presented.variant} />
+      {label ?? presented.label}
+    </span>
   );
 }
 
-/** A fact's value: iconed status, a row of chips, or plain text. */
+/** A fact's value: a quiet status, a list of accounts or tags, or plain text. */
 export function FactValue({ fact }: FactValueProps) {
   if (fact.status)
-    return <StatusBadge status={fact.status} label={fact.value} />;
-  if (fact.items?.length)
+    return <StatusText status={fact.status} label={fact.value} />;
+  if (fact.items?.length) {
+    const accounts = fact.items.filter((item) => item.platform);
+    const tags = fact.items.filter((item) => !item.platform);
     return (
-      <ul className="flex min-w-0 flex-wrap gap-1.5">
-        {fact.items.map((item) => (
-          <li
-            key={`${item.platform ?? 'chip'}-${item.label}`}
-            className="min-w-0"
-          >
-            {item.platform ? (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-border p-1 pe-1.5">
-                <PlatformBadge platform={item.platform} />
-                {item.status ? <StatusBadge status={item.status} /> : null}
-              </span>
-            ) : (
-              <Badge
-                variant="outline"
-                casing="normal"
-                size="lg"
-                isTruncated
-                icon={
-                  item.avatarUrl || item.hasAvatar ? (
-                    <Avatar
-                      name={item.label}
-                      shape="square"
-                      size="2xs"
-                      src={item.avatarUrl}
-                    />
-                  ) : undefined
-                }
+      <div className="flex min-w-0 flex-col gap-2">
+        {accounts.length ? (
+          <ul className="flex min-w-0 flex-col gap-2">
+            {accounts.map((item) => (
+              <li
+                key={`${item.platform}-${item.label}`}
+                className="flex min-w-0 items-center justify-between gap-3"
               >
-                {item.label}
-              </Badge>
-            )}
-          </li>
-        ))}
-      </ul>
+                <ConnectedAccount
+                  account={item.account ?? { platform: item.platform ?? '' }}
+                  className="text-sm"
+                  size="xs"
+                />
+                {item.status ? <StatusText status={item.status} /> : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {tags.length ? (
+          <ul className="flex min-w-0 flex-wrap gap-1.5">
+            {tags.map((item) => (
+              <li key={item.label} className="flex min-w-0">
+                <Badge
+                  variant="outline"
+                  casing="normal"
+                  size="lg"
+                  isTruncated
+                  icon={
+                    item.avatarUrl || item.hasAvatar ? (
+                      <BrandAvatar
+                        name={item.label}
+                        size="2xs"
+                        src={item.avatarUrl}
+                      />
+                    ) : undefined
+                  }
+                >
+                  {item.label}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
     );
+  }
   return <span className="break-words">{fact.value}</span>;
 }
 

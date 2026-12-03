@@ -14,6 +14,10 @@ import { SocialAdapterFactory } from '@api/collections/workflows/services/adapte
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import type { TriggerEvent } from '@api/collections/workflows/services/workflow-executor.types';
+import {
+  readSentDigestKeys,
+  rememberSentDigestKeys,
+} from '@api/collections/workflows/utils/trend-digest-sent-history.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import {
   BrandPublishPolicyService,
@@ -441,14 +445,19 @@ export class WorkflowTrendPublishExecutorRegistrarService {
       };
     });
     executor.setTrendsProvider(
-      ({ organizationId, topN, minViralScore, platforms }) =>
-        this.collectDigestTrends(
+      async ({ organizationId, topN, minViralScore, platforms }) => {
+        const sentKeys = await readSentDigestKeys(cache, organizationId);
+        const lookup = await this.collectDigestTrends(
           trends,
           topN,
           minViralScore,
           platforms,
           organizationId,
-        ),
+          sentKeys,
+        );
+        await rememberSentDigestKeys(cache, organizationId, lookup.trends);
+        return lookup;
+      },
     );
     executor.setIdempotencyGuard((key, ttlSeconds) =>
       cache.acquireLock(key, ttlSeconds),
@@ -828,6 +837,7 @@ export class WorkflowTrendPublishExecutorRegistrarService {
     minViralScore: number,
     platforms: string[],
     organizationId?: string,
+    excludeKeys?: ReadonlySet<string>,
   ): Promise<DigestTrendsLookup> {
     const empty: DigestTrendsLookup = { sourceTopicCount: 0, trends: [] };
     if (!organizationId) {
@@ -856,10 +866,11 @@ export class WorkflowTrendPublishExecutorRegistrarService {
         topics: sources.topics satisfies RawTrendTopic[],
         videos: sources.videos satisfies RawTrendVideo[],
       },
-      { limit: topN, minViralScore, platforms },
+      { excludeKeys, limit: topN, minViralScore, platforms },
     );
 
     return {
+      alreadySentCount: assembly.alreadySentCount,
       brandLabel: sources.brand.label,
       sourceTopicCount: assembly.sourceTopicCount,
       trends: await this.addAngles(trends, assembly.items, sources.brand),

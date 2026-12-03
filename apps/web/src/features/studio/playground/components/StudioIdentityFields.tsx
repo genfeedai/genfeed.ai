@@ -16,7 +16,6 @@ import {
   PopoverTrigger,
 } from '@ui/primitives/popover';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
-import { Tabs } from '@ui/primitives/tabs';
 import { Check, Mic, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
@@ -597,32 +596,31 @@ export default function StudioIdentityFields({
               )}
             </aside>
             <div className="flex min-w-0 flex-1 flex-col">
-              <Tabs
-                activeTab={activeTab}
+              <SegmentedControl
                 ariaLabel={translate('identityTabsAria')}
-                className="min-h-0 flex-1 pt-3"
-                contentClassName="mt-2 min-h-0 flex-1 overflow-y-auto px-3 pb-3"
-                items={[
+                className="mx-3 mt-3"
+                onValueChange={changeTab}
+                options={[
                   {
-                    id: 'avatar',
-                    label: translate('identityTabAvatar'),
                     badge: tabBadge(hasAvatar),
+                    label: translate('identityTabAvatar'),
+                    value: 'avatar',
                   },
                   {
-                    id: 'voice',
-                    label: translate('identityTabVoice'),
                     badge: tabBadge(hasVoice),
+                    label: translate('identityTabVoice'),
+                    value: 'voice',
                   },
                 ]}
-                listClassName="mx-3"
-                onTabChange={(tab) => changeTab(tab as IdentityTab)}
-              >
+                value={activeTab}
+              />
+              <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-3 pb-3">
                 <div className="sticky top-0 z-10 bg-muted pb-3">
                   {searchInput}
                 </div>
                 {errorNotice}
                 {activeTab === 'avatar' ? avatarGrid : voiceList}
-              </Tabs>
+              </div>
             </div>
           </div>
         ) : (

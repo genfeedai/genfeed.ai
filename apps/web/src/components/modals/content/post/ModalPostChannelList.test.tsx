@@ -58,7 +58,7 @@ function renderList(
   overrides: Partial<Parameters<typeof ModalPostChannelList>[0]> = {},
 ) {
   const handlers = {
-    onAddChannels: vi.fn(),
+    onConnect: vi.fn(),
     onToggle: vi.fn(),
     onToggleAll: vi.fn(),
     onToggleExpanded: vi.fn(),
@@ -66,9 +66,10 @@ function renderList(
   render(
     <ModalPostChannelList
       credentials={credentials}
-      expandedPlatform={null}
+      expandedCredentialId={null}
       media={[]}
       isLoading={false}
+      isConnecting={false}
       platformConfigs={[
         channel(),
         channel({
@@ -105,28 +106,30 @@ describe('ModalPostChannelList', () => {
     renderList();
 
     expect(
-      within(screen.getByRole('list', { name: 'Channels' })).getByText('On'),
+      within(screen.getByRole('list', { name: 'Channels' })).getByText(
+        '@genfeed-x',
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Publish to Genfeed on X' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      screen.getByRole('switch', { name: 'Publish to Genfeed on X' }),
+    ).toBeChecked();
   });
 
   it('offers Reconnect for an expired account and Connect for a missing one', () => {
-    const { onAddChannels } = renderList();
+    const { onConnect } = renderList();
 
     expect(screen.getByText('Reconnect')).toBeInTheDocument();
     expect(screen.getByText('Connect')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Reconnect/ }));
 
-    expect(onAddChannels).toHaveBeenCalledOnce();
+    expect(onConnect).toHaveBeenCalledOnce();
   });
 
-  it('toggles one channel by its avatar', () => {
+  it('toggles one channel by its switch', () => {
     const { onToggle } = renderList();
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Publish to Genfeed on X' }),
+      screen.getByRole('switch', { name: 'Publish to Genfeed on X' }),
     );
 
     expect(onToggle).toHaveBeenCalledWith('cred-x');
@@ -144,12 +147,12 @@ describe('ModalPostChannelList', () => {
 
   it('reveals the editor of the channel being edited', () => {
     const { onToggleExpanded } = renderList({
-      expandedPlatform: CredentialPlatform.TWITTER,
+      expandedCredentialId: 'cred-x',
     });
 
     expect(screen.getByText('Editor for twitter')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Genfeed on X' }));
-    expect(onToggleExpanded).toHaveBeenCalledWith('twitter');
+    expect(onToggleExpanded).toHaveBeenCalledWith('cred-x');
   });
 
   describe('a connected channel that cannot take the attached media', () => {
@@ -170,7 +173,7 @@ describe('ModalPostChannelList', () => {
       expect(screen.getByText('Needs media')).toBeInTheDocument();
       expect(screen.getByText('Needs video')).toBeInTheDocument();
       expect(screen.getByText('1 of 1 active')).toBeInTheDocument();
-      const instagram = screen.getByRole('button', {
+      const instagram = screen.getByRole('switch', {
         name: 'Publish to @cred-ig',
       });
       expect(instagram).toBeDisabled();
@@ -197,7 +200,7 @@ describe('ModalPostChannelList', () => {
       renderList({ media: [image], platformConfigs });
 
       expect(
-        screen.getByRole('button', { name: 'Publish to @cred-ig' }),
+        screen.getByRole('switch', { name: 'Publish to @cred-ig' }),
       ).toBeEnabled();
       expect(screen.queryByText('Needs media')).toBeNull();
       expect(screen.getByText('Needs video')).toBeInTheDocument();

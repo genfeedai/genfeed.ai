@@ -2,7 +2,7 @@
 
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import { starterThumbnail } from '@helpers/media/starter/starter-thumbnail.helper';
-import PromptBarSuggestions from '@ui/prompt-bars/components/suggestions/PromptBarSuggestions';
+import CreativeAppStarterCards from '@ui/layout/creative-app-starter-cards/CreativeAppStarterCards';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import type { EditorPromptCardsProps } from '@/features/studio/props/editor-workspace.props';
@@ -33,22 +33,16 @@ export default function EditorPromptCards({
   );
 
   return (
-    <div
-      className="@container w-full min-w-0"
-      data-testid="editor-prompt-cards"
-    >
-      <PromptBarSuggestions
-        className="grid grid-cols-1 @md:grid-cols-3 [&>button]:w-full [&>button]:max-w-none"
-        isDisabled={isDisabled}
-        onSuggestionSelect={(suggestion) => {
-          const starter = EDITOR_STARTERS.find(
-            (candidate) => candidate.id === suggestion.id,
-          );
-          if (starter) onSelect(starter, suggestion.label);
-        }}
-        suggestions={suggestions}
-        variant="cards"
-      />
-    </div>
+    <CreativeAppStarterCards
+      isDisabled={isDisabled}
+      onSelect={(suggestion) => {
+        const starter = EDITOR_STARTERS.find(
+          (candidate) => candidate.id === suggestion.id,
+        );
+        if (starter) onSelect(starter, suggestion.label);
+      }}
+      suggestions={suggestions}
+      testId="editor-prompt-cards"
+    />
   );
 }

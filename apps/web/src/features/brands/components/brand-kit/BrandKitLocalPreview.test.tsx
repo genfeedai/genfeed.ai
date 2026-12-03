@@ -69,10 +69,7 @@ describe('local brand preview', () => {
       />,
     );
     expect(screen.getByText('Unsaved draft sample')).toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Approved' }), {
-      button: 0,
-      ctrlKey: false,
-    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Approved' }));
     expect(screen.getByText('Approved sample')).toBeInTheDocument();
     rerender(
       <BrandKitLocalPreview
@@ -98,10 +95,7 @@ describe('local brand preview', () => {
         approvedContent={approved}
       />,
     );
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Approved' }), {
-      button: 0,
-      ctrlKey: false,
-    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Approved' }));
     const changedBrand = {
       ...brand,
       label: 'Renamed live brand',
@@ -220,7 +214,7 @@ describe('local brand preview', () => {
         approvedContent={null}
       />,
     );
-    expect(screen.getByRole('tab', { name: 'Approved' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Approved' })).toBeDisabled();
     expect(screen.getByText('Saved live sample')).toBeInTheDocument();
   });
 });

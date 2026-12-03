@@ -8,12 +8,12 @@ import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 /**
- * E2E tests for the Connect account modal on the brand Profile.
+ * E2E tests for the Connect account modal on the brand Socials page.
  *
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
  */
-const CONNECTED_ACCOUNTS_ROUTE = `${brandPath(APP_ROUTES.SETTINGS.PROFILE)}?tab=settings`;
+const CONNECTED_ACCOUNTS_ROUTE = brandPath(APP_ROUTES.SETTINGS.SOCIALS);
 
 /** Brand with one live X account, so its tile shows the connected state. */
 async function mockBrandWithXAccount(page: Page): Promise<void> {
@@ -131,7 +131,7 @@ test.describe('Connect account modal', () => {
       route.fulfill({ json: { status: 'scheduled' }, status: 202 }),
     );
     await authenticatedPage.goto(
-      `${CONNECTED_ACCOUNTS_ROUTE}&historyImportCredentialId=credential-x-1`,
+      `${CONNECTED_ACCOUNTS_ROUTE}?historyImportCredentialId=credential-x-1`,
     );
 
     await expect(

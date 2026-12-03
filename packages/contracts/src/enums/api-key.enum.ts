@@ -28,8 +28,22 @@ export enum ApiKeyScope {
   BRANDS_READ = 'brands:read',
   /** Create and edit brands and their context. Admin-minted keys only. */
   BRANDS_WRITE = 'brands:write',
-  /** Edit the Brand Kit for the one brand selected at MCP OAuth consent. */
+  /** Edit the Brand Kit over the standard MCP endpoint. Issued with the OAuth grant; every write checks the owner or admin role live. */
   BRAND_KIT_WRITE = 'brand-kit:write',
+  /**
+   * Change organization settings (approvals, notifications, watermark,
+   * generation toggles, enabled models) over the standard MCP endpoint. Issued
+   * with the OAuth grant to owners and admins only; every write re-checks the
+   * owner or admin role live.
+   */
+  ORGANIZATION_SETTINGS_WRITE = 'organization-settings:write',
+  /**
+   * Change brand settings beyond the Brand Kit (fields, agent configuration,
+   * channels and their posting times) over the standard MCP endpoint. Issued
+   * with the OAuth grant to owners and admins only; every write re-checks the
+   * owner or admin role live.
+   */
+  BRAND_SETTINGS_WRITE = 'brand-settings:write',
   /** Read 3D model renders and their GLB files. Admin-minted keys only. */
   MODELS3D_READ = 'models3d:read',
   /** Start 3D model renders (photo to angle sheet to GLB). Admin-minted keys only. */

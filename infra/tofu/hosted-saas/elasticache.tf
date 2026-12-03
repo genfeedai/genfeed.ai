@@ -57,6 +57,13 @@ resource "aws_elasticache_replication_group" "redis" {
   subnet_group_name          = aws_elasticache_subnet_group.redis.name
   security_group_ids         = [aws_security_group.cache.id]
   automatic_failover_enabled = false
+  # A single node with no snapshot lost every queued job when it was replaced.
+  # Redis stays a retry and rate-limit layer (the database is the source of
+  # truth), but a daily snapshot lets the node come back with its queues. The
+  # window is the one AWS had already assigned, so applying this changes no
+  # maintenance or backup timing; it is an in-place change with no downtime.
+  snapshot_retention_limit   = 7
+  snapshot_window            = "06:00-07:00"
   at_rest_encryption_enabled = true
   transit_encryption_enabled = true
   # Reject plaintext Redis. Clients already use rediss:// + REDIS_TLS=true;

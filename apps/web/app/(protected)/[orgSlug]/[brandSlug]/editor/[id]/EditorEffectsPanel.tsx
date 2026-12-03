@@ -20,38 +20,26 @@ import type {
 const AVAILABLE_EFFECTS: EffectConfig[] = [
   {
     defaultIntensity: 50,
-    description: 'Apply gaussian blur',
-    label: 'Blur',
     type: EditorEffectType.BLUR,
   },
   {
     defaultIntensity: 50,
-    description: 'Adjust brightness level',
-    label: 'Brightness',
     type: EditorEffectType.BRIGHTNESS,
   },
   {
     defaultIntensity: 50,
-    description: 'Adjust contrast level',
-    label: 'Contrast',
     type: EditorEffectType.CONTRAST,
   },
   {
     defaultIntensity: 50,
-    description: 'Adjust color saturation',
-    label: 'Saturation',
     type: EditorEffectType.SATURATION,
   },
   {
     defaultIntensity: 100,
-    description: 'Convert to grayscale',
-    label: 'Grayscale',
     type: EditorEffectType.GRAYSCALE,
   },
   {
     defaultIntensity: 100,
-    description: 'Apply sepia tone',
-    label: 'Sepia',
     type: EditorEffectType.SEPIA,
   },
 ];
@@ -63,6 +51,8 @@ function EditorEffectsPanel({
   selectedClipId,
   onTrackUpdate,
 }: EditorEffectsPanelProps) {
+  const translate = useTranslations('pages.studioEditorPanels.effects');
+
   const iconTranslate = useTranslations('ui.iconLabels');
   const [isExpanded, setIsExpanded] = useState(true);
 
@@ -166,7 +156,8 @@ function EditorEffectsPanel({
           >
             ▸
           </span>
-          Effects
+
+          {translate('effects')}
         </Button>
       </div>
 
@@ -175,13 +166,13 @@ function EditorEffectsPanel({
           {!selectedClip ? (
             <div className="flex flex-col items-center justify-center p-6 text-muted-foreground">
               <span className="text-xs text-center">
-                Select a clip on the timeline to apply effects.
+                {translate('selectAClipOnThe')}
               </span>
             </div>
           ) : !isVideoTrack ? (
             <div className="flex flex-col items-center justify-center p-6 text-muted-foreground">
               <span className="text-xs text-center">
-                Effects can only be applied to video clips.
+                {translate('effectsCanOnlyBeApplied')}
               </span>
             </div>
           ) : (
@@ -190,7 +181,7 @@ function EditorEffectsPanel({
               {appliedEffects.length > 0 && (
                 <div className="p-3 border-b border-border">
                   <h4 className="text-xs font-semibold text-muted-foreground uppercase mb-2">
-                    Applied ({appliedEffects.length})
+                    {translate('applied', { count: appliedEffects.length })}
                   </h4>
                   <div className="space-y-3">
                     {appliedEffects.map((effect) => {
@@ -205,7 +196,7 @@ function EditorEffectsPanel({
                         >
                           <div className="flex items-center justify-between mb-1">
                             <span className="text-sm font-medium">
-                              {config.label}
+                              {translate(`effectLabels.${config.type}`)}
                             </span>
                             <Button
                               withWrapper={false}
@@ -244,7 +235,7 @@ function EditorEffectsPanel({
               {/* Available effects */}
               <div className="p-3">
                 <h4 className="text-xs font-semibold text-muted-foreground uppercase mb-2">
-                  Available Effects
+                  {translate('availableEffects')}
                 </h4>
                 <div className="space-y-1">
                   {AVAILABLE_EFFECTS.reduce<JSX.Element[]>(
@@ -270,10 +261,10 @@ function EditorEffectsPanel({
                         >
                           <div className="flex-1 min-w-0">
                             <span className="text-sm font-medium block">
-                              {config.label}
+                              {translate(`effectLabels.${config.type}`)}
                             </span>
                             <span className="text-xs text-muted-foreground block truncate">
-                              {config.description}
+                              {translate(`effectDescriptions.${config.type}`)}
                             </span>
                           </div>
                           <span className="text-xs text-muted-foreground">
@@ -289,7 +280,7 @@ function EditorEffectsPanel({
                     appliedEffects.some((e) => e.type === config.type),
                   ) && (
                     <div className="text-xs text-muted-foreground text-center py-2">
-                      All effects applied
+                      {translate('allEffectsApplied')}
                     </div>
                   )}
                 </div>

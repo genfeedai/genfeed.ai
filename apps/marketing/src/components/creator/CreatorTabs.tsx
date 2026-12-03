@@ -5,7 +5,7 @@ import {
   creatorProfileTypePath,
 } from '@genfeedai/contracts/constants';
 import type { CreatorTabsProps } from '@props/content/creator.props';
-import { UnderlineNav } from '@ui/primitives/underline-nav';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 
 const TAB_LABELS: Record<CreatorProfileTab, string> = {
   articles: 'Articles',
@@ -44,21 +44,25 @@ export default function CreatorTabs({
   ];
 
   return (
-    <div className="sticky top-0 z-20 -mx-4 bg-background/90 px-4 backdrop-blur lg:-mx-6 lg:px-6">
-      <UnderlineNav
+    <div className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-2 bg-background/90 px-4 py-2 backdrop-blur lg:-mx-6 lg:px-6">
+      <SegmentedControl
         ariaLabel="Profile sections"
-        items={tabs.map((tab) => ({
+        options={tabs.map((tab) => ({
+          ariaLabel:
+            tab.count === null ? undefined : `${tab.label} ${tab.count}`,
           badge:
             tab.count === null ? null : (
               <span className="text-foreground/40">{tab.count}</span>
             ),
           href: tab.href,
-          isActive: tab.key === active,
           label: tab.label,
           scroll: false,
+          value: tab.key ?? 'all',
         }))}
-        trailing={filter}
+        type="link"
+        value={active ?? 'all'}
       />
+      {filter}
     </div>
   );
 }

@@ -144,7 +144,7 @@ test.describe('Core Content Loop', () => {
     const whenDock = authenticatedPage.getByTestId('post-when-dock');
     await expect(whenDock.getByRole('heading', { name: 'When' })).toBeVisible();
     await expect(
-      whenDock.getByRole('tab', { name: 'Schedule', selected: true }),
+      whenDock.getByRole('radio', { checked: true, name: 'Schedule' }),
     ).toBeVisible();
     await expect(whenDock.getByRole('button', { name: 'Date' })).toBeVisible();
   });
@@ -204,5 +204,24 @@ test.describe('Core Content Loop', () => {
     await expect(
       postDetail.getByRole('link', { name: 'Open editor' }),
     ).toBeVisible();
+
+    // The post's preview stays above the section tabs, whichever one is open.
+    const preview = postDetail
+      .getByText('Draft a publishable post from this winning concept.')
+      .first();
+    await expect(
+      postDetail.getByRole('radio', { name: 'Publish' }),
+    ).toBeChecked();
+    await expect(postDetail.getByTestId('post-when-dock')).toBeVisible();
+    await expect(preview).toBeVisible();
+
+    await postDetail.getByRole('radio', { name: 'Checks' }).click();
+    await expect(postDetail.getByText('Quality evaluation')).toBeVisible();
+    await expect(postDetail.getByTestId('post-when-dock')).toBeHidden();
+    await expect(preview).toBeVisible();
+
+    await postDetail.getByRole('radio', { name: 'Engagement' }).click();
+    await expect(postDetail.getByText('Estimated Engagement')).toBeVisible();
+    await expect(preview).toBeVisible();
   });
 });

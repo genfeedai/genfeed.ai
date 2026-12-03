@@ -97,10 +97,14 @@ describe('syncPlatformConfigs', () => {
       platforms: [CredentialPlatform.YOUTUBE, CredentialPlatform.TIKTOK],
       previous: [
         config(CredentialPlatform.YOUTUBE, {
+          credentialId: 'yt',
           enabled: true,
           visibility: PostVisibility.PRIVATE,
         }),
-        config(CredentialPlatform.TIKTOK, { enabled: false }),
+        config(CredentialPlatform.TIKTOK, {
+          credentialId: 'tt',
+          enabled: false,
+        }),
       ],
     });
 
@@ -114,6 +118,44 @@ describe('syncPlatformConfigs', () => {
       edited.find((item) => item.platform === CredentialPlatform.TIKTOK)
         ?.enabled,
     ).toBe(false);
+  });
+
+  it('keeps two accounts on the same platform distinct across refreshes', () => {
+    const a = credentials[0];
+    const b = { ...a, id: 'yt-second' };
+    const input = {
+      credentials: [a, b],
+      hasUserEdited: false,
+      isImage: false,
+      platforms: [CredentialPlatform.YOUTUBE],
+      previous: [],
+    };
+    const initial = syncPlatformConfigs(input);
+    expect(
+      initial.map((target) => [target.credentialId, target.enabled]),
+    ).toEqual([
+      ['yt', true],
+      ['yt-second', false],
+    ]);
+    const refreshed = syncPlatformConfigs({
+      ...input,
+      credentials: [b, a],
+      hasUserEdited: true,
+      previous: [
+        initial[0],
+        { ...initial[1], enabled: true, label: 'Second channel title' },
+      ],
+    });
+    expect(
+      refreshed.map((target) => [
+        target.credentialId,
+        target.label,
+        target.enabled,
+      ]),
+    ).toEqual([
+      ['yt-second', 'Second channel title', true],
+      ['yt', '', true],
+    ]);
   });
 
   it('keeps an Instagram target on Story across a re-sync', () => {
@@ -131,7 +173,12 @@ describe('syncPlatformConfigs', () => {
       hasUserEdited: true,
       isImage: true,
       platforms: [CredentialPlatform.INSTAGRAM],
-      previous: [config(CredentialPlatform.INSTAGRAM, { isStory: true })],
+      previous: [
+        config(CredentialPlatform.INSTAGRAM, {
+          credentialId: 'ig',
+          isStory: true,
+        }),
+      ],
     });
 
     expect(synced[0].isStory).toBe(true);
@@ -152,6 +199,7 @@ describe('syncPlatformConfigs', () => {
       platforms: [CredentialPlatform.YOUTUBE],
       previous: [
         config(CredentialPlatform.YOUTUBE, {
+          credentialId: 'yt',
           enabled: true,
           visibility: PostVisibility.PRIVATE,
         }),

@@ -5,7 +5,8 @@ import type { ISocialWarmupEnrollment } from '@genfeedai/contracts/interfaces';
 import { SocialWarmupEnrollmentsService } from '@genfeedai/services/social/social-warmup-enrollments.service';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import type {
   UseSocialWarmupEnrollmentOptions,
@@ -18,7 +19,7 @@ export function useSocialWarmupEnrollment(
   options: UseSocialWarmupEnrollmentOptions = {},
 ): UseSocialWarmupEnrollmentResult {
   const { autoLoad = true, credentialId } = options;
-  const { isSignedIn } = useAuthIdentity();
+  const { isLoaded, isSignedIn } = useAuthIdentity();
   const { brandId } = useBrand();
   const queryClient = useQueryClient();
 
@@ -36,8 +37,9 @@ export function useSocialWarmupEnrollment(
     error,
     isLoading,
     refetch,
-  } = useQuery({
-    enabled: autoLoad && !!isSignedIn && !!credentialId,
+  } = useScopedQuery({
+    enabled: autoLoad && !!credentialId && (!isLoaded || !!isSignedIn),
+    isReady: !!isSignedIn,
     queryFn: async () => {
       const service = await getService();
       const params: Record<string, string> = {};

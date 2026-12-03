@@ -1,4 +1,5 @@
 import { BUILT_IN_SKILL_CATALOG } from '@api/collections/skills/constants/skill-validation.constant';
+import { configFromInput } from '@api/collections/skills/services/skill-library-mapping';
 import { SkillsService } from '@api/collections/skills/services/skills.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
@@ -292,6 +293,42 @@ describe('SkillsService', () => {
       }),
     ).rejects.toThrow('A selected skill is unavailable');
   });
+
+  it.each([
+    { modalities: ['image'], expected: 'image' },
+    { modalities: undefined, expected: 'text' },
+  ])(
+    'resolves a personal scoped draft by slug for its configured or default medium, $expected',
+    async ({ modalities, expected }) => {
+      const config = configFromInput({
+        name: 'Storyboard',
+        slug: 'storyboard',
+        description: 'Scene brief',
+        instructions: 'Describe a scene',
+        modalities,
+      });
+      prisma.skill.findMany.mockResolvedValue([
+        makeSkillRow({
+          organizationId: null,
+          ownerKind: 'user',
+          ownerUserId: 'owner-1',
+          config,
+        }),
+      ]);
+      const lookup = (modality: string) =>
+        service.resolveBrandSkills('org-1', 'brand-1', {
+          actorUserId: 'owner-1',
+          modality,
+          requestedSlugs: ['storyboard'],
+        });
+      await expect(lookup(expected)).resolves.toMatchObject([
+        { skill: { slug: 'storyboard', status: 'draft' } },
+      ]);
+      await expect(
+        lookup(expected === 'text' ? 'image' : 'text'),
+      ).rejects.toThrow('A selected skill is unavailable');
+    },
+  );
 
   it('adds an accessible library selection to persistent brand skills without changing assignments', async () => {
     prisma.brand.findFirst.mockResolvedValue({

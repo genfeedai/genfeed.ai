@@ -37,6 +37,8 @@ export interface IClipperClipSummary {
   clipperResultId: string;
   duration: number | null;
   endTime: number | null;
+  /** The clip's video in the Library, once it is made and linked there. */
+  ingredientId: string | null;
   /** Raw-cut and finished: the two things `edit_clip` needs. */
   isEditable: boolean;
   mode: string | null;

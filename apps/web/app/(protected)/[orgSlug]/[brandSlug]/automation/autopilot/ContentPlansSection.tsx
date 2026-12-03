@@ -52,13 +52,15 @@ export default function ContentPlansSection() {
       <Card
         label={translate('title')}
         headerAction={
-          <Button
-            variant={ButtonVariant.SECONDARY}
-            withWrapper={false}
-            onClick={() => setIsDialogOpen(true)}
-          >
-            <Sparkles className="size-4" /> {translate('generateCta')}
-          </Button>
+          !isLoading && (
+            <Button
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
+              onClick={() => setIsDialogOpen(true)}
+            >
+              <Sparkles className="size-4" /> {translate('generateCta')}
+            </Button>
+          )
         }
       >
         <AppTable<IContentPlan>

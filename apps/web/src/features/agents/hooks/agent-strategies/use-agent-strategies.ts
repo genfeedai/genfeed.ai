@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/services/automation/agent-strategies.service';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import { resolveQueryLoading } from '@hooks/data/query-loading/query-loading';
 import { useQuery } from '@tanstack/react-query';
 
 export interface UseAgentStrategiesOptions {
@@ -42,6 +43,7 @@ export function useAgentStrategies(
     data: strategiesPage,
     error,
     isLoading,
+    isPending,
     refetch,
   } = useQuery<IPagedItems<AgentStrategy> | null>({
     enabled: isEnabled,
@@ -80,7 +82,7 @@ export function useAgentStrategies(
 
   return {
     error: isEnabled ? error : null,
-    isLoading,
+    isLoading: resolveQueryLoading({ isLoading, isPending }, !isEnabled),
     refresh: async () => {
       if (!isEnabled) {
         return;

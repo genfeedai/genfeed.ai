@@ -235,6 +235,27 @@ Keys are created in organization settings, through the guided
 [Connect Genfeed](https://app.genfeed.ai/connectors) flow, with `gf keys create`, or
 through the REST API.
 
+### Owner settings on `/mcp` (decision, 2026-12-02)
+
+An agent that manages Genfeed for its owner needs the settings an owner edits in
+the app, so the standard `/mcp` connection can carry two scopes beside
+`brand-kit:write`: `organization-settings:write` and `brand-settings:write`.
+They cover organization settings, brand settings (including delete) and a
+channel's disconnect.
+
+- **Why scopes, not `admin`.** `admin` stays on `/mcp/admin` only. The two scopes
+  are issued at consent only to a member who is an owner or admin of an
+  organization the connection reaches; a member who is not keeps the rest of the
+  grant. There is no consent-screen option. Every write still reads the live
+  role in the organization it targets, so a demoted owner loses it at once.
+- **Why secrets stay out.** A tool result lands in a model transcript. Provider
+  keys, BYOK, the webhook endpoint and secret, and payments stay in the app.
+- **Why confirmation.** Deleting a brand, disconnecting a channel and turning MCP
+  approvals off change nothing on the first call; the person agrees in the
+  conversation and the call repeats with `confirmed: true`.
+- **Why they are actions, not tools.** The tool listing is capped at 30 for an
+  ordinary caller, so these are actions of `manage_workspace` and `setup_brand`.
+
 ## CLI
 
 `packages/cli` publishes `@genfeedai/cli` with two identical binaries, `genfeed`

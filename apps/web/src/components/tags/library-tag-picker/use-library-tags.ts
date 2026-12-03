@@ -5,11 +5,12 @@ import type { ITag, ITagColorSwatch } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { TagsService } from '@genfeedai/services/content/tags.service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import {
   isCollectionFetchReady,
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { LIBRARY_TAGS_QUERY_KEY } from './library-tags-query-key';
 
@@ -27,7 +28,7 @@ export function useLibraryTags({
   brandId?: string;
   isEnabled?: boolean;
 } = {}) {
-  const { isSignedIn } = useAuthIdentity();
+  const { isLoaded, isSignedIn } = useAuthIdentity();
   const collectionScope = useCollectionScope();
   const scopedBrandId = brandId ?? collectionScope.brandId;
   const queryClient = useQueryClient();
@@ -39,11 +40,9 @@ export function useLibraryTags({
     data: tags = [],
     isError,
     isLoading,
-  } = useQuery<ITag[]>({
-    enabled:
-      isEnabled &&
-      Boolean(isSignedIn) &&
-      isCollectionFetchReady(collectionScope),
+  } = useScopedQuery<ITag[]>({
+    enabled: isEnabled && (!isLoaded || Boolean(isSignedIn)),
+    isReady: Boolean(isSignedIn) && isCollectionFetchReady(collectionScope),
     queryFn: async ({ signal }) => {
       const service = await getTagsService();
       return service.findLibraryTags({ brandId: scopedBrandId, signal });

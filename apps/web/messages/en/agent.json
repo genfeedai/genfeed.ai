@@ -261,6 +261,9 @@
     "instrumental": "Instrumental",
     "legacy": "Legacy",
     "loadingPresets": "Loading presets…",
+    "cameraGroupAngle": "Angle",
+    "cameraGroupLens": "Lens and look",
+    "cameraGroupShotSize": "Shot size",
     "look": "Look",
     "lyrics": "Lyrics",
     "lyricsPlaceholder": "Optional — verses, chorus, structure",
@@ -284,6 +287,7 @@
     "resetToDefaults": "Reset to defaults",
     "resetModel": "Reset model to agent",
     "resetToAgent": "Reset {field}",
+    "removePick": "Remove {label}",
     "savedPresets": "Saved",
     "searchField": "Search {field}",
     "subjectPlaceholder": "e.g. a courier on a rain-soaked street",
@@ -632,6 +636,8 @@
     },
     "open": "Open in {app}",
     "openProject": "Open {title} in {app}",
-    "progress": "{app} progress"
+    "play": "Play clip {number}",
+    "progress": "{app} progress",
+    "view": "View image {number}"
   }
 }

@@ -71,12 +71,22 @@ export function resolveMcpAccessModeForResource(
   }
 }
 
+/**
+ * Scopes only the standard endpoint grants, on top of the `mcp` preset. Each
+ * one is a write the API still checks against the live owner or admin role.
+ */
+export const MCP_STANDARD_OPT_IN_SCOPES: readonly string[] = [
+  ApiKeyScope.BRAND_KIT_WRITE,
+  ApiKeyScope.ORGANIZATION_SETTINGS_WRITE,
+  ApiKeyScope.BRAND_SETTINGS_WRITE,
+];
+
 export function getMcpSupportedScopes(
   mode: 'standard' | 'claude' | 'admin',
 ): string[] {
   if (mode === 'claude') return [...MCP_CLAUDE_SCOPE_CEILING];
   return mode === 'standard'
-    ? [...API_KEY_SCOPE_PRESETS.mcp, ApiKeyScope.BRAND_KIT_WRITE]
+    ? [...API_KEY_SCOPE_PRESETS.mcp, ...MCP_STANDARD_OPT_IN_SCOPES]
     : [...API_KEY_SCOPE_PRESETS.mcp];
 }
 

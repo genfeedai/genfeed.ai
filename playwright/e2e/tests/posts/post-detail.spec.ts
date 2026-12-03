@@ -250,6 +250,92 @@ test.describe('Post Detail — /publishing/posts/[id]', () => {
   });
 });
 
+test.describe('Post Detail — attached media', () => {
+  const post = testPosts[0];
+  const videoId = 'ingredient-video-001';
+  const videoUrl = 'https://cdn.genfeed.ai/ingredients/videos/e2e-video.mp4';
+
+  test.beforeEach(async ({ authenticatedPage }) => {
+    await mockActiveSubscription(authenticatedPage, {
+      credits: 1000,
+      plan: 'pro',
+    });
+
+    // The post carries one video through the `ingredients` relationship, with
+    // the media grant the API issues in place of a stored URL. Categories are
+    // the persisted `VIDEO` label, which is what the viewer matches on.
+    await authenticatedPage.route(
+      `**/api.genfeed.ai/**/posts/${post.id}**`,
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.continue();
+          return;
+        }
+        await route.fulfill({
+          body: JSON.stringify({
+            data: {
+              attributes: {
+                category: 'VIDEO',
+                createdAt: new Date().toISOString(),
+                description: post.description,
+                label: post.label,
+                platform: post.platform,
+                scheduledDate: post.scheduledDate,
+                status: post.status,
+                updatedAt: new Date().toISOString(),
+              },
+              id: post.id,
+              relationships: {
+                ingredients: { data: [{ id: videoId, type: 'ingredients' }] },
+              },
+              type: 'posts',
+            },
+            included: [
+              {
+                attributes: {
+                  category: 'VIDEO',
+                  cdnUrl: videoUrl,
+                  ingredientUrl: videoUrl,
+                  mediaDelivery: {
+                    expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+                    id: videoId,
+                    purpose: 'preview',
+                    state: 'READY',
+                    url: videoUrl,
+                  },
+                },
+                id: videoId,
+                type: 'ingredients',
+              },
+            ],
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+  });
+
+  test('should open an attached video in the lightbox', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+
+    await postsPage.gotoPostDetail(post.id);
+
+    await authenticatedPage
+      .getByRole('button', { name: 'Open media 1' })
+      .click({ timeout: 15000 });
+
+    const lightbox = authenticatedPage.getByRole('dialog');
+    await expect(lightbox).toBeVisible();
+    await expect(lightbox.locator('video')).toHaveAttribute('src', videoUrl);
+
+    await authenticatedPage.keyboard.press('Escape');
+    await expect(lightbox).toBeHidden();
+  });
+});
+
 test.describe('Content desk — an id nothing owns', () => {
   const missingId = '000000000000000000000000';
 

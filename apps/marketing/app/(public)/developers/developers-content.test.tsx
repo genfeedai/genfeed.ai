@@ -48,7 +48,7 @@ describe('DevelopersContent', () => {
   it('opens the quick start on MCP and offers the CLI and REST tabs', () => {
     render(<DevelopersContent />);
 
-    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
+    const tabs = screen.getAllByRole('radio').map((tab) => tab.textContent);
 
     expect(tabs).toEqual(['MCP', 'CLI', 'REST']);
     expect(screen.getByText(/mcp\.genfeed\.ai\/mcp/)).toBeInTheDocument();

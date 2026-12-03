@@ -140,10 +140,11 @@ export function useWorkspaceDashboardData(brandId: string) {
     limit: 10,
     metric: AnalyticsMetric.VIEWS,
   });
-  const isChartReady = Boolean(brandId && startDateKey && endDateKey);
+  const hasDateRange = Boolean(startDateKey && endDateKey);
   const { data: platformComparisonData = [], isLoading: isPlatformLoading } =
     useAuthedQuery({
-      enabled: isChartReady,
+      enabled: hasDateRange,
+      isReady: Boolean(brandId),
       queryFn: async (service: AnalyticsService) =>
         normalizePlatformComparison(
           await service.getPlatformComparison({
@@ -163,7 +164,8 @@ export function useWorkspaceDashboardData(brandId: string) {
     });
   const { data: timeSeriesData = [], isLoading: isTimeseriesLoading } =
     useAuthedQuery({
-      enabled: isChartReady,
+      enabled: hasDateRange,
+      isReady: Boolean(brandId),
       queryFn: async (service: AnalyticsService) =>
         normalizeTimeSeries(
           await service.getTimeSeries({

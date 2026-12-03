@@ -7,6 +7,7 @@ import { Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import { TLSSocket } from 'node:tls';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { disconnectUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { mapUnpublishedRequestFailure } from '@api/services/integrations/publishers/provider-publish-error.mappers';
 import {
   type ProviderErrorVerdict,
@@ -390,50 +391,35 @@ export class FanvueService {
       // gone. A timeout, a 5xx or a rate limit proves nothing about it, and the
       // account must keep publishing once the provider answers again.
       if (isGrantRefusal(error)) {
-        const rotated = await this.findRotatedCredential(
-          { brandId, credentialId, organizationId },
-          credential.refreshToken,
-        );
-        if (rotated) {
-          return rotated;
-        }
-        await this.credentialsService.patch(credential.id, {
-          isConnected: false,
+        // Refresh tokens rotate: when two requests (here or on another API
+        // instance) refresh the same account at once, the second is refused
+        // because the first already spent the token. That refusal is not a lost
+        // grant, so a peer's write wins over this disconnect.
+        const { refreshed } = await disconnectUnlessRefreshedByPeer({
+          isRefreshedByPeer: (stored, loaded) =>
+            Boolean(stored.refreshToken) &&
+            stored.refreshToken !== loaded.refreshToken,
+          loaded: credential,
+          organizationId,
+          readStored: () =>
+            this.credentialsService.resolveBrandAccount({
+              brandId,
+              credentialId: credential.id,
+              isDisconnectedIncluded: true,
+              organizationId,
+              platform: CredentialPlatform.FANVUE,
+            }),
+          writer: this.credentialsService,
         });
+        if (refreshed?.accessToken) {
+          return {
+            accessToken: EncryptionUtil.decrypt(refreshed.accessToken),
+            credential: refreshed,
+          };
+        }
       }
       throwAsPublishError(error, mapRefreshFailure);
     }
-  }
-
-  /**
-   * Refresh tokens rotate: when two requests (here or on another API instance)
-   * refresh the same account at once, the second is refused because the first
-   * already spent the token. That refusal is not a lost grant, so look the
-   * credential up again and use what the winner stored.
-   */
-  private async findRotatedCredential(
-    scope: { brandId: string; credentialId?: string; organizationId: string },
-    usedRefreshToken: string,
-  ): Promise<{
-    accessToken: string;
-    credential: Record<string, unknown>;
-  } | null> {
-    const latest = await this.credentialsService.resolveBrandAccount({
-      ...scope,
-      isDisconnectedIncluded: true,
-      platform: CredentialPlatform.FANVUE,
-    });
-    if (
-      !latest?.accessToken ||
-      !latest.refreshToken ||
-      latest.refreshToken === usedRefreshToken
-    ) {
-      return null;
-    }
-    return {
-      accessToken: EncryptionUtil.decrypt(latest.accessToken),
-      credential: latest,
-    };
   }
 
   /**

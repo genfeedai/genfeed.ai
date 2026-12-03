@@ -6,7 +6,7 @@ import type {
   LibraryGridItem,
   LibraryGridProps,
 } from '@genfeedai/props/ui/content/library-picker.props';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import { Button } from '@ui/primitives/button';
 import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import { Check, FileText, ImageIcon, Play } from 'lucide-react';
@@ -128,7 +128,7 @@ export default function LibraryGrid({
 }: LibraryGridProps): ReactElement {
   return (
     <div aria-label={ariaLabel} role="group">
-      <OrderedMasonry
+      <Masonry
         gap={TILE_GAP}
         maxColumns={maxColumns}
         minColumnWidth={TILE_MIN_WIDTH}
@@ -149,7 +149,7 @@ export default function LibraryGrid({
             />
           );
         })}
-      </OrderedMasonry>
+      </Masonry>
     </div>
   );
 }

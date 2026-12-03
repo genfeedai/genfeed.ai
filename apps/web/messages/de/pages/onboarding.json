@@ -387,6 +387,34 @@
     "retry": "Erneut versuchen"
   },
   "success": {
-    "starterCredits": "{gift} Credits sofort, {trial} weitere, wenn Sie eine verifizierte Karte hinzufügen. Kostenlose Credits gelten {hours} Stunden."
-  }
+    "starterCredits": "{gift} Credits sofort, {trial} weitere, wenn Sie eine verifizierte Karte hinzufügen. Kostenlose Credits gelten {hours} Stunden.",
+    "welcome": "Willkommen bei Genfeed!",
+    "starterCreditsReady": "Start-Credits bereit",
+    "brandPreview": "Ihre Markenvorschau",
+    "whatToCreate": "Was möchten Sie erstellen?",
+    "enterWorkspace": "Arbeitsbereich betreten",
+    "contentTypes": {
+      "image": "Bilder",
+      "video": "Videos",
+      "avatar": "Avatare",
+      "music": "Musik"
+    }
+  },
+  "finishWithTheSetupThat": "Schließen Sie mit der passenden Einrichtung ab.",
+  "yourSelfHostedInstallIs": "Ihre selbst gehostete Installation ist bereit, die Serverstandards zu nutzen. Sie können aber weiterhin zu Genfeed Cloud wechseln, wenn Sie einen verwalteten Weg mit demselben Markenkontext bei der Anmeldung möchten.",
+  "yourPlan": "Ihr Tarif",
+  "subscription": "Abonnement",
+  "status": "Status",
+  "creditsBalance": "Credit-Guthaben",
+  "installSummary": "Installationsübersicht",
+  "auth": "Authentifizierung",
+  "workspace": "Workspace",
+  "localTools": "Lokale Tools",
+  "defaultAccess": "Standardzugriff",
+  "hostedProviders": "Gehostete Anbieter",
+  "defaultBehavior": "Standardverhalten: Die auf diesem Server konfigurierten Anbieter werden genutzt. Fügen Sie später Ihren eigenen Schlüssel unter <path>Einstellungen → Organisation → API-Schlüssel</path> hinzu, wenn Sie BYOK-Überschreibungen möchten oder dieser Installation ein benötigter Anbieter fehlt.",
+  "addMyOwnApiKeys": "Eigene API-Schlüssel hinzufügen",
+  "wantGenfeedCloudToManage": "Möchten Sie, dass Genfeed Cloud Anbieterschlüssel, Credits und Infrastruktur für Sie verwaltet? Starten Sie stattdessen mit dem verwalteten Weg und übernehmen Sie diese Markeneinrichtung in das Cloud-Onboarding.",
+  "back": "Zurück",
+  "step3Of3": "Schritt 3 von 3"
 }

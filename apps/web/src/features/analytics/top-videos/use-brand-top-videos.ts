@@ -7,6 +7,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { Video } from '@genfeedai/models/ingredients/video.model';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import {
   isBrandResourceReady,
   useCollectionScope,
@@ -14,7 +15,6 @@ import {
 import { OutlierBaselinesService } from '@services/analytics/outlier-baselines.service';
 import { logger } from '@services/core/logger.service';
 import { VideosService } from '@services/ingredients/videos.service';
-import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import {
   evaluationReadRevision,
@@ -105,8 +105,9 @@ export function useBrandTopVideos() {
     data: videoRead,
     isLoading,
     refetch: retryRead,
-  } = useQuery({
-    enabled: isBrandReady && Boolean(evaluationScopeKey),
+  } = useScopedQuery({
+    enabled: collectionScope.pageScope !== 'org',
+    isReady: isBrandReady && Boolean(evaluationScopeKey),
     queryKey: evaluationVideosQueryKey(evaluationScopeKey),
     queryFn: async ({ signal }) => {
       if (!evaluationScopeKey)
@@ -155,8 +156,9 @@ export function useBrandTopVideos() {
   });
   const brandVideos = videoRead?.videos ?? [];
 
-  const { data: outlierPosts = [] } = useQuery({
-    enabled: isBrandReady,
+  const { data: outlierPosts = [] } = useScopedQuery({
+    enabled: collectionScope.pageScope !== 'org',
+    isReady: isBrandReady,
     queryFn: async ({ signal }) => {
       const service = await getOutlierService();
       const page = await service.listPosts({ brandId, limit: 50 }, signal);

@@ -9,6 +9,7 @@ import type {
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
+  accountOf,
   channelLabel,
   fact,
   formatAmount,
@@ -251,6 +252,7 @@ function buildRepurposeView(data: Record<string, unknown>): McpCardView {
         ...fact('Changes', changes.length ? '' : 'None, the post already fits'),
       ],
       {
+        account: accountOf(data, platform),
         description: changes.map((change) => `- ${change}`).join('\n'),
         id: text(data, 'id'),
         platform,

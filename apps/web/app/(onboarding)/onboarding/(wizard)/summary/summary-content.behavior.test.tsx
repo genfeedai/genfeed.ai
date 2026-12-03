@@ -368,6 +368,22 @@ describe('SummaryContent behavior', () => {
     expect(screen.getAllByText('Checking...')).toHaveLength(3);
   });
 
+  it('explains the default access and offers a handoff to cloud', async () => {
+    render(<SummaryContent />, { wrapper: queryClientWrapper() });
+
+    expect(await screen.findByText('Install summary')).toBeInTheDocument();
+    expect(screen.getByText('Default access')).toBeInTheDocument();
+    expect(
+      screen.getByText('Settings → Organization → API Keys'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Add my own API keys' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Want Genfeed Cloud to manage/),
+    ).toBeInTheDocument();
+  });
+
   it('persists cloud mode and redirects to cloud signup with onboarding context', async () => {
     render(<SummaryContent />, { wrapper: queryClientWrapper() });
 

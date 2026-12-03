@@ -297,10 +297,17 @@ export default function AgentCampaignsPage() {
     campaigns: pagedCampaigns,
     pageTotals,
     error,
-    isLoading,
+    isLoading: isPageLoading,
     refresh: refreshPage,
   } = useAgentCampaigns({ limit: ITEMS_PER_PAGE, page: currentPage });
-  const { campaigns, refresh: refreshAll } = useAgentCampaigns();
+  const {
+    campaigns,
+    isLoading: isAllLoading,
+    refresh: refreshAll,
+  } = useAgentCampaigns();
+  // Both reads decide whether the list is empty, so both must have settled
+  // before the empty state or the header action may show.
+  const isLoading = isPageLoading || isAllLoading;
   const refresh = useCallback(async () => {
     await Promise.all([refreshPage(), refreshAll()]);
   }, [refreshAll, refreshPage]);
@@ -322,7 +329,7 @@ export default function AgentCampaignsPage() {
       label={translateText('programs')}
       icon={LayoutDashboard}
       right={
-        isEmpty ? undefined : (
+        isEmpty || isLoading ? undefined : (
           <div className="flex items-center gap-2">
             <Button
               asChild

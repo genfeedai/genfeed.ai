@@ -2,6 +2,7 @@
 
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import {
   isCollectionFetchReady,
   useCollectionScope,
@@ -11,7 +12,6 @@ import {
   CampaignsService,
 } from '@services/content/campaigns.service';
 import { isServiceOperationError } from '@services/core/operation-error';
-import { useQuery } from '@tanstack/react-query';
 
 function isNotFoundError(error: unknown): boolean {
   if (isServiceOperationError(error) && error.status === 404) {
@@ -29,11 +29,10 @@ export function useCampaign(campaignId: string | undefined) {
   const { getToken } = useAuthIdentity();
   const collectionScope = useCollectionScope();
   const { brandId, organizationId, pageScope } = collectionScope;
-  const isEnabled =
-    Boolean(campaignId) && isCollectionFetchReady(collectionScope);
 
-  const { data, error, isLoading, refetch } = useQuery({
-    enabled: isEnabled,
+  const { data, error, isLoading, refetch } = useScopedQuery({
+    enabled: Boolean(campaignId),
+    isReady: isCollectionFetchReady(collectionScope),
     queryFn: async (): Promise<Campaign> => {
       const token = await resolveAuthToken(getToken);
       if (!token || !campaignId) {
@@ -60,7 +59,7 @@ export function useCampaign(campaignId: string | undefined) {
 
   return {
     campaign: data ?? null,
-    isLoading: isEnabled && isLoading,
+    isLoading,
     isUnavailable: isNotFoundError(error),
     refetch,
   };

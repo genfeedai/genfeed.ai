@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -143,6 +143,89 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('button', { name: 'X' })).toHaveAttribute(
       'aria-pressed',
       'false',
+    );
+  });
+});
+
+let mockPathname = '/workspace/inbox';
+let mockSearch = '';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => mockPathname,
+  useSearchParams: () => ({ toString: () => mockSearch }),
+}));
+
+const LINKS = [
+  { href: '/workspace/inbox?view=unread', label: 'Unread', value: 'unread' },
+  {
+    badge: <span>5</span>,
+    href: '/workspace/inbox?view=all',
+    label: 'All',
+    value: 'all',
+  },
+  {
+    href: '/workspace/archive',
+    isDisabled: true,
+    label: 'Archive',
+    value: 'archive',
+  },
+] as const;
+
+describe('SegmentedControl as links', () => {
+  it('marks the given option as the current page', () => {
+    render(
+      <SegmentedControl
+        ariaLabel="Inbox"
+        options={LINKS}
+        type="link"
+        value="all"
+      />,
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Inbox' });
+    expect(within(nav).getByRole('link', { name: 'All5' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'Unread' })).toHaveAttribute(
+      'href',
+      '/workspace/inbox?view=unread',
+    );
+    expect(
+      within(nav).getByRole('link', { name: 'Unread' }),
+    ).not.toHaveAttribute('aria-current');
+  });
+
+  it('shows a disabled option as text, not a link', () => {
+    render(
+      <SegmentedControl
+        ariaLabel="Inbox"
+        options={LINKS}
+        type="link"
+        value="all"
+      />,
+    );
+
+    expect(
+      screen.queryByRole('link', { name: 'Archive' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Archive')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('reads the current option from the URL in route mode', () => {
+    mockPathname = '/workspace/inbox';
+    mockSearch = 'view=unread&taskId=1';
+    render(<SegmentedControl ariaLabel="Inbox" options={LINKS} type="route" />);
+
+    expect(screen.getByRole('link', { name: 'Unread' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'All5' })).not.toHaveAttribute(
+      'aria-current',
     );
   });
 });

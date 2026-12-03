@@ -41,6 +41,15 @@ export interface ApifyAccountLimitSuspension {
   suspendedUntilMs: number;
 }
 
+/** `videoSearchDateFilter` values of the TikTok scraper actor's keyword search. */
+export type TikTokSearchDateFilter =
+  | 'ALL_TIME'
+  | 'PAST_24_HOURS'
+  | 'PAST_WEEK'
+  | 'PAST_MONTH'
+  | 'LAST_3_MONTHS'
+  | 'LAST_6_MONTHS';
+
 export interface TrendOptions {
   limit?: number;
   region?: string;

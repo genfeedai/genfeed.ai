@@ -21,6 +21,7 @@ import brandSocialMedia from './pages/brandSocialMedia.json';
 import brandVideoKit from './pages/brandVideoKit.json';
 import connectors from './pages/connectors.json';
 import connectSocial from './pages/connectSocial.json';
+import contentRuns from './pages/contentRuns.json';
 import costUsage from './pages/costUsage.json';
 import creatorArticleUnlock from './pages/creatorArticleUnlock.json';
 import creatorEarnings from './pages/creatorEarnings.json';
@@ -31,6 +32,7 @@ import desktopSettings from './pages/desktopSettings.json';
 import generationReceipts from './pages/generationReceipts.json';
 import help from './pages/help.json';
 import identityDefaults from './pages/identityDefaults.json';
+import ingredientTabs from './pages/ingredientTabs.json';
 import library from './pages/library.json';
 import livestreamBots from './pages/livestreamBots.json';
 import models from './pages/models.json';
@@ -51,6 +53,7 @@ import socialWarmup from './pages/socialWarmup.json';
 import studioClipper from './pages/studioClipper.json';
 import studioEditor from './pages/studioEditor.json';
 import studioEditorLock from './pages/studioEditorLock.json';
+import studioEditorPanels from './pages/studioEditorPanels.json';
 import studioMotion from './pages/studioMotion.json';
 import studioPlayground from './pages/studioPlayground.json';
 import studioStoryboard from './pages/studioStoryboard.json';
@@ -83,6 +86,7 @@ export default {
   brandVideoKit,
   connectSocial,
   connectors,
+  contentRuns,
   costUsage,
   creatorArticleUnlock,
   creatorEarnings,
@@ -93,6 +97,7 @@ export default {
   generationReceipts,
   help,
   identityDefaults,
+  ingredientTabs,
   library,
   livestreamBots,
   models,
@@ -113,6 +118,7 @@ export default {
   studioClipper,
   studioEditor,
   studioEditorLock,
+  studioEditorPanels,
   studioMotion,
   studioPlayground,
   studioStoryboard,

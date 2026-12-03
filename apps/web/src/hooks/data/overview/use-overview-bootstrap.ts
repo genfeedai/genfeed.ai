@@ -8,6 +8,7 @@ import {
 import { getPlaywrightAuthState } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { resolveQueryLoading } from '@hooks/data/query-loading/query-loading';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { persistQueryMeta } from '@/lib/query-cache/persisted-query-cache';
@@ -83,11 +84,16 @@ export function useOverviewBootstrap(
   const shouldFetch =
     effectiveIsAuthLoaded && effectiveIsSignedIn && !!effectiveUserId;
 
+  // The read waits for the session; until it is known the overview is loading,
+  // not empty. A signed-out viewer is not waiting for anything.
+  const isWaitingForSession =
+    !effectiveIsAuthLoaded || (effectiveIsSignedIn && !effectiveUserId);
+
   const skipInitialFetch =
     (options.revalidateOnMount ?? initialData === undefined) === false &&
     !!initialData;
 
-  const { data, error, isError, isLoading, refetch } = useQuery({
+  const { data, error, isError, isLoading, isPending, refetch } = useQuery({
     queryKey: [
       'overview-bootstrap',
       effectiveUserId,
@@ -117,7 +123,10 @@ export function useOverviewBootstrap(
       analytics: data?.analytics ?? {},
       error,
       isError,
-      isLoading,
+      isLoading: resolveQueryLoading(
+        { isLoading, isPending },
+        isWaitingForSession,
+      ),
       refresh: async () => {
         await refetch();
       },
@@ -138,6 +147,8 @@ export function useOverviewBootstrap(
       error,
       isError,
       isLoading,
+      isPending,
+      isWaitingForSession,
       refetch,
     ],
   );

@@ -154,6 +154,7 @@ export class WorkflowEngineAdapterService implements OnApplicationBootstrap {
     minViralScore: number,
     platforms: string[],
     organizationId?: string,
+    excludeKeys?: ReadonlySet<string>,
   ) {
     return this.trendPublishRegistrar.collectDigestTrends(
       trends,
@@ -161,6 +162,7 @@ export class WorkflowEngineAdapterService implements OnApplicationBootstrap {
       minViralScore,
       platforms,
       organizationId,
+      excludeKeys,
     );
   }
 }

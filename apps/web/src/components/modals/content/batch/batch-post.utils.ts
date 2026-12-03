@@ -43,19 +43,6 @@ export function getAvailablePlatforms(
   return ALL_PLATFORMS;
 }
 
-export function getCredentialErrorMessage(
-  category: IngredientCategory,
-): string {
-  switch (category) {
-    case IngredientCategory.IMAGE:
-      return 'No credentials available for images. Please connect Instagram or Twitter/X to publish images.';
-    case IngredientCategory.GIF:
-      return 'No credentials available for GIFs. Please connect Twitter/X to publish GIFs.';
-    default:
-      return 'No credentials available for this content. Please connect a compatible platform.';
-  }
-}
-
 /** The caption a channel publishes: its own when set, the shared one otherwise. */
 export function resolveChannelDescription(
   config: Pick<IPostPlatformConfig, 'description'>,

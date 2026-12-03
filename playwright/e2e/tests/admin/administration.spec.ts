@@ -72,7 +72,7 @@ test.describe('Admin Administration', () => {
 
   test('roles view stays interactive', async ({ adminPage }) => {
     await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.PLATFORM.ROLES);
-    await tryClick(adminPage, '[role="tab"]');
+    await tryClick(adminPage, '[role="radio"]');
     await tryClick(adminPage, 'button');
     await expect(adminPage.locator('body')).toBeVisible();
   });

@@ -23,13 +23,19 @@ const inMinutes = (minutes: number) =>
   new Date(now.getTime() + minutes * 60 * 1000);
 const inDays = (days: number) => inMinutes(days * 24 * 60);
 
-describe('CronCredentialsService.refreshExpiringTokens', () => {
+interface QueuedJob {
+  data: { credentialId: string };
+  opts: { attempts: number; jobId: string };
+}
+
+describe('CronCredentialsService token refresh', () => {
   let credentials: CredentialRow[];
   let refreshed: Array<{ args: unknown[]; refresher: string }>;
   let refreshFailures: Map<string, Error>;
   let reportedErrors: unknown[];
   let warnings: string[];
   let summaries: unknown[];
+  let queued: QueuedJob[];
   let service: CronCredentialsService;
 
   const credential = (
@@ -63,6 +69,7 @@ describe('CronCredentialsService.refreshExpiringTokens', () => {
     reportedErrors = [];
     warnings = [];
     summaries = [];
+    queued = [];
 
     service = new CronCredentialsService(
       ...([
@@ -95,6 +102,21 @@ describe('CronCredentialsService.refreshExpiringTokens', () => {
                   row.platform.toLowerCase() === where.platform),
             ),
           }),
+          findOne: async ({
+            id,
+            isConnected,
+            isDeleted,
+          }: {
+            id: string;
+            isConnected: boolean;
+            isDeleted: boolean;
+          }) =>
+            credentials.find(
+              (row) =>
+                row.id === id &&
+                row.isConnected === isConnected &&
+                row.isDeleted === isDeleted,
+            ) ?? null,
         } as unknown as ServerCredentialStore,
         refresher('facebook'),
         refresher('google-ads'),
@@ -107,6 +129,12 @@ describe('CronCredentialsService.refreshExpiringTokens', () => {
         refresher('tiktok'),
         refresher('twitter'),
         refresher('youtube'),
+        {
+          addBulk: async (jobs: QueuedJob[]) => {
+            queued.push(...jobs);
+            return jobs;
+          },
+        },
       ] as unknown as Ctor),
     );
   });
@@ -115,21 +143,58 @@ describe('CronCredentialsService.refreshExpiringTokens', () => {
     vi.useRealTimers();
   });
 
+  /** What the queue does: run each job, retrying one that throws. */
+  const drainQueue = async (): Promise<unknown[]> => {
+    const errors: unknown[] = [];
+    for (const job of queued) {
+      for (let attempt = 1; attempt <= job.opts.attempts; attempt += 1) {
+        try {
+          await service.refreshQueuedCredential(job.data.credentialId);
+          break;
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+    }
+    return errors;
+  };
+
+  const sweepAndDrain = async (): Promise<unknown[]> => {
+    await service.refreshExpiringTokens();
+    return drainQueue();
+  };
+
   it('refreshes a Prisma SCREAMING twitter credential through the X refresher', async () => {
     credentials = [credential('cred-1')];
 
-    await service.refreshExpiringTokens();
+    await sweepAndDrain();
 
     expect(refreshed).toEqual([
       { args: ['org-1', 'brand-1', 'cred-1'], refresher: 'twitter' },
     ]);
-    expect(summaries).toEqual([{ failures: 0, successes: 1, total: 1 }]);
+  });
+
+  it('queues one job per expiring credential, once an hour', async () => {
+    credentials = [credential('cred-a'), credential('cred-b')];
+
+    await service.refreshExpiringTokens();
+
+    expect(queued.map((job) => job.data)).toEqual([
+      { credentialId: 'cred-a' },
+      { credentialId: 'cred-b' },
+    ]);
+    expect(queued.map((job) => job.opts.jobId)).toEqual([
+      `cred-a-${Math.floor(now.getTime() / 3_600_000)}`,
+      `cred-b-${Math.floor(now.getTime() / 3_600_000)}`,
+    ]);
+    expect(summaries).toEqual([{ queued: 2 }]);
+    expect(refreshed).toEqual([]);
   });
 
   it('refreshes a Google Business location through its own refresher', async () => {
     credentials = [credential('cred-gb', { platform: 'GOOGLE_BUSINESS' })];
 
-    await service.refreshExpiringTokens();
+    await sweepAndDrain();
 
     expect(refreshed).toEqual([
       { args: ['org-1', 'brand-1', 'cred-gb'], refresher: 'google-business' },
@@ -139,7 +204,7 @@ describe('CronCredentialsService.refreshExpiringTokens', () => {
   it('refreshes each X account of a multi-account brand by its credential id', async () => {
     credentials = [credential('cred-a'), credential('cred-b')];
 
-    await service.refreshExpiringTokens();
+    await sweepAndDrain();
 
     expect(refreshed.map(({ args }) => args[2])).toEqual(['cred-a', 'cred-b']);
   });
@@ -152,63 +217,104 @@ describe('CronCredentialsService.refreshExpiringTokens', () => {
   ])('leaves a credential that %s alone', async (_label, overrides) => {
     credentials = [credential('cred-1', overrides)];
 
-    await service.refreshExpiringTokens();
+    await sweepAndDrain();
 
+    expect(queued).toEqual([]);
     expect(refreshed).toEqual([]);
     expect(summaries).toEqual([]);
+  });
+
+  it.each([
+    ['disconnected', { isConnected: false }],
+    ['deleted', { isDeleted: true }],
+    ['refreshed by a peer', { accessTokenExpiry: inMinutes(600) }],
+  ])(
+    'skips a queued credential that was %s before its job ran',
+    async (_label, overrides) => {
+      credentials = [credential('cred-1')];
+      await service.refreshExpiringTokens();
+      credentials = [credential('cred-1', overrides)];
+
+      const errors = await drainQueue();
+
+      expect(refreshed).toEqual([]);
+      expect(errors).toEqual([]);
+    },
+  );
+
+  it('skips a queued credential that no longer exists', async () => {
+    credentials = [credential('cred-1')];
+    await service.refreshExpiringTokens();
+    credentials = [];
+
+    await expect(drainQueue()).resolves.toEqual([]);
+    expect(refreshed).toEqual([]);
   });
 
   it.each([
     ['an X Ads credential', { platform: 'X_ADS' }],
     ['a credential without a workspace', { brandId: undefined }],
   ])(
-    'counts %s as a failure without refreshing it',
+    'does not retry %s, which can never refresh',
     async (_label, overrides) => {
       credentials = [credential('cred-1', overrides)];
 
-      await expect(service.refreshExpiringTokens()).resolves.toBeUndefined();
+      const errors = await sweepAndDrain();
 
       expect(refreshed).toEqual([]);
-      expect(summaries).toEqual([{ failures: 1, successes: 0, total: 1 }]);
+      expect(errors).toEqual([]);
     },
   );
 
-  it('keeps refreshing the rest when one refresh fails', async () => {
+  it('retries a refresh that failed for another reason, then succeeds', async () => {
+    credentials = [credential('cred-flaky')];
+    refreshFailures.set('cred-flaky', new Error('Refresh unavailable'));
+    await service.refreshExpiringTokens();
+
+    await expect(service.refreshQueuedCredential('cred-flaky')).rejects.toThrow(
+      'Refresh unavailable',
+    );
+    refreshFailures.delete('cred-flaky');
+    await service.refreshQueuedCredential('cred-flaky');
+
+    expect(refreshed).toEqual([
+      { args: ['org-1', 'brand-1', 'cred-flaky'], refresher: 'twitter' },
+    ]);
+  });
+
+  it('gives a failing credential its attempts without holding up the rest', async () => {
     credentials = [
       credential('cred-bad'),
       credential('cred-yt', { platform: 'YOUTUBE' }),
     ];
     refreshFailures.set('cred-bad', new Error('Refresh unavailable'));
 
-    await service.refreshExpiringTokens();
+    const errors = await sweepAndDrain();
 
+    expect(errors).toHaveLength(queued[0].opts.attempts);
     expect(refreshed).toEqual([
       { args: ['org-1', 'brand-1', 'cred-yt'], refresher: 'youtube' },
     ]);
-    expect(summaries).toEqual([{ failures: 1, successes: 1, total: 2 }]);
   });
 
-  it('counts a rejected grant and logs reconnect guidance at warning level', async () => {
+  it('does not retry a rejected grant, and logs reconnect guidance at warning level', async () => {
     credentials = [credential('cred-rejected')];
     refreshFailures.set(
       'cred-rejected',
       new CredentialRefreshRejectedException('Please reconnect your account'),
     );
 
-    await service.refreshExpiringTokens();
+    const errors = await sweepAndDrain();
 
-    expect(summaries).toEqual([{ failures: 1, successes: 0, total: 1 }]);
+    expect(errors).toEqual([]);
     expect(warnings).toEqual([
       expect.stringContaining('requires channel reconnection'),
     ]);
     expect(reportedErrors).toEqual([]);
   });
 
-  it('skips a credential removed after it was queued, without a worker error', async () => {
-    credentials = [
-      credential('cred-gone', { platform: 'YOUTUBE' }),
-      credential('cred-yt', { platform: 'YOUTUBE' }),
-    ];
+  it('does not retry a credential removed during the refresh, and raises no worker error', async () => {
+    credentials = [credential('cred-gone', { platform: 'YOUTUBE' })];
     refreshFailures.set(
       'cred-gone',
       new CredentialRefreshTargetMissingException(
@@ -216,11 +322,9 @@ describe('CronCredentialsService.refreshExpiringTokens', () => {
       ),
     );
 
-    await service.refreshExpiringTokens();
+    const errors = await sweepAndDrain();
 
-    expect(refreshed).toEqual([
-      { args: ['org-1', 'brand-1', 'cred-yt'], refresher: 'youtube' },
-    ]);
+    expect(errors).toEqual([]);
     expect(warnings).toEqual([
       expect.stringContaining('credential no longer exists, skipped'),
     ]);
@@ -235,7 +339,7 @@ describe('CronCredentialsService.refreshExpiringTokens', () => {
       }),
     ];
 
-    await service.refreshExpiringTokens();
+    await sweepAndDrain();
 
     expect(refreshed).toEqual([
       { args: ['org-1', 'brand-1', 'cred-threads'], refresher: 'threads' },
@@ -250,21 +354,23 @@ describe('CronCredentialsService.refreshExpiringTokens', () => {
       credential('cred-1', { ...overrides, accessTokenExpiry: inDays(days) }),
     ];
 
-    await service.refreshExpiringTokens();
+    await sweepAndDrain();
 
+    expect(queued).toEqual([]);
     expect(refreshed).toEqual([]);
   });
 
-  it('refreshes every expiring credential, soonest to expire first, however many there are', async () => {
+  it('queues every expiring credential, however many there are', async () => {
     credentials = Array.from({ length: 130 }, (_, index) =>
       credential(`cred-${index}`, {
         accessTokenExpiry: inMinutes(59 - (index % 50)),
       }),
     );
 
-    await service.refreshExpiringTokens();
+    await sweepAndDrain();
 
+    expect(queued).toHaveLength(130);
     expect(refreshed).toHaveLength(130);
-    expect(summaries).toEqual([{ failures: 0, successes: 130, total: 130 }]);
+    expect(summaries).toEqual([{ queued: 130 }]);
   });
 });

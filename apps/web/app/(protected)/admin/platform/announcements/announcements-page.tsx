@@ -236,7 +236,6 @@ export default function AnnouncementsPage({
       }
       tabs={{
         activeTab,
-        fullWidth: false,
         onTabChange: handleTabChange,
         tabs: [
           { id: 'compose', label: translate('tabs.compose') },

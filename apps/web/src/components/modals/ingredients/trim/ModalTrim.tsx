@@ -10,6 +10,7 @@ import Modal from '@ui/modals/modal/Modal';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Play, X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useVideoTrim } from '@/hooks/media/use-video-trim/use-video-trim';
 
 export default function ModalTrim({
@@ -19,6 +20,8 @@ export default function ModalTrim({
   onConfirm,
   onClose,
 }: ModalTrimProps) {
+  const translate = useTranslations('ui.modalTrim');
+
   const modalId = `modal-trim-${videoId}`;
 
   const {
@@ -53,7 +56,7 @@ export default function ModalTrim({
   return (
     <Modal
       id={modalId}
-      title="Trim Video"
+      title={translate('trimVideo')}
       isFullScreen
       onClose={handleClose}
       modalBoxClassName="p-6"
@@ -95,24 +98,24 @@ export default function ModalTrim({
           <ModalActions className="justify-between gap-4">
             <div className="flex items-center gap-2">
               <Button
-                label="Preview Clip"
+                label={translate('previewClip')}
                 icon={<Play />}
                 onClick={playTrimmedPortion}
                 variant={ButtonVariant.SECONDARY}
                 isDisabled={!isValid}
-                tooltip="Play the selected clip"
+                tooltip={translate('playTheSelectedClip')}
               />
             </div>
 
             <div className="flex items-center gap-2">
               <Button
-                label="Cancel"
+                label={translate('cancel')}
                 icon={<X />}
                 onClick={handleClose}
                 variant={ButtonVariant.SECONDARY}
               />
               <Button
-                label="Confirm"
+                label={translate('confirm')}
                 onClick={handleConfirm}
                 variant={ButtonVariant.DEFAULT}
                 isDisabled={!isValid}

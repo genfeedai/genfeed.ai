@@ -33,7 +33,19 @@ function PromptBarContextChip({
   ) : (
     item.icon
   );
-  const select = (
+  const select = !item.onSelect ? (
+    <span
+      className={cn(
+        'inline-flex h-full items-center gap-1.5',
+        !item.onRemove && CHIP_CLASS,
+      )}
+    >
+      {glyph}
+      {isLabelHidden ? null : (
+        <span className="max-w-48 truncate">{item.label}</span>
+      )}
+    </span>
+  ) : (
     <Button
       aria-pressed={item.isPressed}
       ariaLabel={item.ariaLabel ?? item.label}

@@ -233,8 +233,16 @@ describe('AgentEditorToolHandler', () => {
             openHref: '/editor/project-new',
             previewAspect: 'landscape',
             previews: [
-              { durationSeconds: 5, id: 'clip-0' },
-              { durationSeconds: 3, id: 'clip-1' },
+              {
+                durationSeconds: 5,
+                id: 'clip-0',
+                media: { ingredientId: 'video-1', kind: 'video' },
+              },
+              {
+                durationSeconds: 3,
+                id: 'clip-1',
+                media: { ingredientId: 'video-2', kind: 'video' },
+              },
             ],
             projectId: 'project-new',
             projectState: 'draft',
@@ -348,7 +356,7 @@ describe('AgentEditorToolHandler', () => {
       });
     });
 
-    it('shows a finished project without offering another export', async () => {
+    it('shows a finished project as its export, without offering another', async () => {
       const result = await harness.handler.getProject(
         { projectId: 'project-2' },
         ctx,
@@ -358,6 +366,14 @@ describe('AgentEditorToolHandler', () => {
         expect.objectContaining({
           facts: ['2 clips', '0:08'],
           openHref: '/editor/project-2',
+          previews: [
+            {
+              caption: 'Final cut',
+              durationSeconds: 8,
+              id: 'export',
+              media: { ingredientId: 'video-9', kind: 'video' },
+            },
+          ],
           projectState: 'completed',
           title: 'Project project-2',
         }),
@@ -382,8 +398,58 @@ describe('AgentEditorToolHandler', () => {
           facts: ['2 clips', '0:10'],
           previewAspect: 'portrait',
           previews: [
-            { durationSeconds: 6, id: 'clip-0' },
-            { durationSeconds: 3.6, id: 'clip-1' },
+            {
+              durationSeconds: 6,
+              id: 'clip-0',
+              media: { ingredientId: 'video-1', kind: 'video' },
+            },
+            {
+              durationSeconds: 3.6,
+              id: 'clip-1',
+              media: { ingredientId: 'video-2', kind: 'video' },
+            },
+          ],
+        }),
+      ]);
+    });
+
+    it('opens a still on the timeline as an image', async () => {
+      harness.projects.push(
+        project('project-still', 'org-1', {
+          tracks: [
+            {
+              clips: [
+                {
+                  durationFrames: 90,
+                  ingredientId: 'image-1',
+                  mediaType: 'image',
+                  startFrame: 0,
+                },
+              ],
+              id: 'track-1',
+              isLocked: false,
+              isMuted: false,
+              name: 'Video 1',
+              type: EditorTrackType.VIDEO,
+              volume: 100,
+            },
+          ],
+        } as Partial<EditorProjectDocument>),
+      );
+
+      const result = await harness.handler.getProject(
+        { projectId: 'project-still' },
+        ctx,
+      );
+
+      expect(result.nextActions).toEqual([
+        expect.objectContaining({
+          previews: [
+            {
+              durationSeconds: 3,
+              id: 'clip-0',
+              media: { ingredientId: 'image-1', kind: 'image' },
+            },
           ],
         }),
       ]);

@@ -444,6 +444,7 @@
       "activeCount": "{active} sur {total} actifs",
       "addChannels": "Ajouter des canaux",
       "connect": "Connecter",
+      "connectError": "Impossible de se connecter à {platform}. Réessayez.",
       "connectNamed": "Connecter {name}",
       "edit": "Modifier",
       "editNamed": "Modifier {name}",
@@ -727,7 +728,32 @@
     "selectAll": "Tout sélectionner",
     "clearAll": "Tout effacer",
     "cancel": "Annuler",
-    "exportAs": "Exporter en {format}"
+    "exportAs": "Exporter en {format}",
+    "fields": {
+      "id": "ID",
+      "title": "Titre",
+      "description": "Description",
+      "status": "Statut",
+      "platform": "Plateforme",
+      "scheduledDate": "Date programmée",
+      "publicationDate": "Date de publication",
+      "views": "Vues",
+      "likes": "J’aime",
+      "comments": "Commentaires",
+      "tags": "Tags",
+      "videoLabel": "Libellé de la vidéo",
+      "videoDescription": "Description de la vidéo",
+      "extension": "Extension",
+      "model": "Modèle",
+      "style": "Style",
+      "isRepeat": "Répétition",
+      "repeatFrequency": "Fréquence de répétition",
+      "repeatInterval": "Intervalle de répétition",
+      "repeatCount": "Nombre de répétitions",
+      "maxRepeats": "Répétitions max.",
+      "createdAt": "Créé le",
+      "updatedAt": "Mis à jour le"
+    }
   },
   "creditsStatus": {
     "buyCredits": "Acheter des crédits",
@@ -905,6 +931,7 @@
     "changeMedia": "Changer les médias ({count})",
     "mediaStrip": "Médias joints",
     "mediaItem": "Média joint {position}",
+    "openMedia": "Ouvrir le média {position}",
     "moveEarlier": "Avancer le média {position}",
     "moveLater": "Reculer le média {position}",
     "removeMedia": "Retirer le média {position}",
@@ -946,21 +973,22 @@
     "askAgent": "Demander à l’agent"
   },
   "postDetailInspector": {
+    "tabsLabel": "Sections de la publication",
     "tabs": {
-      "details": "Détails",
-      "preview": "Aperçu"
+      "publish": "Publier",
+      "published": "Publié",
+      "checks": "Vérifications",
+      "engagement": "Engagement",
+      "performance": "Performances",
+      "details": "Détails"
     },
     "tiktokSettings": "Réglages TikTok",
     "youtubeSettings": "Réglages YouTube",
     "tiktokReady": "Prêt",
     "tiktokNeedsSettings": "Réglages requis",
-    "performance": "Performances",
     "lineage": "Provenance",
-    "checks": "Vérifications",
     "ingredients": "Éléments",
-    "qualitySummary": "Qualité {score}",
     "seoSummary": "SEO {score}",
-    "notRun": "Non exécuté",
     "postLabel": "publication",
     "tiktokInboxDelivered": "Livré",
     "tiktokInboxFinish": "Ouvrez votre boîte de réception TikTok pour terminer la modification et publier.",
@@ -1035,6 +1063,49 @@
       "sort": "Tri",
       "status": "Statut",
       "type": "Type"
+    },
+    "defaults": {
+      "status": {
+        "uploaded": "Importé",
+        "completed": "Terminé",
+        "validated": "Validé",
+        "archived": "Archivé",
+        "draft": "Brouillon",
+        "processing": "En cours de traitement",
+        "failed": "Échec"
+      },
+      "type": {
+        "video": "Vidéo",
+        "image": "Image",
+        "audio": "Audio",
+        "clip": "Clip",
+        "avatar": "Avatar",
+        "voice": "Voix",
+        "music": "Musique",
+        "imageToVideo": "Image vers vidéo"
+      },
+      "sort": {
+        "latest": "Plus récent (par défaut)",
+        "newest": "Plus récent d’abord",
+        "oldest": "Plus ancien d’abord",
+        "nameAsc": "Nom (A-Z)",
+        "nameDesc": "Nom (Z-A)",
+        "recentlyUpdated": "Récemment modifié"
+      },
+      "favorite": {
+        "allItems": "Tous les éléments",
+        "favoritesOnly": "Favoris uniquement",
+        "nonFavorites": "Hors favoris"
+      },
+      "provider": {
+        "all": "Tous les fournisseurs"
+      },
+      "model": {
+        "all": "Tous les modèles"
+      },
+      "brand": {
+        "all": "Toutes les marques"
+      }
     }
   },
   "promptBarBlacklist": {
@@ -1369,5 +1440,263 @@
     "primaryColor": "Couleur principale",
     "primaryColorPlaceholder": "#000000 ou nom de couleur",
     "primaryColorHint": "Code couleur hexadécimal ou nom de couleur pour le badge du rôle"
+  },
+  "modalBrandLink": {
+    "category": "Catégorie",
+    "selectACategory": "Choisir une catégorie",
+    "label": "Libellé",
+    "homepageDocsBlog": "Accueil, Docs, Blog…",
+    "url": "URL",
+    "httpsExampleCom": "https://exemple.fr",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "website": "Site web",
+    "other": "Autre"
+  },
+  "modalArticle": {
+    "createNewArticle": "Créer un article",
+    "articleIdea": "Idée d’article",
+    "describeWhatYouWantTo": "Décrivez le sujet de votre article… (p. ex. « L’IA dans la santé », « Dernières tendances du développement web »)",
+    "numberOfArticles": "Nombre d’articles",
+    "title": "Titre",
+    "enterArticleTitle": "Saisissez le titre de l’article",
+    "content": "Contenu",
+    "startWritingYourArticle": "Commencez à rédiger votre article…",
+    "enhance": "Améliorer",
+    "cancel": "Annuler",
+    "creating": "Création…",
+    "articleCount": "{count, plural, one {# article} other {# articles}}",
+    "generatedArticlesSuccess": "{count, plural, one {# article généré} other {# articles générés}}",
+    "failedToGenerateArticle": "Impossible de générer l’article",
+    "failedToCreateArticle": "Impossible de créer l’article",
+    "generateArticles": "{count, plural, one {Générer # article} other {Générer # articles}}"
+  },
+  "modalPostBatchEmpty": {
+    "close": "Fermer",
+    "pleaseSelectContentToPublish": "Veuillez sélectionner le contenu à publier.",
+    "noContentSelected": "Aucun contenu sélectionné"
+  },
+  "modalIllustration": {
+    "agent": "Agent",
+    "tryAgain": "Réessayer",
+    "cancel": "Annuler",
+    "generatedIllustration": "Illustration générée",
+    "generateIllustration": "Générer une illustration"
+  },
+  "modalTextOverlay": {
+    "addTextOverlay": "Ajouter une incrustation de texte",
+    "text": "Texte",
+    "enterTextToOverlayOn": "Saisissez le texte à incruster sur la vidéo",
+    "position": "Position",
+    "top": "Haut",
+    "center": "Centre",
+    "bottom": "Bas",
+    "topLeft": "Haut gauche",
+    "topRight": "Haut droite",
+    "bottomLeft": "Bas gauche",
+    "bottomRight": "Bas droite",
+    "fontSize": "Taille de police",
+    "small": "Petite",
+    "medium": "Moyenne",
+    "large": "Grande",
+    "extraLarge": "Très grande",
+    "cancel": "Annuler",
+    "addText": "Ajouter le texte"
+  },
+  "modalTag": {
+    "addTag": "Ajouter un tag",
+    "label": "Libellé",
+    "key": "Clé",
+    "lowercaseWithHyphens": "minuscules-avec-traits-d-union",
+    "uniqueIdentifierLowercaseAlphanumericWith": "Identifiant unique (minuscules, alphanumérique avec traits d’union)",
+    "tagCategory": "Catégorie du tag",
+    "description": "Description",
+    "enterTagDescriptionOptional": "Saisissez la description du tag (facultatif)",
+    "backgroundColor": "Couleur d’arrière-plan",
+    "textColor": "Couleur du texte",
+    "cancel": "Annuler",
+    "save": "Enregistrer"
+  },
+  "modalStyle": {
+    "label": "Libellé",
+    "enterDisplayLabel": "Saisissez le libellé affiché",
+    "key": "Clé",
+    "lowercaseWithHyphens": "minuscules-avec-traits-d-union",
+    "uniqueIdentifierLowercaseAlphanumericWith": "Identifiant unique (minuscules, alphanumérique avec traits d’union)",
+    "models": "Modèles",
+    "selectAll": "Tout sélectionner",
+    "selectNone": "Tout désélectionner",
+    "selectOneOrMoreModels": "Choisissez un ou plusieurs modèles auxquels s’applique ce style",
+    "description": "Description",
+    "enterDescriptionOptional": "Saisissez une description (facultatif)",
+    "cancel": "Annuler"
+  },
+  "modalPrompt": {
+    "originalPrompt": "Prompt d’origine",
+    "style": "Style",
+    "mood": "Ambiance",
+    "camera": "Caméra",
+    "fontFamily": "Police",
+    "blacklists": "Listes d’exclusion",
+    "sounds": "Sons",
+    "promptDetails": "Détails du prompt",
+    "copyPrompt": "Copier le prompt",
+    "close": "Fermer",
+    "usePrompt": "Utiliser le prompt",
+    "noPromptAvailable": "Aucun prompt disponible.",
+    "none": "Aucun"
+  },
+  "modalPostRemix": {
+    "createRemixPost": "Créer une publication remix",
+    "createAVariantOfThis": "Créez une variante de cette publication avec une formulation différente. Les médias, la plateforme et les paramètres de la publication d’origine seront copiés.",
+    "label": "Libellé",
+    "enterLabelForTheRemix": "Saisissez un libellé pour le remix",
+    "description": "Description",
+    "enterNewDescriptionCaption": "Saisissez la nouvelle description ou légende…",
+    "cancel": "Annuler",
+    "createRemix": "Créer le remix",
+    "originalPostStats": "La publication d’origine compte {views} vues - {likes} mentions J’aime"
+  },
+  "modalPostRepurpose": {
+    "repurposePost": "Réutiliser la publication",
+    "targetChannel": "Canal cible",
+    "howToAdaptTheContent": "Comment adapter le contenu",
+    "cancel": "Annuler",
+    "createDraft": "Créer le brouillon",
+    "adaptAsIs": "Adapter tel quel",
+    "adaptAsIsDescription": "Légende adaptée instantanément au canal, selon des règles. Sans IA.",
+    "rewriteWithAi": "Réécrire avec l’IA",
+    "rewriteWithAiDescription": "Réécriture par l’IA dans la voix de votre marque. Arrive dans la file de relecture.",
+    "notAvailableForThisChannel": "Pas encore disponible pour ce canal.",
+    "repurposeHint": "Créez un brouillon de « {label} » pour un autre canal. Rien n’est publié ni programmé automatiquement.",
+    "thisPost": "cette publication"
+  },
+  "modalBlacklist": {
+    "label": "Libellé",
+    "enterDisplayLabel": "Saisissez le libellé affiché",
+    "key": "Clé",
+    "lowercaseWithHyphens": "minuscules-avec-traits-d-union",
+    "uniqueIdentifierLowercaseAlphanumericWith": "Identifiant unique (minuscules, alphanumérique avec traits d’union)",
+    "type": "Type",
+    "selectAType": "Choisir un type",
+    "video": "Vidéo",
+    "image": "Image",
+    "textVoice": "Texte/Voix",
+    "music": "Musique",
+    "modelCategoryThisBlacklistApplies": "Catégorie de modèle à laquelle s’applique cette liste d’exclusion",
+    "description": "Description",
+    "enterDescriptionOptional": "Saisissez une description (facultatif)",
+    "automaticallySelectThisBlacklistItem": "Sélectionner automatiquement cet élément de la liste d’exclusion",
+    "whenEnabledThisBlacklistItem": "Une fois activé, cet élément de la liste d’exclusion sera présélectionné dans la barre de prompt",
+    "cancel": "Annuler"
+  },
+  "modalSound": {
+    "label": "Libellé",
+    "enterDisplayLabel": "Saisissez le libellé affiché",
+    "key": "Clé",
+    "lowercaseWithHyphens": "minuscules-avec-traits-d-union",
+    "uniqueIdentifierLowercaseAlphanumericWith": "Identifiant unique (minuscules, alphanumérique avec traits d’union)",
+    "type": "Type",
+    "selectAType": "Choisir un type",
+    "video": "Vidéo",
+    "image": "Image",
+    "textVoice": "Texte/Voix",
+    "music": "Musique",
+    "description": "Description",
+    "enterDescriptionOptional": "Saisissez une description (facultatif)",
+    "automaticallySelectThisSound": "Sélectionner automatiquement ce son",
+    "whenEnabledThisSoundWill": "Une fois activé, ce son sera présélectionné dans la barre de prompt",
+    "cancel": "Annuler",
+    "modelTypeThisSoundApplies": "Type de modèle auquel s’applique ce son"
+  },
+  "modalTraining": {
+    "label": "Libellé",
+    "eGMyCharacter": "p. ex. Mon personnage",
+    "descriptionOptional": "Description (facultatif)",
+    "briefDescriptionOfTheTraining": "Brève description de l’entraînement",
+    "triggerWord": "Mot déclencheur",
+    "eGXq7z": "p. ex. XQ7Z",
+    "generateRandomTrigger": "Générer un mot déclencheur aléatoire",
+    "category": "Catégorie",
+    "subject": "Sujet",
+    "style": "Style",
+    "trainingSteps": "Étapes d’entraînement",
+    "steps": "Étapes",
+    "n1000Low": "1 000 (Faible)",
+    "n2000Medium": "2 000 (Moyen)",
+    "n3000Default": "3 000 (Par défaut)",
+    "n4000High": "4 000 (Élevé)",
+    "n5000Best": "5 000 (Maximal)",
+    "dropTheImagesHere": "Déposez les images ici…",
+    "dropImagesHereOrClick": "Déposez les images ici ou cliquez pour les importer",
+    "supportedJpgJpegPngWebp": "Formats pris en charge : JPG, JPEG, PNG, WEBP, GIF",
+    "uploadedFiles": "Fichiers importés",
+    "noFilesUploadedYetUpload": "Aucun fichier importé pour l’instant. Importez au moins 10 images pour commencer.",
+    "createNewTraining": "Créer un entraînement",
+    "cancel": "Annuler",
+    "trainingImages": "Images d’entraînement ({count} / {max})",
+    "uploadRequirements": "10 images minimum requises • Jusqu’à {max} fichiers • {size} Mo max. chacun",
+    "completedCount": "{count} terminé(s)",
+    "uploadingCount": "{count} en cours d’import",
+    "failedCount": "{count} échoué(s)"
+  },
+  "modalInvite": {
+    "emailAddress": "Adresse e-mail",
+    "memberExampleCom": "membre@exemple.fr",
+    "firstName": "Prénom",
+    "john": "Jean",
+    "lastName": "Nom",
+    "doe": "Dupont",
+    "role": "Rôle",
+    "cancel": "Annuler",
+    "sendInvitation": "Envoyer l’invitation",
+    "editMemberBrands": "Modifier les marques du membre",
+    "brands": "Marques",
+    "save": "Enregistrer",
+    "assignAccountsTo": "Attribuez des comptes à <strong>{name}</strong>"
+  },
+  "modalPostFields": {
+    "connectAccountToEnable": "Connectez le compte pour l’activer",
+    "reconnectAccountToPublish": "Reconnectez le compte pour publier",
+    "youtubeVisibility": "Visibilité YouTube",
+    "public": "Public",
+    "private": "Privé",
+    "unlisted": "Non répertorié",
+    "overrideScheduleTime": "Remplacer l’heure de programmation",
+    "title": "Titre",
+    "enterPostCaption": "Saisissez la légende de la publication",
+    "visibility": "Visibilité",
+    "viewDetails": "Voir les détails",
+    "cancel": "Annuler",
+    "characterCount": "{count}/{limit} caractères"
+  },
+  "modalAvatar": {
+    "generateVideo": "Générer une vidéo",
+    "avatar": "Avatar",
+    "text": "Texte",
+    "enterAText": "Saisissez un texte",
+    "cancel": "Annuler",
+    "video": "Vidéo"
+  },
+  "modalVoiceClone": {
+    "voiceName": "Nom de la voix",
+    "myVoice": "Ma voix",
+    "recordAShortCleanVoice": "Enregistrez un court échantillon vocal propre directement depuis votre microphone.",
+    "microphoneRecordingIsNotSupported": "L’enregistrement par microphone n’est pas pris en charge par ce navigateur.",
+    "recordedSampleReady": "Échantillon enregistré prêt : {name}"
+  },
+  "modalTrim": {
+    "trimVideo": "Couper la vidéo",
+    "previewClip": "Prévisualiser le clip",
+    "playTheSelectedClip": "Lire le clip sélectionné",
+    "cancel": "Annuler",
+    "confirm": "Confirmer"
+  },
+  "modalImageToVideo": {
+    "convertImageToVideo": "Convertir l’image en vidéo",
+    "theSelectedImageWillBe": "L’image sélectionnée sera verrouillée comme référence pour le prompt vidéo. Ajustez le prompt ou les options de style, puis lancez la génération pour démarrer une conversion image vers vidéo sans quitter l’espace de travail de l’image."
+  },
+  "modalGalleryReferences": {
+    "noBrandReferencesFound": "Aucune référence de marque trouvée."
   }
 }

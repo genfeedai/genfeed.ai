@@ -37,9 +37,14 @@ export type GenerationSetupSlotFieldKey = Extract<
   'action' | 'subject'
 >;
 
+/** A Look option; `group` is the section heading its list shows above it. */
+export type GenerationSetupLookOption = FormDropdownOption & {
+  group?: string;
+};
+
 /** Per-field option lists for Look. Empty on the agent composer. */
 export type GenerationSetupLookOptions = Partial<
-  Record<GenerationSetupLookFieldKey, readonly FormDropdownOption[]>
+  Record<GenerationSetupLookFieldKey, readonly GenerationSetupLookOption[]>
 >;
 
 /** One entry in the Type switcher — Studio offers several, the agent offers two. */
@@ -155,6 +160,8 @@ export interface GenerationSetupPresetsSectionProps {
 
 interface GenerationSetupMenuOption {
   description?: string;
+  /** Heading shown above the first option of each run of the same group. */
+  group?: string;
   /** Drawn before the label, e.g. the shape of an aspect ratio. */
   icon?: ReactNode;
   isPlatformDefault?: boolean;

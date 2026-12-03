@@ -23,6 +23,22 @@ import {
 
 type MobileView = 'agent' | 'output';
 
+// A page output that renders `[data-output-empty]` (a creative app's "no
+// projects yet") has nothing to show: while that view is the active one the
+// agent takes the whole page. Pure CSS, so there is no state to keep in step,
+// and Context or Threads still open in the output pane. Written out in full so
+// Tailwind sees each class.
+const OUTPUT_EMPTY_GRID =
+  'xl:has-[[data-state=active]_[data-output-empty]]:grid-cols-[minmax(0,1fr)]';
+const OUTPUT_EMPTY_OUTPUT_PANE =
+  'has-[[data-state=active]_[data-output-empty]]:hidden';
+const OUTPUT_EMPTY_AGENT_PANE =
+  'xl:group-has-[[data-state=active]_[data-output-empty]]/panes:border-r-0 max-xl:group-has-[[data-state=active]_[data-output-empty]]/panes:flex';
+const OUTPUT_EMPTY_DIVIDER =
+  'xl:group-has-[[data-state=active]_[data-output-empty]]/panes:hidden';
+const OUTPUT_EMPTY_VIEW_SWITCH =
+  'group-has-[[data-state=active]_[data-output-empty]]/panes:hidden';
+
 // A pane title marked `data-pane-title` gives way to the Agent / Output switch
 // below `xl`, where the switch names the pane.
 const PANE_TITLE_HIDDEN_BELOW_XL = 'max-xl:[&_[data-pane-title]]:hidden';
@@ -179,7 +195,7 @@ export default function AgentOutputLayout({
   // Below `xl` one pane shows at a time. The switch lives in that pane's
   // header, in place of its title, so there is one bar, not a row above it.
   const viewSwitch = (
-    <div className="xl:hidden">
+    <div className={cn('xl:hidden', OUTPUT_EMPTY_VIEW_SWITCH)}>
       <ViewMenu
         activeView={mobileView}
         onChange={setMobileView}
@@ -215,7 +231,8 @@ export default function AgentOutputLayout({
       )}
       <div
         className={cn(
-          'grid min-h-0 flex-1 grid-cols-1',
+          'group/panes grid min-h-0 flex-1 grid-cols-1',
+          OUTPUT_EMPTY_GRID,
           isAgentHidden && 'xl:grid-cols-[minmax(0,1fr)]',
           !isAgentHidden &&
             // A draggable divider sets the two shares; otherwise half each.
@@ -237,6 +254,7 @@ export default function AgentOutputLayout({
           className={cn(
             'relative flex min-h-0 min-w-0 flex-col border-border',
             'xl:border-r',
+            OUTPUT_EMPTY_AGENT_PANE,
             mobileView === 'output' && 'max-xl:hidden',
             isAgentHidden && 'xl:hidden',
           )}
@@ -262,7 +280,10 @@ export default function AgentOutputLayout({
               aria-valuemin={Math.round(AGENT_SHARE_MIN * 100)}
               aria-valuenow={Math.round(agentShare * 100)}
               ariaLabel={labels.resizePanes}
-              className="group/divider absolute inset-y-0 -right-1.5 z-30 hidden w-3 cursor-col-resize touch-none outline-none xl:block"
+              className={cn(
+                'group/divider absolute inset-y-0 -right-1.5 z-30 hidden w-3 cursor-col-resize touch-none outline-none xl:block',
+                OUTPUT_EMPTY_DIVIDER,
+              )}
               data-testid="agent-output-divider"
               onDoubleClick={() => commitAgentShare(AGENT_SHARE_DEFAULT)}
               onKeyDown={handleDividerKeyDown}
@@ -291,6 +312,7 @@ export default function AgentOutputLayout({
           aria-label={labels.output}
           className={cn(
             'flex min-h-0 min-w-0 flex-col',
+            OUTPUT_EMPTY_OUTPUT_PANE,
             mobileView === 'agent' && 'max-xl:hidden',
           )}
           data-testid="agent-output-output-pane"

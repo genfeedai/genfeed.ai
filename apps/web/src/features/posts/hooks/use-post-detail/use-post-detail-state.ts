@@ -54,9 +54,6 @@ export const GROK_FEEDBACK_QUESTIONS = [
   "@grok What's your take on this?",
 ];
 
-export const FIRST_COMMENT_PLACEHOLDER =
-  'Add your first comment here... This will be posted as the first comment on your video/post.';
-
 export const PLATFORM_FORMAT_MAP: Partial<Record<Platform, IngredientFormat>> =
   {
     [Platform.TWITTER]: IngredientFormat.LANDSCAPE,

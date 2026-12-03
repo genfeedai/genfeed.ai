@@ -1,1 +1,4 @@
-{}
+{
+  "apps/web/src/features/scheduled-batches/components/ScheduledReleaseBatchReview.tsx": 1,
+  "apps/web/src/features/studio/playground/components/StudioIdentityFields.tsx": 1
+}

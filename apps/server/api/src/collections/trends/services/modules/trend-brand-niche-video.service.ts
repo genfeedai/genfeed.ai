@@ -7,9 +7,15 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-const BRAND_NICHE_VIDEOS_LIMIT = 30;
+/** Results per refresh, split across the brand's (at most three) queries. */
+const BRAND_NICHE_VIDEOS_LIMIT = 45;
+/**
+ * The search covers the last month. Without it the actor searches all time and
+ * TikTok's Top results for a niche term barely change from one day to the next.
+ */
+const BRAND_NICHE_DATE_FILTER = 'PAST_MONTH';
 const BRAND_NICHE_CACHE_PREFIX = 'trends:brand-niche-videos';
-// The scoped refresh runs twice a day; keep the snapshot across a missed run.
+// The scoped refresh runs once a day; keep the snapshot across a missed run.
 const BRAND_NICHE_TTL_SECONDS = 36 * 60 * 60;
 
 /**
@@ -49,7 +55,7 @@ export class TrendBrandNicheVideoService {
     const videos = await runWithDefaultApifyCaller('trends.niche-refresh', () =>
       this.apifyService.searchTikTokByQueries(
         queries,
-        { limit },
+        { dateFilter: BRAND_NICHE_DATE_FILTER, limit },
         { organizationId, origin: 'social-source' },
       ),
     );

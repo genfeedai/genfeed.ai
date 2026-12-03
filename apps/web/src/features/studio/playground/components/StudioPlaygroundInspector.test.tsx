@@ -380,7 +380,7 @@ describe('StudioPlaygroundInspector', () => {
     expect(
       screen.queryByRole('button', { name: 'Open preview' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Recipe' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Recipe' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Use in post' })).toBeVisible();
   });
 
@@ -897,7 +897,7 @@ describe('StudioPlaygroundInspector', () => {
       />,
     );
 
-    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'View: Recipe' }));
     expect(
       screen.getAllByRole('menuitemradio').map((item) => item.textContent),
@@ -938,7 +938,7 @@ describe('StudioPlaygroundInspector', () => {
       expect(
         actions.getByRole('button', { name: 'Open preview' }),
       ).toBeVisible();
-      expect(screen.queryByRole('tab')).toBeNull();
+      expect(screen.queryByRole('radio')).toBeNull();
     });
 
     it('offers Remove and no preview for a failed generation', async () => {

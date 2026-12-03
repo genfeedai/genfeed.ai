@@ -142,6 +142,36 @@ export const STUDIO_ELEMENT_CATALOG: readonly StudioElementDomain[] = [
           'High-contrast black and white with deep shadows and moody tension.',
         sortOrder: 140,
       },
+      {
+        key: 'impressionism',
+        label: 'Impressionism',
+        description: 'Broken brushwork and fleeting light for outdoor mood.',
+        sortOrder: 150,
+      },
+      {
+        key: 'surrealism',
+        label: 'Surrealism',
+        description: 'Dreamlike and uncanny scenes for concept campaigns.',
+        sortOrder: 160,
+      },
+      {
+        key: 'pop-art',
+        label: 'Pop Art',
+        description: 'Hard edges and flat colour for bold campaigns.',
+        sortOrder: 170,
+      },
+      {
+        key: 'art-deco',
+        label: 'Art Deco',
+        description: 'Symmetry, geometry and gold for luxury and events.',
+        sortOrder: 180,
+      },
+      {
+        key: 'isometric',
+        label: 'Isometric',
+        description: 'Tilted diorama view for explainers and maps.',
+        sortOrder: 190,
+      },
     ],
   },
   {
@@ -407,6 +437,102 @@ export const STUDIO_ELEMENT_CATALOG: readonly StudioElementDomain[] = [
         description: 'Ultra-wide spherical distortion.',
         sortOrder: 120,
       },
+      {
+        key: 'shoulder-level',
+        label: 'Shoulder Level',
+        description:
+          'Camera at shoulder height, slightly cinematic and good for walking scenes.',
+        sortOrder: 130,
+      },
+      {
+        key: 'hip-level',
+        label: 'Hip Level',
+        description:
+          'Camera at waist height that puts the action at the hands.',
+        sortOrder: 140,
+      },
+      {
+        key: 'ground-level',
+        label: 'Ground Level',
+        description: 'Camera near the ground for movement and path.',
+        sortOrder: 150,
+      },
+      {
+        key: 'birds-eye',
+        label: "Bird's-Eye View",
+        description: 'Camera straight overhead for pattern and layout.',
+        sortOrder: 160,
+      },
+      {
+        key: 'worms-eye',
+        label: "Worm's-Eye View",
+        description:
+          'Camera on the ground looking steeply up so the subject towers.',
+        sortOrder: 170,
+      },
+      {
+        key: 'over-the-shoulder',
+        label: 'Over-the-Shoulder',
+        description:
+          'Looks past one person at another for connection and dialogue.',
+        sortOrder: 180,
+      },
+      {
+        key: 'pov',
+        label: 'Point of View (POV)',
+        description:
+          "The viewer sees through the subject's eyes for immersion.",
+        sortOrder: 190,
+      },
+      {
+        key: 'extreme-wide',
+        label: 'Extreme Wide Shot',
+        description: 'Subject tiny in the scene for isolation and scale.',
+        sortOrder: 200,
+      },
+      {
+        key: 'wide-shot',
+        label: 'Wide Shot',
+        description: 'Whole subject plus surroundings for action and context.',
+        sortOrder: 210,
+      },
+      {
+        key: 'full-shot',
+        label: 'Full Shot',
+        description: 'Head to toe, for fashion and introductions.',
+        sortOrder: 220,
+      },
+      {
+        key: 'medium-wide',
+        label: 'Medium Wide Shot',
+        description: 'Framed from the knees up, for group shots.',
+        sortOrder: 230,
+      },
+      {
+        key: 'cowboy',
+        label: 'Cowboy Shot',
+        description:
+          'Framed from mid-thighs up, so hands and face share the frame.',
+        sortOrder: 240,
+      },
+      {
+        key: 'medium-shot',
+        label: 'Medium Shot',
+        description: 'Framed from the waist up, for interviews and demos.',
+        sortOrder: 250,
+      },
+      {
+        key: 'medium-close-up',
+        label: 'Medium Close-Up',
+        description: 'Framed from the chest up, for testimonials.',
+        sortOrder: 260,
+      },
+      {
+        key: 'extreme-close-up',
+        label: 'Extreme Close-Up',
+        description: 'One detail fills the frame for texture and tension.',
+        sortOrder: 270,
+      },
     ],
   },
   {
@@ -666,6 +792,24 @@ export const STUDIO_ELEMENT_CATALOG: readonly StudioElementDomain[] = [
         label: 'Whip Pan',
         description: 'Fast pan that blurs into a transition.',
         sortOrder: 140,
+      },
+      {
+        key: 'truck',
+        label: 'Truck',
+        description: 'Camera moves left or right to walk beside a subject.',
+        sortOrder: 150,
+      },
+      {
+        key: 'pedestal',
+        label: 'Pedestal',
+        description: 'Camera moves straight up or down for rising reveals.',
+        sortOrder: 160,
+      },
+      {
+        key: 'stabilized',
+        label: 'Stabilized (Gimbal)',
+        description: 'Smooth carried camera for long flowing takes.',
+        sortOrder: 170,
       },
     ],
   },

@@ -2,8 +2,8 @@
 
 import type { IRole } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import type { ScopedQueryResult } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { RolesService } from '@services/organization/roles.service';
-import type { UseQueryResult } from '@tanstack/react-query';
 
 const ORGANIZATION_ROLES_QUERY_KEY = ['organization-roles'] as const;
 
@@ -15,7 +15,7 @@ const ORGANIZATION_ROLES_QUERY_KEY = ['organization-roles'] as const;
  */
 export function useOrganizationRoles(
   enabled = true,
-): UseQueryResult<IRole[], Error> {
+): ScopedQueryResult<IRole[]> {
   return useAuthedQuery<RolesService, IRole[]>({
     enabled,
     queryFn: (service, signal) => service.findAll({}, signal),

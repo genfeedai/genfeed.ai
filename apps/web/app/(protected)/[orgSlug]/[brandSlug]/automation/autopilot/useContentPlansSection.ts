@@ -23,7 +23,8 @@ export function useContentPlansSection() {
   const currentPage = Number(searchParams.get('page')) || 1;
   const { plans, pageTotals, isLoading, refresh } = useContentPlans({
     brandId,
-    enabled: isFetchReady,
+    enabled: scope.pageScope !== 'org',
+    isReady: isFetchReady,
     limit: ITEMS_PER_PAGE,
     page: currentPage,
   });

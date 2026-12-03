@@ -4,8 +4,8 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { SelectField } from '@ui/primitives/select';
-import { Tabs } from '@ui/primitives/tabs';
 import { MessageSquarePlus, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type React from 'react';
@@ -81,23 +81,19 @@ export default function PostDetailThreadFooter({
       <div className="ml-4 border-l border-border-strong pl-4">
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           <div className="px-2 pt-2">
-            <Tabs
-              activeTab={activeTab}
+            <SegmentedControl
               ariaLabel={translate('ariaLabel')}
-              fullWidth={false}
-              listClassName="mr-auto"
-              items={[
-                { id: 'reply', label: translate('replyTab') },
+              onValueChange={setActiveTab}
+              options={[
+                { label: translate('replyTab'), value: 'reply' },
                 {
-                  id: 'grok',
                   label: isLastChildGrokTweet
                     ? translate('grokTabOn')
                     : translate('grokTab'),
+                  value: 'grok',
                 },
               ]}
-              onTabChange={(tab) =>
-                setActiveTab(tab === 'grok' ? 'grok' : 'reply')
-              }
+              value={activeTab}
             />
           </div>
           {activeTab === 'reply' ? (

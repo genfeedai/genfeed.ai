@@ -5,19 +5,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import FiltersButton from '@/components/content/filters-button/FiltersButton';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: { count?: number }) =>
-    ({
-      activeCount: `${values?.count} active filters`,
-      all: 'All',
-      clear: 'Clear filters',
-      'facets.sort': 'Sort',
-      'facets.status': 'Status',
-      'facets.type': 'Type',
-      menu: 'Filters',
-      searchPlaceholder: 'Search label, description, or tags',
-    })[key] ?? key,
-}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+
+  return { useTranslations: translateFromCatalog };
+});
 
 describe('FiltersButton', () => {
   const filters: IFiltersState = {

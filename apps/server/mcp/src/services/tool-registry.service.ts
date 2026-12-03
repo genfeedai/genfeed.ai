@@ -133,6 +133,11 @@ import {
   handleOperatorTool,
   OPERATOR_TOOL_NAMES,
 } from '@mcp/tools/operator.tool';
+import {
+  handleBrandSettingsTool,
+  handleChannelSettingsTool,
+  handleOrganizationSettingsTool,
+} from '@mcp/tools/owner-settings.tool';
 import { handlePresetTool, PRESET_TOOL_NAMES } from '@mcp/tools/presets.tool';
 import { handleRemixTool, REMIX_TOOL_NAMES } from '@mcp/tools/remix.tool';
 import { mcpToolFailureResult } from '@mcp/tools/requested-organization.util';
@@ -442,6 +447,9 @@ export class ToolRegistryService implements OnModuleInit {
     if (WORKFLOW_CONTROL_TOOL_NAMES.has(name)) return 'workflow-control';
     if (WORKSPACE_APP_TOOL_NAMES.has(name)) return 'workspace-app';
     if (name === 'manage_brand_kit') return 'brand-kit';
+    if (name === 'manage_organization_settings') return 'owner-settings';
+    if (name === 'manage_brand_settings') return 'brand-settings';
+    if (name === 'manage_channel_settings') return 'channel-settings';
     if (AGENT_EXECUTOR_TOOL_NAMES.has(name)) return 'agent-executor';
     if (ONBOARDING_TOOL_NAMES.has(name)) return 'onboarding';
     if (CONTENT_TOOL_NAMES.has(name)) return 'content';
@@ -559,6 +567,18 @@ export class ToolRegistryService implements OnModuleInit {
         );
       case 'brand-kit':
         return handleBrandKitTool(this.clientService.brandKit, args);
+      case 'brand-settings':
+        return handleBrandSettingsTool(this.clientService.ownerSettings, args);
+      case 'channel-settings':
+        return handleChannelSettingsTool(
+          this.clientService.ownerSettings,
+          args,
+        );
+      case 'owner-settings':
+        return handleOrganizationSettingsTool(
+          this.clientService.ownerSettings,
+          args,
+        );
       case 'storyboard-capabilities':
         return handleStoryboardTool(this.clientService, name, args);
       case 'presets':

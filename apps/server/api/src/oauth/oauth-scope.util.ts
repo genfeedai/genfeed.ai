@@ -1,19 +1,19 @@
 import {
-  API_KEY_SCOPE_PRESETS,
-  MCP_CLAUDE_SCOPE_CEILING,
-} from '@genfeedai/contracts/constants';
-import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
+  getMcpSupportedScopes,
+  resolveMcpAccessModeForResource,
+} from '@genfeedai/helpers/integrations/mcp-resource.helper';
 
 const WHITESPACE_RUN_PATTERN = /\s+/;
 
 /**
- * The scopes an MCP grant for `resource` may carry. Claude connector
- * resources stay under a narrower ceiling than the standard resource.
+ * The scopes an MCP grant for `resource` may carry: the same list the
+ * resource advertises as supported. Claude connector resources stay under a
+ * narrower ceiling, and only the standard resource carries `brand-kit:write`,
+ * so a client that asks for it, or for no scope at all, can edit the Brand Kit
+ * and one that asks for read scopes only cannot.
  */
 function resolveMcpScopeCeiling(resource: string): readonly string[] {
-  return resolveMcpAccessModeForResource(resource) === 'claude'
-    ? MCP_CLAUDE_SCOPE_CEILING
-    : API_KEY_SCOPE_PRESETS.mcp;
+  return getMcpSupportedScopes(resolveMcpAccessModeForResource(resource));
 }
 
 /**

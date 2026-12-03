@@ -26,12 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import {
-  TabsContent,
-  TabsList,
-  TabsRoot,
-  TabsTrigger,
-} from '@ui/primitives/tabs';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { AGENT_CONNECT_EVENT } from '@web-components/buttons/connect-agent/connect-agent.event';
 import AgentClientLogo from '@web-components/content/AgentClientLogo';
 import { ExternalLink } from 'lucide-react';
@@ -181,32 +176,24 @@ export default function AgentConnectDialog({
               className="min-w-0 py-0 sm:border-l sm:border-foreground/10 sm:pl-5"
               key={family?.name}
             >
-              <TabsRoot
-                value={client.slug}
-                onValueChange={(slug) => {
-                  const nextClient = agentClients.find(
-                    (option) => option.slug === slug,
-                  );
-                  if (nextClient) selectClient(nextClient);
-                }}
-              >
+              <div>
                 {family && family.slugs.length > 1 ? (
-                  <TabsList
-                    aria-label={`${family.name} app`}
+                  <SegmentedControl
+                    ariaLabel={`${family.name} app`}
                     className="w-full"
-                  >
-                    {family.slugs.map((slug) => (
-                      <TabsTrigger className="flex-1" key={slug} value={slug}>
-                        {getAgentClient(slug).name}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
+                    isFullWidth
+                    onValueChange={(slug) => selectClient(getAgentClient(slug))}
+                    options={family.slugs.map((slug) => ({
+                      label: getAgentClient(slug).name,
+                      value: slug,
+                    }))}
+                    value={client.slug}
+                  />
                 ) : null}
-                <TabsContent
+                <section
                   aria-label={`Set up ${client.name}`}
-                  className="space-y-5 focus-visible:ring-inset focus-visible:ring-offset-0 forced-colors:focus-visible:-outline-offset-2"
+                  className="mt-2 space-y-5"
                   key={client.slug}
-                  value={client.slug}
                 >
                   <Accordion type="multiple" defaultValue={['install']}>
                     <AccordionItem value="install">
@@ -335,8 +322,8 @@ export default function AgentConnectDialog({
                       </AccordionItem>
                     ) : null}
                   </Accordion>
-                </TabsContent>
-              </TabsRoot>
+                </section>
+              </div>
             </DialogBody>
           ) : null}
         </DialogBody>

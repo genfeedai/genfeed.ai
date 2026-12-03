@@ -55,7 +55,7 @@ export default function BrandTopVideosSection() {
     { pageSize: PAGE_SIZE, resetKey: timeframe },
   );
 
-  if (!isBrandReady) {
+  if (!isBrandReady && !isLoading) {
     return null;
   }
 

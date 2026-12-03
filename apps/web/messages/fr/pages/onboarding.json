@@ -387,6 +387,34 @@
     "retry": "Réessayer"
   },
   "success": {
-    "starterCredits": "{gift} crédits maintenant, {trial} de plus quand vous ajoutez une carte vérifiée. Les crédits gratuits durent {hours} heures."
-  }
+    "starterCredits": "{gift} crédits maintenant, {trial} de plus quand vous ajoutez une carte vérifiée. Les crédits gratuits durent {hours} heures.",
+    "welcome": "Bienvenue sur Genfeed !",
+    "starterCreditsReady": "Crédits de départ prêts",
+    "brandPreview": "Aperçu de votre marque",
+    "whatToCreate": "Que souhaitez-vous créer ?",
+    "enterWorkspace": "Accéder à l’espace de travail",
+    "contentTypes": {
+      "image": "Images",
+      "video": "Vidéos",
+      "avatar": "Avatars",
+      "music": "Musique"
+    }
+  },
+  "finishWithTheSetupThat": "Terminez avec la configuration qui vous convient.",
+  "yourSelfHostedInstallIs": "Votre installation auto-hébergée est prête à utiliser les valeurs par défaut du serveur, mais vous pouvez toujours passer à Genfeed Cloud si vous souhaitez une voie gérée avec le même contexte de marque repris à l’inscription.",
+  "yourPlan": "Votre offre",
+  "subscription": "Abonnement",
+  "status": "Statut",
+  "creditsBalance": "Solde de crédits",
+  "installSummary": "Résumé de l’installation",
+  "auth": "Authentification",
+  "workspace": "Espace de travail",
+  "localTools": "Outils locaux",
+  "defaultAccess": "Accès par défaut",
+  "hostedProviders": "Fournisseurs hébergés",
+  "defaultBehavior": "Comportement par défaut : utiliser les fournisseurs configurés sur ce serveur. Ajoutez plus tard votre propre clé dans <path>Paramètres → Organisation → Clés API</path> si vous souhaitez remplacer par vos clés (BYOK) ou s’il manque un fournisseur dont vous avez besoin sur cette installation.",
+  "addMyOwnApiKeys": "Ajouter mes propres clés API",
+  "wantGenfeedCloudToManage": "Vous voulez que Genfeed Cloud gère pour vous les clés des fournisseurs, les crédits et l’infrastructure ? Commencez plutôt par la voie gérée et reprenez cette configuration de marque dans l’onboarding cloud.",
+  "back": "Retour",
+  "step3Of3": "Étape 3 sur 3"
 }

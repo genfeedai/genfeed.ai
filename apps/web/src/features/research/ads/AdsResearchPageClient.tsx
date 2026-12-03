@@ -7,7 +7,7 @@ import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import SearchField from '@ui/content/search-field/SearchField';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import Container from '@ui/layout/container/Container';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Alert } from '@ui/primitives/alert';
@@ -195,7 +195,7 @@ export default function AdsResearchPageClient() {
   const discoveryTiles = currentPage === 1 ? discoveryWall.tiles : [];
 
   const hasCredentials = credentialOptions.length > 0;
-  const credentialsHref = activeHref(APP_ROUTES.SETTINGS.PROFILE);
+  const credentialsHref = activeHref(APP_ROUTES.SETTINGS.SOCIALS);
   const showConnectStrip =
     source === 'my_accounts' &&
     !isLoading &&
@@ -449,7 +449,7 @@ export default function AdsResearchPageClient() {
         <>
           {discoveryTiles.length > 0 ? (
             <div className="mb-4">
-              <OrderedMasonry>{discoveryTiles}</OrderedMasonry>
+              <Masonry>{discoveryTiles}</Masonry>
             </div>
           ) : null}
           <AdsResearchAdTable

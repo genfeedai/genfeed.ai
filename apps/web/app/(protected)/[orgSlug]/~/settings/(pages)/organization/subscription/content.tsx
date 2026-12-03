@@ -126,7 +126,8 @@ function SettingsSubscriptionContent() {
     isSubscriptionActive,
     openBillingPortal,
   } = useSubscription();
-  const { account: billingAccount } = useBillingAccount();
+  const { account: billingAccount, isLoading: isBillingAccountLoading } =
+    useBillingAccount();
   // The Credits page and the account menu read plan usage from the credits
   // breakdown, so this organization's figure here does too. The billing
   // account only knows all-time spend, which disagrees once a cycle resets, so
@@ -192,14 +193,16 @@ function SettingsSubscriptionContent() {
         padding={CardPadding.LG}
         gap={CardGap.LG}
         headerAction={
-          <Button
-            variant={ButtonVariant.DEFAULT}
-            onClick={openBillingPortal}
-            disabled={billingAccount?.capabilities.canOpenPortal === false}
-            icon={<ExternalLink className="size-4" />}
-          >
-            {translateText('openBillingPortal')}
-          </Button>
+          !isBillingAccountLoading && (
+            <Button
+              variant={ButtonVariant.DEFAULT}
+              onClick={openBillingPortal}
+              disabled={billingAccount?.capabilities.canOpenPortal === false}
+              icon={<ExternalLink className="size-4" />}
+            >
+              {translateText('openBillingPortal')}
+            </Button>
+          )
         }
       >
         {isPlanLoading ? (

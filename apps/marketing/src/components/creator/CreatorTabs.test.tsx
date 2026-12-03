@@ -31,8 +31,8 @@ describe('CreatorTabs', () => {
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
       ['All', '/@acme'],
-      ['Posts 1', '/@acme?type=posts'],
-      ['Articles 5', '/@acme?type=articles'],
+      ['Posts1', '/@acme?type=posts'],
+      ['Articles5', '/@acme?type=articles'],
     ]);
   });
 

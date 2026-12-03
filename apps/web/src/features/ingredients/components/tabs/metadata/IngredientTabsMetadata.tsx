@@ -16,6 +16,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { RefreshCw } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 function formatValue(
@@ -32,6 +33,8 @@ export default function IngredientTabsMetadata({
   ingredient,
   onRefresh,
 }: IngredientTabsMetadataProps) {
+  const translate = useTranslations('pages.ingredientTabs');
+
   const [isRefreshing, setIsRefreshing] = useState(false);
   const notificationsService = NotificationsService.getInstance();
 
@@ -91,7 +94,7 @@ export default function IngredientTabsMetadata({
   const metadataRows = [
     // Dimensions: always show, use '-' for zero/unknown, otherwise use getters
     {
-      label: 'Dimensions',
+      label: translate('dimensions'),
       value:
         hasZeroOrUnknownWidth || hasZeroOrUnknownHeight
           ? `${formatValue(ingredient.metadataWidth ?? 0, (w) => w.toString())}x${formatValue(ingredient.metadataHeight ?? 0, (h) => h.toString())}`
@@ -99,7 +102,7 @@ export default function IngredientTabsMetadata({
     },
     // Duration: always show, use '-' for zero/unknown, otherwise use getter
     {
-      label: 'Duration',
+      label: translate('duration'),
       value: hasZeroOrUnknownDuration
         ? formatValue(
             ingredient.metadataDuration ?? 0,
@@ -109,7 +112,7 @@ export default function IngredientTabsMetadata({
     },
     // File Size: always show, use '-' for zero/unknown, otherwise use getter
     {
-      label: 'File Size',
+      label: translate('fileSize'),
       value: hasZeroOrUnknownSize
         ? formatValue(
             ingredient.metadataSize ?? 0,
@@ -119,19 +122,19 @@ export default function IngredientTabsMetadata({
     },
     ingredient.metadataModel
       ? {
-          label: 'Model',
+          label: translate('model'),
           value: ingredient.metadataModelLabel || ingredient.metadataModel,
         }
       : null,
     ingredient.metadataStyle
       ? {
-          label: 'Style',
+          label: translate('style'),
           value: ingredient.metadataStyle,
         }
       : null,
     ingredient.metadataTags && ingredient.metadataTags.length > 0
       ? {
-          label: 'Tags',
+          label: translate('tags'),
           value: (
             <div className="flex flex-wrap gap-2 mt-1">
               {ingredient.metadataTags.map((tag) => {
@@ -150,7 +153,7 @@ export default function IngredientTabsMetadata({
       : null,
     ingredient.status
       ? {
-          label: 'Status',
+          label: translate('status'),
           value: (
             <span className="uppercase">
               {formatEnumLabel(ingredient.status)}
@@ -160,7 +163,7 @@ export default function IngredientTabsMetadata({
       : null,
     ingredient.ingredientFormat
       ? {
-          label: 'Format',
+          label: translate('format'),
           value: (
             <span className="uppercase">{ingredient.ingredientFormat}</span>
           ),
@@ -168,19 +171,19 @@ export default function IngredientTabsMetadata({
       : null,
     ingredient.createdAt
       ? {
-          label: 'Created At',
+          label: translate('createdAt'),
           value: formatShortDate(ingredient.createdAt),
         }
       : null,
     ingredient.updatedAt
       ? {
-          label: 'Updated At',
+          label: translate('updatedAt'),
           value: formatShortDate(ingredient.updatedAt),
         }
       : null,
     ingredient.user
       ? {
-          label: 'Created By',
+          label: translate('createdBy'),
           value: user.handle || user.email || 'Unknown',
         }
       : null,
@@ -212,10 +215,7 @@ export default function IngredientTabsMetadata({
       {/* Alert when metadata is zero or unknown */}
       {hasInvalidMetadata && (
         <Alert variant="warning">
-          <p>
-            Some metadata values are missing or zero. Please refresh the data to
-            update the metadata information.
-          </p>
+          <p>{translate('someMetadataValuesAreMissing')}</p>
         </Alert>
       )}
 
@@ -238,12 +238,12 @@ export default function IngredientTabsMetadata({
             className={`size-4 ${isRefreshing ? 'animate-spin' : ''}`}
           />
         }
-        tooltip="Refresh metadata"
+        tooltip={translate('refreshMetadata')}
         variant={ButtonVariant.SECONDARY}
         size={ButtonSize.SM}
         onClick={handleRefreshMetadata}
         isDisabled={isRefreshing}
-        ariaLabel="Refresh metadata"
+        ariaLabel={translate('refreshMetadata')}
       />
     </div>
   );

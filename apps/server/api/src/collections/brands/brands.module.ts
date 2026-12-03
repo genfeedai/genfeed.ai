@@ -16,6 +16,7 @@ import { BrandOsRevisionsController } from '@api/collections/brands/controllers/
 import { BrandOsScanController } from '@api/collections/brands/controllers/brand-os-scan.controller';
 import { BrandReachController } from '@api/collections/brands/controllers/brand-reach.controller';
 import { BrandRelocationsController } from '@api/collections/brands/controllers/brand-relocations.controller';
+import { BrandSettingsController } from '@api/collections/brands/controllers/brand-settings.controller';
 import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
 import { BrandsAgentConfigController } from '@api/collections/brands/controllers/brands-agent-config.controller';
 import { BrandsSetupController } from '@api/collections/brands/controllers/brands-setup.controller';
@@ -58,6 +59,7 @@ import { Module } from '@nestjs/common';
     BrandRelocationsController,
     BrandOsRevisionsController,
     BrandKitEditsController,
+    BrandSettingsController,
     BrandOsScanController,
     BrandFontAssetsController,
     BrandKitController,

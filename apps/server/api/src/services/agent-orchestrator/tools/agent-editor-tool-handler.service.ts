@@ -24,6 +24,7 @@ import {
 } from '@genfeedai/contracts';
 import type {
   AgentStudioProjectCardAction,
+  AgentStudioProjectPreview,
   AgentStudioProjectState,
   AgentToolResult,
 } from '@genfeedai/contracts/interfaces';
@@ -81,8 +82,29 @@ function projectState(project: EditorProjectDocument): AgentStudioProjectState {
 }
 
 /**
+ * A finished export is the cut itself, trimmed and in order, so the card plays
+ * it in one tile instead of each clip's whole source video.
+ */
+function exportPreview(
+  project: EditorProjectDocument,
+  state: AgentStudioProjectState,
+  durationSeconds: number,
+): AgentStudioProjectPreview[] | null {
+  if (state !== 'completed' || !project.renderedVideoId) return null;
+  return [
+    {
+      caption: 'Final cut',
+      ...(durationSeconds > 0 ? { durationSeconds } : {}),
+      id: 'export',
+      media: { ingredientId: project.renderedVideoId, kind: 'video' },
+    },
+  ];
+}
+
+/**
  * The thread card for an Editor project: one tile per video clip in timeline
- * order, its length, and the follow-up that fits its state.
+ * order (or the finished export once there is one), its length, and the
+ * follow-up that fits its state.
  */
 function editorProjectCard(
   project: EditorProjectDocument,
@@ -95,6 +117,24 @@ function editorProjectCard(
     .sort((first, second) => first.startFrame - second.startFrame);
   const totalFrames = project.totalDurationFrames ?? 0;
   const name = summarizeProject(project).name;
+  // Each tile plays its clip's source video or still in the thread.
+  const clipPreviews: AgentStudioProjectPreview[] = clips.map(
+    (clip, index) => ({
+      durationSeconds: clip.durationFrames / fps,
+      id: clip.id || `clip-${index}`,
+      ...(clip.ingredientId
+        ? {
+            media: {
+              ingredientId: clip.ingredientId,
+              kind:
+                clip.mediaType === 'image'
+                  ? ('image' as const)
+                  : ('video' as const),
+            },
+          }
+        : {}),
+    }),
+  );
   return buildStudioProjectCard({
     app: 'editor',
     facts: [
@@ -121,10 +161,7 @@ function editorProjectCard(
       project.settings?.format === IngredientFormat.PORTRAIT
         ? 'portrait'
         : 'landscape',
-    previews: clips.map((clip, index) => ({
-      durationSeconds: clip.durationFrames / fps,
-      id: clip.id || `clip-${index}`,
-    })),
+    previews: exportPreview(project, state, totalFrames / fps) ?? clipPreviews,
     projectId: project.id,
     projectState: state,
     title: name,

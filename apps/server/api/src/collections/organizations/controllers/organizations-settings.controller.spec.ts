@@ -47,7 +47,7 @@ import {
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 
@@ -76,6 +76,7 @@ describe('OrganizationsSettingsController', () => {
   } satisfies ISubscriptionOssReadModel;
 
   const mockEventEmitter = { emitAsync: vi.fn() };
+  const mockRoles = { assertRoles: vi.fn() };
   const mockLoggerService = {
     debug: vi.fn(),
     error: vi.fn(),
@@ -231,6 +232,7 @@ describe('OrganizationsSettingsController', () => {
         },
         AccessBootstrapCacheService,
         { provide: EventEmitter2, useValue: mockEventEmitter },
+        { provide: RolesGuard, useValue: mockRoles },
         {
           provide: RedisService,
           useValue: { getPublisher: () => redis },
@@ -238,7 +240,7 @@ describe('OrganizationsSettingsController', () => {
       ],
     })
       .overrideGuard(RolesGuard)
-      .useValue({ canActivate: () => true })
+      .useValue({ ...mockRoles, canActivate: () => true })
       .compile();
 
     controller = module.get<OrganizationsSettingsController>(
@@ -838,6 +840,48 @@ describe('OrganizationsSettingsController', () => {
         'sk-test',
         undefined,
       );
+    });
+  });
+
+  describe('updateSettings role check', () => {
+    beforeEach(() => {
+      mockRoles.assertRoles.mockReset();
+    });
+
+    it('changes nothing when the owner or admin check refuses the caller', async () => {
+      mockRoles.assertRoles.mockRejectedValue(new ForbiddenException());
+
+      await expect(
+        controller.updateSettings(memberRequest(organizationA), organizationA, {
+          isWhitelabelEnabled: true,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
+    });
+
+    it('runs the check with the roles superadmin, owner and admin', async () => {
+      mockRoles.assertRoles.mockResolvedValue(true);
+      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
+        mockOrganizationSettings,
+      );
+      mockOrganizationSettingsService.patch.mockResolvedValue(
+        mockOrganizationSettings,
+      );
+
+      await controller.updateSettings(
+        memberRequest(organizationA),
+        organizationA,
+        {
+          isWhitelabelEnabled: true,
+        },
+      );
+
+      expect(mockRoles.assertRoles).toHaveBeenCalledWith(expect.anything(), [
+        'superadmin',
+        'owner',
+        'admin',
+      ]);
     });
   });
 

@@ -25,11 +25,11 @@ function isOneBrandGrant({
   );
 }
 
+/** No brand limit: the default brand is only a fallback, not a limit. */
 function isAllBrandsGrant({
   allowedBrandIds,
-  defaultBrandId,
 }: BrandKitWriteGrantInput): boolean {
-  return (allowedBrandIds ?? []).length === 0 && !defaultBrandId;
+  return (allowedBrandIds ?? []).length === 0;
 }
 
 /**

@@ -8,6 +8,7 @@ import type {
   ApifyTikTokVideo,
   ApifyTrendData,
   ApifyVideoData,
+  TikTokSearchDateFilter,
   TrendOptions,
 } from '@api/services/integrations/apify/interfaces/apify.interfaces';
 import { ApifyBaseService } from '@api/services/integrations/apify/services/modules/apify-base.service';
@@ -97,7 +98,7 @@ export class ApifyService {
 
   searchTikTokByQueries(
     queries: string[],
-    options?: { limit?: number },
+    options?: { dateFilter?: TikTokSearchDateFilter; limit?: number },
     researchContext?: SocialSourceResearchContext,
   ): Promise<ApifyVideoData[]> {
     return this.tiktokService.searchTikTokByQueries(

@@ -1,6 +1,5 @@
 'use client';
 
-import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-context';
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_DISPLAY_LABELS } from '@genfeedai/contracts/constants';
@@ -70,12 +69,6 @@ function AppProtectedTopbarContent({
 
   const { breadcrumbRef, fit, leadingRef, rowRef, trailingRef } =
     useTopbarFit();
-  // The page header carries the page's title, so the breadcrumb stays only
-  // where it is also a way back: a parent page, or a nested menu group.
-  const { breadcrumbParentLabel, nestedGroupId } = useSidebarNavigation();
-  const hasBreadcrumb =
-    isAppsRoute || Boolean(breadcrumbParentLabel) || Boolean(nestedGroupId);
-
   const ToggleIcon = isMenuOpen ? X : Menu;
   const isAdminChrome = chrome === 'admin';
   // Breadcrumb fallback label only (the app rail's active state is path-based).
@@ -141,8 +134,7 @@ function AppProtectedTopbarContent({
 
         <div
           className={cn(
-            'min-w-0 flex-1',
-            hasBreadcrumb ? 'md:flex' : 'md:hidden',
+            'min-w-0 flex-1 md:flex',
             fit === 'center' && 'md:flex-none md:justify-center',
             // Out of the row, but still measured so it can come back.
             fit === 'hidden' &&
@@ -172,8 +164,11 @@ function AppProtectedTopbarContent({
         <div
           className={cn(
             'flex min-w-0 shrink-0 items-center justify-end gap-1 md:gap-1.5',
-            fit !== 'center' && 'ml-auto',
+            // The account controls always sit on the trailing edge: the last
+            // grid column when the breadcrumb is centred, else pushed right.
+            fit === 'center' ? 'md:col-start-3' : 'ml-auto',
           )}
+          data-testid="app-protected-topbar-trailing"
           ref={trailingRef}
         >
           <div className="flex min-w-0 items-center gap-1 md:gap-1.5">

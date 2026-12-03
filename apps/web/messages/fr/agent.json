@@ -261,6 +261,9 @@
     "instrumental": "Instrumental",
     "legacy": "Ancien",
     "loadingPresets": "Chargement des préréglages…",
+    "cameraGroupAngle": "Angle",
+    "cameraGroupLens": "Objectif et rendu",
+    "cameraGroupShotSize": "Taille de plan",
     "look": "Style visuel",
     "lyrics": "Paroles",
     "lyricsPlaceholder": "Facultatif — couplets, refrain, structure",
@@ -284,6 +287,7 @@
     "resetToDefaults": "Rétablir les valeurs par défaut",
     "resetModel": "Rendre le choix du modèle à l’agent",
     "resetToAgent": "Réinitialiser {field}",
+    "removePick": "Retirer {label}",
     "savedPresets": "Enregistrés",
     "searchField": "Rechercher {field}",
     "subjectPlaceholder": "p. ex. un coursier dans une rue détrempée",
@@ -632,6 +636,8 @@
     },
     "open": "Ouvrir dans {app}",
     "openProject": "Ouvrir {title} dans {app}",
-    "progress": "Progression de {app}"
+    "play": "Lire le clip {number}",
+    "progress": "Progression de {app}",
+    "view": "Voir l’image {number}"
   }
 }

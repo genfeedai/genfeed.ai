@@ -42,12 +42,16 @@ describe('CreatorFeed', () => {
     ).toEqual(['/@acme/posts/p1', '/@acme/articles/the-frontier-tax']);
   });
 
-  it('lays the wall out as one column on a phone, widening into masonry columns', () => {
+  it('lays the wall out in the shared masonry, as a list of tiles', () => {
     render(<CreatorFeed brand={brand} handle="acme" items={ITEMS} />);
 
     const list = screen.getByRole('list');
-    expect(list).toHaveClass('columns-1', 'sm:columns-2', 'lg:columns-4');
-    expect(list).not.toHaveClass('grid');
+    expect(list).toHaveAttribute('data-masonry-layout', 'ordered');
+    expect(screen.getAllByRole('listitem')).toHaveLength(ITEMS.length);
+    expect(list).toHaveStyle({
+      gridTemplateColumns:
+        'repeat(auto-fill, minmax(max(min(100%, 240px), calc((100% - 16px) / 3)), 1fr))',
+    });
   });
 
   it('shows an article as a 16:9 tile and keeps a post portrait', () => {

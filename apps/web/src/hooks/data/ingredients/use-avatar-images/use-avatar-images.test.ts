@@ -71,14 +71,12 @@ describe('useAvatarImages', () => {
     expect(result.current.isLoading).toBe(false);
   });
 
-  it('returns an empty list without an organization id', async () => {
+  it('waits for the organization before loading avatars', () => {
     const { result } = renderHook(() => useAvatarImages(undefined), {
       wrapper: queryClientWrapper(),
     });
 
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
-    });
+    expect(result.current.isLoading).toBe(true);
 
     expect(mockFindOrganizationIngredients).not.toHaveBeenCalled();
     expect(result.current.avatars).toEqual([]);

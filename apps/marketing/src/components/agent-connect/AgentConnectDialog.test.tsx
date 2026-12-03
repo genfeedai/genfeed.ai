@@ -68,7 +68,7 @@ describe('AgentConnectDialog', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: /^OpenAI(?:\s|$)/ }),
     );
-    fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'Codex' }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
 
     expect(
       within(dialog).getByText('codex plugin marketplace add genfeedai/agent'),
@@ -116,15 +116,15 @@ describe('AgentConnectDialog', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: /^OpenAI(?:\s|$)/ }),
     );
-    fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'Codex' }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Skills-only alternative' }),
     );
-    fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'ChatGPT' }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'ChatGPT' }));
     expect(
       within(dialog).queryByRole('button', { name: 'Copy Setup prompt' }),
     ).not.toBeInTheDocument();
-    fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'Codex' }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
     expect(
       within(dialog).getByRole('button', { name: 'Skills-only alternative' }),
     ).toHaveAttribute('aria-expanded', 'false');
@@ -141,22 +141,20 @@ describe('AgentConnectDialog', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: /^Claude(?:\s|$)/ }),
     );
-    expect(within(dialog).getAllByRole('tab')).toHaveLength(3);
+    expect(within(dialog).getAllByRole('radio')).toHaveLength(3);
     expect(
       within(dialog).getByRole('link', { name: 'Open Claude Customize' }),
     ).toHaveAttribute(
       'href',
       'https://claude.ai/customize/connectors?modal=add-custom-connector',
     );
-    fireEvent.mouseDown(
-      within(dialog).getByRole('tab', { name: 'Claude Cowork' }),
+    fireEvent.click(
+      within(dialog).getByRole('radio', { name: 'Claude Cowork' }),
     );
     expect(
       within(dialog).getByText(/Then enable Genfeed in your Cowork task/),
     ).toBeInTheDocument();
-    fireEvent.mouseDown(
-      within(dialog).getByRole('tab', { name: 'Claude Code' }),
-    );
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Claude Code' }));
     expect(
       within(dialog).queryByText(/\/plugin install/),
     ).not.toBeInTheDocument();
@@ -222,15 +220,12 @@ describe('AgentConnectDialog', () => {
   it('preserves the app variant and open section when clicking the active family', () => {
     const dialog = open();
     fireEvent.click(within(dialog).getByRole('button', { name: /^OpenAI/ }));
-    fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'Codex' }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Setup prompt' }),
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'OpenAI' }));
-    expect(within(dialog).getByRole('tab', { name: 'Codex' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(within(dialog).getByRole('radio', { name: 'Codex' })).toBeChecked();
     expect(
       within(dialog).getByRole('button', { name: 'Copy Setup prompt' }),
     ).toBeInTheDocument();

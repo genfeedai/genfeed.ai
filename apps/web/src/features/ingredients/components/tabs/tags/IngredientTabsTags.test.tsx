@@ -5,6 +5,12 @@ import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import IngredientTabsTags from '@/features/ingredients/components/tabs/tags/IngredientTabsTags';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
   isCollectionFetchReady: () => true,
   useCollectionScope: () => ({

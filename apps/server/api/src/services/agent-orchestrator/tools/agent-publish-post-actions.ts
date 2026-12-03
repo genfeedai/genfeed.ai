@@ -25,6 +25,7 @@ import type { TurboRunService } from '@api/services/turbo-run/turbo-run.service'
 import {
   AgentAutonomyMode,
   AgentPublishDecision,
+  PostCategory,
   PostVisibility,
   ReleaseStatus,
   TargetExecutionState,
@@ -490,17 +491,25 @@ const attachGeneratedDraftMedia = traced(
     if (media.error !== undefined) {
       return { creditsUsed: 0, error: media.error, success: false };
     }
-    if (media.ingredientIds.length === 0) {
+    // An empty list sent on purpose removes the media; a call that leaves
+    // mediaUrls out has asked for nothing.
+    const isClearingMedia =
+      Array.isArray(params.mediaUrls) && params.mediaUrls.length === 0;
+    if (media.ingredientIds.length === 0 && !isClearingMedia) {
       return {
         creditsUsed: 0,
-        error: 'Provide at least one Library asset URL in mediaUrls.',
+        error:
+          'Provide at least one Library asset URL in mediaUrls, or an empty list to remove the draft’s media.',
         success: false,
       };
     }
 
     const post = await postsService.patch(
       postId,
-      { category: media.category, ingredients: media.ingredientIds },
+      {
+        category: isClearingMedia ? PostCategory.TEXT : media.category,
+        ingredients: media.ingredientIds,
+      },
       [],
       { brandId, organizationId, userId },
     );

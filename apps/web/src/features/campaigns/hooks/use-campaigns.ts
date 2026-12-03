@@ -5,6 +5,7 @@ import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import {
   isCollectionFetchReady,
   toBrandListParams,
@@ -15,7 +16,6 @@ import {
   type CampaignListQuery,
   CampaignsService,
 } from '@services/content/campaigns.service';
-import { useQuery } from '@tanstack/react-query';
 
 export interface UseCampaignsOptions {
   includeArchived?: boolean;
@@ -60,8 +60,8 @@ export function useCampaigns(options: UseCampaignsOptions = {}) {
     isLoading,
     isError,
     refetch,
-  } = useQuery({
-    enabled: isEnabled,
+  } = useScopedQuery({
+    isReady: isEnabled,
     queryFn: async () => {
       const token = await resolveAuthToken(getToken);
       if (!token) {
@@ -85,7 +85,7 @@ export function useCampaigns(options: UseCampaignsOptions = {}) {
   return {
     campaigns: data.items,
     isError,
-    isLoading: !isEnabled || isLoading,
+    isLoading,
     page: data.page,
     refetch,
     total: data.total,

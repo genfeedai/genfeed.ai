@@ -254,7 +254,7 @@ describe('PostDetailSidebar', () => {
     expect(screen.queryByText('Delivered')).not.toBeInTheDocument();
   });
 
-  it('only shows Details | Preview tabs when a preview is provided', async () => {
+  it('pins the preview above the section tabs and switches sections', async () => {
     const user = userEvent.setup();
     const post = {
       id: 'post-1',
@@ -265,7 +265,7 @@ describe('PostDetailSidebar', () => {
       <PostDetailSidebar {...baseProps} post={post} />,
     );
 
-    expect(screen.queryByRole('button', { name: /^View: / })).toBeNull();
+    expect(screen.queryByText('Preview body')).toBeNull();
 
     rerender(
       <PostDetailSidebar
@@ -275,20 +275,55 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('button', { name: 'View: Details' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Preview body')).toBeNull();
+    // The preview shows whichever section is open.
+    expect(screen.getByText('Preview body')).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Publish' })).toBeChecked();
+    expect(screen.getByTestId('post-when-dock')).toBeVisible();
+    expect(screen.queryByTestId('evaluation-row')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'View: Details' }));
-    await user.click(
-      await screen.findByRole('menuitemradio', { name: 'Preview' }),
-    );
+    await user.click(screen.getByRole('radio', { name: 'Checks' }));
 
     expect(screen.getByText('Preview body')).toBeVisible();
-    // The details stay mounted so TikTok readiness survives the tab switch.
-    expect(screen.getByTestId('post-inspector-details')).toHaveClass('hidden');
-    expect(screen.getByTestId('post-when-dock')).toBeInTheDocument();
+    expect(screen.getByTestId('evaluation-row')).toBeVisible();
+    // Publish stays mounted so TikTok readiness survives the tab switch.
+    expect(screen.getByTestId('post-when-dock')).not.toBeVisible();
+
+    await user.click(screen.getByRole('radio', { name: 'Engagement' }));
+
+    expect(screen.getByText('Estimated Engagement')).toBeVisible();
+  });
+
+  it('offers a Performance tab, not an estimate, once a post is published', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <PostDetailSidebar
+        {...baseProps}
+        analyticsStats={[{ label: 'Views', value: '1.2K' }] as never}
+        post={
+          {
+            id: 'post-1',
+            platform: 'instagram',
+            publicationDate: '2026-03-10T10:00:00.000Z',
+            status: PostStatus.PUBLIC,
+            url: 'https://example.com/post',
+          } as never
+        }
+      />,
+    );
+
+    expect(screen.getByRole('radio', { name: 'Published' })).toBeChecked();
+    expect(screen.getByRole('link', { name: /View/ })).toHaveAttribute(
+      'href',
+      'https://example.com/post',
+    );
+    expect(screen.queryByRole('radio', { name: 'Engagement' })).toBeNull();
+
+    await user.click(screen.getByRole('radio', { name: 'Performance' }));
+
+    expect(screen.getByText('1.2K')).toBeVisible();
+    expect(screen.getByText('Views')).toBeVisible();
+    expect(screen.queryByText('Estimated Engagement')).toBeNull();
   });
 
   it('renders lineage and review state when review metadata is present', () => {
@@ -325,7 +360,8 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
-    // Lineage is collapsed by default; its summary shows the decision.
+    // Lineage sits in the Details tab, collapsed; its summary shows the decision.
+    fireEvent.click(screen.getByRole('radio', { name: 'Details' }));
     expect(screen.queryByText('Clip Workflow')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Lineage/ }));
@@ -358,6 +394,8 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('radio', { name: 'Checks' }));
+
     expect(screen.getByText('SEO score')).toBeInTheDocument();
     expect(screen.getByText('76')).toBeInTheDocument();
     expect(
@@ -372,7 +410,7 @@ describe('PostDetailSidebar', () => {
     expect(onScoreSeo).toHaveBeenCalledTimes(1);
   });
 
-  it('collapses and expands a section from its header', () => {
+  it('shows the checks only while the Checks tab is open', () => {
     render(
       <PostDetailSidebar
         {...baseProps}
@@ -386,40 +424,14 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
-    expect(screen.getByTestId('evaluation-row')).toBeInTheDocument();
-
-    const header = screen.getByRole('button', { name: /^Checks/ });
-    expect(header).toHaveAttribute('aria-expanded', 'true');
-
-    fireEvent.click(header);
-
-    expect(header).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByTestId('evaluation-row')).not.toBeInTheDocument();
 
-    fireEvent.click(header);
+    fireEvent.click(screen.getByRole('radio', { name: 'Checks' }));
 
     expect(screen.getByTestId('evaluation-row')).toBeInTheDocument();
-  });
 
-  it('keeps Checks collapsed once a post is published', () => {
-    render(
-      <PostDetailSidebar
-        {...baseProps}
-        post={
-          {
-            id: 'post-1',
-            platform: 'tiktok',
-            publicationDate: '2026-03-10T10:00:00.000Z',
-            status: PostStatus.PRIVATE,
-          } as never
-        }
-      />,
-    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Publish' }));
 
-    expect(screen.getByRole('button', { name: /^Checks/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
     expect(screen.queryByTestId('evaluation-row')).not.toBeInTheDocument();
   });
 
@@ -600,6 +612,7 @@ describe('PostDetailSidebar', () => {
 
     expect(screen.queryByTestId('lightbox')).not.toBeInTheDocument();
 
+    await userEvent.click(screen.getByRole('radio', { name: 'Details' }));
     await userEvent.click(screen.getByRole('button', { name: /Ingredients/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Tile image-2' }));
 

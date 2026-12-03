@@ -398,8 +398,16 @@ test.describe('Agent master conversation layout', () => {
       .boundingBox();
     const paneBox = await pane.boundingBox();
     // The placeholder bar is a bar in the conversation track, not a band
-    // across the pane.
-    expect(loadingBar?.width ?? 0).toBeLessThan((paneBox?.width ?? 0) - 48);
+    // across the pane: never wider than the track (max-w-3xl, 768px) and inset
+    // by the track's side padding (16px) on both sides. At 1440px the agent
+    // pane is half the workspace, narrower than the track's maximum.
+    const paneLeft = paneBox?.x ?? 0;
+    const paneRight = paneLeft + (paneBox?.width ?? 0);
+    const barLeft = loadingBar?.x ?? 0;
+    const barRight = barLeft + (loadingBar?.width ?? 0);
+    expect(loadingBar?.width ?? 0).toBeLessThanOrEqual(768);
+    expect(barLeft - paneLeft).toBeGreaterThanOrEqual(16);
+    expect(paneRight - barRight).toBeGreaterThanOrEqual(16);
 
     held.release();
     await expect(
@@ -408,7 +416,7 @@ test.describe('Agent master conversation layout', () => {
     await expect(skeleton).toHaveCount(0);
     const loadedBar = await pane
       .getByTestId('agent-column-composer')
-      .getByTestId('prompt-bar-composer')
+      .getByTestId('agent-chat-input-shell')
       .boundingBox();
 
     // Same left edge, width and foot: the bar does not jump when the thread

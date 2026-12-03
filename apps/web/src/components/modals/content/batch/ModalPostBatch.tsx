@@ -1,23 +1,12 @@
-import {
-  CardGap,
-  CardPadding,
-  CardVariant,
-  ModalEnum,
-} from '@genfeedai/contracts';
-import type {
-  ModalPostBatchPanel,
-  ModalPostBatchProps,
-} from '@genfeedai/props/modals/modal.props';
-import Card from '@ui/card/Card';
+import { ButtonVariant, ModalEnum } from '@genfeedai/contracts';
+import type { ModalPostBatchProps } from '@genfeedai/props/modals/modal.props';
 import Modal from '@ui/modals/modal/Modal';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { Form } from '@ui/primitives/form';
-import { Tabs } from '@ui/primitives/tabs';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 import ModalPostFooter from '@/components/modals/content/post/ModalPostFooter';
 import ModalPostPlatformsTab from '@/components/modals/content/post/ModalPostPlatformsTab';
 import ModalPostSetupTab from '@/components/modals/content/post/ModalPostSetupTab';
-import ModalPostBatchEmptyState from './ModalPostBatchEmptyState';
 import ModalPostBatchFormAlerts from './ModalPostBatchFormAlerts';
 import ModalPostBatchIngredientPreview from './ModalPostBatchIngredientPreview';
 import ModalPostBatchResultsView from './ModalPostBatchResultsView';
@@ -32,7 +21,7 @@ import { useModalPostBatch } from './useModalPostBatch';
 export default function ModalPostBatch(props: ModalPostBatchProps) {
   const { ingredient, credentials } = props;
   const translate = useTranslations('ui.postBatch');
-  const [panel, setPanel] = useState<ModalPostBatchPanel>('channels');
+  const empty = useTranslations('ui.modalPostBatchEmpty');
 
   const {
     form,
@@ -50,13 +39,12 @@ export default function ModalPostBatch(props: ModalPostBatchProps) {
     scheduleTimezone,
     settings,
     activeIngredients,
-    hasAvailableCredentials,
-    hasInvalidCredentials,
     isFormValid,
     error,
     setError,
     closeModalPost,
-    openCredentials,
+    connectChannel,
+    isConnecting,
     platformStatuses,
   } = useModalPostBatch(props);
 
@@ -66,11 +54,6 @@ export default function ModalPostBatch(props: ModalPostBatchProps) {
       config.credentialId.trim().length > 0 &&
       config.isCredentialValid !== false,
   ).length;
-
-  const handleAddChannels = () => {
-    closeModalPost();
-    openCredentials();
-  };
 
   return (
     <Modal
@@ -82,105 +65,81 @@ export default function ModalPostBatch(props: ModalPostBatchProps) {
       isBodyScrollable={false}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <ModalPostBatchEmptyState
-          ingredient={ingredient}
-          credentials={credentials}
-          hasAvailableCredentials={hasAvailableCredentials}
-          hasInvalidCredentials={hasInvalidCredentials}
-          onClose={closeModalPost}
-          onOpenCredentials={openCredentials}
-        />
+        {!ingredient ? (
+          <EmptyState
+            action={{
+              label: empty('close'),
+              onClick: closeModalPost,
+              variant: ButtonVariant.SECONDARY,
+            }}
+            description={empty('pleaseSelectContentToPublish')}
+            title={empty('noContentSelected')}
+          />
+        ) : view === 'results' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <ModalPostBatchResultsView
+              platformStatuses={platformStatuses}
+              onClose={closeModalPost}
+            />
+          </div>
+        ) : (
+          <Form
+            className="flex min-h-0 flex-1 flex-col"
+            ref={formRef}
+            onSubmit={(event) => event.preventDefault()}
+          >
+            <ModalPostBatchFormAlerts formErrors={form.formState.errors} />
 
-        {ingredient &&
-        credentials &&
-        credentials?.length > 0 &&
-        hasAvailableCredentials ? (
-          view === 'results' ? (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <ModalPostBatchResultsView
-                platformStatuses={platformStatuses}
-                onClose={closeModalPost}
-              />
-            </div>
-          ) : (
-            <Form
-              className="flex min-h-0 flex-1 flex-col"
-              ref={formRef}
-              onSubmit={(event) => event.preventDefault()}
-            >
-              <ModalPostBatchFormAlerts formErrors={form.formState.errors} />
-
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                <div className="grid gap-4 p-1 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
-                  <div className="flex min-w-0 flex-col gap-4">
-                    <ModalPostBatchIngredientPreview ingredient={ingredient} />
-                    <ModalPostSetupTab
-                      form={form}
-                      platformConfigs={platformConfigs}
-                      globalScheduledDate={globalScheduledDate}
-                      setGlobalScheduledDate={setGlobalScheduledDate}
-                      settings={settings}
-                      ingredient={ingredient}
-                      isLoading={isSubmitting}
-                      getMinDateTime={getMinDateTime}
-                    />
-                  </div>
-
-                  <section
-                    aria-label={translate('panel.label')}
-                    className="min-w-0 self-start"
-                  >
-                    <Card
-                      gap={CardGap.MD}
-                      padding={CardPadding.SM}
-                      variant={CardVariant.BORDERED}
-                    >
-                      <Tabs
-                        activeTab={panel}
-                        listClassName="mr-auto"
-                        onTabChange={(tab) =>
-                          setPanel(tab === 'preview' ? 'preview' : 'channels')
-                        }
-                        tabs={[
-                          {
-                            badge: enabledChannelCount,
-                            id: 'channels',
-                            label: translate('panel.channels'),
-                          },
-                          { id: 'preview', label: translate('panel.preview') },
-                        ]}
-                      />
-                      <ModalPostPlatformsTab
-                        panel={panel}
-                        applyEnabledCredentialIds={applyEnabledCredentialIds}
-                        form={form}
-                        ingredients={activeIngredients}
-                        platformConfigs={platformConfigs}
-                        isLoading={isSubmitting}
-                        ingredient={ingredient}
-                        togglePlatform={togglePlatform}
-                        updatePlatformConfig={updatePlatformConfig}
-                        getMinDateTime={getMinDateTime}
-                        scheduleTimezone={scheduleTimezone}
-                        onAddChannels={handleAddChannels}
-                      />
-                    </Card>
-                  </section>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div className="grid gap-4 p-1 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+                <div className="flex min-w-0 flex-col gap-4">
+                  <ModalPostBatchIngredientPreview ingredient={ingredient} />
+                  <ModalPostSetupTab
+                    form={form}
+                    platformConfigs={platformConfigs}
+                    globalScheduledDate={globalScheduledDate}
+                    setGlobalScheduledDate={setGlobalScheduledDate}
+                    settings={settings}
+                    ingredient={ingredient}
+                    isLoading={isSubmitting}
+                    getMinDateTime={getMinDateTime}
+                  />
                 </div>
-              </div>
 
-              <ModalPostFooter
-                isLoading={isSubmitting}
-                channelCount={enabledChannelCount}
-                scheduledDate={globalScheduledDate}
-                scheduleTimezone={scheduleTimezone}
-                onSchedule={() => onSubmit({ preventDefault: () => undefined })}
-                onClose={closeModalPost}
-                isFormValid={isFormValid}
-              />
-            </Form>
-          )
-        ) : null}
+                <section
+                  aria-label={translate('panel.label')}
+                  className="min-w-0 self-start"
+                >
+                  <ModalPostPlatformsTab
+                    credentials={credentials ?? []}
+                    applyEnabledCredentialIds={applyEnabledCredentialIds}
+                    form={form}
+                    ingredients={activeIngredients}
+                    platformConfigs={platformConfigs}
+                    isLoading={isSubmitting}
+                    ingredient={ingredient}
+                    togglePlatform={togglePlatform}
+                    updatePlatformConfig={updatePlatformConfig}
+                    getMinDateTime={getMinDateTime}
+                    scheduleTimezone={scheduleTimezone}
+                    onConnect={connectChannel}
+                    isConnecting={isConnecting}
+                  />
+                </section>
+              </div>
+            </div>
+
+            <ModalPostFooter
+              isLoading={isSubmitting}
+              channelCount={enabledChannelCount}
+              scheduledDate={globalScheduledDate}
+              scheduleTimezone={scheduleTimezone}
+              onSchedule={() => onSubmit({ preventDefault: () => undefined })}
+              onClose={closeModalPost}
+              isFormValid={isFormValid}
+            />
+          </Form>
+        )}
       </div>
     </Modal>
   );

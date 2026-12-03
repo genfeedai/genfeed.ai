@@ -2154,6 +2154,22 @@ describe('WorkflowEngineAdapterService', () => {
       expect(lookup.trends[1].postIdea).toBeUndefined();
     });
 
+    it('leaves out videos an earlier digest showed and reports how many', async () => {
+      const lookup = await service.collectDigestTrends(
+        asTrendsService(makeTrends()),
+        10,
+        0,
+        [],
+        'org-1',
+        new Set(['youtube:u1']),
+      );
+
+      expect(lookup.trends.map((item) => item.topic)).toEqual([
+        'UGC with AI actors',
+      ]);
+      expect(lookup.alreadySentCount).toBe(1);
+    });
+
     it('includes brand topic rows that clear the viral gate', async () => {
       const trends = makeTrends({
         brand,

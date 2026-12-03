@@ -130,7 +130,7 @@ export const MCP_CATALOG_TOOLS = [
         action: 'visual_code_quote',
         executes: 'quote_visual_code_generation',
         summary:
-          'Quote a visual-code request without spending credits; show the model, inspection uncertainty, formats and maximum credits before requesting approval.',
+          'Quote a visual-code request without spending credits; show the model, inspection uncertainty, formats and maximum credits before requesting approval. A create quote takes input={operation:"create", input:{brandId, ...}}: brandId goes inside the inner input.',
       },
     ],
   },
@@ -319,7 +319,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'schedule_release',
     description:
-      'Create or update a multi-channel release from prepared text and media. Run check_channel(action=validate) for each channel first. create takes input={release:{...}} for one release or input={releases:[...]} for a batch, never the release fields at the top of input, and saves a draft by default; a scheduled status or date requests future or recurring publishing. update changes content, media, recurrence, timing or one target. Scheduling or changing a release never waits in the web approvals queue: the first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true in the input. Drafts need no confirmation.',
+      'Create or update a multi-channel release from prepared text and media. Run check_channel(action=validate) for each channel first. create takes input={release:{...}} for one release or input={releases:[...]} for a batch, never the release fields at the top of input, and saves a draft by default; a scheduled status or date requests future or recurring publishing. When the release is made from a draft you saved earlier with save_post, pass the id of that draft as release.draftPostId: the draft is retired and replaced by the release, so no second copy is left in the library. Without it the draft stays. update changes content, media, recurrence, timing or one target. Scheduling or changing a release never waits in the web approvals queue: the first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true in the input. Drafts need no confirmation.',
     claudeActions: ['create', 'update'],
     operations: [
       { action: 'create', executes: 'create_scheduled_release' },
@@ -420,7 +420,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'setup_brand',
     description:
-      'Set a brand up. onboard creates a brand from a URL or details; interview_start, interview_answer and interview_skip run the brand interview; connect_account and connect_oauth link a social account; brand_kit manages the kit: the brand name, visual identity, writing voice and strategy sections, and approving the draft (input.action picks what); voice_draft and voice_save draft and save the brand voice; generation_settings sets the brand defaults for generation.',
+      'Set a brand up. onboard creates a brand from a URL or details; interview_start, interview_answer and interview_skip run the brand interview; connect_account and connect_oauth link a social account; brand_kit manages the kit: the brand name, visual identity, writing voice and strategy sections, and approving the draft (input.action picks what); brand_settings changes the handle, description, active state and default models or deletes it (owner or admin, brand-settings:write); channel_settings disconnects a connected channel or reads and replaces its posting times (input.action picks what); voice_draft and voice_save draft and save the brand voice; generation_settings sets the brand defaults for generation.',
     claudeActions: [
       'onboard',
       'interview_start',
@@ -435,6 +435,8 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'connect_account', executes: 'connect_social_account' },
       { action: 'connect_oauth', executes: 'initiate_oauth_connect' },
       { action: 'brand_kit', executes: 'manage_brand_kit' },
+      { action: 'brand_settings', executes: 'manage_brand_settings' },
+      { action: 'channel_settings', executes: 'manage_channel_settings' },
       { action: 'voice_draft', executes: 'draft_brand_voice_profile' },
       { action: 'voice_save', executes: 'save_brand_voice_profile' },
       { action: 'generation_settings', executes: 'set_generation_settings' },
@@ -511,9 +513,10 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'manage_workspace',
     description:
-      'Work in the workspace. new_task records a task and task updates, comments on or completes one; neither starts work. new_chat and chat_message talk to the agent.',
+      'Work in the workspace. new_task records a task and task updates, comments on or completes one; neither starts work. new_chat and chat_message talk to the agent. organization reads or changes the organization settings an owner or admin edits in Settings (input.action read or update); it needs the organization-settings:write scope and an owner or admin role.',
     operations: [
       { action: 'new_task', executes: 'create_task' },
+      { action: 'organization', executes: 'manage_organization_settings' },
       { action: 'task', executes: 'manage_task' },
       { action: 'new_chat', executes: 'create_chat' },
       { action: 'chat_message', executes: 'send_chat_message' },

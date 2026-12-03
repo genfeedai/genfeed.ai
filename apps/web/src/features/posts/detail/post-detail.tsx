@@ -33,7 +33,6 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import TargetPreview from '@/components/previews/TargetPreview';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
-import EngagementPreview from '@/features/posts/components/posts/engagement-preview/EngagementPreview';
 import PostDetailSidebar from '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar';
 import PostDetailContent from '@/features/posts/detail/components/PostDetailContent';
 import PostDetailHeader from '@/features/posts/detail/components/PostDetailHeader';
@@ -456,14 +455,12 @@ export default function PostDetail({
             {translate('choosePlatform')}
           </p>
         ) : null}
-        {!isPublished ? <EngagementPreview post={post} /> : null}
       </div>
     ) : undefined;
   }, [
     childDescriptions,
     credential,
     descriptionDraft,
-    isPublished,
     isStandalonePage,
     labelDraft,
     post,
@@ -471,6 +468,8 @@ export default function PostDetail({
     sortedChildren,
     translate,
   ]);
+
+  const editorHref = href(getPublishingPostHref(postId));
 
   // Stable node for workspace Context adapter registration — rebuilding this
   // JSX every keystroke was thrashing parent memos. Hooks stay above early returns.
@@ -483,39 +482,57 @@ export default function PostDetail({
       descriptionDraft,
       credential,
     );
+    // The panel and the page body show the post as one platform renders it;
+    // the standalone inspector shows the whole thread. A published post drops
+    // the preview: its link to the live post is the Published tab.
+    const preview = isPublished ? undefined : isStandalonePage ? (
+      threadPreview
+    ) : targetPreview ? (
+      <TargetPreview
+        {...targetPreview}
+        presentation={presentation === 'sidebar' ? 'compact' : 'full'}
+      />
+    ) : undefined;
     return (
-      <div className="space-y-3">
-        <PostDetailSidebar
-          isPerformanceShown={!isStandalonePage}
-          preview={isPublished ? undefined : threadPreview}
-          post={post}
-          credential={credential}
-          scheduleDraft={scheduleDraft}
-          isPublishBlocked={isPublishBlocked}
-          isSavingSchedule={isSavingSchedule}
-          isScheduleDirty={isScheduleDirty}
-          isScoringSeo={isScoringSeo}
-          isSeoDirty={isContentDirty}
-          analyticsStats={analyticsStats}
-          reviewSummary={reviewSummary}
-          onScheduleChange={handleScheduleChange}
-          onScheduleSave={saveSchedule}
-          onPublishNow={publishNow}
-          onPublishViaTikTokApp={publishViaTikTokApp}
-          onScoreSeo={handleScoreSeo}
-          onSettingsSaved={() => refreshPost()}
-          onTikTokReadinessChange={setIsTikTokPublishingReady}
-        />
-        {!isStandalonePage && targetPreview ? (
-          <TargetPreview
-            {...targetPreview}
-            presentation={presentation === 'sidebar' ? 'compact' : 'full'}
-          />
-        ) : null}
-        {!isStandalonePage && !isPublished ? (
-          <EngagementPreview post={post} />
-        ) : null}
-      </div>
+      <PostDetailSidebar
+        isPerformanceShown={!isStandalonePage}
+        preview={preview}
+        {...(presentation === 'sidebar'
+          ? {
+              headerAction: (
+                <Button
+                  asChild
+                  ariaLabel={translate('openEditor')}
+                  size={ButtonSize.ICON}
+                  tooltip={translate('openEditor')}
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                >
+                  <Link href={editorHref}>
+                    <ExternalLink className="size-4" />
+                  </Link>
+                </Button>
+              ),
+            }
+          : {})}
+        post={post}
+        credential={credential}
+        scheduleDraft={scheduleDraft}
+        isPublishBlocked={isPublishBlocked}
+        isSavingSchedule={isSavingSchedule}
+        isScheduleDirty={isScheduleDirty}
+        isScoringSeo={isScoringSeo}
+        isSeoDirty={isContentDirty}
+        analyticsStats={analyticsStats}
+        reviewSummary={reviewSummary}
+        onScheduleChange={handleScheduleChange}
+        onScheduleSave={saveSchedule}
+        onPublishNow={publishNow}
+        onPublishViaTikTokApp={publishViaTikTokApp}
+        onScoreSeo={handleScoreSeo}
+        onSettingsSaved={() => refreshPost()}
+        onTikTokReadinessChange={setIsTikTokPublishingReady}
+      />
     );
   }, [
     analyticsStats,
@@ -533,12 +550,14 @@ export default function PostDetail({
     isSavingSchedule,
     isScheduleDirty,
     isScoringSeo,
+    editorHref,
     isStandalonePage,
     post,
     presentation,
     refreshPost,
     reviewSummary,
     scheduleDraft,
+    translate,
   ]);
   const usesShellSidebar = isStandalonePage && Boolean(contextSidebar);
   const usesContextSidebar = Boolean(renderContextSidebar) || usesShellSidebar;
@@ -546,7 +565,6 @@ export default function PostDetail({
     labelDraft?.trim() || post?.label?.trim() || 'Untitled post';
 
   if (presentation === 'sidebar') {
-    const editorHref = href(getPublishingPostHref(postId));
     let panelBody: ReactNode;
     if (error) {
       panelBody = <p className="p-4 text-sm text-destructive">{error}</p>;
@@ -563,16 +581,6 @@ export default function PostDetail({
     } else {
       panelBody = (
         <>
-          <div className="flex justify-end px-4 pt-4">
-            <Button
-              asChild
-              icon={<ExternalLink className="size-3.5" />}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.SECONDARY}
-            >
-              <Link href={editorHref}>{translate('openEditor')}</Link>
-            </Button>
-          </div>
           <div className="space-y-4 p-4">
             <PostDetailNeedsYou
               isPublished={isPublished}

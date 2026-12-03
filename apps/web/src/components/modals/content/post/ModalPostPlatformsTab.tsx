@@ -52,7 +52,7 @@ import {
  * every channel that is on.
  */
 export default function ModalPostPlatformsTab({
-  panel,
+  credentials,
   applyEnabledCredentialIds,
   form,
   ingredients,
@@ -63,10 +63,12 @@ export default function ModalPostPlatformsTab({
   updatePlatformConfig,
   getMinDateTime,
   scheduleTimezone,
-  onAddChannels,
+  onConnect,
+  isConnecting,
 }: ModalPostPlatformsTabProps) {
+  const panelLabel = useTranslations('ui.postBatch.panel');
   const translate = useTranslations('ui.postPlatforms');
-  const { brandId, organizationId, selectedBrand, credentials } = useBrand();
+  const { brandId, organizationId, selectedBrand } = useBrand();
   const globalLabel = form.watch('globalLabel');
   const globalDescription = form.watch('globalDescription');
   const [generatingTitleFor, setGeneratingTitleFor] = useState<string | null>(
@@ -75,7 +77,10 @@ export default function ModalPostPlatformsTab({
   const [generatingDescFor, setGeneratingDescFor] = useState<string | null>(
     null,
   );
-  const [expandedPlatform, setExpandedPlatform] = useState<string | null>(null);
+  const [expandedCredentialId, setExpandedCredentialId] = useState<
+    string | null
+  >(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [selectedSetId, setSelectedSetId] = useState<string | undefined>();
   const {
     createSet,
@@ -311,8 +316,10 @@ export default function ModalPostPlatformsTab({
     );
   }, [applyEnabledCredentialIds, media, platformConfigs]);
 
-  const handleToggleExpanded = useCallback((platform: string) => {
-    setExpandedPlatform((current) => (current === platform ? null : platform));
+  const handleToggleExpanded = useCallback((credentialId: string) => {
+    setExpandedCredentialId((current) =>
+      current === credentialId ? null : credentialId,
+    );
   }, []);
 
   // Per-channel overrides, revealed by the channel's Edit button.
@@ -355,14 +362,6 @@ export default function ModalPostPlatformsTab({
     );
   };
 
-  if (panel === 'preview') {
-    return previewTargets.length > 0 ? (
-      <PlatformPreview targets={previewTargets} />
-    ) : (
-      <p className="text-sm text-foreground/70">{translate('previewEmpty')}</p>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-4">
       <PostingSetPicker
@@ -384,17 +383,31 @@ export default function ModalPostPlatformsTab({
         platformConfigs={platformConfigs}
         credentials={credentials}
         media={media}
-        expandedPlatform={expandedPlatform}
+        expandedCredentialId={expandedCredentialId}
         isLoading={isLoading}
         onToggle={togglePlatform}
         onToggleAll={handleToggleAll}
         onToggleExpanded={handleToggleExpanded}
-        onAddChannels={onAddChannels}
+        onConnect={onConnect}
+        isConnecting={isConnecting}
         renderEditor={renderChannelEditor}
       />
       {platformConfigs.every((config) => !config.enabled) ? (
         <p className="text-sm text-foreground/70">{translate('empty')}</p>
       ) : null}
+      <details onToggle={(event) => setIsPreviewOpen(event.currentTarget.open)}>
+        <summary className="cursor-pointer text-sm font-medium">
+          {panelLabel('preview')}
+        </summary>
+        {isPreviewOpen &&
+          (previewTargets.length > 0 ? (
+            <PlatformPreview targets={previewTargets} />
+          ) : (
+            <p className="text-sm text-foreground/70">
+              {translate('previewEmpty')}
+            </p>
+          ))}
+      </details>
     </div>
   );
 }

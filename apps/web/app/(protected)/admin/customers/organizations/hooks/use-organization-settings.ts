@@ -1,8 +1,8 @@
 import type { IOrganizationSetting } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { logger } from '@services/core/logger.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
-import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 
 export function useOrganizationSettings(organizationId: string | null) {
@@ -18,7 +18,7 @@ export function useOrganizationSettings(organizationId: string | null) {
     isFetching,
     error,
     refetch,
-  } = useQuery<IOrganizationSetting | null>({
+  } = useScopedQuery<IOrganizationSetting | null>({
     queryKey: ['organization-settings', organizationId],
     queryFn: async () => {
       if (!organizationId) {
@@ -27,6 +27,7 @@ export function useOrganizationSettings(organizationId: string | null) {
       const service = await getOrganizationsService();
       return service.getSettings(organizationId);
     },
+    // The settings editor stays idle until an organization is selected.
     enabled: !!organizationId,
   });
 

@@ -33,7 +33,7 @@ export default function ProfileVideos({
 
   return (
     <div>
-      <Masonry columns={{ default: 1, lg: 3, md: 2 }}>
+      <Masonry maxColumns={3}>
         {visibleVideos.map((video: IVideo) => {
           const modelKey = mediaModelKey(video);
           const brandId = mediaBrandId(video);

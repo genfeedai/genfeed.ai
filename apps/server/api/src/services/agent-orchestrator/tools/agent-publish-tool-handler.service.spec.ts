@@ -1148,6 +1148,59 @@ describe('create_post mediaUrls through the MCP (#9673)', () => {
     expect(postsService.patch).not.toHaveBeenCalled();
   });
 
+  describe('a draft that already exists (postId)', () => {
+    function attachTo(params: Record<string, unknown>) {
+      const f = mcpDraft({ brandId: 'brand-1', postId: 'post-1', ...params });
+      f.postsService.patch.mockImplementation(
+        async (id: string, dto: Record<string, unknown>) => ({
+          id,
+          label: 'Agent post',
+          ...dto,
+        }),
+      );
+      return f;
+    }
+
+    it('replaces the media with the URLs given', async () => {
+      const f = attachTo({ mediaUrls: [url('videos', 'vid-1')] });
+
+      const result = await f.run;
+
+      expect(result.success).toBe(true);
+      expect(f.postsService.patch).toHaveBeenCalledWith(
+        'post-1',
+        { category: 'VIDEO', ingredients: ['vid-1'] },
+        [],
+        expect.objectContaining({ brandId: 'brand-1' }),
+      );
+    });
+
+    it('removes the media when mediaUrls is an empty list', async () => {
+      const f = attachTo({ mediaUrls: [] });
+
+      const result = await f.run;
+
+      expect(result.success).toBe(true);
+      expect(result.data).toMatchObject({ media: [] });
+      expect(f.postsService.patch).toHaveBeenCalledWith(
+        'post-1',
+        { category: 'TEXT', ingredients: [] },
+        [],
+        expect.objectContaining({ brandId: 'brand-1' }),
+      );
+    });
+
+    it('leaves the media alone and says so when mediaUrls is left out', async () => {
+      const f = attachTo({});
+
+      await expect(f.run).resolves.toMatchObject({
+        error: expect.stringContaining('empty list to remove'),
+        success: false,
+      });
+      expect(f.postsService.patch).not.toHaveBeenCalled();
+    });
+  });
+
   it('saves a draft whose media matches the URLs, in order', async () => {
     const f = mcpDraft({
       mediaUrls: [

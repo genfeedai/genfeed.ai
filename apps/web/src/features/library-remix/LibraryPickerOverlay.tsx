@@ -13,12 +13,12 @@ import type {
 import type { LibraryGridItem } from '@genfeedai/props/ui/content/library-picker.props';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import LibraryGrid from '@ui/content/library-picker/LibraryGrid';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { Tabs } from '@ui/primitives/tabs';
 import { ArrowRight, FolderOpen } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -29,7 +29,6 @@ import LibrarySourcePreview, {
 } from './LibrarySourcePreview';
 import {
   LIBRARY_PICKER_CATEGORIES,
-  type LibraryPickerCategory,
   useLibraryPicker,
 } from './use-library-picker';
 
@@ -40,13 +39,13 @@ type LibraryPickerOverlayProps = {
 function LibraryPickerSkeleton() {
   return (
     <div aria-label="Loading Library sources" role="status">
-      <OrderedMasonry maxColumns={3} minColumnWidth={150}>
+      <Masonry maxColumns={3} minColumnWidth={150}>
         {Array.from({ length: 12 }, (_, index) => `source-${index + 1}`).map(
           (key) => (
             <Skeleton key={key} className="aspect-[4/3] w-full" />
           ),
         )}
-      </OrderedMasonry>
+      </Masonry>
     </div>
   );
 }
@@ -104,15 +103,14 @@ export default function LibraryPickerOverlay({
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-        <Tabs
-          activeTab={category}
+        <SegmentedControl
           ariaLabel="Library media type"
-          fullWidth={false}
-          items={LIBRARY_PICKER_CATEGORIES.map((candidate) => ({
-            id: candidate.key,
+          onValueChange={setCategory}
+          options={LIBRARY_PICKER_CATEGORIES.map((candidate) => ({
             label: candidate.label,
+            value: candidate.key,
           }))}
-          onTabChange={(value) => setCategory(value as LibraryPickerCategory)}
+          value={category}
         />
         <Link
           className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"

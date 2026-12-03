@@ -5,6 +5,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Locator, Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 /**
@@ -105,6 +106,59 @@ test.describe('Library video — Repost variant', () => {
   test.beforeEach(async ({ authenticatedPage: page }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
     await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+  });
+
+  test('selects a connected channel by account in the Schedule dialog', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockLibrary(page);
+    const bootstrap = buildProtectedAppBootstrapPayload();
+    const brand = {
+      ...bootstrap.brands[0],
+      credentials: [
+        {
+          id: 'schedule-instagram',
+          platform: 'instagram',
+          isConnected: true,
+          accessTokenExpiry: null,
+          externalHandle: 'studio',
+          externalName: 'Studio account',
+        },
+      ],
+    };
+    await page.route('**/v1/auth/bootstrap**', (route) =>
+      route.fulfill({ json: { ...bootstrap, brands: [brand] } }),
+    );
+    await page.route('**/v1/users/me/brands**', (route) =>
+      route.fulfill({
+        json: { data: [{ type: 'brands', id: brand.id, attributes: brand }] },
+      }),
+    );
+    await page.goto(`${brandPath(APP_ROUTES.LIBRARY.VIDEOS)}&view=grid`, {
+      waitUntil: 'domcontentloaded',
+    });
+    const tile = page.locator('[data-masonry-item]').first();
+    await tile.getByRole('button', { name: 'More' }).focus();
+    await page.keyboard.press('Enter');
+    await page
+      .getByRole('menuitem', { name: 'Library', exact: true })
+      .press('ArrowRight');
+    await page.getByRole('menuitem', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Schedule post' });
+    const channels = dialog.getByRole('list', { name: 'Channels' });
+    const account = channels.getByRole('switch', {
+      name: 'Publish to Studio account',
+    });
+    await expect(account).toBeChecked();
+    await expect(channels.getByText('@studio', { exact: true })).toBeVisible();
+    await expect(
+      channels.getByRole('button', { name: 'Connect TikTok' }),
+    ).toBeEnabled();
+    await account.click();
+    await expect(account).not.toBeChecked();
+    await expect(
+      dialog.getByRole('button', { name: 'Schedule', exact: true }),
+    ).toBeDisabled();
   });
 
   test('sends one request with only the picked changes', async ({

@@ -9,11 +9,11 @@ function linesFor(source: string): number[] {
 
 describe('view-tabs guard', () => {
   it.each([
-    `<Tabs ariaLabel="Calendar view" items={items} />`,
-    `<Tabs ariaLabel={translate('viewAria')} items={items} />`,
-    `<Tabs ariaLabel={labels.views} items={items} />`,
-    `<Tabs ariaLabel="Analytics period" items={items} />`,
-    `<Tabs ariaLabel="Status filter" items={items} />`,
+    `<SegmentedControl ariaLabel="Calendar view" options={options} />`,
+    `<SegmentedControl ariaLabel={translate('viewAria')} options={options} />`,
+    `<SegmentedControl ariaLabel={labels.views} options={options} />`,
+    `<SegmentedControl ariaLabel="Analytics period" options={options} />`,
+    `<SegmentedControl ariaLabel="Status filter" options={options} />`,
   ])('blocks tabs that switch a view or filter: %s', (element) => {
     expect(linesFor(`export default function A(){return ${element};}`)).toEqual(
       [1],
@@ -21,9 +21,9 @@ describe('view-tabs guard', () => {
   });
 
   it.each([
-    `<Tabs ariaLabel={translate('tabs.preview')} items={items} />`,
-    `<Tabs ariaLabel="Campaign sections" items={items} />`,
-    `<Tabs items={items} />`,
+    `<SegmentedControl ariaLabel={translate('tabs.preview')} options={options} />`,
+    `<SegmentedControl ariaLabel="Campaign sections" options={options} />`,
+    `<SegmentedControl options={options} />`,
   ])('lets section tabs through: %s', (element) => {
     expect(linesFor(`export default function A(){return ${element};}`)).toEqual(
       [],
@@ -36,7 +36,7 @@ describe('view-tabs guard', () => {
         [
           'export default function A(){return (',
           '  // ui-guard-allow:view-tabs -- preview frames, not a page view',
-          '  <Tabs ariaLabel="Frame view" items={items} />',
+          '  <SegmentedControl ariaLabel="Frame view" options={options} />',
           ');}',
         ].join('\n'),
       ),

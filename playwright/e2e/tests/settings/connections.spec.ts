@@ -376,8 +376,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(SCENES_ROUTE);
 
+      // The page title is in the shared page header from md up.
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        authenticatedPage.getByTestId('page-header').getByRole('heading', {
           exact: true,
           level: 1,
           name: 'Scenes',
@@ -467,11 +468,8 @@ test.describe('Settings Connections & Sub-Pages', () => {
         new RegExp(`${brandPath(APP_ROUTES.SETTINGS.PROFILE)}$`),
       );
       await expect(
-        settingsPage.canvas.getByRole('button', {
-          exact: true,
-          name: 'Edit brand name',
-        }),
-      ).toContainText('Brand 1');
+        settingsPage.canvas.getByRole('textbox', { exact: true, name: 'Name' }),
+      ).toHaveValue('Brand 1');
     });
 
     test('should render on mobile viewport', async ({ authenticatedPage }) => {
@@ -527,10 +525,35 @@ test.describe('Settings Connections & Sub-Pages', () => {
         }),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('button', {
-          exact: true,
-          name: 'Save defaults',
-        }),
+        settingsPage.canvas.getByLabel('Recurring schedule'),
+      ).toBeVisible();
+      await expect(
+        settingsPage.canvas.getByRole('button', { name: /^save/i }),
+      ).toHaveCount(0);
+    });
+
+    test('shows posting sets, RSS sources and readiness as their own pages', async ({
+      authenticatedPage,
+    }) => {
+      const settingsPage = new SettingsPage(authenticatedPage);
+
+      await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.POSTING_SETS));
+      await expect(
+        settingsPage.canvas
+          .getByRole('table', { name: 'Posting sets' })
+          .or(settingsPage.canvas.getByText('No posting sets yet')),
+      ).toBeVisible();
+
+      await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.RSS_SOURCES));
+      await expect(
+        settingsPage.canvas.getByRole('button', { name: 'Add Source' }).first(),
+      ).toBeVisible();
+
+      await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.READINESS));
+      await expect(
+        settingsPage.canvas
+          .getByRole('table', { name: 'Readiness' })
+          .or(settingsPage.canvas.getByText('No connected accounts')),
       ).toBeVisible();
     });
 

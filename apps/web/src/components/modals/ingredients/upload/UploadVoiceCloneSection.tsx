@@ -5,6 +5,7 @@ import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Mic, Square } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 type Props = {
   voiceCloneName: string;
@@ -27,13 +28,17 @@ export default function UploadVoiceCloneSection({
   onStartRecording,
   onStopRecording,
 }: Props) {
+  const translate = useTranslations('ui.modalVoiceClone');
+
   return (
     <div className="mb-4 space-y-4">
       <div className="space-y-1">
-        <p className="text-sm font-medium text-foreground">Voice name</p>
+        <p className="text-sm font-medium text-foreground">
+          {translate('voiceName')}
+        </p>
         <Input
           onChange={(event) => onVoiceCloneNameChange(event.target.value)}
-          placeholder="My Voice"
+          placeholder={translate('myVoice')}
           value={voiceCloneName}
         />
       </div>
@@ -57,11 +62,11 @@ export default function UploadVoiceCloneSection({
         </Button>
         {isRecordingSupported ? (
           <span className="text-xs text-muted-foreground">
-            Record a short clean voice sample directly from your microphone.
+            {translate('recordAShortCleanVoice')}
           </span>
         ) : (
           <span className="text-xs text-muted-foreground">
-            Microphone recording is not supported in this browser.
+            {translate('microphoneRecordingIsNotSupported')}
           </span>
         )}
       </div>
@@ -69,7 +74,7 @@ export default function UploadVoiceCloneSection({
       {recordedFile ? (
         <Card padding={CardPadding.SM}>
           <div className="text-sm text-muted-foreground">
-            Recorded sample ready: {recordedFile.name}
+            {translate('recordedSampleReady', { name: recordedFile.name })}
           </div>
         </Card>
       ) : null}

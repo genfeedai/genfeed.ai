@@ -43,6 +43,7 @@ import {
   readWorkflowExecutionSummary,
 } from '@api/collections/workflow-executions/services/workflow-execution-summary.util';
 import { emitWorkflowExecutionTerminal } from '@api/collections/workflow-executions/services/workflow-execution-terminal-event.util';
+import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
 import type { WorkflowGenerationAdmissionCaptureInput } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import {
   parseWorkflowExecutionRetention,
@@ -514,8 +515,8 @@ export class WorkflowExecutionsService extends BaseService<
       completedAt,
       isSuccess: !error,
     });
-    const terminalTransition = await this.prisma.$transaction(
-      async (transaction) => {
+    const terminalTransition = await retryTransactionStart(() =>
+      this.prisma.$transaction(async (transaction) => {
         const transition = await transaction.workflowExecution.updateMany({
           data: {
             completedAt,
@@ -582,7 +583,7 @@ export class WorkflowExecutionsService extends BaseService<
             );
 
         return { commit: outcome?.commit ?? null, result: updatedExecution };
-      },
+      }),
     );
 
     if (!terminalTransition) return null;

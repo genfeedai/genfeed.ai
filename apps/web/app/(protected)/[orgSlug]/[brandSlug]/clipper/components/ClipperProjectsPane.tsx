@@ -78,6 +78,7 @@ export default function ClipperProjectsPane() {
           <CreativeProjectsEmptyState
             description={t('noProjectsDescription')}
             icon={GalleryHorizontalStart}
+            isNoProjects
             title={t('noProjectsYet')}
           />
         ) : null}

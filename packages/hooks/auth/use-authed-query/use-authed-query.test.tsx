@@ -130,7 +130,7 @@ describe('useAuthedQuery', () => {
     );
   });
 
-  it('holds the read while disabled or signed out', () => {
+  it('stays idle when disabled and loads through identity resolution', async () => {
     const disabled = renderHook(() => useReport(['row'], false), {
       wrapper: wrapperFor(client),
     });
@@ -142,6 +142,40 @@ describe('useAuthedQuery', () => {
       wrapper: wrapperFor(client),
     });
     expect(signedOut.result.current.fetchStatus).toBe('idle');
+    expect(signedOut.result.current.isLoading).toBe(true);
+    identity.current = { ...identity.current, userId: 'user-a' };
+    signedOut.rerender();
+    await waitFor(() =>
+      expect(signedOut.result.current.data).toEqual(['row:token-a']),
+    );
+    expect(signedOut.result.current.isLoading).toBe(false);
+  });
+
+  it('distinguishes an unused surface from one waiting for its scope', async () => {
+    const { result, rerender } = renderHook(
+      ({ enabled, isReady }) =>
+        useAuthedQuery({
+          enabled,
+          isReady,
+          queryKey: ['report', 'brand-1'],
+          queryFn: (service: ReportService, signal) => service.read(signal),
+          service: reportService(['row']),
+        }),
+      {
+        initialProps: { enabled: false, isReady: false },
+        wrapper: wrapperFor(client),
+      },
+    );
+    expect(result.current.isLoading).toBe(false);
+    rerender({ enabled: true, isReady: false });
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.fetchStatus).toBe('idle');
+    rerender({ enabled: true, isReady: true });
+    await waitFor(() => expect(result.current.data).toEqual(['row:token-a']));
+    expect(result.current.isLoading).toBe(false);
+    rerender({ enabled: true, isReady: false });
+    expect(result.current.data).toEqual(['row:token-a']);
+    expect(result.current.isLoading).toBe(false);
   });
 
   it('re-reads in the background on Refresh and keeps the current rows on screen', async () => {

@@ -13,7 +13,7 @@ import type { CollectionOverflowAction } from '@props/ui/collection/collection.p
 import Card from '@ui/card/Card';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
-import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
+import Masonry from '@ui/display/masonry/Masonry';
 import { MASONRY_MEDIA_HOVER_CLASS } from '@ui/masonry/shared/masonry-hover-motion';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -331,7 +331,7 @@ export default function DeskLightTableView({
   );
   return (
     <div data-testid="desk-light-table-grid">
-      <OrderedMasonry>
+      <Masonry>
         {items.map((item) => (
           <DeskLightCard
             key={item.key}
@@ -347,7 +347,7 @@ export default function DeskLightTableView({
             onToggleSelect={onToggleSelect}
           />
         ))}
-      </OrderedMasonry>
+      </Masonry>
       <Dialog
         open={openedVideo !== null}
         onOpenChange={(isOpen) => {

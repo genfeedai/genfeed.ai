@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { Skeleton } from '@ui/primitives/skeleton';
 import { Switch } from '@ui/primitives/switch';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -183,17 +184,20 @@ export default function ReleaseEngagementRules({
     [notifications, update],
   );
 
+  if (isLoading) {
+    return (
+      <Skeleton
+        aria-label={translate('engagement.loading')}
+        className="h-24 w-full"
+      />
+    );
+  }
+
   return (
     <section className="space-y-3 border-t border-border pt-3">
       <h4 className="text-sm font-medium text-foreground">
         {translate('engagement.title')}
       </h4>
-      {isLoading ? (
-        <p className="text-xs text-muted-foreground">
-          {translate('engagement.loading')}
-        </p>
-      ) : null}
-
       {rules.map((rule) => (
         <Card padding={CardPadding.SM} gap={CardGap.SM} key={rule.id}>
           <div className="flex flex-wrap items-center gap-2">

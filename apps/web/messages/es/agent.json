@@ -261,6 +261,9 @@
     "instrumental": "Instrumental",
     "legacy": "Anterior",
     "loadingPresets": "Cargando los preajustes…",
+    "cameraGroupAngle": "Ángulo",
+    "cameraGroupLens": "Lente y aspecto",
+    "cameraGroupShotSize": "Tamaño de plano",
     "look": "Aspecto",
     "lyrics": "Letra",
     "lyricsPlaceholder": "Opcional: estrofas, estribillo, estructura",
@@ -284,6 +287,7 @@
     "resetToDefaults": "Restablecer los valores predeterminados",
     "resetModel": "Devolver la elección del modelo al agente",
     "resetToAgent": "Restablecer {field}",
+    "removePick": "Quitar {label}",
     "savedPresets": "Guardados",
     "searchField": "Buscar {field}",
     "subjectPlaceholder": "p. ej., un mensajero en una calle empapada de lluvia",
@@ -632,6 +636,8 @@
     },
     "open": "Abrir en {app}",
     "openProject": "Abrir {title} en {app}",
-    "progress": "Progreso de {app}"
+    "play": "Reproducir clip {number}",
+    "progress": "Progreso de {app}",
+    "view": "Ver imagen {number}"
   }
 }

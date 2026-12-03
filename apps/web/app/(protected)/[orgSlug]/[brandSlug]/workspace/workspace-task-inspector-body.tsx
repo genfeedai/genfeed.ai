@@ -7,7 +7,7 @@ import {
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
-import { PanelTabs } from '@ui/primitives/tabs';
+import { PanelTabs } from '@ui/primitives/panel-tabs';
 import DateText from '@ui/time/DateText';
 import { AlertTriangle, Clock } from 'lucide-react';
 import Link from 'next/link';

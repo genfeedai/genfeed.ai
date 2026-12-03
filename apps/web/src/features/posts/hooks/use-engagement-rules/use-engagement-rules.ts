@@ -7,8 +7,9 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { EngagementRulesService } from '@services/content/engagement-rules.service';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import type {
   UseEngagementRulesOptions,
@@ -21,7 +22,7 @@ export function useEngagementRules(
   options: UseEngagementRulesOptions = {},
 ): UseEngagementRulesResult {
   const { autoLoad = true, postGroupId, targetId } = options;
-  const { isSignedIn } = useAuthIdentity();
+  const { isLoaded, isSignedIn } = useAuthIdentity();
   const queryClient = useQueryClient();
 
   const getService = useAuthedService((token: string) =>
@@ -38,8 +39,10 @@ export function useEngagementRules(
     error,
     isLoading,
     refetch,
-  } = useQuery<IEngagementRule[]>({
-    enabled: autoLoad && !!isSignedIn && !!postGroupId && !!targetId,
+  } = useScopedQuery<IEngagementRule[]>({
+    enabled:
+      autoLoad && !!postGroupId && !!targetId && (!isLoaded || !!isSignedIn),
+    isReady: !!isSignedIn,
     queryFn: async ({ signal }) => {
       if (!postGroupId || !targetId) {
         return [];

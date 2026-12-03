@@ -1326,6 +1326,64 @@ describe('PostGroupsService', () => {
     );
   });
 
+  it('lets a posts:draft key fix the caption of a release that already published, without re-queueing', async () => {
+    prisma.postGroup.findFirst.mockResolvedValue(
+      makeGroup({ id: 'group-1', status: ReleaseStatus.PUBLISHED }),
+    );
+    prisma.post.findMany.mockResolvedValue([
+      makeTarget({
+        id: 'target-1',
+        targetExecutionState: TargetExecutionState.PUBLISHED,
+      }),
+    ]);
+
+    await service.update(
+      'org-1',
+      'user-1',
+      'group-1',
+      { baseContent: 'I am feeling observed.' },
+      { isApiKey: true, scopes: [ApiKeyScope.POSTS_DRAFT] },
+    );
+
+    expect(prisma.postGroup.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { baseContent: 'I am feeling observed.' },
+      }),
+    );
+    expect(prisma.post.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { description: 'I am feeling observed.' },
+      }),
+    );
+    expect(publishApprovalsService.invalidatePost).not.toHaveBeenCalled();
+    expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
+  });
+
+  it('still requires publish scope when an edit of a published release changes more than its text', async () => {
+    prisma.postGroup.findFirst.mockResolvedValue(
+      makeGroup({ id: 'group-1', status: ReleaseStatus.PUBLISHED }),
+    );
+    prisma.post.findMany.mockResolvedValue([
+      makeTarget({ targetExecutionState: TargetExecutionState.PUBLISHED }),
+    ]);
+
+    await expect(
+      service.update(
+        'org-1',
+        'user-1',
+        'group-1',
+        { baseContent: 'Changed', timezone: 'Europe/Paris' },
+        { isApiKey: true, scopes: [ApiKeyScope.POSTS_DRAFT] },
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'API_KEY_PUBLISHING_SCOPE_REQUIRED',
+      }),
+    });
+
+    expect(prisma.postGroup.update).not.toHaveBeenCalled();
+  });
+
   it('does not approve a draft release when its content is edited', async () => {
     prisma.postGroup.findFirst.mockResolvedValue(
       makeGroup({ id: 'group-1', status: ReleaseStatus.DRAFT }),

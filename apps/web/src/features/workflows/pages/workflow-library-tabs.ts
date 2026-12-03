@@ -27,7 +27,6 @@ export function workflowCollectionHeaderTabs(
 ): TabsProps {
   return {
     ariaLabel: 'Workflow collection',
-    fullWidth: false,
     tabs: [
       {
         href: href(APP_ROUTES.AUTOMATION.WORKFLOWS),

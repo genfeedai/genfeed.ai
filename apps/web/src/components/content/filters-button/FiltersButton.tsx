@@ -19,6 +19,7 @@ import {
   DEFAULT_STATUS_OPTIONS,
   DEFAULT_TYPE_OPTIONS,
   DEFAULT_VISIBLE_FILTERS,
+  type DefaultFilterOption,
 } from './filters-button-options.constants';
 
 type FilterKey = Exclude<
@@ -66,16 +67,26 @@ export default function FiltersButton({
     [onFiltersChange],
   );
 
+  const localizeDefaults = (
+    options: readonly DefaultFilterOption[],
+  ): IFieldOption[] =>
+    options.map(({ labelKey, label, ...option }) => ({
+      ...option,
+      label: labelKey ? translate(labelKey) : (label ?? ''),
+    }));
+
   const optionsByKey: Record<FilterKey, readonly IFieldOption[]> = {
-    brand: filterOptions.brand || DEFAULT_ACCOUNT_OPTIONS,
+    brand: filterOptions.brand || localizeDefaults(DEFAULT_ACCOUNT_OPTIONS),
     category: filterOptions.category || [],
-    favorite: filterOptions.favorite || DEFAULT_FAVORITE_OPTIONS,
-    format: filterOptions.format || DEFAULT_FORMAT_OPTIONS,
-    model: filterOptions.model || DEFAULT_MODEL_OPTIONS,
-    provider: filterOptions.provider || DEFAULT_PROVIDER_OPTIONS,
-    sort: filterOptions.sort || DEFAULT_SORT_OPTIONS,
-    status: filterOptions.status || DEFAULT_STATUS_OPTIONS,
-    type: filterOptions.type || DEFAULT_TYPE_OPTIONS,
+    favorite:
+      filterOptions.favorite || localizeDefaults(DEFAULT_FAVORITE_OPTIONS),
+    format: filterOptions.format || localizeDefaults(DEFAULT_FORMAT_OPTIONS),
+    model: filterOptions.model || localizeDefaults(DEFAULT_MODEL_OPTIONS),
+    provider:
+      filterOptions.provider || localizeDefaults(DEFAULT_PROVIDER_OPTIONS),
+    sort: filterOptions.sort || localizeDefaults(DEFAULT_SORT_OPTIONS),
+    status: filterOptions.status || localizeDefaults(DEFAULT_STATUS_OPTIONS),
+    type: filterOptions.type || localizeDefaults(DEFAULT_TYPE_OPTIONS),
   };
 
   const facets: FilterMenuFacet[] = [];

@@ -63,6 +63,8 @@ function EditorToolbar({
   onRender,
   onBack,
 }: EditorToolbarProps) {
+  const translateText = useTranslations('pages.studioEditorPanels.toolbar');
+
   const t = useTranslations('pages.studioEditorLock');
   const translate = useTranslations('pages.studioEditor.toolbar');
 
@@ -77,7 +79,7 @@ function EditorToolbar({
           onClick={onBack}
           icon={<ArrowLeft className="size-4" />}
         >
-          Back
+          {translateText('back')}
         </Button>
 
         <div className="flex items-center gap-2">
@@ -98,7 +100,7 @@ function EditorToolbar({
           variant={ButtonVariant.GHOST}
           size={ButtonSize.ICON}
           onClick={onSeekStart}
-          tooltip="Go to start"
+          tooltip={translateText('goToStart')}
           icon={<SkipBack className="size-4" />}
         />
 
@@ -107,7 +109,7 @@ function EditorToolbar({
           variant={ButtonVariant.GHOST}
           size={ButtonSize.ICON}
           onClick={onStepBack}
-          tooltip="Previous frame"
+          tooltip={translateText('previousFrame')}
           icon={<StepBack className="size-4" />}
         />
 
@@ -132,7 +134,7 @@ function EditorToolbar({
           variant={ButtonVariant.GHOST}
           size={ButtonSize.ICON}
           onClick={onStepForward}
-          tooltip="Next frame"
+          tooltip={translateText('nextFrame')}
           icon={<StepForward className="size-4" />}
         />
 
@@ -141,7 +143,7 @@ function EditorToolbar({
           variant={ButtonVariant.GHOST}
           size={ButtonSize.ICON}
           onClick={onSeekEnd}
-          tooltip="Go to end"
+          tooltip={translateText('goToEnd')}
           icon={<SkipForward className="size-4" />}
         />
 
@@ -182,10 +184,10 @@ function EditorToolbar({
             size={ButtonSize.SM}
             onClick={onAddVideoTrack}
             isDisabled={isReadOnly}
-            tooltip="Add Video Track"
+            tooltip={translateText('addVideoTrack')}
             icon={<Film className="size-4" />}
           >
-            <span className="hidden sm:inline">Video</span>
+            <span className="hidden sm:inline">{translateText('video')}</span>
           </Button>
           <Button
             withWrapper={false}
@@ -193,10 +195,10 @@ function EditorToolbar({
             size={ButtonSize.SM}
             onClick={onAddAudioTrack}
             isDisabled={isReadOnly}
-            tooltip="Add Audio Track"
+            tooltip={translateText('addAudioTrack')}
             icon={<Music className="size-4" />}
           >
-            <span className="hidden sm:inline">Audio</span>
+            <span className="hidden sm:inline">{translateText('audio')}</span>
           </Button>
         </div>
 
@@ -206,7 +208,7 @@ function EditorToolbar({
           onValueChange={(value) => onFormatChange(value as IngredientFormat)}
         >
           <SelectTrigger className="w-24">
-            <SelectValue placeholder="Format" />
+            <SelectValue placeholder={translateText('format')} />
           </SelectTrigger>
           <SelectContent>
             {EDITOR_FORMAT_OPTIONS.map((option) => (
@@ -218,7 +220,9 @@ function EditorToolbar({
         </Select>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">Zoom</span>
+          <span className="text-xs text-muted-foreground">
+            {translateText('zoom')}
+          </span>
           <Slider
             min={0.5}
             max={5}
@@ -236,7 +240,7 @@ function EditorToolbar({
           onClick={onSave}
           isDisabled={!isDirty || isReadOnly}
         >
-          Save
+          {translateText('save')}
         </Button>
 
         <Button

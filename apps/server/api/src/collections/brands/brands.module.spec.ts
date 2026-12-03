@@ -3,6 +3,7 @@ import { BrandKitController } from '@api/collections/brands/controllers/brand-ki
 import { BrandKitEditsController } from '@api/collections/brands/controllers/brand-kit-edits.controller';
 import { BrandLutController } from '@api/collections/brands/controllers/brand-lut.controller';
 import { BrandReachController } from '@api/collections/brands/controllers/brand-reach.controller';
+import { BrandSettingsController } from '@api/collections/brands/controllers/brand-settings.controller';
 import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
 import { BrandsAgentConfigController } from '@api/collections/brands/controllers/brands-agent-config.controller';
 import { BrandsSetupController } from '@api/collections/brands/controllers/brands-setup.controller';
@@ -24,6 +25,7 @@ describe('BrandsModule registration', () => {
       BrandRelocationsController,
       BrandOsRevisionsController,
       BrandKitEditsController,
+      BrandSettingsController,
       BrandOsScanController,
       BrandFontAssetsController,
       BrandKitController,

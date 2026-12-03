@@ -2,7 +2,7 @@ import type {
   CommunityNavProps,
   CommunitySection,
 } from '@props/content/creator.props';
-import { UnderlineNav } from '@ui/primitives/underline-nav';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 
 const SECTIONS: ReadonlyArray<{
   href: string;
@@ -23,13 +23,15 @@ export default function CommunityNav({
 }: CommunityNavProps): React.ReactElement {
   return (
     <div className="mb-12">
-      <UnderlineNav
+      <SegmentedControl
         ariaLabel="Community"
-        items={SECTIONS.map(({ href, label, section }) => ({
+        options={SECTIONS.map(({ href, label, section }) => ({
           href,
-          isActive: section === active,
           label,
+          value: section,
         }))}
+        type="link"
+        value={active}
       />
     </div>
   );
