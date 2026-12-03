@@ -1,11 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import CreativeProjectsEmptyState from '@ui/layout/creative-app-workspace/CreativeProjectsEmptyState';
+import { Film } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
 describe('CreativeProjectsEmptyState', () => {
   it('pads the empty card inside its column', () => {
     const { container } = render(
       <CreativeProjectsEmptyState
+        icon={Film}
         description="Start one."
         title="No projects"
       />,
@@ -18,6 +20,7 @@ describe('CreativeProjectsEmptyState', () => {
   it('marks the output empty only when there are no projects at all', () => {
     const { container, rerender } = render(
       <CreativeProjectsEmptyState
+        icon={Film}
         description="Start one."
         isNoProjects
         title="No projects"
@@ -30,6 +33,7 @@ describe('CreativeProjectsEmptyState', () => {
 
     rerender(
       <CreativeProjectsEmptyState
+        icon={Film}
         description="Nothing matches."
         title="No match"
       />,
