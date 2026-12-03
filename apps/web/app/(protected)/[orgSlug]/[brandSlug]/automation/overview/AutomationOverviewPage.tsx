@@ -101,7 +101,7 @@ export default function AutomationOverviewPage() {
           <KPISection
             className="mb-0"
             gridCols={{ desktop: 2, mobile: 2 }}
-            isLoading={areAgentsLoading || workflowsQuery.isLoading}
+            isLoading={areAgentsLoading || workflowsQuery.isPending}
             items={[
               {
                 icon: Users,
