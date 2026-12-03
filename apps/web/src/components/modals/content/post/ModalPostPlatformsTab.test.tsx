@@ -92,7 +92,9 @@ describe('ModalPostPlatformsTab', () => {
 
     render(
       <ModalPostPlatformsTab
-        panel="channels"
+        credentials={[]}
+        isConnecting={false}
+        onConnect={vi.fn()}
         form={createFormStub()}
         ingredients={[]}
         platformConfigs={[
@@ -110,17 +112,19 @@ describe('ModalPostPlatformsTab', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /^Publish to/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Publish to/ }));
 
     expect(togglePlatform).toHaveBeenCalledOnce();
     expect(togglePlatform).toHaveBeenCalledWith('cred-twitter');
     expect(screen.getByLabelText('Saved posting set')).toBeInTheDocument();
   });
 
-  it('previews every selected channel and switches between their overrides', () => {
+  it('previews every selected channel and switches between their overrides', async () => {
     render(
       <ModalPostPlatformsTab
-        panel="preview"
+        credentials={[]}
+        isConnecting={false}
+        onConnect={vi.fn()}
         form={createFormStub()}
         ingredients={[]}
         platformConfigs={[
@@ -141,8 +145,11 @@ describe('ModalPostPlatformsTab', () => {
       />,
     );
 
+    fireEvent.click(screen.getByText('Preview'));
     expect(
-      screen.getByRole('article', { name: 'Instagram platform preview' }),
+      await screen.findByRole('article', {
+        name: 'Instagram platform preview',
+      }),
     ).toBeVisible();
     const preview = screen.getByLabelText('Platform preview');
     expect(within(preview).getByText('Instagram launch copy')).toBeVisible();
@@ -242,10 +249,12 @@ describe('ModalPostPlatformsTab', () => {
     });
   });
 
-  it('says so when the preview has no channel to show', () => {
+  it('says so when the preview has no channel to show', async () => {
     render(
       <ModalPostPlatformsTab
-        panel="preview"
+        credentials={[]}
+        isConnecting={false}
+        onConnect={vi.fn()}
         form={createFormStub()}
         ingredients={[]}
         platformConfigs={[platformConfig({ enabled: false })]}
@@ -258,15 +267,18 @@ describe('ModalPostPlatformsTab', () => {
     );
 
     expect(screen.queryByLabelText('Platform preview')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Preview'));
     expect(
-      screen.getByText('Turn on a channel to see how it will look.'),
+      await screen.findByText('Turn on a channel to see how it will look.'),
     ).toBeVisible();
   });
 
   it('lists channels without a preview on the Channels panel', () => {
     render(
       <ModalPostPlatformsTab
-        panel="channels"
+        credentials={[]}
+        isConnecting={false}
+        onConnect={vi.fn()}
         form={createFormStub()}
         ingredients={[]}
         platformConfigs={[platformConfig()]}
