@@ -11,6 +11,12 @@ export interface IUser extends IBaseEntity {
   lastActiveAt?: string | null;
   // Platform access role; SUPERADMIN gates /admin surfaces and impersonation.
   platformRole?: PlatformRole;
+  // Admin moderation state (Better Auth admin plugin): a banned user is signed out and blocked.
+  banned?: boolean;
+  banReason?: string | null;
+  banExpires?: string | null;
+  // Set when the user unsubscribed from lifecycle email; with no ban that makes them churned.
+  lifecycleEmailPreference?: { marketingUnsubscribedAt?: string | null } | null;
   avatar?: string;
   settings: ISetting;
   fullName?: string;

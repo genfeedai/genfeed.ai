@@ -19,11 +19,12 @@ import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
+import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Avatar } from '@ui/primitives/avatar';
 import { Users, VenetianMask } from 'lucide-react';
 import NextLink from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
@@ -32,18 +33,52 @@ import { useImpersonateUser } from './use-impersonate-user';
 import UserDetailPanel from './user-detail-panel';
 import { EMPTY_VALUE, getUserDisplayName } from './user-display.helpers';
 import UserEmail from './user-email';
+import UserStandingBadge from './user-standing-badge';
 
 const USER_SORT_KEYS = ['name', 'email', 'createdAt', 'lastActiveAt'];
+const ALL_STANDINGS = 'all';
+const STANDING_FILTERS = ['active', 'churned', 'banned'] as const;
+type StandingFilter = (typeof STANDING_FILTERS)[number];
+
+function readStandingFilter(value: string | null): StandingFilter | undefined {
+  return STANDING_FILTERS.find((standing) => standing === value);
+}
 
 export default function UsersList() {
   const queryClient = useQueryClient();
   const translate = useTranslations('pages.adminUsers');
+  const translateStanding = useTranslations('pages.adminUsers.standing');
   const impersonateUser = useImpersonateUser();
-  const currentPage = Number(useSearchParams().get('page')) || 1;
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const { replace } = useRouter();
+  const currentPage = Number(searchParams.get('page')) || 1;
+  const standing = readStandingFilter(searchParams.get('standing'));
+
+  const setStanding = (value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    const next = readStandingFilter(value);
+    if (next) params.set('standing', next);
+    else params.delete('standing');
+    params.delete('page');
+    const queryString = params.toString();
+    replace(queryString ? `${pathname}?${queryString}` : pathname, {
+      scroll: false,
+    });
+  };
   const { search, setSearch } = useAdminSearchParam();
   const { sort, sortKey, sortDirection, onSortChange } = useTableSort({
     allowedKeys: USER_SORT_KEYS,
   });
+  // The standing joins the key only when it filters, so the unfiltered key
+  // keeps the shape other admin code reads.
+  const listQueryKey = [
+    'admin-users',
+    currentPage,
+    search,
+    sort,
+    ...(standing ? [standing] : []),
+  ];
   const getUsersService = useAuthedService((token: string) =>
     UsersService.getInstance(token),
   );
@@ -55,7 +90,7 @@ export default function UsersList() {
     error: usersError,
     refetch,
   } = useQuery<IPaginatedResponse<IUser>>({
-    queryKey: ['admin-users', currentPage, search, sort],
+    queryKey: listQueryKey,
     queryFn: async ({ signal }) => {
       const service = await getUsersService();
       return service.findAllPage(
@@ -63,6 +98,7 @@ export default function UsersList() {
           limit: ITEMS_PER_PAGE,
           page: currentPage,
           ...(search ? { search } : {}),
+          ...(standing ? { standing } : {}),
           ...(sort ? { sort } : {}),
         },
         signal,
@@ -114,6 +150,11 @@ export default function UsersList() {
       render: (u: IUser) => <UserEmail email={u.email} />,
     },
     {
+      header: translate('columns.standing'),
+      key: 'standing',
+      render: (u: IUser) => <UserStandingBadge user={u} />,
+    },
+    {
       header: translate('columns.joined'),
       key: 'createdAt',
       sortable: true,
@@ -151,7 +192,29 @@ export default function UsersList() {
           onSearch={setSearch}
           placeholder={translate('searchUsers')}
           value={search}
-        />
+        >
+          <FilterMenu
+            isAttached
+            facets={[
+              {
+                defaultValue: ALL_STANDINGS,
+                key: 'standing',
+                label: translateStanding('label'),
+                onChange: setStanding,
+                options: [
+                  { label: translateStanding('all'), value: ALL_STANDINGS },
+                  ...STANDING_FILTERS.map((value) => ({
+                    label: translateStanding(value),
+                    value,
+                  })),
+                ],
+                selection: 'single',
+                value: standing ?? ALL_STANDINGS,
+              },
+            ]}
+            onClear={() => setStanding(ALL_STANDINGS)}
+          />
+        </SearchField>
       }
       onRefresh={() => refresh()}
       isRefreshing={isRefreshing}
@@ -175,7 +238,7 @@ export default function UsersList() {
               user={u}
               onUpdated={(updated) => {
                 queryClient.setQueryData<IPaginatedResponse<IUser>>(
-                  ['admin-users', currentPage, search, sort],
+                  listQueryKey,
                   (current) =>
                     current
                       ? {

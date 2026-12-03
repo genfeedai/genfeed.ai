@@ -9,6 +9,7 @@ import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { AdminUserDetailPanelProps } from '@/features/admin/props/admin-user.props';
 import UserDetails from './user-details';
+import UserStandingActions from './user-standing-actions';
 
 const UserSidebarActivity = dynamic(() => import('./user-sidebar-activity'), {
   ssr: false,
@@ -39,6 +40,10 @@ export default function UserDetailPanel({
           />
         ) : null}
       </div>
+
+      {user.platformRole !== PlatformRole.SUPERADMIN ? (
+        <UserStandingActions user={user} onUpdated={onUpdated} />
+      ) : null}
 
       <UserDetails key={user.id} user={user} onUpdated={onUpdated} />
 

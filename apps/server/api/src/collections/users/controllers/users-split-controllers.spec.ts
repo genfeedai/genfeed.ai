@@ -2,6 +2,7 @@ import { UsersController } from '@api/collections/users/controllers/users.contro
 import { UsersNotificationInboxController } from '@api/collections/users/controllers/users-notification-inbox.controller';
 import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
 import { UsersSignupNetworkController } from '@api/collections/users/controllers/users-signup-network.controller';
+import { UsersStandingController } from '@api/collections/users/controllers/users-standing.controller';
 import { UsersModule } from '@api/collections/users/users.module';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { RequestMethod } from '@nestjs/common';
@@ -66,6 +67,7 @@ describe('Users split controllers', () => {
       UsersNotificationInboxController,
       UsersRelationshipsController,
       UsersSignupNetworkController,
+      UsersStandingController,
       UsersController,
     ]);
   });

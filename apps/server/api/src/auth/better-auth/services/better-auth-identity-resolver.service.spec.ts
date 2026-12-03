@@ -93,6 +93,38 @@ describe('BetterAuthIdentityResolverService', () => {
     );
   });
 
+  it.each([
+    ['a permanent ban', { banned: true, banExpires: null }],
+    [
+      'a ban that has not expired',
+      { banned: true, banExpires: new Date(Date.now() + 60_000) },
+    ],
+  ])('refuses a user under %s', async (_label, ban) => {
+    usersService.findOne.mockResolvedValue({ id: 'user_1', ...ban });
+
+    await expect(resolver.resolve('user_1')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(membersService.findActiveForUserAccess).not.toHaveBeenCalled();
+    expect(identityCache.entries.size).toBe(0);
+  });
+
+  it('resolves a user whose ban has expired', async () => {
+    usersService.findOne.mockResolvedValue({
+      banExpires: new Date(Date.now() - 60_000),
+      banned: true,
+      id: 'user_1',
+    });
+    userSetupService.initializeUserResources.mockResolvedValue({
+      brand: { id: 'brand_1' },
+      organization: { id: 'org_1' },
+    });
+
+    await expect(resolver.resolve('user_1')).resolves.toMatchObject({
+      userId: 'user_1',
+    });
+  });
+
   it('does not attach an owned organization without an active membership and provisions instead', async () => {
     usersService.findOne.mockResolvedValue({
       id: 'user_1',

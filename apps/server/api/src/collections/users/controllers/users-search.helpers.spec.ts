@@ -1,6 +1,7 @@
 import {
   buildUserOrderBy,
   buildUserSearchWhere,
+  buildUserStandingWhere,
 } from '@api/collections/users/controllers/users-search.helpers';
 import { describe, expect, it } from 'vitest';
 
@@ -73,5 +74,35 @@ describe('buildUserOrderBy', () => {
     ],
   ])('orders by %j with stable tiebreakers', (sort, expected) => {
     expect(buildUserOrderBy(sort)).toEqual(expected);
+  });
+});
+
+describe('buildUserStandingWhere', () => {
+  const unsubscribed = {
+    lifecycleEmailPreference: {
+      is: { marketingUnsubscribedAt: { not: null } },
+    },
+  };
+
+  it('adds no constraint without a standing', () => {
+    expect(buildUserStandingWhere(undefined)).toEqual({});
+  });
+
+  it('selects banned users', () => {
+    expect(buildUserStandingWhere('banned')).toEqual({ banned: true });
+  });
+
+  it('selects unsubscribed users who are not banned as churned', () => {
+    expect(buildUserStandingWhere('churned')).toEqual({
+      banned: false,
+      ...unsubscribed,
+    });
+  });
+
+  it('selects everyone neither banned nor unsubscribed as active', () => {
+    expect(buildUserStandingWhere('active')).toEqual({
+      banned: false,
+      NOT: unsubscribed,
+    });
   });
 });

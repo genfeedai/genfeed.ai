@@ -29,6 +29,8 @@ import type {
 } from '@/features/admin/props/admin-user.props';
 import { EMPTY_VALUE, getUserDisplayName } from './user-display.helpers';
 import UserEmail from './user-email';
+import { getUserStanding } from './user-standing.helpers';
+import UserStandingBadge from './user-standing-badge';
 
 function formatUserDate(value: string | Date | null | undefined): string {
   return formatDate(value, DATE_FORMATS.DISPLAY_DATETIME) || EMPTY_VALUE;
@@ -68,6 +70,7 @@ export default function UserDetails({
   onUpdated,
 }: AdminUserDetailsProps) {
   const translate = useTranslations('pages.adminUsers.detail');
+  const translateStanding = useTranslations('pages.adminUsers.standing');
   const [user, setUser] = useSyncedState(initialUser);
   const [isEditing, setIsEditing] = useState(false);
   const [isConfirmingReset, setIsConfirmingReset] = useState(false);
@@ -259,6 +262,26 @@ export default function UserDetails({
       </DetailSection>
 
       <DetailSection title={translate('sections.access')}>
+        <DetailRow label={translateStanding('label')}>
+          <UserStandingBadge user={user} />
+        </DetailRow>
+        {getUserStanding(user) === 'banned' ? (
+          <>
+            <DetailRow label={translateStanding('reason')}>
+              {user.banReason || EMPTY_VALUE}
+            </DetailRow>
+            <DetailRow label={translateStanding('banExpires')}>
+              {user.banExpires
+                ? formatUserDate(user.banExpires)
+                : translateStanding('banPermanent')}
+            </DetailRow>
+          </>
+        ) : null}
+        <DetailRow label={translateStanding('marketingEmail')}>
+          {user.lifecycleEmailPreference?.marketingUnsubscribedAt
+            ? translateStanding('unsubscribed')
+            : translateStanding('subscribed')}
+        </DetailRow>
         <DetailRow label={translate('platformRole')}>
           <Badge variant="outline">
             {user.platformRole === PlatformRole.SUPERADMIN

@@ -17,6 +17,7 @@ import { readRouteParam } from '@/lib/route-params';
 import { useImpersonateUser } from './use-impersonate-user';
 import UserDetails from './user-details';
 import { EMPTY_VALUE, getUserDisplayName } from './user-display.helpers';
+import UserStandingActions from './user-standing-actions';
 
 export default function UserDetailPage() {
   const queryClient = useQueryClient();
@@ -92,6 +93,17 @@ export default function UserDetailPage() {
               </p>
             </div>
           </div>
+          {user.platformRole !== PlatformRole.SUPERADMIN ? (
+            <UserStandingActions
+              user={user}
+              onUpdated={(updated) => {
+                queryClient.setQueryData(['admin-user', userId], updated);
+                void queryClient.invalidateQueries({
+                  queryKey: ['admin-users'],
+                });
+              }}
+            />
+          ) : null}
           <UserDetails
             key={user.id}
             className="lg:grid-cols-2"

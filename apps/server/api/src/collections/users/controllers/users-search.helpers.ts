@@ -1,3 +1,4 @@
+import type { UserStanding } from '@api/collections/users/dto/users-query.dto';
 import { handleAllowedQuerySort } from '@api/helpers/utils/sort/sort.util';
 import type { Prisma } from '@genfeedai/prisma';
 
@@ -24,6 +25,47 @@ export function buildUserSearchWhere(
       { handle: contains },
     ],
   };
+}
+
+/**
+ * The `where` fragment for the admin "Standing" filter. Banned wins over
+ * churned: a banned user who also unsubscribed shows as banned. Churned is an
+ * unsubscribed, unbanned user; active is everyone else. No standing adds no
+ * constraint.
+ */
+export function buildUserStandingWhere(
+  standing: UserStanding | undefined,
+): Prisma.UserWhereInput {
+  const isUnsubscribed: Prisma.UserWhereInput = {
+    lifecycleEmailPreference: {
+      is: { marketingUnsubscribedAt: { not: null } },
+    },
+  };
+  switch (standing) {
+    case 'banned':
+      return { banned: true };
+    case 'churned':
+      return { banned: false, ...isUnsubscribed };
+    case 'active':
+      return { banned: false, NOT: isUnsubscribed };
+    default:
+      return {};
+  }
+}
+
+/** The relations the superadmin user detail loads. */
+export const USER_DETAIL_POPULATE = [
+  { path: 'settings' },
+  { path: 'signupAttribution' },
+  { path: 'lifecycleEmailPreference' },
+];
+
+/** Search and standing narrowed together, as one `AND` for the user list. */
+export function buildUserListFilters(
+  search: string | undefined,
+  standing: UserStanding | undefined,
+): Prisma.UserWhereInput[] {
+  return [buildUserSearchWhere(search), buildUserStandingWhere(standing)];
 }
 
 /** Columns the superadmin user list can be ordered by. */

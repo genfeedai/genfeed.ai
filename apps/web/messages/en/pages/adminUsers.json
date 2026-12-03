@@ -3,7 +3,8 @@
     "email": "Email",
     "joined": "Joined",
     "lastConnected": "Last connected",
-    "name": "Name"
+    "name": "Name",
+    "standing": "Standing"
   },
   "copyEmail": "Copy {email}",
   "copyEmailTooltip": "Copy email",
@@ -32,7 +33,8 @@
       "access": "Access",
       "onboarding": "Onboarding",
       "profile": "Profile",
-      "signup": "Signup source"
+      "signup": "Signup source",
+      "standing": "Standing"
     },
     "signupIpAddress": "Signup IP address",
     "signupLocation": "Approximate signup location",
@@ -65,5 +67,37 @@
   "searchUsers": "Search users",
   "sendEmail": "Email {email}",
   "title": "Users",
-  "totalLabel": "users"
+  "totalLabel": "users",
+  "standing": {
+    "active": "Active",
+    "banned": "Banned",
+    "churned": "Churned",
+    "label": "Standing",
+    "all": "All",
+    "ban": "Ban user",
+    "unban": "Unban user",
+    "markChurned": "Mark churned",
+    "reopen": "Reopen account",
+    "cancel": "Cancel",
+    "churnTitle": "Mark as churned",
+    "churnBody": "The account and its data are kept. Genfeed stops emailing this user and any subscription ends at the close of the current period.",
+    "churnEmail": "Unsubscribes the user from lifecycle and marketing email",
+    "churnBilling": "Ends any subscription at the close of the paid period",
+    "churnBadge": "Shows a Churned badge in the users list",
+    "banTitle": "Ban user",
+    "banBody": "The user is signed out everywhere, and their API keys and MCP connections are revoked. Their data is kept, and an unban lets them sign in again.",
+    "banReason": "Reason",
+    "banReasonHelp": "Stored with the ban and shown to other admins only.",
+    "banReasonPlaceholder": "What did they do?",
+    "banLength": "Length",
+    "banPermanent": "Permanent",
+    "ban30Days": "30 days",
+    "ban7Days": "7 days",
+    "failed": "Could not update this user. Please try again.",
+    "reason": "Ban reason",
+    "banExpires": "Ban ends",
+    "marketingEmail": "Marketing email",
+    "unsubscribed": "Unsubscribed",
+    "subscribed": "Subscribed"
+  }
 }

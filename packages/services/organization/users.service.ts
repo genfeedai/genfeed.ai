@@ -290,6 +290,52 @@ export class UsersService extends BaseService<User> {
     }
   }
 
+  /** Bans a user for `days` days, or for good when `days` is omitted. */
+  public async banUser(
+    userId: string,
+    reason: string,
+    days?: number,
+  ): Promise<IUser> {
+    return await this.postStandingAction(
+      userId,
+      'ban',
+      days ? { days, reason } : { reason },
+    );
+  }
+
+  public async unbanUser(userId: string): Promise<IUser> {
+    return await this.postStandingAction(userId, 'unban');
+  }
+
+  /** Unsubscribes the user from email and ends any subscription at period end. */
+  public async markChurned(userId: string): Promise<IUser> {
+    return await this.postStandingAction(userId, 'churn');
+  }
+
+  public async reopenUser(userId: string): Promise<IUser> {
+    return await this.postStandingAction(userId, 'reopen');
+  }
+
+  private async postStandingAction(
+    userId: string,
+    action: 'ban' | 'unban' | 'churn' | 'reopen',
+    body?: Record<string, unknown>,
+  ): Promise<IUser> {
+    const options: AxiosRequestConfig & IHttpRequestOptions = {
+      handledErrorStatuses: [400, 404, 409, 422, 500, 502, 503, 504],
+    };
+    try {
+      const response = await this.instance.post<JsonApiResponseDocument>(
+        `/${userId}/${action}`,
+        body,
+        options,
+      );
+      return this.mapOne(response.data);
+    } catch (error) {
+      throw normalizeOperationError(`${action}User`, error);
+    }
+  }
+
   /**
    * Marks a user's onboarding completed without the user walking the wizard.
    * A superadmin may do it for anyone and a user for themself (the onboarding

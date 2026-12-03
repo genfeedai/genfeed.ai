@@ -1,6 +1,9 @@
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+
+export const USER_STANDINGS = ['active', 'churned', 'banned'] as const;
+export type UserStanding = (typeof USER_STANDINGS)[number];
 
 /**
  * Query DTO for the superadmin user list.
@@ -16,4 +19,13 @@ export class UsersQueryDto extends BaseQueryDto {
   @IsString()
   @MaxLength(100)
   search?: string;
+
+  @ApiProperty({
+    description: 'Only users in this standing',
+    enum: USER_STANDINGS,
+    required: false,
+  })
+  @IsOptional()
+  @IsIn(USER_STANDINGS)
+  standing?: UserStanding;
 }
