@@ -1,8 +1,10 @@
 'use client';
 
 import { useElements } from '@hooks/data/elements/use-elements/use-elements';
+import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { PRESET_TO_TEMPLATE_MAP } from '@/features/studio/playground/utils/generation-payloads';
+import { groupCameraOptions } from '@/features/studio/playground/utils/group-camera-options';
 import { getStudioResolutions } from '@/features/studio/playground/utils/studio-playground-settings';
 import { getStudioPlaygroundTypeConfig } from '@/features/studio/playground/utils/studio-playground-types';
 import type { GenerationSetupLookOptions } from '@/features/studio/props/generation-setup.props';
@@ -85,6 +87,7 @@ export function useStudioGenerationSetupLookOptions(
   modelKey: string,
 ): GenerationSetupLookOptions {
   const { capabilities } = getStudioPlaygroundTypeConfig(type);
+  const translate = useTranslations('agent.generationSetup');
   const { cameraMovements, cameras, lenses, lightings, moods, scenes, styles } =
     useElements({ type: type === 'video' || type === 'image' ? type : 'all' });
 
@@ -98,7 +101,11 @@ export function useStudioGenerationSetupLookOptions(
     );
 
     return {
-      camera: toDropdownOptions(cameras),
+      camera: groupCameraOptions(toDropdownOptions(cameras), {
+        angle: translate('cameraGroupAngle'),
+        lens: translate('cameraGroupLens'),
+        shotSize: translate('cameraGroupShotSize'),
+      }),
       // Camera movement only ever reaches the payload for video — see
       // `buildVideoPayload` — so image never offers it, matching
       // `buildStudioLookPayload`'s Preset gating.
@@ -122,6 +129,7 @@ export function useStudioGenerationSetupLookOptions(
     moods,
     scenes,
     styles,
+    translate,
     type,
   ]);
 }

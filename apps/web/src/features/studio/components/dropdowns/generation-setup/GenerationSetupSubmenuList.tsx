@@ -1,14 +1,16 @@
 'use client';
 
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import {
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@ui/primitives/dropdown-menu';
 import { Input } from '@ui/primitives/input';
 import { Check, ImageIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { type KeyboardEvent, useState } from 'react';
+import { Fragment, type KeyboardEvent, useState } from 'react';
 import { getGenerationSetupLookPreviewTile } from '@/features/studio/constants/generation-setup-look-preview.constant';
 import type { GenerationSetupSubmenuListProps } from '@/features/studio/props/generation-setup.props';
 
@@ -70,7 +72,7 @@ export default function GenerationSetupSubmenuList({
   const hasPreviewImage = Boolean(previewUrl) && previewUrl !== failedUrl;
 
   return (
-    <div className="flex min-h-0">
+    <div className={cn('flex', previewKind ? 'h-[22rem]' : 'min-h-0')}>
       <div className="flex w-52 min-w-0 flex-col">
         {isSearchable ? (
           <Input
@@ -88,7 +90,10 @@ export default function GenerationSetupSubmenuList({
         ) : null}
         <div
           aria-label={label}
-          className="max-h-64 overflow-y-auto py-1"
+          className={cn(
+            'overflow-y-auto py-1',
+            previewKind ? 'min-h-0 flex-1' : 'max-h-64',
+          )}
           role="group"
         >
           {visibleOptions.length === 0 ? (
@@ -96,28 +101,35 @@ export default function GenerationSetupSubmenuList({
               {translate('noMatches')}
             </p>
           ) : null}
-          {visibleOptions.map((option) => (
-            <DropdownMenuItem
-              key={option.value}
-              className="min-h-8 gap-2 text-xs"
-              onFocus={() => setHighlighted(option.value)}
-              onPointerEnter={() => setHighlighted(option.value)}
-              onSelect={(event) => {
-                if (isMenuKeptOpen) event.preventDefault();
-                onValueChange(option.value);
-              }}
-            >
-              {option.icon}
-              <span className="min-w-0 flex-1 truncate">{option.label}</span>
-              {option.isPlatformDefault ? (
-                <span className="text-2xs text-muted-foreground">
-                  {translate('platformDefault')}
-                </span>
+          {visibleOptions.map((option, index) => (
+            <Fragment key={option.value}>
+              {option.group &&
+              option.group !== visibleOptions[index - 1]?.group ? (
+                <DropdownMenuLabel className="px-3 pb-1 pt-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {option.group}
+                </DropdownMenuLabel>
               ) : null}
-              {option.value === value ? (
-                <Check aria-hidden="true" className="size-3.5 shrink-0" />
-              ) : null}
-            </DropdownMenuItem>
+              <DropdownMenuItem
+                className="min-h-8 gap-2 text-xs"
+                onFocus={() => setHighlighted(option.value)}
+                onPointerEnter={() => setHighlighted(option.value)}
+                onSelect={(event) => {
+                  if (isMenuKeptOpen) event.preventDefault();
+                  onValueChange(option.value);
+                }}
+              >
+                {option.icon}
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {option.isPlatformDefault ? (
+                  <span className="text-2xs text-muted-foreground">
+                    {translate('platformDefault')}
+                  </span>
+                ) : null}
+                {option.value === value ? (
+                  <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                ) : null}
+              </DropdownMenuItem>
+            </Fragment>
           ))}
         </div>
         {note ? (
@@ -146,7 +158,7 @@ export default function GenerationSetupSubmenuList({
       {previewKind ? (
         <div
           aria-label={translate('lookPreviewAria', { field: label })}
-          className="w-52 min-w-0 shrink-0 space-y-2 border-l border-border p-3"
+          className="w-52 min-w-0 shrink-0 space-y-2 overflow-y-auto border-l border-border p-3"
           role="region"
         >
           {preview ? (
@@ -184,7 +196,10 @@ export default function GenerationSetupSubmenuList({
               )}
               <p className="text-xs font-medium">{preview.label}</p>
               {preview.description ? (
-                <p className="text-xs text-muted-foreground">
+                <p
+                  className="line-clamp-4 text-xs text-muted-foreground"
+                  title={preview.description}
+                >
                   {preview.description}
                 </p>
               ) : null}

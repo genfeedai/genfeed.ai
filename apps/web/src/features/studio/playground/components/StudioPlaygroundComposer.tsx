@@ -34,6 +34,7 @@ import { useStudioComposerPricing } from '@/features/studio/playground/hooks/use
 import { useStudioComposerSetup } from '@/features/studio/playground/hooks/useStudioComposerSetup';
 import { useStudioComposerSubmit } from '@/features/studio/playground/hooks/useStudioComposerSubmit';
 import { useStudioSpendQuote } from '@/features/studio/playground/hooks/useStudioSpendQuote';
+import { buildLookPickChips } from '@/features/studio/playground/utils/build-look-pick-chips';
 import { resolveStudioComposerValidation } from '@/features/studio/playground/utils/studio-composer-validation';
 import {
   isStudioPlaygroundType,
@@ -270,6 +271,13 @@ export default function StudioPlaygroundComposer({
     />
   ) : null;
 
+  const lookPickGroup = buildLookPickChips({
+    lookOptions: composerSetup.lookOptions,
+    onReset: composerSetup.handleResetField,
+    removeLabel: (label) => translateSetup('removePick', { label }),
+    setup: composerSetup.setupForComposer,
+  });
+
   return (
     <PromptBarComposer
       banner={notice}
@@ -286,7 +294,7 @@ export default function StudioPlaygroundComposer({
           ) : null}
           <PromptBarContextRow
             ariaLabel={translate('composerContext.ariaLabel')}
-            groups={contextRowGroups}
+            groups={[...contextRowGroups, lookPickGroup]}
           />
         </>
       }
