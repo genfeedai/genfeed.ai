@@ -33,6 +33,27 @@ describe('ToolRegistryService real catalog listing', () => {
     expect(names(build('superadmin').getTools())).toEqual(user);
   });
 
+  it('advertises media selection in the public skill creation schema', () => {
+    const tool = build('user')
+      .getTools()
+      .find(({ name }) => name === 'manage_skill');
+    expect(tool?.inputSchema.properties.input).toMatchObject({
+      anyOf: expect.arrayContaining([
+        expect.objectContaining({
+          required: ['name', 'slug', 'description', 'instructions'],
+          properties: expect.objectContaining({
+            modalities: expect.objectContaining({
+              type: 'array',
+              items: {
+                type: 'string',
+                enum: expect.arrayContaining(['image', 'video', 'text']),
+              },
+            }),
+          }),
+        }),
+      ]),
+    });
+  });
   it('lists the merged tools and none of the retired names', () => {
     const listed = names(build('user').getTools());
     expect(listed).toEqual(
