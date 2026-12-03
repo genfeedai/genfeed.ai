@@ -150,9 +150,11 @@ describe('SectionTopbar in the page header', () => {
         within(paneHeader).getByRole('button', { name }),
       ).toBeInTheDocument();
     }
-    expect(
-      within(slots.title).getByTestId('page-header-title'),
-    ).toHaveTextContent('Turbo');
+    // The top bar breadcrumb names the page: no title in the content panel.
+    expect(slots.title).toBeEmptyDOMElement();
+    expect(screen.getByRole('heading', { name: 'Turbo' })).toHaveClass(
+      'sr-only',
+    );
     expect(slots.primary).toBeEmptyDOMElement();
     expect(slots.tools).toBeEmptyDOMElement();
     paneHeader.remove();
