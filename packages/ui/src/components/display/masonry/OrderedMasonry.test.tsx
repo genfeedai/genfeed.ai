@@ -40,7 +40,23 @@ describe('OrderedMasonry', () => {
       container.querySelector('[data-masonry-layout="ordered"]'),
     ).toHaveStyle({
       gap: '24px',
-      gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 420px), 1fr))',
+      gridTemplateColumns:
+        'repeat(auto-fill, minmax(max(min(100%, 420px), calc((100% - 24px) / 2)), 1fr))',
+    });
+  });
+
+  it('never paints more than maxColumns columns before the layout is measured', () => {
+    const { container } = render(
+      <OrderedMasonry maxColumns={3}>
+        <div key="tile">Tile</div>
+      </OrderedMasonry>,
+    );
+
+    expect(
+      container.querySelector('[data-masonry-layout="ordered"]'),
+    ).toHaveStyle({
+      gridTemplateColumns:
+        'repeat(auto-fill, minmax(max(min(100%, 240px), calc((100% - 16px) / 3)), 1fr))',
     });
   });
 

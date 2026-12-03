@@ -167,10 +167,6 @@ export interface CreatorFeedProps {
   items: CreatorFeedItem[];
 }
 
-export interface CreatorMasonryProps {
-  items: Array<{ id: string; node: ReactNode }>;
-}
-
 export interface CreatorArticleTileProps {
   article: Article;
   handle: string;

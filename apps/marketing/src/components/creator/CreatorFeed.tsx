@@ -1,39 +1,42 @@
 import type { CreatorFeedProps } from '@props/content/creator.props';
+import OrderedMasonry from '@ui/display/masonry/OrderedMasonry';
 import CreatorArticleTile from './CreatorArticleTile';
-import CreatorMasonry from './CreatorMasonry';
 import CreatorWallTile from './CreatorWallTile';
+import { CREATOR_MASONRY_MAX_COLUMNS } from './creator-masonry.constant';
 
 /**
  * The creator's wall: posts and articles as one masonry grid, newest first.
- * Posts are portrait and articles landscape, so each tile keeps its own shape.
- * The order comes from the caller, which merges the two lists.
+ * It is the app's `OrderedMasonry`, so tiles keep their own shape and the
+ * order across the rows is the order the caller gives, which merges the two
+ * lists.
  */
 export default function CreatorFeed({
   brand,
   handle,
   items,
 }: CreatorFeedProps): React.ReactElement | null {
+  if (items.length === 0) {
+    return null;
+  }
+
   return (
-    <CreatorMasonry
-      items={items.map((item) =>
-        item.kind === 'post'
-          ? {
-              id: item.post.id,
-              node: (
-                <CreatorWallTile
-                  brand={brand}
-                  handle={handle}
-                  post={item.post}
-                />
-              ),
-            }
-          : {
-              id: item.article.id,
-              node: (
-                <CreatorArticleTile article={item.article} handle={handle} />
-              ),
-            },
+    <OrderedMasonry maxColumns={CREATOR_MASONRY_MAX_COLUMNS}>
+      {items.map((item) =>
+        item.kind === 'post' ? (
+          <CreatorWallTile
+            brand={brand}
+            handle={handle}
+            key={item.post.id}
+            post={item.post}
+          />
+        ) : (
+          <CreatorArticleTile
+            article={item.article}
+            handle={handle}
+            key={item.article.id}
+          />
+        ),
       )}
-    />
+    </OrderedMasonry>
   );
 }

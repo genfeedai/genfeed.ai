@@ -40,6 +40,9 @@ export default function OrderedMasonry({
     },
   );
 
+  // Before the layout is measured (the server render, the first paint) the
+  // tiles sit in a plain grid. It never shows more than `maxColumns` columns,
+  // so a capped masonry does not paint wide and then jump.
   return (
     <div
       ref={containerRef}
@@ -48,7 +51,7 @@ export default function OrderedMasonry({
       style={{
         display: isLayoutReady ? 'block' : 'grid',
         gap,
-        gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${minColumnWidth}px), 1fr))`,
+        gridTemplateColumns: `repeat(auto-fill, minmax(max(min(100%, ${minColumnWidth}px), calc((100% - ${(maxColumns - 1) * gap}px) / ${maxColumns})), 1fr))`,
         height: isLayoutReady ? containerHeight : undefined,
         position: 'relative',
         width: '100%',
