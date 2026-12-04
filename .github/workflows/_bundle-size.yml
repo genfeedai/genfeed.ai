@@ -227,10 +227,12 @@ jobs:
 
       - name: Comment on pull request
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          BUNDLE_APP: ${{ matrix.app }}
         with:
           script: |
             const fs = require('node:fs');
-            const marker = `<!-- bundle-size:${{ matrix.app }} -->`;
+            const marker = `<!-- bundle-size:${process.env.BUNDLE_APP} -->`;
             const body = `${marker}\n${fs.readFileSync('.bundle-size/report.md', 'utf8')}`;
 
             // Paginate: a single page stops at 100 comments, and once the

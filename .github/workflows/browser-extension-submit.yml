@@ -97,6 +97,8 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26.x'
+          # A store submission must never restore a cache that an earlier run wrote.
+          package-manager-cache: false
 
       - name: Validate store prerequisites
         env:

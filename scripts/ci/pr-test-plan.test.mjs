@@ -719,7 +719,7 @@ test('keeps the workflow wired to the planner matrices and outputs', () => {
   assert.match(workflow, /^ {2}plan:\n/m);
   assert.match(
     workflow,
-    /pr-test-plan\.mjs --event "\$\{\{ github\.event_name \}\}" --base "\$CI_BASE_SHA"/,
+    /pr-test-plan\.mjs --event "\$EVENT_NAME" --base "\$CI_BASE_SHA"/,
     'the planner must diff against CI_BASE_SHA',
   );
   // The shard jobs start before the plan exists, so their matrices are the

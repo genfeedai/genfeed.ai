@@ -1,0 +1,13 @@
+# actionlint configuration. CI runs `actionlint` (scripts/ci/workflow-lint.sh).
+#
+# Every ignore states why it is safe. A new finding is fixed in the workflow.
+paths:
+  .github/workflows/_ci-validation.yml:
+    ignore:
+      # GitHub added `background: true` steps and the `wait` step on 2026-06-25
+      # (https://github.blog/changelog/2026-06-25-actions-steps-can-now-be-run-in-parallel).
+      # actionlint 1.7.12 does not know either keyword yet. Remove these two
+      # entries once actionlint supports them; the "Check formatting" and
+      # "Wait for formatting" steps are the only users.
+      - 'unexpected key "background" for step to run shell command'
+      - 'step must run script with "run" section or run action with "uses" section'

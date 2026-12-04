@@ -184,7 +184,10 @@ jobs:
       # the planner itself escalate to the full sharded path.
       - name: Compute affected test plan
         id: plan
-        run: node scripts/ci/pr-test-plan.mjs --event "${{ github.event_name }}" --base "$CI_BASE_SHA" --run-heavy "${{ steps.tier.outputs.heavy }}"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_HEAVY: ${{ steps.tier.outputs.heavy }}
+        run: node scripts/ci/pr-test-plan.mjs --event "$EVENT_NAME" --base "$CI_BASE_SHA" --run-heavy "$RUN_HEAVY"
       - name: Upload pull-request test plan
         if: github.event_name == 'pull_request' && steps.plan.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -532,6 +535,10 @@ jobs:
         uses: ./.github/actions/setup-bun-env
         with:
           cache-prisma-client: 'true'
+      # actionlint and zizmor, pinned and run offline. Exceptions live in
+      # .github/actionlint.yaml and .github/zizmor.yml, each with its reason.
+      - name: Lint workflows (actionlint, zizmor)
+        run: node scripts/ci/workflow-lint.mjs
       - name: Guard destructive migration release compatibility
         env:
           GH_TOKEN: ${{ github.token }}

@@ -94,12 +94,14 @@ jobs:
 
       - name: Build iOS
         if: github.event.inputs.platform == 'ios' || github.event.inputs.platform == 'all' || github.event_name == 'push'
-        run: eas build --platform ios --profile ${{ github.event.inputs.profile || 'production' }} --non-interactive
+        run: eas build --platform ios --profile "$BUILD_PROFILE" --non-interactive
         env:
+          BUILD_PROFILE: ${{ github.event.inputs.profile || 'production' }}
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
       - name: Build Android
         if: github.event.inputs.platform == 'android' || github.event.inputs.platform == 'all' || github.event_name == 'push'
-        run: eas build --platform android --profile ${{ github.event.inputs.profile || 'production' }} --non-interactive
+        run: eas build --platform android --profile "$BUILD_PROFILE" --non-interactive
         env:
+          BUILD_PROFILE: ${{ github.event.inputs.profile || 'production' }}
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

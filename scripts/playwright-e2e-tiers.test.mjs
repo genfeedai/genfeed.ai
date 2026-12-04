@@ -530,29 +530,21 @@ test('required E2E gate rejects skipped and cancelled evidence as well as failur
     runtimeEnabled = false,
     runtime = { result: 'skipped', output: '' },
   ) {
-    const resolved = script
-      .replace(
-        /\$\{\{ inputs\.run_runtime_acceptance == true \}\}/g,
-        runtimeEnabled ? 'true' : 'false',
-      )
-      // Only master-merge-check.yml skips the browser matrix; the required
-      // gate checked here always runs it.
-      .replace(/\$\{\{ inputs\.skip_frontend == true \}\}/g, 'false')
-      .replace(
-        /\$\{\{ needs\.runtime-acceptance\.outputs\.result \}\}/g,
-        runtime.output ?? '',
-      )
-      .replace(
-        /\$\{\{ needs\.runtime-acceptance\.result \}\}/g,
-        runtime.result ?? '',
-      )
-      .replace(
-        /\$\{\{ needs\.([a-z0-9-]+)\.result \}\}/g,
-        (_, job) => results[job] ?? '',
-      );
-    assert.doesNotMatch(resolved, /\$\{\{/);
-    return spawnSync('bash', ['-e', '-o', 'pipefail', '-c', resolved], {
+    // Only master-merge-check.yml skips the browser matrix; the required gate
+    // checked here always runs it, so SKIP_FRONTEND stays false.
+    return spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
       encoding: 'utf8',
+      env: {
+        ...process.env,
+        API_RESULT: results['e2e-api'] ?? '',
+        CONTEXT_EMBEDDING_RESULT: results['context-embedding-acceptance'] ?? '',
+        FRONTEND_RESULT: results['e2e-frontend'] ?? '',
+        ROUTE_COVERAGE_RESULT: results['e2e-route-coverage'] ?? '',
+        RUN_RUNTIME_ACCEPTANCE: runtimeEnabled ? 'true' : 'false',
+        RUNTIME_ACCEPTANCE_OUTPUT: runtime.output ?? '',
+        RUNTIME_ACCEPTANCE_RESULT: runtime.result ?? '',
+        SKIP_FRONTEND: 'false',
+      },
     });
   }
   const success = Object.fromEntries(jobs.map((job) => [job, 'success']));
