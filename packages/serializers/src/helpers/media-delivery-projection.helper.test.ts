@@ -431,4 +431,54 @@ describe('single-pass media inspection and copy-on-write projection', () => {
     expect(projected.sibling).toBe(untouchedSibling);
     expect(response.media.cdnUrl).toBe('https://cdn.example/original.png');
   });
+
+  it('projects signed thumbnailUrl on organization views, strips thumbnailKey, and withholds thumbnails anonymously', () => {
+    const withThumbnail: MediaResourceProjection = {
+      ...preview,
+      grant: {
+        ...preview.grant,
+        thumbnailUrl: 'https://cdn.example/protected-thumb.webp?sig=1',
+      },
+    };
+    const response = IngredientSerializer.serialize({
+      id,
+      category: 'IMAGE',
+      cdnUrl: 'https://cdn.example/original.png',
+      s3Key: 'ingredients/images/original.png',
+      thumbnailKey: 'ingredients/images/original-thumb.webp',
+      thumbnailUrl: 'https://cdn.example/unsigned-thumb.webp',
+    });
+
+    const orgProjected = projectMediaResponse(
+      response,
+      [withThumbnail],
+      true,
+    ) as {
+      data: {
+        attributes: {
+          cdnUrl: string | null;
+          mediaDelivery: { thumbnailUrl?: string | null; url: string | null };
+          thumbnailUrl: string | null;
+        };
+      };
+    };
+    expect(orgProjected.data.attributes.cdnUrl).toBe(preview.grant.url);
+    expect(orgProjected.data.attributes.thumbnailUrl).toBe(
+      'https://cdn.example/protected-thumb.webp?sig=1',
+    );
+    expect(orgProjected.data.attributes.mediaDelivery.thumbnailUrl).toBe(
+      'https://cdn.example/protected-thumb.webp?sig=1',
+    );
+    expect(JSON.stringify(orgProjected)).not.toContain('unsigned-thumb.webp');
+    expect(JSON.stringify(orgProjected)).not.toContain('original-thumb.webp');
+
+    const anonProjected = projectMediaResponse(
+      response,
+      [withThumbnail],
+      false,
+    ) as {
+      data: { attributes: { thumbnailUrl: string | null } };
+    };
+    expect(anonProjected.data.attributes.thumbnailUrl).toBeNull();
+  });
 });

@@ -237,6 +237,9 @@ describe('ImagesUploadsController', () => {
       });
       mockServices.filesClientService.uploadStreamToS3.mockResolvedValue({
         s3Key: 'ingredients/images/random-stream-token',
+        thumbnailKey: 'ingredients/images/random-stream-token-thumb.webp',
+        thumbnailUrl:
+          'https://s3.example.com/ingredients/images/random-stream-token-thumb.webp',
         url: 'https://s3.example.com/image.jpg',
       });
 
@@ -255,7 +258,10 @@ describe('ImagesUploadsController', () => {
       expect(filesClientService.uploadToS3).not.toHaveBeenCalled();
       expect(mockServices.ingredientsService.patch).toHaveBeenCalledWith(
         mockIngredient.id,
-        { s3Key: 'ingredients/images/random-stream-token' },
+        {
+          s3Key: 'ingredients/images/random-stream-token',
+          thumbnailKey: 'ingredients/images/random-stream-token-thumb.webp',
+        },
       );
     });
 

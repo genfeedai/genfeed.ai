@@ -1157,4 +1157,58 @@ describe('AuthorizedMediaUrlService signing metadata cache', () => {
     expect(withheld).toEqual([{ assetId: 'ref-1', url: null }]);
     expect(prisma.asset.findMany).toHaveBeenCalledTimes(1);
   });
+
+  it('signs thumbnailKey alongside s3Key under the same tenant scope and fails open on malformed thumbnailKey', async () => {
+    const { service, prisma, urls } = await setup();
+    const validThumbId = testId('ingredient', 60);
+    const malformedThumbId = testId('ingredient', 61);
+    const foreignId = testId('ingredient', 62);
+    prisma.ingredient.findMany.mockResolvedValueOnce([
+      {
+        ...source,
+        id: validThumbId,
+        s3Key: 'ingredients/images/full.png',
+        thumbnailKey: 'ingredients/images/full-thumb.webp',
+      },
+      {
+        ...source,
+        id: malformedThumbId,
+        s3Key: 'ingredients/images/full-2.png',
+        thumbnailKey: 'https://evil.example/escape.webp',
+      },
+      {
+        ...source,
+        id: foreignId,
+        organizationId: testId('org', 99),
+        s3Key: 'ingredients/images/foreign.png',
+        thumbnailKey: 'ingredients/images/foreign-thumb.webp',
+      },
+    ]);
+
+    const projections = await service.projectIngredients(scope, [
+      validThumbId,
+      malformedThumbId,
+      foreignId,
+    ]);
+
+    const valid = projections.find((p) => p.ingredientId === validThumbId);
+    expect(valid?.grant.state).toBe('READY');
+    expect(valid?.grant.url).toContain('full.png');
+    expect(valid?.grant.thumbnailUrl).toContain('full-thumb.webp');
+    expect(valid?.grant.thumbnailUrl).toContain('signed=1');
+
+    const malformed = projections.find(
+      (p) => p.ingredientId === malformedThumbId,
+    );
+    expect(malformed?.grant.state).toBe('READY');
+    expect(malformed?.grant.url).toContain('full-2.png');
+    expect(malformed?.grant.thumbnailUrl).toBeUndefined();
+
+    expect(
+      projections.find((p) => p.ingredientId === foreignId),
+    ).toBeUndefined();
+    expect(urls.buildUrl).not.toHaveBeenCalledWith(
+      'ingredients/images/foreign-thumb.webp',
+    );
+  });
 });

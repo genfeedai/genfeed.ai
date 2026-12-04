@@ -766,6 +766,15 @@ describe('ImageGenerationProviderDispatchService', () => {
     higgsFieldService.waitForImageCompletion.mockResolvedValue({
       imageUrls: ['https://higgsfield.example.com/generated.png'],
     });
+    filesClientService.uploadToS3.mockResolvedValueOnce({
+      height: 1024,
+      publicUrl: 'https://cdn.example.com/images/generated.png',
+      s3Key: 'images/generated.png',
+      size: 2048,
+      thumbnailKey: 'images/generated-thumb.webp',
+      thumbnailUrl: 'https://cdn.example.com/images/generated-thumb.webp',
+      width: 1024,
+    });
     const context = buildContext({ model: MODEL_KEYS.HIGGSFIELD_SOUL });
 
     const plan = await service.dispatch(context);
@@ -795,6 +804,7 @@ describe('ImageGenerationProviderDispatchService', () => {
       expect.objectContaining({
         s3Key: 'images/generated.png',
         status: IngredientStatus.GENERATED,
+        thumbnailKey: 'images/generated-thumb.webp',
       }),
     );
     expect(plan?.kind).toBe('poll-single');

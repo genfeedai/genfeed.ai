@@ -282,11 +282,17 @@ export class ImagesUploadsController {
         folder,
         key: ingredientData.id,
       });
-      if (uploaded?.s3Key) {
-        await this.ingredientsService.patch(ingredientData.id, {
-          s3Key: uploaded.s3Key,
-        });
-        ingredientData.s3Key = uploaded.s3Key;
+      if (uploaded?.s3Key || uploaded?.thumbnailKey) {
+        const storagePatch = {
+          ...(uploaded.s3Key ? { s3Key: uploaded.s3Key } : {}),
+          ...(uploaded.thumbnailKey
+            ? { thumbnailKey: uploaded.thumbnailKey }
+            : {}),
+        };
+        await this.ingredientsService.patch(ingredientData.id, storagePatch);
+        if (uploaded.s3Key) ingredientData.s3Key = uploaded.s3Key;
+        if (uploaded.thumbnailKey)
+          ingredientData.thumbnailKey = uploaded.thumbnailKey;
       }
     } finally {
       unlinkImageUploadTemp(validatedFile.path);
@@ -333,11 +339,17 @@ export class ImagesUploadsController {
       },
     );
 
-    if (uploaded?.s3Key) {
-      await this.ingredientsService.patch(ingredientData.id, {
-        s3Key: uploaded.s3Key,
-      });
-      ingredientData.s3Key = uploaded.s3Key;
+    if (uploaded?.s3Key || uploaded?.thumbnailKey) {
+      const storagePatch = {
+        ...(uploaded.s3Key ? { s3Key: uploaded.s3Key } : {}),
+        ...(uploaded.thumbnailKey
+          ? { thumbnailKey: uploaded.thumbnailKey }
+          : {}),
+      };
+      await this.ingredientsService.patch(ingredientData.id, storagePatch);
+      if (uploaded.s3Key) ingredientData.s3Key = uploaded.s3Key;
+      if (uploaded.thumbnailKey)
+        ingredientData.thumbnailKey = uploaded.thumbnailKey;
     }
 
     return serializeSingle(request, IngredientUploadSerializer, ingredientData);

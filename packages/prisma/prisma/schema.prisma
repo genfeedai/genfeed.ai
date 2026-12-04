@@ -2661,6 +2661,8 @@ model Ingredient {
   promptTemplate        String?
   templateVersion       Int?
   s3Key                 String?
+  /// Storage key of the upload-time 640px WebP preview thumbnail for image ingredients.
+  thumbnailKey          String?
   personaSlug           String?
   contentRating         ContentRating?
   reviewStatus          FleetReviewStatus?

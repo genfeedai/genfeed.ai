@@ -41,6 +41,7 @@ vi.mock('sharp', () => {
     jpeg: vi.fn().mockReturnThis(),
     metadata: vi.fn().mockResolvedValue({ height: 1080, width: 1920 }),
     png: vi.fn().mockReturnThis(),
+    resize: vi.fn().mockReturnThis(),
     rotate: vi.fn().mockReturnThis(),
     toBuffer: vi.fn().mockResolvedValue({
       data: Buffer.from('processed-image'),
@@ -82,6 +83,7 @@ type MockSharpInstance = {
   jpeg: Mock;
   metadata: Mock;
   png: Mock;
+  resize: Mock;
   rotate: Mock;
   toBuffer: Mock;
   webp: Mock;
@@ -178,6 +180,7 @@ describe('UploadService', () => {
       jpeg: vi.fn().mockReturnThis(),
       metadata: vi.fn().mockResolvedValue({ height: 1080, width: 1920 }),
       png: vi.fn().mockReturnThis(),
+      resize: vi.fn().mockReturnThis(),
       rotate: vi.fn().mockReturnThis(),
       toBuffer: vi.fn().mockResolvedValue({
         data: Buffer.from('processed-image'),
@@ -1075,6 +1078,8 @@ describe('UploadService', () => {
           height: expect.any(Number),
           publicUrl: expect.any(String),
           size: expect.any(Number),
+          thumbnailKey: expect.any(String),
+          thumbnailUrl: expect.any(String),
           width: expect.any(Number),
         }),
       );
@@ -1096,6 +1101,8 @@ describe('UploadService', () => {
           width: expect.any(Number),
         }),
       );
+      expect(result.thumbnailKey).toBeUndefined();
+      expect(result.thumbnailUrl).toBeUndefined();
     });
   });
 });

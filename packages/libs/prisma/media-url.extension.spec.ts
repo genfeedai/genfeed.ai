@@ -35,6 +35,34 @@ describe('createMediaUrlExtension', () => {
     });
   });
 
+  describe('computed thumbnailUrl', () => {
+    const computeThumb = extension.result.ingredient.thumbnailUrl.compute;
+
+    it('does not mint thumbnail URLs without caller authorization in protected mode', () => {
+      const protectedRead = createMediaUrlExtension({
+        cdnUrl: 'https://cdn.genfeed.ai',
+        isAuthorizationRequired: true,
+      });
+      expect(
+        protectedRead.result.ingredient.thumbnailUrl.compute({
+          thumbnailKey: 'ingredients/images/private-thumb.webp',
+        }),
+      ).toBeNull();
+    });
+
+    it('derives the thumbnail URL from thumbnailKey', () => {
+      expect(
+        computeThumb({
+          thumbnailKey: 'ingredients/images/a-thumb.webp',
+        }),
+      ).toBe('https://cdn.genfeed.ai/ingredients/images/a-thumb.webp');
+    });
+
+    it('is null when thumbnailKey is null', () => {
+      expect(computeThumb({ thumbnailKey: null })).toBeNull();
+    });
+  });
+
   describe('write guard', () => {
     it('strips cdnUrl from create and update data', async () => {
       await expect(
@@ -45,7 +73,11 @@ describe('createMediaUrlExtension', () => {
 
       await expect(
         forwardedArgs('update', {
-          data: { cdnUrl: 'https://x/y', status: 'GENERATED' },
+          data: {
+            cdnUrl: 'https://x/y',
+            status: 'GENERATED',
+            thumbnailUrl: 'https://x/y-thumb.webp',
+          },
           where: { id: 'i1' },
         }),
       ).resolves.toEqual({

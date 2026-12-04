@@ -26,7 +26,11 @@ import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import { type SyntheticEvent, useCallback, useState } from 'react';
 import MasonryImageActionsBar from './MasonryImageActionsBar';
 import MasonryImageMediaArea from './MasonryImageMediaArea';
-import { getAspectRatioStyle, getImageSrc } from './masonry-image.helpers';
+import {
+  getAspectRatioStyle,
+  getImageSrc,
+  resolveMasonryImageUrls,
+} from './masonry-image.helpers';
 
 type IngredientActions = ReturnType<typeof useIngredientActions>;
 
@@ -106,7 +110,7 @@ function MasonryImageTile({
 }: MasonryImageTileProps): React.ReactElement {
   const { selectedBrand, settings } = useBrand();
   const [loadedImageUrl, setLoadedImageUrl] = useState<string | null>(null);
-  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const [failedImageUrls, setFailedImageUrls] = useState<string[]>([]);
   const [intrinsicImage, setIntrinsicImage] = useState<{
     height: number;
     url: string;
@@ -132,15 +136,19 @@ function MasonryImageTile({
   const failureReason = getIngredientFailureReason(image);
 
   const mediaPreview = useAuthorizedMediaPreview(image, previewRetryRevision);
-  const currentImageUrl = mediaPreview
-    ? (mediaPreview.url ?? '')
-    : (image.ingredientUrl ?? '');
+  const { fullImageUrl, thumbnailImageUrl } = resolveMasonryImageUrls(
+    image,
+    mediaPreview,
+  );
+  const isUsingThumbnail =
+    thumbnailImageUrl !== '' && !failedImageUrls.includes(thumbnailImageUrl);
+  const currentImageUrl = isUsingThumbnail ? thumbnailImageUrl : fullImageUrl;
   // A still-processing asset has no generated URL yet — that is not an error,
   // the processing overlay covers it. Only treat a missing or failed URL as a
   // fallback when the asset is not actively processing.
   const imageError =
     !isProcessing &&
-    (currentImageUrl === '' || failedImageUrl === currentImageUrl);
+    (currentImageUrl === '' || failedImageUrls.includes(currentImageUrl));
   const isLoading =
     currentImageUrl !== '' && loadedImageUrl !== currentImageUrl && !imageError;
 
@@ -149,7 +157,7 @@ function MasonryImageTile({
       // After a real-image error, imageSrc swaps to the placeholder; when that
       // placeholder finishes loading, onLoad fires again. Do not report the
       // placeholder (or a missing URL) to the parent as a successful asset load.
-      if (currentImageUrl === '' || failedImageUrl === currentImageUrl) {
+      if (currentImageUrl === '' || failedImageUrls.includes(currentImageUrl)) {
         return;
       }
 
@@ -165,14 +173,31 @@ function MasonryImageTile({
       setLoadedImageUrl(currentImageUrl);
       onImageLoad?.();
     },
-    [currentImageUrl, failedImageUrl, onImageLoad],
+    [currentImageUrl, failedImageUrls, onImageLoad],
   );
 
   const handleImageError = useCallback(() => {
     setLoadedImageUrl(currentImageUrl);
-    setFailedImageUrl(currentImageUrl);
+    setFailedImageUrls((current) =>
+      current.includes(currentImageUrl)
+        ? current
+        : [...current, currentImageUrl],
+    );
+    if (
+      isUsingThumbnail &&
+      fullImageUrl !== '' &&
+      !failedImageUrls.includes(fullImageUrl)
+    ) {
+      return;
+    }
     onMediaError?.();
-  }, [currentImageUrl, onMediaError]);
+  }, [
+    currentImageUrl,
+    failedImageUrls,
+    fullImageUrl,
+    isUsingThumbnail,
+    onMediaError,
+  ]);
 
   const handleIngredientDrop = useCallback(
     (

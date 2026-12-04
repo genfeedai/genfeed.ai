@@ -284,7 +284,7 @@ export class PresignedUploadService {
       (isAudioCategory(category) && uploadMeta.hasAudio !== true)
     ) {
       this.loggerService.error(`${url} extracted no usable metadata`);
-      await this.rejectUpload(id, s3Key);
+      await this.rejectUpload(id, s3Key, uploadMeta?.thumbnailKey);
       throw new HttpException(
         {
           detail: isAudioCategory(category)
@@ -303,7 +303,7 @@ export class PresignedUploadService {
       typeof uploadMeta.size === 'number' &&
       uploadMeta.size > maxBytes
     ) {
-      await this.rejectUpload(id, s3Key);
+      await this.rejectUpload(id, s3Key, uploadMeta.thumbnailKey);
       throw new HttpException(
         {
           detail: `The uploaded file exceeds the ${maxBytes} byte limit.`,
@@ -330,6 +330,9 @@ export class PresignedUploadService {
     return await this.ingredientsService.patch(id, {
       s3Key,
       status: IngredientStatus.UPLOADED,
+      ...(uploadMeta.thumbnailKey
+        ? { thumbnailKey: uploadMeta.thumbnailKey }
+        : {}),
     });
   }
 
@@ -509,12 +512,23 @@ export class PresignedUploadService {
     }
   }
 
-  private async rejectUpload(id: string, s3Key: string): Promise<void> {
+  private async rejectUpload(
+    id: string,
+    s3Key: string,
+    thumbnailKey?: string,
+  ): Promise<void> {
     await this.patchFailed(id);
-    try {
-      await this.filesClientService.deleteStoredObject(s3Key);
-    } catch {
-      // FilesClientService already logged the failure; the ingredient is FAILED.
-    }
+    const keysToDelete = [s3Key, thumbnailKey].filter((key): key is string =>
+      Boolean(key),
+    );
+    await Promise.all(
+      keysToDelete.map(async (key) => {
+        try {
+          await this.filesClientService.deleteStoredObject(key);
+        } catch {
+          // FilesClientService already logged the failure; the ingredient is FAILED.
+        }
+      }),
+    );
   }
 }

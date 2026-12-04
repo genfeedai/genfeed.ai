@@ -4,6 +4,7 @@ import type { Readable } from 'node:stream';
 import {
   type SplitUploadedFrame,
   splitUploadedFramesResponseSchema,
+  uploadMetadataSchema,
 } from '@api/services/files-microservice/client/files-client-split.schema';
 import {
   FILES_REQUEST_TIMEOUT_MS,
@@ -41,23 +42,8 @@ import { Injectable } from '@nestjs/common';
 import type { AxiosResponse } from 'axios';
 import FormData from 'form-data';
 import type { Observable } from 'rxjs';
-import { z } from 'zod';
 
 const MULTIPART_MAX_BYTES = Number.POSITIVE_INFINITY;
-
-const uploadMetadataSchema = z
-  .object({
-    s3Key: z.string().min(1).optional(),
-    width: z.number().optional(),
-    height: z.number().optional(),
-    duration: z.number().optional(),
-    size: z.number().optional(),
-    hasAudio: z.boolean().optional(),
-    audioCodec: z.string().optional(),
-    container: z.string().optional(),
-    publicUrl: z.string().optional(),
-  })
-  .passthrough();
 
 /**
  * Perception downloads and hashes the whole asset, and extraction adds a seek,
