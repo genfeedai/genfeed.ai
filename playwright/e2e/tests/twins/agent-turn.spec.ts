@@ -107,9 +107,11 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
     await expect
       .poll(
         async () =>
-          JSON.stringify(
-            await (await twin.get(`https://${LLM_HOST}/__twin/calls`)).json(),
-          ),
+          (
+            (await (
+              await twin.get(`https://${LLM_HOST}/__twin/calls`)
+            ).json()) as { delivery?: string }[]
+          ).map((call) => call.delivery),
         { message: 'the twin never saw the call dropped', timeout: 30000 },
       )
       .toContain('client_aborted');
