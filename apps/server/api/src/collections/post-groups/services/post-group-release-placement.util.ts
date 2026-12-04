@@ -5,6 +5,24 @@ import type {
 import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 
 /**
+ * A post that went live ahead of its slot keeps the slot as its scheduled
+ * date, because that date is part of the approved content and is never
+ * rewritten. Readers place a published post at the moment it went live, so a
+ * calendar or a report never shows it in the future of its own publish time.
+ */
+export function placedAtOrBeforePublish(
+  scheduledAt: Date | null,
+  publishedAt: Date | null | undefined,
+): Date | null {
+  if (!scheduledAt || !publishedAt) {
+    return scheduledAt;
+  }
+  return publishedAt.getTime() < scheduledAt.getTime()
+    ? publishedAt
+    : scheduledAt;
+}
+
+/**
  * Where the release sits on a calendar. The group's own `scheduledAt` goes
  * stale the moment one of its targets is rescheduled on its own (a retry, a
  * post edited from its page, a reopen), so a queued release is placed by the
@@ -28,7 +46,20 @@ export function releasePlacement(
         target.targetExecutionState === TargetExecutionState.PUBLISHED,
     );
   if (isLive) {
-    return group.scheduledAt;
+    // A card moved on its own sits away from every target's slot and stays
+    // where the operator put it. A card still on the slot of a target that went
+    // live ahead of it is just the stale slot, so it follows the publish time.
+    const stale = targets.find(
+      (target) =>
+        target.targetExecutionState === TargetExecutionState.PUBLISHED &&
+        target.scheduledDate &&
+        group.scheduledAt &&
+        target.scheduledDate.getTime() === group.scheduledAt.getTime(),
+    );
+    return placedAtOrBeforePublish(
+      group.scheduledAt,
+      stale ? stale.publishedAt : null,
+    );
   }
 
   const queuedTimes = targets

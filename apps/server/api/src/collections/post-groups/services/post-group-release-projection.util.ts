@@ -2,6 +2,7 @@ import type {
   SchedulerPostGroup,
   SchedulerPostTarget,
 } from '@api/collections/post-groups/services/post-group.types';
+import { placedAtOrBeforePublish } from '@api/collections/post-groups/services/post-group-release-placement.util';
 import { stripHtmlToPlainText } from '@genfeedai/helpers';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
@@ -66,7 +67,10 @@ export function toSyntheticReleaseGroup(
     recurrence: null,
     rssFeedItemId: null,
     rssSourceId: null,
-    scheduledAt: target.scheduledDate,
+    scheduledAt: placedAtOrBeforePublish(
+      target.scheduledDate,
+      target.publishedAt,
+    ),
     status: target.targetExecutionState,
     statusTransitions: [],
     timezone: target.timezone,
