@@ -6,6 +6,9 @@ import { Traced } from '@libs/tracing/traced';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
+
+const FAILED_JOB_RETENTION = { age: 30 * 24 * 3600, count: 5000 } as const;
+
 @Traced()
 @Injectable()
 export class LlmCostSettlementQueueService {
@@ -19,7 +22,7 @@ export class LlmCostSettlementQueueService {
       attempts: 100,
       backoff: { type: 'fixed', delay: 30000 },
       removeOnComplete: 1000,
-      removeOnFail: false,
+      removeOnFail: FAILED_JOB_RETENTION,
     });
   }
 }

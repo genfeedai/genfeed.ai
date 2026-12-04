@@ -197,6 +197,12 @@ describe('canonical generated still to avatar boundary', () => {
     await service.step('org', 'run', 'operation');
     expect(prisma.ingredient.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
+        select: {
+          id: true,
+          s3Key: true,
+          sourceActionId: true,
+          status: true,
+        },
         where: expect.objectContaining({
           id: 'still',
           organizationId: 'org',
@@ -206,6 +212,9 @@ describe('canonical generated still to avatar boundary', () => {
           category: 'IMAGE',
         }),
       }),
+    );
+    expect(prisma.ingredient.findFirst.mock.calls[0]?.[0]).not.toHaveProperty(
+      'include',
     );
     expect(avatars.generateAvatarVideo).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -444,12 +453,27 @@ describe('canonical generated still to avatar boundary', () => {
     await service.step('org', 'run', 'operation');
     expect(prisma.ingredient.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
+        select: {
+          id: true,
+          metadata: {
+            select: {
+              externalId: true,
+              externalProvider: true,
+            },
+          },
+          s3Key: true,
+          sourceActionId: true,
+          status: true,
+        },
         where: expect.objectContaining({
           groupId: 'clip-group',
           id: { notIn: ['orphan'] },
         }),
         orderBy: { createdAt: 'desc' },
       }),
+    );
+    expect(prisma.ingredient.findFirst.mock.calls[0]?.[0]).not.toHaveProperty(
+      'include',
     );
   });
   it('fails and releases an undispatched stage found while reconciling a cancellation', async () => {

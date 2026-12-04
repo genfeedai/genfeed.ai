@@ -36,15 +36,24 @@ import {
 import { LoggerModule } from '@libs/logger/logger.module';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
-  buildBullMQConnection,
+  createSharedBullMQProducerConnection,
   parseRedisConnectionForWorkload,
   RedisWorkload,
   resolveBullMQWorkerConnectionProfile,
+  type SharedBullMQProducerConnection,
 } from '@libs/redis/redis-connection.utils';
 import { BullModule } from '@nestjs/bullmq';
-import { Module } from '@nestjs/common';
+import { Module, type OnApplicationShutdown } from '@nestjs/common';
 import { ConfigModule } from '@workers/config/config.module';
 import { ConfigService } from '@workers/config/config.service';
+
+const WORKERS_BULLMQ_SHARED_CONNECTION = Symbol(
+  'WORKERS_BULLMQ_SHARED_CONNECTION',
+);
+
+interface ManagedBullMQSharedConnection
+  extends SharedBullMQProducerConnection,
+    OnApplicationShutdown {}
 
 @Module({
   exports: [
@@ -57,16 +66,35 @@ import { ConfigService } from '@workers/config/config.service';
     LoggerModule,
     BullModule.forRootAsync({
       extraOptions: { manualRegistration: true },
+      extraProviders: [
+        {
+          inject: [ConfigService],
+          provide: WORKERS_BULLMQ_SHARED_CONNECTION,
+          useFactory: (
+            configService: ConfigService,
+          ): ManagedBullMQSharedConnection => {
+            const config = parseRedisConnectionForWorkload(
+              configService,
+              RedisWorkload.QUEUE,
+            );
+            const profile = resolveBullMQWorkerConnectionProfile(configService);
+            const shared = createSharedBullMQProducerConnection(
+              config,
+              profile,
+            );
+            return {
+              client: shared.client,
+              close: () => shared.close(),
+              onApplicationShutdown: () => shared.close(),
+            };
+          },
+        },
+      ],
       imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
-        const config = parseRedisConnectionForWorkload(
-          configService,
-          RedisWorkload.QUEUE,
-        );
-        const profile = resolveBullMQWorkerConnectionProfile(configService);
-        return { connection: buildBullMQConnection(config, profile) };
-      },
+      inject: [WORKERS_BULLMQ_SHARED_CONNECTION],
+      useFactory: (shared: ManagedBullMQSharedConnection) => ({
+        connection: shared.client,
+      }),
     }),
     BullModule.registerQueue(
       {
@@ -77,7 +105,15 @@ import { ConfigService } from '@workers/config/config.service';
           removeOnFail: true,
         },
       },
-      { name: BRAND_RELOCATION_QUEUE },
+      {
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: { delay: 2000, type: 'exponential' },
+          removeOnComplete: { age: 86_400, count: 1000 },
+          removeOnFail: { age: 604_800, count: 1000 },
+        },
+        name: BRAND_RELOCATION_QUEUE,
+      },
       {
         name: ACCOUNT_GENERATION_QUEUE,
         defaultJobOptions: {
@@ -241,7 +277,15 @@ import { ConfigService } from '@workers/config/config.service';
         },
         name: TURBO_REWRITE_QUEUE,
       },
-      { name: VIDEO_COMPLETION_QUEUE },
+      {
+        defaultJobOptions: {
+          attempts: 5,
+          backoff: { delay: 2000, type: 'exponential' },
+          removeOnComplete: { age: 60 * 60 },
+          removeOnFail: { age: 7 * 24 * 60 * 60 },
+        },
+        name: VIDEO_COMPLETION_QUEUE,
+      },
     ),
   ],
   providers: [

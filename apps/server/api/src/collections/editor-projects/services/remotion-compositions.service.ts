@@ -172,7 +172,10 @@ export class RemotionCompositionsService implements OnModuleInit {
           isDeleted: false,
           isActive: true,
         },
-        include: { role: true, brands: { select: { id: true } } },
+        select: {
+          brands: { select: { id: true } },
+          role: { select: { key: true } },
+        },
       }),
     ]);
     if (!brand || !member)
@@ -209,7 +212,10 @@ export class RemotionCompositionsService implements OnModuleInit {
         isDeleted: false,
         category: IngredientCategory.VIDEO,
       },
-      include: { metadata: true },
+      select: {
+        id: true,
+        metadata: { select: { duration: true } },
+      },
     });
     if (!source)
       throw new NotFoundException('Source video is unavailable in this brand.');

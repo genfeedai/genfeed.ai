@@ -148,7 +148,13 @@ export class AgentCampaignsService extends BaseService<
     }
 
     const existing = await this.prisma.agentCampaign.findFirst({
-      include: { agents: { select: { id: true } } },
+      select: {
+        agents: { select: { id: true } },
+        brandId: true,
+        campaignLeadStrategyId: true,
+        config: true,
+        organizationId: true,
+      },
       where: scopedWhere(organizationId, { id }),
     });
     if (!existing) {
@@ -211,7 +217,9 @@ export class AgentCampaignsService extends BaseService<
     id: string,
     organizationId: string,
   ): Promise<AgentCampaignDocument | null> {
-    return this.findOne(scopedWhere(organizationId, { id }), ['agents']);
+    return this.findOne(scopedWhere(organizationId, { id }), [
+      { path: 'agents', select: ['id'] },
+    ]);
   }
 
   /**

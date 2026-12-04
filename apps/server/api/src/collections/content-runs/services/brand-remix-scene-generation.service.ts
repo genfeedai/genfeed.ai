@@ -72,7 +72,12 @@ export class BrandRemixSceneGenerationService {
         groupId,
         category,
       }),
-      include: { metadata: true },
+      select: {
+        id: true,
+        s3Key: true,
+        sourceActionId: true,
+        status: true,
+      },
     });
     if (!asset || asset.sourceActionId?.startsWith('remix-source:'))
       throw new ConflictException(
@@ -225,7 +230,18 @@ export class BrandRemixSceneGenerationService {
           ? { id: stage.assetId }
           : { id: { notIn: saved.replacedAssetIds } }),
       }),
-      include: { metadata: true },
+      select: {
+        id: true,
+        s3Key: true,
+        sourceActionId: true,
+        status: true,
+        metadata: {
+          select: {
+            externalId: true,
+            externalProvider: true,
+          },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
     const acceptedLine = quote.items.find(

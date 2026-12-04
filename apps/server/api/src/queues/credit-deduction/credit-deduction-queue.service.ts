@@ -9,6 +9,11 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
 
+const ACCEPTED_GENERATION_FAILED_JOB_RETENTION = {
+  age: 30 * 24 * 3600,
+  count: 5000,
+} as const;
+
 function toBullMqJobId(value: string): string {
   return value.replaceAll(':', '-');
 }
@@ -41,7 +46,9 @@ export class CreditDeductionQueueService {
     );
     if (await this.resumeExistingJob(jobId)) return;
     await this.queue.add('deduct-credits', data, {
-      ...(data.acceptedGeneration ? { removeOnFail: false } : {}),
+      ...(data.acceptedGeneration
+        ? { removeOnFail: ACCEPTED_GENERATION_FAILED_JOB_RETENTION }
+        : {}),
       ...(data.acceptedGeneration
         ? { attempts: 20_160, backoff: { delay: 30_000, type: 'fixed' } }
         : {}),
@@ -69,7 +76,9 @@ export class CreditDeductionQueueService {
       ...(data.acceptedGeneration
         ? { attempts: 20_160, backoff: { delay: 30_000, type: 'fixed' } }
         : {}),
-      ...(data.acceptedGeneration ? { removeOnFail: false } : {}),
+      ...(data.acceptedGeneration
+        ? { removeOnFail: ACCEPTED_GENERATION_FAILED_JOB_RETENTION }
+        : {}),
       jobId,
     });
 
