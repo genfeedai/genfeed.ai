@@ -69,8 +69,8 @@ jobs:
           api-endpoint: http://localhost:3010/v1
           better-auth-secret: ${{ env.BETTER_AUTH_SECRET }}
 
-      - name: Build API, workers and twins
-        run: bunx turbo run build --filter=@genfeedai/api --filter=@genfeedai/workers --filter=@genfeedai/twins
+      - name: Build API, workers, files and twins
+        run: bunx turbo run build --filter=@genfeedai/api --filter=@genfeedai/workers --filter=@genfeedai/files --filter=@genfeedai/twins
 
       - name: Apply Prisma migrations to test DB
         run: bun x prisma migrate deploy

@@ -20,6 +20,7 @@ const CONTROL_PORT = 4711;
 const PROXY_PORT = 4712;
 const API_PORT = 3010;
 const WORKERS_PORT = 3011;
+const FILES_PORT = 3021;
 const WEB_PORT = 3000;
 
 const root = process.cwd();
@@ -169,6 +170,14 @@ async function main() {
     PORT: String(API_PORT),
   });
   await waitFor('api', `${apiOrigin}/v1/health`);
+
+  // Image and video results go through the files service, which stores them in
+  // the storage twin.
+  start('files', 'node', ['apps/server/dist/apps/files/main.js'], {
+    ...serverEnvironment,
+    PORT: String(FILES_PORT),
+  });
+  await waitFor('files', `http://127.0.0.1:${FILES_PORT}/v1/health`);
 
   start('workers', 'node', ['apps/server/dist/apps/workers/main.js'], {
     ...serverEnvironment,

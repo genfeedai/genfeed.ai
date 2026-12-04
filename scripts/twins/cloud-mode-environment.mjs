@@ -1,4 +1,5 @@
 import {
+  fakePassword,
   fakeStripePublishableKey,
   fakeStripeSecretKey,
 } from '../../packages/utils/test-secrets/fake-secrets.ts';
@@ -49,6 +50,8 @@ export function cloudModeEnvironment({ apiOrigin, appOrigin }) {
     FACEBOOK_API_VERSION: 'v26.0',
     FACEBOOK_GRAPH_URL: 'https://graph.facebook.com',
     FACEBOOK_REDIRECT_URI: `${appOrigin}/oauth/facebook`,
+    // The key the API and the files service share for internal calls.
+    GENFEEDAI_API_KEY: `twin-${fakePassword()}`,
     GENFEEDAI_API_PUBLIC_URL: apiOrigin,
     GENFEEDAI_API_URL: apiOrigin,
     GENFEEDAI_APP_URL: appOrigin,

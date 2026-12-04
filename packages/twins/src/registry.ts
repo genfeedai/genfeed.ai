@@ -1,6 +1,7 @@
 import type { Twin } from './twin.js';
 import { createLlmTwin } from './twins/llm/index.js';
 import { createReplicateTwin } from './twins/replicate/index.js';
+import { createStorageTwin } from './twins/storage/index.js';
 import { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
 import { createStripeTwin } from './twins/stripe/index.js';
 
@@ -26,5 +27,6 @@ export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
     }),
     createLlmTwin(),
     createReplicateTwin({ webhookSecret: config.replicateWebhookSecret }),
+    createStorageTwin(),
   ];
 }
