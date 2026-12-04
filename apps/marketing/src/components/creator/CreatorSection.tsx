@@ -1,8 +1,10 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { CreatorSectionProps } from '@props/content/creator.props';
-import { Button } from '@ui/primitives/button';
+import { buttonVariants } from '@ui/primitives/button.variants';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
+
+const VIEW_MORE_CLASS = 'h-12 w-full justify-center rounded-full';
 
 /**
  * One kind of content on the profile: a small label, the first tiles, and a
@@ -21,22 +23,21 @@ export default function CreatorSection({
 
   return (
     <section className="space-y-3">
-      <h2 className="px-1 text-xs font-medium uppercase tracking-[0.18em] text-foreground/50">
+      <h2 className="px-1 text-xs font-medium uppercase tracking-label text-foreground/50">
         {title}
       </h2>
       {children}
       {href ? (
-        <Button
-          asChild
-          className="h-12 w-full justify-center rounded-full"
-          variant={ButtonVariant.SECONDARY}
-          withWrapper={false}
+        <Link
+          className={buttonVariants({
+            className: VIEW_MORE_CLASS,
+            variant: ButtonVariant.SECONDARY,
+          })}
+          href={href}
         >
-          <Link href={href}>
-            View more {title.toLowerCase()}
-            <ArrowRight aria-hidden="true" className="size-4" />
-          </Link>
-        </Button>
+          View more {title.toLowerCase()}
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
       ) : null}
     </section>
   );

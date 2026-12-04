@@ -39,7 +39,7 @@ export default function CreatorHeader({
       />
 
       <div className="min-w-0">
-        <h1 className="break-words text-2xl font-bold leading-tight text-foreground">
+        <h1 className="break-words text-2xl font-semibold leading-tight text-foreground">
           {label}
         </h1>
         <p className="text-sm text-foreground/60">@{handle}</p>
