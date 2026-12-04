@@ -16,6 +16,14 @@ import {
 
 const PIN_KEY = 'default';
 const RELOAD_INTERVAL_MS = 60_000;
+/** Prisma: the table does not exist in the current database. */
+const MISSING_TABLE_CODE = 'P2021';
+
+function describeFailure(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === 'string') return code;
+  return error instanceof Error ? error.message : String(error);
+}
 
 export interface WorkflowCatalogRefresh {
   commit: string;
@@ -39,6 +47,7 @@ export class WorkflowCatalogPinService
   implements OnApplicationBootstrap, OnModuleDestroy
 {
   private appliedCommit: string | undefined;
+  private reportedFailure: string | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(
@@ -87,10 +96,17 @@ export class WorkflowCatalogPinService
     };
   }
 
-  /** Reads the stored refresh and applies it when this instance has not. Never throws. */
+  /**
+   * Reads the stored refresh and applies it when this instance has not. Never
+   * throws. A read that keeps failing the same way is reported once, as an
+   * error, and then as a warning each minute until it recovers: the pin built
+   * into the release keeps serving meanwhile. A table that is not migrated yet
+   * is only ever a warning.
+   */
   async reload(): Promise<void> {
     try {
       const current = await this.findCurrent();
+      this.reportedFailure = undefined;
       if (!current || current.commit === this.appliedCommit) return;
       const taken = applyCatalogWorkflowTemplates(current.workflows, {
         warn: (message) => this.logger.warn(String(message)),
@@ -100,6 +116,22 @@ export class WorkflowCatalogPinService
         `Workflow catalog refreshed to ${current.repository}@${current.commit}: ${taken.length} workflows`,
       );
     } catch (error) {
+      const failure = describeFailure(error);
+      if (failure === MISSING_TABLE_CODE) {
+        // The deploy boots the new release (boot smoke) before it migrates, so
+        // the table is missing for a few minutes on a release that adds it.
+        this.logger.warn(
+          'Workflow catalog refresh table is not migrated yet; serving the pinned catalog',
+        );
+        return;
+      }
+      if (failure === this.reportedFailure) {
+        this.logger.warn(
+          `Workflow catalog refresh still unreadable (${failure}); serving the pinned catalog`,
+        );
+        return;
+      }
+      this.reportedFailure = failure;
       this.logger.error('Could not reload the workflow catalog refresh', {
         error,
       });
