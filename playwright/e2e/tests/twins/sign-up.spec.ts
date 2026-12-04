@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { APP_ROUTES } from '../../../../packages/contracts/src/constants/routes.constant';
 import { fakePassword } from '../../../../packages/utils/test-secrets/fake-secrets';
 import { readJournal } from './journal';
+import { waitForSignUpWindow } from './session';
 
 test.describe('Provider twins — sign up against the real stack', () => {
   test('a visitor creates an account and no provider call escapes the twins', async ({
@@ -11,6 +12,7 @@ test.describe('Provider twins — sign up against the real stack', () => {
     // The Stripe twin keeps its ids across a run because the database does, so
     // the journal is read from where this test started, not reset.
     const seen = (await readJournal()).length;
+    await waitForSignUpWindow();
     await page.goto(APP_ROUTES.SIGN_UP, { waitUntil: 'domcontentloaded' });
     await page.getByRole('link', { name: 'Email & password' }).click();
     await expect(page).toHaveURL(/\/sign-up\/password(?:\?|$)/);

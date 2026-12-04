@@ -93,7 +93,9 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
         timeout: 60000,
       })
       .toBeGreaterThan(callsBefore);
-    await apiPatch(`/agent/runs/${turn.executionId}`, user, {});
+    await apiPatch(`/agent/runs/${turn.executionId}`, user, {
+      status: 'CANCELLED',
+    });
 
     await expect
       .poll(async () => await runsText(user), {

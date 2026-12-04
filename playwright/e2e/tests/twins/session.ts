@@ -57,6 +57,19 @@ async function expectOk(response: Response, step: string): Promise<Response> {
  * Better Auth limits sign-ups to a few every ten seconds from one address, and
  * a run signs up one user per test. Wait out the limit rather than share users.
  */
+const SIGN_UP_WINDOW_MS = 11_000;
+let lastSignUpAt = 0;
+
+/** Holds until the sign-up limit window has passed since the last API sign-up. */
+export async function waitForSignUpWindow(): Promise<void> {
+  await expect
+    .poll(() => Date.now() - lastSignUpAt >= SIGN_UP_WINDOW_MS, {
+      intervals: [1000],
+      timeout: 30000,
+    })
+    .toBe(true);
+}
+
 async function signUpWithRetry(email: string): Promise<Response> {
   let response: Response | undefined;
   await expect
@@ -74,6 +87,7 @@ async function signUpWithRetry(email: string): Promise<Response> {
           },
           method: 'POST',
         });
+        lastSignUpAt = Date.now();
         return response.status;
       },
       { intervals: [2000], timeout: 60000 },
