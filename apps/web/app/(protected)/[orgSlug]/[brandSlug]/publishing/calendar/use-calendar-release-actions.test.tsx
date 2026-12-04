@@ -247,3 +247,20 @@ describe('useCalendarReleaseActions campaign change', () => {
     expect(hook.result.current.releases[0]?.campaignId).toBe('campaign-b');
   });
 });
+
+describe('useCalendarReleaseActions selection', () => {
+  it('exposes the selected release id, including one that is not loaded', () => {
+    const a = buildRelease('a', FUTURE);
+    const { hook } = setup([a]);
+
+    expect(hook.result.current.selectedReleaseId).toBeNull();
+
+    act(() => hook.result.current.setSelectedReleaseId('a'));
+    expect(hook.result.current.selectedReleaseId).toBe('a');
+    expect(hook.result.current.selectedRelease?.id).toBe('a');
+
+    act(() => hook.result.current.setSelectedReleaseId('elsewhere'));
+    expect(hook.result.current.selectedReleaseId).toBe('elsewhere');
+    expect(hook.result.current.selectedRelease).toBeNull();
+  });
+});
