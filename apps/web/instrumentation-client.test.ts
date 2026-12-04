@@ -142,14 +142,19 @@ describe('app Sentry instrumentation', () => {
 
     // Replay and the heap watchdog load through dynamic imports, which settle
     // after the idle callback fires.
-    await vi.waitFor(() => {
-      expect(recorded.heapWatchdogStarts).toBe(1);
-      expect(recorded.integrations).toEqual([{ name: 'Replay' }]);
-    });
+    // Under a loaded CI worker the first dynamic import of a module can take
+    // longer than waitFor's one second default, so give the imports room.
+    await vi.waitFor(
+      () => {
+        expect(recorded.heapWatchdogStarts).toBe(1);
+        expect(recorded.integrations).toEqual([{ name: 'Replay' }]);
+      },
+      { timeout: 10_000 },
+    );
     expect(recorded.replayOptions).toEqual([
       { maskAllInputs: true, maskAllText: true },
     ]);
-  });
+  }, 15_000);
 
   it('uses tree-shakeable named Sentry imports and dispatches router transitions', async () => {
     const source = readFileSync(
