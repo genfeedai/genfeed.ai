@@ -548,6 +548,7 @@ export default function ContentCalendarPage({
       isItemDraggable={isItemDraggable}
       onEventDrop={handleEventDrop}
       onToolbarChange={handleToolbarChange}
+      selectedItemId={selectedSlot?.identityKey ?? selectedRelease?.id ?? null}
       modal={modal}
       isLoading={isLoading}
     />

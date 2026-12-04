@@ -166,6 +166,33 @@ test.describe('Calendar — slot density', () => {
     );
   });
 
+  test('highlights the selected slot and dims the others', async ({
+    authenticatedPage,
+  }) => {
+    await mockCadenceCalendar(authenticatedPage);
+    await assertRouteRenders(
+      authenticatedPage,
+      brandPath(APP_ROUTES.PUBLISHING.CALENDAR),
+    );
+
+    const chips = authenticatedPage.locator('.gen-calendar-event-host--chip');
+    await expect(chips).toHaveCount(2, { timeout: 15_000 });
+    await expect(chips.first()).toHaveCSS('opacity', '0.72');
+
+    await chips.first().click();
+
+    const selected = authenticatedPage.locator(
+      '.gen-calendar-event-host--chip[data-selected]',
+    );
+    await expect(selected).toHaveCount(1, { timeout: 10_000 });
+    await expect(selected).toHaveCSS('opacity', '1');
+    await expect(
+      authenticatedPage.locator(
+        '.gen-calendar-event-host--chip:not([data-selected])',
+      ),
+    ).toHaveCSS('opacity', '0.45');
+  });
+
   test('month view shows filled vs missing counts instead of every ghost', async ({
     authenticatedPage,
   }) => {

@@ -52,6 +52,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -139,6 +140,23 @@ function scheduledInstant(item: CalendarItem): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/**
+ * Marks which event the side panel belongs to. The calendar instance is rebuilt
+ * whenever its options change, so the selection is written onto the DOM instead
+ * of into the options, and a selection change never rebuilds the grid.
+ */
+function markSelectedEvent(el: HTMLElement, selectedItemId: string | null) {
+  const isSelected =
+    selectedItemId !== null && el.dataset.eventId === selectedItemId;
+  if (isSelected) {
+    el.setAttribute('data-selected', 'true');
+    el.setAttribute('aria-current', 'true');
+  } else {
+    el.removeAttribute('data-selected');
+    el.removeAttribute('aria-current');
+  }
+}
+
 interface DayViewRowsProps<T extends CalendarItem> {
   getEventColor: (item: T) => string;
   items: T[];
@@ -146,6 +164,7 @@ interface DayViewRowsProps<T extends CalendarItem> {
   onEventClick: (item: T) => void;
   onEventIntent?: (item: T) => void;
   rows: Array<{ hour: number; minute: number }>;
+  selectedItemId: string | null;
   timezone: string;
   visibleDay: Date;
 }
@@ -157,6 +176,7 @@ function DayViewRows<T extends CalendarItem>({
   onEventClick,
   onEventIntent,
   rows,
+  selectedItemId,
   timezone,
   visibleDay,
 }: DayViewRowsProps<T>) {
@@ -194,7 +214,11 @@ function DayViewRows<T extends CalendarItem>({
             <div className="gen-calendar-day-row-events">
               {rowItems.map((item) => (
                 <Button
+                  aria-current={item.id === selectedItemId ? 'true' : undefined}
                   className="gen-calendar-day-row-event"
+                  data-selected={
+                    item.id === selectedItemId ? 'true' : undefined
+                  }
                   isDisabled={item.isDisabled}
                   key={item.id}
                   onClick={() => onEventClick(item)}
@@ -368,6 +392,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
   emptyState,
   isLoading = false,
   preferredTimes = [],
+  selectedItemId = null,
   timezone = 'UTC',
 }: ContentCalendarProps<T>) {
   const translate = useTranslations('pages.publishing.calendar');
@@ -396,6 +421,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
     setAnchor: setPreviewAnchor,
     timerRef: previewTimerRef,
   } = useEventPreview(renderEventPreview);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const selectedItemIdRef = useRef<string | null>(selectedItemId);
   const actionRootsRef = useRef(new WeakMap<HTMLElement, Root>());
   const accountRootsRef = useRef(new WeakMap<HTMLElement, Root>());
 
@@ -490,6 +517,10 @@ export default function ContentCalendarView<T extends CalendarItem>({
       view: { type: string };
     }) => {
       const item = info.event.extendedProps.item;
+      if (item) {
+        info.el.dataset.eventId = item.id;
+        markSelectedEvent(info.el, selectedItemIdRef.current);
+      }
       const actions = item && getEventActions ? getEventActions(item) : [];
 
       // Lets the page prepare what a click opens while the pointer or focus is
@@ -921,6 +952,21 @@ export default function ContentCalendarView<T extends CalendarItem>({
     [activeView, translate, views],
   );
 
+  // Runs before FullCalendar's own effect rebuilds the grid, so the ref is
+  // current when `eventDidMount` marks the fresh elements.
+  useLayoutEffect(() => {
+    selectedItemIdRef.current = selectedItemId;
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    for (const el of container.querySelectorAll<HTMLElement>(
+      '[data-event-id]',
+    )) {
+      markSelectedEvent(el, selectedItemId);
+    }
+  }, [selectedItemId]);
+
   // use-effect-audit: ignore registers the toolbar with the page shell
   useEffect(() => {
     onToolbarChange({ navigation, viewMenu });
@@ -962,6 +1008,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
                   ? 'fullcalendar-container gen-calendar-custom-day'
                   : 'fullcalendar-container'
               }
+              data-has-selection={selectedItemId ? 'true' : undefined}
+              ref={containerRef}
               style={calendarThemeStyle}
             >
               <FullCalendarHost
@@ -976,6 +1024,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
                   onEventClick={onEventClick}
                   onEventIntent={onEventIntent}
                   rows={dayViewRows}
+                  selectedItemId={selectedItemId}
                   timezone={timezone}
                   visibleDay={visibleDay}
                 />
