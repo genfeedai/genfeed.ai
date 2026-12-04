@@ -131,4 +131,33 @@ test.describe('Settings page header', () => {
       (bannerBox?.y ?? 0) + (bannerBox?.height ?? 0),
     );
   });
+
+  test('Profile on a phone keeps the banner readable and its corner actions clear of the fade', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ height: 800, width: 375 });
+    const settingsPage = new SettingsPage(authenticatedPage);
+    await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.PROFILE));
+
+    const picture = authenticatedPage.getByTestId('brand-profile-header');
+    await expect(picture).toBeVisible();
+    const bannerBox = await picture.locator('[data-ratio]').boundingBox();
+    const logoBox = await picture
+      .getByRole('button', { name: /upload profile picture/i })
+      .boundingBox();
+    const fadeBox = await picture
+      .getByTestId('brand-profile-banner-fade')
+      .boundingBox();
+
+    const bannerTop = bannerBox?.y ?? 0;
+    const bannerHeight = bannerBox?.height ?? 0;
+    // The logo covers at most the lower half of the short phone banner.
+    expect((logoBox?.y ?? 0) + 1).toBeGreaterThanOrEqual(
+      bannerTop + bannerHeight / 2 - 1,
+    );
+    // The fade starts in the lower half, below the banner's corner actions.
+    expect((fadeBox?.y ?? 0) + 1).toBeGreaterThanOrEqual(
+      bannerTop + bannerHeight / 2,
+    );
+  });
 });

@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   // What the page asked the brand to persist, copied, opened or refreshed.
   flows: [] as string[],
   persisted: {} as Record<string, unknown>,
-  setGenerateModalType: vi.fn(),
 }));
 
 function createBrandDetailState(overrides: Record<string, unknown> = {}) {
@@ -33,6 +32,9 @@ function createBrandDetailState(overrides: Record<string, unknown> = {}) {
     },
     handleGenerateBanner: () => {
       mocks.flows.push('generate banner');
+    },
+    handleGenerateConfirm: () => {
+      mocks.flows.push('generate confirmed');
     },
     handleGenerateLogo: () => {
       mocks.flows.push('generate logo');
@@ -58,9 +60,9 @@ function createBrandDetailState(overrides: Record<string, unknown> = {}) {
     hasBrandId: true,
     isGeneratingBanner: false,
     isGeneratingLogo: false,
+    isLoadError: false,
     isLoading: false,
     isUpdating: false,
-    setGenerateModalType: mocks.setGenerateModalType,
     ...overrides,
   };
 }
@@ -170,8 +172,20 @@ describe('BrandDetail', () => {
     mocks.brandDetail = createBrandDetailState({ brand: null });
     rerender(<BrandDetail />);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Error! Account not found.',
+      'The profile could not be loaded.',
     );
+  });
+
+  it('offers a retry when the brand could not be loaded', () => {
+    mocks.brandDetail = createBrandDetailState({
+      brand: null,
+      isLoadError: true,
+    });
+    render(<BrandDetail />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(mocks.flows).toEqual(['refresh']);
   });
 
   it('is one settings page with no tabs, accounts, links or articles', () => {
@@ -292,12 +306,11 @@ describe('BrandDetail', () => {
     expect(mocks.flows).toEqual(['copy https://genfeed.test/@brand-handle']);
   });
 
-  it('refreshes the brand after a generation is confirmed', () => {
+  it('hands a confirmed generation to the hook', () => {
     render(<BrandDetail />);
 
     fireEvent.click(screen.getByRole('button', { name: /Generate modal/ }));
 
-    expect(mocks.flows).toEqual(['refresh']);
-    expect(mocks.setGenerateModalType).toHaveBeenCalledWith(null);
+    expect(mocks.flows).toEqual(['generate confirmed']);
   });
 });

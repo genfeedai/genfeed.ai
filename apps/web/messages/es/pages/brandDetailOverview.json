@@ -22,5 +22,11 @@
   "primaryColorHex": "Código hexadecimal del color principal",
   "primaryColorDescription": "El color de acento de la marca en su página pública y en el contenido generado.",
   "publicProfileLabel": "Perfil público",
-  "publicProfileDescription": "Cualquiera con el enlace puede ver el perfil. Copiar y abrir se activan cuando es público."
+  "publicProfileDescription": "Cualquiera con el enlace puede ver el perfil. Copiar y abrir se activan cuando es público.",
+  "uploadBanner": "Subir banner",
+  "generateBanner": "Generar banner",
+  "bannerAlt": "Banner de {name}",
+  "logoAlt": "Logo de {name}",
+  "loadFailed": "No se pudo cargar el perfil.",
+  "loadRetry": "Reintentar"
 }

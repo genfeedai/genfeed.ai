@@ -21,7 +21,11 @@ const mockOpenConfirm = vi.fn();
 const mockOpenModal = vi.fn();
 const mockNotifyError = vi.fn();
 const mockLoggerError = vi.fn();
-type AssetStatusHandler = (data: { assetId: string; status: string }) => void;
+type AssetStatusHandler = (data: {
+  assetId: string;
+  status: string;
+  metadata?: { category?: string; parentId?: string };
+}) => void;
 const mockSubscribe = vi.fn(
   (_event: string, _handler: AssetStatusHandler): (() => void) => vi.fn(),
 );
@@ -931,5 +935,163 @@ describe('useBrandDetail', () => {
     expect(() => {
       handler({ assetId: 'asset-1', status: 'completed' });
     }).not.toThrow();
+  });
+
+  describe('generating spinners', () => {
+    const latestStatusHandler = (): AssetStatusHandler => {
+      const calls = mockSubscribe.mock.calls.filter(
+        ([event]) => event === 'asset-status',
+      );
+      return calls[calls.length - 1][1];
+    };
+
+    const renderLoaded = async () => {
+      const view = renderHook(() => useBrandDetail(), {
+        wrapper: queryClientWrapper(),
+      });
+      await waitFor(() => {
+        expect(view.result.current.brand).not.toBeNull();
+      });
+      return view;
+    };
+
+    it('starts the banner spinner when a banner generation is confirmed', async () => {
+      const { result } = await renderLoaded();
+
+      act(() => {
+        result.current.handleGenerateBanner();
+      });
+      expect(result.current.isGeneratingBanner).toBe(false);
+
+      act(() => {
+        result.current.handleGenerateConfirm();
+      });
+
+      expect(result.current.isGeneratingBanner).toBe(true);
+      expect(result.current.isGeneratingLogo).toBe(false);
+      expect(result.current.generateModalType).toBeNull();
+    });
+
+    it('starts the logo spinner when a logo generation is confirmed', async () => {
+      const { result } = await renderLoaded();
+
+      act(() => {
+        result.current.handleGenerateLogo();
+      });
+      act(() => {
+        result.current.handleGenerateConfirm();
+      });
+
+      expect(result.current.isGeneratingLogo).toBe(true);
+      expect(result.current.isGeneratingBanner).toBe(false);
+    });
+
+    it('stops only the matching spinner, and only on a final status', async () => {
+      const { result } = await renderLoaded();
+      act(() => {
+        result.current.handleGenerateBanner();
+      });
+      act(() => {
+        result.current.handleGenerateConfirm();
+      });
+      act(() => {
+        result.current.handleGenerateLogo();
+      });
+      act(() => {
+        result.current.handleGenerateConfirm();
+      });
+      expect(result.current.isGeneratingBanner).toBe(true);
+      expect(result.current.isGeneratingLogo).toBe(true);
+
+      act(() => {
+        latestStatusHandler()({
+          assetId: 'asset-1',
+          metadata: { category: AssetCategory.BANNER, parentId: 'brand-1' },
+          status: 'processing',
+        });
+      });
+      expect(result.current.isGeneratingBanner).toBe(true);
+
+      act(() => {
+        latestStatusHandler()({
+          assetId: 'asset-1',
+          metadata: { category: AssetCategory.BANNER, parentId: 'brand-1' },
+          status: 'completed',
+        });
+      });
+      expect(result.current.isGeneratingBanner).toBe(false);
+      expect(result.current.isGeneratingLogo).toBe(true);
+
+      act(() => {
+        latestStatusHandler()({
+          assetId: 'asset-2',
+          metadata: { category: AssetCategory.LOGO, parentId: 'brand-1' },
+          status: 'failed',
+        });
+      });
+      expect(result.current.isGeneratingLogo).toBe(false);
+      expect(mockNotifyError).toHaveBeenCalledWith(
+        'Logo generation failed. Your current logo was kept.',
+      );
+    });
+
+    it('ignores assets that are neither a banner nor a logo', async () => {
+      const { result } = await renderLoaded();
+      act(() => {
+        result.current.handleGenerateLogo();
+      });
+      act(() => {
+        result.current.handleGenerateConfirm();
+      });
+
+      act(() => {
+        latestStatusHandler()({
+          assetId: 'asset-3',
+          metadata: {
+            category: AssetCategory.REFERENCE,
+            parentId: 'brand-1',
+          },
+          status: 'failed',
+        });
+      });
+
+      expect(result.current.isGeneratingLogo).toBe(true);
+      expect(mockNotifyError).not.toHaveBeenCalled();
+    });
+
+    it('gives up on a spinner whose status event never arrives', async () => {
+      const { result } = await renderLoaded();
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          result.current.handleGenerateBanner();
+        });
+        act(() => {
+          result.current.handleGenerateConfirm();
+        });
+        expect(result.current.isGeneratingBanner).toBe(true);
+
+        act(() => {
+          vi.advanceTimersByTime(3 * 60 * 1000);
+        });
+
+        expect(result.current.isGeneratingBanner).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it('tells a failed load apart from a missing brand', async () => {
+    mockFindOne.mockRejectedValue(new Error('network'));
+
+    const { result } = renderHook(() => useBrandDetail(), {
+      wrapper: queryClientWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.isLoadError).toBe(true);
+    });
+    expect(result.current.brand).toBeNull();
   });
 });
