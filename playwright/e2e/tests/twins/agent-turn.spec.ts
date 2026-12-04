@@ -40,7 +40,10 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
       contentType: 'application/json',
     });
 
-    expect(await llmCalls()).toBeGreaterThan(0);
+    expect(
+      await llmCalls(),
+      JSON.stringify(turn).slice(0, 1500),
+    ).toBeGreaterThan(0);
     expect(JSON.stringify(turn)).toContain('Hello from the twin.');
   });
 
@@ -57,7 +60,10 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
       contentType: 'text/plain',
     });
 
-    expect(await llmCalls()).toBeGreaterThan(0);
+    expect(
+      await llmCalls(),
+      `${response.status} ${await response.clone().text()}`.slice(0, 1500),
+    ).toBeGreaterThan(0);
     expect(await credits(user)).toBe(before);
   });
 });
