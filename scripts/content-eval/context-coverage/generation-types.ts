@@ -108,6 +108,15 @@ export const GENERATION_TYPES: readonly GenerationTypeEntry[] = [
   },
   {
     enumRefs: {},
+    id: 'ai-actions-copy',
+    marker: 'resolveTextBrief',
+    note: 'The editor and agent ai_action copy actions (rewrite, shorten, expand, tone, SEO, hashtags, hooks, platform adaptation, suggestions) compose the harness brief for the caller brand and return a receipt; with no brand, or for the analysis actions, nothing is added. When the rules of the brand cannot be read, the default packs write it and the result carries a notice (#12129).',
+    path: 'harness',
+    smoke: null,
+    source: `${API}/endpoints/ai-actions/ai-actions.service.ts`,
+  },
+  {
+    enumRefs: {},
     id: 'ad-copy',
     marker: 'resolveBrief',
     path: 'harness',

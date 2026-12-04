@@ -6,12 +6,17 @@ import {
 } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
+import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
+import { TextGenerationReceiptService } from '@api/services/harness/text-generation-receipt.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { PromptEnhancementService } from '@api/services/prompt-enhancement/prompt-enhancement.service';
 import { ByokProvider } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 describe('AiActionsService', () => {
@@ -20,6 +25,8 @@ describe('AiActionsService', () => {
   let openRouterService: vi.Mocked<OpenRouterService>;
   let byokService: vi.Mocked<ByokService>;
   let loggerService: vi.Mocked<LoggerService>;
+  let harness: { formatBrief: vi.Mock; resolveTextBrief: vi.Mock };
+  let receipts: { build: vi.Mock };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -56,6 +63,19 @@ describe('AiActionsService', () => {
           },
         },
         {
+          provide: HarnessGenerationService,
+          useValue: {
+            formatBrief: vi.fn().mockReturnValue('BRAND RULES'),
+            resolveTextBrief: vi.fn().mockResolvedValue({ id: 'brief' }),
+          },
+        },
+        {
+          provide: TextGenerationReceiptService,
+          useValue: {
+            build: vi.fn().mockResolvedValue({ model: 'm', status: 'applied' }),
+          },
+        },
+        {
           provide: LoggerService,
           useValue: {
             error: vi.fn(),
@@ -70,6 +90,8 @@ describe('AiActionsService', () => {
     openRouterService = module.get(OpenRouterService);
     byokService = module.get(ByokService);
     loggerService = module.get(LoggerService);
+    harness = module.get(HarnessGenerationService);
+    receipts = module.get(TextGenerationReceiptService);
   });
 
   it('should be defined', () => {
@@ -77,6 +99,71 @@ describe('AiActionsService', () => {
   });
 
   describe('execute', () => {
+    describe('brand rules for copy actions', () => {
+      const actor = { brandId: 'brand-1', userId: 'user-1' };
+      const completion = {
+        choices: [{ message: { content: 'Rewritten' } }],
+        usage: { total_tokens: 10 },
+      } as never;
+
+      beforeEach(() => {
+        byokService.resolveApiKey.mockResolvedValue(undefined);
+        openRouterService.chatCompletion.mockResolvedValue(completion);
+      });
+
+      it('writes a rewrite against the brand brief and returns a receipt', async () => {
+        const result = await service.execute(
+          'org_123',
+          { action: AiActionType.REWRITE, content: 'Draft' },
+          actor,
+        );
+
+        const request = openRouterService.chatCompletion.mock.calls[0][0];
+        expect(request.messages[0].content).toContain('BRAND RULES');
+        expect(result.receipt).toEqual({ model: 'm', status: 'applied' });
+        expect(result.notice).toBeUndefined();
+      });
+
+      it('says so when the default packs wrote it', async () => {
+        harness.resolveTextBrief.mockResolvedValueOnce({
+          receipts: { brandOs: 'none', fallback: 'default_packs' },
+        });
+
+        const result = await service.execute(
+          'org_123',
+          { action: AiActionType.REWRITE, content: 'Draft' },
+          actor,
+        );
+
+        expect(result.notice).toContain("Genfeed's default style");
+      });
+
+      it('stops with a retryable error when no brief can be built', async () => {
+        harness.resolveTextBrief.mockResolvedValueOnce(null);
+        harness.formatBrief.mockReturnValueOnce('');
+
+        await expect(
+          service.execute(
+            'org_123',
+            { action: AiActionType.REWRITE, content: 'Draft' },
+            actor,
+          ),
+        ).rejects.toThrow(ServiceUnavailableException);
+        expect(openRouterService.chatCompletion).not.toHaveBeenCalled();
+      });
+
+      it('leaves analysis actions without the brand brief', async () => {
+        await service.execute(
+          'org_123',
+          { action: AiActionType.GRAMMAR_CHECK, content: 'Draft' },
+          actor,
+        );
+
+        expect(harness.resolveTextBrief).not.toHaveBeenCalled();
+        expect(receipts.build).not.toHaveBeenCalled();
+      });
+    });
+
     it('should throw BadRequestException for unknown action', async () => {
       const dto: ExecuteAiActionDto = {
         action: 'unknown_action' as never,
