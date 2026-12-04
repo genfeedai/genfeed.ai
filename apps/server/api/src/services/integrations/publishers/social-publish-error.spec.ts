@@ -167,9 +167,10 @@ describe('toMetaPublishError', () => {
       },
     });
 
-    expect(toMetaPublishError(error)?.message).toBe(
-      'Request failed with status code 400 - The video format is not supported (code 9007, subcode 2207026)',
-    );
+    expect(toMetaPublishError(error)).toMatchObject({
+      message:
+        'Request failed with status code 400 - The video format is not supported (code 9007, subcode 2207026)',
+    });
   });
 
   it('reads how long to wait from the business use case header', () => {
