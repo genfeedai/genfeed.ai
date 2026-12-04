@@ -17,12 +17,6 @@ import {
 import { formatMigrationDeployDiagnostic } from '@api-test/helpers/migration-deploy-diagnostics';
 import Redis from 'ioredis';
 import { z } from 'zod';
-import {
-  fakeStripeId,
-  fakeStripePublishableKey,
-  fakeStripeSecretKey,
-  fakeStripeWebhookSecret,
-} from '@genfeedai/utils/test-secrets/fake-secrets';
 
 const command = promisify(execFile);
 const RAW_LIMIT = 50 * 1024 * 1024;
@@ -704,10 +698,10 @@ export async function installLearningRuntimeEnvironment(
       dirname(resources.receiptPath),
       `${resources.fixtureId}-absent-aws-config`,
     ),
-    STRIPE_SECRET_KEY: fakeStripeSecretKey(),
-    STRIPE_PUBLISHABLE_KEY: fakeStripePublishableKey(),
-    STRIPE_WEBHOOK_SIGNING_SECRET: fakeStripeWebhookSecret(),
-    STRIPE_PRICE_PAYG: fakeStripeId('price'),
+    STRIPE_SECRET_KEY: 'sk_test_learning_runtime_unused',
+    STRIPE_PUBLISHABLE_KEY: 'pk_test_learning_runtime_unused',
+    STRIPE_WEBHOOK_SIGNING_SECRET: 'whsec_learning_runtime_unused',
+    STRIPE_PRICE_PAYG: 'price_learningruntimeunused',
     SENTRY_ENABLED: 'false',
     SENTRY_ENVIRONMENT: 'test',
     SENTRY_DSN: 'http://00000000000000000000000000000000@127.0.0.1:1/1',
