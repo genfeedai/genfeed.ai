@@ -1,10 +1,12 @@
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { describeChannelHashtagRule } from '@genfeedai/contracts/api-types/contracts/channel-hashtags.contract';
 import { getPlatformPreviewLimit } from '@genfeedai/contracts/constants';
+import { withRuleMarks } from '../rules';
 import type {
   ContentHarnessContribution,
   ContentHarnessInput,
   ContentHarnessPack,
+  HarnessRuleMark,
 } from '../types';
 import { isMotionFormat, matchesPlatform } from './platform-match';
 
@@ -24,7 +26,6 @@ function buildInstagramPlatformContribution(
   const limit = getPlatformPreviewLimit(CredentialPlatform.INSTAGRAM);
 
   const styleDirectives = [
-    'If the owner or brand voice sets a caption length, follow it over the defaults below.',
     'Land the hook in the first 125 characters of the caption; that is all a reader sees before "more".',
     'The caption adds to the visual (context, story, the takeaway); it does not repeat what is already on screen.',
     'For carousels: slide one is the hook, one idea per slide, the last slide gives the next step.',
@@ -36,29 +37,37 @@ function buildInstagramPlatformContribution(
     );
   }
 
-  const guardrails = [
-    `Hashtags go in the caption and each one names something in the post: ${describeChannelHashtagRule(CredentialPlatform.INSTAGRAM)}, never a block of generic tags.`,
-    'Do not write "link in bio" without saying what the link gives the reader.',
+  const hashtagRule = `Hashtags go in the caption and each one names something in the post: ${describeChannelHashtagRule(CredentialPlatform.INSTAGRAM)}, never a block of generic tags.`;
+  const linkRule =
+    'Do not write "link in bio" without saying what the link gives the reader.';
+  const guardrails = [hashtagRule, linkRule];
+  const marks: HarnessRuleMark[] = [
+    { kind: 'style', subject: 'caption-length', text: styleDirectives[0] },
+    { kind: 'style', subject: 'hashtags', text: hashtagRule },
+    { kind: 'style', subject: 'links', text: linkRule },
   ];
 
   if (limit) {
-    guardrails.push(
-      `Stay within ${limit.captionMaxLength} characters for the caption.`,
-    );
+    const limitRule = `Stay within ${limit.captionMaxLength} characters for the caption.`;
+    guardrails.push(limitRule);
+    marks.push({ kind: 'restriction', text: limitRule });
   }
 
-  return {
-    evaluationCriteria: [
-      'Instagram fold: does the first line stop the scroll before "more"?',
-      'Instagram save and share: is there something worth saving or sending to a friend?',
-      'Instagram visual fit: do caption and visual make one idea together?',
-    ],
-    guardrails,
-    styleDirectives,
-    systemDirectives: [
-      'Optimize for Instagram: saves, shares and watch time beat likes.',
-    ],
-  };
+  return withRuleMarks(
+    {
+      evaluationCriteria: [
+        'Instagram fold: does the first line stop the scroll before "more"?',
+        'Instagram save and share: is there something worth saving or sending to a friend?',
+        'Instagram visual fit: do caption and visual make one idea together?',
+      ],
+      guardrails,
+      styleDirectives,
+      systemDirectives: [
+        'Optimize for Instagram: saves, shares and watch time beat likes.',
+      ],
+    },
+    marks,
+  );
 }
 
 /**

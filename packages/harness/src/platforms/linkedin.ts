@@ -1,9 +1,11 @@
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { getPlatformPreviewLimit } from '@genfeedai/contracts/constants';
+import { withRuleMarks } from '../rules';
 import type {
   ContentHarnessContribution,
   ContentHarnessInput,
   ContentHarnessPack,
+  HarnessRuleMark,
 } from '../types';
 import { matchesPlatform } from './platform-match';
 
@@ -38,29 +40,41 @@ function buildLinkedInPlatformContribution(
     );
   }
 
+  const linkRule =
+    'Keep external links out of the post body; put them in the first comment.';
+  const hashtagRule = 'Use at most 5 hashtags, placed at the end.';
+  const marks: HarnessRuleMark[] = [
+    { kind: 'style', subject: 'links', text: linkRule },
+    { kind: 'style', subject: 'hashtags', text: hashtagRule },
+  ];
   const guardrails = [
-    'Keep external links out of the post body; put them in the first comment.',
-    'Use at most 5 hashtags, placed at the end.',
+    linkRule,
+    hashtagRule,
     'Do not open with corporate filler such as "I\'m excited to share" or "I\'m humbled to announce".',
     'Do not ask for engagement pods or "comment YES" style bait.',
   ];
 
   if (limit && !isArticle) {
-    guardrails.push(`Stay within ${limit.captionMaxLength} characters.`);
+    const limitRule = `Stay within ${limit.captionMaxLength} characters.`;
+    guardrails.push(limitRule);
+    marks.push({ kind: 'restriction', text: limitRule });
   }
 
-  return {
-    evaluationCriteria: [
-      'LinkedIn expansion: would the first two lines make a professional tap "see more"?',
-      'LinkedIn dwell: does every line earn the next one?',
-      'LinkedIn comment depth: does it invite a substantive reply from the target buyer or peer?',
-    ],
-    guardrails,
-    styleDirectives,
-    systemDirectives: [
-      'Optimize for LinkedIn: reading time and thoughtful comments from the right professionals beat broad reach.',
-    ],
-  };
+  return withRuleMarks(
+    {
+      evaluationCriteria: [
+        'LinkedIn expansion: would the first two lines make a professional tap "see more"?',
+        'LinkedIn dwell: does every line earn the next one?',
+        'LinkedIn comment depth: does it invite a substantive reply from the target buyer or peer?',
+      ],
+      guardrails,
+      styleDirectives,
+      systemDirectives: [
+        'Optimize for LinkedIn: reading time and thoughtful comments from the right professionals beat broad reach.',
+      ],
+    },
+    marks,
+  );
 }
 
 /**

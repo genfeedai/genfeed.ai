@@ -42,6 +42,26 @@ function cited(purpose: string, content: string) {
 }
 
 describe('formatHarnessBrief', () => {
+  it('prints the order of authority once, above the rules', () => {
+    const text = formatHarnessBrief({
+      ...brief([]),
+      guardrails: ['Stay within 2200 characters.'],
+      ruleAuthority: 'The request wins over the brand, the brand over Genfeed.',
+      systemDirectives: ['Write as Acme.'],
+    });
+
+    expect(text.split('ORDER OF AUTHORITY:')).toHaveLength(2);
+    expect(text.indexOf('ORDER OF AUTHORITY:')).toBeLessThan(
+      text.indexOf('SYSTEM DIRECTIVES:'),
+    );
+  });
+
+  it('prints no order of authority for a brief with no rules', () => {
+    expect(formatHarnessBrief({ ...brief([]), ruleAuthority: 'Order.' })).toBe(
+      '',
+    );
+  });
+
   it('separates cited Knowledge by purpose and keeps uncited memory as signals', () => {
     const text = formatHarnessBrief(
       brief([
