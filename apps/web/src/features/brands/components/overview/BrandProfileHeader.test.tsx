@@ -19,6 +19,7 @@ function renderHeader() {
   return render(
     <BrandProfileHeader
       brand={brand}
+      isGeneratingBanner={false}
       onGenerateBanner={vi.fn()}
       onGenerateLogo={vi.fn()}
       onUploadBanner={vi.fn()}
