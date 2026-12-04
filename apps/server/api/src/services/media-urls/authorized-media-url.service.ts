@@ -42,7 +42,6 @@ import * as Sentry from '@sentry/nestjs';
 
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 
-/** Most ingredients whose invalid stored key is remembered, so it logs once. */
 const MAX_LOGGED_GRANT_SKIPS = 10_000;
 
 /** Only record identities cross this boundary; raw URLs/keys are never inputs. */
@@ -51,6 +50,7 @@ const MAX_LOGGED_GRANT_SKIPS = 10_000;
 export class AuthorizedMediaUrlService implements OnModuleInit {
   private hasReportedMisconfiguration = false;
   private readonly loggedGrantSkips = new Set<string>();
+  private readonly signingCache = createSigningCache();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -91,7 +91,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     ingredientIds: readonly string[],
   ): Promise<MediaResourceProjection[]> {
     if (ingredientIds.length === 0) return [];
-    const sources = await this.readSources(scope.organizationId, ingredientIds);
+    const sources = await this.readCached(scope.organizationId, ingredientIds);
     const projections = sources
       .filter((source) => hasMediaRecordAccess(source, scope))
       .map((source) => this.projectSource(source));
@@ -437,21 +437,21 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     // Brand identity (logo, banner) is not generated media: it renders in the
     // brand switcher for every brand the member can open, so it skips the
     // selected-brand gate. Everything else stays gated.
-    const assets = await this.prisma.asset.findMany({
-      select: {
-        id: true,
-        category: true,
-        cloudObjectKey: true,
-        parentBrandId: true,
-        parentType: true,
-        userId: true,
-      },
-      where: {
-        id: { in: [...assetIds].slice(0, 500) },
-        parentOrgId: scope.organizationId,
-        isDeleted: false,
-      },
-    });
+    const orgId = scope.organizationId;
+    const now = Date.now();
+    const { hits: assets, missing } = this.signingCache.assets.partition(
+      orgId,
+      [...new Set(assetIds)].slice(0, 500),
+      now,
+    );
+    if (missing.length > 0) {
+      const fetched = await this.fetchAssets(orgId, missing);
+      for (const asset of fetched) {
+        if (resolveAssetStorageKey(asset))
+          this.signingCache.assets.set(orgId, asset.id, asset, now);
+        assets.push(asset);
+      }
+    }
     const visible = new Map<string, MediaAssetProjection>(
       assetIds.map((assetId) => [assetId, { assetId, url: null }]),
     );
@@ -893,9 +893,92 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     }
     return sources;
   }
+
+  invalidateIngredientMetadata = (orgId: string, id: string) =>
+    this.signingCache.sources.delete(orgId, id);
+  invalidateAssetMetadata = (orgId: string, id: string) =>
+    this.signingCache.assets.delete(orgId, id);
+
+  private async readCached(orgId: string, ids: readonly string[]) {
+    if (!orgId) throw new ForbiddenException('An organization is required');
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    const now = Date.now();
+    const cache = this.signingCache.sources;
+    const { hits, missing } = cache.partition(orgId, unique, now);
+    if (missing.length === 0) return hits;
+    const fetched = await this.readSources(orgId, missing);
+    for (const row of fetched) {
+      if (row.organizationId === orgId && row.s3Key && !row.storageExpiredAt)
+        cache.set(orgId, row.id, row, now);
+    }
+    return [...hits, ...fetched];
+  }
+
+  private fetchAssets(parentOrgId: string, ids: string[]) {
+    return this.prisma.asset.findMany({
+      select: {
+        category: true,
+        cloudObjectKey: true,
+        id: true,
+        parentBrandId: true,
+        parentType: true,
+        userId: true,
+      },
+      where: { id: { in: ids }, isDeleted: false, parentOrgId },
+    });
+  }
 }
 
-/** Brand kit assets that identify a brand rather than carry generated media. */
+const SIGNING_CACHE_TTL_MS = 30_000;
+const SIGNING_CACHE_MAX = 10_000;
+type CachedAsset = Awaited<
+  ReturnType<AuthorizedMediaUrlService['fetchAssets']>
+>[number];
+
+function createTenantTtlCache<T>() {
+  const map = new Map<string, { exp: number; val: T }>();
+  return {
+    delete: (org: string, id: string) => map.delete(`${org}:${id}`),
+    partition(org: string, ids: readonly string[], now: number) {
+      const hits: T[] = [];
+      const missing: string[] = [];
+      for (const id of ids) {
+        const key = `${org}:${id}`;
+        const hit = map.get(key);
+        if (hit && hit.exp > now) hits.push(hit.val);
+        else {
+          if (hit) map.delete(key);
+          missing.push(id);
+        }
+      }
+      return { hits, missing };
+    },
+    set(org: string, id: string, val: T, now: number) {
+      const key = `${org}:${id}`;
+      if (map.size >= SIGNING_CACHE_MAX && !map.has(key))
+        map.delete(map.keys().next().value as string);
+      map.delete(key);
+      map.set(key, { exp: now + SIGNING_CACHE_TTL_MS, val });
+    },
+  };
+}
+
+const createSigningCache = () => ({
+  assets: createTenantTtlCache<CachedAsset>(),
+  sources: createTenantTtlCache<MediaDeliverySource>(),
+});
+
+function resolveAssetStorageKey(asset: CachedAsset): string | null {
+  const folder =
+    asset.parentType === AssetParent.BRAND
+      ? BRAND_IDENTITY_FOLDERS[asset.category]
+      : undefined;
+  return trustedAssetKey(
+    asset.cloudObjectKey || (folder ? `${folder}/${asset.id}` : null),
+  );
+}
+
 const BRAND_IDENTITY_FOLDERS: Partial<Record<AssetCategory, string>> = {
   [AssetCategory.BANNER]: 'banners',
   [AssetCategory.LOGO]: 'logos',
@@ -904,18 +987,14 @@ const BRAND_IDENTITY_CATEGORIES = Object.keys(
   BRAND_IDENTITY_FOLDERS,
 ) as AssetCategory[];
 
-/** Stored key of a brand asset, or null when it is not a plain relative object key. */
 function trustedAssetKey(key: string | null): string | null {
   if (
     !key ||
     HTTP_PROTOCOL_PREFIX_PATTERN.test(key) ||
     key.startsWith('/') ||
     key.includes('\\') ||
-    key
-      .split('/')
-      .some((segment) => !segment || segment === '.' || segment === '..')
-  ) {
+    key.split('/').some((seg) => !seg || seg === '.' || seg === '..')
+  )
     return null;
-  }
   return key;
 }

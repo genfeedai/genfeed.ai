@@ -388,6 +388,30 @@ describe('ImagesOperationsController', () => {
             splitImage: vi.fn().mockResolvedValue({
               frames: [mockFrameBuffer, mockFrameBuffer],
             }),
+            splitImageAndUpload: vi.fn().mockResolvedValue({
+              frames: [
+                {
+                  col: 0,
+                  height: 480,
+                  index: 0,
+                  row: 0,
+                  s3Key: 'ingredients/images/frame-0.jpg',
+                  size: 4096,
+                  url: 'https://cdn.genfeed.ai/ingredients/images/frame-0.jpg',
+                  width: 640,
+                },
+                {
+                  col: 1,
+                  height: 480,
+                  index: 1,
+                  row: 0,
+                  s3Key: 'ingredients/images/frame-1.jpg',
+                  size: 4096,
+                  url: 'https://cdn.genfeed.ai/ingredients/images/frame-1.jpg',
+                  width: 640,
+                },
+              ],
+            }),
             uploadToS3: vi.fn().mockResolvedValue({
               height: 1080,
               publicUrl: 'https://cdn.genfeed.ai/images/test.png',
@@ -1121,7 +1145,18 @@ describe('ImagesOperationsController', () => {
       gridRows: 2,
     };
 
-    it('should split a contact sheet into frames', async () => {
+    const uploadedFrame = (index: number, cols = 2) => ({
+      col: index % cols,
+      height: 480,
+      index,
+      row: Math.floor(index / cols),
+      s3Key: `ingredients/images/frame-${index}.jpg`,
+      size: 4096,
+      url: `https://cdn.genfeed.ai/ingredients/images/frame-${index}.jpg`,
+      width: 640,
+    });
+
+    it('should split a contact sheet directly into storage without bouncing frame buffers back through uploadToS3', async () => {
       const result = await controller.splitContactSheet(
         mockRequest,
         mockImageId.toString(),
@@ -1135,9 +1170,23 @@ describe('ImagesOperationsController', () => {
         }),
         expect.any(Array),
       );
-      expect(filesClientService.splitImage).toHaveBeenCalled();
+      expect(filesClientService.splitImageAndUpload).toHaveBeenCalled();
+      expect(filesClientService.uploadToS3).not.toHaveBeenCalled();
       expect(result).toBeDefined();
-      expect(result.data.frames).toBeDefined();
+      expect(result.data.frames).toEqual([
+        {
+          id: mockImageId,
+          index: 0,
+          ingredientId: mockImageId,
+          url: 'https://cdn.genfeed.ai/ingredients/images/frame-0.jpg',
+        },
+        {
+          id: mockImageId,
+          index: 1,
+          ingredientId: mockImageId,
+          url: 'https://cdn.genfeed.ai/ingredients/images/frame-1.jpg',
+        },
+      ]);
     });
 
     it('should throw error for an invalid entity ID', async () => {
@@ -1212,24 +1261,65 @@ describe('ImagesOperationsController', () => {
       );
     });
 
-    it('should upload each frame to S3', async () => {
-      filesClientService.splitImage.mockResolvedValue({
-        frames: [
-          mockFrameBuffer,
-          mockFrameBuffer,
-          mockFrameBuffer,
-          mockFrameBuffer,
-        ],
+    it('persists split frame documents concurrently in bounded batches while preserving order', async () => {
+      filesClientService.splitImageAndUpload.mockResolvedValue({
+        frames: Array.from({ length: 4 }, (_, i) => uploadedFrame(i)),
       });
 
-      await controller.splitContactSheet(
+      let inFlight = 0;
+      let maxConcurrent = 0;
+      let releaseBatch!: () => void;
+      const batchGate = new Promise<void>((resolve) => {
+        releaseBatch = resolve;
+      });
+      let fourthStarted!: () => void;
+      const fourthStartedPromise = new Promise<void>((resolve) => {
+        fourthStarted = resolve;
+      });
+
+      sharedService.createMediaDocuments.mockImplementation(
+        async (_user, input) => {
+          inFlight += 1;
+          maxConcurrent = Math.max(maxConcurrent, inFlight);
+          const frameNumber = Number(String(input.label).replace('Frame ', ''));
+          if (frameNumber < 4) {
+            await batchGate;
+          } else {
+            fourthStarted();
+          }
+          inFlight -= 1;
+          return {
+            ingredientData: {
+              id: `cmframe00000000000000000${frameNumber}`,
+              toString: () => `cmframe00000000000000000${frameNumber}`,
+            },
+            metadataData: { id: mockMetadataId },
+          } as never;
+        },
+      );
+
+      const splitPromise = controller.splitContactSheet(
         mockRequest,
         mockImageId.toString(),
         splitDto,
         mockUser,
       );
 
-      expect(filesClientService.uploadToS3).toHaveBeenCalledTimes(4);
+      await fourthStartedPromise;
+      expect(maxConcurrent).toBe(4);
+      releaseBatch();
+
+      const result = await splitPromise;
+      expect(result.data.frames.map((frame) => frame.index)).toEqual([
+        0, 1, 2, 3,
+      ]);
+      expect(result.data.frames.map((frame) => frame.id)).toEqual([
+        'cmframe000000000000000001',
+        'cmframe000000000000000002',
+        'cmframe000000000000000003',
+        'cmframe000000000000000004',
+      ]);
+      expect(filesClientService.uploadToS3).not.toHaveBeenCalled();
     });
 
     it('should handle custom border inset', async () => {
@@ -1246,7 +1336,7 @@ describe('ImagesOperationsController', () => {
         mockUser,
       );
 
-      expect(filesClientService.splitImage).toHaveBeenCalledWith(
+      expect(filesClientService.splitImageAndUpload).toHaveBeenCalledWith(
         expect.any(String),
         2,
         2,
@@ -1261,8 +1351,8 @@ describe('ImagesOperationsController', () => {
         gridRows: 3,
       };
 
-      filesClientService.splitImage.mockResolvedValue({
-        frames: Array.from({ length: 12 }, () => mockFrameBuffer),
+      filesClientService.splitImageAndUpload.mockResolvedValue({
+        frames: Array.from({ length: 12 }, (_, i) => uploadedFrame(i, 4)),
       });
 
       const result = await controller.splitContactSheet(
@@ -1272,7 +1362,7 @@ describe('ImagesOperationsController', () => {
         mockUser,
       );
 
-      expect(filesClientService.splitImage).toHaveBeenCalledWith(
+      expect(filesClientService.splitImageAndUpload).toHaveBeenCalledWith(
         expect.any(String),
         3,
         4,
@@ -1281,7 +1371,7 @@ describe('ImagesOperationsController', () => {
       expect(result.data.frames.length).toBe(12);
     });
 
-    it('should set parent reference on split frames', async () => {
+    it('should set parent reference and reported frame dimensions on split frames', async () => {
       await controller.splitContactSheet(
         mockRequest,
         mockImageId.toString(),
@@ -1292,14 +1382,16 @@ describe('ImagesOperationsController', () => {
       expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
         mockUser,
         expect.objectContaining({
+          height: 480,
           parentId: mockImageId,
+          width: 640,
         }),
       );
     });
 
-    it('should update status to GENERATED for each frame', async () => {
-      filesClientService.splitImage.mockResolvedValue({
-        frames: [mockFrameBuffer, mockFrameBuffer],
+    it('should update s3Key and status to GENERATED for each frame', async () => {
+      filesClientService.splitImageAndUpload.mockResolvedValue({
+        frames: [uploadedFrame(0), uploadedFrame(1)],
       });
 
       await controller.splitContactSheet(
@@ -1310,7 +1402,11 @@ describe('ImagesOperationsController', () => {
       );
 
       expect(imagesService.patch).toHaveBeenCalledWith(expect.any(String), {
-        s3Key: 'ingredients/images/test',
+        s3Key: 'ingredients/images/frame-0.jpg',
+        status: IngredientStatus.GENERATED,
+      });
+      expect(imagesService.patch).toHaveBeenCalledWith(expect.any(String), {
+        s3Key: 'ingredients/images/frame-1.jpg',
         status: IngredientStatus.GENERATED,
       });
     });

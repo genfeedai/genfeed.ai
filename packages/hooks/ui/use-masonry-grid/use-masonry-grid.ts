@@ -50,6 +50,39 @@ interface ILayoutTransition {
 /** Hands over once the container stops moving, if the sweep never reports its end. */
 const TRANSITION_SETTLE_MS = 250;
 const WIDTH_TOLERANCE_PX = 1.5;
+const HEIGHT_TOLERANCE_PX = 0.5;
+const ASPECT_RATIO_PAIR_PATTERN =
+  /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/;
+
+function parseAspectRatio(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const pair = ASPECT_RATIO_PAIR_PATTERN.exec(raw);
+  if (pair) {
+    const width = Number(pair[1]);
+    const height = Number(pair[2]);
+    if (
+      Number.isFinite(width) &&
+      Number.isFinite(height) &&
+      width > 0 &&
+      height > 0
+    ) {
+      return width / height;
+    }
+    return null;
+  }
+  const numeric = Number(raw.trim());
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
+}
+
+function readPreSizedAspectRatio(item: HTMLElement): number | null {
+  const direct =
+    item.dataset.masonryAspectRatio ||
+    item.style.aspectRatio ||
+    item
+      .querySelector<HTMLElement>(':scope > [data-masonry-aspect-ratio]')
+      ?.getAttribute('data-masonry-aspect-ratio');
+  return parseAspectRatio(direct);
+}
 
 function lerp(from: number, to: number, progress: number): number {
   return from + (to - from) * progress;
@@ -187,12 +220,17 @@ export function useMasonryGrid<T extends MasonryItem>(
         }
       }
 
-      const itemHeights = masonryItems.map(
-        (item) =>
+      const itemHeights = masonryItems.map((item) => {
+        const measured =
           item.getBoundingClientRect().height ||
           item.offsetHeight ||
-          item.scrollHeight,
-      );
+          item.scrollHeight;
+        if (measured > 0) {
+          return measured;
+        }
+        const ratio = readPreSizedAspectRatio(item);
+        return ratio ? itemWidth / ratio : 0;
+      });
 
       const positions: IItemPosition[] = [];
 
@@ -592,8 +630,32 @@ export function useMasonryGrid<T extends MasonryItem>(
     };
 
     resizeObserverRef.current = new ResizeObserver((entries) => {
-      if (entries.some((entry) => entry.target === container)) {
+      const hasContainerEntry = entries.some(
+        (entry) => entry.target === container,
+      );
+      if (hasContainerEntry) {
         pendingContainerResize = true;
+      } else if (entries.length > 0 && layoutFrameRef.current?.isPacked) {
+        const previous = layoutFrameRef.current;
+        const allUnchanged = entries.every((entry) => {
+          const observedHeight = entry.contentRect?.height;
+          if (
+            typeof observedHeight !== 'number' ||
+            !Number.isFinite(observedHeight)
+          ) {
+            return false;
+          }
+          const index = previous.items.indexOf(entry.target as HTMLElement);
+          const packedHeight =
+            index >= 0 ? previous.frame.positions[index]?.height : undefined;
+          return (
+            packedHeight !== undefined &&
+            Math.abs(observedHeight - packedHeight) <= HEIGHT_TOLERANCE_PX
+          );
+        });
+        if (allUnchanged) {
+          return;
+        }
       }
       if (isResizeFrameScheduled) {
         return;
@@ -606,8 +668,15 @@ export function useMasonryGrid<T extends MasonryItem>(
     });
 
     resizeObserverRef.current.observe(container);
-    for (const item of container.querySelectorAll(':scope > .masonry-item')) {
-      resizeObserverRef.current.observe(item);
+    for (const item of container.querySelectorAll<HTMLElement>(
+      ':scope > .masonry-item',
+    )) {
+      // Pre-sized tiles derive height deterministically from container width,
+      // so observing only the container avoids O(N) per-tile ResizeObserver
+      // registrations and media-load relayout churn.
+      if (readPreSizedAspectRatio(item) === null) {
+        resizeObserverRef.current.observe(item);
+      }
     }
 
     return () => {

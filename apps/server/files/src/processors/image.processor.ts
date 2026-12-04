@@ -17,7 +17,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject } from '@nestjs/common';
 import type { Job } from 'bullmq';
 
-@Processor(QUEUE_NAMES.IMAGE_PROCESSING)
+@Processor(QUEUE_NAMES.IMAGE_PROCESSING, { concurrency: 4 })
 export class ImageProcessor extends WorkerHost {
   constructor(
     @Inject(WebSocketService) private webSocketService: WebSocketService,

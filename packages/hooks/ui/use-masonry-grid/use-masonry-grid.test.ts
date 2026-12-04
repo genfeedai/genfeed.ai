@@ -888,5 +888,105 @@ describe('useMasonryGrid', () => {
 
       expect(tileOffset(tiles[2])).toEqual({ x: 504, y: 108 });
     });
+
+    it('skips per-tile ResizeObserver registration for pre-sized tiles and packs from stored aspect ratio before DOM heights exist', () => {
+      const container = document.createElement('div');
+      Object.defineProperty(container, 'clientWidth', {
+        configurable: true,
+        value: 1000,
+      });
+
+      // Two pre-sized tiles (1:1 and 2:1) whose DOM heights are still 0 before media loads,
+      // plus one unsized tile that still needs per-tile observation.
+      const preSizedSquare = document.createElement('div');
+      preSizedSquare.className = 'masonry-item';
+      const squareInner = document.createElement('div');
+      squareInner.dataset.masonryAspectRatio = '1000 / 1000';
+      preSizedSquare.appendChild(squareInner);
+
+      const preSizedLandscape = document.createElement('div');
+      preSizedLandscape.className = 'masonry-item';
+      const landscapeInner = document.createElement('div');
+      landscapeInner.dataset.masonryAspectRatio = '16 / 8';
+      preSizedLandscape.appendChild(landscapeInner);
+
+      const unsizedTile = document.createElement('div');
+      unsizedTile.className = 'masonry-item';
+      Object.defineProperty(unsizedTile, 'offsetHeight', {
+        configurable: true,
+        value: 120,
+      });
+
+      container.append(preSizedSquare, preSizedLandscape, unsizedTile);
+      document.body.appendChild(container);
+
+      const layout = renderHook(
+        ({ items }: { items: { id: string }[] }) =>
+          useMasonryGrid(items, {
+            columns: { desktop: 2, mobile: 1, tablet: 2 },
+            gap: 8,
+            minColumnWidth: 240,
+          }),
+        { initialProps: { items: [] as { id: string }[] } },
+      );
+
+      act(() => {
+        layout.result.current.containerRef.current = container;
+        layout.rerender({ items: [{ id: 'sq' }, { id: 'land' }, { id: 'u' }] });
+      });
+      act(() => {
+        vi.runAllTimers();
+      });
+
+      const observer = MockResizeObserver.instances.at(-1);
+      expect(observer?.observe).toHaveBeenCalledWith(container);
+      expect(observer?.observe).not.toHaveBeenCalledWith(preSizedSquare);
+      expect(observer?.observe).not.toHaveBeenCalledWith(preSizedLandscape);
+      expect(observer?.observe).toHaveBeenCalledWith(unsizedTile);
+
+      // Column width = (1000 - 8) / 2 = 496px.
+      // Tile 0 (1:1) height = 496px, Tile 1 (2:1) height = 248px -> Tile 2 packs under Tile 1 at y = 248 + 8 = 256px!
+      expect(tileOffset(unsizedTile)).toEqual({ x: 504, y: 256 });
+      expect(layout.result.current.containerHeight).toBe(496);
+    });
+
+    it('ignores ResizeObserver tile notifications whose height matches the packed height', () => {
+      const queuedFrames: FrameRequestCallback[] = [];
+      vi.stubGlobal(
+        'requestAnimationFrame',
+        (callback: FrameRequestCallback) => {
+          queuedFrames.push(callback);
+          return queuedFrames.length;
+        },
+      );
+
+      const { container } = mountObservedContainer([100, 200], {
+        columns: { desktop: 2, mobile: 1, tablet: 2 },
+        gap: 8,
+        minColumnWidth: 240,
+      });
+      while (queuedFrames.length > 0) {
+        act(() => {
+          queuedFrames.shift()?.(0);
+        });
+      }
+
+      const observer = MockResizeObserver.instances.at(-1);
+      const tiles = Array.from(container.children) as HTMLElement[];
+
+      act(() => {
+        observer?.callback(
+          [
+            {
+              contentRect: { height: 100 },
+              target: tiles[0],
+            } as unknown as ResizeObserverEntry,
+          ],
+          observer as unknown as ResizeObserver,
+        );
+      });
+
+      expect(queuedFrames).toHaveLength(0);
+    });
   });
 });

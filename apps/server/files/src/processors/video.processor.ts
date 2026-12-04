@@ -38,7 +38,8 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject } from '@nestjs/common';
 import { Job } from 'bullmq';
 
-@Processor(QUEUE_NAMES.VIDEO_PROCESSING, withLongJobWorkerOptions({}))
+const VIDEO_WORKER = withLongJobWorkerOptions({ concurrency: 2 });
+@Processor(QUEUE_NAMES.VIDEO_PROCESSING, VIDEO_WORKER)
 export class VideoProcessor extends WorkerHost {
   constructor(
     @Inject(FFmpegService) private ffmpegService: FFmpegService,

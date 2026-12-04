@@ -6,7 +6,9 @@ import {
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import IngredientsMediaGrid from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
+import IngredientsMediaGrid, {
+  resolveIngredientAspectRatio,
+} from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
@@ -475,5 +477,82 @@ describe('IngredientsMediaGrid', () => {
       'data-selected',
       'true',
     );
+  });
+
+  describe('pre-sized masonry tiles from stored aspect ratios', () => {
+    it('renders explicit CSS aspect-ratio on image and video tile containers before media loads', () => {
+      render(<IngredientsMediaGrid {...baseProps} items={items} />);
+
+      const imageTileWrapper =
+        screen.getByTestId('image-tile-image-1').parentElement;
+      const videoTileWrapper =
+        screen.getByTestId('video-tile-video-1').parentElement;
+
+      expect(imageTileWrapper).toHaveAttribute(
+        'data-masonry-aspect-ratio',
+        '900 / 1200',
+      );
+      expect(imageTileWrapper?.style.aspectRatio).toBe('900 / 1200');
+
+      expect(videoTileWrapper).toHaveAttribute(
+        'data-masonry-aspect-ratio',
+        '1080 / 1920',
+      );
+      expect(videoTileWrapper?.style.aspectRatio).toBe('1080 / 1920');
+    });
+
+    it('resolves top-level width/height and aspectRatio strings and omits invalid or non-visual tiles', () => {
+      expect(
+        resolveIngredientAspectRatio({
+          category: IngredientCategory.IMAGE,
+          height: 720,
+          id: 'top-level-dims',
+          width: 1280,
+        } as unknown as IIngredient),
+      ).toBe('1280 / 720');
+
+      expect(
+        resolveIngredientAspectRatio({
+          category: IngredientCategory.VIDEO,
+          id: 'ratio-string',
+          metadata: { aspectRatio: '16:9' },
+        } as unknown as IIngredient),
+      ).toBe('16 / 9');
+
+      expect(
+        resolveIngredientAspectRatio({
+          category: IngredientCategory.IMAGE,
+          id: 'zero-dims',
+          metadata: { height: 0, width: 1080 },
+        } as unknown as IIngredient),
+      ).toBeUndefined();
+
+      render(
+        <IngredientsMediaGrid
+          {...baseProps}
+          items={[
+            {
+              category: IngredientCategory.IMAGE,
+              id: 'unsized-image',
+              status: IngredientStatus.GENERATED,
+            } as IIngredient,
+            {
+              category: IngredientCategory.TEXT,
+              id: 'text-card',
+              metadata: { height: 1000, width: 1000 },
+              metadataLabel: 'Note',
+              status: IngredientStatus.GENERATED,
+              text: 'No aspect ratio lock on text cards',
+            } as IIngredient,
+          ]}
+        />,
+      );
+
+      const unsizedWrapper = screen.getByTestId(
+        'image-tile-unsized-image',
+      ).parentElement;
+      expect(unsizedWrapper).not.toHaveAttribute('data-masonry-aspect-ratio');
+      expect(unsizedWrapper?.style.aspectRatio).toBe('');
+    });
   });
 });

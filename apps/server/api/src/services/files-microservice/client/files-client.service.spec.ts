@@ -187,6 +187,10 @@ describe('FilesClientService', () => {
       ],
       ['copy', (s) => s.copyInS3('a.png', 'b.png', 'images', 'images')],
       ['split-image', (s) => s.splitImage('https://cdn.test/a.png', 2, 2)],
+      [
+        'split-image direct upload',
+        (s) => s.splitImageAndUpload('https://cdn.test/a.png', 2, 2),
+      ],
     ])('sends the service key to %s', async (_route, call) => {
       await expect(sentHeaders(call, 'service-key')).resolves.toMatchObject({
         'x-api-key': 'service-key',
@@ -1230,6 +1234,114 @@ describe('FilesClientService', () => {
         'Failed to split image',
         expect.any(Error),
       );
+    });
+  });
+
+  describe('splitImageAndUpload', () => {
+    it('requests direct-to-S3 split with unguessable cloud keys and returns frame metadata without base64', async () => {
+      const { post, service } = createHarness();
+      const uploadedFrames = [
+        {
+          col: 0,
+          height: 480,
+          index: 0,
+          row: 0,
+          s3Key: 'ingredients/images/uuid-0.jpg',
+          size: 12345,
+          url: 'https://cdn.test/ingredients/images/uuid-0.jpg',
+          width: 480,
+        },
+        {
+          col: 1,
+          height: 480,
+          index: 1,
+          row: 0,
+          s3Key: 'ingredients/images/uuid-1.jpg',
+          size: 12346,
+          url: 'https://cdn.test/ingredients/images/uuid-1.jpg',
+          width: 480,
+        },
+        {
+          col: 0,
+          height: 480,
+          index: 2,
+          row: 1,
+          s3Key: 'ingredients/images/uuid-2.jpg',
+          size: 12347,
+          url: 'https://cdn.test/ingredients/images/uuid-2.jpg',
+          width: 480,
+        },
+        {
+          col: 1,
+          height: 480,
+          index: 3,
+          row: 1,
+          s3Key: 'ingredients/images/uuid-3.jpg',
+          size: 12348,
+          url: 'https://cdn.test/ingredients/images/uuid-3.jpg',
+          width: 480,
+        },
+      ];
+      post.mockReturnValue(of({ data: { frames: uploadedFrames } }));
+
+      const result = await service.splitImageAndUpload(
+        'https://cdn/sheet.png',
+        2,
+        2,
+        0,
+      );
+
+      expect(result).toEqual({ frames: uploadedFrames });
+      const [, payload] = post.mock.calls[0] as [
+        string,
+        {
+          borderInset: number;
+          gridCols: number;
+          gridRows: number;
+          imageUrl: string;
+          uploadKeys: string[];
+          uploadToS3: boolean;
+          uploadType: string;
+        },
+      ];
+      expect(payload).toMatchObject({
+        borderInset: 0,
+        gridCols: 2,
+        gridRows: 2,
+        imageUrl: 'https://cdn/sheet.png',
+        uploadToS3: true,
+        uploadType: 'images',
+      });
+      expect(payload.uploadKeys).toHaveLength(4);
+      expect(new Set(payload.uploadKeys).size).toBe(4);
+      for (const key of payload.uploadKeys) {
+        expect(key).toMatch(/^[a-f0-9-]{36}\.jpg$/);
+      }
+    });
+
+    it('rejects a malformed direct-upload response missing s3Key', async () => {
+      const { post, service } = createHarness();
+      post.mockReturnValue(
+        of({
+          data: {
+            frames: [
+              {
+                col: 0,
+                height: 480,
+                index: 0,
+                row: 0,
+                size: 100,
+                url: 'https://cdn.test/x.jpg',
+                width: 480,
+              },
+            ],
+          },
+        }),
+      );
+
+      await expect(
+        service.splitImageAndUpload('https://cdn/sheet.png', 2, 2),
+      ).rejects.toThrow();
     });
   });
 
