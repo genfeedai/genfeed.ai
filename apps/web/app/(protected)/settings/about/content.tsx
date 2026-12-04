@@ -15,6 +15,7 @@ import { getDesktopBridge } from '@/lib/desktop/runtime';
 import { isNewerRelease, parseLatestRelease } from './release-update';
 
 const subscribeToClientSurface = () => () => {};
+const COMMIT_SHA_PATTERN = /^[0-9a-f]{7,40}$/i;
 
 export default function AboutContent() {
   const translate = useTranslations('pages.about');
@@ -26,7 +27,7 @@ export default function AboutContent() {
   );
   const { version, releaseTag, commitSha, channel } = BUILD_METADATA;
   const shortSha = commitSha.slice(0, 7);
-  const commitUrl = /^[0-9a-f]{7,40}$/i.test(commitSha)
+  const commitUrl = COMMIT_SHA_PATTERN.test(commitSha)
     ? `https://github.com/genfeedai/genfeed.ai/commit/${commitSha}`
     : null;
   const [desktopVersion, setDesktopVersion] = useState<string | null>(null);
