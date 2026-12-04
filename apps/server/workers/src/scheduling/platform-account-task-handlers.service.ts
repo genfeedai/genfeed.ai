@@ -1,3 +1,4 @@
+import { AdminRecapService } from '@api/services/admin-recap/admin-recap.service';
 import { Injectable } from '@nestjs/common';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
 import { CronCreditsService } from '@workers/crons/credits/cron.credits.service';
@@ -10,7 +11,7 @@ import {
   type PlatformTaskHandler,
 } from '@workers/scheduling/platform-schedules.constants';
 
-/** Billing, credential, email, notification-retention and queue-metrics tasks. */
+/** Billing, credential, email, admin recap, notification-retention and queue-metrics tasks. */
 @Injectable()
 export class PlatformAccountTaskHandlers {
   constructor(
@@ -20,10 +21,13 @@ export class PlatformAccountTaskHandlers {
     private readonly notificationRetention: CronNotificationRetentionService,
     private readonly oauthClientCleanup: CronOAuthClientCleanupService,
     private readonly queueMetrics: QueueMetricsService,
+    private readonly adminRecap: AdminRecapService,
   ) {}
 
   createHandlers() {
     return {
+      [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP]: () =>
+        this.adminRecap.sendWeeklyRecap(),
       [PLATFORM_SCHEDULED_TASKS.LIFECYCLE_EMAILS]: () =>
         this.lifecycleEmails.processLifecycleEmails(),
       [PLATFORM_SCHEDULED_TASKS.CREATOR_SUBSCRIPTION_RENEWAL]: () =>

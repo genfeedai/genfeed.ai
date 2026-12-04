@@ -706,6 +706,10 @@ export default function PlatformFeatureSettingsFields({
             'emailReplyToAddress',
             translate('runtime.emailReplyToAddress'),
           )}
+          {nullableTextField(
+            'adminRecapRecipientEmail',
+            translate('runtime.adminRecapRecipientEmail'),
+          )}
         </PlatformSettingsGroup>
       </>
     );
