@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+import { readJournal, resetTwins } from './journal';
+import {
+  apiGet,
+  apiPost,
+  apiPostRaw,
+  signUpTwinUser,
+  type TwinUser,
+} from './session';
+
+const LLM_HOST = 'openrouter.ai';
+
+async function credits(user: TwinUser): Promise<number> {
+  const response = await apiGet<{ data: { total: number } }>(
+    '/subscriptions/current/credits',
+    user,
+  );
+  return response.data.total;
+}
+
+async function llmCalls(): Promise<number> {
+  return (await readJournal({ host: LLM_HOST, twin: 'llm' })).length;
+}
+
+test.describe('Provider twins — an agent turn against the LLM twin', () => {
+  test.beforeEach(async () => {
+    await resetTwins();
+  });
+
+  test('a scripted turn reaches the twin and its reply comes back', async (_fixtures, testInfo) => {
+    const user = await signUpTwinUser();
+
+    const turn = await apiPost<unknown>('/agent/threads/turns', user, {
+      content: 'twin-hello',
+    });
+    await testInfo.attach('turn.json', {
+      body: JSON.stringify(turn, null, 2),
+      contentType: 'application/json',
+    });
+
+    expect(await llmCalls()).toBeGreaterThan(0);
+    expect(JSON.stringify(turn)).toContain('Hello from the twin.');
+  });
+
+  test('a failed turn is reported and spends no credits', async (_fixtures, testInfo) => {
+    const user = await signUpTwinUser();
+    const before = await credits(user);
+
+    const response = await apiPostRaw('/agent/threads/turns', user, {
+      content: 'twin-fail',
+    });
+    await testInfo.attach('failed-turn.txt', {
+      body: `${response.status}\n${await response.text()}`,
+      contentType: 'text/plain',
+    });
+
+    expect(await llmCalls()).toBeGreaterThan(0);
+    expect(await credits(user)).toBe(before);
+  });
+});

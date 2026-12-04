@@ -101,21 +101,30 @@ export async function apiGet<T>(path: string, user: TwinUser): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** POST that hands back the raw response, for a call that is expected to fail. */
+export async function apiPostRaw(
+  path: string,
+  user: TwinUser,
+  body: unknown,
+): Promise<Response> {
+  return await fetch(`${apiBase()}${path}`, {
+    body: JSON.stringify(body),
+    headers: {
+      Authorization: `Bearer ${user.token}`,
+      'content-type': 'application/json',
+      ...appOriginHeader(),
+    },
+    method: 'POST',
+  });
+}
+
 export async function apiPost<T>(
   path: string,
   user: TwinUser,
   body: unknown,
 ): Promise<T> {
   const response = await expectOk(
-    await fetch(`${apiBase()}${path}`, {
-      body: JSON.stringify(body),
-      headers: {
-        Authorization: `Bearer ${user.token}`,
-        'content-type': 'application/json',
-        ...appOriginHeader(),
-      },
-      method: 'POST',
-    }),
+    await apiPostRaw(path, user, body),
     `POST ${path}`,
   );
   return (await response.json()) as T;
