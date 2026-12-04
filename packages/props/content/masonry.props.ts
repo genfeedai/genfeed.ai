@@ -115,8 +115,7 @@ export interface MasonryVideoProps extends BaseMasonryProps<IVideo> {
   onResize?: (ingredient: IVideo, format: IngredientFormat) => void;
 }
 
-export interface MasonryProps {
-  children: ReactNode;
+interface MasonryBaseProps {
   className?: string;
   minColumnWidth?: number;
   maxColumns?: number;
@@ -124,3 +123,30 @@ export interface MasonryProps {
   /** Expose the grid as a list of items, for a page that reads as a list. */
   isList?: boolean;
 }
+
+export interface MasonryChildrenProps extends MasonryBaseProps {
+  children: ReactNode;
+  items?: never;
+  getItemKey?: never;
+  renderItem?: never;
+  getItemAspectRatio?: never;
+  overscanPx?: never;
+  virtualizeThreshold?: never;
+}
+
+export interface VirtualizedMasonryProps<T = unknown> extends MasonryBaseProps {
+  children?: never;
+  items: readonly T[];
+  getItemKey: (item: T, index: number) => string;
+  renderItem: (item: T, index: number) => ReactNode;
+  getItemAspectRatio?: (
+    item: T,
+    index: number,
+  ) => number | string | null | undefined;
+  overscanPx?: number;
+  virtualizeThreshold?: number;
+}
+
+export type MasonryProps<T = unknown> =
+  | MasonryChildrenProps
+  | VirtualizedMasonryProps<T>;
