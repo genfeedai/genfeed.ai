@@ -392,6 +392,11 @@ export function useBrandDetail(): UseBrandDetailReturn {
 
   // The generate request returned, so the picture is now being made on a
   // webhook. Show the spinner on that picture until its status event arrives.
+  // A status event that never arrives must not leave a spinner on forever, so
+  // give up after a while and show what the brand holds now.
+  const generationFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const handleGenerateConfirm = useCallback(() => {
     if (generateModalType === 'banner') {
       setIsGeneratingBanner(true);
@@ -399,23 +404,16 @@ export function useBrandDetail(): UseBrandDetailReturn {
       setIsGeneratingLogo(true);
     }
     setGenerateModalType(null);
-  }, [generateModalType]);
 
-  // A status event that never arrives must not leave a spinner on forever:
-  // give up after a while and show what the brand holds now.
-  const isGenerating = isGeneratingBanner || isGeneratingLogo;
-  // use-effect-audit: ignore drives a DOM element or browser API
-  useEffect(() => {
-    if (!isGenerating) {
-      return;
+    if (generationFallbackRef.current) {
+      clearTimeout(generationFallbackRef.current);
     }
-    const timer = setTimeout(() => {
+    generationFallbackRef.current = setTimeout(() => {
       setIsGeneratingBanner(false);
       setIsGeneratingLogo(false);
-      findOneBrand();
+      void findOneBrand();
     }, GENERATION_FALLBACK_MS);
-    return () => clearTimeout(timer);
-  }, [findOneBrand, isGenerating]);
+  }, [findOneBrand, generateModalType]);
 
   const selectLink = useCallback((link: ILink | null) => {
     setSelectedLink(link);
