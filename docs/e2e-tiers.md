@@ -157,7 +157,7 @@ release-install, provider-twin, and Cloud execution. The `cloud` lane (`playwrig
 needs the Cloud build (test-only `NEXT_PUBLIC_GENFEED_E2E_DEPLOYMENT=cloud`, set by the
 `genfeed-cloud` input of `setup-playwright-app`; production Cloud is decided by a `*.genfeed.ai` host and ignores it) because the Community-built full tier gates credit reads
 behind `hasOrganizationBillingHint()`; the `e2e-cloud-billing` job of
-`playwright-full-nightly.yml` runs it and counts toward the nightly verdict. The `twins` lane (`playwright/e2e/tests/twins/`) runs the real stack behind the provider twins through `scripts/twins/run-twins-e2e.mjs`; `e2e-twins.yml` runs it on demand and, once wired, in the nightly and release full suite, never on a pull request. These are not broken-test quarantines, and their
+`playwright-full-nightly.yml` runs it and counts toward the nightly verdict. The `twins` lane (`playwright/e2e/tests/twins/`) runs the real stack behind the provider twins through `scripts/twins/run-twins-e2e.mjs`; `e2e-twins.yml` runs it in the nightly and release full suite (`full-suite.yml`, required by the master SHA verdict) and on demand, never on a pull request. These are not broken-test quarantines, and their
 presence does not prove that the other lane ran. Visual specs remain quarantined
 until a stable baseline job and update process exist. Quarantines retain owners,
 tracking issues, and expiry checks; they must not be moved into another-lane

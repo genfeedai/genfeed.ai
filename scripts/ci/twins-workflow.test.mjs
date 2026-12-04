@@ -11,8 +11,33 @@ const { parse: parseYaml } = createRequire(
   new URL('../../apps/server/api/package.json', import.meta.url),
 )('yaml');
 
-const TWIN_PROJECT = /playwright-twins\.config|test:e2e:twins|e2e-twins\.yml/;
-const CALLED_WORKFLOW = /uses: \.\/\.github\/workflows\/([\w.-]+)/g;
+const TWIN_PROJECT =
+  /playwright-twins\.config|test:e2e:twins|e2e-twins\.yml|run-twins-e2e/;
+const LOCAL_WORKFLOW = /^\.\/\.github\/workflows\/([\w.-]+)$/;
+const SAME_REPOSITORY_WORKFLOW =
+  /^genfeedai\/genfeed\.ai\/\.github\/workflows\/([\w.-]+)@/;
+
+/** `on` may be a string, a list or a mapping of events. */
+function eventsOf(workflow) {
+  const on = parseYaml(workflow).on ?? {};
+  if (typeof on === 'string') return { [on]: null };
+  if (Array.isArray(on))
+    return Object.fromEntries(on.map((name) => [name, null]));
+  return on;
+}
+
+function calledWorkflows(workflow) {
+  const jobs = parseYaml(workflow).jobs ?? {};
+  return Object.values(jobs)
+    .map((job) => job?.uses)
+    .filter((uses) => typeof uses === 'string')
+    .map(
+      (uses) =>
+        LOCAL_WORKFLOW.exec(uses.trim())?.[1] ??
+        SAME_REPOSITORY_WORKFLOW.exec(uses.trim())?.[1],
+    )
+    .filter(Boolean);
+}
 
 function readWorkflow(fileName) {
   return readFileSync(path.join(WORKFLOWS_DIRECTORY, fileName), 'utf8');
@@ -23,16 +48,16 @@ function runsTwinProject(fileName, seen = new Set()) {
   seen.add(fileName);
   const workflow = readWorkflow(fileName);
   if (TWIN_PROJECT.test(workflow)) return true;
-  return [...workflow.matchAll(CALLED_WORKFLOW)]
-    .map((match) => match[1])
-    .some((called) => runsTwinProject(called, seen));
+  return calledWorkflows(workflow).some((called) =>
+    runsTwinProject(called, seen),
+  );
 }
 
 test('pull requests never run the provider twin project, directly or through a called workflow', () => {
   const pullRequestWorkflows = readdirSync(WORKFLOWS_DIRECTORY)
     .filter((fileName) => /\.ya?ml$/.test(fileName))
     .filter((fileName) => {
-      const on = parseYaml(readWorkflow(fileName)).on ?? {};
+      const on = eventsOf(readWorkflow(fileName));
       return (
         'pull_request' in on ||
         'pull_request_target' in on ||
@@ -49,12 +74,10 @@ test('pull requests never run the provider twin project, directly or through a c
 });
 
 test('the twin workflow starts only on demand or when called', () => {
-  const parsed = parseYaml(readWorkflow('e2e-twins.yml'));
-
-  assert.deepEqual(Object.keys(parsed.on).sort(), [
-    'workflow_call',
-    'workflow_dispatch',
-  ]);
+  assert.deepEqual(
+    Object.keys(eventsOf(readWorkflow('e2e-twins.yml'))).sort(),
+    ['workflow_call', 'workflow_dispatch'],
+  );
 });
 
 test('the twin project sets its proxy and CA in the launcher and nowhere in application code', () => {

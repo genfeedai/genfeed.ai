@@ -32,14 +32,15 @@ const browserApiEndpoint = `http://localhost:${API_PORT}/v1`;
 const EXPORT_LINE = /^export ([A-Za-z_]+)=(".*")$/gmu;
 
 const children = [];
+let isCancelled = false;
 
-function start(name, command, args, env) {
+function start(name, command, args, env, { isInherited = false } = {}) {
   mkdirSync(logDirectory, { recursive: true });
   const log = openSync(path.join(logDirectory, `${name}.log`), 'a');
   const child = spawn(command, args, {
     cwd: root,
     env,
-    stdio: ['ignore', log, log],
+    stdio: isInherited ? 'inherit' : ['ignore', log, log],
   });
   child.once('error', (error) => {
     console.error(`[twins-e2e] ${name} failed to start: ${error.message}`);
@@ -51,6 +52,9 @@ function start(name, command, args, env) {
 async function waitFor(name, url, { acceptAnyStatus = false } = {}) {
   const deadline = Date.now() + 180_000;
   while (Date.now() < deadline) {
+    if (isCancelled) {
+      throw new Error('Stopped before the stack was ready.');
+    }
     const exited = children.find(
       (entry) => entry.name === name && entry.child.exitCode !== null,
     );
@@ -168,7 +172,8 @@ async function main() {
   );
   await waitFor('web', `http://localhost:${WEB_PORT}/playwright-ready`);
 
-  const playwright = spawn(
+  const playwright = start(
+    'playwright',
     'bunx',
     [
       'playwright',
@@ -177,23 +182,26 @@ async function main() {
       ...process.argv.slice(2),
     ],
     {
-      cwd: root,
-      env: {
-        ...process.env,
-        APP_BASE_URL: `http://localhost:${WEB_PORT}`,
-        E2E_API_ENDPOINT: browserApiEndpoint,
-        TWINS_CONTROL_URL: controlUrl,
-      },
-      stdio: 'inherit',
+      ...process.env,
+      APP_BASE_URL: `http://localhost:${WEB_PORT}`,
+      E2E_API_ENDPOINT: browserApiEndpoint,
+      TWINS_CONTROL_URL: controlUrl,
     },
+    { isInherited: true },
   );
-  return await new Promise((resolve) => {
-    playwright.once('exit', (code) => resolve(code ?? 1));
+  return await new Promise((resolve, reject) => {
+    playwright.once('error', reject);
+    playwright.once('exit', (code) => resolve(isCancelled ? 1 : (code ?? 1)));
   });
 }
 
-process.once('SIGINT', stopAll);
-process.once('SIGTERM', stopAll);
+function cancel() {
+  isCancelled = true;
+  stopAll();
+}
+
+process.once('SIGINT', cancel);
+process.once('SIGTERM', cancel);
 
 let exitCode = 1;
 try {
