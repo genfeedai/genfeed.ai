@@ -39,4 +39,13 @@ describe('CreatorFooter', () => {
       'https://app.genfeed.ai/sign-up',
     ]);
   });
+
+  it('gives Join Genfeed the full width of a phone and shrinks it back from sm up', () => {
+    render(<CreatorFooter handle="acme" />);
+
+    expect(screen.getByRole('link', { name: 'Join Genfeed' })).toHaveClass(
+      'w-full',
+      'sm:w-auto',
+    );
+  });
 });
