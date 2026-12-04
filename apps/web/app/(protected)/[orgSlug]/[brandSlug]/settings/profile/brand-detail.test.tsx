@@ -60,7 +60,6 @@ function createBrandDetailState(overrides: Record<string, unknown> = {}) {
     hasBrandId: true,
     isGeneratingBanner: false,
     isGeneratingLogo: false,
-    isLoadError: false,
     isLoading: false,
     isUpdating: false,
     ...overrides,
@@ -176,11 +175,17 @@ describe('BrandDetail', () => {
     );
   });
 
+  it('keeps a loaded profile on screen when a background refresh failed', () => {
+    // The brand query reports an error while it still holds the last data.
+    mocks.brandDetail = createBrandDetailState({ isLoadError: true });
+    render(<BrandDetail />);
+
+    expect(screen.getByLabelText('Name')).toHaveValue('Brand One');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('offers a retry when the brand could not be loaded', () => {
-    mocks.brandDetail = createBrandDetailState({
-      brand: null,
-      isLoadError: true,
-    });
+    mocks.brandDetail = createBrandDetailState({ brand: null });
     render(<BrandDetail />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

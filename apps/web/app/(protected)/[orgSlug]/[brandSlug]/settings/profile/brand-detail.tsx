@@ -42,7 +42,6 @@ export default function BrandDetail() {
     brandId,
     isGeneratingBanner,
     isGeneratingLogo,
-    isLoadError,
     isUpdating,
     handleGenerateBanner,
     handleGenerateConfirm,
@@ -95,7 +94,7 @@ export default function BrandDetail() {
     );
   }
 
-  if (!brand || isLoadError) {
+  if (!brand) {
     return (
       <Container icon={IdCard} label={t('profileTitle')}>
         <div className="flex max-w-3xl flex-col items-start gap-3">

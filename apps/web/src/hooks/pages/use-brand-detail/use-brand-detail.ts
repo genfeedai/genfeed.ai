@@ -393,24 +393,29 @@ export function useBrandDetail(): UseBrandDetailReturn {
   // The generate request returned, so the picture is now being made on a
   // webhook. Show the spinner on that picture until its status event arrives.
   // A status event that never arrives must not leave a spinner on forever, so
-  // give up after a while and show what the brand holds now.
-  const generationFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
+  // each picture gives up on its own three-minute deadline and shows what the
+  // brand holds now. A logo confirmed later never moves the banner's deadline.
+  const generationFallbackRef = useRef<{
+    banner: ReturnType<typeof setTimeout> | null;
+    logo: ReturnType<typeof setTimeout> | null;
+  }>({ banner: null, logo: null });
   const handleGenerateConfirm = useCallback(() => {
-    if (generateModalType === 'banner') {
-      setIsGeneratingBanner(true);
-    } else if (generateModalType === 'logo') {
-      setIsGeneratingLogo(true);
-    }
+    const type = generateModalType;
     setGenerateModalType(null);
-
-    if (generationFallbackRef.current) {
-      clearTimeout(generationFallbackRef.current);
+    if (!type) {
+      return;
     }
-    generationFallbackRef.current = setTimeout(() => {
-      setIsGeneratingBanner(false);
-      setIsGeneratingLogo(false);
+
+    const stopGenerating =
+      type === 'banner' ? setIsGeneratingBanner : setIsGeneratingLogo;
+    stopGenerating(true);
+
+    const pending = generationFallbackRef.current[type];
+    if (pending) {
+      clearTimeout(pending);
+    }
+    generationFallbackRef.current[type] = setTimeout(() => {
+      stopGenerating(false);
       void findOneBrand();
     }, GENERATION_FALLBACK_MS);
   }, [findOneBrand, generateModalType]);
@@ -537,7 +542,6 @@ export function useBrandDetail(): UseBrandDetailReturn {
     hasBrandId,
     isGeneratingBanner,
     isGeneratingLogo,
-    isLoadError: brandQuery.isError,
     isLoading,
     isUpdating,
     links,

@@ -314,8 +314,6 @@ export interface UseBrandDetailReturn {
   links: ILink[];
   selectedLink: ILink | null;
   isLoading: boolean;
-  /** The brand failed to load (not that it is missing); retry with `handleRefreshBrand`. */
-  isLoadError: boolean;
   isGeneratingBanner: boolean;
   isGeneratingLogo: boolean;
   deletingRefId: string | null;
