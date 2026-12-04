@@ -30,9 +30,6 @@ export default function AboutContent() {
     ? `https://github.com/genfeedai/genfeed.ai/commit/${commitSha}`
     : null;
   const [desktopVersion, setDesktopVersion] = useState<string | null>(null);
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>(
-    'idle',
-  );
   const [update, setUpdate] = useState<ReleaseUpdateState>({ status: 'idle' });
   const updateRequest = useRef<AbortController | null>(null);
 
@@ -68,10 +65,10 @@ export default function AboutContent() {
         ? [translate('copyDesktop', { version: desktopVersion })]
         : []),
     ].join(' · ');
-    const didCopy = await ClipboardService.getInstance().copyToClipboard(line, {
-      isSilent: true,
+    await ClipboardService.getInstance().copyToClipboard(line, {
+      errorMessage: translate('copyError'),
+      successMessage: translate('copied'),
     });
-    setCopyState(didCopy ? 'copied' : 'error');
   }
 
   async function checkUpdates() {
@@ -191,8 +188,6 @@ export default function AboutContent() {
         aria-live="polite"
         className="text-sm text-muted-foreground"
       >
-        {copyState === 'copied' && <p>{translate('copied')}</p>}
-        {copyState === 'error' && <p>{translate('copyError')}</p>}
         {update.status === 'current' && <p>{translate('current')}</p>}
         {update.status === 'error' && <p>{translate('updateError')}</p>}
         {update.status === 'available' && (

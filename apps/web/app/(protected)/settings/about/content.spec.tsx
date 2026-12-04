@@ -108,6 +108,8 @@ describe('About', () => {
         'v0.1.70 · abc1234 · self-hosted · web · version 0.1.70 · channel main',
       ),
     );
+    // The outcome is a toast from the clipboard service, not text on the page.
+    expect(screen.queryByText('Build details copied.')).toBeNull();
   });
   it('shows a newer stable release from the API host', async () => {
     vi.stubGlobal(
