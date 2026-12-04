@@ -28,6 +28,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/brand-kit-style.contract';
 import { parseBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import {
+  type BrandVideoFinishingV1,
   brandFinishingColumns,
   buildBrandVideoFinishing,
   parseBrandVideoFinishing,
@@ -63,6 +64,14 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
+
+/** The watermark values an operator can change on a brand (#12180). */
+export interface OperatorWatermarkPatch {
+  watermarkOpacity?: number;
+  watermarkPosition?: BrandVideoFinishingV1['watermark']['position'];
+  /** `null` or a blank string clears the text. */
+  watermarkText?: string | null;
+}
 
 @Traced()
 @Injectable()
@@ -354,6 +363,90 @@ export class BrandOsRevisionsService {
     return this.applyOwnerEdit(organizationId, brandId, {
       columns: values,
       edit: (previous) => withBrandIdentity(previous, values),
+    });
+  }
+
+  /**
+   * An operator changes the watermark text, opacity or position. The brand row
+   * and every live revision (the approved one and any open draft) take the same
+   * change in one transaction, so a later draft cannot carry the old values
+   * back to the row on approval (#12180). Superseded revisions stay as history,
+   * and a revision written before finishing existed has nothing to correct.
+   */
+  async applyOperatorWatermark(
+    organizationId: string,
+    brandId: string,
+    patch: OperatorWatermarkPatch,
+  ): Promise<void> {
+    const text =
+      patch.watermarkText === undefined
+        ? undefined
+        : patch.watermarkText?.trim() || null;
+    const columns = {
+      ...(patch.watermarkOpacity === undefined
+        ? {}
+        : { watermarkOpacity: patch.watermarkOpacity }),
+      ...(patch.watermarkPosition === undefined
+        ? {}
+        : { watermarkPosition: patch.watermarkPosition }),
+      ...(text === undefined ? {} : { watermarkText: text }),
+    };
+    if (Object.keys(columns).length === 0) return;
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockBrand(tx, organizationId, brandId);
+      // sql-risk-audit: ignore bulk-write-tenant-review -- scoped by the locked brand id and organization.
+      await tx.brand.updateMany({
+        data: columns,
+        where: { id: brandId, isDeleted: false, organizationId },
+      });
+      const live = await tx.brandOsRevision.findMany({
+        where: {
+          brandId,
+          isDeleted: false,
+          organizationId,
+          status: { not: BrandOsRevisionStatus.SUPERSEDED },
+        },
+      });
+      for (const revision of live) {
+        const content = revision.content as unknown as IBrandKitDraft;
+        const finishing = parseBrandVideoFinishing(content.finishing);
+        if (!finishing) continue;
+        const { text: previousText, ...watermark } = finishing.watermark;
+        const nextText = text === undefined ? previousText : text;
+        const next = {
+          ...finishing,
+          watermark: {
+            ...watermark,
+            ...(patch.watermarkOpacity === undefined
+              ? {}
+              : { opacity: patch.watermarkOpacity }),
+            ...(patch.watermarkPosition === undefined
+              ? {}
+              : { position: patch.watermarkPosition }),
+            ...(nextText ? { text: nextText } : {}),
+          },
+        };
+        const isDraft = revision.status === BrandOsRevisionStatus.DRAFT;
+        await tx.brandOsRevision.update({
+          data: {
+            content: toPrismaJson({ ...content, finishing: next }),
+            // An open draft moves on, so an approval holding the old token reloads.
+            ...(isDraft
+              ? {
+                  updatedAt: new Date(
+                    Math.max(Date.now(), revision.updatedAt.getTime() + 1),
+                  ),
+                }
+              : {}),
+          },
+          where: {
+            brandId,
+            id: revision.id,
+            isDeleted: false,
+            organizationId,
+          },
+        });
+      }
     });
   }
 

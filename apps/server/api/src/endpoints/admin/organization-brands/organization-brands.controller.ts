@@ -1,4 +1,5 @@
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
+import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
@@ -70,6 +71,7 @@ const scanBrandSchema = z
 export class AdminOrganizationBrandsController {
   constructor(
     private readonly brandsService: BrandsService,
+    private readonly revisions: BrandOsRevisionsService,
     private readonly signupPrefillService: SignupPrefillService,
   ) {}
 
@@ -176,8 +178,39 @@ export class AdminOrganizationBrandsController {
       throw new BadRequestException('Invalid brand update');
     }
     await this.findBrand(organizationId, brandId);
+    // The watermark rides on the Brand OS revision (#10187). Writing the brand
+    // row alone lets the next approval restore the old value (#12180).
+    const { watermarkOpacity, watermarkPosition, watermarkText, ...kit } =
+      parsed.data;
+    const watermark = {
+      ...(watermarkOpacity === undefined ? {} : { watermarkOpacity }),
+      ...(watermarkPosition === undefined ? {} : { watermarkPosition }),
+      ...(watermarkText === undefined ? {} : { watermarkText }),
+    };
+    const hasWatermark = Object.keys(watermark).length > 0;
+    if (hasWatermark) {
+      await runWithTenantContext({ organizationId }, () =>
+        this.revisions.applyOperatorWatermark(
+          organizationId,
+          brandId,
+          watermark,
+        ),
+      );
+    }
+    if (Object.keys(kit).length === 0) {
+      await this.brandsService.invalidateBrandContextCaches(
+        brandId,
+        organizationId,
+      );
+      return {
+        data: this.toSummary(
+          await this.findBrand(organizationId, brandId),
+          organizationId,
+        ),
+      };
+    }
     const updated = await runWithTenantContext({ organizationId }, () =>
-      this.brandsService.patch(brandId, parsed.data),
+      this.brandsService.patch(brandId, kit),
     );
     return { data: this.toSummary(updated, organizationId) };
   }

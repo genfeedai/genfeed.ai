@@ -1249,6 +1249,134 @@ describe('BrandOsRevisionsService', () => {
     });
   });
 
+  describe('Operator watermark change (#12180)', () => {
+    function approvedWithText(): BrandOsRevision {
+      const approved = row('rev-1', 1, BrandOsRevisionStatus.APPROVED);
+      approved.content = {
+        ...draft(),
+        finishing: {
+          endCard: { durationSeconds: 3, isEnabled: false },
+          lut: { isEnabled: false },
+          watermark: {
+            opacity: 0.5,
+            position: 'top-left',
+            text: 'CurieQA',
+          },
+        },
+      } as unknown as Prisma.JsonValue;
+      return approved;
+    }
+
+    function finishingOf(record: BrandOsRevision | undefined) {
+      return (record?.content as unknown as IBrandKitDraft | undefined)
+        ?.finishing;
+    }
+
+    it('keeps a cleared text cleared when a later draft is approved', async () => {
+      const { brandWrites, rows, service } = harness([approvedWithText()]);
+
+      await service.applyOperatorWatermark(ORG, BRAND, { watermarkText: null });
+      expect(brandWrites).toEqual([{ watermarkText: null }]);
+
+      const created = await service.create(ORG, BRAND, draft());
+      expect(created.content.finishing?.watermark.text).toBeUndefined();
+      await service.approve(ORG, BRAND, created.id, USER, created.updatedAt);
+
+      expect(brandWrites.at(-1)).toMatchObject({
+        watermarkOpacity: 0.5,
+        watermarkPosition: 'top-left',
+        watermarkText: null,
+      });
+      expect(
+        rows.filter((record) => record.status === 'APPROVED'),
+      ).toHaveLength(1);
+    });
+
+    it('changes the opacity and position on the approved revision and the open draft', async () => {
+      const draftRow = row('rev-2', 2);
+      draftRow.content = approvedWithText().content;
+      const { rows, service } = harness([approvedWithText(), draftRow]);
+
+      await service.applyOperatorWatermark(ORG, BRAND, {
+        watermarkOpacity: 0.8,
+        watermarkPosition: 'bottom-left',
+      });
+
+      for (const record of rows) {
+        expect(finishingOf(record)?.watermark).toMatchObject({
+          opacity: 0.8,
+          position: 'bottom-left',
+          text: 'CurieQA',
+        });
+      }
+    });
+
+    it('sets a new text without touching the rest of the finishing', async () => {
+      const { brandWrites, rows, service } = harness([approvedWithText()]);
+
+      await service.applyOperatorWatermark(ORG, BRAND, {
+        watermarkText: 'acme.coffee',
+      });
+
+      expect(brandWrites).toEqual([{ watermarkText: 'acme.coffee' }]);
+      expect(finishingOf(rows[0])).toEqual({
+        endCard: { durationSeconds: 3, isEnabled: false },
+        lut: { isEnabled: false },
+        watermark: {
+          opacity: 0.5,
+          position: 'top-left',
+          text: 'acme.coffee',
+        },
+      });
+    });
+
+    it('treats a blank text as cleared', async () => {
+      const { brandWrites, service } = harness([approvedWithText()]);
+      await service.applyOperatorWatermark(ORG, BRAND, { watermarkText: '' });
+      expect(brandWrites).toEqual([{ watermarkText: null }]);
+    });
+
+    it('moves the open draft updatedAt so an approval in flight reloads', async () => {
+      const draftRow = row('rev-2', 2);
+      draftRow.content = approvedWithText().content;
+      const { rows, service } = harness([approvedWithText(), draftRow]);
+
+      await service.applyOperatorWatermark(ORG, BRAND, { watermarkText: null });
+
+      const [approved, open] = rows;
+      expect(approved?.updatedAt).toEqual(TIMESTAMP);
+      expect(open?.updatedAt.getTime()).toBeGreaterThan(TIMESTAMP.getTime());
+    });
+
+    it('leaves a revision written before finishing existed alone', async () => {
+      const legacy = row('rev-1', 1, BrandOsRevisionStatus.APPROVED);
+      const { brandWrites, rows, service } = harness([legacy]);
+
+      await service.applyOperatorWatermark(ORG, BRAND, { watermarkText: null });
+
+      expect(brandWrites).toEqual([{ watermarkText: null }]);
+      expect(finishingOf(rows[0])).toBeUndefined();
+    });
+
+    it('leaves superseded revisions as history', async () => {
+      const old = approvedWithText();
+      old.status = BrandOsRevisionStatus.SUPERSEDED;
+      const { rows, service } = harness([old]);
+
+      await service.applyOperatorWatermark(ORG, BRAND, { watermarkText: null });
+
+      expect(finishingOf(rows[0])?.watermark.text).toBe('CurieQA');
+    });
+
+    it('refuses a brand outside the organization before any write', async () => {
+      const { brandWrites, service } = harness([approvedWithText()]);
+      await expect(
+        service.applyOperatorWatermark('org-2', BRAND, { watermarkText: null }),
+      ).rejects.toThrow(NotFoundException);
+      expect(brandWrites).toEqual([]);
+    });
+  });
+
   describe('Video identity section (#10187)', () => {
     const video: NonNullable<IBrandKitDraft['video']> = {
       captions: {
