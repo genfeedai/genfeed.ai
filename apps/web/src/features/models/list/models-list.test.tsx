@@ -215,9 +215,7 @@ describe('ModelsList', () => {
     expect(mockFindAllPage.mock.calls[0]?.[0]).toMatchObject({
       isActive: true,
     });
-    expect(mockFindAllPage.mock.calls[0]?.[0]).not.toHaveProperty(
-      'lifecycles',
-    );
+    expect(mockFindAllPage.mock.calls[0]?.[0]).not.toHaveProperty('lifecycles');
   });
 
   it('sends every selected category and provider to the API before pagination', async () => {
@@ -347,9 +345,7 @@ describe('ModelsList', () => {
     await waitFor(() => {
       expect(mockFindAllPage).toHaveBeenCalled();
     });
-    expect(mockFindAllPage.mock.calls[0]?.[0]).not.toHaveProperty(
-      'lifecycles',
-    );
+    expect(mockFindAllPage.mock.calls[0]?.[0]).not.toHaveProperty('lifecycles');
   });
 
   it('requests the selected column sort for the full paginated result', async () => {

@@ -12,9 +12,8 @@ import type {
 import AppTable from '@ui/display/table/Table';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { CircleCheck, CircleX, Cpu, Pencil, Trash2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { LazyModalModel } from '@/components/lazy/modal/LazyModal';
 import ModelDetailPanel from '@/features/models/components/models/ModelDetailPanel';
 import { isUnregisteredModel } from '@/features/models/helpers/system-use.helper';
@@ -38,7 +37,6 @@ export default function ModelsList({
   onRefresh,
 }: ModelsListProps) {
   const translate = useTranslations('pages.models');
-  const router = useRouter();
   const {
     isAdminScope,
     catalogOverviewCards,
@@ -72,14 +70,6 @@ export default function ModelsList({
     onRefresh,
     isModelPinned,
   });
-
-  const openModel = useCallback(
-    (model: IModel) => {
-      if (getModelHref) router.push(getModelHref(model));
-      else handleViewDetails(model);
-    },
-    [getModelHref, router, handleViewDetails],
-  );
 
   // Outside the admin the search and the category filter live in the
   // settings layout's subbar: the Filters menu sits inside the search field.
@@ -268,7 +258,9 @@ export default function ModelsList({
         renderExpandedRow={
           renderExpandedRow
             ? (model) =>
-                isUnregisteredModel(model) ? undefined : renderExpandedRow(model)
+                isUnregisteredModel(model)
+                  ? undefined
+                  : renderExpandedRow(model)
             : undefined
         }
         onRowClick={handleRowClick}
