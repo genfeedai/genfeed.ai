@@ -21,7 +21,7 @@ import sharp from 'sharp';
 
 const TRAILING_SLASH_PATTERN = /\/$/;
 
-@Processor(QUEUE_NAMES.FILE_PROCESSING)
+@Processor(QUEUE_NAMES.FILE_PROCESSING, { concurrency: 4 })
 export class FileProcessor extends WorkerHost {
   constructor(
     private readonly configService: ConfigService,

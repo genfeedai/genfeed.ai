@@ -12,7 +12,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject } from '@nestjs/common';
 import type { Job } from 'bullmq';
 
-@Processor(QUEUE_NAMES.TASK_PROCESSING)
+@Processor(QUEUE_NAMES.TASK_PROCESSING, { concurrency: 4 })
 export class TaskProcessor extends WorkerHost {
   constructor(
     @Inject(FFmpegService) private readonly ffmpegService: FFmpegService,

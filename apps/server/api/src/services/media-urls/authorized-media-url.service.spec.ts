@@ -971,3 +971,190 @@ describe('AuthorizedMediaUrlService member projection of shared media', () => {
     expect(sources.map((entry) => entry.id)).toEqual([ingA, ingB]);
   });
 });
+
+describe('AuthorizedMediaUrlService signing metadata cache', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reuses cached ingredient metadata within the 30s TTL while still enforcing per-user authorization on every read', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
+    const { service, prisma } = await setup();
+    const otherUser = testId('user', 99);
+
+    const first = await service.projectIngredients(scope, [ingredientId]);
+    expect(first).toHaveLength(1);
+    expect(first[0].grant.state).toBe('READY');
+    expect(prisma.ingredient.findMany).toHaveBeenCalledTimes(1);
+
+    // Same tenant, second read hits cache (no extra DB query).
+    const second = await service.projectIngredients(scope, [ingredientId]);
+    expect(second).toHaveLength(1);
+    expect(second[0].grant.state).toBe('READY');
+    expect(prisma.ingredient.findMany).toHaveBeenCalledTimes(1);
+
+    // Different user in the same org still gets denied for USER-scoped private media!
+    const denied = await service.projectIngredients(
+      { organizationId, userId: otherUser },
+      [ingredientId],
+    );
+    expect(denied).toEqual([]);
+    expect(prisma.ingredient.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('isolates cached ingredient and asset metadata strictly by organizationId', async () => {
+    const { service, prisma } = await setup();
+    const otherOrg = testId('org', 42);
+    prisma.ingredient.findMany.mockImplementation((async (args: {
+      where: { organizationId: string };
+    }) =>
+      args.where.organizationId === organizationId ? [source] : []) as never);
+    prisma.asset.findMany.mockImplementation((async (args: {
+      where: { parentOrgId: string };
+    }) =>
+      args.where.parentOrgId === organizationId
+        ? [
+            {
+              category: 'IMAGE',
+              cloudObjectKey: 'assets/images/tenant-a.png',
+              id: 'asset-shared-id',
+              parentBrandId: null,
+              parentType: 'USER',
+              userId,
+            },
+          ]
+        : []) as never);
+
+    expect(
+      await service.projectIngredients(scope, [ingredientId]),
+    ).toHaveLength(1);
+    expect(
+      await service.projectIngredients({ organizationId: otherOrg, userId }, [
+        ingredientId,
+      ]),
+    ).toEqual([]);
+
+    const orgAAssets = await service.projectAssets(scope, ['asset-shared-id']);
+    expect(orgAAssets[0].url).toContain('signed=1');
+    const orgBAssets = await service.projectAssets(
+      { organizationId: otherOrg, userId },
+      ['asset-shared-id'],
+    );
+    expect(orgBAssets).toEqual([{ assetId: 'asset-shared-id', url: null }]);
+  });
+
+  it('expires cached metadata after 30s and supports explicit invalidation', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
+    const { service, prisma } = await setup();
+    prisma.asset.findMany.mockResolvedValue([
+      {
+        category: 'LOGO',
+        cloudObjectKey: 'logos/brand-1.png',
+        id: 'asset-1',
+        parentBrandId: testId('brand', 1),
+        parentType: 'BRAND',
+        userId: null,
+      },
+    ] as never);
+
+    await service.projectIngredients(scope, [ingredientId]);
+    await service.projectAssets(scope, ['asset-1']);
+    expect(prisma.ingredient.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.asset.findMany).toHaveBeenCalledTimes(1);
+
+    // Explicit invalidation forces a fresh DB read immediately.
+    service.invalidateIngredientMetadata(organizationId, ingredientId);
+    service.invalidateAssetMetadata(organizationId, 'asset-1');
+    await service.projectIngredients(scope, [ingredientId]);
+    await service.projectAssets(scope, ['asset-1']);
+    expect(prisma.ingredient.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.asset.findMany).toHaveBeenCalledTimes(2);
+
+    // Advancing past the 30s TTL expires both caches and observes newly deleted rows.
+    vi.advanceTimersByTime(30_001);
+    prisma.ingredient.findMany.mockResolvedValue([]);
+    prisma.asset.findMany.mockResolvedValue([]);
+    expect(await service.projectIngredients(scope, [ingredientId])).toEqual([]);
+    expect(await service.projectAssets(scope, ['asset-1'])).toEqual([
+      { assetId: 'asset-1', url: null },
+    ]);
+    expect(prisma.ingredient.findMany).toHaveBeenCalledTimes(3);
+    expect(prisma.asset.findMany).toHaveBeenCalledTimes(3);
+  });
+
+  it('never caches missing, deleted, expired, or key-less rows as ready', async () => {
+    const { service, prisma } = await setup();
+    const pendingId = testId('ingredient', 55);
+    const expiredId = testId('ingredient', 56);
+
+    // First read: pending row has no s3Key yet; expired row has storageExpiredAt.
+    prisma.ingredient.findMany.mockResolvedValueOnce([
+      { ...source, id: pendingId, s3Key: null },
+      {
+        ...source,
+        id: expiredId,
+        storageExpiredAt: new Date('2026-11-01T00:00:00Z'),
+      },
+    ]);
+    const first = await service.projectIngredients(scope, [
+      pendingId,
+      expiredId,
+    ]);
+    expect(first.map((p) => p.grant.state)).toEqual(['FAILED', 'FAILED']);
+
+    // Second read: pending row finishes generating with a valid key -> picked up immediately.
+    prisma.ingredient.findMany.mockResolvedValueOnce([
+      { ...source, id: pendingId, s3Key: 'ingredients/images/ready.png' },
+      {
+        ...source,
+        id: expiredId,
+        storageExpiredAt: new Date('2026-11-01T00:00:00Z'),
+      },
+    ]);
+    const second = await service.projectIngredients(scope, [
+      pendingId,
+      expiredId,
+    ]);
+    expect(second.find((p) => p.ingredientId === pendingId)?.grant.state).toBe(
+      'READY',
+    );
+    expect(second.find((p) => p.ingredientId === expiredId)?.grant.state).toBe(
+      'FAILED',
+    );
+    expect(prisma.ingredient.findMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('still enforces brand gating on cached non-identity assets across different brands', async () => {
+    const { service, prisma } = await setup();
+    const brandA = testId('brand', 10);
+    const brandB = testId('brand', 11);
+    const owner = testId('user', 50);
+    const viewer = testId('user', 51);
+    prisma.asset.findMany.mockResolvedValue([
+      {
+        category: 'IMAGE',
+        cloudObjectKey: 'references/ref-1.png',
+        id: 'ref-1',
+        parentBrandId: brandA,
+        parentType: 'BRAND',
+        userId: owner,
+      },
+    ] as never);
+
+    const allowed = await service.projectAssets(
+      { brandId: brandA, organizationId, userId: viewer },
+      ['ref-1'],
+    );
+    expect(allowed[0].url).toContain('signed=1');
+
+    // Cached hit for a viewer on Brand B must still be withheld.
+    const withheld = await service.projectAssets(
+      { brandId: brandB, organizationId, userId: viewer },
+      ['ref-1'],
+    );
+    expect(withheld).toEqual([{ assetId: 'ref-1', url: null }]);
+    expect(prisma.asset.findMany).toHaveBeenCalledTimes(1);
+  });
+});

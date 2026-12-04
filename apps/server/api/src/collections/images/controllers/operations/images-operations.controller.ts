@@ -38,7 +38,6 @@ import {
   ActivityKey,
   ActivitySource,
   ApiKeyScope,
-  FileInputType,
   IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
@@ -64,7 +63,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 
-import sharp from 'sharp';
+const SPLIT_FRAME_PERSIST_CONCURRENCY = 4;
 
 @AutoSwagger()
 @Controller('images')
@@ -208,15 +207,15 @@ export class ImagesOperationsController {
       sourceImageId: id,
     });
 
-    // Call files microservice to split the image
-    const { frames } = await this.filesClientService.splitImage(
+    // Call files microservice to split and upload frames directly to storage
+    const { frames } = await this.filesClientService.splitImageAndUpload(
       imageUrl,
       splitImageDto.gridRows,
       splitImageDto.gridCols,
       splitImageDto.borderInset,
     );
 
-    this.loggerService.log(`Split into ${frames.length} frames`);
+    this.loggerService.log(`Split and uploaded ${frames.length} frames`);
 
     // Find or create "splitted" tag
     let splittedTag = await this.tagsService.findOne({
@@ -271,7 +270,14 @@ export class ImagesOperationsController {
   }
 
   private async createSplitFrames(params: {
-    frames: Buffer[];
+    frames: Array<{
+      height: number;
+      index: number;
+      s3Key: string;
+      size: number;
+      url: string;
+      width: number;
+    }>;
     parentId: string;
     sourceImage: IngredientDocument;
     sourceMetadata: IngredientMetadataDocument | null;
@@ -293,67 +299,71 @@ export class ImagesOperationsController {
       index: number;
       url: string | null;
     }> = [];
-    for (let index = 0; index < frames.length; index++) {
-      const frameBuffer = frames[index];
-      const frameMetadata = await sharp(frameBuffer).metadata();
-      const { ingredientData } = await this.sharedService.createMediaDocuments(
-        user,
-        {
-          origin: IngredientOrigin.GENERATED,
-          assistant:
-            typeof sourceMetadata?.assistant === 'string'
-              ? sourceMetadata.assistant
-              : undefined,
-          brandId: sourceImage.brandId,
-          category: IngredientCategory.IMAGE,
-          extension: sourceMetadata?.extension || MetadataExtension.JPEG,
-          externalId:
-            typeof sourceMetadata?.externalId === 'string'
-              ? sourceMetadata.externalId
-              : undefined,
-          externalProvider:
-            typeof sourceMetadata?.externalProvider === 'string'
-              ? sourceMetadata.externalProvider
-              : undefined,
-          generationSeed:
-            typeof sourceMetadata?.seed === 'number'
-              ? sourceMetadata.seed
-              : undefined,
-          height: frameMetadata.height || 0,
-          label: `Frame ${index + 1}`,
-          model: sourceMetadata?.model,
-          organizationId: user.organizationId,
-          parentId,
-          promptId: sourceMetadata?.promptId ?? undefined,
-          status: IngredientStatus.GENERATED,
-          style: sourceMetadata?.style ?? undefined,
-          tagIds: [tagId],
-          width: frameMetadata.width || 0,
-        },
+
+    for (
+      let start = 0;
+      start < frames.length;
+      start += SPLIT_FRAME_PERSIST_CONCURRENCY
+    ) {
+      const batch = frames.slice(
+        start,
+        start + SPLIT_FRAME_PERSIST_CONCURRENCY,
       );
-      const ingredientId = ingredientData.id.toString();
-      const uploaded = await this.filesClientService.uploadToS3(
-        ingredientId,
-        'images',
-        {
-          contentType: 'image/jpeg',
-          data: frameBuffer,
-          type: FileInputType.BUFFER,
-        },
+      const batchResults = await Promise.all(
+        batch.map(async (frame, offset) => {
+          const frameIndex = frame.index ?? start + offset;
+          const { ingredientData } =
+            await this.sharedService.createMediaDocuments(user, {
+              origin: IngredientOrigin.GENERATED,
+              assistant:
+                typeof sourceMetadata?.assistant === 'string'
+                  ? sourceMetadata.assistant
+                  : undefined,
+              brandId: sourceImage.brandId,
+              category: IngredientCategory.IMAGE,
+              extension: sourceMetadata?.extension || MetadataExtension.JPEG,
+              externalId:
+                typeof sourceMetadata?.externalId === 'string'
+                  ? sourceMetadata.externalId
+                  : undefined,
+              externalProvider:
+                typeof sourceMetadata?.externalProvider === 'string'
+                  ? sourceMetadata.externalProvider
+                  : undefined,
+              generationSeed:
+                typeof sourceMetadata?.seed === 'number'
+                  ? sourceMetadata.seed
+                  : undefined,
+              height: frame.height || 0,
+              label: `Frame ${frameIndex + 1}`,
+              model: sourceMetadata?.model,
+              organizationId: user.organizationId,
+              parentId,
+              promptId: sourceMetadata?.promptId ?? undefined,
+              status: IngredientStatus.GENERATED,
+              style: sourceMetadata?.style ?? undefined,
+              tagIds: [tagId],
+              width: frame.width || 0,
+            });
+          const ingredientId = ingredientData.id.toString();
+          await this.imagesService.patch(ingredientData.id, {
+            ...(frame.s3Key ? { s3Key: frame.s3Key } : {}),
+            status: IngredientStatus.GENERATED,
+          });
+          return {
+            id: ingredientId,
+            index: frameIndex,
+            ingredientId,
+            url: this.configService.isAuthorizedMediaDeliveryEnabled
+              ? null
+              : frame.url ||
+                `${this.configService.ingredientsEndpoint}/images/${ingredientId}`,
+          };
+        }),
       );
-      await this.imagesService.patch(ingredientData.id, {
-        ...(uploaded.s3Key ? { s3Key: uploaded.s3Key } : {}),
-        status: IngredientStatus.GENERATED,
-      });
-      results.push({
-        id: ingredientId,
-        index,
-        ingredientId,
-        url: this.configService.isAuthorizedMediaDeliveryEnabled
-          ? null
-          : `${this.configService.ingredientsEndpoint}/images/${ingredientId}`,
-      });
+      results.push(...batchResults);
     }
+
     return results;
   }
 }

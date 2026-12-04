@@ -87,6 +87,7 @@ export function buildStudioGalleryQuery(
   const query: Record<string, unknown> = {
     categories,
     limit: Math.min(MAX_PAGE_SIZE, limit),
+    paging: 'cursor',
     sort: 'createdAt: -1',
   };
 

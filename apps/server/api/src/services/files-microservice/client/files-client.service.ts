@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import {
+  type SplitUploadedFrame,
+  splitUploadedFramesResponseSchema,
+} from '@api/services/files-microservice/client/files-client-split.schema';
+import {
   FILES_REQUEST_TIMEOUT_MS,
   FilesRetryPolicy,
   sendFilesRequest,
@@ -949,6 +953,45 @@ export class FilesClientService {
       return { frames };
     } catch (error: unknown) {
       this.loggerService.error('Failed to split image', error);
+      throw error;
+    }
+  }
+
+  async splitImageAndUpload(
+    imageUrl: string,
+    gridRows: number,
+    gridCols: number,
+    borderInset?: number,
+    options: { uploadKeys?: string[]; uploadType?: string } = {},
+  ): Promise<{ frames: SplitUploadedFrame[] }> {
+    const uploadType = options.uploadType ?? 'images';
+    const uploadKeys =
+      options.uploadKeys ??
+      Array.from({ length: gridRows * gridCols }, (_, index) =>
+        this.allocateUploadKey(
+          `split-${randomUUID()}-${index}.jpg`,
+          uploadType,
+        ),
+      );
+    try {
+      const response = await this.send('splitImageAndUpload', () =>
+        this.httpService.post(
+          `${this.filesServiceUrl}/v1/files/processing/split-image`,
+          {
+            borderInset: borderInset ?? 10,
+            gridCols,
+            gridRows,
+            imageUrl,
+            uploadKeys,
+            uploadToS3: true,
+            uploadType,
+          },
+          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.PROCESSING),
+        ),
+      );
+      return splitUploadedFramesResponseSchema.parse(response.data);
+    } catch (error: unknown) {
+      this.loggerService.error('Failed to split and upload image', error);
       throw error;
     }
   }

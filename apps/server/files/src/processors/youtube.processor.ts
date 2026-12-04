@@ -11,7 +11,10 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
 
-@Processor(QUEUE_NAMES.YOUTUBE_PROCESSING, withLongJobWorkerOptions({}))
+@Processor(
+  QUEUE_NAMES.YOUTUBE_PROCESSING,
+  withLongJobWorkerOptions({ concurrency: 2 }),
+)
 export class YoutubeProcessor extends WorkerHost {
   private readonly logger = new Logger(YoutubeProcessor.name);
 

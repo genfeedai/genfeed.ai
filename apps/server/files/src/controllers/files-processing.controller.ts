@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
@@ -11,7 +12,10 @@ import { ImagesSplitService } from '@files/services/images/images-split.service'
 import { VideoThumbnailService } from '@files/services/thumbnails/video-thumbnail.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import type { ICoverStyle } from '@genfeedai/contracts/interfaces';
+import type { StorageProvider } from '@genfeedai/storage';
 import { LoggerService } from '@libs/logger/logger.service';
+import { resolveContainedObjectKey } from '@libs/security';
+import { createBadRequest } from '@libs/utils/error/create-bad-request.util';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import {
   Body,
@@ -19,6 +23,7 @@ import {
   HttpException,
   HttpStatus,
   Inject,
+  Optional,
   Post,
 } from '@nestjs/common';
 
@@ -37,6 +42,9 @@ export class FilesProcessingController {
     @Inject(UploadService) private readonly uploadService: UploadService,
     @Inject(VideoThumbnailService)
     private readonly videoThumbnailService: VideoThumbnailService,
+    @Optional()
+    @Inject('STORAGE_PROVIDER')
+    private readonly storage?: StorageProvider,
   ) {}
 
   @Post('processing/generate-thumbnail')
@@ -177,7 +185,10 @@ export class FilesProcessingController {
   }
 
   /**
-   * Split a contact sheet image into individual frames
+   * Split a contact sheet image into individual frames.
+   * When `uploadToS3` is true, each cropped JPEG is uploaded directly to
+   * storage in parallel during the single Sharp pass (no base64 bounce-back
+   * or second JPEG encode).
    */
   @Post('processing/split-image')
   async splitImage(
@@ -187,10 +198,21 @@ export class FilesProcessingController {
       gridRows: number;
       gridCols: number;
       borderInset?: number;
+      uploadToS3?: boolean;
+      uploadKeys?: string[];
+      uploadType?: string;
     },
   ) {
     try {
-      const { imageUrl, gridRows, gridCols, borderInset } = body;
+      const {
+        imageUrl,
+        gridRows,
+        gridCols,
+        borderInset,
+        uploadToS3 = false,
+        uploadKeys,
+        uploadType = 'images',
+      } = body;
 
       if (!imageUrl || !gridRows || !gridCols) {
         throw new HttpException(
@@ -206,6 +228,36 @@ export class FilesProcessingController {
         );
       }
 
+      let storagePaths: string[] | undefined;
+      if (uploadToS3) {
+        const expectedCount = gridRows * gridCols;
+        if (uploadKeys !== undefined) {
+          if (
+            !Array.isArray(uploadKeys) ||
+            uploadKeys.length !== expectedCount ||
+            uploadKeys.some(
+              (key) => typeof key !== 'string' || key.trim().length === 0,
+            )
+          ) {
+            throw new HttpException(
+              `uploadKeys must contain ${expectedCount} non-empty keys`,
+              HttpStatus.BAD_REQUEST,
+            );
+          }
+        }
+        const safeFolder = resolveContainedObjectKey(
+          'ingredients',
+          uploadType,
+          createBadRequest,
+        );
+        const rawKeys =
+          uploadKeys ??
+          Array.from({ length: expectedCount }, () => `${randomUUID()}.jpg`);
+        storagePaths = rawKeys.map((key) =>
+          resolveContainedObjectKey(safeFolder, key, createBadRequest),
+        );
+      }
+
       this.logger.log(
         `Splitting contact sheet: ${gridRows}x${gridCols}, inset: ${borderInset ?? 10}px`,
       );
@@ -215,6 +267,43 @@ export class FilesProcessingController {
         IMAGE_DOWNLOAD_LIMIT_BYTES,
         this.configService,
       );
+
+      if (uploadToS3 && storagePaths) {
+        const storage = this.storage;
+        if (!storage) {
+          throw new HttpException(
+            'Storage provider is not configured',
+            HttpStatus.INTERNAL_SERVER_ERROR,
+          );
+        }
+        const uploadedFrames =
+          await this.imagesSplitService.splitImageAndUpload(
+            imageBuffer,
+            gridRows,
+            gridCols,
+            borderInset ?? 10,
+            async (frame) => {
+              const storedPath = await storage.upload(
+                frame.buffer,
+                storagePaths[frame.index],
+                'image/jpeg',
+              );
+              return { s3Key: storedPath, url: storage.getUrl(storedPath) };
+            },
+            async (keys) => {
+              await Promise.all(
+                keys.map((key) => storage.delete(key).catch(() => undefined)),
+              );
+            },
+          );
+
+        return {
+          count: uploadedFrames.length,
+          frames: uploadedFrames,
+          gridCols,
+          gridRows,
+        };
+      }
 
       const splitResults = await this.imagesSplitService.splitImage(
         imageBuffer,

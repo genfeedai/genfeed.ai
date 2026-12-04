@@ -88,7 +88,7 @@ describe('resolveStudioGalleryCategories', () => {
 });
 
 describe('buildStudioGalleryQuery', () => {
-  it('keeps All at 24 rows for one category instead of 24 times five', () => {
+  it('keeps All at 24 rows for one category with cursor paging to skip offset counts', () => {
     expect(
       buildStudioGalleryQuery(
         'brand-1',
@@ -100,6 +100,7 @@ describe('buildStudioGalleryQuery', () => {
       brandId: 'brand-1',
       categories: [IngredientCategory.IMAGE],
       limit: STUDIO_GALLERY_PAGE_SIZE,
+      paging: 'cursor',
       sort: 'createdAt: -1',
     });
     expect(buildStudioGalleryQuery('brand-1', 'all').limit).toBe(
@@ -114,6 +115,7 @@ describe('buildStudioGalleryQuery', () => {
     expect(buildStudioGalleryQuery('', 'image')).toEqual({
       categories: [IngredientCategory.IMAGE],
       limit: STUDIO_GALLERY_PAGE_SIZE,
+      paging: 'cursor',
       sort: 'createdAt: -1',
     });
   });
@@ -167,6 +169,7 @@ describe('bounded Studio gallery loading', () => {
           categories: [category],
           limit: 24,
           page: 1,
+          paging: 'cursor',
           sort: 'createdAt: -1',
         }),
         signal,

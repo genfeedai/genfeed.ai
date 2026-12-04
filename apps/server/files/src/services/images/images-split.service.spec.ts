@@ -390,4 +390,173 @@ describe('ImagesSplitService', () => {
       ]);
     });
   });
+
+  describe('splitImageAndUpload', () => {
+    it('crops and uploads each frame directly in parallel batches while preserving row-major coordinates and sizes', async () => {
+      mockSharpInstance.metadata.mockResolvedValue({
+        height: 400,
+        width: 600,
+      });
+
+      let inFlightUploads = 0;
+      let maxConcurrentUploads = 0;
+      let releaseFirstBatch!: () => void;
+      const firstBatchGate = new Promise<void>((resolve) => {
+        releaseFirstBatch = resolve;
+      });
+      let fourthUploadStarted!: () => void;
+      const fourthStartedPromise = new Promise<void>((resolve) => {
+        fourthUploadStarted = resolve;
+      });
+
+      const uploadedPayloads: Array<{
+        bytes: string;
+        col: number;
+        index: number;
+        row: number;
+      }> = [];
+
+      mockSharpInstance.toBuffer.mockImplementation(async () =>
+        Buffer.from('cropped-jpeg-bytes'),
+      );
+
+      const uploadFrame = vi.fn(async (frame) => {
+        inFlightUploads += 1;
+        maxConcurrentUploads = Math.max(maxConcurrentUploads, inFlightUploads);
+        if (frame.index < 3) {
+          await firstBatchGate;
+        } else if (frame.index === 3) {
+          fourthUploadStarted();
+        }
+        inFlightUploads -= 1;
+        uploadedPayloads.push({
+          bytes: frame.buffer.toString(),
+          col: frame.col,
+          index: frame.index,
+          row: frame.row,
+        });
+        return {
+          s3Key: `ingredients/images/frame-${frame.index}.jpg`,
+          url: `https://cdn.example/ingredients/images/frame-${frame.index}.jpg`,
+        };
+      });
+
+      const promise = service.splitImageAndUpload(
+        Buffer.from('sheet'),
+        2,
+        3,
+        5,
+        uploadFrame,
+      );
+
+      await fourthStartedPromise;
+      expect(maxConcurrentUploads).toBe(4);
+      releaseFirstBatch();
+
+      const results = await promise;
+      expect(results).toEqual([
+        {
+          col: 0,
+          height: 190,
+          index: 0,
+          row: 0,
+          s3Key: 'ingredients/images/frame-0.jpg',
+          size: Buffer.from('cropped-jpeg-bytes').length,
+          url: 'https://cdn.example/ingredients/images/frame-0.jpg',
+          width: 190,
+        },
+        {
+          col: 1,
+          height: 190,
+          index: 1,
+          row: 0,
+          s3Key: 'ingredients/images/frame-1.jpg',
+          size: Buffer.from('cropped-jpeg-bytes').length,
+          url: 'https://cdn.example/ingredients/images/frame-1.jpg',
+          width: 190,
+        },
+        {
+          col: 2,
+          height: 190,
+          index: 2,
+          row: 0,
+          s3Key: 'ingredients/images/frame-2.jpg',
+          size: Buffer.from('cropped-jpeg-bytes').length,
+          url: 'https://cdn.example/ingredients/images/frame-2.jpg',
+          width: 190,
+        },
+        {
+          col: 0,
+          height: 190,
+          index: 3,
+          row: 1,
+          s3Key: 'ingredients/images/frame-3.jpg',
+          size: Buffer.from('cropped-jpeg-bytes').length,
+          url: 'https://cdn.example/ingredients/images/frame-3.jpg',
+          width: 190,
+        },
+        {
+          col: 1,
+          height: 190,
+          index: 4,
+          row: 1,
+          s3Key: 'ingredients/images/frame-4.jpg',
+          size: Buffer.from('cropped-jpeg-bytes').length,
+          url: 'https://cdn.example/ingredients/images/frame-4.jpg',
+          width: 190,
+        },
+        {
+          col: 2,
+          height: 190,
+          index: 5,
+          row: 1,
+          s3Key: 'ingredients/images/frame-5.jpg',
+          size: Buffer.from('cropped-jpeg-bytes').length,
+          url: 'https://cdn.example/ingredients/images/frame-5.jpg',
+          width: 190,
+        },
+      ]);
+      expect(uploadedPayloads).toHaveLength(6);
+    });
+
+    it('cleans up previously uploaded frames when a later batch upload fails', async () => {
+      mockSharpInstance.metadata.mockResolvedValue({
+        height: 400,
+        width: 600,
+      });
+      const cleanupUploaded = vi.fn().mockResolvedValue(undefined);
+      const uploadFrame = vi.fn(async (frame) => {
+        if (frame.index === 4) {
+          throw new Error('S3 put failed');
+        }
+        return {
+          s3Key: `ingredients/images/frame-${frame.index}.jpg`,
+          url: `https://cdn.example/frame-${frame.index}.jpg`,
+        };
+      });
+
+      await expect(
+        service.splitImageAndUpload(
+          Buffer.from('sheet'),
+          2,
+          3,
+          5,
+          uploadFrame,
+          cleanupUploaded,
+        ),
+      ).rejects.toThrow('S3 put failed');
+
+      expect(cleanupUploaded).toHaveBeenCalledOnce();
+      const cleanedKeys = cleanupUploaded.mock.calls[0]?.[0] as string[];
+      expect(cleanedKeys).toEqual(
+        expect.arrayContaining([
+          'ingredients/images/frame-0.jpg',
+          'ingredients/images/frame-1.jpg',
+          'ingredients/images/frame-2.jpg',
+          'ingredients/images/frame-3.jpg',
+        ]),
+      );
+      expect(cleanedKeys).not.toContain('ingredients/images/frame-4.jpg');
+    });
+  });
 });
