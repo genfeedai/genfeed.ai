@@ -54,3 +54,30 @@ describe('provider multi-select', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('lifecycle and system use filters', () => {
+  it('parses comma-separated lifecycles and system use values', async () => {
+    const dto = (await new ValidationPipe().transform(
+      { lifecycles: 'RECOMMENDED, AVAILABLE', systemUse: 'upgrade,none' },
+      { metatype: ModelsQueryDto, type: 'query' },
+    )) as ModelsQueryDto;
+
+    expect(dto.lifecycles).toEqual(['RECOMMENDED', 'AVAILABLE']);
+    expect(dto.systemUse).toEqual(['upgrade', 'none']);
+  });
+
+  it('rejects an unknown lifecycle or system use value', async () => {
+    await expect(
+      new ValidationPipe().transform(
+        { lifecycles: 'ARCHIVED' },
+        { metatype: ModelsQueryDto, type: 'query' },
+      ),
+    ).rejects.toThrow();
+    await expect(
+      new ValidationPipe().transform(
+        { systemUse: 'sometimes' },
+        { metatype: ModelsQueryDto, type: 'query' },
+      ),
+    ).rejects.toThrow();
+  });
+});

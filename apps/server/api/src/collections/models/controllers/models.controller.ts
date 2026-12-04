@@ -4,6 +4,7 @@ import { ModelsQueryDto } from '@api/collections/models/dto/models-query.dto';
 import { UpdateModelDto } from '@api/collections/models/dto/update-model.dto';
 import { type ModelDocument } from '@api/collections/models/schemas/model.schema';
 import { ModelsService } from '@api/collections/models/services/models.service';
+import { withLifecycleAndSystemUse } from '@api/collections/models/utils/model-list-filters.util';
 import { buildModelListOrderBy } from '@api/collections/models/utils/model-list-order.util';
 import { readUnpriceableModelIds } from '@api/collections/models/utils/unpriceable-model-ids.cache';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
@@ -131,6 +132,8 @@ export class ModelsController extends BaseCRUDController<
         },
       ];
     }
+
+    matchConditions = withLifecycleAndSystemUse(matchConditions, query);
 
     // A catalog group (several categories) wins over a single category.
     if (query.categories?.length) {

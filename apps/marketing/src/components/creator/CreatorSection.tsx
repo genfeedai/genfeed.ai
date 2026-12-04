@@ -1,10 +1,15 @@
+import { ButtonVariant } from '@genfeedai/contracts';
 import type { CreatorSectionProps } from '@props/content/creator.props';
+import { buttonVariants } from '@ui/primitives/button.variants';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
+const VIEW_MORE_CLASS = 'h-12 w-full justify-center rounded-full';
+
 /**
- * One kind of content on the profile, with a link to its full tab. The count
- * lives in the tab label only; `total` just hides a section with nothing in it.
+ * One kind of content on the profile: a small label, the first tiles, and a
+ * full-width "View more" button to the kind's own view when there is more than
+ * the section shows. `total` hides a section with nothing in it.
  */
 export default function CreatorSection({
   children,
@@ -17,20 +22,23 @@ export default function CreatorSection({
   }
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-        {href ? (
-          <Link
-            className="inline-flex items-center gap-1 text-sm text-foreground/60 hover:text-foreground"
-            href={href}
-          >
-            See all
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        ) : null}
-      </div>
+    <section className="space-y-3">
+      <h2 className="px-1 text-xs font-medium uppercase tracking-label text-foreground/50">
+        {title}
+      </h2>
       {children}
+      {href ? (
+        <Link
+          className={buttonVariants({
+            className: VIEW_MORE_CLASS,
+            variant: ButtonVariant.SECONDARY,
+          })}
+          href={href}
+        >
+          View more {title.toLowerCase()}
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+      ) : null}
     </section>
   );
 }

@@ -16,3 +16,7 @@ invalid:
   - const bearerAny = /Bearer\s+[^\s]+/gi;
   - const scheme = /\b(Bearer|Basic)\s+\S+/g;
   - const bot = /\d{6,}:[A-Za-z0-9_-]{20,}/g;
+  - const stripe = /sk_live_[A-Za-z0-9]{10,}/g;
+  - const ghp = /ghp_[A-Za-z0-9_]{36}/g;
+  - const awsKey = /AKIA\w{16}/g;
+  - const slack = /xoxb-[A-Za-z0-9-]+/g;

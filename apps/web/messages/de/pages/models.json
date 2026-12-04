@@ -18,6 +18,7 @@
     "labelHeader": "Bezeichnung",
     "legacyStatus": "Veraltet",
     "lifecycleHeader": "Lebenszyklus",
+    "notInCatalog": "Nicht im Katalog",
     "pendingStatus": "Ausstehend",
     "pricingLockedReason": "Dieses kostenpflichtige Modell hat keinen verwendbaren Preis und kann daher nicht als Verfügbar oder Empfohlen markiert werden.",
     "pricingUnavailable": "Preis nicht verfügbar",
@@ -29,6 +30,8 @@
     "secondUnit": "Sekunde",
     "secondsUnit": "Sekunden",
     "seededStatus": "Vorinstalliert",
+    "systemOperations": "{count, plural, one {# Vorgang} other {# Vorgänge}}",
+    "systemUseHeader": "Systemnutzung",
     "variablePricing": "Variabel",
     "variablePricingDescription": "Nutzt geprüfte Tarife. Die Endkosten hängen von den Generierungseinstellungen ab."
   },
@@ -43,12 +46,17 @@
   "inactive": "Inaktiv",
   "detail": {
     "capabilities": "Fähigkeiten",
+    "checkedAgainst": "Geprüft am {date} gegen: {source}",
     "description": "Beschreibung",
     "maxDimensions": "Max.: {width} x {height} px",
     "minDimensions": "Min.: {width} x {height} px",
+    "notInCatalog": "Noch nicht im Modellkatalog. Das System hinterlegt es nur in einer Datei.",
     "recommendedFor": "Empfohlen für",
     "supportedDimensions": "Unterstützte Abmessungen",
-    "supportedFeatures": "Unterstützte Funktionen"
+    "supportedFeatures": "Unterstützte Funktionen",
+    "systemUse": "Systemnutzung",
+    "systemUseNone": "Das System hinterlegt dieses Modell nirgends. Nutzer können es weiterhin wählen.",
+    "usedBy": "Verwendet von: {value}"
   },
   "viewDetails": "Details ansehen",
   "approve": "Genehmigen",
@@ -73,5 +81,14 @@
     "pickAction": "Neues Modell wählen",
     "badge": "Eingestellt",
     "saveError": "Das neue Modell konnte nicht gespeichert werden. Versuchen Sie es erneut."
+  },
+  "filterLifecycle": "Lebenszyklus",
+  "filterSystemUse": "Systemnutzung",
+  "systemUse": {
+    "current": "Aktuell",
+    "none": "Vom System nicht genutzt",
+    "review": "Prüfen",
+    "unverified": "Ungeprüft",
+    "upgrade": "Upgrade"
   }
 }
