@@ -19,6 +19,34 @@ const CR_LINE_ENDINGS_PATTERN = /\r\n?/g;
  */
 export const BRAND_CONTEXT_CHARACTER_BUDGET = 6000;
 
+/** Largest content budget a long-context model earns. */
+const BRAND_CONTEXT_MAX_CHARACTER_BUDGET = 24000;
+/** Share of a model's context window, in characters, brand context may use. */
+const BRAND_CONTEXT_WINDOW_SHARE = 0.04;
+const CHARACTERS_PER_TOKEN = 4;
+/** Recent posts that survive any trimming, so a model can still avoid repeating them. */
+const MIN_RECENT_POSTS_KEPT = 3;
+
+/**
+ * The content budget for a model that reads `contextWindowTokens` tokens: 4%
+ * of its window in characters, never below the 6,000 every model gets and
+ * never above 24,000. An unknown window keeps the floor.
+ */
+export function brandContextBudgetForModel(
+  contextWindowTokens?: number | null,
+): number {
+  if (!contextWindowTokens || !Number.isFinite(contextWindowTokens)) {
+    return BRAND_CONTEXT_CHARACTER_BUDGET;
+  }
+  const characters = Math.floor(
+    contextWindowTokens * CHARACTERS_PER_TOKEN * BRAND_CONTEXT_WINDOW_SHARE,
+  );
+  return Math.min(
+    BRAND_CONTEXT_MAX_CHARACTER_BUDGET,
+    Math.max(BRAND_CONTEXT_CHARACTER_BUDGET, characters),
+  );
+}
+
 /** Header of the saved-memory retrieval section (lowest budget priority). */
 export const RETRIEVED_BRAND_MEMORY_HEADER = '## Retrieved Brand Memory';
 /** Header of the authoritative BRAND_TRUTH Knowledge section. */
@@ -33,7 +61,23 @@ type BudgetSection = {
   header: string;
   originalLength: number;
   priority: BrandContextBudgetPriority;
+  /** Characters of `content` or `body` trimming never removes. */
+  protectedLength?: number;
 };
+
+/** Length of the first `count` bullet lines of a recent-posts block, header excluded. */
+function leadingPostsLength(text: string): number {
+  const lines = text.split('\n');
+  let kept = 0;
+  let seen = 0;
+  for (const line of lines) {
+    kept += line.length + 1;
+    if (line.trimStart().startsWith('- ') && ++seen === MIN_RECENT_POSTS_KEPT) {
+      break;
+    }
+  }
+  return Math.min(text.length, kept - 1);
+}
 
 /** Reduction order: lower ranks are trimmed first. */
 const PRIORITY_RANK: Record<BrandContextBudgetPriority, number> = {
@@ -103,6 +147,9 @@ function splitContributionIntoSections(contribution: string): BudgetSection[] {
         header: currentHeader || (content.split('\n', 1)[0] ?? '').trim(),
         originalLength: content.length,
         priority: currentPriority,
+        ...(currentPriority === 'recentPosts'
+          ? { protectedLength: leadingPostsLength(content) }
+          : {}),
       });
     }
     currentLines = [];
@@ -155,6 +202,9 @@ function structuredSection(
     header: contribution.header,
     originalLength: content.length,
     priority: readTruncationPriority(contribution.header),
+    ...(readTruncationPriority(contribution.header) === 'recentPosts'
+      ? { protectedLength: leadingPostsLength(body) }
+      : {}),
   };
 }
 
@@ -254,7 +304,7 @@ export function fitBrandContextToBudgetWithReport(
       } else if (section.contribution && section.body) {
         // Binary search the body only; the immutable frame is all-or-nothing.
         const target = Math.max(0, section.content.length - overflow);
-        let low = 0;
+        let low = Math.min(section.protectedLength ?? 0, section.body.length);
         let high = section.body.length;
         while (low < high) {
           const middle = Math.ceil((low + high) / 2);
@@ -273,7 +323,15 @@ export function fitBrandContextToBudgetWithReport(
           section.body,
         );
       } else {
-        section.content = section.content.slice(0, -overflow).trimEnd();
+        section.content = section.content
+          .slice(
+            0,
+            Math.max(
+              section.protectedLength ?? 0,
+              section.content.length - overflow,
+            ),
+          )
+          .trimEnd();
       }
       rendered = renderSections(sections);
     }

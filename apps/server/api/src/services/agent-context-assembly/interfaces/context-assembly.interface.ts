@@ -186,6 +186,8 @@ export interface AssembledBrandContext {
 
 export interface SystemPromptOptions {
   maxBrandContextLength?: number;
+  /** Context window, in tokens, of the model that reads the prompt; sizes the budget. */
+  modelContextTokens?: number;
   includeBrandKnowledge?: boolean;
   includeRecentPosts?: boolean;
   includeMemoryInsights?: boolean;
@@ -250,5 +252,5 @@ export interface BrandContextContribution {
 
 export type BrandContextContributionOptions = Omit<
   SystemPromptOptions,
-  'maxBrandContextLength'
+  'maxBrandContextLength' | 'modelContextTokens'
 >;

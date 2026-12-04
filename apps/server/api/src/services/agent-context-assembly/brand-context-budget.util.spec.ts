@@ -1,5 +1,6 @@
 import {
   BRAND_CONTEXT_CHARACTER_BUDGET,
+  brandContextBudgetForModel,
   fitBrandContextToBudget,
   fitBrandContextToBudgetWithReport,
   fitRequiredBrandContextToBudgetWithReport,
@@ -44,6 +45,7 @@ describe('fitBrandContextToBudget', () => {
 
   it('truncates custom instructions only after general context is exhausted', () => {
     const protectedOnly = [
+      `## Recent Posts (avoid repetition)\n- ${'p'.repeat(120)}`,
       `## Custom Instructions\n${'c'.repeat(120)}`,
       `GUARDRAILS:\n- ${'g'.repeat(120)}`,
       `## Brand Voice\n- ${'v'.repeat(120)}`,
@@ -51,9 +53,9 @@ describe('fitBrandContextToBudget', () => {
     const result = fitBrandContextToBudget([prompt], protectedOnly.length);
 
     expect(result).not.toContain('## Retrieved Brand Memory');
-    expect(result).not.toContain('## Recent Posts (avoid repetition)');
     expect(result).not.toContain('## Historical Performance Context');
     expect(result).not.toContain('## Visual Identity');
+    expect(result).toContain('## Recent Posts (avoid repetition)');
     expect(result).toContain('## Custom Instructions');
     expect(result).toContain('GUARDRAILS:');
     expect(result).toContain('## Brand Voice');
@@ -61,21 +63,23 @@ describe('fitBrandContextToBudget', () => {
   });
 
   it('preserves brand voice after custom instructions and guardrails', () => {
-    const voiceOnly = `## Brand Voice\n- ${'v'.repeat(120)}`;
-    const result = fitBrandContextToBudget([prompt], voiceOnly.length);
+    const recentPosts = `## Recent Posts (avoid repetition)\n- ${'p'.repeat(120)}`;
+    const voice = `## Brand Voice\n- ${'v'.repeat(120)}`;
+    const protectedContext = `${recentPosts}\n\n${voice}`;
+    const result = fitBrandContextToBudget([prompt], protectedContext.length);
 
-    expect(result).toBe(voiceOnly);
+    expect(result).toBe(protectedContext);
   });
 
-  it('reduces Brand Knowledge after retrieval, recency and history but before general context', () => {
+  it('reduces Brand Knowledge after retrieval and history but before general context', () => {
     const contributions = [
       `## Brand: Acme\n${'a'.repeat(60)}`,
       `## Brand Knowledge\n- ${'k'.repeat(120)}`,
       `## Retrieved Brand Memory\n- ${'r'.repeat(120)}`,
-      `## Recent Posts (avoid repetition)\n- ${'p'.repeat(120)}`,
+      `## Historical Performance Context\n- ${'p'.repeat(120)}`,
     ];
     const full = fitBrandContextToBudget(contributions);
-    // Retrieval (148) and recent posts (157) must go entirely; Knowledge
+    // Retrieval (148) and history (157) must go entirely; Knowledge
     // (141) absorbs the remaining overflow while identity (75) stays whole.
     const budget = 150;
 
@@ -89,7 +93,7 @@ describe('fitBrandContextToBudget', () => {
     expect(result.untrimmedLength).toBe(full.length);
     expect(result.text.length).toBeLessThanOrEqual(budget);
     expect(byHeader.get('## Retrieved Brand Memory')?.status).toBe('dropped');
-    expect(byHeader.get('## Recent Posts (avoid repetition)')?.status).toBe(
+    expect(byHeader.get('## Historical Performance Context')?.status).toBe(
       'dropped',
     );
     expect(byHeader.get('## Brand Knowledge')).toMatchObject({
@@ -127,6 +131,46 @@ describe('fitBrandContextToBudget', () => {
 
     expect(result.maxLength).toBeNull();
     expect(result.text).toBe('## Brand: Acme');
+  });
+});
+
+describe('recent posts under budget pressure', () => {
+  const posts = Array.from(
+    { length: 6 },
+    (_, i) => `- post ${i + 1} ${'p'.repeat(100)}`,
+  );
+  const recent = `## Recent Posts (avoid repetition)\n${posts.join('\n')}`;
+  const voice = `## Brand Voice\n- ${'v'.repeat(300)}`;
+
+  it('keeps the three most recent posts when everything else is dropped', () => {
+    const result = fitBrandContextToBudget([recent, voice], 1);
+
+    expect(result).toContain('post 1 ');
+    expect(result).toContain('post 2 ');
+    expect(result).toContain('post 3 ');
+    expect(result).not.toContain('post 4 ');
+  });
+
+  it('keeps the whole voice when posts alone can be shortened to fit', () => {
+    const budget = voice.length + 2 + recent.length - 150;
+    const result = fitBrandContextToBudget([recent, voice], budget);
+
+    expect(result).toContain(voice);
+    expect(result).toContain('post 3 ');
+    expect(result.length).toBeLessThanOrEqual(budget);
+  });
+});
+
+describe('brandContextBudgetForModel', () => {
+  it('never goes below the 6,000 floor and grows with the context window', () => {
+    expect(brandContextBudgetForModel(undefined)).toBe(6000);
+    expect(brandContextBudgetForModel(8_000)).toBe(6000);
+    expect(brandContextBudgetForModel(200_000)).toBe(24_000);
+    expect(brandContextBudgetForModel(128_000)).toBe(20_480);
+  });
+
+  it('caps the budget for very long windows', () => {
+    expect(brandContextBudgetForModel(2_000_000)).toBe(24_000);
   });
 });
 
