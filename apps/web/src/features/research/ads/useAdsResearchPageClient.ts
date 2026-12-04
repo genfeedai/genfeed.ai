@@ -40,6 +40,9 @@ import {
 } from '@/features/research/work-surface/research-work-surface.types';
 import { useSavedAds } from '@/hooks/data/analytics/use-saved-ads/use-saved-ads';
 
+const EMPTY_INDUSTRIES: string[] = [];
+const INDUSTRIES_STALE_TIME_MS = 5 * 60 * 1000;
+
 const EMPTY_RESPONSE: AdsResearchResponse = {
   connectedAds: [],
   filters: {},
@@ -480,6 +483,18 @@ export function useAdsResearchPageClient() {
     enabled: !!selectedAd && source !== 'saved',
   });
 
+  // The niche choices come from the corpus, not from the ads this query
+  // returned, so a niche absent from the loaded results stays selectable.
+  const { data: availableIndustries = EMPTY_INDUSTRIES } = useQuery({
+    queryKey: ['ads-research-industries', brandId, isReady],
+    queryFn: async () => {
+      const service = await getAdsResearchService();
+      return await service.listIndustries(brandId || undefined);
+    },
+    enabled: isReady && source !== 'saved',
+    staleTime: INDUSTRIES_STALE_TIME_MS,
+  });
+
   const selectedSnapshot = useMemo(
     () =>
       selectedAd ? findSavedSnapshot(saved.savedAds, selectedAd) : undefined,
@@ -894,6 +909,7 @@ export function useAdsResearchPageClient() {
     handleSelectAd,
     href,
     activeHref,
+    availableIndustries,
     industry,
     isLoading: source === 'saved' ? saved.isLoading : isLoading,
     launchPrepResult,

@@ -6229,6 +6229,51 @@ export async function mockAdsResearchResults(page: Page): Promise<void> {
 }
 
 /**
+ * The Ads niche choices (`GET /ads/research/industries`) and an Ads list that
+ * never has an ad in any niche, so a spec can prove a niche is selectable
+ * without a loaded ad in it. Returns the `industry` the list was asked for on
+ * each request, in order.
+ */
+export async function mockAdsResearchNicheChoices(
+  page: Page,
+  industries: string[],
+): Promise<{ requestedIndustries: Array<string | null> }> {
+  const requestedIndustries: Array<string | null> = [];
+
+  await page.route(/\/ads\/research\/industries\/?(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      body: JSON.stringify(industries),
+      contentType: 'application/json',
+      status: 200,
+    }),
+  );
+  await page.route(/\/ads\/research\/?(?:\?.*)?$/, (route) => {
+    const searchParams = new URL(route.request().url()).searchParams;
+    requestedIndustries.push(searchParams.get('industry'));
+    const filters = normalizeAdsFilters(searchParams);
+    const response: AdsResearchResponse = {
+      connectedAds: [],
+      filters,
+      publicAds: [],
+      summary: {
+        connectedCount: 0,
+        publicCount: 0,
+        reviewPolicy: 'Review required.',
+        selectedPlatform: filters.platform ?? 'all',
+        selectedSource: filters.source ?? 'all',
+      },
+    };
+    return route.fulfill({
+      body: JSON.stringify(response),
+      contentType: 'application/json',
+      status: 200,
+    });
+  });
+
+  return { requestedIndustries };
+}
+
+/**
  * The saved competitor ads behind the Ads page search
  * (`GET /ads/research/discover`): one advertiser with one creative, answered
  * for any keyword. Returns the requests the page sent so a spec can prove what

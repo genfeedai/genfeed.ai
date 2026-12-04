@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
@@ -21,6 +22,7 @@ describe('AdsResearchController', () => {
   let discoveryService: { discover: ReturnType<typeof vi.fn> };
   let providerRegistry: { getReadiness: ReturnType<typeof vi.fn> };
   let ingestionService: { pollWatchedAdvertiser: ReturnType<typeof vi.fn> };
+  let adPerformanceService: { listIndustries: ReturnType<typeof vi.fn> };
   let service: {
     createRemixWorkflow: ReturnType<typeof vi.fn>;
     generateAdPack: ReturnType<typeof vi.fn>;
@@ -97,6 +99,12 @@ describe('AdsResearchController', () => {
           },
         },
         {
+          provide: AdPerformanceService,
+          useValue: {
+            listIndustries: vi.fn().mockResolvedValue(['Fitness', 'Legal']),
+          },
+        },
+        {
           provide: MembersService,
           useValue: { find: vi.fn().mockResolvedValue([]), findOne: vi.fn() },
         },
@@ -141,6 +149,7 @@ describe('AdsResearchController', () => {
     providerRegistry = module.get(PaidCreativeProviderRegistry);
     ingestionService = module.get(PaidCreativeResearchIngestionService);
     service = module.get(AdsResearchService);
+    adPerformanceService = module.get(AdPerformanceService);
   });
 
   afterEach(() => {
@@ -230,6 +239,27 @@ describe('AdsResearchController', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
 
       expect(service.listAds).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listIndustries', () => {
+    it('lists the niches for the caller organization and authorized brand', async () => {
+      await expect(
+        controller.listIndustries(mockUser, brandId),
+      ).resolves.toEqual(['Fitness', 'Legal']);
+
+      expect(adPerformanceService.listIndustries).toHaveBeenCalledWith({
+        brandId,
+        organizationId,
+      });
+    });
+
+    it('rejects a foreign requested brand before reading niches', async () => {
+      await expect(
+        controller.listIndustries(mockUser, foreignBrandId),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(adPerformanceService.listIndustries).not.toHaveBeenCalled();
     });
   });
 

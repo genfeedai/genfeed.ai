@@ -2475,6 +2475,11 @@ export function buildUnhandledApiMockBody(url: string): unknown {
     return research;
   }
 
+  if (/\/ads\/research\/industries\/?$/.test(pathname)) {
+    const industries: string[] = [];
+    return industries;
+  }
+
   if (/\/research\/scans\/?$/.test(pathname)) {
     // A Pro organization with every scan left; `mockResearchScans` overrides.
     const scans: { data: ResearchScanStatus[] } = {

@@ -2,6 +2,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import {
   mockActiveSubscription,
+  mockAdsResearchNicheChoices,
   mockAdsResearchResults,
   mockAnalyticsData,
   mockDiscoveryDeskFollowingFeed,
@@ -215,6 +216,34 @@ test.describe('Discovery section', () => {
       await expect(
         authenticatedPage.getByTestId('ads-tile-public-ads-research-meta-1'),
       ).toBeHidden();
+    });
+
+    // #11787: the niche choices come from the corpus, not from the ads on
+    // screen, so an empty result set still offers every niche.
+    test('should pick and switch niches while no ad is loaded', async ({
+      authenticatedPage,
+    }) => {
+      const { requestedIndustries } = await mockAdsResearchNicheChoices(
+        authenticatedPage,
+        ['Fitness', 'Legal', 'SaaS'],
+      );
+      const discoveryPage = new DiscoveryPage(authenticatedPage);
+
+      await discoveryPage.gotoSection('ads');
+      await assertNoErrorBoundaryFallback(
+        authenticatedPage,
+        APP_ROUTES.DISCOVERY.ADS,
+      );
+
+      await chooseFilterOption(authenticatedPage, 'Niche', /^Legal$/);
+      await expect(authenticatedPage).toHaveURL(/industry=Legal/);
+      await expect.poll(() => requestedIndustries).toContain('Legal');
+
+      // The pick narrowed the list to nothing, yet another niche is one
+      // choice away without clearing the filter first.
+      await chooseFilterOption(authenticatedPage, 'Niche', /^Fitness$/);
+      await expect(authenticatedPage).toHaveURL(/industry=Fitness/);
+      await expect.poll(() => requestedIndustries).toContain('Fitness');
     });
 
     test('should switch to the Meta ads platform', async ({
