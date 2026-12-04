@@ -2,8 +2,8 @@ import { PlatformRole } from '@genfeedai/contracts';
 import type { AccessBootstrapState } from '@services/auth/auth.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  resolveServerAdminAccessFromToken,
   resolveServerSuperAdmin,
-  resolveServerSuperAdminFromToken,
 } from './admin-ip-access.server';
 
 const headersMock = vi.hoisted(() => ({ value: new Headers() }));
@@ -238,7 +238,7 @@ describe('resolveServerSuperAdmin outside Vercel', () => {
   });
 });
 
-describe('resolveServerSuperAdminFromToken', () => {
+describe('resolveServerAdminAccessFromToken', () => {
   const tokenWith = (claims: Record<string, unknown>) =>
     `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`;
 
@@ -257,16 +257,16 @@ describe('resolveServerSuperAdminFromToken', () => {
 
   it('grants a token carrying the isSuperAdmin claim from an allowlisted IP', async () => {
     await expect(
-      resolveServerSuperAdminFromToken(tokenWith({ isSuperAdmin: true })),
-    ).resolves.toBe(true);
+      resolveServerAdminAccessFromToken(tokenWith({ isSuperAdmin: true })),
+    ).resolves.toEqual({ status: 'granted' });
   });
 
-  it('denies a super-admin token from any other IP', async () => {
+  it('names the visitor IP for a super-admin token from any other IP', async () => {
     headersMock.value = new Headers({ 'x-forwarded-for': '198.51.100.9' });
 
     await expect(
-      resolveServerSuperAdminFromToken(tokenWith({ isSuperAdmin: true })),
-    ).resolves.toBe(false);
+      resolveServerAdminAccessFromToken(tokenWith({ isSuperAdmin: true })),
+    ).resolves.toEqual({ clientIp: '198.51.100.9', status: 'ip-denied' });
   });
 
   it.each([
@@ -277,13 +277,17 @@ describe('resolveServerSuperAdminFromToken', () => {
     ['a token without a payload', 'opaque'],
     ['no token', ''],
   ])('denies %s', async (_label, token) => {
-    await expect(resolveServerSuperAdminFromToken(token)).resolves.toBe(false);
+    await expect(resolveServerAdminAccessFromToken(token)).resolves.toEqual({
+      status: 'not-admin',
+    });
   });
 
   it('lets the local admin through on an allowlisted IP without a token', async () => {
     deploymentMock.isSelfHosted = true;
     deploymentMock.isBetterAuthEnabled = false;
 
-    await expect(resolveServerSuperAdminFromToken('')).resolves.toBe(true);
+    await expect(resolveServerAdminAccessFromToken('')).resolves.toEqual({
+      status: 'granted',
+    });
   });
 });

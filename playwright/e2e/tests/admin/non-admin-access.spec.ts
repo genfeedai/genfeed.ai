@@ -31,4 +31,29 @@ test.describe('Admin access without superadmin', () => {
       authenticatedPage.getByText('This page wandered off'),
     ).toHaveCount(0);
   });
+
+  test('tells a super admin outside the allowed networks why admin is closed', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.context().addCookies(
+      ['127.0.0.1', 'localhost'].map((domain) => ({
+        domain,
+        name: '__playwright_admin_ip_denied',
+        path: '/',
+        value: 'true',
+      })),
+    );
+
+    await authenticatedPage.goto(APP_ROUTES.ADMIN.OVERVIEW.ROOT, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(authenticatedPage).toHaveURL(/\/admin\/overview/);
+    await expect(
+      authenticatedPage.getByText(
+        'Admin access is limited to allowed networks',
+      ),
+    ).toBeVisible();
+    await expect(authenticatedPage.getByText(/198\.51\.100\.9/)).toBeVisible();
+  });
 });
