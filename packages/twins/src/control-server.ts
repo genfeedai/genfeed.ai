@@ -24,7 +24,14 @@ export async function startControlServer(
   port: number,
 ): Promise<ControlServer> {
   const server: Server = createServer((request, response) => {
-    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+    let url: URL;
+    try {
+      url = new URL(request.url ?? '/', 'http://127.0.0.1');
+    } catch {
+      response.writeHead(400, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ error: 'invalid request target' }));
+      return;
+    }
     const send = (status: number, body: string, type: string) => {
       response.writeHead(status, { 'content-type': type });
       response.end(body);

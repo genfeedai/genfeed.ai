@@ -14,6 +14,8 @@ import {
 
 export const TWIN_FIXTURES_DIRECTORY = 'packages/twins/fixtures';
 
+const QUOTES = /^["']|["',]$/gu;
+
 const BINARY_EXTENSIONS = new Set([
   '.gif',
   '.jpeg',
@@ -25,6 +27,32 @@ const BINARY_EXTENSIONS = new Set([
   '.webm',
   '.webp',
 ]);
+
+const ASSIGNMENT_LINE = /^\s*["']?([A-Za-z0-9_.-]+)["']?\s*[=:]\s*(\S.*?)\s*$/u;
+
+/** `api_key=value` or `password: value` lines of a plain text fixture. */
+function assignmentViolations(
+  text: string,
+  file: string,
+): RecordingViolation[] {
+  const violations: RecordingViolation[] = [];
+  for (const [index, line] of text.split('\n').entries()) {
+    const match = ASSIGNMENT_LINE.exec(line);
+    if (match === null) {
+      continue;
+    }
+    const [, key, value] = match;
+    for (const violation of findValueViolations(
+      { [key]: value.replace(QUOTES, '') },
+      `${file}:${index + 1}`,
+    )) {
+      if (violation.reason.includes('holds a value')) {
+        violations.push(violation);
+      }
+    }
+  }
+  return violations;
+}
 
 export interface TwinFixtureCheckResult {
   fileCount: number;
@@ -63,7 +91,14 @@ export function checkTwinFixtures(
         continue;
       }
     }
-    for (const violation of findValueViolations(value, relative)) {
+    const found =
+      typeof value === 'string'
+        ? [
+            ...findValueViolations(value, relative),
+            ...assignmentViolations(value, relative),
+          ]
+        : findValueViolations(value, relative);
+    for (const violation of found) {
       violations.push({ ...violation, file: relative });
     }
   }

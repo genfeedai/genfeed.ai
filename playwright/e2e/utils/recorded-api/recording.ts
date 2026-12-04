@@ -252,25 +252,21 @@ const FIXTURE_EMAIL = /@(?:example\.(?:com|org|net)|genfeed\.localhost)$/iu;
 function* walk(
   value: unknown,
   location: string,
+  key?: string,
 ): Generator<{ key?: string; location: string; value: unknown }> {
   if (Array.isArray(value)) {
     for (const [index, child] of value.entries()) {
-      yield* walk(child, `${location}[${index}]`);
+      yield* walk(child, `${location}[${index}]`, key);
     }
     return;
   }
   if (value !== null && typeof value === 'object') {
-    for (const [key, child] of Object.entries(value)) {
-      const childLocation = `${location}.${key}`;
-      if (child !== null && typeof child === 'object') {
-        yield* walk(child, childLocation);
-      } else {
-        yield { key, location: childLocation, value: child };
-      }
+    for (const [childKey, child] of Object.entries(value)) {
+      yield* walk(child, `${location}.${childKey}`, childKey);
     }
     return;
   }
-  yield { location, value };
+  yield { key, location, value };
 }
 
 function violationsForString(

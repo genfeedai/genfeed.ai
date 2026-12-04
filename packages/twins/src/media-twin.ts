@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { defineTwin, type Twin } from './twin.js';
 
@@ -40,7 +40,14 @@ export function createMediaTwin(directory: string): Twin {
           return c.json({ error: 'outside_fixtures' }, 400);
         }
         try {
-          const body = await readFile(target);
+          // Containment on the real path, so a symlink in the fixtures
+          // directory cannot lead outside it.
+          const realRoot = await realpath(root);
+          const realTarget = await realpath(target);
+          if (!realTarget.startsWith(`${realRoot}${path.sep}`)) {
+            return c.json({ error: 'outside_fixtures' }, 400);
+          }
+          const body = await readFile(realTarget);
           return c.file(
             body,
             CONTENT_TYPES[path.extname(target).toLowerCase()] ??

@@ -39,10 +39,19 @@ export function redactHeaders(
   return result;
 }
 
+const TRAILING_BROKEN_CHARACTER = /\uFFFD+$/u;
+
+/** Keeps at most `BODY_LIMIT_BYTES` of UTF-8, cut at a whole character. */
 export function truncateBody(text: string): string {
-  return text.length > BODY_LIMIT_BYTES
-    ? `${text.slice(0, BODY_LIMIT_BYTES)}…[truncated]`
-    : text;
+  const bytes = Buffer.from(text, 'utf8');
+  if (bytes.length <= BODY_LIMIT_BYTES) {
+    return text;
+  }
+  const kept = bytes
+    .subarray(0, BODY_LIMIT_BYTES)
+    .toString('utf8')
+    .replace(TRAILING_BROKEN_CHARACTER, '');
+  return `${kept}…[truncated]`;
 }
 
 export class Journal {

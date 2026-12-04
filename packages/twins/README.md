@@ -57,7 +57,7 @@ Add it to `src/registry.ts`. The twin sees the provider host the app called in `
 
 ## Fixtures
 
-Files in `fixtures/media` are served on `https://media.example.com/`. Fixtures are committed to a public repository and hold seeded data only. `bun run check:twin-fixtures` fails on a token, key, real email or production hostname, with the same rules as the e2e recordings.
+Files in `fixtures/media` are served on `https://media.example.com/`. Fixtures are committed to a public repository and hold seeded data only. `bun run check:twin-fixtures` fails on a token, key, real email or production hostname, with the same rules as the e2e recordings, including `api_key=value` lines in text files. Binary media (images, audio, video) is not scanned: keep it to seeded content.
 
 ## Not on pull requests
 
