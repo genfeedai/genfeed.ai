@@ -7,6 +7,7 @@ import { AiInfluencerController } from '@api/services/ai-influencer/ai-influence
 import { AiInfluencerService } from '@api/services/ai-influencer/ai-influencer.service';
 import { AiInfluencerWorkflowService } from '@api/services/ai-influencer/ai-influencer-workflow.service';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
+import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { FalModule } from '@api/services/integrations/fal/fal.module';
 import { InstagramModule } from '@api/services/integrations/instagram/instagram.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
@@ -20,6 +21,7 @@ import { Module } from '@nestjs/common';
   exports: [AiInfluencerService, AiInfluencerWorkflowService],
   imports: [
     ConfigModule,
+    ContentHarnessModule,
     LoggerModule,
     PersonasModule,
     IngredientsModule,

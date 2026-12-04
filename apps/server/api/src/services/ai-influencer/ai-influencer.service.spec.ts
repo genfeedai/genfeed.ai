@@ -91,3 +91,77 @@ describe('AiInfluencerService.createIngredientRecord', () => {
     });
   });
 });
+
+describe('AiInfluencerService.generateCaption brand rules', () => {
+  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
+  const openRouter = {
+    chatCompletion: vi.fn().mockResolvedValue({
+      choices: [{ message: { content: 'A caption #sunset' } }],
+    }),
+  };
+  const persona = {
+    brandId: 'brand-1',
+    label: 'Mika',
+    organizationId: 'org-1',
+    slug: 'mika',
+    userId: 'user-1',
+  };
+  const build = (harnessService: unknown) =>
+    new AiInfluencerService(
+      {} as never,
+      {} as never,
+      {} as never,
+      openRouter as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { error: vi.fn(), log: vi.fn() } as never,
+      harnessService as never,
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    openRouter.chatCompletion.mockResolvedValue({
+      choices: [{ message: { content: 'A caption #sunset' } }],
+    });
+    harness.resolveTextBrief.mockResolvedValue({ id: 'brief' });
+    harness.formatBrief.mockReturnValue('BRAND BRIEF: dry, concrete.');
+  });
+
+  it("writes the caption against the persona's brand brief", async () => {
+    await build(harness).generateCaption(persona as never);
+
+    expect(harness.resolveTextBrief).toHaveBeenCalledWith(
+      expect.objectContaining({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      }),
+    );
+    const system = openRouter.chatCompletion.mock.calls[0][0].messages[0]
+      .content as string;
+    expect(system.startsWith('BRAND BRIEF: dry, concrete.')).toBe(true);
+    expect(system).toContain('the brand rules win');
+  });
+
+  it('writes nothing when only the default packs could be built', async () => {
+    harness.resolveTextBrief.mockResolvedValue({
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+    });
+
+    await expect(
+      build(harness).generateCaption(persona as never),
+    ).rejects.toThrow('Nothing was posted');
+    expect(openRouter.chatCompletion).not.toHaveBeenCalled();
+  });
+
+  it('keeps the persona voice when the persona has no brand', async () => {
+    await build(harness).generateCaption({
+      ...persona,
+      brandId: undefined,
+    } as never);
+
+    expect(harness.resolveTextBrief).not.toHaveBeenCalled();
+    expect(openRouter.chatCompletion).toHaveBeenCalledTimes(1);
+  });
+});
