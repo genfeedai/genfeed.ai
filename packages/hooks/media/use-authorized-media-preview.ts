@@ -23,6 +23,8 @@ export function useAuthorizedMediaPreview(
   const { orgId, sessionId, userId } = useAuthIdentity();
   const [fresh, setFresh] = useState<MediaPreviewState | null>(null);
   const initial = ingredient?.mediaDelivery ?? null;
+  const initialRef = useRef(initial);
+  initialRef.current = initial;
   const contextIdentity = [orgId, sessionId, userId].join('\u0001');
   const initialContext = useRef(contextIdentity);
   const hasSwitchedContext = useRef(false);
@@ -36,6 +38,8 @@ export function useAuthorizedMediaPreview(
     ingredient?.id,
     ingredient?.brandId,
     ingredient?.isDeleted,
+    initial ? '1' : '0',
+    initial?.id,
     initial?.url,
     initial?.expiresAt,
     initial?.state,
@@ -57,8 +61,9 @@ export function useAuthorizedMediaPreview(
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let attempts = 0;
+    const initialGrant = initialRef.current;
     setFresh(null);
-    if (!ingredient?.id || ingredient.isDeleted || !initial)
+    if (!ingredient?.id || ingredient.isDeleted || !initialGrant)
       return () => controller.abort();
     const id = ingredient.id;
     const schedule = (grant: MediaDeliveryGrant | null) => {
@@ -82,21 +87,31 @@ export function useAuthorizedMediaPreview(
       if (controller.signal.aborted || ++attempts > 200) return;
       try {
         const grant =
-          initial.purpose === 'public-share' || initial.purpose === 'public-og'
+          initialGrant.purpose === 'public-share' ||
+          initialGrant.purpose === 'public-og'
             ? await IngredientsService.publicGrant(
                 id,
-                initial.purpose,
+                initialGrant.purpose,
                 controller.signal,
               )
             : await (await getService()).previewGrant(id, controller.signal);
         if (controller.signal.aborted) return;
-        if (grant && grant.id === id && grant.purpose === initial.purpose) {
+        if (
+          grant &&
+          grant.id === id &&
+          grant.purpose === initialGrant.purpose
+        ) {
           setFresh({ sourceIdentity, grant });
           schedule(grant);
         } else if (retryRevision > 0) {
           setFresh({
             sourceIdentity,
-            grant: { ...initial, state: 'FAILED', url: null, expiresAt: null },
+            grant: {
+              ...initialGrant,
+              state: 'FAILED',
+              url: null,
+              expiresAt: null,
+            },
           });
         } else {
           timer = setTimeout(
@@ -110,7 +125,7 @@ export function useAuthorizedMediaPreview(
             setFresh({
               sourceIdentity,
               grant: {
-                ...initial,
+                ...initialGrant,
                 state: 'FAILED',
                 url: null,
                 expiresAt: null,
@@ -124,9 +139,9 @@ export function useAuthorizedMediaPreview(
         }
       }
     };
-    if (requireFreshAuthorization || initial.state === 'PENDING')
+    if (requireFreshAuthorization || initialGrant.state === 'PENDING')
       void refresh();
-    else schedule(initial);
+    else schedule(initialGrant);
     return () => {
       controller.abort();
       if (timer) clearTimeout(timer);
@@ -135,7 +150,6 @@ export function useAuthorizedMediaPreview(
     getService,
     ingredient?.id,
     sourceIdentity,
-    initial,
     requireFreshAuthorization,
     ingredient?.isDeleted,
     retryRevision,

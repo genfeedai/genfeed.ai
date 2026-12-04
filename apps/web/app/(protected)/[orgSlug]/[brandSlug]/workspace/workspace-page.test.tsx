@@ -1,16 +1,22 @@
 import '@testing-library/jest-dom/vitest';
+import { queryClientWrapper } from '@app-tests/query-client.harness';
 import {
   act,
   fireEvent,
-  render,
+  render as renderWithoutQueryClient,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceTaskDetailProps } from '@/props/workspace/workspace-task-inspector.props';
 import WorkspacePageContent from './workspace-page';
+
+function render(ui: ReactElement) {
+  return renderWithoutQueryClient(ui, { wrapper: queryClientWrapper() });
+}
 
 const inboxReadMock = vi.hoisted(() => ({ mutate: vi.fn() }));
 
@@ -94,9 +100,24 @@ const mocks = vi.hoisted(() => ({
   }[],
 }));
 
+vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
+  useAuthIdentity: () => ({
+    getToken: mocks.getToken,
+    isLoaded: true,
+    isSignedIn: true,
+    orgId: 'org-1',
+    sessionId: 'session-1',
+    userId: 'user-1',
+  }),
+}));
+
 vi.mock('@genfeedai/auth-client/react', () => ({
   useAuth: () => ({
     getToken: mocks.getToken,
+    isLoaded: true,
+    isSignedIn: true,
+    orgId: 'org-1',
+    userId: 'user-1',
   }),
 }));
 
@@ -116,6 +137,8 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
 
 vi.mock('@helpers/auth/auth.helper', () => ({
   resolveAuthToken: mocks.resolveAuthToken,
+  resolveRequiredAuthToken: (...args: unknown[]) =>
+    mocks.resolveAuthToken(...args),
 }));
 
 vi.mock('@/hooks/feature-flags/use-feature-flag', () => ({
@@ -778,7 +801,9 @@ describe('WorkspacePageContent', () => {
       }),
     ).toHaveClass('sr-only');
     expect(screen.getByTestId('workspace-in-progress')).toBeVisible();
-    expect(screen.getAllByText('Campaign image').length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText('Campaign image')).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText('Live runs')).toBeVisible();
     expect(screen.getByText('Approved hero image')).toBeVisible();
     expect(screen.getByText('Video needs edits')).toBeVisible();

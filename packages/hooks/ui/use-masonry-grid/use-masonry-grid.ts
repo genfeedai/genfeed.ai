@@ -72,6 +72,7 @@ export function useMasonryGrid<T extends MasonryItem>(
     getServerSnapshot,
   );
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
+  const resizeObserverFrameRef = useRef<number | null>(null);
   const layoutTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const layoutAnimationFrameRef = useRef<number | null>(null);
   // The container itself changed width (sidebar, inspector, window). Tiles
@@ -81,6 +82,7 @@ export function useMasonryGrid<T extends MasonryItem>(
   const appliedPositionsRef = useRef(new WeakMap<HTMLElement, IItemPosition>());
   const layoutFrameRef = useRef<{
     frame: ILayoutFrame;
+    isPacked: boolean;
     items: HTMLElement[];
   } | null>(null);
   const transitionRef = useRef<ILayoutTransition | null>(null);
@@ -247,6 +249,32 @@ export function useMasonryGrid<T extends MasonryItem>(
     const isLive = isLiveResizeRef.current;
     isLiveResizeRef.current = false;
 
+    // Skip repacking when container width, item identity/order, and every
+    // measured tile height are unchanged since the last packed frame.
+    const previousLayout = layoutFrameRef.current;
+    if (
+      isLayoutReady &&
+      previousLayout?.isPacked &&
+      previousLayout.frame.width === containerWidth &&
+      previousLayout.items.length === masonryItems.length &&
+      masonryItems.every((item, index) => item === previousLayout.items[index])
+    ) {
+      const hasHeightChanged = masonryItems.some((item, index) => {
+        const measuredHeight =
+          item.getBoundingClientRect().height ||
+          item.offsetHeight ||
+          item.scrollHeight;
+        return measuredHeight !== previousLayout.frame.positions[index]?.height;
+      });
+      if (!hasHeightChanged) {
+        const packedHeight = `${previousLayout.frame.height}px`;
+        if (container.style.height !== packedHeight) {
+          container.style.height = packedHeight;
+        }
+        return;
+      }
+    }
+
     const frame = measureLayout(masonryItems, containerWidth);
     const { positions } = frame;
 
@@ -281,7 +309,7 @@ export function useMasonryGrid<T extends MasonryItem>(
       appliedPositions.set(item, position);
     });
 
-    layoutFrameRef.current = { frame, items: masonryItems };
+    layoutFrameRef.current = { frame, isPacked: true, items: masonryItems };
     // A sweep that stopped short leaves its interpolated height on the node,
     // and React skips the write when the packed height equals the stale state.
     const packedHeight = `${frame.height}px`;
@@ -414,6 +442,7 @@ export function useMasonryGrid<T extends MasonryItem>(
       container.style.height = `${height}px`;
       layoutFrameRef.current = {
         frame: { height, positions, width: currentWidth },
+        isPacked: isSettled,
         items,
       };
 
@@ -523,10 +552,17 @@ export function useMasonryGrid<T extends MasonryItem>(
     }
 
     const container = containerRef.current;
-    resizeObserverRef.current = new ResizeObserver((entries) => {
+    let isResizeFrameScheduled = false;
+    let pendingContainerResize = false;
+    const flushObservedResizes = () => {
+      isResizeFrameScheduled = false;
+      resizeObserverFrameRef.current = null;
+      const isContainerResize = pendingContainerResize;
+      pendingContainerResize = false;
+
       // The panel the grid lives in resizes (sidebar toggle, inspector): track
       // it frame by frame. Tile size changes (media loading) still debounce.
-      if (entries.some((entry) => entry.target === container)) {
+      if (isContainerResize) {
         // A drawer or rail easing open: pack for where it ends and follow it,
         // so tiles scale with the slide instead of jumping between column
         // counts. Anything else (a drag, the window) tracks live.
@@ -553,6 +589,20 @@ export function useMasonryGrid<T extends MasonryItem>(
         return;
       }
       scheduleLayout(50);
+    };
+
+    resizeObserverRef.current = new ResizeObserver((entries) => {
+      if (entries.some((entry) => entry.target === container)) {
+        pendingContainerResize = true;
+      }
+      if (isResizeFrameScheduled) {
+        return;
+      }
+      isResizeFrameScheduled = true;
+      const frameId = requestAnimationFrame(flushObservedResizes);
+      if (isResizeFrameScheduled) {
+        resizeObserverFrameRef.current = frameId;
+      }
     });
 
     resizeObserverRef.current.observe(container);
@@ -561,6 +611,11 @@ export function useMasonryGrid<T extends MasonryItem>(
     }
 
     return () => {
+      isResizeFrameScheduled = false;
+      if (resizeObserverFrameRef.current !== null) {
+        cancelAnimationFrame(resizeObserverFrameRef.current);
+        resizeObserverFrameRef.current = null;
+      }
       if (resizeObserverRef.current) {
         resizeObserverRef.current.disconnect();
       }

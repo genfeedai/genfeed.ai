@@ -4,8 +4,8 @@ import {
   QueryClientProvider,
   useQueryClient,
 } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PersistedQueryCacheGate from '@/components/providers/persisted-query-cache/PersistedQueryCacheGate';
 import {
   type PersistedQueryCacheRecord,
@@ -75,6 +75,10 @@ describe('PersistedQueryCacheGate', () => {
       confirmedOrganizationId: 'org-1',
       isRouteConfirmed: true,
     };
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('holds the tree until the stored reads are back, then mounts it with them', async () => {
@@ -162,5 +166,71 @@ describe('PersistedQueryCacheGate', () => {
 
     expect(screen.queryByText('frame')).toBeNull();
     expect(screen.getByText('app')).toBe(app);
+  });
+
+  it('ignores non-persisted queries and debounces persisted writes to 2000ms with pagehide flush', async () => {
+    const writes: PersistedQueryCacheRecord[] = [];
+    const { storage } = createStorage(null);
+    const trackedStorage: PersistedQueryCacheStorage = {
+      ...storage,
+      write: async (record) => {
+        writes.push(record);
+        await storage.write(record);
+      },
+    };
+    const queryClient = new QueryClient();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PersistedQueryCacheGate storage={trackedStorage}>
+          <p>app</p>
+        </PersistedQueryCacheGate>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText('app');
+
+    vi.useFakeTimers();
+
+    // Non-persisted query updates must not schedule a snapshot write.
+    await act(async () => {
+      await queryClient.fetchQuery({
+        queryFn: async () => ({ secret: true }),
+        queryKey: ['ephemeral'],
+      });
+      await vi.advanceTimersByTimeAsync(2_500);
+    });
+    expect(writes).toHaveLength(0);
+
+    // Persisted query waits for the 2000ms debounce window.
+    await act(async () => {
+      await queryClient.fetchQuery({
+        meta: persistQueryMeta(),
+        queryFn: async () => ({ count: 1 }),
+        queryKey: ['persisted-a'],
+      });
+      await vi.advanceTimersByTimeAsync(1_500);
+    });
+    expect(writes).toHaveLength(0);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.state.queries.map((q) => q.queryKey)).toEqual([
+      ['persisted-a'],
+    ]);
+
+    // A pending write before 2000ms flushes immediately on pagehide.
+    await act(async () => {
+      await queryClient.fetchQuery({
+        meta: persistQueryMeta(),
+        queryFn: async () => ({ count: 2 }),
+        queryKey: ['persisted-b'],
+      });
+      window.dispatchEvent(new Event('pagehide'));
+      await Promise.resolve();
+    });
+    expect(writes).toHaveLength(2);
   });
 });

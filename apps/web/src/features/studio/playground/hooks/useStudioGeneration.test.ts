@@ -2475,4 +2475,69 @@ describe('audio reference submission', () => {
       expect(mockImagesPost).not.toHaveBeenCalled();
     },
   );
+
+  it('reconciles multiple pending jobs concurrently and ignores unrelated completed job updates', async () => {
+    const startedIds: string[] = [];
+    const resolvers = new Map<string, (value: unknown) => void>();
+    mockImagesFindOne.mockImplementation(
+      (id: string) =>
+        new Promise((resolve) => {
+          startedIds.push(id);
+          resolvers.set(id, resolve);
+        }),
+    );
+
+    const { result, unmount } = renderStudioGeneration({ type: 'image' });
+    try {
+      act(() => {
+        result.current.rehydratePending([
+          {
+            createdAt: 1,
+            id: 'img-a',
+            ingredientId: 'img-a',
+            prompt: 'A',
+            status: IngredientStatus.PROCESSING,
+            type: 'image',
+          },
+          {
+            createdAt: 2,
+            id: 'img-b',
+            ingredientId: 'img-b',
+            prompt: 'B',
+            status: IngredientStatus.PROCESSING,
+            type: 'image',
+          },
+        ]);
+      });
+
+      await waitFor(() =>
+        expect(startedIds.slice().sort()).toEqual(['img-a', 'img-b']),
+      );
+
+      // Both fetches started concurrently before either resolved.
+      await act(async () => {
+        resolvers.get('img-a')?.({
+          cdnUrl: 'https://cdn.test/a.png',
+          id: 'img-a',
+          status: IngredientStatus.GENERATED,
+        });
+        resolvers.get('img-b')?.({
+          cdnUrl: 'https://cdn.test/b.png',
+          id: 'img-b',
+          status: IngredientStatus.GENERATED,
+        });
+        await Promise.resolve();
+      });
+
+      await waitFor(() => {
+        expect(
+          result.current.jobs.every(
+            (job) => job.status === IngredientStatus.GENERATED,
+          ),
+        ).toBe(true);
+      });
+    } finally {
+      unmount();
+    }
+  });
 });

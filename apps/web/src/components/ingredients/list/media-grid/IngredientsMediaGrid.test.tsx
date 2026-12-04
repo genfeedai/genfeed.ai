@@ -25,23 +25,40 @@ vi.mock('@/components/ingredients/IngredientReviewActions', () => ({
   default: () => <div data-testid="asset-review-actions" />,
 }));
 
+const seenVideos = vi.hoisted(() => [] as unknown[]);
+
 vi.mock('@ui/lazy/masonry/LazyMasonry', () => ({
   LazyMasonryImage: ({
     image,
+    isSelected,
     onToggleSelection,
   }: {
     image: { id: string };
+    isSelected?: boolean;
     onToggleSelection?: (ingredient: { id: string }) => void;
   }) => (
     <button
       type="button"
+      data-selected={String(Boolean(isSelected))}
       data-testid={`image-tile-${image.id}`}
       onClick={() => onToggleSelection?.(image)}
     />
   ),
-  LazyMasonryVideo: ({ video }: { video: { id: string } }) => (
-    <div data-testid={`video-tile-${video.id}`} />
-  ),
+  LazyMasonryVideo: ({
+    isSelected,
+    video,
+  }: {
+    isSelected?: boolean;
+    video: { id: string };
+  }) => {
+    seenVideos.push(video);
+    return (
+      <div
+        data-selected={String(Boolean(isSelected))}
+        data-testid={`video-tile-${video.id}`}
+      />
+    );
+  },
 }));
 
 const baseProps = {
@@ -423,5 +440,40 @@ describe('IngredientsMediaGrid', () => {
         screen.getByRole('button', { name: 'Play preview for Opening Theme' }),
       ).toBeDisabled();
     });
+  });
+
+  it('memoizes Video model instances across selection updates and reflects selectedIds accurately', () => {
+    seenVideos.length = 0;
+    const { rerender } = render(
+      <IngredientsMediaGrid {...baseProps} items={items} selectedIds={[]} />,
+    );
+
+    const firstVideoInstance = seenVideos.at(-1);
+    expect(screen.getByTestId('image-tile-image-1')).toHaveAttribute(
+      'data-selected',
+      'false',
+    );
+    expect(screen.getByTestId('video-tile-video-1')).toHaveAttribute(
+      'data-selected',
+      'false',
+    );
+
+    rerender(
+      <IngredientsMediaGrid
+        {...baseProps}
+        items={items}
+        selectedIds={['video-1']}
+      />,
+    );
+
+    expect(seenVideos.at(-1)).toBe(firstVideoInstance);
+    expect(screen.getByTestId('image-tile-image-1')).toHaveAttribute(
+      'data-selected',
+      'false',
+    );
+    expect(screen.getByTestId('video-tile-video-1')).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
   });
 });

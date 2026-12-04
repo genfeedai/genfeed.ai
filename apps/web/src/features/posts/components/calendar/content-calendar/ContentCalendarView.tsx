@@ -23,14 +23,26 @@ import type {
   EventInput,
   Calendar as FullCalendarInstance,
 } from 'fullcalendar';
-import { Calendar as FullCalendar } from 'fullcalendar/all';
+import { Calendar as FullCalendar } from 'fullcalendar';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type {
   CalendarEventAction,
   CalendarItem,
-  CalendarViewKey,
   ContentCalendarProps,
 } from '@/props/components/calendar.props';
+import {
+  type AccountPortalEntry,
+  type ActionPortalEntry,
+  type CalendarDateRange,
+  calendarThemeStyle,
+  DAY_VIEW_ID,
+  DEFAULT_VIEWS,
+  FULLCALENDAR_PLUGINS,
+  type FullCalendarHostProps,
+  fromViewId,
+  markSelectedEvent,
+  toViewId,
+} from './content-calendar-view.helpers';
 import DayViewRows, { scheduledInstant } from './day-view-rows';
 import { applyChipColors } from './event-contrast';
 import {
@@ -39,14 +51,12 @@ import {
   EventPreviewPopover,
   useEventPreview,
 } from './event-preview';
+import '@genfeedai/styles/calendar.css';
 import 'fullcalendar/skeleton.css';
-import classicThemePlugin from 'fullcalendar/themes/classic';
 import 'fullcalendar/themes/classic/palette.css';
 import 'fullcalendar/themes/classic/theme.css';
 import { useTranslations } from 'next-intl';
 import {
-  type CSSProperties,
-  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -55,77 +65,6 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { createRoot, type Root } from 'react-dom/client';
-
-interface FullCalendarHostProps {
-  options: CalendarOptions;
-  calendarRef: RefObject<FullCalendarInstance | null>;
-}
-
-interface CalendarDateRange {
-  end: Date;
-  start: Date;
-}
-
-const calendarThemeStyle = {
-  '--fc-classic-background': 'hsl(var(--background))',
-  '--fc-classic-foreground': 'hsl(var(--foreground))',
-  '--fc-classic-faint': 'hsl(var(--muted))',
-  '--fc-classic-muted': 'hsl(var(--muted))',
-  '--fc-classic-strong': 'hsl(var(--accent))',
-  '--fc-classic-muted-foreground': 'hsl(var(--muted-foreground))',
-  '--fc-classic-faint-foreground': 'hsl(var(--muted-foreground))',
-  '--fc-classic-today': 'hsl(var(--primary) / 0.05)',
-  '--fc-classic-highlight': 'hsl(var(--primary) / 0.1)',
-  '--fc-classic-now': 'hsl(var(--destructive))',
-  '--fc-classic-border': 'hsl(var(--border))',
-  '--fc-classic-strong-border': 'hsl(var(--border-strong))',
-} as CSSProperties;
-
-/**
- * Product view names → FullCalendar view ids. Hosts pick layouts by intent
- * (`month`) and never name the plugin-specific view (`dayGridMonth`).
- */
-const VIEW_IDS: Record<CalendarViewKey, string> = {
-  day: 'timeGridDay',
-  list: 'listWeek',
-  month: 'dayGridMonth',
-  week: 'timeGridWeek',
-};
-
-const VIEW_KEYS: Record<string, CalendarViewKey> = {
-  dayGridMonth: 'month',
-  listWeek: 'list',
-  timeGridDay: 'day',
-  timeGridWeek: 'week',
-};
-
-const DEFAULT_VIEWS: CalendarViewKey[] = ['day', 'week', 'month', 'list'];
-const DAY_VIEW_ID = VIEW_IDS.day;
-/**
- * Marks which event the side panel belongs to. The calendar instance is rebuilt
- * whenever its options change, so the selection is written onto the DOM instead
- * of into the options, and a selection change never rebuilds the grid.
- */
-function markSelectedEvent(el: HTMLElement, selectedItemId: string | null) {
-  const isSelected =
-    selectedItemId !== null && el.dataset.eventId === selectedItemId;
-  if (isSelected) {
-    el.setAttribute('data-selected', 'true');
-    el.setAttribute('aria-current', 'true');
-  } else {
-    el.removeAttribute('data-selected');
-    el.removeAttribute('aria-current');
-  }
-}
-
-function toViewId(view: CalendarViewKey): string {
-  return VIEW_IDS[view];
-}
-
-function fromViewId(viewId: string): CalendarViewKey | null {
-  return VIEW_KEYS[viewId] ?? null;
-}
 
 function CalendarEventActions({ actions }: { actions: CalendarEventAction[] }) {
   return (
@@ -162,6 +101,7 @@ function isSameDateRange(
 }
 
 function FullCalendarMount({
+  onDestroy,
   onError,
   options,
   calendarRef,
@@ -184,7 +124,7 @@ function FullCalendarMount({
       // DOM during server rendering.
       calendar = new FullCalendar(element, {
         ...options,
-        plugins: [classicThemePlugin],
+        plugins: FULLCALENDAR_PLUGINS,
       }) as FullCalendarInstance;
       calendarRef.current = calendar;
       calendar.render();
@@ -199,13 +139,18 @@ function FullCalendarMount({
     return () => {
       calendarRef.current = null;
       calendar?.destroy();
+      onDestroy?.();
     };
-  }, [onError, options, calendarRef]);
+  }, [onDestroy, onError, options, calendarRef]);
 
   return <div data-calendar-host ref={elementRef} />;
 }
 
-function FullCalendarHost({ options, calendarRef }: FullCalendarHostProps) {
+function FullCalendarHost({
+  options,
+  calendarRef,
+  onDestroy,
+}: FullCalendarHostProps) {
   const translate = useTranslations('pages.posts.calendar');
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -228,6 +173,7 @@ function FullCalendarHost({ options, calendarRef }: FullCalendarHostProps) {
     <FullCalendarMount
       calendarRef={calendarRef}
       key={retryCount}
+      onDestroy={onDestroy}
       onError={setLoadError}
       options={options}
     />
@@ -291,8 +237,22 @@ export default function ContentCalendarView<T extends CalendarItem>({
   } = useEventPreview(renderEventPreview);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const selectedItemIdRef = useRef<string | null>(selectedItemId);
-  const actionRootsRef = useRef(new WeakMap<HTMLElement, Root>());
-  const accountRootsRef = useRef(new WeakMap<HTMLElement, Root>());
+  const portalIdRef = useRef(0);
+  const [accountPortals, setAccountPortals] = useState<
+    Map<HTMLElement, AccountPortalEntry>
+  >(() => new Map());
+  const [actionPortals, setActionPortals] = useState<
+    Map<HTMLElement, ActionPortalEntry>
+  >(() => new Map());
+
+  const clearEventPortals = useCallback(() => {
+    setAccountPortals((previous) =>
+      previous.size === 0 ? previous : new Map(),
+    );
+    setActionPortals((previous) =>
+      previous.size === 0 ? previous : new Map(),
+    );
+  }, []);
 
   const isDragEnabled = Boolean(isItemDraggable && onEventDrop);
 
@@ -424,9 +384,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
       // profile picture, drawn by the shared avatar stack; the platform is the
       // slot color, so there is no platform badge. A release to several
       // accounts shows the first and a "+N". List rows keep their own cells.
-      accountRootsRef.current.get(info.el)?.unmount();
       info.el.querySelector('.gen-calendar-event-accounts-root')?.remove();
-      accountRootsRef.current.delete(info.el);
       const accounts =
         item && getEventAccounts && !info.view.type.startsWith('list')
           ? getEventAccounts(item)
@@ -435,17 +393,27 @@ export default function ContentCalendarView<T extends CalendarItem>({
         const accountsMount = document.createElement('span');
         accountsMount.className = 'gen-calendar-event-accounts-root';
         info.el.appendChild(accountsMount);
-        const accountsRoot = createRoot(accountsMount);
-        accountsRoot.render(
-          <ConnectedAccountStack
-            hasBadge={!isChip}
-            isInteractive={false}
-            items={accounts}
-            max={isChip ? 1 : 2}
-            size="xs"
-          />,
-        );
-        accountRootsRef.current.set(info.el, accountsRoot);
+        portalIdRef.current += 1;
+        const portalKey = `accounts-${portalIdRef.current}`;
+        setAccountPortals((previous) => {
+          const next = new Map(previous);
+          next.set(info.el, {
+            accounts,
+            container: accountsMount,
+            isChip,
+            key: portalKey,
+          });
+          return next;
+        });
+      } else {
+        setAccountPortals((previous) => {
+          if (!previous.has(info.el)) {
+            return previous;
+          }
+          const next = new Map(previous);
+          next.delete(info.el);
+          return next;
+        });
       }
 
       // A chip in a crowded week cuts its title short, so the full title, the
@@ -476,21 +444,34 @@ export default function ContentCalendarView<T extends CalendarItem>({
         });
       }
 
-      const existingRoot = actionRootsRef.current.get(info.el);
-      existingRoot?.unmount();
       info.el.querySelector('.gen-calendar-event-actions-root')?.remove();
 
       if (actions.length === 0) {
-        actionRootsRef.current.delete(info.el);
+        setActionPortals((previous) => {
+          if (!previous.has(info.el)) {
+            return previous;
+          }
+          const next = new Map(previous);
+          next.delete(info.el);
+          return next;
+        });
         return;
       }
 
       const mount = document.createElement('span');
       mount.className = 'gen-calendar-event-actions-root';
       info.el.appendChild(mount);
-      const root = createRoot(mount);
-      root.render(<CalendarEventActions actions={actions} />);
-      actionRootsRef.current.set(info.el, root);
+      portalIdRef.current += 1;
+      const actionPortalKey = `actions-${portalIdRef.current}`;
+      setActionPortals((previous) => {
+        const next = new Map(previous);
+        next.set(info.el, {
+          actions,
+          container: mount,
+          key: actionPortalKey,
+        });
+        return next;
+      });
     },
     [
       canOpenEvent,
@@ -510,11 +491,22 @@ export default function ContentCalendarView<T extends CalendarItem>({
   );
 
   const handleEventWillUnmount = useCallback((info: { el: HTMLElement }) => {
-    const root = actionRootsRef.current.get(info.el);
-    root?.unmount();
-    actionRootsRef.current.delete(info.el);
-    accountRootsRef.current.get(info.el)?.unmount();
-    accountRootsRef.current.delete(info.el);
+    setActionPortals((previous) => {
+      if (!previous.has(info.el)) {
+        return previous;
+      }
+      const next = new Map(previous);
+      next.delete(info.el);
+      return next;
+    });
+    setAccountPortals((previous) => {
+      if (!previous.has(info.el)) {
+        return previous;
+      }
+      const next = new Map(previous);
+      next.delete(info.el);
+      return next;
+    });
   }, []);
 
   const handleDateClick = useCallback(
@@ -882,6 +874,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
             >
               <FullCalendarHost
                 calendarRef={calendarRef}
+                onDestroy={clearEventPortals}
                 options={calendarOptions}
               />
               {isDayView && dayViewRows.length > 0 && visibleDay ? (
@@ -901,6 +894,28 @@ export default function ContentCalendarView<T extends CalendarItem>({
           )}
         </Card>
       </div>
+
+      {Array.from(accountPortals.values(), (entry) =>
+        createPortal(
+          <ConnectedAccountStack
+            hasBadge={!entry.isChip}
+            isInteractive={false}
+            items={entry.accounts}
+            max={entry.isChip ? 1 : 2}
+            size="xs"
+          />,
+          entry.container,
+          entry.key,
+        ),
+      )}
+
+      {Array.from(actionPortals.values(), (entry) =>
+        createPortal(
+          <CalendarEventActions actions={entry.actions} />,
+          entry.container,
+          entry.key,
+        ),
+      )}
 
       {previewContent && previewAnchor
         ? createPortal(

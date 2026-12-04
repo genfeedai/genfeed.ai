@@ -94,12 +94,19 @@ const calendarMocks = vi.hoisted(() => {
   };
 });
 
-vi.mock('fullcalendar/all', () => {
+vi.mock('fullcalendar', () => {
   return {
     Calendar: calendarMocks.Calendar,
     default: calendarMocks.Calendar,
   };
 });
+
+vi.mock('fullcalendar/daygrid', () => ({ default: { name: 'daygrid' } }));
+vi.mock('fullcalendar/interaction', () => ({
+  default: { name: 'interaction' },
+}));
+vi.mock('fullcalendar/list', () => ({ default: { name: 'list' } }));
+vi.mock('fullcalendar/timegrid', () => ({ default: { name: 'timegrid' } }));
 
 vi.mock('fullcalendar/themes/classic', () => {
   return {
@@ -774,6 +781,19 @@ describe('ContentCalendarView', () => {
     const generate = await screen.findByRole('button', { name: 'Generate' });
     fireEvent.click(generate);
     expect(onGenerate).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      const unmount = (
+        latestOptions() as CalendarOptions & {
+          eventWillUnmount?: (info: { el: HTMLElement }) => void;
+        }
+      ).eventWillUnmount;
+      unmount?.({ el: eventElement });
+    });
+
+    expect(
+      screen.queryByRole('button', { name: 'Generate' }),
+    ).not.toBeInTheDocument();
     eventElement.remove();
   });
 

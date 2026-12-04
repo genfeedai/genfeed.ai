@@ -5,34 +5,16 @@ import localFont from 'next/font/local';
  * Download from: https://fontshare.com/fonts/satoshi
  *
  * Font files required in ./files/:
- * - Satoshi-Regular.woff2
- * - Satoshi-Medium.woff2
- * - Satoshi-Bold.woff2
- * - Satoshi-Black.woff2
+ * - Satoshi-Variable.woff2
  */
 export const satoshi = localFont({
   display: 'swap',
   preload: true,
   src: [
     {
-      path: './files/Satoshi-Regular.woff2',
+      path: './files/Satoshi-Variable.woff2',
       style: 'normal',
-      weight: '400',
-    },
-    {
-      path: './files/Satoshi-Medium.woff2',
-      style: 'normal',
-      weight: '500',
-    },
-    {
-      path: './files/Satoshi-Bold.woff2',
-      style: 'normal',
-      weight: '700',
-    },
-    {
-      path: './files/Satoshi-Black.woff2',
-      style: 'normal',
-      weight: '900',
+      weight: '300 900',
     },
   ],
   // Distinct name so next/font's <html> class never collides with the
@@ -46,46 +28,22 @@ export const satoshi = localFont({
  * Download from: https://fontshare.com/fonts/zodiak
  *
  * Font files required in ./files/:
- * - Zodiak-Light.woff2
- * - Zodiak-LightItalic.woff2
- * - Zodiak-Regular.woff2
- * - Zodiak-Italic.woff2
- * - Zodiak-Bold.woff2
- * - Zodiak-BoldItalic.woff2
+ * - Zodiak-Variable.woff2
+ * - Zodiak-VariableItalic.woff2
  */
 export const zodiak = localFont({
   display: 'swap',
   preload: false, // Only preload primary font
   src: [
     {
-      path: './files/Zodiak-Light.woff2',
+      path: './files/Zodiak-Variable.woff2',
       style: 'normal',
-      weight: '300',
+      weight: '100 900',
     },
     {
-      path: './files/Zodiak-LightItalic.woff2',
+      path: './files/Zodiak-VariableItalic.woff2',
       style: 'italic',
-      weight: '300',
-    },
-    {
-      path: './files/Zodiak-Regular.woff2',
-      style: 'normal',
-      weight: '400',
-    },
-    {
-      path: './files/Zodiak-Italic.woff2',
-      style: 'italic',
-      weight: '400',
-    },
-    {
-      path: './files/Zodiak-Bold.woff2',
-      style: 'normal',
-      weight: '700',
-    },
-    {
-      path: './files/Zodiak-BoldItalic.woff2',
-      style: 'italic',
-      weight: '700',
+      weight: '100 900',
     },
   ],
   // Distinct name — `:root` bridges --font-serif -> --font-zodiak (see satoshi).

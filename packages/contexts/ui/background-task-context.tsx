@@ -18,10 +18,12 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
 const STORAGE_KEY_PREFIX = 'gf_background_tasks';
+const STORAGE_WRITE_DEBOUNCE_MS = 250;
 
 function getStorageKey(userId?: string | null): string {
   return userId ? `${STORAGE_KEY_PREFIX}_${userId}` : STORAGE_KEY_PREFIX;
@@ -238,7 +240,34 @@ const BackgroundTaskContext = createContext<IBackgroundTaskContextType | null>(
 export function BackgroundTaskProvider({ children }: LayoutProps) {
   const { currentUser } = useCurrentUser();
   const storageKey = getStorageKey(currentUser?.id);
-  const [tasks, setTasks] = useState<IBackgroundTask[]>([]);
+  const [persistedState, setPersistedState] = useState<{
+    hydratedKey: string | null;
+    tasks: IBackgroundTask[];
+  }>({
+    hydratedKey: null,
+    tasks: [],
+  });
+  const tasks = persistedState.tasks;
+  const hasHydratedRef = useRef(false);
+  const lastHydratedRef = useRef<{
+    key: string;
+    tasks: IBackgroundTask[];
+  } | null>(null);
+
+  const setTasks = useCallback(
+    (
+      updater:
+        | IBackgroundTask[]
+        | ((previousTasks: IBackgroundTask[]) => IBackgroundTask[]),
+    ) => {
+      setPersistedState((previous) => ({
+        ...previous,
+        tasks:
+          typeof updater === 'function' ? updater(previous.tasks) : updater,
+      }));
+    },
+    [],
+  );
 
   // use-effect-audit: ignore loads persisted tasks from local storage after hydration
   useEffect(() => {
@@ -246,36 +275,76 @@ export function BackgroundTaskProvider({ children }: LayoutProps) {
       return;
     }
 
-    setTasks(parsePersistedTasks(window.localStorage.getItem(storageKey)));
+    const restored = parsePersistedTasks(
+      window.localStorage.getItem(storageKey),
+    );
+    hasHydratedRef.current = true;
+    lastHydratedRef.current = { key: storageKey, tasks: restored };
+    setPersistedState({ hydratedKey: storageKey, tasks: restored });
   }, [storageKey]);
 
   // use-effect-audit: ignore persists tasks to local storage
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (
+      typeof window === 'undefined' ||
+      !hasHydratedRef.current ||
+      persistedState.hydratedKey !== storageKey
+    ) {
       return;
     }
 
-    window.localStorage.setItem(storageKey, JSON.stringify(tasks));
-  }, [tasks, storageKey]);
+    if (
+      lastHydratedRef.current?.key === storageKey &&
+      lastHydratedRef.current.tasks === persistedState.tasks
+    ) {
+      return;
+    }
 
-  const addTask = useCallback((task: IBackgroundTask) => {
-    setTasks((previousTasks) => {
-      const existingTaskIndex = previousTasks.findIndex(
-        (previousTask) => previousTask.id === task.id,
-      );
-
-      if (existingTaskIndex === -1) {
-        return [task, ...previousTasks];
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const writeNow = (): void => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
       }
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify(persistedState.tasks),
+      );
+    };
 
-      const nextTasks = [...previousTasks];
-      nextTasks[existingTaskIndex] = {
-        ...nextTasks[existingTaskIndex],
-        ...task,
-      };
-      return nextTasks;
-    });
-  }, []);
+    timer = setTimeout(writeNow, STORAGE_WRITE_DEBOUNCE_MS);
+    window.addEventListener('pagehide', writeNow);
+
+    return () => {
+      window.removeEventListener('pagehide', writeNow);
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+  }, [persistedState, storageKey]);
+
+  const addTask = useCallback(
+    (task: IBackgroundTask) => {
+      setTasks((previousTasks) => {
+        const existingTaskIndex = previousTasks.findIndex(
+          (previousTask) => previousTask.id === task.id,
+        );
+
+        if (existingTaskIndex === -1) {
+          return [task, ...previousTasks];
+        }
+
+        const nextTasks = [...previousTasks];
+        nextTasks[existingTaskIndex] = {
+          ...nextTasks[existingTaskIndex],
+          ...task,
+        };
+        return nextTasks;
+      });
+    },
+    [setTasks],
+  );
 
   const updateTask = useCallback(
     (taskId: string, updates: Partial<IBackgroundTask>) => {
@@ -285,18 +354,21 @@ export function BackgroundTaskProvider({ children }: LayoutProps) {
         ),
       );
     },
-    [],
+    [setTasks],
   );
 
-  const removeTask = useCallback((taskId: string) => {
-    setTasks((previousTasks) =>
-      previousTasks.filter((task) => task.id !== taskId),
-    );
-  }, []);
+  const removeTask = useCallback(
+    (taskId: string) => {
+      setTasks((previousTasks) =>
+        previousTasks.filter((task) => task.id !== taskId),
+      );
+    },
+    [setTasks],
+  );
 
   const clearTasks = useCallback(() => {
     setTasks([]);
-  }, []);
+  }, [setTasks]);
 
   const upsertTaskFromEvent = useCallback(
     (event: IBackgroundTaskUpdateEvent) => {
@@ -344,7 +416,7 @@ export function BackgroundTaskProvider({ children }: LayoutProps) {
         return [nextTask, ...previousTasks];
       });
     },
-    [],
+    [setTasks],
   );
 
   const value = useMemo<IBackgroundTaskContextType>(

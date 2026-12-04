@@ -24,6 +24,35 @@ interface PlatformFlagsState {
   isUnavailable: boolean;
 }
 
+function arePlatformFlagsEqual(
+  left: IPlatformFlags,
+  right: IPlatformFlags,
+): boolean {
+  if (left === right) {
+    return true;
+  }
+  const leftKeys = Object.keys(left) as (keyof IPlatformFlags)[];
+  const rightKeys = Object.keys(right) as (keyof IPlatformFlags)[];
+  if (leftKeys.length !== rightKeys.length) {
+    return false;
+  }
+  return leftKeys.every((key) => left[key] === right[key]);
+}
+
+function resolveFlagsState(
+  previous: PlatformFlagsState,
+  flags: IPlatformFlags,
+): PlatformFlagsState {
+  if (
+    previous.isReady &&
+    !previous.isUnavailable &&
+    arePlatformFlagsEqual(previous.flags, flags)
+  ) {
+    return previous;
+  }
+  return { flags, isReady: true, isUnavailable: false };
+}
+
 /**
  * Admin module and feature flags (#5468). Starts from the server-rendered
  * value when the shell has one, otherwise reads `GET /public/platform-flags`.
@@ -70,7 +99,7 @@ export function usePlatformFlags(
         .getPlatformFlags(current.signal)
         .then((flags) => {
           if (!current.signal.aborted) {
-            setState({ flags, isReady: true, isUnavailable: false });
+            setState((previous) => resolveFlagsState(previous, flags));
           }
         })
         .catch((error: unknown) => {
@@ -83,10 +112,15 @@ export function usePlatformFlags(
           });
           // Keep readiness as well as values: only a successful read resolves
           // an initial outage. Confirmed server/client values remain usable.
-          setState((previous) => ({
-            ...previous,
-            isUnavailable: !previous.isReady,
-          }));
+          setState((previous) => {
+            const nextUnavailable = !previous.isReady;
+            return previous.isUnavailable === nextUnavailable
+              ? previous
+              : {
+                  ...previous,
+                  isUnavailable: nextUnavailable,
+                };
+          });
         });
     }
 
@@ -97,7 +131,7 @@ export function usePlatformFlags(
     }
 
     if (initialFlags) {
-      setState({ flags: initialFlags, isReady: true, isUnavailable: false });
+      setState((previous) => resolveFlagsState(previous, initialFlags));
     } else {
       refresh(false);
     }

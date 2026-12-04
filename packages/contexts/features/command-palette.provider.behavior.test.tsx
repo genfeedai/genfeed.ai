@@ -11,11 +11,21 @@ import { useContext } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let palette: ICommandPaletteContext;
+const seenValues: ICommandPaletteContext[] = [];
 
 function Consumer(): null {
   const context = useContext(CommandPaletteContext);
   if (!context) throw new Error('Command palette context is required');
   palette = context;
+  return null;
+}
+
+function ValueTracker(): null {
+  const ctx = useContext(CommandPaletteContext);
+  if (ctx) {
+    seenValues.push(ctx);
+    palette = ctx;
+  }
   return null;
 }
 
@@ -107,5 +117,52 @@ describe('CommandPaletteProvider live registration', () => {
     expect(palette.state.filteredCommands).toEqual([]);
     expect(palette.state.commands).toEqual([]);
     expect(palette.state.selectedIndex).toBe(0);
+  });
+
+  it('executes the keyboard-selected command without re-attaching keydown listeners on navigation', () => {
+    const first = command('first', 'First Command');
+    const second = command('second', 'Second Command');
+    CommandPaletteService.registerCommands([first, second]);
+
+    const addListenerSpy = vi.spyOn(window, 'addEventListener');
+    seenValues.length = 0;
+
+    const { rerender } = render(
+      <CommandPaletteProvider>
+        <ValueTracker />
+      </CommandPaletteProvider>,
+    );
+
+    const initialValue = seenValues.at(-1);
+    rerender(
+      <CommandPaletteProvider>
+        <ValueTracker />
+      </CommandPaletteProvider>,
+    );
+    // Provider context value stays memoized when state did not change.
+    expect(seenValues.at(-1)).toBe(initialValue);
+
+    const keydownRegistrationsBefore = addListenerSpy.mock.calls.filter(
+      ([type]) => type === 'keydown',
+    ).length;
+
+    act(() => {
+      palette.open();
+    });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    });
+    expect(palette.state.selectedIndex).toBe(1);
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    });
+    expect(second.action).toHaveBeenCalledTimes(1);
+
+    const keydownRegistrationsAfter = addListenerSpy.mock.calls.filter(
+      ([type]) => type === 'keydown',
+    ).length;
+    expect(keydownRegistrationsAfter).toBe(keydownRegistrationsBefore);
+    addListenerSpy.mockRestore();
   });
 });

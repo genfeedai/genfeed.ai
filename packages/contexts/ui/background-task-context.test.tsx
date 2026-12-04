@@ -4,7 +4,7 @@ import {
 } from '@genfeedai/contexts/ui/background-task-context';
 import { act, renderHook } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
   useCurrentUser: () => ({
@@ -43,10 +43,17 @@ function wrapper({ children }: PropsWithChildren) {
 
 describe('BackgroundTaskContext', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     localStorageMock.clear();
   });
 
-  it('hydrates tasks from localStorage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('hydrates tasks from localStorage without overwriting it with an empty array on mount', () => {
+    const setItemSpy = vi.spyOn(localStorageMock, 'setItem');
     localStorageMock.setItem(
       STORAGE_KEY,
       JSON.stringify([
@@ -61,18 +68,35 @@ describe('BackgroundTaskContext', () => {
         },
       ]),
     );
+    setItemSpy.mockClear();
 
     const { result } = renderHook(() => useBackgroundTaskContext(), {
       wrapper,
     });
 
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
     expect(result.current.tasks).toHaveLength(1);
     expect(result.current.tasks[0].id).toBe('task-1');
+    expect(setItemSpy).not.toHaveBeenCalled();
   });
 
-  it('upserts websocket events and persists', () => {
+  it('upserts websocket events and coalesces rapid writes via debounce', () => {
+    const setItemSpy = vi.spyOn(localStorageMock, 'setItem');
     const { result } = renderHook(() => useBackgroundTaskContext(), {
       wrapper,
+    });
+
+    act(() => {
+      result.current.upsertTaskFromEvent({
+        label: 'Music Generation',
+        progress: 25,
+        status: 'processing',
+        taskId: 'task-2',
+        timestamp: '2026-01-02T10:00:00.000Z',
+      });
     });
 
     act(() => {
@@ -81,16 +105,49 @@ describe('BackgroundTaskContext', () => {
         progress: 55,
         status: 'processing',
         taskId: 'task-2',
-        timestamp: '2026-01-02T10:00:00.000Z',
+        timestamp: '2026-01-02T10:00:01.000Z',
       });
     });
 
     expect(result.current.tasks).toHaveLength(1);
     expect(result.current.tasks[0].title).toBe('Music Generation');
     expect(result.current.tasks[0].progress).toBe(55);
+    expect(localStorageMock.getItem(STORAGE_KEY)).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
 
     const persisted = localStorageMock.getItem(STORAGE_KEY);
     expect(persisted).toContain('task-2');
+    expect(persisted).toContain('"progress":55');
+    expect(setItemSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('flushes pending debounced writes on pagehide', () => {
+    const { result } = renderHook(() => useBackgroundTaskContext(), {
+      wrapper,
+    });
+
+    act(() => {
+      result.current.addTask({
+        completedAt: null,
+        createdAt: '2026-01-03T10:00:00.000Z',
+        id: 'task-flush',
+        progress: 10,
+        status: 'processing',
+        title: 'Flush Task',
+        type: 'background',
+      });
+    });
+
+    expect(localStorageMock.getItem(STORAGE_KEY)).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(localStorageMock.getItem(STORAGE_KEY)).toContain('task-flush');
   });
 
   it('supports remove and clear actions', () => {
@@ -187,6 +244,10 @@ describe('BackgroundTaskContext', () => {
         title: 'Scoped Task',
         type: 'background',
       });
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(300);
     });
 
     expect(localStorageMock.getItem(STORAGE_KEY)).toContain('task-scoped');

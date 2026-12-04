@@ -464,6 +464,18 @@ vi.mock('next/dynamic', () => ({
       };
     }
 
+    if (source.includes('library-sidebar-nav')) {
+      return function LazyLibrarySidebarNavStub() {
+        return <div data-testid="library-sidebar-nav">Library nav</div>;
+      };
+    }
+
+    if (source.includes('IngredientSidebarPanel')) {
+      return function LazyIngredientSidebarPanelStub() {
+        return <div data-testid="ingredient-sidebar-panel" />;
+      };
+    }
+
     return options?.loading ?? (() => null);
   },
 }));

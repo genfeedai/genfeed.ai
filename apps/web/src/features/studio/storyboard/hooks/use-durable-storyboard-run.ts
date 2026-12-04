@@ -43,26 +43,17 @@ import type {
 } from '@/features/studio/props/storyboard.props';
 import { eligibleStoryboardVoices } from '@/features/studio/storyboard/hooks/use-storyboard-voices';
 import { requiresStoryboardTimingCapabilities } from '@/features/studio/storyboard/utils/storyboard-capabilities';
+import {
+  ASSET_RECONCILE_MS,
+  CUTAWAY_STILL_WAIT_MS,
+  hasLiveChunks,
+  PRESENTER_RECONCILE_MS,
+  SHOT_RENDER_RECONCILE_MS,
+  STILL_RECONCILE_MS,
+  startGuardedPollInterval,
+  startGuardedPollTimeout,
+} from '@/features/studio/storyboard/utils/storyboard-polling';
 import { sessionActiveOrganizationId } from '@/features/studio/storyboard/utils/storyboard-session';
-
-/** How often a board with a generating still asks the server to record finished stills. */
-const STILL_RECONCILE_MS = 4_000;
-/** Shot videos take a minute or more each. */
-const SHOT_RENDER_RECONCILE_MS = 8_000;
-/** Asset bible images take seconds to a minute. */
-const ASSET_RECONCILE_MS = 5_000;
-/** Presenter renders take minutes; the narration draft takes seconds. */
-const PRESENTER_RECONCILE_MS = 8_000;
-/** Cutaway stills are not marked on the plan; stop asking after this long. */
-const CUTAWAY_STILL_WAIT_MS = 10 * 60_000;
-
-function hasLiveChunks(run: StoryboardRun | null): boolean {
-  return [run?.config.aRoll, run?.config.animatic].some((track) =>
-    track?.chunks.some(
-      (chunk) => chunk.state === 'pending' || chunk.state === 'submitted',
-    ),
-  );
-}
 
 /**
  * Neutral persisted drafts use the brand-scoped API, never a local run
@@ -817,32 +808,15 @@ export function useDurableStoryboardRun(runId: string) {
   // use-effect-audit: ignore abortable request
   useEffect(() => {
     if (!brandId || !isGeneratingStills) return;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = () => {
-      timer = setTimeout(() => {
-        void getService()
-          .then((service) =>
-            service.reconcileStoryboardStills(
-              brandId,
-              runId,
-              controller.signal,
-            ),
-          )
-          .then((run) => {
-            if (!controller.signal.aborted) adopt(run);
-          })
-          .catch(() => undefined)
-          .finally(() => {
-            if (!controller.signal.aborted) poll();
-          });
-      }, STILL_RECONCILE_MS);
-    };
-    poll();
-    return () => {
-      controller.abort();
-      if (timer) clearTimeout(timer);
-    };
+    return startGuardedPollTimeout(STILL_RECONCILE_MS, async (signal) => {
+      const service = await getService();
+      const run = await service.reconcileStoryboardStills(
+        brandId,
+        runId,
+        signal,
+      );
+      if (!signal.aborted) adopt(run);
+    });
   }, [brandId, runId, isGeneratingStills, getService, adopt]);
   const isRenderingShots = Boolean(
     currentRun?.config.shotRenders?.some(
@@ -858,25 +832,18 @@ export function useDurableStoryboardRun(runId: string) {
   // use-effect-audit: ignore interval timer outside React
   useEffect(() => {
     if (!brandId || !isRenderingShots) return;
-    const controller = new AbortController();
-    const timer = setInterval(() => {
-      void getService()
-        .then((service) =>
-          service.reconcileStoryboardShotRenders(
-            brandId,
-            runId,
-            controller.signal,
-          ),
-        )
-        .then((run) => {
-          if (!controller.signal.aborted) adopt(run);
-        })
-        .catch(() => undefined);
-    }, SHOT_RENDER_RECONCILE_MS);
-    return () => {
-      controller.abort();
-      clearInterval(timer);
-    };
+    return startGuardedPollInterval(
+      SHOT_RENDER_RECONCILE_MS,
+      async (signal) => {
+        const service = await getService();
+        const run = await service.reconcileStoryboardShotRenders(
+          brandId,
+          runId,
+          signal,
+        );
+        if (!signal.aborted) adopt(run);
+      },
+    );
   }, [brandId, runId, isRenderingShots, getService, adopt]);
   const isGeneratingAssets = Boolean(
     currentRun?.config.assetGenerations?.some(
@@ -886,45 +853,29 @@ export function useDurableStoryboardRun(runId: string) {
   // use-effect-audit: ignore interval timer outside React
   useEffect(() => {
     if (!brandId || !isGeneratingAssets) return;
-    const controller = new AbortController();
-    const timer = setInterval(() => {
-      void getService()
-        .then((service) =>
-          service.reconcileStoryboardAssets(brandId, runId, controller.signal),
-        )
-        .then((run) => {
-          if (!controller.signal.aborted) adopt(run);
-        })
-        .catch(() => undefined);
-    }, ASSET_RECONCILE_MS);
-    return () => {
-      controller.abort();
-      clearInterval(timer);
-    };
+    return startGuardedPollInterval(ASSET_RECONCILE_MS, async (signal) => {
+      const service = await getService();
+      const run = await service.reconcileStoryboardAssets(
+        brandId,
+        runId,
+        signal,
+      );
+      if (!signal.aborted) adopt(run);
+    });
   }, [brandId, runId, isGeneratingAssets, getService, adopt]);
   const isRenderingPresenter = hasLiveChunks(currentRun);
   // use-effect-audit: ignore interval timer outside React
   useEffect(() => {
     if (!brandId || !isRenderingPresenter) return;
-    const controller = new AbortController();
-    const timer = setInterval(() => {
-      void getService()
-        .then((service) =>
-          service.reconcileStoryboardPresenter(
-            brandId,
-            runId,
-            controller.signal,
-          ),
-        )
-        .then((run) => {
-          if (!controller.signal.aborted) adopt(run);
-        })
-        .catch(() => undefined);
-    }, PRESENTER_RECONCILE_MS);
-    return () => {
-      controller.abort();
-      clearInterval(timer);
-    };
+    return startGuardedPollInterval(PRESENTER_RECONCILE_MS, async (signal) => {
+      const service = await getService();
+      const run = await service.reconcileStoryboardPresenter(
+        brandId,
+        runId,
+        signal,
+      );
+      if (!signal.aborted) adopt(run);
+    });
   }, [brandId, runId, isRenderingPresenter, getService, adopt]);
   const attachedCutaways = new Set(
     (currentRun?.config.plan?.longForm?.segments ?? []).flatMap((segment) =>
@@ -939,25 +890,19 @@ export function useDurableStoryboardRun(runId: string) {
   // use-effect-audit: ignore interval timer outside React
   useEffect(() => {
     if (!brandId || !isDrawingCutaways || !pendingCutaways) return;
-    const controller = new AbortController();
-    const timer = setInterval(() => {
+    return startGuardedPollInterval(STILL_RECONCILE_MS, async (signal) => {
       if (Date.now() - pendingCutaways.since > CUTAWAY_STILL_WAIT_MS) {
         setPendingCutaways(undefined);
         return;
       }
-      void getService()
-        .then((service) =>
-          service.reconcileStoryboardStills(brandId, runId, controller.signal),
-        )
-        .then((run) => {
-          if (!controller.signal.aborted) adopt(run);
-        })
-        .catch(() => undefined);
-    }, STILL_RECONCILE_MS);
-    return () => {
-      controller.abort();
-      clearInterval(timer);
-    };
+      const service = await getService();
+      const run = await service.reconcileStoryboardStills(
+        brandId,
+        runId,
+        signal,
+      );
+      if (!signal.aborted) adopt(run);
+    });
   }, [brandId, runId, isDrawingCutaways, pendingCutaways, getService, adopt]);
   return {
     transport,

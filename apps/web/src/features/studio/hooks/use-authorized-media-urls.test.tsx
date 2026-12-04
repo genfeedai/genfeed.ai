@@ -93,4 +93,66 @@ describe('useAuthorizedMediaUrls', () => {
     expect(result.current['image:c']).toBeUndefined();
     expect(previewGrant).not.toHaveBeenCalled();
   });
+
+  it('memoizes the returned urls object when resolved URLs are unchanged across rerenders', () => {
+    const queryClient = createTestQueryClient();
+    const { result, rerender } = renderHook(
+      ({ ingredients }) => useAuthorizedMediaUrls(ingredients),
+      {
+        initialProps: {
+          ingredients: {
+            'image:a': ingredientWith('a', {
+              expiresAt: null,
+              id: 'a',
+              purpose: 'preview',
+              state: 'READY',
+              url: 'https://signed.test/a',
+            }),
+          },
+        },
+        wrapper: queryClientWrapper(queryClient),
+      },
+    );
+
+    const firstUrls = result.current;
+    rerender({
+      ingredients: {
+        'image:a': ingredientWith('a', {
+          expiresAt: null,
+          id: 'a',
+          purpose: 'preview',
+          state: 'READY',
+          url: 'https://signed.test/a',
+        }),
+      },
+    });
+
+    expect(result.current).toBe(firstUrls);
+  });
+
+  it('disables background refetching and enforces a 15-second minimum expiry refresh delay', () => {
+    const queryClient = createTestQueryClient();
+    const soonExpiring = new Date(Date.now() + 5_000).toISOString();
+    renderHook(
+      () =>
+        useAuthorizedMediaUrls({
+          'image:expiring': ingredientWith('expiring', {
+            expiresAt: soonExpiring,
+            id: 'expiring',
+            purpose: 'preview',
+            state: 'READY',
+            url: 'https://signed.test/expiring',
+          }),
+        }),
+      { wrapper: queryClientWrapper(queryClient) },
+    );
+
+    const query = queryClient.getQueryCache().getAll()[0];
+    const observerOptions = query?.observers[0]?.options as {
+      refetchInterval?: (q: unknown) => number | false;
+      refetchIntervalInBackground?: boolean;
+    };
+    expect(observerOptions?.refetchIntervalInBackground).toBe(false);
+    expect(observerOptions?.refetchInterval?.(query)).toBe(15_000);
+  });
 });

@@ -8,24 +8,48 @@ import type { IntlMessageTree } from '../src/props/providers/intl-provider.props
  */
 const PACK_LOADERS: Partial<Record<AppLocale, () => Promise<IntlMessageTree>>> =
   {
-    de: async () => ({
-      agent: (await import('../messages/de/agent.json')).default,
-      common: (await import('../messages/de/common.json')).default,
-      pages: (await import('../messages/de/pages')).default,
-      ui: (await import('../messages/de/ui.json')).default,
-    }),
-    es: async () => ({
-      agent: (await import('../messages/es/agent.json')).default,
-      common: (await import('../messages/es/common.json')).default,
-      pages: (await import('../messages/es/pages')).default,
-      ui: (await import('../messages/es/ui.json')).default,
-    }),
-    fr: async () => ({
-      agent: (await import('../messages/fr/agent.json')).default,
-      common: (await import('../messages/fr/common.json')).default,
-      pages: (await import('../messages/fr/pages')).default,
-      ui: (await import('../messages/fr/ui.json')).default,
-    }),
+    de: async () => {
+      const [agent, common, pages, ui] = await Promise.all([
+        import('../messages/de/agent.json'),
+        import('../messages/de/common.json'),
+        import('../messages/de/pages'),
+        import('../messages/de/ui.json'),
+      ]);
+      return {
+        agent: agent.default,
+        common: common.default,
+        pages: pages.default,
+        ui: ui.default,
+      };
+    },
+    es: async () => {
+      const [agent, common, pages, ui] = await Promise.all([
+        import('../messages/es/agent.json'),
+        import('../messages/es/common.json'),
+        import('../messages/es/pages'),
+        import('../messages/es/ui.json'),
+      ]);
+      return {
+        agent: agent.default,
+        common: common.default,
+        pages: pages.default,
+        ui: ui.default,
+      };
+    },
+    fr: async () => {
+      const [agent, common, pages, ui] = await Promise.all([
+        import('../messages/fr/agent.json'),
+        import('../messages/fr/common.json'),
+        import('../messages/fr/pages'),
+        import('../messages/fr/ui.json'),
+      ]);
+      return {
+        agent: agent.default,
+        common: common.default,
+        pages: pages.default,
+        ui: ui.default,
+      };
+    },
   };
 
 /** The translated messages for `locale`, or `null` when it has no pack. */
