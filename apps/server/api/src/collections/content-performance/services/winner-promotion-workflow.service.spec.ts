@@ -244,5 +244,102 @@ describe('WinnerPromotionWorkflowService atomic actions', () => {
         ),
       ).not.toThrow();
     });
+
+    it.each([
+      [
+        'the brand had no measured post',
+        {
+          batch: { results: [] },
+          state: {
+            brandId: 'b1',
+            reason: 'no_measured_posts_in_window',
+            skipped: 0,
+          },
+        },
+        'no_measured_posts_in_window',
+      ],
+      [
+        'every candidate was already promoted',
+        {
+          batch: { results: [{ result: { promoted: 0, skipped: 1 } }] },
+          state: { brandId: 'b1', skipped: 0 },
+        },
+        'already_promoted',
+      ],
+      [
+        'a candidate was denied',
+        {
+          batch: {
+            results: [{ result: { denied: 1, promoted: 0, skipped: 0 } }],
+          },
+          state: { brandId: 'b1', skipped: 0 },
+        },
+        'promotion_denied',
+      ],
+    ])(
+      'records why a brand promoted nothing when %s',
+      (_name, input, reason) => {
+        const service = build(vi.fn());
+        const result = service.finalizeBrandWinners(input);
+
+        expect(result).toMatchObject({ promoted: 0, reason });
+        expect(() =>
+          contractFor('harness.winners.finalize-brand').validateOutput(
+            result,
+            PROVENANCE,
+          ),
+        ).not.toThrow();
+      },
+    );
+
+    it('records no reason for a brand that promoted a winner', () => {
+      const service = build(vi.fn());
+      const result = service.finalizeBrandWinners({
+        batch: { results: [{ result: { promoted: 1, skipped: 0 } }] },
+        state: { brandId: 'b1', skipped: 0 },
+      });
+
+      expect(result).not.toHaveProperty('reason');
+    });
+
+    it('names the reason on the organization run when nothing was promoted', async () => {
+      const service = build(vi.fn());
+      const empty = await service.finalizeOrganizationWinnerPromotion('org-1', {
+        batch: { results: [] },
+        discovery: {},
+        state: { acquired: true },
+      });
+      const noMeasuredPosts = await service.finalizeOrganizationWinnerPromotion(
+        'org-1',
+        {
+          batch: {
+            results: [
+              {
+                result: {
+                  brandId: 'b1',
+                  promoted: 0,
+                  reason: 'no_measured_posts_in_window',
+                  skipped: 0,
+                  status: 'promoted',
+                },
+              },
+            ],
+          },
+          discovery: {},
+          state: { acquired: true },
+        },
+      );
+
+      expect(empty).toMatchObject({ reason: 'no_connected_active_brand' });
+      expect(noMeasuredPosts).toMatchObject({
+        reason: 'no_measured_posts_in_window',
+      });
+      expect(() =>
+        contractFor('harness.winners.finalize').validateOutput(
+          noMeasuredPosts,
+          PROVENANCE,
+        ),
+      ).not.toThrow();
+    });
   });
 });

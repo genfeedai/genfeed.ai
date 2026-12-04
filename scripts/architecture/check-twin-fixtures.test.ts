@@ -55,6 +55,14 @@ describe('twin fixture safety scan', () => {
     expect(checkTwinFixtures({ rootDir }).violations).toHaveLength(1);
   });
 
+  it('fails on a secret assignment in a plain text fixture', () => {
+    const rootDir = fixtureRoot({
+      'media/config.txt': 'name=demo\napi_key=abcd1234efgh5678',
+    });
+
+    expect(checkTwinFixtures({ rootDir }).violations).toHaveLength(1);
+  });
+
   it('fails on a token in a plain text fixture', () => {
     const rootDir = fixtureRoot({
       'media/leak.txt': `Authorization: ${fakeBearer}`,

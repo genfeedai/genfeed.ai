@@ -25,7 +25,10 @@ import {
 import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { getActionDefinition } from '@genfeedai/actions';
-import { WorkflowExecutionStatus } from '@genfeedai/contracts';
+import {
+  WORKFLOW_NODE_RESULT_SKIPPED,
+  WorkflowExecutionStatus,
+} from '@genfeedai/contracts';
 import type {
   ExecutableEdge,
   ExecutableNode,
@@ -272,7 +275,7 @@ export class WorkflowNodeGraphRunnerService {
           completedAt: result.completedAt,
           creditsUsed: result.creditsUsed,
           startedAt: result.startedAt,
-          status: 'SKIPPED',
+          status: WORKFLOW_NODE_RESULT_SKIPPED,
         },
       );
     }

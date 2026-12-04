@@ -37,7 +37,6 @@ import {
 import { extractPostGenerationLabel } from '@api/collections/posts/services/post-generation-text.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
-import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
@@ -60,7 +59,10 @@ import {
   Status,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { ACCOUNT_GENERATION_POST_SOURCE } from '@genfeedai/contracts/constants';
+import {
+  ACCOUNT_GENERATION_POST_SOURCE,
+  LLM_DEFAULTS,
+} from '@genfeedai/contracts/constants';
 import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
 import type { LearningGenerationReceipt } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { BrandedGenerationReceiptV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
@@ -444,9 +446,10 @@ export class PostAccountGenerationService {
     runId: string;
   }): Promise<AccountGenerationRun> {
     const { context, identity } = params;
+    // Posts are prose people read, so they run on the content writing model,
+    // not the agent chat default the registry returns for no key (#12138).
     const model = await this.agentChatModelRegistry.resolveModelKey(
-      undefined,
-      DEFAULT_MINI_TEXT_MODEL,
+      LLM_DEFAULTS.contentWriting,
     );
     if (!isOpenRouterTextModel(model))
       throw new UnprocessableEntityException('provider_capability_unsupported');

@@ -71,6 +71,58 @@ describe('HarnessWinnerPromotionService', () => {
     };
   }
 
+  it('looks back thirty days, not the weekly default, for measured posts', async () => {
+    const now = Date.UTC(2026, 11, 4, 9);
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    try {
+      performanceSummaryService.getWeeklySummary.mockResolvedValue({
+        topPerformers: [],
+      });
+      prisma.contextBase.findFirst.mockResolvedValue({ id: 'ctx-1' });
+
+      await service.discoverTopPerformers({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      });
+
+      expect(performanceSummaryService.getWeeklySummary).toHaveBeenCalledWith(
+        'org-1',
+        'brand-1',
+        expect.objectContaining({
+          startDate: new Date(Date.UTC(2026, 10, 4, 9)),
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['no measured post in the window', [], 'no_measured_posts_in_window'],
+    [
+      'only posts with no usable text',
+      [{ description: '', platform: 'twitter', postId: 'post-1', title: '' }],
+      'no_usable_content',
+    ],
+  ])(
+    'names why a brand with %s has nothing to promote',
+    async (_name, topPerformers, reason) => {
+      performanceSummaryService.getWeeklySummary.mockResolvedValue({
+        topPerformers,
+      });
+      prisma.contextBase.findFirst.mockResolvedValue({ id: 'ctx-1' });
+
+      const discovery = await service.discoverTopPerformers({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      });
+
+      expect(discovery.items).toEqual([]);
+      expect(discovery.reason).toBe(reason);
+    },
+  );
+
   it('creates a winners context base and promotes unique top performers', async () => {
     performanceSummaryService.getWeeklySummary.mockResolvedValue({
       topPerformers: [

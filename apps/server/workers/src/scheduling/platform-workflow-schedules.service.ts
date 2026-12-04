@@ -25,7 +25,7 @@ import { WorkflowContinuationReconcileService } from '@workers/scheduling/workfl
  * Templates whose sweep only makes sense for an organization with at least
  * one active strategy that is due or has accepted pending work to recover.
  * `content-loop-autopilot` has no per-item due state: it runs on its own
- * catalog cadence for every org regardless (AC-5).
+ * catalog cadence for every org that has measured posts (AC-5).
  */
 const DUE_STRATEGY_GATED_TEMPLATE_ID = 'proactive-agent-strategies';
 
@@ -37,7 +37,6 @@ const DUE_STRATEGY_GATED_TEMPLATE_ID = 'proactive-agent-strategies';
  */
 const ACTIVE_DISCOVERY_GATED_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'content-learning.reconcile',
-  'content-loop-autopilot',
 ]);
 
 /**
@@ -50,10 +49,16 @@ const ACTIVE_DISCOVERY_GATED_TEMPLATE_IDS: ReadonlySet<string> = new Set([
  * with a published post whose next collection is due; `analytics-sync` turns
  * what was collected into content performance and runs for any organization
  * that has published a post with an external id.
+ *
+ * `content-loop-autopilot` promotes the top of those measured posts into the
+ * brief's winners, so it follows the same gate: waiting for a browser session
+ * left an organization that publishes on a schedule without winners in its
+ * brief until someone signed in.
  */
 const PUBLISHED_POST_GATED_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'analytics-collect',
   'analytics-sync',
+  'content-loop-autopilot',
 ]);
 
 const ORGANIZATION_ACTIVITY_WINDOW_MS = 48 * 60 * 60 * 1000;

@@ -23,6 +23,10 @@ describe('UsersStandingController', () => {
 
   let users: Map<string, FakeUser>;
   let bannedBy: string[];
+  let churnResult: {
+    cancelledSubscriptions: number;
+    failedSubscriptions: string[];
+  };
   let controller: UsersStandingController;
 
   beforeEach(() => {
@@ -30,6 +34,7 @@ describe('UsersStandingController', () => {
       ['target_1', { banReason: null, banned: false, churned: false }],
     ]);
     bannedBy = [];
+    churnResult = { cancelledSubscriptions: 0, failedSubscriptions: [] };
     const standing = {
       ban: async (
         id: string,
@@ -44,6 +49,7 @@ describe('UsersStandingController', () => {
       },
       markChurned: async (id: string) => {
         Object.assign(users.get(id) as FakeUser, { churned: true });
+        return churnResult;
       },
       reopen: async (id: string) => {
         Object.assign(users.get(id) as FakeUser, { churned: false });
@@ -119,5 +125,23 @@ describe('UsersStandingController', () => {
 
     await controller.reopenUser(request, admin as never, 'target_1');
     expect(users.get('target_1')?.churned).toBe(false);
+  });
+
+  it('tells the admin how many subscriptions ended and which still bill', async () => {
+    churnResult = {
+      cancelledSubscriptions: 1,
+      failedSubscriptions: ['sub_stripe_2'],
+    };
+
+    const response = await controller.markUserChurned(
+      request,
+      admin as never,
+      'target_1',
+    );
+
+    expect(response.meta?.churn).toEqual({
+      cancelledSubscriptions: 1,
+      failedSubscriptions: ['sub_stripe_2'],
+    });
   });
 });

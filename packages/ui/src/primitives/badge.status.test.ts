@@ -20,6 +20,7 @@ describe('getBadgeStatus', () => {
     ['pending_approval', 'Pending Approval', 'warning'],
     ['planned', 'Planned', 'secondary'],
     ['rejected', 'Rejected', 'destructive'],
+    ['SKIPPED', 'Skipped', 'secondary'],
     ['revision_requested', 'Revision Requested', 'warning'],
     ['changes_requested', 'Changes Requested', 'warning'],
     ['running', 'Running', 'info'],

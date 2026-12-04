@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startTwins, type TwinsEngine } from './engine.js';
 import { type DemoState, demoTwin } from './testing/demo-twin.js';
 import { proxiedRequest } from './testing/proxy-client.js';
+import { defineTwin } from './twin.js';
 
 const fixturesDirectory = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -193,7 +194,7 @@ describe('twins engine', () => {
         stdout += chunk.toString();
       });
       child.once('error', reject);
-      child.once('exit', (code) =>
+      child.once('close', (code) =>
         code === 0 ? resolve(stdout) : reject(new Error(`exit ${code}`)),
       );
     });
@@ -203,5 +204,55 @@ describe('twins engine', () => {
       'api.demo.example.com',
       'api.unknown.example.com',
     ]);
+  });
+});
+
+describe('twins engine host precedence', () => {
+  const named = (name: string, host: string) =>
+    defineTwin({
+      hosts: [host],
+      name,
+      routes({ app }) {
+        app.get('/who', (c) =>
+          c.json({
+            forwarded: c.req.header('x-forwarded-host') ?? null,
+            twin: name,
+          }),
+        );
+      },
+      state: () => ({}),
+    });
+
+  it('sends repeated requests to the exact host, and a subdomain to the wildcard with its own host', async () => {
+    const precedence = await startTwins({
+      twins: [
+        named('wildcard', '*.pre.example.com'),
+        named('exact', 'api.pre.example.com'),
+      ],
+    });
+    try {
+      const results: unknown[] = [];
+      for (const host of [
+        'api.pre.example.com',
+        'api.pre.example.com',
+        'api.pre.example.com',
+        'eu.pre.example.com',
+      ]) {
+        const response = await proxiedRequest(
+          precedence,
+          `https://${host}/who`,
+        );
+        results.push(JSON.parse(response.body));
+      }
+
+      expect(results).toEqual([
+        { forwarded: 'api.pre.example.com', twin: 'exact' },
+        { forwarded: 'api.pre.example.com', twin: 'exact' },
+        { forwarded: 'api.pre.example.com', twin: 'exact' },
+        { forwarded: 'eu.pre.example.com', twin: 'wildcard' },
+      ]);
+    } finally {
+      await precedence.close();
+    }
   });
 });

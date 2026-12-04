@@ -11,7 +11,12 @@ import {
 } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -26,8 +31,16 @@ const LIVE_SUBSCRIPTION_STATUSES = [
 export interface ChurnResult {
   /** Subscriptions set to end at the close of the paid period. */
   cancelledSubscriptions: number;
-  /** Subscriptions Stripe refused to cancel; the admin must handle these. */
-  failedSubscriptions: number;
+  /**
+   * Stripe ids of the subscriptions Stripe refused to cancel. They still bill,
+   * so the admin must end them in Stripe.
+   */
+  failedSubscriptions: string[];
+}
+
+interface PaidSubscriptionJob {
+  kind: 'organization' | 'personal';
+  row: { id: string; stripeSubscriptionId: string };
 }
 
 /**
@@ -96,10 +109,22 @@ export class UserStandingService {
   /**
    * Marks the user churned: they stop receiving lifecycle and marketing email
    * and any paid subscription ends at the close of the current period. The
-   * account and its data stay.
+   * account and its data stay. When a subscription must end but Stripe is not
+   * configured, nothing changes and the call fails, so a user is never
+   * reported churned while still being billed.
    */
   async markChurned(userId: string): Promise<ChurnResult> {
     await this.findLiveUser(userId);
+    const jobs = await this.findPaidSubscriptions(userId);
+    if (jobs.length > 0 && !this.stripeService) {
+      this.logger.error('UserStandingService markChurned without Stripe', {
+        subscriptions: jobs.length,
+        userId,
+      });
+      throw new ServiceUnavailableException(
+        'Stripe is not available, so this user has not been marked churned and their subscriptions still bill.',
+      );
+    }
     const now = new Date();
     await this.prisma.lifecycleEmailPreference.upsert({
       create: {
@@ -110,7 +135,7 @@ export class UserStandingService {
       update: { marketingUnsubscribedAt: now },
       where: { userId },
     });
-    const result = await this.cancelPaidSubscriptions(userId);
+    const result = await this.cancelPaidSubscriptions(userId, jobs);
     await this.userAccessCacheService.invalidateAll(userId);
     return result;
   }
@@ -137,7 +162,9 @@ export class UserStandingService {
     return user;
   }
 
-  private async cancelPaidSubscriptions(userId: string): Promise<ChurnResult> {
+  private async findPaidSubscriptions(
+    userId: string,
+  ): Promise<PaidSubscriptionJob[]> {
     const [organizationRows, personalRows] = await Promise.all([
       // tenant-scope-ignore: an admin ending a churned user's own subscriptions across every organization they pay for.
       this.prisma.subscription.findMany({
@@ -164,27 +191,38 @@ export class UserStandingService {
       }),
     ]);
 
+    const jobs: PaidSubscriptionJob[] = [];
+    for (const [kind, rows] of [
+      ['organization', organizationRows],
+      ['personal', personalRows],
+    ] as const) {
+      for (const row of rows) {
+        if (row.stripeSubscriptionId) {
+          jobs.push({
+            kind,
+            row: { id: row.id, stripeSubscriptionId: row.stripeSubscriptionId },
+          });
+        }
+      }
+    }
+    return jobs;
+  }
+
+  private async cancelPaidSubscriptions(
+    userId: string,
+    jobs: PaidSubscriptionJob[],
+  ): Promise<ChurnResult> {
     const result: ChurnResult = {
       cancelledSubscriptions: 0,
-      failedSubscriptions: 0,
+      failedSubscriptions: [],
     };
-    const jobs = [
-      ...organizationRows.map((row) => ({
-        kind: 'organization' as const,
-        row,
-      })),
-      ...personalRows.map((row) => ({ kind: 'personal' as const, row })),
-    ];
+    const stripeService = this.stripeService;
+    if (!stripeService) {
+      return result;
+    }
     for (const { kind, row } of jobs) {
-      if (!row.stripeSubscriptionId || !this.stripeService) {
-        result.failedSubscriptions += 1;
-        continue;
-      }
       try {
-        await this.stripeService.cancelSubscription(
-          row.stripeSubscriptionId,
-          true,
-        );
+        await stripeService.cancelSubscription(row.stripeSubscriptionId, true);
         if (kind === 'organization') {
           // sql-risk-audit: ignore bulk-write-tenant-review -- `where` pins the primary key of a row this admin action just read.
           // tenant-scope-ignore: the row was read by primary key in this same admin action, across organizations by design.
@@ -208,7 +246,7 @@ export class UserStandingService {
             subscriptionId: row.id,
           },
         );
-        result.failedSubscriptions += 1;
+        result.failedSubscriptions.push(row.stripeSubscriptionId);
       }
     }
     return result;

@@ -63,6 +63,10 @@ export class UpsertHarnessProfileDto {
   @IsObject()
   examples?: Record<string, string[]>;
 
+  @IsOptional()
+  @IsObject()
+  rules?: Record<string, string[]>;
+
   /**
    * Auto-added anti-example audit trail (see `IHarnessAvoidFeedbackEntry`).
    * System-managed by `HarnessReviewFeedbackService`; not shallow-validated

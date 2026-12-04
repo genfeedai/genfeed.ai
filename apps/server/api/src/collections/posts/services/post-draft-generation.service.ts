@@ -2,12 +2,15 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { LearningDecisionService } from '@api/collections/content-learning/services/learning-decision.service';
 import { AccountPublishingContextService } from '@api/collections/credentials/services/account-publishing-context.service';
 import {
+  FIRST_COMMENT_LABEL,
+  splitFirstComment,
+} from '@api/collections/posts/services/post-first-comment.util';
+import {
   isUnusableDraftText,
   isValidPostLength,
 } from '@api/collections/posts/services/post-generation-text.util';
 import { listRecentPublishedTexts } from '@api/collections/posts/services/post-recent-published.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
-import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
@@ -31,6 +34,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { getChannelCapability } from '@genfeedai/contracts/api-types/contracts';
+import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type {
   AccountPublishingContext,
   PostDraftGenerationInput,
@@ -192,10 +196,10 @@ export class PostDraftGenerationService {
       context.brand.id,
     );
     const [model, referencePost, recentPosts] = await Promise.all([
-      this.agentChatModelRegistry.resolveModelKey(
-        undefined,
-        DEFAULT_MINI_TEXT_MODEL,
-      ),
+      // A draft is prose people post, so it runs on the content writing model,
+      // as articles, scripts and the agent's posts do. Asking the registry for
+      // its default would hand it the agent chat model (#12138).
+      this.agentChatModelRegistry.resolveModelKey(LLM_DEFAULTS.contentWriting),
       this.resolveReferencePost(dto, identity),
       this.resolveRecentPosts(dto, identity, context.brand.id),
     ]);
@@ -289,7 +293,9 @@ export class PostDraftGenerationService {
         outcome.hasNewDispatch || paidCalls > 0 ? { model } : null,
       );
     const description =
-      outcome.text ??
+      (outcome.text && dto.platform === CredentialPlatform.INSTAGRAM
+        ? splitFirstComment(outcome.text).caption
+        : outcome.text) ??
       (await this.readSavedDraft(dto.brandId, identity, outcome));
     return {
       brandedReceipt: {
@@ -311,10 +317,15 @@ export class PostDraftGenerationService {
     identity: GenerationMetadata,
     text: string,
   ): Promise<{ postId: string }> {
+    // Only Instagram copy is written with a "First comment:" tail.
+    const { caption, firstComment } =
+      dto.platform === CredentialPlatform.INSTAGRAM
+        ? splitFirstComment(text)
+        : { caption: text, firstComment: undefined };
     const post = await this.postsService.create({
       brandId: dto.brandId,
       category: PostCategory.TEXT,
-      description: text,
+      description: caption,
       format: dto.format ?? PostFormat.STANDARD,
       ingredients: [],
       label: '',
@@ -323,6 +334,21 @@ export class PostDraftGenerationService {
       targetExecutionState: TargetExecutionState.DRAFT,
       userId: identity.userId,
     });
+    if (firstComment) {
+      await this.postsService.create({
+        brandId: dto.brandId,
+        category: PostCategory.TEXT,
+        description: firstComment,
+        ingredients: [],
+        label: FIRST_COMMENT_LABEL,
+        order: 1,
+        organizationId: identity.organizationId,
+        parentId: String(post.id),
+        platform: dto.platform,
+        targetExecutionState: TargetExecutionState.DRAFT,
+        userId: identity.userId,
+      });
+    }
     return { postId: String(post.id) };
   }
 

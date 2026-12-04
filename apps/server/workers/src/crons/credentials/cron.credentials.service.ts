@@ -165,7 +165,10 @@ export class CronCredentialsService {
    * Throws only for a failure worth another attempt; a refusal by the provider
    * or a credential that is gone is final.
    */
-  async refreshQueuedCredential(credentialId: string): Promise<void> {
+  async refreshQueuedCredential(
+    credentialId: string,
+    { isFinalAttempt = true }: { isFinalAttempt?: boolean } = {},
+  ): Promise<void> {
     const url = `${this.constructorName} refreshQueuedCredential`;
     const credential = (await this.credentialsService.findOne({
       id: credentialId,
@@ -177,7 +180,9 @@ export class CronCredentialsService {
       return;
     }
 
-    const result = await this.refreshCredential(credential, url);
+    const result = await this.refreshCredential(credential, url, {
+      isFinalAttempt,
+    });
     if (
       !result.success &&
       result.error !== undefined &&
@@ -243,9 +248,15 @@ export class CronCredentialsService {
     );
   }
 
+  /**
+   * `isFinalAttempt: false` marks a queued attempt that will be retried: its
+   * unexpected failure (a provider 5xx, a network timeout) is a warning, and
+   * only the attempt that ends the job reports an error.
+   */
   async refreshCredential(
     credential: CredentialDocument,
     url: string,
+    { isFinalAttempt = true }: { isFinalAttempt?: boolean } = {},
   ): Promise<RefreshResult> {
     // Scalar FKs: the legacy `organization`/`brand` aliases are undefined
     // unless the query populated the relations, so this guard rejected
@@ -297,8 +308,13 @@ export class CronCredentialsService {
           `${url} credential no longer exists, skipped`,
           context,
         );
-      } else {
+      } else if (isFinalAttempt) {
         this.logger.error(`${url} failed to refresh token`, {
+          ...context,
+          error,
+        });
+      } else {
+        this.logger.warn(`${url} failed to refresh token, will retry`, {
           ...context,
           error,
         });

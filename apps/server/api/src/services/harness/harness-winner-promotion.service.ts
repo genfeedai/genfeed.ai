@@ -18,6 +18,18 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
+/**
+ * How far back promotion looks for measured posts. The weekly summary's own
+ * default is seven days, which left a brand whose last measured post was older
+ * than a week with nothing to promote.
+ */
+const WINNER_PROMOTION_WINDOW_DAYS = 30;
+
+/** Why a brand's promotion run had no candidate to promote. */
+type WinnerPromotionEmptyReason =
+  | 'no_measured_posts_in_window'
+  | 'no_usable_content';
+
 export type PromoteWinnersParams = {
   brandId: string;
   organizationId: string;
@@ -69,6 +81,7 @@ export class HarnessWinnerPromotionService {
   async discoverTopPerformers(params: PromoteWinnersParams): Promise<{
     contextBaseId: string;
     items: WinnerPromotionCandidate[];
+    reason?: WinnerPromotionEmptyReason;
     skipped: number;
   }> {
     const limit = params.limit ?? 5;
@@ -82,7 +95,13 @@ export class HarnessWinnerPromotionService {
     const summary = await performanceSummaryService.getWeeklySummary(
       params.organizationId,
       params.brandId,
-      { topN: limit, worstN: 0 },
+      {
+        startDate: new Date(
+          Date.now() - WINNER_PROMOTION_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+        ),
+        topN: limit,
+        worstN: 0,
+      },
     );
 
     let performers = summary.topPerformers ?? [];
@@ -121,9 +140,16 @@ export class HarnessWinnerPromotionService {
       if (postId !== undefined) seenPostIds.add(postId);
       return [{ content, item }];
     });
+    const reason: WinnerPromotionEmptyReason | undefined =
+      items.length > 0
+        ? undefined
+        : performers.length === 0
+          ? 'no_measured_posts_in_window'
+          : 'no_usable_content';
     return {
       contextBaseId: contextBase.id,
       items,
+      ...(reason ? { reason } : {}),
       skipped: boundedPerformers.length - items.length,
     };
   }

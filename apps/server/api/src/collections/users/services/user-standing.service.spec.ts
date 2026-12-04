@@ -4,7 +4,10 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { LoggerService } from '@libs/logger/logger.service';
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface UserRow {
@@ -278,7 +281,7 @@ describe('UserStandingService', () => {
       expect(preference?.unsubscribeToken).toHaveLength(43);
       expect(result).toEqual({
         cancelledSubscriptions: 0,
-        failedSubscriptions: 0,
+        failedSubscriptions: [],
       });
     });
 
@@ -321,7 +324,7 @@ describe('UserStandingService', () => {
       expect(db.userSubscriptions[0]?.cancelAtPeriodEnd).toBe(true);
       expect(result).toEqual({
         cancelledSubscriptions: 2,
-        failedSubscriptions: 0,
+        failedSubscriptions: [],
       });
     });
 
@@ -346,12 +349,59 @@ describe('UserStandingService', () => {
 
       expect(result).toEqual({
         cancelledSubscriptions: 1,
-        failedSubscriptions: 1,
+        failedSubscriptions: ['sub_stripe_1'],
       });
       expect(db.subscriptions.map((row) => row.cancelAtPeriodEnd)).toEqual([
         false,
         true,
       ]);
+    });
+
+    it('fails and changes nothing when a subscription must end but Stripe is not available', async () => {
+      db.subscriptions = [
+        {
+          cancelAtPeriodEnd: false,
+          id: 'sub_row_1',
+          stripeSubscriptionId: 'sub_stripe_1',
+          userId: 'user_1',
+        },
+      ];
+      const withoutStripe = new UserStandingService(
+        db.prisma as unknown as PrismaService,
+        {
+          invalidateAll: async (userId: string) => {
+            invalidated.push(userId);
+          },
+        } as unknown as UserAccessCacheService,
+        { error: vi.fn() } as unknown as LoggerService,
+      );
+
+      await expect(withoutStripe.markChurned('user_1')).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(db.preferences.has('user_1')).toBe(false);
+      expect(db.subscriptions[0]?.cancelAtPeriodEnd).toBe(false);
+    });
+
+    it('marks a user without paid subscriptions churned even when Stripe is not available', async () => {
+      const withoutStripe = new UserStandingService(
+        db.prisma as unknown as PrismaService,
+        {
+          invalidateAll: async () => undefined,
+        } as unknown as UserAccessCacheService,
+        { error: vi.fn() } as unknown as LoggerService,
+      );
+
+      const result = await withoutStripe.markChurned('user_1');
+
+      expect(result).toEqual({
+        cancelledSubscriptions: 0,
+        failedSubscriptions: [],
+      });
+      expect(
+        db.preferences.get('user_1')?.marketingUnsubscribedAt,
+      ).toBeInstanceOf(Date);
     });
 
     it("does not touch another user's subscriptions", async () => {

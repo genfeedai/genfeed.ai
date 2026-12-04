@@ -6,8 +6,8 @@ export default {
   // token, key, real email or production hostname before it is committed.
   'playwright/e2e/recordings/*.recording.json': (files) =>
     `bun scripts/architecture/check-e2e-recordings.ts ${files.join(' ')}`,
-  'packages/twins/fixtures/**': (files) =>
-    `bun scripts/architecture/check-twin-fixtures.ts ${files.join(' ')}`,
+  'packages/twins/fixtures/**':
+    'bun scripts/architecture/check-twin-fixtures.ts',
   '*.{js,ts,jsx,tsx,json,css}': (files) =>
     `biome check --write --config-path=biome-staged.json --no-errors-on-unmatched ${files.join(' ')}`,
   // Same canonical raw-control scanner CI runs (scripts/ui/check-ui-guards.ts),

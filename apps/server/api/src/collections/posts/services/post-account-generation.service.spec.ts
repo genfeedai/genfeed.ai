@@ -13,6 +13,7 @@ import {
   Status,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { BrandedGenerationReceiptV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import { Prisma } from '@genfeedai/prisma';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -483,6 +484,19 @@ describe('PostAccountGenerationService', () => {
       });
       expect(postsService.create).not.toHaveBeenCalled();
       expect(seam.generate).not.toHaveBeenCalled();
+    });
+
+    it('bills the content writing model, not the agent chat default', async () => {
+      seam.generate.mockImplementation(seamAnswers(async () => 'ok'));
+      registry.resolveModelKey.mockImplementation(
+        async (key?: string) => key ?? 'openai/agent-chat-default',
+      );
+
+      await run();
+
+      expect(billing.reserveRun).toHaveBeenCalledWith(
+        expect.objectContaining({ model: LLM_DEFAULTS.contentWriting }),
+      );
     });
 
     it('takes ONE hold covering every dispatch of the run', async () => {

@@ -95,8 +95,9 @@ export class UsersStandingController {
     @Param('userId') userId: string,
   ) {
     this.assertSuperAdmin(request, currentUser);
-    await this.userStandingService.markChurned(userId);
-    return this.respond(request, userId);
+    const churn = await this.userStandingService.markChurned(userId);
+    const response = await this.respond(request, userId);
+    return { ...response, meta: { ...response.meta, churn } };
   }
 
   @Post(':userId/reopen')

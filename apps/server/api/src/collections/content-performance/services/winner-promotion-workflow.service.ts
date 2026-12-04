@@ -102,6 +102,7 @@ export class WinnerPromotionWorkflowService {
       },
       brandId,
       items: discovery.items,
+      ...(discovery.reason ? { reason: discovery.reason } : {}),
       skipped: discovery.skipped,
     };
   }
@@ -156,21 +157,36 @@ export class WinnerPromotionWorkflowService {
         total + (typeof result.denied === 'number' ? result.denied : 0),
       0,
     );
+    const promoted = results.reduce(
+      (total, result) =>
+        total + (typeof result.promoted === 'number' ? result.promoted : 0),
+      0,
+    );
+    const skipped =
+      (typeof state.skipped === 'number' ? state.skipped : 0) +
+      results.reduce(
+        (total, result) =>
+          total + (typeof result.skipped === 'number' ? result.skipped : 0),
+        0,
+      );
+    const reason = this.readNothingPromotedReason({
+      denied,
+      prepareReason: state.reason,
+      promoted,
+      results,
+    });
+    if (reason) {
+      this.logger?.log('Winner promotion promoted nothing for a brand', {
+        brandId: state.brandId,
+        reason,
+      });
+    }
     return {
       brandId: state.brandId,
       denied,
-      promoted: results.reduce(
-        (total, result) =>
-          total + (typeof result.promoted === 'number' ? result.promoted : 0),
-        0,
-      ),
-      skipped:
-        (typeof state.skipped === 'number' ? state.skipped : 0) +
-        results.reduce(
-          (total, result) =>
-            total + (typeof result.skipped === 'number' ? result.skipped : 0),
-          0,
-        ),
+      promoted,
+      ...(reason ? { reason } : {}),
+      skipped,
       status: denied > 0 ? 'denied' : 'promoted',
     };
   }
@@ -198,6 +214,25 @@ export class WinnerPromotionWorkflowService {
         organizationId,
         discovery.reason,
       );
+    const promoted = results.reduce(
+      (sum, result) =>
+        sum + (typeof result.promoted === 'number' ? result.promoted : 0),
+      0,
+    );
+    const reason =
+      promoted > 0
+        ? undefined
+        : results.length === 0
+          ? 'no_connected_active_brand'
+          : Array.from(
+              new Set(
+                results.flatMap((result) =>
+                  typeof result.reason === 'string' ? [result.reason] : [],
+                ),
+              ),
+            )
+              .sort()
+              .join(',') || 'nothing_promoted';
     return {
       action: AUTOMATION_WORKFLOW_IDS.HARNESS_WINNERS,
       brandsDenied: results.filter((result) => result.status === 'denied')
@@ -208,11 +243,8 @@ export class WinnerPromotionWorkflowService {
       brandsPromoted: results.filter((result) => result.status === 'promoted')
         .length,
       organizationId,
-      promoted: results.reduce(
-        (sum, result) =>
-          sum + (typeof result.promoted === 'number' ? result.promoted : 0),
-        0,
-      ),
+      promoted,
+      ...(reason ? { reason } : {}),
       status: 'completed',
     };
   }
@@ -225,6 +257,26 @@ export class WinnerPromotionWorkflowService {
     if (acquired)
       await this.cacheService.releaseLock(this.lockKey(organizationId));
     return { organizationId, released: acquired };
+  }
+
+  /** Why a brand's run promoted nothing, so an operator can read it in the run's output. */
+  private readNothingPromotedReason(params: {
+    denied: number;
+    prepareReason: unknown;
+    promoted: number;
+    results: Array<Record<string, unknown>>;
+  }): string | undefined {
+    if (params.promoted > 0) return undefined;
+    if (typeof params.prepareReason === 'string') return params.prepareReason;
+    if (params.denied > 0) return 'promotion_denied';
+    if (
+      params.results.some(
+        (result) => typeof result.skipped === 'number' && result.skipped > 0,
+      )
+    ) {
+      return 'already_promoted';
+    }
+    return 'nothing_promoted';
   }
 
   /** Brands in the org with at least one connected credential, capped per sweep. */

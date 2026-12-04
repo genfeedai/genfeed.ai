@@ -5,7 +5,7 @@ import {
   isInstagramRejectedRequestError,
 } from '@api/services/integrations/instagram/utils/instagram-error.util';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
-import { InstagramMediaType } from '@genfeedai/contracts';
+import { InstagramMediaType, PublishErrorKind } from '@genfeedai/contracts';
 import {
   INSTAGRAM_ALT_TEXT_MAX_LENGTH,
   type InstagramAudioConfiguration,
@@ -14,6 +14,7 @@ import {
   type InstagramContainerRequest,
   type InstagramTrialGraduationStrategy,
 } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
+import { PublishError } from '@genfeedai/contracts/interfaces';
 import type {
   InstagramCredentialResponse,
   InstagramMessageRecipient,
@@ -857,12 +858,19 @@ export class InstagramPublishingService {
     );
   }
 
+  /**
+   * Waits for Instagram to finish processing a container. A Reel can take
+   * minutes, so the budget is three. `media_publish` is only called after this
+   * returns, so a timeout proves nothing went live: it is reported as
+   * `retry_later` and the delivery tries again with a fresh container instead
+   * of failing the post.
+   */
   @Traced()
   private async waitForMediaProcessing(
     containerId: string,
     accessToken: string,
-    maxAttempts = 30,
-    delayMs = 2000,
+    maxAttempts = 36,
+    delayMs = 5000,
   ): Promise<void> {
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       const statusRes = await firstValueFrom(
@@ -880,7 +888,10 @@ export class InstagramPublishingService {
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
 
-    throw new Error('Media processing timeout');
+    throw new PublishError(
+      PublishErrorKind.RETRY_LATER,
+      'Instagram is still processing the media',
+    );
   }
 
   @Traced()

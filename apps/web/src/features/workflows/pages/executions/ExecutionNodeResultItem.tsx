@@ -1,6 +1,6 @@
 'use client';
 
-import type { WorkflowExecutionStatus } from '@genfeedai/contracts';
+import type { WorkflowNodeResultStatus } from '@genfeedai/contracts';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { WorkflowNodeAccounting } from '@genfeedai/contracts/interfaces';
 import { Pre } from '@genfeedai/ui';
@@ -15,7 +15,7 @@ import { getStatusBorderColor } from '@/features/workflows/utils/status-helpers'
 type NodeResult = {
   nodeId: string;
   nodeLabel: string;
-  status: WorkflowExecutionStatus;
+  status: WorkflowNodeResultStatus;
   error?: string;
   output?: Record<string, unknown>;
   startedAt: string;

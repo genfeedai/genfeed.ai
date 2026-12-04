@@ -4,11 +4,11 @@ import type {
   SchedulerPostTarget,
   SchedulerTx,
 } from '@api/collections/post-groups/services/post-group.types';
-import { reapproveEditedTarget } from '@api/collections/post-groups/services/post-group-approvals.util';
 import { syncReleaseAttachmentPosts } from '@api/collections/post-groups/services/post-group-attachment-sync';
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import type { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
+import { reapproveAndRecordPause } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import { tikTokDeliverySettings } from '@api/collections/post-groups/services/post-group-tiktok-delivery.util';
 import {
   categoryAfterMediaRewrite,
@@ -497,7 +497,7 @@ export async function updatePostGroupTarget(
     input.timezone !== undefined ||
     input.visibility !== undefined
   ) {
-    await reapproveEditedTarget(
+    await reapproveAndRecordPause(
       {
         postLifecycleService: dependencies.postLifecycleService,
         publishApprovalsService: dependencies.publishApprovalsService,
@@ -510,6 +510,7 @@ export async function updatePostGroupTarget(
         targetId: params.targetId,
         userId: params.userId,
       },
+      dependencies,
     );
   }
   if (result.manualRetryApproval) {

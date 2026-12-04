@@ -39,6 +39,26 @@ export interface IHarnessProfileStructure {
   endings?: string[];
 }
 
+/**
+ * Directives and criteria a brand's rules add on their own line. Each list
+ * reaches the brief unchanged under the list of the same kind.
+ */
+export interface IHarnessProfileRules {
+  evaluationCriteria?: string[];
+  styleDirectives?: string[];
+  systemDirectives?: string[];
+}
+
+/**
+ * The lines the last pack seed wrote, per list. A line in the profile that is
+ * listed here came from the seed; every other line was saved in the app. The
+ * next seed run changes or removes only the lines listed here.
+ */
+export interface IHarnessProfileSeedRules extends IHarnessProfileRules {
+  bannedPhrases?: string[];
+  guardrails?: string[];
+}
+
 export interface IHarnessProfileExamples {
   good?: string[];
   avoid?: string[];
@@ -98,6 +118,10 @@ export interface IHarnessProfile extends IBaseEntity {
   voice: IHarnessProfileVoice;
   structure: IHarnessProfileStructure;
   examples: IHarnessProfileExamples;
+  /** Style, system and evaluation lines beyond the voice and thesis fields. */
+  rules?: IHarnessProfileRules;
+  /** Origin ledger of the pack seed's lines. Server-written, read-only for clients. */
+  seedRules?: IHarnessProfileSeedRules;
   /** Auto-added anti-example audit trail. See `IHarnessAvoidFeedbackEntry`. */
   avoidFeedback?: IHarnessAvoidFeedbackEntry[];
   /** Approved-draft positive example audit trail. See `IHarnessGoodFeedbackEntry`. */
