@@ -1,6 +1,6 @@
 import { invalidRequest, missingResource } from './errors.js';
 import { emitEvent } from './events.js';
-import { asList, asRecord, asString, type FormValue } from './form.js';
+import { asList, asString, type FormValue, toFormRecord } from './form.js';
 import {
   buildCharge,
   buildCustomer,
@@ -23,7 +23,7 @@ const CHECKOUT_ORIGIN = 'https://checkout.stripe.com';
 
 function stringMap(value: FormValue | undefined): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(asRecord(value)).flatMap(([key, entry]) =>
+    Object.entries(toFormRecord(value)).flatMap(([key, entry]) =>
       typeof entry === 'string' ? [[key, entry]] : [],
     ),
   );
@@ -41,7 +41,7 @@ export function createSession(
     );
   }
   const lines = asList(form.line_items).map((raw) => {
-    const item = asRecord(raw);
+    const item = toFormRecord(raw);
     const priceId = asString(item.price) ?? '';
     if (!state.prices[priceId]) {
       throw missingResource('price', priceId);
@@ -83,9 +83,10 @@ export function createSession(
     status: 'open',
     subscription: null,
     subscription_data: {
-      metadata: stringMap(asRecord(form.subscription_data).metadata),
+      metadata: stringMap(toFormRecord(form.subscription_data).metadata),
       trial_period_days:
-        asString(asRecord(form.subscription_data).trial_period_days) ?? null,
+        asString(toFormRecord(form.subscription_data).trial_period_days) ??
+        null,
     },
     success_url: asString(form.success_url) ?? null,
     url: `${CHECKOUT_ORIGIN}/c/pay/${id}`,

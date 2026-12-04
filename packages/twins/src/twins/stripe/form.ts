@@ -48,7 +48,7 @@ export function asString(value: FormValue | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-export function asRecord(
+export function toFormRecord(
   value: FormValue | undefined,
 ): Record<string, FormValue> {
   return value !== undefined &&

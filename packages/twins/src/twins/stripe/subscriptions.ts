@@ -1,6 +1,6 @@
 import { missingResource } from './errors.js';
 import { emitEvent } from './events.js';
-import { asList, asRecord, asString, type FormValue } from './form.js';
+import { asList, asString, type FormValue, toFormRecord } from './form.js';
 import { buildInvoice, lineAmount, periodSeconds } from './objects.js';
 import {
   nowSeconds,
@@ -37,7 +37,7 @@ export async function updateSubscription(
     previous.cancel_at_period_end = subscription.cancel_at_period_end;
     subscription.cancel_at_period_end = cancel === 'true';
   }
-  const requested = asList(form.items).map(asRecord);
+  const requested = asList(form.items).map(toFormRecord);
   if (requested.length > 0) {
     previous.items = JSON.parse(JSON.stringify(subscription.items));
     for (const change of requested) {
@@ -79,7 +79,9 @@ export function previewInvoice(
   if (!subscription) {
     throw missingResource('subscription', subscriptionId);
   }
-  const change = asRecord(asList(asRecord(form.subscription_details).items)[0]);
+  const change = toFormRecord(
+    asList(toFormRecord(form.subscription_details).items)[0],
+  );
   const item =
     itemsOf(subscription).find(
       (candidate) => candidate.id === asString(change.id),
@@ -96,7 +98,8 @@ export function previewInvoice(
     Math.min(1, (item.current_period_end - nowSeconds()) / total),
   );
   const isProrated =
-    asString(asRecord(form.subscription_details).proration_behavior) !== 'none';
+    asString(toFormRecord(form.subscription_details).proration_behavior) !==
+    'none';
   const lines = [
     ...(isProrated
       ? [

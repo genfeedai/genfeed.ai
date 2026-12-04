@@ -7,7 +7,12 @@ import {
 import { invalidRequest, missingResource, StripeApiError } from './errors.js';
 import { deliverEvent } from './events.js';
 import { expand, listOf } from './expand.js';
-import { asRecord, asString, type FormValue, parseStripeForm } from './form.js';
+import {
+  asString,
+  type FormValue,
+  parseStripeForm,
+  toFormRecord,
+} from './form.js';
 import { buildCustomer } from './objects.js';
 import { checkoutPage, portalPage } from './pages.js';
 import {
@@ -39,7 +44,7 @@ function queryOf(c: Context): Record<string, FormValue> {
 
 function metadataOf(form: Record<string, FormValue>): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(asRecord(form.metadata)).flatMap(([key, value]) =>
+    Object.entries(toFormRecord(form.metadata)).flatMap(([key, value]) =>
       typeof value === 'string' ? [[key, value]] : [],
     ),
   );
@@ -235,7 +240,7 @@ export function registerStripeRoutes(
   app.get(
     '/v1/invoice_payments',
     guard((c) => {
-      const intent = asString(asRecord(queryOf(c).payment).payment_intent);
+      const intent = asString(toFormRecord(queryOf(c).payment).payment_intent);
       const found = state.invoicePayments
         .filter(
           (payment) => intent === undefined || payment.paymentIntent === intent,
@@ -275,7 +280,7 @@ export function registerStripeRoutes(
     '/v1/charges',
     guard((c) => {
       const query = queryOf(c);
-      const since = Number(asString(asRecord(query.created).gte) ?? 0);
+      const since = Number(asString(toFormRecord(query.created).gte) ?? 0);
       const found = Object.values(state.charges).filter(
         (charge) => Number(charge.created) >= since,
       );
