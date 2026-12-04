@@ -1,6 +1,6 @@
 import type { IBrandWithStats } from '@genfeedai/contracts/interfaces';
 
-export type BrandColumnLabel =
+type BrandColumnLabel =
   | 'brand'
   | 'engagement'
   | 'engagementRate'
