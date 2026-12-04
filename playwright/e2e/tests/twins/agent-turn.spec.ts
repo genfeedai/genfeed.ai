@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { readJournal } from './journal';
-import { apiGet, apiPostRaw, signUpTwinUser, type TwinUser } from './session';
-import { buyPlan, credits } from './stripe';
+import {
+  apiGet,
+  apiPatch,
+  apiPostRaw,
+  signUpTwinUser,
+  type TwinUser,
+} from './session';
+import { buyPlan, credits, twinRequest } from './stripe';
 
 const LLM_HOST = 'openrouter.ai';
 
@@ -24,6 +30,10 @@ async function startTurn(
     content,
   });
   return { response, turn: (await response.clone().json()) as QueuedTurn };
+}
+
+async function runsText(user: TwinUser): Promise<string> {
+  return JSON.stringify(await apiGet<unknown>('/agent/runs', user));
 }
 
 async function threadText(user: TwinUser, threadId: string): Promise<string> {
@@ -62,10 +72,45 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
         timeout: 60000,
       })
       .toBeGreaterThan(callsBefore);
-    await test.info().attach('thread.json', {
-      body: await threadText(user, turn.threadId),
-      contentType: 'application/json',
-    });
+    await expect
+      .poll(async () => await runsText(user), {
+        message: 'the failed turn was not reported as a failed run',
+        timeout: 60000,
+      })
+      .toContain('failed');
     expect((await credits(user)).total).toBe(before);
+  });
+
+  test('Stop cancels a turn the twin is holding', async () => {
+    const user = await signUpTwinUser();
+    await buyPlan(user);
+    const callsBefore = await llmCalls();
+    const { turn } = await startTurn(user, 'twin-hold');
+
+    await expect
+      .poll(llmCalls, {
+        message: 'the held turn never reached the twin',
+        timeout: 60000,
+      })
+      .toBeGreaterThan(callsBefore);
+    await apiPatch(`/agent/runs/${turn.executionId}`, user, {});
+
+    await expect
+      .poll(async () => await runsText(user), {
+        message: 'the run was not cancelled',
+        timeout: 60000,
+      })
+      .toContain('cancelled');
+    const twin = await twinRequest();
+    await expect
+      .poll(
+        async () =>
+          JSON.stringify(
+            await (await twin.get(`https://${LLM_HOST}/__twin/calls`)).json(),
+          ),
+        { message: 'the twin never saw the call dropped', timeout: 30000 },
+      )
+      .toContain('client_aborted');
+    await twin.dispose();
   });
 });

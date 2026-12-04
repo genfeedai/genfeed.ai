@@ -151,3 +151,23 @@ export async function apiPost<T>(
   );
   return (await response.json()) as T;
 }
+
+export async function apiPatch<T>(
+  path: string,
+  user: TwinUser,
+  body: unknown,
+): Promise<T> {
+  const response = await expectOk(
+    await fetch(`${apiBase()}${path}`, {
+      body: JSON.stringify(body),
+      headers: {
+        Authorization: `Bearer ${user.token}`,
+        'content-type': 'application/json',
+        ...appOriginHeader(),
+      },
+      method: 'PATCH',
+    }),
+    `PATCH ${path}`,
+  );
+  return (await response.json()) as T;
+}
