@@ -1,4 +1,9 @@
 import type { HarnessPackRegistry } from '@genfeedai/contracts/interfaces/ai/harness-pack-registry.interface';
+import {
+  contributionRuleLines,
+  dropCoveredDefaults,
+  RULE_AUTHORITY_DIRECTIVE,
+} from './rules';
 import type {
   ComposeContentHarnessBriefOptions,
   ContentHarnessBrief,
@@ -141,12 +146,16 @@ export async function composeContentHarnessBrief(
     .list()
     .filter((pack) => isHarnessPackForSurface(pack, options?.surface));
   const appliedPacks: string[] = [];
+  const authorityLines = contributionRuleLines(input.identityContribution);
   for (const pack of packs) {
     if (!pack.contribute) {
       continue;
     }
 
-    const contribution = await pack.contribute(input);
+    const contribution = dropCoveredDefaults(
+      await pack.contribute(input),
+      authorityLines,
+    );
     if (hasContribution(contribution)) {
       appliedPacks.push(pack.id);
     }
@@ -160,6 +169,7 @@ export async function composeContentHarnessBrief(
   return {
     appliedPacks,
     evaluationCriteria: aggregate.evaluationCriteria ?? [],
+    ruleAuthority: RULE_AUTHORITY_DIRECTIVE,
     guardrails: aggregate.guardrails ?? [],
     metadata: {
       ...(input.learningDecisionId

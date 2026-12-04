@@ -12,5 +12,6 @@ export * from './platforms/tiktok';
 export * from './platforms/x-algorithm';
 export * from './platforms/youtube';
 export * from './registry';
+export * from './rules';
 export * from './structured-prompt';
 export * from './types';

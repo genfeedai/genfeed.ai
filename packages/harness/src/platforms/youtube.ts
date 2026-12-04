@@ -1,9 +1,11 @@
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { getPlatformPreviewLimit } from '@genfeedai/contracts/constants';
+import { withRuleMarks } from '../rules';
 import type {
   ContentHarnessContribution,
   ContentHarnessInput,
   ContentHarnessPack,
+  HarnessRuleMark,
 } from '../types';
 import { isMotionFormat, matchesPlatform } from './platform-match';
 
@@ -33,29 +35,37 @@ function buildYouTubePlatformContribution(
   }
 
   const limit = getPlatformPreviewLimit(CredentialPlatform.YOUTUBE);
+  const hashtagRule = 'Use at most 3 hashtags in the description.';
   const guardrails = [
     'Title and thumbnail must match what the video actually shows.',
-    'Use at most 3 hashtags in the description.',
+    hashtagRule,
+  ];
+  const marks: HarnessRuleMark[] = [
+    { kind: 'restriction', text: guardrails[0] },
+    { kind: 'style', subject: 'hashtags', text: hashtagRule },
   ];
 
   if (limit) {
-    guardrails.push(
-      `Stay within ${limit.captionMaxLength} characters for the description.`,
-    );
+    const limitRule = `Stay within ${limit.captionMaxLength} characters for the description.`;
+    guardrails.push(limitRule);
+    marks.push({ kind: 'restriction', text: limitRule });
   }
 
-  return {
-    evaluationCriteria: [
-      'YouTube click promise: would the title make the target viewer click?',
-      'YouTube delivery: does the content pay off what the title promises?',
-      'YouTube retention: is there a reason to keep watching at every section?',
-    ],
-    guardrails,
-    styleDirectives,
-    systemDirectives: [
-      'Optimize for YouTube: clicks that the video then keeps, through search and watch time.',
-    ],
-  };
+  return withRuleMarks(
+    {
+      evaluationCriteria: [
+        'YouTube click promise: would the title make the target viewer click?',
+        'YouTube delivery: does the content pay off what the title promises?',
+        'YouTube retention: is there a reason to keep watching at every section?',
+      ],
+      guardrails,
+      styleDirectives,
+      systemDirectives: [
+        'Optimize for YouTube: clicks that the video then keeps, through search and watch time.',
+      ],
+    },
+    marks,
+  );
 }
 
 /**

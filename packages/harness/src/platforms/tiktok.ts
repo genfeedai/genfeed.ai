@@ -1,9 +1,11 @@
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { getPlatformPreviewLimit } from '@genfeedai/contracts/constants';
+import { withRuleMarks } from '../rules';
 import type {
   ContentHarnessContribution,
   ContentHarnessInput,
   ContentHarnessPack,
+  HarnessRuleMark,
 } from '../types';
 import { matchesPlatform } from './platform-match';
 
@@ -26,29 +28,40 @@ function buildTikTokPlatformContribution(
     "Do not reuse another creator's video or watermark; write for original footage.",
   ];
 
+  const marks: HarnessRuleMark[] = guardrails.map((text) => ({
+    kind: 'restriction',
+    text,
+  }));
+  const captionRule =
+    'Keep the caption short: say what the video is about with the words people search for.';
+  marks.push({ kind: 'style', subject: 'caption-length', text: captionRule });
+
   if (limit) {
-    guardrails.push(
-      `Stay within ${limit.captionMaxLength} characters for the caption.`,
-    );
+    const limitRule = `Stay within ${limit.captionMaxLength} characters for the caption.`;
+    guardrails.push(limitRule);
+    marks.push({ kind: 'restriction', text: limitRule });
   }
 
-  return {
-    evaluationCriteria: [
-      'TikTok first seconds: would a viewer stop swiping on the opening line and frame?',
-      'TikTok watch-through: is there a reason to stay to the end, or watch again?',
-      'TikTok search: would someone searching the topic find and recognise this video from its caption?',
-    ],
-    guardrails,
-    styleDirectives: [
-      'Open with the payoff or the tension in the first seconds, spoken and as on-screen text.',
-      'One idea per video; cut anything that does not move it forward.',
-      'Sound like a person talking to camera, not an ad read.',
-      'Keep the caption short: say what the video is about with the words people search for.',
-    ],
-    systemDirectives: [
-      'Optimize for TikTok: watch-through, rewatches and shares beat likes.',
-    ],
-  };
+  return withRuleMarks(
+    {
+      evaluationCriteria: [
+        'TikTok first seconds: would a viewer stop swiping on the opening line and frame?',
+        'TikTok watch-through: is there a reason to stay to the end, or watch again?',
+        'TikTok search: would someone searching the topic find and recognise this video from its caption?',
+      ],
+      guardrails,
+      styleDirectives: [
+        'Open with the payoff or the tension in the first seconds, spoken and as on-screen text.',
+        'One idea per video; cut anything that does not move it forward.',
+        'Sound like a person talking to camera, not an ad read.',
+        captionRule,
+      ],
+      systemDirectives: [
+        'Optimize for TikTok: watch-through, rewatches and shares beat likes.',
+      ],
+    },
+    marks,
+  );
 }
 
 /**
