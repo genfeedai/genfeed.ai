@@ -17,6 +17,9 @@ export type PlatformPreviewMedia = {
   alt?: string;
   durationLabel?: string;
   isAnimated?: boolean;
+  /** Stored pixel size; the preview follows it before the file has loaded. */
+  width?: number;
+  height?: number;
 };
 
 export type PlatformPreviewAuthor = {
@@ -125,6 +128,8 @@ export type PlatformPreviewCaptionProps = PlatformPreviewRendererProps & {
   emptyMessage?: string;
 };
 export type PlatformPreviewMediaTileProps = {
+  /** Aspect ratio a video tile takes until its real size is known. */
+  fallbackAspect?: number;
   intrinsic?: boolean;
   item: PlatformPreviewMedia;
   index: number;
