@@ -356,22 +356,35 @@ export class PostGroupContractService {
     from: string | null,
     to: string,
     actorId: string,
+    reason?: string,
   ): Prisma.InputJsonValue {
-    return this.toJson([
+    return this.toJson(this.withTransition(raw, from, to, actorId, reason));
+  }
+
+  withTransition(
+    raw: Prisma.JsonValue,
+    from: string | null,
+    to: string,
+    actorId: string,
+    reason?: string,
+  ): IScheduleStatusTransition[] {
+    return [
       ...this.asTransitions(raw),
-      this.buildTransition(from, to, actorId),
-    ]);
+      this.buildTransition(from, to, actorId, reason),
+    ];
   }
 
   buildTransition(
     from: string | null,
     to: string,
     actorId: string,
+    reason?: string,
   ): IScheduleStatusTransition {
     return {
       actorId,
       at: new Date().toISOString(),
       from,
+      ...(reason ? { reason } : {}),
       to,
     };
   }

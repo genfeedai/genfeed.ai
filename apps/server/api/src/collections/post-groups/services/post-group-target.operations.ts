@@ -9,6 +9,7 @@ import { syncReleaseAttachmentPosts } from '@api/collections/post-groups/service
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import type { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
+import { recordReleaseStatusTransition } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import { tikTokDeliverySettings } from '@api/collections/post-groups/services/post-group-tiktok-delivery.util';
 import {
   categoryAfterMediaRewrite,
@@ -477,6 +478,37 @@ export async function resolvePublishNowReleaseId(
   return release.id;
 }
 
+/**
+ * `reapproveEditedTarget` pauses the edited target when its re-approval fails.
+ * The release status is derived, so the pause is written on the release here,
+ * with its reason, or nothing would say why the post left the queue.
+ */
+async function recordPausedByFailedReapproval(
+  params: UpdatePostGroupTargetParams,
+  groupId: string,
+  result: { release: IReleaseGroup },
+  dependencies: PostGroupTargetOperationDependencies,
+): Promise<void> {
+  const after = await dependencies.persistenceService.hydrateWithDerivedStatus(
+    dependencies.prisma,
+    params.organizationId,
+    groupId,
+  );
+  if (after.status === result.release.status) return;
+  await recordReleaseStatusTransition(
+    dependencies.prisma,
+    dependencies.contractService,
+    {
+      actorId: params.userId,
+      from: result.release.status,
+      groupId,
+      organizationId: params.organizationId,
+      reason: 'Re-approval of the edited channel target failed',
+      to: after.status,
+    },
+  );
+}
+
 export async function updatePostGroupTarget(
   params: UpdatePostGroupTargetParams,
   dependencies: PostGroupTargetOperationDependencies,
@@ -497,20 +529,30 @@ export async function updatePostGroupTarget(
     input.timezone !== undefined ||
     input.visibility !== undefined
   ) {
-    await reapproveEditedTarget(
-      {
-        postLifecycleService: dependencies.postLifecycleService,
-        publishApprovalsService: dependencies.publishApprovalsService,
-      },
-      {
+    try {
+      await reapproveEditedTarget(
+        {
+          postLifecycleService: dependencies.postLifecycleService,
+          publishApprovalsService: dependencies.publishApprovalsService,
+        },
+        {
+          groupId,
+          manualRetry: Boolean(result.manualRetryApproval),
+          organizationId: params.organizationId,
+          release: result.release,
+          targetId: params.targetId,
+          userId: params.userId,
+        },
+      );
+    } catch (error: unknown) {
+      await recordPausedByFailedReapproval(
+        params,
         groupId,
-        manualRetry: Boolean(result.manualRetryApproval),
-        organizationId: params.organizationId,
-        release: result.release,
-        targetId: params.targetId,
-        userId: params.userId,
-      },
-    );
+        result,
+        dependencies,
+      );
+      throw error;
+    }
   }
   if (result.manualRetryApproval) {
     const approval = result.manualRetryApproval;
