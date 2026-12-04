@@ -14,6 +14,7 @@ import CollectionSection from '@ui/collection/CollectionSection';
 import CollectionView from '@ui/collection/CollectionView';
 import { SurfaceSummaryStrip } from '@ui/dashboard/SurfaceSummaryStrip';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Badge } from '@ui/primitives/badge';
@@ -329,19 +330,23 @@ export default function AgentCampaignsPage() {
       label={translateText('programs')}
       icon={LayoutDashboard}
       right={
-        isEmpty || isLoading ? undefined : (
-          <div className="flex items-center gap-2">
-            <Button
-              asChild
-              variant={ButtonVariant.DEFAULT}
-              size={ButtonSize.SM}
-            >
-              <Link href={href(APP_ROUTES.AUTOMATION.CAMPAIGNS_NEW)}>
-                <Plus /> {translateText('newProgram')}
-              </Link>
-            </Button>
-          </div>
-        )
+        <SubbarControls
+          primaryAction={
+            isEmpty || isLoading ? undefined : (
+              <div className="flex items-center gap-2">
+                <Button
+                  asChild
+                  variant={ButtonVariant.DEFAULT}
+                  size={ButtonSize.SM}
+                >
+                  <Link href={href(APP_ROUTES.AUTOMATION.CAMPAIGNS_NEW)}>
+                    <Plus /> {translateText('newProgram')}
+                  </Link>
+                </Button>
+              </div>
+            )
+          }
+        />
       }
     >
       {isEmpty ? (

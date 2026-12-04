@@ -35,6 +35,7 @@ import { useQuery } from '@tanstack/react-query';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
@@ -381,23 +382,27 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
         </Link>
       }
       right={
-        <div className="flex items-center gap-2">
-          <Badge variant={strategy.isActive ? 'success' : 'secondary'}>
-            {strategy.isActive ? 'Active' : 'Inactive'}
-          </Badge>
-          <CollectionItemActions
-            overflow={overflow}
-            primary={
-              <Button
-                icon={<CirclePlay />}
-                label={translate('runNow')}
-                onClick={handleRunNow}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.DEFAULT}
+        <SubbarControls
+          primaryAction={
+            <div className="flex items-center gap-2">
+              <Badge variant={strategy.isActive ? 'success' : 'secondary'}>
+                {strategy.isActive ? 'Active' : 'Inactive'}
+              </Badge>
+              <CollectionItemActions
+                overflow={overflow}
+                primary={
+                  <Button
+                    icon={<CirclePlay />}
+                    label={translate('runNow')}
+                    onClick={handleRunNow}
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.DEFAULT}
+                  />
+                }
               />
-            }
-          />
-        </div>
+            </div>
+          }
+        />
       }
     >
       <div className="space-y-6">

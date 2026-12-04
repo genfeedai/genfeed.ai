@@ -16,6 +16,7 @@ import { IngredientsService } from '@services/content/ingredients.service';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import CollectionSection from '@ui/collection/CollectionSection';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
@@ -180,9 +181,13 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
     <Container
       label={t('title')}
       right={
-        <Button asChild variant={ButtonVariant.SECONDARY}>
-          <Link href={href(APP_ROUTES.STUDIO.TURBO)}>{t('all')}</Link>
-        </Button>
+        <SubbarControls
+          secondaryActions={
+            <Button asChild variant={ButtonVariant.SECONDARY}>
+              <Link href={href(APP_ROUTES.STUDIO.TURBO)}>{t('all')}</Link>
+            </Button>
+          }
+        />
       }
     >
       <div className="flex flex-col gap-6">

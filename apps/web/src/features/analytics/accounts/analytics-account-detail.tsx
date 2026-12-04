@@ -23,6 +23,7 @@ import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import Table from '@ui/display/table/Table';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
@@ -110,15 +111,19 @@ export default function AnalyticsAccountDetail() {
     <Container
       label={title}
       right={
-        <Button
-          label={translateText('manageAccount')}
-          variant={ButtonVariant.SECONDARY}
-          onClick={() =>
-            router.push(
-              activeHref(
-                detail?.identity.manageHref ?? APP_ROUTES.SETTINGS.PROFILE,
-              ),
-            )
+        <SubbarControls
+          secondaryActions={
+            <Button
+              label={translateText('manageAccount')}
+              variant={ButtonVariant.SECONDARY}
+              onClick={() =>
+                router.push(
+                  activeHref(
+                    detail?.identity.manageHref ?? APP_ROUTES.SETTINGS.PROFILE,
+                  ),
+                )
+              }
+            />
           }
         />
       }

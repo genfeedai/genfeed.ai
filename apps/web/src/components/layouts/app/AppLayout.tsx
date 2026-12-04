@@ -107,6 +107,11 @@ export default function AppLayout({
   // From `md` up every page starts with a header: its title, its main button
   // and one row of controls. Phones keep the page's own bar.
   const [titleElement, setTitleElement] = useState<HTMLElement | null>(null);
+  const [iconActionsElement, setIconActionsElement] =
+    useState<HTMLElement | null>(null);
+  const [secondaryElement, setSecondaryElement] = useState<HTMLElement | null>(
+    null,
+  );
   const [primaryElement, setPrimaryElement] = useState<HTMLElement | null>(
     null,
   );
@@ -115,8 +120,23 @@ export default function AppLayout({
     hasChrome && Boolean(topbarComponent) && isDesktopNavigation;
   const pageHeaderSlotValue = useMemo(
     () =>
-      hasPageHeader ? { primaryElement, titleElement, toolsElement } : null,
-    [hasPageHeader, primaryElement, titleElement, toolsElement],
+      hasPageHeader
+        ? {
+            iconActionsElement,
+            primaryElement,
+            secondaryElement,
+            titleElement,
+            toolsElement,
+          }
+        : null,
+    [
+      hasPageHeader,
+      iconActionsElement,
+      primaryElement,
+      secondaryElement,
+      titleElement,
+      toolsElement,
+    ],
   );
   const TopbarComponent = topbarComponent;
   const topbarContent =
@@ -338,7 +358,9 @@ export default function AppLayout({
                   ) : null}
                   {hasPageHeader ? (
                     <PageHeader
+                      onIconActionsElement={setIconActionsElement}
                       onPrimaryElement={setPrimaryElement}
+                      onSecondaryElement={setSecondaryElement}
                       onTitleElement={setTitleElement}
                       onToolsElement={setToolsElement}
                     />

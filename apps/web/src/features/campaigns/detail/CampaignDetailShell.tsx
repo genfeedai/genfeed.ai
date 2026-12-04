@@ -18,6 +18,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -267,93 +268,104 @@ export default function CampaignDetailShell({
         leading={slots.leadingNode}
         overflow={slots.overflowNode}
         right={
-          <>
-            <Badge status={resolvedCampaign.status}>
-              {CAMPAIGN_STATUS_LABELS[resolvedCampaign.status] ??
-                resolvedCampaign.status}
-            </Badge>
-            {slots.filtersNode}
-            {slots.viewToggleNode}
-            {slots.scheduleActionsNode}
-            {deskActions.canStart ? (
-              <Button
-                isDisabled={isMutating}
-                label={translate('start')}
-                onClick={handleStart}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-              />
-            ) : null}
-            {deskActions.canPause ? (
-              <Button
-                isDisabled={isMutating}
-                label={translate('pause')}
-                onClick={handlePause}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.GHOST}
-              />
-            ) : null}
-            {deskActions.canComplete ? (
-              <Button
-                isDisabled={isMutating}
-                label={translate('complete')}
-                onClick={handleComplete}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.GHOST}
-              />
-            ) : null}
-            <Button asChild size={ButtonSize.SM} variant={ButtonVariant.GHOST}>
-              <Link href={href(APP_ROUTES.PUBLISHING.CAMPAIGNS)}>
-                {translate('backToCampaigns')}
-              </Link>
-            </Button>
-            {section === 'overview' ? (
-              <Button
-                asChild
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-              >
-                <Link
-                  href={href(
-                    createPublishingCampaignRoute(resolvedCampaign.id, 'edit'),
-                  )}
+          <SubbarControls
+            filters={slots.filtersNode}
+            secondaryActions={
+              <>
+                <Badge status={resolvedCampaign.status}>
+                  {CAMPAIGN_STATUS_LABELS[resolvedCampaign.status] ??
+                    resolvedCampaign.status}
+                </Badge>
+                {slots.scheduleActionsNode}
+                {deskActions.canStart ? (
+                  <Button
+                    isDisabled={isMutating}
+                    label={translate('start')}
+                    onClick={handleStart}
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.SECONDARY}
+                  />
+                ) : null}
+                {deskActions.canPause ? (
+                  <Button
+                    isDisabled={isMutating}
+                    label={translate('pause')}
+                    onClick={handlePause}
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.GHOST}
+                  />
+                ) : null}
+                {deskActions.canComplete ? (
+                  <Button
+                    isDisabled={isMutating}
+                    label={translate('complete')}
+                    onClick={handleComplete}
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.GHOST}
+                  />
+                ) : null}
+                <Button
+                  asChild
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.GHOST}
                 >
-                  {translate('edit')}
-                </Link>
-              </Button>
-            ) : null}
-            {deskActions.canRestore ? (
-              <Button
-                isDisabled={isMutating}
-                label={translate('restore')}
-                onClick={() => {
-                  void handleRestore();
-                }}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.DEFAULT}
-              />
-            ) : null}
-            {deskActions.canArchive ? (
-              <Button
-                isDisabled={isMutating}
-                label={translate('archive')}
-                onClick={handleArchive}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.GHOST}
-              />
-            ) : null}
-            {/* The primary action closes the bar. */}
-            {deskActions.canGenerate ? (
-              <Button
-                isDisabled={isMutating}
-                label={translate('generate')}
-                icon={<Sparkles className="size-4" />}
-                onClick={handleGenerate}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.DEFAULT}
-              />
-            ) : null}
-          </>
+                  <Link href={href(APP_ROUTES.PUBLISHING.CAMPAIGNS)}>
+                    {translate('backToCampaigns')}
+                  </Link>
+                </Button>
+                {section === 'overview' ? (
+                  <Button
+                    asChild
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.SECONDARY}
+                  >
+                    <Link
+                      href={href(
+                        createPublishingCampaignRoute(
+                          resolvedCampaign.id,
+                          'edit',
+                        ),
+                      )}
+                    >
+                      {translate('edit')}
+                    </Link>
+                  </Button>
+                ) : null}
+                {deskActions.canRestore ? (
+                  <Button
+                    isDisabled={isMutating}
+                    label={translate('restore')}
+                    onClick={() => {
+                      void handleRestore();
+                    }}
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.DEFAULT}
+                  />
+                ) : null}
+                {deskActions.canArchive ? (
+                  <Button
+                    isDisabled={isMutating}
+                    label={translate('archive')}
+                    onClick={handleArchive}
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.GHOST}
+                  />
+                ) : null}
+                {/* The primary action closes the bar. */}
+                {deskActions.canGenerate ? (
+                  <Button
+                    isDisabled={isMutating}
+                    label={translate('generate')}
+                    icon={<Sparkles className="size-4" />}
+                    onClick={handleGenerate}
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.DEFAULT}
+                  />
+                ) : null}
+              </>
+            }
+            views={slots.viewToggleNode}
+          />
         }
       >
         {isGenerateOpen ? (

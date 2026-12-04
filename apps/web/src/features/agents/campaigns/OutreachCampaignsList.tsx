@@ -23,6 +23,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Button } from '@ui/primitives/button';
 import { Plus, Rocket } from 'lucide-react';
@@ -267,15 +268,19 @@ export default function OutreachCampaignsList() {
         />
       }
       right={
-        <Button
-          label={
-            <>
-              <Plus /> {translateText('newSequence')}
-            </>
+        <SubbarControls
+          primaryAction={
+            <Button
+              label={
+                <>
+                  <Plus /> {translateText('newSequence')}
+                </>
+              }
+              variant={ButtonVariant.DEFAULT}
+              onClick={handleCreateCampaign}
+              {...getIntentProps(createCampaignHref)}
+            />
           }
-          variant={ButtonVariant.DEFAULT}
-          onClick={handleCreateCampaign}
-          {...getIntentProps(createCampaignHref)}
         />
       }
     >

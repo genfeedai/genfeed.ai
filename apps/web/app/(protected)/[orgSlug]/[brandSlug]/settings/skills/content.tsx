@@ -27,6 +27,7 @@ import {
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Alert } from '@ui/primitives/alert';
@@ -801,7 +802,13 @@ export default function BrandSettingsSkillsPage() {
         />
       }
       refresh={<ButtonRefresh onClick={() => void refreshCatalog()} />}
-      right={<SkillAgentAction agentHref={href(APP_ROUTES.AGENT.ROOT)} />}
+      right={
+        <SubbarControls
+          primaryAction={
+            <SkillAgentAction agentHref={href(APP_ROUTES.AGENT.ROOT)} />
+          }
+        />
+      }
       titleVisibility="sr-only"
     >
       {error && !selectedSkill ? (

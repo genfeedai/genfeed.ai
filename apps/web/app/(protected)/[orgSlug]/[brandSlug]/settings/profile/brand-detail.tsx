@@ -18,15 +18,14 @@ import { IdCard } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { LazyModalBrandGenerate } from '@/components/lazy/modal/LazyModal';
-import BrandDetailBanner from '@/features/brands/components/banner/BrandDetailBanner';
-import BrandLogoField from '@/features/brands/components/overview/BrandLogoField';
+import BrandProfileHeader from '@/features/brands/components/overview/BrandProfileHeader';
 import BrandProfileVisibility from '@/features/brands/components/visibility/BrandProfileVisibility';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 
 const DEFAULT_PRIMARY_COLOR = '#000000';
 
 /**
- * The brand profile as a plain settings page: logo, banner, name, handle,
+ * The brand profile as a plain settings page: the banner with the logo on it, name, handle,
  * description, primary color, then the public profile and public analytics
  * switches. Each text field saves when you leave it. The connected accounts
  * and the website links are their own pages (Socials and Links), and the
@@ -143,37 +142,17 @@ export default function BrandDetail() {
         className="flex max-w-3xl flex-col gap-10"
         data-testid="brand-profile-settings"
       >
+        <BrandProfileHeader
+          brand={brand}
+          isGeneratingBanner={isGeneratingBanner}
+          isGeneratingLogo={isGeneratingLogo}
+          onGenerateBanner={handleGenerateBanner}
+          onGenerateLogo={handleGenerateLogo}
+          onUploadBanner={() => handleOpenUploadModal(AssetCategory.BANNER)}
+          onUploadLogo={() => handleOpenUploadModal(AssetCategory.LOGO)}
+        />
+
         <SettingsSection>
-          <SettingsRow
-            description={t('logoDescription')}
-            label={t('logoLabel')}
-          >
-            <BrandLogoField
-              isGenerating={isGeneratingLogo}
-              logoUrl={brand.logoUrl}
-              name={brand.label}
-              onGenerate={handleGenerateLogo}
-              onUpload={() => handleOpenUploadModal(AssetCategory.LOGO)}
-            />
-          </SettingsRow>
-
-          <SettingsRow
-            description={t('bannerDescription')}
-            isStacked
-            label={t('bannerLabel')}
-          >
-            <div className="max-w-xl">
-              <BrandDetailBanner
-                brand={brand}
-                isGeneratingBanner={isGeneratingBanner}
-                onGenerateBanner={handleGenerateBanner}
-                onUploadBanner={() =>
-                  handleOpenUploadModal(AssetCategory.BANNER)
-                }
-              />
-            </div>
-          </SettingsRow>
-
           <SettingsRow htmlFor="brand-name" label={t('nameLabel')}>
             <Input
               id="brand-name"

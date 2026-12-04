@@ -15,6 +15,7 @@ import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
@@ -214,7 +215,13 @@ export default function OutreachCampaignDetail() {
           isRefreshing={isRefreshing}
         />
       }
-      right={<CollectionItemActions overflow={overflow} primary={primary} />}
+      right={
+        <SubbarControls
+          primaryAction={
+            <CollectionItemActions overflow={overflow} primary={primary} />
+          }
+        />
+      }
     >
       <div className="space-y-6">
         {campaign && !isPairExecutable && pairEvaluation ? (

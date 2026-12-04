@@ -4,10 +4,11 @@ import { createContext, useContext } from 'react';
 
 /**
  * Where a page's title and controls render. From `md` up the shell has a page
- * header at the top of the page: the title on the left, the page's main button
- * on the right of it, then one row for the page's search, Filters, views, date
- * range and Refresh. A `SectionTopbar` renders into these elements instead of
- * painting a bar of its own.
+ * header at the top of the page: the title on the left with every button of
+ * the page to the right of it (the "..." menu and Refresh, the secondary
+ * actions, the main button last), then one full-width row for the page's
+ * search with its Filters, and the views and date range. A `SectionTopbar`
+ * renders into these elements instead of painting a bar of its own.
  *
  * `null` means "no page header" (phones, or a shell without one), and
  * `SectionTopbar` keeps its own bar. An element is `null` until it mounts, and
@@ -16,9 +17,13 @@ import { createContext, useContext } from 'react';
 export interface PageHeaderSlotValue {
   /** The page's title, left of the first row. */
   titleElement: HTMLElement | null;
-  /** The page's main button, right of the title. */
+  /** The "..." menu and Refresh, first of the buttons right of the title. */
+  iconActionsElement: HTMLElement | null;
+  /** The page's secondary buttons, right of the title. */
+  secondaryElement: HTMLElement | null;
+  /** The page's main button, last right of the title. */
   primaryElement: HTMLElement | null;
-  /** The controls row under the title. */
+  /** The full-width row under the title: search, Filters, views, date range. */
   toolsElement: HTMLElement | null;
 }
 

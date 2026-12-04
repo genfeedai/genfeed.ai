@@ -24,6 +24,7 @@ import SearchField from '@ui/content/search-field/SearchField';
 import { SkeletonTable } from '@ui/display/skeleton/skeleton';
 import Table from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
@@ -469,43 +470,47 @@ export default function IssuesList() {
 
   // Same Container header chrome as Inbox (mb-4 pb-3 under py-5).
   const toolbar = showToolbar ? (
-    <div className="flex flex-wrap items-center justify-end gap-2.5">
-      {hasItems ? (
-        <ViewMenu
-          activeView={viewMode}
-          onChange={(nextView) =>
-            setUrlParam(
-              'view',
-              nextView === ViewType.KANBAN ? ViewType.KANBAN : null,
-            )
-          }
-          options={[
-            {
-              ariaLabel: translate('listView'),
-              icon: <List aria-hidden="true" className="size-4" />,
-              label: translate('listView'),
-              type: ViewType.LIST,
-            },
-            {
-              ariaLabel: translate('kanbanView'),
-              icon: <Columns2 aria-hidden="true" className="size-4" />,
-              label: translate('kanbanView'),
-              type: ViewType.KANBAN,
-            },
-          ]}
-        />
-      ) : null}
-      {hasItems ? (
-        <Button
-          variant={ButtonVariant.SECONDARY}
-          size={ButtonSize.SM}
-          onClick={openCreateDialog}
-        >
-          <CirclePlus className="size-4" aria-hidden="true" />
-          {translate('newTask')}
-        </Button>
-      ) : null}
-    </div>
+    <SubbarControls
+      secondaryActions={
+        hasItems ? (
+          <Button
+            variant={ButtonVariant.SECONDARY}
+            size={ButtonSize.SM}
+            onClick={openCreateDialog}
+          >
+            <CirclePlus className="size-4" aria-hidden="true" />
+            {translate('newTask')}
+          </Button>
+        ) : null
+      }
+      views={
+        hasItems ? (
+          <ViewMenu
+            activeView={viewMode}
+            onChange={(nextView) =>
+              setUrlParam(
+                'view',
+                nextView === ViewType.KANBAN ? ViewType.KANBAN : null,
+              )
+            }
+            options={[
+              {
+                ariaLabel: translate('listView'),
+                icon: <List aria-hidden="true" className="size-4" />,
+                label: translate('listView'),
+                type: ViewType.LIST,
+              },
+              {
+                ariaLabel: translate('kanbanView'),
+                icon: <Columns2 aria-hidden="true" className="size-4" />,
+                label: translate('kanbanView'),
+                type: ViewType.KANBAN,
+              },
+            ]}
+          />
+        ) : null
+      }
+    />
   ) : undefined;
 
   return (

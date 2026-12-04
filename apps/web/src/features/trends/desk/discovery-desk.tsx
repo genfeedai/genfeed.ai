@@ -10,7 +10,7 @@ import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import CollectionView from '@ui/collection/CollectionView';
 import SearchField from '@ui/content/search-field/SearchField';
 import Container from '@ui/layout/container/Container';
-import PrimaryAction from '@ui/layout/primary-action/PrimaryAction';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import {
   Alert,
@@ -407,30 +407,36 @@ function SignalDesk() {
           <ButtonRefresh isRefreshing={isRefreshing} onClick={handleRefresh} />
         }
         right={
-          <>
-            <ViewMenu
-              activeView={view}
-              onChange={setView}
-              options={viewOptions}
-            />
-            <DeskSourcesMenu
-              brandId={brandId}
-              onSourcesChanged={refresh}
-              sources={sources}
-            />
-            <PrimaryAction>
-              <ResearchScanBadge status={trendsScanStatus} />
-              <ResearchScanButton
-                isScanning={isScanning}
-                onScan={() => {
-                  scanNiche().catch(() => {
-                    /* surfaced as a notification */
-                  });
-                }}
-                status={trendsScanStatus}
+          <SubbarControls
+            primaryAction={
+              <>
+                <ResearchScanBadge status={trendsScanStatus} />
+                <ResearchScanButton
+                  isScanning={isScanning}
+                  onScan={() => {
+                    scanNiche().catch(() => {
+                      /* surfaced as a notification */
+                    });
+                  }}
+                  status={trendsScanStatus}
+                />
+              </>
+            }
+            secondaryActions={
+              <DeskSourcesMenu
+                brandId={brandId}
+                onSourcesChanged={refresh}
+                sources={sources}
               />
-            </PrimaryAction>
-          </>
+            }
+            views={
+              <ViewMenu
+                activeView={view}
+                onChange={setView}
+                options={viewOptions}
+              />
+            }
+          />
         }
       >
         <ResearchScanLimitAlert status={trendsScanStatus} />

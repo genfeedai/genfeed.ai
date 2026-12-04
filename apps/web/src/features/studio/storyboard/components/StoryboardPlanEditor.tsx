@@ -21,6 +21,7 @@ import {
 import type { StoryboardShotRenderStage } from '@genfeedai/contracts/api-types/contracts/storyboard-shot-render.contract';
 import { NotificationsService } from '@services/core/notifications.service';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
@@ -680,35 +681,41 @@ export default function StoryboardPlanEditor({
         }
         overflow={<SubbarOverflowMenu actions={menuActions} />}
         right={
-          <>
-            <StoryboardSaveIndicator
-              status={autosave.status}
-              error={autosave.error}
-              onRetry={() => void autosave.flush().catch(() => undefined)}
-            />
-            {actions}
-            <Button
-              label={approved ? translate('approved') : translate('approve')}
-              disabled={
-                isDisabled ||
-                approved ||
-                problems.length > 0 ||
-                autosave.status === 'failed' ||
-                Boolean(draft && draft.status !== 'saved')
-              }
-              onClick={() =>
-                void perform((revision, saved) => {
-                  const blockers = saved.longForm
-                    ? []
-                    : isStoryboardSlideshow(saved)
-                      ? slideshowProblems(saved)
-                      : storyboardApprovalProblems(saved);
-                  if (blockers.length) throw new Error(blockers.join(' '));
-                  return approvePlan(revision);
-                })
-              }
-            />
-          </>
+          <SubbarControls
+            primaryAction={
+              <Button
+                label={approved ? translate('approved') : translate('approve')}
+                disabled={
+                  isDisabled ||
+                  approved ||
+                  problems.length > 0 ||
+                  autosave.status === 'failed' ||
+                  Boolean(draft && draft.status !== 'saved')
+                }
+                onClick={() =>
+                  void perform((revision, saved) => {
+                    const blockers = saved.longForm
+                      ? []
+                      : isStoryboardSlideshow(saved)
+                        ? slideshowProblems(saved)
+                        : storyboardApprovalProblems(saved);
+                    if (blockers.length) throw new Error(blockers.join(' '));
+                    return approvePlan(revision);
+                  })
+                }
+              />
+            }
+            secondaryActions={
+              <>
+                <StoryboardSaveIndicator
+                  status={autosave.status}
+                  error={autosave.error}
+                  onRetry={() => void autosave.flush().catch(() => undefined)}
+                />
+                {actions}
+              </>
+            }
+          />
         }
       >
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">

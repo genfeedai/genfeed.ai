@@ -21,6 +21,7 @@ import AppTable from '@ui/display/table/Table';
 import TableGroupHeading from '@ui/display/table/TableGroupHeading';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Button } from '@ui/primitives/button';
 import {
@@ -554,7 +555,7 @@ export default function ActivitiesList({
       titleVisibility="sr-only"
       leading={searchField}
       refresh={<ButtonRefresh onClick={refresh} isRefreshing={isRefreshing} />}
-      right={headerActions}
+      right={<SubbarControls primaryAction={headerActions} />}
     >
       {content}
     </Container>

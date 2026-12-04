@@ -518,9 +518,11 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.PUBLISHING));
 
+      // The title is the page header's, like every settings page.
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        authenticatedPage.getByTestId('page-header').getByRole('heading', {
           exact: true,
+          level: 1,
           name: 'Publishing defaults',
         }),
       ).toBeVisible();

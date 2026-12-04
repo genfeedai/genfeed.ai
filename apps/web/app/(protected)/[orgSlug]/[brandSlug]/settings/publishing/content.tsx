@@ -7,6 +7,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { BrandsService } from '@services/social/brands.service';
 import Card from '@ui/card/Card';
+import Container from '@ui/layout/container/Container';
 import Loading from '@ui/loading/default/Loading';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Input } from '@ui/primitives/input';
@@ -20,6 +21,7 @@ import {
 import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { CalendarDays } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   type ChangeEvent,
@@ -238,141 +240,143 @@ function PublishingForm({ brandId, config, onSaved }: PublishingFormProps) {
   }, [values.timezone]);
 
   return (
-    <SettingsSection title={translateText('publishingDefaults')} titleAs="h1">
-      <SettingsToggleRow
-        description={translateText('generateRecurringContentForThis')}
-        isChecked={values.isScheduleEnabled}
-        isDisabled={isSaving}
-        label={translateText('recurringSchedule')}
-        onCheckedChange={(checked) => {
-          void save({ isScheduleEnabled: checked });
-        }}
-      />
-
-      <SettingsRow
-        htmlFor="publishing-cadence"
-        label={translateText('cadence')}
-      >
-        <Select
-          disabled={isSaving || !values.isScheduleEnabled}
-          value={scheduleSelectValue}
-          onValueChange={(value) => {
-            if (value === CUSTOM_SCHEDULE_VALUE) {
-              setHasChosenCustom(true);
-              if (!values.cronExpression.trim()) {
-                void save({ cronExpression: '0 9 * * 1-5' });
-              }
-              return;
-            }
-            setHasChosenCustom(false);
-            void save({ cronExpression: value });
+    <div className="flex max-w-3xl flex-col gap-10">
+      <SettingsSection>
+        <SettingsToggleRow
+          description={translateText('generateRecurringContentForThis')}
+          isChecked={values.isScheduleEnabled}
+          isDisabled={isSaving}
+          label={translateText('recurringSchedule')}
+          onCheckedChange={(checked) => {
+            void save({ isScheduleEnabled: checked });
           }}
-        >
-          <SelectTrigger
-            aria-label={translateText('cadence')}
-            id="publishing-cadence"
-          >
-            <SelectValue placeholder={translateText('chooseWhenToRun')} />
-          </SelectTrigger>
-          <SelectContent>
-            {SCHEDULE_PRESETS.map((preset) => (
-              <SelectItem key={preset.cron} value={preset.cron}>
-                {translateText(preset.labelKey)}
-              </SelectItem>
-            ))}
-            <SelectItem value={CUSTOM_SCHEDULE_VALUE}>
-              {translateText('custom')}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </SettingsRow>
+        />
 
-      {isCustomSchedule ? (
         <SettingsRow
-          description={translateText('advancedScheduleFormatPreferA')}
-          htmlFor="publishing-custom-schedule"
-          label={translateText('customSchedule')}
+          htmlFor="publishing-cadence"
+          label={translateText('cadence')}
+        >
+          <Select
+            disabled={isSaving || !values.isScheduleEnabled}
+            value={scheduleSelectValue}
+            onValueChange={(value) => {
+              if (value === CUSTOM_SCHEDULE_VALUE) {
+                setHasChosenCustom(true);
+                if (!values.cronExpression.trim()) {
+                  void save({ cronExpression: '0 9 * * 1-5' });
+                }
+                return;
+              }
+              setHasChosenCustom(false);
+              void save({ cronExpression: value });
+            }}
+          >
+            <SelectTrigger
+              aria-label={translateText('cadence')}
+              id="publishing-cadence"
+            >
+              <SelectValue placeholder={translateText('chooseWhenToRun')} />
+            </SelectTrigger>
+            <SelectContent>
+              {SCHEDULE_PRESETS.map((preset) => (
+                <SelectItem key={preset.cron} value={preset.cron}>
+                  {translateText(preset.labelKey)}
+                </SelectItem>
+              ))}
+              <SelectItem value={CUSTOM_SCHEDULE_VALUE}>
+                {translateText('custom')}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+
+        {isCustomSchedule ? (
+          <SettingsRow
+            description={translateText('advancedScheduleFormatPreferA')}
+            htmlFor="publishing-custom-schedule"
+            label={translateText('customSchedule')}
+          >
+            <Input
+              aria-label={translateText('customSchedule')}
+              disabled={isSaving || !values.isScheduleEnabled}
+              id="publishing-custom-schedule"
+              placeholder={translateText('eGWeekdaysAt9am')}
+              value={cronExpression}
+              onBlur={handleCronBlur}
+              onChange={(event) => setCronDraft(event.target.value)}
+            />
+          </SettingsRow>
+        ) : null}
+
+        <SettingsRow
+          htmlFor="publishing-timezone"
+          label={translateText('timezone')}
+        >
+          <Select
+            disabled={isSaving || !values.isScheduleEnabled}
+            value={values.timezone || 'UTC'}
+            onValueChange={(value) => {
+              void save({ timezone: value });
+            }}
+          >
+            <SelectTrigger
+              aria-label={translateText('timezone')}
+              id="publishing-timezone"
+            >
+              <SelectValue placeholder={translateText('selectTimezone')} />
+            </SelectTrigger>
+            <SelectContent>
+              {timezoneOptions.map((entry) => (
+                <SelectItem key={entry.value} value={entry.value}>
+                  {entry.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+
+        <SettingsToggleRow
+          agentConfirm="Lets approved posts publish without your review"
+          description={translateText('publishApprovedOutputsAutomaticallyWhen')}
+          isChecked={values.isAutoPublishEnabled}
+          isDisabled={isSaving}
+          label={translateText('autoPublish')}
+          onCheckedChange={(checked) => {
+            void save({ isAutoPublishEnabled: checked });
+          }}
+        />
+
+        {showApprovalGateNote ? (
+          <Alert
+            data-testid="publish-approval-gate-note"
+            icon={false}
+            variant="info"
+          >
+            <AlertTitle>{translate('approvalGate.title')}</AlertTitle>
+            <AlertDescription>
+              {translate('approvalGate.description')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        <SettingsRow
+          description={translateText('n01ScaleHigherMeans')}
+          htmlFor="confidence-threshold"
+          label={translateText('confidenceThreshold')}
         >
           <Input
-            aria-label={translateText('customSchedule')}
-            disabled={isSaving || !values.isScheduleEnabled}
-            id="publishing-custom-schedule"
-            placeholder={translateText('eGWeekdaysAt9am')}
-            value={cronExpression}
-            onBlur={handleCronBlur}
-            onChange={(event) => setCronDraft(event.target.value)}
+            aria-label={translateText('confidenceThreshold')}
+            disabled={isSaving || !values.isAutoPublishEnabled}
+            id="confidence-threshold"
+            inputMode="decimal"
+            placeholder="0.8"
+            value={confidenceThreshold}
+            onBlur={handleThresholdBlur}
+            onChange={(event) => setThresholdDraft(event.target.value)}
           />
         </SettingsRow>
-      ) : null}
-
-      <SettingsRow
-        htmlFor="publishing-timezone"
-        label={translateText('timezone')}
-      >
-        <Select
-          disabled={isSaving || !values.isScheduleEnabled}
-          value={values.timezone || 'UTC'}
-          onValueChange={(value) => {
-            void save({ timezone: value });
-          }}
-        >
-          <SelectTrigger
-            aria-label={translateText('timezone')}
-            id="publishing-timezone"
-          >
-            <SelectValue placeholder={translateText('selectTimezone')} />
-          </SelectTrigger>
-          <SelectContent>
-            {timezoneOptions.map((entry) => (
-              <SelectItem key={entry.value} value={entry.value}>
-                {entry.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </SettingsRow>
-
-      <SettingsToggleRow
-        agentConfirm="Lets approved posts publish without your review"
-        description={translateText('publishApprovedOutputsAutomaticallyWhen')}
-        isChecked={values.isAutoPublishEnabled}
-        isDisabled={isSaving}
-        label={translateText('autoPublish')}
-        onCheckedChange={(checked) => {
-          void save({ isAutoPublishEnabled: checked });
-        }}
-      />
-
-      {showApprovalGateNote ? (
-        <Alert
-          data-testid="publish-approval-gate-note"
-          icon={false}
-          variant="info"
-        >
-          <AlertTitle>{translate('approvalGate.title')}</AlertTitle>
-          <AlertDescription>
-            {translate('approvalGate.description')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <SettingsRow
-        description={translateText('n01ScaleHigherMeans')}
-        htmlFor="confidence-threshold"
-        label={translateText('confidenceThreshold')}
-      >
-        <Input
-          aria-label={translateText('confidenceThreshold')}
-          disabled={isSaving || !values.isAutoPublishEnabled}
-          id="confidence-threshold"
-          inputMode="decimal"
-          placeholder="0.8"
-          value={confidenceThreshold}
-          onBlur={handleThresholdBlur}
-          onChange={(event) => setThresholdDraft(event.target.value)}
-        />
-      </SettingsRow>
-    </SettingsSection>
+      </SettingsSection>
+    </div>
   );
 }
 
@@ -382,25 +386,39 @@ export default function BrandSettingsPublishingPage() {
     useBrandDetail();
 
   if (!hasBrandId || isLoading) {
-    return <Loading isFullSize={false} />;
+    return (
+      <Container
+        icon={CalendarDays}
+        label={translateText('publishingDefaults')}
+      >
+        <Loading isFullSize={false} />
+      </Container>
+    );
   }
 
   if (!brand) {
     return (
-      <Card>
-        <p className="text-sm text-muted-foreground">
-          {translateText('brandNotFound')}
-        </p>
-      </Card>
+      <Container
+        icon={CalendarDays}
+        label={translateText('publishingDefaults')}
+      >
+        <Card>
+          <p className="text-sm text-muted-foreground">
+            {translateText('brandNotFound')}
+          </p>
+        </Card>
+      </Container>
     );
   }
 
   return (
-    <PublishingForm
-      brandId={brandId}
-      config={brand.agentConfig as PublishingConfig | undefined}
-      key={brandId}
-      onSaved={handleRefreshBrand}
-    />
+    <Container icon={CalendarDays} label={translateText('publishingDefaults')}>
+      <PublishingForm
+        brandId={brandId}
+        config={brand.agentConfig as PublishingConfig | undefined}
+        key={brandId}
+        onSaved={handleRefreshBrand}
+      />
+    </Container>
   );
 }

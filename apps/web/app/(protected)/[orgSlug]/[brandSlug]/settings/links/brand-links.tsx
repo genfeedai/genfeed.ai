@@ -5,6 +5,7 @@ import type { ILink } from '@genfeedai/contracts/interfaces';
 import { openModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { LinkIcon, Pencil, Plus } from 'lucide-react';
@@ -123,14 +124,18 @@ export default function BrandLinks() {
       icon={LinkIcon}
       label={t('linksTitle')}
       right={
-        isBrandMissing ? undefined : (
-          <Button
-            icon={<Plus className="size-3.5" />}
-            label={t('addLink')}
-            onClick={() => openLinkModal()}
-            variant={ButtonVariant.DEFAULT}
-          />
-        )
+        <SubbarControls
+          primaryAction={
+            isBrandMissing ? undefined : (
+              <Button
+                icon={<Plus className="size-3.5" />}
+                label={t('addLink')}
+                onClick={() => openLinkModal()}
+                variant={ButtonVariant.DEFAULT}
+              />
+            )
+          }
+        />
       }
     >
       {isBrandMissing ? (

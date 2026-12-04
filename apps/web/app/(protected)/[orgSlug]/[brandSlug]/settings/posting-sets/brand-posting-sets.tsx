@@ -12,6 +12,7 @@ import { isCancelledRequest } from '@services/core/operation-error';
 import { useQueryClient } from '@tanstack/react-query';
 import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -276,14 +277,18 @@ export default function BrandPostingSets() {
       icon={ListChecks}
       label={t('postingSets')}
       right={
-        isBrandMissing ? undefined : (
-          <Button
-            icon={<Plus className="size-3.5" />}
-            label={t('createSet')}
-            onClick={openCreate}
-            variant={ButtonVariant.DEFAULT}
-          />
-        )
+        <SubbarControls
+          primaryAction={
+            isBrandMissing ? undefined : (
+              <Button
+                icon={<Plus className="size-3.5" />}
+                label={t('createSet')}
+                onClick={openCreate}
+                variant={ButtonVariant.DEFAULT}
+              />
+            )
+          }
+        />
       }
     >
       {isBrandMissing ? (

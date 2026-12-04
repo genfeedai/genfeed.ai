@@ -25,6 +25,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useAccessState } from '@providers/access-state/access-state.provider';
 import CollectionView from '@ui/collection/CollectionView';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
@@ -180,17 +181,21 @@ export default function OrgLandingContent() {
       icon={Building2}
       label={translate('title')}
       right={
-        <Button
-          asChild
-          size={ButtonSize.SM}
-          variant={ButtonVariant.DEFAULT}
-          withWrapper={false}
-        >
-          <Link href={orgHref('/settings/brands')}>
-            <Plus className="size-4" />
-            {translate('newBrand')}
-          </Link>
-        </Button>
+        <SubbarControls
+          primaryAction={
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.DEFAULT}
+              withWrapper={false}
+            >
+              <Link href={orgHref('/settings/brands')}>
+                <Plus className="size-4" />
+                {translate('newBrand')}
+              </Link>
+            </Button>
+          }
+        />
       }
     >
       <div aria-busy={isResolving || undefined}>

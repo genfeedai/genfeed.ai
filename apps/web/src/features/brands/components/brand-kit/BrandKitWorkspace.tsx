@@ -2,6 +2,7 @@
 
 import { ButtonVariant } from '@genfeedai/contracts';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import {
   Collapsible,
@@ -125,55 +126,64 @@ export default function BrandKitWorkspace({
   return (
     <Container
       label={t('settingsAriaLabel')}
-      titleVisibility="sr-only"
       moduleChrome
+      overflow={
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant={ButtonVariant.SECONDARY}
+              aria-label={t('actionsLabel')}
+              withWrapper={false}
+            >
+              <Ellipsis className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem asChild disabled={isDirty}>
+              <Link href={guidedSetupHref}>{t('guidedSetup')}</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setOpenDialog('history')}>
+              {t('history')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setOpenDialog('share')}>
+              {t('share')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onManualImport} disabled={isDirty}>
+              {t('manualImport')}
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild disabled={isDirty}>
+              <Link href={contentRulesHref}>{t('contentRules')}</Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      }
       right={
-        <>
-          <Button
-            variant={ButtonVariant.SECONDARY}
-            aria-pressed={isPreviewOpen}
-            icon={<PreviewToggleIcon className="size-4" />}
-            onClick={() => setIsPreviewOpen((isOpen) => !isOpen)}
-          >
-            {isPreviewOpen ? t('hidePreview') : t('showPreview')}
-          </Button>
-          <Button
-            variant={ButtonVariant.SECONDARY}
-            onClick={onScan}
-            isDisabled={isDirty}
-          >
-            {t('scan')}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+        <SubbarControls
+          primaryAction={
+            <Button onClick={() => setOpenDialog('review')}>
+              {t('review')}
+            </Button>
+          }
+          secondaryActions={
+            <>
               <Button
                 variant={ButtonVariant.SECONDARY}
-                aria-label={t('actionsLabel')}
-                withWrapper={false}
+                aria-pressed={isPreviewOpen}
+                icon={<PreviewToggleIcon className="size-4" />}
+                onClick={() => setIsPreviewOpen((isOpen) => !isOpen)}
               >
-                <Ellipsis className="size-4" />
+                {isPreviewOpen ? t('hidePreview') : t('showPreview')}
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild disabled={isDirty}>
-                <Link href={guidedSetupHref}>{t('guidedSetup')}</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setOpenDialog('history')}>
-                {t('history')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setOpenDialog('share')}>
-                {t('share')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onManualImport} disabled={isDirty}>
-                {t('manualImport')}
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild disabled={isDirty}>
-                <Link href={contentRulesHref}>{t('contentRules')}</Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button onClick={() => setOpenDialog('review')}>{t('review')}</Button>
-        </>
+              <Button
+                variant={ButtonVariant.SECONDARY}
+                onClick={onScan}
+                isDisabled={isDirty}
+              >
+                {t('scan')}
+              </Button>
+            </>
+          }
+        />
       }
     >
       <div

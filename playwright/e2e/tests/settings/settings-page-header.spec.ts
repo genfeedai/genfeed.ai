@@ -1,0 +1,134 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { Locator } from '@playwright/test';
+import { expect, test } from '../../fixtures/auth.fixture';
+import { SettingsPage } from '../../pages/settings.page';
+import { brandPath } from '../../utils/app-chrome';
+
+/**
+ * The page header on brand settings pages: the title on the left, every button
+ * to its right on the same row, then one full-width search row when the page
+ * has a search. Pages without a search have no second row.
+ */
+
+async function top(locator: Locator): Promise<number> {
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  return box?.y ?? 0;
+}
+
+async function right(locator: Locator): Promise<number> {
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  return (box?.x ?? 0) + (box?.width ?? 0);
+}
+
+test.describe('Settings page header', () => {
+  test.setTimeout(90_000);
+
+  test('Socials puts Connect account right of the title, on the same row', async ({
+    authenticatedPage,
+  }) => {
+    const settingsPage = new SettingsPage(authenticatedPage);
+    await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.SOCIALS));
+
+    const header = authenticatedPage.getByTestId('page-header');
+    const title = header.getByTestId('page-header-title');
+    const button = header
+      .getByTestId('page-header-primary')
+      .getByRole('button', { name: /^Connect account/i });
+    await expect(title).toBeVisible();
+    await expect(button).toBeVisible();
+
+    expect(Math.abs((await top(button)) - (await top(title)))).toBeLessThan(24);
+    expect((await button.boundingBox())?.x ?? 0).toBeGreaterThan(
+      await right(title),
+    );
+    // No search on this page, so no second row.
+    await expect(header.getByTestId('page-header-tools')).toHaveCount(1);
+    expect(
+      (await header.getByTestId('page-header-tools').boundingBox())?.height ??
+        0,
+    ).toBeLessThan(2);
+  });
+
+  test('Knowledge keeps its buttons right of the title and a full-width search under it', async ({
+    authenticatedPage,
+  }) => {
+    const settingsPage = new SettingsPage(authenticatedPage);
+    await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.KNOWLEDGE));
+
+    const header = authenticatedPage.getByTestId('page-header');
+    const title = header.getByTestId('page-header-title');
+    const addSource = header
+      .getByTestId('page-header-primary')
+      .getByRole('button', { name: /^Add source/i });
+    const refresh = header
+      .getByTestId('page-header-icon-actions')
+      .getByRole('button', { name: /refresh/i });
+    const search = header
+      .getByTestId('page-header-tools')
+      .getByRole('textbox', { name: /^Search/i });
+    await expect(addSource).toBeVisible();
+    await expect(refresh).toBeVisible();
+    await expect(search).toBeVisible();
+
+    // Buttons share the title's row; the search is on the row below it.
+    expect(Math.abs((await top(addSource)) - (await top(title)))).toBeLessThan(
+      24,
+    );
+    expect(Math.abs((await top(refresh)) - (await top(title)))).toBeLessThan(
+      24,
+    );
+    expect(await top(search)).toBeGreaterThan(
+      (await title.boundingBox())?.y ?? 0,
+    );
+    // The search takes the width of the header, not a fixed 20rem.
+    const headerBox = await header.boundingBox();
+    const searchBox = await search.boundingBox();
+    expect(searchBox?.width ?? 0).toBeGreaterThan(
+      (headerBox?.width ?? 0) * 0.6,
+    );
+  });
+
+  test('Publishing is a titled page like the rest of settings', async ({
+    authenticatedPage,
+  }) => {
+    const settingsPage = new SettingsPage(authenticatedPage);
+    await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.PUBLISHING));
+
+    await expect(
+      authenticatedPage
+        .getByTestId('page-header')
+        .getByTestId('page-header-title'),
+    ).toHaveText('Publishing defaults');
+    await expect(
+      settingsPage.canvas.getByLabel('Recurring schedule'),
+    ).toBeVisible();
+  });
+
+  test('Profile shows the banner with the logo centered on it, as the public profile does', async ({
+    authenticatedPage,
+  }) => {
+    const settingsPage = new SettingsPage(authenticatedPage);
+    await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.PROFILE));
+
+    const picture = authenticatedPage.getByTestId('brand-profile-header');
+    await expect(picture).toBeVisible();
+    const banner = picture.locator('[data-ratio]');
+    const logo = picture.getByRole('button', {
+      name: /upload profile picture/i,
+    });
+    await expect(banner).toBeVisible();
+    await expect(logo).toBeVisible();
+
+    const bannerBox = await banner.boundingBox();
+    const logoBox = await logo.boundingBox();
+    // The logo is centered and sits on the banner's lower edge.
+    const bannerCenter = (bannerBox?.x ?? 0) + (bannerBox?.width ?? 0) / 2;
+    const logoCenter = (logoBox?.x ?? 0) + (logoBox?.width ?? 0) / 2;
+    expect(Math.abs(bannerCenter - logoCenter)).toBeLessThan(40);
+    expect(logoBox?.y ?? 0).toBeLessThan(
+      (bannerBox?.y ?? 0) + (bannerBox?.height ?? 0),
+    );
+  });
+});
