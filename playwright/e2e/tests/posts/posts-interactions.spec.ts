@@ -5,7 +5,7 @@ import {
   mockPostsList,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { filtersTrigger } from '../../utils/filter-menu';
+import { chooseFilterOption, filtersTrigger } from '../../utils/filter-menu';
 import { tryClick } from '../../utils/route-assertions';
 
 /**
@@ -243,11 +243,7 @@ test.describe('Posts — deep interactions', () => {
     });
     await settle(authenticatedPage);
 
-    await authenticatedPage.getByRole('button', { name: /^Filters/ }).click();
-    await authenticatedPage.getByRole('menuitem', { name: /^Type/ }).click();
-    await authenticatedPage
-      .getByRole('menuitemradio', { name: /^Newsletters/ })
-      .click();
+    await chooseFilterOption(authenticatedPage, 'Type', /^Newsletters/);
     await authenticatedPage.keyboard.press('Escape');
     await settle(authenticatedPage);
     await expect(authenticatedPage).toHaveURL(/type=newsletter/);

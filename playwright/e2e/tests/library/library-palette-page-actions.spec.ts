@@ -35,7 +35,7 @@ test.describe('Command palette — page actions', () => {
     });
     await expect(
       page
-        .getByTestId('section-topbar-actions')
+        .getByTestId('page-header-icon-actions')
         .getByRole('button', { name: 'More actions', exact: true }),
     ).toBeVisible();
 
@@ -69,7 +69,7 @@ test.describe('Command palette — page actions', () => {
     // The page's actions register with its top bar; wait for them first.
     await expect(
       page
-        .getByTestId('section-topbar-actions')
+        .getByTestId('page-header-icon-actions')
         .getByRole('button', { name: 'More actions', exact: true }),
     ).toBeVisible();
 

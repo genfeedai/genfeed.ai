@@ -10,6 +10,7 @@ import {
 import { expect, test } from '../../fixtures/auth.fixture';
 import { PostsPage } from '../../pages/posts.page';
 import { brandPath } from '../../utils/app-chrome';
+import { openFilterFacet } from '../../utils/filter-menu';
 
 /**
  * E2E Tests for Posts Management
@@ -209,11 +210,8 @@ test.describe('Posts — Management', () => {
     ).toBeVisible();
 
     // Open the Status facet of the Filters menu and pick one status.
-    await postsPage.openFilters();
-    await postsPage.statusFilterTrigger.click();
-    await authenticatedPage
-      .getByRole('menuitemcheckbox', { name: /^Draft/ })
-      .click();
+    const status = await openFilterFacet(authenticatedPage, 'Status');
+    await status.getByRole('menuitemcheckbox', { name: /^Draft/ }).click();
     await authenticatedPage.keyboard.press('Escape');
 
     await expect(authenticatedPage).toHaveURL(/[?&]status=draft(?:&|$)/);
