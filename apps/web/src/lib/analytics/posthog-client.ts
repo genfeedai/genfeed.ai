@@ -2,7 +2,6 @@
 
 import { isSaaS } from '@genfeedai/config/deployment';
 import { logger } from '@services/core/logger.service';
-import { readConsentChoice } from '@ui/shell/consent';
 import { pushGoogleTagManagerEvent } from '@ui/shell/google-tag-manager';
 import type {
   CaptureResult,
@@ -17,11 +16,23 @@ import {
 } from './analytics-events';
 import { sanitizeAnalyticsUrl } from './analytics-url';
 import {
+  CREDENTIAL_LIKE_RE,
+  EMAIL_LIKE_RE,
+  EMBEDDED_URL_RE,
+  PAYMENT_CARD_LIKE_RE,
+  URL_LIKE_RE,
+} from './analytics-value-patterns';
+import {
   type BrandOsFunnelStage,
   claimBrandOsFunnelStage,
   hasAcceptedBrandOsDraft,
   markBrandOsDraftAccepted,
 } from './brand-os-funnel-dedupe';
+import {
+  type AnalyticsUserProfile,
+  personProfileFor,
+  splitPersonProfile,
+} from './person-profile';
 
 const POSTHOG_PROJECT_KEY_PATTERN = /^phc_[A-Za-z0-9]+$/;
 
@@ -80,28 +91,11 @@ let hasHydratedPendingEvents = false;
 let shouldEnsureAnonymous = false;
 let shouldResetAnalytics = false;
 
-/**
- * Who a signup is, so the people who created an account can be followed up.
- * Sent as PostHog person properties, and only for an external account whose
- * visitor has not declined consent.
- */
-export interface AnalyticsUserProfile {
-  email: string;
-  name?: string;
-  organizationId?: string;
-}
-
 export interface AnalyticsUserIdentity {
   id: string;
   isInternal: boolean;
   profile?: AnalyticsUserProfile;
 }
-
-/** The person keys the `before_send` scrub lets through `$set`, and only there. */
-const PERSON_PROFILE_KEYS = ['email', 'name', 'organization_id'] as const;
-const PERSON_PROFILE_EVENTS = new Set(['$identify', '$set']);
-const MAX_PERSON_EMAIL_LENGTH = 254;
-const MAX_PERSON_TEXT_LENGTH = 120;
 
 const pendingAnalyticsEvents: PendingAnalyticsEvent[] = [];
 const pendingOnceKeys = new Set<string>();
@@ -153,21 +147,6 @@ const FREE_TEXT_PROPERTY_KEYS = new Set([
 const FREE_TEXT_PROPERTY_SUFFIX_PATTERN = /(?:^|_)(?:utm_term|ph_keyword)$/i;
 const SENSITIVE_PROPERTY_KEY_PATTERN =
   /(billing|card|completion|content|cookie|credential|cvv|email|message|password|payment|prompt|secret|stripe|text|token)/i;
-const EMAIL_LIKE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const CREDENTIAL_LIKE_RE =
-  /^(?:bearer\s+|eyJ[A-Za-z0-9_-]+\.|p(?:hc|hx)_[A-Za-z0-9]+|(?:pk|sk)_(?:live|test)_[A-Za-z0-9]+|(?:cs|pi|pm|seti|src|tok)_[A-Za-z0-9_]+$)/i;
-const PAYMENT_CARD_LIKE_RE = /^\d{13,19}$/;
-/**
- * A property value worth sanitising as a URL: absolute or path-relative, in
- * any scheme casing, after trimming (campaign params arrive verbatim).
- */
-const URL_LIKE_RE = /^(?:https?:\/\/|\/)/i;
-/**
- * Any other value still carrying a URL marker (`scheme:/`, `scheme:\`, `//`,
- * a URL embedded mid-string, backslash forms) cannot be templated safely, so
- * it is dropped rather than passed through.
- */
-const EMBEDDED_URL_RE = /[a-z][a-z0-9+.-]*:[\\/]|[\\/]{2}/i;
 /** Bound on recursion into nested property bags ($set/$set_once/$groups). */
 const MAX_SCRUB_DEPTH = 6;
 const BLOCKED_PROPERTY_VALUE = Symbol('blocked-analytics-property');
@@ -236,47 +215,15 @@ function scrubPropertyValue(value: unknown, depth: number): unknown {
   return scrubbed;
 }
 
-function isPersonProfileValue(key: string, value: unknown): value is string {
-  if (typeof value !== 'string') {
-    return false;
-  }
-  if (key === 'email') {
-    return value.length <= MAX_PERSON_EMAIL_LENGTH && EMAIL_LIKE_RE.test(value);
-  }
-  const trimmed = value.trim();
-  return (
-    trimmed.length > 0 &&
-    trimmed.length <= MAX_PERSON_TEXT_LENGTH &&
-    !EMAIL_LIKE_RE.test(trimmed) &&
-    !URL_LIKE_RE.test(trimmed) &&
-    !EMBEDDED_URL_RE.test(trimmed) &&
-    !CREDENTIAL_LIKE_RE.test(trimmed)
-  );
-}
-
-/**
- * The person `$set` of an identify. Email, name and organization id are the
- * one narrow exception to the scrub, and only on the events that set a person;
- * every other key and every event `properties` bag still goes through the
- * recursive scrub, so an `email` on an event is dropped.
- */
 function scrubPersonSet(
   eventName: string | undefined,
   set: Record<string, unknown>,
 ): unknown {
-  const kept: Record<string, string> = {};
-  const rest: Record<string, unknown> = { ...set };
-  const canCarryProfile =
-    eventName !== undefined && PERSON_PROFILE_EVENTS.has(eventName);
-  for (const key of PERSON_PROFILE_KEYS) {
-    const value = set[key];
-    delete rest[key];
-    if (canCarryProfile && isPersonProfileValue(key, value)) {
-      kept[key] = key === 'email' ? value : value.trim();
-    }
-  }
-  const scrubbed = scrubPropertyValue(rest, 0);
-  return { ...(scrubbed as Record<string, unknown>), ...kept };
+  const { kept, rest } = splitPersonProfile(eventName, set);
+  return {
+    ...(scrubPropertyValue(rest, 0) as Record<string, unknown>),
+    ...kept,
+  };
 }
 
 /**
@@ -597,41 +544,6 @@ function clearPendingAnalyticsEvents(): void {
   pendingAnalyticsEvents.length = 0;
   pendingOnceKeys.clear();
   persistPendingAnalyticsEvents();
-}
-
-/** A visitor who pressed Decline keeps the opaque id and nothing else. */
-function hasDeclinedConsent(): boolean {
-  if (typeof document === 'undefined') {
-    return false;
-  }
-  return readConsentChoice(document.cookie) === 'denied';
-}
-
-/**
- * The person properties for an identify: only for an external account, and
- * never for a visitor who declined. Undefined keeps the id-only identify.
- */
-function personProfileFor(
-  identity: AnalyticsUserIdentity,
-): Record<string, string> | undefined {
-  const profile = identity.profile;
-  if (!profile || identity.isInternal || hasDeclinedConsent()) {
-    return undefined;
-  }
-  const properties: Record<string, string> = {};
-  if (isPersonProfileValue('email', profile.email)) {
-    properties.email = profile.email;
-  }
-  if (profile.name && isPersonProfileValue('name', profile.name)) {
-    properties.name = profile.name.trim();
-  }
-  if (
-    profile.organizationId &&
-    isPersonProfileValue('organization_id', profile.organizationId)
-  ) {
-    properties.organization_id = profile.organizationId;
-  }
-  return Object.keys(properties).length > 0 ? properties : undefined;
 }
 
 function applyPendingIdentity(): void {
