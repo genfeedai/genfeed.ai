@@ -100,64 +100,70 @@ export class AdminRecapService {
   }
 
   async buildReport(windows: AdminRecapWindows): Promise<AdminRecapReport> {
-    const [
-      users,
-      onboardedUsers,
-      organizations,
-      latestOrganizations,
-      generated,
-      failedGenerations,
-      byCategory,
-      topBrands,
-      published,
-      failedPublishes,
-      byPlatform,
+    const [signups, content, publishing, credits, revenue, failures, emails] =
+      await Promise.all([
+        this.collectSignups(windows),
+        this.collectContent(windows),
+        this.collectPublishing(windows),
+        this.collectCredits(windows),
+        this.collectRevenue(windows),
+        this.collectFailures(windows),
+        this.collectEmails(windows),
+      ]);
+    return {
+      content,
       credits,
-      topSpenders,
-      newSubscriptions,
-      cancelledSubscriptions,
-      subscriptionState,
-      workflowFailures,
-      openWorkflowFailures,
-      byReason,
-      emailsSent,
-      emailsBounced,
-      emailsComplained,
-      economics,
-    ] = await Promise.all([
-      this.delta(
-        windows,
-        'users',
-        Prisma.sql`"createdAt"`,
-        Prisma.sql`"isDeleted" = false`,
-      ),
-      this.delta(
-        windows,
-        'users',
-        Prisma.sql`"onboardingCompletedAt"`,
-        Prisma.sql`"isDeleted" = false`,
-      ),
-      this.delta(
-        windows,
-        'organizations',
-        Prisma.sql`"createdAt"`,
-        Prisma.sql`"isDeleted" = false`,
-      ),
-      this.latestOrganizations(windows),
-      this.delta(
-        windows,
-        'ingredients',
-        Prisma.sql`"generationCompletedAt"`,
-        this.generatedWhere(),
-      ),
-      this.delta(
-        windows,
-        'ingredients',
-        Prisma.sql`"updatedAt"`,
-        this.failedGenerationWhere(),
-      ),
-      this.generatedByCategory(windows),
-      this.topBrands(windows),
+      emails,
+      failures,
+      publishing,
+      revenue,
+      signups,
+      weekEnd: windows.weekEnd.toISOString(),
+      weekStart: windows.weekStart.toISOString(),
+    };
+  }
+
+  private async collectSignups(
+    windows: AdminRecapWindows,
+  ): Promise<AdminRecapReport['signups']> {
+    const live = Prisma.sql`"isDeleted" = false`;
+    const [users, onboardedUsers, organizations, latestOrganizations] =
+      await Promise.all([
+        this.delta(windows, 'users', Prisma.sql`"createdAt"`, live),
+        this.delta(windows, 'users', Prisma.sql`"onboardingCompletedAt"`, live),
+        this.delta(windows, 'organizations', Prisma.sql`"createdAt"`, live),
+        this.latestOrganizations(windows),
+      ]);
+    return { latestOrganizations, onboardedUsers, organizations, users };
+  }
+
+  private async collectContent(
+    windows: AdminRecapWindows,
+  ): Promise<AdminRecapReport['content']> {
+    const [generated, failedGenerations, byCategory, topBrands] =
+      await Promise.all([
+        this.delta(
+          windows,
+          'ingredients',
+          Prisma.sql`"generationCompletedAt"`,
+          this.generatedWhere(),
+        ),
+        this.delta(
+          windows,
+          'ingredients',
+          Prisma.sql`"updatedAt"`,
+          this.failedGenerationWhere(),
+        ),
+        this.generatedByCategory(windows),
+        this.topBrands(windows),
+      ]);
+    return { byCategory, failedGenerations, generated, topBrands };
+  }
+
+  private async collectPublishing(
+    windows: AdminRecapWindows,
+  ): Promise<AdminRecapReport['publishing']> {
+    const [published, failed, byPlatform] = await Promise.all([
       this.delta(
         windows,
         'posts',
@@ -171,105 +177,90 @@ export class AdminRecapService {
         this.postWhere(TargetExecutionState.FAILED),
       ),
       this.publishingByPlatform(windows),
+    ]);
+    return { byPlatform, failed, published };
+  }
+
+  private async collectCredits(
+    windows: AdminRecapWindows,
+  ): Promise<AdminRecapReport['credits']> {
+    const [spent, topSpenders] = await Promise.all([
       this.creditsSpent(windows),
       this.topSpenders(windows),
-      this.delta(
-        windows,
-        'subscriptions',
-        Prisma.sql`"createdAt"`,
-        Prisma.sql`"isDeleted" = false`,
-      ),
-      this.delta(
-        windows,
-        'subscriptions',
-        Prisma.sql`"updatedAt"`,
-        Prisma.sql`"isDeleted" = false AND "status"::text = 'CANCELLED'`,
-      ),
-      this.subscriptionState(),
-      this.delta(
-        windows,
-        'workflow_executions',
-        Prisma.sql`"completedAt"`,
-        this.failedRunWhere(),
-      ),
-      this.openFailedRuns(),
-      this.failureReasons(windows),
-      this.delta(
-        windows,
-        'email_messages',
-        Prisma.sql`"acceptedAt"`,
-        Prisma.sql`"isDeleted" = false`,
-      ),
-      this.delta(
-        windows,
-        'email_messages',
-        Prisma.sql`"bouncedAt"`,
-        Prisma.sql`"isDeleted" = false`,
-      ),
-      this.delta(
-        windows,
-        'email_messages',
-        Prisma.sql`"complainedAt"`,
-        Prisma.sql`"isDeleted" = false`,
-      ),
-      this.economics(windows),
     ]);
+    return { spent, topSpenders };
+  }
 
+  private async collectRevenue(
+    windows: AdminRecapWindows,
+  ): Promise<AdminRecapReport['revenue']> {
+    const live = Prisma.sql`"isDeleted" = false`;
+    const [newSubscriptions, cancelledSubscriptions, state, economics] =
+      await Promise.all([
+        this.delta(windows, 'subscriptions', Prisma.sql`"createdAt"`, live),
+        this.delta(
+          windows,
+          'subscriptions',
+          Prisma.sql`"updatedAt"`,
+          Prisma.sql`${live} AND "status"::text = 'CANCELLED'`,
+        ),
+        this.subscriptionState(),
+        this.economics(windows),
+      ]);
+    const cost = (metrics: IUnitEconomicsMetrics) =>
+      metrics.llmProviderCostUsd + metrics.mediaProviderCostUsd;
     return {
-      content: {
-        byCategory,
-        failedGenerations,
-        generated,
-        topBrands,
+      activeSubscriptions: state.active,
+      cancelledSubscriptions,
+      // The unit economics report states the margin as a percentage; the recap as a fraction.
+      grossMarginPercent:
+        economics.current.grossMarginPercent === null
+          ? null
+          : economics.current.grossMarginPercent / 100,
+      grossMarginUsd: {
+        current: economics.current.grossMarginUsd,
+        previous: economics.previous.grossMarginUsd,
       },
-      credits: { spent: credits, topSpenders },
-      emails: {
-        bounced: emailsBounced,
-        complained: emailsComplained,
-        sent: emailsSent,
+      newSubscriptions,
+      pastDueSubscriptions: state.pastDue,
+      providerCostUsd: {
+        current: cost(economics.current),
+        previous: cost(economics.previous),
       },
-      failures: {
-        byReason,
-        openWorkflowFailures,
-        workflowFailures,
+      revenueUsd: {
+        current: economics.current.revenueUsd,
+        previous: economics.previous.revenueUsd,
       },
-      publishing: { byPlatform, failed: failedPublishes, published },
-      revenue: {
-        activeSubscriptions: subscriptionState.active,
-        cancelledSubscriptions,
-        // The unit economics report states the margin as a percentage; the recap as a fraction.
-        grossMarginPercent:
-          economics.current.grossMarginPercent === null
-            ? null
-            : economics.current.grossMarginPercent / 100,
-        grossMarginUsd: {
-          current: economics.current.grossMarginUsd,
-          previous: economics.previous.grossMarginUsd,
-        },
-        newSubscriptions,
-        pastDueSubscriptions: subscriptionState.pastDue,
-        providerCostUsd: {
-          current:
-            economics.current.llmProviderCostUsd +
-            economics.current.mediaProviderCostUsd,
-          previous:
-            economics.previous.llmProviderCostUsd +
-            economics.previous.mediaProviderCostUsd,
-        },
-        revenueUsd: {
-          current: economics.current.revenueUsd,
-          previous: economics.previous.revenueUsd,
-        },
-      },
-      signups: {
-        latestOrganizations,
-        onboardedUsers,
-        organizations,
-        users,
-      },
-      weekEnd: windows.weekEnd.toISOString(),
-      weekStart: windows.weekStart.toISOString(),
     };
+  }
+
+  private async collectFailures(
+    windows: AdminRecapWindows,
+  ): Promise<AdminRecapReport['failures']> {
+    const [workflowFailures, openWorkflowFailures, byReason] =
+      await Promise.all([
+        this.delta(
+          windows,
+          'workflow_executions',
+          Prisma.sql`"completedAt"`,
+          this.failedRunWhere(),
+        ),
+        this.openFailedRuns(),
+        this.failureReasons(windows),
+      ]);
+    return { byReason, openWorkflowFailures, workflowFailures };
+  }
+
+  private async collectEmails(
+    windows: AdminRecapWindows,
+  ): Promise<AdminRecapReport['emails']> {
+    const live = Prisma.sql`"isDeleted" = false`;
+    const [sent, bounced, complained] = await Promise.all([
+      this.delta(windows, 'email_messages', Prisma.sql`"acceptedAt"`, live),
+      this.delta(windows, 'email_messages', Prisma.sql`"bouncedAt"`, live),
+      this.delta(windows, 'email_messages', Prisma.sql`"complainedAt"`, live),
+    ]);
+    return { bounced, complained, sent };
   }
 
   private generatedWhere(): Prisma.Sql {
