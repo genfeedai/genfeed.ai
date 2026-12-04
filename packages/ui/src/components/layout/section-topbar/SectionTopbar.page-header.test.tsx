@@ -12,7 +12,9 @@ vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
 }));
 
 type Slots = {
+  icons: HTMLElement | null;
   primary: HTMLElement | null;
+  secondary: HTMLElement | null;
   title: HTMLElement | null;
   tools: HTMLElement | null;
 };
@@ -23,7 +25,9 @@ function renderInPageHeader(children: ReactNode, slots: Slots | null) {
       value={
         slots
           ? {
+              iconActionsElement: slots.icons,
               primaryElement: slots.primary,
+              secondaryElement: slots.secondary,
               titleElement: slots.title,
               toolsElement: slots.tools,
             }
@@ -36,21 +40,35 @@ function renderInPageHeader(children: ReactNode, slots: Slots | null) {
 }
 
 describe('SectionTopbar in the page header', () => {
-  let slots: { primary: HTMLElement; title: HTMLElement; tools: HTMLElement };
+  let slots: {
+    icons: HTMLElement;
+    primary: HTMLElement;
+    secondary: HTMLElement;
+    title: HTMLElement;
+    tools: HTMLElement;
+  };
 
   beforeEach(() => {
     slots = {
+      icons: document.createElement('div'),
       primary: document.createElement('div'),
+      secondary: document.createElement('div'),
       title: document.createElement('div'),
       tools: document.createElement('div'),
     };
-    document.body.append(slots.title, slots.primary, slots.tools);
+    document.body.append(
+      slots.title,
+      slots.icons,
+      slots.secondary,
+      slots.primary,
+      slots.tools,
+    );
   });
 
   afterEach(() => {
-    slots.title.remove();
-    slots.primary.remove();
-    slots.tools.remove();
+    for (const element of Object.values(slots)) {
+      element.remove();
+    }
   });
 
   it('shows the page title in the header and paints no bar of its own', () => {
@@ -65,6 +83,52 @@ describe('SectionTopbar in the page header', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('puts every button right of the title and keeps search and Filters in the row under it', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Knowledge"
+        leading={<input aria-label="Search sources" />}
+        overflow={<button type="button">More actions</button>}
+        refresh={<button type="button">Refresh</button>}
+        actions={
+          <SubbarControls
+            dateRange={<button type="button">Last 7 days</button>}
+            primaryAction={<button type="button">Add source</button>}
+            secondaryActions={<button type="button">Import</button>}
+            views={<button type="button">Grid</button>}
+          />
+        }
+      />,
+      slots,
+    );
+
+    for (const name of ['More actions', 'Refresh']) {
+      expect(
+        within(slots.icons).getByRole('button', { name }),
+      ).toBeInTheDocument();
+    }
+    expect(
+      within(slots.secondary).getByRole('button', { name: 'Import' }),
+    ).toBeInTheDocument();
+    expect(
+      within(slots.primary).getByRole('button', { name: 'Add source' }),
+    ).toBeInTheDocument();
+    expect(
+      within(slots.tools).getByRole('textbox', { name: 'Search sources' }),
+    ).toBeInTheDocument();
+    for (const name of ['Grid', 'Last 7 days']) {
+      expect(
+        within(slots.tools).getByRole('button', { name }),
+      ).toBeInTheDocument();
+    }
+    expect(
+      within(slots.tools).queryByRole('button', { name: 'Refresh' }),
+    ).toBeNull();
+    expect(
+      within(slots.tools).queryByRole('button', { name: 'Add source' }),
+    ).toBeNull();
+  });
+
   it('puts the controls in the controls row under the title', () => {
     const { container } = renderInPageHeader(
       <SectionTopbar
@@ -77,14 +141,14 @@ describe('SectionTopbar in the page header', () => {
       slots,
     );
 
-    for (const name of [
-      'Filters',
-      'Previous period',
-      'More actions',
-      'Refresh',
-    ]) {
+    for (const name of ['Filters', 'Previous period']) {
       expect(
         within(slots.tools).getByRole('button', { name }),
+      ).toBeInTheDocument();
+    }
+    for (const name of ['More actions', 'Refresh']) {
+      expect(
+        within(slots.icons).getByRole('button', { name }),
       ).toBeInTheDocument();
     }
     expect(container).not.toContainElement(
@@ -120,7 +184,13 @@ describe('SectionTopbar in the page header', () => {
         title="Posts"
         actions={<button type="button">Filters</button>}
       />,
-      { primary: null, title: null, tools: null },
+      {
+        icons: null,
+        primary: null,
+        secondary: null,
+        title: null,
+        tools: null,
+      },
     );
 
     expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
@@ -156,6 +226,7 @@ describe('SectionTopbar in the page header', () => {
       'sr-only',
     );
     expect(slots.primary).toBeEmptyDOMElement();
+    expect(slots.secondary).toBeEmptyDOMElement();
     expect(slots.tools).toBeEmptyDOMElement();
     paneHeader.remove();
   });

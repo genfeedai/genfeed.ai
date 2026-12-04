@@ -14,6 +14,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
@@ -328,14 +329,18 @@ export default function BrandRssSources() {
       icon={Rss}
       label={t('rssSources')}
       right={
-        isBrandMissing || isBrandLoading || isLoading ? undefined : (
-          <Button
-            icon={<Plus className="size-3.5" />}
-            label={t('addSource')}
-            onClick={openAdd}
-            variant={ButtonVariant.DEFAULT}
-          />
-        )
+        <SubbarControls
+          primaryAction={
+            isBrandMissing || isBrandLoading || isLoading ? undefined : (
+              <Button
+                icon={<Plus className="size-3.5" />}
+                label={t('addSource')}
+                onClick={openAdd}
+                variant={ButtonVariant.DEFAULT}
+              />
+            )
+          }
+        />
       }
     >
       {isBrandMissing ? (

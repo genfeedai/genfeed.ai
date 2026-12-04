@@ -142,13 +142,18 @@ vi.mock('@ui/cards/brand-completeness-card/BrandCompletenessCard', () => ({
 vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
+    overflow,
     right,
   }: {
     children: ReactNode;
+    overflow?: ReactNode;
     right?: ReactNode;
   }) => (
     <div>
-      <div data-testid="subbar">{right}</div>
+      <div data-testid="subbar">
+        {overflow}
+        {right}
+      </div>
       {children}
     </div>
   ),

@@ -24,6 +24,7 @@ import CollectionList from '@ui/collection/CollectionList';
 import CollectionSection from '@ui/collection/CollectionSection';
 import CollectionView from '@ui/collection/CollectionView';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Badge } from '@ui/primitives/badge';
@@ -476,22 +477,26 @@ export default function AgentHubPage() {
       icon={Users}
       right={
         isEmpty || isLoading ? undefined : (
-          <div className="flex items-center gap-2">
-            <Button
-              icon={<Store className="size-4" />}
-              isDisabled={!isBrandReady || !brandId}
-              label={translate('browseMarketplace')}
-              onClick={() => setIsMarketplaceOpen(true)}
-              variant={ButtonVariant.SECONDARY}
-            />
-            <Button
-              icon={<UserPlus className="size-4" />}
-              isDisabled={!isBrandReady || !brandId}
-              label="Add agent"
-              onClick={handleOpenAddAgent}
-              variant={ButtonVariant.DEFAULT}
-            />
-          </div>
+          <SubbarControls
+            primaryAction={
+              <Button
+                icon={<UserPlus className="size-4" />}
+                isDisabled={!isBrandReady || !brandId}
+                label="Add agent"
+                onClick={handleOpenAddAgent}
+                variant={ButtonVariant.DEFAULT}
+              />
+            }
+            secondaryActions={
+              <Button
+                icon={<Store className="size-4" />}
+                isDisabled={!isBrandReady || !brandId}
+                label={translate('browseMarketplace')}
+                onClick={() => setIsMarketplaceOpen(true)}
+                variant={ButtonVariant.SECONDARY}
+              />
+            }
+          />
         )
       }
     >

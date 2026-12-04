@@ -23,10 +23,11 @@ import { createPortal } from 'react-dom';
  *   then the tab strip under it
  *
  * From `md` up the shell has a page header ({@link usePageHeaderSlot}): the
- * title, the page's main button (`SubbarControls` `primaryAction`) to its
- * right, and one controls row under it. The bar's controls render there, so the
- * page has no bar of its own and the top bar keeps only the switchers and the
- * account icons. Inside an agent output pane there is no page header title
+ * title on the left with all of the page's buttons to its right (the "..." menu
+ * and Refresh, then `SubbarControls` `secondaryActions` and `primaryAction`),
+ * and one full-width row under it for the search with its Filters, the views
+ * and the date range. The bar's controls render there, so the page has no bar
+ * of its own and the top bar keeps only the switchers and the account icons. Inside an agent output pane there is no page header title
  * (the top bar breadcrumb names the page) and the controls stay in the pane's
  * own header.
  *
@@ -140,19 +141,33 @@ export default function SectionTopbar({
     );
   }
 
-  // The shell's page header: the title always shows there, and the controls
-  // follow it. Until the header mounts there is nothing to paint.
+  // The shell's page header: the title always shows there, every button of the
+  // page sits right of it ("..." menu and Refresh first; the page's secondary
+  // and main buttons reach their own places through `SubbarControls`), and the
+  // search with its Filters fills the full-width row under it. Until the header
+  // mounts there is nothing to paint.
   if (pageHeader) {
     const hasLeft = hasLeading || hasTabs;
+    const hasIconActions = Boolean(overflow) || Boolean(refresh);
+    const hasActionControls = Boolean(actions);
     return (
       <>
         {pageTitleNode}
-        {pageHeader.toolsElement && (hasLeft || hasActions)
+        {pageHeader.iconActionsElement && hasIconActions
+          ? createPortal(
+              <>
+                {overflow}
+                {refresh}
+              </>,
+              pageHeader.iconActionsElement,
+            )
+          : null}
+        {pageHeader.toolsElement && (hasLeft || hasActionControls)
           ? createPortal(
               <>
                 {hasLeft ? (
                   <div
-                    className="flex min-w-0 items-center gap-2 @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:[&>*:first-child]:max-w-none @max-[640px]:[&>*:first-child]:flex-1"
+                    className="flex min-w-0 flex-1 items-center gap-2 [&>*:first-child]:w-full @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:[&>*:first-child]:max-w-none @max-[640px]:[&>*:first-child]:flex-1"
                     data-testid="section-topbar-leading"
                   >
                     {leading}
@@ -161,12 +176,11 @@ export default function SectionTopbar({
                     ) : null}
                   </div>
                 ) : null}
-                {hasActions ? (
+                {hasActionControls ? (
                   <div
-                    className="ml-auto flex shrink-0 items-center justify-end gap-2 @max-[640px]:ml-0 @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:justify-start"
+                    className="ml-auto flex shrink-0 items-center justify-end gap-2 empty:hidden @max-[640px]:ml-0 @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:justify-start"
                     data-testid="section-topbar-actions"
                   >
-                    {leadActionsNode}
                     {actions}
                   </div>
                 ) : null}

@@ -13,6 +13,7 @@ import Card from '@ui/card/Card';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import Container from '@ui/layout/container/Container';
 import CreativeAppWorkspace from '@ui/layout/creative-app-workspace/CreativeAppWorkspace';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
@@ -120,16 +121,20 @@ function ClipperProjectWorkspace({ projectId }: { projectId: string }) {
       <Container
         label={t('clipper')}
         right={
-          <Button
-            asChild
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            label={t('allProjects')}
-          >
-            <Link href={href(APP_ROUTES.STUDIO.CLIPPER)}>
-              {t('allProjects')}
-            </Link>
-          </Button>
+          <SubbarControls
+            secondaryActions={
+              <Button
+                asChild
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+                label={t('allProjects')}
+              >
+                <Link href={href(APP_ROUTES.STUDIO.CLIPPER)}>
+                  {t('allProjects')}
+                </Link>
+              </Button>
+            }
+          />
         }
         titleVisibility="sr-only"
       >

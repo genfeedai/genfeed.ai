@@ -1,21 +1,27 @@
 'use client';
 
 type PageHeaderProps = {
+  onIconActionsElement: (element: HTMLElement | null) => void;
   onPrimaryElement: (element: HTMLElement | null) => void;
+  onSecondaryElement: (element: HTMLElement | null) => void;
   onTitleElement: (element: HTMLElement | null) => void;
   onToolsElement: (element: HTMLElement | null) => void;
 };
 
 /**
- * The top of every page, from `md` up: the page's title with its main button
- * to the right, then one row for its search, Filters, views, date range and
- * Refresh. The page fills it through `SectionTopbar` (see
- * `page-header-slot.context`); it paints nothing for a page without a title.
- * When the page narrows (the side panel opens) the controls row stacks: the
- * search takes the full width and the controls sit under it.
+ * The top of every page, from `md` up: the page's title on the left with all
+ * of its buttons to the right, always in the same order ("..." menu and
+ * Refresh, secondary actions, main button last), then one full-width row for
+ * its search with Filters, the views and the date range. The page fills it
+ * through `SectionTopbar` (see `page-header-slot.context`); it paints nothing
+ * for a page without a title. When the page narrows (the side panel opens) the
+ * controls row stacks: the search takes the full width and the controls sit
+ * under it.
  */
 export default function PageHeader({
+  onIconActionsElement,
   onPrimaryElement,
+  onSecondaryElement,
   onTitleElement,
   onToolsElement,
 }: PageHeaderProps) {
@@ -28,12 +34,27 @@ export default function PageHeader({
         <div className="min-w-0" ref={onTitleElement} />
         <div
           className="flex shrink-0 items-center gap-2"
-          data-testid="page-header-primary"
-          ref={onPrimaryElement}
-        />
+          data-testid="page-header-actions"
+        >
+          <div
+            className="flex items-center gap-1 empty:hidden"
+            data-testid="page-header-icon-actions"
+            ref={onIconActionsElement}
+          />
+          <div
+            className="flex items-center gap-2 empty:hidden"
+            data-testid="page-header-secondary"
+            ref={onSecondaryElement}
+          />
+          <div
+            className="flex items-center gap-2 empty:hidden"
+            data-testid="page-header-primary"
+            ref={onPrimaryElement}
+          />
+        </div>
       </div>
       <div
-        className="mt-3 flex items-center justify-between gap-x-3 gap-y-2 empty:mt-0 @max-[640px]:flex-col @max-[640px]:items-stretch"
+        className="flex items-center justify-between gap-x-3 gap-y-2 has-[>*:not(:empty)]:mt-3 @max-[640px]:flex-col @max-[640px]:items-stretch"
         data-testid="page-header-tools"
         ref={onToolsElement}
       />

@@ -35,6 +35,7 @@ import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -595,26 +596,30 @@ function AuthorizedApiKeysContent({
         />
       }
       right={
-        <>
-          <Button
-            icon={<Brush className="size-4" />}
-            label={
-              staleCount > 0
-                ? translate('actions.cleanUpCount', { count: staleCount })
-                : translate('actions.cleanUp')
-            }
-            onClick={() => setDialog({ type: 'cleanup' })}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-          />
-          <Button
-            icon={<Plus className="size-4" />}
-            isDisabled={isFull}
-            label={translate('actions.create')}
-            onClick={() => setDialog({ type: 'create' })}
-            size={ButtonSize.SM}
-          />
-        </>
+        <SubbarControls
+          primaryAction={
+            <Button
+              icon={<Plus className="size-4" />}
+              isDisabled={isFull}
+              label={translate('actions.create')}
+              onClick={() => setDialog({ type: 'create' })}
+              size={ButtonSize.SM}
+            />
+          }
+          secondaryActions={
+            <Button
+              icon={<Brush className="size-4" />}
+              label={
+                staleCount > 0
+                  ? translate('actions.cleanUpCount', { count: staleCount })
+                  : translate('actions.cleanUp')
+              }
+              onClick={() => setDialog({ type: 'cleanup' })}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+            />
+          }
+        />
       }
       titleVisibility="sr-only"
     >

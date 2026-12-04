@@ -40,6 +40,7 @@ import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
@@ -436,13 +437,17 @@ function MembersListContent() {
         )
       }
       right={
-        !isTeamSubscriptionLocked && canManageInvitations ? (
-          <Button
-            onClick={() => openModal(ModalEnum.MEMBER)}
-            icon={<UserPlus className="size-4" />}
-            label={translate('inlineEdit.inviteMember')}
-          />
-        ) : undefined
+        <SubbarControls
+          primaryAction={
+            !isTeamSubscriptionLocked && canManageInvitations ? (
+              <Button
+                onClick={() => openModal(ModalEnum.MEMBER)}
+                icon={<UserPlus className="size-4" />}
+                label={translate('inlineEdit.inviteMember')}
+              />
+            ) : undefined
+          }
+        />
       }
     >
       {isTeamSubscriptionLocked ? (

@@ -7,6 +7,7 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
@@ -75,9 +76,15 @@ function MotionProjectViewBody({
     <Container
       label={project?.label ?? t('title')}
       right={
-        <Button asChild variant={ButtonVariant.SECONDARY}>
-          <Link href={href(APP_ROUTES.STUDIO.MOTION)}>{t('allProjects')}</Link>
-        </Button>
+        <SubbarControls
+          secondaryActions={
+            <Button asChild variant={ButtonVariant.SECONDARY}>
+              <Link href={href(APP_ROUTES.STUDIO.MOTION)}>
+                {t('allProjects')}
+              </Link>
+            </Button>
+          }
+        />
       }
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">

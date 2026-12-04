@@ -9,6 +9,7 @@ import Card from '@ui/card/Card';
 import SearchField from '@ui/content/search-field/SearchField';
 import Masonry from '@ui/display/masonry/Masonry';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
@@ -215,33 +216,39 @@ export default function AdsResearchPageClient() {
     watchlist.suggestions.length > 0 &&
     watchlist.scanStatus?.remaining !== 0;
   const headerRight = (
-    <div className="flex items-center gap-2">
-      <ResearchScanBadge status={watchlist.scanStatus} />
-      <Button
-        variant={ButtonVariant.GHOST}
-        size={ButtonSize.SM}
-        icon={<Eye className="size-4" />}
-        onClick={() => setIsWatchlistOpen(true)}
-      >
-        {translate('actions.watchCompetitors')}
-      </Button>
-      <ViewMenu
-        options={[
-          {
-            icon: <Columns2 className="size-4" />,
-            label: translateText('gridView'),
-            type: ViewType.GRID,
-          },
-          {
-            icon: <Table className="size-4" />,
-            label: translateText('tableView'),
-            type: ViewType.TABLE,
-          },
-        ]}
-        activeView={viewType}
-        onChange={setViewType}
-      />
-    </div>
+    <SubbarControls
+      secondaryActions={
+        <>
+          <ResearchScanBadge status={watchlist.scanStatus} />
+          <Button
+            variant={ButtonVariant.GHOST}
+            size={ButtonSize.SM}
+            icon={<Eye className="size-4" />}
+            onClick={() => setIsWatchlistOpen(true)}
+          >
+            {translate('actions.watchCompetitors')}
+          </Button>
+        </>
+      }
+      views={
+        <ViewMenu
+          options={[
+            {
+              icon: <Columns2 className="size-4" />,
+              label: translateText('gridView'),
+              type: ViewType.GRID,
+            },
+            {
+              icon: <Table className="size-4" />,
+              label: translateText('tableView'),
+              type: ViewType.TABLE,
+            },
+          ]}
+          activeView={viewType}
+          onChange={setViewType}
+        />
+      }
+    />
   );
 
   const adsSearch = (

@@ -12,6 +12,7 @@ import { openModal } from '@helpers/ui/modal/modal.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import { Newspaper, Plus } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -137,25 +138,27 @@ function PublishingLayoutContentContent({ children }: { children: ReactNode }) {
         }
         overflow={overflowNode}
         right={
-          <div className="flex min-w-0 items-center justify-end gap-2">
-            {filtersNode}
-            {viewToggleNode}
-            {scheduleActionsNode}
-            <Button
-              size={ButtonSize.SM}
-              variant={ButtonVariant.DEFAULT}
-              withWrapper={false}
-              className="shrink-0"
-              ariaLabel={translate('newPost')}
-              icon={<Plus className="size-4" />}
-              label={
-                <span className="hidden @[64rem]/publishing:inline">
-                  {translate('newPost')}
-                </span>
-              }
-              onClick={handleNewPost}
-            />
-          </div>
+          <SubbarControls
+            filters={filtersNode}
+            primaryAction={
+              <Button
+                size={ButtonSize.SM}
+                variant={ButtonVariant.DEFAULT}
+                withWrapper={false}
+                className="shrink-0"
+                ariaLabel={translate('newPost')}
+                icon={<Plus className="size-4" />}
+                label={
+                  <span className="hidden @[64rem]/publishing:inline">
+                    {translate('newPost')}
+                  </span>
+                }
+                onClick={handleNewPost}
+              />
+            }
+            secondaryActions={scheduleActionsNode}
+            views={viewToggleNode}
+          />
         }
       >
         {children}

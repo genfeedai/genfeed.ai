@@ -12,6 +12,7 @@ import type { LibraryElement } from '@services/content/library-elements.service'
 import Card from '@ui/card/Card';
 import SearchField from '@ui/content/search-field/SearchField';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Button } from '@ui/primitives/button';
@@ -144,24 +145,28 @@ export default function LibraryCharactersPage({
         }
         right={
           isOrganizationScope ? undefined : (
-            <div className="flex items-center gap-2">
-              {!isLoading && characters.length > 0 ? (
+            <SubbarControls
+              primaryAction={
                 <Button
-                  onClick={openCreateDialog}
-                  variant={ButtonVariant.SECONDARY}
+                  onClick={() => openElementDialog()}
+                  variant={ButtonVariant.DEFAULT}
                   withWrapper={false}
                 >
-                  <Plus /> {translate('create.title')}
+                  <Plus /> {translateElements('create.title')}
                 </Button>
-              ) : null}
-              <Button
-                onClick={() => openElementDialog()}
-                variant={ButtonVariant.DEFAULT}
-                withWrapper={false}
-              >
-                <Plus /> {translateElements('create.title')}
-              </Button>
-            </div>
+              }
+              secondaryActions={
+                !isLoading && characters.length > 0 ? (
+                  <Button
+                    onClick={openCreateDialog}
+                    variant={ButtonVariant.SECONDARY}
+                    withWrapper={false}
+                  >
+                    <Plus /> {translate('create.title')}
+                  </Button>
+                ) : null
+              }
+            />
           )
         }
       >

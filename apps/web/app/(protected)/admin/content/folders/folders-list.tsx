@@ -24,6 +24,7 @@ import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import { FolderOpen, Plus, Trash2 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -330,14 +331,18 @@ function FoldersListContent({ scope = PageScope.BRAND }: ContentProps) {
         />
       }
       right={
-        scope !== PageScope.SUPERADMIN && (
-          <Button
-            label={translate('add')}
-            icon={<Plus />}
-            variant={ButtonVariant.DEFAULT}
-            onClick={() => openModal(ModalEnum.FOLDER)}
-          />
-        )
+        <SubbarControls
+          primaryAction={
+            scope !== PageScope.SUPERADMIN && (
+              <Button
+                label={translate('add')}
+                icon={<Plus />}
+                variant={ButtonVariant.DEFAULT}
+                onClick={() => openModal(ModalEnum.FOLDER)}
+              />
+            )
+          }
+        />
       }
     >
       <AppTable<Folder>

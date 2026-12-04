@@ -6,6 +6,7 @@ import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
@@ -90,7 +91,10 @@ export function LegacyStoryboardRunPage({
 
   if (!run) {
     return (
-      <Container label={translate('title')} right={backLink}>
+      <Container
+        label={translate('title')}
+        right={<SubbarControls primaryAction={backLink} />}
+      >
         {status === 'error' ? (
           <div className="flex flex-col items-start gap-3">
             <Alert variant="destructive">

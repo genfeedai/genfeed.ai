@@ -19,6 +19,7 @@ import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import { ArrowLeft, Check, LayoutDashboard, Pause, Play } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -243,7 +244,13 @@ export default function AgentCampaignDetailPage() {
       refresh={
         <ButtonRefresh onClick={loadCampaign} isRefreshing={isRefetching} />
       }
-      right={<CollectionItemActions overflow={overflow} primary={primary} />}
+      right={
+        <SubbarControls
+          primaryAction={
+            <CollectionItemActions overflow={overflow} primary={primary} />
+          }
+        />
+      }
     >
       <div className="space-y-6">
         <AgentCampaignDetailHeader

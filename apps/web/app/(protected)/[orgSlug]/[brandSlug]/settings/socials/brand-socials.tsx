@@ -3,6 +3,7 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Plus, Share2 } from 'lucide-react';
@@ -42,14 +43,18 @@ export default function BrandSocials() {
       icon={Share2}
       label={t('socialsTitle')}
       right={
-        brand ? (
-          <Button
-            icon={<Plus className="size-3.5" />}
-            label={t('connectAccount')}
-            onClick={() => setIsConnectOpen(true)}
-            variant={ButtonVariant.DEFAULT}
-          />
-        ) : undefined
+        <SubbarControls
+          primaryAction={
+            brand ? (
+              <Button
+                icon={<Plus className="size-3.5" />}
+                label={t('connectAccount')}
+                onClick={() => setIsConnectOpen(true)}
+                variant={ButtonVariant.DEFAULT}
+              />
+            ) : undefined
+          }
+        />
       }
     >
       {isLoading ? (

@@ -4,6 +4,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
@@ -57,11 +58,19 @@ export default function AgentSettingsShell({
         ],
       }}
       right={
-        <Button asChild variant={ButtonVariant.SECONDARY} withWrapper={false}>
-          <Link href={href(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE)}>
-            {t('writingVoice')}
-          </Link>
-        </Button>
+        <SubbarControls
+          secondaryActions={
+            <Button
+              asChild
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
+            >
+              <Link href={href(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE)}>
+                {t('writingVoice')}
+              </Link>
+            </Button>
+          }
+        />
       }
     >
       <div className="space-y-5">{children}</div>
