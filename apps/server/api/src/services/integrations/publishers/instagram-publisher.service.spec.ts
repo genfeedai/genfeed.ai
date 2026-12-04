@@ -841,7 +841,7 @@ describe('InstagramPublisherService', () => {
           httpStatus: 400,
           kind: 'content_rejected',
           message:
-            'Request failed with status code 400 - The image aspect ratio is not supported.',
+            'Request failed with status code 400 - The image aspect ratio is not supported. (code 100)',
           providerCode: '100',
         });
         expect(logger.error).not.toHaveBeenCalled();
@@ -849,7 +849,7 @@ describe('InstagramPublisherService', () => {
           expect.stringContaining('failed to publish'),
           expect.objectContaining({
             error:
-              'Request failed with status code 400 - The image aspect ratio is not supported.',
+              'Request failed with status code 400 - The image aspect ratio is not supported. (code 100)',
             httpStatus: 400,
             providerCode: '100',
           }),

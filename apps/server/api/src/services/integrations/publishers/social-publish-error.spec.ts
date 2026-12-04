@@ -152,9 +152,24 @@ describe('toMetaPublishError', () => {
     expect(converted).toMatchObject({
       cause: original,
       httpStatus: 400,
-      message: 'Request failed with status code 400 - Graph said 506',
+      message:
+        'Request failed with status code 400 - Graph said 506 (code 506)',
       providerCode: '506',
     });
+  });
+
+  it('keeps the code and the Instagram subcode in the stored message', () => {
+    const error = axiosError(400, {
+      error: {
+        code: 9007,
+        error_subcode: 2207026,
+        message: 'The video format is not supported',
+      },
+    });
+
+    expect(toMetaPublishError(error)?.message).toBe(
+      'Request failed with status code 400 - The video format is not supported (code 9007, subcode 2207026)',
+    );
   });
 
   it('reads how long to wait from the business use case header', () => {
