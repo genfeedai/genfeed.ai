@@ -16,6 +16,12 @@ import { Queue, QueueEvents } from 'bullmq';
 import type { Client } from 'pg';
 import { vi } from 'vitest';
 import { createProductionTurnCleanup } from './proactive-agent-production-turn-cleanup.util';
+import {
+  fakeStripeId,
+  fakeStripePublishableKey,
+  fakeStripeSecretKey,
+  fakeStripeWebhookSecret,
+} from '@genfeedai/utils/test-secrets/fake-secrets';
 
 export const PRODUCTION_TURN_COST_USD = 0.001;
 export const PRODUCTION_TURN_MEMORY =
@@ -306,10 +312,10 @@ export async function createProactiveProductionTurnFixture() {
     AWS_SECRET_ACCESS_KEY: 'production-turn-fixture-secret',
     AWS_REGION: 'us-east-1',
     AWS_S3_BUCKET: 'production-turn-fixture-unused',
-    STRIPE_SECRET_KEY: 'sk_test_production_turn_unused',
-    STRIPE_PUBLISHABLE_KEY: 'pk_test_production_turn_unused',
-    STRIPE_WEBHOOK_SIGNING_SECRET: 'whsec_production_turn_unused',
-    STRIPE_PRICE_PAYG: 'price_productionturnunused',
+    STRIPE_SECRET_KEY: fakeStripeSecretKey(),
+    STRIPE_PUBLISHABLE_KEY: fakeStripePublishableKey(),
+    STRIPE_WEBHOOK_SIGNING_SECRET: fakeStripeWebhookSecret(),
+    STRIPE_PRICE_PAYG: fakeStripeId('price'),
     SENTRY_ENVIRONMENT: 'test',
     SENTRY_DSN: 'http://00000000000000000000000000000000@127.0.0.1:1/1',
     INSTAGRAM_API_VERSION: 'v22.0',

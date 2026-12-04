@@ -27,8 +27,8 @@ curl -X POST <control url>/reset   # clear every twin's state and the journal
 Start the API with the twin's prices and secret, and send its webhooks to the real route:
 
 ```bash
-bun run twins -- --api-origin http://127.0.0.1:3010 --stripe-webhook-secret whsec_twinFixture
-# STRIPE_WEBHOOK_SECRET=whsec_twinFixture
+bun run twins -- --api-origin http://127.0.0.1:3010
+# export STRIPE_WEBHOOK_SECRET=...   (made at start and printed with the rest of the environment)
 # STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY=price_twinProMonthly   (see default-catalog.ts for the rest)
 ```
 
@@ -87,6 +87,10 @@ export const stripeTwin = defineTwin({
 ```
 
 Add it to `src/registry.ts`, and delete its hosts from `scripts/architecture/provider-hosts.baseline.json` (`bun run check:provider-hosts`): a host the app calls must have a twin or a baseline reason, and a baselined host a twin now serves fails the check. The twin sees the provider host the app called in `x-forwarded-host`. Hosts that match a wildcard (`*.example.com`) lose to an exact host.
+
+## Fake keys
+
+No key-shaped literal goes in source. `packages/utils/test-secrets/fake-secrets.ts` makes Stripe keys, webhook secrets and ids in the provider's shape when a run starts, and the twins CLI makes its webhook secret the same way. A literal trips the secret scan and stays in a pull request's history after it is removed.
 
 ## Fixtures
 

@@ -5,6 +5,7 @@ import {
   buildHostRoutes,
   resolveTwin,
 } from '../../packages/twins/src/host-routes';
+import { fakeStripeWebhookSecret } from '../../packages/utils/test-secrets/fake-secrets';
 
 /**
  * Every outbound host the server code names must have a provider twin (#12039)
@@ -102,7 +103,7 @@ async function registryHosts(): Promise<string[]> {
   );
   return createProviderTwins({
     apiOrigin: 'http://127.0.0.1:3010',
-    stripeWebhookSecret: 'whsec_check',
+    stripeWebhookSecret: fakeStripeWebhookSecret(),
   }).flatMap((twin) => [...twin.hosts]);
 }
 

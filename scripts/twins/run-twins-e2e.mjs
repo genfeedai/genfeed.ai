@@ -14,13 +14,13 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fakeStripeSecretKey } from '../../packages/utils/test-secrets/fake-secrets.ts';
 
 const CONTROL_PORT = 4711;
 const PROXY_PORT = 4712;
 const API_PORT = 3010;
 const WORKERS_PORT = 3011;
 const WEB_PORT = 3000;
-const STRIPE_WEBHOOK_SECRET = 'whsec_twinFixture';
 
 const root = process.cwd();
 const logDirectory = path.join(root, 'playwright', 'artifacts', 'twins');
@@ -91,8 +91,6 @@ async function startTwins() {
       String(CONTROL_PORT),
       '--proxy-port',
       String(PROXY_PORT),
-      '--stripe-webhook-secret',
-      STRIPE_WEBHOOK_SECRET,
     ],
     process.env,
   );
@@ -120,7 +118,11 @@ async function main() {
     process.env.BETTER_AUTH_SECRET || 'twins-hermetic-better-auth-secret';
 
   const twinEnvironment = await startTwins();
-  if (!twinEnvironment.HTTPS_PROXY || !twinEnvironment.NODE_EXTRA_CA_CERTS) {
+  if (
+    !twinEnvironment.HTTPS_PROXY ||
+    !twinEnvironment.NODE_EXTRA_CA_CERTS ||
+    !twinEnvironment.STRIPE_WEBHOOK_SECRET
+  ) {
     throw new Error('The twins did not print their proxy environment.');
   }
 
@@ -131,8 +133,7 @@ async function main() {
     DATABASE_URL: databaseUrl,
     NODE_ENV: 'test',
     REDIS_URL: redisUrl,
-    STRIPE_SECRET_KEY: 'sk_test_twin',
-    STRIPE_WEBHOOK_SECRET,
+    STRIPE_SECRET_KEY: fakeStripeSecretKey(),
   };
 
   start('api', 'node', ['apps/server/dist/apps/api/main.js'], {
