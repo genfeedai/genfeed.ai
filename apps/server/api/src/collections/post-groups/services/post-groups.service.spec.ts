@@ -2500,7 +2500,7 @@ describe('PostGroupsService', () => {
       prisma,
     );
     expect(result.status).toBe(ReleaseStatus.PAUSED);
-    expect(result.statusTransitions.at(-1)).toMatchObject({
+    expect(result.statusTransitions?.at(-1)).toMatchObject({
       actorId: 'user-1',
       from: ReleaseStatus.SCHEDULED,
       reason: 'Release targets moved to paused',
