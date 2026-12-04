@@ -827,4 +827,31 @@ describe('InstagramPublishingService container prepared ahead of time', () => {
     ).rejects.toThrow('Media processing failed');
     expect(graph.publishCalls()).toHaveLength(0);
   });
+  it('asks for a retry, not a failure, when the media is still processing', async () => {
+    vi.useFakeTimers();
+    try {
+      const graph = createGraphDouble();
+      graph.http.get.mockReturnValue(
+        of({ data: { status_code: 'IN_PROGRESS' } }),
+      );
+
+      const prepared = graph.service.prepareContainer('org', 'brand', {
+        caption: 'Golden hour',
+        isAiGenerated: false,
+        isShareToFeedSelected: true,
+        kind: 'reel',
+        videoUrl: 'https://cdn.test/a.mp4',
+      });
+      const outcome = prepared.catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(4 * 60_000);
+
+      await expect(outcome).resolves.toMatchObject({
+        kind: 'retry_later',
+        message: 'Instagram is still processing the media',
+      });
+      expect(graph.publishCalls()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
