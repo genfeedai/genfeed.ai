@@ -46,7 +46,6 @@ const { default: CreatorProfilePage, generateMetadata } = await import(
 const { default: CreatorWallPage, generateMetadata: generateWallMetadata } =
   await import('./wall/page');
 const {
-  creatorWallPageCount,
   getCreatorProfileData,
   getCreatorWall,
   getPublicBrandBySlug,
@@ -191,78 +190,17 @@ describe('the posts platform filter', () => {
 });
 
 describe('getCreatorWall', () => {
-  const counts = { articles: 2, images: 0, posts: 2, videos: 0 };
-  const newest = {
-    ...POST,
-    createdAt: '2026-11-04T00:00:00.000Z',
-    id: 'p-new',
-  };
-  const oldest = {
-    ...POST,
-    createdAt: '2026-10-01T00:00:00.000Z',
-    id: 'p-old',
-  };
-  const middle = {
-    ...ARTICLE,
-    id: 'a-mid',
-    publishedAt: '2026-11-03T00:00:00.000Z',
-  };
   const older = {
     ...ARTICLE,
     id: 'a-older',
     publishedAt: '2026-10-15T00:00:00.000Z',
   };
 
-  beforeEach(() => {
-    findPublicPostsPage.mockResolvedValue(page([oldest, newest] as Post[], 2));
-    findPublicArticlesPage.mockResolvedValue(
-      page([older, middle] as Article[], 2),
-    );
-  });
-
-  it('mixes posts and articles newest first, whichever list a tile came from', async () => {
-    const wall = await getCreatorWall('brand-1', counts, null, 1, null);
-
-    expect(wall.kind).toBe('feed');
-    expect(
-      wall.kind === 'feed' &&
-        wall.items.map((item) =>
-          item.kind === 'post' ? item.post.id : item.article.id,
-        ),
-    ).toEqual(['p-new', 'a-mid', 'a-older', 'p-old']);
-    expect(wall).toMatchObject({ total: 4, totalPages: 1 });
-  });
-
-  it('reads the newest pages of both lists so a later page keeps the same order', async () => {
-    await getCreatorWall('brand-1', { ...counts, posts: 60 }, null, 3, null);
-
-    expect(findPublicPostsPage).toHaveBeenCalledWith({
-      brand: 'brand-1',
-      limit: 60,
-      page: 1,
-    });
-    expect(findPublicArticlesPage).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 60, page: 1 }),
-    );
-  });
-
-  it('pages the mixed wall only as deep as the merge can read', () => {
-    expect(creatorWallPageCount(0)).toBe(1);
-    expect(creatorWallPageCount(41)).toBe(3);
-    expect(creatorWallPageCount(10_000)).toBe(5);
-  });
-
   it('lists one platform’s posts for the brand, page by page', async () => {
     const filtered = page([POST], 1);
     findPublicPostsPage.mockResolvedValue(filtered);
 
-    const wall = await getCreatorWall(
-      'brand-1',
-      counts,
-      'posts',
-      2,
-      'instagram',
-    );
+    const wall = await getCreatorWall('brand-1', 'posts', 2, 'instagram');
 
     expect(findPublicPostsPage).toHaveBeenCalledWith({
       brand: 'brand-1',
@@ -273,12 +211,32 @@ describe('getCreatorWall', () => {
     expect(wall).toMatchObject({ kind: 'feed', total: 1 });
   });
 
-  it('reads a failed list as empty instead of failing the wall', async () => {
+  it('lists the articles newest first', async () => {
+    findPublicArticlesPage.mockResolvedValue(
+      page([ARTICLE, older] as Article[], 2),
+    );
+
+    const wall = await getCreatorWall('brand-1', 'articles', 1, null);
+
+    expect(findPublicArticlesPage).toHaveBeenCalledWith({
+      brand: 'brand-1',
+      limit: 20,
+      page: 1,
+      sortBy: 'publishedAt',
+      sortOrder: 'desc',
+    });
+    expect(
+      wall.kind === 'feed' &&
+        wall.items.map((item) => item.kind === 'article' && item.article.id),
+    ).toEqual(['a1', 'a-older']);
+  });
+
+  it('reads a failed list as empty instead of failing the view', async () => {
     findPublicPostsPage.mockRejectedValue(new Error('posts down'));
 
-    const wall = await getCreatorWall('brand-1', counts, null, 1, null);
+    const wall = await getCreatorWall('brand-1', 'posts', 1, null);
 
-    expect(wall.kind === 'feed' && wall.items.length).toBe(2);
+    expect(wall.kind === 'feed' && wall.items.length).toBe(0);
   });
 });
 
@@ -390,52 +348,77 @@ describe('generateMetadata', () => {
 });
 
 describe('CreatorProfile', () => {
-  it('shows the creator beside one wall of their posts and articles, newest first', async () => {
+  it('shows the creator with a section per kind of work and no tabs', async () => {
     render(await CreatorProfile({ handle: 'acme', page: 1 }));
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Acme Studio' }),
     ).toBeVisible();
-    const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
-    expect(within(tabs).getByRole('link', { name: 'All' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
     expect(
-      within(tabs).getByRole('link', { name: 'Articles 12' }),
-    ).toHaveAttribute('href', '/@acme?type=articles');
-    expect(within(tabs).getByRole('link', { name: 'Posts 3' })).toHaveAttribute(
-      'href',
-      '/@acme?type=posts',
-    );
+      screen.queryByRole('navigation', { name: 'Profile sections' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Posts' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Articles' })).toBeVisible();
     expect(
-      within(tabs).queryByRole('link', { name: /Videos/ }),
+      screen.queryByRole('heading', { name: 'Videos' }),
     ).not.toBeInTheDocument();
 
-    const wall = screen
+    const tiles = screen
       .getAllByRole('link')
       .filter((link) =>
         /\/(posts|articles)\//.test(link.getAttribute('href') ?? ''),
       );
-    expect(wall.map((link) => link.getAttribute('href'))).toEqual([
+    expect(tiles.map((link) => link.getAttribute('href'))).toEqual([
       '/@acme/posts/p1',
       '/@acme/articles/launch-week',
     ]);
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible();
   });
 
-  it('says so, and keeps the tabs, when the wall has no posts or articles to show', async () => {
-    findPublicArticlesPage.mockResolvedValue(EMPTY);
-    findPublicPostsPage.mockResolvedValue(EMPTY);
-    findPublicImagesPage.mockResolvedValue(page([], 4));
+  it('shows at most six of a kind and links the rest to its own view', async () => {
+    const articles = Array.from({ length: 8 }, (_, index) => ({
+      ...ARTICLE,
+      id: `a${index}`,
+      label: `Article ${index}`,
+      slug: `article-${index}`,
+    })) as Article[];
+    findPublicArticlesPage.mockResolvedValue(page(articles, 8));
 
     render(await CreatorProfile({ handle: 'acme', page: 1 }));
+
+    const articleTiles = screen
+      .getAllByRole('link')
+      .filter((link) =>
+        (link.getAttribute('href') ?? '').startsWith('/@acme/articles/'),
+      );
+    expect(articleTiles).toHaveLength(6);
+    expect(
+      screen.getByRole('link', { name: 'View more articles' }),
+    ).toHaveAttribute('href', '/@acme?type=articles');
+    expect(
+      screen.queryByRole('link', { name: 'View more posts' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says so when the creator has published nothing', async () => {
+    findPublicArticlesPage.mockResolvedValue(EMPTY);
+    findPublicPostsPage.mockResolvedValue(EMPTY);
+
+    render(await CreatorProfile({ handle: 'acme', page: 1 }));
+
+    expect(screen.getByText('Nothing here yet')).toBeVisible();
+  });
+
+  it('says so, and keeps the tabs, when a kind view has nothing to show', async () => {
+    findPublicArticlesPage.mockResolvedValue(page([], 12));
+
+    render(await CreatorProfile({ handle: 'acme', page: 1, type: 'articles' }));
 
     expect(screen.getByText('Nothing to show here')).toBeVisible();
     expect(
       within(
         screen.getByRole('navigation', { name: 'Profile sections' }),
-      ).getByRole('link', { name: 'Images 4' }),
+      ).getByRole('link', { name: 'Articles 12' }),
     ).toBeVisible();
   });
 
@@ -453,14 +436,13 @@ describe('CreatorProfile', () => {
     expect(screen.queryByText(/12 articles/i)).not.toBeInTheDocument();
   });
 
-  it('shows everything for a kind the creator has not published', async () => {
+  it('shows the profile for a kind the creator has not published', async () => {
     render(await CreatorProfile({ handle: 'acme', page: 1, type: 'videos' }));
 
-    const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
-    expect(within(tabs).getByRole('link', { name: 'All' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(
+      screen.queryByRole('navigation', { name: 'Profile sections' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Posts' })).toBeVisible();
   });
 
   it('answers with a 404 when the handle is unknown or not public', async () => {

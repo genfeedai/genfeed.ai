@@ -59,8 +59,6 @@ export interface CreatorReachProps {
 export interface CreatorHeaderProps {
   brand: Brand;
   handle: string;
-  /** The banner sits above the header, so the avatar overlaps its lower edge. */
-  hasBanner: boolean;
   profileUrl: string;
   reach?: CreatorReach | null;
 }
@@ -103,7 +101,7 @@ export interface CreatorFooterProps {
 
 export interface CreatorSectionProps {
   children: ReactNode;
-  /** Where "See all" goes; omitted inside the section's own tab. */
+  /** Where "View more" goes; omitted when the section shows everything. */
   href?: string;
   title: string;
   /** Hides the section when 0; the count itself is shown in the tab label. */
@@ -165,6 +163,8 @@ export interface CreatorFeedProps {
   brand: Brand;
   handle: string;
   items: CreatorFeedItem[];
+  /** Narrower tiles let a phone fit two columns, as posts do. */
+  minColumnWidth?: number;
 }
 
 export interface CreatorArticleTileProps {
@@ -198,6 +198,8 @@ export interface ProfileSubscribeProps {
   layout?: 'bar' | 'compact';
   /** The button's look; a row with a primary action asks for `secondary`. */
   variant?: ButtonVariant;
+  /** Layout only (width, shape) for the compact button. */
+  className?: string;
 }
 
 export interface CommunityCreatorCardProps {

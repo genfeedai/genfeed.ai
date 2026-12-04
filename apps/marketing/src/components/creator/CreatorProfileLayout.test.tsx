@@ -4,9 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import CreatorProfileLayout from './CreatorProfileLayout';
 
 vi.mock('./CreatorHeader', () => ({
-  default: ({ hasBanner }: { hasBanner: boolean }) => (
-    <header data-has-banner={String(hasBanner)} data-testid="header" />
-  ),
+  default: () => <header data-testid="header" />,
 }));
 vi.mock('./CreatorTabs', () => ({
   default: ({ filter }: { filter?: React.ReactNode }) => (
@@ -38,33 +36,43 @@ function renderLayout(overrides: Partial<CreatorProfileLayoutProps> = {}) {
 }
 
 describe('CreatorProfileLayout', () => {
-  it('runs the banner across the top, then the header, then the tabs', () => {
+  it('runs the banner behind the top, then the header, on the profile itself', () => {
     renderLayout();
 
     const banner = screen.getByRole('img', { name: 'Acme banner' });
     const header = screen.getByTestId('header');
-    const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
 
     expect(banner.compareDocumentPosition(header)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(header.compareDocumentPosition(tabs)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(header.getAttribute('data-has-banner')).toBe('true');
+    expect(
+      screen.queryByRole('navigation', { name: 'Profile sections' }),
+    ).toBeNull();
   });
 
   it('opens with the header when the creator has no banner', () => {
     renderLayout({ brand: { ...brand, bannerUrl: null } });
 
     expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.getByTestId('header').getAttribute('data-has-banner')).toBe(
-      'false',
+    expect(screen.getByTestId('header')).toBeVisible();
+  });
+
+  it('adds the tabs under the header in a kind view', () => {
+    renderLayout({ active: 'posts' });
+
+    const header = screen.getByTestId('header');
+    const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
+
+    expect(header.compareDocumentPosition(tabs)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });
 
   it('hands the filter to the tabs, not to the content below them', () => {
-    renderLayout({ filter: <button type="button">Filters</button> });
+    renderLayout({
+      active: 'posts',
+      filter: <button type="button">Filters</button>,
+    });
 
     const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
     const filters = screen.getByRole('button', { name: 'Filters' });
