@@ -1,8 +1,9 @@
 /* FullCalendar Custom Styling */
 .fullcalendar-container {
   width: 100%;
-  height: calc(100vh - 280px);
-  min-height: 600px;
+  /* One scroller: the page. FullCalendar grows to its full height instead of
+     keeping its own scroll area, and the day header sticks (stickyHeaderDates). */
+  height: auto;
 }
 
 .gen-calendar-custom-day {

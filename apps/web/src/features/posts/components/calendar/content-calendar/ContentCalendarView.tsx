@@ -774,7 +774,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
       events,
       firstDay: 1,
       headerToolbar: false,
-      height: '100%',
+      height: 'auto',
       initialDate: visibleDateRef.current,
       initialView: viewIdRef.current,
       nowIndicator: true,

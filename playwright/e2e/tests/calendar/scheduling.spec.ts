@@ -323,6 +323,59 @@ test.describe('Calendar — Scheduling', () => {
     );
   });
 
+  test('scrolls once, on the page, and keeps the day header in view', async ({
+    authenticatedPage,
+  }) => {
+    const calendarPage = new CalendarPage(authenticatedPage);
+    const dates = currentWeekUtcDates();
+
+    await mockCalendarPosts(authenticatedPage, [
+      generateMockPost({
+        description: 'Scroll check',
+        id: 'cal-scroll-001',
+        label: 'Scroll Reel',
+        platform: 'instagram',
+        scheduledDate: dates.monday9am,
+        status: PostStatus.SCHEDULED,
+      }),
+    ]);
+    await calendarPage.gotoPosts();
+    await calendarPage.assertCalendarVisible();
+
+    // FullCalendar must not keep a scroll area of its own inside the page.
+    const nestedScrollers = await authenticatedPage
+      .locator('.fullcalendar-container')
+      .evaluate(
+        (container) =>
+          [container, ...Array.from(container.querySelectorAll('*'))].filter(
+            (element) => {
+              const { overflowY } = getComputedStyle(element);
+              return (
+                (overflowY === 'auto' || overflowY === 'scroll') &&
+                element.scrollHeight > element.clientHeight + 1
+              );
+            },
+          ).length,
+      );
+    expect(nestedScrollers).toBe(0);
+
+    // Scroll the page to the bottom of the grid: the day header stays pinned.
+    await authenticatedPage
+      .locator('.fullcalendar-container')
+      .evaluate((container) => {
+        for (
+          let element: Element | null = container;
+          element;
+          element = element.parentElement
+        ) {
+          element.scrollTop = element.scrollHeight;
+        }
+      });
+    await expect(
+      authenticatedPage.locator('[role="columnheader"]').first(),
+    ).toBeInViewport();
+  });
+
   test('locks a published post: disabled, not draggable, and it opens no editor', async ({
     authenticatedPage,
   }) => {
