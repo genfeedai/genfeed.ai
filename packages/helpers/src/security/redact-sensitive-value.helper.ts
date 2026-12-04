@@ -16,15 +16,73 @@ const SENSITIVE_QUERY_PARAM_PATTERN =
 const OAUTH_QUERY_PARAM_PATTERN =
   /([?&](?:code|state|oauth[_-]?state|code[_-]?verifier)=)[^&#\s]*/gi;
 
-const AUTH_HEADER_PATTERN = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi;
 const INLINE_SECRET_PATTERN =
   /\b((?:access[_-]?token|api[_-]?key|authorization|client[_-]?secret|id[_-]?token|password|private[_-]?key|refresh[_-]?token|secret|session|token)\s*[:=]\s*)["']?[^\s,&"'#]+/gi;
-const PROVIDER_TOKEN_PATTERN =
-  /\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9_]{10,})\b/g;
-// Secrets that ride in the URL path, so a logged request URL leaks them:
-// Discord `/webhooks/<id>/<token>` and Telegram `/bot<id>:<token>/<method>`.
-const DISCORD_WEBHOOK_PATH_PATTERN = /(\/webhooks\/\d+\/)[\w-]+/gi;
-const TELEGRAM_BOT_PATH_PATTERN = /(\/bot)\d+:[\w-]+/gi;
+
+interface TokenShape {
+  name: string;
+  pattern: RegExp;
+  // `$1` keeps the part of the match that is not secret (a scheme, a path).
+  replacement: string;
+}
+
+/**
+ * Every secret that has a fixed shape, in one table. A token that is logged,
+ * returned in an error or shown in a message is found by its shape, whatever
+ * key it sits under. This is the only place a token regex belongs: the
+ * `ts-no-token-regex-outside-redactor` ast-grep rule fails a new one elsewhere,
+ * so add the shape here and call `redactTokenShapes`.
+ */
+const TOKEN_SHAPES: readonly TokenShape[] = [
+  {
+    name: 'authorization-scheme',
+    pattern: /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi,
+    replacement: `$1 ${REDACTED_VALUE}`,
+  },
+  {
+    // Discord `/webhooks/<id>/<token>`: the secret rides in the URL path, so a
+    // logged request URL leaks it.
+    name: 'discord-webhook-path',
+    pattern: /(\/webhooks\/\d+\/)[\w-]+/gi,
+    replacement: `$1${REDACTED_VALUE}`,
+  },
+  {
+    // Telegram `/bot<id>:<token>/<method>`.
+    name: 'telegram-bot-path',
+    pattern: /(\/bot)\d+:[\w-]+/gi,
+    replacement: `$1${REDACTED_VALUE}`,
+  },
+  {
+    name: 'telegram-bot-token',
+    pattern: /\b\d{6,}:[A-Za-z0-9_-]{20,}\b/g,
+    replacement: REDACTED_VALUE,
+  },
+  {
+    name: 'provider-api-key',
+    pattern:
+      /\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9_]{10,})\b/g,
+    replacement: REDACTED_VALUE,
+  },
+  {
+    name: 'github-fine-grained-token',
+    pattern: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+    replacement: REDACTED_VALUE,
+  },
+  {
+    name: 'aws-access-key-id',
+    pattern: /\bAKIA[0-9A-Z]{16}\b/g,
+    replacement: REDACTED_VALUE,
+  },
+];
+
+/** Redact the secrets that have a fixed shape and leave the rest of the text. */
+export function redactTokenShapes(value: string): string {
+  return TOKEN_SHAPES.reduce(
+    (text, { pattern, replacement }) => text.replace(pattern, replacement),
+    value,
+  );
+}
+
 const PRIVATE_KEY_BEGIN_PREFIX = '-----BEGIN ';
 const PRIVATE_KEY_END_PREFIX = '-----END ';
 const PRIVATE_KEY_MARKER_SUFFIX = 'PRIVATE KEY-----';
@@ -184,16 +242,11 @@ function redactPrivateKeyBlocks(value: string): string {
 }
 
 export function redactSensitiveString(value: string): string {
-  return redactPrivateKeyBlocks(value)
-    .replace(AUTH_HEADER_PATTERN, (_match, scheme: string) => {
-      return `${scheme} ${REDACTED_VALUE}`;
-    })
-    .replace(SENSITIVE_QUERY_PARAM_PATTERN, `$1${REDACTED_VALUE}`)
-    .replace(OAUTH_QUERY_PARAM_PATTERN, `$1${REDACTED_VALUE}`)
-    .replace(DISCORD_WEBHOOK_PATH_PATTERN, `$1${REDACTED_VALUE}`)
-    .replace(TELEGRAM_BOT_PATH_PATTERN, `$1${REDACTED_VALUE}`)
-    .replace(INLINE_SECRET_PATTERN, `$1${REDACTED_VALUE}`)
-    .replace(PROVIDER_TOKEN_PATTERN, REDACTED_VALUE);
+  return redactTokenShapes(
+    redactPrivateKeyBlocks(value)
+      .replace(SENSITIVE_QUERY_PARAM_PATTERN, `$1${REDACTED_VALUE}`)
+      .replace(OAUTH_QUERY_PARAM_PATTERN, `$1${REDACTED_VALUE}`),
+  ).replace(INLINE_SECRET_PATTERN, `$1${REDACTED_VALUE}`);
 }
 
 export const REDACTION_MAX_DEPTH = 12;
