@@ -96,6 +96,7 @@ describe('Brand Kit section tool', () => {
             approvals.push({ brandId, reviewed });
           },
           getApprovalDraft: async () => shown,
+          saveRules: unusedApproval.saveRules,
           updateSection: async () => undefined,
         },
       };

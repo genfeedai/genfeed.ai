@@ -100,7 +100,6 @@ function approvalPreview(brandId: string, draft: BrandKitApprovalDraft) {
 /** The rule as it would be saved, and what the person is asked to confirm. */
 function rulePreview(
   brandId: string,
-  rules: string[],
   result: { added: string[]; alreadySaved?: string[] },
 ) {
   const data = {
@@ -142,7 +141,7 @@ export async function handleBrandKitTool(
   if (input.action === 'rule') {
     const { brandId, confirmed, rules } = input;
     const result = await client.saveRules(brandId, rules, confirmed === true);
-    if (!result.saved) return rulePreview(brandId, rules, result);
+    if (!result.saved) return rulePreview(brandId, result);
     return toolResult(
       { action: 'rule', added: result.added, brandId, saved: true },
       result.added.length > 0
