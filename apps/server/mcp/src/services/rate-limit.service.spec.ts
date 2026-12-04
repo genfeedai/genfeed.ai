@@ -79,21 +79,60 @@ describe('RateLimitService.consume', () => {
     expect(result.retryAfterSeconds).toBeGreaterThan(0);
   });
 
-  it('fails open when Redis is unavailable', async () => {
+  it('limits in process when Redis is unavailable, up to the same limit', async () => {
     const { logger, service } = build(null);
-    const result = await service.consume('k');
-    expect(result.allowed).toBe(true);
+
+    const results = [];
+    for (let call = 0; call < 5; call += 1) {
+      results.push(await service.consume('k'));
+    }
+
+    expect(results.map((result) => result.allowed)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(results[2]?.remaining).toBe(0);
+    expect(results[3]?.retryAfterSeconds).toBeGreaterThanOrEqual(1);
     expect(logger.warn).toHaveBeenCalled();
   });
 
-  it('fails open when the Lua script throws', async () => {
+  it('limits in process when the Lua script throws', async () => {
     const client = makeClient({
       eval: vi.fn().mockRejectedValue(new Error('boom')),
     });
     const { logger, service } = build(client);
-    const result = await service.consume('k');
-    expect(result.allowed).toBe(true);
+
+    const results = [];
+    for (let call = 0; call < 4; call += 1) {
+      results.push(await service.consume('k'));
+    }
+
+    expect(results.map((result) => result.allowed)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
     expect(logger.error).toHaveBeenCalled();
+  });
+
+  it('counts each caller apart and frees a caller once its window passes', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-04T10:00:00Z') });
+    try {
+      const { service } = build(null);
+      for (let call = 0; call < 3; call += 1) await service.consume('a');
+
+      expect((await service.consume('a')).allowed).toBe(false);
+      expect((await service.consume('b')).allowed).toBe(true);
+
+      vi.setSystemTime(new Date('2026-12-04T10:01:01Z'));
+      expect((await service.consume('a')).allowed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
