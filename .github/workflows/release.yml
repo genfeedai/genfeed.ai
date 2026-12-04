@@ -684,7 +684,14 @@ jobs:
     uses: ./.github/workflows/full-suite.yml
     with:
       run_runtime_acceptance: true
-    secrets: inherit
+    secrets:
+      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+      GENFEED_BOT_CLIENT_ID: ${{ secrets.GENFEED_BOT_CLIENT_ID }}
+      GENFEED_BOT_PRIVATE_KEY: ${{ secrets.GENFEED_BOT_PRIVATE_KEY }}
+      GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+      NEXT_PUBLIC_BETTER_AUTH_ENABLED: ${{ secrets.NEXT_PUBLIC_BETTER_AUTH_ENABLED }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
   publish-community:
     name: Publish Community
@@ -960,7 +967,6 @@ jobs:
       recovery_run_id: ${{ needs.validate-release.outputs.recovery_run_id }}
       trusted_release_call: true
       validated_historical_recovery: ${{ needs.validate-release.outputs.recovery_mode == 'true' }}
-    secrets: inherit
 
   publish-release:
     name: Publish GitHub release

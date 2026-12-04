@@ -198,6 +198,21 @@ describe('planPreflight', () => {
     );
   });
 
+  it('lints the workflows only when a workflow, action or linter file changed', () => {
+    const idsFor = (changedFiles: string[]) =>
+      planPreflight({ ...base, changedFiles }).map((step) => step.id);
+
+    for (const file of [
+      '.github/workflows/ci.yml',
+      '.github/actions/setup-bun-env/action.yml',
+      '.github/zizmor.yml',
+      'scripts/ci/workflow-lint.mjs',
+    ]) {
+      expect(idsFor([file])).toContain('workflow-lint');
+    }
+    expect(idsFor(['apps/web/src/page.tsx'])).not.toContain('workflow-lint');
+  });
+
   it('builds only the affected packages when turbo narrowed the scope', () => {
     const build = planPreflight({
       ...base,

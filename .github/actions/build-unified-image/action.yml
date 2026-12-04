@@ -130,11 +130,16 @@ runs:
 
     - name: Generate build summary
       shell: bash
+      env:
+        IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        IMAGE_DIGEST: ${{ steps.existing.outputs.digest || steps.build.outputs.digest }}
       run: |
-        echo "## Unified Server Image Built" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "**Tags:**" >> $GITHUB_STEP_SUMMARY
-        echo '```' >> $GITHUB_STEP_SUMMARY
-        echo "${{ steps.meta.outputs.tags }}" >> $GITHUB_STEP_SUMMARY
-        echo '```' >> $GITHUB_STEP_SUMMARY
-        echo "**Digest:** \`${{ steps.existing.outputs.digest || steps.build.outputs.digest }}\`" >> $GITHUB_STEP_SUMMARY
+        {
+          echo "## Unified Server Image Built"
+          echo ""
+          echo "**Tags:**"
+          echo '```'
+          echo "$IMAGE_TAGS"
+          echo '```'
+          echo "**Digest:** \`${IMAGE_DIGEST}\`"
+        } >> "$GITHUB_STEP_SUMMARY"
