@@ -89,7 +89,7 @@ function setup(config: StoryboardNativeRunConfig = emptyConfig()) {
   const logger = { error: vi.fn(), warn: vi.fn() };
   const harness = {
     formatBrief: vi.fn(() => 'BRAND BRIEF'),
-    resolveTextBrief: vi.fn(async () => ({ id: 'brief-1' })),
+    resolveTextBrief: vi.fn(async (): Promise<unknown> => ({ id: 'brief-1' })),
   };
   const source = { validatePlanAssets: vi.fn(async () => undefined) };
   const planning = {

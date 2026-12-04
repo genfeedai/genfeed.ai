@@ -61,7 +61,14 @@ describe('storyboard plan draft route', () => {
     }));
     const controller = new StoryboardRunsController(
       { draftPlan } as never,
-      ...Array.from({ length: 8 }, () => ({}) as never),
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
     );
     const result = await controller.draftPlan(
       { url: '/brands/brand-1/storyboard-runs/run-1/plan/draft' } as never,
