@@ -26,6 +26,7 @@ describe('AdsResearchController', () => {
     generateAdPack: ReturnType<typeof vi.fn>;
     getAdDetail: ReturnType<typeof vi.fn>;
     listAds: ReturnType<typeof vi.fn>;
+    listIndustries: ReturnType<typeof vi.fn>;
     prepareCampaignForReview: ReturnType<typeof vi.fn>;
   };
 
@@ -91,6 +92,7 @@ describe('AdsResearchController', () => {
               .fn()
               .mockResolvedValue({ id: 'ad-1', title: 'Test Ad' }),
             listAds: vi.fn().mockResolvedValue({ ads: [] }),
+            listIndustries: vi.fn().mockResolvedValue(['Fitness', 'Legal']),
             prepareCampaignForReview: vi
               .fn()
               .mockResolvedValue({ campaignId: 'camp-1' }),
@@ -230,6 +232,27 @@ describe('AdsResearchController', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
 
       expect(service.listAds).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listIndustries', () => {
+    it('lists the niches for the caller organization and authorized brand', async () => {
+      await expect(
+        controller.listIndustries(mockUser, brandId),
+      ).resolves.toEqual(['Fitness', 'Legal']);
+
+      expect(service.listIndustries).toHaveBeenCalledWith(
+        organizationId,
+        brandId,
+      );
+    });
+
+    it('rejects a foreign requested brand before reading niches', async () => {
+      await expect(
+        controller.listIndustries(mockUser, foreignBrandId),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(service.listIndustries).not.toHaveBeenCalled();
     });
   });
 

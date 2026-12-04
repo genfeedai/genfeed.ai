@@ -461,6 +461,43 @@ describe('AdPerformanceService', () => {
     });
   });
 
+  describe('listIndustries', () => {
+    it('returns the distinct niches sorted, independent of any query', async () => {
+      findMany.mockResolvedValue([
+        { industry: 'SaaS' },
+        { industry: 'Fitness' },
+        { industry: null },
+        { industry: 'Legal' },
+      ]);
+
+      await expect(
+        service.listIndustries({ organizationId: 'org-1' }),
+      ).resolves.toEqual(['Fitness', 'Legal', 'SaaS']);
+    });
+
+    it('reads public rows plus the caller organization research rows, never another organization', async () => {
+      await service.listIndustries({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      });
+
+      expect(findMany).toHaveBeenCalledWith({
+        distinct: ['industry'],
+        select: { industry: true },
+        where: expect.objectContaining({
+          industry: { not: null },
+          isDeleted: false,
+          OR: expect.arrayContaining([
+            expect.objectContaining({
+              organizationId: 'org-1',
+              scope: 'organization',
+            }),
+          ]),
+        }),
+      });
+    });
+  });
+
   describe('findTopPerformers', () => {
     it('returns nothing for an explicit non-positive limit', async () => {
       await expect(service.findTopPerformers({ limit: 0 })).resolves.toEqual(

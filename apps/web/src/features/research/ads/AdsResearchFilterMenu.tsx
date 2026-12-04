@@ -113,7 +113,7 @@ type AdsResearchFilterMenuProps = {
   credentialId: string;
   credentialOptions: ICredential[];
   discovery?: AdsResearchDiscoveryFilters | null;
-  /** Niches seen on the loaded ads; the picked one is kept even if absent. */
+  /** Niches the Ads query accepts; the picked one is kept even if absent. */
   industries?: readonly string[];
   industry?: string;
   isAttached?: boolean;
@@ -346,26 +346,23 @@ export function AdsResearchFilterMenu({
     const industryValues = [
       ...new Set([...industries, ...(industry ? [industry] : [])]),
     ].sort((left, right) => left.localeCompare(right));
-    if (industryValues.length > 0) {
-      facets.push({
-        defaultValue: NONE_VALUE,
-        key: 'industry',
-        label: translate('industry'),
-        onChange: (value) =>
-          onIndustryChange(value === NONE_VALUE ? '' : value),
-        options: [
-          { label: translate('allIndustries'), value: NONE_VALUE },
-          ...industryValues.map((value) => ({
-            isLiteral: true,
-            label: value,
-            value,
-          })),
-        ],
-        searchPlaceholder: translate('industrySearch'),
-        selection: 'single',
-        value: industry || NONE_VALUE,
-      });
-    }
+    facets.push({
+      defaultValue: NONE_VALUE,
+      key: 'industry',
+      label: translate('industry'),
+      onChange: (value) => onIndustryChange(value === NONE_VALUE ? '' : value),
+      options: [
+        { label: translate('allIndustries'), value: NONE_VALUE },
+        ...industryValues.map((value) => ({
+          isLiteral: true,
+          label: value,
+          value,
+        })),
+      ],
+      searchPlaceholder: translate('industrySearch'),
+      selection: 'single',
+      value: industry || NONE_VALUE,
+    });
   }
 
   facets.push(

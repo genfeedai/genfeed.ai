@@ -122,6 +122,24 @@ export class AdsResearchController {
     );
   }
 
+  /**
+   * Niches the Ads query accepts, read from the corpus rather than from the
+   * ads a request happened to return, so a niche stays selectable when the
+   * current result set is empty or narrowed.
+   */
+  @TenantReadPolicy('selected')
+  @Get('industries')
+  async listIndustries(
+    @CurrentUser() user: User,
+    @Query('brandId') brandId?: string,
+  ): Promise<string[]> {
+    const readScope = resolveTenantReadScope(user);
+    return this.adsResearchService.listIndustries(
+      readScope.organizationId,
+      this.resolveAuthorizedBrandId(user, brandId, readScope),
+    );
+  }
+
   @TenantReadPolicy('selected')
   @Get()
   async listAds(

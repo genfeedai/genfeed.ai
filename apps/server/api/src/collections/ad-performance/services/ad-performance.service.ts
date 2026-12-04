@@ -494,6 +494,41 @@ export class AdPerformanceService {
     return records.map((record) => this.normalizeRecord(record));
   }
 
+  /**
+   * The niches a member can filter public Discover by, independent of which
+   * ads a given query returned. Same visibility and score rules as
+   * `findTopPerformers`, so every niche listed has at least one ad to show.
+   */
+  async listIndustries(params: {
+    brandId?: string;
+    organizationId: string;
+  }): Promise<string[]> {
+    const topPerformerParams: TopPerformerParams = {
+      brandId: params.brandId,
+      organizationId: params.organizationId,
+      scope: 'public',
+    };
+    const where = this.buildScalarMetricWhere(
+      this.buildTopPerformerWhere(topPerformerParams),
+      'performanceScore',
+      topPerformerParams,
+    );
+    // tenant-scope-ignore: global public benchmark rows are cross-org;
+    // tenant research rows are pinned inside buildResearchVisibilityWhere
+    const rows = await this.prisma.adPerformance.findMany({
+      distinct: ['industry'],
+      select: { industry: true },
+      where: this.resolveDiscoverRankingWhere(topPerformerParams, {
+        ...where,
+        industry: { not: null },
+      }),
+    });
+
+    return rows
+      .flatMap((row) => (row.industry ? [row.industry] : []))
+      .sort((left, right) => left.localeCompare(right));
+  }
+
   async findTopPerformers(
     params: TopPerformerParams,
   ): Promise<AdPerformanceDocument[]> {

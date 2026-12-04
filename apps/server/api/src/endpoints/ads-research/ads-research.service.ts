@@ -357,6 +357,16 @@ export class AdsResearchService {
     };
   }
 
+  async listIndustries(
+    organizationId: string,
+    brandId?: string,
+  ): Promise<string[]> {
+    return this.adPerformanceService.listIndustries({
+      brandId,
+      organizationId,
+    });
+  }
+
   private async getPublicAds(
     organizationId: string,
     filters: AdsResearchFilters,
