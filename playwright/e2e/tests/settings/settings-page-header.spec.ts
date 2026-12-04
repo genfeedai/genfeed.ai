@@ -115,9 +115,7 @@ test.describe('Settings page header', () => {
     const picture = authenticatedPage.getByTestId('brand-profile-header');
     await expect(picture).toBeVisible();
     const banner = picture.locator('[data-ratio]');
-    const logo = picture.getByRole('button', {
-      name: /upload profile picture/i,
-    });
+    const logo = picture.getByTestId('brand-profile-logo');
     await expect(banner).toBeVisible();
     await expect(logo).toBeVisible();
 
@@ -143,7 +141,7 @@ test.describe('Settings page header', () => {
     await expect(picture).toBeVisible();
     const bannerBox = await picture.locator('[data-ratio]').boundingBox();
     const logoBox = await picture
-      .getByRole('button', { name: /upload profile picture/i })
+      .getByTestId('brand-profile-logo')
       .boundingBox();
     const fadeBox = await picture
       .getByTestId('brand-profile-banner-fade')

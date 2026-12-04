@@ -85,10 +85,10 @@ test.describe('Workflows', () => {
     await expect(
       editorActions.getByRole('button', { name: 'Publish' }),
     ).toBeVisible();
-    // The "..." menu sits in the bar's overflow slot, first in the right
-    // cluster, not in the editor's actions cluster.
+    // The "..." menu sits in the page header's icon actions, right of the
+    // title, not in the editor's actions cluster.
     await authenticatedPage
-      .getByTestId('section-topbar-icon-actions')
+      .getByTestId('page-header-icon-actions')
       .getByRole('button', { name: 'Workflow actions' })
       .focus();
     await authenticatedPage.keyboard.press('Enter');

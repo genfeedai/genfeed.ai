@@ -52,7 +52,10 @@ export default function BrandProfileHeader({
           data-testid="brand-profile-banner-fade"
         />
       </div>
-      <div className="relative z-10 -mt-8 sm:-mt-16">
+      <div
+        className="relative z-10 -mt-8 sm:-mt-16"
+        data-testid="brand-profile-logo"
+      >
         <BrandLogoField
           isGenerating={isGeneratingLogo}
           logoUrl={brand.logoUrl}
