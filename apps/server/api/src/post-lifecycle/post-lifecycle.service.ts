@@ -269,6 +269,7 @@ export class PostLifecycleService {
       return this.stale(input, currentState, 'workflow_execution_mismatch');
     }
 
+    input = this.withPublishedAtWrittenOnce(target, input);
     input = await this.applyScheduleValidation(transaction, target, input);
     if (
       input.nextState === TargetExecutionState.SCHEDULED ||
@@ -367,6 +368,42 @@ export class PostLifecycleService {
       throw new PostLifecycleTargetNotFoundException(input.postId);
     }
     return { kind: 'transitioned', target: persisted };
+  }
+
+  /**
+   * `publishedAt` is the provider's confirmation and is written once: a later
+   * sync or status poll never moves it. A row that reaches PUBLISHED with a
+   * publication date and no `publishedAt` takes the date, so a published row
+   * is never left without one. A receipt that publishes nothing (a provider
+   * draft) carries neither field and stays without.
+   */
+  private withPublishedAtWrittenOnce(
+    target: Post,
+    input: PostLifecycleTransitionInput,
+  ): PostLifecycleTransitionInput {
+    const mutation = input.mutation;
+    if (!mutation) return input;
+    if (target.publishedAt) {
+      if (!('publishedAt' in mutation)) return input;
+      return {
+        ...input,
+        mutation: Object.fromEntries(
+          Object.entries(mutation).filter(([key]) => key !== 'publishedAt'),
+        ),
+      };
+    }
+    const { publicationDate, publishedAt } = mutation;
+    if (
+      input.nextState === TargetExecutionState.PUBLISHED &&
+      publishedAt === undefined &&
+      publicationDate instanceof Date
+    ) {
+      return {
+        ...input,
+        mutation: { ...mutation, publishedAt: publicationDate },
+      };
+    }
+    return input;
   }
 
   private async updateIdempotentTarget(
