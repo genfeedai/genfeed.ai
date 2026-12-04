@@ -141,7 +141,15 @@ test.describe('Knowledge sub bar', () => {
     await page.goto(ROUTE);
 
     await page.getByRole('button', { name: /^Filters/ }).click();
-    await page.getByRole('menuitem', { name: /^Type/ }).click();
+    const type = page.getByRole('menuitem', { name: /^Type/ });
+    await type.click();
+    // The Filters button sits at the right edge, so the submenu opens to the
+    // left. Radix only follows a pointer into a submenu that is heading the
+    // same way it opens, and learns the heading from moves inside the menu. A
+    // person drifts left along the row; a single jump from the Filters button
+    // reads as rightwards and closes the submenu.
+    await type.hover({ position: { x: 150, y: 16 } });
+    await type.hover({ position: { x: 20, y: 16 } });
     await page.getByRole('menuitemradio', { name: 'Document' }).click();
 
     await expect.poll(() => currentRoute(page)).toContain('type=document');
