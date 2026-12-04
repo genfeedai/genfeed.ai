@@ -55,3 +55,69 @@ describe('get_articles caller mistakes', () => {
     expect(result.content[0].text).toContain('Article: One');
   });
 });
+
+describe('article saves carry the brand check', () => {
+  const article = {
+    brandCheck: {
+      checkedRules: ['banned_wording', 'reader_copy'],
+      receipt: { appliedPacks: ['core-content'], brandOs: 'none' },
+      ruleSetVersion: 'copy-check-1',
+      status: 'needs_review',
+      violations: [
+        {
+          detail: 'The article carries drafting notes.',
+          offendingText: 'the placeholder [TODO]',
+          rule: 'guardrail',
+          ruleText:
+            'A published article contains reader copy and nothing else.',
+        },
+      ],
+    },
+    content: '<p>[TODO]</p>',
+    createdAt: '2026-11-01',
+    id: 'article-1',
+    status: 'draft',
+    title: 'One',
+    wordCount: 1,
+  };
+  const saving = {
+    createArticleDraft: async () => article,
+    updateArticle: async () => article,
+  } as unknown as ClientService;
+
+  it.each([
+    [
+      'create_article_draft',
+      { content: '<p>[TODO]</p>', label: 'One', slug: 'one', summary: 'S' },
+    ],
+    [
+      'update_article_draft',
+      { articleId: 'article-1', content: '<p>[TODO]</p>' },
+    ],
+  ])('%s returns the broken rule and where it is', async (name, args) => {
+    const result = await handleContentTool(saving, name, args);
+
+    expect(result.structuredContent).toEqual({ data: article });
+    expect(result.content[0].text).toContain(
+      'Brand check needs review: A published article contains reader copy and nothing else. (the placeholder [TODO])',
+    );
+  });
+
+  it('says nothing more when the copy passes', async () => {
+    const passing = {
+      createArticleDraft: async () => ({
+        ...article,
+        brandCheck: { ...article.brandCheck, status: 'passed', violations: [] },
+      }),
+    } as unknown as ClientService;
+
+    const result = await handleContentTool(passing, 'create_article_draft', {
+      content: '<p>Body</p>',
+      label: 'One',
+      slug: 'one',
+      summary: 'S',
+    });
+
+    expect(result.content[0].text).not.toContain('Brand check');
+  });
+});

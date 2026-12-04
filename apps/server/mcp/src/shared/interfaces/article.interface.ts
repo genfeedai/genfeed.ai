@@ -1,6 +1,21 @@
 import type { ArticleStatus } from '@genfeedai/contracts';
 
+/** What the brand check found in the article text. Ids and versions only. */
+export interface ArticleBrandCheck {
+  checkedRules: string[];
+  receipt: Record<string, unknown>;
+  ruleSetVersion: string;
+  status: 'needs_review' | 'passed';
+  violations: Array<{
+    detail: string;
+    offendingText: string;
+    rule: string;
+    ruleText: string;
+  }>;
+}
+
 export interface ArticleResponse {
+  brandCheck?: ArticleBrandCheck;
   id: string;
   title: string;
   content: string;

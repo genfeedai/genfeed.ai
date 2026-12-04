@@ -162,8 +162,7 @@ import { AgentSourceIngestModule } from '@api/services/agent-source-ingest/agent
 import { AgentSpawnModule } from '@api/services/agent-spawn/agent-spawn.module';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
 import { AutonomousPublishingModule } from '@api/services/autonomous-publishing/autonomous-publishing.module';
-import { BrandCopyCheckService } from '@api/services/brand-copy-check/brand-copy-check.service';
-import { BrandPublishPolicyModule } from '@api/services/brand-publish-policy/brand-publish-policy.module';
+import { BrandCopyCheckModule } from '@api/services/brand-copy-check/brand-copy-check.module';
 import { CacheService } from '@api/services/cache/cache.service';
 import { CollaborationAlertsModule } from '@api/services/collaboration-alerts/collaboration-alerts.module';
 import { ContentQualityModule } from '@api/services/content-quality/content-quality.module';
@@ -200,7 +199,7 @@ import { Module } from '@nestjs/common';
     AgentWorkObjectService,
   ],
   imports: [
-    BrandPublishPolicyModule,
+    BrandCopyCheckModule,
     BrandAccessModule,
     CommonModule,
     SignupPrefillModule,
@@ -337,7 +336,6 @@ import { Module } from '@nestjs/common';
     AgentMemoryGoalsToolHandler,
     AgentProactiveToolHandler,
     AgentPublishToolHandler,
-    BrandCopyCheckService,
     AgentQualityToolHandler,
     AgentReviewToolHandler,
     AgentStoryboardToolHandler,

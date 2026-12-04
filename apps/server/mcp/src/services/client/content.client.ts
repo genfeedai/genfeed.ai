@@ -16,6 +16,7 @@ import type {
   TrendResource,
 } from '@mcp/shared/interfaces/api-response.interface';
 import type {
+  ArticleBrandCheck,
   ArticleResponse,
   ArticleSearchParams,
   ArticleSearchResult,
@@ -61,8 +62,19 @@ function inboxDeliveryFlag(
   return attributes?.isInboxDelivery === true ? { isInboxDelivery: true } : {};
 }
 
+function readArticleBrandCheck(meta: unknown): ArticleBrandCheck | undefined {
+  const check = (meta as { brandCheck?: ArticleBrandCheck } | undefined)
+    ?.brandCheck;
+  return check &&
+    (check.status === 'passed' || check.status === 'needs_review') &&
+    Array.isArray(check.violations)
+    ? check
+    : undefined;
+}
+
 function reviewedArticleResponse(
   article: ArticleResource | undefined,
+  meta?: unknown,
 ): ArticleResponse {
   if (
     !article?.id ||
@@ -74,7 +86,9 @@ function reviewedArticleResponse(
     throw new Error('Invalid article response');
   }
   const content = article.attributes.content ?? '';
+  const brandCheck = readArticleBrandCheck(meta);
   return {
+    ...(brandCheck ? { brandCheck } : {}),
     id: article.id,
     title: article.attributes.label ?? '',
     content,
@@ -115,7 +129,7 @@ export class ContentClient {
       'creating reviewed article draft',
       async (http) => {
         const response = await http.post<ApiResponse<ArticleResource>>(
-          '/articles',
+          '/articles?brandCheck=true',
           {
             data: {
               type: 'articles',
@@ -133,7 +147,7 @@ export class ContentClient {
             },
           },
         );
-        return reviewedArticleResponse(response.data.data);
+        return reviewedArticleResponse(response.data.data, response.data.meta);
       },
       this.base.failWithDetail('Failed to create article draft'),
     );
@@ -145,7 +159,7 @@ export class ContentClient {
       'updating article',
       async (http) => {
         const response = await http.patch<ApiResponse<ArticleResource>>(
-          `/articles/${encodeURIComponent(articleId)}`,
+          `/articles/${encodeURIComponent(articleId)}?brandCheck=true`,
           {
             data: {
               type: 'articles',
@@ -154,7 +168,7 @@ export class ContentClient {
             },
           },
         );
-        return reviewedArticleResponse(response.data.data);
+        return reviewedArticleResponse(response.data.data, response.data.meta);
       },
       this.base.failWithDetail('Failed to update article'),
     );
