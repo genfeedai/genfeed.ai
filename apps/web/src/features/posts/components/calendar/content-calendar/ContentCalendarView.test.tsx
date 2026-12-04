@@ -113,6 +113,29 @@ describe('ContentCalendarView', () => {
     calendarMocks.resetConstructFailure();
   });
 
+  it('builds the grid from fullcalendar/all with only the classic theme added', async () => {
+    // `fullcalendar/all` already carries the interaction, day grid, time grid
+    // and list plugins. The bare `fullcalendar` entry's Calendar was undefined
+    // in the production build, so naming those plugins here again would also
+    // mean importing the class from there.
+    render(
+      <ContentCalendarView
+        items={[]}
+        onEventClick={vi.fn()}
+        onDatesChange={vi.fn()}
+        getEventColor={() => '#8b5cf6'}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(calendarMocks.instances).toHaveLength(1);
+    });
+
+    expect(calendarMocks.instances[0]?.options.plugins).toEqual([
+      { name: 'theme-classic' },
+    ]);
+  });
+
   it('skips duplicate datesSet notifications for the same visible range', async () => {
     const onDatesChange = vi.fn();
 
