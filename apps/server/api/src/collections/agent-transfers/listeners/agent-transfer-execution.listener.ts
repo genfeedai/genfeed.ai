@@ -4,8 +4,8 @@ import {
   type WorkflowExecutionTerminalEvent,
 } from '@api/collections/workflow-executions/constants/workflow-execution-events.constants';
 import { scopedWhere } from '@api/index';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';

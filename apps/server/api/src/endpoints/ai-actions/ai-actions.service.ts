@@ -9,8 +9,8 @@ import {
 import { resolveEnhancePromptSystemPrompt } from '@api/endpoints/ai-actions/prompts/cinematic-enhancement';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { ByokService } from '@api/services/byok/byok.service';
-import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import {
   TextGenerationReceipt,
   TextGenerationReceiptService,

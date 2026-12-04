@@ -10,6 +10,7 @@ import { BrandRelocationJobsModule } from '@api/collections/brands/brand-relocat
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { BrandFontAssetsController } from '@api/collections/brands/controllers/brand-font-assets.controller';
 import { BrandKitController } from '@api/collections/brands/controllers/brand-kit.controller';
+import { HarnessProfilesModule } from '@api/collections/harness-profiles/harness-profiles.module';
 import { BrandKitEditsController } from '@api/collections/brands/controllers/brand-kit-edits.controller';
 import { BrandLutController } from '@api/collections/brands/controllers/brand-lut.controller';
 import { BrandOsRevisionsController } from '@api/collections/brands/controllers/brand-os-revisions.controller';
@@ -32,7 +33,6 @@ import { BrandWatermarkLogoService } from '@api/collections/brands/services/bran
 import { BrandWebsitePreviewService } from '@api/collections/brands/services/brand-website-preview.service';
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
-import { HarnessProfilesModule } from '@api/collections/harness-profiles/harness-profiles.module';
 import { ImagesModule } from '@api/collections/images/images.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { LinksModule } from '@api/collections/links/links.module';
