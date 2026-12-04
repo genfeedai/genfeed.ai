@@ -1,9 +1,22 @@
 // biome-ignore assist/source/organizeImports: External packages precede project aliases.
+import { render, screen } from '@testing-library/react';
 import type { ResolvingMetadata } from 'next';
-import { describe, expect, it } from 'vitest';
+import { isValidElement, Suspense } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
 import * as PageModule from '@public/(home)/page';
 import { runPageModuleTests } from '@shared/pages/pageTestUtils';
+
+vi.mock('@web-components/home/_proof', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@web-components/home/_proof')>();
+  return {
+    ...actual,
+    default: () => {
+      throw new Promise(() => {});
+    },
+  };
+});
 
 runPageModuleTests('apps/marketing/app/(public)/(home)/page', PageModule);
 
@@ -47,5 +60,23 @@ describe('homepage metadata', () => {
       },
     ]);
     expect(result.openGraph?.images).toHaveLength(1);
+  });
+});
+
+describe('homepage streaming boundary', () => {
+  it('streams HomeProof inside a Suspense boundary so the hero renders immediately with a fallback', () => {
+    render(<PageModule.default />);
+
+    expect(screen.getByTestId('home-reveal')).toBeInTheDocument();
+    expect(screen.getByTestId('home-proof-fallback')).toBeInTheDocument();
+
+    const tree = PageModule.default();
+    expect(isValidElement(tree)).toBe(true);
+    const homeContentElement = (
+      tree.props as {
+        children: [unknown, React.ReactElement<{ proof: React.ReactElement }>];
+      }
+    ).children[1];
+    expect(homeContentElement.props.proof.type).toBe(Suspense);
   });
 });

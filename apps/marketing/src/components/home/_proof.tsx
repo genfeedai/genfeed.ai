@@ -5,6 +5,7 @@ import {
   loadHomeProof,
   platformLabel,
 } from '@data/home-proof.data';
+import { Skeleton } from '@ui/primitives/skeleton';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import Image from 'next/image';
@@ -162,6 +163,41 @@ export function HomeProofView({
             </ul>
           </div>
         ) : null}
+      </div>
+    </section>
+  );
+}
+
+const PROOF_FALLBACK_SLOTS = ['slot-1', 'slot-2', 'slot-3', 'slot-4'] as const;
+
+/** Reserves vertical space while `HomeProof` streams in so above-the-fold hero paints immediately without CLS. */
+export function HomeProofFallback(): React.ReactElement {
+  return (
+    <section
+      aria-busy="true"
+      aria-label="Published with Genfeed"
+      className="gen-section-spacing-lg border-b border-foreground/5"
+      data-testid="home-proof-fallback"
+      id="proof"
+    >
+      <div className="container mx-auto px-6">
+        <div className="flex max-w-3xl flex-col gap-5">
+          <Skeleton className="h-4 w-40" variant="text" />
+          <Skeleton className="h-14 w-full max-w-xl" variant="rounded" />
+          <Skeleton className="h-6 w-full max-w-2xl" variant="text" />
+        </div>
+        <div
+          aria-hidden="true"
+          className="mt-12 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4"
+        >
+          {PROOF_FALLBACK_SLOTS.map((slot) => (
+            <div className="flex flex-col gap-3" key={slot}>
+              <Skeleton className="aspect-[4/5] w-full" variant="rectangular" />
+              <Skeleton className="h-4 w-24" variant="text" />
+              <Skeleton className="h-4 w-full" variant="text" />
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

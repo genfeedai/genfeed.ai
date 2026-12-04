@@ -6,8 +6,8 @@ import { createPageMetadataWithCanonical } from '@web-components/og/marketing-me
 import { getCommunityCreatorsPage } from '../community-loader';
 import CommunitySectionLayout from '../community-section-layout';
 
-// Reads `?sort`/`?page`, so it renders on every visit from the API's cache.
-export const dynamic = 'force-dynamic';
+// Revalidate every 60 seconds via ISR while preserving `?page` query behavior.
+export const revalidate = 60;
 
 const DESCRIPTION =
   'Creators publishing on Genfeed, each with a public profile of their articles, videos and images at genfeed.ai/@handle.';

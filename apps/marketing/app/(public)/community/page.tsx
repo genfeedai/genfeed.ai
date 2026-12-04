@@ -28,10 +28,11 @@ import {
 import { getCommunityPageData } from './community-loader';
 
 /**
- * Rendered on every visit from the API's cache, which an operator's feature or
- * unpublish clears, so the change shows on the next load.
+ * Cached via ISR for 60 seconds so visitors hit the route cache instead of
+ * re-fetching every listing on every request, while operator updates still
+ * surface within a minute.
  */
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 const CLAIM_HANDLE_ID = 'claim-handle';
 

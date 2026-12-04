@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import { HomeProofView } from '@web-components/home/_proof';
+import { HomeProofFallback, HomeProofView } from '@web-components/home/_proof';
 import type { ImgHTMLAttributes } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -71,5 +71,15 @@ describe('HomeProofView', () => {
     const { container } = render(<HomeProofView articles={[]} posts={[]} />);
 
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('HomeProofFallback', () => {
+  it('reserves the #proof section with an accessible busy state while streaming', () => {
+    render(<HomeProofFallback />);
+
+    const fallback = screen.getByTestId('home-proof-fallback');
+    expect(fallback).toHaveAttribute('id', 'proof');
+    expect(fallback).toHaveAttribute('aria-busy', 'true');
   });
 });

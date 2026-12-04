@@ -4,8 +4,9 @@ import {
   buildHomeJsonLd,
   buildHomeMetadata,
 } from '@public/(home)/home-page-data';
-import HomeProof from '@web-components/home/_proof';
+import HomeProof, { HomeProofFallback } from '@web-components/home/_proof';
 import type { Metadata, ResolvingMetadata } from 'next';
+import { Suspense } from 'react';
 
 export async function generateMetadata(
   _params: unknown,
@@ -20,7 +21,13 @@ export default function HomePage() {
       <script type="application/ld+json">
         {stringifyJsonLd(buildHomeJsonLd('en'))}
       </script>
-      <HomeContent proof={<HomeProof />} />
+      <HomeContent
+        proof={
+          <Suspense fallback={<HomeProofFallback />}>
+            <HomeProof />
+          </Suspense>
+        }
+      />
     </>
   );
 }

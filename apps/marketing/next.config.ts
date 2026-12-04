@@ -154,7 +154,6 @@ config.turbopack = {
 };
 
 config.transpilePackages = [
-  '@genfeedai/client',
   '@genfeedai/contracts/types',
   '@genfeedai/serializers',
   '@genfeedai/contracts/constants',

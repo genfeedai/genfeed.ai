@@ -10,8 +10,8 @@ import '@styles/masonry.css';
 import { getCommunityMedia } from '../community-loader';
 import CommunitySectionLayout from '../community-section-layout';
 
-// Reads `?sort`/`?page`, so it renders on every visit from the API's cache.
-export const dynamic = 'force-dynamic';
+// Revalidate every 60 seconds via ISR while preserving `?sort` query behavior.
+export const revalidate = 60;
 
 const DESCRIPTION =
   'The newest AI images creators made with Genfeed, from public profiles, with the model behind each one, so you can see what each model can do.';

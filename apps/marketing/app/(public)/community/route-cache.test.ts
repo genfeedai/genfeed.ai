@@ -23,18 +23,18 @@ const WallPage = await import(
   '../../creator-profile/[handle]/(showcase)/wall/page'
 );
 
-// An operator's feature or unpublish clears the API's cache. These pages
-// render from it on every visit, so the change shows on the next load without
-// the website keeping a stale copy.
+// Community pages revalidate every 60 seconds via ISR rather than forcing a
+// fresh server render on every visit, keeping query-driven views working while
+// serving the default views from the route cache.
 describe('community pages', () => {
   it.each([
     ['/community', DiscoverPage],
     ['/community/videos', VideosPage],
     ['/community/images', ImagesPage],
     ['/community/creators', CreatorsPage],
-  ])('%s renders on every visit', (_path, page) => {
-    expect(page.dynamic).toBe('force-dynamic');
-    expect('revalidate' in page).toBe(false);
+  ])('%s uses 60-second ISR instead of force-dynamic', (_path, page) => {
+    expect(page.revalidate).toBe(60);
+    expect('dynamic' in page).toBe(false);
   });
 });
 
