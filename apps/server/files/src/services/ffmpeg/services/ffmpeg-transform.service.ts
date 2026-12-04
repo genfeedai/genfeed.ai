@@ -531,6 +531,8 @@ export class FFmpegTransformService {
     timeInSeconds: number,
   ): Promise<string> {
     const args = [
+      '-protocol_whitelist',
+      'file',
       '-ss',
       timeInSeconds.toString(),
       '-i',

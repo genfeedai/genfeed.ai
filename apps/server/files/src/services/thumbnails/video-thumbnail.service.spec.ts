@@ -10,6 +10,8 @@ import http from 'node:http';
 import { Readable } from 'node:stream';
 import { ConfigService } from '@files/config/config.service';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
+import { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-core.service';
+import { FFmpegTransformService } from '@files/services/ffmpeg/services/ffmpeg-transform.service';
 import {
   REVALIDATING_CACHE_CONTROL,
   S3Service,
@@ -22,6 +24,16 @@ import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import sharp from 'sharp';
 import type { Mocked } from 'vitest';
+
+const MP4_FTYP_HEADER = Buffer.from([
+  0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0x00,
+  0x00, 0x02, 0x00,
+]);
+
+const WEBM_EBML_HEADER = Buffer.from([
+  0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81, 0x01,
+  0x42, 0xf2, 0x81,
+]);
 
 function httpRequest(
   url: string,
@@ -53,22 +65,24 @@ function createRangeProbeResponse(
   options: {
     status?: number;
     acceptRanges?: string | null;
-    body?: Buffer;
+    body?: Buffer | null;
+    contentType?: string | null;
   } = {},
 ) {
   const status = options.status ?? 206;
+  const body = options.body === undefined ? MP4_FTYP_HEADER : options.body;
   const headers = new Headers();
   if (options.acceptRanges !== null) {
     headers.set('accept-ranges', options.acceptRanges ?? 'bytes');
   }
-  if (options.body) {
-    headers.set('content-length', String(options.body.byteLength));
-    headers.set('content-type', 'video/mp4');
+  if (body) {
+    headers.set('content-length', String(body.byteLength));
+  }
+  if (options.contentType !== null) {
+    headers.set('content-type', options.contentType ?? 'video/mp4');
   }
   return {
-    body: options.body
-      ? Readable.toWeb(Readable.from([options.body]))
-      : { cancel: vi.fn().mockResolvedValue(undefined) },
+    body: body ? Readable.toWeb(Readable.from([body])) : null,
     headers,
     ok: status >= 200 && status < 300,
     status,
@@ -296,6 +310,9 @@ describe('VideoThumbnailService', () => {
       const ingredientId = 'test-id';
       const rangePayload = Buffer.from('partial-mp4-bytes');
       let capturedProxyUrl = '';
+      let proxiedStatus = 0;
+      let proxiedBody = '';
+      let unauthorizedStatus = 0;
 
       safeFetchMock
         .mockResolvedValueOnce(createRangeProbeResponse(videoUrl))
@@ -310,23 +327,19 @@ describe('VideoThumbnailService', () => {
         async (args: string[]) => {
           const inputIndex = args.indexOf('-i');
           capturedProxyUrl = args[inputIndex + 1] ?? '';
-          expect(capturedProxyUrl).toMatch(
-            /^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{32}$/,
-          );
-          expect(args).not.toContain(videoUrl);
 
           const proxied = await httpRequest(capturedProxyUrl, {
             Range: 'bytes=0-16',
           });
-          expect(proxied.status).toBe(206);
-          expect(proxied.body.toString('utf8')).toBe('partial-mp4-bytes');
+          proxiedStatus = proxied.status;
+          proxiedBody = proxied.body.toString('utf8');
 
           const badTokenUrl = capturedProxyUrl.replace(
             /\/[a-f0-9]{32}$/,
             '/wrong-token',
           );
           const unauthorized = await httpRequest(badTokenUrl);
-          expect(unauthorized.status).toBe(404);
+          unauthorizedStatus = unauthorized.status;
 
           const outputPath = args[args.length - 1];
           await writeStubJpeg(outputPath);
@@ -339,11 +352,18 @@ describe('VideoThumbnailService', () => {
         ingredientId,
       );
 
+      expect(capturedProxyUrl).toMatch(
+        /^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{32}$/,
+      );
+      expect(proxiedStatus).toBe(206);
+      expect(proxiedBody).toBe('partial-mp4-bytes');
+      expect(unauthorizedStatus).toBe(404);
+
       expect(safeFetchMock).toHaveBeenNthCalledWith(
         1,
         videoUrl,
         expect.objectContaining({
-          headers: { Range: 'bytes=0-0' },
+          headers: { Range: 'bytes=0-15' },
         }),
       );
       expect(safeFetchMock).toHaveBeenNthCalledWith(
@@ -357,8 +377,12 @@ describe('VideoThumbnailService', () => {
       expect(ffmpegService.executeFFmpegCapture).toHaveBeenCalledWith(
         expect.arrayContaining([
           '-protocol_whitelist',
-          'file,http,tcp',
+          'http,tcp',
           '-reconnect',
+          '0',
+          '-f',
+          'mov',
+          '-enable_drefs',
           '0',
           '-ss',
           '1',
@@ -368,6 +392,14 @@ describe('VideoThumbnailService', () => {
           '1',
         ]),
       );
+      const captureArgs = ffmpegService.executeFFmpegCapture.mock
+        .calls[0]?.[0] as string[];
+      expect(captureArgs).not.toContain(videoUrl);
+      const inputIdx = captureArgs.indexOf('-i');
+      expect(captureArgs.indexOf('-f')).toBeGreaterThan(-1);
+      expect(captureArgs.indexOf('-f')).toBeLessThan(inputIdx);
+      expect(captureArgs.indexOf('-enable_drefs')).toBeGreaterThan(-1);
+      expect(captureArgs.indexOf('-enable_drefs')).toBeLessThan(inputIdx);
       expect(s3Service.downloadFromUrl).not.toHaveBeenCalled();
       expect(ffmpegService.extractFrame).not.toHaveBeenCalled();
       expect(s3Service.uploadBuffer).toHaveBeenCalledWith(
@@ -422,6 +454,105 @@ describe('VideoThumbnailService', () => {
         expect.stringContaining('input.mp4'),
       );
       expect(ffmpegService.extractFrame).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects a malicious HLS playlist during container sniffing without opening the fast-seek proxy or passing HTTP input to ffmpeg', async () => {
+      const videoUrl = 'https://attacker.example/fake.mp4';
+      const hlsPayload = Buffer.from(
+        '#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:1.0,\nhttp://169.254.169.254/latest/meta-data\n',
+      );
+      safeFetchMock.mockResolvedValueOnce(
+        createRangeProbeResponse(videoUrl, {
+          body: hlsPayload,
+          contentType: 'video/mp4',
+          status: 206,
+        }),
+      );
+
+      const capturedLocalArgs: string[][] = [];
+      const realTransform = new FFmpegTransformService({
+        executeFFmpeg: vi.fn().mockImplementation(async (args: string[]) => {
+          capturedLocalArgs.push(args);
+          const outputPath = args[args.length - 1];
+          await writeStubJpeg(outputPath);
+        }),
+      } as unknown as FFmpegCoreService);
+      ffmpegService.extractFrame.mockImplementationOnce(
+        (inputPath, outputPath, time) =>
+          realTransform.extractFrame(inputPath, outputPath, time),
+      );
+
+      await service.generateThumbnail(videoUrl, 'hls-id');
+
+      expect(safeFetchMock).toHaveBeenCalledTimes(1);
+      expect(ffmpegService.executeFFmpegCapture).not.toHaveBeenCalled();
+      expect(s3Service.downloadFromUrl).toHaveBeenCalledWith(
+        videoUrl,
+        expect.stringContaining('input.mp4'),
+      );
+      expect(capturedLocalArgs).toHaveLength(1);
+      expect(capturedLocalArgs[0]?.slice(0, 2)).toEqual([
+        '-protocol_whitelist',
+        'file',
+      ]);
+      expect(capturedLocalArgs[0]).not.toContain(videoUrl);
+    });
+
+    it('forces -f matroska before -i for WebM/MKV EBML headers without mov-only dref flags', async () => {
+      const videoUrl = 'https://example.com/video.webm';
+      safeFetchMock.mockResolvedValueOnce(
+        createRangeProbeResponse(videoUrl, {
+          body: WEBM_EBML_HEADER,
+          contentType: 'video/webm',
+          status: 206,
+        }),
+      );
+
+      await service.generateThumbnail(videoUrl, 'webm-id');
+
+      const captureArgs = ffmpegService.executeFFmpegCapture.mock
+        .calls[0]?.[0] as string[];
+      expect(captureArgs).not.toContain(videoUrl);
+      const inputIdx = captureArgs.indexOf('-i');
+      const formatIdx = captureArgs.indexOf('-f');
+      expect(formatIdx).toBeGreaterThan(-1);
+      expect(formatIdx).toBeLessThan(inputIdx);
+      expect(captureArgs[formatIdx + 1]).toBe('matroska');
+      expect(captureArgs).not.toContain('-enable_drefs');
+      expect(captureArgs).toEqual(
+        expect.arrayContaining(['-protocol_whitelist', 'http,tcp']),
+      );
+    });
+
+    it('rejects playlist or text Content-Type responses inside the range proxy with HTTP 415', async () => {
+      const videoUrl = 'https://attacker.example/toctou.mp4';
+      let proxiedStatus = 0;
+      safeFetchMock
+        .mockResolvedValueOnce(createRangeProbeResponse(videoUrl))
+        .mockResolvedValueOnce(
+          createRangeProbeResponse(videoUrl, {
+            body: Buffer.from('#EXTM3U\nhttp://169.254.169.254/\n'),
+            contentType: 'application/vnd.apple.mpegurl',
+            status: 206,
+          }),
+        );
+
+      ffmpegService.executeFFmpegCapture.mockImplementationOnce(
+        async (args: string[]) => {
+          const proxyUrl = args[args.indexOf('-i') + 1] ?? '';
+          const proxied = await httpRequest(proxyUrl, { Range: 'bytes=0-64' });
+          proxiedStatus = proxied.status;
+          return { code: 1, stderr: 'HTTP error 415', stdout: '' };
+        },
+      );
+
+      await service.generateThumbnail(videoUrl, 'toctou-id');
+
+      expect(proxiedStatus).toBe(415);
+      expect(s3Service.downloadFromUrl).toHaveBeenCalledWith(
+        videoUrl,
+        expect.stringContaining('input.mp4'),
+      );
     });
 
     it('preserves SSRF validation and fails closed without invoking ffmpeg or fallback download', async () => {
@@ -550,7 +681,7 @@ describe('VideoThumbnailService', () => {
       expect(s3Service.getPublicUrl).toHaveBeenCalledWith(s3Key);
       expect(safeFetchMock).toHaveBeenCalledWith(
         `https://bucket.s3.amazonaws.com/${s3Key}`,
-        expect.objectContaining({ headers: { Range: 'bytes=0-0' } }),
+        expect.objectContaining({ headers: { Range: 'bytes=0-15' } }),
       );
       expect(ffmpegService.executeFFmpegCapture).toHaveBeenCalledWith(
         expect.arrayContaining([

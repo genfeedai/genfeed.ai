@@ -25,6 +25,7 @@ import { createBadRequest } from '@libs/utils/error/create-bad-request.util';
 import { Injectable, Optional } from '@nestjs/common';
 import sharp from 'sharp';
 
+const FAST_SEEK_PROBE_BYTES = 16;
 const FAST_SEEK_PROBE_TIMEOUT_MS = 5_000;
 const FAST_SEEK_RW_TIMEOUT_US = 10_000_000;
 const FAST_SEEK_TIMEOUT_MS = 15_000;
@@ -38,6 +39,80 @@ const FORWARDED_RESPONSE_HEADERS = [
   'etag',
   'last-modified',
 ] as const;
+
+type FastSeekDemuxer = 'mov' | 'matroska';
+
+const BLOCKED_PROXY_CONTENT_TYPES = new Set([
+  'application/dash+xml',
+  'application/vnd.apple.mpegurl',
+  'application/x-mpegurl',
+  'application/xhtml+xml',
+  'application/xml',
+  'audio/mpegurl',
+  'audio/x-mpegurl',
+]);
+
+function isRejectedProxyContentType(contentType: string | null): boolean {
+  if (!contentType) return false;
+  const normalized = contentType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+  return (
+    normalized.startsWith('text/') ||
+    BLOCKED_PROXY_CONTENT_TYPES.has(normalized)
+  );
+}
+
+/**
+ * Maps known single-file binary video container headers to an explicit FFmpeg
+ * input demuxer so FFmpeg can never auto-detect playlist demuxers (HLS, DASH,
+ * concat) and follow embedded external URLs.
+ */
+function sniffSafeFastSeekDemuxer(headerBytes: Buffer): FastSeekDemuxer | null {
+  if (
+    headerBytes.length >= 8 &&
+    headerBytes.subarray(4, 8).toString('ascii') === 'ftyp'
+  ) {
+    return 'mov';
+  }
+  if (
+    headerBytes.length >= 4 &&
+    headerBytes[0] === 0x1a &&
+    headerBytes[1] === 0x45 &&
+    headerBytes[2] === 0xdf &&
+    headerBytes[3] === 0xa3
+  ) {
+    return 'matroska';
+  }
+  return null;
+}
+
+async function readProbeHeaderBytes(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+): Promise<Buffer> {
+  if (!body) {
+    return Buffer.alloc(0);
+  }
+  const reader = body.getReader();
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  try {
+    while (totalBytes < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        const remaining = maxBytes - totalBytes;
+        const slice =
+          value.byteLength > remaining ? value.subarray(0, remaining) : value;
+        chunks.push(Buffer.from(slice));
+        totalBytes += slice.byteLength;
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, totalBytes);
+}
 
 function copySafeProxyHeaders(headers: Headers): Record<string, string> {
   const out: Record<string, string> = {};
@@ -105,6 +180,12 @@ async function startSafeRangeProxy(
         method,
         signal,
       });
+
+      if (isRejectedProxyContentType(upstream.headers.get('content-type'))) {
+        await upstream.body?.cancel();
+        res.writeHead(415).end();
+        return;
+      }
 
       res.writeHead(upstream.status, copySafeProxyHeaders(upstream.headers));
       if (method === 'HEAD' || !upstream.body) {
@@ -411,30 +492,31 @@ export class VideoThumbnailService {
     return { downloadDuration, extractDuration };
   }
 
-  /**
-   * Attempts HTTP range fast-seek extraction through an ephemeral loopback
-   * proxy backed exclusively by `safeFetch`, so FFmpeg never resolves remote
-   * DNS or follows remote redirects directly while avoiding full downloads.
-   * Preserves SSRF / destination-guard checks by rethrowing DestinationGuardError.
-   */
-  private async tryFastSeekRemoteFrame(
+  private async probeSafeFastSeekDemuxer(
     videoUrl: string,
-    thumbnailPath: string,
-    timeInSeconds: number,
     ingredientId: string,
-  ): Promise<boolean> {
+  ): Promise<FastSeekDemuxer | null> {
     try {
       const probe = await safeFetch(videoUrl, {
-        headers: { Range: 'bytes=0-0' },
+        headers: { Range: `bytes=0-${FAST_SEEK_PROBE_BYTES - 1}` },
         signal: AbortSignal.timeout(FAST_SEEK_PROBE_TIMEOUT_MS),
       });
-      await probe.body?.cancel();
       const supportsRanges =
         probe.status === 206 ||
         probe.headers.get('accept-ranges')?.toLowerCase() === 'bytes';
-      if (!probe.ok || !supportsRanges) {
-        return false;
+      if (
+        !probe.ok ||
+        !supportsRanges ||
+        isRejectedProxyContentType(probe.headers.get('content-type'))
+      ) {
+        await probe.body?.cancel();
+        return null;
       }
+      const headerBytes = await readProbeHeaderBytes(
+        probe.body,
+        FAST_SEEK_PROBE_BYTES,
+      );
+      return sniffSafeFastSeekDemuxer(headerBytes);
     } catch (error: unknown) {
       if (error instanceof DestinationGuardError) {
         throw error;
@@ -446,19 +528,43 @@ export class VideoThumbnailService {
           ingredientId,
         },
       );
+      return null;
+    }
+  }
+
+  /**
+   * Attempts HTTP range fast-seek extraction through an ephemeral loopback
+   * proxy backed exclusively by `safeFetch`, forcing an explicit single-file
+   * binary demuxer (`-f mov -enable_drefs 0` or `-f matroska`) so FFmpeg never
+   * resolves remote DNS, invokes playlist demuxers, or follows external refs.
+   * Preserves SSRF / destination-guard checks by rethrowing DestinationGuardError.
+   */
+  private async tryFastSeekRemoteFrame(
+    videoUrl: string,
+    thumbnailPath: string,
+    timeInSeconds: number,
+    ingredientId: string,
+  ): Promise<boolean> {
+    const demuxer = await this.probeSafeFastSeekDemuxer(videoUrl, ingredientId);
+    if (!demuxer) {
       return false;
     }
 
     const safeSeekSeconds =
       Number.isFinite(timeInSeconds) && timeInSeconds >= 0 ? timeInSeconds : 0;
     const proxy = await startSafeRangeProxy(videoUrl);
+    const demuxerArgs =
+      demuxer === 'mov'
+        ? ['-f', 'mov', '-enable_drefs', '0']
+        : ['-f', 'matroska'];
     const args = [
       '-protocol_whitelist',
-      'file,http,tcp',
+      'http,tcp',
       '-rw_timeout',
       String(FAST_SEEK_RW_TIMEOUT_US),
       '-reconnect',
       '0',
+      ...demuxerArgs,
       '-ss',
       safeSeekSeconds.toString(),
       '-i',

@@ -309,25 +309,25 @@ describe('FFmpegTransformService', () => {
   });
 
   describe('extractFrame', () => {
-    it('should call executeFFmpeg with -vframes 1 for frame extraction', async () => {
+    it('should call executeFFmpeg with -protocol_whitelist file and -vframes 1 for frame extraction', async () => {
       const result = await service.extractFrame(
         '/in/video.mp4',
         '/out/frame.jpg',
         30,
       );
 
-      expect(mockCore.executeFFmpeg).toHaveBeenCalledWith(
-        expect.arrayContaining([
-          '-ss',
-          '30',
-          '-i',
-          '/in/video.mp4',
-          '-vframes',
-          '1',
-          '-y',
-          '/out/frame.jpg',
-        ]),
-      );
+      expect(mockCore.executeFFmpeg).toHaveBeenCalledWith([
+        '-protocol_whitelist',
+        'file',
+        '-ss',
+        '30',
+        '-i',
+        '/in/video.mp4',
+        '-vframes',
+        '1',
+        '-y',
+        '/out/frame.jpg',
+      ]);
       expect(result).toBe('/out/frame.jpg');
     });
   });
