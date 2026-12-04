@@ -270,7 +270,6 @@ export class PostLifecycleService {
     }
 
     input = this.withPublishedAtWrittenOnce(target, input);
-    input = this.withScheduledDateNotAfterPublish(target, input);
     input = await this.applyScheduleValidation(transaction, target, input);
     if (
       input.nextState === TargetExecutionState.SCHEDULED ||
@@ -402,40 +401,6 @@ export class PostLifecycleService {
       return {
         ...input,
         mutation: { ...mutation, publishedAt: publicationDate },
-      };
-    }
-    return input;
-  }
-
-  /**
-   * A row that goes live ahead of its slot (publish now, or a retry after a
-   * date edit) would keep a scheduled date after its own `publishedAt`, and the
-   * calendar and reports place it on the wrong day. Its scheduled date moves
-   * back to the time it went live. A row published after its slot keeps the
-   * slot it was published for.
-   */
-  private withScheduledDateNotAfterPublish(
-    target: Post,
-    input: PostLifecycleTransitionInput,
-  ): PostLifecycleTransitionInput {
-    const mutation = input.mutation;
-    if (!mutation || input.nextState !== TargetExecutionState.PUBLISHED) {
-      return input;
-    }
-    const publishedAt =
-      target.publishedAt ?? mutation.publishedAt ?? mutation.publicationDate;
-    const scheduledDate =
-      'scheduledDate' in mutation
-        ? mutation.scheduledDate
-        : target.scheduledDate;
-    if (
-      publishedAt instanceof Date &&
-      scheduledDate instanceof Date &&
-      scheduledDate.getTime() > publishedAt.getTime()
-    ) {
-      return {
-        ...input,
-        mutation: { ...mutation, scheduledDate: publishedAt },
       };
     }
     return input;
