@@ -30,6 +30,7 @@ natural runs. This change does not promise one workflow run per push.
 | Domain | Applicable events | Required leaf / execution |
 | --- | --- | --- |
 | Title | Original four metadata actions, every base/draft/fork | PR Title; pinned semantic-title action only, no checkout/local action/source secrets |
+| Text | Same four metadata actions, every base/draft/fork | PR Text Gate; scanner checked out from the default branch, read-only token, no pull request code. Not yet a required check: an administrator adds `PR Text Gate` to ruleset `17728734` |
 | Image | Ordinary opened/synchronize/reopened, every base/draft, normal fork approval | Build Server Image; independent scope guard and complete image build |
 | Core | Master ordinary PR including ready, merge groups, existing reusable origins | _ci-validation.yml; unchanged eleven-job trust/planner/workload graph and inner Validation Verdict |
 | Frontend | Same selected source origins, independent of Core | _ci-frontend.yml and existing Bundle graph; original applicable workloads, cheap false detector witness otherwise |

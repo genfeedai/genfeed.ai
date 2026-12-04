@@ -139,6 +139,7 @@ test('keeps privileged PR triggers limited to metadata and trusted master code',
 
   assert.deepEqual(targetWorkflows, [
     'cla-status-recovery.yml',
+    'pr-text-gate.yml',
     'pr-title.yml',
   ]);
   const title = jobBlock(
@@ -164,6 +165,19 @@ test('keeps privileged PR triggers limited to metadata and trusted master code',
   );
   assert.match(cla, /persist-credentials: false/);
   assert.doesNotMatch(cla, /pull_request\.head|uses: \.\//);
+  // The text gate reads the pull request through the API and runs the scanner
+  // from the default branch, so a branch cannot edit the scan that judges it.
+  const gate = readWorkflow('pr-text-gate.yml');
+  assert.deepEqual(parseYaml(gate).jobs.scan.permissions, {
+    contents: 'read',
+    'pull-requests': 'read',
+  });
+  assert.match(
+    gate,
+    /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/,
+  );
+  assert.match(gate, /persist-credentials: false/);
+  assert.doesNotMatch(gate, /pull_request\.head|uses: \.\/|secrets\./);
 });
 
 test('enforces executable contracts through the aggregate suite', () => {
