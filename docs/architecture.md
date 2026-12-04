@@ -11,9 +11,8 @@ collaboration, and governance layer.
 - [Brand-Aware Remix Runs](./brand-remix-runs.md)
 - [Agent Surface](./agent-surface.md)
 - [Social Listening Contracts](./social-listening-contracts.md)
-- [PLG Boundary ADR](../.agents/memory/architecture/ADR-PLG-BOUNDARY-OSS-CLOUD.md)
-- [Skills, Routines, and Memory Boundary ADR](../.agents/memory/architecture/ADR-SKILLS-ROUTINES-MEMORY-BOUNDARY.md)
-- [Open-Source and Enterprise Context](../.agents/memory/system/OPEN-SOURCE-CONTEXT.md)
+- [PLG Boundary ADR](architecture/ADR-PLG-BOUNDARY-OSS-CLOUD.md)
+- [Skills, Routines, and Memory Boundary ADR](architecture/ADR-SKILLS-ROUTINES-MEMORY-BOUNDARY.md)
 
 ## Boundary Summary
 

@@ -32,7 +32,7 @@ Desktop is a client of Genfeed Cloud or a self-hosted server, not a runtime mode
 - **Surfaces:** the web app keeps everything. Desktop adds the project folder, the terminal, local agents and local renders. Admin is web only.
 - **Agent file access:** an ordinary agent turn gets only Genfeed MCP tools. A workspace agent may use file and shell tools inside one folder the user picked, with the boundary enforced by the operating system. That rule is decided but not in force until #11252 proves the boundary.
 
-Decision record: [`ADR-DESKTOP-SURFACES-AND-AGENT-FILE-ACCESS`](../.agents/memory/architecture/ADR-DESKTOP-SURFACES-AND-AGENT-FILE-ACCESS.md).
+Decision record: [`ADR-DESKTOP-SURFACES-AND-AGENT-FILE-ACCESS`](architecture/ADR-DESKTOP-SURFACES-AND-AGENT-FILE-ACCESS.md).
 
 ## Workflow and Runtime Package Boundary
 

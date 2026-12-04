@@ -7,7 +7,7 @@
  * node the run reached but did not execute.
  *
  * @see apps/server/api/src/collections/workflows/services/workflow-execution-status.util.ts
- * @see .agents/memory/rules/enum_source_of_truth.md
+ * @see packages/contracts/__tests__/enums/prisma-parity.enum.test.ts
  */
 
 import {

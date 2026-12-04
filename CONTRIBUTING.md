@@ -4,9 +4,7 @@ Contributions to the open-source tree are welcome through pull requests to
 `master`, the repository's single trunk. This guide is the contract: how to set
 up, how to open an issue, how to open a PR, and what happens after.
 
-Shared vocabulary (Maintainer, Contributor, Community, EARS, CLA, …)
-lives in [CONTEXT.md](CONTEXT.md). Who decides what lives in
-[GOVERNANCE.md](GOVERNANCE.md).
+[GOVERNANCE.md](GOVERNANCE.md) says who decides what.
 
 ## Contents
 
@@ -328,7 +326,7 @@ grant Genfeed AI, Inc. an exclusive licence to your contribution, receive a
 full licence back, keep your moral rights, and Genfeed commits to keep the
 Material available under a Free Software / Open Source licence
 (AGPL-3.0-or-later today). Rationale:
-`.agents/memory/architecture/ADR-CLA-FLA-2-1.md`.
+[ADR-CLA-FLA-2-1](docs/architecture/ADR-CLA-FLA-2-1.md).
 
 - Contributing as an individual: [ICLA.md](ICLA.md).
 - Contributing on behalf of a company or other legal entity: [CCLA.md](CCLA.md).

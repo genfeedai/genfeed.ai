@@ -6,7 +6,7 @@
  * `posts.platform` is a lowercase `String`. Do not alias one to the other.
  *
  * @see packages/prisma/prisma/schema.prisma `enum LinkCategory`
- * @see .agents/memory/rules/enum_source_of_truth.md
+ * @see packages/contracts/__tests__/enums/prisma-parity.enum.test.ts
  */
 export const LinkCategory = {
   FACEBOOK: 'FACEBOOK',

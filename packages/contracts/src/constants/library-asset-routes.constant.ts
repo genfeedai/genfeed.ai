@@ -15,8 +15,7 @@ import { APP_ROUTES } from './routes.constant';
  * edit variants land on the surface that lists them (`IMAGE_EDIT` → images) and
  * categories with no dedicated route fall back to All assets — the unfiltered
  * browser, which lists every type.
- *
- * @see .agents/memory/feedback_library_information_architecture.md
+
  */
 export const LIBRARY_ROUTE_BY_INGREDIENT_CATEGORY: Readonly<
   Record<IngredientCategory, string>

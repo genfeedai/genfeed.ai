@@ -17,7 +17,6 @@ import { pseudoLocalizeMessages } from './pseudo';
  *
  * Shared packages consume this host catalog: `agent`, `pages`, and (when they
  * first catalog copy) `ui` / `contexts`. `common` is the app-owned namespace.
- * See `.agents/memory/project_shared_package_message_catalogs.md`.
  *
  * The full aggregate serves server translations and tests. Client route areas
  * receive only their selected static page partitions.

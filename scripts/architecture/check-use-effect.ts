@@ -13,7 +13,7 @@
  *                               without an audit directive
  *   async_effect_without_abort  an effect callback that awaits, calls `.then`
  *                               or `fetch`, and never mentions AbortController,
- *                               AbortSignal or `signal` (AGENTS.md Enforced Rules)
+ *                               AbortSignal or `signal`
  *
  * A third kind, against `use-effect-ignored.baseline.json`, counts the calls
  * that carry the audit directive, so the directive cannot be used without limit:

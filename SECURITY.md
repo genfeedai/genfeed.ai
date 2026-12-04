@@ -17,7 +17,7 @@ advisory that is published with the fix.
 Include:
 
 - the affected component and deployment mode (SaaS, Community, or Desktop —
-  see [CONTEXT.md](CONTEXT.md));
+  see [deployment modes](docs/deployment-modes.md));
 - a release tag, package version, or commit SHA;
 - reproduction steps or a minimal proof of concept;
 - the expected impact; and

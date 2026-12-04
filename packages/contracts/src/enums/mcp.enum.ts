@@ -6,7 +6,7 @@
  * persists a PENDING row instead of executing, and a human resolves it.
  *
  * @see packages/prisma/prisma/schema.prisma `enum McpApprovalStatus`
- * @see .agents/memory/rules/enum_source_of_truth.md
+ * @see packages/contracts/__tests__/enums/prisma-parity.enum.test.ts
  */
 export const McpApprovalStatus = {
   PENDING: 'PENDING',

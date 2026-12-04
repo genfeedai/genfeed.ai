@@ -23,7 +23,7 @@ export interface TurboRunItem {
    * Per-item status inside the run `items` JSON payload — SCREAMING_SNAKE,
    * same as the run itself.
    *
-   * @see .agents/memory/rules/enum_source_of_truth.md
+   * @see packages/contracts/__tests__/enums/prisma-parity.enum.test.ts
    */
   status: TurboRunItemStatus;
   platform?: string;

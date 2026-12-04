@@ -8,13 +8,4 @@ React Native + Expo app for Genfeed.ai. TypeScript + NativeWind (Tailwind CSS).
 - Shared types come from the monorepo `packages/` workspaces.
 - Styling uses NativeWind.
 
-## Project Documentation
-
-**Start here:** `../../.agents/README.md`
-
-- `../../.agents/memory/system/ARCHITECTURE.md` - System architecture
-- `../../AGENTS.md` - Coding standards
-- `../../.agents/memory/system/CROSS-PROJECT-RULES.md` - Project-wide rules
-- GitHub Issues - Mobile tasks and requirements
-
-**Single source of truth:** All project docs are in `../../.agents/`.
+Repository commands and rules: `../../AGENTS.md`. Tasks and requirements: GitHub Issues.

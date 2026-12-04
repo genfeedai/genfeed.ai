@@ -10,7 +10,7 @@
  * the domains stay separate keyspaces.
  *
  * @see packages/ui/src/components/constants/status.constant.ts
- * @see .agents/memory/rules/enum_source_of_truth.md
+ * @see packages/contracts/__tests__/enums/prisma-parity.enum.test.ts
  */
 export enum StatusDomain {
   ARTICLE = 'article',

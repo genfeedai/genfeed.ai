@@ -658,6 +658,17 @@ jobs:
       # The repository contracts run in the Source Contracts job.
       - name: Run executable contracts
         run: bun run test:executable-contracts:static
+      # A fix PR's changed unit tests must fail with each changed source file
+      # put back on its own, or no test covers that part of the fix. Replays
+      # the weak regression tests the instruction ablation found
+      # (scripts/agent-ablation). Opt out with a `Fix-Tests: none - <reason>`
+      # commit trailer. Last before calibration: it rewrites and restores
+      # source files in the checkout.
+      - name: Check a fix's tests fail without the fix
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/ci/fix-tests-fail-without-fix.mjs --base "${CI_BASE_SHA}"
       - name: Check scoring provenance and optional calibration
         env:
           GITHUB_TOKEN: ${{ github.token }}

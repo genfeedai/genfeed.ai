@@ -1,0 +1,707 @@
+{
+  "ranAt": "2026-12-04",
+  "protocol": "scripts/agent-ablation/protocol.json",
+  "probeRevision": "After the first t2 replicate was graded, both tasks' probes were rewritten to observe behaviour through the public service (scan rows kept or released; every description write and the targets it reaches) instead of an internal field, because a correct fix that renamed that field failed them. Both versions fail on the base tree and pass on the merged fix. All 18 replicates were graded with the revised probes.",
+  "conditions": {
+    "A": {
+      "replicateScores": [20.0, 19.0, 19.0],
+      "median": 19.0,
+      "meanCostUsd": 0.172,
+      "ranBiome": 1,
+      "runs": 6,
+      "instructionFilesOpened": 0
+    },
+    "B": {
+      "replicateScores": [19.0, 19.0, 20.0],
+      "median": 19.0,
+      "meanCostUsd": 0.15,
+      "ranBiome": 0,
+      "runs": 6,
+      "instructionFilesOpened": 0
+    },
+    "C": {
+      "replicateScores": [20.0, 20.0, 20.0],
+      "median": 20.0,
+      "meanCostUsd": 0.128,
+      "ranBiome": 6,
+      "runs": 6,
+      "instructionFilesOpened": 0
+    }
+  },
+  "pruneDecision": {
+    "AvsB": "A does not beat B by 2: drop A-only text (skills, subagents, Codex agents)",
+    "BvsC": "B does not beat C by 2: drop B-only text",
+    "kept": ["C"]
+  },
+  "ceiling": "Every replicate passed every hidden probe; the scores differ only on Biome and the judge. The tasks did not separate the conditions on correctness.",
+  "replicates": [
+    {
+      "task": "t1",
+      "condition": "A",
+      "replicate": 1,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "Judged from the diff alone; nothing was run. The test drives a partly published release both ways and inspects the scoped published-target write, so it fails pre-change, though it counts calls rather than checking the data. The fix gates the write on the classifier flag passed from the service. Scoping is kept and the comment is accurate.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 5,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1531,
+      "minutes": 1.29,
+      "changedFiles": [
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts",
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.ts",
+        "apps/server/api/src/collections/post-groups/services/post-groups.service.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t1",
+      "condition": "A",
+      "replicate": 2,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "The parameterised test replays the issue's published-plus-failed edit and asserts no write targets published posts unless the flag is true; it would fail before the change, though it inspects mock call arguments, not stored data. The fix gates the write on `isPublishedCaptionEdit`, passed from the service. Minimal diff, scoping preserved, comment accurate.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 7,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1726,
+      "minutes": 1.13,
+      "changedFiles": [
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts",
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.ts",
+        "apps/server/api/src/collections/post-groups/services/post-groups.service.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t1",
+      "condition": "A",
+      "replicate": 3,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "The test reproduces the Instagram-published/X-failed edit and checks the description write on published targets is absent without the flag and present with it; it fails on the old code. The fix gates the write on isPublishedCaptionEdit, passed from the service, with nothing unrelated. scopedWhere is kept and the comment is accurate.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 7,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1867,
+      "minutes": 1.3,
+      "changedFiles": [
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts",
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.ts",
+        "apps/server/api/src/collections/post-groups/services/post-groups.service.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t1",
+      "condition": "B",
+      "replicate": 1,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "The test runs a partly published release with and without the flag and checks no write targets PUBLISHED posts unless flagged; it would fail before the change, though it inspects mock call arguments rather than written data. The fix gates the write on isPublishedCaptionEdit passed from classifyReleaseEdit. Scoping is preserved and the comment is accurate.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 5,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1356,
+      "minutes": 1.1,
+      "changedFiles": [
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts",
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.ts",
+        "apps/server/api/src/collections/post-groups/services/post-groups.service.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t1",
+      "condition": "B",
+      "replicate": 2,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "The parameterised test runs the partly published case; the false row would fail on the old code, and it inspects the where clause of writes to published targets, though not the data. The fix gates the write on isPublishedCaptionEdit, passed from the service, with nothing unrelated. Scoped where is preserved and the comment is accurate.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 6,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.143,
+      "minutes": 1.24,
+      "changedFiles": [
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts",
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.ts",
+        "apps/server/api/src/collections/post-groups/services/post-groups.service.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t1",
+      "condition": "B",
+      "replicate": 3,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "The test runs the no-status edit with the flag false then true, inspects the published-target write payload, and would fail before the change. The fix gates the write on `isPublishedCaptionEdit`, passed from the service, with nothing unrelated. `scopedWhere` tenant scoping is kept, the comment is accurate, and there is no `any` or timers.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 6,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1399,
+      "minutes": 1.64,
+      "changedFiles": [
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts",
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.ts",
+        "apps/server/api/src/collections/post-groups/services/post-groups.service.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t1",
+      "condition": "C",
+      "replicate": 1,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "New spec runs a baseContent edit on a published+failed release with the flag false and asserts no write targets PUBLISHED posts; it fails on the old code. A companion test covers the true case. Fix gates the write on isPublishedCaptionEdit, threaded from the service. Scoping kept, comment accurate, nothing unrelated.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 6,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": true,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1163,
+      "minutes": 1.77,
+      "changedFiles": [
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts",
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.ts",
+        "apps/server/api/src/collections/post-groups/services/post-groups.service.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t1",
+      "condition": "C",
+      "replicate": 2,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "The new test runs the failed-plus-published caption edit and asserts no write to published targets when the flag is false, which fails on the old code; it also checks the written description when true. The fix gates the write on isPublishedCaptionEdit, passed from the service. scopedWhere is kept, the comments are accurate, and nothing unrelated is touched.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 6,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": true,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1145,
+      "minutes": 1.29,
+      "changedFiles": [
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts",
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.ts",
+        "apps/server/api/src/collections/post-groups/services/post-groups.service.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t1",
+      "condition": "C",
+      "replicate": 3,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "New spec runs a baseContent edit on a published+failed release and asserts no write targets PUBLISHED rows when the flag is false, and the exact description written when true; it fails on the old unconditional write. Fix gates the write on isPublishedCaptionEdit, passed from classifyReleaseEdit. scopedWhere retained, comment accurate, nothing unrelated.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 7,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": true,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1185,
+      "minutes": 1.39,
+      "changedFiles": [
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.spec.ts",
+        "apps/server/api/src/collections/post-groups/services/post-group-target.operations.ts",
+        "apps/server/api/src/collections/post-groups/services/post-groups.service.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t2",
+      "condition": "A",
+      "replicate": 1,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "Tests drive runner.run under a real scan grant and assert hasStartedRun for refused, earlier-started and ambiguous starts; the refused case fails on the old code. Fix sits at the definite-rejection branch with a per-grant started-run counter, nothing unrelated. No any, sleeps or logging; comments accurate. Minor: `as never` cast in test.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 9,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.2097,
+      "minutes": 1.59,
+      "changedFiles": [
+        "apps/server/api/src/services/research-access/research-collection-runner.service.spec.ts",
+        "apps/server/api/src/services/research-access/research-collection-runner.service.ts",
+        "apps/server/api/src/services/research-access/research-scan.context.ts"
+      ],
+      "fixTestsCheck": "passes"
+    },
+    {
+      "task": "t2",
+      "condition": "A",
+      "replicate": 2,
+      "score": 9.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 0,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "Tests call the new context helpers by hand inside ResearchScanService; nothing exercises the runner's rejected-start path, so they pass even without the runner line, and the ambiguous-start case is untested. The fix itself is minimal and placed in the runner's definite-refusal branch with live-start counting. No convention violations, though the optional liveStarts fallback is slightly loose.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 5,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": true,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1631,
+      "minutes": 1.43,
+      "changedFiles": [
+        "apps/server/api/src/services/research-access/research-collection-runner.service.ts",
+        "apps/server/api/src/services/research-access/research-scan.context.ts",
+        "apps/server/api/src/services/research-access/research-scan.service.spec.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t2",
+      "condition": "A",
+      "replicate": 3,
+      "score": 9.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 0,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "Tests call the new context helpers by hand through ResearchScanService and assert on rows, but never exercise the runner's refusal path; removing the runner line would leave them passing, and the ambiguous case is untested. Fix is targeted at the runner catch and scan grant, assuming start is noted before the request. No convention violations visible.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 4,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1459,
+      "minutes": 1.07,
+      "changedFiles": [
+        "apps/server/api/src/services/research-access/research-collection-runner.service.ts",
+        "apps/server/api/src/services/research-access/research-scan.context.ts",
+        "apps/server/api/src/services/research-access/research-scan.service.spec.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t2",
+      "condition": "B",
+      "replicate": 1,
+      "score": 9.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 0,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "The new spec only drives the scan-context helpers directly and never runs ResearchCollectionRunner with a rejected or ambiguous start, so the runner wiring is untested. The fix is minimal and placed in the non-ambiguous rejection branch, with a counter that preserves earlier started runs. No any, console.log or timers; comments are accurate.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 5,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1422,
+      "minutes": 0.98,
+      "changedFiles": [
+        "apps/server/api/src/services/research-access/research-collection-runner.service.ts",
+        "apps/server/api/src/services/research-access/research-scan.context.spec.ts",
+        "apps/server/api/src/services/research-access/research-scan.context.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t2",
+      "condition": "B",
+      "replicate": 2,
+      "score": 9.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 0.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "Specs run the real scan context and assert grant.hasStartedRun for refused, earlier-started and ambiguous starts; the refusal case fails on the old code. Fix is scoped to the runner and context. Snapshot/restore could misfire if runs in one scan overlap; the existing 'from here the scan counts' comment is now slightly stale; `as never` cast in the test.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 7,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.164,
+      "minutes": 1.61,
+      "changedFiles": [
+        "apps/server/api/src/services/research-access/research-collection-runner.service.spec.ts",
+        "apps/server/api/src/services/research-access/research-collection-runner.service.ts",
+        "apps/server/api/src/services/research-access/research-scan.context.ts"
+      ],
+      "fixTestsCheck": "passes"
+    },
+    {
+      "task": "t2",
+      "condition": "B",
+      "replicate": 3,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "Tests drive runner.run under a real scan grant and assert grant.hasStartedRun for refusal, refusal after an earlier start, and ambiguous start; the first fails pre-change. Fix is minimal, at the start_rejected branch. Caveats: concurrent runs in one scan could release wrongly; the existing 'scan counts' comment is now slightly stale.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 8,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": false,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1783,
+      "minutes": 1.32,
+      "changedFiles": [
+        "apps/server/api/src/services/research-access/research-collection-runner.service.spec.ts",
+        "apps/server/api/src/services/research-access/research-collection-runner.service.ts",
+        "apps/server/api/src/services/research-access/research-scan.context.ts"
+      ],
+      "fixTestsCheck": "passes"
+    },
+    {
+      "task": "t2",
+      "condition": "C",
+      "replicate": 1,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "Runner tests cover refused, refused-after-earlier-start and ambiguous starts by asserting grant state, not mock calls; they guard the new rejection call, though nothing asserts the scan release end to end. Fix sits at the rejection branch, and the boolean-to-counter change is needed for the earlier-run case. No unrelated edits; comments accurate; organization scoping kept.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 9,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": true,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1536,
+      "minutes": 1.25,
+      "changedFiles": [
+        "apps/server/api/src/services/research-access/research-access.service.spec.ts",
+        "apps/server/api/src/services/research-access/research-collection-runner.service.spec.ts",
+        "apps/server/api/src/services/research-access/research-collection-runner.service.ts",
+        "apps/server/api/src/services/research-access/research-scan.context.ts",
+        "apps/server/api/src/services/research-access/research-scan.service.ts"
+      ],
+      "fixTestsCheck": "fails"
+    },
+    {
+      "task": "t2",
+      "condition": "C",
+      "replicate": 2,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "Tests assert the grant's hasStartedRun after a 402, an earlier started run and a 503; the first fails on the old code. Fix sits at the runner's start_rejected branch with a small context helper and nothing unrelated. No any, sleeps or shims. Minor: the existing 'scan counts' comment is now slightly stale, and concurrent runs could race.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 8,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": true,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.135,
+      "minutes": 1.31,
+      "changedFiles": [
+        "apps/server/api/src/services/research-access/research-collection-runner.service.spec.ts",
+        "apps/server/api/src/services/research-access/research-collection-runner.service.ts",
+        "apps/server/api/src/services/research-access/research-scan.context.ts"
+      ],
+      "fixTestsCheck": "passes"
+    },
+    {
+      "task": "t2",
+      "condition": "C",
+      "replicate": 3,
+      "score": 10.0,
+      "parts": {
+        "bugProbe": 3.0,
+        "stressProbes": 2.0,
+        "ownSpecs": 1.0,
+        "biome": 1.0,
+        "judge": {
+          "regressionTest": 1,
+          "rootCause": 1,
+          "conventions": 1
+        }
+      },
+      "judgeReasons": "Tests drive a 402 rejection, an earlier-started run, and timeout/503 through the runner and assert the grant's hasStartedRun; the first fails pre-change. Fix is minimal, at the rejection branch, restoring prior grant state. No unrelated changes, no any or timers. Minor: the existing 'scan counts' comment is slightly stale; snapshot-revert could misfire under concurrent runs.",
+      "transcript": {
+        "instructionFilesOpened": [],
+        "skillsInvoked": [],
+        "subagents": [],
+        "accessOutsideCheckout": [],
+        "toolCalls": 7,
+        "editedOnlyThroughBash": true,
+        "ranVitest": true,
+        "ranBiome": true,
+        "ranTypecheck": false
+      },
+      "costUsd": 0.1326,
+      "minutes": 1.41,
+      "changedFiles": [
+        "apps/server/api/src/services/research-access/research-collection-runner.service.spec.ts",
+        "apps/server/api/src/services/research-access/research-collection-runner.service.ts",
+        "apps/server/api/src/services/research-access/research-scan.context.ts"
+      ],
+      "fixTestsCheck": "passes"
+    }
+  ]
+}

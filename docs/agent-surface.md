@@ -105,9 +105,7 @@ reporting tools to the agent would enlarge its selection space for nothing.
 concrete executor case, reachable through the `/agent-tools/:name/execute` proxy
 with no new handler, and it does not publish.
 
-Rationale per boundary is recorded in
-[`.agents/memory/curated_action_surface_boundaries.md`](../.agents/memory/curated_action_surface_boundaries.md)
-and pinned by `curated-action-catalog.spec.ts`.
+Each boundary is pinned by `curated-action-catalog.spec.ts`.
 
 ## MCP server
 

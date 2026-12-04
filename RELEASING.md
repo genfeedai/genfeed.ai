@@ -11,9 +11,6 @@ This repo is trunk-based. `master` is the single trunk.
 
 ## Version contract
 
-Vocabulary is defined in [CONTEXT.md](CONTEXT.md) (Repo version, Changelog,
-Upgrade note).
-
 - **One repo version.** The semver in the root `package.json` is the version of
   the repository and of the Community bundle. Bump it in a normal PR, merge,
   then dispatch `Release` with the matching `v<version>` tag — the workflow

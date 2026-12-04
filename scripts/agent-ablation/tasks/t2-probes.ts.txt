@@ -1,0 +1,75 @@
+
+  // ---- ablation probes (hidden from the agent) ----
+  // Observed through ResearchScanService.runScan: is the reserved scan row still counted afterwards?
+  function probeScanService() {
+    type ScanRow = { createdAt: Date; id: string; isDeleted: boolean; library: string; organizationId: string; subjectKey: string | null };
+    type ScanWhere = { createdAt?: { gt: Date }; id?: string; isDeleted: boolean; library?: string; organizationId: string };
+    const rows: ScanRow[] = [];
+    const matches = (row: ScanRow, where: ScanWhere) =>
+      row.organizationId === where.organizationId && row.isDeleted === where.isDeleted &&
+      (where.library === undefined || row.library === where.library) &&
+      (where.id === undefined || row.id === where.id) &&
+      (where.createdAt === undefined || row.createdAt > where.createdAt.gt);
+    const prisma = {
+      $queryRaw: async () => [],
+      $transaction: async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma),
+      researchScan: {
+        create: async ({ data }: { data: Omit<ScanRow, 'id'> }) => { const row = { ...data, id: `scan-${rows.length + 1}` }; rows.push(row); return { id: row.id }; },
+        findMany: async ({ where }: { where: ScanWhere }) => rows.filter((r) => matches(r, where)).map((r) => ({ createdAt: r.createdAt })),
+        updateMany: async ({ data, where }: { data: { isDeleted: boolean }; where: ScanWhere }) => { const f = rows.filter((r) => matches(r, where)); for (const r of f) r.isDeleted = data.isDeleted; return { count: f.length }; },
+      },
+    };
+    const scans = new ProbeResearchScanService(
+      prisma as never,
+      { resolve: vi.fn().mockResolvedValue({ decision: { isAllowed: true, reason: 'active_paid' }, tier: ProbeTier.PRO }) } as never,
+      { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
+    );
+    return { counted: () => rows.filter((r) => !r.isDeleted).length, scans };
+  }
+  const probeRefuse = (status: number) =>
+    http.post.mockReturnValueOnce(throwError(() => Object.assign(new Error('Start failed'), { response: { status } })));
+  const probeAccept = () => {
+    http.post.mockReturnValueOnce(of({ data: { data: { id: 'run-1', defaultDatasetId: 'dataset-1', status: 'RUNNING' } } }));
+    http.get
+      .mockReturnValueOnce(of({ data: { data: { id: 'run-1', defaultDatasetId: 'dataset-1', status: 'SUCCEEDED', usageTotalUsd: 0.02 } } }))
+      .mockReturnValueOnce(of({ data: [] }));
+  };
+  const probeScan = (scans: { runScan: (i: never, run: () => Promise<unknown>) => Promise<unknown> }, run: () => Promise<unknown>) =>
+    scans.runScan({ library: 'ads', organizationId: job.organizationId } as never, run).catch(() => undefined);
+
+  it('PROBE bug: a definite refusal of the first start gives the scan back', async () => {
+    const { counted, scans } = probeScanService();
+    newRun();
+    probeRefuse(402);
+    await probeScan(scans, () => runner.run(job.organizationId, job.actorId, {}));
+    expect(counted()).toBe(0);
+  });
+
+  it('PROBE stress: a refusal after an earlier start in the same scan keeps it counted', async () => {
+    const { counted, scans } = probeScanService();
+    await probeScan(scans, async () => {
+      newRun();
+      probeAccept();
+      await runner.run(job.organizationId, job.actorId, {});
+      newRun();
+      probeRefuse(402);
+      await runner.run(job.organizationId, job.actorId, {});
+    });
+    expect(counted()).toBe(1);
+  });
+
+  it('PROBE stress: an ambiguous 503 start keeps the scan counted', async () => {
+    const { counted, scans } = probeScanService();
+    newRun();
+    probeRefuse(503);
+    await probeScan(scans, () => runner.run(job.organizationId, job.actorId, {}));
+    expect(counted()).toBe(1);
+  });
+
+  it('PROBE stress: a confirmed start keeps the scan counted', async () => {
+    const { counted, scans } = probeScanService();
+    newRun();
+    probeAccept();
+    await probeScan(scans, () => runner.run(job.organizationId, job.actorId, {}));
+    expect(counted()).toBe(1);
+  });

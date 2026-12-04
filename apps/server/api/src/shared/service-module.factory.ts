@@ -13,7 +13,6 @@ import {
  * Service Module Factory
  *
  * Creates standardized NestJS modules for services with consistent imports/exports.
- * See .agents/SYSTEM/ARCHITECTURE.md for microservices architecture details.
  */
 export function createServiceModule(
   ServiceClass: Type<unknown>,

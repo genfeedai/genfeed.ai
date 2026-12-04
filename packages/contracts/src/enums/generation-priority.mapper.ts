@@ -16,7 +16,7 @@
  * — they never throw and never cast.
  *
  * @see packages/prisma/prisma/schema.prisma `enum GenerationPriority`
- * @see .agents/memory/rules/enum_source_of_truth.md
+ * @see packages/contracts/__tests__/enums/prisma-parity.enum.test.ts
  */
 import { RouterPriority } from './router.enum';
 import { GenerationPriority } from './setting.enum';

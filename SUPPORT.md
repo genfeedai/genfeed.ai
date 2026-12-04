@@ -39,6 +39,6 @@ syntax. See [CONTRIBUTING.md → Opening an issue](CONTRIBUTING.md#opening-an-is
 - Search [open and closed issues](https://github.com/genfeedai/genfeed.ai/issues?q=is%3Aissue)
   and [discussions](https://github.com/genfeedai/genfeed.ai/discussions).
 - Include the release tag or commit SHA, deployment mode (SaaS, Community, or
-  Desktop — see [CONTEXT.md](CONTEXT.md)), and operating system.
+  Desktop — see [deployment modes](docs/deployment-modes.md)), and operating system.
 - Remove credentials, tokens, personal data, and customer data from logs and
   screenshots.

@@ -5,9 +5,6 @@ repository. It is deliberately short: the project has one maintainer, and the
 rules below are written so that contributors know exactly who decides what and
 how to get a decision changed.
 
-Vocabulary (Maintainer, Contributor, Agent-authored PR, ADR, …) is defined in
-[CONTEXT.md](CONTEXT.md).
-
 ## Roles
 
 ### Maintainer
@@ -67,8 +64,7 @@ Anything that changes a public contract, a repository boundary, the declared
 stack, or a policy in this document is decided by an **Architecture Decision
 Record**:
 
-- ADRs live in `.agents/memory/architecture/ADR-*.md` and are indexed in
-  `.agents/memory/MEMORY.md`.
+- ADRs live in `docs/architecture/ADR-*.md`.
 - Format: `Status` · `Decision` · `Trade-off` · `Guardrail`. Keep them short.
 - Anyone may propose an ADR in a PR. The maintainer accepts, rejects, or asks
   for changes. An accepted ADR is the decision of record until a later ADR

@@ -237,8 +237,7 @@ edit calls (`src/main/editing-tools.util.ts`): ffmpeg, ffprobe, Chrome or
 Chromium, Bun, Python 3, a speech-to-text tool (`whisper-cli` or `whisper`),
 yt-dlp and the Genfeed CLI. Each is `found`, `missing` or `too-old`, with the
 version, its path and the one command that installs it. Desktop looks, never
-installs, and bundles none of them (150 MiB app-shell budget, #11060). See
-`.agents/memory/decisions-desktop-editing-toolchain.md`.
+installs, and bundles none of them (150 MiB app-shell budget, #11060).
 
 ## Platform admin
 

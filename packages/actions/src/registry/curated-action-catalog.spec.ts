@@ -280,7 +280,7 @@ describe('curated action catalog', () => {
   });
 
   it('keeps in-product guided flows on the agent surface only', () => {
-    // Deliberate boundaries — see `.agents/memory/curated_action_surface_boundaries.md`.
+    // Deliberate boundaries.
     for (const name of [
       'create_brand',
       'get_outreach_sequence_analytics',

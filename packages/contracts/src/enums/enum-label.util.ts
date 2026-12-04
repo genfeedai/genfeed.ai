@@ -3,7 +3,7 @@
  *
  * Enums that back a Prisma column store SCREAMING_SNAKE labels so the domain
  * value equals the Postgres label exactly (see
- * `.agents/memory/rules/enum_source_of_truth.md`). That value is *storage*, not
+ * `packages/contracts/__tests__/enums/prisma-parity.enum.test.ts`). That value is *storage*, not
  * product language: `IMAGE_EDIT` must never reach a URL or a rendered string.
  *
  * - `formatEnumLabel` → `'IMAGE_EDIT'` becomes `'Image Edit'` (UI text)

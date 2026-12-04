@@ -24,7 +24,7 @@ export interface Article {
    * persisted vocabulary. The app-level `ArticleStatus` in `@genfeedai/contracts`
    * is the lowercase query/write vocabulary and never appears on a read.
    *
-   * @see .agents/memory/rules/enum_source_of_truth.md
+   * @see packages/contracts/__tests__/enums/prisma-parity.enum.test.ts
    */
   status: PersistedArticleStatus;
   label?: string;

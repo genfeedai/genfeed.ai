@@ -108,4 +108,4 @@ skills/my-skill/
   plugin.json     # Metadata (optional)
 ```
 
-These skills are NOT for dev tooling — dev/build skills live in `.agents/skills/`.
+These skills are product content, not dev tooling. The repository has no dev skills.

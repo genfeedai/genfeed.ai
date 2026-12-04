@@ -13,8 +13,7 @@
  * `useTranslations('<namespace>')` / `getTranslations` from next-intl. Shared
  * packages consume the host app catalog (namespaces `ui`, `pages`, `agent`,
  * `contexts`). Do not hoist strings into a module-level `COPY` const — that
- * hides them from this ratchet without making them translatable. See
- * `.agents/memory/project_shared_package_message_catalogs.md`.
+ * hides them from this ratchet without making them translatable.
  *
  * Counts are tracked per file. A file over its allowance is a regression, and
  * a file under it makes the baseline stale so cleanup is locked in immediately.

@@ -2,7 +2,7 @@
 
 Genfeed runs in **three modes** from one codebase. This is the contributor-facing
 summary; the canonical, decision-of-record version is the ADR at
-[`.agents/memory/architecture/ADR-DEPLOYMENT-MODES.md`](../.agents/memory/architecture/ADR-DEPLOYMENT-MODES.md).
+[`docs/architecture/ADR-DEPLOYMENT-MODES.md`](architecture/ADR-DEPLOYMENT-MODES.md).
 
 ## The three modes
 
@@ -36,7 +36,7 @@ summary; the canonical, decision-of-record version is the ADR at
   user's own Claude Code and Codex, and project folders for editing with local
   tools. Which surfaces are web, Desktop or both, and what an agent may do in a
   folder, is decided in
-  [`ADR-DESKTOP-SURFACES-AND-AGENT-FILE-ACCESS`](../.agents/memory/architecture/ADR-DESKTOP-SURFACES-AND-AGENT-FILE-ACCESS.md).
+  [`ADR-DESKTOP-SURFACES-AND-AGENT-FILE-ACCESS`](architecture/ADR-DESKTOP-SURFACES-AND-AGENT-FILE-ACCESS.md).
 
 Code must read these axes through `@genfeedai/config/deployment`; direct mode
 checks against the environment are rejected by the architecture guard. Boolean
