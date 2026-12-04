@@ -91,6 +91,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Normalize self-hosted cache identity
+        id: cache-identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Store buildcache on the private server package instead of GitHub
+          # Actions cache (which exhausted the 10 GiB cache quota and evicted
+          # layers between releases) or the public release image tag list.
+          printf 'ref=ghcr.io/%s/server:selfhosted-buildcache\n' "${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
       - name: Read Node version
         id: node
         uses: ./.github/actions/node-version
@@ -126,8 +136,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           outputs: ${{ inputs.stage_image && format('type=image,name=ghcr.io/{0},push-by-digest=true,name-canonical=true,push=true', github.repository) || 'type=docker' }}
           tags: ${{ !inputs.stage_image && format('{0}:test', env.IMAGE_NAME) || '' }}
-          cache-from: type=gha,scope=selfhosted
-          cache-to: type=gha,mode=max,scope=selfhosted
+          cache-from: type=registry,ref=${{ steps.cache-identity.outputs.ref }}
+          cache-to: type=registry,ref=${{ steps.cache-identity.outputs.ref }},mode=max,ignore-error=true
           platforms: linux/amd64
 
       - name: Boot the staged image by digest
@@ -282,7 +292,6 @@ jobs:
       - name: Setup Bun environment
         uses: ./.github/actions/setup-bun-env
         with:
-          install-command: "bun install"
           cache-playwright: "true"
 
       - name: Run default-auth release E2E specs against the freshly built image

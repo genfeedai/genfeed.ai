@@ -261,6 +261,23 @@ export function mayHaveWork({
     // The affected tier never plans more than four API shards.
     return Number(slot) <= 4 || forceFull;
   }
+  if (kind === 'cloud-tenant-guard') {
+    return everything || classification.api;
+  }
+  if (kind === 'spec-typecheck') {
+    if (everything || changedFiles.length === 0) return true;
+    // Matches the ignore arm in _ci-validation.yml (`docs/*|.agents/*|*.md`),
+    // keeping `apps/*.md` conservative because `apps/*/*)` matches earlier in
+    // that case statement.
+    return changedFiles.some(
+      (file) =>
+        !(
+          file.startsWith('docs/') ||
+          file.startsWith('.agents/') ||
+          (file.endsWith('.md') && !file.startsWith('apps/'))
+        ),
+    );
+  }
   if (kind === 'workspaces') {
     if (slot === 'server' || slot === '1') return true;
     // A second pool needs more than the web and extension groups (700 weight
@@ -559,8 +576,16 @@ async function commandPublish() {
   writeOutputs({ file });
 }
 
-// Only these jobs check out the full history the diff needs.
-const HISTORY_KINDS = new Set(['app', 'api', 'workspaces']);
+// Only these jobs check out the merge-commit history `git rev-parse HEAD^1`
+// needs. (`mcp-auth-runtime` intentionally checks out `pull_request.head.sha`
+// for its candidate-SHA receipt, so it waits for the plan rather than diffing.)
+const HISTORY_KINDS = new Set([
+  'app',
+  'api',
+  'workspaces',
+  'cloud-tenant-guard',
+  'spec-typecheck',
+]);
 
 async function commandPreflight() {
   const kind = requireEnv('LEG_KIND');

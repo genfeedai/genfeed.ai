@@ -239,7 +239,6 @@ jobs:
       - name: Setup Bun environment
         uses: ./.github/actions/setup-bun-env
         with:
-          install-command: "bun install"
           cache-playwright: "true"
 
       - name: Run release E2E specs

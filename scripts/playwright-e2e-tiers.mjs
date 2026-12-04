@@ -487,7 +487,7 @@ export function resolveShardFiles(files, shard, durations) {
   return assignSpecsToShards(files, durations, total)[index - 1];
 }
 
-function loadSpecDurations() {
+export function loadSpecDurations() {
   return existsSync(SPEC_DURATIONS_PATH)
     ? JSON.parse(readFileSync(SPEC_DURATIONS_PATH, 'utf8')).specs
     : {};
@@ -815,20 +815,82 @@ export function getPlaywrightCorePaths(
   return selectors;
 }
 
-export function buildPlaywrightCoreArgs() {
+// Mirrors `projects[name="app-core"].testIgnore` in playwright/configs/playwright.config.ts
+// so duration-balanced core shards never allocate specs that app-core ignores.
+const APP_CORE_IGNORED_SPEC_PATTERNS = [
+  /marketplace\/.+\.spec\.ts$/,
+  /website\/.+\.spec\.ts$/,
+  /\.authed\.spec\.ts$/,
+  /twins\/.+\.spec\.ts$/,
+];
+
+export function resolvePlaywrightCoreSpecFiles(
+  rootDir = REPOSITORY_ROOT,
+  selectors = PLAYWRIGHT_E2E_CORE_PATHS,
+) {
+  const validSelectors = getPlaywrightCorePaths(rootDir, selectors);
+  const files = new Set();
+
+  for (const selector of validSelectors) {
+    const absolutePath = path.join(rootDir, selector);
+    const expanded = statSync(absolutePath).isDirectory()
+      ? collectSpecFiles(rootDir, selector)
+      : [toPosixPath(selector)];
+    for (const file of expanded) {
+      if (
+        APP_CORE_IGNORED_SPEC_PATTERNS.some((pattern) => pattern.test(file))
+      ) {
+        continue;
+      }
+      files.add(file);
+    }
+  }
+
+  const resolved = [...files].sort((left, right) => left.localeCompare(right));
+  if (resolved.length === 0) {
+    throw new Error('Core selectors resolve to no app-core specs');
+  }
+  return resolved;
+}
+
+export function buildPlaywrightCoreArgs(options = {}) {
+  const rootDir = options.rootDir ?? REPOSITORY_ROOT;
+  const selectors = options.selectors ?? PLAYWRIGHT_E2E_CORE_PATHS;
+  const targetPaths = options.shard
+    ? resolveShardFiles(
+        resolvePlaywrightCoreSpecFiles(rootDir, selectors),
+        options.shard,
+        options.durations ?? loadSpecDurations(),
+      )
+    : getPlaywrightCorePaths(rootDir, selectors);
   return [
     'playwright',
     'test',
     `--config=${PLAYWRIGHT_CONFIG}`,
-    ...getPlaywrightCorePaths(),
+    ...targetPaths,
     `--project=${PLAYWRIGHT_PROJECT}`,
   ];
 }
 
 function runPlaywrightFullTier(options) {
   if (options.tier === 'core') {
-    const args = buildPlaywrightCoreArgs();
-    if (options.shard) args.push(`--shard=${options.shard}`);
+    const args = buildPlaywrightCoreArgs({ shard: options.shard });
+    if (options.shard) {
+      const durations = loadSpecDurations();
+      const coreFiles = resolvePlaywrightCoreSpecFiles();
+      const shardFiles = resolveShardFiles(coreFiles, options.shard, durations);
+      const recordedSeconds = shardFiles.reduce(
+        (sum, file) => sum + (durations[file] ?? 0),
+        0,
+      );
+      console.log(
+        `[playwright-e2e] core shard ${options.shard} runs ${shardFiles.length} of ${coreFiles.length} files (~${Math.round(recordedSeconds)}s recorded test time)`,
+      );
+      if (shardFiles.length === 0) {
+        console.log('[playwright-e2e] nothing assigned to this shard');
+        return 0;
+      }
+    }
     if (options.listOnly) args.push('--list');
     args.push(...options.playwrightArgs);
     const result = spawnSync('bunx', args, {

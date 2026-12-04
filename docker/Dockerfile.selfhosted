@@ -59,7 +59,7 @@ ENV PATH="/usr/local/bin:${PATH}"
 # ==================================================
 FROM base AS pruner
 
-RUN bun add --global turbo@2.11.8
+RUN bun add --global turbo@2.11.13
 
 WORKDIR /ctx
 
@@ -145,15 +145,15 @@ COPY patches/ patches/
 RUN --mount=type=cache,id=bun-cache,target=/root/.bun/install/cache \
     HUSKY=0 bun install --frozen-lockfile --linker hoisted
 
-# Copy source
+# Copy root configs and shared packages first so apps/server/* edits do not
+# bust the shared package build layers below (mirrors docker/Dockerfile.server).
 COPY tsconfig.json tsconfig.server.decorators.json webpack.base.config.js ./
 COPY configs/ configs/
 COPY packages/ packages/
 # The serializers build runs this script from the repository root.
 COPY scripts/build-request-serializers.ts scripts/build-request-serializers.ts
-COPY apps/server/ apps/server/
-# Standalone MCP previews consume the shared UI host catalog during bundling.
-COPY apps/web/messages/en/ui.json apps/web/messages/en/ui.json
+COPY apps/server/nest-cli.json apps/server/nest-cli.json
+COPY apps/server/tsconfig.json apps/server/tsconfig.json
 
 # Build the shared packages that downstream project references resolve through
 # package exports before the parallel batch. A clean Docker context has no host
@@ -167,18 +167,17 @@ RUN set -e; \
     bun --filter @genfeedai/client build
 
 # Build the remaining shared workspace packages.
-#
-# Parallel builds: capture every pid in the MAIN shell (`;`, not `&&`) and wait
-# for ALL of them, failing if any build fails. The prior `& pidN=$! && ... wait
-# $pid1 $pid2 $pid3` captured pids inside backgrounded subshells (so only the
-# last job was awaited — a still-writing bundle could be truncated) and `wait a
-# b c` returned only c's status (swallowing a non-last failure). See the fuller
-# note in docker/Dockerfile.server.
 RUN set -e; \
     bun --filter @genfeedai/config build; \
     bun --filter @genfeedai/integrations build; \
     bun --filter @genfeedai/serializers build; \
     bun --filter @genfeedai/workflows build:server
+
+# Copy service source after shared package builds so service edits keep the
+# shared package build layers cached.
+COPY apps/server/ apps/server/
+# Standalone MCP previews consume the shared UI host catalog during bundling.
+COPY apps/web/messages/en/ui.json apps/web/messages/en/ui.json
 
 # Bundle the pinned composition after shared package exports are built so
 # Remotion can resolve @genfeedai/contracts/interfaces and @genfeedai/utils.
