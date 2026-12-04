@@ -545,9 +545,6 @@ async function updateTargetInTransaction(
     group.id,
     params.targetId,
   );
-  if (input.scheduledDate !== undefined || input.timezone !== undefined) {
-    dependencies.contractService.assertTargetScheduleUnlocked(existing);
-  }
   const alignedInput = completeManualPostUpdate(
     existing,
     alignYouTubeVisibilityUpdate(existing, input, dependencies.contractService),

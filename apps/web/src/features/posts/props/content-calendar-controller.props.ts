@@ -66,6 +66,8 @@ export interface ContentCalendarData {
 export interface CalendarReleaseActionsOptions {
   /** Set on a campaign calendar, which lists only that campaign's releases. */
   campaignId?: string;
+  /** The post a link opens (`?post=<id>`); shown once the calendar has it. */
+  initialSelectedReleaseId?: string | null;
   releases: IReleaseGroup[];
   setReleases: Dispatch<SetStateAction<IReleaseGroup[]>>;
   getReleaseGroupsService: () => Promise<ReleaseGroupsService>;
@@ -84,7 +86,7 @@ export interface CalendarSlotActionsOptions {
   setSlots: Dispatch<SetStateAction<ICalendarSlot[]>>;
   selectedSlot: ICalendarSlot | null;
   setSelectedSlot: Dispatch<SetStateAction<ICalendarSlot | null>>;
-  setSelectedReleaseId: Dispatch<SetStateAction<string | null>>;
+  setSelectedReleaseId: (releaseId: string | null) => void;
   getPostingCadencesService: () => Promise<PostingCadencesService>;
   notificationsService: NotificationsService;
   push: (href: string) => void;

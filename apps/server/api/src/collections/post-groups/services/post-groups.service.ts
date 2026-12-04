@@ -424,17 +424,6 @@ export class PostGroupsService {
         existing.id,
         currentTargets.map((target) => target.targetExecutionState),
       );
-      if (
-        currentStatus === ReleaseStatus.PUBLISHED &&
-        (input.scheduledDate !== undefined ||
-          input.timezone !== undefined ||
-          input.recurrence !== undefined)
-      ) {
-        this.contractService.assertReleaseScheduleUnlocked(
-          existing.id,
-          currentTargets,
-        );
-      }
       const edit = classifyReleaseEdit(input, currentStatus, currentTargets);
       isPublishedCaptionEdit = edit.isPublishedCaptionEdit;
       assertApiKeyPublishingScope(apiKeyContext ?? {}, edit.capability);
@@ -540,14 +529,7 @@ export class PostGroupsService {
         organizationId,
         groupId,
       );
-      this.contractService.assertReleaseScheduleUnlocked(
-        existing.id,
-        await this.persistenceService.getTargets(
-          tx,
-          organizationId,
-          existing.id,
-        ),
-      );
+      await this.persistenceService.assertUnlocked(tx, organizationId, groupId);
       await tx.postGroup.update({
         data: { scheduledAt },
         where: scopedWhere(organizationId, { id: existing.id }),

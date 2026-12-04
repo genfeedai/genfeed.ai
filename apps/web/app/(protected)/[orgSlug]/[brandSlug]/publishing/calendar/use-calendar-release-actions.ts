@@ -29,9 +29,11 @@ import {
 } from '@/features/posts/shared/release-status.helpers';
 import type { CalendarEventDrop } from '@/props/components/calendar.props';
 import type { PendingCalendarDrop } from '@/props/publisher/release-calendar.props';
+import { writeCalendarPostId } from './calendar-selection-url';
 
 export function useCalendarReleaseActions({
   campaignId,
+  initialSelectedReleaseId = null,
   releases,
   setReleases,
   getReleaseGroupsService,
@@ -41,9 +43,14 @@ export function useCalendarReleaseActions({
   push,
   href,
 }: CalendarReleaseActionsOptions) {
-  const [selectedReleaseId, setSelectedReleaseId] = useState<string | null>(
-    null,
+  const [selectedReleaseId, setSelectedId] = useState<string | null>(
+    initialSelectedReleaseId,
   );
+  // Opening or closing a post is the only thing that moves the address bar.
+  const setSelectedReleaseId = useCallback((releaseId: string | null) => {
+    setSelectedId(releaseId);
+    writeCalendarPostId(releaseId);
+  }, []);
   const { inFlightReleaseIds, pendingActions, setPendingAction } =
     useReleasePendingActions();
   const [pendingDrop, setPendingDrop] = useState<PendingCalendarDrop | null>(
@@ -378,7 +385,6 @@ export function useCalendarReleaseActions({
 
   return {
     selectedRelease,
-    selectedReleaseId,
     setSelectedReleaseId,
     pendingAction,
     pendingDropAction,

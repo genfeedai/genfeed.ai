@@ -4,6 +4,7 @@ import type {
   SchedulerPostTarget,
 } from '@api/collections/post-groups/services/post-group.types';
 import { releasePlacement } from '@api/collections/post-groups/services/post-group-release-placement.util';
+import { assertTargetScheduleUnlocked } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { toValidationMediaFromIngredients } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PostLifecycleMutation } from '@api/index';
@@ -69,9 +70,6 @@ const CREATE_ALLOWED_STATUSES = new Set<string>([
   ReleaseStatus.DRAFT,
   ReleaseStatus.SCHEDULED,
 ]);
-
-const PUBLISHED_SCHEDULE_LOCKED_MESSAGE =
-  'A published post is locked and cannot be rescheduled. Publish it again to schedule a new post.';
 
 const STRICT_SCHEDULE_DATE_SCHEMA = z.string().datetime({ offset: true });
 
@@ -198,32 +196,6 @@ export class PostGroupContractService {
       : {};
   }
 
-  /**
-   * A release whose targets have all published is history: its schedule never
-   * moves. Publishing it again creates a new release instead.
-   */
-  assertReleaseScheduleUnlocked(
-    releaseId: string,
-    targets: readonly Pick<SchedulerPostTarget, 'targetExecutionState'>[],
-  ): void {
-    const status = this.deriveReleaseStatus(
-      releaseId,
-      targets.map((target) => target.targetExecutionState),
-    );
-    if (status === ReleaseStatus.PUBLISHED) {
-      throw new ConflictException(PUBLISHED_SCHEDULE_LOCKED_MESSAGE);
-    }
-  }
-
-  /** A published channel target keeps the time it went out. */
-  assertTargetScheduleUnlocked(
-    target: Pick<SchedulerPostTarget, 'targetExecutionState'>,
-  ): void {
-    if (target.targetExecutionState === TargetExecutionState.PUBLISHED) {
-      throw new ConflictException(PUBLISHED_SCHEDULE_LOCKED_MESSAGE);
-    }
-  }
-
   assertSchedulableTarget(
     group: SchedulerPostGroup,
     target: SchedulerPostTarget,
@@ -262,6 +234,7 @@ export class PostGroupContractService {
     existing: SchedulerPostTarget,
     input: UpdateChannelTargetInput,
   ): ChannelTargetValidationResult | undefined {
+    assertTargetScheduleUnlocked(existing, input);
     // Settings/visibility are this endpoint's own validation trigger (an
     // unrelated field edit — order, externalProviderId, retryCount — isn't
     // asserting the content is still valid, so it doesn't re-run this). But

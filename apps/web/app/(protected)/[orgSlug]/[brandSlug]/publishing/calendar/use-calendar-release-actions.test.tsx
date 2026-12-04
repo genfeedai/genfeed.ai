@@ -4,7 +4,7 @@ import type { ReleaseGroupsService } from '@services/content/release-groups.serv
 import type { NotificationsService } from '@services/core/notifications.service';
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContentCalendarItem } from '@/features/posts/props/content-calendar-page.props';
 import { RELEASE_RESCHEDULE_ACTION } from '@/features/posts/release/release-actions';
 import { CALENDAR_REPUBLISH_ACTION } from '@/features/posts/shared/calendar-republish-dialog';
@@ -44,7 +44,11 @@ function deferred<T>(): Deferred<T> {
   return { promise, reject, resolve };
 }
 
-function setup(initial: IReleaseGroup[], campaignId?: string) {
+function setup(
+  initial: IReleaseGroup[],
+  campaignId?: string,
+  initialSelectedReleaseId?: string,
+) {
   const service = {
     moveCalendarPlacement: vi.fn(),
     republishAt: vi.fn(),
@@ -56,6 +60,7 @@ function setup(initial: IReleaseGroup[], campaignId?: string) {
     const [releases, setReleases] = useState(initial);
     const actions = useCalendarReleaseActions({
       campaignId,
+      initialSelectedReleaseId,
       getPostsService: vi.fn(),
       getReleaseGroupsService: async () =>
         service as unknown as ReleaseGroupsService,
@@ -249,18 +254,30 @@ describe('useCalendarReleaseActions campaign change', () => {
 });
 
 describe('useCalendarReleaseActions selection', () => {
-  it('exposes the selected release id, including one that is not loaded', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('opens the post a link names and keeps it in the address bar', () => {
     const a = buildRelease('a', FUTURE);
-    const { hook } = setup([a]);
+    const b = buildRelease('b', FUTURE);
+    const { hook } = setup([a, b], undefined, 'b');
 
-    expect(hook.result.current.selectedReleaseId).toBeNull();
+    expect(hook.result.current.selectedRelease?.id).toBe('b');
 
+    window.history.replaceState(null, '', '/calendar?brand=b1');
     act(() => hook.result.current.setSelectedReleaseId('a'));
-    expect(hook.result.current.selectedReleaseId).toBe('a');
     expect(hook.result.current.selectedRelease?.id).toBe('a');
+    expect(window.location.search).toBe('?brand=b1&post=a');
 
-    act(() => hook.result.current.setSelectedReleaseId('elsewhere'));
-    expect(hook.result.current.selectedReleaseId).toBe('elsewhere');
+    act(() => hook.result.current.setSelectedReleaseId(null));
+    expect(hook.result.current.selectedRelease).toBeNull();
+    expect(window.location.search).toBe('?brand=b1');
+  });
+
+  it('keeps a linked post that is outside the loaded releases closed', () => {
+    const { hook } = setup([buildRelease('a', FUTURE)], undefined, 'elsewhere');
+
     expect(hook.result.current.selectedRelease).toBeNull();
   });
 });

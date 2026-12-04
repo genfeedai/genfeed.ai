@@ -52,6 +52,7 @@ import type { ReleaseCalendarFilters as ReleaseFilters } from '@/props/publisher
 import CadenceFormSheet from './cadence-form-sheet';
 import { isMissingCalendarSlot } from './calendar-day-aggregate';
 import CalendarEventPreview from './calendar-event-preview';
+import { CALENDAR_POST_PARAM } from './calendar-selection-url';
 import CalendarSlotPanel from './calendar-slot-panel';
 import { buildContentCalendarItems } from './content-calendar-items';
 import EvergreenSeriesControls from './evergreen-series-controls';
@@ -62,7 +63,6 @@ import { useCalendarBulkGeneration } from './use-calendar-bulk-generation';
 import { useCalendarChannelOptions } from './use-calendar-channel-options';
 import { useCalendarEventPresentation } from './use-calendar-event-presentation';
 import { useCalendarReleaseActions } from './use-calendar-release-actions';
-import { useCalendarSelectionUrl } from './use-calendar-selection-url';
 import { useCalendarSlotActions } from './use-calendar-slot-actions';
 import { useContentCalendarData } from './use-content-calendar-data';
 
@@ -126,7 +126,6 @@ export default function ContentCalendarPage({
   });
   const {
     selectedRelease,
-    selectedReleaseId,
     setSelectedReleaseId,
     pendingAction,
     pendingDrop,
@@ -145,6 +144,7 @@ export default function ContentCalendarPage({
     handleAddChannel,
   } = useCalendarReleaseActions({
     campaignId,
+    initialSelectedReleaseId: searchParams.get(CALENDAR_POST_PARAM),
     releases,
     setReleases,
     getReleaseGroupsService,
@@ -153,12 +153,6 @@ export default function ContentCalendarPage({
     openPostRepurposeModal,
     push,
     href,
-  });
-  useCalendarSelectionUrl({
-    isLoading,
-    releases,
-    selectedReleaseId,
-    setSelectedReleaseId,
   });
   const {
     editingCadence,
