@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BILLING_ACCOUNT_METADATA } from '@api/services/integrations/stripe/services/billing-account-metadata.constant';
 import { applyCheckoutPromotion } from '@api/services/integrations/stripe/services/stripe-checkout-promotion.util';
+import { createStripeClient } from '@api/services/integrations/stripe/services/stripe-client.util';
 import {
   classifyStripeFailure,
   isStripeResourceMissingError,
@@ -36,7 +37,6 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { createEnvProxyAgent } from '@libs/utils/env-proxy-agent.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import StripeConstructor from 'stripe';
 import { isStripePriceId } from './stripe-price-id.util';
@@ -112,16 +112,9 @@ export class StripeService {
     }
 
     // Eager initialization - create Stripe client in constructor
-    this.stripe = new StripeConstructor(
+    this.stripe = createStripeClient(
       this.configService.get('STRIPE_SECRET_KEY') ?? '',
-      {
-        apiVersion: resolveStripeApiVersion(
-          this.configService.get('STRIPE_API_VERSION'),
-        ),
-        // The SDK ignores HTTPS_PROXY. This is set only when Node's proxy
-        // support is on, so the provider twins (#12039) can answer.
-        httpAgent: createEnvProxyAgent('api.stripe.com'),
-      },
+      resolveStripeApiVersion(this.configService.get('STRIPE_API_VERSION')),
     );
   }
 
