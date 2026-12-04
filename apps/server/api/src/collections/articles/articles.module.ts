@@ -3,6 +3,7 @@
  * SEO-optimized long-form content: AI generation, conversational editing, version control,
 Twitter thread conversion, virality analysis, and public link sharing.
  */
+
 import { ActivitiesModule } from '@api/collections/activities/activities.module';
 import { ApiKeysModule } from '@api/collections/api-keys/api-keys.module';
 import { ArticlesController } from '@api/collections/articles/controllers/articles.controller';
@@ -38,6 +39,7 @@ import { UsersModule } from '@api/collections/users/users.module';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
+import { BrandCopyCheckModule } from '@api/services/brand-copy-check/brand-copy-check.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
@@ -92,6 +94,7 @@ import { Module } from '@nestjs/common';
     TemplatesModule,
     UsersModule,
     ContentHarnessModule,
+    BrandCopyCheckModule,
   ],
   providers: [
     ArticleAnalyticsService,

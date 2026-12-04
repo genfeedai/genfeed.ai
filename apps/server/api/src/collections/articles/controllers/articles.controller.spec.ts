@@ -7,6 +7,7 @@ import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
+import { BrandCopyCheckService } from '@api/services/brand-copy-check/brand-copy-check.service';
 import { ArticleCategory, AssetScope } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
@@ -89,6 +90,22 @@ describe('ArticlesController', () => {
     get: vi.fn().mockReturnValue(undefined),
   };
 
+  const brandCheck = {
+    checkedRules: ['banned_wording', 'reader_copy'],
+    receipt: { appliedPacks: [], brandOs: 'none' },
+    ruleSetVersion: 'copy-check-1',
+    status: 'needs_review',
+    violations: [
+      {
+        detail: 'The article carries drafting notes.',
+        offendingText: 'the placeholder [TODO]',
+        rule: 'guardrail',
+        ruleText: 'A published article contains reader copy and nothing else.',
+      },
+    ],
+  };
+  const mockBrandCheck = vi.fn(async () => brandCheck);
+
   const mockLoggerService = {
     debug: vi.fn(),
     error: vi.fn(),
@@ -122,6 +139,10 @@ describe('ArticlesController', () => {
         {
           provide: LoggerService,
           useValue: mockLoggerService,
+        },
+        {
+          provide: BrandCopyCheckService,
+          useValue: { check: mockBrandCheck },
         },
       ],
     })
@@ -298,6 +319,71 @@ describe('ArticlesController', () => {
       );
       expect(service.update).not.toHaveBeenCalled();
       expect(result).toBeDefined();
+    });
+  });
+
+  describe('brand check for agent-written articles', () => {
+    const askedFor = {
+      ...mockRequest,
+      query: { brandCheck: 'true' },
+    } as unknown as Request;
+
+    it('returns the check in meta when the caller asks for it on create', async () => {
+      mockArticlesService.create.mockResolvedValue(mockArticle);
+
+      const result = await controller.create(askedFor, mockUser, {
+        content: '<p>[TODO]</p>',
+        label: 'New',
+        slug: 'new',
+        summary: 'Summary',
+      });
+
+      expect(result).toMatchObject({ meta: { brandCheck } });
+    });
+
+    it('returns the check in meta when the caller asks for it on update', async () => {
+      mockArticlesService.update.mockResolvedValue(mockArticle);
+
+      const result = await controller.patch(
+        askedFor,
+        mockUser,
+        mockArticle.id,
+        {
+          content: '<p>[TODO]</p>',
+        },
+      );
+
+      expect(result).toMatchObject({ meta: { brandCheck } });
+    });
+
+    it('adds nothing for the app, which does not ask', async () => {
+      mockArticlesService.update.mockResolvedValue(mockArticle);
+
+      const result = await controller.patch(
+        mockRequest,
+        mockUser,
+        mockArticle.id,
+        {
+          content: '<p>[TODO]</p>',
+        },
+      );
+
+      expect(result).not.toHaveProperty('meta.brandCheck');
+    });
+
+    it('adds nothing when the update leaves the text alone', async () => {
+      mockArticlesService.update.mockResolvedValue(mockArticle);
+
+      const result = await controller.patch(
+        askedFor,
+        mockUser,
+        mockArticle.id,
+        {
+          label: 'Renamed',
+        },
+      );
+
+      expect(result).not.toHaveProperty('meta.brandCheck');
     });
   });
 

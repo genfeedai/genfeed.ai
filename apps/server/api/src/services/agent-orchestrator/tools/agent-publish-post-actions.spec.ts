@@ -1,4 +1,5 @@
 import type { PostsService } from '@api/collections/posts/services/posts.service';
+import type { DraftCopyChecker } from '@api/services/agent-orchestrator/tools/agent-draft-brand-check.util';
 import {
   createAgentTextDraft,
   scheduleAgentPost,
@@ -282,6 +283,94 @@ describe('createAgentTextDraft', () => {
     expect(result.nextActions?.[0]).toMatchObject({
       type: 'content_preview_card',
       ctas: [{ href: '/publishing/posts/post-1', label: 'Open draft' }],
+    });
+  });
+
+  describe('brand check on agent-written copy', () => {
+    function checkedWorld(broken: boolean) {
+      const recorded: Array<{ postId: string; status: string }> = [];
+      const checker: DraftCopyChecker = {
+        check: async () => ({
+          checkedRules: ['banned_wording'],
+          receipt: { appliedPacks: ['core-content'], brandOs: 'none' },
+          ruleSetVersion: 'copy-check-1',
+          status: broken ? ('needs_review' as const) : ('passed' as const),
+          violations: broken
+            ? [
+                {
+                  detail: 'Contains "game changer".',
+                  offendingText: 'game changer',
+                  rule: 'banned_phrase' as const,
+                  ruleText: 'Never write: game changer',
+                },
+              ]
+            : [],
+        }),
+        recordOnPost: async (
+          _organizationId: string,
+          postId: string,
+          check: { status: string },
+        ) => {
+          recorded.push({ postId, status: check.status });
+        },
+      };
+      const postsService = {
+        create: async () => ({ id: 'post-1' }),
+      } as unknown as PostsService;
+      return { checker, postsService, recorded };
+    }
+
+    it('saves the draft and returns the rules the copy breaks, shown on its review item', async () => {
+      const world = checkedWorld(true);
+
+      const result = await createAgentTextDraft(
+        world.postsService,
+        { brandId: 'brand-1', content: 'A real game changer.' },
+        context({}),
+        PostVisibility.PRIVATE,
+        undefined,
+        world.checker,
+      );
+
+      expect(result).toMatchObject({
+        data: {
+          brandCheck: {
+            status: 'needs_review',
+            violations: [
+              {
+                offendingText: 'game changer',
+                ruleText: 'Never write: game changer',
+              },
+            ],
+          },
+          id: 'post-1',
+        },
+        success: true,
+      });
+      expect(world.recorded).toEqual([
+        { postId: 'post-1', status: 'needs_review' },
+      ]);
+    });
+
+    it('reports a check that cannot run without failing the save', async () => {
+      const world = checkedWorld(false);
+      world.checker.check = async () => {
+        throw new Error('brief unavailable');
+      };
+
+      const result = await createAgentTextDraft(
+        world.postsService,
+        { brandId: 'brand-1', content: 'Monday, again.' },
+        context({}),
+        PostVisibility.PRIVATE,
+        undefined,
+        world.checker,
+      );
+
+      expect(result).toMatchObject({
+        data: { brandCheck: { status: 'unavailable' }, id: 'post-1' },
+        success: true,
+      });
     });
   });
 

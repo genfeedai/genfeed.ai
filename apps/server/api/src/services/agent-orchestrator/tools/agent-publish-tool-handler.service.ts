@@ -53,6 +53,7 @@ import {
   verifyPendingToolConfirmation,
 } from '@api/services/agent-orchestrator/tools/agent-tool-pending-confirmation.util';
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
+import { BrandCopyCheckService } from '@api/services/brand-copy-check/brand-copy-check.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
@@ -128,6 +129,8 @@ export class AgentPublishToolHandler {
     private readonly autonomousPublishPolicyService?: AutonomousPublishPolicyService,
     @Optional()
     private readonly turboRunService?: TurboRunService,
+    @Optional()
+    private readonly brandCopyCheckService?: BrandCopyCheckService,
   ) {}
 
   async recordExternalPublication(
@@ -928,7 +931,14 @@ export class AgentPublishToolHandler {
     await authorizeAgentTextDraft(this.agentScopeContextService, params, ctx);
 
     if (ctx.isProactive && !Object.hasOwn(params, 'postId'))
-      return this.createProactiveTextPost(params, ctx, visibility);
+      return createProactiveAgentTextPost(params, ctx, visibility, {
+        turboRunService: this.turboRunService,
+        postGroupsService: this.postGroupsService,
+        readPublishRequest: (value) => this.readPublishRequest(value),
+        resolveBrandCredentials: (value) => this.resolveBrandCredentials(value),
+        resolvePublishPolicy: (value) => this.resolvePublishPolicy(value),
+        writePublishAudit: (value) => this.writePublishAudit(value),
+      });
 
     return createAgentTextDraft(
       this.postsService,
@@ -936,22 +946,8 @@ export class AgentPublishToolHandler {
       ctx,
       visibility,
       this.ingredientsService,
+      this.brandCopyCheckService,
     );
-  }
-
-  private createProactiveTextPost(
-    params: Record<string, unknown>,
-    ctx: ToolExecutionContext,
-    visibility: PostVisibility,
-  ): Promise<AgentToolResult> {
-    return createProactiveAgentTextPost(params, ctx, visibility, {
-      turboRunService: this.turboRunService,
-      postGroupsService: this.postGroupsService,
-      readPublishRequest: (value) => this.readPublishRequest(value),
-      resolveBrandCredentials: (value) => this.resolveBrandCredentials(value),
-      resolvePublishPolicy: (value) => this.resolvePublishPolicy(value),
-      writePublishAudit: (value) => this.writePublishAudit(value),
-    });
   }
 
   async schedulePost(
