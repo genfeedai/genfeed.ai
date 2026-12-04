@@ -3,7 +3,10 @@ import type {
   SchedulerPostGroup,
   SchedulerPostTarget,
 } from '@api/collections/post-groups/services/post-group.types';
-import { releasePlacement } from '@api/collections/post-groups/services/post-group-release-placement.util';
+import {
+  placedAtOrBeforePublish,
+  releasePlacement,
+} from '@api/collections/post-groups/services/post-group-release-placement.util';
 import { assertTargetScheduleUnlocked } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { toValidationMediaFromIngredients } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
@@ -716,7 +719,9 @@ export class PostGroupContractService {
       readiness: this.asReadiness(target.targetReadiness),
       releaseId: group.id,
       retryCount: target.retryCount,
-      scheduledAt: this.toIso(target.scheduledDate),
+      scheduledAt: this.toIso(
+        placedAtOrBeforePublish(target.scheduledDate, target.publishedAt),
+      ),
       settings: this.asRecord(target.targetSettings),
       visibility: resolvePostVisibility(target.visibility),
       source: this.toTargetSource(target),

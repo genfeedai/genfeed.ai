@@ -428,6 +428,24 @@ describe('PostGroupContractService', () => {
       expect(release.scheduledAt).toBe('2026-07-22T12:00:00.000Z');
     });
 
+    it('places a post published ahead of its slot at its publish time', () => {
+      const slot = new Date('2026-07-22T12:00:00.000Z');
+      const live = new Date('2026-07-19T11:00:00.000Z');
+      const release = service.toReleaseGroup(
+        makeGroup({ publishedAt: live, scheduledAt: slot }),
+        [
+          makeTarget({
+            publishedAt: live,
+            scheduledDate: slot,
+            targetExecutionState: TargetExecutionState.PUBLISHED,
+          }),
+        ],
+      );
+
+      expect(release.scheduledAt).toBe(live.toISOString());
+      expect(release.targets?.[0]?.scheduledAt).toBe(live.toISOString());
+    });
+
     it('keeps a past-due queued release where it was placed card-only', () => {
       const release = service.toReleaseGroup(
         makeGroup({ scheduledAt: new Date('2026-07-19T08:00:00.000Z') }),
