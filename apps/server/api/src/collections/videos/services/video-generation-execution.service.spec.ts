@@ -1034,4 +1034,73 @@ describe('VideoGenerationExecutionService', () => {
       expect(higgsFieldPollQueueService.schedule).not.toHaveBeenCalled();
     });
   });
+
+  describe('parallel multi-output dispatch', () => {
+    it('dispatches multiple video outputs concurrently while preserving output order', async () => {
+      const { providerDispatchService, service, sharedService } =
+        createHarness();
+      let docCount = 1;
+      sharedService.createMediaDocuments.mockImplementation(async () => {
+        docCount += 1;
+        return {
+          ingredientData: { id: `ingredient-${docCount}` },
+          metadataData: { id: `metadata-${docCount}` },
+        };
+      });
+
+      let inFlight = 0;
+      let maxConcurrent = 0;
+      let releaseSecond!: () => void;
+      let thirdStarted!: () => void;
+      const secondGate = new Promise<void>((resolve) => {
+        releaseSecond = resolve;
+      });
+      const thirdStartedPromise = new Promise<void>((resolve) => {
+        thirdStarted = resolve;
+      });
+
+      let calls = 0;
+      providerDispatchService.dispatch.mockImplementation(async () => {
+        calls += 1;
+        const call = calls;
+        if (call === 1) {
+          return {
+            completion: 'polling',
+            externalId: 'ext-1',
+            provider: 'replicate',
+          };
+        }
+        inFlight += 1;
+        maxConcurrent = Math.max(maxConcurrent, inFlight);
+        if (call === 2) {
+          await secondGate;
+        } else if (call === 3) {
+          thirdStarted();
+        }
+        inFlight -= 1;
+        return {
+          completion: 'polling',
+          externalId: `ext-${call}`,
+          provider: 'replicate',
+        };
+      });
+
+      const context = buildContext({
+        createVideoDto: { outputs: 3 } as never,
+        pendingIngredientIds: ['ingredient-1'],
+      });
+      const run = service.execute(context);
+
+      await thirdStartedPromise;
+      expect(maxConcurrent).toBe(2);
+      releaseSecond();
+
+      await run;
+      expect(context.pendingIngredientIds).toEqual([
+        'ingredient-1',
+        'ingredient-2',
+        'ingredient-3',
+      ]);
+    });
+  });
 });

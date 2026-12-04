@@ -1,4 +1,10 @@
-import { downloadPublicMedia } from '@files/services/audio-overlay/media-download';
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import {
+  downloadPublicMedia,
+  downloadPublicMediaToFile,
+} from '@files/services/audio-overlay/media-download';
 
 const deployment = vi.hoisted(() => ({ selfHosted: true }));
 vi.mock('@genfeedai/config', async (original) => ({
@@ -216,5 +222,40 @@ describe('configured private storage downloads', () => {
       ),
     ).rejects.toThrow('files service');
     expect(guardedFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('downloadPublicMediaToFile', () => {
+  it('streams downloaded media directly to disk and enforces the byte cap with cleanup', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'media-download-'));
+    try {
+      const okFile = path.join(dir, 'ok.mp4');
+      guardedFetch.mockResolvedValueOnce(new Response('video-bytes'));
+
+      await downloadPublicMediaToFile(
+        'https://cdn.example.com/video.mp4',
+        okFile,
+        64,
+      );
+      expect(await fs.readFile(okFile, 'utf8')).toBe('video-bytes');
+
+      const overflowFile = path.join(dir, 'overflow.mp4');
+      guardedFetch.mockResolvedValueOnce(
+        new Response('0123456789abcdef', {
+          headers: { 'content-length': '4' },
+        }),
+      );
+
+      await expect(
+        downloadPublicMediaToFile(
+          'https://cdn.example.com/large.mp4',
+          overflowFile,
+          8,
+        ),
+      ).rejects.toThrow('size limit');
+      await expect(fs.stat(overflowFile)).rejects.toThrow();
+    } finally {
+      await fs.rm(dir, { force: true, recursive: true });
+    }
   });
 });

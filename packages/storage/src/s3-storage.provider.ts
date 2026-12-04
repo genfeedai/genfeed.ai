@@ -36,6 +36,7 @@ import type {
 } from './storage.provider';
 
 const createStorageError = (message: string) => new Error(message);
+const DEFAULT_IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 const MIME_BY_EXT: Record<string, string> = {
   '.aac': 'audio/aac',
@@ -146,41 +147,32 @@ export class S3StorageProvider implements VersionedStorageProvider {
         filePath,
         () => new StorageReadError('storage_read_invalid_key'),
       );
-      const head = await this.client.send(
-        new HeadObjectCommand({ Bucket: this.bucket, Key: key }),
-        { abortSignal: context.signal },
-      );
-      context.throwIfAborted();
-      if (head.DeleteMarker)
-        throw new StorageReadError('storage_read_unavailable');
-      if (
-        typeof head.ContentLength !== 'number' ||
-        !Number.isSafeInteger(head.ContentLength) ||
-        head.ContentLength < 0 ||
-        typeof head.ETag !== 'string' ||
-        !head.ETag.trim()
-      )
-        throw new StorageReadError('storage_read_invalid_response');
-      if (head.ContentLength > context.maxBytes)
-        throw new StorageReadError('storage_read_limit_exceeded');
-      const version =
-        typeof head.VersionId === 'string' &&
-        head.VersionId.length &&
-        head.VersionId !== 'null'
-          ? head.VersionId
-          : undefined;
-      token = version ? `s3:v:${version}` : `s3:e:${head.ETag}`;
-      if (
-        options.expectedVersion !== undefined &&
-        options.expectedVersion !== token
-      )
-        throw new StorageReadError('storage_read_changed');
+      let ifMatch: string | undefined;
+      let expectedVersionId: string | undefined;
+      if (options.expectedVersion !== undefined) {
+        if (options.expectedVersion.startsWith('s3:v:')) {
+          const parsedVersion = options.expectedVersion.slice(5);
+          if (!parsedVersion || parsedVersion === 'null') {
+            throw new StorageReadError('storage_read_changed');
+          }
+          expectedVersionId = parsedVersion;
+        } else if (options.expectedVersion.startsWith('s3:e:')) {
+          const parsedEtag = options.expectedVersion.slice(5);
+          if (!parsedEtag.trim()) {
+            throw new StorageReadError('storage_read_changed');
+          }
+          ifMatch = parsedEtag;
+        } else {
+          throw new StorageReadError('storage_read_changed');
+        }
+      }
+
       const response = await this.client.send(
         new GetObjectCommand({
           Bucket: this.bucket,
           Key: key,
-          IfMatch: head.ETag,
-          ...(version ? { VersionId: version } : {}),
+          ...(ifMatch ? { IfMatch: ifMatch } : {}),
+          ...(expectedVersionId ? { VersionId: expectedVersionId } : {}),
         }),
         { abortSignal: context.signal },
       );
@@ -192,17 +184,32 @@ export class S3StorageProvider implements VersionedStorageProvider {
       if (response.DeleteMarker)
         throw new StorageReadError('storage_read_unavailable');
       if (
-        response.ContentLength !== head.ContentLength ||
-        response.ETag !== head.ETag ||
-        (version && response.VersionId !== version) ||
-        response.ContentEncoding !== head.ContentEncoding
+        typeof response.ContentLength !== 'number' ||
+        !Number.isSafeInteger(response.ContentLength) ||
+        response.ContentLength < 0 ||
+        typeof response.ETag !== 'string' ||
+        !response.ETag.trim() ||
+        response.ContentRange !== undefined
+      )
+        throw new StorageReadError('storage_read_invalid_response');
+      if (response.ContentLength > context.maxBytes)
+        throw new StorageReadError('storage_read_limit_exceeded');
+      const version =
+        typeof response.VersionId === 'string' &&
+        response.VersionId.length &&
+        response.VersionId !== 'null'
+          ? response.VersionId
+          : undefined;
+      token = version ? `s3:v:${version}` : `s3:e:${response.ETag}`;
+      if (
+        options.expectedVersion !== undefined &&
+        options.expectedVersion !== token
       )
         throw new StorageReadError('storage_read_changed');
-      if (response.ContentRange !== undefined || !body)
-        throw new StorageReadError('storage_read_invalid_response');
+      if (!body) throw new StorageReadError('storage_read_invalid_response');
       result = await collectBoundedStorageBytes(
         body,
-        head.ContentLength,
+        response.ContentLength,
         context,
         undefined,
         lifecycle,
@@ -233,12 +240,14 @@ export class S3StorageProvider implements VersionedStorageProvider {
     file: Buffer,
     filePath: string,
     contentType?: string,
+    cacheControl?: string,
   ): Promise<string> {
     const safeFilePath = assertSafeObjectKey(filePath, createStorageError);
     const resolvedContentType = contentType ?? mimeFromPath(filePath);
     const command = new PutObjectCommand({
       Body: file,
       Bucket: this.bucket,
+      CacheControl: cacheControl ?? DEFAULT_IMMUTABLE_CACHE_CONTROL,
       ContentType: resolvedContentType,
       Key: safeFilePath,
     });
@@ -251,6 +260,7 @@ export class S3StorageProvider implements VersionedStorageProvider {
     localPath: string,
     localRoot: string,
     contentType?: string,
+    cacheControl?: string,
   ): Promise<string> {
     const safeFilePath = assertSafeObjectKey(filePath, createStorageError);
     const containedLocalPath = await resolveContainedPathWithoutSymlinks(
@@ -271,6 +281,7 @@ export class S3StorageProvider implements VersionedStorageProvider {
         params: {
           Body: fileStream,
           Bucket: this.bucket,
+          CacheControl: cacheControl ?? DEFAULT_IMMUTABLE_CACHE_CONTROL,
           ContentLength: fileStats.size,
           ContentType: resolvedContentType,
           Key: safeFilePath,

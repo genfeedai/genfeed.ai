@@ -17,6 +17,7 @@ import { firstValueFrom } from 'rxjs';
 import sharp from 'sharp';
 
 const DIGITS_PATTERN = /\d+/;
+const PREPARE_FILES_CONCURRENCY = 5;
 
 @Injectable()
 export class FilesService {
@@ -152,36 +153,49 @@ export class FilesService {
       voiceText: frame.voiceText,
     }));
 
+    const downloadTasks: Array<() => Promise<string>> = [];
+
     // 1 - Save all images OR image-to-videos clips
     if (imageToVideos.length > 0) {
       this.loggerService.log('Downloading all image to videos');
       for (let i = 0; i < imageToVideos.length; i++) {
-        await this.downloadFile(
-          ingredientId,
-          'image-to-videos',
-          imageToVideos[i],
-          i,
+        const clipId = imageToVideos[i];
+        downloadTasks.push(() =>
+          this.downloadFile(ingredientId, 'image-to-videos', clipId, i),
         );
       }
     } else {
       // 1 - Save all frames
       this.loggerService.log('Downloading all images');
       for (let i = 0; i < images.length; i++) {
-        await this.downloadFile(ingredientId, 'images', images[i], i);
+        const imageId = images[i];
+        downloadTasks.push(() =>
+          this.downloadFile(ingredientId, 'images', imageId, i),
+        );
       }
     }
 
     // 2 - Save all voices
     this.loggerService.log('Downloading all voices');
     for (let i = 0; i < voices.length; i++) {
-      await this.downloadFile(ingredientId, 'voices', voices[i], i);
+      const voiceId = voices[i];
+      downloadTasks.push(() =>
+        this.downloadFile(ingredientId, 'voices', voiceId, i),
+      );
     }
 
     // 3 - Save background music from script variable
     if (musicId) {
       this.loggerService.log('Downloading background music');
-      await this.downloadFile(ingredientId, 'musics', musicId, 0);
+      downloadTasks.push(() =>
+        this.downloadFile(ingredientId, 'musics', musicId, 0),
+      );
     }
+
+    await this.runWithBoundedConcurrency(
+      downloadTasks,
+      PREPARE_FILES_CONCURRENCY,
+    );
 
     this.loggerService.log(`All ${ingredientId} files downloaded`);
 
@@ -191,6 +205,26 @@ export class FilesService {
       imageToVideos,
       voices,
     };
+  }
+
+  private async runWithBoundedConcurrency(
+    tasks: ReadonlyArray<() => Promise<unknown>>,
+    maxConcurrency: number,
+  ): Promise<void> {
+    if (tasks.length === 0) {
+      return;
+    }
+    let nextIndex = 0;
+    const workerCount = Math.min(maxConcurrency, tasks.length);
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (nextIndex < tasks.length) {
+          const currentIndex = nextIndex;
+          nextIndex += 1;
+          await tasks[currentIndex]();
+        }
+      }),
+    );
   }
 
   public async downloadFile(

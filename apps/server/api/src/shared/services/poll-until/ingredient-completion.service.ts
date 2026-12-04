@@ -73,30 +73,56 @@ export class IngredientCompletionService {
     signal?: AbortSignal,
   ): Promise<IngredientDocument[]> {
     const uniqueIds = [...new Set(ingredientIds)];
-    const completed = new Map<string, IngredientDocument>();
+    if (uniqueIds.length === 0) {
+      return [];
+    }
 
-    const { value } = await this.pollUntilService.poll(
+    const terminalIds = new Set<string>();
+
+    await this.pollUntilService.poll(
       async () => {
-        const incompleteIds = uniqueIds.filter((id) => !completed.has(id));
-        const ingredients = await Promise.all(
-          incompleteIds.map((id) => this.readIngredientOrThrow(id, populate)),
+        const incompleteIds = uniqueIds.filter((id) => !terminalIds.has(id));
+        const { docs } = await this.ingredientsService.findAll(
+          {
+            select: { id: true, status: true },
+            where: { id: { in: incompleteIds } },
+          },
+          { pagination: false },
+          false,
         );
+        const rowsById = new Map(docs.map((row) => [row.id, row]));
 
-        for (let index = 0; index < incompleteIds.length; index++) {
-          const ingredient = ingredients[index];
-          if (ingredient && isTerminalStatus(ingredient.status)) {
-            completed.set(incompleteIds[index], ingredient);
+        for (const id of incompleteIds) {
+          const row = rowsById.get(id);
+          if (!row) {
+            throw new HttpException(
+              {
+                detail: `Ingredient with id ${id} not found`,
+                title: 'Ingredient not found',
+              },
+              HttpStatus.NOT_FOUND,
+            );
+          }
+          if (isTerminalStatus(row.status)) {
+            terminalIds.add(id);
           }
         }
 
-        return completed;
+        return terminalIds;
       },
-      (terminalIngredients) => terminalIngredients.size === uniqueIds.length,
+      (completedIds) => completedIds.size === uniqueIds.length,
       { intervalMs: pollIntervalMs, signal, timeoutMs },
     );
 
+    const hydrated = await Promise.all(
+      uniqueIds.map((id) => this.readIngredientOrThrow(id, populate)),
+    );
+    const hydratedById = new Map(
+      hydrated.map((ingredient, index) => [uniqueIds[index], ingredient]),
+    );
+
     return ingredientIds
-      .map((id) => value.get(id))
+      .map((id) => hydratedById.get(id))
       .filter(
         (ingredient): ingredient is IngredientDocument =>
           ingredient !== undefined,

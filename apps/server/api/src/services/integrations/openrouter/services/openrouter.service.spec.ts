@@ -818,4 +818,75 @@ describe('OpenRouterService', () => {
       expect(httpService.post).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('inline usage and bounded generation metadata fallback', () => {
+    it('requests usage inline on chatCompletion and avoids extra /generation GET when cost is returned', async () => {
+      httpService.post.mockReturnValue(
+        of(
+          axiosResponse({
+            choices: [
+              {
+                finish_reason: 'stop',
+                message: { content: 'hi', role: 'assistant' },
+              },
+            ],
+            id: 'gen-inline-1',
+            model: 'openai/gpt-4o-mini',
+            usage: {
+              completion_tokens: 4,
+              cost: 0.0012,
+              prompt_tokens: 10,
+              total_tokens: 14,
+            },
+          }),
+        ),
+      );
+
+      const response = await service.chatCompletion(defaultParams);
+
+      const payload = httpService.post.mock.calls[0][1] as Record<
+        string,
+        unknown
+      >;
+      expect(payload.usage).toEqual({ include: true });
+      expect(response.usage?.cost).toBe(0.0012);
+      expect(httpService.get).not.toHaveBeenCalled();
+    });
+
+    it('passes a bounded 3000ms timeout to the /api/v1/generation fallback when cost is absent', async () => {
+      httpService.post.mockReturnValue(
+        of(
+          axiosResponse({
+            choices: [
+              {
+                finish_reason: 'stop',
+                message: { content: 'hi', role: 'assistant' },
+              },
+            ],
+            id: 'gen-fallback-1',
+            model: 'openai/gpt-4o-mini',
+            usage: {
+              completion_tokens: 4,
+              prompt_tokens: 10,
+              total_tokens: 14,
+            },
+          }),
+        ),
+      );
+      httpService.get.mockReturnValue(
+        of(axiosResponse({ data: { total_cost: 0.0034 } })),
+      );
+
+      const response = await service.chatCompletion(defaultParams);
+
+      expect(response.usage?.cost).toBe(0.0034);
+      expect(httpService.get).toHaveBeenCalledWith(
+        'https://openrouter.ai/api/v1/generation',
+        expect.objectContaining({
+          params: { id: 'gen-fallback-1' },
+          timeout: 3000,
+        }),
+      );
+    });
+  });
 });

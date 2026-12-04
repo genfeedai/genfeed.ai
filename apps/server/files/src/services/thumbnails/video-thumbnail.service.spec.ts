@@ -52,6 +52,11 @@ describe('VideoThumbnailService', () => {
       getPublicUrl: vi.fn(
         (key: string) => `https://bucket.s3.amazonaws.com/${key}`,
       ),
+      uploadBuffer: vi.fn().mockResolvedValue({
+        ETag: 'etag',
+        Key: 'thumbnails/test-id.jpg',
+        Location: 'https://bucket.s3.amazonaws.com/thumbnails/test-id.jpg',
+      }),
       uploadFile: vi.fn().mockResolvedValue({
         ETag: 'etag',
         Key: 'thumbnails/test-id.jpg',
@@ -101,7 +106,7 @@ describe('VideoThumbnailService', () => {
 
   it('randomizes thumbnail identity and returns the URL of the actual stored object when activated', async () => {
     config.isAuthorizedMediaDeliveryEnabled = true;
-    s3Service.uploadFile.mockResolvedValueOnce({
+    s3Service.uploadBuffer.mockResolvedValueOnce({
       ETag: 'etag',
       Key: 'thumbnails/actual-stored-object.jpg',
       Location: 'https://cdn.test/thumb',
@@ -219,7 +224,12 @@ describe('VideoThumbnailService', () => {
 
       expect(s3Service.downloadFromUrl).toHaveBeenCalled();
       expect(ffmpegService.extractFrame).toHaveBeenCalled();
-      expect(s3Service.uploadFile).toHaveBeenCalled();
+      expect(s3Service.uploadBuffer).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Buffer),
+        'image/jpeg',
+      );
+      expect(s3Service.uploadFile).not.toHaveBeenCalled();
       expect(thumbnailUrl).toContain('thumbnails/test-id');
     });
 
@@ -252,7 +262,7 @@ describe('VideoThumbnailService', () => {
       );
     });
 
-    it('cleans the three contained temp files after success', async () => {
+    it('cleans the two contained temp files after success without writing a resized temp file', async () => {
       await service.generateThumbnail(
         'https://example.com/video.mp4',
         'test-id',
@@ -261,20 +271,19 @@ describe('VideoThumbnailService', () => {
       expect(ffmpegService.cleanupTempFiles).toHaveBeenCalledWith(
         expect.stringContaining('input.mp4'),
         expect.stringContaining('thumbnail.jpg'),
-        expect.stringContaining('thumbnail_resized.jpg'),
       );
     });
 
-    it('should use custom width', async () => {
+    it('should use custom width and upload the jpeg buffer directly', async () => {
       const videoUrl = 'https://example.com/video.mp4';
       const ingredientId = 'test-id';
       const width = 1280;
 
       await service.generateThumbnail(videoUrl, ingredientId, 1, width);
 
-      expect(s3Service.uploadFile).toHaveBeenCalledWith(
+      expect(s3Service.uploadBuffer).toHaveBeenCalledWith(
         expect.any(String),
-        expect.stringContaining('thumbnail_resized.jpg'),
+        expect.any(Buffer),
         'image/jpeg',
       );
     });

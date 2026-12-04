@@ -22,6 +22,7 @@ import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
 const REASONING_MANDATORY_ERROR_PATTERN = /reasoning is mandatory/i;
+const GENERATION_METADATA_TIMEOUT_MS = 3_000;
 
 /**
  * Models that cannot turn reasoning off and think at medium effort by
@@ -203,7 +204,11 @@ export class OpenRouterService {
       firstValueFrom(
         this.httpService.post<T>(
           this.apiUrl,
-          { ...this.withRetentionPolicy(body), stream: false },
+          {
+            ...this.withRetentionPolicy(body),
+            stream: false,
+            usage: { include: true },
+          },
           {
             headers: {
               Authorization: `Bearer ${apiKey}`,
@@ -286,6 +291,7 @@ export class OpenRouterService {
         this.httpService.get<{ data?: unknown }>(this.generationUrl, {
           headers: { Authorization: `Bearer ${apiKey}` },
           params: { id: responseId },
+          timeout: GENERATION_METADATA_TIMEOUT_MS,
         }),
       );
       return { response, generationMetadata: metadata.data.data ?? null };
@@ -695,6 +701,7 @@ export class OpenRouterService {
         }>(this.generationUrl, {
           headers: { Authorization: `Bearer ${apiKey}` },
           params: { id: response.id },
+          timeout: GENERATION_METADATA_TIMEOUT_MS,
         }),
       );
       const data = metadata.data.data;

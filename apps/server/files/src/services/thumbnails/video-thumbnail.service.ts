@@ -77,9 +77,7 @@ export class VideoThumbnailService {
       );
 
       // Ensure temp directory exists
-      if (!fs.existsSync(tempPath)) {
-        fs.mkdirSync(tempPath, { recursive: true });
-      }
+      await fs.promises.mkdir(tempPath, { recursive: true });
 
       // Download video from URL or S3
       const downloadStartTime = Date.now();
@@ -91,9 +89,10 @@ export class VideoThumbnailService {
       }
       const downloadDuration = Date.now() - downloadStartTime;
 
-      const videoSizeMB = fs.existsSync(videoPath)
-        ? (fs.statSync(videoPath).size / (1024 * 1024)).toFixed(2)
-        : 'unknown';
+      const videoSizeMB = await fs.promises
+        .stat(videoPath)
+        .then((stats) => (stats.size / (1024 * 1024)).toFixed(2))
+        .catch(() => 'unknown');
 
       this.loggerService.log(`${url} video downloaded`, {
         downloadDuration: `${downloadDuration}ms`,
@@ -129,13 +128,6 @@ export class VideoThumbnailService {
 
       const thumbnailSizeKB = (resizedThumbnailBuffer.length / 1024).toFixed(2);
 
-      const resizedThumbnailPath = resolveContainedPath(
-        tempPath,
-        'thumbnail_resized.jpg',
-        createBadRequest,
-      );
-      fs.writeFileSync(resizedThumbnailPath, resizedThumbnailBuffer);
-
       this.loggerService.log(`${url} thumbnail resized`, {
         ingredientId,
         resizeDuration: `${resizeDuration}ms`,
@@ -144,17 +136,13 @@ export class VideoThumbnailService {
       });
 
       const { s3Key, publicUrl, uploadDuration } = await this.uploadThumbnail(
-        resizedThumbnailPath,
+        resizedThumbnailBuffer,
         safeIngredientId,
         isCover || Boolean(title),
       );
       const totalDuration = Date.now() - thumbnailStartTime;
 
-      await this.ffmpegService.cleanupTempFiles(
-        videoPath,
-        thumbnailPath,
-        resizedThumbnailPath,
-      );
+      await this.ffmpegService.cleanupTempFiles(videoPath, thumbnailPath);
 
       this.loggerService.log(`${url} succeeded`, {
         downloadDuration: `${downloadDuration}ms`,
@@ -187,6 +175,12 @@ export class VideoThumbnailService {
     title?: string,
     coverStyle?: ICoverStyle,
   ): Promise<Buffer> {
+    if (!title && !coverStyle?.signature) {
+      return sharp(framePath)
+        .resize(width, null, { withoutEnlargement: true })
+        .jpeg({ quality: 85 })
+        .toBuffer();
+    }
     const resizedFrame = await sharp(framePath)
       .resize(width, null, { withoutEnlargement: true })
       .toBuffer();
@@ -200,7 +194,7 @@ export class VideoThumbnailService {
   }
 
   private async uploadThumbnail(
-    thumbnailPath: string,
+    thumbnailBuffer: Buffer,
     ingredientId: string,
     isCover: boolean,
   ): Promise<{ s3Key: string; publicUrl: string; uploadDuration: number }> {
@@ -213,9 +207,9 @@ export class VideoThumbnailService {
         : ingredientId,
     );
     const uploadStartTime = Date.now();
-    const uploaded = await this.s3Service.uploadFile(
+    const uploaded = await this.s3Service.uploadBuffer(
       requestedKey,
-      thumbnailPath,
+      thumbnailBuffer,
       'image/jpeg',
     );
     const uploadDuration = Date.now() - uploadStartTime;

@@ -1276,4 +1276,64 @@ describe('MusicGenerationService', () => {
     ).rejects.toThrow('Invalid skill slug');
     expect(skilled.musicProviderRegistry.generate).not.toHaveBeenCalled();
   });
+
+  it('dispatches additional music outputs concurrently while preserving output ordering', async () => {
+    const created = createService();
+
+    let activeAdditional = 0;
+    let maxConcurrentAdditional = 0;
+    let releaseSecond!: () => void;
+    let thirdStarted!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    const thirdStartedPromise = new Promise<void>((resolve) => {
+      thirdStarted = resolve;
+    });
+
+    let generateCalls = 0;
+    created.musicProviderRegistry.generate.mockImplementation(async () => {
+      generateCalls += 1;
+      const call = generateCalls;
+      if (call === 1) {
+        return { externalId: 'ext-1', provider: 'replicate' };
+      }
+      activeAdditional += 1;
+      maxConcurrentAdditional = Math.max(
+        maxConcurrentAdditional,
+        activeAdditional,
+      );
+      if (call === 2) {
+        await secondGate;
+      } else if (call === 3) {
+        thirdStarted();
+      }
+      activeAdditional -= 1;
+      return { externalId: `ext-${call}`, provider: 'replicate' };
+    });
+
+    created.ingredientCompletionService.waitForMultipleIngredientsCompletion.mockResolvedValue(
+      [{ id: 'music-1', status: IngredientStatus.GENERATED }],
+    );
+
+    const generationPromise = created.service.generateMusic(
+      user,
+      buildDto({ outputs: 3, waitForCompletion: true }),
+      request,
+    );
+
+    await thirdStartedPromise;
+    expect(maxConcurrentAdditional).toBe(2);
+    releaseSecond();
+
+    await generationPromise;
+    expect(
+      created.ingredientCompletionService.waitForMultipleIngredientsCompletion,
+    ).toHaveBeenCalledWith(
+      ['music-1', 'music-2', 'music-3'],
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Object),
+    );
+  });
 });

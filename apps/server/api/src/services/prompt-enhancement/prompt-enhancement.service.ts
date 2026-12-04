@@ -24,7 +24,7 @@ import {
 } from '@genfeedai/contracts';
 import type { SkillSectionReceipt } from '@genfeedai/contracts/interfaces/ai';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
 const DEFAULT_TEXT_SYSTEM_PROMPT =
   'You are an expert AI assistant. Follow the instructions carefully and provide high-quality responses.';
@@ -80,6 +80,8 @@ export class PromptEnhancementResponseError extends Error {
 @Traced()
 @Injectable()
 export class PromptEnhancementService {
+  private readonly logger = new Logger(PromptEnhancementService.name);
+
   constructor(
     private readonly openRouter: OpenRouterService,
     private readonly prompts: PromptsService,
@@ -133,26 +135,29 @@ export class PromptEnhancementService {
     const templateKey = input.model
       ? PromptParser.getModelSystemPromptTemplateKey(input.model)
       : (input.systemPromptKey ?? SystemPromptKey.DEFAULT);
-    const basePrompt =
-      options?.preparedSystemPrompt ??
-      ((
-        await this.templates
-          ?.getRenderedPrompt(templateKey, {}, input.organizationId)
-          .catch(() => fallback)
-      )?.trim() ||
-        fallback);
     const sectionReceipts: SkillSectionReceipt[] = [];
-    const skillSections =
-      (await this.skills?.resolveGenerationSkillPromptSections(
-        input.organizationId,
-        input.brandId,
-        requestedSkillSlugs,
-        {
-          actorUserId: input.actorUserId,
-          modality: input.contentType,
-          sectionReceipts,
-        },
-      )) ?? '';
+    const [basePrompt, skillSections, model] = await Promise.all([
+      options?.preparedSystemPrompt !== undefined
+        ? Promise.resolve(options.preparedSystemPrompt)
+        : (
+            this.templates
+              ?.getRenderedPrompt(templateKey, {}, input.organizationId)
+              .catch(() => fallback) ?? Promise.resolve(fallback)
+          ).then((rendered) => rendered?.trim() || fallback),
+      (
+        this.skills?.resolveGenerationSkillPromptSections(
+          input.organizationId,
+          input.brandId,
+          requestedSkillSlugs,
+          {
+            actorUserId: input.actorUserId,
+            modality: input.contentType,
+            sectionReceipts,
+          },
+        ) ?? Promise.resolve('')
+      ).then((sections) => sections ?? ''),
+      this.resolveModel(),
+    ]);
     const guidance = skillSections
       ? `${basePrompt}\n\n${skillSections}`
       : basePrompt;
@@ -169,13 +174,20 @@ export class PromptEnhancementService {
           .filter(Boolean)
           .join('\n\n')
       : guidance;
-    await this.skills?.recordPromptEvidence?.({
-      actorUserId: input.actorUserId,
-      brandId: input.brandId,
-      organizationId: input.organizationId,
-      prompt: `${systemContent}\n\n${input.userPrompt}`,
-    });
-    const model = await this.resolveModel();
+    if (this.skills?.recordPromptEvidence) {
+      void Promise.resolve(
+        this.skills.recordPromptEvidence({
+          actorUserId: input.actorUserId,
+          brandId: input.brandId,
+          organizationId: input.organizationId,
+          prompt: `${systemContent}\n\n${input.userPrompt}`,
+        }),
+      ).catch((error: unknown) => {
+        this.logger.warn(
+          `Failed to record prompt evidence: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+    }
     const response = await this.openRouter.chatCompletion(
       {
         max_tokens: TEXT_GENERATION_LIMITS.promptEnhancement,

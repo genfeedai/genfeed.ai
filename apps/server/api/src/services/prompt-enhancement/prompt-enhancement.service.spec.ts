@@ -25,6 +25,7 @@ function setup() {
     getRenderedPrompt: vi.fn().mockResolvedValue('Existing Studio template'),
   };
   const skills = {
+    recordPromptEvidence: vi.fn().mockResolvedValue(undefined),
     resolveGenerationSkillPromptSections: vi.fn().mockResolvedValue(''),
   };
   const prompts = {
@@ -378,5 +379,43 @@ describe('PromptEnhancementService', () => {
     expect(system.content).toContain(MEDIA_PROMPT_OUTPUT_CONTRACT);
     expect(system.content).not.toContain('Creative direction');
     expect(system.content).not.toContain('Subject rule');
+  });
+
+  it('returns enhanced prompt without waiting on slow or failing skill evidence recording', async () => {
+    const { service, skills, openRouter } = setup();
+    openRouter.chatCompletion.mockResolvedValue({
+      choices: [{ message: { content: 'Enhanced non-blocking prompt' } }],
+    });
+    skills.resolveGenerationSkillPromptSections.mockImplementation(
+      async (
+        _org: string,
+        _brand: string,
+        _slugs: string[],
+        context: { sectionReceipts: unknown[] },
+      ) => {
+        context.sectionReceipts.push({
+          characters: 22,
+          compilerVersion: 'generation-sections-v1',
+          loadedSections: ['Lighting'],
+          mode: 'generation',
+          omittedSections: [],
+          slug: 'cinematic',
+        });
+        return 'Use moody rim lighting';
+      },
+    );
+    skills.recordPromptEvidence.mockReturnValue(
+      Promise.reject(new Error('evidence write failed')),
+    );
+
+    const result = await service.enhance({
+      ...input,
+      contentType: 'image',
+      requestedSkillSlugs: ['cinematic'],
+    });
+
+    expect(result.result).toBe('Enhanced non-blocking prompt');
+    expect(result.skillSections).toHaveLength(1);
+    expect(result.skillSections?.[0]?.slug).toBe('cinematic');
   });
 });

@@ -114,7 +114,7 @@ export function buildArticleGenerationWorkflowDefinition(): SystemWorkflowGraphD
           parameters: {
             childWorkflowId: ARTICLE_HEADER_PROMPT_WORKFLOW_ID,
             itemInputKey: 'request',
-            maxConcurrency: 1,
+            maxConcurrency: 4,
             mode: 'await',
           },
         }),

@@ -42,7 +42,10 @@ vi.mock('sharp', () => {
     metadata: vi.fn().mockResolvedValue({ height: 1080, width: 1920 }),
     png: vi.fn().mockReturnThis(),
     rotate: vi.fn().mockReturnThis(),
-    toBuffer: vi.fn().mockResolvedValue(Buffer.from('processed-image')),
+    toBuffer: vi.fn().mockResolvedValue({
+      data: Buffer.from('processed-image'),
+      info: { height: 1080, width: 1920 },
+    }),
     webp: vi.fn().mockReturnThis(),
   }));
   return { default: mockSharp };
@@ -58,6 +61,12 @@ vi.mock('fs', () => ({
   createWriteStream: vi.fn(),
   existsSync: vi.fn().mockReturnValue(true),
   mkdirSync: vi.fn(),
+  promises: {
+    mkdir: vi.fn().mockResolvedValue(undefined),
+    stat: vi.fn().mockResolvedValue({ size: 17 }),
+    unlink: vi.fn().mockResolvedValue(undefined),
+    writeFile: vi.fn().mockResolvedValue(undefined),
+  },
   readFileSync: vi.fn().mockReturnValue(Buffer.from('file-content')),
   statSync: vi.fn().mockReturnValue({ size: 17 }),
   unlinkSync: vi.fn(),
@@ -170,7 +179,10 @@ describe('UploadService', () => {
       metadata: vi.fn().mockResolvedValue({ height: 1080, width: 1920 }),
       png: vi.fn().mockReturnThis(),
       rotate: vi.fn().mockReturnThis(),
-      toBuffer: vi.fn().mockResolvedValue(Buffer.from('processed-image')),
+      toBuffer: vi.fn().mockResolvedValue({
+        data: Buffer.from('processed-image'),
+        info: { height: 1080, width: 1920 },
+      }),
       webp: vi.fn().mockReturnThis(),
     };
     vi.mocked(sharp).mockReturnValue(
@@ -181,6 +193,10 @@ describe('UploadService', () => {
     (fs.existsSync as Mock).mockReturnValue(true);
     (fs.readFileSync as Mock).mockReturnValue(Buffer.from('file-content'));
     (fs.statSync as Mock).mockReturnValue({ size: 17 });
+    (fs.promises.mkdir as Mock).mockResolvedValue(undefined);
+    (fs.promises.stat as Mock).mockResolvedValue({ size: 17 });
+    (fs.promises.unlink as Mock).mockResolvedValue(undefined);
+    (fs.promises.writeFile as Mock).mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -211,6 +227,10 @@ describe('UploadService', () => {
     (fs.existsSync as Mock).mockReturnValue(true);
     (fs.readFileSync as Mock).mockReturnValue(Buffer.from('file-content'));
     (fs.statSync as Mock).mockReturnValue({ size: 17 });
+    (fs.promises.mkdir as Mock).mockResolvedValue(undefined);
+    (fs.promises.stat as Mock).mockResolvedValue({ size: 17 });
+    (fs.promises.unlink as Mock).mockResolvedValue(undefined);
+    (fs.promises.writeFile as Mock).mockResolvedValue(undefined);
     pipelineMock.mockResolvedValue(undefined);
     isSelfHostedDeploymentMock.mockReturnValue(false);
   });
@@ -274,7 +294,7 @@ describe('UploadService', () => {
           }),
         ).rejects.toThrow(HttpException);
 
-        expect(fs.statSync).not.toHaveBeenCalled();
+        expect(fs.promises.stat).not.toHaveBeenCalled();
         expect(mockStorage.upload).not.toHaveBeenCalled();
         expect(mockStorage.uploadFromFile).not.toHaveBeenCalled();
       },
@@ -350,14 +370,27 @@ describe('UploadService', () => {
       expect(mockStorage.upload).not.toHaveBeenCalled();
     });
 
-    it('should upload PNG file', async () => {
-      await service.uploadToS3('test-key', 'images', {
+    it('should upload PNG file with balanced compression level 6 in a single sharp pass', async () => {
+      mockSharpInstance.metadata.mockRejectedValueOnce(
+        new Error('metadata should not be decoded separately for PNG'),
+      );
+      mockSharpInstance.toBuffer.mockResolvedValueOnce({
+        data: Buffer.from('processed-png'),
+        info: { height: 720, width: 1280 },
+      });
+
+      const result = await service.uploadToS3('test-key', 'images', {
         path: path.join(FILES_TMP_ROOT, 'fixtures', 'image.png'),
         type: 'file',
       });
 
+      expect(result).toMatchObject({
+        height: 720,
+        publicUrl: 'https://s3.example.com/test-key',
+        width: 1280,
+      });
       expect(mockSharpInstance.png).toHaveBeenCalledWith({
-        compressionLevel: 9,
+        compressionLevel: 6,
         quality: 90,
       });
     });
@@ -584,7 +617,7 @@ describe('UploadService', () => {
         {},
       );
       expect(pipelineMock).toHaveBeenCalled();
-      expect(fs.unlinkSync).toHaveBeenCalled();
+      expect(fs.promises.unlink).toHaveBeenCalled();
       expect(result.publicUrl).toBe('https://s3.example.com/test-key');
     });
 
@@ -666,10 +699,7 @@ describe('UploadService', () => {
       safeFetchMock.mockResolvedValue(
         remoteResponse('video-content', { 'content-type': 'video/mp4' }),
       );
-      (fs.existsSync as Mock).mockReturnValue(false);
-      (fs.mkdirSync as Mock).mockImplementationOnce(() => {
-        throw new Error('EACCES');
-      });
+      (fs.promises.mkdir as Mock).mockRejectedValueOnce(new Error('EACCES'));
 
       const status = await rejectionStatus(
         service.uploadToS3('test-key', 'videos', {
@@ -836,10 +866,10 @@ describe('UploadService', () => {
         }),
       ).rejects.toThrow('ffprobe failed');
 
-      expect(fs.unlinkSync).toHaveBeenCalledWith(
+      expect(fs.promises.unlink).toHaveBeenCalledWith(
         expect.stringContaining('.mp4'),
       );
-      expect((fs.unlinkSync as Mock).mock.calls[0]?.[0]).not.toContain(
+      expect((fs.promises.unlink as Mock).mock.calls[0]?.[0]).not.toContain(
         'test-key',
       );
       expect(mockStorage.uploadFromFile).not.toHaveBeenCalled();

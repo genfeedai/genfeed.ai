@@ -20,10 +20,16 @@ describe('IngredientCompletionService', () => {
   const ingredientB = '550e8400-e29b-41d4-a716-446655440002';
   const ingredientC = '550e8400-e29b-41d4-a716-446655440003';
   let service: IngredientCompletionService;
-  let ingredientsService: { findOne: ReturnType<typeof vi.fn> };
+  let ingredientsService: {
+    findAll: ReturnType<typeof vi.fn>;
+    findOne: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
-    ingredientsService = { findOne: vi.fn() };
+    ingredientsService = {
+      findAll: vi.fn(),
+      findOne: vi.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -166,14 +172,26 @@ describe('IngredientCompletionService', () => {
 
   describe('waitForMultipleIngredientsCompletion()', () => {
     it('resolves once every ingredient is terminal, in input order', async () => {
+      ingredientsService.findAll.mockImplementation(
+        async (query: { where: { id: { in: string[] } } }) => ({
+          docs: query.where.id.in.map((id) =>
+            ingredient(id, IngredientStatus.GENERATED),
+          ),
+        }),
+      );
       ingredientsService.findOne.mockImplementation((query: { id: string }) =>
-        Promise.resolve(ingredient(query.id, IngredientStatus.GENERATED)),
+        Promise.resolve({
+          ...ingredient(query.id, IngredientStatus.GENERATED),
+          populated: true,
+        }),
       );
 
+      const populate = [{ path: 'prompt' }] as never;
       const promise = service.waitForMultipleIngredientsCompletion(
         [ingredientA, ingredientB, ingredientC],
         60_000,
         100,
+        populate,
       );
       await vi.runAllTimersAsync();
       const result = await promise;
@@ -183,27 +201,46 @@ describe('IngredientCompletionService', () => {
         ingredientB,
         ingredientC,
       ]);
+      expect(
+        result.every(
+          (r) => (r as unknown as { populated?: boolean }).populated,
+        ),
+      ).toBe(true);
+      expect(ingredientsService.findAll).toHaveBeenCalledWith(
+        {
+          select: { id: true, status: true },
+          where: { id: { in: [ingredientA, ingredientB, ingredientC] } },
+        },
+        { pagination: false },
+        false,
+      );
     });
 
-    it('keeps polling until the slowest ingredient completes', async () => {
+    it('batches status polling for only incomplete ids and hydrates populated records once complete', async () => {
       let attempts = 0;
-      ingredientsService.findOne.mockImplementation((query: { id: string }) => {
-        // ingredient B stays processing for the first two rounds, then completes.
-        if (query.id === ingredientB) {
-          attempts++;
-          return Promise.resolve(
-            ingredient(
-              ingredientB,
-              attempts >= 3
-                ? IngredientStatus.GENERATED
-                : IngredientStatus.PROCESSING,
-            ),
-          );
-        }
-        return Promise.resolve(
-          ingredient(query.id, IngredientStatus.GENERATED),
-        );
-      });
+      const polledBatches: string[][] = [];
+      ingredientsService.findAll.mockImplementation(
+        async (query: { where: { id: { in: string[] } } }) => {
+          polledBatches.push(query.where.id.in);
+          return {
+            docs: query.where.id.in.map((id) => {
+              if (id === ingredientB) {
+                attempts++;
+                return ingredient(
+                  ingredientB,
+                  attempts >= 3
+                    ? IngredientStatus.GENERATED
+                    : IngredientStatus.PROCESSING,
+                );
+              }
+              return ingredient(id, IngredientStatus.GENERATED);
+            }),
+          };
+        },
+      );
+      ingredientsService.findOne.mockImplementation((query: { id: string }) =>
+        Promise.resolve(ingredient(query.id, IngredientStatus.GENERATED)),
+      );
 
       const promise = service.waitForMultipleIngredientsCompletion(
         [ingredientA, ingredientB],
@@ -217,24 +254,43 @@ describe('IngredientCompletionService', () => {
         IngredientStatus.GENERATED,
         IngredientStatus.GENERATED,
       ]);
-      expect(attempts).toBeGreaterThanOrEqual(3);
+      expect(polledBatches).toEqual([
+        [ingredientA, ingredientB],
+        [ingredientB],
+        [ingredientB],
+      ]);
       expect(
-        ingredientsService.findOne.mock.calls.filter(
-          ([query]) => query.id === ingredientA,
-        ),
-      ).toHaveLength(1);
+        ingredientsService.findOne.mock.calls.map(([query]) => query.id),
+      ).toEqual([ingredientA, ingredientB]);
+    });
+
+    it('throws NotFound if any polled ingredient disappears mid-poll', async () => {
+      ingredientsService.findAll.mockResolvedValue({
+        docs: [ingredient(ingredientA, IngredientStatus.GENERATED)],
+      });
+
+      const promise = service.waitForMultipleIngredientsCompletion(
+        [ingredientA, ingredientB],
+        60_000,
+        100,
+      );
+      const expectation = expect(promise).rejects.toBeInstanceOf(HttpException);
+      await vi.runAllTimersAsync();
+      await expectation;
     });
 
     it('throws PollTimeoutException if any ingredient never completes', async () => {
-      ingredientsService.findOne.mockImplementation((query: { id: string }) =>
-        Promise.resolve(
-          ingredient(
-            query.id,
-            query.id === ingredientB
-              ? IngredientStatus.PROCESSING
-              : IngredientStatus.GENERATED,
+      ingredientsService.findAll.mockImplementation(
+        async (query: { where: { id: { in: string[] } } }) => ({
+          docs: query.where.id.in.map((id) =>
+            ingredient(
+              id,
+              id === ingredientB
+                ? IngredientStatus.PROCESSING
+                : IngredientStatus.GENERATED,
+            ),
           ),
-        ),
+        }),
       );
 
       const promise = service.waitForMultipleIngredientsCompletion(

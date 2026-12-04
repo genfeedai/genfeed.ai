@@ -319,14 +319,15 @@ export class MusicGenerationService {
     organizationId: string,
     brandId: string | undefined,
   ): Promise<string> {
-    const brand = brandId
-      ? await this.brandsService.findOne({ id: brandId, organizationId })
-      : null;
-    const organizationSettings =
-      await this.organizationSettingsService.findOneSelect(
+    const [brand, organizationSettings] = await Promise.all([
+      brandId
+        ? this.brandsService.findOne({ id: brandId, organizationId })
+        : Promise.resolve(null),
+      this.organizationSettingsService.findOneSelect(
         { organizationId },
         { defaultMusicModel: true },
-      );
+      ),
+    ]);
     const brandDefault = brand?.defaultMusicModel;
     const organizationDefault = organizationSettings?.defaultMusicModel;
 
@@ -452,8 +453,21 @@ export class MusicGenerationService {
     if (!firstGenerationId) {
       return pendingIds;
     }
-    for (let index = 1; index < outputs; index++) {
-      await this.prepareAdditionalOutput(params, pendingIds, baseSeed, index);
+    if (outputs > 1) {
+      const additionalIndices = Array.from(
+        { length: outputs - 1 },
+        (_, offset) => offset + 1,
+      );
+      const additionalIds = await Promise.all(
+        additionalIndices.map((index) =>
+          this.prepareAdditionalOutput(params, baseSeed, index),
+        ),
+      );
+      for (const id of additionalIds) {
+        if (id) {
+          pendingIds.push(id);
+        }
+      }
     }
     return pendingIds;
   }
@@ -481,10 +495,9 @@ export class MusicGenerationService {
 
   private async prepareAdditionalOutput(
     params: MusicDispatchParams,
-    pendingIds: string[],
     baseSeed: number,
     outputIndex: number,
-  ): Promise<void> {
+  ): Promise<string | null> {
     let metadataId: string | null = null;
     let ingredientId: string | null = null;
     try {
@@ -519,7 +532,6 @@ export class MusicGenerationService {
           user: params.user,
         },
       );
-      pendingIds.push(ingredientId);
       await this.startGeneration({
         ...params,
         ingredientId,
@@ -527,6 +539,7 @@ export class MusicGenerationService {
         outputIndex,
         seed: baseSeed >= 0 ? baseSeed + outputIndex : -1,
       });
+      return ingredientId;
     } catch (error: unknown) {
       this.loggerService.error(
         `${params.url} failed while preparing output ${outputIndex + 1}`,
@@ -544,6 +557,7 @@ export class MusicGenerationService {
       if (metadataId) {
         await this.metadataService.patch(metadataId, { externalId: undefined });
       }
+      return ingredientId;
     }
   }
 

@@ -2,6 +2,7 @@ import './instrument';
 
 import {
   bootstrap,
+  configureLoadBalancerKeepAlive,
   registerGracefulDrain,
   setupServiceShell,
 } from '@libs/bootstrap';
@@ -34,7 +35,7 @@ async function main() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     abortOnError: false,
     logger: ['error'],
-    snapshot: true,
+    snapshot: process.env.NODE_ENV === 'development',
   });
 
   const configService = app.get(ConfigService);
@@ -132,6 +133,7 @@ async function main() {
     }
 
     await app.listen(port);
+    configureLoadBalancerKeepAlive(app.getHttpServer());
 
     logger.debug(`Files processing service is running on port ${port}`);
     logger.debug(`Connected to Redis: ${configService.get('REDIS_URL')}`);

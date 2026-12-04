@@ -676,4 +676,60 @@ describe('FilesService', () => {
       expect(service.isDeleteTempFilesEnabled).toBe(true);
     });
   });
+
+  describe('prepareAllFiles', () => {
+    it('downloads files concurrently with bounded concurrency', async () => {
+      let inFlight = 0;
+      let maxConcurrent = 0;
+      const resolvers: Array<() => void> = [];
+
+      const downloadSpy = vi
+        .spyOn(service, 'downloadFile')
+        .mockImplementation(async (_id, _folder, fileUrl) => {
+          inFlight += 1;
+          maxConcurrent = Math.max(maxConcurrent, inFlight);
+          await new Promise<void>((resolve) => {
+            resolvers.push(resolve);
+          });
+          inFlight -= 1;
+          return `/tmp/${fileUrl}`;
+        });
+
+      const frames = Array.from({ length: 4 }, (_, i) => ({
+        duration: 3,
+        image: `img-${i}`,
+        overlayText: `Slide ${i}`,
+        voice: `voice-${i}`,
+        voiceText: `Voice ${i}`,
+      }));
+      const runPromise = service.prepareAllFiles(
+        mockIngredientId,
+        frames,
+        'music-1',
+      );
+
+      await vi.waitFor(() => {
+        expect(resolvers.length).toBe(5);
+      });
+      expect(maxConcurrent).toBe(5);
+
+      const firstBatch = resolvers.splice(0, 5);
+      for (const resolve of firstBatch) {
+        resolve();
+      }
+      await vi.waitFor(() => {
+        expect(resolvers.length).toBe(4);
+      });
+      const secondBatch = resolvers.splice(0, 4);
+      for (const resolve of secondBatch) {
+        resolve();
+      }
+
+      const prepared = await runPromise;
+      expect(downloadSpy).toHaveBeenCalledTimes(9);
+      expect(prepared.images).toHaveLength(4);
+      expect(prepared.voices).toHaveLength(4);
+      expect(maxConcurrent).toBe(5);
+    });
+  });
 });

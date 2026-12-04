@@ -148,10 +148,9 @@ export class WebhooksService {
     providerDurationSeconds?: number,
   ): Promise<void> {
     const categoryValue = normalizeCategory(category);
-    const ingredient = await this.ingredientsService.findOneSelect(
-      { id: ingredientId },
-      { metadataId: true },
-    );
+    const ingredient = await this.ingredientsService.findOne({
+      id: ingredientId,
+    });
 
     if (!ingredient) {
       throw new Error(`Ingredient ${ingredientId} not found`);
@@ -169,6 +168,7 @@ export class WebhooksService {
       categoryValue,
       externalId,
       ingredientId,
+      initialIngredient: ingredient,
       integration: 'direct',
       metadataId,
       observer,
@@ -205,6 +205,9 @@ export class WebhooksService {
   private async finalizeWebhookMedia(input: {
     categoryValue: IngredientCategory;
     ingredientId: string;
+    initialIngredient?: NonNullable<
+      Awaited<ReturnType<IngredientsService['findOne']>>
+    >;
     metadataId: string;
     url: string;
     integration: string;
@@ -216,9 +219,11 @@ export class WebhooksService {
     // The provider's answer is in hand now; the upload below is our own time.
     const providerFinishedAt = new Date();
 
-    const current = await this.ingredientsService.findOne({
-      id: input.ingredientId,
-    });
+    const current =
+      input.initialIngredient ??
+      (await this.ingredientsService.findOne({
+        id: input.ingredientId,
+      }));
     if (current && (await this.reopenTimedOutGeneration(current))) {
       this.loggerService.log(
         `${logContext} provider finished after the processing timeout, recovering`,
@@ -254,12 +259,14 @@ export class WebhooksService {
     await input.observer?.beforeFinalize(uploadMetadata);
 
     // Re-populate the user after patch to preserve the canonical relation.
-    const ingredient = await this.ingredientsService.findOne({
-      id: input.ingredientId,
-    });
-    const metadata = await this.metadataService.findOne({
-      id: input.metadataId,
-    });
+    const [ingredient, metadata] = await Promise.all([
+      this.ingredientsService.findOne({
+        id: input.ingredientId,
+      }),
+      this.metadataService.findOne({
+        id: input.metadataId,
+      }),
+    ]);
 
     if (!ingredient) {
       this.loggerService.error(
@@ -423,7 +430,16 @@ export class WebhooksService {
 
       const ingredient = await this.ingredientsService.findOneSelect(
         { metadataId: metadata.id },
-        { id: true },
+        {
+          brandId: true,
+          category: true,
+          generationError: true,
+          id: true,
+          metadataId: true,
+          organizationId: true,
+          status: true,
+          userId: true,
+        },
       );
       if (!ingredient) {
         // The failure reason still belongs on the metadata record when the
@@ -439,8 +455,9 @@ export class WebhooksService {
         return;
       }
 
-      await this.handleFailedGenerationForIngredient(
+      await this.finalizeFailedIngredient(
         ingredient.id.toString(),
+        ingredient,
         errorMessage,
       );
     } catch (error: unknown) {
@@ -473,6 +490,25 @@ export class WebhooksService {
       });
       return;
     }
+
+    await this.finalizeFailedIngredient(ingredientId, ingredient, errorMessage);
+  }
+
+  private async finalizeFailedIngredient(
+    ingredientId: string,
+    ingredient: {
+      brandId?: string | null;
+      category: string;
+      generationError?: string | null;
+      id: string;
+      metadataId?: string | null;
+      organizationId?: string | null;
+      status: string;
+      userId?: string | null;
+    },
+    errorMessage?: string,
+  ): Promise<void> {
+    const logContext = `${this.constructorName} handleFailedGenerationForIngredient`;
 
     const generationError =
       !errorMessage?.trim() ||
@@ -635,17 +671,16 @@ export class WebhooksService {
       return;
     }
 
-    const owner =
-      await this.postProcessingOrchestrator.findNotificationOwner(ingredient);
-    const storyboard =
-      await this.postProcessingOrchestrator.findStoryboardContext(ingredient);
-
     const ingredientCategory = categoryToMediaType(categoryValue);
-    const cdnUrl = await this.postProcessingOrchestrator.authorizeProcessingUrl(
-      ingredient.organizationId,
-      ingredientId,
-      `${this.configService.ingredientsEndpoint}/${ingredientCategory}s/${ingredientId}`,
-    );
+    const [owner, storyboard, cdnUrl] = await Promise.all([
+      this.postProcessingOrchestrator.findNotificationOwner(ingredient),
+      this.postProcessingOrchestrator.findStoryboardContext(ingredient),
+      this.postProcessingOrchestrator.authorizeProcessingUrl(
+        ingredient.organizationId,
+        ingredientId,
+        `${this.configService.ingredientsEndpoint}/${ingredientCategory}s/${ingredientId}`,
+      ),
+    ]);
     const metadata = ingredient.metadata as
       | {
           width?: number;

@@ -250,27 +250,29 @@ export class ImagesController {
     };
 
     // Ingredient votes are written with the voter's organization.
-    const vote = await this.votesService.findOneSelect(
-      {
-        entityId: imageId,
-        entityModel: ActivityEntityModel.INGREDIENT,
-        isDeleted: false,
-        organizationId: readScope.organizationId,
-        userId: user.userId ?? user.id,
-      },
-      { id: true },
-    );
+    const [vote, projected] = await Promise.all([
+      this.votesService.findOneSelect(
+        {
+          entityId: imageId,
+          entityModel: ActivityEntityModel.INGREDIENT,
+          isDeleted: false,
+          organizationId: readScope.organizationId,
+          userId: user.userId ?? user.id,
+        },
+        { id: true },
+      ),
+      this.evaluationProjection
+        ? this.evaluationProjection.attachToItem(mergedData, {
+            brandId: readScope.brandId,
+            contentType: 'image',
+          })
+        : Promise.resolve(mergedData),
+    ]);
 
-    mergedData.hasVoted = !!vote;
-
-    return serializeSingle(
-      request,
-      IngredientSerializer,
-      (await this.evaluationProjection?.attachToItem(mergedData, {
-        brandId: readScope.brandId,
-        contentType: 'image',
-      })) ?? mergedData,
-    );
+    return serializeSingle(request, IngredientSerializer, {
+      ...(projected ?? mergedData),
+      hasVoted: !!vote,
+    });
   }
 
   @Delete(':imageId')

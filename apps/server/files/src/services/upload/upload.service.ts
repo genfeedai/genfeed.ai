@@ -132,10 +132,11 @@ export class UploadService {
       FILES_TMP_ROOT,
       contentType,
     );
+    const { size } = await fs.promises.stat(containedFilePath);
     return {
       publicUrl: this.storage.getUrl(storedPath),
       s3Key: storedPath,
-      size: fs.statSync(containedFilePath).size,
+      size,
     };
   }
 
@@ -177,11 +178,9 @@ export class UploadService {
       createBadRequest,
     );
     const tmpDir = path.dirname(tmpPath);
-    if (!fs.existsSync(tmpDir)) {
-      fs.mkdirSync(tmpDir, { recursive: true });
-    }
+    await fs.promises.mkdir(tmpDir, { recursive: true });
     try {
-      fs.writeFileSync(
+      await fs.promises.writeFile(
         /* lgtm[js/path-injection] contained via resolveContainedPath */
         tmpPath,
         buffer,
@@ -189,12 +188,12 @@ export class UploadService {
       return await probe(tmpPath);
     } finally {
       // Ensure cleanup even if errors occur
-      if (fs.existsSync(tmpPath)) {
-        fs.unlinkSync(
+      await fs.promises
+        .unlink(
           /* lgtm[js/path-injection] contained via resolveContainedPath */
           tmpPath,
-        );
-      }
+        )
+        .catch(() => undefined);
     }
   }
 
@@ -236,7 +235,7 @@ export class UploadService {
       source.path,
       createBadRequest,
     );
-    const size = fs.statSync(filePath).size;
+    const { size } = await fs.promises.stat(filePath);
     // A transport-provided type (e.g. the HTTP Content-Type of a remote
     // download) wins over the extension sniff, which cannot classify
     // extension-less URLs and only knows a narrow extension list.
@@ -253,7 +252,10 @@ export class UploadService {
     if (contentType.startsWith('video/')) {
       const metadata = await this.getVideoDimensions(filePath);
       ({ width, height, duration, hasAudio } = metadata);
-    } else if (contentType.startsWith('image/')) {
+    } else if (
+      contentType.startsWith('image/') &&
+      contentType.includes('gif')
+    ) {
       ({ width, height } = await this.getImageDimensions(filePath));
     } else if (contentType.startsWith('audio/')) {
       ({ audioCodec, container, duration } = await this.probeAudio(filePath));
@@ -381,9 +383,7 @@ export class UploadService {
         createBadRequest,
       );
       const tmpDir = path.dirname(tmpPath);
-      if (!fs.existsSync(tmpDir)) {
-        fs.mkdirSync(tmpDir, { recursive: true });
-      }
+      await fs.promises.mkdir(tmpDir, { recursive: true });
 
       let sizeBytes = 0;
       const byteCap = new Transform({
@@ -409,12 +409,12 @@ export class UploadService {
           { signal: abort.signal },
         );
       } catch (error: unknown) {
-        if (fs.existsSync(tmpPath)) {
-          fs.unlinkSync(
+        await fs.promises
+          .unlink(
             /* lgtm[js/path-injection] contained via resolveContainedPath */
             tmpPath,
-          );
-        }
+          )
+          .catch(() => undefined);
         throw error;
       }
 
@@ -467,12 +467,12 @@ export class UploadService {
       // uploadToS3's finally only sees spooledPath once preparation returned;
       // a corrupt download (sharp/ffprobe failure) would otherwise leak the
       // spooled file in FILES_TMP_ROOT/downloads forever.
-      if (fs.existsSync(spooled.tmpPath)) {
-        fs.unlinkSync(
+      await fs.promises
+        .unlink(
           /* lgtm[js/path-injection] contained via resolveContainedPath */
           spooled.tmpPath,
-        );
-      }
+        )
+        .catch(() => undefined);
       throw error;
     }
   }
@@ -496,7 +496,10 @@ export class UploadService {
       );
       ({ width, height, duration, hasAudio } = metadata);
       contentType = 'video/mp4';
-    } else if (contentType.startsWith('image/')) {
+    } else if (
+      contentType.startsWith('image/') &&
+      contentType.includes('gif')
+    ) {
       ({ width, height } = await this.getImageDimensions(body));
     } else if (contentType.startsWith('audio/')) {
       ({ audioCodec, container, duration } = await this.probeBufferViaTempFile(
@@ -588,20 +591,35 @@ export class UploadService {
       // A vector has no JPEG-style background to flatten onto: keep the
       // transparency and store a PNG every consumer can render.
       const rendered = await processor
-        .png({ compressionLevel: 9 })
+        .png({ compressionLevel: 6 })
         .toBuffer({ resolveWithObject: true });
       body = rendered.data;
       width = rendered.info.width;
       height = rendered.info.height;
       contentType = 'image/png';
     } else if (prepared.contentType.includes('png')) {
-      body = await processor.png({ compressionLevel: 9, quality }).toBuffer();
+      const rendered = await processor
+        .png({ compressionLevel: 6, quality })
+        .toBuffer({ resolveWithObject: true });
+      body = rendered.data;
+      width = rendered.info.width;
+      height = rendered.info.height;
       contentType = 'image/png';
     } else if (prepared.contentType.includes('webp')) {
-      body = await processor.webp({ quality }).toBuffer();
+      const rendered = await processor
+        .webp({ quality })
+        .toBuffer({ resolveWithObject: true });
+      body = rendered.data;
+      width = rendered.info.width;
+      height = rendered.info.height;
       contentType = 'image/webp';
     } else {
-      body = await processor.jpeg({ quality }).toBuffer();
+      const rendered = await processor
+        .jpeg({ quality })
+        .toBuffer({ resolveWithObject: true });
+      body = rendered.data;
+      width = rendered.info.width;
+      height = rendered.info.height;
       contentType = 'image/jpeg';
     }
 
@@ -793,11 +811,13 @@ export class UploadService {
 
       throw error;
     } finally {
-      if (prepared?.spooledPath && fs.existsSync(prepared.spooledPath)) {
-        fs.unlinkSync(
-          /* lgtm[js/path-injection] contained via resolveContainedPath */
-          prepared.spooledPath,
-        );
+      if (prepared?.spooledPath) {
+        await fs.promises
+          .unlink(
+            /* lgtm[js/path-injection] contained via resolveContainedPath */
+            prepared.spooledPath,
+          )
+          .catch(() => undefined);
       }
     }
   }

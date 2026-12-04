@@ -182,4 +182,58 @@ describe('GenerationHarnessSettingsService', () => {
       } as unknown as UpdateGenerationHarnessSettings),
     ).rejects.toThrow('boolean');
   });
+
+  it('fetches organization, settings, and brand concurrently with a single brand lookup in get()', async () => {
+    let inFlight = 0;
+    let maxConcurrent = 0;
+    let brandQueries = 0;
+    const resolvers: Array<() => void> = [];
+    const deferred = <T>(value: T) =>
+      new Promise<T>((resolve) => {
+        inFlight += 1;
+        maxConcurrent = Math.max(maxConcurrent, inFlight);
+        resolvers.push(() => {
+          inFlight -= 1;
+          resolve(value);
+        });
+        if (resolvers.length === 3) {
+          for (const release of resolvers.splice(0)) {
+            release();
+          }
+        }
+      });
+
+    const prisma = {
+      brand: {
+        findFirst: async () => {
+          brandQueries += 1;
+          return deferred({ id: 'brand', isPromptEnhancementEnabled: false });
+        },
+        updateMany: async () => ({ count: 1 }),
+      },
+      organization: {
+        findFirst: async () => deferred({ id: 'org' }),
+      },
+      organizationSetting: {
+        findUnique: async () =>
+          deferred({ isPromptEnhancementEnabled: true, organizationId: 'org' }),
+        upsert: async () => ({}),
+      },
+    };
+    const service = new GenerationHarnessSettingsService(
+      prisma as unknown as PrismaService,
+    );
+
+    const result = await service.get('org', 'brand');
+
+    expect(result).toEqual({
+      brandEnabled: false,
+      brandId: 'brand',
+      isEnabled: false,
+      organizationEnabled: true,
+      source: 'brand',
+    });
+    expect(brandQueries).toBe(1);
+    expect(maxConcurrent).toBe(3);
+  });
 });

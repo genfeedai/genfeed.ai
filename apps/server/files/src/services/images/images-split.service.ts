@@ -9,6 +9,8 @@ export interface SplitImageResult {
   height: number;
 }
 
+const SPLIT_CROP_CONCURRENCY = 4;
+
 @Injectable()
 export class ImagesSplitService {
   constructor(private readonly loggerService: LoggerService) {}
@@ -50,44 +52,61 @@ export class ImagesSplitService {
       'ImagesSplitService',
     );
 
-    const frames: SplitImageResult[] = [];
+    const totalCells = gridRows * gridCols;
+    const cells: Array<{
+      height: number;
+      index: number;
+      left: number;
+      top: number;
+      width: number;
+    }> = [];
 
     for (let row = 0; row < gridRows; row++) {
       for (let col = 0; col < gridCols; col++) {
-        const index = row * gridCols + col;
-
-        // Calculate position with border inset
-        const left = col * cellWidth + safeInset;
-        const top = row * cellHeight + safeInset;
-        const width = cellWidth - safeInset * 2;
-        const height = cellHeight - safeInset * 2;
-
-        try {
-          const frameBuffer = await sharp(buffer)
-            .extract({ height, left, top, width })
-            .jpeg({ quality: 95 })
-            .toBuffer();
-
-          frames.push({
-            buffer: frameBuffer,
-            height,
-            index,
-            width,
-          });
-
-          this.loggerService.log(
-            `Extracted frame ${index + 1}/${gridRows * gridCols} (${width}x${height})`,
-            'ImagesSplitService',
-          );
-        } catch (error: unknown) {
-          this.loggerService.error(
-            `Failed to extract frame ${index + 1}`,
-            error instanceof Error ? error.stack : String(error),
-            'ImagesSplitService',
-          );
-          throw error instanceof Error ? error : new Error(String(error));
-        }
+        cells.push({
+          height: cellHeight - safeInset * 2,
+          index: row * gridCols + col,
+          left: col * cellWidth + safeInset,
+          top: row * cellHeight + safeInset,
+          width: cellWidth - safeInset * 2,
+        });
       }
+    }
+
+    const frames: SplitImageResult[] = [];
+
+    for (let start = 0; start < cells.length; start += SPLIT_CROP_CONCURRENCY) {
+      const batch = cells.slice(start, start + SPLIT_CROP_CONCURRENCY);
+      const batchFrames = await Promise.all(
+        batch.map(async ({ height, index, left, top, width }) => {
+          try {
+            const frameBuffer = await sharp(buffer)
+              .extract({ height, left, top, width })
+              .jpeg({ quality: 95 })
+              .toBuffer();
+
+            this.loggerService.log(
+              `Extracted frame ${index + 1}/${totalCells} (${width}x${height})`,
+              'ImagesSplitService',
+            );
+
+            return {
+              buffer: frameBuffer,
+              height,
+              index,
+              width,
+            };
+          } catch (error: unknown) {
+            this.loggerService.error(
+              `Failed to extract frame ${index + 1}`,
+              error instanceof Error ? error.stack : String(error),
+              'ImagesSplitService',
+            );
+            throw error instanceof Error ? error : new Error(String(error));
+          }
+        }),
+      );
+      frames.push(...batchFrames);
     }
 
     this.loggerService.log(
