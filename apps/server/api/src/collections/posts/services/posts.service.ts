@@ -103,6 +103,7 @@ export type PostCreateInput = Omit<CreatePostDto, 'credentialId'> & {
   agentStrategyId?: string;
   agentThreadId?: string;
   brandId?: string;
+  brandedReceiptState?: string;
   credentialId?: string | null;
   organizationId?: string;
   originalPostId?: string;
