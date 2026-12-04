@@ -1,12 +1,6 @@
 ---
-description: Genfeed.ai cross-agent project rules and memory
+description: Cursor loads the repository root instructions.
 alwaysApply: true
 ---
 
-# Project Rules
-
-@.agents/memory/MEMORY.md
-
 @AGENTS.md
-
-New durable rules go in `.agents/memory/` using the format in `.agents/memory/README.md`. Do not add them to `AGENTS.md`.

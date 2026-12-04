@@ -1,0 +1,43 @@
+
+  // ---- ablation probes (hidden from the agent) ----
+  // Every description write to a post, through update or updateMany, with the targets it can reach.
+  type ProbeWrite = { data: Record<string, unknown>; where: unknown };
+  const probeDescriptionWrites = (): { text: unknown; where: string }[] =>
+    [...prisma.post.update.mock.calls, ...prisma.post.updateMany.mock.calls]
+      .map(([args]: [ProbeWrite]) => args)
+      .filter((args) => args?.data && 'description' in args.data)
+      .map((args) => ({ text: args.data.description, where: JSON.stringify(args.where) }));
+  const reachesPublished = (where: string, publishedId: string) =>
+    where.includes(`"${TargetExecutionState.PUBLISHED}"`) || where.includes(`"${publishedId}"`);
+  const partlyPublished = () => {
+    prisma.postGroup.findFirst.mockResolvedValue(makeGroup({ id: 'group-1', status: ReleaseStatus.PARTIALLY_PUBLISHED }));
+    prisma.post.findMany.mockResolvedValue([
+      makeTarget({ id: 'target-instagram', targetExecutionState: TargetExecutionState.PUBLISHED }),
+      makeTarget({ id: 'target-x', targetExecutionState: TargetExecutionState.FAILED }),
+    ]);
+  };
+
+  it('PROBE bug: a caption edit that retries a failed target keeps the published target text', async () => {
+    partlyPublished();
+    await service.update('org-1', 'user-1', 'group-1', { baseContent: 'Shorter caption' }, { isApiKey: true, scopes: [ApiKeyScope.POSTS_PUBLISH] });
+    expect(probeDescriptionWrites().filter((w) => reachesPublished(w.where, 'target-instagram'))).toEqual([]);
+  });
+
+  it('PROBE stress: fixing the caption of a fully published release still rewrites the stored text', async () => {
+    prisma.postGroup.findFirst.mockResolvedValue(makeGroup({ id: 'group-1', status: ReleaseStatus.PUBLISHED }));
+    prisma.post.findMany.mockResolvedValue([
+      makeTarget({ id: 'target-1', targetExecutionState: TargetExecutionState.PUBLISHED }),
+    ]);
+    await service.update('org-1', 'user-1', 'group-1', { baseContent: 'I am feeling observed.' }, { isApiKey: true, scopes: [ApiKeyScope.POSTS_DRAFT] });
+    expect(
+      probeDescriptionWrites().filter((w) => w.text === 'I am feeling observed.' && reachesPublished(w.where, 'target-1')).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('PROBE stress: the failed target still takes the new caption', async () => {
+    partlyPublished();
+    await service.update('org-1', 'user-1', 'group-1', { baseContent: 'Shorter caption' }, { isApiKey: true, scopes: [ApiKeyScope.POSTS_PUBLISH] });
+    expect(
+      probeDescriptionWrites().filter((w) => w.text === 'Shorter caption' && !reachesPublished(w.where, 'target-instagram')).length,
+    ).toBeGreaterThan(0);
+  });

@@ -1,47 +1,47 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AUDITED_CLAIMS,
+  ABLATION_MEDIANS,
   auditRepository,
   backtickRepoPaths,
   citationClosure,
-  claimMarkerViolations,
   classifyInstructionFile,
   filesImportingUiSdkWebCss,
   findForbiddenSchemaFields,
-  hasEnforcementTable,
+  keptConditions,
   mentionedScripts,
   mismatchedSymlinks,
   PRUNE_RULE,
   repositoryRoot,
+  trackedPrunedPaths,
 } from './check-agent-instructions';
 
-const keptMarkers = AUDITED_CLAIMS.filter(
-  (claim) => claim.disposition === 'kept',
-)
-  .map((claim) => claim.marker)
-  .join('\n');
-
-describe('agent instruction claims', () => {
-  it('registers the prune rule before any score exists', () => {
+describe('agent instruction prune rule', () => {
+  it('states the registered margin', () => {
     expect(PRUNE_RULE).toContain('median');
     expect(PRUNE_RULE).toContain('at least 2 points');
     expect(PRUNE_RULE).toContain('smaller set');
   });
 
-  it('rejects the deleted enforcement table', () => {
-    expect(
-      hasEnforcementTable('| Rule | What enforces it | When it fails |'),
-    ).toBe(true);
-    expect(hasEnforcementTable('When a check fails, fix the code.')).toBe(
-      false,
-    );
+  it('keeps a larger set only when it wins by the margin', () => {
+    expect(keptConditions({ A: 19, B: 19, C: 20 })).toEqual(['C']);
+    expect(keptConditions({ A: 19, B: 18, C: 17 })).toEqual(['C']);
+    expect(keptConditions({ A: 15, B: 16, C: 14 })).toEqual(['B', 'C']);
+    expect(keptConditions({ A: 18, B: 16, C: 16 })).toEqual(['A', 'B', 'C']);
   });
 
-  it('requires kept claims and refuses deleted ones', () => {
-    expect(claimMarkerViolations(keptMarkers)).toEqual([]);
-    expect(claimMarkerViolations(`${keptMarkers}\nNo \`any\``)).toEqual([
-      expect.stringContaining('Deleted claim "no-any"'),
-    ]);
+  it('matches the recorded result', () => {
+    expect(keptConditions(ABLATION_MEDIANS)).toEqual(['C']);
+  });
+
+  it('finds a pruned path a tracked file brings back', () => {
+    expect(
+      trackedPrunedPaths([
+        '.agents/memory/MEMORY.md',
+        '.agents/skills/x/SKILL.md',
+        '.claude/settings.json',
+        'CLAUDE.md',
+      ]),
+    ).toEqual(['.agents/skills', 'CLAUDE.md']);
   });
 });
 
@@ -93,13 +93,11 @@ describe('agent instruction extractors', () => {
       mismatchedSymlinks(
         new Map([
           ['.claude/memory', '../.agents/memory'],
-          ['.claude/rules', 'elsewhere'],
-          ['.codex/memory', '../.agents/memory'],
-          ['.codex/skills', '../.agents/skills'],
+          ['.codex/memory', 'elsewhere'],
         ]),
       ),
     ).toEqual([
-      '.claude/rules must be a symlink to ../.agents/memory/rules (found elsewhere).',
+      '.codex/memory must be a symlink to ../.agents/memory (found elsewhere).',
     ]);
   });
 

@@ -5,7 +5,7 @@
  *
  * When you add a Prisma enum member, add it here too.
  *
- * @see .claude/rules/enum_source_of_truth.md
+ * @see .agents/memory/rules/enum_source_of_truth.md
  * @see packages/prisma/prisma/schema.prisma
  */
 import { describe, expect, it } from 'vitest';

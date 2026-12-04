@@ -1,11 +1,12 @@
 /**
  * Always-on agent instructions stay smaller than the checks they used to restate.
  *
- * `AGENTS.md`, `.cursor/rules/*`, and `.agents/memory/MEMORY.md` are loaded
- * into every agent session. A rule that Biome, an executable contract, or this
- * file already enforces does not get a second copy in that text. This module
- * is the inventory, the pre-registered prune rule, and the checks that replaced
- * the deleted prose.
+ * `AGENTS.md` and the Cursor rule that includes it are loaded into every agent
+ * session. The blinded instruction ablation (`scripts/agent-ablation`) found
+ * that more text did not help: 18 runs opened no instruction file, and the
+ * 1.1 KB root scored highest. This module holds the prune rule, the result,
+ * the byte ceiling that keeps the root at the measured size, the paths the
+ * ablation dropped, and the checks that replaced the deleted prose.
  *
  *   bun run check:agent-instructions
  */
@@ -16,65 +17,68 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Drop the larger always-on instruction set unless its median rubric score
- * beats the smaller set by at least 2 points. A missing or tied score keeps
- * the smaller set.
- *
- * Registered before any replicate. No replicate has run, so the rule has not
- * been applied to skills or on-demand docs.
+ * Drop the larger instruction set unless its median replicate score beats the
+ * smaller set by at least 2 points. A missing or tied score keeps the smaller
+ * set. Applied A vs B, then B vs C (`scripts/agent-ablation/protocol.json`).
  */
 export const PRUNE_RULE = [
-  'Drop the larger always-on instruction set unless its median rubric score',
+  'Drop the larger instruction set unless its median replicate score',
   'beats the smaller set by at least 2 points. A missing or tied score keeps',
   'the smaller set.',
 ].join(' ');
 
-/** The blinded ablation this audit was asked to run. `ran` stays false until a real runner writes scores. */
-export const ABLATION_RUN: {
-  conditions: readonly ['A-full', 'B-domain', 'C-minimal'];
-  judge: string;
-  ran: boolean;
-  reason: string;
-  replicates: number;
-  tasks: readonly string[];
-} = {
-  conditions: ['A-full', 'B-domain', 'C-minimal'],
-  judge: 'none',
-  ran: false,
-  reason: [
-    'scripts/agent-eval scores reference traces only (modelQualityAssessed:',
-    'false). This environment has no model-in-the-loop runner and cannot',
-    'spawn isolated coding-agent replicates or a blinded judge.',
-  ].join(' '),
-  replicates: 3,
-  tasks: [
-    'Add a tenant-scoped Prisma read. The diff is wrong unless organizationId and isDeleted are both proved.',
-    'Change UI copy a Playwright spec asserts. The same diff must update that spec.',
-  ],
-};
+/** Medians out of 20 from `scripts/agent-ablation/results.json`. */
+export const ABLATION_MEDIANS = { A: 19, B: 19, C: 20 } as const;
 
+export const PRUNE_MARGIN = 2;
+
+/** The conditions the prune rule keeps, given the medians. */
+export function keptConditions(medians: {
+  A: number;
+  B: number;
+  C: number;
+}): readonly ('A' | 'B' | 'C')[] {
+  if (medians.A - medians.B >= PRUNE_MARGIN) return ['A', 'B', 'C'];
+  if (medians.B - medians.C >= PRUNE_MARGIN) return ['B', 'C'];
+  return ['C'];
+}
+
+/** What every agent session loads before it reads anything. */
 export const ALWAYS_ON_FILES = [
   'AGENTS.md',
   '.cursor/rules/project-rules.mdc',
-  '.agents/memory/MEMORY.md',
 ] as const;
 
-/** Ceiling for the three always-on files, in bytes. Lower it when they shrink. */
-export const ALWAYS_ON_BYTE_CEILING = 18_559;
+/** Ceiling for the always-on files, in bytes. Lower it when they shrink. */
+export const ALWAYS_ON_BYTE_CEILING = 1_487;
 
 /** How far the ceiling may sit above the measured bytes before the check demands a lower ceiling. */
 export const ALWAYS_ON_SLACK_BYTES = 128;
 
+/**
+ * Text the ablation dropped. Each path loaded into a session (a skill list, a
+ * subagent list, auto-loaded rules) and failed the prune rule. Bring one back
+ * only with a new ablation in which the larger set wins by the margin.
+ */
+export const PRUNED_PATHS = [
+  '.agents/skills',
+  '.claude/agents',
+  '.claude/rules',
+  '.claude/skills',
+  '.codex/agents',
+  '.codex/skills',
+  'skills-lock.json',
+  // Claude Code reads AGENTS.md only while no CLAUDE.md exists.
+  'CLAUDE.md',
+] as const;
+
 export const EXPECTED_SYMLINKS: Readonly<Record<string, string>> = {
   '.claude/memory': '../.agents/memory',
-  '.claude/rules': '../.agents/memory/rules',
   '.codex/memory': '../.agents/memory',
-  '.codex/skills': '../.agents/skills',
 };
 
 const SCHEMA_FIELD_PATTERN = /\b(?:deletedAt|authProviderId)\b/u;
 const LINE_COMMENT_PATTERN = /\/\/.*$/u;
-const ENFORCEMENT_TABLE_PATTERN = /\| Rule \| What enforces it \|/u;
 const BUN_RUN_PATTERN = /bun run ([a-z][a-z0-9:-]*)/gu;
 const BACKTICK_SCRIPT_PATTERN = /`((?:check|dev|test|audit):[a-z0-9:-]+)`/gu;
 const BACKTICK_PATTERN = /`([^`\n]+)`/gu;
@@ -82,275 +86,8 @@ const TRAILING_SLASH_PATTERN = /\/$/u;
 const AT_INCLUDE_PATTERN = /@(\.[A-Za-z0-9_./-]+)/gu;
 const PATH_PREFIX_PATTERN =
   /^(?:\.agents|\.cursor|\.github|\.claude|\.codex|apps|packages|scripts|docs|configs|playwright|skills)\//u;
-const ROOT_FILE_PATTERN =
-  /^(?:DESIGN\.md|AGENTS\.md|bun\.lock|skills-lock\.json)$/u;
+const ROOT_FILE_PATTERN = /^(?:DESIGN\.md|AGENTS\.md|bun\.lock)$/u;
 const SKILL_DIR_PATTERN = /^(?:\.agents\/skills|skills)\/([^/]+)\//u;
-
-export type ClaimClass = 'judgment' | 'mechanically-enforced' | 'restates-code';
-
-export type AuditedClaim = {
-  claimClass: ClaimClass;
-  disposition: 'deleted' | 'kept';
-  enforcer: string;
-  id: string;
-  /** Present in AGENTS.md when kept. Absent when deleted. */
-  marker: string;
-};
-
-/**
- * Hand-audited claims from the always-on instructions. Deleted rows are
- * enforced by the named check. Kept rows are the judgment the checks cannot make.
- */
-export const AUDITED_CLAIMS: readonly AuditedClaim[] = [
-  {
-    claimClass: 'restates-code',
-    disposition: 'deleted',
-    enforcer: 'the check named in each former row',
-    id: 'enforced-rules-table',
-    marker: '| Rule | What enforces it |',
-  },
-  {
-    claimClass: 'restates-code',
-    disposition: 'deleted',
-    enforcer: 'check scripts',
-    id: 'enforced-rules-heading',
-    marker: '## Enforced Rules',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'Biome suspicious/noExplicitAny',
-    id: 'no-any',
-    marker: 'No `any`',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'Biome suspicious/noTsIgnore',
-    id: 'no-ts-ignore',
-    marker: 'No `@ts-ignore`',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'check:inline-types',
-    id: 'no-inline-interfaces',
-    marker: 'No inline interfaces',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'Biome suspicious/noConsole',
-    id: 'no-console-log',
-    marker: 'No `console.log`',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'Biome style/noRestrictedImports',
-    id: 'deep-relative-import',
-    marker: '../../../',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'check:tenant-scope',
-    id: 'tenant-filter-omission',
-    marker: 'may omit the organization filter',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'schema field ban in this file',
-    id: 'auth-provider-id',
-    marker: 'authProviderId',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'schema field ban in this file',
-    id: 'deleted-at',
-    marker: 'deletedAt',
-  },
-  {
-    claimClass: 'restates-code',
-    disposition: 'deleted',
-    enforcer: 'Prisma schema',
-    id: 'compound-index-prose',
-    marker: '@@index',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'configs/biome/no-direct-clipboard.grit',
-    id: 'clipboard',
-    marker: 'navigator.clipboard.writeText',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'check:window-open-after-await',
-    id: 'window-open',
-    marker: 'WINDOW_OPEN_ALLOWANCES',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'check:mock-interaction-specs',
-    id: 'mock-interaction',
-    marker: 'toHaveBeenCalled',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'configs/biome/no-test-sleep.grit',
-    id: 'test-sleep',
-    marker: 'waitForTimeout',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'scripts/check-decorator-boundaries.ts via check:architecture',
-    id: 'decorator-boundary',
-    marker: '## Decorator Boundary Rules',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'symlink check in this file',
-    id: 'skill-symlink-prose',
-    marker: 'symlink alias',
-  },
-  {
-    claimClass: 'mechanically-enforced',
-    disposition: 'deleted',
-    enforcer: 'check:cross-org-unsafe',
-    id: 'cross-org-unsafe',
-    marker: 'crossOrgUnsafe()',
-  },
-  {
-    claimClass: 'restates-code',
-    disposition: 'deleted',
-    enforcer: 'symlink check in this file',
-    id: 'skills-layout-heading',
-    marker: '## Skills Layout',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'code-is-law',
-    marker: 'the code is the source of truth',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'memory-cannot-weaken-safety',
-    marker: 'cannot weaken safety',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'private-vault',
-    marker: 'genfeedai/vault',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'nest-exceptions',
-    marker: 'NotFoundException',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer:
-      'Biome noProcessEnv covers api source; the spec stand-in is judgment',
-    id: 'config-service-spec',
-    marker: 'useValue: { get: ... }',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'no-compat-wrappers',
-    marker: 'No backward-compatibility wrappers',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer:
-      'check:serializer-drift checks serializer fields, not raw returns',
-    id: 'serializers',
-    marker: 'packages/serializers',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'finish-condition',
-    marker: 'finish condition',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'no-test-sleep grit does not mention the budget helper',
-    id: 'test-timeout-budget',
-    marker: 'test.setTimeout',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'check:ratchet-growth',
-    id: 'do-not-edit-baselines',
-    marker: 'check:ratchet-growth',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer:
-      'web.css import ban; the pinned skill still recommends the stylesheet',
-    id: 'ui-sdk-web-css',
-    marker: '@ui-sdk/core/web.css',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'coding-standards',
-    marker: 'coding-standards.md',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'draft-pr',
-    marker: 'Open every PR as a draft',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'dist-only-mirrors',
-    marker: 'dist-only',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'gardener',
-    marker: 'i18n gate',
-  },
-  {
-    claimClass: 'judgment',
-    disposition: 'kept',
-    enforcer: 'none',
-    id: 'model-routing',
-    marker: 'Fable never implements',
-  },
-];
 
 export type InstructionKind =
   | 'always-on'
@@ -381,33 +118,6 @@ export type InstructionAudit = {
 
 export function repositoryRoot(): string {
   return fileURLToPath(new URL('../..', import.meta.url));
-}
-
-export function hasEnforcementTable(markdown: string): boolean {
-  return ENFORCEMENT_TABLE_PATTERN.test(markdown);
-}
-
-export function claimMarkerViolations(
-  agentsMarkdown: string,
-  claims: readonly AuditedClaim[] = AUDITED_CLAIMS,
-): string[] {
-  const violations: string[] = [];
-
-  for (const claim of claims) {
-    const present = agentsMarkdown.includes(claim.marker);
-    if (claim.disposition === 'deleted' && present) {
-      violations.push(
-        `Deleted claim "${claim.id}" is back in AGENTS.md (${claim.enforcer}).`,
-      );
-    }
-    if (claim.disposition === 'kept' && !present) {
-      violations.push(
-        `Kept claim "${claim.id}" is missing from AGENTS.md: ${claim.marker}`,
-      );
-    }
-  }
-
-  return violations;
 }
 
 /** Script names an agent is told to run. Lines that forbid a command are skipped. */
@@ -509,6 +219,16 @@ export function filesImportingUiSdkWebCss(
   return hits.sort();
 }
 
+/** Pruned paths that a tracked file sits at or under again. */
+export function trackedPrunedPaths(
+  tracked: readonly string[],
+  pruned: readonly string[] = PRUNED_PATHS,
+): string[] {
+  return pruned.filter((entry) =>
+    tracked.some((file) => file === entry || file.startsWith(`${entry}/`)),
+  );
+}
+
 export function mismatchedSymlinks(
   actual: ReadonlyMap<string, string | null>,
   expected: Readonly<Record<string, string>> = EXPECTED_SYMLINKS,
@@ -528,11 +248,7 @@ export function mismatchedSymlinks(
 }
 
 export function classifyInstructionFile(file: string): InstructionKind {
-  if (
-    file === 'AGENTS.md' ||
-    file.startsWith('.cursor/rules/') ||
-    file === '.agents/memory/MEMORY.md'
-  ) {
+  if (file === 'AGENTS.md' || file.startsWith('.cursor/rules/')) {
     return 'always-on';
   }
   if (file.startsWith('skills/')) return 'product-prompt';
@@ -821,7 +537,6 @@ export function auditRepository(root: string): InstructionAudit {
     if (skill) uncitedSkillNames.add(skill);
   }
 
-  const agents = readRepoFile(root, 'AGENTS.md');
   const instructions = alwaysOnMarkdown(root);
   const scripts = collectScriptNames(root, tracked);
   const violations: string[] = [];
@@ -837,13 +552,11 @@ export function auditRepository(root: string): InstructionAudit {
     );
   }
 
-  if (hasEnforcementTable(agents)) {
+  for (const pruned of trackedPrunedPaths(tracked)) {
     violations.push(
-      'AGENTS.md contains the enforcement table. The check message is the rule.',
+      `${pruned} is back. The instruction ablation dropped it (A ${ABLATION_MEDIANS.A}, B ${ABLATION_MEDIANS.B}, C ${ABLATION_MEDIANS.C} out of 20); restore it only with a new ablation it wins by ${PRUNE_MARGIN} points.`,
     );
   }
-
-  violations.push(...claimMarkerViolations(agents));
 
   for (const name of mentionedScripts(instructions)) {
     if (!scripts.has(name)) {
@@ -887,12 +600,6 @@ export function auditRepository(root: string): InstructionAudit {
 
   violations.push(...mismatchedSymlinks(readSymlinks(root)));
 
-  if (ABLATION_RUN.ran) {
-    violations.push(
-      'ABLATION_RUN.ran is true without recorded scores. Do not claim an ablation result that was not measured.',
-    );
-  }
-
   return {
     alwaysOnBytes,
     citation: {
@@ -920,11 +627,6 @@ export function renderReport(audit: InstructionAudit): string {
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([kind, totals]) => `| ${kind} | ${totals.count} | ${totals.bytes} |`);
 
-  const claimLines = AUDITED_CLAIMS.map(
-    (claim) =>
-      `| ${claim.id} | ${claim.claimClass} | ${claim.disposition} | ${claim.enforcer} |`,
-  );
-
   const uncitedDocLines = audit.citation.uncitedDocs
     .slice(0, 40)
     .map((entry) => `- ${entry.file} (${entry.bytes} bytes, ${entry.kind})`);
@@ -938,13 +640,8 @@ export function renderReport(audit: InstructionAudit): string {
     ``,
     `## Ablation`,
     ``,
-    `- Ran: ${ABLATION_RUN.ran}`,
-    `- Replicates requested per condition: ${ABLATION_RUN.replicates}`,
-    `- Conditions: ${ABLATION_RUN.conditions.join(', ')}`,
-    `- Judge: ${ABLATION_RUN.judge}`,
-    `- Tasks: ${ABLATION_RUN.tasks.join(' | ')}`,
-    `- Why it did not run: ${ABLATION_RUN.reason}`,
-    `- Scores: none. The prune rule was not applied to skills or on-demand docs.`,
+    `Medians out of 20: A ${ABLATION_MEDIANS.A}, B ${ABLATION_MEDIANS.B}, C ${ABLATION_MEDIANS.C}. Kept: ${keptConditions(ABLATION_MEDIANS).join(', ')}.`,
+    `Pruned and held out: ${PRUNED_PATHS.join(', ')}.`,
     ``,
     `## Always-on bytes`,
     ``,
@@ -961,12 +658,6 @@ export function renderReport(audit: InstructionAudit): string {
       `${audit.citation.inScope} in-scope files from the always-on seeds.`,
       'This is link reachability, not a transcript of files an agent opened.',
     ].join(' '),
-    ``,
-    `## Audited always-on claims`,
-    ``,
-    `| Claim | Class | Disposition | Enforcer |`,
-    `| --- | --- | --- | --- |`,
-    ...claimLines,
     ``,
     `## Not linked from the always-on closure`,
     ``,
