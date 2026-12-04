@@ -33,6 +33,7 @@ describe('ArticlesContentService brand brief fallback', () => {
       {} as never,
       {
         getRenderedPrompt: vi.fn().mockResolvedValue('rendered prompt'),
+        updateMetadata: vi.fn().mockResolvedValue(undefined),
       } as never,
       { findOne: vi.fn().mockResolvedValue({ id: 'brand_1' }) } as never,
       { findOne: vi.fn().mockResolvedValue(null) } as never,

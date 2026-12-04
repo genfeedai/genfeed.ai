@@ -19,7 +19,7 @@ const ENUMS = {
 
 /** Anything that composes the harness or the generation brief for a prompt. */
 const BRAND_CONTEXT_CALLS =
-  /\b(resolveBrief|resolveSnapshotBrief\w*|composeBrief|runImageGenerationBrief|runVideoGenerationBrief|HarnessGenerationService|ContentHarnessService)\b/;
+  /\b(resolveBrief|resolveTextBrief|resolveSnapshotBrief\w*|composeBrief|runImageGenerationBrief|runVideoGenerationBrief|HarnessGenerationService|ContentHarnessService)\b/;
 
 const WITH_SOURCE: ReadonlyArray<GenerationTypeEntry['path']> = [
   'harness',

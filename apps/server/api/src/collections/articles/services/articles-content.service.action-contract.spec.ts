@@ -129,6 +129,7 @@ describe('ArticlesContentService load-context action output', () => {
       } as ArticleDocument,
       organizationId,
       modelConfig,
+      'user_1',
     );
 
     expect(() =>
