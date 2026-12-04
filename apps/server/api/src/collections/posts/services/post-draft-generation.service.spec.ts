@@ -526,6 +526,59 @@ describe('PostDraftGenerationService', () => {
       });
     });
 
+    it('saves the hashtags of an Instagram post as its first comment', async () => {
+      mockBrandedText.generate.mockResolvedValue(completed());
+      mockPostsService.create.mockResolvedValue({ id: 'post-9' });
+      await service.generateDraftText(
+        { ...brandedDto, platform: CredentialPlatform.INSTAGRAM },
+        identity,
+      );
+      const request = mockBrandedText.generate.mock.calls[0][0];
+
+      await request.persistText(
+        'Monday, again.\n\nFirst comment: #coffee #monday',
+      );
+
+      const saved = mockPostsService.create.mock.calls.map((call) => {
+        const post = call[0] as {
+          description: string;
+          label: string;
+          parentId?: string;
+        };
+        return {
+          description: post.description,
+          label: post.label,
+          parentId: post.parentId,
+        };
+      });
+      expect(saved).toEqual([
+        { description: 'Monday, again.', label: '', parentId: undefined },
+        {
+          description: '#coffee #monday',
+          label: 'First comment',
+          parentId: 'post-9',
+        },
+      ]);
+    });
+
+    it('keeps the whole text as the caption when an Instagram post has no first comment line', async () => {
+      mockBrandedText.generate.mockResolvedValue(completed());
+      mockPostsService.create.mockResolvedValue({ id: 'post-9' });
+      await service.generateDraftText(
+        { ...brandedDto, platform: CredentialPlatform.INSTAGRAM },
+        identity,
+      );
+      const request = mockBrandedText.generate.mock.calls[0][0];
+
+      await request.persistText('Monday, again. #coffee');
+
+      expect(
+        mockPostsService.create.mock.calls.map(
+          (call) => (call[0] as { description: string }).description,
+        ),
+      ).toEqual(['Monday, again. #coffee']);
+    });
+
     it('refuses a draft that is not a post and names the reason', async () => {
       mockBrandedText.generate.mockResolvedValue(completed());
       await service.generateDraftText(brandedDto, identity, undefined, {

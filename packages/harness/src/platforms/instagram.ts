@@ -10,6 +10,9 @@ import type {
 } from '../types';
 import { isMotionFormat, matchesPlatform } from './platform-match';
 
+/** The line that starts the first comment when a post is written in one piece. */
+export const INSTAGRAM_FIRST_COMMENT_MARKER = 'First comment:';
+
 export function isInstagramPlatform(
   platform: string | null | undefined,
 ): boolean {
@@ -25,8 +28,13 @@ function buildInstagramPlatformContribution(
 
   const limit = getPlatformPreviewLimit(CredentialPlatform.INSTAGRAM);
 
+  const captionRule =
+    'Write the caption in three to five words: the hook is the caption, and the detail lives in the visual.';
+  const foldRule =
+    'If the caption runs longer, land the hook in the first 125 characters; that is all a reader sees before "more".';
   const styleDirectives = [
-    'Land the hook in the first 125 characters of the caption; that is all a reader sees before "more".',
+    captionRule,
+    foldRule,
     'The caption adds to the visual (context, story, the takeaway); it does not repeat what is already on screen.',
     'For carousels: slide one is the hook, one idea per slide, the last slide gives the next step.',
   ];
@@ -37,12 +45,13 @@ function buildInstagramPlatformContribution(
     );
   }
 
-  const hashtagRule = `Hashtags go in the caption and each one names something in the post: ${describeChannelHashtagRule(CredentialPlatform.INSTAGRAM)}, never a block of generic tags.`;
+  const hashtagRule = `Hashtags go in the first comment, not the caption, and each one names something in the post: ${describeChannelHashtagRule(CredentialPlatform.INSTAGRAM)}, never a block of generic tags. When you write the whole post, end it with a line "${INSTAGRAM_FIRST_COMMENT_MARKER}" followed by the hashtags; Genfeed saves that part as the first comment.`;
   const linkRule =
     'Do not write "link in bio" without saying what the link gives the reader.';
   const guardrails = [hashtagRule, linkRule];
   const marks: HarnessRuleMark[] = [
-    { kind: 'style', subject: 'caption-length', text: styleDirectives[0] },
+    { kind: 'style', subject: 'caption-length', text: captionRule },
+    { kind: 'style', subject: 'caption-length', text: foldRule },
     { kind: 'style', subject: 'hashtags', text: hashtagRule },
     { kind: 'style', subject: 'links', text: linkRule },
   ];

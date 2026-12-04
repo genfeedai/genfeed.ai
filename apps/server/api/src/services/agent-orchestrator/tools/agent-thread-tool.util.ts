@@ -6,7 +6,6 @@ import { CredentialPlatform } from '@genfeedai/contracts';
 const X_REPLY_MAX_WEIGHTED_CHARACTERS = 280;
 export const THREAD_REPLY_LABEL = 'Thread reply';
 export const GROK_FEEDBACK_LABEL = 'Grok feedback request';
-export const FIRST_COMMENT_LABEL = 'First comment';
 const MAX_THREAD_REPLIES_PER_CALL = 10;
 
 const GROK_MENTION = '@grok';

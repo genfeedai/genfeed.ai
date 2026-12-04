@@ -53,6 +53,40 @@ describe('brand rules over platform defaults', () => {
     expect(brief.guardrails.join('\n')).toContain('hashtags');
   });
 
+  it('asks for a three to five word caption and hashtags in a first comment when the brand has no rule on either', async () => {
+    const brief = await compose(INSTAGRAM_PLATFORM_HARNESS_PACK, 'instagram', {
+      styleDirectives: ['Short, punchy sentences.'],
+    });
+
+    expect(brief.styleDirectives.join('\n')).toContain(
+      'caption in three to five words',
+    );
+    expect(brief.guardrails.join('\n')).toContain(
+      'Hashtags go in the first comment, not the caption',
+    );
+    expect(brief.guardrails.join('\n')).toContain('First comment:');
+  });
+
+  it('follows a brand that puts hashtags back in the caption and asks for a longer description', async () => {
+    const brief = await compose(INSTAGRAM_PLATFORM_HARNESS_PACK, 'instagram', {
+      styleDirectives: [
+        'Put hashtags at the end of the caption.',
+        'Write the description in two to three sentences.',
+      ],
+    });
+
+    const text = everyLine(brief);
+    expect(text).not.toContain('first comment');
+    expect(text).not.toContain('First comment:');
+    expect(text).not.toContain('three to five words');
+    expect(brief.styleDirectives).toContain(
+      'Put hashtags at the end of the caption.',
+    );
+    expect(brief.styleDirectives).toContain(
+      'Write the description in two to three sentences.',
+    );
+  });
+
   it('keeps the network character limit whatever the brand says', async () => {
     const brief = await compose(INSTAGRAM_PLATFORM_HARNESS_PACK, 'instagram', {
       styleDirectives: ['Captions: no hashtags, as long as you like.'],

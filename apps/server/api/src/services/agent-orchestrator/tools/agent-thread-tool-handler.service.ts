@@ -6,6 +6,7 @@ import {
   threadExpansionBlockReason,
 } from '@api/collections/posts/controllers/operations/posts-generation.helpers';
 import type { PostDocument } from '@api/collections/posts/post.schema';
+import { FIRST_COMMENT_LABEL } from '@api/collections/posts/services/post-first-comment.util';
 import {
   type PostCreateInput,
   PostsService,
@@ -14,7 +15,6 @@ import { BrandedContentActionsService } from '@api/endpoints/ai-actions/branded-
 import type { BrandedPostsOutcomeV1 } from '@api/endpoints/ai-actions/branded-text-actions.types';
 import {
   type AddThreadPostsInput,
-  FIRST_COMMENT_LABEL,
   GROK_FEEDBACK_LABEL,
   parseAddFirstCommentInput,
   parseAddThreadPostsInput,

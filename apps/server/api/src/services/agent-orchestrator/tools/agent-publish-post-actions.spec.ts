@@ -285,6 +285,84 @@ describe('createAgentTextDraft', () => {
     });
   });
 
+  describe('firstComment', () => {
+    function commentWorld() {
+      const saved: Array<{
+        description: string;
+        label: string;
+        parentId?: string;
+        platform?: string;
+      }> = [];
+      const postsService = {
+        create: async (dto: {
+          description: string;
+          label: string;
+          parentId?: string;
+          platform?: string;
+        }) => {
+          saved.push({
+            description: dto.description,
+            label: dto.label,
+            parentId: dto.parentId,
+            platform: dto.platform,
+          });
+          return { id: dto.parentId ? 'comment-1' : 'post-1' };
+        },
+        getChildren: async () => [],
+      } as unknown as PostsService;
+      return { postsService, saved };
+    }
+
+    it('saves hashtags as a first comment under the draft, not in the caption', async () => {
+      const world = commentWorld();
+
+      const result = await createAgentTextDraft(
+        world.postsService,
+        {
+          content: 'Monday, again.',
+          firstComment: { platform: 'Instagram', text: ' #coffee #monday ' },
+        },
+        context({}),
+        PostVisibility.PRIVATE,
+      );
+
+      expect(result).toMatchObject({
+        data: {
+          firstComment: { id: 'comment-1', text: '#coffee #monday' },
+          id: 'post-1',
+        },
+        success: true,
+      });
+      expect(world.saved).toEqual([
+        { description: 'Monday, again.', label: 'Monday, again.' },
+        {
+          description: '#coffee #monday',
+          label: 'First comment',
+          parentId: 'post-1',
+          platform: 'instagram',
+        },
+      ]);
+    });
+
+    it('refuses a first comment for a channel that has none, before saving anything', async () => {
+      const world = commentWorld();
+
+      const result = await createAgentTextDraft(
+        world.postsService,
+        {
+          content: 'A post.',
+          firstComment: { platform: 'twitter', text: '#tag' },
+        },
+        context({}),
+        PostVisibility.PRIVATE,
+      );
+
+      expect(result).toMatchObject({ creditsUsed: 0, success: false });
+      expect(result.error).toContain('First comments are only available');
+      expect(world.saved).toEqual([]);
+    });
+  });
+
   it('refuses a draft with no text and no media instead of failing in the database', async () => {
     const world = draftWorld();
 

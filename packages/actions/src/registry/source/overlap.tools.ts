@@ -17,7 +17,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
     description:
       'Create a post draft from supplied text for review. On MCP this never publishes or schedules: confirmed and existing-content publishing are rejected, and scheduledAt is ignored. Use create_scheduled_release for release drafts or confirmed scheduling. Existing-content publishing is available only in the Genfeed app.',
     mcpDescription:
-      'Save a reviewable draft from text or media. To change a draft you already saved, pass its postId and the same brandId instead of saving again: content and title replace the draft’s text and title, and mediaUrls replaces the ordered media (an empty list removes it). What you leave out stays as it is. A missing or foreign postId fails; it never makes a copy. This tool never publishes or schedules.',
+      'Save a reviewable draft from text or media. To change a draft you already saved, pass its postId and the same brandId instead of saving again: content and title replace the draft’s text and title, and mediaUrls replaces the ordered media (an empty list removes it). firstComment saves a first comment under the draft (Instagram hashtags go there, not in the caption); with postId it replaces the existing one. What you leave out stays as it is. A missing or foreign postId fails; it never makes a copy. This tool never publishes or schedules.',
     mcpHiddenParameters: [
       'caption',
       'confirmed',
@@ -66,6 +66,23 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         ingredientId: {
           description: 'Ingredient ID to publish directly.',
           type: 'string',
+        },
+        firstComment: {
+          description:
+            'A first comment saved under the draft: Instagram hashtags go here, not in the caption. Names the channel it is for (Instagram, YouTube, LinkedIn, Facebook or Reddit). With postId it replaces the draft’s existing first comment.',
+          properties: {
+            platform: {
+              description:
+                'Channel the comment is for: instagram, youtube, linkedin, facebook or reddit.',
+              type: 'string',
+            },
+            text: {
+              description: 'The comment text, up to 2000 characters.',
+              type: 'string',
+            },
+          },
+          required: ['platform', 'text'],
+          type: 'object',
         },
         mediaUrls: {
           description:
