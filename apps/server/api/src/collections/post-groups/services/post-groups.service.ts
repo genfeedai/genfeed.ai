@@ -466,6 +466,7 @@ export class PostGroupsService {
           currentTargets,
           groupId: existing.id,
           input,
+          isPublishedCaptionEdit: edit.isPublishedCaptionEdit,
           organizationId,
           userId,
         },

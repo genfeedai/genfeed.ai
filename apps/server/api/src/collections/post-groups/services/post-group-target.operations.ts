@@ -93,6 +93,12 @@ export type ReleaseTargetUpdateContext = {
   currentTargets: readonly SchedulerPostTarget[];
   groupId: string;
   input: UpdateReleaseGroupInput;
+  /**
+   * The edit is a text-only fix of a release whose every target has already
+   * published (`classifyReleaseEdit`). Only then does the stored text of a
+   * published target follow the caption; absent means no.
+   */
+  isPublishedCaptionEdit?: boolean;
   organizationId: string;
   userId: string;
 };
@@ -860,9 +866,14 @@ export async function applyReleaseTargetUpdates(
         }),
       });
     }
-    // The stored text of a target that is already out follows a caption edit
-    // too (the owner fixed it on the channel). Nothing is sent or re-queued.
-    if (context.input.baseContent !== undefined) {
+    // The stored text of a target that is already out follows the caption only
+    // when the owner fixed it on every channel (a published caption edit).
+    // Any other edit leaves a published target as it went out. Nothing is sent
+    // or re-queued.
+    if (
+      context.isPublishedCaptionEdit === true &&
+      context.input.baseContent !== undefined
+    ) {
       await tx.post.updateMany({
         data: { description: context.input.baseContent },
         where: scopedWhere(context.organizationId, {
