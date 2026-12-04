@@ -7,6 +7,7 @@ import {
 import type {
   ComposeContentHarnessBriefOptions,
   ContentHarnessBrief,
+  ContentHarnessBriefPrivacy,
   ContentHarnessContribution,
   ContentHarnessInput,
   ContentHarnessPack,
@@ -109,6 +110,48 @@ function mergeContribution(
   return next;
 }
 
+function contributionLines(contribution: ContentHarnessContribution): string[] {
+  return [
+    ...(contribution.systemDirectives ?? []),
+    ...(contribution.styleDirectives ?? []),
+    ...(contribution.visualDirections ?? []),
+    ...(contribution.guardrails ?? []),
+    ...(contribution.evaluationCriteria ?? []),
+    ...(contribution.providerHints ?? []),
+  ]
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
+/** Tells which lines and sources only private contributions supplied. */
+class PrivacyTracker {
+  private readonly privateLines = new Set<string>();
+  private readonly publicLines = new Set<string>();
+  private readonly privateSources = new Set<string>();
+  private readonly publicSources = new Set<string>();
+  readonly packs: Array<{ id: string; version: string }> = [];
+
+  add(contribution: ContentHarnessContribution, isPrivate: boolean): void {
+    const lines = isPrivate ? this.privateLines : this.publicLines;
+    for (const line of contributionLines(contribution)) lines.add(line);
+    const sources = isPrivate ? this.privateSources : this.publicSources;
+    for (const source of contribution.sources ?? []) sources.add(source.id);
+  }
+
+  result(): ContentHarnessBriefPrivacy | undefined {
+    const lines = [...this.privateLines].filter(
+      (line) => !this.publicLines.has(line),
+    );
+    const sourceIds = [...this.privateSources].filter(
+      (id) => !this.publicSources.has(id),
+    );
+    if (lines.length === 0 && sourceIds.length === 0 && !this.packs.length) {
+      return undefined;
+    }
+    return { lines, packs: this.packs, sourceIds };
+  }
+}
+
 function hasContribution(contribution: ContentHarnessContribution): boolean {
   return (
     [
@@ -138,7 +181,12 @@ export async function composeContentHarnessBrief(
     systemDirectives: [],
   };
 
+  const privacy = new PrivacyTracker();
   if (input.identityContribution) {
+    privacy.add(
+      input.identityContribution,
+      input.identityContribution.isPrivate === true,
+    );
     aggregate = mergeContribution(aggregate, input.identityContribution);
   }
 
@@ -156,17 +204,29 @@ export async function composeContentHarnessBrief(
       await pack.contribute(input),
       authorityLines,
     );
+    const isPrivate =
+      pack.isPrivate === true || contribution.isPrivate === true;
+    privacy.add(contribution, isPrivate);
     if (hasContribution(contribution)) {
       appliedPacks.push(pack.id);
+      if (isPrivate) {
+        privacy.packs.push({ id: pack.id, version: pack.version });
+      }
     }
     aggregate = mergeContribution(aggregate, contribution);
   }
 
   if (input.learningContribution) {
+    privacy.add(
+      input.learningContribution,
+      input.learningContribution.isPrivate === true,
+    );
     aggregate = mergeContribution(aggregate, input.learningContribution);
   }
 
+  const briefPrivacy = privacy.result();
   return {
+    ...(briefPrivacy ? { privacy: briefPrivacy } : {}),
     appliedPacks,
     evaluationCriteria: aggregate.evaluationCriteria ?? [],
     ruleAuthority: RULE_AUTHORITY_DIRECTIVE,

@@ -121,6 +121,12 @@ export interface HarnessRuleMark {
 }
 
 export interface ContentHarnessContribution {
+  /**
+   * The app applies a private contribution, but its text never leaves the
+   * server: writing rules, receipts and enhanced prompts returned to a client
+   * list its pack id and version only.
+   */
+  isPrivate?: boolean;
   /** Marks for the lines above that are restrictions or style defaults with a subject. */
   ruleMarks?: HarnessRuleMark[];
   systemDirectives?: string[];
@@ -172,7 +178,22 @@ export interface ContentHarnessActivationReport {
   loadedPackIds: string[];
 }
 
+/**
+ * What in a brief came from private contributions. Server-side generation
+ * and the save check read the full brief; `redactPrivateBrief` strips these
+ * before it is returned to a client.
+ */
+export interface ContentHarnessBriefPrivacy {
+  /** Exact lines that only private contributions supplied. */
+  lines: string[];
+  /** Private packs that contributed, by id and version. */
+  packs: Array<{ id: string; version: string }>;
+  /** Sources that only private contributions supplied. */
+  sourceIds: string[];
+}
+
 export interface ContentHarnessBrief {
+  privacy?: ContentHarnessBriefPrivacy;
   receipts?: ContentHarnessReceipts;
   /** Every registered pack, whether or not it contributed to this brief. */
   packs: string[];
@@ -218,6 +239,11 @@ export interface ContentHarnessPack {
   id: string;
   version: string;
   description?: string;
+  /**
+   * A private pack is applied on the server and never handed out: only its id
+   * and version reach a client. A self-hosted build refuses to load one.
+   */
+  isPrivate?: boolean;
   capabilities?: string[];
   /** Surfaces this pack contributes to. Absent means every surface. */
   surfaces?: ContentHarnessSurface[];
