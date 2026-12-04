@@ -632,6 +632,37 @@ describe('ContentCalendarPage', () => {
     expect(latestCalendarProps().timezone).toBe('Europe/Malta');
   });
 
+  it("falls back to the viewer's timezone when the brand has none, never to UTC", async () => {
+    const { useBrand } = await import(
+      '@contexts/user/brand-context/brand-context'
+    );
+    const brand = vi.mocked(useBrand);
+    const original = brand.getMockImplementation();
+    expect(original).toBeDefined();
+    brand.mockImplementation(
+      () =>
+        ({
+          ...original?.(),
+          selectedBrand: { agentConfig: { schedule: {} } },
+        }) as never,
+    );
+    const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+    const spy = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockImplementation(function (this: Intl.DateTimeFormat) {
+        return { ...resolvedOptions.call(this), timeZone: 'Europe/Malta' };
+      });
+
+    try {
+      await renderLoaded();
+
+      expect(latestCalendarProps().timezone).toBe('Europe/Malta');
+    } finally {
+      spy.mockRestore();
+      brand.mockImplementation(original as never);
+    }
+  });
+
   it('opens the release drawer instead of routing away', async () => {
     await renderLoaded();
 

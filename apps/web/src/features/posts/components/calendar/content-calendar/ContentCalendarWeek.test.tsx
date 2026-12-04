@@ -117,11 +117,35 @@ describe('ContentCalendar Week view with the real renderer', () => {
       <ContentCalendarView {...props} timezone="America/Los_Angeles" />,
     );
 
-    expect(await screen.findByText('10:30')).toBeInTheDocument();
+    expect(await screen.findByText('10:30am')).toBeInTheDocument();
 
     rerender(<ContentCalendarView {...props} timezone="Asia/Tokyo" />);
 
-    expect(await screen.findByText('02:30')).toBeInTheDocument();
-    expect(screen.queryByText('10:30')).not.toBeInTheDocument();
+    expect(await screen.findByText('2:30am')).toBeInTheDocument();
+    expect(screen.queryByText('10:30am')).not.toBeInTheDocument();
+  });
+
+  it('labels an afternoon event with its meridiem, never as the same hour in the morning', async () => {
+    vi.stubEnv('TZ', 'UTC');
+    render(
+      <ContentCalendarView
+        getEventColor={() => '#808080'}
+        initialView="list"
+        items={[
+          {
+            id: 'afternoon-post',
+            scheduledDate: '2026-10-28T15:00:00Z',
+            status: 'scheduled',
+            title: 'Close-up Reel',
+          },
+        ]}
+        onDatesChange={vi.fn()}
+        onEventClick={vi.fn()}
+        timezone="UTC"
+      />,
+    );
+
+    expect(await screen.findByText('3:00pm')).toBeInTheDocument();
+    expect(screen.queryByText('03:00')).not.toBeInTheDocument();
   });
 });

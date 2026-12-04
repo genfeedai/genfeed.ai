@@ -224,6 +224,15 @@ export function isPastScheduleInstant(
 }
 
 /**
+ * A fully published release. The calendar shows it disabled: no drag, no
+ * reschedule and no edit. The API refuses the same schedule changes; the post
+ * can only be published again as a new post.
+ */
+export function isReleasePublishedLocked(release: IReleaseGroup): boolean {
+  return release.status === ReleaseStatus.PUBLISHED;
+}
+
+/**
  * Calendar drag eligibility. Published and past-due queued cards are movable;
  * the drop handler asks before persisting. Cancelled and in-flight stays locked.
  */
