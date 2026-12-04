@@ -36,6 +36,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
+import { createEnvProxyAgent } from '@libs/utils/env-proxy-agent.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import StripeConstructor from 'stripe';
 import { isStripePriceId } from './stripe-price-id.util';
@@ -117,6 +118,9 @@ export class StripeService {
         apiVersion: resolveStripeApiVersion(
           this.configService.get('STRIPE_API_VERSION'),
         ),
+        // The SDK ignores HTTPS_PROXY. This is set only when Node's proxy
+        // support is on, so the provider twins (#12039) can answer.
+        httpAgent: createEnvProxyAgent('api.stripe.com'),
       },
     );
   }

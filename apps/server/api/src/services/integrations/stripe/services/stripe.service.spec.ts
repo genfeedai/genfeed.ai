@@ -87,6 +87,45 @@ describe('StripeService', () => {
     expect(service.stripe.getApiField('version')).toBe('2026-11-18.endive');
   });
 
+  describe('proxy environment', () => {
+    const configService = {
+      get: (key: string) =>
+        key === 'STRIPE_SECRET_KEY' ? 'sk_test' : undefined,
+    } as unknown as ConfigService;
+    const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('builds the client without an agent when no proxy variable is set', () => {
+      vi.stubEnv('NODE_USE_ENV_PROXY', '');
+      vi.stubEnv('HTTPS_PROXY', '');
+
+      const client = new StripeService(
+        configService,
+        logger as unknown as LoggerService,
+      ).stripe;
+
+      expect(client.getApiField('agent')).toBeNull();
+    });
+
+    it('sends Stripe calls through the proxy when Node proxy support is on', () => {
+      vi.stubEnv('NODE_USE_ENV_PROXY', '1');
+      vi.stubEnv('HTTPS_PROXY', 'http://127.0.0.1:8899');
+      vi.stubEnv('NO_PROXY', 'localhost');
+
+      const client = new StripeService(
+        configService,
+        logger as unknown as LoggerService,
+      ).stripe;
+
+      expect(client.getApiField('agent')).toMatchObject({
+        proxy: { href: 'http://127.0.0.1:8899/' },
+      });
+    });
+  });
+
   describe('createPaymentSession', () => {
     it('restricts checkout to cards via allowed_payment_method_types', async () => {
       const createSpy = vi
