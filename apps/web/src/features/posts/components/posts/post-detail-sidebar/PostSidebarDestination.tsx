@@ -8,6 +8,7 @@ import { Badge } from '@ui/primitives/badge';
 import DateText from '@ui/time/DateText';
 import { useTranslations } from 'next-intl';
 import { Fragment, type ReactNode } from 'react';
+import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateBadge';
 import type { PostSidebarDestinationProps } from '@/props/components/post-detail-sidebar.props';
 
 export function getPlatformLabel(
@@ -103,6 +104,13 @@ export default function PostSidebarDestination({
             <Badge variant="info" className="shrink-0">
               {translate('tiktokProcessing')}
             </Badge>
+          ) : post.targetExecutionState ? (
+            // The sweep publishes by execution state, so a paused post reads
+            // Paused even while its legacy status still says scheduled.
+            <ReleaseTargetStateBadge
+              className="shrink-0"
+              executionState={post.targetExecutionState}
+            />
           ) : (
             <Badge status={post.status} className="shrink-0">
               {post.status}

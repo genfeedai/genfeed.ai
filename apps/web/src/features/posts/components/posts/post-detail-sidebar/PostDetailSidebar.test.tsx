@@ -201,6 +201,29 @@ describe('PostDetailSidebar', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows a paused post as paused even while its legacy status is scheduled', () => {
+    render(
+      <PostDetailSidebar
+        {...baseProps}
+        post={
+          {
+            id: 'post-1',
+            platform: CredentialPlatform.INSTAGRAM,
+            scheduledDate: '2026-12-04T17:00:00.000Z',
+            status: PostStatus.SCHEDULED,
+            targetExecutionState: TargetExecutionState.PAUSED,
+          } as Partial<IPost> as IPost
+        }
+      />,
+    );
+
+    const destination = screen.getByTestId('post-destination');
+    expect(within(destination).getByText('paused')).toBeVisible();
+    expect(
+      within(destination).queryByText(PostStatus.SCHEDULED),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows a confirmed TikTok Inbox receipt as an unpublished handoff', () => {
     render(
       <PostDetailSidebar
