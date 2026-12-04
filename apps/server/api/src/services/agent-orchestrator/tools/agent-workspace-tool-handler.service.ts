@@ -478,9 +478,6 @@ export class AgentWorkspaceToolHandler {
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
     const limit = (params.limit as number) || 10;
-    // Only parent posts: a first comment or thread reply is a child row with no
-    // media of its own, and listing it reads as a published post without media
-    // (#12090). The calendar, the posts list and the release list do the same.
     const matchStage: Record<string, unknown> = {
       isDeleted: false,
       organizationId: ctx.organizationId,
@@ -501,7 +498,6 @@ export class AgentWorkspaceToolHandler {
         postRollupExecutionStateFilter(executionState as TargetExecutionState),
       ];
     }
-
     const posts = await this.postsService.findAll(
       {
         include: agentPostPreviewInclude(ctx.organizationId),
