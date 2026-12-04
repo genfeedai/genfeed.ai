@@ -4,7 +4,7 @@ import { apiGet, apiPost, type TwinUser } from './session';
 /** The plan every twin user buys: the twin catalog's Pro monthly price. */
 const PRO_MONTHLY = 'price_twinProMonthly';
 const CHECKOUT_HOST = 'https://checkout.stripe.com';
-const STRIPE_API_HOST = 'https://api.stripe.com';
+export const STRIPE_API_HOST = 'https://api.stripe.com';
 
 interface CheckoutResponse {
   data: { attributes: { url: string } };

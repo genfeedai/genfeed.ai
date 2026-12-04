@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { readJournal, resetTwins } from './journal';
 import { apiGet, apiPostRaw, signUpTwinUser, type TwinUser } from './session';
+import { buyPlan, credits } from './stripe';
 
 const LLM_HOST = 'openrouter.ai';
 

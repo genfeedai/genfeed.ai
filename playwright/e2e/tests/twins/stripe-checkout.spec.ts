@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { signUpTwinUser } from './session';
 import {
   credits,
+  STRIPE_API_HOST,
   startCheckout,
   type TwinEvents,
   twinEvents,
