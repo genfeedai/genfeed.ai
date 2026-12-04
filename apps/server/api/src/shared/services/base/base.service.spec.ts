@@ -1383,6 +1383,52 @@ describe('BaseService', () => {
       expect(tags).toContain('query:paginated:otherModel');
       expect(tags).not.toContain('query:paginated:testModel');
     });
+
+    it('scopes org-filtered findAll and org writes by organizationId so one tenant never invalidates another', async () => {
+      delegate.findMany.mockResolvedValue([
+        { id: '1', organizationId: 'org-a' },
+      ]);
+      delegate.count.mockResolvedValue(1);
+
+      await service.findAll(
+        { where: { organizationId: 'org-a' } },
+        { limit: 10, page: 1 },
+      );
+
+      const storedOptions = cacheService.setUnlessTagsInvalidated.mock.calls.at(
+        -1,
+      )?.[2] as { tags: string[] };
+      expect(storedOptions.tags).toEqual([
+        'collection:testModel:org:org-a',
+        'query:testModel:org:org-a',
+        'query:paginated:testModel:org:org-a',
+        'query:paginated:all',
+      ]);
+
+      // Tenant B writes: invalidated tags must not intersect Tenant A's read tags.
+      delegate.create.mockResolvedValue({ id: '2', organizationId: 'org-b' });
+      await service.create({ foo: 'b', organizationId: 'org-b' });
+      const tenantBTags = cacheService.invalidateByTags.mock.calls.at(
+        -1,
+      )?.[0] as string[] | undefined;
+      expect(tenantBTags).toEqual([
+        'testModel',
+        'collection:testModel:org:org-b',
+        'query:testModel:org:org-b',
+        'query:paginated:testModel:org:org-b',
+      ]);
+      expect(tenantBTags?.some((tag) => storedOptions.tags.includes(tag))).toBe(
+        false,
+      );
+
+      // Tenant A writes: invalidated tags DO intersect Tenant A's read tags.
+      delegate.update.mockResolvedValue({ id: '1', organizationId: 'org-a' });
+      await service.patch('1', { foo: 'a2' });
+      const tenantATags = cacheService.invalidateByTags.mock.calls.at(
+        -1,
+      )?.[0] as string[] | undefined;
+      expect(tenantATags).toContain('query:paginated:testModel:org:org-a');
+    });
   });
 
   describe('auditUnknownFilterFields (stage-4 runtime guard)', () => {

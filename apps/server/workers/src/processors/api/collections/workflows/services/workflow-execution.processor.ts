@@ -46,8 +46,8 @@ import { Job, UnrecoverableError } from 'bullmq';
 @Processor(
   WORKFLOW_EXECUTION_QUEUE,
   withLongJobWorkerOptions({
-    concurrency: 5,
-    limiter: { duration: 60000, max: 20 },
+    concurrency: 10,
+    limiter: { duration: 60000, max: 120 },
   }),
 )
 export class WorkflowExecutionProcessor extends WorkerHost {

@@ -106,6 +106,43 @@ describe('IngredientStackService', () => {
     expect(slides).toEqual(['a', 'b', 'c']);
   });
 
+  it('picks the earliest multi-slide post when an asset is shared across single and carousel posts in one batched read', async () => {
+    const multiLinks: LinkRow[] = [
+      { ingredientId: 'shared', position: 0, postId: 'single-earlier' },
+      { ingredientId: 'shared', position: 0, postId: 'carousel-second' },
+      { ingredientId: 'slide-2', position: 1, postId: 'carousel-second' },
+      { ingredientId: 'shared', position: 0, postId: 'carousel-third' },
+      { ingredientId: 'slide-3', position: 1, postId: 'carousel-third' },
+    ];
+    const findMany = vi.fn(
+      async ({
+        orderBy,
+        where,
+      }: {
+        orderBy?: { position?: 'asc' };
+        where: LinkWhere;
+      }) => {
+        const rows = multiLinks.filter(
+          (row) =>
+            matches(row.ingredientId, where.ingredientId) &&
+            matches(row.postId, where.postId) &&
+            (where.position === undefined || row.position === where.position),
+        );
+        return orderBy?.position
+          ? [...rows].sort((left, right) => left.position - right.position)
+          : rows;
+      },
+    );
+    const service = new IngredientStackService({
+      postIngredient: { findMany },
+    } as unknown as PrismaService);
+
+    const slides = await service.findSlideIds(ORG, 'shared');
+
+    expect(slides).toEqual(['shared', 'slide-2']);
+    expect(findMany).toHaveBeenCalledTimes(2);
+  });
+
   it('returns no slides for an asset in a single-image post', async () => {
     const slides = await createService().findSlideIds(ORG, 'd');
 

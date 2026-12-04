@@ -7,6 +7,7 @@ describe('CacheInvalidationService', () => {
   let keys: Set<string>;
   let tagged: Map<string, string[]>;
   let isRedisDown: boolean;
+  let isReady: boolean;
   let unlinkCalls: number;
   let errors: string[];
   let service: CacheInvalidationService;
@@ -26,6 +27,7 @@ describe('CacheInvalidationService', () => {
       ['profile', ['users:profile:user-123', 'other:key']],
     ]);
     isRedisDown = false;
+    isReady = true;
     unlinkCalls = 0;
     errors = [];
 
@@ -57,7 +59,12 @@ describe('CacheInvalidationService', () => {
     };
 
     service = new CacheInvalidationService(
-      { instance: redis } as unknown as CacheClientService,
+      {
+        instance: redis,
+        get isReady() {
+          return isReady;
+        },
+      } as unknown as CacheClientService,
       cacheTags as unknown as CacheTagsService,
       {
         debug: () => undefined,
@@ -92,6 +99,16 @@ describe('CacheInvalidationService', () => {
 
       await expect(service.invalidate('some:key')).resolves.toBeUndefined();
       expect(errors).toEqual(['CacheInvalidationService invalidate error']);
+    });
+
+    it('returns immediately without touching Redis when the cache client is not ready', async () => {
+      isReady = false;
+
+      await expect(
+        service.invalidate('brands:list:org1'),
+      ).resolves.toBeUndefined();
+      expect(unlinkCalls).toBe(0);
+      expect(keys.has('brands:list:org1')).toBe(true);
     });
   });
 

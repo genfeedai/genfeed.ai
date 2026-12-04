@@ -66,15 +66,18 @@ function harness(initial: OutlierObservation[]) {
   );
   const prisma = {
     outlierBaselineSnapshot: {
-      groupBy: vi.fn(async () => {
-        const seen = new Set<string>();
-        return [...snapshots].reverse().filter((s) => {
-          if (seen.has(s.contentType)) return false;
-          seen.add(s.contentType);
-          return true;
-        });
-      }),
       findFirst: vi.fn(async () => snapshots.at(-1) ?? null),
+      findMany: vi.fn(async (args?: { distinct?: string[] }) => {
+        if (args?.distinct?.includes('contentType')) {
+          const seen = new Set<string>();
+          return [...snapshots].reverse().filter((s) => {
+            if (seen.has(s.contentType)) return false;
+            seen.add(s.contentType);
+            return true;
+          });
+        }
+        return [...snapshots];
+      }),
     },
     outlierPostPerformance: {
       findMany: vi.fn(
@@ -430,13 +433,6 @@ describe('outlier history read authorization', () => {
     const prisma = {
       brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand' }) },
       outlierBaselineSnapshot: {
-        groupBy: vi.fn().mockResolvedValue([
-          {
-            accountId: 'account',
-            platform: 'twitter',
-            contentType: 'caption',
-          },
-        ]),
         findFirst: vi.fn().mockResolvedValue({ id: 'snapshot' }),
         findMany: vi.fn().mockResolvedValue([snapshot]),
       },

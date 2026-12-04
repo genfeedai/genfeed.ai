@@ -10,7 +10,10 @@ import {
 } from '@api/common/constants/cache-patterns.constants';
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { BaseService } from '@api/shared/services/base/base.service';
+import {
+  BaseService,
+  type PopulateInput,
+} from '@api/shared/services/base/base.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
   ActionOrigin,
@@ -84,6 +87,19 @@ export class ApiKeysService extends BaseService<
   Prisma.ApiKeyWhereInput
 > {
   private static readonly RATE_LIMIT_WINDOW_MS = 60_000; // 1 minute sliding window
+  private static readonly VERIFY_CACHE_TTL_SECONDS = 90;
+  private static readonly VERIFY_CACHE_PREFIX = 'apikey:verify:';
+  private static readonly VERIFY_CACHE_ID_PREFIX = 'apikey:verify:id:';
+  private static readonly LAST_USED_THROTTLE_SECONDS = 60;
+  private static readonly LAST_USED_GATE_PREFIX = 'apikey:last-used:gate:';
+  private static readonly LAST_USED_PENDING_PREFIX =
+    'apikey:last-used:pending:';
+  private static readonly LOCAL_THROTTLE_MAX_ENTRIES = 10_000;
+
+  private readonly localLastUsedThrottle = new Map<
+    string,
+    { lastFlushedAtMs: number; pendingCount: number }
+  >();
 
   /**
    * Atomic sliding-window rate-limit check, ported from the MCP transport's
@@ -435,6 +451,7 @@ export class ApiKeysService extends BaseService<
     originalKeyId: string,
     replacementKeyId: string,
   ): Promise<void> {
+    await this.invalidateVerificationCache(originalKeyId);
     await this.cacheInvalidationService.invalidate(
       CACHE_PATTERNS.API_KEYS_LIST(organizationId),
       CACHE_PATTERNS.API_KEYS_SINGLE(originalKeyId),
@@ -444,15 +461,161 @@ export class ApiKeysService extends BaseService<
   }
 
   /**
+   * Evict cached plain-key verification entries for `keyId`. Called on revoke,
+   * update, delete, rotation, and active-organization switch so changes take
+   * effect immediately.
+   */
+  async invalidateVerificationCache(keyId: string): Promise<void> {
+    const client = this.redisService?.getPublisher?.();
+    if (!client) {
+      return;
+    }
+
+    const indexKey = `${ApiKeysService.VERIFY_CACHE_ID_PREFIX}${keyId}`;
+    try {
+      const verifyKeys = await client.smembers(indexKey);
+      const keysToDelete =
+        verifyKeys.length > 0 ? [...verifyKeys, indexKey] : [indexKey];
+      await client.unlink(...keysToDelete);
+    } catch (error: unknown) {
+      this.logger?.warn('Failed to invalidate API key verification cache', {
+        error: (error as Error)?.message,
+        keyId,
+      });
+    }
+  }
+
+  override async patch(
+    id: string,
+    updateDto: Partial<UpdateApiKeyDto> | Record<string, unknown>,
+    populate: PopulateInput = [],
+  ): Promise<ApiKeyDocument> {
+    const updated = await super.patch(id, updateDto, populate);
+    await this.invalidateVerificationCache(id);
+    return updated;
+  }
+
+  override async remove(id: string): Promise<ApiKeyDocument | null> {
+    const removed = await super.remove(id);
+    await this.invalidateVerificationCache(id);
+    return removed;
+  }
+
+  private computePlainKeyHash(plainKey: string): string {
+    return crypto.createHash('sha256').update(plainKey).digest('hex');
+  }
+
+  private reviveCachedApiKey(raw: string): ApiKeyDocument | null {
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        typeof parsed.id !== 'string'
+      ) {
+        return null;
+      }
+      for (const dateField of [
+        'createdAt',
+        'updatedAt',
+        'expiresAt',
+        'lastUsedAt',
+        'revokedAt',
+      ] as const) {
+        const value = parsed[dateField];
+        if (typeof value === 'string') {
+          parsed[dateField] = new Date(value);
+        }
+      }
+      return parsed as unknown as ApiKeyDocument;
+    } catch {
+      return null;
+    }
+  }
+
+  private async readVerifiedKeyCache(
+    verifyKey: string,
+    now: Date,
+  ): Promise<ApiKeyDocument | null> {
+    const client = this.redisService?.getPublisher?.();
+    if (!client) {
+      return null;
+    }
+
+    try {
+      const cached = await client.get(verifyKey);
+      if (!cached) {
+        return null;
+      }
+      const doc = this.reviveCachedApiKey(cached);
+      if (!doc || doc.isRevoked) {
+        return null;
+      }
+      if (doc.expiresAt && doc.expiresAt.getTime() <= now.getTime()) {
+        return null;
+      }
+      return doc;
+    } catch (error: unknown) {
+      this.logger?.warn('Failed to read API key verification cache', {
+        error: (error as Error)?.message,
+      });
+      return null;
+    }
+  }
+
+  private async writeVerifiedKeyCache(
+    verifyKey: string,
+    apiKey: ApiKeyDocument,
+    now: Date,
+  ): Promise<void> {
+    const client = this.redisService?.getPublisher?.();
+    if (!client) {
+      return;
+    }
+
+    let ttlSeconds = ApiKeysService.VERIFY_CACHE_TTL_SECONDS;
+    if (apiKey.expiresAt) {
+      const remainingSeconds = Math.floor(
+        (apiKey.expiresAt.getTime() - now.getTime()) / 1000,
+      );
+      if (remainingSeconds <= 0) {
+        return;
+      }
+      ttlSeconds = Math.min(ttlSeconds, remainingSeconds);
+    }
+
+    const indexKey = `${ApiKeysService.VERIFY_CACHE_ID_PREFIX}${apiKey.id}`;
+    try {
+      const pipeline = client.pipeline();
+      pipeline.setex(verifyKey, ttlSeconds, JSON.stringify(apiKey));
+      pipeline.sadd(indexKey, verifyKey);
+      pipeline.expire(indexKey, ttlSeconds);
+      await pipeline.exec();
+    } catch (error: unknown) {
+      this.logger?.warn('Failed to write API key verification cache', {
+        apiKeyId: apiKey.id,
+        error: (error as Error)?.message,
+      });
+    }
+  }
+
+  /**
    * Find an API key by its plain text value.
-   * Uses fingerprint index for O(1) lookup, with a legacy full-scan fallback
-   * for keys created before fingerprinting was introduced.
+   * Checks a short-TTL Redis verification cache keyed by sha256(plainKey) first,
+   * then falls back to an O(1) indexed fingerprint lookup + bcrypt verification.
    */
   async findByKey(plainKey: string): Promise<ApiKeyDocument | null> {
-    const fingerprint = this.computeFingerprint(plainKey);
     const now = new Date();
+    const verifyKey = `${ApiKeysService.VERIFY_CACHE_PREFIX}${this.computePlainKeyHash(plainKey)}`;
 
-    // Fast path: query by indexed fingerprint
+    const cached = await this.readVerifiedKeyCache(verifyKey, now);
+    if (cached) {
+      return cached;
+    }
+
+    const fingerprint = this.computeFingerprint(plainKey);
+
+    // Indexed fingerprint lookup (no unbounded legacy full-table bcrypt scan).
     const fingerprintMatches = await this.delegate.findMany({
       where: {
         isRevoked: false,
@@ -472,28 +635,7 @@ export class ApiKeysService extends BaseService<
     for (const key of fingerprintMatches as ApiKeyDocument[]) {
       const isValid = await this.verifyApiKey(plainKey, key.key);
       if (isValid) {
-        return key;
-      }
-    }
-
-    // Legacy fallback: scan all active keys without a fingerprint
-    const legacyMatches = await this.delegate.findMany({
-      where: {
-        isRevoked: false,
-        keyFingerprint: null,
-        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-      },
-      take: 200,
-    });
-
-    for (const key of legacyMatches as ApiKeyDocument[]) {
-      const isValid = await this.verifyApiKey(plainKey, key.key);
-      if (isValid) {
-        // Backfill fingerprint so future lookups are fast
-        await this.delegate.update({
-          where: { id: key.id },
-          data: { keyFingerprint: fingerprint },
-        });
+        await this.writeVerifiedKeyCache(verifyKey, key, now);
         return key;
       }
     }
@@ -535,17 +677,91 @@ export class ApiKeysService extends BaseService<
   }
 
   /**
-   * Update last used timestamp and increment usage count
+   * Update last used timestamp and increment usage count.
+   * Throttled per key (1 DB write per 60s window) with non-blocking persistence
+   * so high-QPS API keys never synchronously block HTTP on `UPDATE api_keys`.
+   * Requests arriving inside the throttle window accumulate their usage count
+   * and flush it on the next write.
    */
   async updateLastUsed(keyId: string, ip?: string): Promise<void> {
-    await this.delegate.update({
-      where: { id: keyId },
-      data: {
-        usageCount: { increment: 1 },
-        lastUsedAt: new Date(),
-        lastUsedIp: ip,
-      },
-    });
+    const client = this.redisService?.getPublisher?.();
+    let incrementBy = 1;
+
+    if (client) {
+      const gateKey = `${ApiKeysService.LAST_USED_GATE_PREFIX}${keyId}`;
+      const pendingKey = `${ApiKeysService.LAST_USED_PENDING_PREFIX}${keyId}`;
+      try {
+        const acquired = await client.set(
+          gateKey,
+          '1',
+          'EX',
+          ApiKeysService.LAST_USED_THROTTLE_SECONDS,
+          'NX',
+        );
+        if (acquired !== 'OK') {
+          const pipeline = client.pipeline();
+          pipeline.incr(pendingKey);
+          pipeline.expire(
+            pendingKey,
+            ApiKeysService.LAST_USED_THROTTLE_SECONDS * 60,
+          );
+          await pipeline.exec();
+          return;
+        }
+
+        const pendingRaw = await client.getdel(pendingKey);
+        const pendingCount = pendingRaw ? Number.parseInt(pendingRaw, 10) : 0;
+        if (Number.isFinite(pendingCount) && pendingCount > 0) {
+          incrementBy += pendingCount;
+        }
+      } catch (error: unknown) {
+        this.logger?.warn(
+          'API key lastUsed throttle fallback due to Redis error',
+          {
+            error: (error as Error)?.message,
+            keyId,
+          },
+        );
+      }
+    } else {
+      const nowMs = Date.now();
+      const windowMs = ApiKeysService.LAST_USED_THROTTLE_SECONDS * 1000;
+      const throttleMap = this.localLastUsedThrottle;
+      if (throttleMap) {
+        const entry = throttleMap.get(keyId);
+        if (entry && nowMs - entry.lastFlushedAtMs < windowMs) {
+          entry.pendingCount += 1;
+          return;
+        }
+        if (entry) {
+          incrementBy += entry.pendingCount;
+        } else if (
+          throttleMap.size >= ApiKeysService.LOCAL_THROTTLE_MAX_ENTRIES
+        ) {
+          const oldest = throttleMap.keys().next().value;
+          if (oldest) {
+            throttleMap.delete(oldest);
+          }
+        }
+        throttleMap.set(keyId, { lastFlushedAtMs: nowMs, pendingCount: 0 });
+      }
+    }
+
+    void this.delegate
+      .update({
+        where: { id: keyId },
+        data: {
+          usageCount: { increment: incrementBy },
+          lastUsedAt: new Date(),
+          lastUsedIp: ip,
+        },
+      })
+      .catch((error: unknown) => {
+        this.logger?.warn('Failed to update API key lastUsedAt', {
+          error: (error as Error)?.message,
+          keyId,
+        });
+      });
   }
 
   resolveActionOrigin(
@@ -694,6 +910,7 @@ export class ApiKeysService extends BaseService<
         },
       }),
     );
+    await this.invalidateVerificationCache(apiKey.id);
     return true;
   }
 

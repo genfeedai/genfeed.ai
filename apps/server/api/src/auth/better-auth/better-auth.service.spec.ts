@@ -1,4 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BetterAuthInstance } from './better-auth.factory';
@@ -197,6 +198,58 @@ describe('BetterAuthService', () => {
 
       expect(claims.sub).toBe('user_1');
       expect(verifyJWT).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('JWKS key caching', () => {
+    it('caches imported CryptoKeys per kid across JWT misses and refreshes on unknown kid', async () => {
+      const firstPair = await generateKeyPair('EdDSA');
+      const secondPair = await generateKeyPair('EdDSA');
+      const firstJwk = {
+        ...(await exportJWK(firstPair.publicKey)),
+        alg: 'EdDSA',
+        kid: 'kid-1',
+      };
+      const secondJwk = {
+        ...(await exportJWK(secondPair.publicKey)),
+        alg: 'EdDSA',
+        kid: 'kid-2',
+      };
+
+      const sign = async (
+        privateKey: typeof firstPair.privateKey,
+        kid: string,
+        sub: string,
+      ) =>
+        new SignJWT({ sub })
+          .setProtectedHeader({ alg: 'EdDSA', kid })
+          .setExpirationTime('1h')
+          .sign(privateKey);
+
+      let activeKeys = [firstJwk];
+      const getJwks = vi.fn(async () => ({ keys: activeKeys }));
+      const verifyJWT = vi.fn().mockResolvedValue(null);
+      const service = new BetterAuthService({
+        api: { getJwks, verifyJWT },
+        handler: () => new Response(null),
+      } as unknown as BetterAuthInstance);
+
+      const tokenA = await sign(firstPair.privateKey, 'kid-1', 'user_a');
+      const tokenB = await sign(firstPair.privateKey, 'kid-1', 'user_b');
+
+      // Two distinct tokens signed with the same kid hit JWKS only once.
+      const claimsA = await service.verifyToken(tokenA);
+      const claimsB = await service.verifyToken(tokenB);
+      expect(claimsA.sub).toBe('user_a');
+      expect(claimsB.sub).toBe('user_b');
+      expect(getJwks).toHaveBeenCalledTimes(1);
+
+      // A rotated key with a new kid triggers a refresh and verifies cleanly.
+      activeKeys = [firstJwk, secondJwk];
+      const tokenC = await sign(secondPair.privateKey, 'kid-2', 'user_c');
+      const claimsC = await service.verifyToken(tokenC);
+      expect(claimsC.sub).toBe('user_c');
+      expect(getJwks).toHaveBeenCalledTimes(2);
     });
   });
 });

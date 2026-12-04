@@ -141,6 +141,19 @@ function createSwcPlugin(): esbuild.Plugin {
 
         const source = await fs.promises.readFile(args.path, 'utf8');
         const isTsx = args.path.endsWith('.tsx');
+        if (!source.includes('@')) {
+          const code = source.includes('import.meta.url')
+            ? source.replaceAll(
+                'import.meta.url',
+                '(typeof document === "undefined" ? require("node:url").pathToFileURL(__filename).href : document.baseURI)',
+              )
+            : source;
+          return {
+            contents: code,
+            loader: isTsx ? 'tsx' : 'ts',
+            resolveDir: path.dirname(args.path),
+          };
+        }
         const result = await swc.transform(source, {
           filename: args.path,
           jsc: {
@@ -268,7 +281,12 @@ function patchEsmInterop(outfile: string): void {
   fs.writeFileSync(outfile, code);
 }
 
+let cachedNodePath: string | undefined;
+
 function buildNodePath(): string {
+  if (cachedNodePath !== undefined) {
+    return cachedNodePath;
+  }
   const bunNested = fs
     .readdirSync(path.join(WORKSPACE_ROOT, 'node_modules/.bun'), {
       withFileTypes: true,
@@ -278,7 +296,7 @@ function buildNodePath(): string {
       path.join(WORKSPACE_ROOT, 'node_modules/.bun', d.name, 'node_modules'),
     )
     .filter((p) => fs.existsSync(p));
-  return [
+  cachedNodePath = [
     path.join(WORKSPACE_ROOT, 'node_modules'),
     path.join(WORKSPACE_ROOT, 'node_modules/.bun/node_modules'),
     // Prefer packages that are only nested under their install folder
@@ -287,6 +305,7 @@ function buildNodePath(): string {
   ]
     .filter(Boolean)
     .join(path.delimiter);
+  return cachedNodePath;
 }
 
 function buildNodeOptions(maxOldSpaceMb: number): string {

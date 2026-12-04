@@ -37,7 +37,7 @@ import { Job, UnrecoverableError } from 'bullmq';
 
 const LOW_CREDITS_DEBOUNCE_TTL_SECONDS = 86400; // 24 hours
 
-@Processor(CREDIT_DEDUCTION_QUEUE)
+@Processor(CREDIT_DEDUCTION_QUEUE, { concurrency: 5 })
 export class CreditDeductionProcessor extends WorkerHost {
   private readonly constructorName = 'CreditDeductionProcessor';
 

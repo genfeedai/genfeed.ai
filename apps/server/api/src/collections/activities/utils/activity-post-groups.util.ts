@@ -189,42 +189,28 @@ export const collapsePostActivities = traced(
     for (const [organizationId, ids] of postIdsByOrganization) {
       const postIds = [...ids];
       // The whole trail of each post: its length and its read state must not
-      // depend on how many events the page happens to hold.
-      const [trails, posts] = await Promise.all([
-        Promise.all(
-          postIds.map((postId) =>
-            prisma.activity.findMany({
-              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-              take: MAX_EVENTS_PER_POST,
-              where: scopedWhere(organizationId, {
-                action: { in: [...POST_EVENT_KEYS] },
-                entityId: postId,
-              }),
-            }),
-          ),
-        ),
+      // depend on how many events the page happens to hold. Batch-fetch all
+      // posts in one query; only if a runaway post saturates the batch cap do
+      // we issue a follow-up query for the remaining non-saturated posts.
+      const [eventsByPost, posts] = await Promise.all([
+        loadPostTrails(prisma, organizationId, postIds),
         loadPosts(prisma, organizationId, postIds),
       ]);
-      const rows = trails.flat();
+      const rows = [...eventsByPost.values()].flat();
       const listedIds = new Set(
-        (
-          await prisma.activity.findMany({
-            select: { id: true },
-            take: rows.length,
-            where: scopedWhere(organizationId, {
-              AND: [listWhere],
-              id: { in: rows.map((row) => row.id) },
-            }),
-          })
-        ).map((row) => row.id),
+        rows.length > 0
+          ? (
+              await prisma.activity.findMany({
+                select: { id: true },
+                take: rows.length,
+                where: scopedWhere(organizationId, {
+                  AND: [listWhere],
+                  id: { in: rows.map((row) => row.id) },
+                }),
+              })
+            ).map((row) => row.id)
+          : [],
       );
-      const eventsByPost = new Map<string, ActivityDocument[]>();
-      for (const row of rows) {
-        const event = normalizeActivityDocument(row as ActivityDocument);
-        const events = eventsByPost.get(event.entityId as string) ?? [];
-        events.push(event);
-        eventsByPost.set(event.entityId as string, events);
-      }
       for (const [postId, events] of eventsByPost) {
         summaries.set(
           `${organizationId}:${postId}`,
@@ -258,6 +244,68 @@ export const collapsePostActivities = traced(
     });
   },
 );
+
+async function loadPostTrails(
+  prisma: PrismaService,
+  organizationId: string,
+  postIds: string[],
+): Promise<Map<string, ActivityDocument[]>> {
+  const eventsByPost = new Map<string, ActivityDocument[]>();
+  let remainingPostIds = postIds;
+
+  while (remainingPostIds.length > 0) {
+    const batchLimit = remainingPostIds.length * MAX_EVENTS_PER_POST;
+    const batch = await prisma.activity.findMany({
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: batchLimit,
+      where: scopedWhere(organizationId, {
+        action: { in: [...POST_EVENT_KEYS] },
+        entityId: { in: remainingPostIds },
+      }),
+    });
+
+    const batchCounts = new Map<string, number>();
+    const batchRowsByPost = new Map<string, ActivityDocument[]>();
+    for (const row of batch) {
+      const event = normalizeActivityDocument(row as ActivityDocument);
+      const postId = event.entityId as string;
+      const count = batchCounts.get(postId) ?? 0;
+      batchCounts.set(postId, count + 1);
+      const events = batchRowsByPost.get(postId) ?? [];
+      if (events.length < MAX_EVENTS_PER_POST) {
+        events.push(event);
+        batchRowsByPost.set(postId, events);
+      }
+    }
+
+    if (batch.length < batchLimit) {
+      for (const [postId, events] of batchRowsByPost) {
+        eventsByPost.set(postId, events);
+      }
+      break;
+    }
+
+    // Batch hit the cap: keep every post that already reached MAX_EVENTS_PER_POST
+    // and re-query only the posts that may have been starved by a runaway trail.
+    const nextRemaining: string[] = [];
+    for (const postId of remainingPostIds) {
+      if ((batchCounts.get(postId) ?? 0) >= MAX_EVENTS_PER_POST) {
+        eventsByPost.set(postId, batchRowsByPost.get(postId) ?? []);
+      } else {
+        nextRemaining.push(postId);
+      }
+    }
+    if (nextRemaining.length === remainingPostIds.length) {
+      for (const [postId, events] of batchRowsByPost) {
+        eventsByPost.set(postId, events);
+      }
+      break;
+    }
+    remainingPostIds = nextRemaining;
+  }
+
+  return eventsByPost;
+}
 
 function loadPosts(
   prisma: PrismaService,

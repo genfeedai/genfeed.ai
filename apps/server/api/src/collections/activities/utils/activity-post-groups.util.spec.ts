@@ -387,4 +387,37 @@ describe('collapsePostActivities', () => {
       status: 'publishing',
     });
   });
+
+  it('batches post trail lookups across multiple posts instead of querying per post', async () => {
+    const post2Events = [
+      transition(
+        'p2-2',
+        'post-2',
+        'publishing',
+        'published',
+        '2026-11-26T09:00:00Z',
+      ),
+      transition(
+        'p2-1',
+        'post-2',
+        'scheduled',
+        'publishing',
+        '2026-11-26T08:50:00Z',
+      ),
+    ];
+    const events = [...POST_ONE_EVENTS, ...post2Events];
+    const db = prismaWith(events);
+    const findManySpy = vi.spyOn(db.activity, 'findMany');
+
+    const result = await collapsePostActivities(db, [
+      POST_ONE_EVENTS[0],
+      post2Events[0],
+    ]);
+
+    expect(result.map((row) => row.id)).toEqual(['pub-1', 'p2-2']);
+    expect(result[0].postGroup?.eventIds).toEqual(['pub-1', 'tr-2', 'tr-1']);
+    expect(result[1].postGroup?.eventIds).toEqual(['p2-2', 'p2-1']);
+    // One batched trail query + one listedIds query (2 total, not N+1).
+    expect(findManySpy).toHaveBeenCalledTimes(2);
+  });
 });

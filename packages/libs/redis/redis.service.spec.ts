@@ -198,11 +198,12 @@ describe('RedisService', () => {
 
   it('does not retry in the background when the first connection fails', async () => {
     const publisher = buildMockClient();
+    const subscriber = buildMockClient();
     publisher.connect.mockRejectedValueOnce(new Error('publisher failed'));
 
-    vi.mocked(Redis).mockImplementationOnce(
-      () => publisher as unknown as Redis,
-    );
+    vi.mocked(Redis)
+      .mockImplementationOnce(() => publisher as unknown as Redis)
+      .mockImplementationOnce(() => subscriber as unknown as Redis);
 
     createService();
     await service.onModuleInit();
@@ -212,6 +213,73 @@ describe('RedisService', () => {
     ];
 
     expect(options.retryStrategy(0)).toBeNull();
+  });
+
+  it('connects publisher and subscriber in parallel and clears connect timers', async () => {
+    vi.useFakeTimers();
+    try {
+      let resolvePub!: () => void;
+      let resolveSub!: () => void;
+      const publisher = buildMockClient();
+      const subscriber = buildMockClient();
+      publisher.connect.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            resolvePub = resolve;
+          }),
+      );
+      subscriber.connect.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSub = resolve;
+          }),
+      );
+
+      vi.mocked(Redis)
+        .mockImplementationOnce(() => publisher as unknown as Redis)
+        .mockImplementationOnce(() => subscriber as unknown as Redis);
+
+      createService();
+      const initPromise = service.onModuleInit();
+
+      // Both clients must begin connecting before either resolves.
+      expect(publisher.connect).toHaveBeenCalledOnce();
+      expect(subscriber.connect).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(2);
+
+      resolvePub();
+      resolveSub();
+      await initPromise;
+
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores malformed JSON messages without crashing the subscriber listener', async () => {
+    const publisher = buildMockClient();
+    const subscriber = buildMockClient();
+
+    vi.mocked(Redis)
+      .mockImplementationOnce(() => publisher as unknown as Redis)
+      .mockImplementationOnce(() => subscriber as unknown as Redis);
+
+    createService();
+    await service.onModuleInit();
+
+    const handler = vi.fn();
+    await service.subscribe('events', handler);
+
+    expect(() =>
+      subscriber.emitMessage('events', '{not valid json'),
+    ).not.toThrow();
+    expect(handler).not.toHaveBeenCalled();
+    expect(mockLoggerService.error).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to parse Redis pub/sub message'),
+      expect.any(Error),
+      expect.objectContaining({ service: 'RedisService' }),
+    );
   });
 
   it('should warn and stay disabled when Redis connect fails', async () => {

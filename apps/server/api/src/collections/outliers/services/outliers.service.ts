@@ -40,18 +40,12 @@ export class OutliersService {
       this.configuration.resolve(account.organizationId),
     ]);
     const where = { ...account, isDeleted: false };
-    const previousTypes = await this.prisma.outlierBaselineSnapshot.groupBy({
+    const previous = await this.prisma.outlierBaselineSnapshot.findMany({
       where: scopedWhere(account.organizationId, where),
-      by: ['contentType'],
+      distinct: ['contentType'],
+      orderBy: [{ contentType: 'asc' }, { computedAt: 'desc' }, { id: 'desc' }],
+      take: 100,
     });
-    const previous: OutlierBaselineSnapshot[] = [];
-    for (const { contentType } of previousTypes) {
-      const latest = await this.prisma.outlierBaselineSnapshot.findFirst({
-        where: scopedWhere(account.organizationId, { ...where, contentType }),
-        orderBy: [{ computedAt: 'desc' }, { id: 'desc' }],
-      });
-      if (latest) previous.push(latest);
-    }
     const buckets = new Set([
       ...observations.map((post) => post.contentType),
       ...previous.map((snapshot) => snapshot.contentType),
@@ -340,24 +334,20 @@ export class OutliersService {
       ...(query.contentType ? { contentType: query.contentType } : {}),
       ...(query.windowSize ? { windowSize: query.windowSize } : {}),
     };
-    const groups = await this.prisma.outlierBaselineSnapshot.groupBy({
-      by: ['accountId', 'platform', 'contentType'],
+    const latestSnapshots = await this.prisma.outlierBaselineSnapshot.findMany({
       where: scopedWhere(organizationId, snapshotWhere),
+      distinct: ['accountId', 'platform', 'contentType'],
+      orderBy: [
+        { accountId: 'asc' },
+        { platform: 'asc' },
+        { contentType: 'asc' },
+        { computedAt: 'desc' },
+        { id: 'desc' },
+      ],
+      select: { id: true },
+      take: 1_000,
     });
-    const latestIds: string[] = [];
-    for (const group of groups) {
-      const latest = await this.prisma.outlierBaselineSnapshot.findFirst({
-        where: scopedWhere(organizationId, {
-          ...snapshotWhere,
-          accountId: group.accountId,
-          platform: group.platform,
-          contentType: group.contentType,
-        }),
-        orderBy: [{ computedAt: 'desc' }, { id: 'desc' }],
-        select: { id: true },
-      });
-      if (latest) latestIds.push(latest.id);
-    }
+    const latestIds = latestSnapshots.map((snapshot) => snapshot.id);
     if (!latestIds.length) {
       return {
         docs: [],

@@ -176,8 +176,31 @@ export class GenerationHoldRecoveryService {
       orderBy: { id: 'asc' },
       take: PAGE_SIZE + 1,
     });
+    const pageHolds = holds.slice(0, PAGE_SIZE);
+    const workloadIds = [
+      ...new Set(
+        pageHolds
+          .map((hold) => hold.workloadId)
+          .filter(
+            (id): id is string => typeof id === 'string' && id.length > 0,
+          ),
+      ),
+    ];
+    const ingredients =
+      workloadIds.length > 0
+        ? await this.prisma.ingredient.findMany({
+            where: {
+              id: { in: workloadIds },
+              organizationId,
+              isDeleted: false,
+            },
+            select: { id: true, status: true, userId: true },
+            take: workloadIds.length,
+          })
+        : [];
+    const ingredientById = new Map(ingredients.map((item) => [item.id, item]));
     const rows: AdminCreditHoldRow[] = [];
-    for (const hold of holds.slice(0, PAGE_SIZE)) {
+    for (const hold of pageHolds) {
       let blockedReason: string | null = null;
       try {
         await this.assertEligible(hold, this.prisma);
@@ -185,10 +208,9 @@ export class GenerationHoldRecoveryService {
         if (!(error instanceof BusinessLogicException)) throw error;
         blockedReason = error.message;
       }
-      const ingredient = await this.prisma.ingredient.findFirst({
-        where: { id: hold.workloadId ?? '', organizationId, isDeleted: false },
-        select: { status: true, userId: true },
-      });
+      const ingredient = hold.workloadId
+        ? ingredientById.get(hold.workloadId)
+        : undefined;
       const completed =
         !!ingredient &&
         COMPLETED.includes(ingredient.status as IngredientStatus);

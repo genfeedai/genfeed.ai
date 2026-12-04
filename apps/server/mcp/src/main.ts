@@ -71,7 +71,7 @@ async function main(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     abortOnError: false,
     logger: ['error'],
-    snapshot: true,
+    snapshot: process.env.NODE_ENV === 'development',
   });
 
   const configService = app.get(ConfigService);

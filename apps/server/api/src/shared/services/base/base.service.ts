@@ -153,6 +153,61 @@ export abstract class BaseService<
     return this.modelName;
   }
 
+  private extractOrganizationId(value: unknown): string | undefined {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return undefined;
+    }
+    const candidate = (value as Record<string, unknown>).organizationId;
+    if (typeof candidate === 'string' && candidate.length > 0) {
+      return candidate;
+    }
+    if (
+      candidate &&
+      typeof candidate === 'object' &&
+      !Array.isArray(candidate)
+    ) {
+      const equals = (candidate as Record<string, unknown>).equals;
+      if (typeof equals === 'string' && equals.length > 0) {
+        return equals;
+      }
+    }
+    return undefined;
+  }
+
+  private buildReadCacheTags(organizationId?: string): string[] {
+    if (organizationId) {
+      return [
+        `collection:${this.collectionName}:org:${organizationId}`,
+        `query:${this.collectionName}:org:${organizationId}`,
+        `${paginatedQueryCacheTag(this.collectionName)}:org:${organizationId}`,
+        GLOBAL_PAGINATED_QUERY_CACHE_TAG,
+      ];
+    }
+    return [
+      `collection:${this.collectionName}`,
+      `query:${this.collectionName}`,
+      paginatedQueryCacheTag(this.collectionName),
+      GLOBAL_PAGINATED_QUERY_CACHE_TAG,
+    ];
+  }
+
+  private buildWriteCacheTags(organizationId?: string): string[] {
+    if (organizationId) {
+      return [
+        this.collectionName,
+        `collection:${this.collectionName}:org:${organizationId}`,
+        `query:${this.collectionName}:org:${organizationId}`,
+        `${paginatedQueryCacheTag(this.collectionName)}:org:${organizationId}`,
+      ];
+    }
+    return [
+      this.collectionName,
+      `collection:${this.collectionName}`,
+      `query:${this.collectionName}`,
+      paginatedQueryCacheTag(this.collectionName),
+    ];
+  }
+
   /**
    * Subclass-facing Prisma delegate: its `where` args are typed to `TWhere`
    * (`Prisma.<Model>WhereInput` once a subclass specializes it). Use this in
@@ -325,12 +380,12 @@ export abstract class BaseService<
       this.logger?.debug('Document created successfully', { id: doc.id });
 
       if (this.cacheService) {
-        await this.cacheService.invalidateByTags([
-          this.collectionName,
-          `collection:${this.collectionName}`,
-          `query:${this.collectionName}`,
-          paginatedQueryCacheTag(this.collectionName),
-        ]);
+        const organizationId =
+          this.extractOrganizationId(doc) ??
+          this.extractOrganizationId(createDto);
+        await this.cacheService.invalidateByTags(
+          this.buildWriteCacheTags(organizationId),
+        );
       }
 
       return this.normalizeDocument(doc);
@@ -383,12 +438,9 @@ export abstract class BaseService<
             )
           : null;
 
-      const cacheTags = [
-        `collection:${this.collectionName}`,
-        `query:${this.collectionName}`,
-        paginatedQueryCacheTag(this.collectionName),
-        GLOBAL_PAGINATED_QUERY_CACHE_TAG,
-      ];
+      const cacheTags = this.buildReadCacheTags(
+        this.extractOrganizationId(where),
+      );
       let tagEpochs: string[] | null = null;
       if (cacheKey && this.cacheService) {
         const cached =
@@ -644,8 +696,9 @@ export abstract class BaseService<
       const data = this.normalizeData(updateDto);
 
       const include = this.populateToInclude(populate);
+      const scopedWhere = this.withTenantScope({ id }, 'write');
       const result = await this.internalDelegate.update({
-        where: this.withTenantScope({ id }, 'write'),
+        where: scopedWhere,
         data,
         ...(include ? { include } : {}),
       });
@@ -654,12 +707,12 @@ export abstract class BaseService<
         this.logger?.debug('Document updated successfully', { id });
 
         if (this.cacheService) {
-          await this.cacheService.invalidateByTags([
-            this.collectionName,
-            `collection:${this.collectionName}`,
-            `query:${this.collectionName}`,
-            paginatedQueryCacheTag(this.collectionName),
-          ]);
+          const organizationId =
+            this.extractOrganizationId(result) ??
+            this.extractOrganizationId(scopedWhere);
+          await this.cacheService.invalidateByTags(
+            this.buildWriteCacheTags(organizationId),
+          );
         }
       } else {
         this.logger?.debug('Document not found for update', { id });
@@ -699,21 +752,25 @@ export abstract class BaseService<
     const include = this.populateToInclude(populate);
 
     try {
+      const scopedWhere = this.withTenantScope(
+        this.normalizeWhere(where),
+        'write',
+      );
       const result = await this.internalDelegate.update({
         data: this.normalizeData(updateDto),
-        where: this.withTenantScope(this.normalizeWhere(where), 'write'),
+        where: scopedWhere,
         ...(include ? { include } : {}),
       });
 
       // Same tags as `patch`/`remove`, including the bare collection tag that
       // response caches such as `/elements` register under.
       if (this.cacheService) {
-        await this.cacheService.invalidateByTags([
-          this.collectionName,
-          `collection:${this.collectionName}`,
-          `query:${this.collectionName}`,
-          paginatedQueryCacheTag(this.collectionName),
-        ]);
+        const organizationId =
+          this.extractOrganizationId(result) ??
+          this.extractOrganizationId(scopedWhere);
+        await this.cacheService.invalidateByTags(
+          this.buildWriteCacheTags(organizationId),
+        );
       }
 
       return this.normalizeDocument(result);
@@ -746,13 +803,14 @@ export abstract class BaseService<
 
       this.logger?.debug('Bulk updating documents', { filter, update });
 
+      const scopedWhere = this.withSoftDeleteFilter(
+        this.normalizeWhere(filter),
+        filter,
+        'write',
+      );
       // sql-risk-audit: ignore bulk-write-tenant-review -- withSoftDeleteFilter forces the isDeleted:false default onto every filter-driven bulk write; the request tenant is added when the caller names no organization, and outside a tenant context the caller's filter is the scope contract (single-tenant self-host omits it by design).
       const result = await this.internalDelegate.updateMany({
-        where: this.withSoftDeleteFilter(
-          this.normalizeWhere(filter),
-          filter,
-          'write',
-        ),
+        where: scopedWhere,
         data: this.normalizeData(update),
       });
 
@@ -761,10 +819,17 @@ export abstract class BaseService<
       });
 
       if (this.cacheService && result.count > 0) {
-        await invalidateCollectionQueryCache(
-          this.cacheService,
-          this.collectionName,
-        );
+        const organizationId = this.extractOrganizationId(scopedWhere);
+        if (organizationId) {
+          await this.cacheService.invalidateByTags(
+            this.buildWriteCacheTags(organizationId),
+          );
+        } else {
+          await invalidateCollectionQueryCache(
+            this.cacheService,
+            this.collectionName,
+          );
+        }
       }
 
       return { modifiedCount: result.count };
@@ -786,8 +851,9 @@ export abstract class BaseService<
 
       this.logger?.debug('Soft deleting document', { id });
 
+      const scopedWhere = this.withTenantScope({ id }, 'write');
       const result = await this.internalDelegate.update({
-        where: this.withTenantScope({ id }, 'write'),
+        where: scopedWhere,
         data: { isDeleted: true },
       });
 
@@ -795,12 +861,12 @@ export abstract class BaseService<
         this.logger?.debug('Document soft deleted successfully', { id });
 
         if (this.cacheService) {
-          await this.cacheService.invalidateByTags([
-            this.collectionName,
-            `collection:${this.collectionName}`,
-            `query:${this.collectionName}`,
-            paginatedQueryCacheTag(this.collectionName),
-          ]);
+          const organizationId =
+            this.extractOrganizationId(result) ??
+            this.extractOrganizationId(scopedWhere);
+          await this.cacheService.invalidateByTags(
+            this.buildWriteCacheTags(organizationId),
+          );
         }
       } else {
         this.logger?.debug('Document not found for deletion', { id });

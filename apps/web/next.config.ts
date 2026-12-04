@@ -54,6 +54,9 @@ if (typeof packageVersion !== 'string' || !packageVersion.trim())
   throw new Error('Root package version is required');
 
 function resolveCommitSha(): string {
+  if (process.env.NODE_ENV !== 'production') {
+    return 'dev';
+  }
   const supplied = firstNonBlank(
     process.env.BUILD_ID,
     process.env.VERCEL_GIT_COMMIT_SHA,
@@ -162,6 +165,7 @@ function appHomeRedirects(appRoot: string, homePath: string) {
 }
 
 const config = createAppNextConfig({
+  inlineCss: false,
   // Defense in depth alongside app/robots.txt/route.ts and root metadata: the
   // header also covers responses that carry no HTML head (API routes, redirects,
   // assets), so nothing under app.genfeed.ai is indexable.

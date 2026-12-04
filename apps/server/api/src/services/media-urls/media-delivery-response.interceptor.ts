@@ -4,8 +4,8 @@ import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-m
 import { getRequestMediaScope } from '@api/services/media-urls/request-media-scope';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
-  assetResponseIds,
-  ingredientResponseIds,
+  inspectMediaResponse,
+  type MediaResponseInventory,
   projectMediaResponse,
   projectSocialAvatarUrls,
 } from '@genfeedai/serializers';
@@ -38,30 +38,48 @@ export class MediaDeliveryResponseInterceptor implements NestInterceptor {
       .getRequest<Request & { user?: AuthenticatedUser }>();
     const user = request.user;
     const isPlatformAdmin = Boolean(user) && getIsSuperAdmin(user, request);
-    return next
-      .handle()
-      .pipe(
-        mergeMap(async (response: unknown) =>
-          projectSocialAvatarUrls(
-            await this.projectMedia(response, user, isPlatformAdmin, request),
-            (url) => signCdnUrl(url, this.config.mediaUrlConfig),
-          ),
-        ),
-      );
+    return next.handle().pipe(
+      mergeMap(async (response: unknown) => {
+        const isOrganizationView = Boolean(user?.organizationId);
+        const inventory = inspectMediaResponse(response, isOrganizationView);
+        if (!inventory.hasMediaNodes && !inventory.hasSocialAvatars) {
+          return response;
+        }
+        const mediaProjected = inventory.hasMediaNodes
+          ? await this.projectMedia(
+              response,
+              inventory,
+              user,
+              isPlatformAdmin,
+              request,
+            )
+          : response;
+        return inventory.hasSocialAvatars
+          ? projectSocialAvatarUrls(mediaProjected, (url) =>
+              signCdnUrl(url, this.config.mediaUrlConfig),
+            )
+          : mediaProjected;
+      }),
+    );
   }
 
   private async projectMedia(
     response: unknown,
+    inventory: MediaResponseInventory,
     user: AuthenticatedUser | undefined,
     isPlatformAdmin: boolean,
     request: Request,
   ): Promise<unknown> {
-    const ids = ingredientResponseIds(response);
+    const { assetIds, ingredientIds } = inventory;
     // Unauthenticated/public resources never receive an original grant.
     if (!user?.organizationId) {
       const [projections, assets] = await Promise.all([
-        this.issuer.projectPublicIngredients(ids),
-        this.issuer.projectPublicBrandAssets(assetResponseIds(response)),
+        ingredientIds.length > 0
+          ? this.issuer.projectPublicIngredients(ingredientIds)
+          : Promise.resolve([]),
+        assetIds.length > 0
+          ? this.issuer.projectPublicBrandAssets(assetIds)
+          : Promise.resolve([]),
       ]);
       return projectMediaResponse(response, projections, false, assets);
     }
@@ -90,10 +108,14 @@ export class MediaDeliveryResponseInterceptor implements NestInterceptor {
     // A platform admin's cross-organization views (admin Library and
     // Generations) list other tenants' assets; those need grants too.
     const [projections, assets] = await Promise.all([
-      isPlatformAdmin
-        ? this.issuer.projectIngredientsForPlatformAdmin(scope, ids)
-        : this.issuer.projectIngredients(scope, ids),
-      this.issuer.projectAssets(scope, assetResponseIds(response)),
+      ingredientIds.length > 0
+        ? isPlatformAdmin
+          ? this.issuer.projectIngredientsForPlatformAdmin(scope, ingredientIds)
+          : this.issuer.projectIngredients(scope, ingredientIds)
+        : Promise.resolve([]),
+      assetIds.length > 0
+        ? this.issuer.projectAssets(scope, assetIds)
+        : Promise.resolve([]),
     ]);
     return projectMediaResponse(response, projections, true, assets);
   }

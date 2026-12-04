@@ -231,7 +231,7 @@ module.exports = function createWebpackConfig({
           use: {
             loader: 'swc-loader',
             options: {
-              inlineSourcesContent: true,
+              inlineSourcesContent: isProduction,
               jsc: {
                 externalHelpers: false,
                 keepClassNames: true,
@@ -256,7 +256,7 @@ module.exports = function createWebpackConfig({
                 strictMode: true,
                 type: 'commonjs',
               },
-              sourceMaps: true,
+              sourceMaps: isProduction,
             },
           },
         },
@@ -264,7 +264,7 @@ module.exports = function createWebpackConfig({
     },
 
     optimization: {
-      minimize: isProduction, // Minify only in production
+      minimize: false, // Node server bundles do not benefit from browser minification
       // Node service bundles do not benefit from browser-style deterministic ids,
       // and named ids avoid broken numeric id rewrites in Nest's webpack output.
       moduleIds: 'named',
@@ -307,12 +307,12 @@ module.exports = function createWebpackConfig({
         '.js': ['.ts', '.tsx', '.js'],
         '.jsx': ['.tsx', '.jsx'],
       },
-      extensions: ['.ts', '.tsx', '.js', '.jsx', '.json', '.d.ts'],
+      extensions: ['.ts', '.tsx', '.js', '.jsx', '.json'],
       modules: [nodeModulesDir, bunNodeModulesDir, 'node_modules'],
       plugins: [
         new TsconfigPathsPlugin({
           configFile: tsConfigPath,
-          extensions: ['.ts', '.tsx', '.js', '.jsx', '.json', '.d.ts'],
+          extensions: ['.ts', '.tsx', '.js', '.jsx', '.json'],
         }),
       ],
       // Follow symlinks to resolve workspace packages

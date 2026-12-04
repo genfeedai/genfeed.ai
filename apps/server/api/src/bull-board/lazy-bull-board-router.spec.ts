@@ -5,9 +5,24 @@ const board = vi.hoisted(() => ({
   boardsBuilt: 0,
   failNextBuild: false,
   handled: [] as string[],
+  queueConnections: [] as unknown[],
+  queuesClosed: [] as string[],
   queuesCreated: [] as string[],
+  redisInstances: [] as Array<{
+    disconnect: ReturnType<typeof vi.fn>;
+    quit: ReturnType<typeof vi.fn>;
+  }>,
 }));
 
+vi.mock('ioredis', () => ({
+  default: class MockRedis {
+    quit = vi.fn().mockResolvedValue('OK');
+    disconnect = vi.fn();
+    constructor() {
+      board.redisInstances.push(this);
+    }
+  },
+}));
 vi.mock('@bull-board/api', () => ({
   createBullBoard: () => {
     if (board.failNextBuild) {
@@ -37,8 +52,14 @@ vi.mock('@bull-board/express', () => ({
 }));
 vi.mock('bullmq', () => ({
   Queue: class {
-    constructor(name: string) {
+    readonly name: string;
+    constructor(name: string, opts?: { connection?: unknown }) {
+      this.name = name;
       board.queuesCreated.push(name);
+      board.queueConnections.push(opts?.connection);
+    }
+    async close() {
+      board.queuesClosed.push(this.name);
     }
   },
 }));
@@ -52,7 +73,10 @@ describe('createLazyBullBoardRouter', () => {
     board.boardsBuilt = 0;
     board.failNextBuild = false;
     board.handled = [];
+    board.queueConnections = [];
+    board.queuesClosed = [];
     board.queuesCreated = [];
+    board.redisInstances = [];
   });
 
   function create() {
@@ -103,5 +127,23 @@ describe('createLazyBullBoardRouter', () => {
     handler(request('/'), {} as Response, next);
     await vi.waitFor(() => expect(board.handled).toHaveLength(1));
     expect(board.boardsBuilt).toBe(1);
+  });
+
+  it('shares a single ioredis connection across all queues and closes them on shutdown', async () => {
+    const handler = create();
+    const next = vi.fn();
+
+    handler(request('/'), {} as Response, next);
+    await vi.waitFor(() => expect(board.handled).toHaveLength(1));
+
+    expect(board.redisInstances).toHaveLength(1);
+    expect(board.queueConnections).toHaveLength(2);
+    expect(board.queueConnections[0]).toBe(board.redisInstances[0]);
+    expect(board.queueConnections[1]).toBe(board.redisInstances[0]);
+
+    await handler.close();
+
+    expect(board.queuesClosed).toEqual(['alpha', 'beta']);
+    expect(board.redisInstances[0].quit).toHaveBeenCalledOnce();
   });
 });

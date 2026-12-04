@@ -18,7 +18,7 @@ import { PlatformWorkflowSchedulesService } from '@workers/scheduling/platform-w
 import type { Job } from 'bullmq';
 
 @Injectable()
-@Processor(PLATFORM_SCHEDULE_QUEUE)
+@Processor(PLATFORM_SCHEDULE_QUEUE, { concurrency: 5 })
 export class PlatformSchedulesProcessor extends WorkerHost {
   private readonly context = PlatformSchedulesProcessor.name;
   private readonly handlers: Record<SystemSweepTaskName, PlatformTaskHandler>;

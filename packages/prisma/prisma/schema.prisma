@@ -2414,6 +2414,7 @@ model ApiKey {
   @@index([userId])
   @@index([organizationId])
   @@index([keyFingerprint])
+  @@index([keyFingerprint, isRevoked])
   @@index([defaultBrandId])
   @@map("api_keys")
   botAccountLinks BotAccountLink[]
@@ -6522,6 +6523,7 @@ model Task {
   @@unique([id, organizationId], map: "tasks_id_organizationId_key")
   @@unique([organizationId, identifier])
   @@index([organizationId, checkoutAgentId])
+  @@index([organizationId, isDeleted, createdAt(sort: Desc)], map: "tasks_org_deleted_created_at_idx")
   @@index([status, rollupLeaseExpiresAt])
   @@map("tasks")
 }
@@ -7232,6 +7234,7 @@ model Activity {
 
   @@index([isDeleted, createdAt(sort: Desc)], map: "activities_deleted_created_at_idx")
   @@index([organizationId, isDeleted, createdAt(sort: Desc)], map: "activities_org_deleted_created_at_idx")
+  @@index([organizationId, entityId, isDeleted, createdAt(sort: Desc), id(sort: Desc)], map: "activities_org_entity_deleted_created_id_idx")
   @@index([brandId, isDeleted, createdAt(sort: Desc)], map: "activities_brand_deleted_created_at_idx")
   @@index([userId, isDeleted, createdAt(sort: Desc)], map: "activities_user_deleted_created_at_idx")
   @@map("activities")
@@ -8678,7 +8681,6 @@ model DesktopThread {
 
   @@index([userId, updatedAt(sort: Desc)])
   @@index([organizationId, updatedAt(sort: Desc)])
-  @@index([organizationId, userId, updatedAt(sort: Desc)])
   @@index([organizationId, userId, updatedAt, id], map: "desktop_threads_org_user_updated_at_id_idx")
   @@map("desktop_threads")
 }
@@ -8693,7 +8695,6 @@ model DesktopMessage {
   generatedContent Json?
   thread           DesktopThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
-  @@index([threadId, createdAt])
   @@index([threadId, createdAt, id])
   @@map("desktop_messages")
 }

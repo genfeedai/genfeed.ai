@@ -179,6 +179,24 @@ describe('media hold provider and operator recovery', () => {
       ingredient: {
         findFirst: async ({ where }: { where: Row }) =>
           ingredient && scalarMatch(ingredient, where) ? ingredient : null,
+        findMany: async ({
+          where,
+        }: {
+          where: {
+            id?: { in: string[] };
+            isDeleted: boolean;
+            organizationId: string;
+          };
+        }) => {
+          if (!ingredient) return [];
+          const matchesId =
+            !where.id || where.id.in.includes(String(ingredient.id));
+          return matchesId &&
+            ingredient.organizationId === where.organizationId &&
+            ingredient.isDeleted === where.isDeleted
+            ? [ingredient]
+            : [];
+        },
       },
     };
     const holdFor = (input: Row) => {

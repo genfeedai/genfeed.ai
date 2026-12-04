@@ -14,9 +14,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/server/**/src/**",
-        "$TURBO_ROOT$/apps/server/**/scripts/**",
-        "$TURBO_ROOT$/apps/server/**/*.json",
-        "$TURBO_ROOT$/apps/server/**/*.cjs",
+        "$TURBO_ROOT$/apps/server/*.json",
         "!$TURBO_ROOT$/apps/server/dist/**",
         "!$TURBO_ROOT$/apps/server/**/node_modules/**",
         "$TURBO_ROOT$/webpack.base.config.js",

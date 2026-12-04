@@ -105,13 +105,10 @@ export class OrganizationModuleAccessService {
     try {
       const organization = await this.prisma.organization.findFirst({
         where: { id: organizationId, isDeleted: false },
-        select: { id: true },
+        select: { id: true, settings: { select: { id: true } } },
       });
       if (!organization) this.reject(moduleId, 'unavailable');
-      const settings = await this.prisma.organizationSetting.findUnique({
-        where: { organizationId },
-        select: { id: true },
-      });
+      const settings = organization.settings;
       const isBilling = hasOrganizationBilling();
       // Unread platform flags must not pass for a live kill switch: retry.
       if (isBilling && !platformState.isResolved)

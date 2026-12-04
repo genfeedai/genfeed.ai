@@ -8,6 +8,8 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import type Redis from 'ioredis';
 
+const DEFAULT_TAG_SET_TTL_SECONDS = 3_600;
+
 @Traced()
 @Injectable()
 export class CacheTagsService {
@@ -33,15 +35,23 @@ export class CacheTagsService {
     return this.cacheClientService.isReady;
   }
 
-  async setTags(key: string, tags: string[]): Promise<void> {
+  async setTags(
+    key: string,
+    tags: string[],
+    ttlSeconds: number = DEFAULT_TAG_SET_TTL_SECONDS,
+  ): Promise<void> {
     if (!tags.length || !this.isAvailable) {
       return;
     }
 
+    const tagSetTtl = Math.max(ttlSeconds, DEFAULT_TAG_SET_TTL_SECONDS);
+
     try {
       const pipeline = this.client.multi();
       for (const tag of tags) {
-        pipeline.sadd(`tag:${tag}`, key);
+        const tagKey = `tag:${tag}`;
+        pipeline.sadd(tagKey, key);
+        pipeline.expire(tagKey, tagSetTtl);
       }
       await pipeline.exec();
     } catch (error: unknown) {
@@ -79,9 +89,9 @@ export class CacheTagsService {
 
         const pipeline = this.client.multi();
         for (const key of taggedKeys) {
-          pipeline.del(key);
+          pipeline.unlink(key);
         }
-        pipeline.del(`tag:${tag}`);
+        pipeline.unlink(`tag:${tag}`);
 
         await pipeline.exec();
         invalidatedCount += taggedKeys.length;
