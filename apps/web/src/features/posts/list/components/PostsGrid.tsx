@@ -7,7 +7,7 @@ import {
   PostStatus,
 } from '@genfeedai/contracts';
 import { EMPTY_STATES } from '@genfeedai/contracts/constants';
-import type { IPost } from '@genfeedai/contracts/interfaces';
+import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import {
   getPostsPlatformLabel,
   getPublishingPostHref,
@@ -34,11 +34,11 @@ import {
 import { EmptyState } from '@ui/primitives/empty-state';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { Copy, Ellipsis, ExternalLink } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { memo, useMemo } from 'react';
+import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateBadge';
 import EvalCell from './EvalCell';
 
@@ -53,16 +53,21 @@ export interface PostCardAction {
 
 const EvalGridCell = memo(EvalCell);
 
-function getPostMediaUrls(post: IPost): string[] {
+/**
+ * The attached media a card draws. An ingredient with a media grant is kept
+ * even while the grant is still pending, so its thumbnail can refresh it.
+ */
+function getPostMedia(post: IPost): IIngredient[] {
   return (post.ingredients ?? [])
-    .map(
+    .filter(
       (ingredient) =>
-        ingredient.cdnUrl ||
-        ingredient.thumbnailUrl ||
-        ingredient.ingredientUrl ||
-        '',
+        ingredient.mediaDelivery?.state === 'PENDING' ||
+        Boolean(
+          ingredient.cdnUrl ||
+            ingredient.thumbnailUrl ||
+            ingredient.ingredientUrl,
+        ),
     )
-    .filter((url): url is string => Boolean(url))
     .slice(0, 4);
 }
 
@@ -215,7 +220,7 @@ const PostsGrid = memo(
               </>
             );
             const preview = getPostPreview(post);
-            const mediaUrls = getPostMediaUrls(post);
+            const media = getPostMedia(post);
             const statusPresentation = getStatusPresentation(
               post.status,
               translateStatus,
@@ -369,31 +374,29 @@ const PostsGrid = memo(
                   }
                 </div>
 
-                {view === 'grid' && mediaUrls.length > 0 && (
+                {view === 'grid' && media.length > 0 && (
                   <div
                     className={cn(
                       'mt-4 grid aspect-[16/9] overflow-hidden rounded-lg bg-muted',
-                      mediaUrls.length > 1 && 'grid-cols-2',
+                      media.length > 1 && 'grid-cols-2',
                     )}
                   >
-                    {mediaUrls.map((mediaUrl, index) => (
+                    {media.map((ingredient, index) => (
                       <div
-                        key={`${post.id}-${mediaUrl}`}
+                        key={`${post.id}-${ingredient.id}`}
                         className={cn(
                           'relative min-h-0 overflow-hidden',
-                          mediaUrls.length === 3 && index === 0 && 'row-span-2',
+                          media.length === 3 && index === 0 && 'row-span-2',
                         )}
                       >
-                        <Image
+                        <IngredientThumbnail
                           alt={
-                            post.ingredients?.[index]?.metadataLabel ||
+                            ingredient.metadataLabel ||
                             `${title} media ${index + 1}`
                           }
                           className="object-cover"
-                          fill
+                          ingredient={ingredient}
                           sizes="(max-width: 768px) 100vw, 33vw"
-                          src={mediaUrl}
-                          unoptimized
                         />
                       </div>
                     ))}
