@@ -93,6 +93,35 @@ describe('system email helpers', () => {
     expect(html.slice(unsubscribeIndex)).toContain('>Unsubscribe</a>');
   });
 
+  it('renders the fallback link in the footer as a quiet link, never in the body', () => {
+    const url = 'https://app.genfeed.ai/auth/verify?token=abc&next=%2F';
+    const html = buildSystemEmailHtml({
+      action: { label: 'Sign in', url },
+      bodyHtml: buildSystemEmailParagraph('Sign in below.'),
+      fallbackUrl: url,
+      title: 'Sign in',
+    });
+
+    const footer = html.slice(html.indexOf('Sent by'));
+    expect(footer).toContain(
+      'href="https://app.genfeed.ai/auth/verify?token=abc&amp;next=%2F"',
+    );
+    expect(footer).toContain('>Button not working?</a>');
+    expect(html).not.toContain('copy and paste');
+    expect(html).not.toContain('word-break:break-all');
+  });
+
+  it('drops a fallback link with an untrusted scheme', () => {
+    const html = buildSystemEmailHtml({
+      bodyHtml: buildSystemEmailParagraph('Sign in below.'),
+      fallbackUrl: 'javascript:alert(1)',
+      title: 'Sign in',
+    });
+
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('Button not working?');
+  });
+
   it('drops an unsubscribe link with an untrusted scheme', () => {
     const html = buildSystemEmailHtml({
       bodyHtml: buildSystemEmailParagraph('Welcome.'),
