@@ -742,6 +742,26 @@ describe('PostDetail standalone composer', () => {
     expect(previews[1]).toHaveAttribute('data-content', 'Updated reply');
   });
 
+  it('shows a first comment under the post as a comment, never as a second post', () => {
+    const firstComment = buildPost({
+      description: '<p>#closeup #glam #beauty</p>',
+      id: 'comment-1',
+      label: 'My post comment',
+    });
+    mockUsePostDetail.mockReturnValue(
+      buildHookData({
+        firstCommentPost: firstComment,
+        post: buildPost({ platform: Platform.INSTAGRAM }),
+        sortedChildren: [firstComment],
+      }),
+    );
+    render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+    const sidebar = within(screen.getByTestId('post-sidebar'));
+    expect(sidebar.getAllByTestId('target-preview')).toHaveLength(1);
+    expect(sidebar.getByText('First comment')).toBeVisible();
+    expect(sidebar.getByText('#closeup #glam #beauty')).toBeVisible();
+  });
+
   it('keeps unresolved platform state inside the inspector preview', () => {
     mockUsePostDetail.mockReturnValue(buildHookData());
     render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);

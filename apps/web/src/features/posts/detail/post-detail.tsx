@@ -19,6 +19,7 @@ import {
   createPublishingApprovalsRoute,
 } from '@genfeedai/contracts/constants';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
+import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { Button } from '@ui/primitives/button';
@@ -428,10 +429,22 @@ export default function PostDetail({
       return undefined;
     }
     // The standalone inspector shows every post of the thread as plain text,
-    // the way each platform will render it.
+    // the way each platform will render it. A first comment is not a post of
+    // the thread: it appears under the post as the comment it is.
+    const threadPosts = [
+      post,
+      ...sortedChildren.filter((child) => child.id !== firstCommentPost?.id),
+    ];
+    const firstCommentText = firstCommentPost
+      ? stripHtmlToPlainText(
+          childDescriptions.get(firstCommentPost.id) ??
+            firstCommentPost.description ??
+            '',
+        )
+      : '';
     return isStandalonePage ? (
       <div className="space-y-4">
-        {[post, ...sortedChildren].map((item, index) => {
+        {threadPosts.map((item, index) => {
           const description =
             index === 0
               ? descriptionDraft
@@ -450,6 +463,16 @@ export default function PostDetail({
           );
           return preview ? <TargetPreview key={item.id} {...preview} /> : null;
         })}
+        {firstCommentText ? (
+          <div className="rounded-lg border border-border bg-background px-3 py-2.5">
+            <p className="text-xs font-medium text-muted-foreground">
+              {translate('threadFooter.firstComment')}
+            </p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">
+              {firstCommentText}
+            </p>
+          </div>
+        ) : null}
         {!post.platform ? (
           <p className="text-sm text-muted-foreground">
             {translate('choosePlatform')}
@@ -461,6 +484,7 @@ export default function PostDetail({
     childDescriptions,
     credential,
     descriptionDraft,
+    firstCommentPost,
     isStandalonePage,
     labelDraft,
     post,
