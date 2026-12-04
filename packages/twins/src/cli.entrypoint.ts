@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { startTwins } from './engine.js';
 import { MEDIA_HOST } from './media-twin.js';
 import { createProviderTwins } from './registry.js';
+import { STRIPE_PRICE_ENVIRONMENT } from './twins/stripe/default-catalog.js';
 
 const fixturesDirectory = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -40,8 +41,11 @@ for (const [name, value] of Object.entries(engine.env)) {
   console.log(`export ${name}=${JSON.stringify(value)}`);
 }
 console.log(
-  `export STRIPE_WEBHOOK_SECRET=${JSON.stringify(stripeWebhookSecret)}`,
+  `export STRIPE_WEBHOOK_SIGNING_SECRET=${JSON.stringify(stripeWebhookSecret)}`,
 );
+for (const [name, priceId] of Object.entries(STRIPE_PRICE_ENVIRONMENT)) {
+  console.log(`export ${name}=${JSON.stringify(priceId)}`);
+}
 console.log(`\nJournal:  curl ${engine.controlUrl}/journal`);
 console.log(`Reset:    curl -X POST ${engine.controlUrl}/reset`);
 console.log(`Media:    https://${MEDIA_HOST}/<fixture file>`);

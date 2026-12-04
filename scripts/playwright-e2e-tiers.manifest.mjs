@@ -110,6 +110,12 @@ export const PLAYWRIGHT_E2E_LANE_EXCLUSIONS = [
   },
   {
     lane: 'twins',
+    file: 'playwright/e2e/tests/twins/stripe-checkout.spec.ts',
+    reason:
+      'Buys a plan through the Stripe twin against the real API, database and webhook handler. Executed by e2e-twins.yml (`test:e2e:twins`), not the mocked app-core full tier.',
+  },
+  {
+    lane: 'twins',
     file: 'playwright/e2e/tests/twins/sign-up.spec.ts',
     reason:
       'Needs the real stack behind the provider twins and a launcher that sets the proxy and CA. Executed by e2e-twins.yml (`test:e2e:twins`), not the mocked app-core full tier.',

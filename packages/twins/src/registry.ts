@@ -6,7 +6,7 @@ import { createStripeTwin } from './twins/stripe/index.js';
 export interface ProviderTwinConfig {
   /** Origin of the API the twins send webhooks to, for example `http://127.0.0.1:3010`. */
   apiOrigin: string;
-  /** Value of the API's `STRIPE_WEBHOOK_SECRET`. */
+  /** Value of the API's `STRIPE_WEBHOOK_SIGNING_SECRET`. */
   stripeWebhookSecret: string;
 }
 
