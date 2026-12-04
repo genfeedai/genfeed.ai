@@ -13,10 +13,10 @@ import TableDateCell from '@ui/display/table/TableDateCell';
 import { Badge } from '@ui/primitives/badge';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { ExternalLink, FileText } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
+import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
@@ -56,16 +56,6 @@ function getPostTitle(post: IPost, untitled: string): string {
   return copy || untitled;
 }
 
-function getPostThumbnailUrl(post: IPost): string | undefined {
-  const ingredient = post.ingredients?.[0];
-  return (
-    ingredient?.thumbnailUrl ||
-    ingredient?.cdnUrl ||
-    ingredient?.ingredientUrl ||
-    undefined
-  );
-}
-
 /** Who owns the post, so an operator can tell accounts apart at a glance. */
 function getPostOwner(post: IPost): string {
   return [post.organization?.label, post.brand?.label, post.user?.email]
@@ -93,17 +83,15 @@ export default function AdminPostsTable({
         header: '',
         key: 'media',
         render: (post: IPost) => {
-          const thumbnailUrl = getPostThumbnailUrl(post);
+          const ingredient = post.ingredients?.[0];
           return (
             <div className="relative flex size-12 items-center justify-center overflow-hidden bg-card text-muted-foreground">
-              {thumbnailUrl ? (
-                <Image
+              {ingredient ? (
+                <IngredientThumbnail
                   alt=""
                   className="object-cover"
-                  fill
+                  ingredient={ingredient}
                   sizes="48px"
-                  src={thumbnailUrl}
-                  unoptimized
                 />
               ) : (
                 <FileText aria-hidden="true" className="size-4" />

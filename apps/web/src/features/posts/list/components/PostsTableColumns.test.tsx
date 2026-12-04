@@ -12,6 +12,33 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
+  useAuthorizedMediaPreview: (ingredient: { id: string } | null) =>
+    ingredient
+      ? {
+          expiresAt: '2026-12-04T09:00:00.000Z',
+          id: ingredient.id,
+          purpose: 'preview',
+          state: 'READY',
+          url: 'https://cdn.example.com/ingredients/images/img-1?Signature=fresh',
+        }
+      : null,
+}));
+
+function renderThumbnail(post: Partial<IPost>) {
+  const column = buildPostsTableColumns({
+    translate: translateFromCatalog('pages.posts.list.builders.columns'),
+    browserTimezone: 'UTC',
+    hasPublicPosts: false,
+    onEvaluated: vi.fn(),
+    onOpenIngredient: vi.fn(),
+    onStatusChanged: vi.fn(),
+    scope: PageScope.PUBLISHING,
+  }).find((item) => item.key === 'thumbnail');
+
+  return render(<div>{column?.render?.(post as IPost)}</div>);
+}
+
 function renderStatus(post: Partial<IPost>) {
   const column = buildPostsTableColumns({
     translate: translateFromCatalog('pages.posts.list.builders.columns'),
@@ -49,5 +76,18 @@ describe('buildPostsTableColumns status', () => {
     renderStatus({ isInboxDelivery: true, status: PostStatus.PUBLIC });
 
     expect(screen.getByText('Delivered')).toBeInTheDocument();
+  });
+});
+
+describe('buildPostsTableColumns thumbnail', () => {
+  it('draws the row image from the refreshed grant', () => {
+    renderThumbnail({
+      ingredients: [{ id: 'img-1', metadataLabel: 'Launch image' }],
+    } as unknown as Partial<IPost>);
+
+    expect(screen.getByAltText('Launch image')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/ingredients/images/img-1?Signature=fresh',
+    );
   });
 });

@@ -24,6 +24,18 @@ vi.mock('next-intl', async () => {
   };
 });
 
+const mediaMocks = vi.hoisted(() => ({
+  grants: {} as Record<
+    string,
+    { expiresAt: string | null; state: string; url: string | null } | null
+  >,
+}));
+
+vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
+  useAuthorizedMediaPreview: (ingredient: { id: string } | null) =>
+    ingredient ? (mediaMocks.grants[ingredient.id] ?? null) : null,
+}));
+
 const pushMock = vi.fn();
 const evaluateMock = vi.fn();
 const primaryActionOnClick = vi.fn();
@@ -84,11 +96,58 @@ describe('PostsGrid', () => {
     primaryActionOnClick.mockReset();
     deleteActionOnClick.mockReset();
     openPostDetailMock.mockReset();
+    mediaMocks.grants = {};
     global.ResizeObserver = class ResizeObserver {
       disconnect() {}
       observe() {}
       unobserve() {}
     } as typeof ResizeObserver;
+  });
+
+  it('draws the card image from the refreshed grant, not the response URL', () => {
+    mediaMocks.grants['ingredient-1'] = {
+      expiresAt: '2026-12-04T09:00:00.000Z',
+      state: 'READY',
+      url: 'https://cdn.example.com/tweet-image.jpg?Signature=fresh',
+    };
+
+    render(
+      <PostsGrid
+        posts={[basePost]}
+        onPostEvaluated={vi.fn()}
+        primaryAction={primaryAction}
+        secondaryActions={[]}
+      />,
+    );
+
+    expect(screen.getByAltText('Tweet image')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/tweet-image.jpg?Signature=fresh',
+    );
+  });
+
+  it('shows a placeholder instead of a broken image when the image fails to load', () => {
+    mediaMocks.grants['ingredient-1'] = {
+      expiresAt: '2026-12-04T09:00:00.000Z',
+      state: 'READY',
+      url: 'https://cdn.example.com/tweet-image.jpg?Signature=expired',
+    };
+
+    render(
+      <PostsGrid
+        posts={[basePost]}
+        onPostEvaluated={vi.fn()}
+        primaryAction={primaryAction}
+        secondaryActions={[]}
+      />,
+    );
+
+    fireEvent.error(screen.getByAltText('Tweet image'));
+
+    expect(screen.queryByAltText('Tweet image')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Tweet image' }),
+    ).toBeInTheDocument();
   });
 
   it('renders a primary edit action without a visible delete button', () => {
@@ -164,21 +223,6 @@ describe('PostsGrid', () => {
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Retry publishing/ }));
     expect(retry.onClick).toHaveBeenCalledOnce();
-  });
-
-  it('renders attached tweet media in the card', () => {
-    render(
-      <PostsGrid
-        posts={[basePost]}
-        onPostEvaluated={vi.fn()}
-        primaryAction={primaryAction}
-      />,
-    );
-
-    expect(screen.getByRole('img', { name: /tweet image/i })).toHaveAttribute(
-      'src',
-      expect.stringContaining('tweet-image.jpg'),
-    );
   });
 
   it('links each card to the post detail route', () => {
