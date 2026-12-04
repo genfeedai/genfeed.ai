@@ -15,17 +15,25 @@ import { useIngredientsLoading } from '@/features/ingredients/hooks/use-ingredie
 
 const mockGetIngredientsService = vi.fn();
 const mockGetFoldersService = vi.fn();
-const { mockLoggerError, mockNotificationError } = vi.hoisted(() => ({
-  mockLoggerError: vi.fn(),
-  mockNotificationError: vi.fn(),
-}));
+const { cacheStore, mockLoggerError, mockNotificationError } = vi.hoisted(
+  () => ({
+    cacheStore: new Map<string, unknown>(),
+    mockLoggerError: vi.fn(),
+    mockNotificationError: vi.fn(),
+  }),
+);
 
 vi.mock('@helpers/data/cache/cache.helper', () => ({
   createCacheKey: vi.fn((...args: string[]) => args.join(':')),
-  createLocalStorageCache: vi.fn(() => ({
-    get: vi.fn(() => null),
-    set: vi.fn(),
-  })),
+  createLocalStorageCache: vi.fn((config?: { prefix?: string }) => {
+    const prefix = config?.prefix ?? '';
+    return {
+      get: vi.fn((key: string) => cacheStore.get(`${prefix}${key}`) ?? null),
+      set: vi.fn((key: string, value: unknown) => {
+        cacheStore.set(`${prefix}${key}`, value);
+      }),
+    };
+  }),
 }));
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
@@ -125,6 +133,7 @@ describe('useIngredientsLoading', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    cacheStore.clear();
     ingredientsFindAllMock = vi
       .fn<(query: unknown, signal?: AbortSignal) => Promise<IIngredient[]>>()
       .mockResolvedValue([]);
@@ -769,5 +778,74 @@ describe('useIngredientsLoading', () => {
 
     expect(otherBrand.result.current.isLoading).toBe(true);
     expect(otherBrand.result.current.ingredients).toEqual([]);
+  });
+
+  it('debounces, caps, and compacts offline localStorage cache writes without losing offline fallback', async () => {
+    const oversizedList = Array.from({ length: 85 }, (_, index) => ({
+      generationEntry: { payload: 'x'.repeat(200) },
+      id: `asset-${index}`,
+      mediaDelivery: { state: 'READY', url: 'https://signed.test/v.mp4' },
+      metadata: {
+        duration: 12,
+        height: 1080,
+        rawExifBlob: 'large-exif',
+        width: 1920,
+      },
+      metadataLabel: `Asset ${index}`,
+      posts: [{ id: 'post-1' }],
+      prompt: { text: 'very long prompt' },
+      thumbnailUrl: `https://cdn.test/thumb-${index}.jpg`,
+    })) as unknown as IIngredient[];
+
+    ingredientsFindAllMock.mockResolvedValueOnce(oversizedList);
+
+    const first = renderHook(() => useIngredientsLoading(baseProps), {
+      wrapper: queryClientWrapper(),
+    });
+    await waitFor(() =>
+      expect(first.result.current.ingredients).toHaveLength(85),
+    );
+
+    // Must not synchronously serialize and write during fetch resolution.
+    expect(cacheStore.size).toBe(0);
+
+    // Once the debounce window passes, the compact capped snapshot is persisted.
+    await waitFor(
+      () => {
+        expect(cacheStore.size).toBeGreaterThan(0);
+      },
+      { timeout: 2000 },
+    );
+
+    const storedListEntry = [...cacheStore.entries()].find(
+      ([key]) =>
+        key.startsWith('ingredients:list:') &&
+        !key.startsWith('ingredients:list:meta:'),
+    );
+    const storedItems = storedListEntry?.[1] as Array<Record<string, unknown>>;
+    expect(storedItems).toHaveLength(60);
+    expect(storedItems[0]).toMatchObject({
+      id: 'asset-0',
+      metadata: { duration: 12, height: 1080, width: 1920 },
+      metadataLabel: 'Asset 0',
+      thumbnailUrl: 'https://cdn.test/thumb-0.jpg',
+    });
+    expect(storedItems[0]).not.toHaveProperty('mediaDelivery');
+    expect(storedItems[0]).not.toHaveProperty('generationEntry');
+    expect(storedItems[0]).not.toHaveProperty('prompt');
+    expect(storedItems[0]).not.toHaveProperty('posts');
+    expect(storedItems[0]?.metadata).not.toHaveProperty('rawExifBlob');
+
+    first.unmount();
+
+    // A later offline load falls back to the compacted localStorage snapshot.
+    ingredientsFindAllMock.mockRejectedValueOnce(new Error('offline'));
+    const offline = renderHook(() => useIngredientsLoading(baseProps), {
+      wrapper: queryClientWrapper(),
+    });
+    await waitFor(() => expect(offline.result.current.isLoading).toBe(false));
+    expect(offline.result.current.isUsingCache).toBe(true);
+    expect(offline.result.current.ingredients).toHaveLength(60);
+    expect(offline.result.current.ingredients[0]?.id).toBe('asset-0');
   });
 });

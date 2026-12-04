@@ -66,10 +66,10 @@ describe('SeriesChart', () => {
 
     expect(screen.getByText('Revenue')).toBeInTheDocument();
     expect(screen.getByText('Cost')).toBeInTheDocument();
+    expect(await screen.findByTestId('area-chart')).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Revenue per day' }),
     ).toBeInTheDocument();
-    expect(await screen.findByTestId('area-chart')).toBeInTheDocument();
   });
 
   it('stacks bars for the stackedBar variant', async () => {

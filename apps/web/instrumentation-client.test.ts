@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type SentryInitOptions = Parameters<typeof import('@sentry/nextjs').init>[0];
@@ -5,8 +7,10 @@ type SentryInitOptions = Parameters<typeof import('@sentry/nextjs').init>[0];
 // What the module handed to Sentry and to analytics, in the order it did so.
 const recorded = vi.hoisted(() => ({
   analyticsInits: 0,
+  heapWatchdogStarts: 0,
   hydrationRecords: 0,
   integrations: [] as unknown[],
+  navigationStarts: [] as unknown[],
   replayOptions: [] as unknown[],
   sentryInitOptions: [] as SentryInitOptions[],
 }));
@@ -37,8 +41,18 @@ vi.mock('@/lib/sentry/hydration-entry-context', () => ({
   },
 }));
 
+vi.mock('@/lib/navigation/navigation-events', () => ({
+  dispatchNavigationStart: (detail: unknown) => {
+    recorded.navigationStarts.push(detail);
+  },
+  toNavigationType: (type: unknown) => type ?? 'push',
+}));
+
 vi.mock('@/lib/sentry/heap-watchdog', () => ({
-  startHeapWatchdog: vi.fn(() => () => undefined),
+  startHeapWatchdog: () => {
+    recorded.heapWatchdogStarts += 1;
+    return () => undefined;
+  },
 }));
 
 vi.mock('@/lib/sentry/drop-json-api-object-rejection', () => ({
@@ -48,8 +62,10 @@ vi.mock('@/lib/sentry/drop-json-api-object-rejection', () => ({
 describe('app Sentry instrumentation', () => {
   beforeEach(() => {
     recorded.analyticsInits = 0;
+    recorded.heapWatchdogStarts = 0;
     recorded.hydrationRecords = 0;
     recorded.integrations.length = 0;
+    recorded.navigationStarts.length = 0;
     recorded.replayOptions.length = 0;
     recorded.sentryInitOptions.length = 0;
     vi.resetModules();
@@ -120,6 +136,7 @@ describe('app Sentry instrumentation', () => {
     await import('./instrumentation-client');
 
     expect(recorded.integrations).toEqual([]);
+    expect(recorded.heapWatchdogStarts).toBe(0);
 
     await vi.runOnlyPendingTimersAsync();
 
@@ -127,5 +144,21 @@ describe('app Sentry instrumentation', () => {
       { maskAllInputs: true, maskAllText: true },
     ]);
     expect(recorded.integrations).toEqual([{ name: 'Replay' }]);
+    expect(recorded.heapWatchdogStarts).toBe(1);
+  });
+
+  it('uses tree-shakeable named Sentry imports and dispatches router transitions', async () => {
+    const source = readFileSync(
+      join(process.cwd(), 'instrumentation-client.ts'),
+      'utf8',
+    );
+    expect(source).not.toMatch(/import\s+\*\s+as\s+Sentry/);
+
+    const mod = await import('./instrumentation-client');
+    mod.onRouterTransitionStart('/acme/brand/studio', 'push');
+
+    expect(recorded.navigationStarts).toEqual([
+      { navigationType: 'push', url: '/acme/brand/studio' },
+    ]);
   });
 });

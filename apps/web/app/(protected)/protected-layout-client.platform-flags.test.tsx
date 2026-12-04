@@ -36,9 +36,23 @@ vi.mock('@/lib/workspace-shell/workspace-shell-telemetry', () => ({
 }));
 // Boot pieces render a marker so the tests can see what is mounted.
 vi.mock('@genfeedai/auth-client', () => ({
+  isBetterAuthEnabled: () => true,
   SessionKeepAlive: () => <span>Session keep-alive</span>,
   SignedOutRedirect: ({ href }: { href: string }) => (
     <span>Sign out to {href}</span>
+  ),
+  useBetterAuthIdentity: () => ({
+    getToken: async () => null,
+    isLoaded: false,
+    isSignedIn: false,
+    orgId: null,
+    sessionId: null,
+    userId: null,
+  }),
+}));
+vi.mock('@/providers/protected-providers/protected-providers', () => ({
+  ProtectedAuthTokenProvider: ({ children }: { children: ReactNode }) => (
+    <section aria-label="Auth token preloader">{children}</section>
   ),
 }));
 vi.mock('./api-auth-bridge', () => ({
@@ -89,7 +103,9 @@ vi.mock('@/components/providers/device-stores/DeviceStoreScope', () => ({
 vi.mock(
   '@/components/providers/persisted-query-cache/PersistedQueryCacheGate',
   () => ({
-    default: ({ children }: { children: ReactNode }) => children,
+    default: ({ children }: { children: ReactNode }) => (
+      <section aria-label="Persisted query cache">{children}</section>
+    ),
   }),
 );
 vi.mock('@/components/layouts/protected/app-protected-layout', () => ({
@@ -154,6 +170,12 @@ describe('protected shell platform flags recovery', () => {
     expect(screen.getByText('API auth bridge')).toBeInTheDocument();
     expect(
       screen.getByRole('region', { name: 'Organization scope' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Auth token preloader' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Persisted query cache' }),
     ).toBeInTheDocument();
   });
 

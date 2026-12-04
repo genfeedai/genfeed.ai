@@ -1,43 +1,19 @@
 'use client';
-import { formatFullNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import Card from '@ui/card/Card';
-import { ChartContainer, ChartTooltipContent } from '@ui/charts';
 import { ChartEmptyState } from '@ui/primitives/chart-empty-state';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import type { PieLabelRenderProps } from 'recharts';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
-import {
-  chartPlatformColor,
-  chartPlatformLabel,
-} from '@/features/analytics/components/analytics/charts/chart-theme';
 import type { PlatformBreakdownChartProps } from '@/features/analytics/props/analytics.props';
 
-const PieChart = dynamic(() => import('recharts').then((m) => m.PieChart), {
-  ssr: false,
-});
-const Pie = dynamic(() => import('recharts').then((m) => m.Pie), {
-  ssr: false,
-});
-const Cell = dynamic(() => import('recharts').then((m) => m.Cell), {
-  ssr: false,
-});
-const Tooltip = dynamic(() => import('recharts').then((m) => m.Tooltip), {
-  ssr: false,
-});
-
-type PlatformBreakdownLabelEntry = {
-  payload?: { total?: number };
-  value: number;
-};
-
-function renderLabel(entry: PieLabelRenderProps): string {
-  const { payload, value } = entry as PlatformBreakdownLabelEntry;
-  const total = payload?.total ?? 0;
-  const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
-  return `${percentage}%`;
-}
+const PlatformBreakdownChartCanvas = dynamic(
+  () =>
+    import('./platform-breakdown-chart-canvas').then(
+      (m) => m.PlatformBreakdownChartCanvas,
+    ),
+  { ssr: false },
+);
 
 export function PlatformBreakdownChart({
   data,
@@ -73,61 +49,7 @@ export function PlatformBreakdownChart({
           ) : null}
 
           {!isEmpty ? (
-            <ChartContainer
-              config={Object.fromEntries(
-                dataWithTotal.map((item) => [
-                  item.platform,
-                  {
-                    color: chartPlatformColor(item.platform),
-                    label: chartPlatformLabel(item.platform),
-                  },
-                ]),
-              )}
-              className="h-full border-0 bg-transparent p-0 shadow-none"
-              height="100%"
-              style={{ minWidth: 0 }}
-            >
-              <PieChart>
-                <Pie
-                  data={dataWithTotal}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={renderLabel}
-                  outerRadius={80}
-                  fill="hsl(var(--muted-foreground))"
-                  dataKey="value"
-                >
-                  {dataWithTotal.map((entry) => (
-                    <Cell
-                      key={entry.platform}
-                      fill={chartPlatformColor(entry.platform)}
-                    />
-                  ))}
-                </Pie>
-
-                <Tooltip
-                  content={
-                    <ChartTooltipContent
-                      labelFormatter={(_label, payload) =>
-                        chartPlatformLabel(
-                          String(payload?.[0]?.payload?.platform ?? ''),
-                        )
-                      }
-                      valueFormatter={(value) =>
-                        formatFullNumber(
-                          typeof value === 'number'
-                            ? value
-                            : typeof value === 'string'
-                              ? Number(value)
-                              : undefined,
-                        )
-                      }
-                    />
-                  }
-                />
-              </PieChart>
-            </ChartContainer>
+            <PlatformBreakdownChartCanvas data={dataWithTotal} />
           ) : null}
         </div>
       </Card>

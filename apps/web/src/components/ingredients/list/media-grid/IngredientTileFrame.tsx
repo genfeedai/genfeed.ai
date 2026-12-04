@@ -55,7 +55,7 @@ export default function IngredientTileFrame({
     // ui-guard-allow:clickable-element -- pointer shortcut that opens the inspector; the "Open details" button is the keyboard path
     <div
       className={cn(
-        'group/tile relative w-full overflow-hidden rounded-card bg-card shadow-border',
+        'group/tile relative w-full overflow-hidden rounded-card bg-card shadow-border [contain-intrinsic-size:auto_220px] [content-visibility:auto]',
         onClickIngredient && 'cursor-pointer',
         isSelected && SELECTED_CARD_CLASS,
       )}

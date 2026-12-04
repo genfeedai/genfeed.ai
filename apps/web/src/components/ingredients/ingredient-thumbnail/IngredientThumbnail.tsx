@@ -27,20 +27,57 @@ export default function IngredientThumbnail({
   title,
 }: IngredientThumbnailProps) {
   const grant = useAuthorizedMediaPreview(ingredient ?? null);
-  // A video's grant is the playable file, never a poster: show its first
-  // frame instead of treating the file as a broken image.
-  const videoSrc =
-    grant?.url && isVideoIngredient(ingredient ?? null) ? grant.url : undefined;
-  const src = grant
-    ? isRasterPreviewUrl(grant.url)
-      ? grant.url
-      : undefined
-    : getIngredientPreviewUrl(ingredient);
+  const isVideo = isVideoIngredient(ingredient ?? null);
   // A URL can resolve and still fail to load (a video file, an expired grant);
   // the browser would then print the alt text in place of the image.
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [failedSrcs, setFailedSrcs] = useState<string[]>([]);
+  const markFailed = (failedUrl: string) => {
+    setFailedSrcs((current) =>
+      current.includes(failedUrl) ? current : [...current, failedUrl],
+    );
+  };
 
-  if (videoSrc && failedSrc !== videoSrc) {
+  // Prefer a raster poster image over mounting a <video> element for every
+  // video card in grids/tables, while still honoring pending/revoked media
+  // grants (`grant !== null && !grant.url`).
+  const videoPosterSrc =
+    isVideo &&
+    (!grant || Boolean(grant.url)) &&
+    isRasterPreviewUrl(ingredient?.thumbnailUrl)
+      ? ingredient.thumbnailUrl
+      : undefined;
+  const grantUrl = grant?.url ?? undefined;
+  const isGrantRaster: boolean = isRasterPreviewUrl(grantUrl);
+  const src =
+    videoPosterSrc && !failedSrcs.includes(videoPosterSrc)
+      ? videoPosterSrc
+      : grant
+        ? isGrantRaster
+          ? grantUrl
+          : undefined
+        : getIngredientPreviewUrl(ingredient);
+  // Fall back to the video's first frame only when no usable raster poster
+  // exists and the grant points to the playable video file.
+  const videoSrc = isVideo && grantUrl && !isGrantRaster ? grantUrl : undefined;
+
+  if (src && !failedSrcs.includes(src)) {
+    return (
+      <Image
+        alt={alt}
+        className={className}
+        data-testid={testId}
+        onError={() => markFailed(src)}
+        src={src}
+        title={title}
+        unoptimized={!canOptimizeImageSource(src)}
+        {...(size === undefined
+          ? { fill: true, priority: isPriority, sizes }
+          : { height: size, priority: isPriority, width: size })}
+      />
+    );
+  }
+
+  if (videoSrc && !failedSrcs.includes(videoSrc)) {
     return (
       <SimpleTooltip label={title}>
         <span
@@ -63,7 +100,7 @@ export default function IngredientThumbnail({
             }}
             mediaClassName={cn('object-cover', className)}
             mediaProps={{
-              onError: () => setFailedSrc(videoSrc),
+              onError: () => markFailed(videoSrc),
               tabIndex: -1,
             }}
             src={`${videoSrc.split('#')[0]}#t=0.001`}
@@ -73,37 +110,20 @@ export default function IngredientThumbnail({
     );
   }
 
-  if (!src || failedSrc === src) {
-    return (
-      <SimpleTooltip label={title}>
-        <span
-          aria-label={alt}
-          className={cn(
-            'flex items-center justify-center bg-tertiary text-muted-foreground',
-            size === undefined ? 'absolute inset-0' : 'aspect-square shrink-0',
-            className,
-          )}
-          data-testid={testId}
-          role="img"
-        >
-          <ImageOff aria-hidden="true" className="size-2/3 min-h-3 min-w-3" />
-        </span>
-      </SimpleTooltip>
-    );
-  }
-
   return (
-    <Image
-      alt={alt}
-      className={className}
-      data-testid={testId}
-      onError={() => setFailedSrc(src)}
-      src={src}
-      title={title}
-      unoptimized={!canOptimizeImageSource(src)}
-      {...(size === undefined
-        ? { fill: true, priority: isPriority, sizes }
-        : { height: size, priority: isPriority, width: size })}
-    />
+    <SimpleTooltip label={title}>
+      <span
+        aria-label={alt}
+        className={cn(
+          'flex items-center justify-center bg-tertiary text-muted-foreground',
+          size === undefined ? 'absolute inset-0' : 'aspect-square shrink-0',
+          className,
+        )}
+        data-testid={testId}
+        role="img"
+      >
+        <ImageOff aria-hidden="true" className="size-2/3 min-h-3 min-w-3" />
+      </span>
+    </SimpleTooltip>
   );
 }

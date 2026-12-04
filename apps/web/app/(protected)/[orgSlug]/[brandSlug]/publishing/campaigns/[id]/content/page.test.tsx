@@ -3,9 +3,10 @@
 import { PageScope } from '@genfeedai/contracts';
 import { assertSourceHasExport } from '@shared/pages/sourceContractTestUtils';
 import { render, screen } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type CampaignDetailShell from '@/features/campaigns/detail/CampaignDetailShell';
+import PublishingCampaignContentView from './campaign-content-view';
 import Page from './page';
 
 assertSourceHasExport(
@@ -38,13 +39,26 @@ vi.mock('@/features/campaigns/detail/CampaignDetailShell', () => ({
 }));
 
 describe('brand campaign content adapter', () => {
+  it('wraps the async content view in a Suspense boundary without awaiting params at top level', () => {
+    const element = Page({
+      params: Promise.resolve({ id: 'cmp-brand-1' }),
+      searchParams: Promise.resolve({}),
+    });
+
+    expect(element.type).toBe(Suspense);
+  });
+
   it.each(['cmp-brand-2', 'cmp-brand-literal'])(
     'awaits %s and forwards the exact search promise and publishing scope',
     async (id) => {
+      renderPostsListPageMock.mockClear();
       const params =
         Promise.withResolvers<Awaited<Parameters<typeof Page>[0]['params']>>();
       const searchParams = Promise.resolve({ page: '2', search: 'literal' });
-      const pending = Page({ params: params.promise, searchParams });
+      const pending = PublishingCampaignContentView({
+        params: params.promise,
+        searchParams,
+      });
       await Promise.resolve();
       expect(renderPostsListPageMock).not.toHaveBeenCalled();
       params.resolve({ id });

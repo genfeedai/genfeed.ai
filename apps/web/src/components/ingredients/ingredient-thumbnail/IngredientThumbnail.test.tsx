@@ -129,6 +129,78 @@ describe('IngredientThumbnail', () => {
     expect(screen.getByRole('img', { name: 'Draft video' })).toBeVisible();
   });
 
+  it('renders the raster poster image instead of mounting a video element when thumbnailUrl is raster', () => {
+    mocks.grant = { url: 'https://signed.test/videos/vid-1.mp4?sig=1' };
+    const videoWithPoster = {
+      ...videoIngredient,
+      thumbnailUrl: 'https://cdn.test/thumbs/vid-1-poster.jpg',
+    } as IIngredient;
+
+    const { container } = render(
+      <IngredientThumbnail
+        alt="Poster video"
+        ingredient={videoWithPoster}
+        size={64}
+      />,
+    );
+
+    expect(screen.getByText('Poster video')).toHaveAttribute(
+      'data-src',
+      'https://cdn.test/thumbs/vid-1-poster.jpg',
+    );
+    expect(container.querySelector('video')).toBeNull();
+  });
+
+  it('falls back to the video first frame if the raster poster fails, then placeholder if video fails', () => {
+    mocks.grant = { url: 'https://signed.test/videos/vid-1.mp4?sig=1' };
+    const videoWithPoster = {
+      ...videoIngredient,
+      thumbnailUrl: 'https://cdn.test/thumbs/vid-1-poster.jpg',
+    } as IIngredient;
+
+    render(
+      <IngredientThumbnail
+        alt="Poster fallback video"
+        ingredient={videoWithPoster}
+        size={64}
+      />,
+    );
+
+    fireEvent.error(
+      screen.getByText('Poster fallback video').querySelector('img') as Element,
+    );
+
+    expect(screen.getByLabelText('Poster fallback video')).toHaveAttribute(
+      'src',
+      'https://signed.test/videos/vid-1.mp4?sig=1#t=0.001',
+    );
+
+    fireEvent.error(screen.getByLabelText('Poster fallback video'));
+    expect(
+      screen.getByRole('img', { name: 'Poster fallback video' }),
+    ).toBeVisible();
+  });
+
+  it('does not bypass a pending media grant with thumbnailUrl on a video', () => {
+    mocks.grant = { url: null };
+    const videoWithPoster = {
+      ...videoIngredient,
+      thumbnailUrl: 'https://cdn.test/thumbs/vid-1-poster.jpg',
+    } as IIngredient;
+
+    render(
+      <IngredientThumbnail
+        alt="Pending video"
+        ingredient={videoWithPoster}
+        size={64}
+      />,
+    );
+
+    expect(
+      screen.getByRole('img', { name: 'Pending video' }),
+    ).not.toHaveAttribute('data-src');
+  });
+
   it('fills the positioned parent when no size is given', () => {
     render(<IngredientThumbnail alt="Anna" ingredient={ingredient} />);
 

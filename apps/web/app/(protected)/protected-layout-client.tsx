@@ -21,6 +21,7 @@ import { buildAnalyticsIdentity } from '@/lib/analytics/analytics-identity';
 import { notifyPlatformFlagsChanged } from '@/lib/platform-flags/platform-flags-sync';
 import { usePlatformFlags } from '@/lib/platform-flags/use-platform-flags';
 import { captureWorkspaceShellSession } from '@/lib/workspace-shell/workspace-shell-telemetry';
+import { ProtectedAuthTokenProvider } from '@/providers/protected-providers/protected-providers';
 import ApiAuthBridge from './api-auth-bridge';
 import PlatformModuleRouteGate from './platform-module-route-gate';
 import RoutedOrganizationBoundary, {
@@ -69,18 +70,11 @@ export default function ProtectedLayoutClient({
       <RoutedOrganizationBoundary>
         {/* Outside the shell's error boundaries, which would swallow notFound(). */}
         <PlatformModuleRouteGate>
-          {/* Brings last visit's cached reads back before the shell mounts. */}
-          <PersistedQueryCacheGate
-            fallback={
-              <WorkspaceFrameSkeleton label={translatePending('loading')} />
-            }
-          >
-            <AppProtectedLayout initialBootstrap={initialBootstrap}>
-              <RoutedOrganizationPageGate>
-                <ErrorBoundary presentation="inline">{children}</ErrorBoundary>
-              </RoutedOrganizationPageGate>
-            </AppProtectedLayout>
-          </PersistedQueryCacheGate>
+          <AppProtectedLayout initialBootstrap={initialBootstrap}>
+            <RoutedOrganizationPageGate>
+              <ErrorBoundary presentation="inline">{children}</ErrorBoundary>
+            </RoutedOrganizationPageGate>
+          </AppProtectedLayout>
         </PlatformModuleRouteGate>
       </RoutedOrganizationBoundary>
     </FeatureFlagProvider>
@@ -115,13 +109,23 @@ export default function ProtectedLayoutClient({
       <DesktopRuntimeKeepAlive />
       <ApiAuthBridge />
       {/*
-        Session, token and organization reconciliation do not read platform
-        flags, so they start alongside the flags request instead of after it.
+        Session, token pre-resolution, organization reconciliation, and
+        tenant-scoped persisted cache hydration do not read platform flags, so
+        they run concurrently with the flags request instead of sequentially
+        behind it.
       */}
       <RoutedOrganizationProvider>
-        <BootRecordGuard />
-        <DeviceStoreScope />
-        {flagGatedShell}
+        <ProtectedAuthTokenProvider>
+          <BootRecordGuard />
+          <DeviceStoreScope />
+          <PersistedQueryCacheGate
+            fallback={
+              <WorkspaceFrameSkeleton label={translatePending('loading')} />
+            }
+          >
+            {flagGatedShell}
+          </PersistedQueryCacheGate>
+        </ProtectedAuthTokenProvider>
       </RoutedOrganizationProvider>
     </>
   );

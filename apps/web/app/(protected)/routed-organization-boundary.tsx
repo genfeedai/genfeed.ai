@@ -11,8 +11,7 @@ import { useTranslations } from 'next-intl';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
 
-function OrganizationRoutePending() {
-  const { status } = useRoutedOrganization();
+function OrganizationRoutePending({ status }: { status: string }) {
   const translate = useTranslations('pages.organizationRouting.pending');
   const label =
     status === 'switching' ? translate('switching') : translate('loading');
@@ -149,5 +148,5 @@ export default function RoutedOrganizationBoundary({ children }: LayoutProps) {
     );
   }
 
-  return <OrganizationRoutePending />;
+  return <OrganizationRoutePending status={status} />;
 }

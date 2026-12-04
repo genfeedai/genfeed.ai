@@ -45,8 +45,72 @@ import { libraryAssetsRefreshIncludesList } from '@/features/ingredients/hooks/l
 import { createWorkspaceLocalStorageCache } from '@/lib/device-stores/device-store-scope';
 
 const INGREDIENTS_CACHE_TTL_MS = 15 * 60 * 1000;
+const OFFLINE_CACHE_MAX_ITEMS = 60;
+const OFFLINE_CACHE_WRITE_DEBOUNCE_MS = 500;
 const EMPTY_INGREDIENTS: IIngredient[] = [];
 const EMPTY_FOLDERS: IFolder[] = [];
+
+/**
+ * Strips bulky nested relations and expired signed grants before persisting an
+ * offline fallback snapshot into localStorage, keeping only the fields needed
+ * to paint and edit library cards/rows when the API is unavailable.
+ */
+function compactIngredientForOfflineCache(
+  ingredient: IIngredient,
+): IIngredient {
+  const {
+    agentWorkObject: _agentWorkObject,
+    evaluation: _evaluation,
+    generationEntry: _generationEntry,
+    generationHarness: _generationHarness,
+    imageEdit: _imageEdit,
+    mediaDelivery: _mediaDelivery,
+    metadata,
+    parent: _parent,
+    posts: _posts,
+    prompt: _prompt,
+    references: _references,
+    script: _script,
+    sources: _sources,
+    training: _training,
+    ...rest
+  } = ingredient;
+
+  if (!metadata || typeof metadata === 'string') {
+    return metadata === undefined
+      ? (rest as IIngredient)
+      : { ...rest, metadata };
+  }
+
+  const compactMetadata: Record<string, unknown> = {};
+  if (metadata.width !== undefined) {
+    compactMetadata.width = metadata.width;
+  }
+  if (metadata.height !== undefined) {
+    compactMetadata.height = metadata.height;
+  }
+  if (metadata.duration !== undefined) {
+    compactMetadata.duration = metadata.duration;
+  }
+  if (metadata.label !== undefined) {
+    compactMetadata.label = metadata.label;
+  }
+
+  return Object.keys(compactMetadata).length > 0
+    ? {
+        ...rest,
+        metadata: compactMetadata as unknown as IIngredient['metadata'],
+      }
+    : (rest as IIngredient);
+}
+
+function compactIngredientsForOfflineCache(
+  items: IIngredient[],
+): IIngredient[] {
+  return items
+    .slice(0, OFFLINE_CACHE_MAX_ITEMS)
+    .map(compactIngredientForOfflineCache);
+}
 
 /** Where the next Library page starts: a keyset cursor, or a page number for orders the API cannot keyset-page. */
 type IngredientsNextPage = { cursor: string } | { page: number } | null;
@@ -385,8 +449,36 @@ export function useIngredientsLoading({
   // flight for the previous list is dropped instead of appended.
   const loadSequenceRef = useRef(0);
   const loadMoreControllerRef = useRef<AbortController | null>(null);
+  const offlineCacheTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const [isLoadingMoreIngredients, setIsLoadingMoreIngredients] =
     useState(false);
+
+  const scheduleOfflineCacheWrite = useCallback(
+    (cacheKey: string, items: IIngredient[]) => {
+      if (!ingredientsCache && !ingredientsCacheMeta) {
+        return;
+      }
+      if (offlineCacheTimerRef.current !== null) {
+        clearTimeout(offlineCacheTimerRef.current);
+      }
+      offlineCacheTimerRef.current = setTimeout(() => {
+        offlineCacheTimerRef.current = null;
+        ingredientsCache?.set(
+          cacheKey,
+          compactIngredientsForOfflineCache(items),
+          INGREDIENTS_CACHE_TTL_MS,
+        );
+        ingredientsCacheMeta?.set(
+          cacheKey,
+          new Date().toISOString(),
+          INGREDIENTS_CACHE_TTL_MS,
+        );
+      }, OFFLINE_CACHE_WRITE_DEBOUNCE_MS);
+    },
+    [ingredientsCache, ingredientsCacheMeta],
+  );
   // Local edits (archive, review, delete) to the offline fallback rows.
   const [fallbackEdits, setFallbackEdits] =
     useState<IngredientsOfflineFallback | null>(null);
@@ -429,16 +521,7 @@ export function useIngredientsLoading({
       }
 
       logger.info(`${url} success`, { count: data.items.length });
-      ingredientsCache?.set(
-        offlineCacheKey,
-        data.items,
-        INGREDIENTS_CACHE_TTL_MS,
-      );
-      ingredientsCacheMeta?.set(
-        offlineCacheKey,
-        new Date().toISOString(),
-        INGREDIENTS_CACHE_TTL_MS,
-      );
+      scheduleOfflineCacheWrite(offlineCacheKey, data.items);
       return data;
     },
     queryKey: listQueryKey,
@@ -760,6 +843,10 @@ export function useIngredientsLoading({
   useEffect(
     () => () => {
       loadMoreControllerRef.current?.abort();
+      if (offlineCacheTimerRef.current !== null) {
+        clearTimeout(offlineCacheTimerRef.current);
+        offlineCacheTimerRef.current = null;
+      }
     },
     [],
   );

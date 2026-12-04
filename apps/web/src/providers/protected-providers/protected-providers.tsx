@@ -22,7 +22,15 @@ import ElementsProvider from '@providers/elements/elements.provider';
 import PromptBarProvider from '@providers/promptbar/promptbar.provider';
 import ThemePreferenceSync from '@providers/theme-sync/theme-preference-sync';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { redirectToLoginWithoutSession } from '@/lib/auth/redirect-without-session';
 import type { ProtectedAuthGateProps } from '@/props/providers/protected-auth-gate.props';
@@ -55,11 +63,25 @@ export const TOKEN_WAIT_TIMEOUT_MS = 20_000;
 const TOKEN_RETRY_MIN_MS = 150;
 const TOKEN_RETRY_MAX_MS = 2_000;
 
-export function ProtectedAuthGate({
-  children,
-  failureFallback,
-  fallback = null,
-}: ProtectedAuthGateProps): ReactNode {
+interface ProtectedAuthTokenState {
+  effectiveIsAuthLoaded: boolean;
+  effectiveIsSignedIn: boolean;
+  hasJwtToken: boolean;
+  hasTokenTimedOut: boolean;
+  retryTokenWait: () => void;
+}
+
+const ProtectedAuthTokenContext = createContext<ProtectedAuthTokenState | null>(
+  null,
+);
+
+function useProtectedAuthTokenState({
+  redirectWhenSignedOut,
+  resolveToken,
+}: {
+  redirectWhenSignedOut: boolean;
+  resolveToken: boolean;
+}): ProtectedAuthTokenState {
   const {
     getToken,
     isLoaded: isAuthLoaded,
@@ -73,36 +95,45 @@ export function ProtectedAuthGate({
     isAuthLoaded || playwrightAuth?.isLoaded === true;
   const effectiveIsSignedIn = isSignedIn || playwrightAuth?.isSignedIn === true;
   const effectiveUserId = userId ?? playwrightAuth?.userId ?? null;
-  const [hasJwtToken, setHasJwtToken] = useState(false);
-  const [hasTokenTimedOut, setHasTokenTimedOut] = useState(false);
-  const [retryNonce, setRetryNonce] = useState(0);
-  const hasBeenSignedInRef = useRef(false);
-  const retryTokenWait = useCallback(() => {
-    setRetryNonce((current) => current + 1);
-  }, []);
-
+  const isPlaywrightReady =
+    playwrightAuth?.isSignedIn === true && hasPlaywrightJwtToken();
   const sessionKey = [
     sessionId ?? 'no-session',
     effectiveUserId ?? 'none',
     orgId ?? playwrightAuth?.orgId ?? 'no-org',
     effectiveIsSignedIn ? 'in' : 'out',
   ].join(':');
+  const [resolvedSessionKey, setResolvedSessionKey] = useState<string | null>(
+    () => (isPlaywrightReady ? sessionKey : null),
+  );
+  const [timedOutSessionKey, setTimedOutSessionKey] = useState<string | null>(
+    null,
+  );
+  const [retryNonce, setRetryNonce] = useState(0);
+  const hasBeenSignedInRef = useRef(false);
+  const retryTokenWait = useCallback(() => {
+    setTimedOutSessionKey(null);
+    setRetryNonce((current) => current + 1);
+  }, []);
 
   // use-effect-audit: ignore refreshes the auth token on a session change and retries on a timer, aborting on cleanup
   useEffect(() => {
-    void sessionKey;
     void retryNonce;
     if (effectiveIsSignedIn) {
       hasBeenSignedInRef.current = true;
     }
     if (!effectiveIsAuthLoaded || !effectiveIsSignedIn) {
-      setHasJwtToken(false);
-      setHasTokenTimedOut(false);
+      setResolvedSessionKey(null);
+      setTimedOutSessionKey(null);
       // A visitor who arrives with a session cookie the API does not accept
       // (expired, revoked) has no page-load redirect any more: the proxy no
       // longer asks the API before it sends a scoped page. One who was signed
       // in here and signed out is already sent away by `SignedOutRedirect`.
-      if (effectiveIsAuthLoaded && !hasBeenSignedInRef.current) {
+      if (
+        redirectWhenSignedOut &&
+        effectiveIsAuthLoaded &&
+        !hasBeenSignedInRef.current
+      ) {
         const signedOutAbort = new AbortController();
         void redirectToLoginWithoutSession(signedOutAbort.signal).catch(
           () => undefined,
@@ -112,8 +143,13 @@ export function ProtectedAuthGate({
       return;
     }
 
-    if (playwrightAuth?.isSignedIn === true && hasPlaywrightJwtToken()) {
-      setHasJwtToken(true);
+    if (!resolveToken) {
+      return;
+    }
+
+    if (isPlaywrightReady) {
+      setResolvedSessionKey(sessionKey);
+      setTimedOutSessionKey(null);
       return;
     }
 
@@ -123,7 +159,7 @@ export function ProtectedAuthGate({
     // A token that never comes (the exchange answers with an error, or never
     // answers) must end in a message, not in the loading frame for good.
     const timeoutTimer = setTimeout(
-      () => setHasTokenTimedOut(true),
+      () => setTimedOutSessionKey(sessionKey),
       TOKEN_WAIT_TIMEOUT_MS,
     );
 
@@ -137,8 +173,8 @@ export function ProtectedAuthGate({
 
         if (token) {
           clearTimeout(timeoutTimer);
-          setHasTokenTimedOut(false);
-          setHasJwtToken(true);
+          setTimedOutSessionKey(null);
+          setResolvedSessionKey(sessionKey);
           return;
         }
       } catch {
@@ -153,8 +189,8 @@ export function ProtectedAuthGate({
       retryDelayMs = Math.min(retryDelayMs * 2, TOKEN_RETRY_MAX_MS);
     };
 
-    setHasJwtToken(false);
-    setHasTokenTimedOut(false);
+    setResolvedSessionKey(null);
+    setTimedOutSessionKey(null);
     void ensureToken();
 
     return () => {
@@ -168,10 +204,84 @@ export function ProtectedAuthGate({
     effectiveIsAuthLoaded,
     effectiveIsSignedIn,
     getToken,
-    playwrightAuth?.isSignedIn,
+    isPlaywrightReady,
+    redirectWhenSignedOut,
+    resolveToken,
     retryNonce,
     sessionKey,
   ]);
+
+  const hasJwtToken =
+    effectiveIsAuthLoaded &&
+    effectiveIsSignedIn &&
+    (isPlaywrightReady || resolvedSessionKey === sessionKey);
+  const hasTokenTimedOut =
+    effectiveIsAuthLoaded &&
+    effectiveIsSignedIn &&
+    timedOutSessionKey === sessionKey &&
+    !hasJwtToken;
+
+  return useMemo(
+    () => ({
+      effectiveIsAuthLoaded,
+      effectiveIsSignedIn,
+      hasJwtToken,
+      hasTokenTimedOut,
+      retryTokenWait,
+    }),
+    [
+      effectiveIsAuthLoaded,
+      effectiveIsSignedIn,
+      hasJwtToken,
+      hasTokenTimedOut,
+      retryTokenWait,
+    ],
+  );
+}
+
+/**
+ * Starts session JWT pre-resolution at the top of the protected shell so the
+ * token request runs concurrently with platform flags, routed organization
+ * reconciliation, and persisted query cache hydration instead of waiting behind
+ * them. When mounted above `ProtectedAuthGate`, the gate consumes this shared
+ * state and avoids a duplicate token round-trip.
+ */
+export function ProtectedAuthTokenProvider({
+  children,
+}: LayoutProps): ReactNode {
+  const isDesktop = useIsDesktopClient();
+  const shouldPreloadToken = isBetterAuthEnabled() && !isDesktop;
+  const tokenState = useProtectedAuthTokenState({
+    redirectWhenSignedOut: false,
+    resolveToken: shouldPreloadToken,
+  });
+
+  return (
+    <ProtectedAuthTokenContext.Provider
+      value={shouldPreloadToken ? tokenState : null}
+    >
+      {children}
+    </ProtectedAuthTokenContext.Provider>
+  );
+}
+
+export function ProtectedAuthGate({
+  children,
+  failureFallback,
+  fallback = null,
+}: ProtectedAuthGateProps): ReactNode {
+  const preloadedAuth = use(ProtectedAuthTokenContext);
+  const localAuth = useProtectedAuthTokenState({
+    redirectWhenSignedOut: true,
+    resolveToken: preloadedAuth === null,
+  });
+  const {
+    effectiveIsAuthLoaded,
+    effectiveIsSignedIn,
+    hasJwtToken,
+    hasTokenTimedOut,
+    retryTokenWait,
+  } = preloadedAuth ?? localAuth;
 
   if (!effectiveIsAuthLoaded || !effectiveIsSignedIn || !hasJwtToken) {
     if (
