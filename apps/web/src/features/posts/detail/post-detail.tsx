@@ -8,6 +8,9 @@ import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-moda
 import {
   ButtonSize,
   ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
   CredentialPlatform,
   normalizeReviewDecision,
   PageScope,
@@ -19,7 +22,9 @@ import {
   createPublishingApprovalsRoute,
 } from '@genfeedai/contracts/constants';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
+import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { Button } from '@ui/primitives/button';
 import {
@@ -428,10 +433,22 @@ export default function PostDetail({
       return undefined;
     }
     // The standalone inspector shows every post of the thread as plain text,
-    // the way each platform will render it.
+    // the way each platform will render it. A first comment is not a post of
+    // the thread: it appears under the post as the comment it is.
+    const threadPosts = [
+      post,
+      ...sortedChildren.filter((child) => child.id !== firstCommentPost?.id),
+    ];
+    const firstCommentText = firstCommentPost
+      ? stripHtmlToPlainText(
+          childDescriptions.get(firstCommentPost.id) ??
+            firstCommentPost.description ??
+            '',
+        )
+      : '';
     return isStandalonePage ? (
       <div className="space-y-4">
-        {[post, ...sortedChildren].map((item, index) => {
+        {threadPosts.map((item, index) => {
           const description =
             index === 0
               ? descriptionDraft
@@ -450,6 +467,20 @@ export default function PostDetail({
           );
           return preview ? <TargetPreview key={item.id} {...preview} /> : null;
         })}
+        {firstCommentText ? (
+          <Card
+            gap={CardGap.SM}
+            isHeaderInside
+            label={translate('threadFooter.firstComment')}
+            labelAs="h4"
+            padding={CardPadding.SM}
+            variant={CardVariant.BORDERED}
+          >
+            <p className="whitespace-pre-wrap break-words text-sm text-foreground">
+              {firstCommentText}
+            </p>
+          </Card>
+        ) : null}
         {!post.platform ? (
           <p className="text-sm text-muted-foreground">
             {translate('choosePlatform')}
@@ -461,6 +492,7 @@ export default function PostDetail({
     childDescriptions,
     credential,
     descriptionDraft,
+    firstCommentPost,
     isStandalonePage,
     labelDraft,
     post,
