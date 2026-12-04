@@ -7,7 +7,6 @@ import {
 } from '@api/collections/posts/services/post-generation-text.util';
 import { listRecentPublishedTexts } from '@api/collections/posts/services/post-recent-published.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
-import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
@@ -31,6 +30,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { getChannelCapability } from '@genfeedai/contracts/api-types/contracts';
+import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type {
   AccountPublishingContext,
   PostDraftGenerationInput,
@@ -192,10 +192,10 @@ export class PostDraftGenerationService {
       context.brand.id,
     );
     const [model, referencePost, recentPosts] = await Promise.all([
-      this.agentChatModelRegistry.resolveModelKey(
-        undefined,
-        DEFAULT_MINI_TEXT_MODEL,
-      ),
+      // A draft is prose people post, so it runs on the content writing model,
+      // as articles, scripts and the agent's posts do. Asking the registry for
+      // its default would hand it the agent chat model (#12138).
+      this.agentChatModelRegistry.resolveModelKey(LLM_DEFAULTS.contentWriting),
       this.resolveReferencePost(dto, identity),
       this.resolveRecentPosts(dto, identity, context.brand.id),
     ]);
