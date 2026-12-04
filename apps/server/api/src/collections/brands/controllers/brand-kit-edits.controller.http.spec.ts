@@ -2,6 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { BrandKitEditsController } from '@api/collections/brands/controllers/brand-kit-edits.controller';
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { MemberRole } from '@genfeedai/contracts';
@@ -30,6 +31,7 @@ describe('Brand Kit section edits', () => {
   let revisions: Array<ReturnType<typeof revision>> = [];
   const applied: unknown[] = [];
   const approved: unknown[] = [];
+  const savedRules: unknown[] = [];
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
@@ -76,6 +78,22 @@ describe('Brand Kit section edits', () => {
             get: async (_org: string, _brand: string, id: string) =>
               revisions.find((entry) => entry.id === id),
             list: async () => revisions,
+          },
+        },
+        {
+          provide: HarnessProfilesService,
+          useValue: {
+            previewAcceptedRules: async (params: { rules: string[] }) => ({
+              added: params.rules,
+              alreadySaved: [],
+            }),
+            saveAcceptedRules: async (params: unknown) => {
+              savedRules.push(params);
+              return {
+                added: (params as { rules: string[] }).rules,
+                profile: { id: 'profile-1' },
+              };
+            },
           },
         },
         { provide: RolesGuard, useValue: {} },
@@ -234,6 +252,75 @@ describe('Brand Kit section edits', () => {
 
       expect(JSON.stringify(refused.body)).toContain('web app');
       expect(approved).toEqual([]);
+    });
+  });
+
+  describe('brand rules', () => {
+    beforeEach(() => {
+      membershipRole = MemberRole.ADMIN;
+      savedRules.length = 0;
+    });
+
+    it('returns the rules as they would be saved and writes nothing without confirmation', async () => {
+      const preview = await request(app.getHttpServer())
+        .post(`${path}/rules`)
+        .send({ rules: ['Captions are three to five words'] })
+        .expect(200);
+
+      expect(preview.body).toEqual({
+        added: ['Captions are three to five words'],
+        alreadySaved: [],
+        saved: false,
+      });
+      expect(savedRules).toEqual([]);
+    });
+
+    it('saves a confirmed rule to the brand of the caller organization', async () => {
+      const saved = await request(app.getHttpServer())
+        .post(`${path}/rules`)
+        .send({ confirmed: true, rules: ['Never use hashtags'] })
+        .expect(200);
+
+      expect(saved.body).toEqual({
+        added: ['Never use hashtags'],
+        profileId: 'profile-1',
+        saved: true,
+      });
+      expect(savedRules).toEqual([
+        {
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+          rules: ['Never use hashtags'],
+          userId: 'user-1',
+        },
+      ]);
+    });
+
+    it('refuses an assigned ordinary member, confirmed or not', async () => {
+      membershipRole = MemberRole.USER;
+
+      await request(app.getHttpServer())
+        .post(`${path}/rules`)
+        .send({ rules: ['Never use hashtags'] })
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(`${path}/rules`)
+        .send({ confirmed: true, rules: ['Never use hashtags'] })
+        .expect(403);
+      expect(savedRules).toEqual([]);
+    });
+
+    it('rejects an empty list, a long rule and an unknown field', async () => {
+      for (const body of [
+        { rules: [] },
+        { rules: ['x'.repeat(201)] },
+        { rules: ['Never use hashtags'], brandId: 'other-brand' },
+      ])
+        await request(app.getHttpServer())
+          .post(`${path}/rules`)
+          .send(body)
+          .expect(400);
+      expect(savedRules).toEqual([]);
     });
   });
 });

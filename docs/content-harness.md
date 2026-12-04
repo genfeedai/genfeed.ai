@@ -209,6 +209,13 @@ review panel, whether it becomes a brand rule.
   (`POST /harness-profiles/rules`); **Dismiss** saves nothing. The same card
   appears under the post field when a user edits a generated draft, with "Never
   use X" and "Prefer Y over X" derived from the words they changed.
+- A connected agent saves a rule the person states through `setup_brand`
+  (`action=brand_kit`, `input.action=rule`, `POST /brands/:id/brand-kit/rules`).
+  The first call saves nothing and returns the rules as they would be saved;
+  repeated with `confirmed: true` after the person agrees, it appends them to the
+  active profile's `guardrails` as a `RULE_PROPOSAL` revision. It needs the same
+  access as editing the Brand Kit (an owner or admin of the brand's organization,
+  with `brands:write` or `brand-kit:write`).
 - `HarnessReviewFeedbackService.recordReviewDecision` is called from the
   turbo-run review flow (`sourceType: 'turbo_run_item'`) and from workflow review
   gates (`sourceType: 'workflow_review_gate'`). Only `rejected` and

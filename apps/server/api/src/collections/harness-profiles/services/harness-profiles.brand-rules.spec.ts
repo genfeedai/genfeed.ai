@@ -12,7 +12,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { createHarnessProfileStore } from '@api/shared/testing/harness-profile-store';
 import type { LoggerService } from '@libs/logger/logger.service';
 
-describe('HarnessProfilesService.saveAcceptedRules', () => {
+describe('HarnessProfilesService brand rules', () => {
   const logger = {
     debug: vi.fn(),
     error: vi.fn(),
@@ -153,5 +153,49 @@ describe('HarnessProfilesService.saveAcceptedRules', () => {
       [1, 'RULE_PROPOSAL', 'user-1'],
       [2, 'RULE_PROPOSAL', 'user-1'],
     ]);
+  });
+
+  it('previews what would be added without writing a profile or a revision', async () => {
+    const result = await service.previewAcceptedRules({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      rules: ['Never use "synergy".'],
+    });
+
+    expect(result).toEqual({
+      added: ['Never use "synergy".'],
+      alreadySaved: [],
+    });
+    expect(store.profiles).toEqual([]);
+    expect(store.revisions).toEqual([]);
+  });
+
+  it('previews a rule the brand already has as already saved', async () => {
+    await service.saveAcceptedRules({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      rules: ['Never use "synergy".'],
+    });
+
+    const result = await service.previewAcceptedRules({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      rules: ['never use synergy', 'Never use "leverage".'],
+    });
+
+    expect(result).toEqual({
+      added: ['Never use "leverage".'],
+      alreadySaved: ['never use synergy'],
+    });
+  });
+
+  it('refuses to preview for a brand of another organization', async () => {
+    await expect(
+      service.previewAcceptedRules({
+        brandId: 'brand-1',
+        organizationId: 'org-2',
+        rules: ['Never use "synergy".'],
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

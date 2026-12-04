@@ -1,7 +1,7 @@
 import type { UpdateHarnessProfileDto } from '@api/collections/harness-profiles/dto/update-harness-profile.dto';
 import type { UpsertHarnessProfileDto } from '@api/collections/harness-profiles/dto/upsert-harness-profile.dto';
 import type { HarnessProfileDocument } from '@api/collections/harness-profiles/schemas/harness-profile.schema';
-import { normalizeBrandRule } from '@api/collections/harness-profiles/utils/brand-rule-proposals.util';
+import { selectNewBrandRules } from '@api/collections/harness-profiles/utils/brand-rule-proposals.util';
 import {
   mergeUnique,
   readAvoidFeedback,
@@ -384,6 +384,24 @@ export class HarnessProfilesService {
     });
   }
 
+  /** What `saveAcceptedRules` would add for these rules, without writing anything. */
+  async previewAcceptedRules(params: {
+    brandId: string;
+    organizationId: string;
+    rules: readonly string[];
+  }): Promise<{ added: string[]; alreadySaved: string[] }> {
+    const { brandId, organizationId } = params;
+    const brand = await this.prisma.brand.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId, { id: brandId }),
+    });
+    if (!brand) {
+      throw new NotFoundException('Brand', brandId);
+    }
+    const profile = await this.getActiveForBrand(organizationId, brandId);
+    return selectNewBrandRules(profile?.guardrails ?? [], params.rules);
+  }
+
   /**
    * Saves rules the user accepted as lines of the brand's content rules
    * (`guardrails`), which every later generation reads. Rules already present,
@@ -423,15 +441,7 @@ export class HarnessProfilesService {
         },
       ));
 
-    const known = new Set(profile.guardrails.map(normalizeBrandRule));
-    const added: string[] = [];
-    for (const rule of params.rules) {
-      const text = rule.trim();
-      const identity = normalizeBrandRule(text);
-      if (!identity || known.has(identity)) continue;
-      known.add(identity);
-      added.push(text);
-    }
+    const { added } = selectNewBrandRules(profile.guardrails, params.rules);
     if (added.length === 0) {
       return { added, profile };
     }

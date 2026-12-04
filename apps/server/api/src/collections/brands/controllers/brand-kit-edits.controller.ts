@@ -6,10 +6,12 @@ import {
   UpdateBrandAgentStrategyDto,
   UpdateBrandAgentVoiceDto,
 } from '@api/collections/brands/dto/update-brand-agent-config.dto';
+import { SaveBrandKitRulesDto } from '@api/collections/brands/dto/save-brand-kit-rules.dto';
 import { UpdateBrandKitIdentityDto } from '@api/collections/brands/dto/update-brand-kit-identity.dto';
 import { UpdateBrandKitVisualIdentityDto } from '@api/collections/brands/dto/update-brand-kit-visual-identity.dto';
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -61,6 +63,7 @@ export class BrandKitEditsController {
     private readonly brands: BrandsService,
     private readonly revisions: BrandOsRevisionsService,
     private readonly roles: RolesGuard,
+    private readonly harnessProfiles: HarnessProfilesService,
   ) {}
 
   @Patch('visual-identity')
@@ -187,6 +190,45 @@ export class BrandKitEditsController {
       user.organizationId,
     );
     return serializeSingle(request, BrandOsRevisionSerializer, revision);
+  }
+
+  /**
+   * A brand rule the person stated to a connected agent. Without `confirmed`
+   * it returns what would be saved and writes nothing; with it, the rules join
+   * the brand's active harness profile as a new revision and every later brief
+   * for the brand includes them.
+   */
+  @Post('rules')
+  @HttpCode(200)
+  @RequiredScopes(ApiKeyScope.BRANDS_WRITE, ApiKeyScope.BRAND_KIT_WRITE)
+  async rules(
+    @Req() request: Request & RolesGuardRequest,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') brandId: string,
+    @Body() dto: SaveBrandKitRulesDto,
+  ) {
+    await this.assertOwnerOrAdmin(request, user, brandId, 'save a brand rule');
+    if (dto.confirmed !== true) {
+      const preview = await this.harnessProfiles.previewAcceptedRules({
+        brandId,
+        organizationId: user.organizationId,
+        rules: dto.rules,
+      });
+      return { ...preview, saved: false };
+    }
+    const userId = user.userId ?? user.id;
+    if (!userId) throw new ForbiddenException('User context is required');
+    const { added, profile } = await this.harnessProfiles.saveAcceptedRules({
+      brandId,
+      organizationId: user.organizationId,
+      rules: dto.rules,
+      userId,
+    });
+    await this.brands.invalidateBrandContextCaches(
+      brandId,
+      user.organizationId,
+    );
+    return { added, profileId: profile.id, saved: true };
   }
 
   @Patch('writing-voice')

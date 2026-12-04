@@ -16,7 +16,7 @@ export const MCP_BRAND_KIT_TOOLS: SourceTool[] = [
   {
     name: 'manage_brand_kit',
     description:
-      'Save one Brand Kit section for an explicit brand, or approve its draft. Use identity for the brand name (label) and description (owner or admin), visual_identity for colors, fonts and the visual direction of images and video (owner or admin), writing_voice for tone and writing guidance, or strategy for goals, platforms, and cadence. Send only fields for that section. A brand whose approved Brand Kit has no name fails every branded text generation, so set the name with identity, then use approve (owner or admin): the first approve call approves nothing and returns the draft to show the person; after they agree in this conversation, repeat it with confirmed true and the revisionId and updatedAt it returned.',
+      'Save one Brand Kit section for an explicit brand, or approve its draft. Use identity for the brand name (label) and description (owner or admin), visual_identity for colors, fonts and the visual direction of images and video (owner or admin), writing_voice for tone and writing guidance, or strategy for goals, platforms, and cadence. Send only fields for that section. A brand whose approved Brand Kit has no name fails every branded text generation, so set the name with identity, then use approve (owner or admin): the first approve call approves nothing and returns the draft to show the person; after they agree in this conversation, repeat it with confirmed true and the revisionId and updatedAt it returned. Use rule (owner or admin) when the person states a standing writing rule for the brand: the first call saves nothing and returns the rules as they would be saved; after the person agrees in this conversation, repeat it with confirmed true and the same rules, and every later text for the brand, in any client, follows them.',
     creditCost: 0,
     requiredRole: 'user',
     parameters: {
@@ -31,6 +31,7 @@ export const MCP_BRAND_KIT_TOOLS: SourceTool[] = [
             'strategy',
             'identity',
             'approve',
+            'rule',
           ],
         },
         brandId: {
@@ -40,7 +41,15 @@ export const MCP_BRAND_KIT_TOOLS: SourceTool[] = [
         confirmed: {
           type: 'boolean',
           description:
-            'For approve only. Set true only after the person has explicitly agreed, in this conversation, to approve this draft. Without it nothing is approved and the call returns what to confirm.',
+            'For approve and rule. Set true only after the person has explicitly agreed, in this conversation, to approve this draft or save these rules. Without it nothing is changed and the call returns what to confirm.',
+        },
+        rules: {
+          type: 'array',
+          items: { type: 'string', maxLength: 200 },
+          minItems: 1,
+          maxItems: 5,
+          description:
+            'For rule only. One to five rules the person stated in their own words, such as "Captions are three to five words" or "Never use hashtags". Each is saved word for word.',
         },
         revisionId: {
           type: 'string',

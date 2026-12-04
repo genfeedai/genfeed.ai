@@ -38,14 +38,22 @@ const approveInput = z
     'Confirming needs the revisionId and updatedAt from the first call, unchanged',
   );
 
+const ruleInput = z.strictObject({
+  action: z.literal('rule'),
+  brandId: z.string().trim().min(1),
+  confirmed: z.boolean().optional(),
+  rules: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
+});
+
 const brandKitEditInput = z.discriminatedUnion('action', [
   sectionEditInput,
   approveInput,
+  ruleInput,
 ]);
 
 type BrandKitToolClient = Pick<
   BrandKitClient,
-  'approveDraft' | 'getApprovalDraft' | 'updateSection'
+  'approveDraft' | 'getApprovalDraft' | 'saveRules' | 'updateSection'
 >;
 
 export function filterBrandKitTools<T extends { name: string }>(
@@ -89,6 +97,29 @@ function approvalPreview(brandId: string, draft: BrandKitApprovalDraft) {
   );
 }
 
+/** The rule as it would be saved, and what the person is asked to confirm. */
+function rulePreview(
+  brandId: string,
+  result: { added: string[]; alreadySaved?: string[] },
+) {
+  const data = {
+    action: 'rule',
+    added: result.added,
+    alreadySaved: result.alreadySaved ?? [],
+    brandId,
+    saved: false,
+  };
+  if (result.added.length === 0)
+    return toolResult(
+      data,
+      'Nothing was saved. The brand already has this rule, so there is nothing to confirm.',
+    );
+  return toolResult(
+    data,
+    `Nothing was saved yet. Show the person ${result.added.map((rule) => `"${rule}"`).join(' and ')} as the brand ${result.added.length === 1 ? 'rule' : 'rules'} to add (each is saved word for word) and ask them to confirm, in this conversation, that every later text for this brand follows ${result.added.length === 1 ? 'it' : 'them'}. Only after they agree, repeat this call with confirmed true and the same rules. Never set confirmed on your own.`,
+  );
+}
+
 export async function handleBrandKitTool(
   client: BrandKitToolClient,
   args: Record<string, unknown>,
@@ -105,6 +136,17 @@ export async function handleBrandKitTool(
     return toolResult(
       { action: 'approve', approved: true, brandId, revisionId },
       'Approved the Brand Kit. Branded generation for this brand now uses it.',
+    );
+  }
+  if (input.action === 'rule') {
+    const { brandId, confirmed, rules } = input;
+    const result = await client.saveRules(brandId, rules, confirmed === true);
+    if (!result.saved) return rulePreview(brandId, result);
+    return toolResult(
+      { action: 'rule', added: result.added, brandId, saved: true },
+      result.added.length > 0
+        ? `Saved ${result.added.length} brand rule${result.added.length === 1 ? '' : 's'}. The next text written for this brand in any client follows ${result.added.length === 1 ? 'it' : 'them'}.`
+        : 'Nothing new was saved: the brand already has these rules.',
     );
   }
   const { action, brandId, fields } = input;
