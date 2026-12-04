@@ -18,6 +18,8 @@ curl -X POST <control url>/reset   # clear every twin's state and the journal
 | --- | --- | --- |
 | `stripe` | `api.stripe.com`, `checkout.stripe.com`, `billing.stripe.com` | The 16 call sites the app uses: customers (create, retrieve, search), prices, promotion codes, Checkout in payment, subscription and setup mode with a hosted page to pay, decline or expire, subscriptions (retrieve, cancel at period end, price swap), upcoming-invoice preview and its lines, invoice payments, payment intents with balance transactions, charges, billing portal, and webhooks signed with `Stripe-Signature`. |
 
+| `llm` | `openrouter.ai`, `api.openai.com`, `api.anthropic.com` | Chat Completions, Responses and Anthropic Messages (streaming, tool calls, errors, stalls), embeddings, generation lookup with cost, provider-shaped model lists and key checks. |
+
 ### Stripe
 
 `emulate` ships a Stripe emulator, but it returns route-level 404s for subscription retrieve and update, invoice lines and preview, billing portal and promotion codes, and its state cannot be extended by routes. So the Stripe twin is written here as one store, so a checkout, its subscription, invoice and payment stay consistent.
@@ -33,6 +35,37 @@ bun run twins -- --api-origin http://127.0.0.1:3010 --stripe-webhook-secret whse
 A checkout `url` opens the twin's page. Pay, decline or expire there; the real webhook handler then receives the events. `POST https://api.stripe.com/__twin/events/<id>/redeliver` sends an event again, to prove idempotency.
 
 The Stripe SDK ignores `HTTPS_PROXY`. Until the app builds its client with a proxy-aware agent ([#12040](https://github.com/genfeedai/genfeed.ai/issues/12040) found this), specs pass `createProxyAgent(engine)` from `src/testing/proxy-agent.ts` as `httpAgent`.
+
+### LLM
+
+`emulate`'s AI service answers the chat shapes from scripted rules. It has no embeddings route, no `GET /api/v1/generation`, and no provider-shaped model list or key check, so the `llm` twin adds those in front of it and replaces the local patch of `openrouter.service.ts` that walks used to need. The app's own transport (`@nestjs/axios`) reaches it through `HTTPS_PROXY` with no code change.
+
+A turn is scripted by a trigger word in the latest user message:
+
+| Word | Reply |
+| --- | --- |
+| `twin-hello` | `Hello from the twin.` |
+| `twin-fail` | `500` with the provider's error body, so credits stay unspent |
+| `twin-rate-limit` | `429` with `retry-after: 1` |
+| `twin-hold` | The reply starts after 120 seconds; Stop cancels it and the call record shows `client_aborted` |
+
+Any other message is echoed. For a tool call or anything else, replace the rules for the run; `engine.reset()` puts the trigger words back:
+
+```bash
+curl -X PUT https://openrouter.ai/__twin/script -H 'content-type: application/json' -d '{
+  "rules": [{
+    "id": "weather", "match": { "textContains": "weather", "tool": "get_weather", "hasToolResult": false },
+    "reply": [{ "type": "tool_call", "name": "get_weather", "arguments": { "city": "Paris" } }]
+  }]
+}'
+curl https://openrouter.ai/__twin/calls   # every request the twin answered, with the rule that matched
+```
+
+The script keeps the trigger words unless `replaceDefaults` is `true`. Rule fields are those of [`emulate`'s AI rules](https://github.com/vercel-labs/emulate#ai-api).
+
+- Embeddings are a unit vector derived from the text (1024 values, the app's `CONTEXT_EMBEDDING_DIMENSION`, or `dimensions`). The same text gets the same vector; it is not a semantic embedding, so retrieval quality is not tested.
+- A generation costs `COST_PER_TOKEN_USD` (one millionth of a dollar) a token, read back by `GET /api/v1/generation?id=` the way the app reads OpenRouter's account cost.
+- A key that starts with `twin-invalid` is refused with the provider's own `401` body, so BYOK validation can be failed.
 
 ## Strict mode
 

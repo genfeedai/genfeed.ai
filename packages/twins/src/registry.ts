@@ -1,4 +1,5 @@
 import type { Twin } from './twin.js';
+import { createLlmTwin } from './twins/llm/index.js';
 import { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
 import { createStripeTwin } from './twins/stripe/index.js';
 
@@ -20,5 +21,6 @@ export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
       webhookSecret: config.stripeWebhookSecret,
       webhookUrl: `${config.apiOrigin}/v1/webhooks/stripe/callback`,
     }),
+    createLlmTwin(),
   ];
 }

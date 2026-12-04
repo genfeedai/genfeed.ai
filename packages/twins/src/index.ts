@@ -14,5 +14,17 @@ export {
   type Twin,
   UNROUTED_STATUS,
 } from './twin.js';
+export {
+  COST_PER_TOKEN_USD,
+  createLlmTwin,
+  DEFAULT_EMBEDDING_DIMENSION,
+  DEFAULT_LLM_RULES,
+  HOLD_MS,
+  INVALID_KEY_PREFIX,
+  LLM_HOSTS,
+  type LlmRule,
+  type LlmScript,
+  TRIGGER_WORDS,
+} from './twins/llm/index.js';
 export { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
 export { createStripeTwin, STRIPE_HOSTS } from './twins/stripe/index.js';
