@@ -64,6 +64,7 @@ import { getDesktopBridge } from '@/lib/desktop/runtime';
 afterEach(() => {
   vi.unstubAllGlobals();
   metadata.releaseTag = null;
+  metadata.commitSha = 'abc123456';
   vi.mocked(getClientSurface).mockReturnValue('web');
   vi.mocked(getDeployment).mockReturnValue('self-hosted');
 });
@@ -148,6 +149,19 @@ describe('About', () => {
     expect(screen.getByText('unreleased build')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^v\d/ })).toBeNull();
     expect(screen.getByText('main')).toBeTruthy();
+  });
+  it('links the commit to its GitHub commit page', () => {
+    render(<AboutContent />);
+    const link = screen.getByRole('link', { name: 'abc1234' });
+    expect(link.getAttribute('href')).toBe(
+      'https://github.com/genfeedai/genfeed.ai/commit/abc123456',
+    );
+  });
+  it('shows a non-hash commit as plain text', () => {
+    metadata.commitSha = 'dev';
+    render(<AboutContent />);
+    expect(screen.getByText('dev')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'dev' })).toBeNull();
   });
   it('hides update checks on cloud', () => {
     vi.mocked(getDeployment).mockReturnValue('cloud');

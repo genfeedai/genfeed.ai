@@ -26,6 +26,9 @@ export default function AboutContent() {
   );
   const { version, releaseTag, commitSha, channel } = BUILD_METADATA;
   const shortSha = commitSha.slice(0, 7);
+  const commitUrl = /^[0-9a-f]{7,40}$/i.test(commitSha)
+    ? `https://github.com/genfeedai/genfeed.ai/commit/${commitSha}`
+    : null;
   const [desktopVersion, setDesktopVersion] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>(
     'idle',
@@ -127,7 +130,20 @@ export default function AboutContent() {
         </div>
         <div>
           <dt className="text-muted-foreground">{translate('commit')}</dt>
-          <dd className="font-mono">{shortSha}</dd>
+          <dd className="font-mono">
+            {commitUrl ? (
+              <Link
+                href={commitUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
+                {shortSha}
+              </Link>
+            ) : (
+              shortSha
+            )}
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{translate('deployment')}</dt>
