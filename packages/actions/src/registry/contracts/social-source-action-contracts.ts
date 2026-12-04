@@ -50,6 +50,8 @@ const OWN_ACCOUNT_RESYNC_ITEM = closedObjectSchema(
 
 const OWN_ACCOUNT_RESYNC_RESULT = closedObjectSchema(
   {
+    /** Why a handled collector or account rejection skipped the resync. */
+    failure: STRING_SCHEMA,
     importedCount: NUMBER_SCHEMA,
     provider: nullableSchema(STRING_SCHEMA),
     rejectedCount: NUMBER_SCHEMA,

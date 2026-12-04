@@ -171,7 +171,10 @@ export const mobileAuthService = {
     };
   },
 
-  async refreshSession(cookieHeader: string): Promise<MobileAuthUser | null> {
+  async refreshSession(
+    cookieHeader: string,
+    shouldPersist: () => boolean = () => true,
+  ): Promise<MobileAuthUser | null> {
     const { data } = await authFetch<BetterAuthSessionResponse>(
       '/get-session',
       {
@@ -184,7 +187,7 @@ export const mobileAuthService = {
       data?.session?.activeOrganizationId ?? null,
     );
 
-    if (user) {
+    if (user && shouldPersist()) {
       await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
     }
 

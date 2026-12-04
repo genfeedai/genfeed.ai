@@ -1,6 +1,7 @@
 import {
   captureTrendRefreshEvidence,
   classifyTrendProviderError,
+  isSuccessfulTrendRefresh,
   recordTrendProviderOutcome,
   withTrendRefreshAttempt,
 } from '@api/collections/trends/utils/trend-refresh-evidence.util';
@@ -72,5 +73,64 @@ describe('trend refresh evidence', () => {
         new ApifyActorUnavailableException('x', 0, false),
       ),
     ).toBe('provider_failed');
+  });
+
+  describe('an empty fallback after a provider failure', () => {
+    it.each([
+      'authentication_required',
+      'access_required',
+      'provider_failed',
+      'rate_limited',
+      'native_failed',
+      'budget_exhausted',
+    ] as const)(
+      'does not advance the last successful refresh when the reason is %s',
+      async (reason) => {
+        const { evidence } = await captureTrendRefreshEvidence(() =>
+          withTrendRefreshAttempt('reddit', 'trends', 'global', async () => {
+            recordTrendProviderOutcome('fallback_empty', reason);
+            return [];
+          }),
+        );
+        expect(evidence).toEqual([
+          expect.objectContaining({
+            outcome: 'fallback_empty',
+            reason,
+            lastSuccessfulRefreshAt: null,
+          }),
+        ]);
+      },
+    );
+
+    it.each([null, 'native_empty', 'native_unavailable'] as const)(
+      'still counts a genuinely empty fallback (reason %s) as a successful refresh',
+      async (reason) => {
+        const { evidence } = await captureTrendRefreshEvidence(() =>
+          withTrendRefreshAttempt('twitter', 'trends', 'global', async () => {
+            recordTrendProviderOutcome('fallback_empty', reason);
+            return [];
+          }),
+        );
+        expect(evidence[0]?.lastSuccessfulRefreshAt).toEqual(
+          expect.any(String),
+        );
+      },
+    );
+
+    it('classifies every outcome and reason the same way the success query does', () => {
+      expect(
+        isSuccessfulTrendRefresh(
+          'fallback_available',
+          'authentication_required',
+        ),
+      ).toBe(true);
+      expect(isSuccessfulTrendRefresh('fallback_failed', null)).toBe(false);
+      expect(
+        isSuccessfulTrendRefresh('native_empty', 'native_unavailable'),
+      ).toBe(false);
+      expect(isSuccessfulTrendRefresh('native_empty', 'native_empty')).toBe(
+        true,
+      );
+    });
   });
 });
