@@ -6,12 +6,12 @@ const APP_ORIGIN_ARGUMENT = '--genfeed-app-origin=';
 const WS_ENDPOINT_ARGUMENT = '--genfeed-ws-endpoint=';
 const TRAILING_SLASH_PATTERN = /\/$/;
 
-export interface DesktopRuntimeEnv {
+interface DesktopRuntimeEnv {
   appOrigin: string | null;
   wsEndpoint: string | null;
 }
 
-export const parseDesktopAppOrigin = (raw: unknown): string | null => {
+const parseDesktopAppOrigin = (raw: unknown): string | null => {
   if (typeof raw !== 'string' || raw.length === 0) {
     return null;
   }
@@ -27,7 +27,7 @@ export const parseDesktopAppOrigin = (raw: unknown): string | null => {
   }
 };
 
-export const parseDesktopWsEndpoint = (raw: unknown): string | null => {
+const parseDesktopWsEndpoint = (raw: unknown): string | null => {
   if (typeof raw !== 'string' || raw.length === 0) {
     return null;
   }
@@ -81,7 +81,7 @@ export const resolveDesktopRuntimeEnv = ({
   return { appOrigin, wsEndpoint };
 };
 
-export interface DesktopRuntimeEnvSyncEvent {
+interface DesktopRuntimeEnvSyncEvent {
   returnValue: unknown;
   sender: { mainFrame: unknown };
   senderFrame: { url: string } | null;

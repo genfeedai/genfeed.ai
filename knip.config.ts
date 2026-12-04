@@ -180,6 +180,7 @@ const config: KnipConfig = {
         'src/main.ts',
         // Run by webpack and vitest from their config files and package scripts.
         '*.webpack.config.cjs',
+        'webpack.all.config.cjs',
         'vitest.learning-runtime.config.ts',
         'src/seeds/*.entrypoint.ts',
         // Run by hand with bun (see the usage note in the script); nothing imports it.
@@ -233,6 +234,7 @@ const config: KnipConfig = {
       entry: [
         'src/main.ts!',
         '*.webpack.config.cjs',
+        'webpack.all.config.cjs',
         'src/maintenance/*.entrypoint.ts!',
       ],
       ignore: ['dist/**'],
