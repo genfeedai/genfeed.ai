@@ -47,6 +47,9 @@ export function cloudModeEnvironment({ apiOrigin, appOrigin }) {
     // No mail service runs here, so sign-up must not wait for a verification
     // email. The peer services below are checked at boot and never fatal.
     ALLOW_EMAIL_VERIFICATION_WITHOUT_MAILER: 'true',
+    // The storage twin answers for any region of S3; the bucket is the one the CDN serves.
+    AWS_REGION: 'us-west-1',
+    AWS_S3_BUCKET: 'cdn.genfeed.ai',
     FACEBOOK_API_VERSION: 'v26.0',
     FACEBOOK_GRAPH_URL: 'https://graph.facebook.com',
     FACEBOOK_REDIRECT_URI: `${appOrigin}/oauth/facebook`,
