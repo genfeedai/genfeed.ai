@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
@@ -21,12 +22,12 @@ describe('AdsResearchController', () => {
   let discoveryService: { discover: ReturnType<typeof vi.fn> };
   let providerRegistry: { getReadiness: ReturnType<typeof vi.fn> };
   let ingestionService: { pollWatchedAdvertiser: ReturnType<typeof vi.fn> };
+  let adPerformanceService: { listIndustries: ReturnType<typeof vi.fn> };
   let service: {
     createRemixWorkflow: ReturnType<typeof vi.fn>;
     generateAdPack: ReturnType<typeof vi.fn>;
     getAdDetail: ReturnType<typeof vi.fn>;
     listAds: ReturnType<typeof vi.fn>;
-    listIndustries: ReturnType<typeof vi.fn>;
     prepareCampaignForReview: ReturnType<typeof vi.fn>;
   };
 
@@ -92,10 +93,15 @@ describe('AdsResearchController', () => {
               .fn()
               .mockResolvedValue({ id: 'ad-1', title: 'Test Ad' }),
             listAds: vi.fn().mockResolvedValue({ ads: [] }),
-            listIndustries: vi.fn().mockResolvedValue(['Fitness', 'Legal']),
             prepareCampaignForReview: vi
               .fn()
               .mockResolvedValue({ campaignId: 'camp-1' }),
+          },
+        },
+        {
+          provide: AdPerformanceService,
+          useValue: {
+            listIndustries: vi.fn().mockResolvedValue(['Fitness', 'Legal']),
           },
         },
         {
@@ -143,6 +149,7 @@ describe('AdsResearchController', () => {
     providerRegistry = module.get(PaidCreativeProviderRegistry);
     ingestionService = module.get(PaidCreativeResearchIngestionService);
     service = module.get(AdsResearchService);
+    adPerformanceService = module.get(AdPerformanceService);
   });
 
   afterEach(() => {
@@ -241,10 +248,10 @@ describe('AdsResearchController', () => {
         controller.listIndustries(mockUser, brandId),
       ).resolves.toEqual(['Fitness', 'Legal']);
 
-      expect(service.listIndustries).toHaveBeenCalledWith(
-        organizationId,
+      expect(adPerformanceService.listIndustries).toHaveBeenCalledWith({
         brandId,
-      );
+        organizationId,
+      });
     });
 
     it('rejects a foreign requested brand before reading niches', async () => {
@@ -252,7 +259,7 @@ describe('AdsResearchController', () => {
         controller.listIndustries(mockUser, foreignBrandId),
       ).rejects.toBeInstanceOf(ForbiddenException);
 
-      expect(service.listIndustries).not.toHaveBeenCalled();
+      expect(adPerformanceService.listIndustries).not.toHaveBeenCalled();
     });
   });
 

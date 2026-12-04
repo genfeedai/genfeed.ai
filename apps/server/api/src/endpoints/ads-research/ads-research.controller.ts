@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { AdsDiscoveryService } from '@api/endpoints/ads-research/ads-discovery.service';
@@ -51,6 +52,7 @@ import {
 export class AdsResearchController {
   constructor(
     private readonly adsResearchService: AdsResearchService,
+    private readonly adPerformanceService: AdPerformanceService,
     private readonly paidCreativeProviderRegistry: PaidCreativeProviderRegistry,
     private readonly adsDiscoveryService: AdsDiscoveryService,
     private readonly paidCreativeResearchIngestionService: PaidCreativeResearchIngestionService,
@@ -134,10 +136,10 @@ export class AdsResearchController {
     @Query('brandId') brandId?: string,
   ): Promise<string[]> {
     const readScope = resolveTenantReadScope(user);
-    return this.adsResearchService.listIndustries(
-      readScope.organizationId,
-      this.resolveAuthorizedBrandId(user, brandId, readScope),
-    );
+    return this.adPerformanceService.listIndustries({
+      brandId: this.resolveAuthorizedBrandId(user, brandId, readScope),
+      organizationId: readScope.organizationId,
+    });
   }
 
   @TenantReadPolicy('selected')

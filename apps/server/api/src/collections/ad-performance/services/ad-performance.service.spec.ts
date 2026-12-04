@@ -483,7 +483,9 @@ describe('AdPerformanceService', () => {
 
       expect(findMany).toHaveBeenCalledWith({
         distinct: ['industry'],
+        orderBy: { industry: 'asc' },
         select: { industry: true },
+        take: 200,
         where: expect.objectContaining({
           industry: { not: null },
           isDeleted: false,

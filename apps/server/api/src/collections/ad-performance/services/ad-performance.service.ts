@@ -37,6 +37,7 @@ const UPSERT_BATCH_CHUNK_SIZE = 50;
 const DEFAULT_TOP_PERFORMER_LIMIT = 10;
 const MIN_TOP_PERFORMER_LIMIT = 1;
 const MAX_TOP_PERFORMER_LIMIT = 100;
+const MAX_INDUSTRY_OPTIONS = 200;
 const JSON_METRIC_CANDIDATE_LIMIT = 500;
 const AD_PERFORMANCE_IDENTITY_KEYS = [
   'brand',
@@ -513,11 +514,12 @@ export class AdPerformanceService {
       'performanceScore',
       topPerformerParams,
     );
-    // tenant-scope-ignore: global public benchmark rows are cross-org;
-    // tenant research rows are pinned inside buildResearchVisibilityWhere
+    // tenant-scope-ignore: global public benchmark rows are cross-org, tenant research rows are pinned in buildResearchVisibilityWhere
     const rows = await this.prisma.adPerformance.findMany({
       distinct: ['industry'],
+      orderBy: { industry: 'asc' },
       select: { industry: true },
+      take: MAX_INDUSTRY_OPTIONS,
       where: this.resolveDiscoverRankingWhere(topPerformerParams, {
         ...where,
         industry: { not: null },
