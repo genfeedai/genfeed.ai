@@ -237,11 +237,13 @@ export function buildMediaFromIngredients(
       ingredient.metadataDuration && ingredient.metadataDuration > 0
         ? formatMinutesSeconds(ingredient.metadataDuration)
         : undefined,
+    height: ingredient.metadataHeight,
     id: ingredient.id ?? `media-${index}`,
     isAnimated: ingredient.category === IngredientCategory.GIF,
     kind: inferMediaKind(ingredient),
     thumbnailUrl: ingredient.thumbnailUrl,
     url: ingredient.ingredientUrl,
+    width: ingredient.metadataWidth,
   }));
 }
 

@@ -107,6 +107,79 @@ describe('PlatformPreview', () => {
     },
   );
 
+  it('sizes a single Instagram video from the file once its metadata loads', () => {
+    const { container } = render(
+      <PlatformPreview
+        target={{
+          platform: CredentialPlatform.INSTAGRAM,
+          caption: 'A reel',
+          media: [
+            {
+              id: 'reel',
+              kind: 'video',
+              url: 'https://cdn.example.com/reel.mp4',
+            },
+          ],
+        }}
+      />,
+    );
+    const tile = screen.getByTestId('platform-preview-media-reel');
+    // Before the file is read the tile takes the platform's feed format.
+    expect(tile).toHaveStyle({ aspectRatio: '0.8' });
+
+    const video = container.querySelector('video');
+    if (!video) {
+      throw new Error('expected the reel to render a video element');
+    }
+    Object.defineProperty(video, 'videoWidth', { value: 1080 });
+    Object.defineProperty(video, 'videoHeight', { value: 1920 });
+    fireEvent.loadedMetadata(video);
+
+    expect(tile).toHaveStyle({ aspectRatio: '0.5625' });
+    expect(video).toHaveClass('object-contain');
+    expect(video).not.toHaveClass('object-cover');
+  });
+
+  it.each([CredentialPlatform.INSTAGRAM, CredentialPlatform.TWITTER])(
+    'follows the stored dimensions of a single %s video before it loads',
+    (platform) => {
+      render(
+        <PlatformPreview
+          target={{
+            platform,
+            caption: 'A vertical clip',
+            media: [
+              {
+                height: 1920,
+                id: 'stored',
+                kind: 'short_video',
+                url: 'https://cdn.example.com/clip.mp4',
+                width: 1080,
+              },
+            ],
+          }}
+        />,
+      );
+      expect(screen.getByTestId('platform-preview-media-stored')).toHaveStyle({
+        aspectRatio: '0.5625',
+      });
+    },
+  );
+
+  it('carries the stored pixel size of an ingredient onto its preview media', () => {
+    expect(
+      buildMediaFromIngredients([
+        {
+          category: IngredientCategory.VIDEO,
+          id: 'ing-sized',
+          ingredientUrl: 'https://cdn.example.com/sized.mp4',
+          metadataHeight: 1920,
+          metadataWidth: 1080,
+        } as IIngredient,
+      ]),
+    ).toMatchObject([{ height: 1920, id: 'ing-sized', width: 1080 }]);
+  });
+
   it('lays a multi-slide Instagram post out as one strip, slides in publishing order', () => {
     render(
       <PlatformPreview

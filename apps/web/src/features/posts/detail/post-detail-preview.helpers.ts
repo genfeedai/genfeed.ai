@@ -45,6 +45,7 @@ function resolveIngredientMediaKind(
 export function buildPostMedia(post: IPost): IReleaseMediaReference[] {
   return (post.ingredients ?? []).map((ingredient, index) => ({
     assetId: ingredient.id,
+    height: ingredient.metadataHeight,
     kind: resolveIngredientMediaKind(ingredient.category),
     order: index,
     url:
@@ -52,6 +53,7 @@ export function buildPostMedia(post: IPost): IReleaseMediaReference[] {
       ingredient.ingredientUrl ??
       ingredient.thumbnailUrl ??
       null,
+    width: ingredient.metadataWidth,
   }));
 }
 

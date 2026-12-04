@@ -149,6 +149,7 @@ export function buildTargetPreview({
     media: [...(release.media ?? [])]
       .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
       .map((item) => ({
+        height: item.height ?? undefined,
         id: item.assetId,
         isAnimated: item.kind === 'gif',
         kind:
@@ -156,6 +157,7 @@ export function buildTargetPreview({
             ? item.kind
             : 'image',
         url: item.url || undefined,
+        width: item.width ?? undefined,
       })),
     platform: target.platform,
     settings: channelSettings,

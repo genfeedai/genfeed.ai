@@ -20,6 +20,9 @@ export interface IReleaseMediaReference {
   kind?: string | null;
   /** Ordering within the release's media set. */
   order?: number;
+  /** Stored pixel size, so a preview can size the media before it loads. */
+  width?: number | null;
+  height?: number | null;
 }
 
 /**

@@ -6,6 +6,7 @@ import { getCaptionPreviewState } from '@ui/posts/platform-preview/PlatformPrevi
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildTargetPreview,
   getAuthorHandle,
   getAuthorName,
   resolveFirstComment,
@@ -229,5 +230,29 @@ describe('author resolution', () => {
     expect(getAuthorHandle(makeCredential({ externalHandle: undefined }))).toBe(
       '@youraccount',
     );
+  });
+});
+
+describe('buildTargetPreview media', () => {
+  it('carries the stored pixel size so the preview can size media before it loads', () => {
+    const preview = buildTargetPreview({
+      credential: makeCredential(),
+      release: makeRelease({
+        media: [
+          {
+            assetId: 'reel',
+            height: 1920,
+            kind: 'short_video',
+            url: 'https://cdn.example.com/reel.mp4',
+            width: 1080,
+          },
+        ],
+      }),
+      target: makeTarget(),
+    });
+
+    expect(preview.media).toMatchObject([
+      { height: 1920, id: 'reel', kind: 'short_video', width: 1080 },
+    ]);
   });
 });

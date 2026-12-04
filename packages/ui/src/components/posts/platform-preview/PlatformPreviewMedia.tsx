@@ -17,18 +17,31 @@ import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useCallback, useContext, useRef, useState } from 'react';
 
+function parseMediaAspect(aspect: string): number | undefined {
+  const [width, height] = aspect.split(':').map(Number);
+  return width && height ? width / height : undefined;
+}
+
 export function MediaTile({
   item,
   index,
   className,
   animatedConsequence,
+  fallbackAspect,
   intrinsic = false,
 }: PlatformPreviewMediaTileProps) {
   const translate = useTranslations('ui.platformPreview');
   const { renderMedia, presentation } = useContext(PreviewPresentation);
   const [isPlaybackRequested, setIsPlaybackRequested] = useState(false);
-  const [imageAspect, setImageAspect] = useState<number>();
+  const [loadedAspect, setLoadedAspect] = useState<number>();
   const isVideo = item.kind === 'video' || item.kind === 'short_video';
+  // Intrinsic tiles follow the media: the size read from the loaded file wins,
+  // then the stored dimensions, then (video only) the platform's own format.
+  const storedAspect =
+    item.width && item.height ? item.width / item.height : undefined;
+  const tileAspect = intrinsic
+    ? (loadedAspect ?? storedAspect ?? (isVideo ? fallbackAspect : undefined))
+    : undefined;
   const src = item.thumbnailUrl ?? item.url;
   const label = item.kind.replace('_', ' ');
   const consequence = item.isAnimated ? animatedConsequence : undefined;
@@ -37,13 +50,11 @@ export function MediaTile({
     <div
       className={cn(
         'relative flex items-center justify-center overflow-hidden rounded-lg bg-muted text-xs text-muted-foreground',
-        !intrinsic ? 'min-h-24' : 'aspect-square',
+        !intrinsic ? 'min-h-24' : !tileAspect && 'aspect-square',
         consequence ? 'ring-1 ring-warning/50' : undefined,
         className,
       )}
-      style={
-        intrinsic && imageAspect ? { aspectRatio: imageAspect } : undefined
-      }
+      style={tileAspect ? { aspectRatio: tileAspect } : undefined}
       onLoadCapture={(event) => {
         const image = event.target;
         if (
@@ -52,7 +63,17 @@ export function MediaTile({
           image.naturalWidth &&
           image.naturalHeight
         )
-          setImageAspect(image.naturalWidth / image.naturalHeight);
+          setLoadedAspect(image.naturalWidth / image.naturalHeight);
+      }}
+      onLoadedMetadataCapture={(event) => {
+        const video = event.target;
+        if (
+          intrinsic &&
+          video instanceof HTMLVideoElement &&
+          video.videoWidth &&
+          video.videoHeight
+        )
+          setLoadedAspect(video.videoWidth / video.videoHeight);
       }}
       data-testid={`platform-preview-media-${item.id}`}
     >
@@ -75,7 +96,7 @@ export function MediaTile({
               alt=""
               fill
               sizes="320px"
-              className="object-cover"
+              className="object-contain"
             />
           ) : null}
           <span className="relative flex size-10 items-center justify-center rounded-full bg-background/80 text-foreground shadow-border">
@@ -86,7 +107,7 @@ export function MediaTile({
         <VideoPlayer
           src={item.url}
           thumbnail={item.thumbnailUrl}
-          mediaClassName="object-cover"
+          mediaClassName="object-contain"
           mediaProps={{
             autoPlay: presentation === 'compact' && isPlaybackRequested,
           }}
@@ -349,6 +370,7 @@ export default function MediaGrid({
   const aspect = platform
     ? getPlatformPreviewLimit(platform)?.mediaAspect
     : undefined;
+  const fallbackAspect = aspect ? parseMediaAspect(aspect) : undefined;
   const maxItems = target.capability?.media.maxItems;
   const visibleMedia = maxItems
     ? target.media.slice(0, maxItems)
@@ -447,9 +469,10 @@ export default function MediaGrid({
           item={item}
           index={index}
           animatedConsequence={animatedConsequence}
-          intrinsic={visibleMedia.length === 1 && item.kind === 'image'}
+          fallbackAspect={fallbackAspect}
+          intrinsic={visibleMedia.length === 1}
           className={
-            visibleMedia.length === 1 && item.kind === 'image'
+            visibleMedia.length === 1
               ? undefined
               : variant === 'square'
                 ? 'aspect-square'

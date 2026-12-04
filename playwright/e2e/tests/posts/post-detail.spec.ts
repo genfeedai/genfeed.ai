@@ -296,6 +296,9 @@ test.describe('Post Detail — attached media', () => {
                   category: 'VIDEO',
                   cdnUrl: videoUrl,
                   ingredientUrl: videoUrl,
+                  // A 9:16 reel: the preview must follow it, not a fixed box.
+                  metadataHeight: 1920,
+                  metadataWidth: 1080,
                   mediaDelivery: {
                     expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
                     id: videoId,
@@ -314,6 +317,24 @@ test.describe('Post Detail — attached media', () => {
         });
       },
     );
+  });
+
+  test('should size the preview of an attached video to its own aspect ratio', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+
+    await postsPage.gotoPostDetail(post.id);
+
+    const tile = authenticatedPage.getByTestId(
+      `platform-preview-media-${videoId}`,
+    );
+    await expect(tile).toBeVisible({ timeout: 15000 });
+
+    const box = await tile.boundingBox();
+    expect(box).not.toBeNull();
+    // 9:16 is 0.5625; a square or landscape box would be 1 or more.
+    expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(9 / 16, 1);
   });
 
   test('should open an attached video in the lightbox', async ({
