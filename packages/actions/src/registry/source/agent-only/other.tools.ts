@@ -131,11 +131,13 @@ export const AGENT_OTHER_TOOLS: SourceTool[] = [
           type: 'number',
         },
         status: {
-          description: 'Filter by item status when a Turbo run ID is supplied',
+          description:
+            'Filter Turbo items by status. Requires turboRunId; omit both for the full review inbox.',
           enum: ['pending', 'completed', 'failed'],
           type: 'string',
         },
       },
+      dependentRequired: { status: ['turboRunId'] },
       required: [],
       type: 'object',
     },

@@ -1,3 +1,4 @@
+import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import { PROVIDER_VERIFICATION_REQUEST_TIMEOUT_MS } from '@api/services/integrations/publishers/publisher-verification.util';
 import {
@@ -183,6 +184,15 @@ export class YoutubeMetadataService {
 
       return result;
     } catch (error: unknown) {
+      if (error instanceof CredentialRefreshTargetMissingException) {
+        // The channel was disconnected or removed: an expected account state
+        // the scheduled status check handles by skipping the post, not a fault.
+        this.loggerService.warn(`${url} has no connected credential`, {
+          brandId,
+          organizationId,
+        });
+        throw error;
+      }
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }

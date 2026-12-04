@@ -14,6 +14,8 @@ import type {
 export interface ToolParameterSchema {
   $defs?: Record<string, unknown>;
   additionalProperties?: false;
+  /** A property that is only valid together with others, e.g. `status` needs `turboRunId`. */
+  dependentRequired?: Record<string, string[]>;
   type: 'object';
   properties: Record<string, unknown>;
   required?: string[];
