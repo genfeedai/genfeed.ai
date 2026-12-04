@@ -827,6 +827,29 @@ describe('InstagramPublishingService container prepared ahead of time', () => {
     ).rejects.toThrow('Media processing failed');
     expect(graph.publishCalls()).toHaveLength(0);
   });
+  it('keeps the reason Instagram gives for a container in error', async () => {
+    const graph = createGraphDouble();
+    graph.http.get.mockReturnValueOnce(
+      of({
+        data: {
+          status: 'Error: Media upload has failed with error code 2207026',
+          status_code: 'ERROR',
+        },
+      }),
+    );
+
+    await expect(
+      graph.service.prepareContainer('org', 'brand', {
+        caption: 'Golden hour',
+        imageUrl: 'https://cdn.test/a.jpg',
+        isAiGenerated: false,
+        kind: 'image',
+      }),
+    ).rejects.toThrow(
+      'Media processing failed: Error: Media upload has failed with error code 2207026',
+    );
+  });
+
   it('asks for a retry, not a failure, when the media is still processing', async () => {
     vi.useFakeTimers();
     try {

@@ -180,6 +180,20 @@ function readMetaRetryAfterMs(failure: ProviderFailure): number | undefined {
   return longestMinutes > 0 ? longestMinutes * 60_000 : undefined;
 }
 
+/** The provider's message with its code and subcode, so a stored failure keeps both. */
+function withGraphCodes(
+  message: unknown,
+  code: number | undefined,
+  subcode: number | undefined,
+): unknown {
+  if (typeof message !== 'string' || !message) return message;
+  const codes = [
+    code === undefined ? null : `code ${code}`,
+    subcode === undefined ? null : `subcode ${subcode}`,
+  ].filter(Boolean);
+  return codes.length > 0 ? `${message} (${codes.join(', ')})` : message;
+}
+
 /** Facebook, Instagram and Threads publish through the same Graph error format. */
 export function mapMetaFailure(
   failure: ProviderFailure,
@@ -196,9 +210,13 @@ export function mapMetaFailure(
     ),
     message: withProviderReason(
       failure,
-      typeof body.error_user_msg === 'string' && body.error_user_msg
-        ? body.error_user_msg
-        : body.message,
+      withGraphCodes(
+        typeof body.error_user_msg === 'string' && body.error_user_msg
+          ? body.error_user_msg
+          : body.message,
+        code,
+        readInteger(body.error_subcode),
+      ),
     ),
     providerCode: code === undefined ? undefined : String(code),
     retryAfterMs: readMetaRetryAfterMs(failure),

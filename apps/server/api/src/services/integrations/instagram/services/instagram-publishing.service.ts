@@ -876,14 +876,23 @@ export class InstagramPublishingService {
       const statusRes = await firstValueFrom(
         this.httpService.get(
           `${this.graphUrl}/${this.apiVersion}/${containerId}`,
-          { params: { access_token: accessToken, fields: 'status_code' } },
+          {
+            params: { access_token: accessToken, fields: 'status_code,status' },
+          },
         ),
       );
       if (statusRes.data.status_code === 'FINISHED') {
         return;
       }
       if (statusRes.data.status_code === 'ERROR') {
-        throw new Error('Media processing failed');
+        // `status` carries Instagram's own reason once the container is in
+        // ERROR (the error subcode), so the stored failure says why.
+        const reason = statusRes.data.status;
+        throw new Error(
+          typeof reason === 'string' && reason
+            ? `Media processing failed: ${reason}`
+            : 'Media processing failed',
+        );
       }
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
