@@ -189,20 +189,17 @@ export class AdsResearchService {
 
     this.assertRemixAllowed(ad);
 
-    const { notes: harnessNotes, notice: harnessNotice } =
-      await this.resolveAdHarnessNotes(
-        organizationId,
-        input.userId,
-        input.brandId,
-        input.platform ?? ad.platform,
-      );
-
+    const harness = await this.resolveAdHarnessNotes(
+      organizationId,
+      input.userId,
+      input.brandId,
+      input.platform ?? ad.platform,
+    );
     return buildAdsResearchAdPack({
       ad,
       brandName: input.brandName,
       channel: input.channel,
-      harnessNotes,
-      harnessNotice,
+      ...harness,
       industry: input.industry,
       objective: input.objective,
     });
@@ -222,19 +219,17 @@ export class AdsResearchService {
       source: input.source,
     });
     this.assertRemixAllowed(ad);
-    const { notes: harnessNotes, notice: harnessNotice } =
-      await this.resolveAdHarnessNotes(
-        input.organizationId,
-        input.userId,
-        input.brandId,
-        input.platform ?? ad.platform,
-      );
+    const harness = await this.resolveAdHarnessNotes(
+      input.organizationId,
+      input.userId,
+      input.brandId,
+      input.platform ?? ad.platform,
+    );
     const adPack = buildAdsResearchAdPack({
       ad,
       brandName: input.brandName,
       channel: input.channel,
-      harnessNotes,
-      harnessNotice,
+      ...harness,
       industry: input.industry,
       objective: input.objective,
     });
@@ -880,12 +875,9 @@ export class AdsResearchService {
     userId: string,
     brandId: string | undefined,
     platform: string | undefined,
-  ): Promise<{ notes?: string; notice?: string }> {
+  ): Promise<{ harnessNotes?: string; harnessNotice?: string }> {
     const harnessGenerationService = this.resolveHarnessGenerationService();
-    if (!brandId || !harnessGenerationService) {
-      return {};
-    }
-    // Brand rules that cannot be read fall back to the default packs and say so.
+    if (!brandId || !harnessGenerationService) return {};
     const brief = await harnessGenerationService.resolveTextBrief({
       userId,
       brandId,
@@ -894,11 +886,9 @@ export class AdsResearchService {
       organizationId,
       platform,
     });
-    const formatted = harnessGenerationService.formatBrief(brief);
-    const notice = briefFallbackNotice(brief);
     return {
-      ...(formatted ? { notes: formatted } : {}),
-      ...(notice ? { notice } : {}),
+      harnessNotes: harnessGenerationService.formatBrief(brief) || undefined,
+      harnessNotice: briefFallbackNotice(brief),
     };
   }
 

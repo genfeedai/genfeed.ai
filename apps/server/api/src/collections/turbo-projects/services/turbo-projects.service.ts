@@ -303,11 +303,7 @@ export class TurboProjectsService {
     this.assertDraft(before);
     if (before.kind !== TurboProjectKind.IDEAS)
       throw new BadRequestException('Only idea projects generate ideas');
-    const { notice, text: brief } = await this.ideasBrief.resolve(
-      before.brandId,
-      dto,
-      scope,
-    );
+    const brief = await this.ideasBrief.resolve(before.brandId, dto, scope);
     const project = await this.update(
       id,
       { settings: { ideas: dto }, step: TurboProjectStep.IDEAS },
@@ -317,7 +313,7 @@ export class TurboProjectsService {
       project.brandId,
       dto,
       scope.organizationId,
-      brief,
+      brief.text,
     );
     const written = await this.reconcileService.runExclusive(id, async () => {
       const current = await this.requireProject(id, scope);
@@ -327,7 +323,7 @@ export class TurboProjectsService {
         );
       return this.addItemsLocked(id, { ideas }, scope);
     });
-    return { ...(notice ? { notice } : {}), project: written };
+    return { notice: brief.notice, project: written };
   }
 
   /**

@@ -509,17 +509,12 @@ export function useDurableStoryboardRun(runId: string) {
       const service = await getService();
       if (activeScope.current !== scope)
         throw new Error('Storyboard scope changed.');
-      const { notice, run } = await service.draftStoryboardPlan(
-        brandId,
-        runId,
-        {
-          expectedRevision: persisted.config.revision,
-          ...(instruction ? { instruction } : {}),
-        },
-      );
-      // A plan written without the brand's own rules says so.
-      if (notice) toast.warning(notice);
-      return adopt(run);
+      const draft = await service.draftStoryboardPlan(brandId, runId, {
+        expectedRevision: persisted.config.revision,
+        ...(instruction ? { instruction } : {}),
+      });
+      if (draft.notice) toast.warning(draft.notice);
+      return adopt(draft.run);
     },
     [brandId, runId, getService, adopt, scope],
   );
