@@ -9,6 +9,9 @@ name: E2E Provider Twins
 on:
   workflow_dispatch:
   workflow_call:
+    secrets:
+      TURBO_TOKEN:
+        required: false
 
 concurrency:
   group: e2e-twins-${{ github.workflow }}-${{ github.ref }}

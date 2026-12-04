@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   # Recovery-only wrapper for a missing public install artifact or an explicitly
@@ -145,7 +144,14 @@ jobs:
       pull-requests: write
       statuses: write
     uses: ./.github/workflows/full-suite.yml
-    secrets: inherit
+    secrets:
+      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+      GENFEED_BOT_CLIENT_ID: ${{ secrets.GENFEED_BOT_CLIENT_ID }}
+      GENFEED_BOT_PRIVATE_KEY: ${{ secrets.GENFEED_BOT_PRIVATE_KEY }}
+      GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+      NEXT_PUBLIC_BETTER_AUTH_ENABLED: ${{ secrets.NEXT_PUBLIC_BETTER_AUTH_ENABLED }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
   publish:
     name: Publish Self-Hosted
@@ -161,4 +167,3 @@ jobs:
       image_tag: ${{ needs.validate-master-ref.outputs.image_tag }}
       major_minor_tag: ${{ needs.validate-master-ref.outputs.major_minor_tag }}
       release_tag: ${{ needs.validate-master-ref.outputs.release_tag }}
-    secrets: inherit

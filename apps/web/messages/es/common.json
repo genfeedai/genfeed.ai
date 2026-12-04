@@ -78,6 +78,851 @@
         "manual": "Manual: el agente pregunta antes de gastar créditos, escribir contexto de marca o ejecutar una acción protegida.",
         "plan": "Plan: el agente redacta un plan con una estimación de créditos y solo lo ejecuta después de tu aprobación."
       }
+    },
+    "creditsBalance": {
+      "unavailableTitle": "Créditos no disponibles",
+      "unavailableDescription": "Los créditos no están disponibles para el entorno de ejecución actual.",
+      "balance": "Saldo",
+      "creditsLeft": "Créditos restantes",
+      "cycleNote": "Basado en el total de este ciclo: créditos de suscripción más los paquetes comprados en este ciclo.",
+      "loadError": "No se pudo cargar tu saldo de créditos.",
+      "lowCreditsWarning": "Aviso de créditos bajos: tu organización tiene menos de 1.000 créditos.",
+      "ofTotal": "de {total}",
+      "progressLabel": "Créditos restantes este ciclo",
+      "referralDescription": "Comparte tu enlace de afiliado y gana con las compras de créditos de los clientes referidos.",
+      "referralTitle": "Gana un 10 % en créditos",
+      "resets": "Se restablece",
+      "retryBalance": "Reintentar el saldo",
+      "title": "Créditos",
+      "trialCard": {
+        "cardAlreadyUsed": "Esta tarjeta ya ha desbloqueado créditos gratuitos en otra cuenta.",
+        "cardNotVerified": "No hemos podido confirmar tu tarjeta. Inténtalo de nuevo.",
+        "claimFailed": "No hemos podido desbloquear tus créditos gratuitos. Inténtalo de nuevo.",
+        "cta": "Añadir tarjeta",
+        "description": "Guarda una tarjeta para desbloquear tus 75 créditos de prueba gratuitos. No se te cobrará nada.",
+        "granted": "Se han añadido 75 créditos gratuitos a tu saldo.",
+        "notEligible": "Los créditos gratuitos no están disponibles para esta cuenta.",
+        "startFailed": "No hemos podido abrir la configuración de la tarjeta. Inténtalo de nuevo.",
+        "title": "Desbloquea 75 créditos gratuitos"
+      },
+      "viewReferrals": "Ver afiliados"
+    },
+    "members": {
+      "allBrands": "Todas las marcas",
+      "columnBrands": "Marcas",
+      "columnMember": "Miembro",
+      "inlineEdit": {
+        "editMember": "Editar miembro",
+        "email": "Correo electrónico",
+        "role": "Rol",
+        "selectRole": "Seleccionar rol",
+        "loadingRoles": "Cargando roles…",
+        "retryRoles": "Reintentar la carga de roles",
+        "brands": "Marcas",
+        "status": "Estado",
+        "activeMember": "Miembro activo",
+        "active": "Activo",
+        "inactive": "Inactivo",
+        "joined": "Se unió",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "saved": "Miembro guardado",
+        "saveFailed": "No se pudo guardar el miembro. Inténtalo de nuevo.",
+        "loadRolesFailed": "No se pudieron cargar los roles. Inténtalo de nuevo.",
+        "allBrands": "Todas las marcas",
+        "allBrandsHint": "Los propietarios y administradores pueden acceder a todas las marcas. Las asignaciones se conservan para futuros cambios de rol.",
+        "brandSelectionHint": "Sin ninguna selección se da acceso a todas las marcas.",
+        "membersTitle": "Miembros",
+        "inviteMember": "Invitar a un miembro"
+      },
+      "search": "Buscar miembros"
+    },
+    "organizationIdentity": {
+      "editHandle": "Editar el identificador de la organización",
+      "editName": "Editar el nombre de la organización",
+      "generateLogo": "Generar logotipo",
+      "generateLogoFailed": "No se pudo generar un logotipo. Inténtalo de nuevo.",
+      "handleHint": "Se usa en la URL de tu organización. Cambiarlo actualiza la URL para todos los miembros de esta organización.",
+      "handleInvalid": "Usa de 2 a 48 letras minúsculas, números o guiones. Empieza y termina con una letra o un número.",
+      "logoAlt": "Logotipo de {label}",
+      "nameRequired": "Introduce un nombre de organización.",
+      "ownerOnly": "Solo el propietario de la organización puede editar su nombre e identificador.",
+      "saveFailed": "No se pudo guardar la organización. Inténtalo de nuevo.",
+      "saved": "Organización actualizada.",
+      "savedRefreshFailed": "Organización guardada. Recarga la página para actualizar el selector de organizaciones.",
+      "title": "Organización",
+      "uploadLogo": "Subir logotipo"
+    },
+    "apiKeys": {
+      "actions": {
+        "back": "Atrás",
+        "cancel": "Cancelar",
+        "cleanUp": "Limpiar",
+        "cleanUpCount": "Limpiar ({count})",
+        "continue": "Continuar",
+        "copy": "Copiar",
+        "create": "Crear clave",
+        "done": "Hecho",
+        "revoke": "Revocar",
+        "rotate": "Rotar",
+        "search": "Buscar claves"
+      },
+      "cleanup": {
+        "description": "Claves caducadas, nunca usadas o inactivas desde hace 30 días. Una clave revocada deja de funcionar al instante y no se puede recuperar.",
+        "expired": "Caducó el {date}",
+        "idle": "Sin usar desde hace {days} días",
+        "neverUsed": "Nunca usada, creada hace {days} días",
+        "nothing": "Todas las claves están en uso. No hay nada que limpiar.",
+        "revoke": "Revocar {count, plural, one {# clave} other {# claves}}",
+        "title": "Limpiar claves"
+      },
+      "columns": {
+        "access": "Acceso",
+        "key": "Clave",
+        "lastUsed": "Último uso",
+        "name": "Nombre",
+        "status": "Estado"
+      },
+      "create": {
+        "description": "Para un agente o una aplicación que llama a Genfeed.",
+        "steps": {
+          "content": "Contenido",
+          "name": "Nombre",
+          "publishing": "Publicación",
+          "scope": "Alcance"
+        },
+        "title": "Crear clave de Genfeed"
+      },
+      "empty": {
+        "description": "Una clave permite que un agente o una aplicación llame a Genfeed.",
+        "noMatch": "Ninguna clave coincide",
+        "title": "Aún no hay claves"
+      },
+      "errors": {
+        "copy": "No se pudo copiar la clave de API",
+        "create": "No se pudo crear la clave de API",
+        "load": "No se pudieron cargar las claves de API",
+        "noPermission": "Una clave necesita al menos un permiso. Revócala en su lugar.",
+        "revoke": "No se pudo revocar la clave de API",
+        "revokeSome": "{failed, plural, one {No se pudo revocar # clave} other {No se pudieron revocar # claves}}",
+        "rotate": "No se pudo rotar la clave de API",
+        "update": "No se pudieron guardar los permisos"
+      },
+      "fields": {
+        "allBrands": "Todas las marcas",
+        "allowedIps": "IP permitidas",
+        "allowedIpsPlaceholder": "203.0.113.10, 203.0.113.11",
+        "brandAccess": "Acceso a marcas",
+        "description": "Descripción",
+        "descriptionPlaceholder": "Usada por el servidor MCP local",
+        "expires": "Caduca",
+        "keyName": "Nombre de la clave",
+        "keyNamePlaceholder": "Servidor MCP",
+        "onlyBrand": "Solo {brand}",
+        "rateLimit": "Límite de frecuencia",
+        "rateLimitPlaceholder": "60",
+        "scopePreset": "Ajuste preestablecido de alcance"
+      },
+      "list": {
+        "count": "{count} de {max} claves",
+        "countFull": "{count} de {max} claves. Revoca una para crear otra.",
+        "never": "Nunca",
+        "untitled": "Clave sin título"
+      },
+      "panel": {
+        "brands": "Marcas",
+        "created": "Creada",
+        "key": "Clave",
+        "noTail": "Creada antes de que Genfeed guardara los últimos 4 caracteres. Rótala para verlos.",
+        "perMinute": "{count} / min",
+        "permissions": "Permisos",
+        "shownOnce": "La clave completa se muestra una sola vez, al crearla o rotarla."
+      },
+      "permissions": {
+        "groups": {
+          "brands": "Marcas",
+          "content": "Contenido",
+          "insights": "Información",
+          "models3d": "Modelos 3D",
+          "publishing": "Publicación"
+        },
+        "levels": {
+          "none": "Ninguno",
+          "read": "Lectura",
+          "write": "Escritura"
+        },
+        "resources": {
+          "analytics": "Analíticas",
+          "articles": "Artículos",
+          "brands": "Marcas y contexto de marca",
+          "connected-accounts": "Cuentas conectadas",
+          "credits": "Créditos",
+          "direct-publishing": "Publicación directa",
+          "images": "Imágenes",
+          "models3d": "Renders de modelos 3D",
+          "post-drafts": "Borradores de publicaciones",
+          "post-scheduling": "Programación de publicaciones",
+          "posts": "Publicaciones",
+          "prompts": "Prompts",
+          "publish-approvals": "Aprobaciones de publicación",
+          "videos": "Vídeos"
+        }
+      },
+      "presets": {
+        "content": "Contenido",
+        "contentHint": "Crear y redactar borradores",
+        "custom": "Personalizado · {count}",
+        "customFilter": "Personalizado",
+        "mcp": "MCP",
+        "mcpHint": "Para agentes de IA",
+        "read": "Solo lectura",
+        "readHint": "Mirar, nunca cambiar"
+      },
+      "reveal": {
+        "created": "Clave creada",
+        "notice": "Esta es la única vez que se muestra la clave completa. Cuando cierres esto, Genfeed solo mostrará sus últimos 4 caracteres.",
+        "rotated": "Clave rotada"
+      },
+      "revoke": {
+        "message": "Todo lo que use esta clave dejará de funcionar al instante. No se puede deshacer.",
+        "title": "¿Revocar {label}?"
+      },
+      "rotate": {
+        "confirm": "Rotar clave",
+        "description": "La clave que termina en {lastFour} deja de funcionar al instante. Recibes una clave nueva con el mismo nombre, permisos y límites, que se muestra una sola vez.",
+        "descriptionNoTail": "Esta clave deja de funcionar al instante. Recibes una clave nueva con el mismo nombre, permisos y límites, que se muestra una sola vez.",
+        "expired": "Esta clave caducó el {date} y una clave rotada conserva esa fecha, así que la nueva también estaría caducada. Revócala y crea una clave nueva.",
+        "title": "¿Rotar {label}?"
+      },
+      "status": {
+        "active": "Activa",
+        "expired": "Caducada",
+        "expiring": "Caduca pronto"
+      },
+      "success": {
+        "copied": "Clave de API copiada",
+        "created": "Clave de API creada",
+        "revoked": "Clave de API revocada",
+        "revokedMany": "{count, plural, one {# clave revocada} other {# claves revocadas}}",
+        "rotated": "Clave de API rotada"
+      },
+      "title": "Claves de API de Genfeed"
+    },
+    "brandMove": {
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "description": "Cada marca se lleva sus contenidos, cuentas conectadas y flujos de trabajo. Los miembros que solo tienen acceso a través de esta organización lo pierden. Esto no se puede deshacer fácilmente.",
+      "destinationLabel": "Organización de destino",
+      "destinationPlaceholder": "Elige una organización",
+      "batchAllFailed": "{count, plural, one {No se pudo mover # marca.} other {No se pudieron mover # marcas.}}",
+      "batchMoved": "{count, plural, one {# marca movida.} other {# marcas movidas.}}",
+      "batchPartial": "{moved, plural, one {# marca movida} other {# marcas movidas}}; no se pudieron mover {failed}.",
+      "checkFailed": "No se pudo comprobar esta marca.",
+      "membersLost": "{count, plural, one {# miembro perdió el acceso.} other {# miembros perdieron el acceso.}}",
+      "membersWillLose": "{count, plural, one {# miembro perderá el acceso.} other {# miembros perderán el acceso.}}",
+      "moveFailed": "No se pudo mover esta marca.",
+      "moveMany": "Mover {count} marcas",
+      "moveNone": "Mover",
+      "moveOne": "Mover 1 marca",
+      "moveSelected": "Mover {count} seleccionadas",
+      "onlyBrand": "Una organización conserva al menos una marca, así que su última marca no se puede mover.",
+      "personasWillReset": "{count, plural, one {# personaje compartido quedará limitado solo a esta marca.} other {# personajes compartidos quedarán limitados solo a esta marca.}}",
+      "rowAction": "Mover marca",
+      "schedulesWillPause": "{count, plural, one {# programación se pausará hasta que alguien la guarde de nuevo.} other {# programaciones se pausarán hasta que alguien las guarde de nuevo.}}",
+      "setupFailed": "No se pudo iniciar el traslado. Inténtalo de nuevo.",
+      "status": {
+        "blocked": "Bloqueada",
+        "checking": "Comprobando",
+        "failed": "Fallida",
+        "moved": "Movida",
+        "moving": "Procesando",
+        "ready": "Lista"
+      },
+      "titleMany": "Mover {count} marcas a otra organización",
+      "titleOne": "Mover 1 marca a otra organización",
+      "workflowsMove": "{count, plural, one {# flujo de trabajo dedicado se mueve con ella.} other {# flujos de trabajo dedicados se mueven con ella.}}",
+      "processing": "El traslado se está procesando en segundo plano. Puedes cerrar este cuadro de diálogo.",
+      "reconnecting": "Comprobando el progreso. El traslado continúa mientras se recupera la conexión."
+    },
+    "characters": {
+      "availability": {
+        "brandsLabel": "Marcas que pueden usar este personaje",
+        "cancel": "Cancelar",
+        "column": "Disponibilidad",
+        "description": "Elige qué marcas de esta organización pueden usar a {name}. Las marcas que pierden el acceso conservan los recursos que ya generaron.",
+        "error": "No se pudo actualizar la disponibilidad. Comprueba que ninguna marca tenga ya un personaje con el mismo @identificador.",
+        "label": "Disponible para",
+        "manage": "Gestionar disponibilidad",
+        "manageFor": "Gestionar la disponibilidad de {name}",
+        "modes": {
+          "allBrands": {
+            "description": "Todas las marcas actuales y futuras de esta organización.",
+            "label": "Todas las marcas"
+          },
+          "owningBrand": {
+            "description": "Solo la marca propietaria del personaje.",
+            "label": "Solo esta marca"
+          },
+          "selectedBrands": {
+            "description": "La marca propietaria más las marcas que elijas.",
+            "label": "Marcas seleccionadas"
+          }
+        },
+        "owner": "{brand} (propietaria)",
+        "save": "Guardar disponibilidad",
+        "sharedBadge": "Compartido · {brand} · {count, plural, one {# marca} other {# marcas}}",
+        "success": "Disponibilidad actualizada.",
+        "title": "Disponibilidad del personaje"
+      },
+      "deleteBlocked": {
+        "close": "Cerrar",
+        "description": "{brand} es propietaria de personajes que usan otras marcas. Transfiere su propiedad a otra marca y luego elimina {brand}.",
+        "manage": "Gestionar personajes",
+        "title": "Mueve primero los personajes compartidos"
+      },
+      "grants": {
+        "allBrands": "Todas las marcas",
+        "brandsLabel": "Marcas que pueden usar el personaje",
+        "description": "Permite que otra organización que administras use este personaje solo para generar. Paga sus propias generaciones y no puede editarlo ni volver a compartirlo. Puedes revocarlo en cualquier momento.",
+        "error": "No se pudo conceder el personaje. Comprueba que la otra organización no tenga un personaje con el mismo @identificador.",
+        "grant": "Conceder a la organización",
+        "grantedByBadge": "Concedido por {organization}",
+        "grantedTo": "Concedido a",
+        "organization": "Organización",
+        "revoke": "Revocar",
+        "revokeError": "No se pudo revocar la concesión.",
+        "revokeFor": "Revocar la concesión a {name}",
+        "revoked": "Concesión revocada.",
+        "selectedBrands": "Marcas seleccionadas",
+        "success": "Personaje concedido.",
+        "title": "Conceder a otra organización"
+      },
+      "ownership": {
+        "description": "{brand} es propietaria de este personaje. Transfiere la propiedad a otra marca que pueda usarlo, por ejemplo antes de eliminar {brand}.",
+        "error": "No se pudo transferir la propiedad. Comprueba que el nuevo propietario no tenga un personaje con el mismo @identificador.",
+        "move": "Transferir propiedad",
+        "success": "Propiedad transferida.",
+        "title": "Marca propietaria"
+      },
+      "actions": {
+        "approve": "Aprobar",
+        "creating": "Creando…",
+        "discard": "Descartar",
+        "generate": "Generar hoja",
+        "generating": "Generando…",
+        "regenerate": "Regenerar",
+        "save": "Guardar personaje"
+      },
+      "candidate": {
+        "alt": "Hoja de personaje generada",
+        "title": "Hoja candidata"
+      },
+      "create": {
+        "description": "Describe tu personaje, genera y aprueba su hoja de referencia y luego elige un nombre y un @identificador para guardarlo.",
+        "title": "Nuevo personaje"
+      },
+      "empty": "Crea un personaje aquí y reutilízalo con @identificador en Studio o con el agente.",
+      "errors": {
+        "approveFailed": "No se pudo crear el personaje a partir de esta hoja.",
+        "brandUnavailable": "La marca seleccionada no está disponible para esta ruta de ajustes.",
+        "generateFailed": "No se pudo generar una hoja de personaje.",
+        "invalidHandle": "El identificador debe tener entre 2 y 32 caracteres: letras minúsculas, números, guiones o guiones bajos.",
+        "loadFailed": "No se pudieron cargar los personajes.",
+        "missingName": "Se necesitan el nombre y el identificador para guardar un personaje."
+      },
+      "fields": {
+        "description": "Descripción",
+        "descriptionPlaceholder": "Una mujer alta con abrigo rojo, pelo plateado, mirada afilada…",
+        "handle": "Identificador",
+        "handlePlaceholder": "anna",
+        "name": "Nombre",
+        "namePlaceholder": "Anna",
+        "nonHumanoid": "No humanoide (incluir una vista de perfil)",
+        "seed": "Semilla (opcional)"
+      },
+      "list": {
+        "libraryColumn": "Biblioteca",
+        "title": "Personajes",
+        "viewInLibrary": "Ver en la Biblioteca",
+        "viewInLibraryFor": "Ver en la Biblioteca los recursos hechos con {name}"
+      },
+      "subtitle": "Personajes con nombre para las @menciones en Studio y el agente",
+      "success": "Personaje creado.",
+      "title": "Personajes",
+      "references": {
+        "add": "Añadir desde la Biblioteca",
+        "addFailed": "No se pudieron añadir las imágenes seleccionadas. Inténtalo de nuevo.",
+        "column": "Referencias",
+        "count": "{count} de {max} imágenes",
+        "description": "La generación envía estas imágenes al modelo en este orden, así que la primera es la referencia principal.",
+        "empty": "Aún no hay imágenes de referencia.",
+        "galleryTitle": "Añadir imágenes de referencia",
+        "imageAlt": "Referencia {position} de {name}",
+        "limit": "Un personaje puede tener hasta {max} imágenes de referencia. Quita una para añadir otra.",
+        "manage": "Gestionar referencias",
+        "manageFor": "Gestionar las referencias de {name}",
+        "moveDown": "Bajar la referencia {position}",
+        "moveUp": "Subir la referencia {position}",
+        "more": "+{count}",
+        "primary": "Principal",
+        "remove": "Quitar la referencia {position}",
+        "removeFailed": "No se pudo quitar la referencia. Inténtalo de nuevo.",
+        "removeLast": "Un personaje necesita al menos una imagen de referencia.",
+        "reorderFailed": "No se pudo guardar el nuevo orden. Inténtalo de nuevo.",
+        "title": "Imágenes de referencia de {name}"
+      },
+      "saveExisting": {
+        "action": "Guardar como personaje",
+        "addError": "No se pudo añadir esta imagen al personaje. Inténtalo de nuevo.",
+        "addLimit": "@{handle} ya tiene el máximo de {max} imágenes de referencia.",
+        "addSuccess": "Añadido a @{handle}.",
+        "addTo": "Añadir a @{handle}",
+        "addToLabel": "Añadir a {name}",
+        "description": "Usa esta imagen como referencia de personaje. Ponle un nombre y un @identificador único para reutilizarla en Studio y con el agente. No hace falta generar nada nuevo.",
+        "preview": "Imagen de referencia del personaje",
+        "saved": "Personaje: @{handle}",
+        "savedWithoutHandle": "Personaje guardado",
+        "success": "Personaje guardado. Usa @{handle} en Studio o con el agente.",
+        "error": "No se pudo guardar este personaje. Comprueba que el identificador sea único e inténtalo de nuevo.",
+        "retry": "Reintentar la carga de personajes",
+        "checking": "Buscando un personaje…",
+        "inspectionUnavailable": "La detección de imágenes no está disponible. Aun así puedes guardar esta imagen si contiene a tu personaje."
+      },
+      "referenceUsage": {
+        "intro": "Este recurso es una imagen de referencia de:",
+        "item": "Referencia de {name}",
+        "outro": "Al eliminarlo, se quita de estos personajes."
+      }
+    },
+    "integrations": {
+      "byokUpgrade": {
+        "action": "Obtener Scale",
+        "description": "Pasa a Scale para ejecutar generaciones con tus propias claves de proveedor, sin cargo de créditos ni cuota de uso.",
+        "title": "Trae tus propias claves, incluido en Scale"
+      }
+    },
+    "memory": {
+      "actions": {
+        "archive": "Archivar",
+        "edit": "Editar",
+        "history": "Historial",
+        "promote": "Promover a Habilidad",
+        "reject": "Rechazar la promoción",
+        "viewSubscription": "Ver suscripción"
+      },
+      "billedDescription": "El listado de la memoria compartida de la organización, el archivado y la promoción a habilidad están disponibles en Cloud y Enterprise.",
+      "billedTitle": "La memoria de la organización es una función de pago",
+      "columns": {
+        "author": "Autor",
+        "created": "Creada",
+        "memory": "Memoria",
+        "scope": "Alcance",
+        "status": "Estado"
+      },
+      "description": "Memoria de marca y de organización que se le enseñó al agente. Las entradas personales siguen siendo privadas hasta que se promueven.",
+      "edit": {
+        "cancel": "Cancelar",
+        "contentLabel": "Memoria",
+        "currentBadge": "Actual",
+        "description": "Al guardar se añade una nueva revisión. Las revisiones anteriores permanecen en el historial.",
+        "historyEmpty": "No hay revisiones anteriores",
+        "historyLoadFailed": "No se pudo cargar el historial de revisiones",
+        "historyTitle": "Historial de revisiones",
+        "kind": {
+          "correction": "Corrección",
+          "legacy_snapshot": "Antes de las revisiones",
+          "original": "Original"
+        },
+        "loadMore": "Mostrar revisiones anteriores",
+        "reasonLabel": "¿Por qué cambia esto?",
+        "reasonPlaceholder": "La fecha de lanzamiento se movió al día 14",
+        "revisionLine": "Revisión {revision}",
+        "save": "Guardar corrección",
+        "title": "Editar memoria"
+      },
+      "empty": "Aún no hay memoria compartida",
+      "error": {
+        "conflict": "Esta memoria cambió desde que la abriste. Recarga e inténtalo de nuevo.",
+        "correct": "No se pudo guardar la corrección",
+        "load": "No se pudo cargar la memoria de la organización",
+        "update": "No se pudo actualizar esa entrada de memoria"
+      },
+      "heading": "Memoria de la organización",
+      "notifications": {
+        "archived": "Memoria archivada",
+        "corrected": "Memoria corregida",
+        "loadFailed": "No se pudo cargar la memoria de la organización",
+        "promoted": "Memoria promovida a habilidad",
+        "rejected": "Promoción rechazada"
+      },
+      "scope": {
+        "brand": "Marca",
+        "org": "Organización",
+        "unknown": "Desconocido"
+      },
+      "status": {
+        "active": "Activa",
+        "promoted": "Promovida"
+      },
+      "table": "Memoria compartida",
+      "unknownAuthor": "Desconocido"
+    },
+    "policy": {
+      "advancedRouting": {
+        "autoOption": "Auto",
+        "cardLabel": "Enrutamiento avanzado",
+        "exposeDescription": "Activa controles explícitos de enrutamiento de modelos de planificación, generación y revisión para operadores avanzados.",
+        "exposeLabel": "Exponer reemplazos de modelo sin procesar",
+        "generationModelDescription": "Modelo de respaldo de imagen y vídeo cuando la tarjeta de generación no elige ninguno.",
+        "generationModelLabel": "Modelo de generación",
+        "offHint": "Déjalo desactivado en la mayoría de los equipos. Económico / Equilibrado / Alta calidad es la superficie de control predeterminada.",
+        "reviewModelDescription": "Pasada de revisión de texto para el contenido generado.",
+        "reviewModelLabel": "Modelo de revisión",
+        "thinkingModelDescription": "LLM del chat y del planificador. Auto usa el texto predeterminado del administrador.",
+        "thinkingModelLabel": "Modelo de razonamiento",
+        "unresolvedModelNotice": "El modelo guardado «{model}» no aparece en la lista ahora mismo. Elige un reemplazo o Auto para borrarlo.",
+        "unresolvedModelOption": "Modelo no disponible ({model})"
+      }
+    },
+    "publishingCaps": {
+      "cardLabel": "Límites diarios de publicación",
+      "helpText": "Máximo de publicaciones por cuenta conectada y día UTC. Un hilo cuenta como una publicación.",
+      "hint": {
+        "credits": "Hasta {max} con créditos. Un plan lo sube a {planMax}.",
+        "plan": "Hasta {max} con tu plan.",
+        "trial": "Bloqueado hasta tu primer pago",
+        "unmetered": "Define cuántas publicaciones puede publicar cada cuenta al día. 0 = sin límite."
+      },
+      "locked": "Bloqueado",
+      "noCap": "Sin límite",
+      "notice": {
+        "choosePlan": "Elegir un plan",
+        "creditsBody": "Los créditos cubren cada publicación, incluida X. Un plan sube hasta dónde llegan estos controles deslizantes.",
+        "creditsTitle": "¿Quieres publicar más?",
+        "trial": "La publicación y la programación empiezan con tu primer pago. Un plan o un paquete de créditos desbloquea estos controles; tus borradores se conservan."
+      },
+      "perDay": "{count} / día",
+      "platforms": {
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "twitter": "X",
+        "youtube": "YouTube"
+      },
+      "saveFailed": "No se pudieron guardar los límites de publicación",
+      "saved": "Límites de publicación guardados",
+      "saving": "Guardando…"
+    },
+    "skills": {
+      "versions": {
+        "title": "Versiones",
+        "load": "Cargar versiones",
+        "loading": "Cargando versiones…",
+        "older": "Cargar anteriores",
+        "view": "Ver las instrucciones de la versión {versionNumber}",
+        "version": "Versión {versionNumber}",
+        "instructions": "Instrucciones de la versión",
+        "emptyInstructions": "Esta versión tiene instrucciones vacías.",
+        "empty": "No hay versiones legibles.",
+        "unavailable": "Las versiones de la habilidad no están disponibles."
+      },
+      "import": {
+        "action": "Importar paquete",
+        "title": "Importar una habilidad",
+        "description": "Importa una habilidad personal y privada desde archivos Markdown o un paquete ZIP.",
+        "files": "Archivos del paquete",
+        "slug": "Slug de la habilidad",
+        "sourceUrl": "URL de origen",
+        "checksum": "Suma de comprobación del paquete",
+        "submit": "Importar habilidad",
+        "submitting": "Importando…",
+        "selectedFiles": "Archivos seleccionados",
+        "packageHint": "Elige el SKILL.md raíz y las referencias Markdown, o un solo ZIP.",
+        "nestedHint": "Usa un ZIP para carpetas anidadas.",
+        "reset": "Actualizar habilidades importadas",
+        "failed": "No se pudo confirmar la importación. Actualiza el catálogo antes de volver a importar.",
+        "detailsUnavailable": "La habilidad se importó, pero no se pudieron cargar sus detalles. Actualiza el catálogo.",
+        "rejected": {
+          "validation": "Se rechazó el paquete. Corrige el paquete de la habilidad e inténtalo de nuevo.",
+          "authentication": "Vuelve a iniciar sesión antes de importar una habilidad.",
+          "forbidden": "No tienes permiso para importar este paquete.",
+          "rateLimit": "Demasiadas importaciones. Espera antes de volver a intentarlo.",
+          "duplicate": "Una habilidad personal ya usa este slug. Elige otro slug."
+        },
+        "errors": {
+          "SLUG": "Usa un slug con letras, números y guiones, de hasta 160 caracteres.",
+          "SOURCE_URL": "Usa una URL de origen HTTP o HTTPS sin información de inicio de sesión.",
+          "CHECKSUM": "Introduce una suma de comprobación SHA-256 del paquete.",
+          "COUNT": "Elige un máximo de 128 archivos.",
+          "PATH": "Elige archivos Markdown con nombres de archivo seguros y únicos.",
+          "DIRECTORY": "Usa un paquete ZIP para carpetas anidadas.",
+          "ROOT": "Elige un SKILL.md raíz o un paquete ZIP.",
+          "SIZE": "El paquete supera el límite de tamaño o su archivo está vacío.",
+          "UTF8": "Los archivos Markdown deben usar texto UTF-8.",
+          "READ": "No se pudieron leer los archivos del paquete. Selecciónalos de nuevo."
+        }
+      },
+      "actions": {
+        "archive": "Desinstalar",
+        "customize": "Personalizar",
+        "customizing": "Personalizando…",
+        "export": "Exportar",
+        "openAgent": "Abrir agente",
+        "refresh": "Actualizar",
+        "saveVariant": "Guardar variante",
+        "saving": "Guardando…",
+        "testWithAgent": "Probar",
+        "fork": "Bifurcar",
+        "forking": "Bifurcando…",
+        "saveSkill": "Guardar habilidad",
+        "openSamplePrompt": "Abrir prompt de ejemplo",
+        "getDesktop": "Obtener Desktop",
+        "runInTerminal": "Ejecutar en el terminal"
+      },
+      "catalog": {
+        "description": "Explora habilidades de contenido integradas, importadas y propias de la organización.",
+        "empty": "Ninguna habilidad coincide con los filtros actuales.",
+        "enableSkill": "Activar {name}",
+        "loading": "Cargando el catálogo de habilidades…",
+        "title": "Catálogo",
+        "useDefaults": "Usar las habilidades predeterminadas",
+        "useDefaultsDescription": "Activado: el agente ejecuta el conjunto predeterminado integrado. Desactivado: solo están activas las habilidades que actives abajo."
+      },
+      "detail": {
+        "coverage": "Cobertura",
+        "coverageDescription": "{modalities} en {channels}.",
+        "definition": "Definición de la habilidad",
+        "definitionDescription": "Edita las habilidades que puedes gestionar o bifurca una habilidad permitida en tu biblioteca personal.",
+        "empty": "Selecciona una habilidad del catálogo para ver su detalle.",
+        "generalChannels": "canales generales",
+        "stage": "Fase",
+        "stageDescription": "Diseñada para el paso {stage} del flujo de trabajo de contenido.",
+        "version": "v{version}",
+        "runsOn": {
+          "label": "Se ejecuta en",
+          "web": "Se ejecuta en el agente, en la web y en Desktop.",
+          "desktopOnWeb": "Esta habilidad se renderiza en tu ordenador con herramientas que una pestaña del navegador no puede alcanzar, como Chrome y ffmpeg. Ejecútala en Genfeed Desktop.",
+          "desktopInDesktop": "Se ejecuta en el terminal de Desktop, en una sesión de Claude Code en tu ordenador. Claude Code pregunta antes de ejecutar un comando o escribir un archivo."
+        }
+      },
+      "errors": {
+        "authenticationUnavailable": "Token de autenticación no disponible",
+        "brandUnavailable": "La marca seleccionada no está disponible para esta ruta de ajustes.",
+        "archiveFailed": "No se pudo desinstalar la habilidad seleccionada.",
+        "customizeFailed": "No se pudo crear una variante de habilidad propia de la organización.",
+        "exportFailed": "No se pudo exportar la habilidad seleccionada.",
+        "loadFailed": "No se pudo cargar el catálogo de habilidades del agente.",
+        "updateFailed": "No se pudo actualizar la habilidad seleccionada.",
+        "forkFailed": "No se pudo bifurcar la habilidad seleccionada.",
+        "forkDetailsFailed": "La bifurcación se creó, pero no se pudieron cargar sus detalles. Actualiza el catálogo.",
+        "fieldTooLong": "{field} no puede tener más de {maximum} caracteres."
+      },
+      "fields": {
+        "defaultInstructions": "Instrucciones predeterminadas",
+        "description": "Descripción",
+        "name": "Nombre",
+        "systemPromptHelp": "El texto exacto que se inyecta en el prompt del sistema del agente en tiempo de ejecución. Si está vacío, se usan las instrucciones predeterminadas.",
+        "systemPromptPlaceholder": "Déjalo vacío para usar las instrucciones predeterminadas de arriba",
+        "systemPromptTemplate": "Avanzado: plantilla del prompt del sistema"
+      },
+      "filters": {
+        "menu": "Filtros",
+        "clear": "Borrar filtros",
+        "all": "Todos",
+        "activeCount": "{count, plural, one {# filtro activo} other {# filtros activos}}",
+        "modality": {
+          "menuLabel": "Modalidad",
+          "all": "Todas",
+          "audio": "Audio",
+          "image": "Imagen",
+          "text": "Texto",
+          "video": "Vídeo"
+        },
+        "source": {
+          "menuLabel": "Origen",
+          "all": "Todos",
+          "builtIn": "Integrada",
+          "custom": "Personalizada",
+          "customized": "Personalizada",
+          "imported": "Importada"
+        },
+        "stage": {
+          "menuLabel": "Fase",
+          "all": "Todas",
+          "analysis": "Análisis",
+          "creation": "Creación",
+          "planning": "Planificación",
+          "publishing": "Publicación",
+          "research": "Investigación",
+          "review": "Revisión"
+        },
+        "search": {
+          "label": "Buscar habilidades",
+          "placeholder": "Buscar habilidades"
+        },
+        "runsOn": {
+          "menuLabel": "Se ejecuta en",
+          "all": "Todos",
+          "web": "Web",
+          "desktop": "Desktop"
+        }
+      },
+      "heading": "Habilidades",
+      "testPrompt": "Usa mi configuración de {name} para crear una muestra pequeña para {channel}. Explica cómo afecta la habilidad al resultado.",
+      "thisBrand": "esta marca",
+      "thisChannel": "este canal",
+      "title": "Comportamiento del contenido de marca para {brand}",
+      "table": {
+        "enabled": "Activada",
+        "modality": "Modalidad",
+        "name": "Nombre",
+        "source": "Origen",
+        "stage": "Fase",
+        "runsOn": "Se ejecuta en"
+      },
+      "samplePrompt": "Ayúdame a explorar un pequeño ejemplo de {channel} para la habilidad llamada {name}.",
+      "runsOn": {
+        "web": "Web",
+        "desktop": "Desktop"
+      },
+      "terminal": {
+        "title": "Ejecutar {name} en el terminal",
+        "description": "Una sesión de Claude Code en este ordenador, abierta sobre la habilidad. Cerrar esta ventana termina la sesión."
+      }
+    },
+    "organizationAutomation": {
+      "title": "Breakouts y comprobaciones de marca",
+      "adminOnly": "Solo los propietarios y administradores pueden cambiar estos ajustes.",
+      "loading": "Cargando ajustes…",
+      "saving": "Guardando…",
+      "saved": "Ajuste guardado.",
+      "saveFailed": "No se pudo guardar el ajuste. Inténtalo de nuevo.",
+      "breakoutResponses": {
+        "label": "Respuestas a breakouts",
+        "description": "Cuando una de tus publicaciones despega, redacta respuestas mientras sigue en auge. Gasta créditos dentro de los presupuestos de tu estrategia. Los borradores esperan revisión.",
+        "confirm": "Gasta créditos para redactar respuestas cuando una publicación despega"
+      },
+      "breakoutAutoPublish": {
+        "label": "Publicación automática de breakouts",
+        "description": "Deja que una respuesta que supere todas las comprobaciones se programe sola. Eso incluye las reglas de tu marca, el control de calidad y la verificación de datos. Desactivado, cada respuesta queda como borrador para revisar.",
+        "confirm": "Permite que una respuesta se programe sola sin tu revisión",
+        "requiresResponses": "Activa primero las respuestas a breakouts."
+      },
+      "brandVision": {
+        "label": "Comprobaciones visuales de marca",
+        "description": "Lee tus imágenes y vídeos en busca de texto, logotipos y productos obligatorios antes de que puedan aprobarse.",
+        "confirm": "Gasta créditos en cada comprobación de imagen y vídeo",
+        "cost": "Cuesta unos 0,005 $ por imagen, cobrados en créditos."
+      }
+    },
+    "organizationMcpApproval": {
+      "title": "Aprobaciones de MCP",
+      "label": "Exigir aprobación para las solicitudes de MCP",
+      "switchDescription": "Activado: las solicitudes de MCP que gastan créditos (imagen, vídeo, etc.) esperan aprobación. Desactivado: los miembros que también lo desactiven para sí mismos las ejecutan de inmediato. Las comprobaciones de créditos y los presupuestos siguen aplicándose. Publicar y programar nunca esperan aquí: tu agente te pide confirmación en la conversación. El envío de mensajes y respuestas siempre espera.",
+      "risk": "Los miembros que también desactiven esto para sí mismos pueden gastar los créditos de tu organización desde un cliente MCP sin que nadie apruebe antes.",
+      "confirm": "Cambia si las solicitudes de MCP de los miembros que gastan créditos esperan aprobación",
+      "adminOnly": "Solo los propietarios y administradores pueden cambiar este ajuste.",
+      "loading": "Cargando ajustes…",
+      "saving": "Guardando…",
+      "saved": "Ajuste guardado.",
+      "saveFailed": "No se pudo guardar el ajuste. Inténtalo de nuevo."
+    },
+    "organizationCustomModels": {
+      "title": "Modelos personalizados",
+      "controlsHeading": "Los modelos personalizados están conectados",
+      "nsfw": {
+        "label": "Mostrar recursos NSFW de modelos personalizados",
+        "description": "Si se activa, los recursos sensibles de tus modelos personalizados pueden mostrarse en las vistas de la biblioteca de la marca. Si se desactiva, siguen difuminados.",
+        "adminOnly": "Solo los propietarios y administradores pueden cambiar este ajuste."
+      },
+      "saveFailed": "No se pudo guardar este ajuste. Inténtalo de nuevo.",
+      "loading": "Cargando los ajustes de modelos personalizados…",
+      "cta": {
+        "title": "Un modelo personalizado, entrenado para ti",
+        "points": {
+          "consistent": "Un personaje, estilo o producto que se mantiene igual en todos los recursos.",
+          "trained": "Entrenado por nuestro equipo con tu material de referencia.",
+          "managed": "Alojado y gestionado por nosotros. Nada que instalar ni mantener."
+        },
+        "action": "Reservar una llamada"
+      }
+    },
+    "organizationModules": {
+      "adminOnly": "Solo los propietarios y administradores pueden cambiar los ajustes de los módulos.",
+      "paidPlan": "Plan de pago",
+      "subscriptionRequired": "Requiere una suscripción mensual. Queda fuera de la barra hasta que te suscribas.",
+      "subscriptionAction": "Suscribirse",
+      "shown": "Mostrado",
+      "hidden": "Oculto",
+      "loading": "Cargando los ajustes de los módulos…",
+      "saving": "Guardando los ajustes de los módulos…",
+      "saveFailed": "No se pudieron guardar los ajustes de los módulos. Inténtalo de nuevo.",
+      "savedRefreshFailed": "Se guardaron los ajustes de los módulos. Recarga para ver los valores más recientes.",
+      "loadFailed": "No se pudieron cargar los ajustes de los módulos. Inténtalo de nuevo.",
+      "unavailable": "Los ajustes de los módulos no están disponibles. Recarga antes de hacer cambios.",
+      "retry": "Reintentar la carga",
+      "modules": {
+        "agent": {
+          "label": "Agente",
+          "description": "Chatea con tu agente en una página completa."
+        },
+        "playground": {
+          "label": "Playground",
+          "description": "Genera y refina imágenes, vídeos, audio y texto con créditos."
+        },
+        "storyboard": {
+          "label": "Storyboard",
+          "description": "Planifica y crea historias con créditos."
+        },
+        "publishing": {
+          "label": "Publicación",
+          "description": "Programa y publica contenido."
+        },
+        "analytics": {
+          "label": "Analíticas",
+          "description": "Sigue el rendimiento y la información."
+        },
+        "motion": {
+          "label": "Motion",
+          "description": "Crea y renderiza proyectos de animación."
+        },
+        "clipper": {
+          "label": "Clipper",
+          "description": "Convierte vídeos largos y audio en clips."
+        },
+        "turbo": {
+          "label": "Turbo",
+          "description": "Crea contenido en masa."
+        },
+        "editor": {
+          "label": "Editor",
+          "description": "Monta y edita proyectos de vídeo."
+        },
+        "automation": {
+          "label": "Automatización",
+          "description": "Ejecuta flujos de trabajo y tareas recurrentes."
+        },
+        "messages": {
+          "label": "Mensajes",
+          "description": "Gestiona conversaciones y respuestas."
+        },
+        "discovery": {
+          "label": "Descubrir",
+          "description": "Explora tendencias y oportunidades de contenido."
+        }
+      },
+      "disabledTitle": "{module} está oculto para tu organización",
+      "disabledHelp": "Un propietario o administrador puede volver a mostrarlo en los ajustes de la organización. Los proyectos existentes siguen siendo legibles y exportables.",
+      "manageModules": "Módulos de la organización",
+      "subscriptionTitle": "{module} requiere una suscripción de pago activa",
+      "subscriptionHelp": "Los datos existentes siguen siendo legibles y exportables. Se necesita un plan de pago para empezar trabajo nuevo.",
+      "manageSubscription": "Gestionar suscripción",
+      "unreleasedTitle": "{module} aún no se ha lanzado",
+      "unreleasedHelp": "Los proyectos existentes siguen siendo legibles y exportables. El trabajo nuevo se abre cuando se lance el módulo."
+    },
+    "organizationLanguage": {
+      "title": "Idioma",
+      "label": "Idioma predeterminado",
+      "placeholder": "Selecciona un idioma"
     }
   },
   "sidebar": {
@@ -528,7 +1373,22 @@
     "alreadyHaveAccount": "¿Ya tienes una cuenta?",
     "sendLinkFailed": "No se pudo enviar el enlace de registro. Inténtalo de nuevo.",
     "createFailed": "No se pudo crear la cuenta. Inténtalo de nuevo.",
-    "googleFailed": "No se pudo completar el registro con Google. Inténtalo de nuevo."
+    "googleFailed": "No se pudo completar el registro con Google. Inténtalo de nuevo.",
+    "createAccount": "Crear cuenta",
+    "email": "Correo electrónico",
+    "emailPassword": "Correo electrónico y contraseña",
+    "emailPlaceholder": "tu@ejemplo.com",
+    "magicLinkUnavailableDescription": "Este espacio de trabajo no tiene configurado ningún proveedor de correo, así que no puede enviar enlaces de registro. Crea tu cuenta con un correo electrónico y una contraseña.",
+    "magicLinkUnavailableTitle": "Enlace mágico no disponible",
+    "name": "Nombre",
+    "namePlaceholder": "Tu nombre",
+    "password": "Contraseña",
+    "passwordDescription": "Introduce tus datos para crear una cuenta con contraseña.",
+    "passwordPlaceholder": "Al menos 8 caracteres",
+    "passwordTitle": "Registrarse con correo electrónico",
+    "signUpWithEmail": "Registrarse con correo electrónico",
+    "verifyEmailClick": "Haz clic en el enlace del correo para terminar de crear tu cuenta.",
+    "verifyEmailSentTo": "Hemos enviado un enlace de verificación a"
   },
   "managedCreditsSuccess": {
     "managedCreditsReady": "Créditos gestionados listos",
@@ -541,5 +1401,2161 @@
     "localEnvValues": "Valores .env locales",
     "provisionedFor": "Aprovisionado para {email}. Copia esta clave ahora y guárdala en tu entorno local.",
     "yourAccount": "tu cuenta"
+  },
+  "loginForm": {
+    "back": "Atrás",
+    "backToSignIn": "Volver a iniciar sesión",
+    "checkEmail": "Revisa tu correo electrónico",
+    "clickEmailLink": "Haz clic en el enlace de tu correo para iniciar sesión.",
+    "connectTitle": "Conectar con Genfeed",
+    "desktopDescription": "Inicia sesión de forma segura en el navegador de tu sistema.",
+    "email": "Correo electrónico",
+    "emailPassword": "Correo electrónico / Contraseña",
+    "emailPlaceholder": "tu@ejemplo.com",
+    "forgotPassword": "¿Has olvidado tu contraseña?",
+    "google": "Google",
+    "magicLink": "Enlace mágico",
+    "magicLinkDescription": "Introduce tu correo electrónico y te enviaremos un enlace seguro para iniciar sesión.",
+    "magicLinkTitle": "Iniciar sesión con un enlace mágico",
+    "noAccount": "¿No tienes una cuenta?",
+    "password": "Contraseña",
+    "passwordDescription": "Usa tu correo electrónico y tu contraseña de Genfeed.",
+    "passwordPlaceholder": "Introduce tu contraseña",
+    "passwordTitle": "Iniciar sesión con contraseña",
+    "sendLink": "Enviar enlace",
+    "sentLinkTo": "Hemos enviado un enlace de inicio de sesión a",
+    "signIn": "Iniciar sesión",
+    "signInCode": "Código de inicio de sesión",
+    "signInCodePlaceholder": "Pega el código del navegador",
+    "signInWithGenfeed": "Iniciar sesión con Genfeed",
+    "signOutFailed": "No hemos podido cerrar tu sesión. Puede que siga activa en este dispositivo.",
+    "signOutRetry": "Reintentar",
+    "signUp": "Registrarse",
+    "waitingForBrowser": "Esperando al navegador…"
+  },
+  "authShowcase": {
+    "pause": "Pausar el vídeo de ejemplo",
+    "play": "Reproducir el vídeo de ejemplo",
+    "region": "Ejemplos hechos con Genfeed",
+    "select": "Mostrar el ejemplo de {model}",
+    "slides": {
+      "anime-fight": "Pelea de anime dibujada a mano, un solo prompt",
+      "city-courier": "Plano callejero con cámara en mano, en una sola toma",
+      "neon-night-run": "Órbita nocturna bajo la lluvia de neón",
+      "rooftop-gym": "Anuncio de fitness a la hora dorada, listo para publicar"
+    }
+  },
+  "authFallback": {
+    "forgot": {
+      "description": "Introduce el correo electrónico de tu cuenta y te enviaremos un enlace seguro para restablecerla.",
+      "title": "Restablece tu contraseña"
+    },
+    "login": {
+      "description": "Inicia sesión en Genfeed",
+      "title": "Te damos la bienvenida de nuevo"
+    },
+    "login-email": {
+      "description": "Usa tu correo electrónico y tu contraseña de Genfeed.",
+      "title": "Iniciar sesión con contraseña"
+    },
+    "login-magic": {
+      "description": "Introduce tu correo electrónico y te enviaremos un enlace seguro para iniciar sesión.",
+      "title": "Iniciar sesión con un enlace mágico"
+    },
+    "reset": {
+      "description": "Introduce una nueva contraseña para tu cuenta de Genfeed.",
+      "title": "Elige una nueva contraseña"
+    },
+    "sign-up": {
+      "description": "Empieza a usar Genfeed",
+      "title": "Crea tu cuenta"
+    },
+    "sign-up-email": {
+      "description": "Introduce tus datos para crear una cuenta con contraseña.",
+      "title": "Registrarse con correo electrónico"
+    },
+    "sign-up-magic": {
+      "description": "Introduce tu correo electrónico y te enviaremos un enlace seguro para registrarte.",
+      "title": "Registrarse con un enlace mágico"
+    }
+  },
+  "actions": {
+    "cancel": "Cancelar",
+    "clearFilters": "Borrar filtros",
+    "cloneVoice": "Clonar voz",
+    "delete": "Eliminar",
+    "generateVoice": "Generar voz",
+    "retry": "Reintentar",
+    "viewAll": "Ver todo",
+    "rewriteWithAgent": "Reescribir",
+    "save": "Guardar"
+  },
+  "activity": {
+    "open": "Abrir actividad",
+    "recentLabel": "Actividad reciente",
+    "creditAdded": "{count, plural, one {# crédito añadido} other {# créditos añadidos}}",
+    "creditBalanceLabel": "Saldo de créditos",
+    "creditUsage": "{count, plural, one {# crédito usado} other {# créditos usados}}",
+    "creditUsageLabel": "Uso de créditos",
+    "credits": {
+      "add": "{creditCategory, select, refund {{source, select, none {Créditos reembolsados} other {Reembolso de créditos: {source}}}} transfer_in {{source, select, none {Créditos recibidos} other {Créditos recibidos: {source}}}} rollover {{source, select, none {Créditos trasladados} other {Créditos trasladados: {source}}}} other {{source, select, none {Créditos añadidos} other {{source}}}}}",
+      "remove": "{creditCategory, select, expire {{source, select, none {Créditos caducados} other {Créditos caducados: {source}}}} transfer_out {{source, select, none {Créditos enviados} other {Créditos enviados: {source}}}} byok_usage {{source, select, none {Uso de IA} other {{source}}} (tu clave de API)} other {{source, select, none {Uso de créditos: detalles no disponibles} other {{source}}}}}",
+      "remove_all": "Se han quitado todos los créditos",
+      "low": "Te quedan pocos créditos",
+      "reset": "{source, select, none {Saldo de créditos restablecido} other {Saldo de créditos restablecido: {source}}}",
+      "change": "{creditCategory, select, byok_usage {Sin créditos cobrados} reset {Saldo fijado en {count, plural, one {{amount} crédito} other {{amount} créditos}}} add {+{count, plural, one {{amount} crédito} other {{amount} créditos}}} refund {+{count, plural, one {{amount} crédito} other {{amount} créditos}}} rollover {+{count, plural, one {{amount} crédito} other {{amount} créditos}}} transfer_in {+{count, plural, one {{amount} crédito} other {{amount} créditos}}} other {−{count, plural, one {{amount} crédito} other {{amount} créditos}}}}"
+    },
+    "fallback": "{fallbackSubject}",
+    "lifecycle": {
+      "completed": "{operation, select, reframe {{articleSubject} reencuadrado} upscale {{articleSubject} ampliado} enhance {{articleSubject} mejorado} remix {{articleSubject} remezclado} train {{subject} completado} relocate {{capitalizedSubject} reubicado} run {{capitalizedSubject} completado} import {Publicaciones existentes importadas desde {articleSubject}} other {{articleSubject} generado}}",
+      "created": "{operation, select, train {{subject} iniciado} other {{articleSubject} creado}}",
+      "disconnected": "{capitalizedSubject} desconectado",
+      "flagged": "{capitalizedSubject} marcado para revisión",
+      "failed": "{operation, select, reframe {No se pudo reencuadrar {subject}} upscale {No se pudo ampliar {subject}} enhance {No se pudo mejorar {subject}} remix {No se pudo remezclar {subject}} train {{capitalizedSubject} ha fallado} publish {No se pudo publicar {subject}} connect {{capitalizedSubject} ha fallado} run {{capitalizedSubject} ha fallado} deliver {No se pudo entregar la actualización de {subject}} import {No se pudieron importar las publicaciones existentes desde {articleSubject}} other {No se pudo generar {subject}}}",
+      "processing": "{operation, select, reframe {Reencuadrando {articleSubject}…} upscale {Ampliando {articleSubject}…} enhance {Mejorando {articleSubject}…} remix {Remezclando {articleSubject}…} train {Iniciando {subject}…} publish {Procesando {articleSubject}…} other {Generando {articleSubject}…}}",
+      "published": "{articleSubject} publicado",
+      "scheduled": "{operation, select, import {Importación programada de las publicaciones existentes desde {articleSubject}} other {{articleSubject} programado}}",
+      "skipped": "{operation, select, import {Importación de las publicaciones existentes desde {articleSubject} omitida} other {{articleSubject} omitido}}"
+    },
+    "post": {
+      "manual": "Publica esto a mano",
+      "ready": "El contenido está listo para revisar",
+      "transition": "{fromState, select, none {Estado de la publicación cambiado} other {Publicación movida de {fromState} a {toState}}}",
+      "unverified": "No se pudo confirmar esta publicación"
+    },
+    "agent": {
+      "input_requested": "El agente espera tu respuesta",
+      "review_changed": "Revisión del agente actualizada",
+      "review_expired": "Revisión del agente caducada"
+    },
+    "social": {
+      "replies": "Nuevas respuestas a tus publicaciones"
+    },
+    "collaboration": {
+      "handoff_received": "Te han pasado una tarea",
+      "mentioned": "Te han mencionado",
+      "review_approved": "Revisión aprobada",
+      "review_changes_requested": "Cambios solicitados",
+      "review_requested": "Te han pedido una revisión"
+    },
+    "review": {
+      "requested": "Revisión necesaria"
+    },
+    "report": {
+      "delivered": "Informe del flujo de trabajo listo"
+    },
+    "trends": {
+      "ready": "Resumen de tendencias listo"
+    },
+    "breakout": {
+      "remix_offered": "Una publicación está despegando. Remézclala"
+    },
+    "approval": {
+      "requested": "Se necesita aprobación de una herramienta"
+    },
+    "brand_os_export": {
+      "download": "Exportación de Brand OS descargada",
+      "public_read": "Exportación de Brand OS abierta desde su enlace público",
+      "publish": "Exportación de Brand OS publicada",
+      "revoke": "Exportación de Brand OS revocada"
+    },
+    "view": "Ver"
+  },
+  "leaderboard": {
+    "posts": "Publicaciones"
+  },
+  "listSearch": {
+    "captions": "Buscar pies de foto",
+    "scenes": "Buscar escenas"
+  },
+  "adminDashboard": {
+    "activityChart": {
+      "description": "Visualizaciones y me gusta en las plataformas conectadas",
+      "empty": "Sin actividad en este periodo",
+      "likes": "Me gusta",
+      "loading": "Cargando gráfico…",
+      "title": "Actividad de la plataforma",
+      "views": "Visualizaciones"
+    },
+    "loadFailed": "No se pudieron cargar las estadísticas de la plataforma. Inténtalo de nuevo."
+  },
+  "adminSearch": {
+    "announcements": "Buscar anuncios",
+    "bots": "Buscar bots",
+    "fontFamilies": "Buscar familias tipográficas",
+    "presets": "Buscar preajustes",
+    "referralRewards": "Buscar recompensas",
+    "referralRewardsPlaceholder": "Buscar por cuenta, pago o ID de recompensa",
+    "roles": "Buscar roles",
+    "systemEmails": "Buscar correos del sistema",
+    "trainings": "Buscar entrenamientos"
+  },
+  "agentAuth": {
+    "claim": {
+      "actions": {
+        "authorize": "Autorizar agente",
+        "authorizing": "Autorizando…"
+      },
+      "code": {
+        "help": "Introduce el código que muestra el agente que abrió esta solicitud.",
+        "label": "Código de seis dígitos",
+        "placeholder": "123456"
+      },
+      "description": "Confirma que un agente puede recibir una clave de API de Genfeed con alcance limitado para tu cuenta.",
+      "errors": {
+        "codeRequired": "Introduce el código de seis dígitos que te dio tu agente.",
+        "completionFailed": "No se pudo completar la autorización del agente.",
+        "sessionExpired": "Tu sesión ha caducado. Inicia sesión e inténtalo de nuevo.",
+        "unavailable": "Esta solicitud de reclamación no está disponible."
+      },
+      "footer": "La credencial tiene un alcance limitado, caduca a los 30 días y puede revocarse sin exponer tu contraseña ni tu sesión del navegador.",
+      "invalid": {
+        "description": "Reinicia el registro desde tu agente para obtener un enlace nuevo.",
+        "title": "Enlace de reclamación no válido"
+      },
+      "loading": "Cargando la solicitud de autorización…",
+      "permissionsTitle": "Este agente recibirá acceso a",
+      "signIn": {
+        "action": "Iniciar sesión",
+        "description": "Inicia sesión con el mismo correo verificado con el que se registró el agente.",
+        "title": "Se requiere iniciar sesión"
+      },
+      "success": {
+        "description": "Vuelve a tu agente. Ya puede terminar el intercambio y recibirá la clave de API una sola vez.",
+        "title": "Agente autorizado"
+      },
+      "title": "Autorizar un agente",
+      "unavailableTitle": "Reclamación no disponible"
+    }
+  },
+  "desktopAuth": {
+    "pasteCodeHint": "Las copias de código fuente no se pueden abrir automáticamente. Copia el código de esa pestaña y pégalo aquí."
+  },
+  "oauth": {
+    "platformCallback": {
+      "actions": {
+        "back": "Volver",
+        "restart": "Reiniciar la autorización",
+        "retry": "Reintentar",
+        "signIn": "Iniciar sesión"
+      },
+      "auth": {
+        "description": "Inicia sesión para terminar de conectar tu cuenta de {platform}.",
+        "title": "Se requiere iniciar sesión"
+      },
+      "connecting": "Conectando tu cuenta de {platform}…",
+      "connectingAccount": "Conectando tu cuenta…",
+      "error": {
+        "denied": "Se denegó la autorización. Puedes volver a intentar la conexión.",
+        "description": "No se pudo verificar tu cuenta. Inténtalo de nuevo.",
+        "failed": "El proveedor rechazó esta autorización. Inténtalo de nuevo.",
+        "googleBusinessNotReadyTitle": "Google Business no está listo",
+        "instagramMissingScopes": "Meta no concedió acceso a tu cuenta profesional de Instagram. Reinicia la autorización y permite el acceso a la cuenta que quieres conectar.",
+        "instagramMissingScopesTitle": "Falta un permiso de Instagram",
+        "restartFailed": "No se pudo reiniciar la conexión. Vuelve atrás y conecta de nuevo.",
+        "title": "Error de conexión",
+        "youtubeAuthorizationFailed": "YouTube no pudo completar esta conexión. Reinicia la autorización e inténtalo de nuevo.",
+        "youtubeChannelMissing": "No se encontró ningún canal de YouTube para la cuenta de Google seleccionada. Reinicia la autorización y elige el canal de YouTube o la cuenta de marca, no solo la identidad de Google.",
+        "youtubeChannelMissingTitle": "No se encontró ningún canal de YouTube",
+        "youtubeMissingScopes": "YouTube no concedió los permisos que necesita esta conexión. Reinicia la autorización y acepta el acceso solicitado.",
+        "youtubeProviderFailure": "YouTube no pudo verificar esta cuenta. Reinicia la conexión e inténtalo de nuevo.",
+        "youtubeStateInvalid": "Esta sesión de conexión de YouTube ya no es válida. Reinicia la autorización para volver a intentarlo.",
+        "youtubeTokenExchange": "YouTube no pudo intercambiar esta autorización. Reinicia la conexión e inténtalo de nuevo."
+      },
+      "success": {
+        "description": "Redirigiéndote de vuelta…",
+        "title": "{platform} conectado"
+      },
+      "selectAccount": {
+        "alreadyConnected": "Ya conectada",
+        "back": "Volver",
+        "cancel": "Cancelar",
+        "confirm": "{count, plural, =0 {Conectar cuentas} one {Conectar # cuenta} other {Conectar # cuentas}}",
+        "confirmError": "No se pudieron conectar estas cuentas. Inténtalo de nuevo.",
+        "confirming": "Conectando…",
+        "continue": "Continuar",
+        "description": "Meta compartió más de una cuenta con Genfeed. Marca cada cuenta que esta marca debe usar. Cada una se conecta como una cuenta independiente.",
+        "empty": "No se encontró ninguna cuenta apta.",
+        "error": "No se pudieron cargar las cuentas. Inténtalo de nuevo.",
+        "loading": "Cargando cuentas…",
+        "partial": "{connected} de {selected} cuentas conectadas. Sin conectar: {missing}. Vuelve a ejecutar la conexión para añadirlas.",
+        "retry": "Reintentar",
+        "title": "Elegir cuentas"
+      },
+      "selectAdsAccount": {
+        "alreadyConnected": "Ya conectada",
+        "back": "Volver",
+        "cancel": "Cancelar",
+        "confirm": "Conectar cuenta",
+        "confirmError": "No se pudo conectar esta cuenta. Inténtalo de nuevo.",
+        "confirming": "Conectando…",
+        "description": "Google compartió más de una cuenta de Google Ads con Genfeed. Elige la cuenta de la que esta marca debe leer las campañas. Las cuentas de administrador agrupan otras cuentas y no tienen campañas propias, así que se muestran sus cuentas de cliente.",
+        "empty": "No se encontró ninguna cuenta de Google Ads para este inicio de sesión de Google.",
+        "error": "No se pudieron cargar las cuentas. Inténtalo de nuevo.",
+        "loading": "Cargando cuentas…",
+        "managerBadge": "Administrador",
+        "ownAccounts": "Tus cuentas",
+        "retry": "Reintentar",
+        "title": "Elegir una cuenta de anuncios"
+      },
+      "selectLocation": {
+        "alreadyConnected": "Ya conectada",
+        "back": "Volver",
+        "cancel": "Cancelar",
+        "confirm": "{count, plural, =0 {Conectar ubicaciones} one {Conectar # ubicación} other {Conectar # ubicaciones}}",
+        "confirmError": "No se pudieron conectar estas ubicaciones. Inténtalo de nuevo.",
+        "confirming": "Conectando…",
+        "continue": "Continuar",
+        "description": "Google compartió más de una ubicación de negocio con Genfeed. Marca cada ubicación en la que esta marca debe publicar. Cada una se conecta como un canal independiente.",
+        "empty": "No se encontró ninguna ubicación.",
+        "error": "No se pudieron cargar las ubicaciones. Inténtalo de nuevo.",
+        "limit": "Conecta hasta {max} ubicaciones a la vez.",
+        "limitReached": "{max} ubicaciones seleccionadas, el máximo que puede añadir una conexión. Desmarca una para elegir otra.",
+        "loading": "Cargando ubicaciones…",
+        "partial": "{connected} de {selected} ubicaciones conectadas. Sin conectar: {missing}. Vuelve a ejecutar la conexión para añadirlas.",
+        "retry": "Reintentar",
+        "title": "Elegir ubicaciones"
+      },
+      "selectPage": {
+        "alreadyConnected": "Ya conectada",
+        "back": "Volver",
+        "cancel": "Cancelar",
+        "confirm": "{count, plural, =0 {Conectar páginas} one {Conectar # página} other {Conectar # páginas}}",
+        "confirmError": "No se pudieron conectar estas páginas. Inténtalo de nuevo.",
+        "confirming": "Conectando…",
+        "continue": "Continuar",
+        "description": "Facebook compartió más de una página con Genfeed. Marca cada página en la que esta marca debe publicar. Cada una se conecta como un canal independiente.",
+        "empty": "No se encontró ninguna página.",
+        "error": "No se pudieron cargar las páginas. Inténtalo de nuevo.",
+        "limit": "Conecta hasta {max} páginas a la vez.",
+        "limitReached": "{max} páginas seleccionadas, el máximo que puede añadir una conexión. Desmarca una para elegir otra.",
+        "loading": "Cargando páginas…",
+        "partial": "{connected} de {selected} páginas conectadas. Sin conectar: {missing}. Vuelve a ejecutar la conexión para añadirlas.",
+        "retry": "Reintentar",
+        "title": "Elegir páginas"
+      }
+    },
+    "consent": {
+      "brand": {
+        "allBrands": "Todas las marcas",
+        "allBrandsDescription": "{organization}, todas las marcas",
+        "label": "Marca",
+        "onlyBrandDescription": "{organization}, solo {brand}"
+      },
+      "organization": {
+        "empty": "Necesitas ser miembro activo de una organización para autorizar el acceso.",
+        "error": "No se pudieron cargar las organizaciones. Recarga esta página para intentarlo de nuevo.",
+        "label": "Organización",
+        "loading": "Cargando organizaciones…",
+        "placeholder": "Elige una organización",
+        "all": {
+          "description": "{count} organizaciones, empieza en {organization}",
+          "label": "Todas las organizaciones"
+        }
+      },
+      "callbackHost": {
+        "unknownClient": "el cliente solicitante"
+      },
+      "clientName": {
+        "fallback": "Un cliente MCP"
+      },
+      "description": "Revisa a qué puede acceder este cliente antes de continuar.",
+      "errors": {
+        "decisionFailed": "No se pudo completar la solicitud de autorización.",
+        "sessionExpired": "Tu sesión ha caducado. Inicia sesión e inténtalo de nuevo."
+      },
+      "footer": "El acceso se limita al recurso MCP de Genfeed y se puede revocar desde los ajustes de claves de API.",
+      "invalid": {
+        "description": "Faltan parámetros OAuth obligatorios. Reinicia la conexión desde tu cliente MCP.",
+        "title": "Solicitud de autorización no válida"
+      },
+      "request": {
+        "actions": {
+          "authorize": "Autorizar",
+          "authorizing": "Autorizando…",
+          "deny": "Denegar"
+        },
+        "clientLabel": "Cliente solicitante",
+        "codexHandoff": "Tras autorizar, se abrirá una pestaña de localhost en {host}. Vuelve a Codex y pídele que liste tus marcas de Genfeed para verificar la conexión.",
+        "returnsTo": "Vuelve a {host}",
+        "adminNotice": "Esta es la conexión de administración del personal de Genfeed. Este cliente también puede realizar acciones administrativas en esta organización y aprobar sus propias acciones en cola.",
+        "scopesLabel": "{clientName} puede",
+        "mediaInvite": "¿Necesitas imágenes, vídeo o audio?",
+        "mediaInviteAction": "Conectar todas las herramientas",
+        "tiles": {
+          "analytics": "Analíticas",
+          "articles": "Artículos",
+          "brands": "Marcas",
+          "credits": "Créditos",
+          "drafts": "Borradores",
+          "images": "Imágenes",
+          "prompts": "Prompts",
+          "publishing": "Publicación",
+          "scheduling": "Programación",
+          "trends": "Tendencias",
+          "videos": "Vídeos"
+        }
+      },
+      "result": {
+        "approvedTitle": "Autorización enviada",
+        "deniedTitle": "Acceso denegado",
+        "description": "Vuelve a {clientName} para continuar. Puedes cerrar esta pestaña.",
+        "returnAction": "Volver"
+      },
+      "signIn": {
+        "description": "Inicia sesión o crea una cuenta gratuita. Después revisarás los accesos.",
+        "title": "Conectar {clientName} a Genfeed"
+      },
+      "title": "Autorizar el acceso a Genfeed",
+      "access": {
+        "label": "Nivel de acceso",
+        "levels": {
+          "full": "Todo lo solicitado",
+          "drafts": "Solo borradores, sin programar ni publicar",
+          "read": "Solo lectura"
+        }
+      }
+    },
+    "cli": {
+      "actions": {
+        "copied": "Copiado",
+        "copy": "Copiar",
+        "tryAgain": "Reintentar"
+      },
+      "awaiting": {
+        "description": "Genfeed Desktop debería estar abierto y terminando el inicio de sesión. Si no se abrió, copia el código de abajo y pégalo en la aplicación.",
+        "title": "Revisa la aplicación de escritorio"
+      },
+      "error": {
+        "title": "Error de autenticación",
+        "unknown": "Se produjo un error desconocido."
+      },
+      "fallback": {
+        "codeLabel": "Código de inicio de sesión",
+        "hint": {
+          "cli": "Si la CLI no lo recibe automáticamente, copia y pega el código:",
+          "desktop": "Copia este código y pégalo en la aplicación de escritorio:"
+        }
+      },
+      "footer": {
+        "cli": "Esta página solo redirige las credenciales a 127.0.0.1 (localhost).",
+        "desktop": "Las versiones de escritorio instaladas se abren automáticamente. Las copias de código fuente no: copia el código y pégalo en la aplicación.",
+        "noExternal": "No se envían datos a servidores externos."
+      },
+      "initializing": {
+        "description": "Configurando la autenticación…",
+        "title": "Inicializando"
+      },
+      "redirecting": {
+        "description": {
+          "cli": "Devolviendo las credenciales a la CLI. Podrás cerrar esta pestaña en breve.",
+          "desktop": "Devolviendo las credenciales a la aplicación de escritorio. Podrás cerrar esta pestaña en breve."
+        },
+        "title": {
+          "cli": "Redirigiendo a la CLI",
+          "desktop": "Redirigiendo al escritorio"
+        }
+      },
+      "requesting": {
+        "description": {
+          "cli": "Creando una clave de API segura para la CLI…",
+          "desktop": "Creando una clave de API segura para la aplicación de escritorio…"
+        },
+        "signedInAs": "Sesión iniciada como {email}",
+        "title": "Generando la clave de API"
+      },
+      "signIn": {
+        "action": {
+          "login": "Iniciar sesión",
+          "signup": "Crear cuenta"
+        },
+        "description": {
+          "login": "Inicia sesión para autorizar este dispositivo.",
+          "signup": "Crea una cuenta para autorizar este dispositivo."
+        },
+        "title": {
+          "login": "Se requiere iniciar sesión",
+          "signup": "Crear una cuenta"
+        }
+      },
+      "subtitle": {
+        "cli": "Autoriza a la CLI de Genfeed a acceder a tu cuenta",
+        "desktop": "Autoriza a la aplicación de escritorio de Genfeed a acceder a tu cuenta"
+      },
+      "success": {
+        "desktopTitle": "Escritorio conectado",
+        "description": {
+          "cli": "Puedes cerrar esta pestaña del navegador y volver a la CLI.",
+          "desktop": "Puedes cerrar esta pestaña del navegador y volver a la aplicación de escritorio."
+        },
+        "title": "Autenticación completada"
+      },
+      "title": {
+        "cli": "Autenticación de la CLI",
+        "desktop": "Autenticación del escritorio"
+      }
+    }
+  },
+  "onboarding": {
+    "current": "Actual",
+    "error": {
+      "title": "Error de incorporación",
+      "description": "Algo salió mal durante la configuración. Inténtalo de nuevo."
+    },
+    "skippedHandle": {
+      "title": "@{handle} no se aplicó",
+      "description": "Tu organización tiene varias marcas, así que Genfeed no eligió ninguna por ti y no cambió ningún identificador de marca. Cuando termines la configuración, elige qué marca usa @{handle} en Ajustes, y luego en Marcas.",
+      "continue": "Continuar"
+    }
+  },
+  "agentCampaign": {
+    "agentStrategies": "Agentes",
+    "agents": {
+      "add": "Añadir un agente",
+      "existingDescription": "Añade agentes existentes a este Programa. Una plantilla de equipo seleccionada también crea sus propios roles.",
+      "existingTitle": "Agentes existentes",
+      "loadingDetails": "Cargando detalles del agente…",
+      "noneAssigned": "Todavía no hay agentes asignados a este Programa.",
+      "noneForBrand": "Todavía no existen agentes para esta marca.",
+      "title": "Agentes ({count})",
+      "unavailable": "Agente no disponible",
+      "unavailableRole": "No disponible para esta marca"
+    },
+    "brief": "Brief del Programa",
+    "campaignLabel": "Etiqueta del Programa *",
+    "creditsAllocated": "Créditos asignados",
+    "detail": {
+      "backToPrograms": "Volver a Programas",
+      "complete": "Completado",
+      "needsYou": {
+        "pausedDescription": "Este Programa está en pausa.",
+        "resume": "Reanudar",
+        "title": "Te necesita"
+      },
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "start": "Iniciar",
+      "loading": "Cargando…",
+      "loadingProgram": "Cargando el Programa",
+      "loadingAgents": "Cargando los agentes del Programa",
+      "notFound": "Programa no encontrado"
+    },
+    "draftNotice": "Los Programas nuevos empiezan como borradores. Inicia el Programa desde su página de detalle después de revisar el equipo y el presupuesto.",
+    "endDate": "Fecha de fin (opcional)",
+    "startDate": "Fecha de inicio *",
+    "status": {
+      "active": "Activo",
+      "completed": "Completado",
+      "draft": "Borrador",
+      "label": "Estado",
+      "paused": "En pausa"
+    },
+    "collection": {
+      "agents": "{count, plural, one {# agente} other {# agentes}}",
+      "all": "Todos los programas",
+      "credits": "{used} / {allocated} créditos",
+      "creditsProgress": "{percent} % de los créditos usados",
+      "lastRun": "Última ejecución {time}",
+      "loadError": "No se pudieron cargar los programas.",
+      "needsYou": "Te necesita",
+      "needsYouDescription": "En pausa o sin créditos asignados.",
+      "open": "Abrir",
+      "openLabel": "Abrir {label}",
+      "retry": "Reintentar",
+      "review": "Revisar",
+      "reviewLabel": "Revisar {label}"
+    },
+    "relativeTime": {
+      "daysAgo": "hace {days} d",
+      "dueNow": "vence ahora",
+      "hoursAgo": "hace {hours} h",
+      "inDays": "en {days} d",
+      "inHours": "en {hours} h",
+      "inMinutes": "en {minutes} min",
+      "justNow": "justo ahora",
+      "minutesAgo": "hace {minutes} min"
+    },
+    "template": {
+      "blankDescription": "Coordina solo los agentes existentes que selecciones a continuación.",
+      "blankLabel": "Programa en blanco",
+      "createsAgents": "Crea {count} agentes: {roles}.",
+      "description": "Una plantilla de equipo crea sus agentes y el Programa a la vez, sin configuración parcial si falla un paso.",
+      "selectionRequired": "Selecciona al menos un agente para un Programa en blanco.",
+      "title": "Empezar desde una plantilla"
+    }
+  },
+  "brandRequired": {
+    "description": "Elige una en la barra superior para continuar.",
+    "loading": "Cargando la marca seleccionada…",
+    "manageBrands": "Gestionar marcas",
+    "title": "Selecciona una marca"
+  },
+  "selectionActions": {
+    "count": "{count} seleccionados",
+    "download": "Descargar",
+    "merge": "Combinar"
+  },
+  "commandPalette": {
+    "commands": "Comandos",
+    "onThisPage": "En esta página"
+  },
+  "workspaceOverlay": {
+    "noContent": "No hay contenido configurado para esta superposición."
+  },
+  "agentWorkspace": {
+    "conversation": "Conversación",
+    "exitFullPage": "Volver al maestro y los hilos",
+    "master": "Maestro"
+  },
+  "agentOutput": {
+    "agent": "Agente",
+    "collapseOutput": "Mostrar agente",
+    "context": "Contexto",
+    "expandOutput": "Tamaño completo",
+    "newThread": "Nuevo hilo",
+    "openFullPage": "Abrir a página completa",
+    "output": "Resultado",
+    "resizePanes": "Cambiar el tamaño de los paneles",
+    "threads": "Hilos"
+  },
+  "agentDock": {
+    "close": "Cerrar agente",
+    "description": "Chatea con el agente sin salir de esta página.",
+    "label": "Agente",
+    "masterThread": "Maestro",
+    "newThread": "Nuevo hilo",
+    "noThreads": "Aún no hay hilos",
+    "open": "Abrir agente",
+    "openFullPage": "Abrir a página completa",
+    "threadOpenFailed": "No se pudo abrir el hilo. Inténtalo de nuevo.",
+    "threads": "Hilos",
+    "threadsLoading": "Cargando hilos",
+    "untitledThread": "Sin título",
+    "title": "Agente"
+  },
+  "agentThreads": {
+    "actions": "Acciones para {title}",
+    "breadcrumb": "Ubicación del hilo",
+    "empty": "Aún no hay hilos. Pide al maestro que empiece uno.",
+    "filters": {
+      "owner": "Propietario",
+      "ownerAll": "Todos",
+      "ownerMine": "Míos",
+      "ownerShared": "Compartidos conmigo"
+    },
+    "groups": {
+      "earlier": "Anteriores",
+      "needsYou": "Te necesita",
+      "readyForReview": "Listo para revisar",
+      "recent": "Recientes",
+      "resolved": "Resueltos",
+      "working": "En curso"
+    },
+    "handoff": {
+      "action": "Traspasar",
+      "cancel": "Cancelar",
+      "description": "Su agente recibe esta solicitud en un hilo nuevo y la ejecuta con sus permisos. Puede rechazarla.",
+      "failed": "No se pudo enviar el traspaso. Inténtalo de nuevo.",
+      "noTeammates": "Ningún compañero tiene acceso a la marca de este hilo.",
+      "request": "Solicitud",
+      "requestPlaceholder": "¿Qué debe hacer su agente?",
+      "send": "Enviar traspaso",
+      "sent": "Traspasado a {name}. Esperando a que lo acepte.",
+      "teammate": "Compañero",
+      "title": "Traspasar a un compañero"
+    },
+    "loadFailed": "No se pudo cargar este hilo.",
+    "loadMoreResolved": "Cargar más resueltos",
+    "loading": "Cargando hilos",
+    "loadingMessages": "Cargando mensajes",
+    "moreActions": "Más acciones",
+    "noMatches": "Ningún hilo coincide.",
+    "noMessages": "Aún no hay mensajes.",
+    "nothingNeedsYou": "Nada te necesita.",
+    "openFull": "Abrir a página completa",
+    "openOutput": "Abrir resultado",
+    "outputs": "Resultados",
+    "planDecisionFailed": "No se pudo enviar tu decisión. Inténtalo de nuevo.",
+    "reopen": "Reabrir",
+    "reopenToSteer": "Reabre este hilo para dirigirlo.",
+    "resolve": "Resolver",
+    "resolved": "Resuelto",
+    "search": "Buscar hilos",
+    "selection": {
+      "bulkFailed": "{count, plural, one {# hilo no se pudo actualizar y sigue seleccionado.} other {# hilos no se pudieron actualizar y siguen seleccionados.}}",
+      "clear": "Borrar",
+      "count": "{count, plural, one {# seleccionado} other {# seleccionados}}",
+      "select": "Seleccionar {title}",
+      "selectGroup": "Seleccionar todo en {group}",
+      "toolbar": "Hilos seleccionados"
+    },
+    "share": {
+      "accessBadge": "{owner} · {level}",
+      "accessFor": "Acceso de {name}",
+      "accessLevel": "Nivel de acceso",
+      "accessUnverified": "Acceso sin verificar",
+      "brandHint": "Todas las personas con acceso a {brand}",
+      "brandMembersCan": "Los miembros de {brand} pueden",
+      "canPrompt": "Puede enviar prompts",
+      "canView": "Puede ver",
+      "checkingAccess": "Comprobando el acceso…",
+      "description": "Los compañeros ven el historial. Con «Puede enviar prompts», sus mensajes se ejecutan con sus propios permisos y créditos.",
+      "done": "Hecho",
+      "everyMemberCan": "Todos los miembros pueden",
+      "failed": "No se pudo actualizar el uso compartido. Inténtalo de nuevo.",
+      "incomplete": "El uso compartido solo se actualizó en parte. {scope} todavía puede abrir este hilo.",
+      "lookupFailed": "No se pudo confirmar quién puede abrir este hilo. Los cambios de uso compartido están en pausa hasta que se confirme el acceso.",
+      "lookupLoading": "Comprobando quién puede abrir este hilo…",
+      "membersFailed": "No se pudieron cargar los miembros.",
+      "membersLoading": "Cargando miembros…",
+      "noAccess": "Sin acceso",
+      "noBrandAccess": "{role} · sin acceso a {brand}",
+      "noBrandHint": "Este hilo no pertenece a ninguna marca",
+      "noMembers": "Aún no hay otros miembros activos.",
+      "onlyMe": "Solo yo",
+      "onlyMeHint": "Solo tú puedes abrirlo",
+      "organization": "Organización",
+      "organizationHint": "Todos los miembros de la organización",
+      "organizationNote": "Los miembros sin acceso a {brand} siguen sin poder abrirlo. Compartir nunca amplía el acceso a la marca.",
+      "people": "Personas concretas",
+      "peopleHint": "Elige compañeros uno a uno",
+      "pickPeople": "No se comparte nada hasta que des acceso a alguien.",
+      "retry": "Reintentar",
+      "scopeBrand": "Marca",
+      "scopeOrganization": "Organización",
+      "scopePeople": "{count, plural, one {# persona} other {# personas}}",
+      "scopePrivate": "Privado",
+      "sharedScope": "Compartido · {scope}",
+      "steerPlaceholderShared": "Escribe al agente. Todos los de este hilo lo ven.",
+      "thisBrand": "Esta marca",
+      "title": "Compartir este hilo",
+      "unverifiedAfterChange": "No se pudo confirmar el cambio. El acceso a este hilo no está verificado hasta que se vuelva a confirmar.",
+      "viewOnly": "Puedes ver este hilo. Pide al propietario «Puede enviar prompts» para enviar mensajes.",
+      "viewOnlyNamed": "Puedes ver este hilo. Pide a {owner} «Puede enviar prompts» para enviar mensajes.",
+      "whoCanOpen": "Quién puede abrir este hilo"
+    },
+    "statusDone": "Hecho",
+    "statusIdle": "Inactivo",
+    "steerFailed": "No se pudo enviar. Inténtalo de nuevo.",
+    "steerPlaceholder": "Dile a este hilo qué cambiar",
+    "threads": "Hilos",
+    "untitled": "Sin título"
+  },
+  "contextSidebar": {
+    "close": "Cerrar detalles",
+    "collapse": "Contraer detalles",
+    "drawerDescription": "Detalles del elemento seleccionado.",
+    "empty": "Selecciona un elemento para ver los detalles",
+    "label": "Detalles de la selección",
+    "resize": "Cambiar el tamaño de los detalles",
+    "workflow": "Flujo de trabajo",
+    "workflowRun": "Ejecución de flujo de trabajo"
+  },
+  "sidePanel": {
+    "agent": "Agente",
+    "backToChat": "Volver al chat",
+    "closeContext": "Cerrar contexto",
+    "details": "Detalles",
+    "label": "Panel lateral",
+    "newThread": "Nuevo hilo",
+    "openContext": "Abrir contexto",
+    "openFullPage": "Abrir a página completa",
+    "chat": "Chat",
+    "context": "Contexto",
+    "history": "Historial",
+    "selection": "Selección",
+    "noSelection": "Selecciona un registro de la página para incluirlo en la conversación."
+  },
+  "desktop": {
+    "server": {
+      "actions": {
+        "current": "Servidor actual",
+        "switch": "Reiniciar",
+        "test": "Probar conexión"
+      },
+      "current": "Conectado a {server}.",
+      "defaultNote": "(predeterminado para esta instalación)",
+      "description": "Elige qué servidor de Genfeed usa esta aplicación. Cada servidor conserva su propio inicio de sesión, así que cambiar nunca cierra tu sesión en el otro.",
+      "errors": {
+        "loadFailed": "No se pudieron leer los ajustes del servidor.",
+        "switchFailed": "No se pudo cambiar de servidor.",
+        "validateFailed": "No se pudo acceder a ese servidor."
+      },
+      "fields": {
+        "api": "URL de la API del servidor",
+        "apiHelp": "Suele terminar en /v1, por ejemplo https://api.example.com/v1 o http://localhost:3010/v1.",
+        "apiPlaceholder": "https://api.example.com/v1",
+        "app": "URL de la aplicación",
+        "derived": "Derivada de la URL de la API",
+        "mcp": "URL de MCP",
+        "ws": "URL de notificaciones"
+      },
+      "options": {
+        "cloud": {
+          "description": "api.genfeed.ai",
+          "label": "Genfeed Cloud"
+        },
+        "self-hosted": {
+          "description": "Tu propio servidor de Genfeed",
+          "label": "Autoalojado"
+        }
+      },
+      "signedIn": "Sesión iniciada",
+      "status": {
+        "reachable": "Accesible: {server}. Las herramientas del agente usarán {mcp}.",
+        "switching": "Esperando confirmación…"
+      },
+      "title": "Servidor de Genfeed"
+    }
+  },
+  "empty": {
+    "default": "No se encontraron elementos",
+    "results": "No se encontraron resultados"
+  },
+  "errors": {
+    "deleteFailed": "No se pudo eliminar. Inténtalo de nuevo.",
+    "loadFailed": "No se pudo cargar. Inténtalo de nuevo.",
+    "notFound": "No encontrado",
+    "updateFailed": "No se pudo actualizar. Inténtalo de nuevo."
+  },
+  "home": {
+    "activity": {
+      "empty": "Aún no hay actividad reciente.",
+      "open": "Ver actividad",
+      "title": "Actividad reciente",
+      "unavailable": "La actividad reciente no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y credenciales siguen disponibles."
+    },
+    "approvals": {
+      "empty": "Nada espera revisión.",
+      "open": "Abrir la cola",
+      "openItem": "Abrir",
+      "overflow": "{count} más en espera",
+      "readyToReview": "Listo para revisar",
+      "viewAll": "Ver todo",
+      "title": "Cola de atención",
+      "unavailable": "El estado de las aprobaciones no está disponible temporalmente. Las comprobaciones de publicación y credenciales siguen disponibles.",
+      "addBrand": "Añade una marca antes de abrir una cola de revisión por marca.",
+      "approve": "Aprobar",
+      "approveError": "No se pudo aprobar el elemento",
+      "approvePost": "Aprobar publicación",
+      "workflowFailed": "La ejecución del flujo de trabajo falló."
+    },
+    "credentials": {
+      "addBrand": "Añadir una marca",
+      "empty": "Aún no hay cuentas conectadas.",
+      "loading": "Cargando el estado de las credenciales…",
+      "manage": "Gestionar cuentas",
+      "reconnect": "Reconectar",
+      "title": "Cuentas",
+      "unavailable": "El estado de las credenciales no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y actividad siguen disponibles."
+    },
+    "publishing": {
+      "empty": "Aún no hay publicaciones. Crea una publicación para empezar a publicar.",
+      "open": "Abrir publicación",
+      "title": "Publicación",
+      "unavailable": "No se pudo cargar el estado de la publicación. El estado de las credenciales y la actividad siguen disponibles.",
+      "addBrand": "Añade una marca antes de abrir la publicación por marca."
+    },
+    "schedule": {
+      "empty": "No hay nada programado para los próximos 7 días.",
+      "open": "Abrir calendario",
+      "title": "Próximos 7 días",
+      "unavailable": "La programación próxima no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y credenciales siguen disponibles.",
+      "retry": "Reintentar la programación próxima",
+      "scheduled": "programado"
+    },
+    "metrics": {
+      "readyToReview": "Listo para revisar",
+      "pendingPosts": "Publicaciones pendientes",
+      "active": "Activos",
+      "failedToday": "Fallidos hoy",
+      "needAttention": "Requieren atención"
+    },
+    "timeUnavailable": "Hora no disponible"
+  },
+  "agent": {
+    "composer": {
+      "dropPlaceholder": "¿suéltalo aquí?",
+      "queueFull": "La cola de seguimientos está llena. Quita un prompt o espera a que se envíe uno.",
+      "uploadInProgress": "Espera a que terminen de subirse los archivos adjuntos y vuelve a enviar.",
+      "knowledgeSelected": "Conocimiento · {count} seleccionados",
+      "referencedContent": "Contenido referenciado: {label}",
+      "removeAttachment": "Quitar {name}",
+      "removeReference": "Quitar la referencia {label}"
+    },
+    "composerFollowUpQueue": {
+      "collapse": "Ocultar los seguimientos en cola",
+      "count": "{count} en cola",
+      "expand": "Mostrar los seguimientos en cola",
+      "failed": "No se pudo enviar",
+      "moveDown": "Bajar el seguimiento",
+      "moveUp": "Subir el seguimiento",
+      "queued": "En cola",
+      "remove": "Quitar el seguimiento",
+      "retry": "Reintentar el seguimiento",
+      "sendNow": "Enviar ahora (detiene la ejecución actual)",
+      "sendNowHint": "Intro para enviar ahora",
+      "sending": "Enviando"
+    }
+  },
+  "automation": {
+    "cadence": {
+      "help": "Los objetivos guían la generación dentro de tus límites de créditos y calidad. El tope limita los grupos de contenido por semana natural en la zona horaria del agente. Los borradores de reserva permanecen en revisión. Los agentes existentes conservan sus límites anteriores hasta que se configure un tope o una reserva.",
+      "invalid": "Usa un objetivo de 1 a 100, un tope al menos igual al objetivo (hasta 1.000) y una reserva de 0 a 100. Sustituye los valores configurados en lugar de dejarlos en blanco; usa una reserva de 0 para dejar de mantener borradores de repuesto.",
+      "title": "Publicación y reserva de borradores",
+      "scheduled": "Programadas o publicadas esta semana",
+      "ready": "Borradores aprobados por calidad",
+      "pending": "Generación pendiente",
+      "unavailable": "No se pudo cargar el estado de la cadencia. Los límites de publicación siguen aplicándose."
+    },
+    "agentCreation": {
+      "activate": "Activar",
+      "activating": "Activando",
+      "all": "Todos",
+      "allAgents": "Todos los agentes",
+      "category": "Equipo",
+      "creditsPerDay": "{credits} créditos / día",
+      "description": "Activa un agente del marketplace con un clic o describe un agente personalizado en el chat.",
+      "emptySearch": "Ningún agente coincide con esta búsqueda.",
+      "featured": "Destacados",
+      "moreAgents": "Más agentes",
+      "search": "Buscar agentes",
+      "title": "Añadir agente",
+      "hireFromChat": "Contratar desde el chat",
+      "hireFromChatDescription": "¿Necesitas algo a medida? Descríbelo y el agente lo configura contigo."
+    },
+    "agentHub": {
+      "activate": "Activar",
+      "browseMarketplace": "Marketplace",
+      "loadError": "No se pudieron cargar los agentes.",
+      "pause": "Pausar",
+      "retry": "Reintentar",
+      "runNow": "Ejecutar ahora",
+      "runNowTooltip": "Poner en cola una ejecución con la programación y las habilidades actuales de este agente",
+      "runWorkflow": "Ejecutar flujo de trabajo",
+      "edit": "Editar agente",
+      "card": {
+        "brand": "Marca: {brand}",
+        "creditsToday": "{used} / {budget} créditos hoy",
+        "lastRun": "Ejecutado {time}",
+        "workflow": "Flujo de trabajo: {workflow}"
+      },
+      "empty": {
+        "description": "Contrata un agente de contenido para rellenar los prompts de los flujos de trabajo y ejecutar grafos de producción",
+        "title": "Aún no hay agentes"
+      },
+      "sections": {
+        "all": "Todos",
+        "needsYou": "Te necesita",
+        "yours": "Tus agentes"
+      },
+      "status": {
+        "lastRunFailed": "Falló la última ejecución",
+        "paused": "En pausa",
+        "pausedAfterFailures": "En pausa tras {count, plural, one {# ejecución fallida} other {# ejecuciones fallidas}}"
+      }
+    },
+    "agentDetail": {
+      "activate": "Activar",
+      "activityDailyReport": "Informe diario",
+      "activityExecution": "Ejecución — {status}",
+      "activityRunBudgetExhausted": "Ejecución detenida — presupuesto agotado",
+      "activityRunCompleted": "Ejecución completada",
+      "activityRunFailed": "Ejecución fallida",
+      "activityRunGenerated": "{count} generados · {credits} créditos",
+      "activityRunPosts": "{count, plural, one {# publicación} other {# publicaciones}}: {titles}{more, plural, =0 {} other { y # más}}",
+      "activityWeeklyReport": "Informe semanal",
+      "agents": "Agentes",
+      "attributed": "Atribuido al contenido de este agente.",
+      "backToHub": "Volver al Agent Hub",
+      "deactivate": "Desactivar",
+      "factAutonomy": "Autonomía",
+      "factBrand": "Marca",
+      "factCreditsToday": "Créditos hoy",
+      "factLastRun": "Última ejecución",
+      "factNextRun": "Próxima ejecución",
+      "factType": "Tipo",
+      "contentError": "No se pudo cargar el contenido del agente.",
+      "contentLabel": "Contenido del agente",
+      "contentTitle": "Contenido",
+      "counts": "{generated} generados · {published} publicados · {credits} créditos",
+      "creditsThisWeek": "Créditos esta semana",
+      "creditsToday": "Créditos hoy",
+      "engagement": "{impressions} impresiones · {clicks} clics · {visits} visitas",
+      "execution": "Ejecución {id}",
+      "executionsError": "No se pudieron cargar las ejecuciones del agente.",
+      "failures": "Fallos",
+      "latestReport": "Último informe",
+      "loadError": "No se pudo cargar este agente.",
+      "loadingContent": "Cargando el contenido del agente…",
+      "loadingReport": "Cargando el último informe…",
+      "needsYouFailures": "{count, plural, one {# ejecución consecutiva falló} other {# ejecuciones consecutivas fallaron}}.",
+      "needsYouPendingReview": "{count, plural, one {# publicación está} other {# publicaciones están}} pendiente de revisión.",
+      "needsYouTitle": "Te necesita",
+      "noRecommendations": "Aún no hay recomendaciones de asignación.",
+      "noReport": "Aún no hay informe. El agente escribe uno después de cada ejecución.",
+      "notFound": "Agente no encontrado.",
+      "partialSample": "Muestra parcial: {postsSampled} de {matchedPosts} publicaciones y {measurementsSampled} de {matchedMeasurements} mediciones.",
+      "performanceError": "No se pudo cargar el rendimiento del agente.",
+      "performanceLabel": "Rendimiento del agente",
+      "platformNotSet": "Plataforma sin definir",
+      "postMeta": "{platform} · {state}",
+      "postMetaPending": "{platform} · {state} · Pendiente de revisión",
+      "recentExecutions": "Ejecuciones recientes",
+      "recommendations": "Recomendaciones",
+      "reportError": "No se pudo cargar el informe diario.",
+      "reviewContent": "Revisar contenido",
+      "runWorkflow": "Ejecutar flujo de trabajo",
+      "title": "Detalle del agente",
+      "topHooks": "Mejores hooks: {hooks}",
+      "topTopics": "Mejores temas: {topics}",
+      "viewRuns": "Ver ejecuciones",
+      "unavailable": "No disponible",
+      "untitledPost": "Publicación sin título",
+      "usage": "Uso",
+      "publishing": {
+        "title": "Publicación automática ganada",
+        "enable": "Ganar la publicación automática por plataforma",
+        "confirm": "Permite que este agente publique en una plataforma sin tu revisión una vez que se lo haya ganado",
+        "threshold": "Aprobaciones para graduarse",
+        "progressTitle": "Progreso por plataforma",
+        "choosePlatform": "Añade una plataforma a este agente para seguir su progreso.",
+        "approvalStreak": "{count}/{requiredApprovals} aprobaciones seguidas",
+        "approvalStreakLabel": "Progreso de {platform} hacia la publicación automática",
+        "graduated": "Publica por sí solo",
+        "reviewRequired": "Revisión necesaria",
+        "graduationRequirements": "Una plataforma graduada sigue necesitando el ajuste de publicación automática de la marca, una cuenta conectada y que se superen todas las comprobaciones de publicación. Editar o rechazar un borrador devuelve esa plataforma a revisión.",
+        "off": "La publicación automática está desactivada, así que cada borrador espera revisión.",
+        "saved": "Ajustes de publicación automática guardados",
+        "saveError": "No se pudieron guardar los ajustes de publicación automática"
+      },
+      "opportunityPanel": {
+        "expectedTraffic": "Tráfico esperado",
+        "loading": "Cargando",
+        "loadingOpportunities": "Cargando oportunidades…",
+        "loadingOpportunity": "Cargando la oportunidad…",
+        "noOpenOpportunities": "No hay oportunidades abiertas en esta página.",
+        "notRecorded": "Sin registrar",
+        "openOpportunities": "Oportunidades abiertas",
+        "opportunity": "Oportunidad",
+        "opportunityMeta": "{source} · prioridad {priority}",
+        "reason": "Motivo",
+        "reviewContext": "Contexto de revisión",
+        "reviewContextDescription": "Abierto desde la bandeja de publicación con el contexto de oportunidad del agente.",
+        "status": "Estado",
+        "totalLabel": "oportunidades",
+        "unavailable": "No disponible"
+      }
+    },
+    "organizationOverview": {
+      "brandsTitle": "Marcas",
+      "emptyAction": "Abrir Marcas",
+      "emptyDescription": "La automatización se ejecuta sobre una marca. Crea tu primera marca y luego abre Automatización para crear flujos de trabajo y agentes para ella.",
+      "emptyTitle": "La automatización necesita una marca",
+      "loadingBrand": "Cargando la marca",
+      "moreActions": "Más automatización para {brand}",
+      "openAutomation": "Abrir Automatización",
+      "platformCount": "{count, plural, one {# plataforma} other {# plataformas}}",
+      "surfaces": {
+        "agents": "Agentes",
+        "analytics": "Analíticas",
+        "runs": "Ejecuciones",
+        "workflows": "Flujos de trabajo"
+      }
+    },
+    "contentPlans": {
+      "badgeColdStart": "Arranque en frío",
+      "badgeGrounded": "Basado en datos",
+      "columnItems": "Elementos",
+      "columnName": "Nombre",
+      "columnPeriod": "Periodo",
+      "columnStatus": "Estado",
+      "dialogAdditionalTopics": "Temas (opcional)",
+      "dialogColdStartHint": "Este plan se alimentará de anuncios de la competencia, patrones creativos y creadores seguidos hasta que esta marca tenga más historial.",
+      "dialogDescription": "El plan se basa en el propio rendimiento de esta marca cuando hay suficiente; si no, parte de un brief de arranque en frío.",
+      "dialogItemCount": "Elementos",
+      "dialogPeriodEnd": "Fin del periodo",
+      "dialogPeriodStart": "Inicio del periodo",
+      "dialogSubmit": "Generar plan",
+      "dialogTitle": "Generar plan ahora",
+      "dialogTopicsPlaceholder": "p. ej., lanzamientos, tutoriales, entre bastidores",
+      "emptyDescription": "Genera un plan para verlo aquí.",
+      "emptyTitle": "Aún no hay planes",
+      "generateCta": "Generar plan ahora",
+      "generateError": "No se pudo generar el plan",
+      "generateSuccess": "Generación del plan iniciada",
+      "seedAdvertiserAdCount": "{name} · {platform} · {count, plural, one {# anuncio} other {# anuncios}}",
+      "seedAdvertisersEmpty": "Aún no hay anunciantes vigilados",
+      "seedAdvertisersEmptyCta": "Explorar Descubrir",
+      "seedAdvertisersTitle": "Anuncios de la competencia",
+      "seedIncludeOwnHistory": "Incluir el historial propio de esta marca ({count, plural, one {# publicación importada} other {# publicaciones importadas}})",
+      "seedIncludePatterns": "Incluir patrones creativos ({count})",
+      "seedSectionTitle": "Alimentar este plan desde",
+      "seedSourceHandlePlatform": "@{handle} · {platform} · {count, plural, one {# publicación reciente} other {# publicaciones recientes}}",
+      "seedSourcesEmpty": "Aún no hay creadores seguidos",
+      "seedSourcesEmptyCta": "Explorar Descubrir",
+      "seedSourcesTitle": "Creadores seguidos",
+      "seedSummaryAdvertisers": "{count, plural, one {# anunciante} other {# anunciantes}}",
+      "seedSummaryCreators": "{count, plural, one {# creador} other {# creadores}}",
+      "seedSummaryOwnHistory": "historial propio",
+      "seedSummaryPatterns": "patrones",
+      "title": "Planes recientes",
+      "dialogCancel": "Cancelar"
+    },
+    "contentRuns": {
+      "statusFilter": "Estado",
+      "emptyFilteredTitle": "Ninguna ejecución de contenido coincide con este estado",
+      "clearFilter": "Borrar el filtro de estado",
+      "allStatuses": "Todos los estados",
+      "emptyDescription": "Guarda un brief desde Descubrir para iniciar una ejecución de contenido. Aparecerá aquí con sus variantes, eventos de publicación y analíticas.",
+      "emptyTitle": "Aún no hay ejecuciones de contenido",
+      "goToDiscovery": "Ir a Descubrir",
+      "loadError": "No se pudieron cargar las ejecuciones de contenido.",
+      "search": "Buscar ejecuciones de contenido",
+      "emptySearchTitle": "Ninguna ejecución de contenido coincide con tu búsqueda"
+    },
+    "replies": {
+      "actions": {
+        "draft": "Redactar",
+        "refresh": "Actualizar la bandeja",
+        "send": "Enviar respuesta"
+      },
+      "selectBrand": "Selecciona una marca para ver las respuestas.",
+      "loadingReply": "Cargando la respuesta",
+      "description": "Elige cómo responder: un agradecimiento cálido, respuestas claras o un toque ligero con los trolls. Omite el spam. Solo comentarios recientes.",
+      "platform": {
+        "label": "Plataforma",
+        "twitter": "X (Twitter)",
+        "youtube": "YouTube"
+      },
+      "status": {
+        "off": "Respuestas automáticas desactivadas",
+        "on": "Respuestas automáticas activadas",
+        "skipAuto": "omitir auto"
+      },
+      "composer": {
+        "intentLabel": "Intención",
+        "placeholder": "Tu respuesta…",
+        "intents": {
+          "thanks": "Agradecimiento",
+          "question": "Pregunta",
+          "troll": "Troll",
+          "default": "Predeterminado",
+          "spam": "Spam (omitir auto)"
+        }
+      },
+      "queue": {
+        "title": "Respuestas de calentamiento",
+        "usage": "{posted} de {cap} publicadas en las últimas 24 horas",
+        "nextAllowed": "Próxima respuesta permitida después de {time}",
+        "empty": "No hay borradores en espera. Aparecen borradores nuevos cuando el monitor de la cuenta encuentra una publicación a la que responder.",
+        "replyLabel": "Responder a @{author}",
+        "characters": "{count} / {max}",
+        "openInX": "Abrir en X",
+        "markPosted": "Ya la publiqué",
+        "dismiss": "Descartar",
+        "opened": "Abierto en X. Publícala allí y luego confirma aquí.",
+        "posted": "Contado. Bien hecho.",
+        "dismissed": "Borrador descartado",
+        "loadFailed": "No se pudo cargar la cola de calentamiento",
+        "actionFailed": "Eso no se completó"
+      },
+      "targets": {
+        "title": "Buscar cuentas a las que responder",
+        "queryLabel": "Tu nicho",
+        "queryPlaceholder": "indie hackers que lanzan SaaS",
+        "search": "Buscar cuentas",
+        "searching": "Buscando en X",
+        "empty": "Aún no hay cuentas coincidentes. Prueba con un nicho más amplio.",
+        "followers": "{count} seguidores",
+        "matchedPosts": "{count} publicaciones coincidentes",
+        "monitor": "Monitorizar",
+        "monitoring": "Monitorizando",
+        "added": "Ahora se monitoriza a @{username}",
+        "searchFailed": "No se puede buscar en X ahora mismo",
+        "addFailed": "No se pudo monitorizar esa cuenta",
+        "monitoredTitle": "Cuentas que monitorizas ({count} de {limit})",
+        "monitoredEmpty": "Todavía no monitorizas ninguna cuenta.",
+        "loadFailed": "No se pudieron cargar las cuentas que monitorizas",
+        "remove": "Quitar",
+        "removeLabel": "Dejar de monitorizar a @{username}",
+        "removed": "Se dejó de monitorizar a @{username}",
+        "removeFailed": "No se pudo dejar de monitorizar esa cuenta"
+      },
+      "search": "Buscar respuestas",
+      "emptySearchTitle": "Ninguna respuesta coincide con tu búsqueda"
+    },
+    "workflowBinding": {
+      "description": "El flujo de trabajo de ejecución determinista usa este grafo. Los preajustes de contratación siembran una plantilla cuando está vacío; elige un flujo de trabajo para fijar uno de forma permanente.",
+      "errors": {
+        "load": "No se pudieron cargar los flujos de trabajo",
+        "save": "No se pudo guardar la vinculación"
+      },
+      "notifications": {
+        "cleared": "Vinculación borrada; reemplazos guardados",
+        "saved": "Vinculación del flujo de trabajo y reemplazos guardados"
+      },
+      "overrides": {
+        "description": "Se aplica en cada ejecución del flujo de trabajo a las claves exactas de ranuras del flujo (topic, prompt, customHook, …).",
+        "title": "Reemplazos de entrada guardados"
+      },
+      "templateDefault": "Predeterminado de la plantilla:",
+      "title": "Flujo de trabajo vinculado",
+      "unbound": "Usar el predeterminado de la plantilla / sin vincular"
+    },
+    "workflowExecutions": {
+      "cancel": "Cancelar",
+      "columnCredits": "Créditos",
+      "columnDuration": "Duración",
+      "columnStarted": "Iniciada",
+      "columnStatus": "Estado",
+      "creditsSuffix": "créditos",
+      "empty": "Aún no hay ejecuciones de flujos de trabajo.",
+      "noNodeResults": "Aún no se han registrado resultados de nodos.",
+      "unavailableWorkflow": "Flujo de trabajo no disponible",
+      "recentRuns": "Ejecuciones recientes",
+      "emptyFiltered": "Ninguna ejecución de flujo de trabajo coincide con tu búsqueda.",
+      "columnRun": "Ejecución",
+      "statusCancelled": "Cancelada",
+      "statusCompleted": "Completada",
+      "statusFailed": "Fallida",
+      "statusPending": "Pendiente",
+      "statusRunning": "En curso",
+      "justNow": "justo ahora",
+      "minutesAgo": "hace {minutes} min",
+      "hoursAgo": "hace {hours} h",
+      "daysAgo": "hace {days} d",
+      "statsTotal": "Total",
+      "statsActive": "Activas",
+      "statsCompleted": "Completadas",
+      "statsFailed": "Fallidas",
+      "statsCredits": "Créditos",
+      "statsDegraded": "Las estadísticas pueden estar desactualizadas; reintentando.",
+      "creditsEstimated": "Créditos estimados; la ejecución aún no se ha conciliado.",
+      "paginationLabel": "ejecuciones"
+    },
+    "workflowRun": {
+      "bindingPreview": "La vista previa de la vinculación aún lista: {slots}; los valores del formulario las rellenarán al enviar.",
+      "defaultWorkflow": "Flujo de trabajo de contenido predeterminado",
+      "fields": {
+        "additionalSlots": "Ranuras adicionales del flujo de trabajo",
+        "cta": "CTA (opcional)",
+        "noImages": "No se encontraron imágenes en la biblioteca: pega una URL abajo o sube una antes en la Biblioteca.",
+        "noLibraryImage": "Ninguna (usar URL)",
+        "prompt": "Prompt / guion / enfoque",
+        "referenceLibrary": "Imagen de referencia de la biblioteca",
+        "referenceUrl": "URL de la imagen de referencia (alternativa opcional)",
+        "slotPreview": "Vista previa de la ranura",
+        "topic": "Tema"
+      },
+      "loading": "Cargando la vinculación del flujo de trabajo…",
+      "requiredMissing": "Rellena las ranuras obligatorias antes de ejecutar: {slots}",
+      "requiredReady": "Las ranuras obligatorias pueden rellenarse con este formulario y los valores predeterminados del agente.",
+      "title": "Ejecutar flujo de trabajo"
+    },
+    "workflows": {
+      "actions": {
+        "archive": "Archivar",
+        "delete": "Eliminar",
+        "disableSchedule": "Desactivar programación",
+        "duplicate": "Duplicar",
+        "menu": "Acciones del flujo de trabajo",
+        "open": "Abrir",
+        "publish": "Publicar",
+        "publishAlreadyPublished": "Este flujo de trabajo ya está publicado.",
+        "publishArchived": "Los flujos de trabajo archivados no se pueden publicar.",
+        "publishRequiresNodes": "Añade al menos un nodo antes de publicar.",
+        "retry": "Reintentar",
+        "run": "Ejecutar",
+        "runRequiresNodes": "Añade al menos un nodo antes de ejecutar.",
+        "running": "Ejecutando…",
+        "schedule": "Programar",
+        "scheduleTooltip": "Definir una programación recurrente"
+      },
+      "detail": {
+        "loadingEditor": "Cargando el editor…"
+      },
+      "executions": {
+        "actions": "Acciones",
+        "allExecutions": "Todas las ejecuciones",
+        "duration": "Duración",
+        "emptyAction": "Abrir Automatizaciones",
+        "emptyDescription": "Ejecuta un flujo de trabajo para ver aquí el historial de ejecuciones",
+        "emptyTitle": "Aún no hay ejecuciones",
+        "next": "Siguiente",
+        "previous": "Anterior",
+        "progress": "Progreso",
+        "retry": "Reintentar",
+        "showing": "Mostrando {from}–{to}",
+        "started": "Iniciada",
+        "status": "Estado",
+        "title": "Historial de ejecuciones",
+        "trigger": "Disparador",
+        "viewDetails": "Ver detalles",
+        "workflow": "Flujo de trabajo",
+        "accounting": {
+          "estimatedprovidercostUSD": "Coste estimado del proveedor (USD):",
+          "knownprovidersubtotalUSD": "Subtotal conocido del proveedor (USD):",
+          "providercostUSD": "Coste del proveedor (USD):",
+          "estimatedcredits": "Créditos estimados:",
+          "actualcredits": "Créditos reales:",
+          "refundedcredits": "Créditos reembolsados:",
+          "reservedcredits": "Créditos reservados:",
+          "knownsubtotal": "Subtotal conocido:",
+          "estimated": "Estimado:",
+          "variance": "Variación:",
+          "accounting": "Contabilidad:",
+          "completed": "Completado:",
+          "started": "Iniciado",
+          "model": "Modelo:",
+          "provider": "Proveedor:",
+          "status": "Estado",
+          "phase": "Fase",
+          "timing": "Tiempos",
+          "eTA": "Hora estimada de fin",
+          "error": "Error",
+          "output": "Resultado",
+          "unavailable": "No disponible",
+          "queued": "En cola",
+          "inProgress": "En curso",
+          "elapsed": "Transcurrido {value}",
+          "creditAmount": "{value} créditos",
+          "retries": "{count} reintentos",
+          "actualCreditsLabel": "Créditos reales"
+        },
+        "loadingLogs": "Cargando los registros de ejecución",
+        "loadingNodeResult": "Cargando el resultado del nodo",
+        "failedToLoad": "No se pudo cargar la ejecución",
+        "backToHistory": "Volver al historial",
+        "notFound": "Ejecución no encontrada",
+        "notFoundDescription": "La ejecución que buscas no existe.",
+        "nodeExecutionLog": "Registro de ejecución de nodos",
+        "noNodeResults": "No se registraron resultados de nodos",
+        "errorTitle": "Error de ejecución",
+        "downloadLogsJson": "Descargar registros (JSON)"
+      },
+      "library": {
+        "autopilot": "Agente",
+        "description": "Usa los flujos de trabajo para grafos de automatización fijos y reutilizables y canalizaciones programadas.",
+        "info": "son grafos de automatización explícitos. Programa un flujo de trabajo cuando los pasos deban ser predecibles y repetibles. Para un comportamiento adaptativo del agente, usa",
+        "local": "local",
+        "newWorkflow": "Nuevo flujo de trabajo",
+        "nextRun": "Próxima ejecución",
+        "paused": "En pausa",
+        "clearSelection": "Borrar",
+        "disableSelected": "Desactivar programaciones",
+        "selectWorkflow": "Seleccionar {name}",
+        "selectedCount": "{count} seleccionados",
+        "emptyActionCreate": "Crear flujo de trabajo",
+        "emptyActionTemplates": "Explorar plantillas",
+        "emptyDescription": "Crea tu primer flujo de trabajo para una canalización de automatización fija y repetible.",
+        "emptyTitle": "Aún no hay flujos de trabajo",
+        "noMatching": "Ningún flujo de trabajo coincide con «{search}»",
+        "searchPlaceholder": "Buscar flujos de trabajo",
+        "synced": "sincronizado",
+        "system": "Sistema",
+        "templates": "Plantillas",
+        "title": "Flujos de trabajo",
+        "updated": "Actualizado",
+        "next": "Siguiente",
+        "pageStatus": "Página {page} de {pages}",
+        "previous": "Anterior",
+        "disableScheduleFor": "Desactivar la programación de {name}",
+        "enableScheduleFor": "Activar la programación de {name}",
+        "openWorkflow": "Abrir {name}",
+        "sectionAll": "Todos los flujos de trabajo",
+        "sectionRecent": "Recientes",
+        "sectionFavorites": "Favoritos",
+        "sectionMostUsed": "Los más usados por tu equipo",
+        "runsCount": "{count, plural, one {# ejecución} other {# ejecuciones}}",
+        "addFavorite": "Añadir a favoritos",
+        "removeFavorite": "Quitar de favoritos",
+        "favoriteLimit": "Puedes guardar hasta 50 flujos de trabajo favoritos.",
+        "favoriteSaveError": "No se pudieron actualizar los favoritos. Inténtalo de nuevo.",
+        "sectionError": "No se pudo cargar esta sección. Inténtalo de nuevo."
+      },
+      "schedule": {
+        "actions": {
+          "cancel": "Cancelar",
+          "remove": "Quitar programación",
+          "save": "Guardar programación",
+          "saving": "Guardando…"
+        },
+        "cadence": {
+          "custom": "Personalizada…",
+          "label": "Cadencia",
+          "placeholder": "Elige cuándo ejecutar"
+        },
+        "custom": {
+          "description": "Formato cron avanzado. Prefiere un preajuste salvo que necesites algo específico.",
+          "placeholder": "p. ej., días laborables a las 9:00 → 0 9 * * 1-5",
+          "title": "Programación personalizada"
+        },
+        "description": "Ejecuta este flujo de trabajo automáticamente con una cadencia recurrente.",
+        "descriptionNamed": "Ejecuta «{workflow}» automáticamente con una cadencia recurrente.",
+        "errors": {
+          "cadenceRequired": "Elige una cadencia antes de guardar la programación.",
+          "load": "No se pudo cargar el flujo de trabajo",
+          "remove": "No se pudo quitar la programación",
+          "save": "No se pudo guardar la programación"
+        },
+        "loading": "Cargando la programación…",
+        "nextRun": "Próxima ejecución {nextRun}",
+        "paused": "En pausa",
+        "recurring": {
+          "description": "Ejecuta este flujo de trabajo automáticamente con la cadencia y la zona horaria de abajo.",
+          "title": "Programación recurrente"
+        },
+        "runs": "Ejecuciones",
+        "timezone": {
+          "label": "Zona horaria",
+          "placeholder": "Selecciona una zona horaria"
+        },
+        "title": "Programar flujo de trabajo"
+      }
+    }
+  },
+  "following": {
+    "actions": {
+      "createDraft": "Crear borrador",
+      "openSource": "Abrir origen",
+      "quote": "Citar",
+      "reply": "Responder",
+      "repost": "Republicar",
+      "sendToAgent": "Preguntar al agente"
+    },
+    "errors": {
+      "load": "No se pudo cargar el feed de seguidos."
+    },
+    "filters": {
+      "allPlatforms": "Todas las plataformas"
+    },
+    "followModal": {
+      "byAuthor": "por @{author}",
+      "description": "Busca un identificador para seguir cuentas en X, Instagram y TikTok, o pega un enlace de publicación para importar exactamente esa publicación.",
+      "emptyHint": "Prueba con un identificador público para seguir cuentas, o pega un enlace de publicación (X, Instagram o TikTok) para importar exactamente esa publicación.",
+      "following": "Siguiendo",
+      "lookingUp": "Buscando cuentas en todas las plataformas…",
+      "noAccounts": "No se encontraron cuentas para ese identificador.",
+      "notFound": "No encontrado",
+      "postChoice": "Este enlace apunta a una publicación concreta. Importar la guarda como fuente importada con su URL y autor. No añade conocimiento a la marca ni inicia una generación. Sigue la cuenta solo si quieres toda la cronología.",
+      "postLabel": "Publicación de {platform}",
+      "title": "Seguir fuentes",
+      "platforms": {
+        "instagram": "Instagram",
+        "linkedin": "LinkedIn",
+        "threads": "Threads",
+        "tiktok": "TikTok",
+        "twitter": "X",
+        "youtube": "YouTube"
+      }
+    },
+    "manage": {
+      "empty": "Aún no hay fuentes seguidas.",
+      "imported": "Importada",
+      "summary": "{active} activas de {total} fuentes",
+      "title": "Gestionar fuentes"
+    }
+  },
+  "livestreamBot": {
+    "contextTemplate": "Plantilla de pregunta según el contexto",
+    "contextSource": {
+      "audioUrl": "URL de audio → voz a texto",
+      "description": "Emisión mediante Restream Studio: usa Restream Chat para el contexto de la audiencia. La voz del anfitrión no pasa por OBS: envía subtítulos/STT a Genfeed mientras el codificador alimenta Restream.",
+      "externalCaptions": "Subtítulos externos → Genfeed (voz del anfitrión en Restream)",
+      "label": "Fuente de contexto (Restream primero)",
+      "manual": "Pegado manual / API",
+      "restreamChat": "Restream Chat (audiencia de varios destinos)"
+    },
+    "hostPromptTemplate": "Plantilla de prompt de anfitrión programado",
+    "loading": "Cargando el bot de livestream…",
+    "manualOverride": "Anulación manual",
+    "message": "Mensaje",
+    "restreamAccount": {
+      "autoDetect": "Detectar automáticamente desde la marca (o ninguna)",
+      "description": "Conecta Restream OAuth para un chat unificado de varios destinos. Vacío, vincula automáticamente la credencial RESTREAM conectada de la marca en tiempo de ejecución.",
+      "label": "Cuenta de Restream"
+    },
+    "runtimeControls": "Controles de ejecución",
+    "sendOneOffMessage": "Enviar un mensaje puntual",
+    "session": {
+      "context": "Contexto actual",
+      "deliveries": "Entregas recientes",
+      "justNow": "justo ahora",
+      "noDeliveries": "Aún no hay eventos de entrega.",
+      "noSource": "ninguna",
+      "noSummary": "Aún no hay resumen de la transcripción",
+      "noTopic": "Sin tema activo",
+      "source": "Origen",
+      "summary": "Resumen",
+      "topic": "Tema"
+    },
+    "sessionStatus": "Estado de la sesión",
+    "transcriptChunk": "Fragmento de transcripción",
+    "transcriptIngestion": "Ingesta de transcripción"
+  },
+  "messages": {
+    "agent": {
+      "askConversation": "Preguntar al agente sobre esto",
+      "askMessage": "Preguntar al agente",
+      "attachMessage": "Adjuntar el mensaje al agente",
+      "removeMessage": "Quitar el mensaje del agente"
+    },
+    "actions": {
+      "approve": "Aprobar",
+      "automation": "Automatización",
+      "dm": "MD",
+      "reject": "Rechazar",
+      "reopen": "Reabrir",
+      "reply": "Responder",
+      "resolve": "Resolver",
+      "saveDraft": "Guardar borrador",
+      "draftReply": "Redactar respuesta",
+      "draftReplyError": "No se pudo redactar una respuesta. Inténtalo de nuevo."
+    },
+    "conversation": {
+      "needsReview": "Requiere revisión",
+      "needsReviewCompact": "Requiere revisión",
+      "readOnly": "Solo lectura",
+      "review": "Revisar"
+    },
+    "dmReconnect": {
+      "action": "Reconectar X",
+      "actionForAccount": "Reconectar {account}",
+      "description": "{count, plural, one {Esta cuenta de X se conectó antes de que Genfeed pidiera acceso a los mensajes directos. Reconéctala para sincronizar los mensajes directos.} other {Estas cuentas de X se conectaron antes de que Genfeed pidiera acceso a los mensajes directos. Reconéctalas para sincronizar los mensajes directos.}}",
+      "title": "Reconecta X para activar los MD"
+    },
+    "empty": {
+      "chooseBrandToConnect": "Elige una marca en los filtros de conversaciones antes de conectar una cuenta.",
+      "noMessages": "Aún no hay mensajes en este hilo."
+    },
+    "pagination": {
+      "conversationPage": "Página {page} de {pages}",
+      "messagePage": "Página de mensajes {page} de {pages}"
+    },
+    "replyComposer": {
+      "ariaLabel": "Respuesta social o mensaje directo",
+      "placeholder": "Escribe una respuesta o un MD"
+    },
+    "sidebar": {
+      "account": "Cuenta",
+      "allAccounts": "Todas las cuentas",
+      "allBrands": "Todas las marcas",
+      "brand": "Marca",
+      "chooseBrandToConnect": "Elige una marca en los filtros antes de conectar una cuenta.",
+      "navAria": "Conversaciones sociales",
+      "needsYou": "Te necesita",
+      "nextPage": "Página siguiente de conversaciones",
+      "other": "Otros",
+      "platform": "Plataforma",
+      "platforms": {
+        "all": "Todas las plataformas",
+        "facebook": "Facebook",
+        "instagram": "Instagram",
+        "linkedin": "LinkedIn",
+        "tiktok": "TikTok",
+        "twitter": "X / Twitter",
+        "youtube": "YouTube"
+      },
+      "previousPage": "Página anterior de conversaciones",
+      "searchAria": "Buscar conversaciones sociales",
+      "searchPlaceholder": "Buscar mensajes",
+      "status": "Estado",
+      "surfaces": {
+        "all": "Todos",
+        "comments": "Comentarios",
+        "dms": "MD",
+        "replies": "Respuestas"
+      },
+      "syncNow": "Sincronizar ahora",
+      "title": "Conversaciones",
+      "type": "Tipo",
+      "views": {
+        "all": "Todas",
+        "archived": "Archivadas",
+        "inbox": "Bandeja de entrada",
+        "resolved": "Resueltas",
+        "review": "Revisión",
+        "unread": "No leídas"
+      }
+    },
+    "title": "Mensajes",
+    "unreadBadge": "{count, plural, one {# conversación sin leer} other {# conversaciones sin leer}}"
+  },
+  "modelProviderContract": {
+    "discoveredAtLabel": "Descubierto:",
+    "empty": "Aún no hay almacenado ningún contrato de proveedor revisado o pendiente.",
+    "error": "No se pudieron cargar los detalles del contrato del proveedor.",
+    "familyLabel": "Familia:",
+    "field": {
+      "default": "predeterminado {value}",
+      "maximum": "máx. {value}",
+      "minimum": "mín. {value}",
+      "required": "obligatorio",
+      "structuredValue": "valor estructurado"
+    },
+    "inputSchema": "Esquema de entrada",
+    "lastSeenLabel": "Visto por última vez:",
+    "loading": "Cargando los detalles del contrato…",
+    "noTopLevelFields": "Sin campos de nivel superior.",
+    "outputSchema": "Esquema de salida",
+    "pendingReview": "Revisión pendiente",
+    "pricingLabel": "Precios:",
+    "reviewedRuntime": "Entorno de ejecución revisado",
+    "title": "Contrato del proveedor",
+    "versionLabel": "Versión:"
+  },
+  "libraryCanvas": {
+    "fit": "Ajustar",
+    "fitBoard": "Ajustar el tablero",
+    "loading": "Cargando… {count} hasta ahora",
+    "noPreview": "Sin vista previa",
+    "videoBadge": "Vídeo"
+  },
+  "videoRetention": {
+    "title": "Vídeo caducado",
+    "description": "Los vídeos que nunca se publicaron se eliminan a los {payg} días con pago por uso y a los {subscriber} días con suscripción."
+  },
+  "libraryRetry": {
+    "genericFailureReason": "La generación falló.",
+    "retry": "Reintentar",
+    "retryAriaLabel": "Reintentar la generación",
+    "moveToTrash": "Mover a la papelera"
+  },
+  "articleDetail": {
+    "loadingTitle": "Cargando el artículo…",
+    "publicPage": {
+      "title": "Página pública",
+      "notHosted": "No está alojado en genfeed.ai. El blog de genfeed.ai solo incluye los artículos propios de Genfeed. Publica en tu propio blog desde Entrega, o marca el artículo como publicado en tu espacio de trabajo.",
+      "live": "En directo en genfeed.ai",
+      "notLive": "Aún no está en directo",
+      "previewHint": "Enlace de vista previa privado. Cualquiera que lo tenga puede leer este borrador hasta que caduque.",
+      "publishHint": "Al publicar, el artículo queda en esta dirección y en el blog de genfeed.ai.",
+      "open": "Abrir",
+      "copyLink": "Copiar enlace",
+      "previewLink": "Enlace de vista previa",
+      "shareDomain": "genfeed.ai",
+      "untitled": "Artículo sin título"
+    },
+    "access": {
+      "title": "Quién puede leerlo",
+      "publicIntro": "Todo el mundo puede leer el artículo completo.",
+      "paidIntro": "Los lectores ven una vista previa. Tus suscriptores de pago lo leen todo, y los demás pueden desbloquearlo una vez si fijas un precio.",
+      "paidLabel": "Artículo de pago",
+      "unlockPriceLabel": "Precio de desbloqueo único (créditos)",
+      "unlockPriceHelp": "Déjalo vacío para solo suscriptores, o fija de {min} a {max} créditos.",
+      "unlockPriceInvalid": "Introduce un número entero de créditos dentro del rango, o déjalo vacío.",
+      "save": "Guardar",
+      "saving": "Guardando…"
+    }
+  },
+  "newsletterEditor": {
+    "content": "Contenido del boletín"
+  },
+  "outreachCampaign": {
+    "campaignName": "Nombre de la secuencia",
+    "context": "Contexto",
+    "credential": "Credencial",
+    "ctaLink": "Enlace CTA",
+    "customInstructions": "Instrucciones personalizadas",
+    "deliveryTime": "Hora de entrega",
+    "description": "Descripción",
+    "descriptionPlaceholder": "Breve descripción de los objetivos de la secuencia",
+    "dmTemplate": "Plantilla de MD",
+    "hashtags": "Hashtags (separados por comas)",
+    "keywords": "Palabras clave (separadas por comas)",
+    "notifications": {
+      "completed": "Secuencia de outreach «{label}» completada",
+      "completedPlain": "Secuencia de outreach completada",
+      "completeFailed": "No se pudo completar la secuencia de outreach",
+      "created": "Secuencia de outreach creada",
+      "createFailed": "No se pudo crear la secuencia de outreach",
+      "deleted": "Secuencia de outreach «{label}» eliminada",
+      "deleteFailed": "No se pudo eliminar la secuencia de outreach",
+      "loadFailed": "No se pudieron cargar las secuencias de outreach",
+      "paused": "Secuencia de outreach «{label}» en pausa",
+      "pausedPlain": "Secuencia de outreach en pausa",
+      "pauseFailed": "No se pudo pausar la secuencia de outreach",
+      "started": "Secuencia de outreach «{label}» iniciada",
+      "startedPlain": "Secuencia de outreach iniciada",
+      "startFailed": "No se pudo iniciar la secuencia de outreach"
+    },
+    "offer": "Oferta",
+    "productContext": "Contexto del producto",
+    "replyLength": "Longitud de la respuesta",
+    "replyTone": "Tono de la respuesta",
+    "scheduleHelp": "Las respuestas se envían a esta hora local en la zona horaria seleccionada.",
+    "subreddits": "Subreddits (separados por comas)",
+    "timezone": "Zona horaria",
+    "templateText": "Texto de la plantilla",
+    "useAiGeneration": "Usar generación con IA"
+  },
+  "postEditor": {
+    "content": "Contenido",
+    "format": {
+      "longForm": "Publicación larga",
+      "standard": "Publicación estándar",
+      "thread": "Hilo"
+    },
+    "status": {
+      "draft": "Borrador",
+      "scheduled": "Programada"
+    },
+    "thread": {
+      "help": "Las respuestas se publican en este orden con la programación existente.",
+      "postIndex": "Publicación {index}",
+      "title": "Respuestas del hilo"
+    }
+  },
+  "trends": {
+    "card": {
+      "actions": {
+        "copyPrompt": "Copiar prompt",
+        "openSource": "Abrir origen",
+        "remix": "Remezclar",
+        "remixUnavailable": "Remezcla no disponible",
+        "saveBrief": "Guardar brief",
+        "savingBrief": "Guardando el brief…",
+        "selectedAsContext": "Seleccionado como contexto",
+        "sendToAgent": "Preguntar al agente",
+        "useAsContext": "Usar como contexto"
+      },
+      "notifications": {
+        "briefSaved": "Brief guardado en Ejecuciones de contenido",
+        "copyPromptFailed": "No se pudo copiar el prompt",
+        "promptCopied": "Prompt copiado",
+        "saveBriefFailed": "No se pudo guardar el brief",
+        "selectBrand": "Selecciona una marca antes de guardar un brief"
+      },
+      "select": "Seleccionar {title}",
+      "sourceStatus": {
+        "fallback": "Alternativa guardada",
+        "live": "Fuente en directo"
+      },
+      "untitled": "Sin título",
+      "engagementCount": "{value} de interacción",
+      "metrics": {
+        "comments": "{count} comentarios",
+        "likes": "{count} me gusta",
+        "mentions": "{count} menciones",
+        "shares": "{count} compartidos",
+        "views": "{count} visualizaciones"
+      },
+      "rank": "Puesto n.º {rank}",
+      "velocityPerHour": "{value}/h",
+      "videoBadge": "Vídeo"
+    },
+    "desk": {
+      "filters": {
+        "source": "Origen",
+        "menu": "Filtros",
+        "clear": "Borrar filtros",
+        "all": "Todos",
+        "activeCount": "{count, plural, one {# filtro activo} other {# filtros activos}}",
+        "platforms": "Plataformas",
+        "contentType": "Tipo de contenido",
+        "sort": "Ordenar",
+        "types": {
+          "all": "Todos los tipos",
+          "video": "Vídeo",
+          "image": "Imagen",
+          "post": "Publicación"
+        },
+        "sortOptions": {
+          "velocity": "Velocidad",
+          "virality": "Viralidad",
+          "recency": "Actualidad",
+          "engagement": "Interacción"
+        }
+      },
+      "title": "Descubrir",
+      "searchPlaceholder": "Buscar en el Desk",
+      "signalsLoading": "Cargando",
+      "signalsCount": "{count} señales",
+      "viewToggle": {
+        "desk": "Desk",
+        "lightTable": "Mesa de luz"
+      },
+      "errors": {
+        "loadTitle": "No se pudo cargar el Desk",
+        "loadDescription": "Reintenta para obtener la última señal de descubrimiento.",
+        "retry": "Reintentar",
+        "remixUnavailable": "La remezcla no está disponible para este elemento."
+      },
+      "loading": "Cargando el Desk…",
+      "emptyState": {
+        "connectAccounts": "Conectar cuentas",
+        "followCreators": "Seguir creadores",
+        "checkSourceHealth": "Comprobar el estado de las fuentes"
+      },
+      "selectionBar": {
+        "count": "{count} seleccionados",
+        "remix": "Remezclar {count}",
+        "clear": "Borrar",
+        "skippedRemix": "{count} elementos omitidos: la remezcla no está disponible para ellos.",
+        "hints": {
+          "keyJ": "J",
+          "keyK": "K",
+          "moveLabel": "mover",
+          "keyX": "X",
+          "selectLabel": "seleccionar",
+          "keyR": "R",
+          "remixLabel": "remezclar",
+          "keyEsc": "Esc",
+          "clearLabel": "borrar"
+        }
+      },
+      "sourcesMenu": {
+        "imported": "Importada",
+        "followSource": "Seguir fuente",
+        "manageSources": "Gestionar fuentes",
+        "syncAll": "Sincronizar todo",
+        "manageSourcesDescription": "{count, plural, one {# fuente seguida para esta marca.} other {# fuentes seguidas para esta marca.}}",
+        "noSourcesFollowed": "Aún no hay fuentes seguidas."
+      },
+      "tableHeaders": {
+        "select": "Seleccionar",
+        "author": "Autor",
+        "content": "Contenido",
+        "source": "Origen",
+        "velocity": "Velocidad",
+        "virality": "Viralidad",
+        "engagement": "Interacción",
+        "published": "Publicado",
+        "actions": "Acciones"
+      },
+      "following": {
+        "title": "Siguiendo",
+        "subtitle": "Una columna por plataforma: todas las publicaciones de los creadores que sigues, las más recientes primero",
+        "emptyTitle": "Sigue a creadores para construir tu deck",
+        "emptyDescription": "Cada plataforma que sigues se convierte en su propia columna, como un TweetDeck para cada red social.",
+        "openSource": "Abrir original",
+        "remix": "Remezclar",
+        "imported": "Importada",
+        "video": "Vídeo"
+      },
+      "sourcesLabel": "Fuentes de descubrimiento",
+      "sourceTabs": {
+        "all": "Todo",
+        "trends": "Tendencias públicas",
+        "imported": "Importadas",
+        "outliers": "Atípicos"
+      }
+    },
+    "outliers": {
+      "empty": "Ningún atípico coincide con estos filtros",
+      "filters": {
+        "group": "Agrupar por",
+        "platform": "Plataforma",
+        "tier": "Tamaño del éxito"
+      },
+      "footnote": "El múltiplo son las visualizaciones de un vídeo divididas por la publicación típica de su creador: la mediana de sus últimas 20 publicaciones con más de 48 horas (el número entre paréntesis). Genfeed lo calcula a partir de los recuentos públicos de la plataforma. YouTube se une cuando termine su paso de políticas.",
+      "groups": {
+        "creator": "Creador",
+        "none": "Sin agrupar"
+      },
+      "intro": "Vídeos que superan la publicación típica de su creador, el mayor éxito primero. Haz clic en una fila para verlo.",
+      "loadError": "No se pudo cargar la lista de atípicos",
+      "openOriginal": "Abrir original",
+      "platforms": {
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "youtube": "YouTube"
+      },
+      "player": {
+        "summary": "{multiple} su nivel habitual: {views} visualizaciones frente a unas {median} típicas",
+        "terms": "Se reproduce en el propio reproductor de {platform}, con su marca y el nombre del creador. Genfeed guarda el enlace y las cifras, nunca el archivo de vídeo. Cifras leídas el {date}."
+      },
+      "columns": {
+        "multiple": "Múltiplo",
+        "platform": "Plataforma",
+        "posted": "Publicado",
+        "tier": "Nivel",
+        "typical": "Publicación típica",
+        "video": "Vídeo",
+        "views": "Visualizaciones"
+      },
+      "remix": "Remezclar para mi marca",
+      "searchLabel": "Buscar atípicos",
+      "searchPlaceholder": "Buscar atípicos",
+      "tableLabel": "Vídeos atípicos",
+      "tiers": {
+        "breakout": "Breakout, 10x o más",
+        "outlier": "Atípico, 3x o más"
+      },
+      "totalLabel": "atípicos",
+      "videoBy": "Vídeo de {handle}"
+    }
+  },
+  "referrals": {
+    "adminLoadErrorDescription": "No se pudieron cargar los registros de recompensas financieras. No se muestra ningún resultado de auditoría vacío hasta que la solicitud tenga éxito.",
+    "codes": {
+      "activeLabel": "Aceptar registros mediante {code}",
+      "add": "Añadir código",
+      "brandLabel": "Marca",
+      "codeLabel": "Código",
+      "codePlaceholder": "Opcional, p. ej., launch10",
+      "copyLabel": "Copiar enlace de {code}",
+      "createFailed": "No se pudo añadir el código.",
+      "description": "Comparte un enlace distinto por marca o campaña. Deja el código vacío para usar el identificador de la marca, o un código aleatorio si no se elige ninguna marca. Las recompensas de todos los códigos van al mismo saldo de créditos.",
+      "noBrand": "Sin marca",
+      "primary": "Principal",
+      "stats": "{referred} referidos · {earned} créditos ganados",
+      "title": "Tus códigos",
+      "updateFailed": "No se pudo actualizar el código."
+    },
+    "copyLink": "Copiar enlace",
+    "creditsAmount": "{count} créditos",
+    "description": "Comparte tu enlace. Ganas el 10 % de las compras de créditos de pago por uso de cada cliente referido durante 12 meses. Las recompensas se liquidan a los siete días; los créditos concedidos caducan 12 meses después de añadirse.",
+    "headline": "Gana un 10 % en créditos",
+    "linkLabel": "Enlace de afiliado",
+    "loadErrorDescription": "No se pudieron cargar tu saldo de afiliado ni el historial de recompensas. No se muestran totales financieros hasta que la solicitud tenga éxito.",
+    "loadErrorTitle": "Recompensas de afiliado no disponibles",
+    "loadingLink": "Cargando el enlace de afiliado…",
+    "recentRewards": "Recompensas recientes",
+    "retry": "Reintentar",
+    "status": {
+      "cancelled": "Cancelada",
+      "failed": "Fallida",
+      "granted": "Concedida",
+      "pending": "Pendiente",
+      "processing": "Procesando",
+      "reversed": "Revertida"
+    },
+    "stats": {
+      "earned": "Ganado",
+      "pending": "Pendiente",
+      "referred": "Referidos"
+    },
+    "title": "Refiere y gana"
+  },
+  "subscription": {
+    "title": "Suscripción",
+    "unavailableTitle": "Suscripción no disponible",
+    "unavailableDescription": "La suscripción no está disponible para el entorno de ejecución actual.",
+    "billingAccount": {
+      "linked": "Vinculada",
+      "linkedHeading": "Vinculada a una cuenta de facturación compartida",
+      "monthlyBudgetLabel": "Presupuesto mensual",
+      "notLinked": "No vinculada",
+      "sharedDescription": "Esta organización comparte la facturación con otras organizaciones. Pide a un propietario o administrador de la cuenta de facturación los detalles del monedero y entre organizaciones.",
+      "title": "Cuenta de facturación",
+      "usageLabel": "Uso de esta organización"
+    },
+    "plans": {
+      "changeErrorTitle": "Falló el cambio de plan",
+      "confirmChange": "Confirmar cambio",
+      "confirmTitle": "¿Pasar a {plan}?",
+      "creditsPerMonth": "{credits} / mes",
+      "failures": {
+        "billingCustomerMismatch": "Esta suscripción pertenece a otra organización. Contacta con soporte para reconectar la facturación.",
+        "billingCustomerMissing": "Tu cuenta de facturación necesita una reparación antes de poder cambiar el plan. Contacta con soporte.",
+        "billingProviderRejected": "Nuestro proveedor de facturación rechazó la solicitud. Contacta con soporte.",
+        "billingProviderUnavailable": "Nuestro proveedor de facturación no está disponible por un momento.",
+        "currentPriceMissing": "Tu plan actual no tiene un precio registrado. Contacta con soporte para reparar la facturación.",
+        "generic": "Algo salió mal. Inténtalo de nuevo.",
+        "organizationRequired": "Cambia a una organización antes de cambiar de plan.",
+        "planChangeNotRecorded": "Tu plan cambió en nuestro proveedor de facturación, pero no pudimos registrarlo. Se ha avisado a soporte.",
+        "planChangeRejected": "Nuestro proveedor de facturación no pudo aplicar este cambio de plan.",
+        "planCreditsNotReset": "Tu plan cambió, pero todavía no se pudo restablecer su asignación de créditos.",
+        "planIntervalUnsupported": "Este plan no se puede facturar con esa periodicidad.",
+        "previewRejected": "No pudimos calcular el precio de este cambio de plan. Elige otro plan o contacta con soporte.",
+        "priceNotFound": "Este plan ya no está disponible.",
+        "stripeSubscriptionMissing": "No tienes una suscripción activa que cambiar.",
+        "stripeSubscriptionOutOfSync": "Tu suscripción ya no coincide con el plan registrado. Contacta con soporte.",
+        "subscriptionMissing": "Todavía no tienes una suscripción."
+      },
+      "previewErrorTitle": "Falló la vista previa del plan",
+      "prorationDowngrade": "Stripe estima tu próxima factura en {amount}, incluido el crédito por el cambio a un plan inferior.",
+      "prorationNoChange": "Stripe estima tu próxima factura en {amount}.",
+      "prorationUnavailable": "Stripe no pudo ofrecer una estimación de la próxima factura. Aun así puedes revisar el importe final antes de confirmar.",
+      "prorationUpgrade": "Stripe estima tu próxima factura en {amount}, incluida la mejora prorrateada.",
+      "retryAction": "Reintentar",
+      "salesContact": "¿Necesitas límites más altos, condiciones a medida o un despliegue empresarial? Escribe a {email}.",
+      "unavailable": "Este plan aún no está disponible en este entorno.",
+      "upgradeTo": "Obtener {plan}"
+    }
+  },
+  "videoCreativeActions": {
+    "inspector": {
+      "generateAgain": "Generar de nuevo",
+      "createVariation": "Crear variación",
+      "animate": "Animar",
+      "upscale": "Ampliar",
+      "extend": "Extender vídeo",
+      "editor": "Abrir Editor",
+      "availability": {
+        "sourceUnavailable": "Este origen no está disponible en el espacio de trabajo y la marca actuales.",
+        "modelUnavailable": "Un modelo compatible no está disponible. Actualiza los modelos antes de continuar.",
+        "priceUnavailable": "No hay un precio actual disponible. Actualiza los modelos antes de continuar.",
+        "catalogLoading": "Se está cargando la disponibilidad de modelos.",
+        "pending": "Esta operación ya está en curso."
+      }
+    },
+    "extend": {
+      "confirmAction": "{cost, plural, one {Extender · # crédito} other {Extender · # créditos}}",
+      "continuationPromptLabel": "Prompt de continuación",
+      "continuationPromptPlaceholder": "Describe qué pasa a continuación…",
+      "dialogLabel": "Extender vídeo",
+      "durationSeconds": "{seconds} segundos",
+      "generationModelLabel": "Modelo de generación",
+      "newClipDurationLabel": "Duración del clip nuevo"
+    },
+    "repostVariant": {
+      "confirmAction": "{count, plural, one {Crear variante · # cambio} other {Crear variante · # cambios}}",
+      "description": "Elige qué cambiar. Se crea una versión nueva con todo aplicado.",
+      "dialogLabel": "Republicar variante",
+      "mirror": "Espejo",
+      "mirrorHint": "Voltear de izquierda a derecha",
+      "speed": "Velocidad {speed}x",
+      "speedHint": "Un poco más rápido, el audio mantiene su tono",
+      "trimStart": "Cortar los primeros {seconds} segundos",
+      "trimStartHint": "Un inicio nuevo, el mismo desenlace",
+      "zoom": "Zoom ligero",
+      "zoomHint": "Recortar un 5 % aproximadamente desde el centro"
+    },
+    "upscale": {
+      "confirmAction": "{cost, plural, one {Ampliar · # crédito} other {Ampliar · # créditos}}",
+      "confirmActionUnpriced": "Ampliar · calculando precio…",
+      "dialogLabel": "Ampliar vídeo",
+      "framesPerSecond": "{fps} fps",
+      "quoteUnavailable": "No se pudo calcular el precio de esta ampliación. Prueba a cambiar las opciones o reabre el cuadro de diálogo.",
+      "targetFrameRateLabel": "Fotogramas por segundo objetivo",
+      "targetResolutionLabel": "Resolución objetivo",
+      "upscaleModelLabel": "Modelo de ampliación"
+    }
+  },
+  "previews": {
+    "approximatePreview": "Vista previa aproximada",
+    "emptyCaption": "Aún no hay pie de foto",
+    "firstComment": "Primer comentario",
+    "mediaAlt": "Contenido multimedia de la publicación"
+  },
+  "notificationInbox": {
+    "descriptions": {
+      "completed": "La ejecución terminó y sus resultados están listos para revisar.",
+      "failed": "La ejecución no pudo terminar. Revisa sus detalles para ver la causa.",
+      "socialReply": "Hay respuestas nuevas a tus publicaciones listas para revisar en Mensajes.",
+      "credits": "Tu saldo de créditos necesita atención.",
+      "publishing": "Hay una novedad en tu actividad de publicación."
+    },
+    "title": "Notificaciones",
+    "description": "Avisos sobre tus ejecuciones, publicaciones, créditos y respuestas a tus publicaciones.",
+    "open": "Abrir notificaciones",
+    "openCount": "Abrir notificaciones, {count} sin leer",
+    "close": "Cerrar notificaciones",
+    "closeCount": "Cerrar notificaciones, {count} sin leer",
+    "readAll": "Marcar todo como leído",
+    "markRead": "Marcar como leída",
+    "retry": "Reintentar",
+    "countError": "No se pudo cargar el recuento de no leídas.",
+    "readError": "No se pudieron marcar las notificaciones como leídas. Inténtalo de nuevo.",
+    "loading": "Cargando notificaciones…",
+    "loadError": "No se pudieron cargar las notificaciones.",
+    "empty": "Estás al día. Aquí aparecerán los avisos sobre tus ejecuciones, publicaciones, créditos y respuestas a tus publicaciones.",
+    "completed": "Flujo de trabajo completado",
+    "failed": "Ejecución fallida",
+    "unread": "Sin leer",
+    "openSource": "Abrir ejecución",
+    "openDetails": "Ver detalles",
+    "unavailable": "Origen no disponible",
+    "loadMore": "Cargar notificaciones anteriores",
+    "socialReply": {
+      "title": "{count, plural, one {# respuesta nueva} other {# respuestas nuevas}} a tus publicaciones",
+      "titleWithHandle": "{count, plural, one {# respuesta nueva} other {# respuestas nuevas}} en @{handle}",
+      "openSource": "Responder en Mensajes"
+    },
+    "generationFailureReasons": {
+      "contentPolicy": "Bloqueado por el filtro de contenido del proveedor",
+      "copyright": "Bloqueado por el proveedor: posible contenido con derechos de autor",
+      "credits": "La cuenta del proveedor se ha quedado sin créditos",
+      "generic": "La generación falló",
+      "rateLimit": "El proveedor está limitando las solicitudes. Inténtalo de nuevo en un momento.",
+      "timeout": "Se agotó el tiempo de espera del proveedor. Inténtalo de nuevo.",
+      "unavailable": "El proveedor no está disponible temporalmente. Inténtalo de nuevo."
+    }
+  },
+  "newsletterCreation": {
+    "title": "Nuevo boletín",
+    "topic": "Tema",
+    "angle": "Enfoque (opcional)",
+    "instructions": "Instrucciones (opcional)",
+    "cancel": "Cancelar",
+    "generate": "Generar borrador",
+    "error": "No se pudo generar el boletín"
+  },
+  "turboRewrite": {
+    "action": "Reescribir la selección",
+    "progress": "Reescribiendo…",
+    "error": "No se pudo iniciar la reescritura. Inténtalo de nuevo.",
+    "queued": "Reescritura en cola: puedes seguir revisando.",
+    "progressCount": "Reescribiendo {handled} de {total}",
+    "cancel": "Detener la reescritura",
+    "cancelling": "Deteniendo tras el elemento actual…",
+    "cancelError": "No se pudo detener la reescritura. Inténtalo de nuevo.",
+    "completed": "{count, plural, one {# pie de foto reescrito} other {# pies de foto reescritos}}",
+    "partial": "{completed, plural, one {# pie de foto reescrito} other {# pies de foto reescritos}}; {failed, plural, one {# elemento no se reescribió ni se cobró} other {# elementos no se reescribieron ni se cobraron}}.",
+    "failed": "No se reescribió ningún pie de foto y no se cobraron créditos.",
+    "insufficientCredits": "No hay créditos suficientes para reescribir los elementos restantes.",
+    "cancelled": "Reescritura detenida. {count, plural, =0 {No se reescribió ningún pie de foto.} one {Se reescribió # pie de foto.} other {Se reescribieron # pies de foto.}}"
+  },
+  "windowChrome": {
+    "back": "Atrás",
+    "forward": "Adelante"
+  },
+  "longFormDelivery": {
+    "title": "Entrega",
+    "articleIntro": "Publica este artículo en un blog que hayas conectado. Genfeed registra aquí el enlace en directo.",
+    "newsletterIntro": "Envía este número a través de una publicación de Beehiiv que hayas conectado. Genfeed registra aquí el enlace en directo.",
+    "noArticleAccounts": "No hay ninguna cuenta de Ghost, WordPress, Medium o Dev.to conectada a esta marca. Conecta una, o copia el artículo y publícalo tú mismo.",
+    "noNewsletterAccounts": "No hay ninguna publicación de Beehiiv conectada a esta marca. Conecta una, o copia el número y envíalo tú mismo.",
+    "connectAccounts": "Conectar cuenta",
+    "copyHtml": "Copiar HTML",
+    "copyMarkdown": "Copiar Markdown",
+    "saveFirst": "Guarda tus cambios antes de publicar.",
+    "addContentFirst": "Añade contenido antes de publicar.",
+    "publish": "Publicar",
+    "publishTo": "Publicar en {account}",
+    "publishConfirmTitle": "Publicar en {account}",
+    "publishConfirmMessage": "Esto publica el artículo guardado en {account} y lo marca como publicado en tu espacio de trabajo.",
+    "publishQueued": "Publicando en {account}. El enlace en directo aparecerá aquí cuando esté listo.",
+    "publishFailed": "No se pudo publicar en {account}.",
+    "account": "Publicación de Beehiiv",
+    "mode": "Entrega",
+    "modeSend": "Enviar ahora",
+    "modeDraft": "Guardar como borrador de Beehiiv",
+    "modeSchedule": "Programar el envío",
+    "sendAt": "Enviar el",
+    "deliver": "Entregar a Beehiiv",
+    "deliverQueued": "Enviado a Beehiiv. El enlace del número aparecerá aquí cuando esté listo.",
+    "deliverFailed": "No se pudo entregar el número a Beehiiv.",
+    "scheduleRequired": "Elige una hora de envío futura.",
+    "history": "Entregas",
+    "historyEmpty": "Aún no se ha entregado nada.",
+    "open": "Abrir",
+    "externalUrlLabel": "¿Publicado en otro sitio?",
+    "externalUrlHint": "Pega el enlace en directo para que Genfeed pueda seguir adónde fue.",
+    "externalUrlPlaceholder": "https://",
+    "externalUrlInvalid": "Introduce un enlace http o https completo.",
+    "externalUrlSave": "Guardar enlace",
+    "externalUrlClear": "Quitar enlace"
+  },
+  "taskComposer": {
+    "title": "Nueva tarea",
+    "description": "Describe el resultado que quieres. Genfeed lo dirige automáticamente.",
+    "requestLabel": "Solicitud de tarea",
+    "requestPlaceholder": "Crea tres direcciones de miniaturas para nuestro próximo lanzamiento y luego redacta un pie de foto.",
+    "keepOpen": "Añadir otra tarea",
+    "cancel": "Cancelar",
+    "create": "Crear tarea",
+    "creating": "Creando…",
+    "enterHint": "Intro",
+    "toolbar": {
+      "outputType": "Tipo de resultado",
+      "taskMode": "Modo de la tarea",
+      "undo": "Deshacer",
+      "enhance": "Mejorar - 1 crédito",
+      "enhancing": "Mejorando…"
+    }
   }
 }

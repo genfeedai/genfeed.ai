@@ -529,6 +529,7 @@ export class PostGroupsService {
         organizationId,
         groupId,
       );
+      await this.persistenceService.assertUnlocked(tx, organizationId, groupId);
       await tx.postGroup.update({
         data: { scheduledAt },
         where: scopedWhere(organizationId, { id: existing.id }),

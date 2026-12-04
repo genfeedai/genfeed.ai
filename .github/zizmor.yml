@@ -1,0 +1,43 @@
+# zizmor configuration. CI runs `zizmor --offline .github` (scripts/ci/workflow-lint.sh).
+#
+# Every entry below is a deliberate exception and states why it is safe. A new
+# finding is fixed in the workflow; it is never added here to turn the check
+# green. Entries are pinned to a file (and to a line where one finding in the
+# file is accepted), so a copy of the pattern elsewhere is still reported.
+# zizmor cannot ignore findings in composite actions from this file; those
+# carry an inline `# zizmor: ignore[...]` comment that states its reason.
+rules:
+  # The `$/` form needs runner 2.336.0 or newer and 20+ contract tests assert
+  # the `./.github/...` spelling. The `./` form is the supported spelling today
+  # and every call site is reviewed under CODEOWNERS.
+  self-repository:
+    disable: true
+
+  dangerous-triggers:
+    ignore:
+      # workflow_run on Release only reads the release notes file from master
+      # (checkout ref: master) and posts them to a webhook. It never checks out
+      # or runs code from the triggering run.
+      - announce-release.yml
+      # pull_request_target without PR code: it checks out the default branch
+      # only ("pull_request_target must never run code from the contribution's
+      # branch") and rechecks the CLA status through the API.
+      - cla-status-recovery.yml
+      # workflow_run on Coverage runs on branches: [master] only and its jobs
+      # use the trusted master checkout; the pull_request job is read-only.
+      - playwright-coverage-policy.yml
+      # Metadata-only: no checkout, `permissions: {}` at the top and
+      # `pull-requests: read` on the job. It needs pull_request_target so the
+      # required check also runs for fork pull requests.
+      - pr-title.yml
+
+  adhoc-packages:
+    ignore:
+      # The Vercel CLI is installed at an exact version (vercel@65.9.0).
+      - _deploy-hosted-saas-vercel-promote.yml:68
+
+  superfluous-actions:
+    ignore:
+      # softprops/action-gh-release creates the release when it is missing and
+      # attaches the assets in one step; `gh release upload` alone does neither.
+      - desktop-release.yml:229

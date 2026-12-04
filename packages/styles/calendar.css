@@ -1,8 +1,9 @@
 /* FullCalendar Custom Styling */
 .fullcalendar-container {
   width: 100%;
-  height: calc(100vh - 280px);
-  min-height: 600px;
+  /* One scroller: the page. FullCalendar grows to its full height instead of
+     keeping its own scroll area, and the day header sticks (stickyHeaderDates). */
+  height: auto;
 }
 
 .gen-calendar-custom-day {
@@ -413,6 +414,19 @@
   outline-offset: 1px;
   position: relative;
   z-index: 3;
+}
+
+/*
+ * Days before today are closed: nothing is created, generated or dropped there.
+ * Only the background changes, so the events on a past day keep their own look.
+ */
+.gen-calendar-day-past {
+  background-image: repeating-linear-gradient(
+    135deg,
+    hsl(var(--foreground) / 0.06) 0 1px,
+    transparent 1px 8px
+  );
+  cursor: not-allowed;
 }
 
 /* Disabled events - past or published */

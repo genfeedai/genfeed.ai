@@ -16,6 +16,7 @@ import {
   isPastScheduleInstant,
   isReleaseDragConfirmRequired,
   isReleaseDraggable,
+  isReleasePublishedLocked,
   isReleaseReschedulable,
   isTargetBlockedByReadiness,
   isTargetLive,
@@ -150,6 +151,22 @@ describe('isReleaseReschedulable', () => {
         }),
       ),
     ).toBe(true);
+  });
+});
+
+describe('isReleasePublishedLocked', () => {
+  it('locks a published release and no other state', () => {
+    expect(
+      isReleasePublishedLocked(release({ status: ReleaseStatus.PUBLISHED })),
+    ).toBe(true);
+    for (const status of [
+      ReleaseStatus.DRAFT,
+      ReleaseStatus.SCHEDULED,
+      ReleaseStatus.PARTIALLY_PUBLISHED,
+      ReleaseStatus.FAILED,
+    ]) {
+      expect(isReleasePublishedLocked(release({ status }))).toBe(false);
+    }
   });
 });
 

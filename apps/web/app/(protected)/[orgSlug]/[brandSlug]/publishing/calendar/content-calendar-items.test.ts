@@ -193,4 +193,30 @@ describe('calendar item projection', () => {
       'release-cancelled',
     ]);
   });
+
+  it('disables a published post and nothing else, so only it is locked on the grid', () => {
+    const published = {
+      ...release,
+      id: 'release-published',
+      status: ReleaseStatus.PUBLISHED,
+    };
+    const partial = {
+      ...release,
+      id: 'release-partial',
+      status: ReleaseStatus.PARTIALLY_PUBLISHED,
+    };
+    const disabledById = Object.fromEntries(
+      buildContentCalendarItems(
+        options({ releases: [release, published, partial] }),
+      )
+        .filter((item) => item.itemType === 'release')
+        .map((item) => [item.id, item.isDisabled]),
+    );
+
+    expect(disabledById).toEqual({
+      'release-1': false,
+      'release-partial': false,
+      'release-published': true,
+    });
+  });
 });
