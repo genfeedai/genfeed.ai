@@ -420,7 +420,11 @@
  * Only the background changes, so the events on a past day keep their own look.
  */
 .gen-calendar-day-past {
-  background-color: hsl(var(--muted) / 0.35);
+  background-image: repeating-linear-gradient(
+    135deg,
+    hsl(var(--foreground) / 0.06) 0 1px,
+    transparent 1px 8px
+  );
   cursor: not-allowed;
 }
 
