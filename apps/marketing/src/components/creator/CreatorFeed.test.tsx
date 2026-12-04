@@ -50,7 +50,23 @@ describe('CreatorFeed', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(ITEMS.length);
     expect(list).toHaveStyle({
       gridTemplateColumns:
-        'repeat(auto-fill, minmax(max(min(100%, 240px), calc((100% - 16px) / 3)), 1fr))',
+        'repeat(auto-fill, minmax(max(min(100%, 240px), calc((100% - 12px) / 2)), 1fr))',
+    });
+  });
+
+  it('fits two columns of narrower tiles on a phone when asked', () => {
+    render(
+      <CreatorFeed
+        brand={brand}
+        handle="acme"
+        items={ITEMS}
+        minColumnWidth={150}
+      />,
+    );
+
+    expect(screen.getByRole('list')).toHaveStyle({
+      gridTemplateColumns:
+        'repeat(auto-fill, minmax(max(min(100%, 150px), calc((100% - 12px) / 2)), 1fr))',
     });
   });
 

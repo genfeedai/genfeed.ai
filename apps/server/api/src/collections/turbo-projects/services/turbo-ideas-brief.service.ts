@@ -1,5 +1,6 @@
 import type { GenerateTurboIdeasDto } from '@api/collections/turbo-projects/dto/generate-turbo-ideas.dto';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import type { ITurboProjectScope } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -12,7 +13,8 @@ const TURBO_IDEAS_BRAND_CONTEXT_UNAVAILABLE =
 /**
  * Ideas carry the hook, caption and, for avatar ideas, the words the avatar
  * speaks, so they are written against the composed harness brief like other
- * copy. Without it the request fails instead of letting generic ideas through.
+ * copy. When the brand's own rules cannot be read the default packs write the
+ * ideas and `notice` says so; the quote the person accepts is the review.
  */
 @Traced()
 @Injectable()
@@ -28,9 +30,9 @@ export class TurboIdeasBriefService {
     brandId: string,
     dto: GenerateTurboIdeasDto,
     scope: ITurboProjectScope,
-  ): Promise<string> {
+  ): Promise<{ notice?: string; text: string }> {
     const topic = dto.angle?.trim();
-    const brief = await this.harness.resolveBrief({
+    const brief = await this.harness.resolveTextBrief({
       brandId,
       contentType: 'ugc',
       includeContentMemory: Boolean(topic),
@@ -40,7 +42,11 @@ export class TurboIdeasBriefService {
       userId: scope.userId,
     });
     const formatted = this.harness.formatBrief(brief).trim();
-    if (!formatted || formatted.length > BRAND_CONTEXT_CHARACTER_BUDGET) {
+    if (
+      !brief ||
+      !formatted ||
+      formatted.length > BRAND_CONTEXT_CHARACTER_BUDGET
+    ) {
       this.logger.warn(`${this.context} harness brief unavailable`, {
         brandId,
         organizationId: scope.organizationId,
@@ -49,6 +55,7 @@ export class TurboIdeasBriefService {
         TURBO_IDEAS_BRAND_CONTEXT_UNAVAILABLE,
       );
     }
-    return formatted;
+    const notice = briefFallbackNotice(brief);
+    return { ...(notice ? { notice } : {}), text: formatted };
   }
 }

@@ -5,6 +5,7 @@ import {
   REDACTED_VALUE,
   redactSensitiveString,
   redactSensitiveValue,
+  redactTokenShapes,
 } from './redact-sensitive-value.helper';
 
 describe('redactSensitiveValue', () => {
@@ -228,6 +229,55 @@ describe('redactSensitiveValue', () => {
       expect(redactSensitiveValue({ body: Buffer.from('secret') })).toEqual({
         body: '[Binary 6 bytes]',
       });
+    });
+  });
+});
+
+describe('redactTokenShapes', () => {
+  const botToken = `${'123456789'}:${'AAH-xyz_123456789012345678901234'}`;
+  const fineGrainedToken = ['github', 'pat', '11AAAAAAAAAAAAAAAAAAAA'].join(
+    '_',
+  );
+  const awsKeyId = `${'AKIA'}${'ABCDEFGHIJKLMNOP'}`;
+
+  it('finds a token by its shape wherever it sits in the text', () => {
+    expect(
+      redactTokenShapes(
+        `bot ${botToken}, ${fineGrainedToken}, ${awsKeyId}, Bearer abc.def-123`,
+      ),
+    ).toBe(
+      `bot ${REDACTED_VALUE}, ${REDACTED_VALUE}, ${REDACTED_VALUE}, Bearer ${REDACTED_VALUE}`,
+    );
+  });
+
+  it('finds a provider key under both the hyphen and the underscore prefix', () => {
+    const stripeKey = ['sk', 'live', '1234567890abcdef'].join('_');
+    const openAiKey = ['sk', 'proj-1234567890abcdef'].join('-');
+    expect(
+      redactTokenShapes(`Stripe ${stripeKey} and OpenAI ${openAiKey}`),
+    ).toBe(`Stripe ${REDACTED_VALUE} and OpenAI ${REDACTED_VALUE}`);
+  });
+
+  it('redacts Basic credentials under an authorization header, not the word Basic', () => {
+    expect(
+      redactTokenShapes('{"Authorization":"Basic dXNlcjpwYXNz"} Basic plan'),
+    ).toBe(`{"Authorization":"Basic ${REDACTED_VALUE}"} Basic plan`);
+    expect(redactTokenShapes('Authorization: Basic dXNlcjpwYXNz==')).toBe(
+      `Authorization: Basic ${REDACTED_VALUE}`,
+    );
+  });
+
+  it('leaves text without a secret shape, and keys that are not secrets, alone', () => {
+    const text = 'Run 20260101:retry failed at step 3 (invalid token: expired)';
+    expect(redactTokenShapes(text)).toBe(text);
+  });
+
+  it('is the same scan redactSensitiveString and redactSensitiveValue run', () => {
+    expect(redactSensitiveString(`reply from ${botToken}`)).toBe(
+      `reply from ${REDACTED_VALUE}`,
+    );
+    expect(redactSensitiveValue({ nested: { line: botToken } })).toEqual({
+      nested: { line: REDACTED_VALUE },
     });
   });
 });

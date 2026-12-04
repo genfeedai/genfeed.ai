@@ -37,6 +37,7 @@ import {
 } from '@services/core/json-api-error-message';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import type {
   StoryboardDraftTransport,
   StoryboardEditablePlan,
@@ -499,12 +500,12 @@ export function useDurableStoryboardRun(runId: string) {
       const service = await getService();
       if (activeScope.current !== scope)
         throw new Error('Storyboard scope changed.');
-      return adopt(
-        await service.draftStoryboardPlan(brandId, runId, {
-          expectedRevision: persisted.config.revision,
-          ...(instruction ? { instruction } : {}),
-        }),
-      );
+      const draft = await service.draftStoryboardPlan(brandId, runId, {
+        expectedRevision: persisted.config.revision,
+        ...(instruction ? { instruction } : {}),
+      });
+      if (draft.notice) toast.warning(draft.notice);
+      return adopt(draft.run);
     },
     [brandId, runId, getService, adopt, scope],
   );

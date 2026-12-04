@@ -41,6 +41,7 @@ import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { AvatarVideoModule } from '@api/services/avatar-video/avatar-video.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { FileQueueModule } from '@api/services/files-microservice/queue/file-queue.module';
+import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { PublicClipperToolStoreModule } from '@api/services/public-clipper-tool/public-clipper-tool-store.module';
 import { UploadsModule } from '@api/services/uploads/uploads.module';
@@ -75,6 +76,7 @@ import { Module } from '@nestjs/common';
     BrandsCoreModule,
     CaptionsModule,
     ClipperResultsModule,
+    ContentHarnessModule,
     CreditsModule,
     IngredientsModule,
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),

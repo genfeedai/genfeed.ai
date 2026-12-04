@@ -52,7 +52,12 @@ jobs:
     with:
       run_api_full: true
       skip_frontend: true
-    secrets: inherit
+    secrets:
+      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+      GENFEED_BOT_CLIENT_ID: ${{ secrets.GENFEED_BOT_CLIENT_ID }}
+      GENFEED_BOT_PRIVATE_KEY: ${{ secrets.GENFEED_BOT_PRIVATE_KEY }}
+      NEXT_PUBLIC_BETTER_AUTH_ENABLED: ${{ secrets.NEXT_PUBLIC_BETTER_AUTH_ENABLED }}
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
   report:
     name: Track master merge check result

@@ -22,6 +22,7 @@ import {
   buildReleaseListPageSql,
 } from '@api/collections/post-groups/services/post-group-release-list.query';
 import { toSyntheticReleaseGroup } from '@api/collections/post-groups/services/post-group-release-projection.util';
+import { assertReleaseScheduleUnlocked } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { retireSourceDraft } from '@api/collections/post-groups/services/post-group-source-draft.util';
 import { postCategoryForIngredientCategories } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
@@ -951,6 +952,21 @@ export class PostGroupPersistenceService {
         row.groupId
           ? [this.hydrateWithDerivedStatus(client, organizationId, row.groupId)]
           : [],
+      ),
+    );
+  }
+
+  /** Refuses to move the schedule of a release whose targets have published. */
+  async assertUnlocked(
+    tx: Pick<SchedulerTx, 'post'>,
+    organizationId: string,
+    groupId: string,
+  ): Promise<void> {
+    const targets = await this.getTargets(tx, organizationId, groupId);
+    assertReleaseScheduleUnlocked(
+      this.contractService.deriveReleaseStatus(
+        groupId,
+        targets.map((target) => target.targetExecutionState),
       ),
     );
   }

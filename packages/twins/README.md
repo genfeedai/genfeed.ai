@@ -17,8 +17,9 @@ curl -X POST <control url>/reset   # clear every twin's state and the journal
 | Twin | Hosts | Covers |
 | --- | --- | --- |
 | `stripe` | `api.stripe.com`, `checkout.stripe.com`, `billing.stripe.com` | The 16 call sites the app uses: customers (create, retrieve, search), prices, promotion codes, Checkout in payment, subscription and setup mode with a hosted page to pay, decline or expire, subscriptions (retrieve, cancel at period end, price swap), upcoming-invoice preview and its lines, invoice payments, payment intents with balance transactions, charges, billing portal, and webhooks signed with `Stripe-Signature`. |
-
 | `llm` | `openrouter.ai`, `api.openai.com`, `api.anthropic.com` | Chat Completions, Responses and Anthropic Messages (streaming, tool calls, errors, stalls), embeddings, generation lookup with cost, provider-shaped model lists and key checks. |
+| `replicate` | `api.replicate.com` | Predictions (create from a model or a version, get, cancel). A prediction finishes by itself after about 300 ms with a fixture URL and posts a webhook signed the way the SDK checks it. `twin-fail` in the input ends in an error, `twin-slow` stays processing for a minute. Printed: `REPLICATE_WEBHOOK_SIGNING_SECRET`. |
+| `storage` | `*.amazonaws.com`, `cdn.genfeed.ai` | S3 and the CDN in front of it: put (also multipart), get with ranges, head, copy, delete, list. Any bucket works without being created; the CDN host serves the `cdn.genfeed.ai` bucket read only, so a stored URL resolves to the uploaded bytes. The files service downloads straight to the address in a URL and the AWS SDK ignores the proxy, so the twin also listens on loopback ports (`4713` for the CDN, `4714` for S3) and prints `GENFEEDAI_CDN_URL` and `AWS_ENDPOINT_URL_S3` to match. |
 
 ### Stripe
 
@@ -28,13 +29,13 @@ Start the API with the twin's prices and secret, and send its webhooks to the re
 
 ```bash
 bun run twins -- --api-origin http://127.0.0.1:3010
-# export STRIPE_WEBHOOK_SECRET=...   (made at start and printed with the rest of the environment)
-# STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY=price_twinProMonthly   (see default-catalog.ts for the rest)
+# export STRIPE_WEBHOOK_SIGNING_SECRET=...   (made at start and printed with the rest of the environment)
+# export STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY="price_twinProMonthly"   (every price variable is printed too; default-catalog.ts lists them)
 ```
 
 A checkout `url` opens the twin's page. Pay, decline or expire there; the real webhook handler then receives the events. `POST https://api.stripe.com/__twin/events/<id>/redeliver` sends an event again, to prove idempotency.
 
-The Stripe SDK ignores `HTTPS_PROXY`. Until the app builds its client with a proxy-aware agent ([#12040](https://github.com/genfeedai/genfeed.ai/issues/12040) found this), specs pass `createProxyAgent(engine)` from `src/testing/proxy-agent.ts` as `httpAgent`.
+The Stripe SDK ignores `HTTPS_PROXY` by itself. The app's client routes through it when `NODE_USE_ENV_PROXY` is set ([#12192](https://github.com/genfeedai/genfeed.ai/pull/12192)); a spec that calls the SDK directly passes `createProxyAgent(engine)` from `src/testing/proxy-agent.ts` as `httpAgent`.
 
 ### LLM
 

@@ -3,10 +3,12 @@
 # Supply-chain gate for lockfile changes. `review` reads the dependency diff of
 # a pull request (what bun.lock adds or upgrades, including transitive
 # packages) and fails when a newly introduced package carries a known high or
-# critical advisory. `audit` fails on any critical advisory in the full
-# lockfile, on pull requests that touch a manifest or lockfile and on a weekly
-# schedule, so a newly published advisory surfaces without blocking unrelated
-# PRs. High advisories that already exist are tracked in issues, not gated here.
+# critical advisory, or a licence that is not on the AGPL-compatible allowlist
+# in .github/dependency-review-config.yml. `audit` fails on any critical
+# advisory in the full lockfile, on pull requests that touch a manifest or
+# lockfile and on a weekly schedule, so a newly published advisory surfaces
+# without blocking unrelated PRs. High advisories that already exist are
+# tracked in issues, not gated here.
 #
 # Both jobs are read-only: no checkout of untrusted code runs with a write
 # token, and the audit step installs nothing (it reads the lockfile only).
@@ -43,6 +45,8 @@ jobs:
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: high
+          # The licence allowlist and its reviewed exceptions live in this file.
+          config-file: ./.github/dependency-review-config.yml
           # Summary stays in the run page; commenting needs pull-requests: write.
           comment-summary-in-pr: never
 

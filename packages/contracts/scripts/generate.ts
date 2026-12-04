@@ -130,4 +130,4 @@ async function generateTypes(): Promise<void> {
   }
 }
 
-generateTypes();
+void generateTypes();

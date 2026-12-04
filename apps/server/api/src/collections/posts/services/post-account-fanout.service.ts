@@ -18,6 +18,8 @@ import {
 export interface PostAccountTarget {
   caption: string;
   credentialId: string;
+  /** Set when the caption was written from the default packs, not the brand's rules. */
+  notice?: string;
   platform: Platform;
 }
 
@@ -86,7 +88,7 @@ export class PostAccountFanoutService {
         continue;
       }
 
-      const captions = await this.resolveCaptions(
+      const { captions, notice } = await this.resolveCaptions(
         input,
         platform,
         accounts.length,
@@ -96,6 +98,7 @@ export class PostAccountFanoutService {
       accounts.forEach((account, index) => {
         targets.push({
           caption: captions[index],
+          ...(notice ? { notice } : {}),
           credentialId: account.id.toString(),
           platform,
         });
@@ -136,7 +139,7 @@ export class PostAccountFanoutService {
     platform: Platform,
     accountCount: number,
     adaptPlatform: boolean,
-  ): Promise<string[]> {
+  ): Promise<{ captions: string[]; notice?: string }> {
     const original = filterSourcePostVariations([input.caption], '', platform)
       .accepted[0];
     if (!adaptPlatform && !original) {
@@ -145,7 +148,7 @@ export class PostAccountFanoutService {
       );
     }
     const captions = !adaptPlatform && original ? [original] : [];
-    if (captions.length === accountCount) return captions;
+    if (captions.length === accountCount) return { captions };
 
     const generatorPlatform = VARIATION_CAPABLE_PLATFORMS.get(platform);
     if (!generatorPlatform) {
@@ -154,6 +157,7 @@ export class PostAccountFanoutService {
       );
     }
 
+    let notice: string | undefined;
     try {
       while (captions.length < accountCount) {
         const needed = Math.min(accountCount - captions.length, 10);
@@ -173,6 +177,7 @@ export class PostAccountFanoutService {
             variationsCount: needed,
           },
         );
+        notice ??= generated.find((item) => item.notice)?.notice;
         const existingVariations = captions.filter(
           (caption) => caption !== original,
         );
@@ -192,7 +197,7 @@ export class PostAccountFanoutService {
         }
         captions.push(...fresh);
       }
-      return captions;
+      return { captions, ...(notice ? { notice } : {}) };
     } catch (error: unknown) {
       this.loggerService.error(
         `${PostAccountFanoutService.name} variation generation failed`,

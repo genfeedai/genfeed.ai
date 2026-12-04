@@ -48,9 +48,10 @@ test.describe('Creator profile: mobile footer', () => {
       'the Genfeed brand page is not served here',
     );
 
-    const footer = page.getByRole('contentinfo');
-    await footer.scrollIntoViewIfNeeded();
-    const nav = footer.getByRole('navigation', { name: 'Genfeed' });
+    // The footer sits inside <main>, so it has no contentinfo landmark: find it
+    // by its labelled navigation.
+    const nav = page.getByRole('navigation', { exact: true, name: 'Genfeed' });
+    await nav.scrollIntoViewIfNeeded();
     await expect(nav).toBeVisible();
 
     const links = await Promise.all(
@@ -77,3 +78,86 @@ test.describe('Creator profile: mobile footer', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
+
+/**
+ * The profile page is one centered 640px column: the actions and socials are
+ * full-width buttons, each section (posts, articles) is capped at six items
+ * and ends in a full-width "View more" button that opens that kind's own view,
+ * and the page has no tab bar. Needs the public API with the Genfeed brand's
+ * page, so it stands down where that page is not served.
+ */
+for (const viewport of [
+  { height: 844, name: 'phone', width: 390 },
+  { height: 900, name: 'desktop', width: 1440 },
+]) {
+  test.describe(`Creator profile: layout on a ${viewport.name}`, () => {
+    test.use({ viewport: { height: viewport.height, width: viewport.width } });
+
+    test('is one column with full-width buttons and no tab bar', async ({
+      page,
+    }) => {
+      const response = await page.goto('/@genfeedai', {
+        waitUntil: 'networkidle',
+      });
+      test.skip(
+        response?.status() !== 200,
+        'the Genfeed brand page is not served here',
+      );
+
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(
+        page.getByRole('navigation', { name: 'Profile sections' }),
+      ).toHaveCount(0);
+
+      const column = await page
+        .getByRole('heading', { level: 1 })
+        .evaluate((heading) => {
+          const box = heading.closest('div[class*="max-w-"]');
+          if (!box) {
+            return null;
+          }
+          // The column pads its sides: the buttons span the content box.
+          const rect = box.getBoundingClientRect();
+          const style = getComputedStyle(box);
+          const left = Number.parseFloat(style.paddingLeft);
+          const right = Number.parseFloat(style.paddingRight);
+          return {
+            left: rect.left + left,
+            width: rect.width - left - right,
+          };
+        });
+      expect(column?.width ?? 0).toBeLessThanOrEqual(640);
+
+      // Every "View more" button spans the column, edge to edge.
+      const more = page.getByRole('link', { name: /^View more / });
+      const count = await more.count();
+      for (let index = 0; index < count; index += 1) {
+        const box = await more.nth(index).boundingBox();
+        expect(Math.abs((box?.width ?? 0) - (column?.width ?? 0))).toBeLessThan(
+          2,
+        );
+        expect(Math.abs((box?.x ?? 0) - (column?.left ?? 0))).toBeLessThan(2);
+        await expect(more.nth(index)).toHaveAttribute('href', /\?type=/);
+      }
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    test('a kind view keeps the tab bar', async ({ page }) => {
+      const response = await page.goto('/@genfeedai?type=posts', {
+        waitUntil: 'networkidle',
+      });
+      test.skip(
+        response?.status() !== 200,
+        'the Genfeed brand page is not served here',
+      );
+
+      await expect(
+        page.getByRole('navigation', { name: 'Profile sections' }),
+      ).toBeVisible();
+    });
+  });
+}

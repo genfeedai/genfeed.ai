@@ -62,14 +62,16 @@ export default function MediaLightbox({
     // Dynamically import ESM plugins on the client side. Abort on unmount so a
     // late resolution cannot setState after teardown (React root races).
     const abortController = new AbortController();
-    import('yet-another-react-lightbox/plugins/thumbnails').then(
-      (ThumbnailsModule) => {
+    import('yet-another-react-lightbox/plugins/thumbnails')
+      .then((ThumbnailsModule) => {
         if (abortController.signal.aborted) {
           return;
         }
         setPlugins([ThumbnailsModule.default]);
-      },
-    );
+      })
+      .catch(() => {
+        // A failed chunk load leaves the lightbox without its thumbnail strip.
+      });
     return () => {
       abortController.abort();
     };

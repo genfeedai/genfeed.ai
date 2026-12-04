@@ -117,6 +117,7 @@
       "discordWebhookReason": "Creation reason",
       "emailFromAddress": "From",
       "emailReplyToAddress": "Reply-to",
+      "adminRecapRecipientEmail": "Weekly recap recipient",
       "imageCompressionQuality": "Compression quality",
       "paygFallbackCredits": "PAYG fallback",
       "linkedinTrendSourceUrls": "LinkedIn URLs (comma separated)"

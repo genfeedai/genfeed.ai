@@ -1006,7 +1006,7 @@ describe('ClientService (MCP) domain clients', () => {
       });
 
       await expect(service.listMetaAdAccounts()).rejects.toThrow(
-        'Meta account is not connected or not authorized. Bearer [redacted]',
+        'Meta account is not connected or not authorized. Bearer [REDACTED]',
       );
       await expect(service.listMetaAdAccounts()).rejects.not.toThrow(
         'super-secret-token-value',

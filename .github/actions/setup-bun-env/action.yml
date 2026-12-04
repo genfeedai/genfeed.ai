@@ -57,7 +57,8 @@ runs:
     - name: Setup Bun from npm (GitHub release download failed)
       if: ${{ steps.setup-bun.outcome == 'failure' }}
       shell: bash
-      run: |
+      # Fallback only when setup-bun cannot download Bun; the version is the pinned .bun-version.
+      run: | # zizmor: ignore[adhoc-packages]
         version="$(tr -d '[:space:]' < .bun-version)"
         echo "::warning::setup-bun could not download Bun; installing bun@${version} from npm"
         for attempt in 1 2 3; do
@@ -80,7 +81,8 @@ runs:
       shell: bash
       env:
         SETUP_BUN_VERSION: ${{ steps.bun.outputs.version }}
-      run: echo "CI_CHECK_RUNTIME=${RUNNER_OS}/${RUNNER_ARCH}/${SETUP_BUN_VERSION}/$(node --version)" >> "$GITHUB_ENV"
+      # Runner OS, architecture and tool versions only; setup-bun-env.test.mjs asserts it.
+      run: echo "CI_CHECK_RUNTIME=${RUNNER_OS}/${RUNNER_ARCH}/${SETUP_BUN_VERSION}/$(node --version)" >> "$GITHUB_ENV" # zizmor: ignore[github-env]
 
     - name: Cache bun modules
       id: bun-cache
@@ -107,7 +109,8 @@ runs:
     # install hook, so it needs no CI override.
     - name: Disable ffmpeg-static binary download in CI
       shell: bash
-      run: |
+      # The path `type -P false` printed, checked with `test -f`; setup-bun-env.test.mjs runs it.
+      run: | # zizmor: ignore[github-env]
         ffmpeg_stub="$(type -P false)"
         test -f "$ffmpeg_stub"
         echo "FFMPEG_BIN=$ffmpeg_stub" >> "$GITHUB_ENV"
@@ -138,11 +141,15 @@ runs:
     - name: Install dependencies
       shell: bash
       env:
+        INSTALL_COMMAND: ${{ inputs.install-command }}
         MAX_ATTEMPTS: '5'
       run: |
         for attempt in $(seq 1 "${MAX_ATTEMPTS}"); do
-          echo "::group::install attempt ${attempt}/${MAX_ATTEMPTS}: ${{ inputs.install-command }}"
-          if ${{ inputs.install-command }}; then
+          echo "::group::install attempt ${attempt}/${MAX_ATTEMPTS}: ${INSTALL_COMMAND}"
+          # The command is a caller-supplied shell line (it may start with an
+          # env assignment), so it is evaluated from the environment instead of
+          # being spliced into this script by the expression engine.
+          if eval "${INSTALL_COMMAND}"; then
             echo "::endgroup::"
             exit 0
           fi

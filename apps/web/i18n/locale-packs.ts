@@ -2,9 +2,11 @@ import type { AppLocale } from '@genfeedai/contracts/constants';
 import type { IntlMessageTree } from '../src/props/providers/intl-provider.props';
 
 /**
- * A language ships as a partial pack per namespace. A pack loads when a viewer
- * picks that language, so English readers never download it, and a key it does
- * not carry stays English (`fillFromEnglish`).
+ * A language ships as a pack per namespace. A pack loads when a viewer picks
+ * that language, so English readers never download it. The packs translate
+ * every key except the English-only admin console pages (see
+ * `locale-packs.test.ts`); a key a pack does not carry still falls back to
+ * English (`fillFromEnglish`), so a missing key never renders blank.
  */
 const PACK_LOADERS: Partial<Record<AppLocale, () => Promise<IntlMessageTree>>> =
   {

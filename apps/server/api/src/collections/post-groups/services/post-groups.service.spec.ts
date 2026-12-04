@@ -28,7 +28,7 @@ import {
 } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 /**
@@ -1416,7 +1416,7 @@ describe('PostGroupsService', () => {
         'org-1',
         'user-1',
         'group-1',
-        { baseContent: 'Changed', timezone: 'Europe/Paris' },
+        { baseContent: 'Changed', media: [] },
         { isApiKey: true, scopes: [ApiKeyScope.POSTS_DRAFT] },
       ),
     ).rejects.toMatchObject({
@@ -2737,12 +2737,12 @@ describe('PostGroupsService', () => {
     prisma.postGroup.findFirst.mockResolvedValue(
       makeGroup({
         scheduledAt: new Date('2026-07-01T09:00:00.000Z'),
-        status: ReleaseStatus.PUBLISHED,
+        status: ReleaseStatus.SCHEDULED,
       }),
     );
     prisma.post.findMany.mockResolvedValue([
       makeTarget({
-        targetExecutionState: TargetExecutionState.PUBLISHED,
+        targetExecutionState: TargetExecutionState.SCHEDULED,
       }),
     ]);
 
@@ -2758,6 +2758,58 @@ describe('PostGroupsService', () => {
     expect(prisma.post.updateMany).not.toHaveBeenCalled();
     expect(prisma.post.create).not.toHaveBeenCalled();
     expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
+  });
+
+  describe('a published post is locked', () => {
+    beforeEach(() => {
+      prisma.postGroup.findFirst.mockResolvedValue(
+        makeGroup({
+          scheduledAt: new Date('2026-07-01T09:00:00.000Z'),
+          status: ReleaseStatus.PUBLISHED,
+        }),
+      );
+      const publishedTarget = makeTarget({
+        groupId: 'group-1',
+        id: 'target-1',
+        targetExecutionState: TargetExecutionState.PUBLISHED,
+      });
+      prisma.post.findFirst.mockResolvedValue(publishedTarget);
+      prisma.post.findMany.mockResolvedValue([publishedTarget]);
+    });
+
+    it('refuses to move its calendar placement', async () => {
+      await expect(
+        service.moveCalendarPlacement('org-1', 'user-1', 'group-1', {
+          scheduledDate: '2026-08-02T09:00:00.000Z',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(prisma.postGroup.update).not.toHaveBeenCalled();
+      expect(prisma.post.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['scheduledDate', { scheduledDate: '2026-08-02T09:00:00.000Z' }],
+      ['timezone', { timezone: 'Europe/Malta' }],
+    ])('refuses to change its %s', async (_field, body) => {
+      await expect(
+        service.update('org-1', 'user-1', 'group-1', body),
+      ).rejects.toThrow(ConflictException);
+
+      expect(prisma.postGroup.update).not.toHaveBeenCalled();
+      expect(prisma.post.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses to reschedule its channel target', async () => {
+      await expect(
+        service.updateTarget('org-1', 'user-1', 'group-1', 'target-1', {
+          scheduledDate: '2026-08-02T09:00:00.000Z',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(prisma.post.updateMany).not.toHaveBeenCalled();
+      expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
+    });
   });
 
   it('rejects an invalid calendar-move timestamp before writing', async () => {

@@ -270,7 +270,7 @@ describe('AppIntlProvider', () => {
     expect(screen.getByText(pseudoLocalizeMessage('Save'))).toBeTruthy();
   });
 
-  it('loads a language pack when it is chosen and keeps untranslated keys in English', async () => {
+  it('loads a language pack when it is chosen and translates the shared catalog', async () => {
     render(
       <AppIntlProvider locale={DEFAULT_LOCALE}>
         <LocaleProbe onMessages={vi.fn()} />
@@ -284,7 +284,7 @@ describe('AppIntlProvider', () => {
     await act(async () => screen.getByRole('button', { name: 'Pick' }).click());
 
     expect(await screen.findByText('Langue')).toBeTruthy();
-    expect(screen.getByText('Save')).toBeTruthy();
+    expect(screen.getByText('Enregistrer')).toBeTruthy();
     expect(document.documentElement.lang).toBe('fr');
   });
 

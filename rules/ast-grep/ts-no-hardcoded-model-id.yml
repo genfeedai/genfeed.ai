@@ -1,0 +1,38 @@
+id: ts-no-hardcoded-model-id
+language: Tsx
+severity: error
+message: A model id is hardcoded here. Read it from the model catalog instead.
+note: |-
+  Model ids live in packages/contracts/src/constants (MODEL_KEYS, the agent chat
+  models, the curated media models). A literal outside the catalog goes stale
+  when the catalog retires or renames the model, and nothing reports it. Import
+  the catalog key, or resolve the model through the registry at runtime.
+rule:
+  kind: string_fragment
+  regex: ^(?:gpt-[0-9]|gpt-image|o[1-9](?:-mini|-pro)?$|claude-(?:opus|sonnet|haiku|fable)-[0-9]|claude-[0-9]|gemini-[0-9]|gemini-omni|grok-[0-9]|(?:openai|anthropic|google|black-forest-labs|fal-ai|ideogram-ai|recraft-ai|runwayml|bytedance|kwaivgi|minimax|luma|wan-video|stability-ai)/(?:gpt|claude|gemini|flux|veo|nano-banana|imagen|seed|kling|sora|whisper|ideogram|recraft|gen[0-9]|h3|minimax|luma|wan|reframe|hailuo|ray|dall))
+files:
+  - apps/**/*.ts
+  - apps/**/*.tsx
+  - packages/**/*.ts
+  - packages/**/*.tsx
+ignores:
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/.next/**"
+  - "**/*.d.ts"
+  - "**/*.spec.ts"
+  - "**/*.spec.tsx"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.testing.ts"
+  - "**/__tests__/**"
+  - "**/__mocks__/**"
+  - "**/*.stories.tsx"
+  - "**/fixtures/**"
+  - "**/seeds/**"
+  - "**/test/**"
+  # The catalog and the data tables keyed by catalog ids.
+  - packages/contracts/src/constants/**
+  - packages/contracts/src/types/replicate/**
+  - packages/contracts/src/api-types/contracts/*capability-profile.contract.ts
+  - packages/pricing/src/reviewed-rates/**

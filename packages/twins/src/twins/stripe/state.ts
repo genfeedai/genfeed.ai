@@ -23,7 +23,7 @@ export interface StripeTwinOptions {
   promotionCodes?: readonly TwinPromotionCode[];
   /** The app's real webhook route, for example `http://127.0.0.1:3010/v1/webhooks/stripe`. */
   webhookUrl: string;
-  /** Signing secret shared with the app's `STRIPE_WEBHOOK_SECRET`. */
+  /** Signing secret shared with the app's `STRIPE_WEBHOOK_SIGNING_SECRET`. */
   webhookSecret: string;
   /** API version stamped on events. */
   apiVersion?: string;

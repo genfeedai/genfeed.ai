@@ -27,6 +27,7 @@ import type { Job } from 'bullmq';
  * as a wire-level contract shared with the API.
  */
 export const PLATFORM_SCHEDULED_TASKS = {
+  ADMIN_WEEKLY_RECAP: 'admin-weekly-recap',
   CONTEXT_EMBEDDING_SWEEP: 'context-embedding-sweep',
   KNOWLEDGE_CONFLICT_SWEEP: 'knowledge-conflict-sweep',
   BRAND_RELOCATION_RECOVERY: 'brand-relocation-recovery',
@@ -103,6 +104,12 @@ export type PlatformSchedule = {
 };
 
 export const PLATFORM_SCHEDULE_CATALOG = {
+  // Mondays 06:00 UTC: the week that just ended is complete and the operator's
+  // day has not started. Mails the platform recap to the platform operators.
+  [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP]: {
+    pattern: '0 6 * * 1',
+    timezone: 'UTC',
+  },
   [PLATFORM_SCHEDULED_TASKS.CONTEXT_EMBEDDING_SWEEP]: {
     pattern: '* * * * *',
     timezone: 'UTC',

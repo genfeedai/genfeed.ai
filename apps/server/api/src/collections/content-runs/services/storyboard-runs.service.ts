@@ -459,7 +459,7 @@ export class StoryboardRunsService {
     runId: string,
     userId: string,
     body: unknown,
-  ): Promise<StoryboardRun> {
+  ): Promise<{ notice?: string; run: StoryboardRun }> {
     const input = parseInput(draftStoryboardPlanSchema, body);
     const { config } = await this.store.read(
       organizationId,
@@ -487,7 +487,7 @@ export class StoryboardRunsService {
         organizationId,
         brandId,
       );
-      const plan = await this.drafter.draftSlideshow({
+      const { notice, plan } = await this.drafter.draftSlideshow({
         brandId,
         organizationId,
         userId,
@@ -500,21 +500,24 @@ export class StoryboardRunsService {
         instruction: input.instruction,
         mode: isRevision ? 'revise' : 'draft',
       });
-      return this.saveDraftedPlan(
-        organizationId,
-        brandId,
-        runId,
-        config,
-        plan,
-        isRevision,
-      );
+      return {
+        ...(notice ? { notice } : {}),
+        run: await this.saveDraftedPlan(
+          organizationId,
+          brandId,
+          runId,
+          config,
+          plan,
+          isRevision,
+        ),
+      };
     }
     if (config.plan.longForm) {
       const context = await this.planning.resolveBrandContext(
         organizationId,
         brandId,
       );
-      const plan = await this.drafter.draftLongForm({
+      const { notice, plan } = await this.drafter.draftLongForm({
         brandId,
         organizationId,
         userId,
@@ -528,14 +531,17 @@ export class StoryboardRunsService {
         mode: isRevision ? 'revise' : 'draft',
         runtimeBudgetSeconds: storyboardLongFormRuntime(config.plan),
       });
-      return this.saveDraftedPlan(
-        organizationId,
-        brandId,
-        runId,
-        config,
-        plan,
-        isRevision,
-      );
+      return {
+        ...(notice ? { notice } : {}),
+        run: await this.saveDraftedPlan(
+          organizationId,
+          brandId,
+          runId,
+          config,
+          plan,
+          isRevision,
+        ),
+      };
     }
     const capabilities = await this.capabilities.resolve(
       organizationId,
@@ -552,7 +558,7 @@ export class StoryboardRunsService {
       organizationId,
       brandId,
     );
-    const plan = await this.drafter.draft({
+    const { notice, plan } = await this.drafter.draft({
       brandId,
       organizationId,
       userId,
@@ -569,14 +575,17 @@ export class StoryboardRunsService {
         config.plan.runtimeBudgetSeconds ??
         STORYBOARD_DEFAULT_RUNTIME_BUDGET_SECONDS,
     });
-    return this.saveDraftedPlan(
-      organizationId,
-      brandId,
-      runId,
-      config,
-      plan,
-      isRevision,
-    );
+    return {
+      ...(notice ? { notice } : {}),
+      run: await this.saveDraftedPlan(
+        organizationId,
+        brandId,
+        runId,
+        config,
+        plan,
+        isRevision,
+      ),
+    };
   }
 
   private async saveDraftedPlan(

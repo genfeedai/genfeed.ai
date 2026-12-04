@@ -44,3 +44,8 @@ export function fakeStripeWebhookSecret(): string {
 export function fakeStripeId(kind: string): string {
   return join(kind, token(14));
 }
+
+/** A throwaway account password: long, with a digit, both cases and a symbol. */
+export function fakePassword(): string {
+  return `${token(20)}-Aa1!`;
+}

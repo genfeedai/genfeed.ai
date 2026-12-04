@@ -23,6 +23,8 @@ import { AvatarVideoModelService } from '@api/collections/videos/services/avatar
 import { AvatarVideoReferenceService } from '@api/collections/videos/services/avatar-video-reference.service';
 import { BatchInterpolationBillingService } from '@api/collections/videos/services/batch-interpolation-billing.service';
 import { BatchInterpolationReferenceService } from '@api/collections/videos/services/batch-interpolation-reference.service';
+import { VideoUpscaleService } from '@api/collections/videos/services/video-upscale.service';
+import { VideoUpscaleQuoteService } from '@api/collections/videos/services/video-upscale-quote.service';
 import { VideosCoreModule } from '@api/collections/videos/videos-core.module';
 import { VoicesModule } from '@api/collections/voices/voices.module';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
@@ -49,6 +51,8 @@ import { Module } from '@nestjs/common';
     AvatarVideoBillingService,
     AvatarVideoGenerationService,
     AvatarVideoModelService,
+    VideoUpscaleQuoteService,
+    VideoUpscaleService,
   ],
   imports: [
     PersonasCoreModule,
@@ -96,6 +100,8 @@ import { Module } from '@nestjs/common';
     CreditsGuard,
     CreditsInterceptor,
     ModelsGuard,
+    VideoUpscaleQuoteService,
+    VideoUpscaleService,
   ],
 })
 export class VideoGenerationModule {}

@@ -6,6 +6,7 @@ import {
   ComponentSize,
 } from '@genfeedai/contracts';
 import { formatMinutesSeconds } from '@genfeedai/helpers/formatting/duration/duration.helper';
+import { NotificationsService } from '@services/core/notifications.service';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import type { BadgeVariant } from '@ui/primitives/badge.variants';
@@ -119,6 +120,9 @@ export default function HighlightReviewCard({
         { platform, tone },
       );
       onScriptEdit(result.rewrittenScript);
+      if (result.notice) {
+        NotificationsService.getInstance().warning(result.notice);
+      }
       dispatch({ type: 'REWRITE_SUCCESS' });
     } catch (err: unknown) {
       dispatch({

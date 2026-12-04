@@ -1,6 +1,10 @@
 'use client';
 
-import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
+import {
+  ModelCategory,
+  ModelLifecycle,
+  ModelProvider,
+} from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { getModelProviderLabel } from '@genfeedai/helpers/ui/model-badge.helper';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
@@ -8,6 +12,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import ScopedFilterMenu from '@/components/content/admin-filters/ScopedFilterMenu';
 import {
+  ADMIN_SYSTEM_USE_FILTERS,
   type AdminModelsFiltersProps,
   resolveAdminModelFilters,
 } from '@/features/models/props/models.props';
@@ -32,13 +37,18 @@ export default function AdminModelsFilters({
     next.delete('category');
     next.delete('provider');
     next.delete('status');
+    next.delete('lifecycle');
+    next.delete('system');
     for (const [key, selected] of Object.entries({
       category: filters.categories,
+      lifecycle: filters.lifecycles,
       provider: filters.providers,
       status: filters.statuses,
+      system: filters.systemUse,
     })) {
       const entries = name === 'clear' ? [] : key === name ? values : selected;
-      if (key === 'status' && entries.length === 0) next.set('status', 'all');
+      if ((key === 'status' || key === 'lifecycle') && entries.length === 0)
+        next.set(key, 'all');
       else for (const value of entries) next.append(key, value);
     }
     next.delete('page');
@@ -81,6 +91,28 @@ export default function AdminModelsFilters({
       ],
       selection: 'multiple',
       values: filters.statuses,
+    },
+    {
+      key: 'lifecycle',
+      label: translate('filterLifecycle'),
+      onChange: (values) => handleChange('lifecycle', values),
+      options: Object.values(ModelLifecycle).map((value) => ({
+        label: value.charAt(0) + value.slice(1).toLowerCase(),
+        value,
+      })),
+      selection: 'multiple',
+      values: filters.lifecycles,
+    },
+    {
+      key: 'system',
+      label: translate('filterSystemUse'),
+      onChange: (values) => handleChange('system', values),
+      options: ADMIN_SYSTEM_USE_FILTERS.map((value) => ({
+        label: translate(`systemUse.${value}`),
+        value,
+      })),
+      selection: 'multiple',
+      values: filters.systemUse,
     },
   ];
 
