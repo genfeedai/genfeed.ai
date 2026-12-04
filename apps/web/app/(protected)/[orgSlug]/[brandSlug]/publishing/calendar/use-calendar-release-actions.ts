@@ -378,6 +378,7 @@ export function useCalendarReleaseActions({
 
   return {
     selectedRelease,
+    selectedReleaseId,
     setSelectedReleaseId,
     pendingAction,
     pendingDropAction,

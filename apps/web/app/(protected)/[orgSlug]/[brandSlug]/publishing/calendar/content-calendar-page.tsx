@@ -62,6 +62,7 @@ import { useCalendarBulkGeneration } from './use-calendar-bulk-generation';
 import { useCalendarChannelOptions } from './use-calendar-channel-options';
 import { useCalendarEventPresentation } from './use-calendar-event-presentation';
 import { useCalendarReleaseActions } from './use-calendar-release-actions';
+import { useCalendarSelectionUrl } from './use-calendar-selection-url';
 import { useCalendarSlotActions } from './use-calendar-slot-actions';
 import { useContentCalendarData } from './use-content-calendar-data';
 
@@ -125,6 +126,7 @@ export default function ContentCalendarPage({
   });
   const {
     selectedRelease,
+    selectedReleaseId,
     setSelectedReleaseId,
     pendingAction,
     pendingDrop,
@@ -151,6 +153,12 @@ export default function ContentCalendarPage({
     openPostRepurposeModal,
     push,
     href,
+  });
+  useCalendarSelectionUrl({
+    isLoading,
+    releases,
+    selectedReleaseId,
+    setSelectedReleaseId,
   });
   const {
     editingCadence,

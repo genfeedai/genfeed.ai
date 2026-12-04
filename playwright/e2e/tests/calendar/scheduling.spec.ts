@@ -390,6 +390,39 @@ test.describe('Calendar — Scheduling', () => {
     ).toHaveCount(0);
   });
 
+  test('keeps the open post in the URL so a link opens the same panel', async ({
+    authenticatedPage,
+  }) => {
+    const calendarPage = new CalendarPage(authenticatedPage);
+    const dates = currentWeekUtcDates();
+
+    await mockCalendarPosts(authenticatedPage, [
+      generateMockPost({
+        description: 'Deep link target',
+        id: 'cal-deep-001',
+        label: 'Deep Link Post',
+        platform: 'twitter',
+        scheduledDate: dates.monday9am,
+        status: PostStatus.SCHEDULED,
+      }),
+    ]);
+
+    // A link with the post in it opens its panel.
+    await calendarPage.gotoPost('cal-deep-001');
+    await expect(calendarPage.postModal).toBeVisible();
+    await expect(calendarPage.postSidebarTitle).toHaveText('Deep Link Post');
+
+    // Closing the panel takes the post out of the URL.
+    await calendarPage.closeModal();
+    await expect(calendarPage.postModal).toBeHidden();
+    await expect(authenticatedPage).not.toHaveURL(/[?&]post=/);
+
+    // Opening a post puts it back.
+    await calendarPage.getEventByText('Deep Link Post').click();
+    await expect(calendarPage.postModal).toBeVisible();
+    await expect(authenticatedPage).toHaveURL(/[?&]post=cal-deep-001/);
+  });
+
   test('should navigate to the post editor from calendar', async ({
     authenticatedPage,
   }) => {
