@@ -41,14 +41,20 @@ export function applyRateLimitHeaders(
 /**
  * Per-caller sliding-window rate limiter for the MCP transport, backed by a
  * Redis sorted set (ports the proven `ApiKeysService.checkRateLimit` pattern).
- * Fails OPEN: if Redis is unavailable or errors, requests are allowed rather
- * than hard-blocking the whole transport — consistent with the rest of the
- * codebase's Redis usage.
+ * When Redis is unavailable or errors, the same limit applies per instance from
+ * a bounded in-process window instead of allowing every request: during the
+ * 2026-11-25 cache outage the MCP ran with no limit at all for 47 minutes
+ * (#11388). The limit is then per instance, not shared, so it is looser than
+ * the Redis one by the instance count, never unlimited.
  */
 @Injectable()
 export class RateLimitService {
+  /** Callers tracked in process while Redis is down; the least recent are dropped. */
+  private static readonly LOCAL_MAX_KEYS = 10_000;
+
   private readonly limit: number;
   private readonly windowMs: number;
+  private readonly localWindows = new Map<string, number[]>();
 
   constructor(
     private readonly redisService: RedisService,
@@ -100,8 +106,8 @@ export class RateLimitService {
    * as ONE atomic Redis Lua script, so concurrent requests for the same key
    * (the MCP server is stateless/multi-instance) can never all observe the same
    * under-limit count and burst over the limit, and a blocked or allowed key is
-   * never left without a TTL. On any Redis problem the request is allowed
-   * (fail-open) rather than hard-blocking the transport.
+   * never left without a TTL. On any Redis problem the request is counted in
+   * the in-process window instead (see {@link consumeLocally}).
    *
    * Returns `[allowed(1|0), count, referenceScoreMs]` where `referenceScoreMs`
    * is the current time (allowed) or the oldest in-window entry (blocked).
@@ -123,9 +129,9 @@ export class RateLimitService {
     const client = this.redisService.getPublisher();
     if (!client) {
       this.logger.warn(
-        'Redis unavailable for MCP rate limiting, allowing request',
+        'Redis unavailable for MCP rate limiting, limiting in process',
       );
-      return this.allowResult(0);
+      return this.consumeLocally(key);
     }
 
     const now = Date.now();
@@ -162,10 +168,45 @@ export class RateLimitService {
         retryAfterSeconds: Math.max(1, resetAt - Math.floor(now / 1000)),
       };
     } catch (error: unknown) {
-      this.logger.error('MCP rate limit check failed, allowing request', {
+      this.logger.error('MCP rate limit check failed, limiting in process', {
         error: (error as Error)?.message,
       });
-      return this.allowResult(0);
+      return this.consumeLocally(key);
     }
+  }
+
+  /**
+   * Same sliding window as the Redis script, kept in this process. Bounded:
+   * a caller's timestamps expire with the window, and past LOCAL_MAX_KEYS the
+   * least recently seen caller is dropped, so a flood of distinct tokens cannot
+   * grow it without limit.
+   */
+  private consumeLocally(key: string): RateLimitResult {
+    const now = Date.now();
+    const inWindow = (this.localWindows.get(key) ?? []).filter(
+      (at) => at > now - this.windowMs,
+    );
+    this.localWindows.delete(key);
+
+    if (inWindow.length >= this.limit) {
+      this.localWindows.set(key, inWindow);
+      const resetAt = Math.floor(((inWindow[0] ?? now) + this.windowMs) / 1000);
+      return {
+        allowed: false,
+        limit: this.limit,
+        remaining: 0,
+        resetAt,
+        retryAfterSeconds: Math.max(1, resetAt - Math.floor(now / 1000)),
+      };
+    }
+
+    inWindow.push(now);
+    this.localWindows.set(key, inWindow);
+    while (this.localWindows.size > RateLimitService.LOCAL_MAX_KEYS) {
+      const oldest = this.localWindows.keys().next();
+      if (oldest.done) break;
+      this.localWindows.delete(oldest.value);
+    }
+    return this.allowResult(inWindow.length);
   }
 }
