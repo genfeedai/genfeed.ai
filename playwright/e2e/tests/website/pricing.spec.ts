@@ -14,13 +14,10 @@ test.describe('Website Pricing Page', () => {
     await page.goto('/pricing', {
       waitUntil: 'domcontentloaded',
     });
-    // Look for pricing cards/sections - typically buttons like "Get Started" or "Subscribe"
-    const ctaButtons = page.getByRole('button', {
-      name: /get started|subscribe|try|start/i,
-    });
-    await expect(ctaButtons.first()).toBeVisible({ timeout: 10_000 });
-    const count = await ctaButtons.count();
-    expect(count).toBeGreaterThanOrEqual(2);
+    // Each paid plan ends in a "Start <plan>" link to sign up.
+    const planLinks = page.getByRole('link', { name: /^start (pro|scale)$/i });
+    await expect(planLinks.first()).toBeVisible({ timeout: 10_000 });
+    expect(await planLinks.count()).toBeGreaterThanOrEqual(2);
   });
 
   test('page has correct meta title', async ({ page }) => {
