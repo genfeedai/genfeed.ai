@@ -13,6 +13,8 @@ export class CredentialRefreshProcessor extends WorkerHost {
   }
 
   async process(job: Job<CredentialRefreshJobData>): Promise<void> {
-    await this.credentials.refreshQueuedCredential(job.data.credentialId);
+    await this.credentials.refreshQueuedCredential(job.data.credentialId, {
+      isFinalAttempt: job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
+    });
   }
 }
