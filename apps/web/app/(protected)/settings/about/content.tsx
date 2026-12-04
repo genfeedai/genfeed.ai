@@ -15,6 +15,7 @@ import { getDesktopBridge } from '@/lib/desktop/runtime';
 import { isNewerRelease, parseLatestRelease } from './release-update';
 
 const subscribeToClientSurface = () => () => {};
+const COMMIT_SHA_PATTERN = /^[0-9a-f]{7,40}$/i;
 
 export default function AboutContent() {
   const translate = useTranslations('pages.about');
@@ -26,10 +27,10 @@ export default function AboutContent() {
   );
   const { version, releaseTag, commitSha, channel } = BUILD_METADATA;
   const shortSha = commitSha.slice(0, 7);
+  const commitUrl = COMMIT_SHA_PATTERN.test(commitSha)
+    ? `https://github.com/genfeedai/genfeed.ai/commit/${commitSha}`
+    : null;
   const [desktopVersion, setDesktopVersion] = useState<string | null>(null);
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>(
-    'idle',
-  );
   const [update, setUpdate] = useState<ReleaseUpdateState>({ status: 'idle' });
   const updateRequest = useRef<AbortController | null>(null);
 
@@ -65,10 +66,10 @@ export default function AboutContent() {
         ? [translate('copyDesktop', { version: desktopVersion })]
         : []),
     ].join(' · ');
-    const didCopy = await ClipboardService.getInstance().copyToClipboard(line, {
-      isSilent: true,
+    await ClipboardService.getInstance().copyToClipboard(line, {
+      errorMessage: translate('copyError'),
+      successMessage: translate('copied'),
     });
-    setCopyState(didCopy ? 'copied' : 'error');
   }
 
   async function checkUpdates() {
@@ -127,7 +128,20 @@ export default function AboutContent() {
         </div>
         <div>
           <dt className="text-muted-foreground">{translate('commit')}</dt>
-          <dd className="font-mono">{shortSha}</dd>
+          <dd className="font-mono">
+            {commitUrl ? (
+              <Link
+                href={commitUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
+                {shortSha}
+              </Link>
+            ) : (
+              shortSha
+            )}
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{translate('deployment')}</dt>
@@ -175,8 +189,6 @@ export default function AboutContent() {
         aria-live="polite"
         className="text-sm text-muted-foreground"
       >
-        {copyState === 'copied' && <p>{translate('copied')}</p>}
-        {copyState === 'error' && <p>{translate('copyError')}</p>}
         {update.status === 'current' && <p>{translate('current')}</p>}
         {update.status === 'error' && <p>{translate('updateError')}</p>}
         {update.status === 'available' && (

@@ -64,6 +64,7 @@ import { getDesktopBridge } from '@/lib/desktop/runtime';
 afterEach(() => {
   vi.unstubAllGlobals();
   metadata.releaseTag = null;
+  metadata.commitSha = 'abc123456';
   vi.mocked(getClientSurface).mockReturnValue('web');
   vi.mocked(getDeployment).mockReturnValue('self-hosted');
 });
@@ -107,6 +108,8 @@ describe('About', () => {
         'v0.1.70 · abc1234 · self-hosted · web · version 0.1.70 · channel main',
       ),
     );
+    // The outcome is a toast from the clipboard service, not text on the page.
+    expect(screen.queryByText('Build details copied.')).toBeNull();
   });
   it('shows a newer stable release from the API host', async () => {
     vi.stubGlobal(
@@ -148,6 +151,19 @@ describe('About', () => {
     expect(screen.getByText('unreleased build')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^v\d/ })).toBeNull();
     expect(screen.getByText('main')).toBeTruthy();
+  });
+  it('links the commit to its GitHub commit page', () => {
+    render(<AboutContent />);
+    const link = screen.getByRole('link', { name: 'abc1234' });
+    expect(link.getAttribute('href')).toBe(
+      'https://github.com/genfeedai/genfeed.ai/commit/abc123456',
+    );
+  });
+  it('shows a non-hash commit as plain text', () => {
+    metadata.commitSha = 'dev';
+    render(<AboutContent />);
+    expect(screen.getByText('dev')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'dev' })).toBeNull();
   });
   it('hides update checks on cloud', () => {
     vi.mocked(getDeployment).mockReturnValue('cloud');
