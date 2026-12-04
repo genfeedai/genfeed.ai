@@ -1,5 +1,6 @@
 import { McpToolInputError } from '@genfeedai/actions';
 import type { ClientService } from '@mcp/services/client.service';
+import type { ArticleResponse } from '@mcp/shared/interfaces/article.interface';
 import { formatListResult } from '@mcp/shared/utils/format-list-result.util';
 import {
   CONTENT_CAMPAIGN_TOOL_NAMES,
@@ -81,6 +82,16 @@ function readPublishedAt(args: Record<string, unknown>): string {
   return date.toISOString();
 }
 
+/** One line on what the brand check found, so a caller sees it without reading the data. */
+function describeBrandCheck(article: ArticleResponse): string {
+  const check = article.brandCheck;
+  if (!check || check.status === 'passed') return '';
+  const broken = check.violations
+    .map((violation) => `${violation.ruleText} (${violation.offendingText})`)
+    .join('; ');
+  return ` Brand check needs review: ${broken}. Fix the text and save again.`;
+}
+
 export async function handleContentTool(
   client: ClientService,
   name: string,
@@ -113,7 +124,7 @@ export async function handleContentTool(
         content: [
           {
             type: 'text' as const,
-            text: 'Reviewed article saved as a draft. Get a preview before requesting publication.',
+            text: `Reviewed article saved as a draft. Get a preview before requesting publication.${describeBrandCheck(article)}`,
           },
         ],
       };
@@ -172,7 +183,7 @@ export async function handleContentTool(
         content: [
           {
             type: 'text' as const,
-            text: `Article updated (status ${article.status}). It was not published; get a preview before requesting publication.`,
+            text: `Article updated (status ${article.status}). It was not published; get a preview before requesting publication.${describeBrandCheck(article)}`,
           },
         ],
       };

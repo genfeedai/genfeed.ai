@@ -22,6 +22,7 @@ import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import { BrandCopyCheckService } from '@api/services/brand-copy-check/brand-copy-check.service';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { ApiKeyScope } from '@genfeedai/contracts';
@@ -66,6 +67,8 @@ export class ArticlesController extends BaseCRUDController<
     public readonly loggerService: LoggerService,
     @Optional()
     private readonly evaluationProjection?: ContentEvaluationProjectionService,
+    @Optional()
+    private readonly brandCopyCheckService?: BrandCopyCheckService,
   ) {
     // ArticleSerializer would need to be created, using null for now
     super(loggerService, articlesService, ArticleSerializer, 'Article', [
@@ -127,7 +130,55 @@ export class ArticlesController extends BaseCRUDController<
     @Body() createDto: CreateArticleDto,
   ) {
     const brandId = await this.resolveBrand(user, createDto.brandId);
-    return super.create(request, user, { ...createDto, brandId });
+    const document = await super.create(request, user, {
+      ...createDto,
+      brandId,
+    });
+    return this.withBrandCheck(
+      request,
+      user,
+      brandId,
+      createDto.content,
+      document,
+    );
+  }
+
+  /**
+   * An agent that wrote the article itself asks for the brand check with
+   * `?brandCheck=true`; it comes back in the document's `meta`. The article
+   * stays a draft either way, and publishing still refuses reader-copy leaks.
+   */
+  private async withBrandCheck<T extends object>(
+    request: Request,
+    user: User,
+    brandId: string | undefined,
+    content: string | undefined,
+    document: T,
+  ): Promise<T> {
+    if (
+      request.query.brandCheck !== 'true' ||
+      !this.brandCopyCheckService ||
+      !brandId ||
+      !content
+    ) {
+      return document;
+    }
+    try {
+      const brandCheck = await this.brandCopyCheckService.check({
+        apiKeyId: user.apiKeyId,
+        brandId,
+        contentType: 'article',
+        isApiKey: user.isApiKey,
+        organizationId: user.organizationId,
+        scopes: user.scopes,
+        text: content,
+        userId: user.userId ?? user.id,
+      });
+      const { meta } = document as { meta?: Record<string, unknown> };
+      return { ...document, meta: { ...meta, brandCheck } };
+    } catch {
+      return document;
+    }
   }
 
   @Delete(':id')
@@ -358,7 +409,13 @@ export class ArticlesController extends BaseCRUDController<
           brandId,
         );
 
-    return serializeSingle(request, this.serializer, data);
+    return this.withBrandCheck(
+      request,
+      user,
+      brandId,
+      updateDto.content,
+      serializeSingle(request, this.serializer, data),
+    );
   }
 
   @TenantReadPolicy('owner')

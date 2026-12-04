@@ -162,6 +162,7 @@ import { AgentSourceIngestModule } from '@api/services/agent-source-ingest/agent
 import { AgentSpawnModule } from '@api/services/agent-spawn/agent-spawn.module';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
 import { AutonomousPublishingModule } from '@api/services/autonomous-publishing/autonomous-publishing.module';
+import { BrandCopyCheckModule } from '@api/services/brand-copy-check/brand-copy-check.module';
 import { CacheService } from '@api/services/cache/cache.service';
 import { CollaborationAlertsModule } from '@api/services/collaboration-alerts/collaboration-alerts.module';
 import { ContentQualityModule } from '@api/services/content-quality/content-quality.module';
@@ -198,6 +199,7 @@ import { Module } from '@nestjs/common';
     AgentWorkObjectService,
   ],
   imports: [
+    BrandCopyCheckModule,
     BrandAccessModule,
     CommonModule,
     SignupPrefillModule,

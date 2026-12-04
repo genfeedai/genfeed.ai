@@ -100,7 +100,7 @@ describe('reviewed article lifecycle', () => {
           },
         },
         method: 'post',
-        path: '/articles',
+        path: '/articles?brandCheck=true',
       },
     ]);
   });

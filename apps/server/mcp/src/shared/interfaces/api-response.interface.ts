@@ -4,6 +4,7 @@
 export interface ApiResponse<T> {
   data?: T;
   meta?: {
+    brandCheck?: unknown;
     total?: number;
     page?: number;
     limit?: number;
