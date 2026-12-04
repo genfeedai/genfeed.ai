@@ -8,7 +8,14 @@ import type {
 } from '@genfeedai/contracts/interfaces/ui/command-palette.interface';
 import { CommandPaletteService } from '@genfeedai/services/core/command-palette.service';
 import { logger } from '@genfeedai/services/core/logger.service';
-import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { CommandPaletteContext } from './command-palette.context';
 
 export function CommandPaletteProvider({
@@ -22,6 +29,8 @@ export function CommandPaletteProvider({
     recentCommands: CommandPaletteService.getRecentCommands(),
     selectedIndex: 0,
   }));
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   // use-effect-audit: ignore subscribes to the command registry service
   useEffect(() => {
@@ -105,26 +114,32 @@ export function CommandPaletteProvider({
   // use-effect-audit: ignore subscribes to window keydown for the palette shortcuts
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
+      const currentState = stateRef.current;
+
       if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
         event.preventDefault();
         toggle();
       }
 
-      if (event.key === 'Escape' && state.isOpen) {
+      if (event.key === 'Escape' && currentState.isOpen) {
         setState((prev) => ({ ...prev, ...getClosedState() }));
         logger.info('Command palette closed');
       }
 
-      if (state.isOpen) {
+      if (currentState.isOpen) {
         if (event.key === 'ArrowDown') {
           event.preventDefault();
           selectNext();
         } else if (event.key === 'ArrowUp') {
           event.preventDefault();
           selectPrevious();
-        } else if (event.key === 'Enter' && state.filteredCommands.length > 0) {
+        } else if (
+          event.key === 'Enter' &&
+          currentState.filteredCommands.length > 0
+        ) {
           event.preventDefault();
-          const selectedCommand = state.filteredCommands[state.selectedIndex];
+          const selectedCommand =
+            currentState.filteredCommands[currentState.selectedIndex];
           if (selectedCommand) {
             executeCommand(selectedCommand.id);
           }
@@ -134,16 +149,7 @@ export function CommandPaletteProvider({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    state.isOpen,
-    state.selectedIndex,
-    state.filteredCommands,
-    toggle,
-    selectNext,
-    selectPrevious,
-    executeCommand,
-    getClosedState,
-  ]);
+  }, [toggle, selectNext, selectPrevious, executeCommand, getClosedState]);
 
   const open = useCallback(() => {
     setState((prev) => ({
@@ -179,18 +185,32 @@ export function CommandPaletteProvider({
     CommandPaletteService.unregisterCommands(commandIds);
   }, []);
 
-  const value: ICommandPaletteContext = {
-    close,
-    executeCommand,
-    open,
-    registerCommands,
-    selectNext,
-    selectPrevious,
-    setQuery,
-    state,
-    toggle,
-    unregisterCommands,
-  };
+  const value = useMemo<ICommandPaletteContext>(
+    () => ({
+      close,
+      executeCommand,
+      open,
+      registerCommands,
+      selectNext,
+      selectPrevious,
+      setQuery,
+      state,
+      toggle,
+      unregisterCommands,
+    }),
+    [
+      close,
+      executeCommand,
+      open,
+      registerCommands,
+      selectNext,
+      selectPrevious,
+      setQuery,
+      state,
+      toggle,
+      unregisterCommands,
+    ],
+  );
 
   return (
     <CommandPaletteContext.Provider value={value}>

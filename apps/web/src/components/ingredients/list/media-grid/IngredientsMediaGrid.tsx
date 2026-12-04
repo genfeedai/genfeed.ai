@@ -13,6 +13,7 @@ import {
 } from '@ui/lazy/masonry/LazyMasonry';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Skeleton } from '@ui/primitives/skeleton';
+import { useMemo, useRef } from 'react';
 import IngredientTileOverlays from '@/components/ingredients/ingredient-tile-overlays';
 import type { IngredientsMediaGridProps } from '@/props/content/ingredient.props';
 import IngredientAudioTile from './IngredientAudioTile';
@@ -70,6 +71,24 @@ export default function IngredientsMediaGrid({
   onCopyPrompt,
   onReprompt,
 }: IngredientsMediaGridProps) {
+  const videoModelCacheRef = useRef(new WeakMap<IIngredient, Video>());
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const videoModels = useMemo(() => {
+    const cache = videoModelCacheRef.current;
+    const models = new Map<string, Video>();
+    for (const item of items) {
+      if (isVideoIngredient(item)) {
+        let model = cache.get(item);
+        if (!model) {
+          model = new Video(item as IVideo);
+          cache.set(item, model);
+        }
+        models.set(item.id, model);
+      }
+    }
+    return models;
+  }, [items]);
+
   if (isLoading) {
     return <IngredientsMediaGridSkeleton />;
   }
@@ -89,7 +108,7 @@ export default function IngredientsMediaGrid({
   const isReviewEnabled = isActionsEnabled && Boolean(reviewHandler);
 
   const renderIngredient = (ingredient: IIngredient) => {
-    const isSelected = selectedIds.includes(ingredient.id);
+    const isSelected = selectedIdSet.has(ingredient.id);
 
     const tileKind = getIngredientTileKind(ingredient);
 
@@ -118,10 +137,12 @@ export default function IngredientsMediaGrid({
     }
 
     if (isVideoIngredient(ingredient)) {
+      const videoModel =
+        videoModels.get(ingredient.id) ?? new Video(ingredient as IVideo);
       return (
         <div key={ingredient.id} className="group relative">
           <LazyMasonryVideo
-            video={new Video(ingredient as IVideo)}
+            video={videoModel}
             isSelected={isSelected}
             isActionsEnabled={isActionsEnabled}
             isDragEnabled={isDragEnabled}

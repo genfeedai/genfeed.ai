@@ -16,7 +16,7 @@ import {
 } from '@/lib/query-cache/persisted-query-cache';
 
 /** How long the cache must be quiet before a snapshot is written. */
-const PERSISTED_QUERY_CACHE_WRITE_DELAY_MS = 500;
+const PERSISTED_QUERY_CACHE_WRITE_DELAY_MS = 2_000;
 
 const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID ?? 'development';
 
@@ -124,7 +124,15 @@ export default function PersistedQueryCacheGate({
       }
     };
 
-    const unsubscribe = queryClient.getQueryCache().subscribe(schedule);
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      const isPersistMutation =
+        (event.type === 'updated' && event.action.type === 'success') ||
+        event.type === 'removed';
+      if (!isPersistMutation || !event.query.meta?.persist) {
+        return;
+      }
+      schedule();
+    });
     window.addEventListener('pagehide', flush);
 
     return () => {

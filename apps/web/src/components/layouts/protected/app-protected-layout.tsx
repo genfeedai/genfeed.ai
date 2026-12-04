@@ -1,6 +1,5 @@
 'use client';
 
-import LibrarySidebarNav from '@app/(protected)/[orgSlug]/[brandSlug]/library/library-sidebar-nav';
 import {
   AppAssetCatalogBoundary,
   renderAppGlobalModal,
@@ -31,7 +30,6 @@ import ProductionDataBanner from '@/components/banners/production-data/Productio
 import { CommandPaletteInitializer } from '@/components/command-palette/command-palette-initializer/CommandPaletteInitializer';
 import { PageCommandsBridge } from '@/components/command-palette/page-commands-bridge/PageCommandsBridge';
 import OnboardingGuard from '@/components/guards/onboarding/OnboardingGuard';
-import IngredientSidebarPanel from '@/components/ingredients/inspector/IngredientSidebarPanel';
 import AppLayout from '@/components/layouts/app/AppLayout';
 import AppProtectedRail from '@/components/shell/AppProtectedRail';
 import AppProtectedTopbar from '@/components/shell/AppProtectedTopbar';
@@ -86,6 +84,19 @@ const LazyCommandPalette = dynamic(
   { ssr: false },
 );
 
+const LazyLibrarySidebarNav = dynamic(
+  () =>
+    import(
+      '@app/(protected)/[orgSlug]/[brandSlug]/library/library-sidebar-nav'
+    ),
+  { ssr: false },
+);
+
+const LazyIngredientSidebarPanel = dynamic(
+  () => import('@/components/ingredients/inspector/IngredientSidebarPanel'),
+  { ssr: false },
+);
+
 // Mounted only while an ingredient is selected, so the library catalog the
 // inspector needs loads on first use rather than on every protected page.
 function IngredientSidebar() {
@@ -97,7 +108,7 @@ function IngredientSidebar() {
 
   return (
     <AppAssetCatalogBoundary>
-      <IngredientSidebarPanel />
+      <LazyIngredientSidebarPanel />
     </AppAssetCatalogBoundary>
   );
 }
@@ -220,7 +231,7 @@ function AppLayoutWithDynamicMenu({
                 className="flex h-full min-h-0 flex-col"
                 data-testid="library-nav-panel"
               >
-                <LibrarySidebarNav />
+                <LazyLibrarySidebarNav />
               </div>
             ),
             sectionLabel: 'Library',

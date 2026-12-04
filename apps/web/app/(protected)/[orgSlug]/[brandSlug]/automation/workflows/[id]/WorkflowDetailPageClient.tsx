@@ -3,34 +3,23 @@
 import { useAgentChatStore } from '@genfeedai/agent';
 import type { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import {
-  buildWorkflowEtaSnapshot,
-  formatEtaDuration,
-  formatEtaRange,
-  shouldDisplayEta,
-} from '@helpers/generation-eta.helper';
-import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { EnvironmentService } from '@services/core/environment.service';
-import { logger } from '@services/core/logger.service';
-import { Alert } from '@ui/primitives/alert';
-import { ReactFlowProvider } from '@xyflow/react';
-import type { WorkflowDetailPageClientProps } from '@/features/automation/props/workflow-detail-page-client.props';
-import '@xyflow/react/dist/style.css';
-
-import {
   GeometryNodeInspector,
   useGeometryRunGuard,
-  WorkflowEditorShell,
 } from '@genfeedai/workflows/ui';
 import {
   type WorkflowUIConfig,
   WorkflowUIProvider,
 } from '@genfeedai/workflows/ui/provider';
-import {
-  selectEdges,
-  selectNodes,
-  useWorkflowStore,
-} from '@genfeedai/workflows/ui/stores';
+import { useWorkflowStore } from '@genfeedai/workflows/ui/stores';
+import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { EnvironmentService } from '@services/core/environment.service';
+import { logger } from '@services/core/logger.service';
+import { Alert } from '@ui/primitives/alert';
+import { ReactFlowProvider } from '@xyflow/react';
+import dynamic from 'next/dynamic';
 import { useCallback, useMemo, useState } from 'react';
+import type { WorkflowDetailPageClientProps } from '@/features/automation/props/workflow-detail-page-client.props';
+import '@xyflow/react/dist/style.css';
 import '@genfeedai/workflows/ui/styles';
 import '@/features/workflows/styles/workflow-scope.css';
 
@@ -47,22 +36,70 @@ import { WorkflowRunPanel } from '@/features/workflows/components/WorkflowRunPan
 import { useCloudWorkflow } from '@/features/workflows/hooks/useCloudWorkflow';
 import { useWorkflowActionDefaults } from '@/features/workflows/hooks/useWorkflowActionDefaults';
 import { cloudNodeTypes } from '@/features/workflows/nodes/merged-node-types';
+import type { WorkflowDetailTopbarProps } from '@/features/workflows/props/workflow-page-topbar.props';
 import { createWorkflowApiService } from '@/features/workflows/services/workflow-api';
 import { useCloudWorkflowStore } from '@/features/workflows/stores/cloud-workflow-store';
 import { requestMissingWorkflowInputs } from '@/features/workflows/utils/request-missing-inputs';
 import {
-  coerceWorkflowItems,
-  getWorkflowNodeConfig,
-  getWorkflowNodeLabel,
-  type WorkflowGraphEdgeLike,
-  type WorkflowGraphNodeLike,
-} from '@/features/workflows/utils/workflow-graph';
+  formatWorkflowEstimateLabel,
+  selectWorkflowEstimateTopologyKey,
+} from '@/features/workflows/utils/workflow-estimate';
 import { createEditorWorkflowRunTracker } from '@/lib/analytics';
 import { workflowsApi } from '@/lib/api';
 import { getExecutionProviderHeaders } from '@/lib/api/execution-headers';
 import { postWorkflowExecution } from '@/lib/api/execution-http-client';
 import { createSettingsSyncService } from '@/lib/api/settings-sync';
 import { applyEditOperations } from '@/lib/chat/editOperations';
+
+const LazyWorkflowEditorShell = dynamic(
+  () =>
+    import('@genfeedai/workflows/ui').then((mod) => ({
+      default: mod.WorkflowEditorShell,
+    })),
+  { ssr: false },
+);
+
+/**
+ * Leaf subscriber for topology-only estimate and empty-state checks so dragging
+ * nodes at 60fps never re-renders the workflow page root or editor shell.
+ */
+function WorkflowDetailTopbar({
+  currentWorkflowId,
+  graphChrome,
+  isRunning,
+  lifecycle,
+  onArchive,
+  onPublish,
+  onRun,
+  onSchedule,
+  title,
+}: WorkflowDetailTopbarProps) {
+  // A saved workflow always has a workflowId once loaded, so this only ever
+  // trips for a workflow whose save has not landed yet (#4664).
+  const isUnsavedEmpty = useWorkflowStore(
+    ({ nodes }) => !currentWorkflowId && nodes.length === 0,
+  );
+  const topologyKey = useWorkflowStore(selectWorkflowEstimateTopologyKey);
+  const workflowEstimateLabel = useMemo(() => {
+    void topologyKey;
+    return formatWorkflowEstimateLabel(useWorkflowStore.getState());
+  }, [topologyKey]);
+
+  return (
+    <WorkflowEditorSectionTopbar
+      estimateLabel={workflowEstimateLabel}
+      graphChrome={graphChrome}
+      isRunning={isRunning}
+      isUnsavedEmpty={isUnsavedEmpty}
+      lifecycle={lifecycle}
+      onArchive={onArchive}
+      onPublish={onPublish}
+      onRun={onRun}
+      onSchedule={onSchedule}
+      title={title}
+    />
+  );
+}
 
 /**
  * Workflow detail page - inlines the editor composition directly.
@@ -126,43 +163,6 @@ export default function WorkflowDetailPageClient({
     }
     setShowExecutionPanel(false);
   }, [initialExecutionId]);
-
-  const nodes = useWorkflowStore(selectNodes);
-  const edges = useWorkflowStore(selectEdges);
-  const safeNodes = coerceWorkflowItems<WorkflowGraphNodeLike>(nodes);
-  const safeEdges = coerceWorkflowItems<WorkflowGraphEdgeLike>(edges);
-  // A saved workflow always has a workflowId once loaded, so this only ever
-  // trips for a workflow whose save has not landed yet (#4664).
-  const isUnsavedEmpty = !currentWorkflowId && nodes.length === 0;
-
-  const workflowEstimate = useMemo(() => {
-    return buildWorkflowEtaSnapshot({
-      currentPhase: 'Queued',
-      edges: safeEdges.map((edge: (typeof safeEdges)[number]) => ({
-        source: edge.source,
-        target: edge.target,
-      })),
-      nodes: safeNodes.map((node: (typeof safeNodes)[number]) => ({
-        config: getWorkflowNodeConfig(node),
-        id: node.id,
-        label: getWorkflowNodeLabel(node),
-        type: node.type ?? 'unknown',
-      })),
-    });
-  }, [safeEdges, safeNodes]);
-
-  const workflowEstimateLabel = useMemo(() => {
-    if (!shouldDisplayEta(workflowEstimate)) {
-      return null;
-    }
-    const estimatedDurationMs = workflowEstimate.estimatedDurationMs;
-    if (!estimatedDurationMs) {
-      return null;
-    }
-    return workflowEstimate.etaConfidence === 'low'
-      ? `Usually ${formatEtaRange(estimatedDurationMs)}`
-      : `Typical run ~${formatEtaDuration(estimatedDurationMs)}`;
-  }, [workflowEstimate]);
 
   const workflowUiConfig = useMemo<WorkflowUIConfig>(
     () => ({
@@ -304,12 +304,16 @@ export default function WorkflowDetailPageClient({
     void handleRun();
   }, [handleRun, hasRunInputs]);
 
+  const handleOpenScheduleDialog = useCallback(() => {
+    setIsScheduleDialogOpen(true);
+  }, []);
+
   return (
     <WorkflowUIProvider config={workflowUiConfig}>
       <ReactFlowProvider>
         <div className="workflow-scope workflow-editor-shell flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground">
-          <WorkflowEditorSectionTopbar
-            estimateLabel={workflowEstimateLabel}
+          <WorkflowDetailTopbar
+            currentWorkflowId={currentWorkflowId}
             graphChrome={
               <CloudWorkflowToolbar
                 isSaving={isSaving}
@@ -323,12 +327,11 @@ export default function WorkflowDetailPageClient({
               />
             }
             isRunning={isRunning}
-            isUnsavedEmpty={isUnsavedEmpty}
             lifecycle={lifecycle}
             onArchive={handleArchive}
             onPublish={handlePublish}
             onRun={handleRunButtonClick}
-            onSchedule={() => setIsScheduleDialogOpen(true)}
+            onSchedule={handleOpenScheduleDialog}
             title={workflowName || 'Workflow editor'}
           />
 
@@ -351,7 +354,7 @@ export default function WorkflowDetailPageClient({
                 data-testid="workflow-editor-loading-shell"
               />
             ) : (
-              <WorkflowEditorShell
+              <LazyWorkflowEditorShell
                 nodeTypes={cloudNodeTypes}
                 rightPanel={
                   showRunPanel ? (

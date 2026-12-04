@@ -47,7 +47,6 @@ export interface ContentCalendarLoadOptions {
   filters: ReleaseCalendarFilters;
   notificationsService: Pick<NotificationsService, 'error'>;
 }
-/** One cached read of the calendar: everything it draws for a window. */
 /** The services the content calendar read uses, built from one token. */
 export interface ContentCalendarServices {
   articles: ArticlesService;
@@ -56,11 +55,10 @@ export interface ContentCalendarServices {
   releaseGroups: ReleaseGroupsService;
 }
 
-export interface ContentCalendarData {
+export interface CalendarSupplementaryData {
   articles: IArticle[];
   cadences: IPostingCadence[];
   newsletters: Newsletter[];
-  releases: IReleaseGroup[];
   slots: ICalendarSlot[];
 }
 export interface CalendarReleaseActionsOptions {

@@ -829,5 +829,64 @@ describe('useMasonryGrid', () => {
       expect(result.current.isLayoutReady).toBe(false);
       expect(result.current.containerHeight).toBe(0);
     });
+
+    it('batches multiple ResizeObserver notifications within one animation frame', () => {
+      const queuedFrames: FrameRequestCallback[] = [];
+      vi.stubGlobal(
+        'requestAnimationFrame',
+        (callback: FrameRequestCallback) => {
+          queuedFrames.push(callback);
+          return queuedFrames.length;
+        },
+      );
+
+      const { container } = mountObservedContainer([100, 100, 100], {
+        columns: { desktop: 2, mobile: 1, tablet: 2 },
+        gap: 8,
+        minColumnWidth: 240,
+      });
+      // Drain initial layout rAFs
+      while (queuedFrames.length > 0) {
+        act(() => {
+          queuedFrames.shift()?.(0);
+        });
+      }
+
+      const observer = MockResizeObserver.instances.at(-1);
+      const tiles = Array.from(container.children) as HTMLElement[];
+      Object.defineProperty(tiles[0], 'offsetHeight', {
+        configurable: true,
+        value: 250,
+      });
+
+      act(() => {
+        observer?.callback(
+          [{ target: tiles[0] } as unknown as ResizeObserverEntry],
+          observer as unknown as ResizeObserver,
+        );
+        observer?.callback(
+          [{ target: tiles[1] } as unknown as ResizeObserverEntry],
+          observer as unknown as ResizeObserver,
+        );
+        observer?.callback(
+          [{ target: tiles[2] } as unknown as ResizeObserverEntry],
+          observer as unknown as ResizeObserver,
+        );
+      });
+
+      expect(queuedFrames).toHaveLength(1);
+
+      act(() => {
+        queuedFrames.shift()?.(0);
+        vi.runAllTimers();
+      });
+      while (queuedFrames.length > 0) {
+        act(() => {
+          queuedFrames.shift()?.(0);
+        });
+      }
+
+      expect(tileOffset(tiles[2])).toEqual({ x: 504, y: 108 });
+    });
   });
 });

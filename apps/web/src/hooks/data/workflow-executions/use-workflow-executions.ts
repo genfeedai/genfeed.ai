@@ -28,6 +28,8 @@ export interface UseWorkflowExecutionsReturn {
   executions: IWorkflowExecution[];
   pageTotals: IPageTotals;
   isLoading: boolean;
+  /** True while there is no data yet, including a read that is held. */
+  isPending: boolean;
   isError: boolean;
   isRefreshing: boolean;
   /** True when the last statistics request failed, or resolved with
@@ -241,6 +243,7 @@ export function useWorkflowExecutions(
     isRefreshing: isFetching && !isPending,
     isError,
     isLoading: options.enabled !== false && isPending,
+    isPending,
     isStatsDegraded: data?.isStatsDegraded ?? false,
     refresh: async () => {
       await refetch();

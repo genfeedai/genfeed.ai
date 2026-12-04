@@ -3,7 +3,6 @@
 @import "./animate.css";
 @import "./theme.css";
 @import "./shadcn-theme.css";
-@import "./calendar.css";
 @import "./genfeed.css";
 
 /* Class sources live in each app's CSS entry so a product compile does not
@@ -328,13 +327,40 @@ a {
 
 /* Scrollbars ride the translucent ladder, so they invert with the theme on
    their own — no light-mode override, and no assumption about what colour the
-   surface underneath them happens to be. */
-* {
+   surface underneath them happens to be. Scoped to scrollable containers rather
+   than universal `*` / `*:hover` to avoid style-recalc storms on pointer moves. */
+:where(
+  html,
+  body,
+  textarea,
+  pre,
+  [class*="overflow-auto"],
+  [class*="overflow-scroll"],
+  [class*="overflow-y-auto"],
+  [class*="overflow-x-auto"],
+  [class*="overflow-y-scroll"],
+  [class*="overflow-x-scroll"],
+  [data-radix-scroll-area-viewport],
+  [data-scrollable]
+) {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
 
-*:hover {
+:where(
+  html,
+  body,
+  textarea,
+  pre,
+  [class*="overflow-auto"],
+  [class*="overflow-scroll"],
+  [class*="overflow-y-auto"],
+  [class*="overflow-x-auto"],
+  [class*="overflow-y-scroll"],
+  [class*="overflow-x-scroll"],
+  [data-radix-scroll-area-viewport],
+  [data-scrollable]
+):hover {
   scrollbar-color: var(--gray-alpha-300) transparent;
 }
 

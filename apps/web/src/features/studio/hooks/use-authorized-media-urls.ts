@@ -9,8 +9,10 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { viewerKeyPart } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useQueries } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 const MAX_ATTEMPTS = 40;
+const MIN_EXPIRY_REFRESH_MS = 15_000;
 const PENDING_POLL_MS = 3000;
 const REFRESH_MARGIN_MS = 30_000;
 
@@ -93,28 +95,38 @@ export function useAuthorizedMediaUrls(
           if (grant?.state === 'READY' && grant.url) {
             return grant.expiresAt
               ? Math.max(
-                  1000,
+                  MIN_EXPIRY_REFRESH_MS,
                   Date.parse(grant.expiresAt) - Date.now() - REFRESH_MARGIN_MS,
                 )
               : false;
           }
           return PENDING_POLL_MS;
         },
-        refetchIntervalInBackground: true,
+        refetchIntervalInBackground: false,
         retry: false,
         staleTime: Number.POSITIVE_INFINITY,
       };
     }),
   });
 
-  const urls: Record<string, string | undefined> = {};
-  entries.forEach(([key, ingredient], index) => {
-    const grant = reads[index]?.data ?? ingredient.mediaDelivery;
-    urls[key] = ingredient.isDeleted
-      ? undefined
-      : grant
-        ? (grant.url ?? undefined)
-        : ingredient.cdnUrl || ingredient.ingredientUrl || undefined;
-  });
-  return urls;
+  const urlsSignature = JSON.stringify(
+    entries.map(([key, ingredient], index) => {
+      const grant = reads[index]?.data ?? ingredient.mediaDelivery;
+      const url = ingredient.isDeleted
+        ? null
+        : grant
+          ? (grant.url ?? null)
+          : ingredient.cdnUrl || ingredient.ingredientUrl || null;
+      return [key, url] as const;
+    }),
+  );
+
+  return useMemo(() => {
+    const parsed = JSON.parse(urlsSignature) as Array<[string, string | null]>;
+    const urls: Record<string, string | undefined> = {};
+    for (const [key, url] of parsed) {
+      urls[key] = url ?? undefined;
+    }
+    return urls;
+  }, [urlsSignature]);
 }

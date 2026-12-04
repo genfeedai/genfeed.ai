@@ -11,9 +11,11 @@ import * as Sentry from '@sentry/nextjs';
  */
 
 const MIB = 1024 * 1024;
-const SAMPLE_INTERVAL_MS = 5_000;
+const SAMPLE_INTERVAL_MS = 20_000;
 const HISTORY_LENGTH = 24;
 const TOP_URLS = 8;
+// Only walk the DOM once heap usage rises into a softer warning band.
+const DOM_NODE_SAMPLE_THRESHOLD_MIB = 512;
 // A normal session sits well under 400 MiB. The crashes seen reached the
 // 4 GiB limit within two to eighteen minutes, so each step leaves time to send.
 const HEAP_THRESHOLDS_MIB = [768, 1536, 2560] as const;
@@ -167,13 +169,21 @@ export function startHeapWatchdog(): () => void {
   const reported = new Set<number>();
 
   const sample = () => {
+    if (document.visibilityState === 'hidden') {
+      return;
+    }
+
     const memory = readMemory();
     if (!memory) {
       return;
     }
 
+    const heapMiB = memory.usedJSHeapSize / MIB;
     history.push({
-      domNodes: document.getElementsByTagName('*').length,
+      domNodes:
+        heapMiB >= DOM_NODE_SAMPLE_THRESHOLD_MIB
+          ? document.getElementsByTagName('*').length
+          : 0,
       heapMiB: toMiB(memory.usedJSHeapSize),
       secondsSinceStart: Math.round((performance.now() - startedAt) / 1000),
     });
@@ -181,7 +191,6 @@ export function startHeapWatchdog(): () => void {
       history.shift();
     }
 
-    const heapMiB = memory.usedJSHeapSize / MIB;
     const crossed = HEAP_THRESHOLDS_MIB.filter(
       (threshold) => heapMiB >= threshold && !reported.has(threshold),
     );

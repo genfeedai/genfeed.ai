@@ -93,18 +93,153 @@ vi.mock(
   }),
 );
 
-function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { gcTime: 0, retry: false, staleTime: 0 },
-    },
-  });
+function renderWithQueryClient(ui: ReactNode, queryClient?: QueryClient) {
+  const client =
+    queryClient ??
+    new QueryClient({
+      defaultOptions: {
+        queries: { gcTime: 0, retry: false, staleTime: 0 },
+      },
+    });
 
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    );
-  };
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
+
+function BrandCountConsumer() {
+  const { brands } = useBrand();
+  return <span data-testid="brand-count">{String(brands.length)}</span>;
+}
+
+function FullBootstrapConsumer() {
+  const { brandId, brands, fleetCapabilities, organizationId, settings } =
+    useBrand();
+
+  return (
+    <div>
+      <span data-testid="brand-id">{brandId}</span>
+      <span data-testid="organization-id">{organizationId}</span>
+      <span data-testid="brand-count">{String(brands.length)}</span>
+      <span data-testid="enabled-models">
+        {String(settings?.enabledModelIds?.length ?? 0)}
+      </span>
+      <span data-testid="enabled-model-id">
+        {String(settings?.enabledModelIds?.[0] ?? '')}
+      </span>
+      <span data-testid="fleet-brand-enabled">
+        {String(fleetCapabilities?.brandEnabled)}
+      </span>
+    </div>
+  );
+}
+
+function BrandOrgConsumer() {
+  const { brandId, organizationId } = useBrand();
+
+  return (
+    <div>
+      <span data-testid="brand-id">{brandId}</span>
+      <span data-testid="organization-id">{organizationId}</span>
+    </div>
+  );
+}
+
+function RefreshSettingsConsumer({
+  onRefreshReady,
+}: {
+  onRefreshReady: (refresh: () => Promise<void>) => void;
+}) {
+  const brand = useBrand();
+  onRefreshReady(brand.refreshSettings);
+
+  return (
+    <span data-testid="enabled-model-id">
+      {String(brand.settings?.enabledModelIds?.[0] ?? '')}
+    </span>
+  );
+}
+
+function EmptyBootstrapConsumer() {
+  const { brandId, brands, organizationId, settings } = useBrand();
+
+  return (
+    <div>
+      <span data-testid="brand-id">{brandId || 'none'}</span>
+      <span data-testid="organization-id">{organizationId || 'none'}</span>
+      <span data-testid="brand-count">{String(brands.length)}</span>
+      <span data-testid="settings">{settings ? 'present' : 'none'}</span>
+    </div>
+  );
+}
+
+function BrandScopeConsumer() {
+  const { brands, isBrandScopeResolved } = useBrand();
+
+  return (
+    <div>
+      <span data-testid="brand-count">{String(brands.length)}</span>
+      <span data-testid="brand-scope-resolved">
+        {String(isBrandScopeResolved)}
+      </span>
+    </div>
+  );
+}
+
+function BrandOrgCountConsumer() {
+  const { brandId, brands, organizationId } = useBrand();
+
+  return (
+    <div>
+      <span data-testid="brand-id">{brandId}</span>
+      <span data-testid="organization-id">{organizationId}</span>
+      <span data-testid="brand-count">{String(brands.length)}</span>
+    </div>
+  );
+}
+
+function SelectedBrandConsumer() {
+  const { brandId, selectedBrand } = useBrand();
+
+  return (
+    <div>
+      <span data-testid="brand-id">{brandId}</span>
+      <span data-testid="selected-brand">{selectedBrand?.label}</span>
+    </div>
+  );
+}
+
+function BrandReadyConsumer() {
+  const { brandId, isReady, organizationId } = useBrand();
+
+  return (
+    <div>
+      <span data-testid="brand-id">{brandId}</span>
+      <span data-testid="organization-id">{organizationId}</span>
+      <span data-testid="is-ready">{String(isReady)}</span>
+    </div>
+  );
+}
+
+function OrganizationIdConsumer() {
+  const { organizationId } = useBrand();
+
+  return <span data-testid="organization-id">{organizationId || 'none'}</span>;
+}
+
+function SelfHostedBrandConsumer() {
+  const { brandId, brands, isReady, organizationId, selectedBrand } =
+    useBrand();
+
+  return (
+    <div>
+      <span data-testid="brand-id">{brandId}</span>
+      <span data-testid="organization-id">{organizationId}</span>
+      <span data-testid="brand-count">{String(brands.length)}</span>
+      <span data-testid="selected-brand">{selectedBrand?.label}</span>
+      <span data-testid="is-ready">{String(isReady)}</span>
+    </div>
+  );
 }
 
 describe('BrandProvider', () => {
@@ -161,36 +296,10 @@ describe('BrandProvider', () => {
   });
 
   it('hydrates brand, settings, and fleet state from the bootstrap payload', () => {
-    function Consumer() {
-      const { brandId, brands, fleetCapabilities, organizationId, settings } =
-        useBrand();
-
-      return (
-        <div>
-          <span data-testid="brand-id">{brandId}</span>
-          <span data-testid="organization-id">{organizationId}</span>
-          <span data-testid="brand-count">{String(brands.length)}</span>
-          <span data-testid="enabled-models">
-            {String(settings?.enabledModelIds?.length ?? 0)}
-          </span>
-          <span data-testid="enabled-model-id">
-            {String(settings?.enabledModelIds?.[0] ?? '')}
-          </span>
-          <span data-testid="fleet-brand-enabled">
-            {String(fleetCapabilities?.brandEnabled)}
-          </span>
-        </div>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={initialBootstrap as never}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={initialBootstrap as never}>
+        <FullBootstrapConsumer />
+      </BrandProvider>,
     );
 
     expect(screen.getByTestId('brand-id')).toHaveTextContent('brand_123');
@@ -204,25 +313,10 @@ describe('BrandProvider', () => {
   });
 
   it('uses bootstrap data without triggering service calls on mount', () => {
-    function Consumer() {
-      const { brandId, organizationId } = useBrand();
-
-      return (
-        <div>
-          <span data-testid="brand-id">{brandId}</span>
-          <span data-testid="organization-id">{organizationId}</span>
-        </div>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={initialBootstrap as never}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={initialBootstrap as never}>
+        <BrandOrgConsumer />
+      </BrandProvider>,
     );
 
     expect(screen.getByTestId('brand-id')).toHaveTextContent('brand_123');
@@ -245,25 +339,14 @@ describe('BrandProvider', () => {
 
     let refreshSettings: (() => Promise<void>) | undefined;
 
-    function Consumer() {
-      const brand = useBrand();
-      refreshSettings = brand.refreshSettings;
-
-      return (
-        <span data-testid="enabled-model-id">
-          {String(brand.settings?.enabledModelIds?.[0] ?? '')}
-        </span>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={initialBootstrap as never}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={initialBootstrap as never}>
+        <RefreshSettingsConsumer
+          onRefreshReady={(refresh) => {
+            refreshSettings = refresh;
+          }}
+        />
+      </BrandProvider>,
     );
 
     expect(screen.getByTestId('enabled-model-id')).toHaveTextContent(
@@ -296,27 +379,10 @@ describe('BrandProvider', () => {
       settings: null,
     };
 
-    function Consumer() {
-      const { brandId, brands, organizationId, settings } = useBrand();
-
-      return (
-        <div>
-          <span data-testid="brand-id">{brandId || 'none'}</span>
-          <span data-testid="organization-id">{organizationId || 'none'}</span>
-          <span data-testid="brand-count">{String(brands.length)}</span>
-          <span data-testid="settings">{settings ? 'present' : 'none'}</span>
-        </div>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={emptyBootstrap as never}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={emptyBootstrap as never}>
+        <EmptyBootstrapConsumer />
+      </BrandProvider>,
     );
 
     expect(screen.getByTestId('brand-id')).toHaveTextContent('none');
@@ -327,24 +393,10 @@ describe('BrandProvider', () => {
   });
 
   it('resolves brand scope immediately from a hydrated bootstrap payload', () => {
-    function Consumer() {
-      const { isBrandScopeResolved } = useBrand();
-
-      return (
-        <span data-testid="brand-scope-resolved">
-          {String(isBrandScopeResolved)}
-        </span>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={initialBootstrap as never}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={initialBootstrap as never}>
+        <BrandScopeConsumer />
+      </BrandProvider>,
     );
 
     expect(screen.getByTestId('brand-scope-resolved')).toHaveTextContent(
@@ -364,27 +416,10 @@ describe('BrandProvider', () => {
       ]),
     });
 
-    function Consumer() {
-      const { brands, isBrandScopeResolved } = useBrand();
-
-      return (
-        <div>
-          <span data-testid="brand-count">{String(brands.length)}</span>
-          <span data-testid="brand-scope-resolved">
-            {String(isBrandScopeResolved)}
-          </span>
-        </div>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={null}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={null}>
+        <BrandScopeConsumer />
+      </BrandProvider>,
     );
 
     // An empty list here means "not fetched yet" — consumers must not read it
@@ -411,26 +446,10 @@ describe('BrandProvider', () => {
     });
     useUserMock.mockReturnValue({ user: null });
 
-    function Consumer() {
-      const { brandId, brands, organizationId } = useBrand();
-
-      return (
-        <div>
-          <span data-testid="brand-id">{brandId}</span>
-          <span data-testid="organization-id">{organizationId}</span>
-          <span data-testid="brand-count">{String(brands.length)}</span>
-        </div>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={null}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={null}>
+        <BrandOrgCountConsumer />
+      </BrandProvider>,
     );
 
     expect(screen.getByTestId('brand-count')).toHaveTextContent('0');
@@ -467,25 +486,10 @@ describe('BrandProvider', () => {
       organizationId: 'org_old',
     };
 
-    function Consumer() {
-      const { brandId, organizationId } = useBrand();
-
-      return (
-        <div>
-          <span data-testid="brand-id">{brandId}</span>
-          <span data-testid="organization-id">{organizationId}</span>
-        </div>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={crossOrgBootstrap as never}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={crossOrgBootstrap as never}>
+        <BrandOrgConsumer />
+      </BrandProvider>,
     );
 
     await waitFor(() => {
@@ -532,25 +536,10 @@ describe('BrandProvider', () => {
       organizationId: 'org_demo',
     };
 
-    function Consumer() {
-      const { brandId, selectedBrand } = useBrand();
-
-      return (
-        <div>
-          <span data-testid="brand-id">{brandId}</span>
-          <span data-testid="selected-brand">{selectedBrand?.label}</span>
-        </div>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={demoBootstrap as never}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={demoBootstrap as never}>
+        <SelectedBrandConsumer />
+      </BrandProvider>,
     );
 
     await waitFor(() => {
@@ -586,26 +575,10 @@ describe('BrandProvider', () => {
       organizationId: 'org_route',
     };
 
-    function Consumer() {
-      const { brandId, isReady, organizationId } = useBrand();
-
-      return (
-        <div>
-          <span data-testid="brand-id">{brandId}</span>
-          <span data-testid="organization-id">{organizationId}</span>
-          <span data-testid="is-ready">{String(isReady)}</span>
-        </div>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={orgScopedBootstrap as never}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={orgScopedBootstrap as never}>
+        <BrandReadyConsumer />
+      </BrandProvider>,
     );
 
     await waitFor(() => {
@@ -636,22 +609,10 @@ describe('BrandProvider', () => {
       organizationId: '',
     };
 
-    function Consumer() {
-      const { organizationId } = useBrand();
-
-      return (
-        <span data-testid="organization-id">{organizationId || 'none'}</span>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={bootstrapWithoutNestedSlug as never}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={bootstrapWithoutNestedSlug as never}>
+        <OrganizationIdConsumer />
+      </BrandProvider>,
     );
 
     await waitFor(() => {
@@ -701,29 +662,10 @@ describe('BrandProvider', () => {
       },
     );
 
-    function Consumer() {
-      const { brandId, brands, isReady, organizationId, selectedBrand } =
-        useBrand();
-
-      return (
-        <div>
-          <span data-testid="brand-id">{brandId}</span>
-          <span data-testid="organization-id">{organizationId}</span>
-          <span data-testid="brand-count">{String(brands.length)}</span>
-          <span data-testid="selected-brand">{selectedBrand?.label}</span>
-          <span data-testid="is-ready">{String(isReady)}</span>
-        </div>
-      );
-    }
-
-    const Wrapper = createWrapper();
-
-    render(
-      <Wrapper>
-        <BrandProvider initialBootstrap={null}>
-          <Consumer />
-        </BrandProvider>
-      </Wrapper>,
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={null}>
+        <SelfHostedBrandConsumer />
+      </BrandProvider>,
     );
 
     await waitFor(() => {
@@ -739,5 +681,47 @@ describe('BrandProvider', () => {
     });
     expect(authServiceGetInstanceMock).toHaveBeenCalledWith('');
     expect(useAuthedServiceMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps fetched brands fresh across remounts even without initialBootstrap', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { gcTime: 60_000, retry: false, staleTime: 0 },
+      },
+    });
+
+    const findAllMeBrands = vi.fn().mockResolvedValue([
+      {
+        _id: 'brand_123',
+        id: 'brand_123',
+        label: 'Alpha',
+      },
+    ]);
+    useAuthedServiceMock.mockResolvedValue({ findAllMeBrands });
+
+    const first = renderWithQueryClient(
+      <BrandProvider initialBootstrap={null}>
+        <BrandCountConsumer />
+      </BrandProvider>,
+      queryClient,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('brand-count')).toHaveTextContent('1');
+    });
+    expect(findAllMeBrands).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={null}>
+        <BrandCountConsumer />
+      </BrandProvider>,
+      queryClient,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('brand-count')).toHaveTextContent('1');
+    });
+    expect(findAllMeBrands).toHaveBeenCalledTimes(1);
   });
 });

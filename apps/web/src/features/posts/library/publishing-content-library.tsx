@@ -13,7 +13,6 @@ import {
   createArtifactEditorRoute,
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
-import type { IPost, IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import {
   getPublishingPostHref,
   getPublishingReleaseHref,
@@ -26,8 +25,6 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import type { Article } from '@models/content/article.model';
-import type { Newsletter } from '@models/content/newsletter.model';
 import type { TableColumn } from '@props/ui/display/table.props';
 import { ArticlesService } from '@services/content/articles.service';
 import { NewslettersService } from '@services/content/newsletters.service';
@@ -54,14 +51,13 @@ import PublishingContentBoard from '@/features/posts/library/publishing-content-
 import PublishingContentCard from '@/features/posts/library/publishing-content-card';
 import PublishingContentIdentity from '@/features/posts/library/publishing-content-identity';
 import {
+  collectPublishingReleasePages,
   createPublishingBoardColumns,
   createPublishingContentAccounts,
   createPublishingContentLibraryItems,
   filterPublishingContentLibraryItems,
   formatPublishingContentChannel,
   formatPublishingContentStatus,
-  hasPublishingInFlight,
-  IN_FLIGHT_REFETCH_MS,
   type PublishingContentLibraryItem,
   parsePublishingContentType,
 } from '@/features/posts/library/publishing-content-library.helpers';
@@ -71,6 +67,10 @@ import PublishingContentLibraryToolbar, {
 import PublishingContentStatus from '@/features/posts/library/publishing-content-status';
 import PublishingPostHoverPreview from '@/features/posts/library/publishing-post-hover-preview';
 import PublishingViewToggle from '@/features/posts/library/publishing-view-toggle';
+import {
+  type PublishingContentCollections,
+  usePublishingInFlightOverlay,
+} from '@/features/posts/library/use-publishing-in-flight-overlay';
 import CapturedPostsList from '@/features/posts/list/captured-posts-list';
 import { needsPostAttention } from '@/features/posts/list/post-attention.helpers';
 import { parsePostsSource } from '@/features/posts/list/posts-list-query';
@@ -80,13 +80,6 @@ import {
   isTargetBlockedByReadiness,
   isTargetLive,
 } from '@/features/posts/shared/release-status.helpers';
-
-interface PublishingContentCollections {
-  articles: Article[];
-  newsletters: Newsletter[];
-  posts: IPost[];
-  releases: IReleaseGroup[];
-}
 
 const EMPTY_COLLECTIONS: PublishingContentCollections = {
   articles: [],
@@ -145,7 +138,8 @@ export default function PublishingContentLibrary() {
   const [drawerError, setDrawerError] = useState<string | null>(null);
 
   const {
-    data: collections = EMPTY_COLLECTIONS,
+    data: loadedCollections = EMPTY_COLLECTIONS,
+    dataUpdatedAt: loadedDataUpdatedAt,
     error,
     isFetching,
     isLoading,
@@ -178,30 +172,29 @@ export default function PublishingContentLibrary() {
         articlesService.findAllPages(collectionQuery, signal),
         newslettersService.findAllPages(collectionQuery, signal),
         postsService.findAllPages(collectionQuery, signal),
-        (async () => {
-          const result: IReleaseGroup[] = [];
-          let page = 1;
-          while (!signal.aborted) {
-            const turboRun = await releasesService.findAllPage(
+        collectPublishingReleasePages(
+          (page) =>
+            releasesService.findAllPage(
               { ...(brandId ? { brandId } : {}), page, limit: 100 },
               signal,
-            );
-            result.push(...turboRun.items);
-            if (!turboRun.hasNext) break;
-            page += 1;
-          }
-          signal.throwIfAborted();
-          return result;
-        })(),
+            ),
+          signal,
+        ),
       ]);
 
       return { articles, newsletters, posts, releases };
     },
     queryKey: ['publishing-posts-library', organizationId, brandId],
-    refetchInterval: (query) =>
-      query.state.data && hasPublishingInFlight(query.state.data)
-        ? IN_FLIGHT_REFETCH_MS
-        : false,
+  });
+
+  const collections = usePublishingInFlightOverlay({
+    brandId,
+    enabled: isFetchReady && !isCapturedView,
+    getPostsService,
+    getReleasesService,
+    loadedCollections,
+    loadedDataUpdatedAt,
+    organizationId,
   });
 
   // use-effect-audit: ignore reports a load failure to the logger and notifications

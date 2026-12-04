@@ -74,6 +74,9 @@ const IN_FLIGHT_STATUSES = new Set(['processing', 'publishing']);
 /** How often the list re-reads while a post is still going out. */
 export const IN_FLIGHT_REFETCH_MS = 5_000;
 
+/** Safety cap matching `MAX_COLLECTED_PAGES` in BaseService / ReleaseGroupsService. */
+export const MAX_COLLECTED_RELEASE_PAGES = 50;
+
 /**
  * A post that is being published changes status within seconds, so a list
  * loaded in that window would keep saying "Publishing" for a post that is
@@ -89,6 +92,45 @@ export function hasPublishingInFlight({
   return [...releases, ...posts].some((entry) =>
     IN_FLIGHT_STATUSES.has(normalizedStatus(entry.status)),
   );
+}
+
+export function getInFlightPublishingIds({
+  posts,
+  releases,
+}: {
+  posts: readonly IPost[];
+  releases: readonly IReleaseGroup[];
+}): { postIds: string[]; releaseIds: string[] } {
+  const releaseIds = releases
+    .filter((release) =>
+      IN_FLIGHT_STATUSES.has(normalizedStatus(release.status)),
+    )
+    .map((release) => release.id);
+  const postIds = posts
+    .filter((post) => IN_FLIGHT_STATUSES.has(normalizedStatus(post.status)))
+    .map((post) => post.id);
+  return { postIds, releaseIds };
+}
+
+export async function collectPublishingReleasePages(
+  fetchPage: (
+    page: number,
+  ) => Promise<{ hasNext: boolean; items: IReleaseGroup[] }>,
+  signal: AbortSignal,
+  maxPages: number = MAX_COLLECTED_RELEASE_PAGES,
+): Promise<IReleaseGroup[]> {
+  const result: IReleaseGroup[] = [];
+  let page = 1;
+  while (!signal.aborted && page <= maxPages) {
+    const pageResult = await fetchPage(page);
+    result.push(...pageResult.items);
+    if (!pageResult.hasNext) {
+      break;
+    }
+    page += 1;
+  }
+  signal.throwIfAborted();
+  return result;
 }
 
 /** The release holds only TikTok Inbox receipts, so nothing in it is live. */

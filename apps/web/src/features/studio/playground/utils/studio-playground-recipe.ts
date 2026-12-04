@@ -658,3 +658,15 @@ export function groupStudioPlaygroundJobsByRun(
     };
   });
 }
+
+export function buildPendingStudioJobIdsKey(
+  jobs: readonly StudioPlaygroundJob[],
+): string {
+  return jobs
+    .map(
+      (job) =>
+        `${job.id}:${job.ingredientId ?? ''}:${job.type}:${job.ingredient?.category ?? ''}`,
+    )
+    .sort()
+    .join('|');
+}

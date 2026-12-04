@@ -98,9 +98,6 @@ export default function DeploymentVersionWatcher() {
       { minAwayMs: FOREGROUND_MIN_AWAY_MS },
     );
 
-    // Check once shortly after mount instead of waiting a full interval.
-    void checkForUpdate();
-
     return () => {
       isActive = false;
       controller.abort();

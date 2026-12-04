@@ -74,6 +74,7 @@ import {
   toStudioPlaygroundJob,
 } from '@/features/studio/playground/utils/studio-playground-asset';
 import {
+  buildPendingStudioJobIdsKey,
   isStudioPlaygroundJobPending,
   recipeFromPromptData,
 } from '@/features/studio/playground/utils/studio-playground-recipe';
@@ -562,14 +563,25 @@ export function useStudioGeneration({
     ],
   );
 
+  const pendingJobs = useMemo(
+    () =>
+      jobs.filter(
+        (job) => job.ingredientId && isStudioPlaygroundJobPending(job.status),
+      ),
+    [jobs],
+  );
+  const pendingJobsRef = useRef(pendingJobs);
+  pendingJobsRef.current = pendingJobs;
+  const pendingJobIdsKey = useMemo(
+    () => buildPendingStudioJobIdsKey(pendingJobs),
+    [pendingJobs],
+  );
+
   // use-effect-audit: ignore subscribes to pending jobs and reconciles them with the server
   useEffect(() => {
-    const pending = jobs.filter(
-      (job) => job.ingredientId && isStudioPlaygroundJobPending(job.status),
-    );
     if (
       jobsBrandId !== brandId ||
-      pending.length === 0 ||
+      !pendingJobIdsKey ||
       connectionState === 'offline'
     )
       return;
@@ -577,56 +589,63 @@ export function useStudioGeneration({
     let isRefreshing = false;
     const reconcile = async () => {
       if (isRefreshing || document.visibilityState === 'hidden') return;
+      const pending = pendingJobsRef.current;
+      if (pending.length === 0) return;
       isRefreshing = true;
       try {
-        for (const job of pending) {
-          if (controller.signal.aborted) return;
-          try {
-            const service = await resolveFetchService(
-              job.type,
-              job.ingredient?.category,
-            );
-            const ingredient = await service.findOne(
-              job.ingredientId ?? job.id,
-              undefined,
-              controller.signal,
-            );
-            if (controller.signal.aborted || activeBrandRef.current !== brandId)
-              return;
-            if (
-              !ingredient?.status ||
-              isStudioPlaygroundJobPending(ingredient.status)
-            )
-              continue;
-            const dimensions = resolveStudioAssetDimensions(ingredient);
-            const hydrated = ingredient.imageEdit
-              ? toStudioPlaygroundJob(ingredient)
-              : null;
-            patchJob(job.id, {
-              ...(hydrated?.modelKey ? { modelKey: hydrated.modelKey } : {}),
-              ingredient,
-              phase:
-                ingredient.generationError === 'Cancelled by user'
-                  ? 'cancelled'
-                  : undefined,
-              error: ingredient.generationError ?? undefined,
-              status: ingredient.status,
-              url: resolveStudioAssetUrl(ingredient),
-              ...(dimensions.height ? { height: dimensions.height } : {}),
-              ...(dimensions.width ? { width: dimensions.width } : {}),
-            });
-            if (ingredient.status === IngredientStatus.FAILED) {
-              window.dispatchEvent(new Event(LIBRARY_ASSETS_REFRESH_EVENT));
-            }
-            notifyGenerated();
-          } catch (error) {
-            if (!controller.signal.aborted)
-              logger.debug(
-                'Studio generation status could not be refreshed',
-                error,
+        await Promise.all(
+          pending.map(async (job) => {
+            if (controller.signal.aborted) return;
+            try {
+              const service = await resolveFetchService(
+                job.type,
+                job.ingredient?.category,
               );
-          }
-        }
+              const ingredient = await service.findOne(
+                job.ingredientId ?? job.id,
+                undefined,
+                controller.signal,
+              );
+              if (
+                controller.signal.aborted ||
+                activeBrandRef.current !== brandId
+              )
+                return;
+              if (
+                !ingredient?.status ||
+                isStudioPlaygroundJobPending(ingredient.status)
+              )
+                return;
+              const dimensions = resolveStudioAssetDimensions(ingredient);
+              const hydrated = ingredient.imageEdit
+                ? toStudioPlaygroundJob(ingredient)
+                : null;
+              patchJob(job.id, {
+                ...(hydrated?.modelKey ? { modelKey: hydrated.modelKey } : {}),
+                ingredient,
+                phase:
+                  ingredient.generationError === 'Cancelled by user'
+                    ? 'cancelled'
+                    : undefined,
+                error: ingredient.generationError ?? undefined,
+                status: ingredient.status,
+                url: resolveStudioAssetUrl(ingredient),
+                ...(dimensions.height ? { height: dimensions.height } : {}),
+                ...(dimensions.width ? { width: dimensions.width } : {}),
+              });
+              if (ingredient.status === IngredientStatus.FAILED) {
+                window.dispatchEvent(new Event(LIBRARY_ASSETS_REFRESH_EVENT));
+              }
+              notifyGenerated();
+            } catch (error) {
+              if (!controller.signal.aborted)
+                logger.debug(
+                  'Studio generation status could not be refreshed',
+                  error,
+                );
+            }
+          }),
+        );
       } finally {
         isRefreshing = false;
       }
@@ -645,7 +664,7 @@ export function useStudioGeneration({
   }, [
     brandId,
     connectionState,
-    jobs,
+    pendingJobIdsKey,
     jobsBrandId,
     patchJob,
     resolveFetchService,

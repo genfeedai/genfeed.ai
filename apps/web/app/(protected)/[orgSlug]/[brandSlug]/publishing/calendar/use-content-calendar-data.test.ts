@@ -108,21 +108,71 @@ describe('calendar loading boundary', () => {
   });
 
   it('aborts the active load when the page unmounts', async () => {
-    const pending = deferred<Article[]>();
-    services.findAll.mockReturnValue(pending.promise);
+    const pendingArticles = deferred<Article[]>();
+    const pendingReleases = deferred<IReleaseGroup[]>();
+    services.findAll.mockReturnValue(pendingArticles.promise);
+    services.findAllPages.mockReturnValue(pendingReleases.promise);
     const { unmount } = renderHook(() => useContentCalendarData(OPTIONS), {
       wrapper: queryClientWrapper(),
     });
-    await waitFor(() => expect(services.findAllPages).toHaveBeenCalledOnce());
-    const signal = services.findAllPages.mock.calls[0]?.[1];
-    expect(signal?.aborted).toBe(false);
+    await waitFor(() => {
+      expect(services.findAll).toHaveBeenCalledOnce();
+      expect(services.findAllPages).toHaveBeenCalledOnce();
+    });
+    const articlesSignal = services.findAll.mock.calls[0]?.[1];
+    const releasesSignal = services.findAllPages.mock.calls[0]?.[1];
+    expect(articlesSignal?.aborted).toBe(false);
+    expect(releasesSignal?.aborted).toBe(false);
     unmount();
-    expect(signal?.aborted).toBe(true);
+    expect(articlesSignal?.aborted).toBe(true);
+    expect(releasesSignal?.aborted).toBe(true);
     await act(async () => {
-      pending.resolve([]);
-      await pending.promise;
+      pendingArticles.resolve([]);
+      pendingReleases.resolve([]);
+      await Promise.all([pendingArticles.promise, pendingReleases.promise]);
     });
     expect(notifyError).not.toHaveBeenCalled();
+  });
+
+  it('refetches only releases when filters change without re-fetching articles, slots, cadences, or newsletters', async () => {
+    const filteredRelease = {
+      id: 'release-filtered',
+      title: 'Filtered',
+    } as IReleaseGroup;
+    services.findAllPages
+      .mockResolvedValueOnce([RELEASE])
+      .mockResolvedValueOnce([filteredRelease]);
+
+    const { result, rerender } = renderHook(
+      ({ filters }) => useContentCalendarData({ ...OPTIONS, filters }),
+      {
+        initialProps: { filters: EMPTY_RELEASE_CALENDAR_FILTERS },
+        wrapper: queryClientWrapper(),
+      },
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(services.findAll).toHaveBeenCalledTimes(1);
+    expect(services.listSlots).toHaveBeenCalledTimes(1);
+    expect(services.list).toHaveBeenCalledTimes(1);
+    expect(services.newsletters).toHaveBeenCalledTimes(1);
+    expect(services.findAllPages).toHaveBeenCalledTimes(1);
+
+    rerender({
+      filters: {
+        ...EMPTY_RELEASE_CALENDAR_FILTERS,
+        status: ['scheduled' as never],
+      },
+    });
+
+    await waitFor(() =>
+      expect(result.current.releases).toEqual([filteredRelease]),
+    );
+    expect(services.findAllPages).toHaveBeenCalledTimes(2);
+    expect(services.findAll).toHaveBeenCalledTimes(1);
+    expect(services.listSlots).toHaveBeenCalledTimes(1);
+    expect(services.list).toHaveBeenCalledTimes(1);
+    expect(services.newsletters).toHaveBeenCalledTimes(1);
   });
 
   it('does not overwrite the new date window with a late previous response', async () => {

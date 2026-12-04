@@ -165,8 +165,6 @@ export function useBrandProviderState({
     hasInitialBootstrap,
   ]);
 
-  const hasHydratedBootstrapBrands = hasInitialBootstrap;
-
   const {
     data: brandsData,
     error: credentialsError,
@@ -213,7 +211,7 @@ export function useBrandProviderState({
       return data.map((brand: Partial<IBrand>) => new Brand(brand));
     },
     queryKey: ['brand-context-brands', sessionKey],
-    staleTime: hasHydratedBootstrapBrands ? BRAND_CONTEXT_CACHE_TTL_MS : 0,
+    staleTime: BRAND_CONTEXT_CACHE_TTL_MS,
   });
 
   const refreshBrands = useCallback(async () => {

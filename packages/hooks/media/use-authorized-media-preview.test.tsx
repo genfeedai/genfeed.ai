@@ -300,4 +300,32 @@ describe('authorized media preview refresh', () => {
     expect(result.current?.url).toBe(revised.url);
     unmount();
   });
+
+  it('preserves a refreshed grant and polling timer across parent re-renders with new object references', async () => {
+    const refreshedReady: MediaDeliveryGrant = {
+      ...ready,
+      url: 'https://signed.test/polled-ready',
+    };
+    state.previewGrant.mockResolvedValue(refreshedReady);
+    const { result, rerender, unmount } = renderHook(
+      ({ value }) => useAuthorizedMediaPreview(value),
+      { initialProps: { value: ingredient({ ...pending }) } },
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current?.url).toBe('https://signed.test/polled-ready');
+    expect(state.previewGrant).toHaveBeenCalledTimes(1);
+
+    // Parent re-renders with fresh object references carrying identical fields.
+    rerender({ value: ingredient({ ...pending }) });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current?.url).toBe('https://signed.test/polled-ready');
+    expect(state.previewGrant).toHaveBeenCalledTimes(1);
+    unmount();
+  });
 });

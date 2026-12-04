@@ -149,6 +149,28 @@ describe('usePlatformFlags (#5468)', () => {
     expect(result.current.flags.studio).toBe(false);
   });
 
+  it('keeps the same state reference when a periodic poll returns identical flags', async () => {
+    vi.useFakeTimers();
+    publicService.getPlatformFlags.mockResolvedValue({ ...STUDIO_OFF });
+    let renderCount = 0;
+    const { result } = renderHook(() => {
+      renderCount += 1;
+      return usePlatformFlags(STUDIO_OFF);
+    });
+
+    const initialState = result.current;
+    const rendersAfterMount = renderCount;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PLATFORM_FLAGS_REFRESH_INTERVAL_MS);
+    });
+
+    expect(publicService.getPlatformFlags).toHaveBeenCalledTimes(1);
+    expect(result.current).toBe(initialState);
+    expect(result.current.flags).toBe(STUDIO_OFF);
+    expect(renderCount).toBe(rendersAfterMount);
+  });
+
   it('keeps the unavailable message while a background retry is pending', async () => {
     vi.useFakeTimers();
     publicService.getPlatformFlags

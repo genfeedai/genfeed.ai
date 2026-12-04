@@ -14,11 +14,14 @@ import type { Article } from '@models/content/article.model';
 import type { Newsletter } from '@models/content/newsletter.model';
 import { describe, expect, it } from 'vitest';
 import {
+  collectPublishingReleasePages,
   createPublishingBoardColumns,
   createPublishingContentLibraryItems,
   filterPublishingContentLibraryItems,
   formatPublishingContentFormat,
+  getInFlightPublishingIds,
   hasPublishingInFlight,
+  MAX_COLLECTED_RELEASE_PAGES,
   type PublishingContentLibraryItem,
 } from '@/features/posts/library/publishing-content-library.helpers';
 
@@ -666,5 +669,39 @@ describe('hasPublishingInFlight', () => {
         input as unknown as { posts: IPost[]; releases: IReleaseGroup[] },
       ),
     ).toBe(false);
+  });
+
+  it('extracts only in-flight post and release IDs for targeted polling', () => {
+    const ids = getInFlightPublishingIds({
+      posts: [
+        { id: 'post-done', status: 'published' },
+        { id: 'post-live', status: 'PROCESSING' },
+      ] as unknown as IPost[],
+      releases: [
+        { id: 'rel-draft', status: 'draft' },
+        { id: 'rel-pub', status: 'publishing' },
+      ] as unknown as IReleaseGroup[],
+    });
+
+    expect(ids).toEqual({
+      postIds: ['post-live'],
+      releaseIds: ['rel-pub'],
+    });
+  });
+
+  it('caps release pagination at MAX_COLLECTED_RELEASE_PAGES when hasNext never clears', async () => {
+    const requestedPages: number[] = [];
+    const controller = new AbortController();
+
+    const collected = await collectPublishingReleasePages(async (page) => {
+      requestedPages.push(page);
+      return {
+        hasNext: true,
+        items: [{ id: `rel-${page}` } as IReleaseGroup],
+      };
+    }, controller.signal);
+
+    expect(requestedPages).toHaveLength(MAX_COLLECTED_RELEASE_PAGES);
+    expect(collected).toHaveLength(MAX_COLLECTED_RELEASE_PAGES);
   });
 });

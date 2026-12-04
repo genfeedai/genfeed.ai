@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   update: vi.fn(),
   draft: vi.fn(),
+  reconcileShotRenders: vi.fn(),
 }));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: mocks.brandId, organizationId: 'org' }),
@@ -47,6 +48,7 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => {
       updateStoryboardPlan: mocks.update,
       draftStoryboardPlan: mocks.draft,
       findAllPages: mocks.voices,
+      reconcileStoryboardShotRenders: mocks.reconcileShotRenders,
     };
   };
   return { useAuthedService: () => getService };
@@ -57,6 +59,7 @@ describe('brand-scoped durable storyboard loading', () => {
     mocks.get.mockReset();
     mocks.update.mockReset();
     mocks.draft.mockReset();
+    mocks.reconcileShotRenders.mockReset();
     mocks.voices.mockReset().mockResolvedValue([]);
     mocks.serviceLoads.mockReset();
     mocks.userId = 'user';
@@ -422,6 +425,85 @@ describe('brand-scoped durable storyboard loading', () => {
     await act(async () => resolveRead?.(run));
 
     await waitFor(() => expect(result.current.run?.config.revision).toBe(2));
+  });
+
+  it('skips polling while hidden and prevents overlapping reconcile requests', async () => {
+    const renderingRun: StoryboardRun = {
+      ...persistedRun(),
+      config: {
+        ...persistedRun().config,
+        shotRenders: [
+          {
+            shotId: 'shot-1',
+            stage: 'draft',
+            state: 'submitted',
+          } as never,
+        ],
+      },
+    };
+    mocks.get.mockResolvedValue(renderingRun);
+    let resolveReconcile: ((run: StoryboardRun) => void) | undefined;
+    mocks.reconcileShotRenders.mockImplementation(
+      () =>
+        new Promise<StoryboardRun>((resolve) => {
+          resolveReconcile = resolve;
+        }),
+    );
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+
+    vi.useFakeTimers();
+    const { result, unmount } = renderHook(
+      () => useDurableStoryboardRun('run'),
+      { wrapper: queryClientWrapper() },
+    );
+
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.run).not.toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(24_000);
+      });
+      expect(mocks.reconcileShotRenders).not.toHaveBeenCalled();
+
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'visible',
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(8_000);
+      });
+      expect(mocks.reconcileShotRenders).toHaveBeenCalledTimes(1);
+
+      // While the first reconcile is still in flight, later ticks do not overlap.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(16_000);
+      });
+      expect(mocks.reconcileShotRenders).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolveReconcile?.(renderingRun);
+        await Promise.resolve();
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(8_000);
+      });
+      expect(mocks.reconcileShotRenders).toHaveBeenCalledTimes(2);
+    } finally {
+      unmount();
+      vi.useRealTimers();
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        value: 'visible',
+      });
+    }
   });
 });
 

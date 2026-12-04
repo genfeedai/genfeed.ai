@@ -56,10 +56,15 @@ describe('DeploymentVersionWatcher', () => {
     vi.unstubAllGlobals();
   });
 
-  it('checks on mount, then once per poll interval, on the web', async () => {
+  it('skips an immediate check on mount and polls once per interval on the web', async () => {
     const server = serverReports('build-1');
 
     const { unmount } = await renderWatcher();
+    expect(server.requests).toEqual([]);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    });
     expect(server.requests).toEqual(['/api/version']);
 
     await act(async () => {
@@ -78,6 +83,9 @@ describe('DeploymentVersionWatcher', () => {
     serverReports('build-1');
 
     await renderWatcher();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    });
 
     expect(screen.queryByText('A new version is available')).toBeNull();
   });
@@ -86,6 +94,8 @@ describe('DeploymentVersionWatcher', () => {
     const server = serverReports('build-2');
 
     await renderWatcher();
+    expect(server.requests).toEqual([]);
+
     await act(async () => {
       await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
     });

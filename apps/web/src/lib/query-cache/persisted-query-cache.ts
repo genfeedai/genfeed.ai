@@ -200,15 +200,48 @@ const DATABASE_NAME = 'genfeed-query-cache';
 const STORE_NAME = 'snapshots';
 const RECORD_KEY = 'current';
 
+let cachedIndexedDb: IDBFactory | null = null;
+let databasePromise: Promise<IDBDatabase> | null = null;
+
 function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE_NAME, 1);
+  if (databasePromise && cachedIndexedDb === indexedDB) {
+    return databasePromise;
+  }
+
+  const factory = indexedDB;
+  cachedIndexedDb = factory;
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
+    const request = factory.open(DATABASE_NAME, 1);
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(STORE_NAME);
+      if (!request.result.objectStoreNames?.contains?.(STORE_NAME)) {
+        request.result.createObjectStore(STORE_NAME);
+      }
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      database.onclose = () => {
+        if (databasePromise === opening) {
+          databasePromise = null;
+        }
+      };
+      database.onversionchange = () => {
+        database.close();
+        if (databasePromise === opening) {
+          databasePromise = null;
+        }
+      };
+      resolve(database);
+    };
+    request.onerror = () => {
+      if (databasePromise === opening) {
+        databasePromise = null;
+      }
+      reject(request.error);
+    };
   });
+
+  databasePromise = opening;
+  return opening;
 }
 
 async function withStore<T>(
@@ -217,17 +250,13 @@ async function withStore<T>(
 ): Promise<T> {
   const database = await openDatabase();
 
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = database.transaction(STORE_NAME, mode);
-      const request = run(transaction.objectStore(STORE_NAME));
-      transaction.oncomplete = () => resolve(request.result);
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error);
-    });
-  } finally {
-    database.close();
-  }
+  return await new Promise<T>((resolve, reject) => {
+    const transaction = database.transaction(STORE_NAME, mode);
+    const request = run(transaction.objectStore(STORE_NAME));
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
 }
 
 /** The device store. Every call is a no-op where IndexedDB is unavailable. */

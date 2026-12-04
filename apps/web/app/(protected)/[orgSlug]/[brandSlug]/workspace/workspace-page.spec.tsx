@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 'use client';
 
+import { queryClientWrapper } from '@app-tests/query-client.harness';
 import { VoiceProvider } from '@genfeedai/contracts';
 import type { HeyGenAvatarRef } from '@genfeedai/contracts/interfaces';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
@@ -10,16 +11,21 @@ import { TasksService } from '@services/management/tasks.service';
 import {
   act,
   fireEvent,
-  render,
+  render as renderWithoutQueryClient,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { dispatchOpenTaskComposer } from '@/lib/workspace/task-composer-events';
 import type { WorkspaceTaskDetailProps } from '@/props/workspace/workspace-task-inspector.props';
 import WorkspacePageContent from './workspace-page';
+
+function render(ui: ReactElement) {
+  return renderWithoutQueryClient(ui, { wrapper: queryClientWrapper() });
+}
 
 const facecamAvatarRef: HeyGenAvatarRef = {
   version: 1,
@@ -135,9 +141,24 @@ const findIssueMock = vi.fn();
 const routerPushMock = vi.fn();
 const getClonedVoicesMock = vi.hoisted(() => vi.fn());
 
+vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
+  useAuthIdentity: () => ({
+    getToken: getTokenMock,
+    isLoaded: true,
+    isSignedIn: true,
+    orgId: 'org-1',
+    sessionId: 'session-1',
+    userId: 'user-1',
+  }),
+}));
+
 vi.mock('@genfeedai/auth-client/react', () => ({
   useAuth: () => ({
     getToken: getTokenMock,
+    isLoaded: true,
+    isSignedIn: true,
+    orgId: 'org-1',
+    userId: 'user-1',
   }),
 }));
 
@@ -167,10 +188,14 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrandId: () => 'brand-1',
 }));
 
-vi.mock('@helpers/auth/auth.helper', () => ({
-  getPlaywrightAuthState: vi.fn(() => null),
-  resolveAuthToken: vi.fn(),
-}));
+vi.mock('@helpers/auth/auth.helper', () => {
+  const resolveAuthToken = vi.fn();
+  return {
+    getPlaywrightAuthState: vi.fn(() => null),
+    resolveAuthToken,
+    resolveRequiredAuthToken: (...args: unknown[]) => resolveAuthToken(...args),
+  };
+});
 
 vi.mock('@/features/trends/hooks/use-trends/use-trends', () => ({
   useTrends: () => ({

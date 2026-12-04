@@ -27,6 +27,14 @@ vi.mock('@genfeedai/workflows/ui/stores', () => ({
 import { startHeapWatchdog } from './heap-watchdog';
 
 const MIB = 1024 * 1024;
+const SAMPLE_INTERVAL_MS = 20_000;
+
+function setVisibility(state: DocumentVisibilityState): void {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    value: state,
+  });
+}
 
 function setHeapMiB(heapMiB: number | null): void {
   Object.defineProperty(performance, 'memory', {
@@ -44,32 +52,53 @@ describe('startHeapWatchdog', () => {
     replayStop.mockClear();
     getIntegrationByName.mockReset();
     getIntegrationByName.mockReturnValue(undefined);
+    setVisibility('visible');
     vi.useFakeTimers();
   });
 
   afterEach(() => {
     vi.useRealTimers();
     setHeapMiB(null);
+    setVisibility('visible');
+    vi.restoreAllMocks();
   });
 
-  it('stays silent while the heap is below the first threshold', async () => {
+  it('stays silent while the heap is below the first threshold and skips DOM walks below 512 MiB', async () => {
+    const getElementsSpy = vi.spyOn(document, 'getElementsByTagName');
     setHeapMiB(300);
     const stop = startHeapWatchdog();
 
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS * 3);
 
     expect(captureMessage).not.toHaveBeenCalled();
+    expect(getElementsSpy).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('skips ticks while the document is hidden', async () => {
+    setVisibility('hidden');
+    setHeapMiB(900);
+    const stop = startHeapWatchdog();
+
+    await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS * 3);
+
+    expect(captureMessage).not.toHaveBeenCalled();
+
+    setVisibility('visible');
+    await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
+
+    expect(captureMessage).toHaveBeenCalledTimes(1);
     stop();
   });
 
   it('reports the heap, the store sizes and the heap history once per threshold', async () => {
     setHeapMiB(300);
     const stop = startHeapWatchdog();
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS * 2);
 
     setHeapMiB(900);
-    await vi.advanceTimersByTimeAsync(5_000);
-    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
+    await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS * 2);
 
     expect(captureMessage).toHaveBeenCalledTimes(1);
     const [message, context] = captureMessage.mock.calls[0];
@@ -95,7 +124,7 @@ describe('startHeapWatchdog', () => {
     ).toEqual([300, 300, 900]);
 
     setHeapMiB(1700);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
 
     expect(captureMessage).toHaveBeenCalledTimes(2);
     expect(captureMessage.mock.calls[1][0]).toBe(
@@ -110,7 +139,7 @@ describe('startHeapWatchdog', () => {
     setHeapMiB(900);
     const stop = startHeapWatchdog();
 
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
 
     expect(getIntegrationByName).toHaveBeenCalledWith('Replay');
     expect(replayStop).toHaveBeenCalledTimes(1);
@@ -125,7 +154,7 @@ describe('startHeapWatchdog', () => {
     setHeapMiB(900);
     const stop = startHeapWatchdog();
 
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
 
     expect(replayStop).not.toHaveBeenCalled();
     expect(captureMessage.mock.calls[0][1].extra.replayStopped).toBe(false);
@@ -136,7 +165,7 @@ describe('startHeapWatchdog', () => {
     setHeapMiB(3000);
     const stop = startHeapWatchdog();
 
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
 
     expect(captureMessage).toHaveBeenCalledTimes(1);
     expect(captureMessage.mock.calls[0][0]).toBe(

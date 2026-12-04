@@ -1,17 +1,22 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
+import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { resolveQueryLoading } from '@hooks/data/query-loading/query-loading';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
-import * as Sentry from '@sentry/nextjs';
+import { addBreadcrumb } from '@sentry/nextjs';
 import { type Task, TasksService } from '@services/management/tasks.service';
+import { useQueryClient } from '@tanstack/react-query';
 import { WebSocketPaths } from '@utils/network/websocket.util';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
+  type SetStateAction,
   startTransition,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { UseWorkspacePageContentParams } from '@/features/workspace/props/workspace-page.props';
@@ -40,6 +45,7 @@ const RECENT_INBOX_LIMIT = 5;
 const WORKSPACE_OVERVIEW_LOAD_TIMEOUT_MS = 15_000;
 const WORKSPACE_OVERVIEW_LOAD_WARNING =
   'Workspace data is taking longer than expected. You can keep this page open or try again.';
+const EMPTY_TASKS: Task[] = [];
 
 type WorkspaceOverviewLoadScope = 'tasks';
 type WorkspaceLoadWarningState = Partial<
@@ -50,7 +56,7 @@ function addWorkspaceLoadTimeoutBreadcrumb(
   scope: WorkspaceOverviewLoadScope,
   pathname: string,
 ) {
-  Sentry.addBreadcrumb({
+  addBreadcrumb({
     category: 'workspace.overview',
     data: {
       pathname,
@@ -60,6 +66,10 @@ function addWorkspaceLoadTimeoutBreadcrumb(
     level: 'warning',
     message: 'Workspace overview data load timed out',
   });
+}
+
+function createTasksService(token: string): TasksService {
+  return TasksService.getInstance(token);
 }
 
 export function useWorkspacePageContent({
@@ -72,10 +82,13 @@ export function useWorkspacePageContent({
   void initialTimeSeriesData;
 
   const { getToken } = useAuthIdentity();
+  const queryClient = useQueryClient();
   const inboxRead = useWorkspaceInboxRead();
   const { subscribe } = useSocketManager();
-  const { organizationId, brandId } = useBrand();
+  const { organizationId, brandId, isBrandScopeResolved } = useBrand();
   const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const { replace } = useRouter();
   const searchParams = useSearchParams();
   const searchParamsString = searchParams.toString();
@@ -93,11 +106,21 @@ export function useWorkspacePageContent({
   );
   const {
     executions,
-    isLoading: isWorkspaceExecutionsLoading,
+    isLoading: isExecutionsQueryLoading,
+    isPending: isExecutionsQueryPending,
     stats: executionStats,
   } = useWorkflowExecutions(
     { brandId, limit: 20, sort: '-createdAt' },
     { organizationId, enabled: Boolean(brandId) },
+  );
+  // The read waits for the brand, so the strip stays loading until the brand
+  // scope resolves instead of painting an empty "0" for a read that is held.
+  const isWorkspaceExecutionsLoading = resolveQueryLoading(
+    {
+      isLoading: isExecutionsQueryLoading,
+      isPending: isExecutionsQueryPending,
+    },
+    !isBrandScopeResolved,
   );
   const activeExecutions = executions.filter(
     (execution) =>
@@ -109,8 +132,29 @@ export function useWorkspacePageContent({
   );
   const [workspaceLoadWarnings, setWorkspaceLoadWarnings] =
     useState<WorkspaceLoadWarningState>({});
-  const [isWorkspaceTasksLoading, setWorkspaceTasksLoading] = useState(true);
-  const [workspaceTasks, setWorkspaceTasks] = useState<Task[]>([]);
+  const tasksQueryKey = useMemo(
+    () => ['workspace-tasks', organizationId ?? null] as const,
+    [organizationId],
+  );
+  const tasksQuery = useAuthedQuery<TasksService, Task[]>({
+    queryFn: async (service) => service.list({}),
+    queryKey: tasksQueryKey,
+    service: createTasksService,
+  });
+  const workspaceTasks = tasksQuery.data ?? EMPTY_TASKS;
+  const isWorkspaceTasksLoading = tasksQuery.isLoading;
+  const setWorkspaceTasks = useCallback(
+    (action: SetStateAction<Task[]>) => {
+      queryClient.setQueriesData<Task[]>(
+        { queryKey: tasksQueryKey },
+        (current) => {
+          const previous = current ?? EMPTY_TASKS;
+          return typeof action === 'function' ? action(previous) : action;
+        },
+      );
+    },
+    [queryClient, tasksQueryKey],
+  );
 
   const markWorkspaceLoadWarning = useCallback(
     (scope: WorkspaceOverviewLoadScope) => {
@@ -289,64 +333,25 @@ export function useWorkspacePageContent({
     [executionStats, inProgressTasks.length, unreadInboxTasks.length],
   );
 
-  // use-effect-audit: ignore abortable request
+  // use-effect-audit: ignore interval timer outside React
   useEffect(() => {
-    const controller = new AbortController();
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    setWorkspaceTasksLoading(true);
-    clearWorkspaceLoadWarning('tasks');
-
-    if (section === 'overview') {
-      timeoutId = setTimeout(() => {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        markWorkspaceLoadWarning('tasks');
-        addWorkspaceLoadTimeoutBreadcrumb('tasks', pathname);
-      }, WORKSPACE_OVERVIEW_LOAD_TIMEOUT_MS);
+    if (section !== 'overview' || !isWorkspaceTasksLoading) {
+      clearWorkspaceLoadWarning('tasks');
+      return;
     }
 
-    const loadWorkspaceTasks = async () => {
-      try {
-        const token = await resolveAuthToken(getToken);
-        if (!token || controller.signal.aborted) {
-          return;
-        }
-
-        const service = TasksService.getInstance(token);
-        const tasks = await service.list({});
-        if (!controller.signal.aborted) {
-          setWorkspaceTasks(tasks);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setWorkspaceTasks([]);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setWorkspaceTasksLoading(false);
-          clearWorkspaceLoadWarning('tasks');
-        }
-        if (timeoutId) {
-          clearTimeout(timeoutId);
-        }
-      }
-    };
-
-    void loadWorkspaceTasks();
+    const timeoutId = setTimeout(() => {
+      markWorkspaceLoadWarning('tasks');
+      addWorkspaceLoadTimeoutBreadcrumb('tasks', pathnameRef.current);
+    }, WORKSPACE_OVERVIEW_LOAD_TIMEOUT_MS);
 
     return () => {
-      controller.abort();
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
+      clearTimeout(timeoutId);
     };
   }, [
     clearWorkspaceLoadWarning,
-    getToken,
+    isWorkspaceTasksLoading,
     markWorkspaceLoadWarning,
-    pathname,
     section,
   ]);
 
@@ -370,7 +375,7 @@ export function useWorkspacePageContent({
     return () => {
       unsubscribeOverview();
     };
-  }, [organizationId, subscribe]);
+  }, [organizationId, setWorkspaceTasks, subscribe]);
 
   // use-effect-audit: ignore subscribes to browser events
   useEffect(() => {
@@ -400,16 +405,7 @@ export function useWorkspacePageContent({
     setWorkspaceRefreshing(true);
 
     try {
-      const token = await resolveAuthToken(getToken);
-      if (!token) {
-        return;
-      }
-
-      const service = TasksService.getInstance(token);
-      const tasks = await service.list({});
-      startTransition(() => {
-        setWorkspaceTasks(tasks);
-      });
+      await tasksQuery.refetch();
     } finally {
       setWorkspaceRefreshing(false);
     }
