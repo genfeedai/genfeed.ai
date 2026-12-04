@@ -52,7 +52,7 @@ describe('useKeepRoutesPrefetched', () => {
   });
 
   it('asks again on the refresh interval so an expired entry is fetched back', async () => {
-    expect(ROUTE_PREFETCH_REFRESH_MS).toBe(240_000);
+    expect(ROUTE_PREFETCH_REFRESH_MS).toBe(30_000);
     renderHook(() => useKeepRoutesPrefetched(['/acme/brand/turbo']));
 
     await act(() => vi.advanceTimersByTimeAsync(10));
