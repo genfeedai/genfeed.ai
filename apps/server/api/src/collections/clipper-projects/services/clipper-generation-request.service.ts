@@ -15,6 +15,10 @@ import {
   resolveSelectedClipperReference,
 } from '@api/collections/clipper-projects/services/clipper-reference-generation.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import {
+  type AvatarRenderQuality,
+  resolveAvatarRenderPlan,
+} from '@genfeedai/contracts/constants';
 import type {
   AgentClipperRunIdentity,
   ClipperGenerationReference,
@@ -108,6 +112,14 @@ export class ClipperGenerationRequestService {
 
     this.assertCompleteAvatarIdentity(identity);
     this.assertProviderRequirements(provider, reference, runReferences, mode);
+    this.assertAvatarQualityRenderable({
+      identity,
+      mode,
+      provider,
+      quality: dto.avatarQuality,
+      reference,
+      runReferences,
+    });
 
     if (
       mode === 'raw-cut' &&
@@ -181,6 +193,44 @@ export class ClipperGenerationRequestService {
     if (!reference.referenceImageUrl && !hasCharacterReference) {
       throw new BadRequestException(
         'GenfeedAI managed clip generation requires a selected reference frame or brand character reference.',
+      );
+    }
+  }
+
+  /**
+   * Refuses a quality the selected look cannot render, before the project
+   * leaves its current state or a submission is funded. The provider applies
+   * the same plan at dispatch, against the freshly read look.
+   */
+  assertAvatarQualityRenderable(input: {
+    identity?: AgentClipperRunIdentity;
+    mode: ClipperResultMode;
+    provider: SupportedAvatarVideoProviderName;
+    quality?: AvatarRenderQuality;
+    reference: ResolvedClipperReference;
+    runReferences: readonly ClipperGenerationReference[];
+  }): void {
+    if (input.mode !== 'avatar' || input.provider !== 'heygen') {
+      return;
+    }
+
+    if (input.identity?.avatarRef) {
+      const resolved = resolveAvatarRenderPlan(
+        input.identity.avatarRef,
+        input.quality,
+      );
+      if ('reason' in resolved) {
+        throw new BadRequestException(resolved.reason);
+      }
+      return;
+    }
+
+    const referenceImageUrl =
+      input.reference.referenceImageUrl ??
+      input.runReferences.find((item) => item.role === 'character')?.url;
+    if (referenceImageUrl && input.quality && input.quality !== 'draft') {
+      throw new BadRequestException(
+        'A reference image renders as a draft. Avatar 6 needs a trained avatar look.',
       );
     }
   }

@@ -4,7 +4,10 @@ import { ClipperLibraryLinkService } from '@api/collections/clipper-projects/ser
 import { assertClipperWorkflowActor } from '@api/collections/clipper-projects/services/clipper-workflow-actor.util';
 import { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
 import type { CreateClipperResultDto } from '@api/collections/clipper-results/dto/create-clipper-result.dto';
-import { type ClipperResultDocument } from '@api/collections/clipper-results/schemas/clipper-result.schema';
+import {
+  type ClipperResultAvatarQuality,
+  type ClipperResultDocument,
+} from '@api/collections/clipper-results/schemas/clipper-result.schema';
 import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
@@ -128,6 +131,7 @@ interface ClipDispatchOutcome {
  * and the provider name recorded when a dispatch fails.
  */
 interface GenerationLoopConfig {
+  avatarQuality?: ClipperResultAvatarQuality;
   highlights: ClipperHighlight[];
   mode: ClipperGenerationMode;
   orgId: string;
@@ -341,6 +345,7 @@ export class ClipperGenerationService implements OnModuleInit {
             : {}),
         };
       },
+      avatarQuality: input.avatarQuality ?? 'auto',
       failureProviderName: provider,
       highlights,
       mode: 'avatar',
@@ -442,6 +447,7 @@ export class ClipperGenerationService implements OnModuleInit {
     config: GenerationLoopConfig,
   ): Promise<ClipperGenerationResult> {
     const {
+      avatarQuality,
       dispatch,
       failureProviderName,
       highlights,
@@ -471,6 +477,7 @@ export class ClipperGenerationService implements OnModuleInit {
         referenceProvenance,
         mode,
         runReferences,
+        avatarQuality,
       );
       clipperResultIds.push(clipperResultId);
 
@@ -603,6 +610,7 @@ export class ClipperGenerationService implements OnModuleInit {
     referenceProvenance: ClipperReferenceProvenance | undefined,
     mode: ClipperGenerationMode,
     runReferences: readonly ClipperGenerationReference[],
+    avatarQuality?: ClipperResultAvatarQuality,
   ): Promise<string> {
     const generationBrief = videoGenerationBriefSchema.parse({
       constraints: [],
@@ -628,6 +636,7 @@ export class ClipperGenerationService implements OnModuleInit {
     const createDto: CreateClipperResultDto & {
       generationBrief: typeof generationBrief;
     } = {
+      ...(avatarQuality ? { avatarQuality } : {}),
       clipType: highlight.clip_type,
       duration: highlight.end_time - highlight.start_time,
       endTime: highlight.end_time,
