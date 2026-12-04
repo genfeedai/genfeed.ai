@@ -1,7 +1,24 @@
 import type { Twin } from './twin.js';
+import { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
+import { createStripeTwin } from './twins/stripe/index.js';
+
+export interface ProviderTwinConfig {
+  /** Origin of the API the twins send webhooks to, for example `http://127.0.0.1:3010`. */
+  apiOrigin: string;
+  /** Value of the API's `STRIPE_WEBHOOK_SECRET`. */
+  stripeWebhookSecret: string;
+}
 
 /**
  * Every provider twin `bun run twins` starts. Each twin issue of the epic
  * (#12039) adds its twin here, with the hosts it serves.
  */
-export const providerTwins: readonly Twin[] = [];
+export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
+  return [
+    createStripeTwin({
+      prices: DEFAULT_STRIPE_PRICES,
+      webhookSecret: config.stripeWebhookSecret,
+      webhookUrl: `${config.apiOrigin}/v1/webhooks/stripe/callback`,
+    }),
+  ];
+}

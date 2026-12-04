@@ -49,6 +49,8 @@ export interface TwinsEngine {
   close(): Promise<void>;
 }
 
+const EXACT_PRIORITY = 20;
+const WILDCARD_PRIORITY = 10;
 const LOCAL_NO_PROXY = 'localhost,127.0.0.1,::1,.localhost';
 
 export async function startTwins(
@@ -100,6 +102,8 @@ export async function startTwins(
     for (const twin of twins) {
       const runtime = runtimes.get(twin.name) as TwinRuntime;
       for (const host of twin.hosts) {
+        // Exact hosts outrank wildcards, and `always()` keeps a rule in play
+        // after its first request (Mockttp otherwise moves on to the next).
         await proxy
           .forAnyRequest()
           .withUrlMatching(
@@ -108,8 +112,27 @@ export async function startTwins(
               'iu',
             ),
           )
-          .thenForwardTo(runtime.url, {
-            transformRequest: { updateHeaders: { 'x-forwarded-host': host } },
+          .asPriority(
+            host.startsWith('*.') ? WILDCARD_PRIORITY : EXACT_PRIORITY,
+          )
+          .always()
+          .thenPassThrough({
+            beforeRequest: (request) => {
+              const original = new URL(request.url);
+              const target = new URL(
+                `${original.pathname}${original.search}`,
+                runtime.url,
+              );
+              const { host: _host, ...headers } = request.headers;
+              return {
+                headers: {
+                  ...headers,
+                  host: target.host,
+                  'x-forwarded-host': original.host.toLowerCase(),
+                },
+                url: target.toString(),
+              };
+            },
           });
       }
     }
@@ -127,7 +150,7 @@ export async function startTwins(
       };
     });
 
-    await proxy.on('request', (request) => {
+    await proxy.on('request-initiated', (request) => {
       const url = new URL(request.url);
       const entry: JournalEntry = {
         at: new Date().toISOString(),
@@ -144,6 +167,12 @@ export async function startTwins(
         twin: resolveTwin(routes, url.hostname)?.name ?? null,
       };
       journal.add(entry);
+    });
+    await proxy.on('request', (request) => {
+      const entry = journal.get(request.id);
+      if (entry === undefined) {
+        return;
+      }
       void request.body.getText().then((text) => {
         entry.requestBody = text ? truncateBody(text) : null;
       });

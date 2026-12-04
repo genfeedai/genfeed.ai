@@ -20,5 +20,9 @@
   "dependencies": {
     "emulate": "0.15.0",
     "mockttp": "4.7.0"
+  },
+  "devDependencies": {
+    "https-proxy-agent": "7.0.6",
+    "stripe": "23.2.0"
   }
 }
