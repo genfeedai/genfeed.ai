@@ -2,6 +2,7 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { resolveQueryLoading } from '@hooks/data/query-loading/query-loading';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
 import { addBreadcrumb } from '@sentry/nextjs';
@@ -84,7 +85,7 @@ export function useWorkspacePageContent({
   const queryClient = useQueryClient();
   const inboxRead = useWorkspaceInboxRead();
   const { subscribe } = useSocketManager();
-  const { organizationId, brandId } = useBrand();
+  const { organizationId, brandId, isBrandScopeResolved } = useBrand();
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
@@ -105,11 +106,21 @@ export function useWorkspacePageContent({
   );
   const {
     executions,
-    isLoading: isWorkspaceExecutionsLoading,
+    isLoading: isExecutionsQueryLoading,
+    isPending: isExecutionsQueryPending,
     stats: executionStats,
   } = useWorkflowExecutions(
     { brandId, limit: 20, sort: '-createdAt' },
     { organizationId, enabled: Boolean(brandId) },
+  );
+  // The read waits for the brand, so the strip stays loading until the brand
+  // scope resolves instead of painting an empty "0" for a read that is held.
+  const isWorkspaceExecutionsLoading = resolveQueryLoading(
+    {
+      isLoading: isExecutionsQueryLoading,
+      isPending: isExecutionsQueryPending,
+    },
+    !isBrandScopeResolved,
   );
   const activeExecutions = executions.filter(
     (execution) =>

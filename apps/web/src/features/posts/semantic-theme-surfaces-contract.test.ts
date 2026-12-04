@@ -52,13 +52,19 @@ describe('posts semantic theme surfaces', () => {
   });
 
   it('keeps the content calendar on semantic borders', () => {
-    const source = readPost(
+    // The calendar's theme variables live in the helpers module; the view
+    // renders the card. Both files must stay on semantic tokens.
+    const view = readPost(
       'components/calendar/content-calendar/ContentCalendarView.tsx',
     );
+    const helpers = readPost(
+      'components/calendar/content-calendar/content-calendar-view.helpers.ts',
+    );
+    const source = `${view}\n${helpers}`;
 
-    expect(source).toContain('CardVariant.BORDERED');
-    expect(source).toContain("'--fc-classic-border': 'hsl(var(--border))'");
-    expect(source).toContain(
+    expect(view).toContain('CardVariant.BORDERED');
+    expect(helpers).toContain("'--fc-classic-border': 'hsl(var(--border))'");
+    expect(helpers).toContain(
       "'--fc-classic-strong-border': 'hsl(var(--border-strong))'",
     );
     expect(source).not.toContain('border-white');
