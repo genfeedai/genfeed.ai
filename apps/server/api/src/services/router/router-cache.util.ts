@@ -3,7 +3,7 @@ const ROUTER_CACHE_TTL_MS = 30_000;
 export const USABLE_MODELS_CACHE_MAX_ENTRIES = 500;
 export const PRICING_PROFILE_CACHE_MAX_ENTRIES = 2_000;
 
-export interface RouterCacheEntry<T> {
+interface RouterCacheEntry<T> {
   expiresAt: number;
   value: T;
 }
