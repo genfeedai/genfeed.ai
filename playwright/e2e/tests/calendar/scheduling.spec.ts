@@ -423,6 +423,31 @@ test.describe('Calendar — Scheduling', () => {
     ).toHaveCount(0);
   });
 
+  test('shows a published post with a solid green status at the end of the card', async ({
+    authenticatedPage,
+  }) => {
+    const calendarPage = new CalendarPage(authenticatedPage);
+    const dates = currentWeekUtcDates();
+
+    await mockCalendarPosts(authenticatedPage, [
+      generateMockPost({
+        description: 'Already out',
+        id: 'cal-status-published',
+        label: 'Status Reel',
+        platform: 'instagram',
+        scheduledDate: dates.monday9am,
+        status: PostStatus.PUBLIC,
+      }),
+    ]);
+    await calendarPage.gotoPosts();
+
+    const badge = authenticatedPage
+      .locator('.gen-calendar-event-host', { hasText: 'Status Reel' })
+      .locator('.gen-calendar-event-badge--success');
+    await expect(badge).toHaveCount(1);
+    await expect(badge).toHaveCSS('background-color', 'rgb(4, 120, 87)');
+  });
+
   test('disables the days before today and keeps the coming days open', async ({
     authenticatedPage,
   }) => {
