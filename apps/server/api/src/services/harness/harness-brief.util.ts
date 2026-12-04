@@ -504,6 +504,15 @@ export const formatHarnessBrief = (
 
   const sections: string[] = [];
 
+  if (
+    brief.ruleAuthority &&
+    (brief.systemDirectives.length > 0 ||
+      brief.styleDirectives.length > 0 ||
+      brief.guardrails.length > 0)
+  ) {
+    sections.push(`ORDER OF AUTHORITY:\n${brief.ruleAuthority}`);
+  }
+
   if (brief.systemDirectives.length > 0) {
     sections.push(
       `SYSTEM DIRECTIVES:\n${brief.systemDirectives.map((line) => `- ${line}`).join('\n')}`,

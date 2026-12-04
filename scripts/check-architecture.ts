@@ -118,6 +118,10 @@ const checks = [
     name: 'E2E recordings hold fixture data only (#7426)',
   },
   {
+    command: ['bun', 'run', 'scripts/architecture/check-twin-fixtures.ts'],
+    name: 'Provider twin fixtures hold fixture data only (#12041)',
+  },
+  {
     command: ['bun', 'run', 'scripts/check-decorator-boundaries.ts'],
     name: 'Nest decorator boundaries',
   },

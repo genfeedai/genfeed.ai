@@ -97,7 +97,32 @@ export interface HarnessPaletteColor {
   usage?: string;
 }
 
+/**
+ * Every rule is a restriction or a style rule. A restriction (security, legal
+ * and the limits a network enforces) is in every brief and no level overrides
+ * it. A style rule is a default: a more specific level that covers its subject
+ * replaces it. A pack line with no mark is a style rule with no subject, so
+ * nothing replaces it.
+ */
+export type HarnessRuleKind = 'restriction' | 'style';
+
+/** What a style default is about, so a brand rule on the same thing can replace it. */
+export type HarnessRuleSubject =
+  | 'caption-length'
+  | 'emoji'
+  | 'hashtags'
+  | 'links';
+
+export interface HarnessRuleMark {
+  kind: HarnessRuleKind;
+  subject?: HarnessRuleSubject;
+  /** The exact line, as it appears in the contribution's lists. */
+  text: string;
+}
+
 export interface ContentHarnessContribution {
+  /** Marks for the lines above that are restrictions or style defaults with a subject. */
+  ruleMarks?: HarnessRuleMark[];
   systemDirectives?: string[];
   styleDirectives?: string[];
   /**
@@ -153,6 +178,11 @@ export interface ContentHarnessBrief {
   packs: string[];
   /** Packs whose contribution added at least one directive or source. */
   appliedPacks: string[];
+  /**
+   * The order of authority between the levels a rule can come from, stated
+   * once. A renderer prints it above the rules.
+   */
+  ruleAuthority?: string;
   systemDirectives: string[];
   styleDirectives: string[];
   /** The owner's art direction. Read by media prompts only, never by copy. */

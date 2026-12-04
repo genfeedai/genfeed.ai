@@ -1,0 +1,24 @@
+{
+  "name": "@genfeedai/twins",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local twins of third-party providers for end-to-end proof. Test infrastructure; never imported by production code.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "emulate": "0.15.0",
+    "mockttp": "4.7.0"
+  }
+}

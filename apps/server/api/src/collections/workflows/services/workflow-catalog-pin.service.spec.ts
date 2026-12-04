@@ -103,6 +103,36 @@ describe('WorkflowCatalogPinService', () => {
     expect(WORKFLOW_TEMPLATES[FIRST.key]?.description).toBe(FIRST.description);
   });
 
+  it('reports a read that keeps failing the same way once, then again after it recovers', async () => {
+    const { logger, prisma, service } = makeService(null);
+    const missingTable = () =>
+      Object.assign(new Error('The pool is exhausted'), { code: 'P2024' });
+    prisma.workflowCatalogPin.findUnique
+      .mockRejectedValueOnce(missingTable())
+      .mockRejectedValueOnce(missingTable())
+      .mockRejectedValueOnce(missingTable())
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(missingTable());
+
+    for (let minute = 0; minute < 5; minute += 1) await service.reload();
+
+    expect(logger.error).toHaveBeenCalledTimes(2);
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats a table that is not migrated yet as a warning, never an error', async () => {
+    const { logger, prisma, service } = makeService(null);
+    prisma.workflowCatalogPin.findUnique.mockRejectedValueOnce(
+      Object.assign(new Error('The table does not exist'), { code: 'P2021' }),
+    );
+
+    await service.reload();
+
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(WORKFLOW_TEMPLATES[FIRST.key]?.description).toBe(FIRST.description);
+  });
+
   it('leaves out a stored workflow this build refuses and keeps the rest', async () => {
     const { logger, service } = makeService({
       commit: 'd'.repeat(40),

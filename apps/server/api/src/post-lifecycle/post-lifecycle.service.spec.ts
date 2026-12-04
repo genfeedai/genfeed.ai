@@ -170,6 +170,56 @@ describe('PostLifecycleService', () => {
     });
   });
 
+  describe('publishedAt on a published row', () => {
+    const publishing = {
+      ...target,
+      targetExecutionState: TargetExecutionState.PUBLISHING,
+    };
+
+    async function publish(
+      current: typeof target & { publishedAt?: Date | null },
+      mutation: Prisma.PostUncheckedUpdateManyInput,
+    ) {
+      const transaction = createTransaction({ current });
+      const service = new PostLifecycleService(
+        {
+          $transaction: vi.fn(async (callback) => callback(transaction)),
+        } as never,
+        { warn: vi.fn() } as never,
+      );
+      await service.transition({
+        mutation,
+        nextState: TargetExecutionState.PUBLISHED,
+        organizationId: 'org-1',
+        postId: 'post-1',
+      });
+      return transaction.post.updateMany.mock.calls[0]?.[0]?.data;
+    }
+
+    it('takes the publication date when the provider confirmed one', async () => {
+      const publicationDate = new Date('2026-12-03T16:00:05.000Z');
+
+      const data = await publish(publishing, { publicationDate });
+
+      expect(data.publishedAt).toEqual(publicationDate);
+    });
+
+    it('leaves a provider draft without a published time', async () => {
+      const data = await publish(publishing, { externalId: 'publish-1' });
+
+      expect(data).not.toHaveProperty('publishedAt');
+    });
+
+    it('does not move a published time that is already written', async () => {
+      const data = await publish(
+        { ...publishing, publishedAt: new Date('2026-10-12T09:00:00.000Z') },
+        { publishedAt: new Date('2026-12-02T09:20:04.000Z') },
+      );
+
+      expect(data).not.toHaveProperty('publishedAt');
+    });
+  });
+
   it('rolls the state change back when the audit insert fails', async () => {
     const durableState = { ...target };
     const transaction = {
