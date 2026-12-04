@@ -18,6 +18,7 @@
     "labelHeader": "Etiqueta",
     "legacyStatus": "Heredado",
     "lifecycleHeader": "Ciclo de vida",
+    "notInCatalog": "No está en el catálogo",
     "pendingStatus": "Pendiente",
     "pricingLockedReason": "Este modelo de pago no tiene un precio utilizable, así que no puede marcarse como Disponible ni Recomendado.",
     "pricingUnavailable": "Precio no disponible",
@@ -29,6 +30,8 @@
     "secondUnit": "segundo",
     "secondsUnit": "segundos",
     "seededStatus": "Precargado",
+    "systemOperations": "{count, plural, one {# operación} other {# operaciones}}",
+    "systemUseHeader": "Uso del sistema",
     "variablePricing": "Variable",
     "variablePricingDescription": "Usa tarifas revisadas. El coste final depende de los ajustes de generación."
   },
@@ -43,12 +46,17 @@
   "inactive": "Inactivo",
   "detail": {
     "capabilities": "Capacidades",
+    "checkedAgainst": "Comprobado el {date} con: {source}",
     "description": "Descripción",
     "maxDimensions": "Máx.: {width} x {height} px",
     "minDimensions": "Mín.: {width} x {height} px",
+    "notInCatalog": "Aún no está en el catálogo de modelos. El sistema lo fija solo en un archivo.",
     "recommendedFor": "Recomendado para",
     "supportedDimensions": "Dimensiones admitidas",
-    "supportedFeatures": "Funciones admitidas"
+    "supportedFeatures": "Funciones admitidas",
+    "systemUse": "Uso del sistema",
+    "systemUseNone": "El sistema no fija este modelo en ningún sitio. Los usuarios aún pueden elegirlo.",
+    "usedBy": "Usado por: {value}"
   },
   "viewDetails": "Ver detalles",
   "approve": "Aprobar",
@@ -73,5 +81,14 @@
     "pickAction": "Elegir un modelo nuevo",
     "badge": "Retirado",
     "saveError": "No se pudo guardar el nuevo modelo. Inténtalo de nuevo."
+  },
+  "filterLifecycle": "Ciclo de vida",
+  "filterSystemUse": "Uso del sistema",
+  "systemUse": {
+    "current": "Actual",
+    "none": "No usado por el sistema",
+    "review": "Revisar",
+    "unverified": "Sin verificar",
+    "upgrade": "Actualizar"
   }
 }
