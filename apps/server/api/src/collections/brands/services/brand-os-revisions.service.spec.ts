@@ -1,4 +1,5 @@
 import type { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
+import { BrandOperatorWatermarkService } from '@api/collections/brands/services/brand-operator-watermark.service';
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandWatermarkLogoService } from '@api/collections/brands/services/brand-watermark-logo.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -242,6 +243,9 @@ function harness(initial: BrandOsRevision[] = [], legacyAgentConfig?: unknown) {
       new BrandWatermarkLogoService(prisma as unknown as PrismaService),
     ),
     tx,
+    watermarks: new BrandOperatorWatermarkService(
+      prisma as unknown as PrismaService,
+    ),
   };
 }
 
@@ -1273,9 +1277,11 @@ describe('BrandOsRevisionsService', () => {
     }
 
     it('keeps a cleared text cleared when a later draft is approved', async () => {
-      const { brandWrites, rows, service } = harness([approvedWithText()]);
+      const { brandWrites, rows, service, watermarks } = harness([
+        approvedWithText(),
+      ]);
 
-      await service.applyOperatorWatermark(ORG, BRAND, { watermarkText: null });
+      await watermarks.apply(ORG, BRAND, { watermarkText: null });
       expect(brandWrites).toEqual([{ watermarkText: null }]);
 
       const created = await service.create(ORG, BRAND, draft());
@@ -1295,9 +1301,9 @@ describe('BrandOsRevisionsService', () => {
     it('changes the opacity and position on the approved revision and the open draft', async () => {
       const draftRow = row('rev-2', 2);
       draftRow.content = approvedWithText().content;
-      const { rows, service } = harness([approvedWithText(), draftRow]);
+      const { rows, watermarks } = harness([approvedWithText(), draftRow]);
 
-      await service.applyOperatorWatermark(ORG, BRAND, {
+      await watermarks.apply(ORG, BRAND, {
         watermarkOpacity: 0.8,
         watermarkPosition: 'bottom-left',
       });
@@ -1312,9 +1318,9 @@ describe('BrandOsRevisionsService', () => {
     });
 
     it('sets a new text without touching the rest of the finishing', async () => {
-      const { brandWrites, rows, service } = harness([approvedWithText()]);
+      const { brandWrites, rows, watermarks } = harness([approvedWithText()]);
 
-      await service.applyOperatorWatermark(ORG, BRAND, {
+      await watermarks.apply(ORG, BRAND, {
         watermarkText: 'acme.coffee',
       });
 
@@ -1331,17 +1337,17 @@ describe('BrandOsRevisionsService', () => {
     });
 
     it('treats a blank text as cleared', async () => {
-      const { brandWrites, service } = harness([approvedWithText()]);
-      await service.applyOperatorWatermark(ORG, BRAND, { watermarkText: '' });
+      const { brandWrites, watermarks } = harness([approvedWithText()]);
+      await watermarks.apply(ORG, BRAND, { watermarkText: '' });
       expect(brandWrites).toEqual([{ watermarkText: null }]);
     });
 
     it('moves the open draft updatedAt so an approval in flight reloads', async () => {
       const draftRow = row('rev-2', 2);
       draftRow.content = approvedWithText().content;
-      const { rows, service } = harness([approvedWithText(), draftRow]);
+      const { rows, watermarks } = harness([approvedWithText(), draftRow]);
 
-      await service.applyOperatorWatermark(ORG, BRAND, { watermarkText: null });
+      await watermarks.apply(ORG, BRAND, { watermarkText: null });
 
       const [approved, open] = rows;
       expect(approved?.updatedAt).toEqual(TIMESTAMP);
@@ -1350,9 +1356,9 @@ describe('BrandOsRevisionsService', () => {
 
     it('leaves a revision written before finishing existed alone', async () => {
       const legacy = row('rev-1', 1, BrandOsRevisionStatus.APPROVED);
-      const { brandWrites, rows, service } = harness([legacy]);
+      const { brandWrites, rows, watermarks } = harness([legacy]);
 
-      await service.applyOperatorWatermark(ORG, BRAND, { watermarkText: null });
+      await watermarks.apply(ORG, BRAND, { watermarkText: null });
 
       expect(brandWrites).toEqual([{ watermarkText: null }]);
       expect(finishingOf(rows[0])).toBeUndefined();
@@ -1361,17 +1367,17 @@ describe('BrandOsRevisionsService', () => {
     it('leaves superseded revisions as history', async () => {
       const old = approvedWithText();
       old.status = BrandOsRevisionStatus.SUPERSEDED;
-      const { rows, service } = harness([old]);
+      const { rows, watermarks } = harness([old]);
 
-      await service.applyOperatorWatermark(ORG, BRAND, { watermarkText: null });
+      await watermarks.apply(ORG, BRAND, { watermarkText: null });
 
       expect(finishingOf(rows[0])?.watermark.text).toBe('CurieQA');
     });
 
     it('refuses a brand outside the organization before any write', async () => {
-      const { brandWrites, service } = harness([approvedWithText()]);
+      const { brandWrites, watermarks } = harness([approvedWithText()]);
       await expect(
-        service.applyOperatorWatermark('org-2', BRAND, { watermarkText: null }),
+        watermarks.apply('org-2', BRAND, { watermarkText: null }),
       ).rejects.toThrow(NotFoundException);
       expect(brandWrites).toEqual([]);
     });

@@ -1,5 +1,5 @@
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
-import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
+import { BrandOperatorWatermarkService } from '@api/collections/brands/services/brand-operator-watermark.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
@@ -71,7 +71,7 @@ const scanBrandSchema = z
 export class AdminOrganizationBrandsController {
   constructor(
     private readonly brandsService: BrandsService,
-    private readonly revisions: BrandOsRevisionsService,
+    private readonly watermarks: BrandOperatorWatermarkService,
     private readonly signupPrefillService: SignupPrefillService,
   ) {}
 
@@ -190,11 +190,7 @@ export class AdminOrganizationBrandsController {
     const hasWatermark = Object.keys(watermark).length > 0;
     if (hasWatermark) {
       await runWithTenantContext({ organizationId }, () =>
-        this.revisions.applyOperatorWatermark(
-          organizationId,
-          brandId,
-          watermark,
-        ),
+        this.watermarks.apply(organizationId, brandId, watermark),
       );
     }
     if (Object.keys(kit).length === 0) {

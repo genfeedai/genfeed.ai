@@ -30,8 +30,8 @@ function createController() {
       watermarkPosition: 'top-right',
     }),
   };
-  const revisions = {
-    applyOperatorWatermark: vi.fn().mockResolvedValue(undefined),
+  const watermarks = {
+    apply: vi.fn().mockResolvedValue(undefined),
   };
   const signupPrefillService = {
     scanBrandUrl: vi.fn().mockResolvedValue({
@@ -42,10 +42,10 @@ function createController() {
   };
   const controller = new AdminOrganizationBrandsController(
     brandsService as never,
-    revisions as never,
+    watermarks as never,
     signupPrefillService as never,
   );
-  return { brandsService, controller, revisions, signupPrefillService };
+  return { brandsService, controller, watermarks, signupPrefillService };
 }
 
 describe('admin organization brands', () => {
@@ -177,7 +177,7 @@ describe('admin organization brands', () => {
   });
 
   it('writes a watermark change to the Brand OS revision, not only the brand row (#12180)', async () => {
-    const { brandsService, controller, revisions } = createController();
+    const { brandsService, controller, watermarks } = createController();
     brandsService.findOne.mockResolvedValue({
       id: 'brand-1',
       label: 'Gobl',
@@ -189,21 +189,17 @@ describe('admin organization brands', () => {
       watermarkPosition: 'top-right',
       watermarkText: null,
     });
-    expect(revisions.applyOperatorWatermark).toHaveBeenCalledWith(
-      'org-1',
-      'brand-1',
-      {
-        watermarkOpacity: 0.6,
-        watermarkPosition: 'top-right',
-        watermarkText: null,
-      },
-    );
+    expect(watermarks.apply).toHaveBeenCalledWith('org-1', 'brand-1', {
+      watermarkOpacity: 0.6,
+      watermarkPosition: 'top-right',
+      watermarkText: null,
+    });
     expect(brandsService.patch).not.toHaveBeenCalled();
     expect(result.data.watermarkPosition).toBe('top-right');
   });
 
   it('splits a mixed update: kit fields to the brand row, watermark to the revision', async () => {
-    const { brandsService, controller, revisions } = createController();
+    const { brandsService, controller, watermarks } = createController();
     await controller.update('org-1', 'brand-1', {
       label: 'Gobl 2',
       watermarkText: 'gobl.world',
@@ -211,15 +207,13 @@ describe('admin organization brands', () => {
     expect(brandsService.patch).toHaveBeenCalledWith('brand-1', {
       label: 'Gobl 2',
     });
-    expect(revisions.applyOperatorWatermark).toHaveBeenCalledWith(
-      'org-1',
-      'brand-1',
-      { watermarkText: 'gobl.world' },
-    );
+    expect(watermarks.apply).toHaveBeenCalledWith('org-1', 'brand-1', {
+      watermarkText: 'gobl.world',
+    });
   });
 
   it('rejects empty updates, unknown fields and a brand outside the organization before any write', async () => {
-    const { brandsService, controller, revisions } = createController();
+    const { brandsService, controller, watermarks } = createController();
     for (const body of [
       {},
       { organizationId: 'other' },
@@ -235,6 +229,6 @@ describe('admin organization brands', () => {
       controller.update('org-1', 'brand-9', { label: 'X' }),
     ).rejects.toThrow();
     expect(brandsService.patch).not.toHaveBeenCalled();
-    expect(revisions.applyOperatorWatermark).not.toHaveBeenCalled();
+    expect(watermarks.apply).not.toHaveBeenCalled();
   });
 });

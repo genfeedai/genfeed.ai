@@ -8,6 +8,7 @@ import { BrandGenerationService } from '@api/collections/brands/services/brand-g
 import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import { BrandKitDraftService } from '@api/collections/brands/services/brand-kit-draft.service';
 import { BrandLifecycleService } from '@api/collections/brands/services/brand-lifecycle.service';
+import { BrandOperatorWatermarkService } from '@api/collections/brands/services/brand-operator-watermark.service';
 import { BrandOsPreviewService } from '@api/collections/brands/services/brand-os-preview.service';
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandOsScanService } from '@api/collections/brands/services/brand-os-scan.service';
@@ -45,6 +46,7 @@ import { Module } from '@nestjs/common';
     BrandCoverStyleService,
     BrandDataMapper,
     BrandOsPreviewService,
+    BrandOperatorWatermarkService,
     BrandOsRevisionsService,
     BrandOsScanService,
     BrandFontAssetsService,
@@ -71,6 +73,7 @@ import { Module } from '@nestjs/common';
     BrandKitDraftService,
     BrandLifecycleService,
     BrandOsPreviewService,
+    BrandOperatorWatermarkService,
     BrandOsRevisionsService,
     BrandOsScanService,
     BrandFontAssetsService,
