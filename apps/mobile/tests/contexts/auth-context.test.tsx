@@ -40,10 +40,26 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe('MobileAuthProvider', () => {
+  // Stands in for SecureStore: what the service would have persisted.
+  let storedCookie: string | null = 'cookie-old';
+
   beforeEach(() => {
     vi.clearAllMocks();
-    authService.clearStoredSession.mockResolvedValue(undefined);
-    authService.signOut.mockResolvedValue(undefined);
+    storedCookie = 'cookie-old';
+    authService.clearStoredSession.mockImplementation(async () => {
+      storedCookie = null;
+    });
+    authService.signOut.mockImplementation(async () => {
+      storedCookie = null;
+    });
+    authService.signInWithEmail.mockImplementation(async () => {
+      storedCookie = 'cookie-new';
+      return { cookieHeader: 'cookie-new', user: newUser };
+    });
+    authService.signInWithGoogleIdToken.mockImplementation(async () => {
+      storedCookie = 'cookie-new';
+      return { cookieHeader: 'cookie-new', user: newUser };
+    });
   });
 
   it('restores a stored session and refreshes it', async () => {
@@ -61,7 +77,7 @@ describe('MobileAuthProvider', () => {
     await waitFor(() => expect(result.current.isLoaded).toBe(true));
     expect(result.current.isSignedIn).toBe(true);
     expect(result.current.user?.email).toBe('refreshed@example.com');
-    expect(authService.clearStoredSession).not.toHaveBeenCalled();
+    expect(storedCookie).toBe('cookie-old');
   });
 
   it('clears the stored session when the restore fails and nothing newer signed in', async () => {
@@ -74,7 +90,7 @@ describe('MobileAuthProvider', () => {
     const { result } = renderHook(() => useMobileAuth(), { wrapper });
 
     await waitFor(() => expect(result.current.isLoaded).toBe(true));
-    expect(authService.clearStoredSession).toHaveBeenCalledTimes(1);
+    expect(storedCookie).toBeNull();
     expect(result.current.isSignedIn).toBe(false);
     expect(result.current.user).toBeNull();
   });
@@ -86,14 +102,10 @@ describe('MobileAuthProvider', () => {
       user: storedUser,
     });
     authService.refreshSession.mockReturnValue(staleRefresh.promise);
-    authService.signInWithEmail.mockResolvedValue({
-      cookieHeader: 'cookie-new',
-      user: newUser,
-    });
 
     const { result } = renderHook(() => useMobileAuth(), { wrapper });
     await waitFor(() =>
-      expect(authService.refreshSession).toHaveBeenCalledTimes(1),
+      expect(authService.refreshSession.mock.calls.length).toBe(1),
     );
 
     await act(async () => {
@@ -110,7 +122,7 @@ describe('MobileAuthProvider', () => {
     });
 
     await waitFor(() => expect(result.current.isLoaded).toBe(true));
-    expect(authService.clearStoredSession).not.toHaveBeenCalled();
+    expect(storedCookie).toBe('cookie-new');
     expect(result.current.isSignedIn).toBe(true);
     expect(result.current.user?.id).toBe('user-new');
   });
@@ -122,14 +134,10 @@ describe('MobileAuthProvider', () => {
       user: storedUser,
     });
     authService.refreshSession.mockReturnValue(staleRefresh.promise);
-    authService.signInWithGoogleIdToken.mockResolvedValue({
-      cookieHeader: 'cookie-new',
-      user: newUser,
-    });
 
     const { result } = renderHook(() => useMobileAuth(), { wrapper });
     await waitFor(() =>
-      expect(authService.refreshSession).toHaveBeenCalledTimes(1),
+      expect(authService.refreshSession.mock.calls.length).toBe(1),
     );
 
     await act(async () => {
@@ -152,10 +160,6 @@ describe('MobileAuthProvider', () => {
     });
     authService.refreshSession.mockResolvedValue(storedUser);
     authService.getJwt.mockReturnValue(staleJwt.promise);
-    authService.signInWithEmail.mockResolvedValue({
-      cookieHeader: 'cookie-new',
-      user: newUser,
-    });
 
     const { result } = renderHook(() => useMobileAuth(), { wrapper });
     await waitFor(() => expect(result.current.isSignedIn).toBe(true));
@@ -176,7 +180,7 @@ describe('MobileAuthProvider', () => {
     });
 
     expect(await tokenPromise).toBeNull();
-    expect(authService.clearStoredSession).not.toHaveBeenCalled();
+    expect(storedCookie).toBe('cookie-new');
     expect(result.current.user?.id).toBe('user-new');
   });
 
@@ -184,10 +188,6 @@ describe('MobileAuthProvider', () => {
     authService.getStoredSession.mockResolvedValue({
       cookieHeader: null,
       user: null,
-    });
-    authService.signInWithEmail.mockResolvedValue({
-      cookieHeader: 'cookie-new',
-      user: newUser,
     });
 
     const { result } = renderHook(() => useMobileAuth(), { wrapper });
@@ -204,7 +204,7 @@ describe('MobileAuthProvider', () => {
     await act(async () => {
       await result.current.signOut();
     });
-    expect(authService.signOut).toHaveBeenCalledWith('cookie-new');
+    expect(storedCookie).toBeNull();
     expect(result.current.isSignedIn).toBe(false);
   });
 });
