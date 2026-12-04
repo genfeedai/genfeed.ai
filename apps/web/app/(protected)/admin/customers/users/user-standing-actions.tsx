@@ -8,7 +8,10 @@ import {
 } from '@genfeedai/helpers/ui/modal/modal.helper';
 import type { UserStandingActionsProps } from '@genfeedai/props/admin/user-standing-actions.props';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { UsersService } from '@services/organization/users.service';
+import {
+  type IUserChurnOutcome,
+  UsersService,
+} from '@services/organization/users.service';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
@@ -38,6 +41,7 @@ export default function UserStandingActions({
   const translate = useTranslations('pages.adminUsers.standing');
   const standing = getUserStanding(user);
   const [error, setError] = useState<string | null>(null);
+  const [churn, setChurn] = useState<IUserChurnOutcome['churn'] | null>(null);
   const [isWorking, setIsWorking] = useState(false);
   const [banReason, setBanReason] = useState('');
   const [banLength, setBanLength] = useState<BanLength>('permanent');
@@ -51,6 +55,7 @@ export default function UserStandingActions({
   ) {
     setIsWorking(true);
     setError(null);
+    setChurn(null);
     try {
       const service = await getService();
       const updated = await action(service);
@@ -63,6 +68,16 @@ export default function UserStandingActions({
     } finally {
       setIsWorking(false);
     }
+  }
+
+  async function markChurned() {
+    let outcome: IUserChurnOutcome['churn'] | null = null;
+    await run(async (service) => {
+      const result = await service.markChurned(user.id);
+      outcome = result.churn;
+      return result.user;
+    }, CHURN_MODAL_ID);
+    setChurn(outcome);
   }
 
   const trimmedReason = banReason.trim();
@@ -117,6 +132,25 @@ export default function UserStandingActions({
           />
         ) : null}
       </div>
+      {churn ? (
+        <p
+          className={
+            churn.failedSubscriptions.length > 0
+              ? 'text-sm text-destructive'
+              : 'text-sm text-muted-foreground'
+          }
+          role={churn.failedSubscriptions.length > 0 ? 'alert' : 'status'}
+        >
+          {churn.failedSubscriptions.length > 0
+            ? translate('churnStillBilling', {
+                count: churn.failedSubscriptions.length,
+                ids: churn.failedSubscriptions.join(', '),
+              })
+            : churn.cancelledSubscriptions > 0
+              ? translate('churnEnded', { count: churn.cancelledSubscriptions })
+              : translate('churnDone')}
+        </p>
+      ) : null}
       {error && standing !== 'active' ? (
         <p className="text-sm text-destructive" role="alert">
           {error}
@@ -148,10 +182,7 @@ export default function UserStandingActions({
             isDisabled={isWorking}
             label={translate('markChurned')}
             onClick={() => {
-              void run(
-                (service) => service.markChurned(user.id),
-                CHURN_MODAL_ID,
-              );
+              void markChurned();
             }}
           />
         </ModalActions>
