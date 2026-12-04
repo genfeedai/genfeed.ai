@@ -49,10 +49,7 @@ describe('PlatformWorkflowSchedulesService', () => {
   });
 
   describe('active Discovery gate (#5634)', () => {
-    const gated = [
-      'content-learning.reconcile',
-      'content-loop-autopilot',
-    ] as const;
+    const gated = ['content-learning.reconcile'] as const;
 
     it.each(gated)(
       'skips %s for an organization with no session in the last 48h',
@@ -280,9 +277,27 @@ describe('PlatformWorkflowSchedulesService', () => {
       expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
     });
 
+    it('promotes winners for an organization with measured posts and no recent session', async () => {
+      await service.sweep('content-loop-autopilot', 120001);
+      expect(prisma.post.findMany).toHaveBeenCalledOnce();
+      expect(moduleAccess.canStartWork).not.toHaveBeenCalled();
+      expect(runner.enqueueWorkflow).toHaveBeenCalledWith(
+        expect.objectContaining({
+          canonicalId: 'content-loop-autopilot',
+          organizationId: 'org-1',
+        }),
+        expect.anything(),
+      );
+    });
+
+    it('skips winner promotion for an organization with no published post', async () => {
+      prisma.post.findMany.mockResolvedValue([]);
+      await service.sweep('content-loop-autopilot', 120001);
+      expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
+    });
+
     it.each([
       'content-learning.reconcile',
-      'content-loop-autopilot',
       'proactive-agent-strategies',
     ] as const)(
       'leaves %s outside the published-post gate',

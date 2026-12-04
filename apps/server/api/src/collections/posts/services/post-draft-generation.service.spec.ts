@@ -3,7 +3,6 @@ import { LearningDecisionService } from '@api/collections/content-learning/servi
 import { AccountPublishingContextService } from '@api/collections/credentials/services/account-publishing-context.service';
 import { PostDraftGenerationService } from '@api/collections/posts/services/post-draft-generation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
-import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { hashBrandedGenerationTextV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
@@ -19,6 +18,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { learningGenerationReceiptSchema } from '@genfeedai/contracts/api-types/contracts/content-learning-generation.contract';
+import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test } from '@nestjs/testing';
@@ -30,6 +30,8 @@ import {
   type MockInstance,
   vi,
 } from 'vitest';
+
+const AGENT_CHAT_DEFAULT_MODEL = 'deepseek/deepseek-v4.1-flash-1017';
 
 describe('PostDraftGenerationService', () => {
   const userId = testId('user'),
@@ -91,8 +93,9 @@ describe('PostDraftGenerationService', () => {
       constraints: { ...mockPublishingContext.constraints },
     });
     mockAgentChatModelRegistry.resolveModelKey.mockImplementation(
-      (_key?: string, fallbackKey?: string) =>
-        fallbackKey ?? DEFAULT_MINI_TEXT_MODEL,
+      // The real registry: a key passes through, no key is the agent chat default.
+      (key?: string, fallbackKey?: string) =>
+        key?.trim() || fallbackKey || AGENT_CHAT_DEFAULT_MODEL,
     );
     mockModeResolver.resolve.mockResolvedValue({ mode: 'approved_brand' });
     mockPrisma.post.findMany.mockResolvedValue([]);
@@ -429,11 +432,17 @@ describe('PostDraftGenerationService', () => {
           state: 'needs_review',
         },
         description: 'Branded text',
-        model: DEFAULT_MINI_TEXT_MODEL,
+        model: LLM_DEFAULTS.contentWriting,
         postId: 'post-1',
       });
       expect(result.learningReceipt?.mode).toBe('no_destination');
       expect(mockBrandedText.generate).toHaveBeenCalledTimes(1);
+      expect(mockAgentChatModelRegistry.resolveModelKey).toHaveBeenCalledWith(
+        LLM_DEFAULTS.contentWriting,
+      );
+      expect(mockBrandedText.generate.mock.calls[0][0].input.model).not.toBe(
+        AGENT_CHAT_DEFAULT_MODEL,
+      );
       const request = mockBrandedText.generate.mock.calls[0][0];
       expect(request.input).toEqual({
         schemaVersion: 1,
@@ -452,7 +461,7 @@ describe('PostDraftGenerationService', () => {
           'Request: Launch day',
         ].join('\n'),
         provider: 'openrouter',
-        model: DEFAULT_MINI_TEXT_MODEL,
+        model: LLM_DEFAULTS.contentWriting,
         generationParameters: {
           maxTokens: expect.any(Number),
           temperature: 0.8,
@@ -658,7 +667,7 @@ describe('PostDraftGenerationService', () => {
         expect(error).toBeInstanceOf(BrandedGenerationBlockedException);
         expect(error).toMatchObject({
           isBillableFailure: true,
-          providerAttempt: { model: DEFAULT_MINI_TEXT_MODEL },
+          providerAttempt: { model: LLM_DEFAULTS.contentWriting },
           reasonCode,
         });
         expect((error as BrandedGenerationBlockedException).getStatus()).toBe(
@@ -973,7 +982,7 @@ describe('PostDraftGenerationService', () => {
 
       expect(error).toMatchObject({
         isBillableFailure: true,
-        providerAttempt: { model: DEFAULT_MINI_TEXT_MODEL },
+        providerAttempt: { model: LLM_DEFAULTS.contentWriting },
         reasonCode: 'provider_attempt_ref_unavailable',
       });
     });

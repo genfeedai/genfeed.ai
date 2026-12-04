@@ -185,7 +185,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/helpers/decorators/log/log-method.decorator.spec.ts',
   'apps/server/api/src/helpers/filters/http-exception/http-exception.filter.spec.ts',
   'apps/server/api/src/helpers/utils/reference/reference.util.spec.ts',
-  'apps/server/api/src/post-lifecycle/post-lifecycle.service.spec.ts',
   'apps/server/api/src/seeds/self-hosted-seed.service.spec.ts',
   'apps/server/api/src/services/ads-gateway/ads-gateway.controller.spec.ts',
   'apps/server/api/src/services/agent-generation-gateway/agent-endpoint-invoker.service.spec.ts',

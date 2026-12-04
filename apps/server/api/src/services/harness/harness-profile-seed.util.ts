@@ -1,4 +1,11 @@
+import type {
+  IHarnessProfile,
+  IHarnessProfileRules,
+  IHarnessProfileSeedRules,
+} from '@genfeedai/contracts/interfaces';
+
 const TODO_PREFIX_PATTERN = /^TODO\b/i;
+const WHITESPACE_PATTERN = /\s+/g;
 
 /**
  * Pure mapping from private/OSS harness pack seeds into harness-profile payloads.
@@ -39,18 +46,57 @@ export type HarnessProfileSeedPayload = {
   isDefault: boolean;
   label: string;
   platforms: string[];
+  /** Every style, system and evaluation line of the seed, each in its own list. */
+  rules: Required<IHarnessProfileRules>;
   scope: 'brand';
+  /** The lines this seed owns, so the next run can change or remove only them. */
+  seedRules: Required<IHarnessProfileSeedRules>;
   status: 'active';
   thesis: {
-    beliefs: string[];
     offers: string[];
   };
   voice: {
     bannedPhrases: string[];
-    style?: string;
-    tone?: string;
   };
 };
+
+/** Identity of a rule line: case and spacing do not make a different rule. */
+function seedRuleKey(value: string): string {
+  return value.trim().replace(WHITESPACE_PATTERN, ' ').toLowerCase();
+}
+
+/**
+ * Applies a seed list to a profile list. Lines the previous seed wrote and the
+ * new seed no longer has are removed; lines the new seed adds are appended;
+ * every other line, including those saved in the app, stays as it is.
+ */
+export function reconcileSeedRules(
+  current: readonly string[] | undefined,
+  previouslySeeded: readonly string[] | undefined,
+  nextSeed: readonly string[] | undefined,
+): string[] {
+  const next = (nextSeed ?? []).map((line) => line.trim()).filter(Boolean);
+  const nextKeys = new Set(next.map(seedRuleKey));
+  const previousKeys = new Set((previouslySeeded ?? []).map(seedRuleKey));
+  const kept = (current ?? []).filter((line) => {
+    const key = seedRuleKey(line);
+    return !previousKeys.has(key) || nextKeys.has(key);
+  });
+  const seen = new Set(kept.map(seedRuleKey));
+  const added: string[] = [];
+  for (const line of next) {
+    const key = seedRuleKey(line);
+    if (!seen.has(key)) {
+      seen.add(key);
+      added.push(line);
+    }
+  }
+  return [...kept, ...added];
+}
+
+function uniqueLines(values: readonly string[] | undefined): string[] {
+  return reconcileSeedRules([], [], values);
+}
 
 function isUsableExample(value: string): boolean {
   const trimmed = value.trim();
@@ -104,6 +150,12 @@ export function packSeedToProfilePayload(
     ...banned.map((value) => `Do not sound like: ${value}.`),
   ];
 
+  const rules = {
+    evaluationCriteria: uniqueLines(seed.evaluationCriteria),
+    styleDirectives: uniqueLines(seed.styleDirectives),
+    systemDirectives: uniqueLines(seed.systemDirectives),
+  };
+
   return {
     audience: seed.audienceHint ? [seed.audienceHint] : [],
     brandId,
@@ -117,16 +169,19 @@ export function packSeedToProfilePayload(
     isDefault: true,
     label: `${seed.brandName} harness`,
     platforms: [],
+    rules,
     scope: 'brand',
+    seedRules: {
+      ...rules,
+      bannedPhrases: uniqueLines(banned),
+      guardrails: uniqueLines(guardrails),
+    },
     status: 'active',
     thesis: {
-      beliefs: seed.systemDirectives ?? [],
       offers: seed.offer ? [seed.offer] : [],
     },
     voice: {
       bannedPhrases: banned,
-      style: seed.styleDirectives?.[0],
-      tone: seed.styleDirectives?.[1],
     },
   };
 }
@@ -161,5 +216,94 @@ export function mergeSeedIntoExistingExamples(
   return {
     avoid: merge(existingAvoid, seedAvoid),
     good: merge(existingGood, seedGood),
+  };
+}
+
+/**
+ * The fields a re-seed writes to an existing profile. Lines the previous seed
+ * wrote change or go with the seed; every other line stays.
+ *
+ * Before the seed kept every directive, it filed the first two style directives
+ * as the voice style and tone and the system directives as beliefs. Those exact
+ * lines now live in `rules`, so the old copies are dropped.
+ */
+export function mergeSeedIntoExistingProfile(
+  existing: Pick<
+    IHarnessProfile,
+    | 'audience'
+    | 'description'
+    | 'examples'
+    | 'guardrails'
+    | 'handles'
+    | 'label'
+    | 'rules'
+    | 'seedRules'
+    | 'thesis'
+    | 'voice'
+  >,
+  seed: HarnessPackSeed,
+  payload: Omit<HarnessProfileSeedPayload, 'seedRules'>,
+  seedRules: Required<IHarnessProfileSeedRules>,
+) {
+  const previous = existing.seedRules;
+  const legacyStyleKeys = new Set(
+    (seed.styleDirectives ?? []).slice(0, 2).map(seedRuleKey),
+  );
+  const legacyBeliefKeys = new Set(
+    (seed.systemDirectives ?? []).map(seedRuleKey),
+  );
+  const keepVoiceLine = (value: string | undefined): string | undefined =>
+    value && legacyStyleKeys.has(seedRuleKey(value)) ? undefined : value;
+
+  return {
+    audience:
+      payload.audience.length > 0 ? payload.audience : existing.audience,
+    description: existing.description ?? payload.description,
+    examples: mergeSeedIntoExistingExamples(existing.examples, seed),
+    guardrails: reconcileSeedRules(
+      existing.guardrails,
+      previous?.guardrails,
+      seedRules.guardrails,
+    ),
+    handles: { ...payload.handles, ...existing.handles },
+    isDefault: true,
+    label: existing.label || payload.label,
+    rules: {
+      evaluationCriteria: reconcileSeedRules(
+        existing.rules?.evaluationCriteria,
+        previous?.evaluationCriteria,
+        seedRules.evaluationCriteria,
+      ),
+      styleDirectives: reconcileSeedRules(
+        existing.rules?.styleDirectives,
+        previous?.styleDirectives,
+        seedRules.styleDirectives,
+      ),
+      systemDirectives: reconcileSeedRules(
+        existing.rules?.systemDirectives,
+        previous?.systemDirectives,
+        seedRules.systemDirectives,
+      ),
+    },
+    thesis: {
+      ...existing.thesis,
+      beliefs: (existing.thesis?.beliefs ?? []).filter(
+        (belief) => !legacyBeliefKeys.has(seedRuleKey(belief)),
+      ),
+      offers:
+        payload.thesis.offers.length > 0
+          ? payload.thesis.offers
+          : (existing.thesis?.offers ?? []),
+    },
+    voice: {
+      ...existing.voice,
+      bannedPhrases: reconcileSeedRules(
+        existing.voice?.bannedPhrases,
+        previous?.bannedPhrases,
+        seedRules.bannedPhrases,
+      ),
+      style: keepVoiceLine(existing.voice?.style),
+      tone: keepVoiceLine(existing.voice?.tone),
+    },
   };
 }
