@@ -1,4 +1,5 @@
 import type {
+  IHarnessProfile,
   IHarnessProfileRules,
   IHarnessProfileSeedRules,
 } from '@genfeedai/contracts/interfaces';
@@ -215,5 +216,94 @@ export function mergeSeedIntoExistingExamples(
   return {
     avoid: merge(existingAvoid, seedAvoid),
     good: merge(existingGood, seedGood),
+  };
+}
+
+/**
+ * The fields a re-seed writes to an existing profile. Lines the previous seed
+ * wrote change or go with the seed; every other line stays.
+ *
+ * Before the seed kept every directive, it filed the first two style directives
+ * as the voice style and tone and the system directives as beliefs. Those exact
+ * lines now live in `rules`, so the old copies are dropped.
+ */
+export function mergeSeedIntoExistingProfile(
+  existing: Pick<
+    IHarnessProfile,
+    | 'audience'
+    | 'description'
+    | 'examples'
+    | 'guardrails'
+    | 'handles'
+    | 'label'
+    | 'rules'
+    | 'seedRules'
+    | 'thesis'
+    | 'voice'
+  >,
+  seed: HarnessPackSeed,
+  payload: Omit<HarnessProfileSeedPayload, 'seedRules'>,
+  seedRules: Required<IHarnessProfileSeedRules>,
+) {
+  const previous = existing.seedRules;
+  const legacyStyleKeys = new Set(
+    (seed.styleDirectives ?? []).slice(0, 2).map(seedRuleKey),
+  );
+  const legacyBeliefKeys = new Set(
+    (seed.systemDirectives ?? []).map(seedRuleKey),
+  );
+  const keepVoiceLine = (value: string | undefined): string | undefined =>
+    value && legacyStyleKeys.has(seedRuleKey(value)) ? undefined : value;
+
+  return {
+    audience:
+      payload.audience.length > 0 ? payload.audience : existing.audience,
+    description: existing.description ?? payload.description,
+    examples: mergeSeedIntoExistingExamples(existing.examples, seed),
+    guardrails: reconcileSeedRules(
+      existing.guardrails,
+      previous?.guardrails,
+      seedRules.guardrails,
+    ),
+    handles: { ...payload.handles, ...existing.handles },
+    isDefault: true,
+    label: existing.label || payload.label,
+    rules: {
+      evaluationCriteria: reconcileSeedRules(
+        existing.rules?.evaluationCriteria,
+        previous?.evaluationCriteria,
+        seedRules.evaluationCriteria,
+      ),
+      styleDirectives: reconcileSeedRules(
+        existing.rules?.styleDirectives,
+        previous?.styleDirectives,
+        seedRules.styleDirectives,
+      ),
+      systemDirectives: reconcileSeedRules(
+        existing.rules?.systemDirectives,
+        previous?.systemDirectives,
+        seedRules.systemDirectives,
+      ),
+    },
+    thesis: {
+      ...existing.thesis,
+      beliefs: (existing.thesis?.beliefs ?? []).filter(
+        (belief) => !legacyBeliefKeys.has(seedRuleKey(belief)),
+      ),
+      offers:
+        payload.thesis.offers.length > 0
+          ? payload.thesis.offers
+          : (existing.thesis?.offers ?? []),
+    },
+    voice: {
+      ...existing.voice,
+      bannedPhrases: reconcileSeedRules(
+        existing.voice?.bannedPhrases,
+        previous?.bannedPhrases,
+        seedRules.bannedPhrases,
+      ),
+      style: keepVoiceLine(existing.voice?.style),
+      tone: keepVoiceLine(existing.voice?.tone),
+    },
   };
 }

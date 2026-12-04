@@ -458,7 +458,7 @@ describe('HarnessProfilesService pack seeds', () => {
     return composeContentHarnessBrief(new ContentHarnessRegistry(), {
       brandId,
       identityContribution: resolved?.contribution,
-      intent: { contentType: 'post', objective: 'engage', platform: 'x' },
+      intent: { contentType: 'post', objective: 'engagement', platform: 'x' },
     });
   }
 

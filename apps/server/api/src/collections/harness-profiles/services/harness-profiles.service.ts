@@ -16,9 +16,8 @@ import type { ExpertHarnessDraft } from '@api/services/expert-path/utils/expert-
 import {
   type HarnessPackSeed,
   mergeSeedIntoExistingExamples,
+  mergeSeedIntoExistingProfile,
   packSeedToProfilePayload,
-  reconcileSeedRules,
-  seedRuleKey,
 } from '@api/services/harness/harness-profile-seed.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
@@ -601,16 +600,12 @@ export class HarnessProfilesService {
       params.seed,
       params.brandId,
     );
-    const examples = mergeSeedIntoExistingExamples(
-      existing?.examples,
-      params.seed,
-    );
 
     if (!existing) {
       return this.create(
         {
           ...payload,
-          examples,
+          examples: mergeSeedIntoExistingExamples(undefined, params.seed),
         },
         params.organizationId,
         params.userId,
@@ -619,77 +614,9 @@ export class HarnessProfilesService {
       );
     }
 
-    const previous = existing.seedRules;
-    const seededRules = {
-      evaluationCriteria: reconcileSeedRules(
-        existing.rules?.evaluationCriteria,
-        previous?.evaluationCriteria,
-        seedRules.evaluationCriteria,
-      ),
-      styleDirectives: reconcileSeedRules(
-        existing.rules?.styleDirectives,
-        previous?.styleDirectives,
-        seedRules.styleDirectives,
-      ),
-      systemDirectives: reconcileSeedRules(
-        existing.rules?.systemDirectives,
-        previous?.systemDirectives,
-        seedRules.systemDirectives,
-      ),
-    } satisfies IHarnessProfileRules;
-    // Before the seed kept every directive, it filed the first two style
-    // directives as the voice style and tone and the system directives as
-    // beliefs. Those exact lines now live in `rules`, so drop the old copies.
-    const legacyStyleKeys = new Set(
-      (params.seed.styleDirectives ?? []).slice(0, 2).map(seedRuleKey),
-    );
-    const legacyBeliefKeys = new Set(
-      (params.seed.systemDirectives ?? []).map(seedRuleKey),
-    );
-    const isLegacyStyle = (value: string | undefined): boolean =>
-      Boolean(value) && legacyStyleKeys.has(seedRuleKey(value as string));
-
     return this.update(
       existing.id,
-      {
-        audience:
-          payload.audience.length > 0 ? payload.audience : existing.audience,
-        description: existing.description ?? payload.description,
-        examples,
-        guardrails: reconcileSeedRules(
-          existing.guardrails,
-          previous?.guardrails,
-          seedRules.guardrails,
-        ),
-        handles: { ...payload.handles, ...existing.handles },
-        isDefault: true,
-        label: existing.label || payload.label,
-        rules: seededRules,
-        thesis: {
-          ...existing.thesis,
-          beliefs: (existing.thesis?.beliefs ?? []).filter(
-            (belief) => !legacyBeliefKeys.has(seedRuleKey(belief)),
-          ),
-          offers:
-            payload.thesis.offers.length > 0
-              ? payload.thesis.offers
-              : (existing.thesis?.offers ?? []),
-        },
-        voice: {
-          ...existing.voice,
-          bannedPhrases: reconcileSeedRules(
-            existing.voice?.bannedPhrases,
-            previous?.bannedPhrases,
-            seedRules.bannedPhrases,
-          ),
-          style: isLegacyStyle(existing.voice?.style)
-            ? undefined
-            : existing.voice?.style,
-          tone: isLegacyStyle(existing.voice?.tone)
-            ? undefined
-            : existing.voice?.tone,
-        },
-      },
+      mergeSeedIntoExistingProfile(existing, params.seed, payload, seedRules),
       params.organizationId,
       { seedRules },
       seedChange(params.userId),
