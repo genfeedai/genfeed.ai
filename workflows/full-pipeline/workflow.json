@@ -398,7 +398,7 @@
       "source": "stitch",
       "target": "output-video",
       "sourceHandle": "videoUrl",
-      "targetHandle": "value"
+      "targetHandle": "video"
     }
   ]
 }

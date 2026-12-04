@@ -191,52 +191,18 @@
       }
     },
     {
-      "id": "output-image-1",
-      "type": "genfeedAction",
-      "position": {
-        "x": 1260,
-        "y": 0
-      },
-      "data": {
-        "label": "Image 1",
-        "config": {
-          "actionId": "workflow.collect-output",
-          "parameters": {
-            "outputName": "image1"
-          }
-        }
-      }
-    },
-    {
-      "id": "output-image-2",
+      "id": "output-images",
       "type": "genfeedAction",
       "position": {
         "x": 1260,
         "y": 150
       },
       "data": {
-        "label": "Image 2",
+        "label": "Final Images",
         "config": {
           "actionId": "workflow.collect-output",
           "parameters": {
-            "outputName": "image2"
-          }
-        }
-      }
-    },
-    {
-      "id": "output-image-3",
-      "type": "genfeedAction",
-      "position": {
-        "x": 1260,
-        "y": 300
-      },
-      "data": {
-        "label": "Image 3",
-        "config": {
-          "actionId": "workflow.collect-output",
-          "parameters": {
-            "outputName": "image3"
+            "outputName": "images"
           }
         }
       }
@@ -309,23 +275,23 @@
     {
       "id": "edge-output-1",
       "source": "scene-1-image",
-      "target": "output-image-1",
+      "target": "output-images",
       "sourceHandle": "imageUrl",
-      "targetHandle": "value"
+      "targetHandle": "image1"
     },
     {
       "id": "edge-output-2",
       "source": "scene-2-image",
-      "target": "output-image-2",
+      "target": "output-images",
       "sourceHandle": "imageUrl",
-      "targetHandle": "value"
+      "targetHandle": "image2"
     },
     {
       "id": "edge-output-3",
       "source": "scene-3-image",
-      "target": "output-image-3",
+      "target": "output-images",
       "sourceHandle": "imageUrl",
-      "targetHandle": "value"
+      "targetHandle": "image3"
     }
   ]
 }

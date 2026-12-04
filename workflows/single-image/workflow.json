@@ -108,7 +108,7 @@
       "source": "image-gen",
       "target": "output-image",
       "sourceHandle": "imageUrl",
-      "targetHandle": "value"
+      "targetHandle": "image"
     }
   ]
 }
