@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { readJournal, resetTwins } from './journal';
 import {
@@ -31,6 +32,7 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
     const user = await signUpTwinUser();
 
     const turn = await apiPost<unknown>('/agent/threads/turns', user, {
+      clientRequestId: randomUUID(),
       content: 'twin-hello',
     });
     await test.info().attach('turn.json', {
@@ -47,6 +49,7 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
     const before = await credits(user);
 
     const response = await apiPostRaw('/agent/threads/turns', user, {
+      clientRequestId: randomUUID(),
       content: 'twin-fail',
     });
     await test.info().attach('failed-turn.txt', {

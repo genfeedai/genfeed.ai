@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { expect } from '@playwright/test';
 import { fakePassword } from '../../../../packages/utils/test-secrets/fake-secrets';
 
 /**
@@ -52,20 +53,41 @@ async function expectOk(response: Response, step: string): Promise<Response> {
   return response;
 }
 
+/**
+ * Better Auth limits sign-ups to a few every ten seconds from one address, and
+ * a run signs up one user per test. Wait out the limit rather than share users.
+ */
+async function signUpWithRetry(email: string): Promise<Response> {
+  let response: Response | undefined;
+  await expect
+    .poll(
+      async () => {
+        response = await fetch(`${apiBase()}/auth/sign-up/email`, {
+          body: JSON.stringify({
+            email,
+            name: 'Twin Buyer',
+            password: fakePassword(),
+          }),
+          headers: {
+            'content-type': 'application/json',
+            ...appOriginHeader(),
+          },
+          method: 'POST',
+        });
+        return response.status;
+      },
+      { intervals: [2000], timeout: 60000 },
+    )
+    .not.toBe(429);
+  if (!response) {
+    throw new Error('Sign-up was never attempted.');
+  }
+  return response;
+}
+
 export async function signUpTwinUser(): Promise<TwinUser> {
   const email = `twin-${randomUUID()}@example.com`;
-  const signUp = await expectOk(
-    await fetch(`${apiBase()}/auth/sign-up/email`, {
-      body: JSON.stringify({
-        email,
-        name: 'Twin Buyer',
-        password: fakePassword(),
-      }),
-      headers: { 'content-type': 'application/json', ...appOriginHeader() },
-      method: 'POST',
-    }),
-    'Sign-up',
-  );
+  const signUp = await expectOk(await signUpWithRetry(email), 'Sign-up');
   const cookie = sessionCookie(signUp);
 
   const tokenResponse = await expectOk(
