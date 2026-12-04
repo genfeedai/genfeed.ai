@@ -66,7 +66,10 @@ export interface ContentCalendarData {
 export interface CalendarReleaseActionsOptions {
   /** Set on a campaign calendar, which lists only that campaign's releases. */
   campaignId?: string;
-  /** The post a link opens (`?post=<id>`); shown once the calendar has it. */
+  /**
+   * The post a link opens (`?post=<id>`). It opens once the calendar has the
+   * release; a post outside the loaded week stays closed and keeps its link.
+   */
   initialSelectedReleaseId?: string | null;
   releases: IReleaseGroup[];
   setReleases: Dispatch<SetStateAction<IReleaseGroup[]>>;
