@@ -131,13 +131,11 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
   it("writes the caption against the persona's brand brief", async () => {
     await build(harness).generateCaption(persona as never);
 
-    expect(harness.resolveTextBrief).toHaveBeenCalledWith(
-      expect.objectContaining({
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-        userId: 'user-1',
-      }),
-    );
+    expect(harness.resolveTextBrief.mock.calls[0][0]).toMatchObject({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    });
     const system = openRouter.chatCompletion.mock.calls[0][0].messages[0]
       .content as string;
     expect(system.startsWith('BRAND BRIEF: dry, concrete.')).toBe(true);
@@ -152,7 +150,7 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
     await expect(
       build(harness).generateCaption(persona as never),
     ).rejects.toThrow('Nothing was posted');
-    expect(openRouter.chatCompletion).not.toHaveBeenCalled();
+    expect(openRouter.chatCompletion.mock.calls).toHaveLength(0);
   });
 
   it('keeps the persona voice when the persona has no brand', async () => {
@@ -161,7 +159,7 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
       brandId: undefined,
     } as never);
 
-    expect(harness.resolveTextBrief).not.toHaveBeenCalled();
-    expect(openRouter.chatCompletion).toHaveBeenCalledTimes(1);
+    expect(harness.resolveTextBrief.mock.calls).toHaveLength(0);
+    expect(openRouter.chatCompletion.mock.calls).toHaveLength(1);
   });
 });
