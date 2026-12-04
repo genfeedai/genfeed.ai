@@ -8,6 +8,14 @@ import Link from 'next/link';
 const termsOfService = [
   {
     content: [
+      'These Terms of Service govern your use of Genfeed (genfeed.ai), our content platform for creating and publishing posts, images and video, including our website, apps and connected AI assistants.',
+      'In these terms, “Genfeed”, “we”, “us” and “our” mean Decoders Labs Ltd, Malta, the company that operates Genfeed. “You” means the person or organization using Genfeed.',
+    ],
+    shortLabel: 'About',
+    title: 'About Genfeed and these terms',
+  },
+  {
+    content: [
       'By accessing or using Genfeed.ai, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service. If you do not agree with any part of these terms, you may not use our services.',
       'We reserve the right to modify these terms at any time. Your continued use of Genfeed.ai after any changes indicates your acceptance of the modified terms.',
     ],
