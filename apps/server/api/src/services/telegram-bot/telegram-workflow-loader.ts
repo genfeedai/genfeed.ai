@@ -5,11 +5,6 @@
  * adapts them into hidden, immutable system workflow definitions.
  */
 
-import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 import type { WorkflowVisualNode } from '@api/collections/workflows/schemas/workflow.schema';
 import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-runner.service';
 import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
@@ -23,6 +18,7 @@ import {
   createGenfeedActionNode,
   getActionDefinition,
 } from '@genfeedai/actions';
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { isRecord, readRecord } from '@genfeedai/utils/data/extract.util';
 import type { LoggerService } from '@libs/logger/logger.service';
 
@@ -139,55 +135,35 @@ function createWorkflowInputNodeInput(
 }
 
 /**
- * Load workflow JSONs from the core workflows package into a name → JSON map.
+ * Load the five media workflows from the pinned catalog into a name → JSON map.
  */
 export async function loadTelegramWorkflows(
   logger: LoggerService,
 ): Promise<Map<string, WorkflowJson>> {
   const workflows = new Map<string, WorkflowJson>();
 
-  try {
-    for (const name of TELEGRAM_WORKFLOW_FILES) {
-      try {
-        const filePath = resolveWorkflowFallbackPath(name);
-        if (!filePath) {
-          throw new Error(`Workflow file not found for ${name}`);
-        }
-        const content = await readFile(filePath, 'utf-8');
-        workflows.set(name, JSON.parse(content) as WorkflowJson);
-      } catch {
-        logger.warn(`TelegramBotService: Could not load workflow: ${name}`);
-      }
+  for (const name of TELEGRAM_WORKFLOW_FILES) {
+    const entry = WORKFLOW_CATALOG_DATA.find(
+      (workflow) => workflow.key === name,
+    );
+    if (!entry) {
+      logger.warn(`TelegramBotService: Could not load workflow: ${name}`);
+      continue;
     }
-
-    logger.log(`TelegramBotService: Loaded ${workflows.size} workflows`);
-  } catch (error) {
-    logger.error('TelegramBotService: Failed to load workflows', { error });
+    workflows.set(name, {
+      description: entry.description,
+      edges: (entry.edges ?? []).map((edge) => ({ ...edge })),
+      inputVariables: entry.inputVariables?.map((variable) => ({
+        ...variable,
+      })),
+      name: entry.label,
+      nodes: entry.nodes.map((node) => ({ ...node })),
+      version: entry.version ?? 1,
+    });
   }
 
+  logger.log(`TelegramBotService: Loaded ${workflows.size} workflows`);
   return workflows;
-}
-
-function resolveWorkflowFallbackPath(name: string): string | null {
-  const starts = [process.cwd(), dirname(fileURLToPath(import.meta.url))];
-
-  for (const start of starts) {
-    for (let depth = 0; depth <= 10; depth += 1) {
-      const candidateRoot = resolve(start, ...Array(depth).fill('..'));
-      const candidatePath = join(
-        candidateRoot,
-        'packages',
-        'workflows',
-        'workflows',
-        `${name}.json`,
-      );
-      if (existsSync(candidatePath)) {
-        return candidatePath;
-      }
-    }
-  }
-
-  return null;
 }
 
 export function toTelegramSystemWorkflowDefinition(

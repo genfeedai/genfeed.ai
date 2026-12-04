@@ -1,0 +1,148 @@
+{
+  "key": "image-to-video",
+  "label": "Image to Video",
+  "category": "generation",
+  "description": "Create a video between a starting and an ending image",
+  "icon": "video",
+  "inputVariables": [
+    {
+      "key": "startImage",
+      "label": "Starting Frame",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "endImage",
+      "label": "Ending Frame",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "motionPrompt",
+      "label": "Motion Description",
+      "type": "text",
+      "required": false,
+      "defaultValue": "Smooth cinematic transition with subtle camera movement"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "workflow-input-start-image",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Starting Frame",
+        "config": {
+          "inputName": "startImage",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-end-image",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "label": "Ending Frame",
+        "config": {
+          "inputName": "endImage",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-motion-prompt",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 300
+      },
+      "data": {
+        "label": "Motion Description",
+        "config": {
+          "inputName": "motionPrompt",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Smooth cinematic transition with subtle camera movement"
+        }
+      }
+    },
+    {
+      "id": "video-gen",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 150
+      },
+      "data": {
+        "label": "Video Generator",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "veo-3.1-fast",
+            "aspectRatio": "16:9",
+            "duration": 8,
+            "resolution": "1080p",
+            "generate_audio": false,
+            "negativePrompt": "blurry, distorted, artifacts"
+          }
+        }
+      }
+    },
+    {
+      "id": "output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 700,
+        "y": 150
+      },
+      "data": {
+        "label": "Final Video",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-start",
+      "source": "workflow-input-start-image",
+      "target": "video-gen",
+      "sourceHandle": "value",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-end",
+      "source": "workflow-input-end-image",
+      "target": "video-gen",
+      "sourceHandle": "value",
+      "targetHandle": "lastFrame"
+    },
+    {
+      "id": "edge-prompt",
+      "source": "workflow-input-motion-prompt",
+      "target": "video-gen",
+      "sourceHandle": "value",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-output",
+      "source": "video-gen",
+      "target": "output-video",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    }
+  ]
+}
