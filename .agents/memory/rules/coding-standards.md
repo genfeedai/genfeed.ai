@@ -1,5 +1,5 @@
 ---
-description: Judgement-call coding standards for TypeScript and TSX: naming, component shape, UI composition, form spacing, test style. Review reads them; rules a tool can check live in the AGENTS.md Enforced Rules table.
+description: Judgement-call coding standards for TypeScript and TSX: naming, component shape, UI composition, form spacing, test style. Review reads them; a rule a tool can check lives in that check.
 paths:
   - "**/*.ts"
   - "**/*.tsx"
@@ -7,7 +7,7 @@ paths:
 
 # Coding standards (judgement calls)
 
-A rule a tool can check becomes a check and a row in the `AGENTS.md` Enforced Rules table. This file holds what no tool can decide.
+A rule a tool can check lives in that check. Its failure message is the rule. This file holds what no tool can decide.
 
 ## Naming and components
 
@@ -16,9 +16,8 @@ A rule a tool can check becomes a check and a row in the `AGENTS.md` Enforced Ru
 
 ## UI composition
 
-- Preserve semantic correctness in UI controls: navigation is a `Link`, an action is a `Button`.
-- Controls come from `@ui/primitives/*`. For an unstyled control use `Button` with `variant={ButtonVariant.UNSTYLED}` and `withWrapper={false}`. Never nest a `Button` inside a `Button`; restructure them as siblings. `scripts/ui/control-guard.ts` blocks raw HTML controls.
-- Form spacing has one owner per level. `Field` spaces label, control and error. `Form` (`@ui/primitives/form`, `spacing="default" | "section" | "none"`) spaces the fields. The `Modal` body and `DialogContent` space their blocks and footers. Put no vertical margin on a direct child of those stacks, or on `ModalActions`, `DialogHeader`, `DialogFooter`, `FormControl`, `Field` or `Label`; `control-guard.ts` fails on it.
+- Navigation is a `Link`. An action is a `Button`.
+- Raw HTML controls and vertical margin on form-stack children fail `scripts/ui/control-guard.ts`. An unstyled control is `Button` with `variant={ButtonVariant.UNSTYLED}` and `withWrapper={false}`. Never nest a `Button` inside a `Button`.
 
 ## Tests
 

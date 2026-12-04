@@ -1,4 +1,4 @@
-// Fixed sleeps in tests. Fake timers, or wait on the real event. See "Tests and Finish Condition" in AGENTS.md.
+// Fixed sleeps in tests. The diagnostic is the rule. `test.setTimeout` only sets the budget.
 // Bare `setTimeout` is denied by `style/noRestrictedGlobals` in the same biome.json override.
 language js
 
