@@ -1,4 +1,4 @@
-import { ModelProvider } from '@genfeedai/contracts';
+import { ModelProvider, SystemModelPinStatus } from '@genfeedai/contracts';
 import { SYSTEM_PINNED_MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
@@ -41,12 +41,18 @@ describe('matchesSystemUseFilter', () => {
   });
 
   it('matches a pinned model by its most urgent status', () => {
-    expect(matchesSystemUseFilter('google/imagen-4', ['upgrade'])).toBe(true);
-    expect(matchesSystemUseFilter('google/imagen-4', ['current'])).toBe(false);
+    expect(
+      matchesSystemUseFilter('google/imagen-4', [SystemModelPinStatus.UPGRADE]),
+    ).toBe(true);
+    expect(
+      matchesSystemUseFilter('google/imagen-4', [SystemModelPinStatus.CURRENT]),
+    ).toBe(false);
   });
 
   it('matches a model the system does not pin only with none', () => {
-    expect(matchesSystemUseFilter('any/model', ['upgrade'])).toBe(false);
+    expect(
+      matchesSystemUseFilter('any/model', [SystemModelPinStatus.UPGRADE]),
+    ).toBe(false);
     expect(matchesSystemUseFilter('any/model', ['none'])).toBe(true);
   });
 });

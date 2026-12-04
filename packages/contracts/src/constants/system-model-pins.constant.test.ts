@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SystemModelPinStatus } from '../enums/model.enum';
 import { LLM_DEFAULTS } from './agent-chat-models.constant';
 import { UNIFIED_MODEL_CATALOG } from './model-catalog.constant';
 import {
@@ -7,7 +8,6 @@ import {
   getSystemModelStatus,
   SYSTEM_MODEL_PINS,
   SYSTEM_PINNED_MODEL_KEYS,
-  SystemModelPinStatus,
 } from './system-model-pins.constant';
 
 /**
