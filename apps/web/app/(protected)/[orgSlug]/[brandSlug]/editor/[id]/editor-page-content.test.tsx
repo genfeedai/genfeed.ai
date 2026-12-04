@@ -140,10 +140,6 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
-vi.mock('uuid', () => ({
-  v4: vi.fn(() => 'uuid-1'),
-}));
-
 vi.mock('./EditorToolbar', () => ({
   default: ({
     canRedo,

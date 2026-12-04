@@ -1,11 +1,12 @@
 import {
-  detectDesktopOs,
   formatFileSize,
   getLatestDesktopBuild,
 } from '@data/desktop-release.data';
 import DesktopContent from '@public/desktop/desktop-content';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
-import { headers } from 'next/headers';
+
+export const dynamic = 'force-static';
+export const revalidate = 300;
 
 export const generateMetadata = createPageMetadataWithCanonical(
   'Download Genfeed for Desktop',
@@ -14,20 +15,16 @@ export const generateMetadata = createPageMetadataWithCanonical(
 );
 
 /**
- * Reading `headers()` opts this route out of static generation so the download
- * button matches the visitor's OS on the first paint, with no client-side
- * flash. The GitHub release lookup stays cached by its own `revalidate`, so
- * going dynamic costs a render, not an API call per request.
+ * Statically generated and ISR-revalidated every five minutes (matching the
+ * GitHub release lookup cache). Visitor OS highlighting is applied
+ * progressively on the client via `useSyncExternalStore` so this route stays
+ * edge-cacheable without calling `headers()`.
  */
 export default async function Desktop() {
-  const [requestHeaders, build] = await Promise.all([
-    headers(),
-    getLatestDesktopBuild(),
-  ]);
+  const build = await getLatestDesktopBuild();
 
   return (
     <DesktopContent
-      detectedOs={detectDesktopOs(requestHeaders)}
       downloadUrl={build?.downloadUrl ?? null}
       fileSize={formatFileSize(build?.fileSizeBytes ?? null)}
       version={build?.version ?? null}

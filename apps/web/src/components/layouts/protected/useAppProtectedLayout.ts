@@ -1,9 +1,5 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import {
-  AgentApiService,
-  useAgentChatStore,
-  useAgentPageContext,
-} from '@genfeedai/agent';
+import { AgentApiService } from '@genfeedai/agent';
 import { isDesktopClient } from '@genfeedai/config/deployment';
 import {
   hasOrganizationBillingHint,
@@ -22,7 +18,7 @@ import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-ru
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { ProtectedBootstrapData } from '@props/layout/protected-bootstrap.props';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
@@ -62,11 +58,7 @@ import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 import { useMenuItems } from '@/hooks/ui/use-menu-items';
 import { useOptionalAuth } from '@/hooks/useOptionalAuth';
-import {
-  normalizeProtectedPathname,
-  pickOperatorTaskContextSearchParams,
-  withTaskContextHref,
-} from '@/lib/navigation/operator-shell';
+import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import { resolveWorkspaceShellRoute } from '@/lib/workspace-shell/workspace-shell-registry';
 
 import {
@@ -78,7 +70,6 @@ import {
   isProtectedEditorCanvasRoute,
   isProtectedWorkspaceRoute,
 } from './protected-route-kind';
-import { usePageHelp } from './use-page-help';
 import { useOpenTaskComposer } from './useOpenTaskComposer';
 
 export function useAppProtectedLayout(
@@ -95,8 +86,6 @@ export function useAppProtectedLayout(
     brandSlug?: string;
     orgSlug?: string;
   }>();
-  const searchParams = useSearchParams();
-  const searchParamsString = searchParams.toString();
 
   const pathname = useMemo(
     () => normalizeProtectedPathname(rawPathname),
@@ -193,14 +182,6 @@ export function useAppProtectedLayout(
     prevIsSignedInRef.current = signedIn;
   }, [isAuthLoaded, isSignedIn, refresh]);
 
-  const taskContextSearchParams = useMemo(
-    () =>
-      pickOperatorTaskContextSearchParams(
-        new URLSearchParams(searchParamsString),
-      ),
-    [searchParamsString],
-  );
-
   const getTokenRef = useRef(getToken);
   // use-effect-audit: ignore keeps refs to the latest callbacks and values
   useEffect(() => {
@@ -225,38 +206,16 @@ export function useAppProtectedLayout(
     });
   }, [isAuthLoaded, isSignedIn, shouldInitAgentApiService]);
 
-  const menuItems = useMemo(
-    () =>
-      dynamicMenuItems.map(
-        (item): MenuItemConfig => ({
-          ...item,
-          href: withTaskContextHref(item.href, taskContextSearchParams),
-        }),
-      ),
-    [dynamicMenuItems, taskContextSearchParams],
-  );
+  const menuItems = dynamicMenuItems;
 
   const secondaryMenuItems = useMemo(
-    () =>
-      getAppSecondaryMenuItems(brandSlug).map(
-        (item): MenuItemConfig => ({
-          ...item,
-          href: withTaskContextHref(item.href, taskContextSearchParams),
-        }),
-      ),
-    [brandSlug, taskContextSearchParams],
+    () => getAppSecondaryMenuItems(brandSlug),
+    [brandSlug],
   );
-
-  const threads = useAgentChatStore((s) => s.threads);
-  const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
 
   const contextRole = useUserRole();
   const bootstrapRole = initialBootstrap?.accessState?.memberRole;
   const role = bootstrapRole !== undefined ? bootstrapRole : contextRole;
-
-  // Sync route context (and route help copy) into the agent store
-  const pageHelp = usePageHelp(rawPathname);
-  useAgentPageContext(role ?? undefined, pageHelp);
 
   const handleNavigate = useCallback(
     (path: string) => {
@@ -307,102 +266,33 @@ export function useAppProtectedLayout(
   );
   const studioMenuItems = useMemo(
     () =>
-      (studioApp ? STUDIO_APP_MENU_ITEMS[studioApp] : [])
-        .filter(
-          (item) =>
-            isAppRailPathEnabled(item.href, platformFlags) &&
-            // Every module is a release item, so its nav waits for the
-            // organization's preferences.
-            (!item.organizationModule ||
-              modulePreferences?.[item.organizationModule] === true),
-        )
-        .map(
-          (item): MenuItemConfig => ({
-            ...item,
-            href: withTaskContextHref(item.href, taskContextSearchParams),
-          }),
-        ),
-    [platformFlags, taskContextSearchParams, modulePreferences, studioApp],
+      (studioApp ? STUDIO_APP_MENU_ITEMS[studioApp] : []).filter(
+        (item) =>
+          isAppRailPathEnabled(item.href, platformFlags) &&
+          // Every module is a release item, so its nav waits for the
+          // organization's preferences.
+          (!item.organizationModule ||
+            modulePreferences?.[item.organizationModule] === true),
+      ),
+    [platformFlags, modulePreferences, studioApp],
   );
 
   const publishingMenuItems = useMemo(
-    () =>
-      PUBLISHING_MENU_ITEMS.filter(isReleased).map(
-        (item): MenuItemConfig => ({
-          ...item,
-          href: withTaskContextHref(item.href, taskContextSearchParams),
-        }),
-      ),
-    [isReleased, taskContextSearchParams],
+    () => PUBLISHING_MENU_ITEMS.filter(isReleased),
+    [isReleased],
   );
 
-  const libraryMenuItems = useMemo(
-    () =>
-      LIBRARY_MENU_ITEMS.map(
-        (item): MenuItemConfig => ({
-          ...item,
-          href: withTaskContextHref(item.href, taskContextSearchParams),
-        }),
-      ),
-    [taskContextSearchParams],
-  );
-
-  const automationMenuItems = useMemo(
-    () =>
-      AUTOMATION_MENU_ITEMS.map(
-        (item): MenuItemConfig => ({
-          ...item,
-          href: withTaskContextHref(item.href, taskContextSearchParams),
-        }),
-      ),
-    [taskContextSearchParams],
-  );
+  const libraryMenuItems = LIBRARY_MENU_ITEMS;
+  const automationMenuItems = AUTOMATION_MENU_ITEMS;
 
   const analyticsMenuItems = useMemo(
-    () =>
-      getAnalyticsMenuItemsForScope(brandSlug)
-        .filter(isReleased)
-        .map(
-          (item): MenuItemConfig => ({
-            ...item,
-            href: withTaskContextHref(item.href, taskContextSearchParams),
-          }),
-        ),
-    [brandSlug, isReleased, taskContextSearchParams],
+    () => getAnalyticsMenuItemsForScope(brandSlug).filter(isReleased),
+    [brandSlug, isReleased],
   );
 
-  const discoveryMenuItems = useMemo(
-    () =>
-      DISCOVERY_MENU_ITEMS.map(
-        (item): MenuItemConfig => ({
-          ...item,
-          href: withTaskContextHref(item.href, taskContextSearchParams),
-        }),
-      ),
-    [taskContextSearchParams],
-  );
-
-  const connectorsMenuItems = useMemo(
-    () =>
-      CONNECTORS_MENU_ITEMS.map(
-        (item): MenuItemConfig => ({
-          ...item,
-          href: withTaskContextHref(item.href, taskContextSearchParams),
-        }),
-      ),
-    [taskContextSearchParams],
-  );
-
-  const orgMenuItems = useMemo(
-    () =>
-      ORG_MENU_ITEMS.map(
-        (item): MenuItemConfig => ({
-          ...item,
-          href: withTaskContextHref(item.href, taskContextSearchParams),
-        }),
-      ),
-    [taskContextSearchParams],
-  );
+  const discoveryMenuItems = DISCOVERY_MENU_ITEMS;
+  const connectorsMenuItems = CONNECTORS_MENU_ITEMS;
+  const orgMenuItems = ORG_MENU_ITEMS;
 
   // The settings sidebar is scope-specific: brand route → brand pages, org
   // route → org pages, otherwise personal pages. Scope is derived from the route
@@ -431,19 +321,12 @@ export function useAppProtectedLayout(
         .filter(
           (item) =>
             hasAppsBeyondDashboard || item.href !== APP_ROUTES.SETTINGS.MODULES,
-        )
-        .map(
-          (item): MenuItemConfig => ({
-            ...item,
-            href: withTaskContextHref(item.href, taskContextSearchParams),
-          }),
         ),
     [
       hasAppsBeyondDashboard,
       isSubscriptionAvailable,
       settingsScope,
       showCredits,
-      taskContextSearchParams,
     ],
   );
 
@@ -459,10 +342,9 @@ export function useAppProtectedLayout(
         ({ category: _category, ...item }): MenuItemConfig => ({
           ...item,
           hrefScope: 'global',
-          href: withTaskContextHref(item.href, taskContextSearchParams),
         }),
       ),
-    [adminCategoryId, taskContextSearchParams],
+    [adminCategoryId],
   );
 
   const translateMenu = useTranslations('common.menu');
@@ -491,12 +373,7 @@ export function useAppProtectedLayout(
     }),
     [
       analyticsMenuItems,
-      automationMenuItems,
-      connectorsMenuItems,
-      discoveryMenuItems,
-      libraryMenuItems,
       menuItems,
-      orgMenuItems,
       publishingMenuItems,
       secondaryMenuItems,
       settingsMenuItems,
@@ -532,12 +409,12 @@ export function useAppProtectedLayout(
     currentApp,
     orgSlug,
     brandSlug,
+    rawPathname,
+    role,
     settingsScope,
     isPersonalSettingsPage,
     // agent
     agentApiService,
-    threads,
-    activeThreadId,
     // menu items
     adminMenuItems,
     ...translatedMenus,

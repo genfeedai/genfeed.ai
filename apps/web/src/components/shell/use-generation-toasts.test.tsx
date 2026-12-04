@@ -8,7 +8,7 @@ const mock = vi.hoisted(() => ({
   userId: 'alice',
   connectionState: 'connected',
   recent: [] as IActivity[],
-  active: [] as IActivity[],
+  useActivitiesOptions: [] as Array<Record<string, unknown>>,
   invalidate: vi.fn(),
   success: vi.fn(),
   warning: vi.fn(),
@@ -35,12 +35,15 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mock.invalidate }),
 }));
 vi.mock('@/hooks/data/activities/use-activities/use-activities', () => ({
-  useActivities: ({ activeOnly }: { activeOnly?: boolean }) => ({
-    activities: activeOnly ? mock.active : mock.recent,
-    filteredActivities: activeOnly ? mock.active : mock.recent,
-    isLoading: false,
-    isError: false,
-  }),
+  useActivities: (options: Record<string, unknown>) => {
+    mock.useActivitiesOptions.push(options);
+    return {
+      activities: mock.recent,
+      filteredActivities: mock.recent,
+      isLoading: false,
+      isError: false,
+    };
+  },
 }));
 vi.mock('@hooks/utils/use-socket-manager/use-socket-manager', () => ({
   useSocketManager: () => ({
@@ -87,20 +90,46 @@ function fixture(overrides: Partial<IActivity> = {}): IActivity {
     ...overrides,
   } as IActivity;
 }
+
+function setDocumentVisibility(state: DocumentVisibilityState): void {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    value: state,
+  });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-09-09T10:00:30Z'));
+  setDocumentVisibility('visible');
   mock.organizationId = 'org-1';
   mock.userId = 'alice';
   mock.connectionState = 'connected';
   mock.recent = [];
-  mock.active = [];
+  mock.useActivitiesOptions = [];
   mock.handlers.clear();
   vi.clearAllMocks();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  setDocumentVisibility('visible');
+  vi.useRealTimers();
+});
+
 describe('generation toasts', () => {
+  it('uses a single organization activities query instead of separate recent and activeOnly queries', () => {
+    renderHook(() => useGenerationToasts());
+
+    expect(mock.useActivitiesOptions).toHaveLength(1);
+    expect(mock.useActivitiesOptions[0]).not.toHaveProperty('activeOnly', true);
+    expect(mock.useActivitiesOptions[0]).toMatchObject({
+      limit: 50,
+      sort: 'updatedAt: -1',
+    });
+  });
+
   it('reads scoped durable records after socket updates and missed-event recovery', () => {
-    mock.active = [fixture()];
+    mock.recent = [fixture()];
     const { unmount } = renderHook(() => useGenerationToasts());
     mock.invalidate.mockClear();
     act(() => {
@@ -122,9 +151,10 @@ describe('generation toasts', () => {
     unmount();
     expect(mock.handlers.size).toBe(0);
   });
+
   it('stops polling once nothing is running and the socket is connected', () => {
     // Mounted on every page, so an unconditional interval would poll the
-    // activity endpoints forever.
+    // activity endpoint forever.
     renderHook(() => useGenerationToasts());
     mock.invalidate.mockClear();
     act(() => vi.advanceTimersByTime(ACTIVITY_RECONCILE_MS * 4));
@@ -132,6 +162,7 @@ describe('generation toasts', () => {
     act(() => window.dispatchEvent(new Event('focus')));
     expect(mock.invalidate).toHaveBeenCalledTimes(1);
   });
+
   it('keeps polling while the socket cannot deliver updates', () => {
     mock.connectionState = 'disconnected';
     renderHook(() => useGenerationToasts());
@@ -139,11 +170,26 @@ describe('generation toasts', () => {
     act(() => vi.advanceTimersByTime(ACTIVITY_RECONCILE_MS));
     expect(mock.invalidate).toHaveBeenCalledTimes(1);
   });
-  it('tracks active jobs outside recent history and shows each own completion once', () => {
-    mock.active = [fixture()];
+
+  it('pauses polling while the document is hidden and resumes when visible again', () => {
+    mock.recent = [fixture()];
+    renderHook(() => useGenerationToasts());
+    mock.invalidate.mockClear();
+
+    act(() => setDocumentVisibility('hidden'));
+    act(() => vi.advanceTimersByTime(ACTIVITY_RECONCILE_MS * 4));
+    expect(mock.invalidate).not.toHaveBeenCalled();
+
+    act(() => setDocumentVisibility('visible'));
+    mock.invalidate.mockClear();
+    act(() => vi.advanceTimersByTime(ACTIVITY_RECONCILE_MS));
+    expect(mock.invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('tracks active jobs in the single feed and shows each own completion once', () => {
+    mock.recent = [fixture()];
     const { rerender } = renderHook(() => useGenerationToasts());
     expect(mock.success).not.toHaveBeenCalled();
-    mock.active = [];
     mock.recent = [
       fixture({
         key: ActivityKey.IMAGE_GENERATED,
@@ -160,13 +206,28 @@ describe('generation toasts', () => {
       '/acme/coffee/library/assets?type=image&asset=image1',
     );
   });
+
+  it('toasts a long-running job that was outside the initial recent window once it completes', () => {
+    const { rerender } = renderHook(() => useGenerationToasts());
+    expect(mock.success).not.toHaveBeenCalled();
+    mock.recent = [
+      fixture({
+        id: 'long-job',
+        key: ActivityKey.IMAGE_GENERATED,
+        createdAt: '2026-09-09T08:00:00Z',
+        updatedAt: '2026-09-09T10:01:00Z',
+      }),
+    ];
+    rerender();
+    expect(mock.success).toHaveBeenCalledTimes(1);
+  });
+
   it('drops foreign organization rows and never notifies another recipient', () => {
-    mock.active = [
+    mock.recent = [
       fixture({ userId: 'bob' }),
       fixture({ id: 'foreign', organizationId: 'org-2' }),
     ];
     const { rerender } = renderHook(() => useGenerationToasts());
-    mock.active = [];
     mock.recent = [
       fixture({ userId: 'bob', key: ActivityKey.IMAGE_FAILED }),
       fixture({

@@ -1,8 +1,6 @@
-import { DesktopOs } from '@genfeedai/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DESKTOP_RELEASES_URL,
-  detectDesktopOs,
   formatFileSize,
   getLatestDesktopBuild,
   redirectToLatestDesktopBuild,
@@ -15,10 +13,6 @@ vi.mock('@services/core/logger.service', () => ({
 
 const DOWNLOAD_BASE =
   'https://github.com/genfeedai/genfeed.ai/releases/download';
-
-function headersOf(headers: Record<string, string>): Headers {
-  return new Headers(headers);
-}
 
 function release(
   tagName: string,
@@ -62,71 +56,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
-});
-
-describe('detectDesktopOs', () => {
-  it('trusts the client hint over the user agent', () => {
-    // Windows Chrome carries a Windows UA; the hint must not be second-guessed.
-    expect(
-      detectDesktopOs(
-        headersOf({
-          'sec-ch-ua-platform': '"macOS"',
-          'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-        }),
-      ),
-    ).toBe(DesktopOs.MAC_OS);
-
-    expect(
-      detectDesktopOs(headersOf({ 'sec-ch-ua-platform': '"Windows"' })),
-    ).toBe(DesktopOs.WINDOWS);
-  });
-
-  it('treats every other hinted platform as unsupported', () => {
-    for (const platform of ['"Linux"', '"Android"', '"Chrome OS"', '"Unknown"'])
-      expect(
-        detectDesktopOs(headersOf({ 'sec-ch-ua-platform': platform })),
-      ).toBe(DesktopOs.OTHER);
-  });
-
-  it('falls back to the user agent when no hint is sent', () => {
-    expect(
-      detectDesktopOs(
-        headersOf({
-          'user-agent':
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15',
-        }),
-      ),
-    ).toBe(DesktopOs.MAC_OS);
-
-    expect(
-      detectDesktopOs(
-        headersOf({
-          'user-agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0',
-        }),
-      ),
-    ).toBe(DesktopOs.WINDOWS);
-  });
-
-  it('does not read iOS as macOS', () => {
-    // iOS Safari's UA contains the literal string "like Mac OS X", so a naive
-    // macOS regex offers an iPhone visitor a disk image.
-    expect(
-      detectDesktopOs(
-        headersOf({
-          'user-agent':
-            'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',
-        }),
-      ),
-    ).toBe(DesktopOs.OTHER);
-  });
-
-  it('reports unsupported rather than guessing when nothing matches', () => {
-    expect(detectDesktopOs(headersOf({}))).toBe(DesktopOs.OTHER);
-    expect(detectDesktopOs(headersOf({ 'user-agent': 'curl/8.7.1' }))).toBe(
-      DesktopOs.OTHER,
-    );
-  });
 });
 
 describe('getLatestDesktopBuild', () => {

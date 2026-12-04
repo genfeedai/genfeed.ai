@@ -1,6 +1,11 @@
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
-import { ButtonSize, ButtonVariant, DesktopOs } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  type DesktopOs,
+} from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import DesktopMacDownloadCard from '@public/desktop/desktop-mac-download-card';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
 import {
@@ -13,14 +18,7 @@ import RelatedLinks from '@web-components/content/RelatedLinks';
 import MarketingEntrance from '@web-components/MarketingEntrance';
 import SectionHeader from '@web-components/marketing/SectionHeader';
 import PageLayout from '@web-components/PageLayout';
-import {
-  Apple,
-  Cpu,
-  HardDrive,
-  KeyRound,
-  Monitor,
-  RefreshCw,
-} from 'lucide-react';
+import { Cpu, HardDrive, KeyRound, Monitor, RefreshCw } from 'lucide-react';
 
 const DOCS_URL = 'https://docs.genfeed.ai';
 
@@ -73,7 +71,7 @@ const INSTALL_STEPS = [
 ] as const;
 
 interface DesktopContentProps {
-  detectedOs: DesktopOs;
+  detectedOs?: DesktopOs;
   /** Null until the first `desktop-v*` release is published. */
   downloadUrl: string | null;
   /** Pre-formatted on the server, e.g. "148 MB". */
@@ -138,39 +136,12 @@ export default function DesktopContent({
             />
 
             <NeuralGrid columns={1}>
-              <NeuralGridItem
-                icon={Apple}
-                title="macOS"
-                padding="lg"
-                className={cn(
-                  detectedOs === DesktopOs.MAC_OS &&
-                    'bg-[var(--gen-accent-bg)]',
-                )}
-              >
-                <p className="mt-2 text-sm text-foreground/70">
-                  {MAC_REQUIREMENT}
-                </p>
-
-                <div className="mt-6">
-                  <Button asChild variant={ButtonVariant.SECONDARY}>
-                    {/* Direct release-asset link: one hop, real filename. */}
-                    <a href={downloadUrl}>
-                      Download .dmg{fileSize ? ` · ${fileSize}` : ''}
-                    </a>
-                  </Button>
-                </div>
-
-                {/*
-                  The cask is pushed to the tap by the same release job that
-                  publishes the disk image, so it only exists once a build does.
-                */}
-                <p className="mt-4 text-xs text-foreground/50">
-                  Prefer Homebrew?{' '}
-                  <span className="font-mono text-foreground/80">
-                    brew install --cask genfeedai/tap/genfeed
-                  </span>
-                </p>
-              </NeuralGridItem>
+              <DesktopMacDownloadCard
+                detectedOs={detectedOs}
+                downloadUrl={downloadUrl}
+                fileSize={fileSize}
+                requirement={MAC_REQUIREMENT}
+              />
             </NeuralGrid>
           </WebSection>
         ) : null}

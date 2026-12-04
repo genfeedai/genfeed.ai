@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import dePageLoaders from '../messages/de/pages';
 import agent from '../messages/en/agent.json';
 import common from '../messages/en/common.json';
 import pages from '../messages/en/pages';
 import ui from '../messages/en/ui.json';
-import { loadLocalePack } from './locale-packs';
+import esPageLoaders from '../messages/es/pages';
+import frPageLoaders from '../messages/fr/pages';
+import { loadLocalePack, loadLocalePage } from './locale-packs';
 
 type Tree = { readonly [key: string]: Tree | string };
+
+const PAGE_LOADERS_BY_LOCALE = {
+  de: dePageLoaders,
+  es: esPageLoaders,
+  fr: frPageLoaders,
+} as const;
 
 function flatten(tree: Tree, prefix = ''): Record<string, string> {
   const entries: Record<string, string> = {};
@@ -77,9 +86,9 @@ function closingBrace(text: string, open: number): number {
   return text.length;
 }
 
-const NAMESPACES = ['common', 'agent', 'pages', 'ui'] as const;
+const BASE_NAMESPACES = ['agent', 'common', 'ui'] as const;
 
-const english: Record<(typeof NAMESPACES)[number], Record<string, string>> = {
+const english = {
   agent: flatten(agent as Tree),
   common: flatten(common as Tree),
   pages: flatten(pages as Tree),
@@ -122,19 +131,56 @@ const ENGLISH_ONLY_PAGES: ReadonlySet<string> = new Set([
   'warmupAccounts',
 ]);
 
+async function loadAllPages(locale: 'fr' | 'de' | 'es'): Promise<Tree> {
+  const keys = Object.keys(PAGE_LOADERS_BY_LOCALE[locale]);
+  const entries = await Promise.all(
+    keys.map(
+      async (pageKey) =>
+        [pageKey, await loadLocalePage(locale, pageKey)] as const,
+    ),
+  );
+  const result: Record<string, Tree> = {};
+  for (const [pageKey, catalog] of entries) {
+    if (catalog) {
+      result[pageKey] = catalog as Tree;
+    }
+  }
+  return result;
+}
+
 describe.each(['fr', 'de', 'es'] as const)('the %s pack', (locale) => {
-  it.each(NAMESPACES)('only translates %s keys English has', async (name) => {
+  it('loads only the shared namespaces in the base pack and leaves page catalogs lazy', async () => {
     const pack = await loadLocalePack(locale);
-    const translated = flatten((pack?.[name] ?? {}) as Tree);
+
+    expect(Object.keys(pack ?? {}).sort()).toEqual(['agent', 'common', 'ui']);
+    expect(pack).not.toHaveProperty('pages');
+  });
+
+  it.each(BASE_NAMESPACES)(
+    'only translates %s keys English has',
+    async (name) => {
+      const pack = await loadLocalePack(locale);
+      const translated = flatten((pack?.[name] ?? {}) as Tree);
+
+      const unknown = Object.keys(translated).filter(
+        (key) => !(key in english[name]),
+      );
+
+      expect(unknown).toEqual([]);
+    },
+  );
+
+  it('only translates pages keys English has', async () => {
+    const translated = flatten(await loadAllPages(locale));
 
     const unknown = Object.keys(translated).filter(
-      (key) => !(key in english[name]),
+      (key) => !(key in english.pages),
     );
 
     expect(unknown).toEqual([]);
   });
 
-  it.each(NAMESPACES)(
+  it.each(BASE_NAMESPACES)(
     'keeps every placeholder of the English %s message',
     async (name) => {
       const pack = await loadLocalePack(locale);
@@ -152,23 +198,33 @@ describe.each(['fr', 'de', 'es'] as const)('the %s pack', (locale) => {
     },
   );
 
-  it.each(['agent', 'common', 'ui'] as const)(
-    'translates the whole %s catalog',
-    async (name) => {
-      const pack = await loadLocalePack(locale);
-      const translated = flatten((pack?.[name] ?? {}) as Tree);
+  it('keeps every placeholder of the English pages messages', async () => {
+    const translated = flatten(await loadAllPages(locale));
 
-      const missing = Object.keys(english[name]).filter(
-        (key) => !(key in translated),
-      );
+    const changed = Object.entries(translated)
+      .filter(
+        ([key, message]) =>
+          placeholders(message).join() !==
+          placeholders(english.pages[key]).join(),
+      )
+      .map(([key]) => key);
 
-      expect(missing).toEqual([]);
-    },
-  );
+    expect(changed).toEqual([]);
+  });
+
+  it.each(BASE_NAMESPACES)('translates the whole %s catalog', async (name) => {
+    const pack = await loadLocalePack(locale);
+    const translated = flatten((pack?.[name] ?? {}) as Tree);
+
+    const missing = Object.keys(english[name]).filter(
+      (key) => !(key in translated),
+    );
+
+    expect(missing).toEqual([]);
+  });
 
   it('translates every key of every page outside the English-only admin console', async () => {
-    const pack = await loadLocalePack(locale);
-    const translated = flatten((pack?.pages ?? {}) as Tree);
+    const translated = flatten(await loadAllPages(locale));
 
     const missing = Object.keys(english.pages).filter(
       (key) =>
@@ -179,8 +235,20 @@ describe.each(['fr', 'de', 'es'] as const)('the %s pack', (locale) => {
   });
 });
 
-describe('loadLocalePack', () => {
+describe('loadLocalePack & loadLocalePage', () => {
   it('has no pack for English, which is the source', async () => {
     expect(await loadLocalePack('en')).toBeNull();
+    expect(await loadLocalePage('en', 'library')).toBeNull();
+  });
+
+  it('returns null for English-only admin pages', async () => {
+    expect(await loadLocalePage('fr', 'adminFlags')).toBeNull();
+  });
+
+  it('loads a single translated page catalog on demand', async () => {
+    const catalog = await loadLocalePage('fr', 'agentCampaigns');
+    const contentQuota = catalog?.contentQuota as Record<string, string>;
+
+    expect(contentQuota.contentQuota).toBe('Quota de contenu');
   });
 });
