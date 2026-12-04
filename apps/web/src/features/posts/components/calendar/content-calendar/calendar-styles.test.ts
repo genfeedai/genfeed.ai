@@ -56,4 +56,26 @@ describe('calendar.css slot chip', () => {
       /@container \(min-width: 11rem\)\s*\{\s*\.gen-calendar-event-host--chip \.gen-calendar-event-badge/,
     );
   });
+
+  it('colours the status by meaning: green published, red failed, blue in flight', () => {
+    expect(
+      ruleFor(
+        '.gen-calendar-event-host--chip .gen-calendar-event-badge--success',
+      ),
+    ).toContain('background: #047857');
+    expect(
+      ruleFor(
+        '.gen-calendar-event-host--chip .gen-calendar-event-badge--danger',
+      ),
+    ).toContain('background: #dc2626');
+    expect(
+      ruleFor('.gen-calendar-event-host--chip .gen-calendar-event-badge--info'),
+    ).toContain('background: #2563eb');
+  });
+
+  it('rings the status in white so it reads on every platform colour', () => {
+    expect(
+      ruleFor('.gen-calendar-event-host--chip .gen-calendar-event-badge'),
+    ).toContain('box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.92)');
+  });
 });

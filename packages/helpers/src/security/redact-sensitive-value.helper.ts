@@ -35,9 +35,16 @@ interface TokenShape {
  */
 const TOKEN_SHAPES: readonly TokenShape[] = [
   {
-    name: 'authorization-scheme',
-    pattern: /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi,
+    name: 'bearer-token',
+    pattern: /\b(Bearer)\s+[A-Za-z0-9._~+/=-]+/gi,
     replacement: `$1 ${REDACTED_VALUE}`,
+  },
+  {
+    // `Basic` is also an ordinary word ("Basic plan"), so only a value that
+    // sits under an authorization header or key is a credential.
+    name: 'basic-authorization',
+    pattern: /(\bauthorization["']?\s*[:=]\s*["']?Basic\s+)[A-Za-z0-9+/]+=*/gi,
+    replacement: `$1${REDACTED_VALUE}`,
   },
   {
     // Discord `/webhooks/<id>/<token>`: the secret rides in the URL path, so a
@@ -60,7 +67,7 @@ const TOKEN_SHAPES: readonly TokenShape[] = [
   {
     name: 'provider-api-key',
     pattern:
-      /\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9_]{10,})\b/g,
+      /\b(?:sk[-_](?:proj-)?[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9_]{10,})\b/g,
     replacement: REDACTED_VALUE,
   },
   {

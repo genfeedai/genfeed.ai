@@ -5,7 +5,9 @@ import {
 } from '@genfeedai/helpers/ui/model-badge.helper';
 import { Badge } from '@ui/primitives/badge';
 import { useTranslations } from 'next-intl';
+import { isUnregisteredModel } from '@/features/models/helpers/system-use.helper';
 import type { ModelDetailPanelProps } from '@/features/models/props/model-detail-panel.props';
+import ModelSystemUse from './ModelSystemUse';
 
 type QualityTierVariant = 'success' | 'info' | 'warning' | 'secondary';
 type SpeedTierVariant = 'success' | 'info' | 'warning' | 'secondary';
@@ -39,7 +41,10 @@ function getSpeedTierBadgeVariant(tier?: string): SpeedTierVariant {
 }
 
 /** A model's tiers, capabilities and limits, shown in the right context sidebar. */
-export default function ModelDetailPanel({ model }: ModelDetailPanelProps) {
+export default function ModelDetailPanel({
+  isSystemUseVisible = false,
+  model,
+}: ModelDetailPanelProps) {
   const translate = useTranslations('pages.models.detail');
 
   return (
@@ -78,6 +83,13 @@ export default function ModelDetailPanel({ model }: ModelDetailPanelProps) {
           </Badge>
         )}
       </div>
+
+      {isSystemUseVisible ? (
+        <ModelSystemUse
+          isRegistered={!isUnregisteredModel(model)}
+          modelKey={model.key}
+        />
+      ) : null}
 
       {/* Description */}
       {model.description && (

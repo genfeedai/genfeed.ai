@@ -1,4 +1,5 @@
 import {
+  fakePassword,
   fakeStripePublishableKey,
   fakeStripeSecretKey,
 } from '../../packages/utils/test-secrets/fake-secrets.ts';
@@ -46,13 +47,17 @@ export function cloudModeEnvironment({ apiOrigin, appOrigin }) {
     // No mail service runs here, so sign-up must not wait for a verification
     // email. The peer services below are checked at boot and never fatal.
     ALLOW_EMAIL_VERIFICATION_WITHOUT_MAILER: 'true',
+    // The storage twin answers for any region of S3; the bucket is the one the CDN serves.
+    AWS_REGION: 'us-west-1',
+    AWS_S3_BUCKET: 'cdn.genfeed.ai',
     FACEBOOK_API_VERSION: 'v26.0',
     FACEBOOK_GRAPH_URL: 'https://graph.facebook.com',
     FACEBOOK_REDIRECT_URI: `${appOrigin}/oauth/facebook`,
+    // The key the API and the files service share for internal calls.
+    GENFEEDAI_API_KEY: `twin-${fakePassword()}`,
     GENFEEDAI_API_PUBLIC_URL: apiOrigin,
     GENFEEDAI_API_URL: apiOrigin,
     GENFEEDAI_APP_URL: appOrigin,
-    GENFEEDAI_CDN_URL: 'https://cdn.genfeed.ai',
     GENFEEDAI_MICROSERVICES_FILES_URL: 'http://127.0.0.1:3021',
     GENFEEDAI_MICROSERVICES_MCP_URL: 'http://127.0.0.1:3022',
     GENFEEDAI_MICROSERVICES_NOTIFICATIONS_URL: 'http://127.0.0.1:3023',

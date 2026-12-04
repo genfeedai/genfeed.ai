@@ -22,7 +22,15 @@ import {
   vi,
 } from 'vitest';
 
+import { buildUnregisteredPinnedModels } from '@/features/models/helpers/system-use.helper';
 import { buildModelsTableColumns } from './ModelsTableColumns';
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../../tests/next-intl.stub'
+  );
+  return { useTranslations: translateFromCatalog };
+});
 
 const TABLE_COPY: Record<string, string> = {
   'table.approvedStatus': 'Approved',
@@ -49,7 +57,9 @@ const TABLE_COPY: Record<string, string> = {
   'table.rejectedStatus': 'Rejected',
   'table.secondUnit': 'second',
   'table.secondsUnit': 'seconds',
+  'table.notInCatalog': 'Not in catalog',
   'table.seededStatus': 'Seeded',
+  'table.systemUseHeader': 'System use',
   'table.variablePricing': 'Variable',
   'table.variablePricingDescription':
     'Uses reviewed rates. Final cost depends on the generation settings.',
@@ -140,6 +150,52 @@ describe('buildModelsTableColumns', () => {
         .filter((column) => column.header)
         .every((column) => column.sortable),
     ).toBe(true);
+  });
+
+  it('shows what the system pins to a model in the System use column', () => {
+    renderColumn(
+      'System use',
+      buildModel({ key: 'google/veo-3', provider: ModelProvider.GOOGLE }),
+      true,
+    );
+
+    expect(screen.getByText('Upgrade')).toBeInTheDocument();
+    expect(screen.getByText('CLI defaults')).toBeInTheDocument();
+  });
+
+  it('keeps System use out of the organization view', () => {
+    const columns = buildModelsTableColumns({
+      handleAdminToggle: vi.fn(),
+      handleLifecycleChange: vi.fn(),
+      handleToggleModel: vi.fn(),
+      isAdminScope: false,
+      isModelEnabled: () => true,
+      isOnlyDefaultInCategory: () => false,
+      onOpenDetails: vi.fn(),
+      togglingModelId: null,
+      translate,
+    });
+
+    expect(columns.map((column) => column.header)).not.toContain('System use');
+  });
+
+  it('shows a pinned model the registry lacks as read-only', () => {
+    const [kling] = buildUnregisteredPinnedModels(
+      new Set(
+        buildUnregisteredPinnedModels(new Set())
+          .map((row) => row.key)
+          .filter((key) => key !== 'kling-v2'),
+      ),
+    );
+
+    renderColumn('Registry', kling, true);
+    expect(screen.getByText('Not in catalog')).toBeInTheDocument();
+  });
+
+  it('does not offer lifecycle or label editing on an unregistered row', () => {
+    const [row] = buildUnregisteredPinnedModels(new Set());
+    renderColumn('Lifecycle', row, true);
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
   it('renders lifecycle as a single control with no successor picker', () => {

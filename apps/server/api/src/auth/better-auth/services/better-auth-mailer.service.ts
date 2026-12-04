@@ -4,8 +4,6 @@ import { isSafeBrowserAuthCallbackURL } from '@genfeedai/auth-client/callback';
 import {
   buildSystemEmailHtml,
   buildSystemEmailParagraph,
-  escapeSystemEmailHtml,
-  sanitizeSystemEmailUrl,
 } from '@genfeedai/helpers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -217,28 +215,6 @@ export class BetterAuthMailerService {
     );
   }
 
-  /**
-   * Renders the "copy and paste this URL" fallback, but only for schemes we
-   * trust. Escaping alone closes attribute breakout while leaving a
-   * `javascript:` or `data:text/html` target perfectly functional inside the
-   * `href`, so the scheme check is what makes this raw interpolation safe.
-   * An untrusted target renders nothing rather than a poisoned link.
-   */
-  private buildUrlFallbackBlock(url: string): string {
-    const safeUrl = sanitizeSystemEmailUrl(url);
-
-    if (!safeUrl) {
-      return '';
-    }
-
-    const escapedUrl = escapeSystemEmailHtml(safeUrl);
-
-    return [
-      '<p style="margin:0 0 10px;color:#949494;font-size:12px;line-height:18px;">If the button does not work, copy and paste this URL into your browser:</p>',
-      `<p style="background:#1F1F1F;border:1px solid #333333;border-radius:8px;color:#A1A1A1;font-size:12px;line-height:18px;margin:0 0 22px;padding:12px;word-break:break-all;"><a href="${escapedUrl}" style="color:#EDEDED;text-decoration:underline;">${escapedUrl}</a></p>`,
-    ].join('');
-  }
-
   private buildMagicLinkHtml(
     url: string,
     purpose: 'sign-in' | 'sign-up',
@@ -247,14 +223,12 @@ export class BetterAuthMailerService {
 
     return buildSystemEmailHtml({
       action: { label: isSignUp ? 'Create account' : 'Sign in', url },
-      bodyHtml: [
-        buildSystemEmailParagraph(
-          isSignUp
-            ? 'Click the button below to create your account. This link expires shortly and can only be used once.'
-            : 'Click the button below to sign in. This link expires shortly and can only be used once.',
-        ),
-        this.buildUrlFallbackBlock(url),
-      ].join(''),
+      bodyHtml: buildSystemEmailParagraph(
+        isSignUp
+          ? 'Click the button below to create your account. This link expires shortly and can only be used once.'
+          : 'Click the button below to sign in. This link expires shortly and can only be used once.',
+      ),
+      fallbackUrl: url,
       footerNote: isSignUp
         ? 'If you did not create a Genfeed.ai account, you can safely ignore this email.'
         : 'If you did not request this sign-in link, you can safely ignore this email.',
@@ -270,12 +244,10 @@ export class BetterAuthMailerService {
   private buildVerificationEmailHtml(url: string): string {
     return buildSystemEmailHtml({
       action: { label: 'Verify email', url },
-      bodyHtml: [
-        buildSystemEmailParagraph(
-          'Click the button below to verify your email address and finish securing your Genfeed.ai account.',
-        ),
-        this.buildUrlFallbackBlock(url),
-      ].join(''),
+      bodyHtml: buildSystemEmailParagraph(
+        'Click the button below to verify your email address and finish securing your Genfeed.ai account.',
+      ),
+      fallbackUrl: url,
       footerNote:
         'If you did not create a Genfeed.ai account, you can safely ignore this email.',
       preheader: 'Verify your email address for Genfeed.ai.',
@@ -286,12 +258,10 @@ export class BetterAuthMailerService {
   private buildResetPasswordHtml(url: string): string {
     return buildSystemEmailHtml({
       action: { label: 'Reset password', url },
-      bodyHtml: [
-        buildSystemEmailParagraph(
-          'Click the button below to choose a new Genfeed.ai password. This link expires shortly and can only be used once.',
-        ),
-        this.buildUrlFallbackBlock(url),
-      ].join(''),
+      bodyHtml: buildSystemEmailParagraph(
+        'Click the button below to choose a new Genfeed.ai password. This link expires shortly and can only be used once.',
+      ),
+      fallbackUrl: url,
       footerNote:
         'If you did not request a Genfeed.ai password reset, you can safely ignore this email.',
       preheader: 'Choose a new password for your Genfeed.ai account.',
