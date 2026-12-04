@@ -1,6 +1,8 @@
 import {
   ReviewGateStatus,
+  WORKFLOW_NODE_RESULT_SKIPPED,
   WorkflowExecutionStatus,
+  type WorkflowNodeResultStatus,
   WorkflowNodeStatus,
 } from '@genfeedai/contracts';
 import type {
@@ -19,17 +21,19 @@ export interface ExecutionNodePatch {
 }
 
 /**
- * Node results are serialized through `mapEngineNodeStatus`, so they always
- * arrive as Prisma-backed SCREAMING_SNAKE `WorkflowExecutionStatus` labels — the
- * engine's lowercase `skipped` is folded into `COMPLETED` server-side.
+ * Node results arrive as `WorkflowNodeResultStatus`: Prisma-backed
+ * SCREAMING_SNAKE `WorkflowExecutionStatus` labels, plus `SKIPPED` for a node
+ * the run reached but did not execute. A skipped node is finished, so it reads
+ * as complete, never idle.
  *
- * @see apps/server/api/src/collections/workflows/services/workflow-execution-status.util.ts
+ * @see apps/server/api/src/collections/workflows/services/workflow-execution-graph.service.ts
  * @see .agents/memory/rules/enum_source_of_truth.md
  */
 function mapExecutionStatusToNodeStatus(
-  status: WorkflowExecutionStatus,
+  status: WorkflowNodeResultStatus,
 ): WorkflowNodeStatus {
   switch (status) {
+    case WORKFLOW_NODE_RESULT_SKIPPED:
     case WorkflowExecutionStatus.COMPLETED:
       return WorkflowNodeStatus.COMPLETE;
     case WorkflowExecutionStatus.FAILED:

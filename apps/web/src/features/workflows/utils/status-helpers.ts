@@ -1,25 +1,27 @@
 /**
  * Status helper utilities for workflow execution display.
  *
- * `workflow_executions.status` is a Prisma enum, so both the execution status
- * and every serialized node result status arrive as SCREAMING_SNAKE
- * `WorkflowExecutionStatus` labels. The engine's lowercase `skipped` outcome is
- * folded into `COMPLETED` by `mapEngineNodeStatus` before it reaches the wire.
+ * `workflow_executions.status` is a Prisma enum, so the execution status
+ * arrives as a SCREAMING_SNAKE `WorkflowExecutionStatus` label. A node result
+ * status is a `WorkflowNodeResultStatus`: the same labels, plus `SKIPPED` for a
+ * node the run reached but did not execute.
  *
  * @see apps/server/api/src/collections/workflows/services/workflow-execution-status.util.ts
  * @see .agents/memory/rules/enum_source_of_truth.md
  */
 
 import {
+  WORKFLOW_NODE_RESULT_SKIPPED,
   WorkflowExecutionStatus,
   WorkflowLifecycle,
+  type WorkflowNodeResultStatus,
 } from '@genfeedai/contracts';
 import type { WorkflowLifecycle as WorkflowLifecycleContract } from '@genfeedai/workflows/contracts';
 
 /**
  * Returns Tailwind CSS classes for execution status badge
  */
-export function getStatusColor(status: WorkflowExecutionStatus): string {
+export function getStatusColor(status: WorkflowNodeResultStatus): string {
   switch (status) {
     case WorkflowExecutionStatus.COMPLETED:
       return 'text-success bg-success/10';
@@ -28,6 +30,7 @@ export function getStatusColor(status: WorkflowExecutionStatus): string {
     case WorkflowExecutionStatus.RUNNING:
       return 'text-warning bg-warning/10';
     case WorkflowExecutionStatus.CANCELLED:
+    case WORKFLOW_NODE_RESULT_SKIPPED:
       return 'text-muted-foreground bg-muted';
     default:
       return 'text-muted-foreground bg-muted';
@@ -37,7 +40,7 @@ export function getStatusColor(status: WorkflowExecutionStatus): string {
 /**
  * Returns Tailwind CSS classes for execution status border (for cards)
  */
-export function getStatusBorderColor(status: WorkflowExecutionStatus): string {
+export function getStatusBorderColor(status: WorkflowNodeResultStatus): string {
   switch (status) {
     case WorkflowExecutionStatus.COMPLETED:
       return 'border-success/20 bg-success/10';
@@ -46,6 +49,7 @@ export function getStatusBorderColor(status: WorkflowExecutionStatus): string {
     case WorkflowExecutionStatus.RUNNING:
       return 'border-warning/20 bg-warning/10';
     case WorkflowExecutionStatus.CANCELLED:
+    case WORKFLOW_NODE_RESULT_SKIPPED:
       return 'border-border bg-muted';
     default:
       return 'border-border bg-card';

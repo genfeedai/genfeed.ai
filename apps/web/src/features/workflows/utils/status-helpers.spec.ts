@@ -1,4 +1,5 @@
 import {
+  WORKFLOW_NODE_RESULT_SKIPPED,
   WorkflowExecutionStatus,
   WorkflowLifecycle,
 } from '@genfeedai/contracts';
@@ -26,6 +27,10 @@ describe('getStatusColor', () => {
     ));
   it('cancelled', () =>
     expect(getStatusColor(WorkflowExecutionStatus.CANCELLED)).toContain(
+      'text-muted-foreground',
+    ));
+  it('skipped', () =>
+    expect(getStatusColor(WORKFLOW_NODE_RESULT_SKIPPED)).toContain(
       'text-muted-foreground',
     ));
   it('default', () =>

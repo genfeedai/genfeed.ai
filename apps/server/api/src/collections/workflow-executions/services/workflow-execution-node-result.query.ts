@@ -1,5 +1,8 @@
 import type { WorkflowNodeResult } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
-import { WorkflowExecutionStatus as SharedWorkflowExecutionStatus } from '@genfeedai/contracts';
+import {
+  WorkflowExecutionStatus as SharedWorkflowExecutionStatus,
+  WORKFLOW_NODE_RESULT_SKIPPED,
+} from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
 
 export type WorkflowExecutionEtaUpdate = {
@@ -135,7 +138,7 @@ export function buildNodeResultProgressQuery(
           WHERE node_result.status IN (
             ${SharedWorkflowExecutionStatus.COMPLETED}::text,
             ${SharedWorkflowExecutionStatus.FAILED}::text,
-            ${'SKIPPED'}::text
+            ${WORKFLOW_NODE_RESULT_SKIPPED}::text
           )
         ) AS completed_count,
         COUNT(*) AS result_count

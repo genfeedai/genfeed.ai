@@ -1,5 +1,9 @@
 'use client';
-import { ButtonVariant, WorkflowExecutionStatus } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  WorkflowExecutionStatus,
+  type WorkflowNodeResultStatus,
+} from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
 import { Pre } from '@genfeedai/ui';
@@ -34,7 +38,7 @@ interface ExecutionLogsProps {
 interface NodeResult {
   nodeId: string;
   nodeLabel: string;
-  status: WorkflowExecutionStatus;
+  status: WorkflowNodeResultStatus;
   error?: string;
   output?: Record<string, unknown>;
   startedAt: string;

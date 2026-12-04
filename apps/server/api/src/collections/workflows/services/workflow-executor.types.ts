@@ -1,4 +1,7 @@
-import type { WorkflowExecutionStatus } from '@genfeedai/contracts';
+import type {
+  WorkflowExecutionStatus,
+  WorkflowNodeResultStatus,
+} from '@genfeedai/contracts';
 
 import type { ExecutableWorkflow } from '@genfeedai/workflows/engine';
 import type {
@@ -55,7 +58,7 @@ export interface WorkflowExecutionResult {
 export interface NodeExecutionSummary {
   nodeId: string;
   nodeType: string;
-  status: WorkflowExecutionStatus | 'SKIPPED';
+  status: WorkflowNodeResultStatus;
   output?: Record<string, unknown>;
   error?: string;
   startedAt?: Date;
