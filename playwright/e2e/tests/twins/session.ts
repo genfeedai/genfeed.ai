@@ -1,0 +1,122 @@
+import { randomUUID } from 'node:crypto';
+import { fakePassword } from '../../../../packages/utils/test-secrets/fake-secrets';
+
+/**
+ * A real signed-up user for specs that call the API directly: Better Auth
+ * sign-up, the session cookie exchanged for a JWT, onboarding completed. The
+ * same three steps `auth.setup.ts` takes for the authed project.
+ */
+
+const SESSION_COOKIE_NAMES = [
+  'better-auth.session_token',
+  '__Secure-better-auth.session_token',
+] as const;
+
+export interface TwinUser {
+  email: string;
+  token: string;
+}
+
+function apiBase(): string {
+  return (process.env.E2E_API_ENDPOINT ?? 'http://localhost:3010/v1').replace(
+    /\/+$/u,
+    '',
+  );
+}
+
+function appOrigin(): string {
+  return new URL(process.env.APP_BASE_URL ?? 'http://localhost:3000').origin;
+}
+
+export function appOriginHeader(): { origin: string } {
+  return { origin: appOrigin() };
+}
+
+function sessionCookie(response: Response): string {
+  for (const cookie of response.headers.getSetCookie()) {
+    for (const name of SESSION_COOKIE_NAMES) {
+      if (cookie.startsWith(`${name}=`)) {
+        return `${name}=${cookie.slice(name.length + 1).split(';')[0]}`;
+      }
+    }
+  }
+  throw new Error('Sign-up returned no session cookie.');
+}
+
+async function expectOk(response: Response, step: string): Promise<Response> {
+  if (!response.ok) {
+    throw new Error(
+      `${step} failed (${response.status}): ${(await response.text()).slice(0, 300)}`,
+    );
+  }
+  return response;
+}
+
+export async function signUpTwinUser(): Promise<TwinUser> {
+  const email = `twin-${randomUUID()}@example.com`;
+  const signUp = await expectOk(
+    await fetch(`${apiBase()}/auth/sign-up/email`, {
+      body: JSON.stringify({
+        email,
+        name: 'Twin Buyer',
+        password: fakePassword(),
+      }),
+      headers: { 'content-type': 'application/json', ...appOriginHeader() },
+      method: 'POST',
+    }),
+    'Sign-up',
+  );
+  const cookie = sessionCookie(signUp);
+
+  const tokenResponse = await expectOk(
+    await fetch(`${apiBase()}/auth/token`, { headers: { cookie } }),
+    'Token exchange',
+  );
+  const { token } = (await tokenResponse.json()) as { token?: string };
+  if (!token) {
+    throw new Error('Token exchange returned no JWT.');
+  }
+
+  await expectOk(
+    await fetch(`${apiBase()}/users/me`, {
+      body: JSON.stringify({ isOnboardingCompleted: true }),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      method: 'PATCH',
+    }),
+    'Onboarding',
+  );
+  return { email, token };
+}
+
+export async function apiGet<T>(path: string, user: TwinUser): Promise<T> {
+  const response = await expectOk(
+    await fetch(`${apiBase()}${path}`, {
+      headers: { Authorization: `Bearer ${user.token}` },
+    }),
+    `GET ${path}`,
+  );
+  return (await response.json()) as T;
+}
+
+export async function apiPost<T>(
+  path: string,
+  user: TwinUser,
+  body: unknown,
+): Promise<T> {
+  const response = await expectOk(
+    await fetch(`${apiBase()}${path}`, {
+      body: JSON.stringify(body),
+      headers: {
+        Authorization: `Bearer ${user.token}`,
+        'content-type': 'application/json',
+        ...appOriginHeader(),
+      },
+      method: 'POST',
+    }),
+    `POST ${path}`,
+  );
+  return (await response.json()) as T;
+}

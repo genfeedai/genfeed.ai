@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { APP_ROUTES } from '../../../../packages/contracts/src/constants/routes.constant';
+import { fakePassword } from '../../../../packages/utils/test-secrets/fake-secrets';
 import { readJournal, resetTwins } from './journal';
 
 test.describe('Provider twins — sign up against the real stack', () => {
@@ -19,7 +20,7 @@ test.describe('Provider twins — sign up against the real stack', () => {
     await page
       .getByRole('textbox', { name: /^Email/ })
       .fill(`twin-signup-${randomUUID()}@example.com`);
-    await page.getByLabel(/^Password/).fill(`Signup-${randomUUID()}!`);
+    await page.getByLabel(/^Password/).fill(fakePassword());
     await page.getByRole('button', { name: 'Create account' }).click();
 
     await expect(page).toHaveURL(/\/onboarding(?:\/|\?|$)/);

@@ -28,13 +28,13 @@ Start the API with the twin's prices and secret, and send its webhooks to the re
 
 ```bash
 bun run twins -- --api-origin http://127.0.0.1:3010
-# export STRIPE_WEBHOOK_SECRET=...   (made at start and printed with the rest of the environment)
-# STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY=price_twinProMonthly   (see default-catalog.ts for the rest)
+# export STRIPE_WEBHOOK_SIGNING_SECRET=...   (made at start and printed with the rest of the environment)
+# export STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY="price_twinProMonthly"   (every price variable is printed too; default-catalog.ts lists them)
 ```
 
 A checkout `url` opens the twin's page. Pay, decline or expire there; the real webhook handler then receives the events. `POST https://api.stripe.com/__twin/events/<id>/redeliver` sends an event again, to prove idempotency.
 
-The Stripe SDK ignores `HTTPS_PROXY`. Until the app builds its client with a proxy-aware agent ([#12040](https://github.com/genfeedai/genfeed.ai/issues/12040) found this), specs pass `createProxyAgent(engine)` from `src/testing/proxy-agent.ts` as `httpAgent`.
+The Stripe SDK ignores `HTTPS_PROXY` by itself. The app's client routes through it when `NODE_USE_ENV_PROXY` is set ([#12192](https://github.com/genfeedai/genfeed.ai/pull/12192)); a spec that calls the SDK directly passes `createProxyAgent(engine)` from `src/testing/proxy-agent.ts` as `httpAgent`.
 
 ### LLM
 

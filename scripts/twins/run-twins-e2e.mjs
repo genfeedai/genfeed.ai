@@ -14,7 +14,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fakeStripeSecretKey } from '../../packages/utils/test-secrets/fake-secrets.ts';
+import { cloudModeEnvironment } from './cloud-mode-environment.mjs';
 
 const CONTROL_PORT = 4711;
 const PROXY_PORT = 4712;
@@ -125,19 +125,24 @@ async function main() {
   if (
     !twinEnvironment.HTTPS_PROXY ||
     !twinEnvironment.NODE_EXTRA_CA_CERTS ||
-    !twinEnvironment.STRIPE_WEBHOOK_SECRET
+    !twinEnvironment.STRIPE_WEBHOOK_SIGNING_SECRET
   ) {
     throw new Error('The twins did not print their proxy environment.');
   }
 
   const serverEnvironment = {
     ...process.env,
+    ...cloudModeEnvironment({
+      apiOrigin,
+      appOrigin: `http://localhost:${WEB_PORT}`,
+    }),
     ...twinEnvironment,
     BETTER_AUTH_SECRET: authSecret,
     DATABASE_URL: databaseUrl,
+    // Organization billing (plans, checkout, credits) is live only in Cloud mode.
+    GENFEED_CLOUD: '1',
     NODE_ENV: 'test',
     REDIS_URL: redisUrl,
-    STRIPE_SECRET_KEY: fakeStripeSecretKey(),
   };
 
   start('api', 'node', ['apps/server/dist/apps/api/main.js'], {
@@ -186,6 +191,7 @@ async function main() {
       APP_BASE_URL: `http://localhost:${WEB_PORT}`,
       E2E_API_ENDPOINT: browserApiEndpoint,
       TWINS_CONTROL_URL: controlUrl,
+      TWINS_PROXY_URL: twinEnvironment.HTTPS_PROXY,
     },
     { isInherited: true },
   );
