@@ -452,7 +452,7 @@ export function useIngredientActions({
           }));
 
           if (onRefresh) {
-            onRefresh();
+            void onRefresh();
           }
 
           setPendingAssetId(null);

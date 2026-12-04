@@ -78,6 +78,7 @@
     "check:agent-tool-dispatch": "bun run scripts/architecture/check-agent-tool-dispatch.ts",
     "check:architecture": "bun run scripts/check-architecture.ts",
     "check:ast-grep": "bun run scripts/architecture/check-ast-grep.ts",
+    "check:promise-lint": "bun run scripts/architecture/check-promise-lint.ts",
     "check:bull-board-parity": "bun run scripts/architecture/check-bull-board-queue-parity.ts",
     "check:dead-code": "bun run scripts/architecture/check-dead-code.ts",
     "check:unused-message-keys": "bun run scripts/architecture/check-unused-message-keys.ts",

@@ -146,8 +146,8 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
     // Webhook mode is handled by the controller
   }
 
-  onModuleDestroy() {
-    this.stopBot();
+  async onModuleDestroy() {
+    await this.stopBot();
   }
 
   /** Load action-backed recipes and register hidden system workflows. */
@@ -323,13 +323,22 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
 
     try {
       this.isRunning = true;
-      this.bot.start({
-        onStart: () => {
-          this.loggerService.log(
-            'TelegramBotService: Bot started (polling mode)',
-          );
-        },
-      });
+      // `bot.start` resolves when polling stops, so a polling failure
+      // arrives as a rejection that the surrounding try/catch cannot see.
+      this.bot
+        .start({
+          onStart: () => {
+            this.loggerService.log(
+              'TelegramBotService: Bot started (polling mode)',
+            );
+          },
+        })
+        .catch((error: unknown) => {
+          this.isRunning = false;
+          this.loggerService.error('TelegramBotService: Polling stopped', {
+            error,
+          });
+        });
     } catch (error) {
       this.isRunning = false;
       this.loggerService.error('TelegramBotService: Failed to start polling', {
@@ -339,9 +348,9 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Stop the bot. */
-  stopBot() {
+  async stopBot() {
     if (this.bot && this.isRunning) {
-      this.bot.stop();
+      await this.bot.stop();
       this.isRunning = false;
       this.loggerService.log('TelegramBotService: Bot stopped');
     }

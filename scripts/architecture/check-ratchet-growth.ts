@@ -489,6 +489,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
       'fix the hit the ast-grep rule names (rules/ast-grep) instead of baselining it',
     name: 'ast-grep rule hits',
   },
+  {
+    entryKeys: typeAssertionEntryKeys,
+    file: 'scripts/architecture/promise-lint.baseline.json',
+    instead:
+      'await, return or catch the promise instead of baselining it (check:promise-lint)',
+    name: 'misused promise hits',
+  },
 ];
 
 function countKeys(keys: readonly string[]): Map<string, number> {
