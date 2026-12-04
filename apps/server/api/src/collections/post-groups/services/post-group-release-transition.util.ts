@@ -17,7 +17,7 @@ import { traced } from '@libs/tracing/traced';
  * and why. The release status is derived from its targets, so without this a
  * pause that nobody asked for leaves no trace on the release at all.
  */
-export const recordReleaseStatusTransition = traced(
+const recordReleaseStatusTransition = traced(
   'recordReleaseStatusTransition',
   async (
     tx: Pick<SchedulerTx, 'postGroup'>,
@@ -118,7 +118,7 @@ export function approvalFailureReason(error: unknown): string {
  * Writes the release's status change, when there was one, onto the release the
  * caller is about to return.
  */
-export const withRecordedStatusChange = traced(
+const withRecordedStatusChange = traced(
   'withRecordedStatusChange',
   async (
     tx: Pick<SchedulerTx, 'postGroup'>,
