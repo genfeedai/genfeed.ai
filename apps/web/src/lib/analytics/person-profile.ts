@@ -23,10 +23,7 @@ const PERSON_PROFILE_EVENTS = new Set(['$identify', '$set']);
 const MAX_PERSON_EMAIL_LENGTH = 254;
 const MAX_PERSON_TEXT_LENGTH = 120;
 
-function isPersonProfileValue(
-  key: string,
-  value: unknown,
-): value is string {
+function isPersonProfileValue(key: string, value: unknown): value is string {
   if (typeof value !== 'string') {
     return false;
   }
