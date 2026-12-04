@@ -548,7 +548,12 @@ export default function ContentCalendarPage({
       isItemDraggable={isItemDraggable}
       onEventDrop={handleEventDrop}
       onToolbarChange={handleToolbarChange}
-      selectedItemId={selectedSlot?.identityKey ?? selectedRelease?.id ?? null}
+      selectedItemId={
+        // Month view shows day aggregates, which hold no single post to ring.
+        calendarView === 'month'
+          ? null
+          : (selectedSlot?.identityKey ?? selectedRelease?.id ?? null)
+      }
       modal={modal}
       isLoading={isLoading}
     />
