@@ -36,6 +36,7 @@ const observerRecords: MockObserverRecord[] = [];
 class MockIntersectionObserver implements IntersectionObserver {
   readonly root: Element | Document | null = null;
   readonly rootMargin: string;
+  readonly scrollMargin: string = '0px';
   readonly thresholds: readonly number[];
   private readonly record: MockObserverRecord;
 
