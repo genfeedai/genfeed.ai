@@ -29,6 +29,22 @@ const MAX_TEXT_CHARS = 400;
 const MAX_LIST_ITEMS = 12;
 const MAX_MEMORIES = 8;
 const MAX_SYSTEM_PROMPT_CHARS = 12_000;
+/**
+ * Where the brand watermark under `finishing` is applied (#12156). Generated
+ * and stitched videos are not stamped with it: only the video cover image
+ * (cover preview, YouTube thumbnail at publish, workflow cover node) and a
+ * watermarked copy a user asks for from the download menu read it.
+ */
+const BRAND_VIDEO_FINISHING_SCOPE = {
+  watermark: {
+    appliesTo: [
+      'video cover images, including the YouTube thumbnail at publish',
+      'a watermarked copy the user exports on request',
+    ],
+    isBurnedIntoRenders: false,
+    note: 'The watermark is not burned into generated videos. Do not hold back a render or ad because a watermark is set.',
+  },
+} as const;
 const AGENT_CONTEXT_SETTINGS_PATH = '/settings/agent/context';
 
 /**
@@ -273,6 +289,7 @@ export class AgentBrandContextToolHandler {
     return {
       approval: approved ? 'approved' : 'none',
       finishing: brand ? buildBrandVideoFinishing(brand) : null,
+      ...(brand ? { finishingScope: BRAND_VIDEO_FINISHING_SCOPE } : {}),
       revisionId: approved?.id,
       revisionVersion: approved?.version,
       rules:
