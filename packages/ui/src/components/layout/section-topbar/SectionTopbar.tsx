@@ -148,10 +148,12 @@ export default function SectionTopbar({
   // mounts there is nothing to paint.
   if (pageHeader) {
     const hasLeft = hasLeading || hasTabs;
+    const hasIconActions = Boolean(overflow) || Boolean(refresh);
+    const hasActionControls = Boolean(actions);
     return (
       <>
         {pageTitleNode}
-        {pageHeader.iconActionsElement && (overflow || refresh)
+        {pageHeader.iconActionsElement && hasIconActions
           ? createPortal(
               <>
                 {overflow}
@@ -160,7 +162,7 @@ export default function SectionTopbar({
               pageHeader.iconActionsElement,
             )
           : null}
-        {pageHeader.toolsElement && (hasLeft || actions)
+        {pageHeader.toolsElement && (hasLeft || hasActionControls)
           ? createPortal(
               <>
                 {hasLeft ? (
@@ -174,7 +176,7 @@ export default function SectionTopbar({
                     ) : null}
                   </div>
                 ) : null}
-                {actions ? (
+                {hasActionControls ? (
                   <div
                     className="ml-auto flex shrink-0 items-center justify-end gap-2 empty:hidden @max-[640px]:ml-0 @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:justify-start"
                     data-testid="section-topbar-actions"
