@@ -1,6 +1,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IApiKeyAttributes } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
+import { createPlaywrightApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
@@ -411,6 +412,42 @@ test.describe('Settings Connections & Sub-Pages', () => {
   test.describe('Brands Page', () => {
     test('lists the organization brands', async ({ authenticatedPage }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
+      const statsRequests: string[] = [];
+      // GET /analytics/brands (`AnalyticsBrandStatsSerializer`): one read of
+      // every brand's totals for the period, joined to the rows by id.
+      await authenticatedPage.route(
+        createPlaywrightApiRoutePattern('analytics/brands\\?'),
+        async (route) => {
+          statsRequests.push(route.request().url());
+          await route.fulfill({
+            body: JSON.stringify({
+              data: {
+                attributes: {
+                  data: [
+                    {
+                      activePlatforms: ['instagram', 'tiktok'],
+                      avgEngagementRate: 7.6,
+                      growth: 0,
+                      id: 'brand-1',
+                      name: 'Brand 1',
+                      organizationId: 'mock-org-id-e2e-test',
+                      organizationName: 'Test Organization',
+                      totalEngagement: 14250,
+                      totalPosts: 26,
+                      totalViews: 187500,
+                    },
+                  ],
+                  pagination: { limit: 100, page: 1, total: 1, totalPages: 1 },
+                },
+                id: 'analytics-brands',
+                type: 'analytics-brand-stats',
+              },
+            }),
+            contentType: 'application/json',
+            status: 200,
+          });
+        },
+      );
 
       await settingsPage.open(BRANDS_ROUTE);
 
@@ -421,6 +458,31 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await expect(
         brandRow.getByRole('link', { name: 'Open Brand 1 settings' }),
       ).toBeVisible();
+      // The slug sits under the brand name, in the same cell.
+      await expect(
+        brandRow
+          .getByRole('cell')
+          .filter({ hasText: 'Brand 1' })
+          .filter({ hasText: '@brand-1' }),
+      ).toBeVisible();
+      // Performance columns replace Slug and Created.
+      const headers = settingsPage.canvas.getByRole('columnheader');
+      for (const name of [
+        'Posts (30d)',
+        'Views (30d)',
+        'Engagement (30d)',
+        'Eng. rate (30d)',
+      ]) {
+        await expect(headers.filter({ hasText: name })).toBeVisible();
+      }
+      await expect(headers.filter({ hasText: /^slug/i })).toHaveCount(0);
+      await expect(headers.filter({ hasText: /^created/i })).toHaveCount(0);
+      await expect(brandRow).toContainText('188K');
+      await expect(brandRow).toContainText('7.60%');
+      expect(statsRequests).toHaveLength(1);
+      const stats = new URL(statsRequests[0] ?? '').searchParams;
+      expect(stats.get('organizationId')).toBeTruthy();
+      expect(stats.get('limit')).toBe('100');
       // The page's main action sits beside the page title.
       await expect(
         authenticatedPage.getByTestId('page-header').getByRole('button', {

@@ -12,7 +12,10 @@ import {
   EMPTY_PAGE_TOTALS,
 } from '@genfeedai/contracts/constants';
 import type { IQueryParams } from '@genfeedai/contracts/interfaces';
-import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
+import {
+  formatApiDate,
+  getTrailingUtcDays,
+} from '@helpers/utils/date-range.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
@@ -21,18 +24,16 @@ import type {
   TableRowLink,
   TableRowSidebar,
 } from '@props/ui/display/table.props';
+import { AnalyticsService } from '@services/analytics/analytics.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { BrandsService } from '@services/social/brands.service';
 import { useQuery } from '@tanstack/react-query';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
-import ConnectedAccountStack from '@ui/display/connected-account/ConnectedAccountStack';
 import AppTable from '@ui/display/table/Table';
-import TableDateCell from '@ui/display/table/TableDateCell';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
-import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import {
@@ -50,6 +51,7 @@ import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
 import type { BlockedCharacter } from '@/props/characters/characters-page.props';
 import { readBlockedCharacters } from './blocked-characters.util';
+import { buildBrandColumns } from './brand-columns';
 import BrandDeleteBlockedDialog from './brand-delete-blocked-dialog';
 import { describeBrandDeleteFailure } from './brand-delete-failure.util';
 import BrandMoveDialog from './brand-move-dialog';
@@ -57,8 +59,15 @@ import { useBrandMoveDestinations } from './use-brand-move-destinations';
 
 const ITEMS_PER_PAGE = 20;
 
-// Platforms is assembled from linked credentials, which the API cannot order by.
-const BRAND_SORT_KEYS = ['label', 'slug', 'createdAt'];
+// The platforms and the performance numbers are assembled from linked
+// credentials and analytics, which the brands API cannot order by.
+const BRAND_SORT_KEYS = ['label'];
+
+// The numbers beside each brand cover the last 30 UTC days, the longest
+// window the analytics brand list reads in one request for every brand.
+const STATS_PERIOD_DAYS = 30;
+// Most brands the analytics list returns in one page; a brand past it shows "-".
+const STATS_PAGE_SIZE = 100;
 
 function BrandsListContent() {
   const translateText = useTranslations('pages.organizationSettings.brands');
@@ -149,6 +158,34 @@ function BrandsListContent() {
 
   const brands = brandsPage?.items;
 
+  const getAnalyticsService = useAuthedService((token: string) =>
+    AnalyticsService.getInstance(token),
+  );
+  // One read for every brand of the organization, joined to the page by id,
+  // so the table needs no per-row request. A failed read leaves the numbers
+  // as "-" and the brand list itself unaffected.
+  const { data: statsPage, refetch: refetchStats } = useQuery({
+    queryKey: ['brands-performance', organizationId],
+    queryFn: async ({ signal }) => {
+      const { endDate, startDate } = getTrailingUtcDays(STATS_PERIOD_DAYS);
+      const service = await getAnalyticsService();
+      return service.getBrandsWithStats(
+        {
+          endDate: formatApiDate(endDate),
+          limit: STATS_PAGE_SIZE,
+          organizationId: organizationId ?? undefined,
+          startDate: formatApiDate(startDate),
+        },
+        signal,
+      );
+    },
+    enabled: !!organizationId,
+  });
+  const statsByBrandId = useMemo(
+    () => new Map((statsPage?.data ?? []).map((stats) => [stats.id, stats])),
+    [statsPage],
+  );
+
   const translate = useTranslations('common.settings.brandMove');
   const role = useUserRole();
   const { destinations, isSuperAdmin } =
@@ -183,8 +220,8 @@ function BrandsListContent() {
   // Table and brand switcher together, so a change made here (or a move
   // into this organization from elsewhere) shows everywhere at once.
   const refresh = useCallback(async () => {
-    await Promise.all([refetch(), refreshBrands()]);
-  }, [refetch, refreshBrands]);
+    await Promise.all([refetch(), refetchStats(), refreshBrands()]);
+  }, [refetch, refetchStats, refreshBrands]);
 
   const handleMoved = useCallback(async () => {
     setSelectedIds([]);
@@ -229,55 +266,12 @@ function BrandsListContent() {
   );
 
   const columns = useMemo(
-    () => [
-      {
-        header: translateText('brand'),
-        key: 'label',
-        sortable: true,
-        // The table links this name to the brand settings page (`getRowLink`).
-        render: (brand: Brand) => (
-          <div className="flex items-center gap-2.5">
-            <BrandAvatar
-              alt={brand.label}
-              name={brand.label}
-              size="sm"
-              src={brand.logoUrl}
-            />
-            <span className="font-medium">{brand.label}</span>
-          </div>
-        ),
-      },
-      {
-        header: translateText('slug'),
-        key: 'slug',
-        sortable: true,
-        render: (brand: Brand) => (
-          <span className="text-sm text-foreground/70">
-            {brand.slug ? `@${brand.slug}` : '-'}
-          </span>
-        ),
-      },
-      {
-        header: translateText('platforms'),
-        key: 'credentials',
-        render: (brand: Brand) => (
-          <ConnectedAccountStack
-            emptyLabel={translateText('none')}
-            items={(brand.credentials ?? []).map((credential) => ({
-              ...toConnectedAccount(credential),
-              id: credential.id,
-            }))}
-          />
-        ),
-      },
-      {
-        header: translateText('created'),
-        key: 'createdAt',
-        sortable: true,
-        render: (brand: Brand) => <TableDateCell value={brand.createdAt} />,
-      },
-    ],
-    [translateText],
+    () =>
+      buildBrandColumns({
+        statsByBrandId,
+        translateText: (key) => translateText(key),
+      }),
+    [statsByBrandId, translateText],
   );
 
   const rowSidebar = useMemo<TableRowSidebar<Brand>>(
