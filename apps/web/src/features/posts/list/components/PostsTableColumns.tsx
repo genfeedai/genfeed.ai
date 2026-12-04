@@ -86,7 +86,7 @@ export function buildPostsTableColumns({
             ) : (
               <Image
                 src={`${EnvironmentService.assetsEndpoint}/placeholders/square.jpg`}
-                alt="Thumbnail"
+                alt=""
                 width={64}
                 height={36}
                 className="object-cover w-full h-full"
