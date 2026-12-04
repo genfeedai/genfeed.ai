@@ -30,6 +30,11 @@ rules:
       # `pull-requests: read` on the job. It needs pull_request_target so the
       # required check also runs for fork pull requests.
       - pr-title.yml
+      # Checks out the default branch only (never the pull request), with
+      # `persist-credentials: false` and a read-only token, then reads the title,
+      # body and commit messages through the API. It needs pull_request_target
+      # so the scan runs with the trusted scanner for fork pull requests too.
+      - pr-text-gate.yml
 
   adhoc-packages:
     ignore:

@@ -1,0 +1,59 @@
+{
+  "_comment": "sha256 of each banned competitor name, lowercased with everything but letters and digits removed. The names are not stored here on purpose. Add one with: printf 'name' | node scripts/ci/pr-text-gate.mjs --hash. `capitalized` ignores the lowercase word, for names that are also common words.",
+  "competitors": [
+    {
+      "sha256": "08c7bfc8d1970d49887bcec8689ce996c37db818bca07db7a9fb81faa62710b6"
+    },
+    {
+      "sha256": "16faf87eb1203e5714658d44726135eaf5e0317a69c792b6f36d368988770f39"
+    },
+    {
+      "sha256": "1f2cfd282d7f7ef7129c2a41ef6cf9e0249adaab8c673ef51342d5697ff01967"
+    },
+    {
+      "sha256": "2b7c080f7b62bce2f78df2a8cd1bdbd1ad78f1d8f6a1b8a59f18632a3f34d1f3"
+    },
+    {
+      "sha256": "32161e08e0f2abdf7c0fb1869be703ffcf11500aa031aa0e0c5a0cf98d034259"
+    },
+    {
+      "sha256": "3721e1a2ad55f5ac10498a98a9069121be19ea3363cf44f18f10008728c360ad",
+      "capitalized": true
+    },
+    {
+      "sha256": "3db1f560db626918c55619d64ee4f32a0cdafd42eb319b641581edf619a2d36f"
+    },
+    {
+      "sha256": "42e6192aa2bb9564ec8c6d306ac8586ae4c0d2320c98d5dbf3f81026d3eac0ad"
+    },
+    {
+      "sha256": "50b2676afbe30c833f43fedf384f115302474c88365501ad94ba93aec48777c6"
+    },
+    {
+      "sha256": "5ffdc8c7e252fc2893c10408d011555bcf5ebc17ecad8ac6d5c317466401af7e"
+    },
+    {
+      "sha256": "71e3b7ab11b52fa36bd63026b4e750b4faf661eea96c206bd6b10e971c2f904a"
+    },
+    {
+      "sha256": "ae679821f0649c15f6c5181130efecf6ca5e4eb04e469b87510b48aa4725a449",
+      "capitalized": true
+    },
+    {
+      "sha256": "d0ca8c2ac0dab879bf27bfb58227b301db17f5ca716d065e7c884253d3ab99e4",
+      "capitalized": true
+    },
+    {
+      "sha256": "f50f32e52016321a70935d60594c9d5c77b1f67f18f0c2c94c2c190311aa0643"
+    },
+    {
+      "sha256": "f52e046d884a779ba26755d547c11b9af9f520be81a5b72de41061d8ad6f89c8"
+    },
+    {
+      "sha256": "fa6d7e7ab893803fabd161701701756aea7d6f6d189689ba9b4f7949d4dd3247"
+    },
+    {
+      "sha256": "fbe48b49b7ee96de72a818622fbc42db437c48049d540164816bb8d3f49b3d7d"
+    }
+  ]
+}
