@@ -795,7 +795,9 @@ jobs:
         if: steps.start.outputs.run == 'true'
         env:
           SCOPED_WORKSPACES: ${{ fromJSON(steps.start.outputs.plan).spec_workspaces }}
-        run: bun run check:spec-typecheck ${SCOPED_WORKSPACES}
+        run: |
+          # shellcheck disable=SC2086 # the plan is a space separated workspace list
+          bun run check:spec-typecheck ${SCOPED_WORKSPACES}
 
   # Packages, server services (everything under apps/server except the API),
   # and web/mobile. One job definition, one matrix leg per applicable group:
@@ -1223,11 +1225,13 @@ jobs:
           set -euo pipefail
           sweep_run_dir="$(mktemp -d "$RUNNER_TEMP/cloud-tenant-XXXXXX")"
           chmod 700 "$sweep_run_dir"
-          echo "CLOUD_SWEEP_RUN_DIR=$sweep_run_dir" >> "$GITHUB_ENV"
-          echo "CLOUD_SWEEP_DIAGNOSTICS=1" >> "$GITHUB_ENV"
-          echo "CLOUD_SWEEP_CPU_PROFILE=0" >> "$GITHUB_ENV"
-          echo "CLOUD_SWEEP_API_LOG=$sweep_run_dir/api.log" >> "$GITHUB_ENV"
-          echo "CLOUD_SWEEP_REPORT=$sweep_run_dir/cloud-tenant-guard-report.json" >> "$GITHUB_ENV"
+          {
+            echo "CLOUD_SWEEP_RUN_DIR=$sweep_run_dir"
+            echo "CLOUD_SWEEP_DIAGNOSTICS=1"
+            echo "CLOUD_SWEEP_CPU_PROFILE=0"
+            echo "CLOUD_SWEEP_API_LOG=$sweep_run_dir/api.log"
+            echo "CLOUD_SWEEP_REPORT=$sweep_run_dir/cloud-tenant-guard-report.json"
+          } >> "$GITHUB_ENV"
       - name: Apply Prisma migrations to test DB
         if: steps.start.outputs.run == 'true'
         run: bun x prisma migrate deploy
@@ -1241,7 +1245,7 @@ jobs:
           set -euo pipefail
           node scripts/ci/cloud-tenant-guard-sweep/local-mail-stub.mjs > "$CLOUD_SWEEP_RUN_DIR/mail.log" 2>&1 &
           echo "$!" > "$CLOUD_SWEEP_RUN_DIR/mail.pid"
-          for attempt in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             if curl -fsS -H "Authorization: Bearer $GENFEEDAI_API_KEY" http://localhost:3011/v1/internal/email-deliveries | node -e 'let value="";process.stdin.on("data",chunk=>value+=chunk);process.stdin.on("end",()=>process.exit(JSON.parse(value).isConfigured===true?0:1))'; then
               exit 0
             fi

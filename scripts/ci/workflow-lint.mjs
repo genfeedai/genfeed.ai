@@ -14,11 +14,14 @@
  * Every deliberate exception lives in those two files with a reason. A new
  * finding is fixed in the workflow, not added there.
  *
- * Both tools are pinned and verified by checksum. A tool already on PATH is
- * used only when its version matches the pin; otherwise the pinned release is
- * downloaded once into ~/.cache/genfeed-workflow-lint. actionlint comes from its GitHub release archive and
- * zizmor from PyPI wheels installed with `pip --require-hashes`, so the script
- * needs `python3` with `venv` and nothing else beyond Node.
+ * Everything is pinned and verified by checksum, so the result does not depend
+ * on what a runner or a laptop happens to have installed. actionlint also runs
+ * ShellCheck over every `run:` script, and what that reports changes with the
+ * ShellCheck version, so the pinned one is passed explicitly. actionlint comes
+ * from its GitHub release archive; zizmor and ShellCheck come from PyPI wheels
+ * installed with `pip --require-hashes` into a venv cached under
+ * ~/.cache/genfeed-workflow-lint, so the script needs `python3` with `venv` and
+ * nothing else beyond Node. Pyflakes is off: no workflow has a Python step.
  *
  * Bump a pin by changing the version and the checksums together; the tests in
  * workflow-lint.test.mjs refuse a version with missing checksums.
@@ -88,11 +91,28 @@ export function actionlintArchiveUrl(platformKey) {
   return `https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_${platformKey}.tar.gz`;
 }
 
-export function zizmorRequirements() {
+export const SHELLCHECK_VERSION = '0.11.0.1';
+
+/** sha256 of every shellcheck-py wheel for the platforms we run on. */
+export const SHELLCHECK_WHEEL_SHA256 = [
+  'b6a3fee28efda2e16e38d6e6d59faf7224300256456639727370d404730849e8', // macosx x86_64
+  '6b88d0a244c82ed07e06a53e444da841f69330ca59ae15d4a66c391655dae7a0', // macosx arm64
+  '1b274df81de5b000ff78db433e7328b87e52e3c38481c60f8e488c3095beef05', // manylinux x86_64
+];
+
+function pinned(name, version, hashes) {
+  return [
+    `${name}==${version}`,
+    ...hashes.map((hash) => `    --hash=sha256:${hash}`),
+  ].join(' \\\n');
+}
+
+/** The venv's requirements file: every package pinned, every wheel hashed. */
+export function toolRequirements() {
   return `${[
-    `zizmor==${ZIZMOR_VERSION}`,
-    ...ZIZMOR_WHEEL_SHA256.map((hash) => `    --hash=sha256:${hash}`),
-  ].join(' \\\n')}\n`;
+    pinned('zizmor', ZIZMOR_VERSION, ZIZMOR_WHEEL_SHA256),
+    pinned('shellcheck-py', SHELLCHECK_VERSION, SHELLCHECK_WHEEL_SHA256),
+  ].join('\n')}\n`;
 }
 
 export function sha256(buffer) {
@@ -149,19 +169,22 @@ async function resolveActionlint() {
   return binary;
 }
 
-function resolveZizmor() {
-  const onPath = versionOf('zizmor', ['--version']);
-  if (onPath?.trim() === `zizmor ${ZIZMOR_VERSION}`) return 'zizmor';
-
-  const directory = path.join(cacheRoot(), `zizmor-${ZIZMOR_VERSION}`);
-  const binary = path.join(directory, 'bin', 'zizmor');
-  if (existsSync(binary)) return binary;
+function resolveVenvTools() {
+  const directory = path.join(
+    cacheRoot(),
+    `venv-zizmor-${ZIZMOR_VERSION}-shellcheck-${SHELLCHECK_VERSION}`,
+  );
+  const tools = {
+    shellcheck: path.join(directory, 'bin', 'shellcheck'),
+    zizmor: path.join(directory, 'bin', 'zizmor'),
+  };
+  if (existsSync(tools.zizmor) && existsSync(tools.shellcheck)) return tools;
 
   mkdirSync(cacheRoot(), { recursive: true });
   rmSync(directory, { force: true, recursive: true });
   execFileSync('python3', ['-m', 'venv', directory], { stdio: 'inherit' });
   const requirements = path.join(directory, 'requirements.txt');
-  writeFileSync(requirements, zizmorRequirements());
+  writeFileSync(requirements, toolRequirements());
   execFileSync(
     path.join(directory, 'bin', 'pip'),
     [
@@ -175,7 +198,7 @@ function resolveZizmor() {
     ],
     { stdio: 'inherit' },
   );
-  return binary;
+  return tools;
 }
 
 function run(label, command, args) {
@@ -190,11 +213,16 @@ function run(label, command, args) {
 
 async function main() {
   const actionlint = await resolveActionlint();
-  const zizmor = resolveZizmor();
+  const { shellcheck, zizmor } = resolveVenvTools();
 
   // Run both so one failure does not hide the other.
   const results = [
-    run('actionlint', actionlint, ['-color']),
+    run('actionlint', actionlint, [
+      '-color',
+      '-shellcheck',
+      shellcheck,
+      '-pyflakes=',
+    ]),
     run('zizmor', zizmor, ['-q', '--offline', '--no-progress', '.github']),
   ];
   if (results.includes(false)) {

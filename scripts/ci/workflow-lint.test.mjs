@@ -9,9 +9,11 @@ import {
   actionlintArchiveUrl,
   actionlintPlatform,
   SHA256_PATTERN,
+  SHELLCHECK_VERSION,
+  SHELLCHECK_WHEEL_SHA256,
+  toolRequirements,
   ZIZMOR_VERSION,
   ZIZMOR_WHEEL_SHA256,
-  zizmorRequirements,
 } from './workflow-lint.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -32,13 +34,19 @@ test('pins both linters to a version with a checksum for every platform', () => 
   for (const hash of ZIZMOR_WHEEL_SHA256) assert.match(hash, SHA256_PATTERN);
 });
 
-test('installs zizmor only from hashed wheels', () => {
-  const requirements = zizmorRequirements();
+test('installs the Python tools only from hashed wheels', () => {
+  const requirements = toolRequirements();
   assert.match(requirements, new RegExp(`^zizmor==${ZIZMOR_VERSION} \\\\\n`));
+  assert.match(
+    requirements,
+    new RegExp(`^shellcheck-py==${SHELLCHECK_VERSION} \\\\\n`, 'm'),
+  );
   assert.equal(
     requirements.match(/--hash=sha256:/g).length,
-    ZIZMOR_WHEEL_SHA256.length,
+    ZIZMOR_WHEEL_SHA256.length + SHELLCHECK_WHEEL_SHA256.length,
   );
+  for (const hash of SHELLCHECK_WHEEL_SHA256)
+    assert.match(hash, SHA256_PATTERN);
 });
 
 test('maps the runner platform onto a pinned actionlint archive', () => {
