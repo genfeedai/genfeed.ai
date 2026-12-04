@@ -55,7 +55,6 @@ export function cloudModeEnvironment({ apiOrigin, appOrigin }) {
     GENFEEDAI_API_PUBLIC_URL: apiOrigin,
     GENFEEDAI_API_URL: apiOrigin,
     GENFEEDAI_APP_URL: appOrigin,
-    GENFEEDAI_CDN_URL: 'https://cdn.genfeed.ai',
     GENFEEDAI_MICROSERVICES_FILES_URL: 'http://127.0.0.1:3021',
     GENFEEDAI_MICROSERVICES_MCP_URL: 'http://127.0.0.1:3022',
     GENFEEDAI_MICROSERVICES_NOTIFICATIONS_URL: 'http://127.0.0.1:3023',

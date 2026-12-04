@@ -1,7 +1,11 @@
 import type { Twin } from './twin.js';
 import { createLlmTwin } from './twins/llm/index.js';
 import { createReplicateTwin } from './twins/replicate/index.js';
-import { createStorageTwin } from './twins/storage/index.js';
+import {
+  createStorageTwin,
+  MEDIA_PREFIX,
+  type StorageFixture,
+} from './twins/storage/index.js';
 import { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
 import { createStripeTwin } from './twins/stripe/index.js';
 
@@ -12,6 +16,10 @@ export interface ProviderTwinConfig {
   stripeWebhookSecret: string;
   /** Value of the API's `REPLICATE_WEBHOOK_SIGNING_SECRET`: `whsec_` plus base64. */
   replicateWebhookSecret: string;
+  /** Origin the CDN is served on, which the files service trusts for downloads. */
+  cdnOrigin?: string;
+  /** Files the CDN bucket starts with, under `twin-media/`. */
+  mediaFixtures?: readonly StorageFixture[];
 }
 
 /**
@@ -26,7 +34,12 @@ export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
       webhookUrl: `${config.apiOrigin}/v1/webhooks/stripe/callback`,
     }),
     createLlmTwin(),
-    createReplicateTwin({ webhookSecret: config.replicateWebhookSecret }),
-    createStorageTwin(),
+    createReplicateTwin({
+      ...(config.cdnOrigin
+        ? { outputBase: `${config.cdnOrigin}/${MEDIA_PREFIX}` }
+        : {}),
+      webhookSecret: config.replicateWebhookSecret,
+    }),
+    createStorageTwin({ fixtures: config.mediaFixtures ?? [] }),
   ];
 }

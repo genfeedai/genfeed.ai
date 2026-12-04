@@ -126,7 +126,8 @@ async function main() {
   if (
     !twinEnvironment.HTTPS_PROXY ||
     !twinEnvironment.NODE_EXTRA_CA_CERTS ||
-    !twinEnvironment.STRIPE_WEBHOOK_SIGNING_SECRET
+    !twinEnvironment.STRIPE_WEBHOOK_SIGNING_SECRET ||
+    !twinEnvironment.GENFEEDAI_CDN_URL
   ) {
     throw new Error('The twins did not print their proxy environment.');
   }

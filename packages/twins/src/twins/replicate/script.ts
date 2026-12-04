@@ -9,7 +9,7 @@ export const SLOW_MS = 60_000;
 
 export const FAIL_MESSAGE = 'The twin failed this prediction.';
 
-const FIXTURE_HOST = 'https://media.example.com';
+export const DEFAULT_OUTPUT_BASE = 'https://media.example.com';
 
 interface OutputRule {
   matches: RegExp;
@@ -22,10 +22,10 @@ interface OutputRule {
  */
 const OUTPUT_RULES: readonly OutputRule[] = [];
 
-export function outputFor(model: string | null): string[] {
+export function outputFor(model: string | null, base: string): string[] {
   const name = model ?? '';
   const rule = OUTPUT_RULES.find((entry) => entry.matches.test(name));
-  return [`${FIXTURE_HOST}/${rule?.file ?? 'image.png'}`];
+  return [`${base}/${rule?.file ?? 'image.png'}`];
 }
 
 export function triggerOf(

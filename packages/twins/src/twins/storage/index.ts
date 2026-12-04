@@ -9,6 +9,8 @@ export type { StorageState, StoredObject } from './state.js';
 /** The bucket the app's files service writes to, and the host that serves it. */
 export const CDN_HOST = 'cdn.genfeed.ai';
 export const CDN_BUCKET = 'cdn.genfeed.ai';
+/** Folder of the CDN bucket the fixture files are served from. */
+export const MEDIA_PREFIX = 'twin-media';
 export const STORAGE_HOSTS = ['*.amazonaws.com', CDN_HOST] as const;
 
 type Context = Parameters<
@@ -120,6 +122,27 @@ function listResponse(
   );
 }
 
+export interface StorageTwinOptions {
+  /** Files placed in the `cdn.genfeed.ai` bucket at start and after every reset. */
+  fixtures?: readonly StorageFixture[];
+}
+
+export interface StorageFixture {
+  key: string;
+  body: Buffer;
+  contentType: string;
+}
+
+function seedBuckets(
+  fixtures: readonly StorageFixture[],
+): StorageState['buckets'] {
+  const objects: Record<string, StoredObject> = {};
+  for (const fixture of fixtures) {
+    objects[fixture.key] = stored(fixture.body, fixture.contentType);
+  }
+  return { [CDN_BUCKET]: objects };
+}
+
 const RANGE = /^bytes=(\d*)-(\d*)$/u;
 const DELETE_KEY = /<Key>([^<]*)<\/Key>/gu;
 
@@ -130,7 +153,8 @@ const DELETE_KEY = /<Key>([^<]*)<\/Key>/gu;
  * `cdn.genfeed.ai` bucket, so a URL the app stores resolves to the bytes it
  * uploaded. Any bucket name is accepted, so a bucket never has to be created.
  */
-export function createStorageTwin(): Twin {
+export function createStorageTwin(options: StorageTwinOptions = {}): Twin {
+  const seeded = seedBuckets(options.fixtures ?? []);
   return defineTwin<StorageState>({
     hosts: STORAGE_HOSTS,
     name: 'storage',
@@ -315,6 +339,6 @@ export function createStorageTwin(): Twin {
         app.on(method, '/*', handle);
       }
     },
-    state: emptyState,
+    state: () => emptyState(seeded),
   });
 }

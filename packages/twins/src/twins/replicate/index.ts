@@ -3,6 +3,7 @@ import type { EmulatorContext } from 'emulate';
 import { defineTwin, type Twin } from '../../twin.js';
 import {
   COMPLETE_MS,
+  DEFAULT_OUTPUT_BASE,
   FAIL_MESSAGE,
   outputFor,
   SLOW_MS,
@@ -114,7 +115,10 @@ async function finish(
     prediction.error = FAIL_MESSAGE;
   } else {
     prediction.status = 'succeeded';
-    prediction.output = outputFor(prediction.model);
+    prediction.output = outputFor(
+      prediction.model,
+      options.outputBase ?? DEFAULT_OUTPUT_BASE,
+    );
   }
   if (wantsCompletion(prediction)) {
     await deliver(state, options, prediction);

@@ -1,3 +1,4 @@
+import { createServer } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTwins, type TwinsEngine } from '../../engine.js';
 import { proxiedRequest } from '../../testing/proxy-client.js';
@@ -8,8 +9,34 @@ const KEY = 'ingredients/images/one.png';
 
 let engine: TwinsEngine;
 
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+  const { port } = probe.address() as { port: number };
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
+let cdnPort: number;
+
 beforeAll(async () => {
-  engine = await startTwins({ twins: [createStorageTwin()] });
+  cdnPort = await freePort();
+  engine = await startTwins({
+    directListeners: [
+      { host: 'cdn.genfeed.ai', port: cdnPort, twin: 'storage' },
+    ],
+    twins: [
+      createStorageTwin({
+        fixtures: [
+          {
+            body: Buffer.from('fixture-bytes'),
+            contentType: 'image/png',
+            key: 'twin-media/image.png',
+          },
+        ],
+      }),
+    ],
+  });
 });
 
 afterAll(async () => {
@@ -100,5 +127,26 @@ describe('Storage twin', () => {
     expect(done.status).toBe(200);
     const read = await proxiedRequest(engine, `${S3}/b2/big.bin`);
     expect(read.body).toBe('hello world');
+  });
+
+  it('serves a seeded fixture straight from the direct CDN port', async () => {
+    const response = await fetch(
+      `http://127.0.0.1:${cdnPort}/twin-media/image.png`,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(await response.text()).toBe('fixture-bytes');
+  });
+
+  it('puts the seeded fixtures back after a reset', async () => {
+    await put('cdn.genfeed.ai/extra.txt', 'x', 'text/plain');
+    await engine.reset();
+    const gone = await proxiedRequest(engine, `${S3}/cdn.genfeed.ai/extra.txt`);
+    expect(gone.status).toBe(404);
+    const seeded = await proxiedRequest(
+      engine,
+      'https://cdn.genfeed.ai/twin-media/image.png',
+    );
+    expect(seeded.body).toBe('fixture-bytes');
   });
 });

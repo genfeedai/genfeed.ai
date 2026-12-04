@@ -21,6 +21,8 @@ export interface StorageState {
   counter: number;
 }
 
-export function emptyState(): StorageState {
-  return { buckets: {}, counter: 0, uploads: {} };
+export function emptyState(
+  buckets: StorageState['buckets'] = {},
+): StorageState {
+  return { buckets: structuredClone(buckets), counter: 0, uploads: {} };
 }

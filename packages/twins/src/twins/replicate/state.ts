@@ -32,6 +32,8 @@ export interface WebhookDelivery {
 export interface ReplicateTwinOptions {
   /** Signing secret shared with the app's `REPLICATE_WEBHOOK_SIGNING_SECRET`: `whsec_` plus base64. */
   webhookSecret: string;
+  /** Where a prediction's output files are served. Default `https://media.example.com`. */
+  outputBase?: string;
 }
 
 export interface ReplicateState {
