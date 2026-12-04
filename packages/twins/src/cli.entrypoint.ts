@@ -44,6 +44,13 @@ const engine = await startTwins({
       port: Number(values['cdn-port']),
       twin: 'storage',
     },
+    // The AWS SDK builds its own HTTP agent, so the proxy variables do not reach
+    // it; AWS_ENDPOINT_URL_S3 is the SDK's own switch for another endpoint.
+    {
+      host: 's3.us-west-1.amazonaws.com',
+      port: Number(values['s3-port']),
+      twin: 'storage',
+    },
   ],
   fixturesDirectory,
   proxyPort: Number(values['proxy-port']),
