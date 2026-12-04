@@ -1,4 +1,5 @@
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
+import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { resolveEffectiveBrandAgentConfig } from '@api/collections/brands/utils/brand-agent-config-resolution.util';
 import { resolveMissingBrandContext } from '@api/collections/brands/utils/brand-context-asks.util';
@@ -51,6 +52,10 @@ import {
   toBrandKitSourceBrand,
   toSlotImages,
 } from './brand-context-fields.util';
+import {
+  applyBrandGuidance,
+  withApprovedBrandVoice,
+} from './brand-voice-source.util';
 import { rankByQueryOverlap } from './text-overlap.util';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
@@ -107,6 +112,8 @@ export class AgentContextAssemblyService {
     private readonly credentialsService: CredentialsService,
     @Optional()
     private readonly contextCoverageService?: KnowledgeContextCoverageService,
+    @Optional()
+    private readonly brandOsRevisionsService?: BrandOsRevisionsService,
   ) {}
 
   /**
@@ -219,11 +226,14 @@ export class AgentContextAssemblyService {
         { ttl: CACHE_TTL_BRAND },
       ),
     ]);
-    const effectiveBrandAgentConfig = resolveEffectiveBrandAgentConfig({
-      brand,
-      organizationSettings,
-      platform: params.platform,
-    });
+    const effectiveBrandAgentConfig = withApprovedBrandVoice(
+      resolveEffectiveBrandAgentConfig({
+        brand,
+        organizationSettings,
+        platform: params.platform,
+      }),
+      await this.brandOsRevisionsService?.findApproved(organizationId, brandId),
+    );
     const context = this.createBrandContext(
       brand,
       brandKitAssets,
@@ -391,7 +401,7 @@ export class AgentContextAssemblyService {
 
     this.applyVisualIdentity(context, brand, brandKitAssets);
     if (includeBrandGuidance) {
-      this.applyBrandGuidance(context, effectiveBrandAgentConfig);
+      applyBrandGuidance(context, effectiveBrandAgentConfig);
     }
     return context;
   }
@@ -471,54 +481,6 @@ export class AgentContextAssemblyService {
     if (bannerUrl) context.visualIdentity.bannerUrl = bannerUrl;
     if (referenceImages.length > 0) {
       context.visualIdentity.referenceImages = referenceImages;
-    }
-  }
-
-  private applyBrandGuidance(
-    context: AssembledBrandContext,
-    effectiveBrandAgentConfig: EffectiveBrandAgentConfig,
-  ): void {
-    const resolvedVoice = effectiveBrandAgentConfig.voice ?? {};
-    const resolvedStrategy = effectiveBrandAgentConfig.strategy ?? {};
-
-    if (Object.keys(resolvedVoice).length > 0) {
-      context.voice = {
-        approvedHooks: resolvedVoice.approvedHooks,
-        audience: resolvedVoice.audience?.join(', '),
-        bannedPhrases: resolvedVoice.bannedPhrases,
-        canonicalSource: resolvedVoice.canonicalSource,
-        doNotSoundLike: resolvedVoice.doNotSoundLike,
-        exemplarTexts: resolvedVoice.exemplarTexts,
-        hashtags: resolvedVoice.hashtags,
-        messagingPillars: resolvedVoice.messagingPillars,
-        sampleOutput: resolvedVoice.sampleOutput,
-        style: resolvedVoice.style,
-        taglines: resolvedVoice.taglines,
-        tone: resolvedVoice.tone,
-        values: resolvedVoice.values,
-        writingRules: resolvedVoice.writingRules,
-      };
-    }
-
-    if (Object.keys(resolvedStrategy).length > 0) {
-      context.strategy = {
-        competitors: resolvedStrategy.competitors,
-        contentTypes: resolvedStrategy.contentTypes,
-        frequency: resolvedStrategy.frequency,
-        goals: resolvedStrategy.goals,
-        offers: resolvedStrategy.offers,
-        platforms: resolvedStrategy.platforms,
-        topics: resolvedStrategy.topics,
-      };
-    }
-
-    if (
-      Object.keys(resolvedVoice).length > 0 ||
-      Object.keys(resolvedStrategy).length > 0 ||
-      effectiveBrandAgentConfig.persona ||
-      effectiveBrandAgentConfig.defaultModel
-    ) {
-      context.layersUsed.push('brandGuidance');
     }
   }
 

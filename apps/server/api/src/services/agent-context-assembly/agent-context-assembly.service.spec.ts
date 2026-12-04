@@ -2,12 +2,15 @@ import type { BrandAccessService } from '@api/authorization/brand-access/brand-a
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { fitBrandContextToBudgetWithReport } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import type { AssembledBrandContext } from '@api/services/agent-context-assembly/interfaces/context-assembly.interface';
+import { buildHarnessInput } from '@api/services/harness/harness-brief.util';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
   KnowledgeSourceKind,
   KnowledgeSourcePurpose,
 } from '@genfeedai/contracts';
+import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
+import { buildBrandKitDraftFromBrand } from '@genfeedai/helpers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 function createLogger() {
@@ -244,6 +247,125 @@ describe('AgentContextAssemblyService', () => {
     expect(context?.voice).toMatchObject({
       audience: 'Founders',
       tone: 'direct',
+    });
+  });
+
+  describe('voice from the approved Brand OS revision (#12128)', () => {
+    function approvedRevision() {
+      const content = buildBrandKitDraftFromBrand({
+        id: 'brand-1',
+        label: 'Acme',
+      });
+      content.fields.voiceTone = {
+        ...content.fields.voiceTone,
+        currentValue: 'warm and plain',
+      };
+      content.fields.voiceStyle = {
+        ...content.fields.voiceStyle,
+        currentValue: 'two short sentences',
+      };
+      return {
+        content: {
+          ...content,
+          policy: {
+            ...createDefaultBrandPublishPolicy(),
+            bannedPhrases: ['game changer'],
+          },
+        },
+        id: 'rev-1',
+      };
+    }
+
+    function serviceWith(revision: unknown) {
+      return new AgentContextAssemblyService(
+        brandsService as never,
+        brandMemoryService as never,
+        knowledgeContentRetrievalService as never,
+        membersService as never,
+        prisma as never,
+        cacheService as never,
+        loggerService as never,
+        patternMatcherService as never,
+        organizationSettingsService as never,
+        undefined as never,
+        undefined,
+        { findApproved: vi.fn().mockResolvedValue(revision) } as never,
+      );
+    }
+
+    it('builds the voice layer from the approved revision, not the brand voice record', async () => {
+      const brand = createCompleteBrand();
+      brandsService.findOne.mockResolvedValue({
+        ...brand,
+        agentConfig: {
+          ...brand.agentConfig,
+          voice: {
+            ...brand.agentConfig.voice,
+            bannedPhrases: ['synergy'],
+            tone: 'direct',
+          },
+        },
+      });
+
+      const context = await serviceWith(approvedRevision()).assembleContext({
+        brandId: 'brand-1',
+        layers: { brandMemory: false },
+        organizationId: 'org-1',
+      });
+
+      expect(context?.voice).toMatchObject({
+        bannedPhrases: ['game changer'],
+        style: 'two short sentences',
+        tone: 'warm and plain',
+      });
+    });
+
+    it('gives the layer and the harness brief the same tone, style and banned phrases', async () => {
+      const revision = approvedRevision();
+      const context = await serviceWith(revision).assembleContext({
+        brandId: 'brand-1',
+        layers: { brandMemory: false },
+        organizationId: 'org-1',
+      });
+      const input = buildHarnessInput({
+        brandOsRevision: revision as never,
+        intent: { contentType: 'post', objective: 'engagement' },
+        organizationId: 'org-1',
+      });
+
+      expect(input.voiceProfile).toMatchObject({
+        style: context?.voice?.style,
+        tone: context?.voice?.tone,
+      });
+      expect(input.identityContribution?.guardrails).toContain(
+        `Never write: ${context?.voice?.bannedPhrases?.[0]}`,
+      );
+    });
+
+    it('keeps the brand voice record when nothing is approved', async () => {
+      const context = await serviceWith(null).assembleContext({
+        brandId: 'brand-1',
+        layers: { brandMemory: false },
+        organizationId: 'org-1',
+      });
+
+      expect(context?.voice?.tone).toBe('direct');
+    });
+
+    it('leaves a field the revision does not state empty instead of filling it from the record', async () => {
+      const revision = approvedRevision();
+      revision.content.fields.voiceTone = {
+        ...revision.content.fields.voiceTone,
+        currentValue: undefined as never,
+      };
+
+      const context = await serviceWith(revision).assembleContext({
+        brandId: 'brand-1',
+        layers: { brandMemory: false },
+        organizationId: 'org-1',
+      });
+
+      expect(context?.voice?.tone).toBeUndefined();
     });
   });
 
