@@ -16,6 +16,7 @@ import type { ExpertHarnessDraft } from '@api/services/expert-path/utils/expert-
 import {
   type HarnessPackSeed,
   mergeSeedIntoExistingExamples,
+  mergeSeedIntoExistingProfile,
   packSeedToProfilePayload,
 } from '@api/services/harness/harness-profile-seed.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -27,6 +28,8 @@ import type {
   HarnessProfileStatus,
   IExpertPositioningScore,
   IHarnessProfileExamples,
+  IHarnessProfileRules,
+  IHarnessProfileSeedRules,
   IHarnessProfileStructure,
   IHarnessProfileThesis,
   IHarnessProfileVoice,
@@ -103,6 +106,7 @@ const COLUMN_FIELDS = [
 /** Fields only the server writes; never accepted from the HTTP DTOs. */
 export interface HarnessProfileServerFields {
   positioning?: IExpertPositioningScore;
+  seedRules?: IHarnessProfileSeedRules;
 }
 
 /** The harness profile rows of a brand; callers add the tenant scope. */
@@ -259,6 +263,10 @@ export class HarnessProfilesService {
           ...existingProfile.examples,
           ...dto.examples,
         },
+        rules: {
+          ...existingProfile.rules,
+          ...dto.rules,
+        },
         handles: {
           ...existingProfile.handles,
           ...dto.handles,
@@ -281,6 +289,7 @@ export class HarnessProfilesService {
       dto.isDefault ?? existingProfile.isDefault,
       {
         positioning: serverFields.positioning ?? existingProfile.positioning,
+        seedRules: serverFields.seedRules ?? existingProfile.seedRules,
       },
     );
 
@@ -587,65 +596,29 @@ export class HarnessProfilesService {
       params.organizationId,
       params.brandId,
     );
-    const payload = packSeedToProfilePayload(params.seed, params.brandId);
-    const examples = mergeSeedIntoExistingExamples(
-      existing?.examples,
+    const { seedRules, ...payload } = packSeedToProfilePayload(
       params.seed,
+      params.brandId,
     );
 
     if (!existing) {
       return this.create(
         {
           ...payload,
-          examples,
+          examples: mergeSeedIntoExistingExamples(undefined, params.seed),
         },
         params.organizationId,
         params.userId,
-        {},
+        { seedRules },
         seedChange(params.userId),
       );
     }
 
     return this.update(
       existing.id,
-      {
-        audience:
-          payload.audience.length > 0 ? payload.audience : existing.audience,
-        description: existing.description ?? payload.description,
-        examples,
-        guardrails:
-          payload.guardrails.length > 0
-            ? Array.from(
-                new Set([
-                  ...(existing.guardrails ?? []),
-                  ...payload.guardrails,
-                ]),
-              )
-            : existing.guardrails,
-        handles: { ...payload.handles, ...existing.handles },
-        isDefault: true,
-        label: existing.label || payload.label,
-        thesis: {
-          ...existing.thesis,
-          offers:
-            payload.thesis.offers.length > 0
-              ? payload.thesis.offers
-              : (existing.thesis?.offers ?? []),
-        },
-        voice: {
-          ...existing.voice,
-          bannedPhrases: Array.from(
-            new Set([
-              ...(existing.voice?.bannedPhrases ?? []),
-              ...payload.voice.bannedPhrases,
-            ]),
-          ),
-          style: existing.voice?.style ?? payload.voice.style,
-          tone: existing.voice?.tone ?? payload.voice.tone,
-        },
-      },
+      mergeSeedIntoExistingProfile(existing, params.seed, payload, seedRules),
       params.organizationId,
-      {},
+      { seedRules },
       seedChange(params.userId),
     );
   }
@@ -764,7 +737,11 @@ export class HarnessProfilesService {
       platforms: readStringArray(data.platforms),
       positioning: readPositioning(data.positioning),
       profileType: HARNESS_PROFILE_TYPE,
+      rules: readStringArrayRecord(data.rules) as IHarnessProfileRules,
       scope: this.readScope(profile.scope),
+      seedRules: readStringArrayRecord(
+        data.seedRules,
+      ) as IHarnessProfileSeedRules,
       status: this.readStatus(profile.status),
       structure: readStringArrayRecord(
         data.structure,
@@ -813,8 +790,11 @@ export class HarnessProfilesService {
     serverFields: HarnessProfileServerFields = {},
   ) {
     const positioning = readPositioning(serverFields.positioning);
+    const seedRules = readStringArrayRecord(serverFields.seedRules);
     return {
       ...(positioning ? { positioning } : {}),
+      ...(Object.keys(seedRules).length > 0 ? { seedRules } : {}),
+      rules: readStringArrayRecord(dto.rules),
       audience: readStringArray(dto.audience),
       avoidFeedback: readAvoidFeedback(dto.avoidFeedback),
       goodFeedback: readGoodFeedback(dto.goodFeedback),
@@ -860,6 +840,7 @@ export class HarnessProfilesService {
     const thesis = profile.thesis ?? {};
     const structure = profile.structure ?? {};
     const examples = profile.examples ?? {};
+    const rules = profile.rules ?? {};
     const styleDirectives = [
       `Harness profile: ${profile.label} (${profile.scope}).`,
       profile.audience.length
@@ -879,6 +860,7 @@ export class HarnessProfilesService {
       structure.transitions?.length
         ? `Transitions: ${structure.transitions.join(' | ')}.`
         : undefined,
+      ...(rules.styleDirectives ?? []),
     ].filter((item): item is string => Boolean(item));
 
     const systemDirectives = [
@@ -909,6 +891,7 @@ export class HarnessProfilesService {
       thesis.proofPoints?.length
         ? `Proof points: ${thesis.proofPoints.join(' | ')}.`
         : undefined,
+      ...(rules.systemDirectives ?? []),
     ].filter((item): item is string => Boolean(item));
 
     const guardrails = [
@@ -927,6 +910,7 @@ export class HarnessProfilesService {
       structure.endings?.length
         ? `Conclusion style matches: ${structure.endings.join(' | ')}.`
         : undefined,
+      ...(rules.evaluationCriteria ?? []),
     ].filter((item): item is string => Boolean(item));
 
     const goodSources =
