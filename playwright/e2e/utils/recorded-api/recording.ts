@@ -346,6 +346,25 @@ export function findRecordingViolations(
   return violations;
 }
 
+/**
+ * The same scan for any JSON value or text, so other committed fixtures (the
+ * provider twins') meet the bar recordings do.
+ */
+export function findValueViolations(
+  value: unknown,
+  location: string,
+): RecordingViolation[] {
+  const violations: RecordingViolation[] = [];
+  for (const leaf of walk(value, location)) {
+    if (typeof leaf.value === 'string') {
+      violations.push(
+        ...violationsForString(leaf.value, leaf.location, leaf.key),
+      );
+    }
+  }
+  return violations;
+}
+
 export function formatViolations(violations: RecordingViolation[]): string {
   return violations
     .map((violation) => `- ${violation.location}: ${violation.reason}`)

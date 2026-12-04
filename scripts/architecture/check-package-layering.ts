@@ -64,6 +64,7 @@ export const PACKAGE_LAYERS: Readonly<Record<string, number>> = {
   create: 6,
   'desktop-core': 6,
   'next-config': 6,
+  twins: 6,
 };
 
 /** Workspace path aliases that resolve into a shared package. */
