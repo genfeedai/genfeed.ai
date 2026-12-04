@@ -8,9 +8,11 @@ import AnalyticsOrganizationSync from './AnalyticsOrganizationSync';
 const mocks = vi.hoisted(() => ({
   authIsLoaded: true,
   authUser: {
+    fullName: 'Ada Lovelace',
     id: 'user-1',
     primaryEmailAddress: { emailAddress: 'user@example.com' },
   } as {
+    fullName: string | null;
     id: string;
     primaryEmailAddress: { emailAddress: string | null } | null;
   } | null,
@@ -63,6 +65,7 @@ describe('AnalyticsOrganizationSync', () => {
     mocks.isAnalyticsEnabled.mockReturnValue(true);
     mocks.authIsLoaded = true;
     mocks.authUser = {
+      fullName: 'Ada Lovelace',
       id: 'user-1',
       primaryEmailAddress: { emailAddress: 'user@example.com' },
     };
@@ -97,6 +100,11 @@ describe('AnalyticsOrganizationSync', () => {
     expect(mocks.identifyUser).toHaveBeenCalledWith({
       id: 'user-1',
       isInternal: false,
+      profile: {
+        email: 'user@example.com',
+        name: 'Ada Lovelace',
+        organizationId: 'org-1',
+      },
     });
     expect(mocks.identifyOrganization).toHaveBeenCalledWith('org-1');
     expect(mocks.capturePageview).toHaveBeenCalledWith(expect.any(String), {

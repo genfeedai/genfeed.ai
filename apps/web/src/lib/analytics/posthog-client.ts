@@ -2,6 +2,7 @@
 
 import { isSaaS } from '@genfeedai/config/deployment';
 import { logger } from '@services/core/logger.service';
+import { readConsentChoice } from '@ui/shell/consent';
 import { pushGoogleTagManagerEvent } from '@ui/shell/google-tag-manager';
 import type {
   CaptureResult,
@@ -79,10 +80,28 @@ let hasHydratedPendingEvents = false;
 let shouldEnsureAnonymous = false;
 let shouldResetAnalytics = false;
 
+/**
+ * Who a signup is, so the people who created an account can be followed up.
+ * Sent as PostHog person properties, and only for an external account whose
+ * visitor has not declined consent.
+ */
+export interface AnalyticsUserProfile {
+  email: string;
+  name?: string;
+  organizationId?: string;
+}
+
 export interface AnalyticsUserIdentity {
   id: string;
   isInternal: boolean;
+  profile?: AnalyticsUserProfile;
 }
+
+/** The person keys the `before_send` scrub lets through `$set`, and only there. */
+const PERSON_PROFILE_KEYS = ['email', 'name', 'organization_id'] as const;
+const PERSON_PROFILE_EVENTS = new Set(['$identify', '$set']);
+const MAX_PERSON_EMAIL_LENGTH = 254;
+const MAX_PERSON_TEXT_LENGTH = 120;
 
 const pendingAnalyticsEvents: PendingAnalyticsEvent[] = [];
 const pendingOnceKeys = new Set<string>();
@@ -217,6 +236,49 @@ function scrubPropertyValue(value: unknown, depth: number): unknown {
   return scrubbed;
 }
 
+function isPersonProfileValue(key: string, value: unknown): value is string {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  if (key === 'email') {
+    return value.length <= MAX_PERSON_EMAIL_LENGTH && EMAIL_LIKE_RE.test(value);
+  }
+  const trimmed = value.trim();
+  return (
+    trimmed.length > 0 &&
+    trimmed.length <= MAX_PERSON_TEXT_LENGTH &&
+    !EMAIL_LIKE_RE.test(trimmed) &&
+    !URL_LIKE_RE.test(trimmed) &&
+    !EMBEDDED_URL_RE.test(trimmed) &&
+    !CREDENTIAL_LIKE_RE.test(trimmed)
+  );
+}
+
+/**
+ * The person `$set` of an identify. Email, name and organization id are the
+ * one narrow exception to the scrub, and only on the events that set a person;
+ * every other key and every event `properties` bag still goes through the
+ * recursive scrub, so an `email` on an event is dropped.
+ */
+function scrubPersonSet(
+  eventName: string | undefined,
+  set: Record<string, unknown>,
+): unknown {
+  const kept: Record<string, string> = {};
+  const rest: Record<string, unknown> = { ...set };
+  const canCarryProfile =
+    eventName !== undefined && PERSON_PROFILE_EVENTS.has(eventName);
+  for (const key of PERSON_PROFILE_KEYS) {
+    const value = set[key];
+    delete rest[key];
+    if (canCarryProfile && isPersonProfileValue(key, value)) {
+      kept[key] = key === 'email' ? value : value.trim();
+    }
+  }
+  const scrubbed = scrubPropertyValue(rest, 0);
+  return { ...(scrubbed as Record<string, unknown>), ...kept };
+}
+
 /**
  * `before_send` hook — the final-payload scrub applied to every outbound event.
  * Runs after PostHog has assembled all auto-properties ($current_url, $referrer,
@@ -238,7 +300,7 @@ function scrubEventProperties(
   // posthog-js sends person updates (initial URL, referrer, campaign params)
   // as top-level `$set`/`$set_once`, outside `properties`.
   if (event?.$set) {
-    event.$set = scrubPropertyValue(event.$set, 0) as typeof event.$set;
+    event.$set = scrubPersonSet(event.event, event.$set) as typeof event.$set;
   }
   if (event?.$set_once) {
     event.$set_once = scrubPropertyValue(
@@ -537,6 +599,41 @@ function clearPendingAnalyticsEvents(): void {
   persistPendingAnalyticsEvents();
 }
 
+/** A visitor who pressed Decline keeps the opaque id and nothing else. */
+function hasDeclinedConsent(): boolean {
+  if (typeof document === 'undefined') {
+    return false;
+  }
+  return readConsentChoice(document.cookie) === 'denied';
+}
+
+/**
+ * The person properties for an identify: only for an external account, and
+ * never for a visitor who declined. Undefined keeps the id-only identify.
+ */
+function personProfileFor(
+  identity: AnalyticsUserIdentity,
+): Record<string, string> | undefined {
+  const profile = identity.profile;
+  if (!profile || identity.isInternal || hasDeclinedConsent()) {
+    return undefined;
+  }
+  const properties: Record<string, string> = {};
+  if (isPersonProfileValue('email', profile.email)) {
+    properties.email = profile.email;
+  }
+  if (profile.name && isPersonProfileValue('name', profile.name)) {
+    properties.name = profile.name.trim();
+  }
+  if (
+    profile.organizationId &&
+    isPersonProfileValue('organization_id', profile.organizationId)
+  ) {
+    properties.organization_id = profile.organizationId;
+  }
+  return Object.keys(properties).length > 0 ? properties : undefined;
+}
+
 function applyPendingIdentity(): void {
   if (!(client && pendingIdentity)) {
     return;
@@ -545,9 +642,10 @@ function applyPendingIdentity(): void {
   try {
     // `true` is $set; `false` is $set_once so it never overwrites the
     // `is_internal: true` the server sets for internal organizations.
+    const profile = personProfileFor(pendingIdentity);
     client.identify(
       pendingIdentity.id,
-      pendingIdentity.isInternal ? { is_internal: true } : undefined,
+      pendingIdentity.isInternal ? { is_internal: true } : profile,
       pendingIdentity.isInternal ? undefined : { is_internal: false },
     );
   } catch {
@@ -762,8 +860,11 @@ export function initAnalytics(): void {
 
 /**
  * Identify the authenticated account for product analytics.
- * Only the canonical user id and an internal-account boolean leave the client;
- * email addresses and other profile fields remain private.
+ * The canonical user id and an internal-account boolean always go. For an
+ * external account whose visitor has not declined consent, the signup email,
+ * name and organization id also go as person properties (#12105), so the people
+ * who created an account can be followed up. Internal accounts and visitors who
+ * declined stay id-only.
  */
 export function identifyAnalyticsUser(identity: AnalyticsUserIdentity): void {
   if (!identity.id) {

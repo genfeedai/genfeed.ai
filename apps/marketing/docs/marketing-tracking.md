@@ -2,8 +2,19 @@
 
 ## Why two trackers
 
-PostHog is the product analytics tracker. It is cookieless and anonymous, so the
-site needs no consent banner for it (`src/analytics/posthog-client.ts`).
+PostHog is the product analytics tracker. On the marketing site it is
+cookieless and anonymous (`cookieless_mode: 'always'`, `person_profiles:
+'never'`), so the site needs no consent banner for it
+(`src/analytics/posthog-client.ts`).
+
+The app (`apps/web`) is different: it identifies the signed-in account and sets
+the account email, name and organization id as PostHog person properties
+(#12105), and it keeps posthog-js's default persistence (local storage and a
+cookie). A visitor who declined in the consent banner (`genfeed_consent=denied`)
+and every internal `@genfeed.ai` account stay id-only. The privacy page's
+Product analytics section says so; change both together. Deleting a person is a
+manual step: email requests to privacy@genfeed.ai, then delete the person in
+the PostHog project (People, the person, Delete).
 
 Google Tag Manager (container `GTM-NZDVP7H8`) exists only so Google Ads
 campaigns can be measured. Ad tags and ad click ids are personal data under EU

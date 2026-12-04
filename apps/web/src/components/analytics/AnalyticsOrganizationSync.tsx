@@ -12,6 +12,7 @@ import {
   isAnalyticsEnabled,
 } from '@/lib/analytics';
 import { resolveAnalyticsApp } from '@/lib/analytics/analytics-app';
+import { buildAnalyticsIdentity } from '@/lib/analytics/analytics-identity';
 import { setSentryAccountContext } from '@/lib/analytics/sentry-context';
 
 function EnabledAnalyticsOrganizationSync() {
@@ -19,11 +20,8 @@ function EnabledAnalyticsOrganizationSync() {
   const { isBrandScopeResolved, organizationId } = useBrand();
   const pathname = usePathname();
   const pageviewKey = `${user?.id ?? 'anonymous'}:${organizationId || 'no-organization'}:${pathname}`;
-  const isInternal =
-    user?.primaryEmailAddress?.emailAddress
-      ?.trim()
-      .toLowerCase()
-      .endsWith('@genfeed.ai') === true;
+  const identityEmail = user?.primaryEmailAddress?.emailAddress ?? null;
+  const identityName = user?.fullName ?? null;
 
   // use-effect-audit: ignore reports to analytics, an external system
   useEffect(() => {
@@ -35,8 +33,17 @@ function EnabledAnalyticsOrganizationSync() {
       return;
     }
 
-    identifyAnalyticsUser({ id: user.id, isInternal });
-  }, [isAuthLoaded, isInternal, user?.id]);
+    identifyAnalyticsUser(
+      buildAnalyticsIdentity(
+        {
+          fullName: identityName,
+          id: user.id,
+          primaryEmailAddress: { emailAddress: identityEmail },
+        },
+        organizationId || undefined,
+      ),
+    );
+  }, [identityEmail, identityName, isAuthLoaded, organizationId, user?.id]);
 
   // use-effect-audit: ignore reports to analytics, an external system
   useEffect(() => {

@@ -17,6 +17,7 @@ import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/
 import { useAuthUser } from '@/hooks/auth/use-auth-user';
 import { FeatureFlagProvider } from '@/hooks/feature-flags/provider';
 import { identifyAnalyticsUser } from '@/lib/analytics';
+import { buildAnalyticsIdentity } from '@/lib/analytics/analytics-identity';
 import { notifyPlatformFlagsChanged } from '@/lib/platform-flags/platform-flags-sync';
 import { usePlatformFlags } from '@/lib/platform-flags/use-platform-flags';
 import { captureWorkspaceShellSession } from '@/lib/workspace-shell/workspace-shell-telemetry';
@@ -31,6 +32,8 @@ export default function ProtectedLayoutClient({
   initialBootstrap,
 }: ProtectedBootstrapProps) {
   const { user } = useAuthUser();
+  const identityEmail = user?.primaryEmailAddress?.emailAddress ?? null;
+  const identityName = user?.fullName ?? null;
   const translate = useTranslations('pages.platformFlags.unavailable');
   const translatePending = useTranslations('pages.organizationRouting.pending');
   // Admin module and feature flags (#5468), server-rendered with the shell.
@@ -51,15 +54,14 @@ export default function ProtectedLayoutClient({
       return;
     }
 
-    identifyAnalyticsUser({
-      id: user.id,
-      isInternal:
-        user.primaryEmailAddress?.emailAddress
-          ?.trim()
-          .toLowerCase()
-          .endsWith('@genfeed.ai') === true,
-    });
-  }, [user?.id, user?.primaryEmailAddress?.emailAddress]);
+    identifyAnalyticsUser(
+      buildAnalyticsIdentity({
+        fullName: identityName,
+        id: user.id,
+        primaryEmailAddress: { emailAddress: identityEmail },
+      }),
+    );
+  }, [identityEmail, identityName, user?.id]);
 
   // An unknown flag state is recoverable; it must not become a route 404.
   const flagGatedShell = isReady ? (
