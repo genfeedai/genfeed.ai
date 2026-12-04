@@ -169,6 +169,7 @@ const GENERATED_CONTENT = closedObjectSchema(
     hashtags: arraySchema(STRING_SCHEMA),
     hook: STRING_SCHEMA,
     knowledgeReceipts: arraySchema(KNOWLEDGE_RECEIPT),
+    notice: STRING_SCHEMA,
     patternId: STRING_SCHEMA,
     patternUsed: STRING_SCHEMA,
   },
@@ -177,6 +178,7 @@ const GENERATED_CONTENT = closedObjectSchema(
 const CONTENT_CONTEXT_PROPERTIES = {
   dto: JSON_DOCUMENT_SCHEMA,
   knowledgeReceipts: arraySchema(KNOWLEDGE_RECEIPT),
+  notice: STRING_SCHEMA,
   organizationId: STRING_SCHEMA,
   playbookInsights: JSON_DOCUMENT_SCHEMA,
   systemPrompt: STRING_SCHEMA,

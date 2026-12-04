@@ -75,7 +75,7 @@ export class ImageProcessor extends WorkerHost {
       return await this.completeImageJob(job, outputPath);
     } catch (error: unknown) {
       this.logger.error(`Image-to-video job failed: ${getErrorMessage(error)}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         getErrorMessage(error),
         job.data.userId,
@@ -108,7 +108,7 @@ export class ImageProcessor extends WorkerHost {
       return await this.completeImageJob(job, outputPath);
     } catch (error: unknown) {
       this.logger.error(`Ken Burns job failed: ${getErrorMessage(error)}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         getErrorMessage(error),
         job.data.userId,
@@ -139,7 +139,7 @@ export class ImageProcessor extends WorkerHost {
       return await this.completeImageJob(job, outputPath);
     } catch (error: unknown) {
       this.logger.error(`Split screen job failed: ${getErrorMessage(error)}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         getErrorMessage(error),
         job.data.userId,
@@ -167,7 +167,7 @@ export class ImageProcessor extends WorkerHost {
       return await this.completeImageJob(job, outputPath);
     } catch (error: unknown) {
       this.logger.error(`Portrait blur job failed: ${getErrorMessage(error)}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         getErrorMessage(error),
         job.data.userId,
@@ -216,7 +216,7 @@ export class ImageProcessor extends WorkerHost {
       });
     } catch (error: unknown) {
       this.logger.error(`Resize image job failed: ${getErrorMessage(error)}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         getErrorMessage(error),
         job.data.userId,

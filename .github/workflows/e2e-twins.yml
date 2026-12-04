@@ -9,6 +9,9 @@ name: E2E Provider Twins
 on:
   workflow_dispatch:
   workflow_call:
+    secrets:
+      TURBO_TOKEN:
+        required: false
 
 concurrency:
   group: e2e-twins-${{ github.workflow }}-${{ github.ref }}
@@ -66,8 +69,13 @@ jobs:
           api-endpoint: http://localhost:3010/v1
           better-auth-secret: ${{ env.BETTER_AUTH_SECRET }}
 
-      - name: Build API, workers and twins
-        run: bunx turbo run build --filter=@genfeedai/api --filter=@genfeedai/workers --filter=@genfeedai/twins
+      - name: Build API, workers, files and twins
+        run: bunx turbo run build --filter=@genfeedai/api --filter=@genfeedai/workers --filter=@genfeedai/files --filter=@genfeedai/twins
+
+      # The files service refuses to start without ffmpeg. The shared Bun setup
+      # points ffmpeg-static at a stub, so it falls back to the one on PATH.
+      - name: Install ffmpeg for the files service
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
       - name: Apply Prisma migrations to test DB
         run: bun x prisma migrate deploy

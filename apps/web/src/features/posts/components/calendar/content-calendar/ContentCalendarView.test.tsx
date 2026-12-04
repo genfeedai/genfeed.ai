@@ -11,7 +11,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CalendarOptions, EventInput } from 'fullcalendar';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
@@ -302,6 +302,82 @@ describe('ContentCalendarView', () => {
     expect(options.editable).toBe(true);
     expect(events[0]?.editable).toBe(true);
     expect(events[1]?.editable).toBe(false);
+  });
+
+  describe('past moments', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-04T14:48:00.000Z'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function renderWithDateClick() {
+      const onDateClick = vi.fn();
+      render(
+        <ContentCalendarView
+          items={[makeItem()]}
+          onEventClick={vi.fn()}
+          onDateClick={onDateClick}
+          onDatesChange={vi.fn()}
+          getEventColor={() => '#8b5cf6'}
+          isItemDraggable={() => true}
+          onEventDrop={vi.fn()}
+        />,
+      );
+      await waitFor(() => {
+        expect(calendarMocks.instances).toHaveLength(1);
+      });
+      return { onDateClick, options: latestOptions() };
+    }
+
+    it('ignores a click on a day or time that has passed', async () => {
+      const { onDateClick, options } = await renderWithDateClick();
+
+      options.dateClick?.({
+        date: new Date('2026-12-03T09:00:00.000Z'),
+      } as never);
+      options.dateClick?.({
+        date: new Date('2026-12-04T10:00:00.000Z'),
+      } as never);
+
+      expect(onDateClick).not.toHaveBeenCalled();
+    });
+
+    it('still books a click on a moment that has not come', async () => {
+      const { onDateClick, options } = await renderWithDateClick();
+      const date = new Date('2026-12-05T09:00:00.000Z');
+
+      options.dateClick?.({ date } as never);
+
+      expect(onDateClick).toHaveBeenCalledWith(date);
+    });
+
+    it('refuses a drop that lands in the past', async () => {
+      const { options } = await renderWithDateClick();
+      const allow = options.eventAllow as (span: { start: Date }) => boolean;
+
+      expect(allow({ start: new Date('2026-12-03T09:00:00.000Z') })).toBe(
+        false,
+      );
+      expect(allow({ start: new Date('2026-12-05T09:00:00.000Z') })).toBe(true);
+    });
+
+    it('marks days before today with the disabled class', async () => {
+      const { options } = await renderWithDateClick();
+      const dayClass = options.dayLaneClass as (info: {
+        isPast: boolean;
+      }) => string;
+      const cellClass = options.dayCellClass as (info: {
+        isPast: boolean;
+      }) => string;
+
+      expect(dayClass({ isPast: true })).toBe('gen-calendar-day-past');
+      expect(cellClass({ isPast: true })).toBe('gen-calendar-day-past');
+      expect(dayClass({ isPast: false })).toBe('');
+    });
   });
 
   it('leaves the calendar read-only when the host handles no drops', async () => {

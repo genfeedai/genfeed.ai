@@ -17,6 +17,9 @@ const telegram = vi.hoisted(() => ({
     middlewares: Handler[];
     token: string;
   }>,
+  // When set, polling fails right after it starts, as a second instance of the
+  // same bot does (409 Conflict).
+  pollingFailure: undefined as Error | undefined,
 }));
 
 vi.mock('grammy', () => {
@@ -44,11 +47,14 @@ vi.mock('grammy', () => {
       this.middlewares.push(middleware);
     }
 
-    start() {
+    async start() {
       this.isRunning = true;
+      if (telegram.pollingFailure) {
+        throw telegram.pollingFailure;
+      }
     }
 
-    stop() {
+    async stop() {
       this.isRunning = false;
     }
 
@@ -82,6 +88,7 @@ describe('TelegramBotService', () => {
 
   beforeEach(() => {
     telegram.bots.length = 0;
+    telegram.pollingFailure = undefined;
     config = {
       TELEGRAM_ALLOWED_USER_IDS: '123,456',
       TELEGRAM_BOT_MODE: 'polling',
@@ -125,8 +132,8 @@ describe('TelegramBotService', () => {
     );
   });
 
-  afterEach(() => {
-    service.onModuleDestroy();
+  afterEach(async () => {
+    await service.onModuleDestroy();
   });
 
   it('reports an idle bot before initialization', () => {
@@ -364,9 +371,20 @@ describe('TelegramBotService', () => {
   it('stops the polling bot on module destroy', async () => {
     await service.onModuleInit();
 
-    service.onModuleDestroy();
+    await service.onModuleDestroy();
 
     expect(telegram.bots[0]?.isRunning).toBe(false);
+    expect(service.getStatus().running).toBe(false);
+  });
+
+  it('reports the bot as stopped when polling fails after it started', async () => {
+    telegram.pollingFailure = new Error(
+      '409 Conflict: terminated by other getUpdates',
+    );
+
+    await service.onModuleInit();
+    await new Promise((resolve) => setImmediate(resolve));
+
     expect(service.getStatus().running).toBe(false);
   });
 

@@ -68,7 +68,7 @@ describe('AdsResearchService', () => {
   };
   const harnessGenerationService = {
     formatBrief: vi.fn(),
-    resolveBrief: vi.fn(),
+    resolveTextBrief: vi.fn(),
   };
 
   let service: AdsResearchService;
@@ -444,7 +444,7 @@ describe('AdsResearchService', () => {
         scope: 'organization',
       }),
     );
-    harnessGenerationService.resolveBrief.mockResolvedValue({});
+    harnessGenerationService.resolveTextBrief.mockResolvedValue({});
     harnessGenerationService.formatBrief.mockReturnValue('');
     workflowsService.createWorkflow.mockResolvedValue({ id: 'workflow-1' });
 
@@ -457,6 +457,34 @@ describe('AdsResearchService', () => {
     });
 
     expect(workflowsService.createWorkflow).toHaveBeenCalled();
+  });
+
+  it('marks the remixed pack when the brand rules fell back to the default packs', async () => {
+    adPerformanceService.findPublicById.mockResolvedValue(
+      buildPublicAd({
+        adPlatform: 'meta',
+        brandId: 'brand-1',
+        id: 'meta-research-ad',
+        researchSource: 'meta_ads_library',
+        scope: 'organization',
+      }),
+    );
+    harnessGenerationService.resolveTextBrief.mockResolvedValue({
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+    });
+    harnessGenerationService.formatBrief.mockReturnValue('Default style');
+    workflowsService.createWorkflow.mockResolvedValue({ id: 'workflow-1' });
+
+    const result = await service.createRemixWorkflow({
+      adId: 'meta-research-ad',
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      source: 'public',
+      userId: 'user-1',
+    });
+
+    expect(result.adPack.notice).toContain("Genfeed's default style");
+    expect(result.adPack.primaryText).toContain('Default style');
   });
 
   it('carries the active brand through list and detail repository reads', async () => {
@@ -501,7 +529,7 @@ describe('AdsResearchService', () => {
       'org-1',
       'brand-1',
     );
-    expect(harnessGenerationService.resolveBrief).not.toHaveBeenCalled();
+    expect(harnessGenerationService.resolveTextBrief).not.toHaveBeenCalled();
     expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
   });
 
@@ -525,7 +553,7 @@ describe('AdsResearchService', () => {
       }),
     ).rejects.toThrow('disclosure-only');
 
-    expect(harnessGenerationService.resolveBrief).not.toHaveBeenCalled();
+    expect(harnessGenerationService.resolveTextBrief).not.toHaveBeenCalled();
     expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
   });
 

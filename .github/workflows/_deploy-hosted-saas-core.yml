@@ -513,6 +513,7 @@ jobs:
           # BEFORE the create so a full quota is freed first; a failed delete
           # only warns, and the create below stays the fail-closed gate.
           KEEP_BEFORE_NEW=$((PRE_MIGRATE_SNAPSHOTS_KEEP - 1))
+          # shellcheck disable=SC2016 # the backticks are JMESPath string literals
           STALE_SNAPSHOTS="$(aws rds describe-db-snapshots \
             --snapshot-type manual \
             --db-instance-identifier "$RDS_INSTANCE_ID" \

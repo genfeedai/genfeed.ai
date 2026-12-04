@@ -89,14 +89,6 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
     ),
     ...entries(
       'needs-triage',
-      'Writes publishable copy, but the record it works on (a clip project, an AI influencer persona) carries no brand, so there is no brand brief to apply. Needs a decision on which brand these belong to (#12129).',
-      [
-        'collections/clipper-projects/services/highlight-rewrite.service.ts',
-        'services/ai-influencer/ai-influencer.service.ts',
-      ],
-    ),
-    ...entries(
-      'needs-triage',
       'Prompt enhancement endpoints for the prompt library; decide whether the brand applies.',
       [
         'collections/prompts/controllers/prompts.controller.ts',

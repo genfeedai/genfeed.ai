@@ -121,6 +121,7 @@ export class PostVariationService {
       actualCount,
       prompt,
       generated[0]?.knowledgeReceipts ?? [],
+      generated[0]?.notice,
     );
 
     // The direct prisma.post.updateMany writes bypass BaseService, so bust the
@@ -176,6 +177,7 @@ export class PostVariationService {
     actualCount: number,
     prompt: string,
     knowledgeReceipts: KnowledgeReceipt[] = [],
+    notice?: string,
   ): Promise<void> {
     await Promise.all(
       postIds.map(async (postId, index) => {
@@ -185,6 +187,7 @@ export class PostVariationService {
             generationId: groupId,
             groupId,
             knowledgeReceipts: toPrismaJson(knowledgeReceipts),
+            ...(notice ? { brandedReceiptState: 'needs_review' as const } : {}),
             order: index,
             originalPostId:
               params.source.kind === 'owned-post' ? params.source.id : null,

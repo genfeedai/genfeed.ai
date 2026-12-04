@@ -340,12 +340,18 @@ export class ContentRunsService extends HTTPBaseService {
     brandId: string,
     runId: string,
     input: DraftStoryboardPlan,
-  ): Promise<StoryboardRun> {
-    const response = await this.instance.post<JsonApiResponseDocument>(
+  ): Promise<{ notice?: string; run: StoryboardRun }> {
+    const response = await this.instance.post<
+      JsonApiResponseDocument & { meta?: { notice?: string } }
+    >(
       `/brands/${encodeURIComponent(brandId)}/storyboard-runs/${encodeURIComponent(runId)}/plan/draft`,
       input,
     );
-    return deserializeStoryboardRunDocument(response.data);
+    // `notice` is set when the plan was written without the brand's own rules.
+    return {
+      notice: response.data.meta?.notice,
+      run: deserializeStoryboardRunDocument(response.data),
+    };
   }
 
   /** Reverse engineers a Library video or image into the plan's shots (#10578). */

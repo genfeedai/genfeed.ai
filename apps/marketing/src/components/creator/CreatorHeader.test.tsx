@@ -5,8 +5,10 @@ import CreatorHeader from './CreatorHeader';
 
 vi.mock('./ViewTracker', () => ({ default: () => null }));
 vi.mock('./SupportCreatorButton', () => ({
-  default: ({ label }: { label?: string }) => (
-    <button type="button">{label}</button>
+  default: ({ className, label }: { className?: string; label?: string }) => (
+    <button className={className} type="button">
+      {label}
+    </button>
   ),
 }));
 vi.mock('./CreatorAccounts', () => ({ default: () => null }));
@@ -23,44 +25,23 @@ function renderHeader(overrides: Partial<CreatorHeaderProps> = {}) {
     <CreatorHeader
       brand={brand}
       handle="shayla"
-      hasBanner
       profileUrl="https://genfeed.ai/@shayla"
       {...overrides}
     />,
   );
 }
 
-/** True when the element or any ancestor is pulled up with a negative margin. */
-function isPulledUp(element: HTMLElement): boolean {
-  for (
-    let node: HTMLElement | null = element;
-    node;
-    node = node.parentElement
-  ) {
-    if (/(^|\s)(sm:)?-mt-/.test(node.className)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 describe('CreatorHeader', () => {
-  it('keeps the name out of the part that overlaps the banner', () => {
+  it('centers the picture, the name and the bio on one column', () => {
     renderHeader();
 
-    // The banner paints over anything pulled up under it, which once hid the
-    // name. Only the picture may carry the negative margin.
+    const header = screen.getByRole('banner');
+    expect(header.className).toContain('items-center');
+    expect(header.className).toContain('text-center');
     expect(
-      isPulledUp(screen.getByRole('heading', { name: 'Shayla Monroe' })),
-    ).toBe(false);
-    expect(isPulledUp(screen.getByText('Living my best life'))).toBe(false);
-    expect(isPulledUp(screen.getAllByText('SM')[0])).toBe(true);
-  });
-
-  it('does not pull the picture up when there is no banner', () => {
-    renderHeader({ hasBanner: false });
-
-    expect(isPulledUp(screen.getAllByText('SM')[0])).toBe(false);
+      screen.getByRole('heading', { level: 1, name: 'Shayla Monroe' }),
+    ).toBeVisible();
+    expect(screen.getByText('Living my best life')).toBeVisible();
   });
 
   it('leads with Subscribe and leaves Join Genfeed to the footer', () => {
@@ -71,20 +52,20 @@ describe('CreatorHeader', () => {
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible();
   });
 
-  it('sizes every action button the same', () => {
+  it('gives Subscribe and Support the same full-width pill size', () => {
     renderHeader();
 
-    const heights = ['Subscribe', 'Copy link'].map((name) =>
-      Array.from(screen.getByRole('button', { name }).classList).filter(
-        (className) => /^h-\d/.test(className),
-      ),
-    );
-
-    expect(heights[0]).toEqual(['h-8']);
-    expect(heights[1]).toEqual(heights[0]);
+    for (const name of ['Subscribe', 'Support']) {
+      const classes = Array.from(
+        screen.getByRole('button', { name }).classList,
+      );
+      expect(classes).toEqual(
+        expect.arrayContaining(['h-14', 'w-full', 'rounded-full']),
+      );
+    }
   });
 
-  it('shows the creator reach next to the socials, and nothing without data', () => {
+  it('shows the creator reach under the bio, and nothing without data', () => {
     const { rerender } = renderHeader({
       reach: { engagements: 48210, impressions: 1204880, views: 386420 },
     });
@@ -97,7 +78,6 @@ describe('CreatorHeader', () => {
       <CreatorHeader
         brand={brand}
         handle="shayla"
-        hasBanner
         profileUrl="https://genfeed.ai/@shayla"
         reach={null}
       />,

@@ -21,7 +21,12 @@ import {
   ModelCategory,
   ModelLifecycle,
   ModelProvider,
+  SystemModelPinStatus,
 } from '@genfeedai/contracts';
+import {
+  getSystemModelKeysByStatus,
+  SYSTEM_PINNED_MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ForbiddenException, HttpException } from '@nestjs/common';
@@ -362,6 +367,53 @@ describe('ModelsController', () => {
           isDeleted: false,
           lifecycle: { not: ModelLifecycle.RETIRED },
         },
+      });
+    });
+
+    it('lists a system-pinned model whatever its lifecycle when lifecycles filter', () => {
+      const query: ModelsQueryDto = {
+        ...new ModelsQueryDto(),
+        lifecycles: [ModelLifecycle.RECOMMENDED, ModelLifecycle.AVAILABLE],
+      };
+
+      const result = controller.buildFindAllQuery(mockRegularUser, query);
+
+      expect(result.where).toMatchObject({
+        AND: [
+          {
+            OR: [
+              {
+                lifecycle: {
+                  in: [ModelLifecycle.RECOMMENDED, ModelLifecycle.AVAILABLE],
+                },
+              },
+              { key: { in: SYSTEM_PINNED_MODEL_KEYS } },
+            ],
+          },
+        ],
+      });
+    });
+
+    it('narrows to pinned models by system use and to unpinned with none', () => {
+      const query: ModelsQueryDto = {
+        ...new ModelsQueryDto(),
+        search: 'flux',
+        systemUse: [SystemModelPinStatus.UPGRADE, 'none'],
+      };
+
+      const { where } = controller.buildFindAllQuery(mockRegularUser, query);
+      const and = (where as { AND: unknown[] }).AND;
+
+      expect(and).toHaveLength(2);
+      expect(and[1]).toEqual({
+        OR: [
+          {
+            key: {
+              in: getSystemModelKeysByStatus([SystemModelPinStatus.UPGRADE]),
+            },
+          },
+          { key: { notIn: SYSTEM_PINNED_MODEL_KEYS } },
+        ],
       });
     });
 

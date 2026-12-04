@@ -14,12 +14,13 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fakeStripeSecretKey } from '../../packages/utils/test-secrets/fake-secrets.ts';
+import { cloudModeEnvironment } from './cloud-mode-environment.mjs';
 
 const CONTROL_PORT = 4711;
 const PROXY_PORT = 4712;
 const API_PORT = 3010;
 const WORKERS_PORT = 3011;
+const FILES_PORT = 3021;
 const WEB_PORT = 3000;
 
 const root = process.cwd();
@@ -29,7 +30,7 @@ const apiOrigin = `http://127.0.0.1:${API_PORT}`;
 // The browser must reach the API on the host name it reaches the app on, or the
 // session cookie is set for one host and sent to another.
 const browserApiEndpoint = `http://localhost:${API_PORT}/v1`;
-const EXPORT_LINE = /^export ([A-Za-z_]+)=(".*")$/gmu;
+const EXPORT_LINE = /^export ([A-Za-z0-9_]+)=(".*")$/gmu;
 
 const children = [];
 let isCancelled = false;
@@ -125,26 +126,63 @@ async function main() {
   if (
     !twinEnvironment.HTTPS_PROXY ||
     !twinEnvironment.NODE_EXTRA_CA_CERTS ||
-    !twinEnvironment.STRIPE_WEBHOOK_SECRET
+    !twinEnvironment.STRIPE_WEBHOOK_SIGNING_SECRET ||
+    !twinEnvironment.GENFEEDAI_CDN_URL ||
+    !twinEnvironment.AWS_ENDPOINT_URL_S3
   ) {
     throw new Error('The twins did not print their proxy environment.');
   }
 
   const serverEnvironment = {
     ...process.env,
+    ...cloudModeEnvironment({
+      apiOrigin,
+      appOrigin: `http://localhost:${WEB_PORT}`,
+    }),
     ...twinEnvironment,
     BETTER_AUTH_SECRET: authSecret,
     DATABASE_URL: databaseUrl,
+    // Organization billing (plans, checkout, credits) is live only in Cloud mode.
+    GENFEED_CLOUD: '1',
     NODE_ENV: 'test',
     REDIS_URL: redisUrl,
-    STRIPE_SECRET_KEY: fakeStripeSecretKey(),
   };
+
+  // The agent needs the model catalog; a fresh database has none.
+  const catalog = start(
+    'reference-data',
+    'node',
+    [
+      '--max-old-space-size=8192',
+      '--expose-gc',
+      'apps/server/dist/apps/api-reference-data-sync/main',
+      '--live',
+    ],
+    { ...serverEnvironment, PORT: String(API_PORT) },
+  );
+  const catalogExit = await new Promise((resolve) => {
+    catalog.once('exit', (code) => resolve(code ?? 1));
+  });
+  if (catalogExit !== 0) {
+    throw new Error(`reference-data sync exited with code ${catalogExit}.`);
+  }
 
   start('api', 'node', ['apps/server/dist/apps/api/main.js'], {
     ...serverEnvironment,
     PORT: String(API_PORT),
   });
   await waitFor('api', `${apiOrigin}/v1/health`);
+
+  // Image and video results go through the files service, which stores them in
+  // the storage twin.
+  // The video renderer is an external of the bundle and is installed beside
+  // the service, so the bundle needs the path to find it.
+  start('files', 'node', ['apps/server/dist/apps/files/main.js'], {
+    ...serverEnvironment,
+    NODE_PATH: path.join(root, 'apps', 'server', 'files', 'node_modules'),
+    PORT: String(FILES_PORT),
+  });
+  await waitFor('files', `http://127.0.0.1:${FILES_PORT}/v1/health`);
 
   start('workers', 'node', ['apps/server/dist/apps/workers/main.js'], {
     ...serverEnvironment,
@@ -186,6 +224,7 @@ async function main() {
       APP_BASE_URL: `http://localhost:${WEB_PORT}`,
       E2E_API_ENDPOINT: browserApiEndpoint,
       TWINS_CONTROL_URL: controlUrl,
+      TWINS_PROXY_URL: twinEnvironment.HTTPS_PROXY,
     },
     { isInherited: true },
   );

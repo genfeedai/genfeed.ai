@@ -199,9 +199,10 @@ test('future delivery workflows default to validation and fail on missing artifa
   assert.match(mobile, /if: github.event_name == 'push' \|\| inputs.build/);
   assert.match(mobile, /uses: \.\/\.github\/actions\/setup-bun-env/);
   assert.match(mobile, /EXPO_PROJECT_ID: \$\{\{ vars.EXPO_PROJECT_ID \}\}/);
+  assert.match(mobile, /--profile "\$BUILD_PROFILE"/);
   assert.match(
     mobile,
-    /profile \$\{\{ github.event.inputs.profile \|\| 'production' \}\}/,
+    /BUILD_PROFILE: \$\{\{ github.event.inputs.profile \|\| 'production' \}\}/,
   );
   const eas = JSON.parse(read('apps/mobile/eas.json'));
   assert.equal(eas._status, undefined);

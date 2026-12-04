@@ -444,17 +444,15 @@ export class StoryboardRunsController {
     @CurrentUser() user: User,
     @Body() body: DraftStoryboardPlanDto,
   ) {
-    return serializeSingle(
-      request,
-      StoryboardRunSerializer,
-      await this.runs.draftPlan(
-        user.organizationId,
-        brandId,
-        runId,
-        user.userId,
-        body,
-      ),
+    const { notice, run } = await this.runs.draftPlan(
+      user.organizationId,
+      brandId,
+      runId,
+      user.userId,
+      body,
     );
+    const serialized = serializeSingle(request, StoryboardRunSerializer, run);
+    return notice ? { ...serialized, meta: { notice } } : serialized;
   }
 
   @Post(':runId/plan/approve')

@@ -15,7 +15,8 @@ on:
         required: false
         default: true
   # Allow the suite to be run as a reusable workflow (e.g. by full-suite.yml,
-  # which runs it after the CI gate passes). Secrets are inherited from caller.
+  # which runs it after the CI gate passes). The caller passes each secret named
+  # under workflow_call.secrets; nothing is inherited.
   workflow_call:
     inputs:
       run_api_full:
@@ -43,6 +44,17 @@ on:
       runtime_acceptance_result:
         description: 'Passed only after the checked private receipt and evidence upload.'
         value: ${{ jobs.runtime-acceptance.outputs.result }}
+    secrets:
+      BETTER_AUTH_SECRET:
+        required: false
+      GENFEED_BOT_CLIENT_ID:
+        required: false
+      GENFEED_BOT_PRIVATE_KEY:
+        required: false
+      NEXT_PUBLIC_BETTER_AUTH_ENABLED:
+        required: false
+      TURBO_TOKEN:
+        required: false
   schedule:
     - cron: "17 2 * * *" # Nightly 02:17 UTC
 
@@ -832,30 +844,39 @@ jobs:
     if: ${{ always() && !(github.event_name == 'workflow_dispatch' && github.workflow == 'E2E Tests' && (inputs.acceptance_diagnostic == 'final' || inputs.acceptance_diagnostic == 'brand-acceptance')) }}
     steps:
       - name: Check shard results
+        env:
+          ROUTE_COVERAGE_RESULT: ${{ needs.e2e-route-coverage.result }}
+          FRONTEND_RESULT: ${{ needs.e2e-frontend.result }}
+          API_RESULT: ${{ needs.e2e-api.result }}
+          SKIP_FRONTEND: ${{ inputs.skip_frontend == true }}
+          RUN_RUNTIME_ACCEPTANCE: ${{ inputs.run_runtime_acceptance == true }}
+          RUNTIME_ACCEPTANCE_RESULT: ${{ needs.runtime-acceptance.result }}
+          RUNTIME_ACCEPTANCE_OUTPUT: ${{ needs.runtime-acceptance.outputs.result }}
+          CONTEXT_EMBEDDING_RESULT: ${{ needs.context-embedding-acceptance.result }}
         run: |
-          echo "Route reference inventory: ${{ needs.e2e-route-coverage.result }}"
-          echo "Frontend matrix: ${{ needs.e2e-frontend.result }}"
-          echo "API E2E: ${{ needs.e2e-api.result }}"
-          if [[ "${{ needs.e2e-route-coverage.result }}" != "success" ]]; then
+          echo "Route reference inventory: ${ROUTE_COVERAGE_RESULT}"
+          echo "Frontend matrix: ${FRONTEND_RESULT}"
+          echo "API E2E: ${API_RESULT}"
+          if [[ "${ROUTE_COVERAGE_RESULT}" != "success" ]]; then
             echo "Route reference inventory did not complete" && exit 1
           fi
-          if [[ "${{ inputs.skip_frontend == true }}" == "true" ]]; then
+          if [[ "${SKIP_FRONTEND}" == "true" ]]; then
             # Only master-merge-check.yml skips the browser; Playwright Core on
             # Master covers it there. A skipped matrix is never release evidence.
-            test "${{ needs.e2e-frontend.result }}" = skipped
-          elif [[ "${{ needs.e2e-frontend.result }}" != "success" ]]; then
+            test "${FRONTEND_RESULT}" = skipped
+          elif [[ "${FRONTEND_RESULT}" != "success" ]]; then
             echo "One or more E2E shards did not pass" && exit 1
           fi
-          if [[ "${{ needs.e2e-api.result }}" != "success" ]]; then
+          if [[ "${API_RESULT}" != "success" ]]; then
             echo "API E2E boot gate did not pass" && exit 1
           fi
-          if [[ "${{ inputs.run_runtime_acceptance == true }}" == "true" ]]; then
-            test "${{ needs.runtime-acceptance.result }}" = success
-            test "${{ needs.runtime-acceptance.outputs.result }}" = passed
+          if [[ "${RUN_RUNTIME_ACCEPTANCE}" == "true" ]]; then
+            test "${RUNTIME_ACCEPTANCE_RESULT}" = success
+            test "${RUNTIME_ACCEPTANCE_OUTPUT}" = passed
           else
-            test "${{ needs.runtime-acceptance.result }}" = skipped
+            test "${RUNTIME_ACCEPTANCE_RESULT}" = skipped
           fi
-          if [[ "${{ needs.context-embedding-acceptance.result }}" != "success" ]]; then
+          if [[ "${CONTEXT_EMBEDDING_RESULT}" != "success" ]]; then
             echo "Context Embedding Acceptance did not pass" && exit 1
           fi
           echo "All required E2E checks passed."

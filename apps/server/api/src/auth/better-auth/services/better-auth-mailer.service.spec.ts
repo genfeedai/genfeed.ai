@@ -176,6 +176,8 @@ describe('BetterAuthMailerService', () => {
     expect(html).toContain('Create your Genfeed.ai account');
     expect(html).toContain('Create account');
     expect(html).toContain('If you did not create a Genfeed.ai account');
+    expect(html).toContain('>Button not working?</a>');
+    expect(html).not.toContain('copy and paste');
   });
 
   it('sends email verification with the shared Genfeed system email shell', async () => {
@@ -214,6 +216,8 @@ describe('BetterAuthMailerService', () => {
       'https://app.genfeed.ai/v1/auth/verify-email?token=verify&amp;callbackURL=https%3A%2F%2Fapp.genfeed.ai%2F',
     );
     expect(html).toContain('If you did not create a Genfeed.ai account');
+    expect(html).toContain('>Button not working?</a>');
+    expect(html).not.toContain('copy and paste');
   });
 
   it('sends password reset emails through the shared notification pipeline', async () => {
@@ -256,6 +260,8 @@ describe('BetterAuthMailerService', () => {
     expect(html).toContain(
       'If you did not request a Genfeed.ai password reset',
     );
+    expect(html).toContain('>Button not working?</a>');
+    expect(html).not.toContain('copy and paste');
     expect(logger.log).toHaveBeenCalledWith('Password reset email accepted', {
       emailDomain: 'example.com',
       linkId: expect.stringMatching(LINK_ID_PATTERN),

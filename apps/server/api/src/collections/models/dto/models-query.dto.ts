@@ -1,7 +1,12 @@
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import { toBooleanOrUnset } from '@api/helpers/dto/optional-boolean.transform';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
-import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
+import {
+  ModelCategory,
+  ModelLifecycle,
+  ModelProvider,
+  SystemModelPinStatus,
+} from '@genfeedai/contracts';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -12,6 +17,21 @@ import {
   IsString,
   ValidateIf,
 } from 'class-validator';
+
+/** `none` matches a model the system does not pin to any operation. */
+export const SYSTEM_USE_NONE = 'none';
+const SYSTEM_USE_VALUES = [
+  ...Object.values(SystemModelPinStatus),
+  SYSTEM_USE_NONE,
+] as const;
+
+const splitCommaList = ({ value }: { value: unknown }) =>
+  typeof value === 'string'
+    ? value
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    : value;
 
 const MODEL_REGISTRY_STATUSES = [
   'approved',
@@ -133,4 +153,29 @@ export class ModelsQueryDto extends BaseQueryDto {
   })
   @IsBoolean()
   includeRetired?: boolean;
+
+  @ApiProperty({
+    description:
+      'Filter by lifecycle (comma-separated). A model the system pins to an operation is always listed, so a dead pin is never hidden.',
+    enum: ModelLifecycle,
+    enumName: 'ModelLifecycle',
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @Transform(splitCommaList)
+  @IsEnum(ModelLifecycle, { each: true })
+  lifecycles?: ModelLifecycle[];
+
+  @ApiProperty({
+    description:
+      'Filter by system use (comma-separated): the status of the most urgent operation pinned to the model, or `none` for a model no operation pins.',
+    enum: SYSTEM_USE_VALUES,
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @Transform(splitCommaList)
+  @IsIn(SYSTEM_USE_VALUES, { each: true })
+  systemUse?: Array<SystemModelPinStatus | typeof SYSTEM_USE_NONE>;
 }

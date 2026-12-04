@@ -135,7 +135,7 @@ test('skips ffmpeg-static downloads with an existing failing executable on the r
   const setup = action.split(
     'name: Disable ffmpeg-static binary download in CI',
   )[1];
-  const script = setup.match(/run: \|\n((?: {8}[^\n]*\n)+)/)?.[1];
+  const script = setup.match(/run: \|[^\n]*\n((?: {8}[^\n]*\n)+)/)?.[1];
   assert.ok(script);
   const tempDir = mkdtempSync(path.join(tmpdir(), 'setup-bun-env-'));
 

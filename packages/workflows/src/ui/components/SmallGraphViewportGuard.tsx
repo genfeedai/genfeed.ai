@@ -42,7 +42,7 @@ export function SmallGraphViewportGuard() {
         : window.clearTimeout.bind(window);
 
     const handle = schedule(() => {
-      reactFlow.fitView({
+      void reactFlow.fitView({
         duration: 180,
         maxZoom: SMALL_GRAPH_MAX_ZOOM,
         minZoom: SMALL_GRAPH_MIN_ZOOM,

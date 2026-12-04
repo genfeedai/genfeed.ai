@@ -263,6 +263,7 @@ export class PostRepurposeService {
       previewMedia,
       reviewItem.postId,
       generated[0]?.knowledgeReceipts ?? [],
+      generated[0]?.notice,
     );
     await this.recalculateGroup(params, source);
 
@@ -303,6 +304,7 @@ export class PostRepurposeService {
     previewMedia: SourceMediaItem | undefined,
     draftPostId: string,
     knowledgeReceipts: KnowledgeReceipt[] = [],
+    notice?: string,
   ): Promise<void> {
     const validation = validateChannelTargetSettings({
       caption: undefined,
@@ -318,6 +320,7 @@ export class PostRepurposeService {
         credentialId: credentialId ?? null,
         groupId: source.groupId ?? null,
         knowledgeReceipts: toPrismaJson(knowledgeReceipts),
+        ...(notice ? { brandedReceiptState: 'needs_review' as const } : {}),
         order,
         originalPostId: source.id,
         targetExecutionState: TargetExecutionState.DRAFT,

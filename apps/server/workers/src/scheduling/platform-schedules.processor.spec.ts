@@ -58,6 +58,7 @@ describe('PlatformSchedulesProcessor', () => {
   const reviewGate = { resolveTimedOutReviewGates: handler() };
   const rss = { pollEnabledSources: handler() };
   const socialSourceResync = { resyncDueSources: handler() };
+  const adminRecap = { sendWeeklyRecap: handler() };
   const lifecycleEmails = { processLifecycleEmails: handler() };
   const threadComments = { publishDueThreadComments: handler() };
   const streaks = { processStreaks: handler() };
@@ -90,6 +91,7 @@ describe('PlatformSchedulesProcessor', () => {
 
   const cases: Array<[PlatformScheduledTaskName, ReturnType<typeof handler>]> =
     [
+      [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP, adminRecap.sendWeeklyRecap],
       [
         PLATFORM_SCHEDULED_TASKS.CONTEXT_EMBEDDING_SWEEP,
         contextEmbeddings.sweep,
@@ -364,6 +366,7 @@ describe('PlatformSchedulesProcessor', () => {
         notificationRetention as never,
         oauthClientCleanup as never,
         queueMetrics as never,
+        adminRecap as never,
       ),
     );
   });

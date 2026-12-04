@@ -72,7 +72,7 @@ export function NodeSearch() {
       setSelectedNodeIds([node.id]);
 
       // Fit view to the selected node with animation
-      reactFlow.fitView({
+      void reactFlow.fitView({
         duration: 300,
         nodes: [node],
         padding: 0.5,

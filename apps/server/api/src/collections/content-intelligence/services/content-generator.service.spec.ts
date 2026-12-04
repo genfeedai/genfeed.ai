@@ -692,7 +692,7 @@ describe('ContentGeneratorService harness prompt via resolveBrief (#3020)', () =
   let service: ContentGeneratorService;
   let personasService: { findOne: ReturnType<typeof vi.fn> };
   let harnessGenerationService: {
-    resolveBrief: ReturnType<typeof vi.fn>;
+    resolveTextBrief: ReturnType<typeof vi.fn>;
     formatBrief: ReturnType<typeof vi.fn>;
   };
   let llmDispatcherService: { completeStructured: ReturnType<typeof vi.fn> };
@@ -707,7 +707,7 @@ describe('ContentGeneratorService harness prompt via resolveBrief (#3020)', () =
       formatBrief: vi
         .fn()
         .mockReturnValue('SYSTEM DIRECTIVES:\n- Stay on brand'),
-      resolveBrief: vi.fn().mockResolvedValue({
+      resolveTextBrief: vi.fn().mockResolvedValue({
         evaluationCriteria: [],
         guardrails: [],
         metadata: { contentType: 'post', objective: 'engagement' },
@@ -781,7 +781,7 @@ describe('ContentGeneratorService harness prompt via resolveBrief (#3020)', () =
       brandId: BASE_DTO.brandId,
       organizationId: ORG_ID,
     });
-    expect(harnessGenerationService.resolveBrief).toHaveBeenCalledWith(
+    expect(harnessGenerationService.resolveTextBrief).toHaveBeenCalledWith(
       expect.objectContaining({
         brandId: BASE_DTO.brandId,
         contentType: 'post',
@@ -795,7 +795,7 @@ describe('ContentGeneratorService harness prompt via resolveBrief (#3020)', () =
     // The topic gate lives inside resolveBrief now — ContentGeneratorService
     // must not override includeContentMemory, only supply the topic that
     // drives the gate.
-    const callArgs = harnessGenerationService.resolveBrief.mock.calls[0][0];
+    const callArgs = harnessGenerationService.resolveTextBrief.mock.calls[0][0];
     expect(callArgs).not.toHaveProperty('includeContentMemory');
   });
 
@@ -807,7 +807,7 @@ describe('ContentGeneratorService harness prompt via resolveBrief (#3020)', () =
 
     await service.generateContent(ORG_ID, dto as never);
 
-    expect(harnessGenerationService.resolveBrief).toHaveBeenCalledWith(
+    expect(harnessGenerationService.resolveTextBrief).toHaveBeenCalledWith(
       expect.objectContaining({
         additionalSources: [
           {
@@ -837,16 +837,16 @@ describe('ContentGeneratorService harness prompt via resolveBrief (#3020)', () =
       'Missing required content generation input: brandId',
     );
 
-    expect(harnessGenerationService.resolveBrief).not.toHaveBeenCalled();
+    expect(harnessGenerationService.resolveTextBrief).not.toHaveBeenCalled();
   });
 
-  it('falls back to undefined when resolveBrief resolves null', async () => {
-    harnessGenerationService.resolveBrief.mockResolvedValue(null);
+  it('fails instead of writing with no rules when no brief resolves', async () => {
+    harnessGenerationService.resolveTextBrief.mockResolvedValue(null);
     harnessGenerationService.formatBrief.mockReturnValue('');
 
-    const results = await service.generateContent(ORG_ID, BASE_DTO as never);
-
-    expect(results.length).toBeGreaterThan(0);
+    await expect(
+      service.generateContent(ORG_ID, BASE_DTO as never),
+    ).rejects.toThrow('Brand context is unavailable');
   });
 });
 
@@ -943,7 +943,7 @@ describe('ContentGeneratorService actual typed final prompt composition', () => 
           {
             provide: HarnessGenerationService,
             useValue: {
-              resolveBrief: vi.fn().mockResolvedValue({ sources: [] }),
+              resolveTextBrief: vi.fn().mockResolvedValue({ sources: [] }),
               formatBrief: vi.fn().mockReturnValue(harness),
             },
           },
@@ -1123,15 +1123,12 @@ describe('ContentGeneratorService strict onboarding saved brand context', () => 
   it.each([
     'missing service',
     'missing brand',
-    'null',
     'empty',
     'oversized',
     'throwing',
     'persona failure',
   ] as const)('rejects %s before calling the provider', async (mode) => {
     const f = await fixture({ omitHarness: mode === 'missing service' });
-    if (mode === 'null')
-      vi.spyOn(f.realHarness.harness, 'resolveBrief').mockResolvedValue(null);
     if (mode === 'empty')
       vi.spyOn(f.realHarness.harness, 'formatBrief').mockReturnValue('   ');
     if (mode === 'oversized')
@@ -1156,6 +1153,21 @@ describe('ContentGeneratorService strict onboarding saved brand context', () => 
       ),
     ).rejects.toThrow();
     expect(f.llm.completeStructured).not.toHaveBeenCalled();
+  });
+
+  it('writes from the default packs and marks the draft when the brand brief resolves to nothing', async () => {
+    const f = await fixture();
+    vi.spyOn(f.realHarness.harness, 'resolveBrief').mockResolvedValue(null);
+
+    const results = await f.service.generateContentWorkflow(
+      'user-1',
+      'org-1',
+      dto as never,
+      true,
+    );
+
+    expect(f.llm.completeStructured).toHaveBeenCalled();
+    expect(results[0].notice).toContain("Genfeed's default style");
   });
 
   it('persists false by default and retains non-strict context assembly', async () => {

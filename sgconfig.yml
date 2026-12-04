@@ -1,0 +1,11 @@
+# ast-grep: declarative structural checks. Run `bun run check:ast-grep`.
+# One rule per file in rules/ast-grep, one snapshot test per rule in
+# rules/ast-grep-tests. See rules/ast-grep/README.md.
+ruleDirs:
+  - rules/ast-grep
+testConfigs:
+  - testDir: rules/ast-grep-tests
+languageGlobs:
+  tsx:
+    - "**/*.ts"
+    - "**/*.tsx"

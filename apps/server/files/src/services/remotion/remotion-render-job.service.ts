@@ -94,7 +94,7 @@ export class RemotionRenderJobService {
               reason: error instanceof Error ? error.name : 'unknown',
             });
           });
-          this.webSocketService.emitProgress(
+          void this.webSocketService.emitProgress(
             metadata.websocketUrl,
             { percent },
             userId,
@@ -133,7 +133,7 @@ export class RemotionRenderJobService {
         width: params.snapshot.settings.width,
       };
 
-      this.webSocketService.emitSuccess(
+      await this.webSocketService.emitSuccess(
         metadata.websocketUrl,
         { ingredientId, s3Key, url },
         userId,
@@ -192,7 +192,7 @@ export class RemotionRenderJobService {
       rendererVersion: EDITOR_RENDERER_VERSION,
     });
     if (isTerminal) {
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         classified.publicMessage,
         userId,

@@ -45,3 +45,12 @@ export const DEFAULT_STRIPE_PRICES: readonly TwinPrice[] = [
     unitAmount: 4900,
   },
 ];
+
+/** The API environment variable that names each default price. */
+export const STRIPE_PRICE_ENVIRONMENT: Readonly<Record<string, string>> = {
+  STRIPE_PRICE_PAYG: 'price_twinPayg',
+  STRIPE_PRICE_SKILLS_PRO: 'price_twinSkillsPro',
+  STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY: 'price_twinEnterpriseMonthly',
+  STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY: 'price_twinProMonthly',
+  STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY: 'price_twinScaleMonthly',
+};

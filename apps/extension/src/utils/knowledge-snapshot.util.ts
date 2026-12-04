@@ -1,3 +1,4 @@
+import { redactTokenShapes } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import type {
   CaptureMode,
   KnowledgeSnapshot,
@@ -8,10 +9,7 @@ const SENSITIVE_QUERY_PARAM_PATTERN =
 const EXECUTABLE_HTML_ELEMENTS_PATTERN =
   /<(script|style|noscript|template|iframe|object)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 const HTML_TAGS_PATTERN = /<[^>]*>/g;
-const BEARER_TOKENS_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
-const PROVIDER_SECRET_KEY_PATTERN =
-  /\b(?:sk|ghp|gho|github_pat)[-_][A-Za-z0-9_-]{16,}\b/g;
 const SECRET_ASSIGNMENT_PATTERN =
   /\b(password|passwd|secret|api.?key|access.?token|refresh.?token|authorization|cookie|session.?id)\s*[:=]\s*[^\s,;]+/gi;
 const HTTP_URLS_PATTERN = /https?:\/\/[^\s<>"']+/gi;
@@ -37,12 +35,12 @@ export function sanitizeCaptureUrl(value: string): string {
 }
 
 export function sanitizeCaptureText(value: string): string {
-  return value
-    .replace(EXECUTABLE_HTML_ELEMENTS_PATTERN, '')
-    .replace(HTML_TAGS_PATTERN, '')
-    .replace(BEARER_TOKENS_PATTERN, '[redacted credential]')
+  return redactTokenShapes(
+    value
+      .replace(EXECUTABLE_HTML_ELEMENTS_PATTERN, '')
+      .replace(HTML_TAGS_PATTERN, ''),
+  )
     .replace(JWT_PATTERN, '[redacted credential]')
-    .replace(PROVIDER_SECRET_KEY_PATTERN, '[redacted credential]')
     .replace(SECRET_ASSIGNMENT_PATTERN, '$1=[redacted]')
     .replace(HTTP_URLS_PATTERN, (url) => {
       try {

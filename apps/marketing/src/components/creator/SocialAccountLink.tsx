@@ -7,6 +7,8 @@ interface SocialAccountLinkProps {
   /** The network's app address, or null when it has none. */
   appUrl: string | null;
   children: ReactNode;
+  /** Replaces the default round chip, such as with a full-width button. */
+  className?: string;
   label: string;
   webUrl: string;
 }
@@ -19,13 +21,14 @@ interface SocialAccountLinkProps {
 export default function SocialAccountLink({
   appUrl,
   children,
+  className = 'inline-flex rounded-full',
   label,
   webUrl,
 }: SocialAccountLinkProps): React.ReactElement {
   return (
     <a
       aria-label={label}
-      className="inline-flex rounded-full"
+      className={className}
       href={webUrl}
       onClick={(event) => {
         if (appUrl && isMobileDevice()) {

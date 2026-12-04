@@ -2126,6 +2126,8 @@ model PlatformSetting {
   discordWebhookReason String?
   emailFromAddress String?
   emailReplyToAddress String?
+  /// Where the Monday platform recap email goes (admin recap); null sends nothing.
+  adminRecapRecipientEmail String?
 
   // Product feature switches (#5407). Operator decisions live here, not in
   // env, so changing one is an admin click rather than a deploy. Defaults

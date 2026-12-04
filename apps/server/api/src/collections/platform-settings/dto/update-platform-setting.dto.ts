@@ -351,6 +351,15 @@ export class UpdatePlatformSettingDto {
   @IsEmail()
   readonly emailReplyToAddress?: string | null;
 
+  @ValidateIf(
+    (_object, value) => value !== undefined && value !== null && value !== '',
+  )
+  @IsString()
+  @MaxLength(320)
+  @Matches(SINGLE_LINE_PATTERN)
+  @IsEmail()
+  readonly adminRecapRecipientEmail?: string | null;
+
   @ApiProperty({
     description:
       'Generation sell/cost ratio applied to provider USD. 3.33 = 70% margin on sell price.',

@@ -116,7 +116,7 @@ describe('TurboProjectsService', () => {
   const ideaGeneration = { quote: vi.fn(), retry: vi.fn(), start: vi.fn() };
   const platformSettingsService = { getFeatureSettings: vi.fn() };
   const brandsService = { generateTurboIdeas: vi.fn() };
-  const harness = { formatBrief: vi.fn(), resolveBrief: vi.fn() };
+  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
   const service = new TurboProjectsService(
     prisma as never,
     logger as never,
@@ -973,7 +973,7 @@ describe('TurboProjectsService', () => {
         flags: { turbo_ideas: true },
       });
       const brief = { appliedPacks: [] };
-      harness.resolveBrief.mockResolvedValue(brief);
+      harness.resolveTextBrief.mockResolvedValue(brief);
       harness.formatBrief.mockReturnValue('Guardrails: never promise cures.');
       brandsService.generateTurboIdeas.mockResolvedValue([]);
 
@@ -983,7 +983,7 @@ describe('TurboProjectsService', () => {
         scope,
       );
 
-      expect(harness.resolveBrief).toHaveBeenCalledWith(
+      expect(harness.resolveTextBrief).toHaveBeenCalledWith(
         expect.objectContaining({
           brandId: 'brand-1',
           contentType: 'ugc',
@@ -1001,12 +1001,38 @@ describe('TurboProjectsService', () => {
       );
     });
 
+    it('says so when the ideas were written from the default packs', async () => {
+      useProject(makeProject({ kind: TurboProjectKind.IDEAS }));
+      platformSettingsService.getFeatureSettings.mockResolvedValue({
+        flags: { turbo_ideas: true },
+      });
+      harness.resolveTextBrief.mockResolvedValue({
+        receipts: { brandOs: 'none', fallback: 'default_packs' },
+      });
+      harness.formatBrief.mockReturnValue('Default style');
+      brandsService.generateTurboIdeas.mockResolvedValue([]);
+
+      const result = await service.generateIdeas(
+        'project-1',
+        { count: 3, formats: ['avatar'] } as never,
+        scope,
+      );
+
+      expect(result.notice).toContain("Genfeed's default style");
+      expect(brandsService.generateTurboIdeas).toHaveBeenCalledWith(
+        'brand-1',
+        expect.anything(),
+        scope.organizationId,
+        'Default style',
+      );
+    });
+
     it('refuses to write ideas without brand context, before touching the project', async () => {
       useProject(makeProject({ kind: TurboProjectKind.IDEAS }));
       platformSettingsService.getFeatureSettings.mockResolvedValue({
         flags: { turbo_ideas: true },
       });
-      harness.resolveBrief.mockResolvedValue(null);
+      harness.resolveTextBrief.mockResolvedValue(null);
       harness.formatBrief.mockReturnValue('');
 
       await expect(

@@ -150,7 +150,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/users/services/user-setup.service.spec.ts',
   'apps/server/api/src/collections/videos/controllers/batch-interpolation.controller.spec.ts',
   'apps/server/api/src/collections/videos/controllers/captions/videos-captions.controller.spec.ts',
-  'apps/server/api/src/collections/videos/controllers/transformations/upscale/videos-upscale.controller.spec.ts',
   'apps/server/api/src/collections/videos/services/avatar-video-generation.service.spec.ts',
   'apps/server/api/src/collections/videos/services/crun-video-generation.service.spec.ts',
   'apps/server/api/src/collections/videos/services/video-generation-execution.service.spec.ts',

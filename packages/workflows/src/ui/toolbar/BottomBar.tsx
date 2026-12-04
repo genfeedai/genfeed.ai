@@ -327,7 +327,7 @@ export function BottomBar() {
     }
 
     if (batchCount > 1) {
-      runBatch();
+      void runBatch();
     } else {
       executeWorkflow();
     }
