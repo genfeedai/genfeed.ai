@@ -8,6 +8,7 @@ import type {
   IPublicYoutubeOutlierVideo,
 } from '@genfeedai/contracts/interfaces';
 import { computeOutlierBaseline } from '@genfeedai/helpers';
+import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -86,10 +87,32 @@ export function buildYoutubeOutliers(
   };
 }
 
+const PROVIDER_FAILURE_PREFIX = 'YouTube public API ';
+const PROVIDER_FAILURE_CODE = /^[a-z0-9-]{1,40}$/;
+
+/**
+ * The provider's own failure code (`quota-limited`, `http-403`) for operators.
+ * Anything else, such as a network error message, reads as `unknown` so no
+ * request detail reaches the logs.
+ */
+function collectFailureCause(error: unknown): string {
+  if (
+    error instanceof Error &&
+    error.message.startsWith(PROVIDER_FAILURE_PREFIX)
+  ) {
+    const code = error.message.slice(PROVIDER_FAILURE_PREFIX.length);
+    if (PROVIDER_FAILURE_CODE.test(code)) return code;
+  }
+  return 'unknown';
+}
+
 @Traced()
 @Injectable()
 export class PublicYoutubeOutliersService {
-  constructor(private readonly youtube: YoutubePublicProvider) {}
+  constructor(
+    private readonly youtube: YoutubePublicProvider,
+    private readonly logger: LoggerService,
+  ) {}
 
   async find(channelInput: string): Promise<IPublicYoutubeOutliersToolResult> {
     const channel = parseYoutubeChannelInput(channelInput);
@@ -100,6 +123,9 @@ export class PublicYoutubeOutliersService {
     }
     const platform = SocialSourcePlatform.YOUTUBE;
     if (!(await this.youtube.canCollect(platform, {}))) {
+      this.logger.error('Public YouTube outlier finder is unavailable', {
+        cause: 'youtube-api-key-missing',
+      });
       throw new ServiceUnavailableException(
         'The outlier finder is unavailable. Try again later.',
       );
@@ -118,6 +144,9 @@ export class PublicYoutubeOutliersService {
           message: 'No YouTube channel matches that input.',
         });
       }
+      this.logger.warn('Public YouTube outlier finder could not read channel', {
+        cause: collectFailureCause(error),
+      });
       throw new ServiceUnavailableException(
         'YouTube did not answer. Try again in a few minutes.',
       );

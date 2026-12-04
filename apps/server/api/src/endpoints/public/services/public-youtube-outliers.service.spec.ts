@@ -6,11 +6,12 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { YoutubePublicProvider } from '@api/services/source-collector/providers/youtube-public.provider';
 import type { CollectedSourcePost } from '@api/services/source-collector/source-collector.types';
 import { SocialSourcePlatform } from '@genfeedai/contracts';
+import type { LoggerService } from '@libs/logger/logger.service';
 import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 10, 24);
@@ -90,7 +91,12 @@ describe('buildYoutubeOutliers', () => {
 });
 
 function serviceWith(provider: Partial<YoutubePublicProvider>) {
-  return new PublicYoutubeOutliersService(provider as YoutubePublicProvider);
+  const logger = { error: vi.fn(), warn: vi.fn() };
+  const service = new PublicYoutubeOutliersService(
+    provider as YoutubePublicProvider,
+    logger as unknown as LoggerService,
+  );
+  return Object.assign(service, { logs: logger });
 }
 
 describe('PublicYoutubeOutliersService', () => {
@@ -145,6 +151,38 @@ describe('PublicYoutubeOutliersService', () => {
     await expect(service.find('@somebody')).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
+    expect(service.logs.error).toHaveBeenCalledWith(expect.any(String), {
+      cause: 'youtube-api-key-missing',
+    });
+  });
+
+  it('tells operators the provider cause and never a raw error message', async () => {
+    const quota = serviceWith({
+      canCollect: async () => true,
+      collectTimeline: async () => {
+        throw new Error('YouTube public API quota-limited');
+      },
+    });
+    const network = serviceWith({
+      canCollect: async () => true,
+      collectTimeline: async () => {
+        throw new Error('connect ETIMEDOUT 142.250.142.95:443');
+      },
+    });
+
+    await expect(quota.find('@somebody')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    await expect(network.find('@somebody')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+
+    expect(quota.logs.warn).toHaveBeenCalledWith(expect.any(String), {
+      cause: 'quota-limited',
+    });
+    expect(network.logs.warn).toHaveBeenCalledWith(expect.any(String), {
+      cause: 'unknown',
+    });
   });
 
   it('answers 503 on a YouTube quota error', async () => {
