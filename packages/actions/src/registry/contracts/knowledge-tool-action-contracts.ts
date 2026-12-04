@@ -108,6 +108,7 @@ const KNOWLEDGE_PASSAGE_SCHEMA = closedObjectSchema(
   {
     citation: KNOWLEDGE_RETRIEVAL_CITATION_SCHEMA,
     content: STRING_SCHEMA,
+    occurredAt: STRING_SCHEMA,
     relevance: NUMBER_SCHEMA,
   },
   ['citation', 'content', 'relevance'],
