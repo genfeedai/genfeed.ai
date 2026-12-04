@@ -92,7 +92,7 @@ export type DesktopCliAgentSpawn = (
   options: SpawnOptions,
 ) => ChildProcess;
 
-export const MAX_CONCURRENT_CLI_AGENT_TURNS = 8;
+const MAX_CONCURRENT_CLI_AGENT_TURNS = 8;
 
 export interface DesktopCliAgentRuntimeServiceOptions {
   cloud: DesktopCliAgentCloudClient;
@@ -554,6 +554,11 @@ export class DesktopCliAgentRuntimeService {
     );
     this.touchIdleTimer(turn);
 
+    this.wireChildProcess(turn, stdinText);
+  }
+
+  private wireChildProcess(turn: ActiveCliTurn, stdinText: string): void {
+    const { child, runtime } = turn;
     child.stdout?.setEncoding('utf8');
     child.stdout?.on('data', (chunk: string) => this.handleStdout(turn, chunk));
     child.stderr?.setEncoding('utf8');

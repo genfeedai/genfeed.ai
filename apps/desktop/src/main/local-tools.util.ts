@@ -14,7 +14,7 @@ export interface DesktopLocalToolReadiness {
   upgradesRequired: IDesktopLocalToolUpgrade[];
 }
 
-export interface DesktopLocalToolCommandResult {
+interface DesktopLocalToolCommandResult {
   ok: boolean;
   stdout: string;
 }
@@ -25,7 +25,7 @@ export type DesktopLocalToolRunner = (
   options: { env: NodeJS.ProcessEnv; timeout: number },
 ) => Promise<DesktopLocalToolCommandResult>;
 
-export interface DetectDesktopLocalToolsOptions {
+interface DetectDesktopLocalToolsOptions {
   forceRefresh?: boolean;
   isCodexAgentRuntimeSupported?: () => Promise<boolean>;
   isCommandAvailable?: (command: string) => Promise<boolean>;
@@ -64,7 +64,7 @@ export function buildDesktopToolPath(
   ].join(':');
 }
 
-export function runDesktopLocalToolCommand(
+function runDesktopLocalToolCommand(
   command: string,
   args: readonly string[],
   options: { env: NodeJS.ProcessEnv; timeout: number },

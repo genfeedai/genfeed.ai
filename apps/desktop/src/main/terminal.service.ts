@@ -24,7 +24,7 @@ interface DesktopTerminalProcess {
   sessionId: string;
 }
 
-export interface DesktopTerminalServiceOptions {
+interface DesktopTerminalServiceOptions {
   flushIntervalMs?: number;
   flushMaxBytes?: number;
   maxSessions?: number;
@@ -35,9 +35,9 @@ type TerminalExitCallback = (event: IDesktopTerminalExitEvent) => void;
 
 const DEFAULT_COLS = 120;
 const DEFAULT_ROWS = 32;
-export const MAX_TERMINAL_SESSIONS = 16;
-export const PTY_DATA_FLUSH_INTERVAL_MS = 16;
-export const PTY_DATA_FLUSH_MAX_BYTES = 64 * 1024;
+const MAX_TERMINAL_SESSIONS = 16;
+const PTY_DATA_FLUSH_INTERVAL_MS = 16;
+const PTY_DATA_FLUSH_MAX_BYTES = 64 * 1024;
 /** Keeps one argv entry far below the OS argument limit. */
 const MAX_CLAUDE_PROMPT_LENGTH = 100_000;
 
