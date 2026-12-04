@@ -4,10 +4,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-
-interface AdminAccessRestrictedProps {
-  clientIp: string;
-}
+import type { AdminAccessRestrictedProps } from '@/props/pages/admin-access-restricted.props';
 
 /**
  * Shown to a signed-in super admin whose network is not on
