@@ -1,4 +1,5 @@
 import type { VideoGenerationBrief } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
+import type { AvatarRenderQuality } from '@genfeedai/contracts/constants';
 import {
   CLIPPER_RESULT_STATUSES,
   type ClipperLibraryLinkStatus,
@@ -20,7 +21,15 @@ type ClipperResultRecord = Omit<
   'ingredientId' | 'isSelected' | 'mode' | 'readiness' | 'status' | 'terminalAt'
 >;
 
+/** The quality a run requested for a result; `auto` means the look chose it. */
+export type ClipperResultAvatarQuality = AvatarRenderQuality | 'auto';
+
 export interface ClipperResultDocument extends ClipperResultRecord {
+  /**
+   * Frozen when the result is created so a retry renders at its original tier.
+   * Absent on results created before this field existed.
+   */
+  avatarQuality?: ClipperResultAvatarQuality;
   isSelected: boolean;
   /** `avatar` (default) vs deterministic `raw-cut`. Real column; see #1239. */
   mode: ClipperResultMode;
