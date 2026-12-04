@@ -150,22 +150,28 @@ function createPrisma(
         include,
         where,
       }: {
-        include: { posts: { take: number; where: Where } };
+        include?: { posts: { take: number; where: Where } };
         where: Where;
       }) =>
         tables.sources
           .filter((row) => matches(row, where))
-          .map((source) => ({
-            ...source,
-            posts: tables.posts
-              .filter(
-                (post) =>
-                  post.sourceId === source.id &&
-                  matches(post, include.posts.where),
-              )
-              .sort((a, b) => Number(b.publishedAt) - Number(a.publishedAt))
-              .slice(0, include.posts.take),
-          })),
+          .map((source) =>
+            include?.posts
+              ? {
+                  ...source,
+                  posts: tables.posts
+                    .filter(
+                      (post) =>
+                        post.sourceId === source.id &&
+                        matches(post, include.posts.where),
+                    )
+                    .sort(
+                      (a, b) => Number(b.publishedAt) - Number(a.publishedAt),
+                    )
+                    .slice(0, include.posts.take),
+                }
+              : source,
+          ),
       updateMany: updateMany(tables.sources),
     },
     sourcePost: {
@@ -572,5 +578,38 @@ describe('connected timeline isolation and action delivery', () => {
     );
     expect(tables.actions).toEqual([]);
     expect(published).toEqual([]);
+  });
+
+  it('refreshes multiple connected accounts by reusing existing timeline sources and creating missing ones within the tenant', async () => {
+    tables.credentials.push(
+      credentialRow({
+        externalHandle: 'brand_a_2',
+        externalName: 'Brand A Secondary',
+        id: 'credential-a-2',
+      }),
+    );
+    tables.sources.push(
+      sourceRow({
+        brandId: 'brand-b',
+        credentialId: 'credential-a-2',
+        id: 'source-foreign-tenant',
+        organizationId: 'org-b',
+      }),
+    );
+
+    await service.refresh(scope);
+
+    expect(collected.map((entry) => entry.credentialId)).toEqual([
+      'credential-a',
+      'credential-a-2',
+    ]);
+    const tenantSources = tables.sources.filter(
+      (row) => row.organizationId === scope.organizationId,
+    );
+    expect(tenantSources).toHaveLength(2);
+    expect(tenantSources.map((row) => row.credentialId).sort()).toEqual([
+      'credential-a',
+      'credential-a-2',
+    ]);
   });
 });

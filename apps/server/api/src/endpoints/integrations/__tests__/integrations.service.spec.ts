@@ -194,7 +194,7 @@ describe('agent report binding consent', () => {
       member: {
         findFirst: vi.fn().mockResolvedValue({ role: { key: 'owner' } }),
       },
-      brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand' }) },
+      brand: { findMany: vi.fn().mockResolvedValue([{ id: 'brand' }]) },
       orgIntegration: {
         findFirst: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockResolvedValue({
@@ -233,7 +233,7 @@ describe('agent report binding consent', () => {
       'owner or administrator',
     );
     f.prisma.member.findFirst.mockResolvedValue({ role: { key: 'owner' } });
-    f.prisma.brand.findFirst.mockResolvedValue(null);
+    f.prisma.brand.findMany.mockResolvedValue([]);
     await expect(f.service.create('org', f.dto, 'owner')).rejects.toThrow(
       'brand is unavailable',
     );
@@ -250,8 +250,8 @@ describe('agent report binding consent', () => {
         }),
       }),
     );
-    expect(f.prisma.brand.findFirst).toHaveBeenCalledWith({
-      where: { organizationId: 'org', isDeleted: false, id: 'brand' },
+    expect(f.prisma.brand.findMany).toHaveBeenCalledWith({
+      where: { organizationId: 'org', isDeleted: false, id: { in: ['brand'] } },
       select: { id: true },
     });
   });

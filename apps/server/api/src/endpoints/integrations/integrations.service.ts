@@ -70,12 +70,15 @@ export class IntegrationsService {
       throw new ForbiddenException(
         'Only an organization owner or administrator can bind agent reports',
       );
-    for (const binding of config.agentReportBindings) {
-      const brand = await this.prisma.brand.findFirst({
-        where: scopedWhere(organizationId, { id: binding.brandId }),
+    const brandIds = [
+      ...new Set(config.agentReportBindings.map((binding) => binding.brandId)),
+    ];
+    if (brandIds.length > 0) {
+      const brands = await this.prisma.brand.findMany({
+        where: scopedWhere(organizationId, { id: { in: brandIds } }),
         select: { id: true },
       });
-      if (!brand)
+      if (brands.length !== brandIds.length)
         throw new ForbiddenException('Agent report brand is unavailable');
     }
   }

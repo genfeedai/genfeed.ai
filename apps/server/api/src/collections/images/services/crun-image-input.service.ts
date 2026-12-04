@@ -187,31 +187,37 @@ export class CrunImageInputService {
           },
         ],
       });
-    for (const resolved of references) {
-      const referenceId = resolved.id;
-      if (intent.model === 'crun/bytedance/seedream-4-5') {
+    if (intent.model === 'crun/bytedance/seedream-4-5' && references.length) {
+      for (const resolved of references) {
         if (resolved.kind !== 'image-ingredient')
           throw new BadRequestException({ code: 'CRUN_INVALID_INPUT' });
-        const reference = await this.prisma.ingredient.findFirst({
-          where: {
-            id: referenceId,
-            organizationId: user.organizationId,
-            isDeleted: false,
-            category: 'IMAGE',
-          },
-          select: {
-            metadata: {
-              select: {
-                width: true,
-                height: true,
-                size: true,
-                extension: true,
-                isDeleted: true,
-              },
+      }
+      const referenceIds = references.map((resolved) => resolved.id);
+      const imageIngredients = await this.prisma.ingredient.findMany({
+        where: {
+          id: { in: referenceIds },
+          organizationId: user.organizationId,
+          isDeleted: false,
+          category: 'IMAGE',
+        },
+        select: {
+          id: true,
+          metadata: {
+            select: {
+              width: true,
+              height: true,
+              size: true,
+              extension: true,
+              isDeleted: true,
             },
           },
-        });
-        const metadata = reference?.metadata;
+        },
+      });
+      const metadataById = new Map(
+        imageIngredients.map((item) => [item.id, item.metadata]),
+      );
+      for (const referenceId of referenceIds) {
+        const metadata = metadataById.get(referenceId);
         // Required stored-media validation; no provider call can discover or repair missing facts.
         if (
           !metadata ||

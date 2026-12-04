@@ -54,4 +54,15 @@ describe('Desktop preload packaging', () => {
     expect(source).toMatch(/finally \{\s*isDesktopServerSwitchPending = false/);
     expect(source).toContain('() => runtimeContextStatus,');
   });
+
+  it('opens the boot loading window before awaiting appShellService.start()', () => {
+    const main = fs.readFileSync(mainSourcePath, 'utf8');
+    const whenReadyStart = main.indexOf('.whenReady()');
+    const whenReadyBlock = main.slice(whenReadyStart);
+    expect(whenReadyBlock).toContain('registerRuntimeEnvSyncHandler()');
+    expect(whenReadyBlock).toContain('runDesktopColdBootSequence(');
+    expect(whenReadyBlock.indexOf('openBootWindow')).toBeLessThan(
+      whenReadyBlock.indexOf('await appShellService.start()'),
+    );
+  });
 });

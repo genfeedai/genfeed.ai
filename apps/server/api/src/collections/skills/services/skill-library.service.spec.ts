@@ -2028,3 +2028,115 @@ describe('SkillLibraryService immutable versions read V1', () => {
     expect(f.prisma.$queryRaw).not.toHaveBeenCalled();
   });
 });
+
+describe('SkillLibraryService batched default skill provisioning', () => {
+  it('attaches only missing eligible first-party defaults for the target organization', async () => {
+    const { DEFAULT_FIRST_PARTY_SKILL_SLUGS } = await import(
+      '@api/collections/skills/catalog/default-first-party-skills'
+    );
+    const [firstSlug, secondSlug] = DEFAULT_FIRST_PARTY_SKILL_SLUGS;
+    const storedAssignments: Array<{
+      isDeleted: boolean;
+      isEnabled: boolean;
+      organizationId: string;
+      skillId: string;
+      skillVersionId: string;
+      targetKind: string;
+    }> = [
+      {
+        isDeleted: false,
+        isEnabled: true,
+        organizationId: 'org-1',
+        skillId: 'skill-default-1',
+        skillVersionId: 'sv-default-1',
+        targetKind: 'organization',
+      },
+      {
+        isDeleted: false,
+        isEnabled: true,
+        organizationId: 'org-other',
+        skillId: 'skill-default-2',
+        skillVersionId: 'sv-default-2',
+        targetKind: 'organization',
+      },
+    ];
+    const systemSkills = [
+      {
+        config: { slug: firstSlug },
+        currentVersionId: 'sv-default-1',
+        id: 'skill-default-1',
+      },
+      {
+        config: { slug: secondSlug },
+        currentVersionId: 'sv-default-2',
+        id: 'skill-default-2',
+      },
+      {
+        config: { slug: 'non-default-custom-skill' },
+        currentVersionId: 'sv-custom',
+        id: 'skill-custom',
+      },
+      {
+        config: { slug: secondSlug },
+        currentVersionId: null,
+        id: 'skill-no-version',
+      },
+    ];
+    const batchedPrisma = {
+      $queryRaw: async () => [{ skill_backfill_capture: 0 }],
+      skill: {
+        findMany: async () => systemSkills,
+      },
+      skillAssignment: {
+        createMany: async ({ data }: { data: typeof storedAssignments }) => {
+          storedAssignments.push(...data);
+          return { count: data.length };
+        },
+        findMany: async ({
+          where,
+        }: {
+          where: {
+            isDeleted: boolean;
+            organizationId: string;
+            skillId: { in: string[] };
+            targetKind: string;
+          };
+        }) =>
+          storedAssignments
+            .filter(
+              (row) =>
+                row.isDeleted === where.isDeleted &&
+                row.organizationId === where.organizationId &&
+                row.targetKind === where.targetKind &&
+                where.skillId.in.includes(row.skillId),
+            )
+            .map((row) => ({ skillId: row.skillId })),
+      },
+    };
+    const svc = new SkillLibraryService(
+      batchedPrisma as unknown as PrismaService,
+    );
+
+    await expect(svc.attachSharedDefaults('org-1', 'user-1')).resolves.toBe(1);
+    expect(
+      storedAssignments.filter((row) => row.organizationId === 'org-1'),
+    ).toEqual([
+      expect.objectContaining({
+        organizationId: 'org-1',
+        skillId: 'skill-default-1',
+        skillVersionId: 'sv-default-1',
+      }),
+      expect.objectContaining({
+        isDeleted: false,
+        isEnabled: true,
+        organizationId: 'org-1',
+        skillId: 'skill-default-2',
+        skillVersionId: 'sv-default-2',
+        targetKind: 'organization',
+      }),
+    ]);
+
+    // Running again is idempotent and attaches nothing new.
+    await expect(svc.attachSharedDefaults('org-1', 'user-1')).resolves.toBe(0);
+  });
+});

@@ -1,54 +1,10 @@
 import type { IGenfeedDesktopBridge } from '@genfeedai/contracts/desktop';
 import { DESKTOP_IPC_CHANNELS } from '@genfeedai/contracts/desktop';
 import { contextBridge, ipcRenderer } from 'electron';
-import { isTrustedDesktopAppOrigin } from './main/app-shell-origin.util';
-
-const TRAILING_SLASH_PATTERN = /\/$/;
-
-const APP_ORIGIN_ARGUMENT = '--genfeed-app-origin=';
-const WS_ENDPOINT_ARGUMENT = '--genfeed-ws-endpoint=';
-
-const getDesktopAppOrigin = (): string | null => {
-  const argument = process.argv.find((value) =>
-    value.startsWith(APP_ORIGIN_ARGUMENT),
-  );
-
-  if (!argument) {
-    return null;
-  }
-
-  try {
-    const url = new URL(argument.slice(APP_ORIGIN_ARGUMENT.length));
-
-    if (!isTrustedDesktopAppOrigin(url.toString())) {
-      return null;
-    }
-
-    return url.origin;
-  } catch {
-    return null;
-  }
-};
-
-/** Notifications endpoint of the server Desktop was launched against. */
-const getDesktopWsEndpoint = (): string | null => {
-  const argument = process.argv.find((value) =>
-    value.startsWith(WS_ENDPOINT_ARGUMENT),
-  );
-
-  if (!argument) {
-    return null;
-  }
-
-  try {
-    const url = new URL(argument.slice(WS_ENDPOINT_ARGUMENT.length));
-    return url.protocol === 'https:' || url.protocol === 'http:'
-      ? url.toString().replace(TRAILING_SLASH_PATTERN, '')
-      : null;
-  } catch {
-    return null;
-  }
-};
+import {
+  DESKTOP_RUNTIME_ENV_SYNC_CHANNEL,
+  resolveDesktopRuntimeEnv,
+} from './main/boot-runtime-env.util';
 
 const desktopBridge: IGenfeedDesktopBridge = {
   agentRuntime: {
@@ -265,8 +221,10 @@ const desktopBridge: IGenfeedDesktopBridge = {
   },
 };
 
-const appOrigin = getDesktopAppOrigin();
-const wsEndpoint = getDesktopWsEndpoint();
+const { appOrigin, wsEndpoint } = resolveDesktopRuntimeEnv({
+  argv: process.argv,
+  readFromMain: () => ipcRenderer.sendSync(DESKTOP_RUNTIME_ENV_SYNC_CHANNEL),
+});
 
 if (appOrigin) {
   contextBridge.exposeInMainWorld('__GENFEED_DESKTOP_ENV__', {

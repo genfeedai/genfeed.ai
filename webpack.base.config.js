@@ -79,11 +79,30 @@ module.exports = function createWebpackConfig({
   appDir,
   distPath,
   distRoot,
+  entries,
   entryFile = 'src/main.ts',
   nodeModulesDir,
   outputFilename = 'main.js',
 }) {
   const isProduction = process.env.NODE_ENV === 'production';
+  const isMultiEntry = Boolean(entries && Object.keys(entries).length > 0);
+  const resolvedEntry = isMultiEntry
+    ? Object.fromEntries(
+        Object.entries(entries).map(([name, file]) => [
+          name,
+          path.resolve(appDir, file),
+        ]),
+      )
+    : path.resolve(appDir, entryFile);
+  const managedEntryDirs = isMultiEntry
+    ? [
+        ...new Set(
+          Object.keys(entries)
+            .map((name) => name.split('/')[0])
+            .filter(Boolean),
+        ),
+      ]
+    : [];
   const tsConfigPath = path.resolve(appDir, 'tsconfig.app.json');
   const workspaceRoot = path.resolve(nodeModulesDir, '..');
   const bunNodeModulesDir = path.resolve(nodeModulesDir, '.bun/node_modules');
@@ -146,7 +165,7 @@ module.exports = function createWebpackConfig({
     },
     context: appDir,
     devtool: isProduction ? 'source-map' : false, // Disable source maps in dev for faster builds
-    entry: path.resolve(appDir, entryFile),
+    entry: resolvedEntry,
 
     externals: [
       nodeExternals({
@@ -272,12 +291,25 @@ module.exports = function createWebpackConfig({
       // Dev-only: skip expensive graph cleanup that adds no value in dev rebuilds
       removeAvailableModules: isProduction,
       removeEmptyChunks: isProduction,
-      splitChunks: isProduction ? undefined : false,
+      runtimeChunk: false,
+      // Keep every server entrypoint self-contained so individual service/seed
+      // directories can be executed or copied independently.
+      splitChunks: isMultiEntry || !isProduction ? false : undefined,
     },
 
     output: {
-      clean: true,
-      filename: outputFilename,
+      ...(isMultiEntry && managedEntryDirs[0]
+        ? { chunkFilename: `${managedEntryDirs[0]}/[name].chunk.js` }
+        : {}),
+      clean: isMultiEntry
+        ? {
+            keep: (asset) =>
+              !managedEntryDirs.some(
+                (dir) => asset === dir || asset.startsWith(`${dir}/`),
+              ),
+          }
+        : true,
+      filename: isMultiEntry ? '[name].js' : outputFilename,
       path: path.resolve(distRoot, 'dist', distPath),
     },
 

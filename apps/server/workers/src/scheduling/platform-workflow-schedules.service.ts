@@ -196,64 +196,47 @@ export class PlatformWorkflowSchedulesService {
               templateId === 'analytics-collect' ? new Date(timestamp) : null,
             )
           : null;
-      for (const organization of organizations) {
+      const eligibleOrganizations = organizations.filter((organization) => {
+        if (
+          activeDiscoveryOrganizationIds &&
+          !activeDiscoveryOrganizationIds.has(organization.id)
+        ) {
+          return false;
+        }
+        if (
+          publishedPostOrganizationIds &&
+          !publishedPostOrganizationIds.has(organization.id)
+        ) {
+          return false;
+        }
+        // Without a due active strategy or accepted pending work, dispatching
+        // this org's proactive-agent-strategies run does no useful work —
+        // it only occupies a platform-sweep queue slot every minute, for
+        // every org, forever. Skip before the installed-workflow lookup
+        // below so an org with no strategies costs one query, not two.
+        if (dueOrganizationIds && !dueOrganizationIds.has(organization.id)) {
+          return false;
+        }
+        return true;
+      });
+      const installedOrganizationIds =
+        await this.findInstalledWorkflowOrganizationIds(
+          eligibleOrganizations.map((organization) => organization.id),
+          templateId,
+          canonicalId,
+        );
+      const dispatchCandidates = eligibleOrganizations.filter(
+        (organization) => !installedOrganizationIds.has(organization.id),
+      );
+      const inFlightOrganizationIds =
+        await this.findInFlightWorkflowOrganizationIds(
+          dispatchCandidates.map((organization) => organization.id),
+          canonicalId,
+          inFlightSince,
+        );
+      for (const organization of dispatchCandidates) {
+        if (inFlightOrganizationIds.has(organization.id)) continue;
         try {
-          if (
-            activeDiscoveryOrganizationIds &&
-            !activeDiscoveryOrganizationIds.has(organization.id)
-          ) {
-            continue;
-          }
-          if (
-            publishedPostOrganizationIds &&
-            !publishedPostOrganizationIds.has(organization.id)
-          ) {
-            continue;
-          }
-          // Without a due active strategy or accepted pending work, dispatching
-          // this org's proactive-agent-strategies run does no useful work —
-          // it only occupies a platform-sweep queue slot every minute, for
-          // every org, forever. Skip before the installed-workflow lookup
-          // below so an org with no strategies costs one query, not two.
-          if (dueOrganizationIds && !dueOrganizationIds.has(organization.id)) {
-            continue;
-          }
-          // Paused and soft-deleted installations remain explicit tenant controls.
-          // tenant-scope-ignore: D1 treats deleted installations as tenant opt-out controls; the organization filter remains mandatory
-          const installed = await this.prisma.workflow.findFirst({
-            where: {
-              organizationId: organization.id,
-              OR: [
-                { sourceTemplateId: templateId },
-                {
-                  systemWorkflowCanonicalId: { in: [templateId, canonicalId] },
-                },
-              ],
-            },
-            select: { id: true },
-          });
-          if (installed) continue;
-          // #5252 minor: the idempotency key is slotted by `interval`, so it
-          // changes on the next tick regardless of whether the *previous*
-          // dispatch was ever claimed. Without this check, a worker backlog
-          // compounds a fresh dispatch on top of the still-queued one every
-          // single tick instead of just once.
-          const inFlight = await this.prisma.workflowExecution.findFirst({
-            where: {
-              isDeleted: false,
-              organizationId: organization.id,
-              canonicalId,
-              status: {
-                in: [
-                  PrismaWorkflowExecutionStatus.PENDING,
-                  PrismaWorkflowExecutionStatus.RUNNING,
-                ],
-              },
-              createdAt: { gte: inFlightSince },
-            },
-            select: { id: true },
-          });
-          if (inFlight) continue;
           await this.runner.enqueueWorkflow(
             {
               actionType: canonicalId,
@@ -417,5 +400,67 @@ export class PlatformWorkflowSchedulesService {
     });
     for (const execution of pending) due.add(execution.organizationId);
     return due;
+  }
+
+  /**
+   * Organizations (within this sweep page) that explicitly installed this
+   * template. Paused and soft-deleted installations remain tenant opt-out
+   * controls, so `isDeleted` is intentionally omitted while `organizationId`
+   * stays pinned to the current page.
+   */
+  private async findInstalledWorkflowOrganizationIds(
+    organizationIds: string[],
+    templateId: string,
+    canonicalId: string,
+  ): Promise<Set<string>> {
+    if (organizationIds.length === 0) return new Set();
+    // Paused and soft-deleted installations remain explicit tenant controls.
+    // tenant-scope-ignore: D1 treats deleted installations as tenant opt-out controls; the organization filter remains mandatory
+    const installed = await this.prisma.workflow.findMany({
+      where: {
+        organizationId: { in: organizationIds },
+        OR: [
+          { sourceTemplateId: templateId },
+          {
+            systemWorkflowCanonicalId: { in: [templateId, canonicalId] },
+          },
+        ],
+      },
+      distinct: ['organizationId'],
+      select: { organizationId: true },
+      take: organizationIds.length,
+    });
+    return new Set(installed.map((workflow) => workflow.organizationId));
+  }
+
+  /**
+   * Organizations (within this sweep page) that already have a recent
+   * PENDING/RUNNING execution for `canonicalId`. Prevents a backlog from
+   * stacking fresh slotted dispatches every tick (#5252).
+   */
+  private async findInFlightWorkflowOrganizationIds(
+    organizationIds: string[],
+    canonicalId: string,
+    inFlightSince: Date,
+  ): Promise<Set<string>> {
+    if (organizationIds.length === 0) return new Set();
+    const inFlight = await this.prisma.workflowExecution.findMany({
+      where: {
+        isDeleted: false,
+        organizationId: { in: organizationIds },
+        canonicalId,
+        status: {
+          in: [
+            PrismaWorkflowExecutionStatus.PENDING,
+            PrismaWorkflowExecutionStatus.RUNNING,
+          ],
+        },
+        createdAt: { gte: inFlightSince },
+      },
+      distinct: ['organizationId'],
+      select: { organizationId: true },
+      take: organizationIds.length,
+    });
+    return new Set(inFlight.map((execution) => execution.organizationId));
   }
 }
