@@ -371,7 +371,7 @@ export class ApiKeysService extends BaseService<
       keyFingerprint,
       keyLastFour: plainKey.slice(-4),
       metadata: buildApiKeyMetadata(
-        this.actionOriginSecret(),
+        () => this.actionOriginSecret(),
         createApiKeyDto,
         keyFingerprint,
         trustedOrigin,
@@ -660,7 +660,7 @@ export class ApiKeysService extends BaseService<
     }
 
     const expected = signActionOrigin(
-      this.actionOriginSecret(),
+      () => this.actionOriginSecret(),
       origin,
       apiKey.userId,
       apiKey.organizationId,

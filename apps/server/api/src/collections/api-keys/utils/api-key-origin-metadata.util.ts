@@ -18,8 +18,11 @@ export type TrustedApiKeyOrigin =
   | ActionOrigin.MCP
   | ActionOrigin.UI;
 
-/** The secret that signs action-origin proofs, or undefined when unset. */
-export type ActionOriginSecret = string | undefined | null;
+/**
+ * Reads the secret that signs action-origin proofs, or undefined when unset.
+ * It is a getter so configuration is consulted only when a proof is signed.
+ */
+export type ActionOriginSecret = () => string | undefined | null;
 
 export function signActionOrigin(
   secret: ActionOriginSecret,
@@ -28,12 +31,13 @@ export function signActionOrigin(
   organizationId: string,
   keyFingerprint: string | null,
 ): string | undefined {
-  if (typeof secret !== 'string' || secret.length === 0) {
+  const key = secret();
+  if (typeof key !== 'string' || key.length === 0) {
     return undefined;
   }
 
   return crypto
-    .createHmac('sha256', secret)
+    .createHmac('sha256', key)
     .update(`${origin}:${userId}:${organizationId}:${keyFingerprint ?? ''}`)
     .digest('base64url');
 }

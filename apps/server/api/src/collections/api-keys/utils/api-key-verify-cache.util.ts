@@ -3,7 +3,7 @@ import type { LoggerService } from '@libs/logger/logger.service';
 import { traced } from '@libs/tracing/traced';
 import type { Redis } from 'ioredis';
 
-export const API_KEY_VERIFY_CACHE_TTL_SECONDS = 90;
+const API_KEY_VERIFY_CACHE_TTL_SECONDS = 90;
 export const API_KEY_VERIFY_CACHE_PREFIX = 'apikey:verify:';
 export const API_KEY_VERIFY_CACHE_ID_PREFIX = 'apikey:verify:id:';
 

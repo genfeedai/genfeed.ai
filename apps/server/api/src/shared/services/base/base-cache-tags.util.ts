@@ -45,18 +45,22 @@ export function buildWriteCacheTags(
   collectionName: string,
   organizationId?: string,
 ): string[] {
-  if (organizationId) {
-    return [
-      collectionName,
-      `collection:${collectionName}:org:${organizationId}`,
-      `query:${collectionName}:org:${organizationId}`,
-      `${paginatedQueryCacheTag(collectionName)}:org:${organizationId}`,
-    ];
-  }
-  return [
+  // Reads and response caches that name no organization register under the
+  // bare tags, so every write clears them; only the org-suffixed tags are
+  // tenant-specific, which keeps one tenant's write off another tenant's reads.
+  const bareTags = [
     collectionName,
     `collection:${collectionName}`,
     `query:${collectionName}`,
     paginatedQueryCacheTag(collectionName),
   ];
+  if (organizationId) {
+    return [
+      ...bareTags,
+      `collection:${collectionName}:org:${organizationId}`,
+      `query:${collectionName}:org:${organizationId}`,
+      `${paginatedQueryCacheTag(collectionName)}:org:${organizationId}`,
+    ];
+  }
+  return bareTags;
 }

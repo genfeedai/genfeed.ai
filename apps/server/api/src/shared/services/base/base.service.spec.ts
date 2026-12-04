@@ -1413,6 +1413,9 @@ describe('BaseService', () => {
       )?.[0] as string[] | undefined;
       expect(tenantBTags).toEqual([
         'testModel',
+        'collection:testModel',
+        'query:testModel',
+        'query:paginated:testModel',
         'collection:testModel:org:org-b',
         'query:testModel:org:org-b',
         'query:paginated:testModel:org:org-b',
