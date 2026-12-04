@@ -435,11 +435,60 @@ describe('PostDetailSidebar', () => {
     expect(screen.queryByTestId('evaluation-row')).not.toBeInTheDocument();
   });
 
+  it('disables publishing and offers to connect a channel when the post has no account', () => {
+    render(
+      <PostDetailSidebar
+        {...baseProps}
+        connectChannelHref="/acme/brand/settings/profile"
+        post={
+          {
+            id: 'post-1',
+            platform: CredentialPlatform.LINKEDIN,
+            status: PostStatus.DRAFT,
+          } as never
+        }
+        onPublishNow={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Publish now' })).toBeDisabled();
+    expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
+      'Connect a channel to publish',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Connect a channel' }),
+    ).toHaveAttribute('href', '/acme/brand/settings/profile');
+  });
+
+  it('asks to reconnect when the post account is disconnected', () => {
+    render(
+      <PostDetailSidebar
+        {...baseProps}
+        connectChannelHref="/acme/brand/settings/profile"
+        post={
+          {
+            credential: { id: 'credential-1', isConnected: false },
+            id: 'post-1',
+            platform: CredentialPlatform.LINKEDIN,
+            status: PostStatus.DRAFT,
+          } as never
+        }
+        onPublishNow={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Publish now' })).toBeDisabled();
+    expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
+      'Reconnect the channel to publish',
+    );
+  });
+
   it('disables publishing until TikTok settings report ready', () => {
     tiktokState.isReady = false;
     const onTikTokReadinessChange = vi.fn();
     const post = {
       category: PostCategory.VIDEO,
+      credentialId: 'credential-1',
       id: 'post-1',
       ingredients: [{ id: 'video-1' }],
       platform: CredentialPlatform.TIKTOK,

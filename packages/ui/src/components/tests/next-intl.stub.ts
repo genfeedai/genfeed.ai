@@ -498,8 +498,12 @@ const UI_TEST_MESSAGES = {
     postSidebarSchedule: {
       localTimezone: 'Local timezone',
       chooseDateTime: 'Choose a date and time',
+      connectChannel: 'Connect a channel to publish',
+      connectChannelAction: 'Connect a channel',
       finishTikTokSettings: 'Finish TikTok settings',
       moreTikTokOptions: 'More TikTok publishing options',
+      reconnectChannel: 'Reconnect the channel to publish',
+      reconnectChannelAction: 'Reconnect channel',
       musicConfirmation: 'Music Usage Confirmation',
       musicConfirmationPrefix: 'By publishing, you agree to TikTok’s',
       now: 'Now',

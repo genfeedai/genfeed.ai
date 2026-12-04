@@ -333,6 +333,8 @@
   },
   "postSidebarSchedule": {
     "chooseDateTime": "Choisissez une date et une heure",
+    "connectChannel": "Connectez un canal pour publier",
+    "connectChannelAction": "Connecter un canal",
     "finishTikTokSettings": "Terminer les réglages TikTok",
     "localTimezone": "Fuseau horaire local",
     "moreTikTokOptions": "Plus d’options de publication TikTok",
@@ -347,6 +349,8 @@
     "published": "Publié",
     "publishing": "Publication…",
     "ready": "Prêt",
+    "reconnectChannel": "Reconnectez le canal pour publier",
+    "reconnectChannelAction": "Reconnecter le canal",
     "saving": "Enregistrement…",
     "schedule": "Programmer",
     "scheduledTime": "Heure programmée",
