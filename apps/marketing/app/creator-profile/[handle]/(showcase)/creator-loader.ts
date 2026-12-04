@@ -19,15 +19,11 @@ import type {
 import { PublicService } from '@services/external/public.service';
 import { cache } from 'react';
 
-/** Tiles per page of the wall. */
+/** Tiles per page of a kind's own view. */
 export const CREATOR_PAGE_SIZE = 20;
 
-/**
- * The most items the public API returns for one list in one request
- * (`BaseQueryDto` caps `limit` at 100). The mixed wall merges two lists, so
- * the newest page N needs N pages of each; the cap is how deep that can go.
- */
-const MAX_LIST_DEPTH = 100;
+/** Tiles of each kind on the profile itself; the rest is behind "View more". */
+export const CREATOR_SECTION_SIZE = 6;
 
 export interface CreatorProfileData {
   brand: Brand;
@@ -36,7 +32,7 @@ export interface CreatorProfileData {
   reach: IPublicBrandReach | null;
 }
 
-/** One page of the wall: posts and articles mixed, or a single kind. */
+/** One page of a kind's view: posts or articles as feed items, images or videos. */
 export type CreatorWallPage =
   | {
       items: CreatorFeedItem[];
@@ -168,16 +164,14 @@ function postedAt(item: { createdAt?: string; publishedAt?: string }): string {
 }
 
 /**
- * One page of the creator's wall. With no kind it is posts and articles in
- * one list, newest first: page N takes the newest N pages of each list,
- * merges them and keeps the Nth slice, so the order is the same on every page.
- * A kind (or a platform for posts) reads that one list a page at a time.
+ * One page of one kind of the creator's work, newest first: the profile's
+ * sections read the first page, a kind's own view pages on. A platform narrows
+ * the posts.
  */
 export const getCreatorWall = cache(
   async (
     brandId: string,
-    counts: CreatorTabCounts,
-    type: CreatorProfileTab | null,
+    type: CreatorProfileTab,
     page: number,
     platform: string | null,
   ): Promise<CreatorWallPage> => {
@@ -204,112 +198,48 @@ export const getCreatorWall = cache(
       return { ...result, kind: type } as CreatorWallPage;
     }
 
-    if (type === 'posts' || type === 'articles') {
-      const result =
-        type === 'posts'
-          ? await settledPage(
-              publicService.findPublicPostsPage({
-                brand: brandId,
-                limit: CREATOR_PAGE_SIZE,
-                page,
-                ...(platform ? { platform } : {}),
-              }),
-              CREATOR_PAGE_SIZE,
-            )
-          : await settledPage(
-              publicService.findPublicArticlesPage({
-                brand: brandId,
-                limit: CREATOR_PAGE_SIZE,
-                page,
-                sortBy: 'publishedAt',
-                sortOrder: 'desc',
-              }),
-              CREATOR_PAGE_SIZE,
-            );
-      const items: CreatorFeedItem[] =
-        type === 'posts'
-          ? (result.items as Post[]).map((post) => ({
-              at: postedAt(post),
-              kind: 'post',
-              post,
-            }))
-          : (result.items as Article[]).map((article) => ({
-              article,
-              at: postedAt(article),
-              kind: 'article',
-            }));
-      return {
-        items,
-        kind: 'feed',
-        page: result.page,
-        total: result.total,
-        totalPages: result.totalPages,
-      };
-    }
-
-    const total = counts.posts + counts.articles;
-    const depth = Math.min(page * CREATOR_PAGE_SIZE, MAX_LIST_DEPTH);
-    const [posts, articles] = await Promise.all([
-      settledPage(
-        publicService.findPublicPostsPage({
-          brand: brandId,
-          limit: depth,
-          page: 1,
-        }),
-        depth,
-      ),
-      settledPage(
-        publicService.findPublicArticlesPage({
-          brand: brandId,
-          limit: depth,
-          page: 1,
-          sortBy: 'publishedAt',
-          sortOrder: 'desc',
-        }),
-        depth,
-      ),
-    ]);
-    const merged: CreatorFeedItem[] = [
-      ...posts.items.map(
-        (post): CreatorFeedItem => ({
-          at: postedAt(post),
-          kind: 'post',
-          post,
-        }),
-      ),
-      ...articles.items.map(
-        (article): CreatorFeedItem => ({
-          article,
-          at: postedAt(article),
-          kind: 'article',
-        }),
-      ),
-    ].sort((left, right) => right.at.localeCompare(left.at));
-    const offset = (page - 1) * CREATOR_PAGE_SIZE;
-
+    const result =
+      type === 'posts'
+        ? await settledPage(
+            publicService.findPublicPostsPage({
+              brand: brandId,
+              limit: CREATOR_PAGE_SIZE,
+              page,
+              ...(platform ? { platform } : {}),
+            }),
+            CREATOR_PAGE_SIZE,
+          )
+        : await settledPage(
+            publicService.findPublicArticlesPage({
+              brand: brandId,
+              limit: CREATOR_PAGE_SIZE,
+              page,
+              sortBy: 'publishedAt',
+              sortOrder: 'desc',
+            }),
+            CREATOR_PAGE_SIZE,
+          );
+    const items: CreatorFeedItem[] =
+      type === 'posts'
+        ? (result.items as Post[]).map((post) => ({
+            at: postedAt(post),
+            kind: 'post',
+            post,
+          }))
+        : (result.items as Article[]).map((article) => ({
+            article,
+            at: postedAt(article),
+            kind: 'article',
+          }));
     return {
-      items: merged.slice(offset, offset + CREATOR_PAGE_SIZE),
+      items,
       kind: 'feed',
-      page,
-      total,
-      totalPages: creatorWallPageCount(total),
+      page: result.page,
+      total: result.total,
+      totalPages: result.totalPages,
     };
   },
 );
-
-/**
- * Pages in the mixed wall. The merge reads the newest `MAX_LIST_DEPTH` of each
- * list, so the wall stops there; the Posts and Articles views page on.
- */
-export function creatorWallPageCount(total: number): number {
-  return Math.max(
-    1,
-    Math.min(
-      Math.ceil(total / CREATOR_PAGE_SIZE),
-      MAX_LIST_DEPTH / CREATOR_PAGE_SIZE,
-    ),
-  );
-}
 
 /**
  * Whether the profile, or one of its tabs, has anything published. A profile
