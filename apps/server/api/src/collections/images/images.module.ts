@@ -23,6 +23,10 @@ import { ImageGenerationAdmissionService } from '@api/collections/images/service
 import { ImageGenerationCreditsService } from '@api/collections/images/services/image-generation-credits.service';
 import { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
 import { ImageGenerationProviderRegistryService } from '@api/collections/images/services/image-generation-provider-registry.service';
+import {
+  IMAGE_GENERATION_JOB_OPTIONS,
+  ImageGenerationQueueService,
+} from '@api/collections/images/services/image-generation-queue.service';
 import { ImageGenerationReceiptsService } from '@api/collections/images/services/image-generation-receipts.service';
 import { ImageReframeService } from '@api/collections/images/services/image-reframe.service';
 import { ImageResizeService } from '@api/collections/images/services/image-resize.service';
@@ -73,8 +77,10 @@ import { UploadsModule } from '@api/services/uploads/uploads.module';
 import { WebhookClientModule } from '@api/services/webhook-client/webhook-client.module';
 import { FailedGenerationModule } from '@api/shared/services/failed-generation/failed-generation.module';
 import { IngredientCompletionModule } from '@api/shared/services/poll-until/ingredient-completion.module';
+import { IMAGE_GENERATION_QUEUE } from '@genfeedai/contracts/queue';
 import { ConfigModule } from '@libs/config/config.module';
 import { HttpModule } from '@nestjs/axios';
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 
 @Module({
@@ -90,6 +96,8 @@ import { Module } from '@nestjs/common';
   ],
   exports: [
     ImageGenerationCreditsService,
+    ImageGenerationProviderDispatchService,
+    ImageGenerationQueueService,
     ImageGenerationService,
     ImageReframeService,
     ImageUpscaleService,
@@ -104,6 +112,10 @@ import { Module } from '@nestjs/common';
     ImagesCoreModule,
     PersonasCoreModule,
     BrandsCoreModule,
+    BullModule.registerQueue({
+      defaultJobOptions: IMAGE_GENERATION_JOB_OPTIONS,
+      name: IMAGE_GENERATION_QUEUE,
+    }),
     ByokModule,
     CreditsModule,
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
@@ -153,6 +165,7 @@ import { Module } from '@nestjs/common';
     ImageGenerationCreditsService,
     ImageGenerationProviderDispatchService,
     ImageGenerationProviderRegistryService,
+    ImageGenerationQueueService,
     ImageGenerationReceiptsService,
     ImageGenerationService,
     ImageResizeService,

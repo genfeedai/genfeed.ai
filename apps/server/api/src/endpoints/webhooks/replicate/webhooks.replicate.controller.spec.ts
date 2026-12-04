@@ -3,13 +3,20 @@ import type { ModelRegistrationService } from '@api/collections/models/services/
 import type { TrainingsService } from '@api/collections/trainings/services/trainings.service';
 import type { ReplicateGenerationWebhookHandler } from '@api/endpoints/webhooks/replicate/handlers/replicate-generation-webhook.handler';
 import { ReplicateWebhookController } from '@api/endpoints/webhooks/replicate/webhooks.replicate.controller';
+import { ReplicateWebhookProcessorService } from '@api/endpoints/webhooks/replicate/webhooks.replicate.processor.service';
 import type { ReplicateWebhookVerificationService } from '@api/endpoints/webhooks/replicate/webhooks.replicate.verification.service';
+import {
+  buildReplicateWebhookJobId,
+  ReplicateWebhookQueueService,
+} from '@api/endpoints/webhooks/replicate/webhooks.replicate-queue.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { IngredientStatus, TrainingStatus } from '@genfeedai/contracts';
+import type { ReplicateWebhookJobData } from '@genfeedai/contracts/queue';
 import type { ConfigService } from '@libs/config/config.service';
 import type { ReplicateWebhookPayload } from '@libs/interfaces/webhook-payload.interface';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { RawBodyRequest } from '@nestjs/common';
+import type { JobsOptions, Queue } from 'bullmq';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -39,18 +46,18 @@ function signed(
 const signedJson = (body: Row, options = {}) =>
   signed(JSON.stringify(body), options);
 
-/** Lets the setImmediate processing run after the 200 is returned. */
-const flushAsyncProcessing = () =>
-  new Promise((resolve) => setImmediate(resolve));
+interface EnqueuedJobRecord {
+  data: ReplicateWebhookJobData;
+  name: string;
+  opts: JobsOptions;
+  state: 'waiting' | 'completed';
+}
 
 describe('ReplicateWebhookController', () => {
   let configuredSecret: string | undefined;
-  // Replicate's own record of each prediction or training, by id; null when
-  // the record cannot be read.
   let replicateRecords: Map<string, Row | null>;
   let seenDeliveries: Set<string>;
   let trainings: Row[];
-  // Effects of each delivery.
   let verifiedAs: [unknown, string][];
   let deferred: unknown[];
   let completed: [Row, string | undefined][];
@@ -58,7 +65,10 @@ describe('ReplicateWebhookController', () => {
   let trainingStatuses: unknown[][];
   let registered: Row[];
   let errors: unknown[][];
+  let queuedJobs: Map<string, EnqueuedJobRecord>;
+  let enqueueFailure: Error | null;
   let controller: ReplicateWebhookController;
+  let processorService: ReplicateWebhookProcessorService;
 
   const deliver = (
     body: Row,
@@ -70,6 +80,22 @@ describe('ReplicateWebhookController', () => {
       body as unknown as ReplicateWebhookPayload,
       continuation,
     );
+
+  const drainQueue = async () => {
+    for (const record of queuedJobs.values()) {
+      if (record.state !== 'waiting') continue;
+      // Verify the payload survives a Redis JSON round-trip.
+      const deserialized = JSON.parse(
+        JSON.stringify(record.data),
+      ) as ReplicateWebhookJobData;
+      record.state = 'completed';
+      await processorService.processWebhook(
+        deserialized.signedPayload as unknown as ReplicateWebhookPayload,
+        deserialized.workflowContinuationId,
+      );
+    }
+  };
+
   const training = () => trainings[0] as Row;
 
   beforeEach(() => {
@@ -84,16 +110,72 @@ describe('ReplicateWebhookController', () => {
     trainingStatuses = [];
     registered = [];
     errors = [];
+    queuedJobs = new Map();
+    enqueueFailure = null;
 
-    controller = new ReplicateWebhookController(
-      { get: () => configuredSecret } as unknown as ConfigService,
-      {
-        error: (...entry: unknown[]) => {
-          errors.push(entry);
-        },
-        log: () => undefined,
-        warn: () => undefined,
-      } as unknown as LoggerService,
+    const logger = {
+      error: (...entry: unknown[]) => {
+        errors.push(entry);
+      },
+      log: () => undefined,
+      warn: () => undefined,
+    } as unknown as LoggerService;
+
+    const verificationService = {
+      deferUntrustedDelivery: async (payload: Row) => {
+        deferred.push(payload);
+      },
+      isReplay: async (deliveryId: string) => {
+        if (seenDeliveries.has(deliveryId)) return true;
+        seenDeliveries.add(deliveryId);
+        return false;
+      },
+      releaseReplay: async (deliveryId: string) => {
+        seenDeliveries.delete(deliveryId);
+      },
+      resolveTrustedPayload: async (payload: Row, kind: string) => {
+        verifiedAs.push([payload.id, kind]);
+        return replicateRecords.has(String(payload.id))
+          ? replicateRecords.get(String(payload.id))
+          : payload;
+      },
+    } as unknown as ReplicateWebhookVerificationService;
+
+    const fakeQueue = {
+      add: async (
+        name: string,
+        data: ReplicateWebhookJobData,
+        opts: JobsOptions = {},
+      ) => {
+        if (enqueueFailure) {
+          throw enqueueFailure;
+        }
+        const id = String(opts.jobId ?? `auto-${queuedJobs.size + 1}`);
+        if (id.includes(':')) {
+          throw new Error('Custom Id cannot contain :');
+        }
+        queuedJobs.set(id, { data, name, opts, state: 'waiting' });
+        return { id };
+      },
+      getJob: async (jobId: string) => {
+        const record = queuedJobs.get(jobId);
+        if (!record) return undefined;
+        return {
+          getState: async () => record.state,
+          remove: async () => {
+            queuedJobs.delete(jobId);
+          },
+        };
+      },
+    } as unknown as Queue<ReplicateWebhookJobData>;
+
+    const webhookQueueService = new ReplicateWebhookQueueService(
+      fakeQueue,
+      logger,
+    );
+
+    processorService = new ReplicateWebhookProcessorService(
+      logger,
       {
         findOne: async ({ externalId }: Row) =>
           trainings.find((row) => row.externalId === externalId) ?? null,
@@ -118,22 +200,14 @@ describe('ReplicateWebhookController', () => {
           failed.push([payload, continuation]);
         },
       } as unknown as ReplicateGenerationWebhookHandler,
-      {
-        deferUntrustedDelivery: async (payload: Row) => {
-          deferred.push(payload);
-        },
-        isReplay: async (deliveryId: string) => {
-          if (seenDeliveries.has(deliveryId)) return true;
-          seenDeliveries.add(deliveryId);
-          return false;
-        },
-        resolveTrustedPayload: async (payload: Row, kind: string) => {
-          verifiedAs.push([payload.id, kind]);
-          return replicateRecords.has(String(payload.id))
-            ? replicateRecords.get(String(payload.id))
-            : payload;
-        },
-      } as unknown as ReplicateWebhookVerificationService,
+      verificationService,
+    );
+
+    controller = new ReplicateWebhookController(
+      { get: () => configuredSecret } as unknown as ConfigService,
+      logger,
+      verificationService,
+      webhookQueueService,
     );
   });
 
@@ -160,16 +234,17 @@ describe('ReplicateWebhookController', () => {
         { id: 'pred_raw', status: 'succeeded' },
       ],
     ])(
-      'authenticates the original bytes for %s',
+      'authenticates the original bytes for %s and enqueues a durable job',
       async (_case, rawBody, body) => {
         await expect(
           deliver(body, signed(rawBody, { deliveryId: 'msg_raw' })),
         ).resolves.toEqual({
           detail: 'Webhook processed',
         });
-        await flushAsyncProcessing();
 
         expect(seenDeliveries.has('msg_raw')).toBe(true);
+        expect(queuedJobs.size).toBe(1);
+        expect(verifiedAs).toEqual([]);
       },
     );
 
@@ -194,14 +269,14 @@ describe('ReplicateWebhookController', () => {
         } as unknown as RawBodyRequest<Request>,
       ],
     ])(
-      'rejects %s with 401 before replay checks or downstream work',
+      'rejects %s with 401 before replay checks or queueing',
       async (_case, request) => {
         await expect(
           deliver({ id: 'pred_raw', status: 'succeeded' }, request),
         ).rejects.toMatchObject({ status: 401 });
-        await flushAsyncProcessing();
 
         expect(seenDeliveries.size).toBe(0);
+        expect(queuedJobs.size).toBe(0);
         expect(verifiedAs).toEqual([]);
       },
     );
@@ -219,6 +294,7 @@ describe('ReplicateWebhookController', () => {
       });
 
       expect(seenDeliveries.size).toBe(0);
+      expect(queuedJobs.size).toBe(0);
       expect(errors).toContainEqual([
         expect.stringContaining(
           'REPLICATE_WEBHOOK_SIGNING_SECRET is not configured',
@@ -227,7 +303,80 @@ describe('ReplicateWebhookController', () => {
     });
   });
 
-  describe('predictions', () => {
+  describe('durable queueing', () => {
+    it('enqueues with a deterministic colon-free jobId, bounded retries, and retention', async () => {
+      const body = {
+        id: 'pred:123/alpha',
+        model: 'owner/model',
+        status: 'succeeded',
+      };
+
+      await expect(
+        deliver(body, signedJson(body), 'continuation-9'),
+      ).resolves.toEqual({ detail: 'Webhook processed' });
+
+      const expectedId = buildReplicateWebhookJobId(
+        'pred:123/alpha',
+        'succeeded',
+      );
+      expect(expectedId).toBe('replicate-webhook-pred_123_alpha-succeeded');
+      expect(expectedId).not.toContain(':');
+
+      const record = queuedJobs.get(expectedId);
+      expect(record).toBeDefined();
+      expect(record?.data).toEqual({
+        signedPayload: body,
+        workflowContinuationId: 'continuation-9',
+      });
+      expect(record?.opts).toMatchObject({
+        attempts: 5,
+        backoff: { delay: 3_000, type: 'exponential' },
+        jobId: expectedId,
+        removeOnComplete: { age: 86_400, count: 1000 },
+        removeOnFail: { age: 604_800, count: 2000 },
+      });
+      // Processing must not happen inline via setImmediate before a worker runs.
+      expect(completed).toEqual([]);
+    });
+
+    it('coalesces duplicate in-flight deliveries for the same prediction and status', async () => {
+      const body = {
+        id: 'pred_dup',
+        model: 'owner/model',
+        status: 'succeeded',
+      };
+
+      await deliver(body, signedJson(body, { deliveryId: 'msg_1' }));
+      await deliver(body, signedJson(body, { deliveryId: 'msg_2' }));
+
+      expect(queuedJobs.size).toBe(1);
+    });
+
+    it('propagates 503 and releases replay claim when queueing fails so the provider can retry', async () => {
+      const body = {
+        id: 'pred_retry',
+        model: 'owner/model',
+        status: 'succeeded',
+      };
+      enqueueFailure = new Error('Redis connection lost');
+
+      await expect(
+        deliver(body, signedJson(body, { deliveryId: 'msg_retry' })),
+      ).rejects.toMatchObject({ status: 503 });
+
+      expect(queuedJobs.size).toBe(0);
+      expect(seenDeliveries.has('msg_retry')).toBe(false);
+
+      // Provider retries with the exact same webhook-id once Redis recovers.
+      enqueueFailure = null;
+      await expect(
+        deliver(body, signedJson(body, { deliveryId: 'msg_retry' })),
+      ).resolves.toEqual({ detail: 'Webhook processed' });
+      expect(queuedJobs.size).toBe(1);
+    });
+  });
+
+  describe('predictions (queued -> processed)', () => {
     it('hands a trusted completed prediction to the generation handler with its continuation', async () => {
       const body = {
         id: 'pred_123',
@@ -241,7 +390,7 @@ describe('ReplicateWebhookController', () => {
       ).resolves.toEqual({
         detail: 'Webhook processed',
       });
-      await flushAsyncProcessing();
+      await drainQueue();
 
       expect(verifiedAs).toEqual([['pred_123', 'prediction']]);
       expect(completed).toEqual([[body, 'continuation-1']]);
@@ -255,17 +404,16 @@ describe('ReplicateWebhookController', () => {
       };
 
       await deliver(body);
-      await flushAsyncProcessing();
+      await drainQueue();
       await expect(deliver(body)).resolves.toEqual({
         detail: 'Webhook already processed',
       });
-      await flushAsyncProcessing();
+      await drainQueue();
 
       expect(completed).toHaveLength(1);
     });
 
     it('acts on Replicate’s own record, not the signed body', async () => {
-      // A signed body claiming success for a prediction that actually failed.
       const body = {
         id: 'pred_forged',
         model: 'owner/model',
@@ -279,7 +427,7 @@ describe('ReplicateWebhookController', () => {
       });
 
       await deliver(body);
-      await flushAsyncProcessing();
+      await drainQueue();
 
       expect(completed).toEqual([]);
       expect(failed).toEqual([
@@ -298,7 +446,7 @@ describe('ReplicateWebhookController', () => {
       };
 
       await deliver(body);
-      await flushAsyncProcessing();
+      await drainQueue();
 
       expect(failed).toEqual([[body, undefined]]);
     });
@@ -312,7 +460,7 @@ describe('ReplicateWebhookController', () => {
       replicateRecords.set('pred_untrusted', null);
 
       await deliver(body);
-      await flushAsyncProcessing();
+      await drainQueue();
 
       expect(deferred).toEqual([body]);
       expect([completed, failed]).toEqual([[], []]);
@@ -326,13 +474,13 @@ describe('ReplicateWebhookController', () => {
       };
 
       await deliver(body);
-      await flushAsyncProcessing();
+      await drainQueue();
 
       expect(verifiedAs).toEqual([['pred_123', 'prediction']]);
     });
   });
 
-  describe('trainings', () => {
+  describe('trainings (queued -> processed)', () => {
     beforeEach(() => {
       trainings = [
         {
@@ -353,7 +501,7 @@ describe('ReplicateWebhookController', () => {
       });
 
       await deliver(body);
-      await flushAsyncProcessing();
+      await drainQueue();
 
       expect(verifiedAs).toEqual([['train_123', 'training']]);
       expect(training()).toMatchObject({
@@ -383,7 +531,7 @@ describe('ReplicateWebhookController', () => {
       replicateRecords.set('train_123', null);
 
       await deliver({ id: 'train_123', status: 'succeeded' });
-      await flushAsyncProcessing();
+      await drainQueue();
 
       expect(deferred).toEqual([{ id: 'train_123', status: 'succeeded' }]);
       expect(training().stage).toBe('TRAINING');
@@ -399,7 +547,7 @@ describe('ReplicateWebhookController', () => {
       });
 
       await deliver(body);
-      await flushAsyncProcessing();
+      await drainQueue();
 
       expect(training()).toMatchObject({
         config: {
