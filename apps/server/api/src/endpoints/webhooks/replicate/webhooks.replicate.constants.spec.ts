@@ -10,6 +10,7 @@ describe('isAllowedReplicateOutputUrl', () => {
     'https://tjzk.replicate.delivery/models/x.mp4',
     'https://replicate.com/api/models/x',
     'https://api.replicate.com/v1/files/x',
+    'https://ai-gateway-outputs.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com/out-0.webp?X-Amz-Signature=abc',
   ])('accepts the Replicate-owned host %s', (url) => {
     expect(isAllowedReplicateOutputUrl(url)).toBe(true);
   });
@@ -39,6 +40,16 @@ describe('isAllowedReplicateOutputUrl', () => {
         'https://replicate.delivery.evil.com/out.png',
       ),
     ).toBe(false);
+  });
+
+  it.each([
+    'https://other-bucket.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com/out.png',
+    'https://ai-gateway-outputs.ffffffffffffffffffffffffffffffff.r2.cloudflarestorage.com/out.png',
+    'https://evil.r2.cloudflarestorage.com/out.png',
+    'https://x.ai-gateway-outputs.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com/out.png',
+    'http://ai-gateway-outputs.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com/out.png',
+  ])('rejects any other Cloudflare R2 host %s', (url) => {
+    expect(isAllowedReplicateOutputUrl(url)).toBe(false);
   });
 
   it('rejects non-http schemes', () => {
