@@ -1,0 +1,177 @@
+# Playwright website on master
+#
+# Runs the `website` project of playwright-cross-app.config.ts against a built
+# marketing site (apps/marketing, port 3002) after a merge that touches the
+# website, the shared UI it renders or the specs themselves. The `core` tier
+# only drives the mocked Studio app, so nothing else ran these specs.
+#
+# Pull requests never run Playwright (docs/e2e-tiers.md), so this follows
+# playwright-master-core.yml: debounced by concurrency without cancelling, and
+# reporting only. A red run opens (or comments on) one tracking issue; the next
+# green run closes it. It never feeds full-suite.yml or release.yml.
+
+name: Playwright Website on Master
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "apps/marketing/**"
+      - "packages/**"
+      - "playwright/**"
+      - "bun.lock"
+      - "package.json"
+      - ".github/workflows/playwright-master-website.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: playwright-master-website
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TZ: UTC
+
+jobs:
+  website:
+    name: Playwright Website (master)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun environment
+        uses: ./.github/actions/setup-bun-env
+        with:
+          cache-playwright: 'true'
+
+      - name: Build website
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bunx turbo run build --filter=@genfeedai/marketing
+
+      - name: Start website
+        run: |
+          cd apps/marketing
+          PORT=3002 bun run start &
+          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
+          for _ in $(seq 1 60); do
+            if curl -fsS http://localhost:3002/ >/dev/null 2>&1; then
+              echo "Website is serving on :3002"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Website did not become ready on :3002 within 120s"
+          exit 1
+
+      - name: Run website specs
+        run: bun run test:e2e:website
+        env:
+          CI: true
+          WEBSITE_BASE_URL: http://localhost:3002
+
+      - name: Stop website
+        if: always()
+        run: kill "$SERVER_PID" 2>/dev/null || true
+
+      # Artifact downloads are not always reachable from where failures are
+      # triaged, so surface the page snapshot Playwright wrote for each failure.
+      - name: Print failure snapshots
+        if: failure()
+        run: |
+          for f in playwright/artifacts/results/*/*/error-context.md playwright/artifacts/results/*/error-context.md; do
+            [ -f "$f" ] || continue
+            echo "::group::$f"
+            head -c 4000 "$f"
+            echo
+            echo "::endgroup::"
+          done
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-master-website-report
+          path: |
+            playwright/artifacts/report/
+            playwright/artifacts/results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  report:
+    name: Track master Playwright website result
+    needs: website
+    if: >-
+      !cancelled()
+      && (needs.website.result == 'success' || needs.website.result == 'failure')
+    concurrency:
+      group: playwright-master-website-tracker
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the tracking issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          WEBSITE_RESULT: ${{ needs.website.result }}
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          script: |
+            const title = 'Playwright website is red on master';
+            const { owner, repo } = context.repo;
+            const sha = process.env.SOURCE_SHA.slice(0, 9);
+            const runUrl = process.env.RUN_URL;
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: 'open',
+              per_page: 100,
+            });
+            const tracker = open.find(
+              (issue) => !issue.pull_request && issue.title === title,
+            );
+
+            if (process.env.WEBSITE_RESULT === 'success') {
+              if (!tracker) return;
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: tracker.number,
+                body: `Green again on \`${sha}\`: ${runUrl}`,
+              });
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: tracker.number,
+                state: 'closed',
+                state_reason: 'completed',
+              });
+              return;
+            }
+
+            const body = `Playwright website failed on master at \`${sha}\`: ${runUrl}`;
+            if (tracker) {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: tracker.number,
+                body,
+              });
+              return;
+            }
+            await github.rest.issues.create({
+              owner,
+              repo,
+              title,
+              body: `${body}\n\nThe failing specs and page snapshots are in the run log. This issue closes itself on the next green run.`,
+            });

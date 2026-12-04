@@ -799,6 +799,36 @@ test('playwright core on master runs once per merge burst and never on a pull re
   assert.equal(parsed.jobs.report.permissions.issues, 'write');
 });
 
+test('playwright website on master runs once per merge burst and never on a pull request', () => {
+  const parsed = parseYaml(readWorkflow('playwright-master-website.yml'));
+
+  assert.deepEqual(Object.keys(parsed.on).sort(), [
+    'push',
+    'workflow_dispatch',
+  ]);
+  assert.deepEqual(parsed.on.push.branches, ['master']);
+  assert.ok(parsed.on.push.paths.includes('apps/marketing/**'));
+  assert.ok(parsed.on.push.paths.includes('playwright/**'));
+  assert.equal(parsed.concurrency.group, 'playwright-master-website');
+  assert.equal(
+    parsed.concurrency['cancel-in-progress'],
+    false,
+    'a newer push replaces the pending run; it must not cancel one in progress',
+  );
+  assert.equal(parsed.jobs.report.permissions.issues, 'write');
+});
+
+test('the website specs run through the cross-app website project, not the core tier', () => {
+  const script = JSON.parse(
+    readFileSync(path.join(REPOSITORY_ROOT, 'package.json'), 'utf8'),
+  ).scripts['test:e2e:website'];
+  assert.match(script, /playwright-cross-app\.config\.ts --project=website/);
+  assert.match(
+    readWorkflow('playwright-master-website.yml'),
+    /bun run test:e2e:website/,
+  );
+});
+
 test('master merge check runs the API tiers once per merge burst and skips the browser', () => {
   const parsed = parseYaml(readWorkflow('master-merge-check.yml'));
 
