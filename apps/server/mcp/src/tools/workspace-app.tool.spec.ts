@@ -226,6 +226,16 @@ describe('handleWorkspaceAppTool', () => {
     expect(client.getReviewRun).toHaveBeenCalledWith('brand-1', 'batch-1');
   });
 
+  it('refuses a status filter without a Turbo run id before any upstream call', async () => {
+    const client = buildClient();
+
+    await expect(
+      call(client, 'get_review_queue', { status: 'failed' }),
+    ).rejects.toThrow(/Supply turboRunId to filter Turbo items by status/);
+    expect(client.getReviewRun).not.toHaveBeenCalled();
+    expect(client.listInbox).not.toHaveBeenCalled();
+  });
+
   it('lists pending approvals when Turbo is hidden and refuses missing explicit batches', async () => {
     const client = buildClient();
     const error = new McpUpstreamError('Not found', { status: 404 });

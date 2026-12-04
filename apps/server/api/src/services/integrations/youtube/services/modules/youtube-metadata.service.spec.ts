@@ -1,3 +1,4 @@
+import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import { YoutubeMetadataService } from '@api/services/integrations/youtube/services/modules/youtube-metadata.service';
 import { ConfigService } from '@libs/config/config.service';
@@ -349,6 +350,20 @@ describe('YoutubeMetadataService', () => {
       service.getVideoStatus('org-1', 'brand-1', 'vid-err'),
     ).rejects.toThrow('Forbidden');
     expect(loggerService.error).toHaveBeenCalled();
+  });
+
+  it('warns instead of reporting an error when the channel has no connected credential', async () => {
+    authService.refreshToken.mockRejectedValueOnce(
+      new CredentialRefreshTargetMissingException(
+        'Youtube credential not found',
+      ),
+    );
+
+    await expect(
+      service.getVideoStatus('org-1', 'brand-1', 'vid-gone'),
+    ).rejects.toBeInstanceOf(CredentialRefreshTargetMissingException);
+    expect(loggerService.warn).toHaveBeenCalled();
+    expect(loggerService.error).not.toHaveBeenCalled();
   });
 
   it('should return publishAt when set on a scheduled video', async () => {
