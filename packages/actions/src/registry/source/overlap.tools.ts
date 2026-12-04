@@ -86,7 +86,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         postId: {
           description:
-            'MCP only. The postId of a draft already saved (returned by generate_text or save_post). Pass the same brandId and the content, title or mediaUrls to change; the draft is updated in place and keeps what you leave out, and its visibility. An unavailable draft fails the call instead of saving a new one.',
+            'MCP only. The postId of a draft already saved, as returned when it was saved. Pass the same brandId and the content, title or mediaUrls to change; the draft is updated in place and keeps what you leave out, and its visibility. An unavailable draft fails the call instead of saving a new one.',
           minLength: 1,
           type: 'string',
         },
