@@ -17,7 +17,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
     description:
       'Create a post draft from supplied text for review. On MCP this never publishes or schedules: confirmed and existing-content publishing are rejected, and scheduledAt is ignored. Use create_scheduled_release for release drafts or confirmed scheduling. Existing-content publishing is available only in the Genfeed app.',
     mcpDescription:
-      'Save a reviewable draft from text or media. To attach Library media to a generated draft, pass its postId, the same brandId, and mediaUrls. This replaces the ordered media and keeps the draft’s text and generation receipt; an empty mediaUrls list removes the media. This tool never publishes or schedules.',
+      'Save a reviewable draft from text or media. To change a draft you already saved, pass its postId and the same brandId instead of saving again: content and title replace the draft’s text and title, and mediaUrls replaces the ordered media (an empty list removes it). What you leave out stays as it is. A missing or foreign postId fails; it never makes a copy. This tool never publishes or schedules.',
     mcpHiddenParameters: [
       'caption',
       'confirmed',
@@ -69,7 +69,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         mediaUrls: {
           description:
-            'Hosted Library asset URLs in slide order. Required when passing postId; the list becomes that draft’s media, and an empty list removes it.',
+            'Hosted Library asset URLs in slide order. With postId, send it only to change the draft’s media: the list becomes that draft’s media and an empty list removes it. Leave it out to keep the media.',
           items: { type: 'string' },
           type: 'array',
         },
@@ -86,7 +86,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         postId: {
           description:
-            'MCP only. The postId returned when social copy was generated. Pass the same brandId and mediaUrls. The draft keeps its text, title, and visibility. An unavailable draft fails the call.',
+            'MCP only. The postId of a draft already saved (returned by generate_text or save_post). Pass the same brandId and the content, title or mediaUrls to change; the draft is updated in place and keeps what you leave out, and its visibility. An unavailable draft fails the call instead of saving a new one.',
           minLength: 1,
           type: 'string',
         },
