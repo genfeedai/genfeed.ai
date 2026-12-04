@@ -339,11 +339,17 @@ export class AgentMediaTextGenerationService {
     const result: AiActionResult = await this.aiActionsService.execute(
       ctx.organizationId,
       dto,
+      { brandId: ctx.brandId, userId: ctx.userId },
     );
 
     return {
       creditsUsed: 1,
-      data: { result: result.result, tokensUsed: result.tokensUsed },
+      data: {
+        result: result.result,
+        tokensUsed: result.tokensUsed,
+        ...(result.notice ? { notice: result.notice } : {}),
+        ...(result.receipt ? { receipt: result.receipt } : {}),
+      },
       success: true,
     };
   }

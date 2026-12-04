@@ -9,19 +9,49 @@ import {
 import { resolveEnhancePromptSystemPrompt } from '@api/endpoints/ai-actions/prompts/cinematic-enhancement';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { ByokService } from '@api/services/byok/byok.service';
+import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
+import {
+  TextGenerationReceipt,
+  TextGenerationReceiptService,
+} from '@api/services/harness/text-generation-receipt.service';
 import { getDefaultModel } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { PromptEnhancementService } from '@api/services/prompt-enhancement/prompt-enhancement.service';
 import { ByokProvider } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 export interface AiActionResult {
   result: string;
   tokensUsed: number;
   isByok: boolean;
+  /** Set when the brand's rules could not be read and the default packs wrote it. */
+  notice?: string;
+  /** How the copy was written; present for the actions that write copy for a brand. */
+  receipt?: TextGenerationReceipt;
 }
+
+/** The actions whose output a person may publish; the rest analyse or prepare a prompt. */
+const COPY_ACTIONS: ReadonlySet<AiActionType> = new Set([
+  AiActionType.REWRITE,
+  AiActionType.SHORTEN,
+  AiActionType.EXPAND,
+  AiActionType.TONE_ADJUST,
+  AiActionType.SEO_OPTIMIZE,
+  AiActionType.ADD_HASHTAGS,
+  AiActionType.HOOK_GENERATOR,
+  AiActionType.ADAPT_PLATFORM,
+  AiActionType.CONTENT_SUGGEST,
+]);
+
+const BRAND_RULES_UNAVAILABLE =
+  'Brand context is unavailable. Try again in a moment.';
 
 @Traced()
 @Injectable()
@@ -34,6 +64,8 @@ export class AiActionsService {
     private readonly byokService: ByokService,
     private readonly loggerService: LoggerService,
     private readonly promptEnhancementService: PromptEnhancementService,
+    private readonly harness: HarnessGenerationService,
+    private readonly receipts: TextGenerationReceiptService,
   ) {}
 
   private async getByokApiKey(orgId: string): Promise<string | undefined> {
@@ -96,6 +128,24 @@ export class AiActionsService {
       systemPrompt = `${brandPreamble}\n\n${systemPrompt}`;
     }
 
+    const copyBrandId = COPY_ACTIONS.has(dto.action) ? actor?.brandId : null;
+    let notice: string | undefined;
+    if (copyBrandId && actor?.userId) {
+      const brief = await this.harness.resolveTextBrief({
+        brandId: copyBrandId,
+        contentType: 'post',
+        objective: 'engagement',
+        organizationId: orgId,
+        platform: dto.context?.platform,
+        userId: actor.userId,
+      });
+      const rules = this.harness.formatBrief(brief).trim();
+      if (!rules)
+        throw new ServiceUnavailableException(BRAND_RULES_UNAVAILABLE);
+      systemPrompt = `${rules}\n\n${systemPrompt}`;
+      notice = briefFallbackNotice(brief);
+    }
+
     const model = getDefaultModel(promptConfig.modelTier);
     const byokApiKey = await this.getByokApiKey(orgId);
 
@@ -127,8 +177,22 @@ export class AiActionsService {
       const resultText = response.choices[0]?.message?.content ?? '';
       const tokensUsed = response.usage?.total_tokens ?? 0;
 
+      const receipt =
+        copyBrandId && actor?.userId
+          ? await this.receipts.build({
+              brandId: copyBrandId,
+              contentType: 'post',
+              model,
+              organizationId: orgId,
+              platform: dto.context?.platform,
+              userId: actor.userId,
+            })
+          : undefined;
+
       return {
         isByok: !!byokApiKey,
+        ...(notice ? { notice } : {}),
+        ...(receipt ? { receipt } : {}),
         result: resultText.trim(),
         tokensUsed,
       };

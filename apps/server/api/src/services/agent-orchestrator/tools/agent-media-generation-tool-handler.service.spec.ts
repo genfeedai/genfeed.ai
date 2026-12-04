@@ -823,6 +823,7 @@ describe('AgentMediaGenerationToolHandler text previews', () => {
     expect(aiActionsService.execute).toHaveBeenCalledWith(
       'organization-1',
       expect.objectContaining({ action: expectedAction, content: 'Long copy' }),
+      expect.anything(),
     );
     expect(result).toEqual({
       creditsUsed: 1,

@@ -79,15 +79,20 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
       'Rewrites or writes content and shows no brand-context call in this file.',
       [
         'collections/brands/services/brand-generation.service.ts',
-        'collections/clipper-projects/services/highlight-rewrite.service.ts',
         'collections/content-runs/services/brand-remix-scene-analysis.service.ts',
         'collections/workflows/services/workflow-content-executor-registrar.service.ts',
         'collections/workflows/services/workflow-core-executor-registrar.service.ts',
         'collections/workflows/services/workflow-generation.service.ts',
         'collections/workflows/services/youtube-long-form-workflow.service.ts',
-        'endpoints/ai-actions/ai-actions.service.ts',
-        'services/ai-influencer/ai-influencer.service.ts',
         'services/content-engine/content-planner.service.ts',
+      ],
+    ),
+    ...entries(
+      'needs-triage',
+      'Writes publishable copy, but the record it works on (a clip project, an AI influencer persona) carries no brand, so there is no brand brief to apply. Needs a decision on which brand these belong to (#12129).',
+      [
+        'collections/clipper-projects/services/highlight-rewrite.service.ts',
+        'services/ai-influencer/ai-influencer.service.ts',
       ],
     ),
     ...entries(

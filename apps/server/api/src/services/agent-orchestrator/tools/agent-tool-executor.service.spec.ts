@@ -6142,6 +6142,7 @@ describe('AgentToolExecutorService', () => {
         action: AiActionType.ADD_HASHTAGS,
         content: 'launch post copy',
       }),
+      expect.objectContaining({ userId: testId('user') }),
     );
   });
 
@@ -6164,6 +6165,7 @@ describe('AgentToolExecutorService', () => {
         action: AiActionType.ENHANCE_PROMPT,
         content: 'improve this',
       }),
+      expect.objectContaining({ userId: testId('user') }),
     );
   });
 

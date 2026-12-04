@@ -10,6 +10,7 @@ import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly
 import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
 import { BrandedGenerationReceiptsModule } from '@api/services/branded-generation-receipts/branded-generation-receipts.module';
 import { BrandedTextGenerationModule } from '@api/services/branded-text-generation/branded-text-generation.module';
+import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { PromptEnhancementModule } from '@api/services/prompt-enhancement/prompt-enhancement.module';
@@ -31,6 +32,7 @@ import { Module } from '@nestjs/common';
     BrandedTextGenerationModule,
     ByokModule,
     ContentLearningCoreModule,
+    ContentHarnessModule,
     CredentialsCoreModule,
     LoggerModule,
     OpenRouterModule,
