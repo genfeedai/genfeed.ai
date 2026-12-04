@@ -56,5 +56,12 @@
   },
   "analytics": {
     "title": "Analytics"
+  },
+  "accessRestricted": {
+    "title": "Admin access is limited to allowed networks",
+    "description": "You are signed in as a platform admin, but this network is not on the admin allowlist, so the admin pages stay closed. Ask an operator to add the address below to ADMIN_ALLOWED_IPS for both the API and the web app, then reload.",
+    "yourAddress": "Your address: {ip}",
+    "unknownAddress": "Your address could not be read from this request.",
+    "backToWorkspace": "Back to workspace"
   }
 }
