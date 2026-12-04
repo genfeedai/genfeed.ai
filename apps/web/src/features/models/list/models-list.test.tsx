@@ -114,6 +114,7 @@ function buildModel(overrides: Partial<IModel> = {}): IModel {
     isDeleted: false,
     key: 'flux-dev',
     label: 'Flux Dev',
+    lifecycle: 'AVAILABLE',
     provider: 'replicate',
     ...overrides,
   } as unknown as IModel;
@@ -215,7 +216,7 @@ describe('ModelsList', () => {
       isActive: true,
     });
     expect(mockFindAllPage.mock.calls[0]?.[0]).not.toHaveProperty(
-      'includeRetired',
+      'lifecycles',
     );
   });
 
@@ -243,7 +244,7 @@ describe('ModelsList', () => {
       expect(mockFindAllPage).toHaveBeenCalled();
     });
     expect(mockFindAllPage.mock.calls[0]?.[0]).toMatchObject({
-      includeRetired: false,
+      lifecycles: 'RECOMMENDED,AVAILABLE',
     });
   });
 
@@ -346,9 +347,9 @@ describe('ModelsList', () => {
     await waitFor(() => {
       expect(mockFindAllPage).toHaveBeenCalled();
     });
-    expect(mockFindAllPage.mock.calls[0]?.[0]).toMatchObject({
-      includeRetired: true,
-    });
+    expect(mockFindAllPage.mock.calls[0]?.[0]).not.toHaveProperty(
+      'lifecycles',
+    );
   });
 
   it('requests the selected column sort for the full paginated result', async () => {

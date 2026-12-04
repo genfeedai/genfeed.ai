@@ -2443,6 +2443,45 @@ export interface MockCatalogModel {
   qualityTier?: string;
 }
 
+/**
+ * The admin Models list (`GET /models`): serves one pinned and one unpinned
+ * row and returns the query string of every list read so a spec can check
+ * which filters the page sent.
+ */
+export async function mockAdminModelsList(page: Page): Promise<string[]> {
+  const reads: string[] = [];
+  const handler = async (route: Route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    reads.push(new URL(route.request().url()).search);
+    const resources = [
+      { id: 'model-e2e-imagen', key: 'google/imagen-4', label: 'Imagen 4' },
+      { id: 'model-e2e-unpinned', key: 'e2e/unpinned', label: 'Unpinned One' },
+    ].map((model) => ({
+      attributes: {
+        category: 'image',
+        cost: 1,
+        isActive: true,
+        isDefault: false,
+        lifecycle: 'AVAILABLE',
+        provider: 'replicate',
+        ...model,
+      },
+      id: model.id,
+    }));
+    await route.fulfill({
+      body: JSON.stringify(buildJsonApiCollection('models', resources)),
+      contentType: 'application/json',
+      status: 200,
+    });
+  };
+  await routeApiPattern(page, '/models', handler);
+  await routeApiPattern(page, '/models?*', handler);
+  return reads;
+}
+
 /** Callable model catalog rows the workflow model picker lists (`GET /models`). */
 export async function mockModelCatalog(
   page: Page,

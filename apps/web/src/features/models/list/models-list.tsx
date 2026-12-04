@@ -17,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { LazyModalModel } from '@/components/lazy/modal/LazyModal';
 import ModelDetailPanel from '@/features/models/components/models/ModelDetailPanel';
+import { isUnregisteredModel } from '@/features/models/helpers/system-use.helper';
 import type { ModelsListProps } from '@/features/models/props/models.props';
 import AdminModelsToolbar from './components/AdminModelsToolbar';
 import type { ModelCategoryGroupKey } from './components/models-catalog-overview.helpers';
@@ -147,25 +148,23 @@ export default function ModelsList({
     }
   }
 
-  // One way to see a model's details: outside the admin a row click opens
-  // them in the right sidebar. In the admin a row click expands pricing inline
-  // when the page supplies it (the pencil opens the editor), else it opens the
-  // editor directly.
+  // One way to see a model's details: a row click opens them in the right
+  // sidebar, and in the admin the sidebar also shows where the system pins the
+  // model. A page that expands pricing inline (`onPricingDetails`) keeps its own
+  // row click, and the pencil opens the editor.
   const isPricingInline = isAdminScope && Boolean(onPricingDetails);
-  const handleRowClick = getModelHref
-    ? openModel
-    : isPricingInline && onPricingDetails
-      ? onPricingDetails
-      : handleViewDetails;
+  const handleRowClick = isPricingInline ? onPricingDetails : undefined;
   const rowSidebar = useMemo<TableRowSidebar<IModel>>(
     () => ({
       getId: (model) => model.id,
       getSubtitle: (model) => model.key,
       getTitle: (model) => model.label,
       kind: 'model',
-      render: (model) => <ModelDetailPanel model={model} />,
+      render: (model) => (
+        <ModelDetailPanel isSystemUseVisible={isAdminScope} model={model} />
+      ),
     }),
-    [],
+    [isAdminScope],
   );
   const actions: TableAction<IModel>[] = useMemo(
     () => [
@@ -174,6 +173,7 @@ export default function ModelsList({
             ...(rowActions ?? []),
             {
               icon: <Pencil />,
+              isVisible: (model: IModel) => !isUnregisteredModel(model),
               ...(getModelHref
                 ? { href: getModelHref }
                 : { onClick: handleViewDetails }),
@@ -218,6 +218,7 @@ export default function ModelsList({
             },
             {
               icon: <Trash2 />,
+              isVisible: (model: IModel) => !isUnregisteredModel(model),
               onClick: (model: IModel) => {
                 setSelectedModel(model);
                 openConfirm({
@@ -264,9 +265,14 @@ export default function ModelsList({
         }
         columns={columns}
         actions={actions}
-        renderExpandedRow={renderExpandedRow}
-        onRowClick={isAdminScope ? handleRowClick : undefined}
-        rowSidebar={isAdminScope ? undefined : rowSidebar}
+        renderExpandedRow={
+          renderExpandedRow
+            ? (model) =>
+                isUnregisteredModel(model) ? undefined : renderExpandedRow(model)
+            : undefined
+        }
+        onRowClick={handleRowClick}
+        rowSidebar={isPricingInline ? undefined : rowSidebar}
         getRowKey={(model: IModel) => model.id}
         emptyLabel={translate('noModelsFound')}
         empty={{
