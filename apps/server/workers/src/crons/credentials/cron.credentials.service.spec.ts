@@ -149,7 +149,9 @@ describe('CronCredentialsService token refresh', () => {
     for (const job of queued) {
       for (let attempt = 1; attempt <= job.opts.attempts; attempt += 1) {
         try {
-          await service.refreshQueuedCredential(job.data.credentialId);
+          await service.refreshQueuedCredential(job.data.credentialId, {
+            isFinalAttempt: attempt === job.opts.attempts,
+          });
           break;
         } catch (error) {
           errors.push(error);
@@ -292,6 +294,14 @@ describe('CronCredentialsService token refresh', () => {
     const errors = await sweepAndDrain();
 
     expect(errors).toHaveLength(queued[0].opts.attempts);
+    // Only the attempt that ends the job is an error report; the earlier ones
+    // are warnings, so a provider blip that clears on retry reaches no one.
+    expect(reportedErrors).toHaveLength(1);
+    expect(warnings).toEqual(
+      Array(queued[0].opts.attempts - 1).fill(
+        expect.stringContaining('failed to refresh token, will retry'),
+      ),
+    );
     expect(refreshed).toEqual([
       { args: ['org-1', 'brand-1', 'cred-yt'], refresher: 'youtube' },
     ]);

@@ -1,3 +1,4 @@
+import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import { YoutubeCommentsService } from '@api/services/integrations/youtube/services/modules/youtube-comments.service';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -69,6 +70,42 @@ describe('YoutubeCommentsService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('postCommentReply', () => {
+    const orgId = testId('org');
+    const brandId = testId('brand');
+
+    it('warns instead of reporting an error when the channel has no connected credential', async () => {
+      const { loggerService } =
+        service as unknown as YoutubeCommentsServiceInternals;
+      const missing = new CredentialRefreshTargetMissingException(
+        'Youtube credential not found',
+      );
+      mockAuthService.refreshToken = vi.fn().mockRejectedValue(missing);
+
+      await expect(
+        service.postCommentReply(orgId, brandId, 'comment-1', 'Thanks!'),
+      ).rejects.toBe(missing);
+
+      expect(loggerService.error).not.toHaveBeenCalled();
+      expect(loggerService.warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('still reports any other reply failure as an error', async () => {
+      const { loggerService } =
+        service as unknown as YoutubeCommentsServiceInternals;
+      mockAuthService.refreshToken = vi.fn().mockResolvedValue({});
+      mockYoutubeAPI.comments.insert = vi
+        .fn()
+        .mockRejectedValue(new Error('backend error'));
+
+      await expect(
+        service.postCommentReply(orgId, brandId, 'comment-1', 'Thanks!'),
+      ).rejects.toThrow('backend error');
+
+      expect(loggerService.error).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('listVideoComments', () => {

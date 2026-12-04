@@ -1,3 +1,4 @@
+import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import {
   asYoutubeRequestAuth,
   type YoutubeRequestAuth,
@@ -397,7 +398,15 @@ export class YoutubeCommentsService {
 
       return { commentId };
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
+      // A channel with no connected YouTube credential cannot reply: the
+      // caller refuses it by message, and it is not a fault to report.
+      if (error instanceof CredentialRefreshTargetMissingException) {
+        this.loggerService.warn(`${url} skipped: no connected credential`, {
+          organizationId,
+        });
+      } else {
+        this.loggerService.error(`${url} failed`, error);
+      }
       throw error;
     }
   }
