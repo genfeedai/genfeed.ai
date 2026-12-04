@@ -1162,6 +1162,13 @@ describe('AgentToolExecutorService', () => {
             ),
         } as never,
         { generate: vi.fn() } as never,
+        {
+          build: vi.fn().mockResolvedValue({
+            model: null,
+            reasonCode: 'no_brand_rules',
+            status: 'none',
+          }),
+        } as never,
       ),
       assetGenerationService,
       new AgentMediaTurboRunService(
@@ -6614,6 +6621,13 @@ describe('AgentToolExecutorService', () => {
               ),
           } as never,
           { generate: vi.fn() } as never,
+          {
+            build: vi.fn().mockResolvedValue({
+              model: null,
+              reasonCode: 'no_brand_rules',
+              status: 'none',
+            }),
+          } as never,
         ),
         new AgentMediaAssetGenerationService(
           loggerService,

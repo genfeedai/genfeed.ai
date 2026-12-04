@@ -220,6 +220,7 @@ export class BrandedTextRunnerService {
       kind: 'completed',
       hasNewDispatch: outcome.hasNewDispatch,
       isReplayed: !outcome.hasNewDispatch,
+      model,
       postId: outcome.postId,
       receiptId: outcome.receipt.id,
       receiptState: completedReceiptState(outcome.receipt.state),

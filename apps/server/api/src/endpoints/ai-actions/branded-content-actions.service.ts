@@ -172,6 +172,7 @@ export class BrandedContentActionsService {
       hasNewDispatch: outcome.hasNewDispatch,
       result: {
         maxCharacters: input.maxCharacters,
+        model: outcome.model,
         platform: input.platform,
         posts: splitReplyVariants(outcome.text),
         postId: outcome.postId,

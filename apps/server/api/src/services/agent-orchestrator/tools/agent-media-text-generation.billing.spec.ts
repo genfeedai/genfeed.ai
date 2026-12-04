@@ -86,6 +86,13 @@ function createService(options: { hasCredits?: boolean } = {}) {
   const scriptGeneration = {
     generate: vi.fn().mockResolvedValue('HOOK: ...\nBEAT 1: ...'),
   };
+  const textReceipt = {
+    build: vi.fn(async (request: { model: string | null }) => ({
+      model: request.model,
+      reasonCode: 'no_brand_rules',
+      status: 'none',
+    })),
+  };
   const service = new AgentMediaTextGenerationService(
     {} as never,
     brandedContentActions as never,
@@ -98,6 +105,7 @@ function createService(options: { hasCredits?: boolean } = {}) {
     contentContext as never,
     knowledgeSelection as never,
     scriptGeneration as never,
+    textReceipt as never,
   );
   return {
     scriptGeneration,
@@ -139,7 +147,11 @@ describe('AgentMediaTextGenerationService billing and brand scope', () => {
     );
     expect(brandedContentActions.generateSocial).not.toHaveBeenCalled();
     expect(result).toMatchObject({
-      data: { content: 'HOOK: ...\nBEAT 1: ...', type: 'script' },
+      data: {
+        content: 'HOOK: ...\nBEAT 1: ...',
+        receipt: { reasonCode: 'no_brand_rules', status: 'none' },
+        type: 'script',
+      },
       isBillingDelegated: true,
       success: true,
     });
