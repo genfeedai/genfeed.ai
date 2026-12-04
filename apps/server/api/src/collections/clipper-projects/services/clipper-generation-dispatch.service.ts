@@ -1,5 +1,6 @@
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import type { GenerateClipsDto } from '@api/collections/clipper-projects/dto/generate-clips.dto';
+import type { ClipperProjectDocument } from '@api/collections/clipper-projects/schemas/clipper-project.schema';
 import { isTranscriptSegment } from '@api/collections/clipper-projects/services/clip-srt.util';
 import {
   type ClipperGenerationResult as ClipperGenerationJobResult,
@@ -13,7 +14,13 @@ import { ClipperResultsService } from '@api/collections/clipper-results/clipper-
 import type { ClipperResultAvatarQuality } from '@api/collections/clipper-results/schemas/clipper-result.schema';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { AvatarRenderQuality } from '@genfeedai/contracts/constants';
-import type { ClipperReferenceApplication } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentClipperRunIdentity,
+  ClipperGenerationReference,
+  ClipperReferenceApplication,
+  ClipperResultMode,
+  SupportedAvatarVideoProviderName,
+} from '@genfeedai/contracts/interfaces';
 import { DEFAULT_CLIP_RESULT_MODE } from '@genfeedai/contracts/interfaces';
 import {
   type ClipperGenerationResult,
@@ -283,6 +290,57 @@ export class ClipperGenerationDispatchService {
       );
     }
 
+    const generated = await this.dispatchRetryGroups({
+      failedClipCount: failedResults.length,
+      identity,
+      mode,
+      organizationId,
+      project,
+      projectId,
+      provider,
+      qualityGroups,
+      reference,
+      runReferences,
+      userId,
+    });
+
+    if (
+      generated.queuedClipCount === 0 ||
+      generated.completedClipCount === generated.queuedClipCount
+    ) {
+      await this.clipperProjectsService.reconcileTerminalState(
+        projectId,
+        organizationId,
+      );
+    }
+
+    return serializeClipperGenerationResult({
+      clipCount: failedResults.length,
+      clipperResultIds: generated.clipperResultIds,
+      status: toDispatchedStatus(generated),
+    });
+  }
+
+  /**
+   * Dispatches one generation run per quality group and soft-deletes a group's
+   * failed originals once its replacements exist. A throw after an earlier
+   * group dispatched reconciles the project from its results; a throw before
+   * any dispatch puts the project back where it was.
+   */
+  private async dispatchRetryGroups(input: {
+    failedClipCount: number;
+    identity: AgentClipperRunIdentity | undefined;
+    mode: ClipperResultMode;
+    organizationId: string;
+    project: ClipperProjectDocument;
+    projectId: string;
+    provider: SupportedAvatarVideoProviderName;
+    qualityGroups: Map<ClipperResultAvatarQuality, FailedClipperResult[]>;
+    reference: ResolvedClipperReference;
+    runReferences: readonly ClipperGenerationReference[];
+    userId: string;
+  }): Promise<ClipperGenerationJobResult> {
+    const { identity, organizationId, project, projectId } = input;
     const generated: ClipperGenerationJobResult = {
       clipperResultIds: [],
       providerJobIds: [],
@@ -291,30 +349,30 @@ export class ClipperGenerationDispatchService {
     let completedClipCount = 0;
     let isAnyGroupDispatched = false;
     try {
-      for (const [quality, group] of qualityGroups) {
+      for (const [quality, group] of input.qualityGroups) {
         const groupResult = await this.clipperGenerationService.generateClips({
           ...clipperGenerationIdentity(identity),
           ...(quality === 'auto' ? {} : { avatarQuality: quality }),
           highlights: toRetryHighlights(group),
           hookApprovalRequired: false,
-          mode,
+          mode: input.mode,
           orgId: organizationId,
           projectId,
-          provider,
-          ...(reference.referenceImageUrl
-            ? { referenceImageUrl: reference.referenceImageUrl }
+          provider: input.provider,
+          ...(input.reference.referenceImageUrl
+            ? { referenceImageUrl: input.reference.referenceImageUrl }
             : {}),
-          ...(reference.application
-            ? { referenceProvenance: reference.application.provenance }
+          ...(input.reference.application
+            ? { referenceProvenance: input.reference.application.provenance }
             : {}),
-          runReferences,
+          runReferences: input.runReferences,
           sourceVideoS3Key: project.sourceVideoS3Key,
           sourceVideoUrl: project.sourceVideoUrl,
           transcriptSegments: Array.isArray(project.transcriptSegments)
             ? project.transcriptSegments.filter(isTranscriptSegment)
             : [],
           transcriptText: project.transcriptText,
-          userId,
+          userId: input.userId,
           voiceId: identity?.voiceId,
         });
         generated.clipperResultIds.push(...groupResult.clipperResultIds);
@@ -347,7 +405,7 @@ export class ClipperGenerationDispatchService {
           projectId,
           {
             error: 'Failed clip retry dispatch did not complete.',
-            failedClipCount: failedResults.length,
+            failedClipCount: input.failedClipCount,
             pendingClipCount: 0,
             status: project.status,
           },
@@ -361,20 +419,6 @@ export class ClipperGenerationDispatchService {
     if (completedClipCount > 0) {
       generated.completedClipCount = completedClipCount;
     }
-    if (
-      generated.queuedClipCount === 0 ||
-      generated.completedClipCount === generated.queuedClipCount
-    ) {
-      await this.clipperProjectsService.reconcileTerminalState(
-        projectId,
-        organizationId,
-      );
-    }
-
-    return serializeClipperGenerationResult({
-      clipCount: failedResults.length,
-      clipperResultIds: generated.clipperResultIds,
-      status: toDispatchedStatus(generated),
-    });
+    return generated;
   }
 }
