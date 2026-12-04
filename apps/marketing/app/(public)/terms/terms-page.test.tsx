@@ -1,0 +1,38 @@
+import { render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import TermsPage from './terms-page';
+
+vi.mock('@web-components/MarketingEntrance', () => ({
+  default: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('@web-components/PageLayout', () => ({
+  default: ({ children, title }: { children: ReactNode; title: ReactNode }) => (
+    <main>
+      <h1>{title}</h1>
+      {children}
+    </main>
+  ),
+}));
+
+describe('TermsPage opening section', () => {
+  it('names the app and says who we, us and our refer to', () => {
+    render(<TermsPage />);
+
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'About Genfeed and these terms',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/govern your use of Genfeed \(genfeed\.ai\)/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /“Genfeed”, “we”, “us” and “our” mean Decoders Labs Ltd, Malta/,
+      ),
+    ).toBeInTheDocument();
+  });
+});

@@ -8,7 +8,7 @@ import Link from 'next/link';
 const privacyPolicySections = [
   {
     content: [
-      'Genfeed is operated by Decoders Labs Ltd, Malta.',
+      'This Privacy Policy explains how personal data is handled when you use Genfeed (genfeed.ai), our content platform for creating and publishing posts, images and video, including through our website, apps and connected AI assistants. In this policy, “Genfeed”, “we”, “us” and “our” mean Decoders Labs Ltd, Malta, the company that operates Genfeed.',
       'When you connect an AI assistant, Genfeed processes the tool inputs and account-scoped results needed to carry out your content request. Depending on the action, these include brand context, draft text, prompts, media, publishing targets and performance data. Relevant inputs may be shared with the configured media or social provider to fulfill that action.',
       'Genfeed stores account, content and operational records needed for the service. The agent package does not request bulk chat histories or scan local credentials. Account permissions and approval requirements apply to connector operations.',
       'For privacy requests, contact privacy@genfeed.ai.',

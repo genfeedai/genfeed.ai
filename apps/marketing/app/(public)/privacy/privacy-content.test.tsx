@@ -26,7 +26,9 @@ describe('PrivacyContent operator and connector disclosure', () => {
     });
     expect(heading.parentElement).toHaveAttribute('id', 'operator');
     expect(
-      screen.getByText('Genfeed is operated by Decoders Labs Ltd, Malta.'),
+      screen.getByText(
+        /“Genfeed”, “we”, “us” and “our” mean Decoders Labs Ltd, Malta/,
+      ),
     ).toBeInTheDocument();
   });
 
