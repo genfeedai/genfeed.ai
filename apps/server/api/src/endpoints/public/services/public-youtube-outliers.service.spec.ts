@@ -96,7 +96,7 @@ function serviceWith(provider: Partial<YoutubePublicProvider>) {
     provider as YoutubePublicProvider,
     logger as unknown as LoggerService,
   );
-  return Object.assign(service, { logger });
+  return Object.assign(service, { logs: logger });
 }
 
 describe('PublicYoutubeOutliersService', () => {
@@ -151,7 +151,7 @@ describe('PublicYoutubeOutliersService', () => {
     await expect(service.find('@somebody')).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
-    expect(service.logger.error).toHaveBeenCalledWith(expect.any(String), {
+    expect(service.logs.error).toHaveBeenCalledWith(expect.any(String), {
       cause: 'youtube-api-key-missing',
     });
   });
@@ -177,10 +177,10 @@ describe('PublicYoutubeOutliersService', () => {
       ServiceUnavailableException,
     );
 
-    expect(quota.logger.warn).toHaveBeenCalledWith(expect.any(String), {
+    expect(quota.logs.warn).toHaveBeenCalledWith(expect.any(String), {
       cause: 'quota-limited',
     });
-    expect(network.logger.warn).toHaveBeenCalledWith(expect.any(String), {
+    expect(network.logs.warn).toHaveBeenCalledWith(expect.any(String), {
       cause: 'unknown',
     });
   });
