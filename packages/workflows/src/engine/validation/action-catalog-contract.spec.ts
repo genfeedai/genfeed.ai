@@ -262,3 +262,56 @@ describe('knowledge.source.extract output contract', () => {
     ).toThrow('Action contract output validation failed');
   });
 });
+
+describe('search_knowledge output contract', () => {
+  const action = getActionDefinition('search_knowledge');
+  const contract = compileActionContract('search_knowledge', {
+    inputSchema: (action?.inputSchema ?? {}) as ActionContractJsonSchema,
+    outputSchema: (action?.outputSchema ?? {}) as ActionContractJsonSchema,
+  });
+  const provenance = {
+    nodeId: 'execute-tool',
+    runId: 'run-search',
+    workflowId: 'agent.tool.search_knowledge',
+    workflowVersionId: 'v1',
+  };
+  const citation = {
+    kind: 'DOCUMENT',
+    purpose: 'BRAND_TRUTH',
+    sourceId: 'source-1',
+    title: 'Pricing',
+    version: 1,
+    versionId: 'version-1',
+  };
+  const search = (passages: unknown[]) => ({
+    creditsUsed: 0,
+    data: { message: 'Found passages.', passages, query: 'pricing' },
+    success: true,
+  });
+
+  it('accepts a passage with the time its hit carries and one without', () => {
+    expect(() =>
+      contract.validateOutput(
+        search([
+          {
+            citation,
+            content: 'Plans start at $29',
+            occurredAt: '2026-09-02T00:00:00.000Z',
+            relevance: 0.9,
+          },
+          { citation, content: 'Annual billing is discounted', relevance: 0.7 },
+        ]),
+        provenance,
+      ),
+    ).not.toThrow();
+  });
+
+  it('still refuses a passage field the contract does not declare', () => {
+    expect(() =>
+      contract.validateOutput(
+        search([{ citation, content: 'x', relevance: 0.5, undeclared: true }]),
+        provenance,
+      ),
+    ).toThrow('Action contract output validation failed');
+  });
+});
