@@ -84,7 +84,15 @@ test.describe('Admin Automation', () => {
 
     // Legacy and retired models stay hidden until asked for.
     await expect(table.getByText('Imagen 4')).toBeVisible();
-    expect(reads.at(-1)).toContain('lifecycles=RECOMMENDED%2CAVAILABLE');
+    // The page also reads the whole catalog for its overview cards, so the
+    // last read is not always the list's: look for the list's own read.
+    await expect
+      .poll(() =>
+        reads.some((read) =>
+          read.includes('lifecycles=RECOMMENDED%2CAVAILABLE'),
+        ),
+      )
+      .toBe(true);
     // A model the system pins shows what it is pinned to; one it does not shows a dash.
     const pinned = table.getByRole('row', { name: /Imagen 4/ });
     await expect(pinned.getByText('Upgrade')).toBeVisible();
@@ -101,7 +109,9 @@ test.describe('Admin Automation', () => {
     const submenu = await openFilterFacet(adminPage, 'System use');
     await submenu.getByRole('menuitemcheckbox', { name: 'Upgrade' }).click();
     await expect(adminPage).toHaveURL(/[?&]system=upgrade(&|$)/);
-    await expect.poll(() => reads.at(-1)).toContain('systemUse=upgrade');
+    await expect
+      .poll(() => reads.some((read) => read.includes('systemUse=upgrade')))
+      .toBe(true);
   });
 
   test('workflows list stays interactive', async ({ adminPage }) => {
