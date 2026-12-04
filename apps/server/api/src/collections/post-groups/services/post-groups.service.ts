@@ -21,8 +21,9 @@ import {
 } from '@api/collections/post-groups/services/post-group-release-binding.util';
 import { deriveReleaseTitle } from '@api/collections/post-groups/services/post-group-release-projection.util';
 import {
-  moveAttachmentPostsWithParent,
-  recordReleaseStatusTransition,
+  approvalFailureReason,
+  moveCommentRows,
+  trackStatus,
 } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import {
   applyReleaseTargetUpdates,
@@ -61,7 +62,6 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { validateChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
-import { releaseRollupTargetState } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   IReleaseGroup,
   PostGroupCreateProvenance,
@@ -880,9 +880,7 @@ export class PostGroupsService {
         release.id,
         TargetExecutionState.PAUSED,
         undefined,
-        `Approval of the release failed: ${
-          error instanceof Error ? error.message : 'unknown error'
-        }`,
+        approvalFailureReason(error),
       );
       throw error;
     }
@@ -896,7 +894,7 @@ export class PostGroupsService {
     fromStates: readonly TargetExecutionState[] = Array.from(
       GROUP_ACTION_STATES,
     ) as TargetExecutionState[],
-    reason?: string,
+    reason = `Release targets moved to ${nextState}`,
   ): Promise<IReleaseGroup> {
     const release = await this.prisma.$transaction(async (tx) => {
       const group = await this.persistenceService.getGroupOrThrow(
@@ -909,10 +907,7 @@ export class PostGroupsService {
         organizationId,
         group.id,
       );
-      const statusBefore = this.contractService.deriveReleaseStatus(
-        group.id,
-        targets.map(releaseRollupTargetState),
-      );
+      const settle = trackStatus(tx, this.contractService, group.id, targets);
       for (const target of targets) {
         if (
           !fromStates.includes(
@@ -929,11 +924,11 @@ export class PostGroupsService {
               nextState,
               organizationId,
               postId: target.id,
-              reason: reason ?? `Release targets moved to ${nextState}`,
+              reason,
             },
             tx,
           );
-          await moveAttachmentPostsWithParent(tx, {
+          await moveCommentRows(tx, {
             fromStates,
             nextState,
             organizationId,
@@ -989,22 +984,7 @@ export class PostGroupsService {
         organizationId,
         group.id,
       );
-      if (moved.status === statusBefore) {
-        return moved;
-      }
-      const transitions = await recordReleaseStatusTransition(
-        tx,
-        this.contractService,
-        {
-          actorId: userId,
-          from: statusBefore,
-          groupId: group.id,
-          organizationId,
-          reason: reason ?? `Release targets moved to ${nextState}`,
-          to: moved.status,
-        },
-      );
-      return transitions ? { ...moved, statusTransitions: transitions } : moved;
+      return settle(moved, { actorId: userId, reason });
     });
     if (nextState === TargetExecutionState.CANCELLED) {
       await invalidateReleaseApprovals(
