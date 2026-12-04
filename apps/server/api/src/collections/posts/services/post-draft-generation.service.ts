@@ -2,6 +2,10 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { LearningDecisionService } from '@api/collections/content-learning/services/learning-decision.service';
 import { AccountPublishingContextService } from '@api/collections/credentials/services/account-publishing-context.service';
 import {
+  FIRST_COMMENT_LABEL,
+  splitFirstComment,
+} from '@api/collections/posts/services/post-first-comment.util';
+import {
   isUnusableDraftText,
   isValidPostLength,
 } from '@api/collections/posts/services/post-generation-text.util';
@@ -289,7 +293,9 @@ export class PostDraftGenerationService {
         outcome.hasNewDispatch || paidCalls > 0 ? { model } : null,
       );
     const description =
-      outcome.text ??
+      (outcome.text && dto.platform === CredentialPlatform.INSTAGRAM
+        ? splitFirstComment(outcome.text).caption
+        : outcome.text) ??
       (await this.readSavedDraft(dto.brandId, identity, outcome));
     return {
       brandedReceipt: {
@@ -311,10 +317,15 @@ export class PostDraftGenerationService {
     identity: GenerationMetadata,
     text: string,
   ): Promise<{ postId: string }> {
+    // Only Instagram copy is written with a "First comment:" tail.
+    const { caption, firstComment } =
+      dto.platform === CredentialPlatform.INSTAGRAM
+        ? splitFirstComment(text)
+        : { caption: text, firstComment: undefined };
     const post = await this.postsService.create({
       brandId: dto.brandId,
       category: PostCategory.TEXT,
-      description: text,
+      description: caption,
       format: dto.format ?? PostFormat.STANDARD,
       ingredients: [],
       label: '',
@@ -323,6 +334,21 @@ export class PostDraftGenerationService {
       targetExecutionState: TargetExecutionState.DRAFT,
       userId: identity.userId,
     });
+    if (firstComment) {
+      await this.postsService.create({
+        brandId: dto.brandId,
+        category: PostCategory.TEXT,
+        description: firstComment,
+        ingredients: [],
+        label: FIRST_COMMENT_LABEL,
+        order: 1,
+        organizationId: identity.organizationId,
+        parentId: String(post.id),
+        platform: dto.platform,
+        targetExecutionState: TargetExecutionState.DRAFT,
+        userId: identity.userId,
+      });
+    }
     return { postId: String(post.id) };
   }
 

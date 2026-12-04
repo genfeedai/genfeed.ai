@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import type { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
+import {
+  readDraftFirstComment,
+  saveDraftFirstComment,
+} from '@api/services/agent-orchestrator/tools/agent-draft-first-comment.util';
 import { resolveConfirmedPublishTargets } from '@api/services/agent-orchestrator/tools/agent-publish-confirmed-targets.util';
 import {
   type DraftMediaLookup,
@@ -35,6 +39,7 @@ import {
   type AgentPublishPolicyResult,
   evaluateAgentPublishPolicy,
 } from '@genfeedai/contracts/api-types/contracts/agent-publish-policy.contract';
+import { resolvePostVisibility } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   AgentToolResult,
@@ -489,6 +494,10 @@ const updateAgentDraft = traced(
     const { organizationId, userId } = ctx;
     const text = readAgentPostText(params) || undefined;
     const title = readOptionalString(params.title);
+    const firstComment = readDraftFirstComment(params);
+    if (firstComment && 'error' in firstComment) {
+      return { creditsUsed: 0, error: firstComment.error, success: false };
+    }
     const isChangingMedia = Array.isArray(params.mediaUrls);
     const media = await resolveDraftMediaUrls({
       brandId,
@@ -502,11 +511,16 @@ const updateAgentDraft = traced(
     // An empty list sent on purpose removes the media; a call that leaves
     // mediaUrls out leaves the media as it is.
     const isClearingMedia = isChangingMedia && media.ingredientIds.length === 0;
-    if (text === undefined && title === undefined && !isChangingMedia) {
+    if (
+      text === undefined &&
+      title === undefined &&
+      !isChangingMedia &&
+      !firstComment
+    ) {
       return {
         creditsUsed: 0,
         error:
-          'Send content, title or mediaUrls to change on the draft. Use an empty mediaUrls list to remove its media.',
+          'Send content, title, mediaUrls or firstComment to change on the draft. Use an empty mediaUrls list to remove its media.',
         success: false,
       };
     }
@@ -526,12 +540,25 @@ const updateAgentDraft = traced(
       [],
       { brandId, organizationId, userId },
     );
+    const firstCommentId = firstComment
+      ? await saveDraftFirstComment({
+          brandId,
+          comment: firstComment,
+          ctx,
+          parentId: postId,
+          postsService,
+          visibility: resolvePostVisibility(post.visibility),
+        })
+      : undefined;
     const href = `${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(postId)}`;
     return {
       creditsUsed: 0,
       data: {
         ...serializeAgentPost(post),
         executionState: TargetExecutionState.DRAFT,
+        ...(firstCommentId
+          ? { firstComment: { id: firstCommentId, text: firstComment?.text } }
+          : {}),
         href,
         ...(isChangingMedia
           ? {
@@ -587,6 +614,10 @@ export async function createAgentTextDraft(
   if (media.error !== undefined) {
     return { creditsUsed: 0, error: media.error, success: false };
   }
+  const firstComment = readDraftFirstComment(params);
+  if (firstComment && 'error' in firstComment) {
+    return { creditsUsed: 0, error: firstComment.error, success: false };
+  }
   const text = readAgentPostText(params) ?? '';
   if (!text && media.ingredientIds.length === 0) {
     return {
@@ -616,12 +647,25 @@ export async function createAgentTextDraft(
   } as unknown as CreatePostDto);
 
   const postId = String(post.id);
+  const firstCommentId = firstComment
+    ? await saveDraftFirstComment({
+        brandId,
+        comment: firstComment,
+        ctx,
+        parentId: postId,
+        postsService,
+        visibility,
+      })
+    : undefined;
   const href = `${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(postId)}`;
   const savedTitle = typeof post.label === 'string' ? post.label : title;
   return {
     creditsUsed: 0,
     data: {
       id: postId,
+      ...(firstCommentId
+        ? { firstComment: { id: firstCommentId, text: firstComment?.text } }
+        : {}),
       href,
       title: savedTitle,
       ...(brandId ? { brandId } : {}),
