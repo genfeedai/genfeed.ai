@@ -670,4 +670,222 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
     expect(result.nodeResults.get('sibling-branch')?.status).toBe('completed');
     expect(result.nodeResults.get('dependent-child')).toBeUndefined();
   });
+
+  it('clears suspendedNodes and returns failed when persisting a suspended node result rejects', async () => {
+    const continuationService = {
+      attachInitialOutput: vi.fn().mockResolvedValue({ kind: 'waiting' }),
+    };
+    progressService.trackNodeResult.mockRejectedValueOnce(
+      new Error('trackNodeResult write failed'),
+    );
+    const singleRunner = new WorkflowNodeGraphRunnerService(
+      engineAdapter as never,
+      new WorkflowExecutionGraphService(),
+      progressService as never,
+      nodeProgressTracker as never,
+      reviewGateService as never,
+      undefined,
+      undefined,
+      continuationService as never,
+    );
+
+    const asyncNode = createExecutableActionNode({
+      actionId: 'imageGen',
+      id: 'async-only',
+      label: 'Async Only',
+    });
+    const dag: ExecutableWorkflow = {
+      ...workflow,
+      edges: [],
+      nodes: [asyncNode],
+    };
+
+    engineAdapter.executeNode.mockResolvedValueOnce({
+      creditsUsed: 5,
+      nodeId: 'async-only',
+      output: {
+        id: 'ing-async-err',
+        model: 'flux',
+        provider: 'replicate',
+        status: 'PROCESSING',
+      },
+      retryCount: 0,
+      startedAt: new Date(),
+      status: 'running',
+    });
+
+    const result = await singleRunner.executeNodeGraph(
+      dag,
+      triggerEvent,
+      'execution-suspend-write-fail',
+      {
+        startedAt: new Date(),
+        workflowLabel: 'Suspend Write Fail',
+      },
+    );
+
+    expect(result.status).toBe('failed');
+    expect(result.nodeResults.get('async-only')?.status).toBe('failed');
+    expect(result.nodeResults.get('async-only')?.error).toContain(
+      'trackNodeResult write failed',
+    );
+  });
+
+  it('defers a live concurrent sibling durable claim as running during callback resume instead of failing the graph', async () => {
+    const continuationService = {
+      ownsSuspendedNode: vi.fn().mockResolvedValue(false),
+    };
+    const executionsService = {
+      findOne: vi.fn().mockResolvedValue({
+        nodeResults: [
+          {
+            creditsUsed: 0,
+            nodeId: 'async-branch',
+            output: { url: 'https://cdn.test/img.png' },
+            status: 'completed',
+          },
+        ],
+      }),
+    };
+    const resumeClaimService = {
+      complete: vi.fn().mockResolvedValue(undefined),
+      runWithLeaseHeartbeat: vi.fn(async (_lease, op) =>
+        op(new AbortController().signal),
+      ),
+      tryClaim: vi.fn().mockImplementation(async ({ nodeId }) => {
+        if (nodeId === 'sync-sibling') {
+          return { action: 'skip', status: 'running' };
+        }
+        return {
+          action: 'claimed',
+          lease: {
+            executionId: 'exec-resume-busy',
+            leaseOwnerId: `owner-${nodeId}`,
+            nodeId,
+            organizationId: 'org-1',
+          },
+        };
+      }),
+    };
+
+    const resumeRunner = new WorkflowNodeGraphRunnerService(
+      engineAdapter as never,
+      new WorkflowExecutionGraphService(),
+      progressService as never,
+      nodeProgressTracker as never,
+      reviewGateService as never,
+      executionsService as never,
+      resumeClaimService as never,
+      continuationService as never,
+    );
+
+    const asyncBranch = createExecutableActionNode({
+      actionId: 'imageGen',
+      id: 'async-branch',
+      label: 'Async Branch',
+    });
+    const afterAsync = createExecutableActionNode({
+      actionId: 'publish',
+      id: 'after-async',
+      label: 'After Async',
+    });
+    const syncSibling = createExecutableActionNode({
+      actionId: 'publish',
+      id: 'sync-sibling',
+      label: 'Sync Sibling',
+    });
+    const join = createExecutableActionNode({
+      actionId: 'publish',
+      id: 'join',
+      label: 'Join',
+    });
+
+    const dag: ExecutableWorkflow = {
+      ...workflow,
+      edges: [
+        { id: 'e1', source: 'async-branch', target: 'after-async' },
+        { id: 'e2', source: 'after-async', target: 'join' },
+        { id: 'e3', source: 'sync-sibling', target: 'join' },
+      ],
+      nodes: [asyncBranch, afterAsync, syncSibling, join],
+    };
+
+    const executed: string[] = [];
+    engineAdapter.executeNode.mockImplementation(
+      async (current: ExecutableNode): Promise<NodeExecutionResult> => {
+        executed.push(current.id);
+        return {
+          creditsUsed: 0,
+          nodeId: current.id,
+          output: `done:${current.id}`,
+          retryCount: 0,
+          startedAt: new Date(),
+          status: 'completed',
+        };
+      },
+    );
+
+    const result = await resumeRunner.executeNodeGraph(
+      dag,
+      triggerEvent,
+      'exec-resume-busy',
+      {
+        startedAt: new Date(),
+        workflowLabel: 'Resume With Live Sibling',
+      },
+    );
+
+    expect(result.status).toBe('running');
+    expect(result.error).toBeUndefined();
+    expect(executed).toEqual(['after-async']);
+    expect(result.nodeResults.get('after-async')?.status).toBe('completed');
+    expect(result.nodeResults.get('join')).toBeUndefined();
+  });
+
+  it('still fails when a provider-callback node has a running durable claim without an active continuation', async () => {
+    const continuationService = {
+      ownsSuspendedNode: vi.fn().mockResolvedValue(false),
+    };
+    const orphanClaimService = {
+      complete: vi.fn(),
+      runWithLeaseHeartbeat: vi.fn(),
+      tryClaim: vi
+        .fn()
+        .mockResolvedValue({ action: 'skip', status: 'running' }),
+    };
+    const orphanRunner = new WorkflowNodeGraphRunnerService(
+      engineAdapter as never,
+      new WorkflowExecutionGraphService(),
+      progressService as never,
+      nodeProgressTracker as never,
+      reviewGateService as never,
+      undefined,
+      orphanClaimService as never,
+      continuationService as never,
+    );
+
+    const orphanAsync = createExecutableActionNode({
+      actionId: 'imageGen',
+      id: 'orphan-async',
+      label: 'Orphan Async',
+    });
+    const dag: ExecutableWorkflow = {
+      ...workflow,
+      edges: [],
+      nodes: [orphanAsync],
+    };
+
+    const result = await orphanRunner.executeNodeGraph(
+      dag,
+      triggerEvent,
+      'exec-orphan-async',
+      {
+        startedAt: new Date(),
+        workflowLabel: 'Orphan Async',
+      },
+    );
+
+    expect(result.status).toBe('failed');
+    expect(result.error).toContain('durable claim busy');
+  });
 });

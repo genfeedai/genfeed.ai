@@ -215,16 +215,24 @@ export class FilesService {
       return;
     }
     let nextIndex = 0;
+    const failures: unknown[] = [];
     const workerCount = Math.min(maxConcurrency, tasks.length);
     await Promise.all(
       Array.from({ length: workerCount }, async () => {
-        while (nextIndex < tasks.length) {
+        while (failures.length === 0 && nextIndex < tasks.length) {
           const currentIndex = nextIndex;
           nextIndex += 1;
-          await tasks[currentIndex]();
+          try {
+            await tasks[currentIndex]();
+          } catch (error: unknown) {
+            failures.push(error);
+          }
         }
       }),
     );
+    if (failures.length > 0) {
+      throw failures[0];
+    }
   }
 
   public async downloadFile(

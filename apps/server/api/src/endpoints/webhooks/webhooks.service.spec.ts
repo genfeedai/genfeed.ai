@@ -943,6 +943,39 @@ describe('WebhooksService', () => {
       },
     );
 
+    it('replaces the timeout marker after a lost failure CAS so a late success callback cannot reopen it', async () => {
+      ingredientsService.findOne
+        .mockResolvedValueOnce(mockIngredientDoc)
+        .mockResolvedValueOnce({
+          ...mockIngredientDoc,
+          generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+          status: IngredientStatus.FAILED,
+        });
+      ingredientsService.patchAll
+        .mockResolvedValueOnce({ modifiedCount: 0 })
+        .mockResolvedValueOnce({ modifiedCount: 1 });
+
+      await service.handleFailedGenerationForIngredient(
+        mockIngredientId.toString(),
+        errorMessage,
+      );
+
+      expect(generationBilling.releaseOutput).toHaveBeenCalledExactlyOnceWith(
+        mockIngredientId.toString(),
+        mockOrgId,
+      );
+      expect(ingredientsService.patchAll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+          id: mockIngredientId.toString(),
+          isDeleted: false,
+          organizationId: mockOrgId,
+          status: IngredientStatus.FAILED,
+        }),
+        { generationError: errorMessage },
+      );
+    });
+
     it('releases the output credit hold when the generation fails', async () => {
       await service.handleFailedGeneration(externalId, errorMessage);
 

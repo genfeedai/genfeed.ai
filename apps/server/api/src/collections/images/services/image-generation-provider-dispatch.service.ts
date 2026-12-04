@@ -81,6 +81,11 @@ type OutputDocument = Pick<
   'ingredientData' | 'metadataData'
 >;
 
+type ActiveOutputDispatch = {
+  document?: OutputDocument;
+  externalProvider?: ImageGenerationContext['modelProvider'];
+};
+
 const MAX_PARALLEL_IMAGE_OUTPUTS = 4;
 
 /**
@@ -100,7 +105,8 @@ export class ImageGenerationProviderDispatchService {
     OutputDocument[]
   >();
 
-  private readonly activeDocument = new AsyncLocalStorage<OutputDocument>();
+  private readonly activeDispatch =
+    new AsyncLocalStorage<ActiveOutputDispatch>();
 
   private readonly submissionStarted = new WeakMap<
     ImageGenerationContext,
@@ -171,24 +177,32 @@ export class ImageGenerationProviderDispatchService {
       return null;
     }
 
+    const externalProvider =
+      context.routedDispatch?.provider ??
+      this.providerRegistry.providerFor(context.model, context.modelProvider);
+
     if (quote && routed?.fallback && !byokApiKeyOverride) {
+      const fallbackOffer = routed.fallback;
       installRoutedFallback(
         {
           metadataService: this.metadataService,
-          getActiveDocument: () => this.activeDocument.getStore(),
-          prepareProvider: (current) => this.prepareProvider(current),
+          getActiveDocument: () => this.activeDispatch.getStore()?.document,
+          prepareProvider: (current) => {
+            const active = this.activeDispatch.getStore();
+            if (active) {
+              active.externalProvider = fallbackOffer.provider;
+            }
+            return this.prepareProvider(current);
+          },
         },
         context,
         provider,
         quote,
         routed,
-        routed.fallback,
+        fallbackOffer,
       );
     }
 
-    const externalProvider =
-      context.routedDispatch?.provider ??
-      this.providerRegistry.providerFor(context.model, context.modelProvider);
     if (externalProvider) {
       await this.metadataService.patch(
         context.metadataData.id,
@@ -251,7 +265,12 @@ export class ImageGenerationProviderDispatchService {
           throw error;
         }
       }
-      generationPromise = this.execute(context, provider, pollIds);
+      generationPromise = this.execute(
+        context,
+        provider,
+        pollIds,
+        externalProvider ?? undefined,
+      );
     } catch (error: unknown) {
       await this.generationBilling.releasePool(billing);
       throw error;
@@ -279,7 +298,7 @@ export class ImageGenerationProviderDispatchService {
         providerRegistry: this.providerRegistry,
         metadataService: this.metadataService,
         getBatchDocuments: (current) => this.batchDocuments.get(current),
-        getActiveDocument: () => this.activeDocument.getStore(),
+        getActiveDocument: () => this.activeDispatch.getStore()?.document,
         beginSubmission: (current, ids) => this.beginSubmission(current, ids),
         patchExternalId: (metadataId, result, current, ingredientId) =>
           this.patchExternalId(metadataId, result, current, ingredientId),
@@ -333,18 +352,30 @@ export class ImageGenerationProviderDispatchService {
     context: ImageGenerationContext,
     provider: PreparedImageGenerationProvider,
     pollIds: string[],
+    initialExternalProvider?: ImageGenerationContext['modelProvider'],
   ): Promise<unknown> {
     const path = resolveImageDispatchExecutePath({
       outputStrategy: provider.outputStrategy,
       outputs: context.outputs,
     });
     if (path === 'batch') {
-      return this.executeBatch(context, provider, pollIds);
+      return this.activeDispatch.run(
+        { externalProvider: initialExternalProvider },
+        () => this.executeBatch(context, provider, pollIds),
+      );
     }
     if (path === 'sequential') {
-      return this.executeSequential(context, provider, pollIds);
+      return this.executeSequential(
+        context,
+        provider,
+        pollIds,
+        initialExternalProvider,
+      );
     }
-    return this.executeSingle(context, provider);
+    return this.activeDispatch.run(
+      { externalProvider: initialExternalProvider },
+      () => this.executeSingle(context, provider),
+    );
   }
 
   private async executeSingle(
@@ -498,24 +529,31 @@ export class ImageGenerationProviderDispatchService {
     context: ImageGenerationContext,
     provider: PreparedImageGenerationProvider,
     pollIds: string[],
+    initialExternalProvider?: ImageGenerationContext['modelProvider'],
   ): Promise<string> {
     let primaryId: string;
     try {
-      if (!provider.tracksSubmissionStarted)
-        this.beginSubmission(context, [context.ingredientData.id]);
-      const primaryResult = await provider.generate();
-      primaryId = requireExternalId(primaryResult);
-      await this.patchExternalId(
-        context.metadataData.id,
-        primaryResult,
-        context,
-        context.ingredientData.id,
-      );
-      await this.finalizeReturnedOutput(
-        context,
-        context.ingredientData.id,
-        context.metadataData.id,
-        primaryResult,
+      primaryId = await this.activeDispatch.run(
+        { externalProvider: initialExternalProvider },
+        async () => {
+          if (!provider.tracksSubmissionStarted)
+            this.beginSubmission(context, [context.ingredientData.id]);
+          const primaryResult = await provider.generate();
+          const externalId = requireExternalId(primaryResult);
+          await this.patchExternalId(
+            context.metadataData.id,
+            primaryResult,
+            context,
+            context.ingredientData.id,
+          );
+          await this.finalizeReturnedOutput(
+            context,
+            context.ingredientData.id,
+            context.metadataData.id,
+            primaryResult,
+          );
+          return externalId;
+        },
       );
     } catch (error: unknown) {
       return this.handleProviderFailure(context, error, provider.failureLabel);
@@ -536,7 +574,11 @@ export class ImageGenerationProviderDispatchService {
       );
       const settled = await Promise.allSettled(
         Array.from({ length: batchSize }, () =>
-          this.createSequentialOutput(context, provider),
+          this.createSequentialOutput(
+            context,
+            provider,
+            initialExternalProvider,
+          ),
         ),
       );
       let firstError: unknown;
@@ -574,51 +616,55 @@ export class ImageGenerationProviderDispatchService {
   private async createSequentialOutput(
     context: ImageGenerationContext,
     provider: PreparedImageGenerationProvider,
+    initialExternalProvider?: ImageGenerationContext['modelProvider'],
   ): Promise<string> {
     let ingredientId: ImageGenerationSavedIngredient['id'] | null = null;
     try {
       const documents = await this.createAdditionalDocuments(context);
       ingredientId = documents.ingredientData.id;
       await this.admitOutput(context, ingredientId);
-      await this.activeDocument.run(documents, async () => {
-        if (!provider.tracksSubmissionStarted)
-          this.beginSubmission(context, [documents.ingredientData.id]);
-        const result = await provider.generate();
-        await Promise.all([
-          this.patchExternalId(
+      await this.activeDispatch.run(
+        { document: documents, externalProvider: initialExternalProvider },
+        async () => {
+          if (!provider.tracksSubmissionStarted)
+            this.beginSubmission(context, [documents.ingredientData.id]);
+          const result = await provider.generate();
+          await Promise.all([
+            this.patchExternalId(
+              documents.metadataData.id,
+              result,
+              context,
+              documents.ingredientData.id,
+            ),
+            this.imagesService.patch(documents.ingredientData.id, {
+              promptId: context.promptData.id,
+            }),
+          ]);
+          await this.finalizeReturnedOutput(
+            context,
+            documents.ingredientData.id,
             documents.metadataData.id,
             result,
-            context,
-            documents.ingredientData.id,
-          ),
-          this.imagesService.patch(documents.ingredientData.id, {
-            promptId: context.promptData.id,
-          }),
-        ]);
-        await this.finalizeReturnedOutput(
-          context,
-          documents.ingredientData.id,
-          documents.metadataData.id,
-          result,
-        );
+          );
 
-        try {
-          await this.createPlaceholderActivity(
-            context,
-            documents.ingredientData.id,
-          );
-        } catch (activityError: unknown) {
-          if (
-            shouldFailAdditionalActivity(provider.additionalActivityFailure)
-          ) {
-            throw activityError;
+          try {
+            await this.createPlaceholderActivity(
+              context,
+              documents.ingredientData.id,
+            );
+          } catch (activityError: unknown) {
+            if (
+              shouldFailAdditionalActivity(provider.additionalActivityFailure)
+            ) {
+              throw activityError;
+            }
+            this.loggerService.error(
+              'Failed to publish placeholder activity for additional output',
+              { error: activityError },
+            );
           }
-          this.loggerService.error(
-            'Failed to publish placeholder activity for additional output',
-            { error: activityError },
-          );
-        }
-      });
+        },
+      );
 
       return documents.ingredientData.id.toString();
     } catch (error: unknown) {
@@ -708,6 +754,7 @@ export class ImageGenerationProviderDispatchService {
         new MetadataEntity({
           externalId,
           externalProvider:
+            this.activeDispatch.getStore()?.externalProvider ??
             context.routedDispatch?.provider ??
             this.providerRegistry.providerFor(
               context.model,

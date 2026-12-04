@@ -517,27 +517,13 @@ export class WebhooksService {
         : errorMessage;
     if (ingredient.status !== IngredientStatus.PROCESSING) {
       if (ingredient.status === IngredientStatus.FAILED) {
-        await this.generationSettlement.releaseOutput(
+        await this.confirmAlreadyFailedIngredient(
           ingredientId,
+          ingredient.id.toString(),
           ingredient.organizationId,
+          ingredient.generationError,
+          generationError,
         );
-        // The provider confirmed the failure the cron only guessed at, and the
-        // hold is gone, so a later success callback must not reopen it.
-        if (ingredient.generationError === INGREDIENT_PROCESSING_TIMEOUT_ERROR)
-          await this.ingredientsService.patchAll(
-            {
-              generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
-              id: ingredient.id.toString(),
-              ...(ingredient.organizationId
-                ? { organizationId: ingredient.organizationId }
-                : {}),
-              isDeleted: false,
-              status: IngredientStatus.FAILED,
-            },
-            {
-              generationError,
-            },
-          );
       }
       return;
     }
@@ -551,13 +537,17 @@ export class WebhooksService {
     if (!claimed) {
       const latest = await this.ingredientsService.findOneSelect(
         { id: ingredientId },
-        { organizationId: true, status: true },
+        { generationError: true, organizationId: true, status: true },
       );
-      if (latest?.status === IngredientStatus.FAILED)
-        await this.generationSettlement.releaseOutput(
+      if (latest?.status === IngredientStatus.FAILED) {
+        await this.confirmAlreadyFailedIngredient(
           ingredientId,
+          ingredient.id.toString(),
           latest.organizationId,
+          latest.generationError,
+          generationError,
         );
+      }
       return;
     }
 
@@ -616,6 +606,32 @@ export class WebhooksService {
     await this.cacheService.invalidateByTags([
       categoryToPlural(ingredient.category),
     ]);
+  }
+
+  private async confirmAlreadyFailedIngredient(
+    ingredientId: string,
+    recordId: string,
+    organizationId: string | null | undefined,
+    existingGenerationError: string | null | undefined,
+    generationError: string,
+  ): Promise<void> {
+    await this.generationSettlement.releaseOutput(ingredientId, organizationId);
+    // The provider confirmed the failure the cron only guessed at, and the
+    // hold is gone, so a later success callback must not reopen it.
+    if (existingGenerationError === INGREDIENT_PROCESSING_TIMEOUT_ERROR) {
+      await this.ingredientsService.patchAll(
+        {
+          generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+          id: recordId,
+          ...(organizationId ? { organizationId } : {}),
+          isDeleted: false,
+          status: IngredientStatus.FAILED,
+        },
+        {
+          generationError,
+        },
+      );
+    }
   }
 
   /**

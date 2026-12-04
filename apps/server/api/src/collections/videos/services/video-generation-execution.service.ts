@@ -100,6 +100,7 @@ export class VideoGenerationExecutionService {
 
   async execute(context: VideoGenerationContext): Promise<void> {
     const accepted = new Set<string>();
+    let outputErrors: Map<string, unknown> | undefined;
     await this.createPlaceholderActivity({
       brandId: context.brand.id,
       ingredientId: context.ingredientData.id,
@@ -121,7 +122,13 @@ export class VideoGenerationExecutionService {
       if (placement === 'batch') {
         await this.createBatchOutputs(context, outputs, accepted);
       } else if (placement === 'sequential') {
-        await this.createSequentialOutputs(context, outputs, accepted);
+        outputErrors = new Map<string, unknown>();
+        await this.createSequentialOutputs(
+          context,
+          outputs,
+          accepted,
+          outputErrors,
+        );
       } else {
         await this.admitOutput(
           context,
@@ -143,7 +150,7 @@ export class VideoGenerationExecutionService {
         );
       }
     } catch (error: unknown) {
-      await this.failPendingOutputs(context, error, accepted);
+      await this.failPendingOutputs(context, error, accepted, outputErrors);
       throw this.toDispatchException(error);
     }
   }
@@ -257,6 +264,7 @@ export class VideoGenerationExecutionService {
     context: VideoGenerationContext,
     outputs: number,
     accepted: Set<string>,
+    outputErrors: Map<string, unknown>,
   ): Promise<void> {
     const allTasks: Promise<void>[] = [];
     const inFlight = new Set<Promise<void>>();
@@ -283,6 +291,7 @@ export class VideoGenerationExecutionService {
       };
 
       const task = (async () => {
+        let id: string | undefined;
         try {
           const documents =
             index === 0
@@ -291,7 +300,7 @@ export class VideoGenerationExecutionService {
                   metadataData: context.metadataData,
                 }
               : await this.createAdditionalDocuments(context);
-          const id = documents.ingredientData.id.toString();
+          id = documents.ingredientData.id.toString();
           if (index > 0) context.pendingIngredientIds.push(id);
           await this.admitOutput(context, id, outputs);
           const generation = await this.dispatch(
@@ -318,6 +327,7 @@ export class VideoGenerationExecutionService {
               userId: context.user.userId ?? context.user.id,
             });
         } catch (error: unknown) {
+          if (id) outputErrors.set(id, error);
           if (!started) {
             started = true;
             rejectDispatchStarted(error);
@@ -731,12 +741,15 @@ export class VideoGenerationExecutionService {
     context: VideoGenerationContext,
     error: unknown,
     accepted = new Set<string>(),
+    outputErrors?: ReadonlyMap<string, unknown>,
   ): Promise<void> {
     this.loggerService.error('VideoGenerationService create failed', error);
+    const errorForOutput = (ingredientId: string): unknown =>
+      outputErrors ? outputErrors.get(ingredientId) : error;
     const failedIds = context.pendingIngredientIds.filter(
       (id) =>
         !accepted.has(id) &&
-        !this.hasUncertainCinemaSubmission(context, [id], error),
+        !this.hasUncertainCinemaSubmission(context, [id], errorForOutput(id)),
     );
     if (
       (context.request as unknown as DeferredCreditsRequest | undefined)
@@ -744,13 +757,14 @@ export class VideoGenerationExecutionService {
     ) {
       await Promise.all(
         failedIds.map(async (pendingId) => {
+          const outputError = errorForOutput(pendingId);
           if (
             this.submissionStarted.get(context)?.has(pendingId) &&
-            !isReplicateSubmissionRejected(error)
+            !isReplicateSubmissionRejected(outputError)
           ) {
             this.loggerService.error(
               'Video provider submission outcome is unknown; retain funding',
-              error,
+              outputError ?? error,
               { ingredientId: pendingId },
             );
             return;
@@ -785,8 +799,9 @@ export class VideoGenerationExecutionService {
       ),
     );
     await Promise.all(
-      failedIds.map((pendingId) =>
-        this.failedGenerationService.handleFailedVideoGeneration(
+      failedIds.map((pendingId) => {
+        const outputError = errorForOutput(pendingId) ?? error;
+        return this.failedGenerationService.handleFailedVideoGeneration(
           this.videosService,
           pendingId,
           context.user.organizationId,
@@ -800,12 +815,12 @@ export class VideoGenerationExecutionService {
             source: ActivitySource.VIDEO_GENERATION,
             userId: context.user.userId,
             value: JSON.stringify({
-              error: (error as Error)?.message || 'Generation failed',
+              error: (outputError as Error)?.message || 'Generation failed',
               ingredientId: pendingId,
             }),
           },
-        ),
-      ),
+        );
+      }),
     );
   }
 

@@ -1,13 +1,43 @@
+const safeFetchMock = vi.hoisted(() => vi.fn());
+vi.mock('@libs/security/destination-guard', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@libs/security/destination-guard')
+  >()),
+  safeFetch: safeFetchMock,
+}));
+
 import { ConfigService } from '@files/config/config.service';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
-import { S3Service } from '@files/services/s3/s3.service';
+import {
+  REVALIDATING_CACHE_CONTROL,
+  S3Service,
+} from '@files/services/s3/s3.service';
 import { VideoThumbnailService } from '@files/services/thumbnails/video-thumbnail.service';
 import { WatermarkExportService } from '@files/services/watermark-export/watermark-export.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { DestinationGuardError } from '@libs/security/destination-guard';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import sharp from 'sharp';
 import type { Mocked } from 'vitest';
+
+function createRangeProbeResponse(
+  url: string,
+  options: { status?: number; acceptRanges?: string | null } = {},
+) {
+  const status = options.status ?? 206;
+  const headers = new Headers();
+  if (options.acceptRanges !== null) {
+    headers.set('accept-ranges', options.acceptRanges ?? 'bytes');
+  }
+  return {
+    body: { cancel: vi.fn().mockResolvedValue(undefined) },
+    headers,
+    ok: status >= 200 && status < 300,
+    status,
+    url,
+  };
+}
 
 async function writeStubJpeg(outputPath: string): Promise<void> {
   await sharp({
@@ -30,10 +60,21 @@ describe('VideoThumbnailService', () => {
   const applyToImage = vi.fn(async (image: Buffer) => image);
 
   beforeEach(async () => {
+    vi.clearAllMocks();
     config.isAuthorizedMediaDeliveryEnabled = false;
+    safeFetchMock.mockImplementation(async (url: string) =>
+      createRangeProbeResponse(url),
+    );
     const mockFFmpegService = {
       cleanupTempFiles: vi.fn(),
       executeFFmpeg: vi.fn().mockResolvedValue(undefined),
+      executeFFmpegCapture: vi
+        .fn()
+        .mockImplementation(async (args: string[]) => {
+          const outputPath = args[args.length - 1];
+          await writeStubJpeg(outputPath);
+          return { code: 0, stderr: '', stdout: '' };
+        }),
       extractFrame: vi
         .fn()
         .mockImplementation(async (_inputPath: string, outputPath: string) =>
@@ -213,7 +254,7 @@ describe('VideoThumbnailService', () => {
   });
 
   describe('generateThumbnail', () => {
-    it('should generate thumbnail from video URL', async () => {
+    it('extracts a remote video frame via fast-seek HTTP range without downloading the full video', async () => {
       const videoUrl = 'https://example.com/video.mp4';
       const ingredientId = 'test-id';
 
@@ -222,15 +263,132 @@ describe('VideoThumbnailService', () => {
         ingredientId,
       );
 
-      expect(s3Service.downloadFromUrl).toHaveBeenCalled();
-      expect(ffmpegService.extractFrame).toHaveBeenCalled();
+      expect(safeFetchMock).toHaveBeenCalledWith(
+        videoUrl,
+        expect.objectContaining({
+          headers: { Range: 'bytes=0-0' },
+        }),
+      );
+      expect(ffmpegService.executeFFmpegCapture).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          '-protocol_whitelist',
+          'file,http,https,tcp,tls,crypto',
+          '-ss',
+          '1',
+          '-i',
+          videoUrl,
+          '-frames:v',
+          '1',
+        ]),
+      );
+      expect(s3Service.downloadFromUrl).not.toHaveBeenCalled();
+      expect(ffmpegService.extractFrame).not.toHaveBeenCalled();
       expect(s3Service.uploadBuffer).toHaveBeenCalledWith(
         expect.any(String),
         expect.any(Buffer),
         'image/jpeg',
+        REVALIDATING_CACHE_CONTROL,
       );
       expect(s3Service.uploadFile).not.toHaveBeenCalled();
       expect(thumbnailUrl).toContain('thumbnails/test-id');
+    });
+
+    it('falls back to downloading the full video when fast-seek ffmpeg exits non-zero', async () => {
+      const videoUrl = 'https://example.com/video.mp4';
+      ffmpegService.executeFFmpegCapture.mockResolvedValueOnce({
+        code: 1,
+        stderr: 'HTTP 416 range error',
+        stdout: '',
+      });
+
+      const thumbnailUrl = await service.generateThumbnail(videoUrl, 'test-id');
+
+      expect(ffmpegService.executeFFmpegCapture).toHaveBeenCalledTimes(1);
+      expect(s3Service.downloadFromUrl).toHaveBeenCalledWith(
+        videoUrl,
+        expect.stringContaining('input.mp4'),
+      );
+      expect(ffmpegService.extractFrame).toHaveBeenCalledWith(
+        expect.stringContaining('input.mp4'),
+        expect.stringContaining('thumbnail.jpg'),
+        1,
+      );
+      expect(thumbnailUrl).toContain('thumbnails/test-id');
+    });
+
+    it('falls back to downloading the full video when the remote server does not advertise range support', async () => {
+      const videoUrl = 'https://example.com/no-range.mp4';
+      safeFetchMock.mockResolvedValueOnce(
+        createRangeProbeResponse(videoUrl, {
+          acceptRanges: null,
+          status: 200,
+        }),
+      );
+
+      await service.generateThumbnail(videoUrl, 'test-id');
+
+      expect(ffmpegService.executeFFmpegCapture).not.toHaveBeenCalled();
+      expect(s3Service.downloadFromUrl).toHaveBeenCalledWith(
+        videoUrl,
+        expect.stringContaining('input.mp4'),
+      );
+      expect(ffmpegService.extractFrame).toHaveBeenCalledTimes(1);
+    });
+
+    it('preserves SSRF validation and fails closed without invoking ffmpeg or fallback download', async () => {
+      safeFetchMock.mockRejectedValueOnce(
+        new DestinationGuardError(
+          'Destination resolves to a private or reserved address: 169.254.169.254',
+        ),
+      );
+
+      await expect(
+        service.generateThumbnail(
+          'http://169.254.169.254/latest/meta-data',
+          'test-id',
+        ),
+      ).rejects.toThrow(DestinationGuardError);
+
+      expect(ffmpegService.executeFFmpegCapture).not.toHaveBeenCalled();
+      expect(s3Service.downloadFromUrl).not.toHaveBeenCalled();
+      expect(ffmpegService.extractFrame).not.toHaveBeenCalled();
+    });
+
+    it('uses a revalidating cache policy for reused plain keys and leaves unique cover/authorized keys immutable', async () => {
+      await service.generateThumbnail(
+        'https://example.com/video.mp4',
+        'ingredient-reused',
+      );
+      expect(s3Service.uploadBuffer).toHaveBeenLastCalledWith(
+        'thumbnails/ingredient-reused',
+        expect.any(Buffer),
+        'image/jpeg',
+        REVALIDATING_CACHE_CONTROL,
+      );
+
+      await service.generateThumbnail(
+        'https://example.com/video.mp4',
+        'ingredient-reused',
+        1,
+        1080,
+        'Title',
+      );
+      expect(s3Service.uploadBuffer).toHaveBeenLastCalledWith(
+        expect.stringMatching(/^thumbnails\/[a-f0-9-]{36}$/),
+        expect.any(Buffer),
+        'image/jpeg',
+      );
+
+      config.isAuthorizedMediaDeliveryEnabled = true;
+      await service.generateThumbnail(
+        'https://example.com/video.mp4',
+        'ingredient-reused',
+      );
+      expect(s3Service.uploadBuffer).toHaveBeenLastCalledWith(
+        expect.stringMatching(/^thumbnails\/[a-f0-9-]{36}$/),
+        expect.any(Buffer),
+        'image/jpeg',
+      );
     });
 
     it('rejects a traversal ingredient ID before requesting a temp path', async () => {
@@ -255,10 +413,8 @@ describe('VideoThumbnailService', () => {
         'thumbnail',
         ingredientId,
       );
-      expect(ffmpegService.extractFrame).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        timeInSeconds,
+      expect(ffmpegService.executeFFmpegCapture).toHaveBeenCalledWith(
+        expect.arrayContaining(['-ss', '2', '-i', videoUrl]),
       );
     });
 
@@ -285,6 +441,7 @@ describe('VideoThumbnailService', () => {
         expect.any(String),
         expect.any(Buffer),
         'image/jpeg',
+        REVALIDATING_CACHE_CONTROL,
       );
     });
   });
@@ -297,7 +454,12 @@ describe('VideoThumbnailService', () => {
       await service.generateThumbnailFromS3Key(s3Key, ingredientId);
 
       expect(s3Service.getPublicUrl).toHaveBeenCalledWith(s3Key);
-      expect(s3Service.downloadFromUrl).toHaveBeenCalled();
+      expect(ffmpegService.executeFFmpegCapture).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          '-i',
+          `https://bucket.s3.amazonaws.com/${s3Key}`,
+        ]),
+      );
     });
   });
 });

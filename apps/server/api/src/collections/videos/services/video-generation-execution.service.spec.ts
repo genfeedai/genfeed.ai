@@ -1102,5 +1102,86 @@ describe('VideoGenerationExecutionService', () => {
         'ingredient-3',
       ]);
     });
+
+    it('classifies deferred credit release per output so a sibling 402 never releases an ambiguous submission', async () => {
+      const state = createHarness();
+      const quote = quoteModelBillablePricing(
+        billableProfile(),
+        {
+          modelKey: 'test/model',
+          provider: 'replicate',
+          outputs: 3,
+          requests: 3,
+        },
+        1,
+        '2026-09-30T00:00:00.000Z',
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+
+      let docCount = 1;
+      state.sharedService.createMediaDocuments.mockImplementation(async () => {
+        docCount += 1;
+        return {
+          ingredientData: { id: `ingredient-${docCount}` },
+          metadataData: { id: `metadata-${docCount}` },
+        };
+      });
+
+      const replicate402 = new ReplicateProviderError(
+        AgentFailureReason.INSUFFICIENT_CREDITS,
+        'provider out of credit',
+        { statusCode: 402, isRetryable: false },
+      );
+      const ambiguousError = new Error('socket hang up after submission');
+
+      let dispatchCall = 0;
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          dispatchCall += 1;
+          const call = dispatchCall;
+          params.onProviderSubmissionStarted();
+          if (call === 1) {
+            return {
+              completion: 'polling',
+              externalId: 'ext-1',
+              provider: 'replicate',
+            };
+          }
+          if (call === 2) {
+            throw replicate402;
+          }
+          throw ambiguousError;
+        },
+      );
+
+      const context = buildContext({
+        createVideoDto: { outputs: 3 } as never,
+        pendingIngredientIds: ['ingredient-1'],
+        request: {
+          creditsConfig: {
+            modelQuote: quote.snapshot,
+            amount: quote.snapshot.credits,
+            settlement: 'completion',
+            reservationId: 'hold-1',
+          },
+        } as never,
+      });
+
+      await expect(state.service.execute(context)).rejects.toBeInstanceOf(
+        HttpException,
+      );
+
+      expect(state.videosService.patchAll).toHaveBeenCalledTimes(1);
+      expect(state.videosService.patchAll).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'ingredient-2', status: 'PROCESSING' }),
+        expect.objectContaining({
+          status: 'FAILED',
+          isGenerationFailureConfirmed: true,
+        }),
+      );
+      expect(
+        state.generationBilling.releaseOutput,
+      ).toHaveBeenCalledExactlyOnceWith('ingredient-2', 'org-1');
+    });
   });
 });

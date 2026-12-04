@@ -1719,4 +1719,145 @@ describe('ImageGenerationProviderDispatchService', () => {
       'ingredient-3',
     ]);
   });
+
+  it('records each concurrent sequential output externalProvider from its own accepting provider when a sibling falls back', async () => {
+    const quote = quoteModelBillablePricing(
+      billableProfile(),
+      {
+        modelKey: 'test/model',
+        provider: 'replicate',
+        outputs: 3,
+        requests: 3,
+      },
+      1,
+      '2026-10-23T00:00:00.000Z',
+    );
+    if (quote.status !== 'priced') throw new Error(quote.reason);
+    const routed = {
+      offerId: 'primary',
+      executionModelKey: 'test/model',
+      endpoint: 'test/model',
+      provider: 'replicate',
+      schemaFamily: null,
+      fallback: {
+        offerId: 'backup',
+        executionModelKey: 'fal/test',
+        endpoint: 'fal/test',
+        provider: 'fal',
+        schemaFamily: null,
+        rateVersion: quote.snapshot.rateVersion,
+        providerCostUsd: 0.02,
+      },
+    };
+    metadataService.prisma.modelProviderOffer.findFirst.mockImplementation(
+      async ({ where }) => {
+        const target = where.id === 'primary' ? routed : routed.fallback;
+        return {
+          model: { pinnedProvider: null },
+          executionModel: {
+            provider: target.provider,
+            endpoint: target.endpoint,
+            reviewedProviderContractVersion: quote.snapshot.rateVersion,
+            providerInputSchema: {
+              type: 'object',
+              properties: { prompt: { type: 'string' } },
+              required: ['prompt'],
+              additionalProperties: false,
+            },
+          },
+        };
+      },
+    );
+
+    let docIndex = 1;
+    sharedService.createMediaDocuments.mockImplementation(async () => {
+      docIndex += 1;
+      return {
+        ingredientData: { id: `ingredient-${docIndex}` },
+        metadataData: { id: `metadata-${docIndex}` },
+      };
+    });
+
+    let releaseOutput2Primary!: () => void;
+    let output3FallbackDone!: () => void;
+    const output2PrimaryGate = new Promise<void>((resolve) => {
+      releaseOutput2Primary = resolve;
+    });
+    const output3FallbackDonePromise = new Promise<void>((resolve) => {
+      output3FallbackDone = resolve;
+    });
+
+    let primaryCallCount = 0;
+    const primary = vi.fn().mockImplementation(async () => {
+      primaryCallCount += 1;
+      const call = primaryCallCount;
+      if (call === 1) {
+        return { kind: 'external-id', externalId: 'primary-job-1' };
+      }
+      if (call === 2) {
+        await output2PrimaryGate;
+        return { kind: 'external-id', externalId: 'primary-job-2' };
+      }
+      throw new Error('primary transient 503');
+    });
+    const backup = vi.fn().mockImplementation(async () => {
+      output3FallbackDone();
+      return { kind: 'external-id', externalId: 'backup-job-3' };
+    });
+
+    const prepare = vi
+      .spyOn(providerRegistry, 'prepare')
+      .mockImplementation(async (request) => ({
+        additionalActivityFailure: 'fail',
+        additionalFailureLabel: 'additional output',
+        additionalPlaceholderFailureLabel: 'additional placeholder',
+        completionKind: 'poll-multiple',
+        failureLabel: 'image generation',
+        generate: request.modelProvider === 'replicate' ? primary : backup,
+        outputStrategy: 'sequential',
+        trackAdditionalOutputsInResponse: false,
+      }));
+
+    const context = buildContext({
+      model: 'test/model',
+      outputs: 3,
+      request: {
+        creditsConfig: {
+          modelQuote: { ...quote.snapshot, routedDispatch: routed },
+          amount: quote.snapshot.credits,
+          reservationId: 'hold-1',
+          settlement: 'completion',
+        },
+      } as never,
+    });
+
+    try {
+      const plan = await service.dispatch(context);
+      await output3FallbackDonePromise;
+      releaseOutput2Primary();
+      await plan?.generationPromise;
+
+      const patchCalls = metadataService.patch.mock.calls as Array<
+        [string, { externalId?: string; externalProvider?: string }]
+      >;
+      const output2ExternalIdPatch = patchCalls.find(
+        ([metadataId, entity]) =>
+          metadataId === 'metadata-2' && entity.externalId === 'primary-job-2',
+      );
+      const output3ExternalIdPatch = patchCalls.find(
+        ([metadataId, entity]) =>
+          metadataId === 'metadata-3' && entity.externalId === 'backup-job-3',
+      );
+      expect(output2ExternalIdPatch?.[1]).toMatchObject({
+        externalId: 'primary-job-2',
+        externalProvider: 'replicate',
+      });
+      expect(output3ExternalIdPatch?.[1]).toMatchObject({
+        externalId: 'backup-job-3',
+        externalProvider: 'fal',
+      });
+    } finally {
+      prepare.mockRestore();
+    }
+  });
 });

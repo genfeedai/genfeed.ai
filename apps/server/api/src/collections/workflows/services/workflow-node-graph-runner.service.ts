@@ -474,10 +474,8 @@ export class WorkflowNodeGraphRunnerService {
       return { kind: 'continue' };
     }
     if (claim.action === 'busy') {
-      return this.failGraphPass(
-        state,
-        `Node ${node.id} is already running (idempotency claim busy)`,
-      );
+      state.suspendedNodes.add(node.id);
+      return { kind: 'suspended' };
     }
     state.ownedClaimKeys.add(claim.key);
     return { claim, durableLease: durable.lease };
@@ -517,17 +515,20 @@ export class WorkflowNodeGraphRunnerService {
       return { lease: durable.lease };
     }
     if (durable.status === 'running') {
-      const ownsSuspension =
-        action?.completionMode === 'provider-callback' &&
-        this.nodeContinuationService &&
-        (await this.nodeContinuationService.ownsSuspendedNode({
-          actionId,
-          executionId: state.executionId,
-          nodeId: node.id,
-          organizationId: state.workflow.organizationId,
-          workflowVersionId: state.workflow.versionId,
-        }));
-      if (ownsSuspension) {
+      const isProviderCallback = action?.completionMode === 'provider-callback';
+      const shouldDefer =
+        !isProviderCallback ||
+        Boolean(
+          this.nodeContinuationService &&
+            (await this.nodeContinuationService.ownsSuspendedNode({
+              actionId,
+              executionId: state.executionId,
+              nodeId: node.id,
+              organizationId: state.workflow.organizationId,
+              workflowVersionId: state.workflow.versionId,
+            })),
+        );
+      if (shouldDefer) {
         state.suspendedNodes.add(node.id);
         return { kind: 'suspended' };
       }
@@ -879,6 +880,7 @@ export class WorkflowNodeGraphRunnerService {
     // before the node is ever recorded as failed (#4307) — skip it and let
     // the new owner settle that row's terminal state instead.
     const isLeaseLost = error instanceof WorkflowNodeClaimLeaseLostError;
+    state.suspendedNodes.delete(node.id);
     completeNodeClaim(this.nodeClaims, claimed.claim.key, {
       error: errorMessage,
       status: 'failed',
