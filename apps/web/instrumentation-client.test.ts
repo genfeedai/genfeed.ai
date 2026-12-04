@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type SentryInitOptions = Parameters<typeof import('@sentry/nextjs').init>[0];
@@ -142,27 +140,16 @@ describe('app Sentry instrumentation', () => {
 
     // Replay and the heap watchdog load through dynamic imports, which settle
     // after the idle callback fires.
-    // Under a loaded CI worker the first dynamic import of a module can take
-    // longer than waitFor's one second default, so give the imports room.
-    await vi.waitFor(
-      () => {
-        expect(recorded.heapWatchdogStarts).toBe(1);
-        expect(recorded.integrations).toEqual([{ name: 'Replay' }]);
-      },
-      { timeout: 10_000 },
-    );
+    await vi.waitFor(() => {
+      expect(recorded.heapWatchdogStarts).toBe(1);
+      expect(recorded.integrations).toEqual([{ name: 'Replay' }]);
+    });
     expect(recorded.replayOptions).toEqual([
       { maskAllInputs: true, maskAllText: true },
     ]);
-  }, 15_000);
+  });
 
-  it('uses tree-shakeable named Sentry imports and dispatches router transitions', async () => {
-    const source = readFileSync(
-      join(process.cwd(), 'instrumentation-client.ts'),
-      'utf8',
-    );
-    expect(source).not.toMatch(/import\s+\*\s+as\s+Sentry/);
-
+  it('dispatches router transitions', async () => {
     const mod = await import('./instrumentation-client');
     mod.onRouterTransitionStart('/acme/brand/studio', 'push');
 

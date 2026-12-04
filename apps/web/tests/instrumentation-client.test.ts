@@ -12,4 +12,13 @@ describe('instrumentation-client', () => {
     expect(source).toContain('dropUnhandledJsonApiObjectRejection');
     expect(source).toContain('beforeSend(event, hint)');
   });
+
+  it('uses tree-shakeable named Sentry imports', () => {
+    const source = readFileSync(
+      join(process.cwd(), 'instrumentation-client.ts'),
+      'utf8',
+    );
+
+    expect(source).not.toMatch(/import\s+\*\s+as\s+Sentry/);
+  });
 });
