@@ -30,6 +30,6 @@ export interface PostDraftGenerationResult {
   brandedReceipt: PostDraftBrandedReceiptSummary;
   learningReceipt?: LearningGenerationReceipt;
   description: string;
-  /** Text model actually used — the resolved Admin default, or the seed fallback. */
+  /** Text model actually used: the content writing model. */
   model?: string;
 }

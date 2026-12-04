@@ -13,6 +13,7 @@ import {
   Status,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { BrandedGenerationReceiptV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import { Prisma } from '@genfeedai/prisma';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -483,6 +484,17 @@ describe('PostAccountGenerationService', () => {
       });
       expect(postsService.create).not.toHaveBeenCalled();
       expect(seam.generate).not.toHaveBeenCalled();
+    });
+
+    it('asks the registry for the content writing model, not its default', async () => {
+      seam.generate.mockImplementation(seamAnswers(async () => 'ok'));
+
+      await run();
+
+      expect(registry.resolveModelKey).toHaveBeenCalledWith(
+        LLM_DEFAULTS.contentWriting,
+      );
+      expect(registry.resolveModelKey).not.toHaveBeenCalledWith(undefined);
     });
 
     it('takes ONE hold covering every dispatch of the run', async () => {
