@@ -7,21 +7,7 @@ import { toConnectedAccount } from '@helpers/publisher/connected-account.helper'
 import type { Brand } from '@models/organization/brand.model';
 import ConnectedAccountStack from '@ui/display/connected-account/ConnectedAccountStack';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
-
-type BrandColumnLabel =
-  | 'brand'
-  | 'engagement'
-  | 'engagementRate'
-  | 'none'
-  | 'platforms'
-  | 'posts'
-  | 'views';
-
-interface BuildBrandColumnsOptions {
-  /** Last-period analytics by brand id; a brand it lacks shows "-". */
-  statsByBrandId: ReadonlyMap<string, IBrandWithStats>;
-  translateText: (key: BrandColumnLabel) => string;
-}
+import type { BuildBrandColumnsOptions } from '@/props/settings/brand-columns.props';
 
 function statCell(
   stats: IBrandWithStats | undefined,
