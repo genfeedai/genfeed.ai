@@ -16,10 +16,11 @@ export interface LocaleIntl {
 const SHARED_ENGLISH = loadClientMessages('en');
 
 /**
- * The language and messages to render for the language a viewer `wanted`.
- * A language with a pack shows only once the pack has loaded, so a screen is
- * never half in one language and half in another; `null` means "not ready,
- * keep what is showing".
+ * The language and shared messages (`agent`, `common`, `ui`) to render for the
+ * language a viewer `wanted`. A language with a pack shows only once its base
+ * pack has loaded, so a screen is never half in one language and half in
+ * another; `null` means "not ready, keep what is showing". Route page catalogs
+ * are loaded on demand by `AppPageIntlProvider`.
  */
 export function useLocaleIntl(wanted: AppLocale): LocaleIntl | null {
   const pack = useLocalePack(wanted);
@@ -32,11 +33,9 @@ export function useLocaleIntl(wanted: AppLocale): LocaleIntl | null {
     if (!pack) {
       return null;
     }
-    // `pages` stays a partial pack: the route scopes that own the English
-    // source resolve it key by key (`AppPageIntlProvider`).
     return {
       locale: wanted,
-      messages: { ...fillFromEnglish(SHARED_ENGLISH, pack), pages: pack.pages },
+      messages: fillFromEnglish(SHARED_ENGLISH, pack),
     };
   }, [isPackLocale, pack, wanted]);
 }

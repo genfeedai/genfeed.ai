@@ -23,7 +23,6 @@ import { EditorProjectsService } from '@services/editor/editor-projects.service'
 import { getErrorStatus } from '@utils/error/json-api-status.util';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { v4 as uuidv4 } from 'uuid';
 import type { EditorState } from '@/features/studio/props/editor-page-content.props';
 import { ANALYTICS_EVENTS, captureAnalyticsEvent } from '@/lib/analytics';
 import {
@@ -521,7 +520,7 @@ export function useEditorPageContent(projectId: string) {
             {
               durationFrames,
               effects: [],
-              id: uuidv4(),
+              id: crypto.randomUUID(),
               ingredientId: video.id,
               ingredientUrl: videoUrl,
               sourceEndFrame: durationFrames,
@@ -530,7 +529,7 @@ export function useEditorPageContent(projectId: string) {
               thumbnailUrl: video.thumbnailUrl,
             },
           ],
-          id: uuidv4(),
+          id: crypto.randomUUID(),
           isLocked: false,
           isMuted: false,
           name: `Video ${state.project.tracks.filter((t) => t.type === EditorTrackType.VIDEO).length + 1}`,
@@ -577,7 +576,7 @@ export function useEditorPageContent(projectId: string) {
             {
               durationFrames,
               effects: [],
-              id: uuidv4(),
+              id: crypto.randomUUID(),
               ingredientId: audio.id,
               ingredientUrl: audioUrl,
               sourceEndFrame: durationFrames,
@@ -586,7 +585,7 @@ export function useEditorPageContent(projectId: string) {
               volume: 100,
             },
           ],
-          id: uuidv4(),
+          id: crypto.randomUUID(),
           isLocked: false,
           isMuted: false,
           name: `Audio ${state.project.tracks.filter((t) => t.type === EditorTrackType.AUDIO).length + 1}`,

@@ -17,7 +17,6 @@
  * renders its unreleased state. That is the correct answer, not a failure — so
  * "no release found" is deliberately not logged.
  */
-import { DesktopOs } from '@genfeedai/contracts';
 import { logger } from '@services/core/logger.service';
 
 const ANGLE_BRACKETED_URL_PATTERN = /^<([^>]+)>$/;
@@ -80,72 +79,6 @@ interface IGitHubRelease {
 }
 
 type BuildLookup = { build: DesktopBuild | null; ok: true } | { ok: false };
-
-const MAC_USER_AGENT = /Macintosh|Mac OS X/i;
-const WINDOWS_USER_AGENT = /Windows/i;
-/** Checked before the macOS pattern: iOS Safari sends "like Mac OS X". */
-const MOBILE_USER_AGENT = /Android|CrOS|iPad|iPhone|iPod/i;
-
-/**
- * The read-only slice of `Headers` this module needs. Typed structurally so a
- * route handler's `request.headers` and a server component's `await headers()`
- * both satisfy it without a cast.
- */
-export interface ReadableHeaders {
-  get(name: string): string | null;
-}
-
-/**
- * Client hints are authoritative when present — Chromium sends them
- * unconditionally and they survive the UA-reduction rollout that is steadily
- * hollowing out the user-agent string. The UA regexes are the fallback for
- * Safari and Firefox, which do not send platform hints at all.
- */
-export function detectDesktopOs(headers: ReadableHeaders): DesktopOs {
-  const platformHint = headers
-    .get('sec-ch-ua-platform')
-    ?.replaceAll('"', '')
-    .trim()
-    .toLowerCase();
-
-  if (platformHint) {
-    if (platformHint === 'macos') {
-      return DesktopOs.MAC_OS;
-    }
-
-    if (platformHint === 'windows') {
-      return DesktopOs.WINDOWS;
-    }
-
-    return DesktopOs.OTHER;
-  }
-
-  const userAgent = headers.get('user-agent') ?? '';
-
-  if (MOBILE_USER_AGENT.test(userAgent)) {
-    return DesktopOs.OTHER;
-  }
-
-  if (MAC_USER_AGENT.test(userAgent)) {
-    return DesktopOs.MAC_OS;
-  }
-
-  if (WINDOWS_USER_AGENT.test(userAgent)) {
-    return DesktopOs.WINDOWS;
-  }
-
-  /**
-   * An unrecognised OS resolves to OTHER rather than defaulting to macOS. Only
-   * macOS builds exist, so a wrong guess hands someone a disk image they cannot
-   * open; the page always renders both platform cards, so the explicit choice
-   * costs one click and is never wrong.
-   *
-   * iPadOS 13+ is the known blind spot: desktop-class Safari sends a Macintosh
-   * user agent with no iPad token, so it reads as macOS. The cards make that
-   * recoverable.
-   */
-  return DesktopOs.OTHER;
-}
 
 function githubHeaders(token?: string): Record<string, string> {
   const headers: Record<string, string> = {

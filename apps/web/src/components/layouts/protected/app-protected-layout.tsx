@@ -43,7 +43,6 @@ import {
 } from '@/components/workspace-shell/WorkspaceNavPanelContext';
 import { useSettingsCommandsRegistration } from '@/features/settings/search/use-settings-commands-registration';
 import StreakNotificationsBridge from '@/features/streaks/components/StreakNotificationsBridge';
-import { useAgentThreadCommands } from '@/hooks/commands/use-agent-thread-commands/use-agent-thread-commands';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import {
   captureWorkspaceShellError,
@@ -51,9 +50,7 @@ import {
 } from '@/lib/workspace-shell/workspace-shell-telemetry';
 import type { SidebarNavPanel } from '@/props/navigation/menu.props';
 import ProtectedProviders from '@/providers/protected-providers/protected-providers';
-import AppProtectedLayoutSidebar from './AppProtectedLayoutSidebar';
 import {
-  extractAgentConversationId,
   extractStoryboardRunId,
   truncateBreadcrumbLabel,
 } from './app-protected-layout.breadcrumb';
@@ -61,10 +58,17 @@ import AssetGateGuard from './asset-gate-guard';
 import GlobalTaskComposer from './GlobalTaskComposer';
 import ImpersonationBanner from './impersonation-banner';
 import {
+  AgentPageContextBridge,
+  AgentThreadBreadcrumbBridge,
+  AgentThreadCommandsBridge,
+  resolveAgentBreadcrumbKey,
+} from './ProtectedShellAgentBridges';
+import {
   isProtectedAppsRoute,
   isProtectedEditorCanvasRoute,
   isProtectedWorkspaceRoute,
 } from './protected-route-kind';
+import TaskContextProtectedSidebar from './TaskContextProtectedSidebar';
 import { useAppProtectedLayout } from './useAppProtectedLayout';
 
 const TRAILING_SLASH_PATTERN = /\/$/;
@@ -117,21 +121,6 @@ function AdminAppProtectedTopbar(props: TopbarProps) {
   return <AppProtectedTopbar {...props} chrome="admin" currentApp="admin" />;
 }
 
-function AgentThreadCommandsBridge({
-  threads,
-  onNavigate,
-}: {
-  threads: { id: string; lastMessage?: string; title?: string }[];
-  onNavigate: (path: string) => void;
-}) {
-  useAgentThreadCommands({
-    onNavigate,
-    threads,
-  });
-
-  return null;
-}
-
 function SettingsCommandsBridge({ currentApp }: { currentApp?: AppContext }) {
   useSettingsCommandsRegistration(currentApp);
 
@@ -167,10 +156,10 @@ function AppLayoutWithDynamicMenu({
     currentApp,
     orgSlug,
     brandSlug,
+    rawPathname,
+    role,
     settingsScope,
     agentApiService,
-    threads,
-    activeThreadId,
     adminMenuItems,
     analyticsMenuItems,
     connectorsMenuItems,
@@ -275,7 +264,7 @@ function AppLayoutWithDynamicMenu({
     }
 
     return (
-      <AppProtectedLayoutSidebar
+      <TaskContextProtectedSidebar
         currentApp={currentApp}
         isAdminRoute={isAdminRoute}
         isAnalyticsRoute={isAnalyticsRoute}
@@ -387,7 +376,6 @@ function AppLayoutWithDynamicMenu({
   // Registry seeds parent as :brandSlug / :orgSlug; prefer live display names.
   // Agent conversation: Agent / <thread title, 25 chars>.
   // Storyboard run: Storyboard / <run title, 25 chars>, published by the page.
-  const rawPathname = usePathname();
   const breadcrumbLeaf = useBreadcrumbLeaf();
   const layoutBreadcrumb = useMemo(() => {
     const breadcrumb = workspaceShellRoute?.breadcrumb;
@@ -445,30 +433,12 @@ function AppLayoutWithDynamicMenu({
       }
     }
     if (workspaceShellRoute?.surfaceKey === 'agent-conversation') {
-      const conversationId = extractAgentConversationId(rawPathname);
-      if (conversationId) {
-        const thread = threads.find((item) => item.id === conversationId);
-        const title = thread?.title?.trim();
-        if (title) {
-          return {
-            ...breadcrumb,
-            leafLabel: truncateBreadcrumbLabel(title, 25),
-          };
-        }
-      } else if (
-        normalizeProtectedPathname(rawPathname ?? '') === '/agent' &&
-        activeThreadId
-      ) {
-        // The master thread lives at /agent with no id in the path.
-        const title = threads
-          .find((item) => item.id === activeThreadId)
-          ?.title?.trim();
-        if (title) {
-          return {
-            ...breadcrumb,
-            leafLabel: truncateBreadcrumbLabel(title, 25),
-          };
-        }
+      const expectedAgentKey = resolveAgentBreadcrumbKey(rawPathname);
+      if (expectedAgentKey && breadcrumbLeaf?.key === expectedAgentKey) {
+        return {
+          ...breadcrumb,
+          leafLabel: breadcrumbLeaf.label,
+        };
       }
     }
     const storyboardRunId = extractStoryboardRunId(rawPathname);
@@ -486,8 +456,6 @@ function AppLayoutWithDynamicMenu({
     orgSlug,
     rawPathname,
     selectedBrand?.label,
-    threads,
-    activeThreadId,
     workspaceShellRoute,
   ]);
 
@@ -561,6 +529,10 @@ function AppLayoutWithDynamicMenu({
   return (
     <>
       <AnalyticsOrganizationSync />
+      <AgentPageContextBridge rawPathname={rawPathname} role={role} />
+      {workspaceShellRoute?.surfaceKey === 'agent-conversation' ? (
+        <AgentThreadBreadcrumbBridge rawPathname={rawPathname} />
+      ) : null}
       {!isEditorCanvasRoute ? (
         <StreakNotificationsBridge initialStreak={initialBootstrap?.streak} />
       ) : null}
@@ -568,10 +540,7 @@ function AppLayoutWithDynamicMenu({
         {/* Admin is an isolated control plane and intentionally has no Agent
           thread commands. */}
         {isAdminRoute ? null : (
-          <AgentThreadCommandsBridge
-            threads={threads}
-            onNavigate={handleNavigate}
-          />
+          <AgentThreadCommandsBridge onNavigate={handleNavigate} />
         )}
         <CommandPaletteInitializer />
         <SettingsCommandsBridge currentApp={currentApp} />

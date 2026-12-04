@@ -1,6 +1,10 @@
 'use client';
 
-import { DEFAULT_LOCALE, PSEUDO_LOCALE } from '@genfeedai/contracts/constants';
+import {
+  type AppLocale,
+  DEFAULT_LOCALE,
+  PSEUDO_LOCALE,
+} from '@genfeedai/contracts/constants';
 import {
   NextIntlClientProvider,
   useLocale,
@@ -12,17 +16,20 @@ import type {
   IntlMessageTree,
   PageIntlProviderProps,
 } from '@/props/providers/intl-provider.props';
+import { useLocalePages } from './locale-store';
 import { fillFromEnglish, mergeMessageTrees } from './message-tree';
 import { pseudoLocalizeMessages } from './pseudo';
 
 /**
- * The page scope is English source. A language with a pack keeps the pack's
- * translation of every key the scope carries and falls back to English for
- * the rest, so a route never shows English over a translated catalog.
+ * The page scope is English source. A language with a pack lazily loads only
+ * the page catalogs this scope carries, keeps every translated key, and falls
+ * back to English for the rest so a route never flashes blank or untranslated
+ * keys.
  */
 function localizePages(
   pages: IntlMessageTree,
   inherited: IntlMessageTree,
+  lazyPages: IntlMessageTree | null,
   locale: string,
 ): IntlMessageTree {
   if (locale === PSEUDO_LOCALE) {
@@ -31,11 +38,14 @@ function localizePages(
   if (locale === DEFAULT_LOCALE) {
     return pages;
   }
-  const localized = inherited.pages;
-  return fillFromEnglish(
-    pages,
-    typeof localized === 'object' && localized !== null ? localized : {},
-  );
+  const inheritedPages =
+    typeof inherited.pages === 'object' && inherited.pages !== null
+      ? inherited.pages
+      : {};
+  const localized = lazyPages
+    ? mergeMessageTrees(inheritedPages, lazyPages)
+    : inheritedPages;
+  return fillFromEnglish(pages, localized);
 }
 
 export default function AppPageIntlProvider({
@@ -45,12 +55,14 @@ export default function AppPageIntlProvider({
   const inherited = useMessages();
   const locale = useLocale();
   const timeZone = useTimeZone();
+  const pageKeys = useMemo(() => Object.keys(pages), [pages]);
+  const lazyPages = useLocalePages(locale as AppLocale, pageKeys);
   const messages = useMemo(
     () =>
       mergeMessageTrees(inherited, {
-        pages: localizePages(pages, inherited, locale),
+        pages: localizePages(pages, inherited, lazyPages, locale),
       }),
-    [inherited, locale, pages],
+    [inherited, lazyPages, locale, pages],
   );
   return (
     <NextIntlClientProvider

@@ -6,7 +6,6 @@ import type {
   IEditorTrack,
 } from '@genfeedai/contracts/interfaces';
 import { useCallback, useState } from 'react';
-import { v4 as uuidv4 } from 'uuid';
 import type { EditorTextPanelProps } from '@/features/studio/props/editor-text-panel.props';
 import EditorTextPanelHeader from './EditorTextPanelHeader';
 import EditorTextProperties from './EditorTextProperties';
@@ -46,8 +45,8 @@ function EditorTextPanel({
   })();
 
   const handleAddTextTrack = useCallback(() => {
-    const clipId = uuidv4();
-    const trackId = uuidv4();
+    const clipId = crypto.randomUUID();
+    const trackId = crypto.randomUUID();
     const durationFrames = Math.min(fps * 5, totalFrames); // 5 seconds or total duration
 
     const newTrack: IEditorTrack = {

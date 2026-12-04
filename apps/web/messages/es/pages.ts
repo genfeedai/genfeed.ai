@@ -1,129 +1,71 @@
-import about from './pages/about.json';
-import accountHistoryImport from './pages/accountHistoryImport.json';
-import activities from './pages/activities.json';
-import adsResearch from './pages/adsResearch.json';
-import agentCampaigns from './pages/agentCampaigns.json';
-import analytics from './pages/analytics.json';
-import articles from './pages/articles.json';
-import autopilot from './pages/autopilot.json';
-import botAccountLinks from './pages/botAccountLinks.json';
-import brandAgentContext from './pages/brandAgentContext.json';
-import brandAgentProfile from './pages/brandAgentProfile.json';
-import brandAgentSettings from './pages/brandAgentSettings.json';
-import brandDetailOverview from './pages/brandDetailOverview.json';
-import brandHarnessSettings from './pages/brandHarnessSettings.json';
-import brandKitReview from './pages/brandKitReview.json';
-import brandKitSettings from './pages/brandKitSettings.json';
-import brandLinks from './pages/brandLinks.json';
-import brandOsSettings from './pages/brandOsSettings.json';
-import brandPublishingSettings from './pages/brandPublishingSettings.json';
-import brandSocialMedia from './pages/brandSocialMedia.json';
-import brandVideoKit from './pages/brandVideoKit.json';
-import connectors from './pages/connectors.json';
-import connectSocial from './pages/connectSocial.json';
-import contentRuns from './pages/contentRuns.json';
-import costUsage from './pages/costUsage.json';
-import creatorArticleUnlock from './pages/creatorArticleUnlock.json';
-import creatorEarnings from './pages/creatorEarnings.json';
-import creatorSubscription from './pages/creatorSubscription.json';
-import creatorTip from './pages/creatorTip.json';
-import credentialPostingTimes from './pages/credentialPostingTimes.json';
-import desktopSettings from './pages/desktopSettings.json';
-import generationReceipts from './pages/generationReceipts.json';
-import help from './pages/help.json';
-import identityDefaults from './pages/identityDefaults.json';
-import ingredientTabs from './pages/ingredientTabs.json';
-import library from './pages/library.json';
-import livestreamBots from './pages/livestreamBots.json';
-import models from './pages/models.json';
-import onboarding from './pages/onboarding.json';
-import organizationLanding from './pages/organizationLanding.json';
-import organizationRouting from './pages/organizationRouting.json';
-import organizationSettings from './pages/organizationSettings.json';
-import outreachCampaign from './pages/outreachCampaign.json';
-import platformFlags from './pages/platformFlags.json';
-import platforms from './pages/platforms.json';
-import posts from './pages/posts.json';
-import productEmailPreferences from './pages/productEmailPreferences.json';
-import publishing from './pages/publishing.json';
-import remixBrief from './pages/remixBrief.json';
-import replyDrip from './pages/replyDrip.json';
-import socialIntelligence from './pages/socialIntelligence.json';
-import socialWarmup from './pages/socialWarmup.json';
-import studioClipper from './pages/studioClipper.json';
-import studioEditor from './pages/studioEditor.json';
-import studioEditorLock from './pages/studioEditorLock.json';
-import studioEditorPanels from './pages/studioEditorPanels.json';
-import studioMotion from './pages/studioMotion.json';
-import studioPlayground from './pages/studioPlayground.json';
-import studioStoryboard from './pages/studioStoryboard.json';
-import tasks from './pages/tasks.json';
-import turboProjects from './pages/turboProjects.json';
-import workflows from './pages/workflows.json';
-import workspaceOverview from './pages/workspaceOverview.json';
+import type { IntlMessageTree } from '../../src/props/providers/intl-provider.props';
 
-export default {
-  about,
-  accountHistoryImport,
-  activities,
-  adsResearch,
-  agentCampaigns,
-  analytics,
-  articles,
-  autopilot,
-  botAccountLinks,
-  brandAgentContext,
-  brandAgentProfile,
-  brandAgentSettings,
-  brandDetailOverview,
-  brandHarnessSettings,
-  brandKitReview,
-  brandKitSettings,
-  brandLinks,
-  brandOsSettings,
-  brandPublishingSettings,
-  brandSocialMedia,
-  brandVideoKit,
-  connectSocial,
-  connectors,
-  contentRuns,
-  costUsage,
-  creatorArticleUnlock,
-  creatorEarnings,
-  creatorSubscription,
-  creatorTip,
-  credentialPostingTimes,
-  desktopSettings,
-  generationReceipts,
-  help,
-  identityDefaults,
-  ingredientTabs,
-  library,
-  livestreamBots,
-  models,
-  onboarding,
-  organizationLanding,
-  organizationRouting,
-  organizationSettings,
-  outreachCampaign,
-  platformFlags,
-  platforms,
-  posts,
-  productEmailPreferences,
-  publishing,
-  remixBrief,
-  replyDrip,
-  socialIntelligence,
-  socialWarmup,
-  studioClipper,
-  studioEditor,
-  studioEditorLock,
-  studioEditorPanels,
-  studioMotion,
-  studioPlayground,
-  studioStoryboard,
-  tasks,
-  turboProjects,
-  workflows,
-  workspaceOverview,
-};
+type LocalePageLoader = () => Promise<{ default: IntlMessageTree }>;
+
+const PAGE_LOADERS = {
+  about: () => import('./pages/about.json'),
+  accountHistoryImport: () => import('./pages/accountHistoryImport.json'),
+  activities: () => import('./pages/activities.json'),
+  adsResearch: () => import('./pages/adsResearch.json'),
+  agentCampaigns: () => import('./pages/agentCampaigns.json'),
+  analytics: () => import('./pages/analytics.json'),
+  articles: () => import('./pages/articles.json'),
+  autopilot: () => import('./pages/autopilot.json'),
+  botAccountLinks: () => import('./pages/botAccountLinks.json'),
+  brandAgentContext: () => import('./pages/brandAgentContext.json'),
+  brandAgentProfile: () => import('./pages/brandAgentProfile.json'),
+  brandAgentSettings: () => import('./pages/brandAgentSettings.json'),
+  brandDetailOverview: () => import('./pages/brandDetailOverview.json'),
+  brandHarnessSettings: () => import('./pages/brandHarnessSettings.json'),
+  brandKitReview: () => import('./pages/brandKitReview.json'),
+  brandKitSettings: () => import('./pages/brandKitSettings.json'),
+  brandLinks: () => import('./pages/brandLinks.json'),
+  brandOsSettings: () => import('./pages/brandOsSettings.json'),
+  brandPublishingSettings: () => import('./pages/brandPublishingSettings.json'),
+  brandSocialMedia: () => import('./pages/brandSocialMedia.json'),
+  brandVideoKit: () => import('./pages/brandVideoKit.json'),
+  connectSocial: () => import('./pages/connectSocial.json'),
+  connectors: () => import('./pages/connectors.json'),
+  contentRuns: () => import('./pages/contentRuns.json'),
+  costUsage: () => import('./pages/costUsage.json'),
+  creatorArticleUnlock: () => import('./pages/creatorArticleUnlock.json'),
+  creatorEarnings: () => import('./pages/creatorEarnings.json'),
+  creatorSubscription: () => import('./pages/creatorSubscription.json'),
+  creatorTip: () => import('./pages/creatorTip.json'),
+  credentialPostingTimes: () => import('./pages/credentialPostingTimes.json'),
+  desktopSettings: () => import('./pages/desktopSettings.json'),
+  generationReceipts: () => import('./pages/generationReceipts.json'),
+  help: () => import('./pages/help.json'),
+  identityDefaults: () => import('./pages/identityDefaults.json'),
+  ingredientTabs: () => import('./pages/ingredientTabs.json'),
+  library: () => import('./pages/library.json'),
+  livestreamBots: () => import('./pages/livestreamBots.json'),
+  models: () => import('./pages/models.json'),
+  onboarding: () => import('./pages/onboarding.json'),
+  organizationLanding: () => import('./pages/organizationLanding.json'),
+  organizationRouting: () => import('./pages/organizationRouting.json'),
+  organizationSettings: () => import('./pages/organizationSettings.json'),
+  outreachCampaign: () => import('./pages/outreachCampaign.json'),
+  platformFlags: () => import('./pages/platformFlags.json'),
+  platforms: () => import('./pages/platforms.json'),
+  posts: () => import('./pages/posts.json'),
+  productEmailPreferences: () => import('./pages/productEmailPreferences.json'),
+  publishing: () => import('./pages/publishing.json'),
+  remixBrief: () => import('./pages/remixBrief.json'),
+  replyDrip: () => import('./pages/replyDrip.json'),
+  socialIntelligence: () => import('./pages/socialIntelligence.json'),
+  socialWarmup: () => import('./pages/socialWarmup.json'),
+  studioClipper: () => import('./pages/studioClipper.json'),
+  studioEditor: () => import('./pages/studioEditor.json'),
+  studioEditorLock: () => import('./pages/studioEditorLock.json'),
+  studioEditorPanels: () => import('./pages/studioEditorPanels.json'),
+  studioMotion: () => import('./pages/studioMotion.json'),
+  studioPlayground: () => import('./pages/studioPlayground.json'),
+  studioStoryboard: () => import('./pages/studioStoryboard.json'),
+  tasks: () => import('./pages/tasks.json'),
+  turboProjects: () => import('./pages/turboProjects.json'),
+  workflows: () => import('./pages/workflows.json'),
+  workspaceOverview: () => import('./pages/workspaceOverview.json'),
+} satisfies Record<string, LocalePageLoader>;
+
+export default PAGE_LOADERS;

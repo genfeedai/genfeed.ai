@@ -3,7 +3,7 @@ import {
   DEFAULT_LOCALE,
   PSEUDO_LOCALE,
 } from '@genfeedai/contracts/constants';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import {
   NextIntlClientProvider,
   useLocale,
@@ -14,7 +14,11 @@ import {
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import pages from '../messages/en/pages';
+import AppIntlProvider from './AppIntlProvider';
 import AppPageIntlProvider from './AppPageIntlProvider';
+import { useAppLocale } from './app-locale';
+import * as localePacks from './locale-packs';
+import { resetLocaleStore } from './locale-store';
 import { loadMessages } from './messages';
 import { pseudoLocalizeMessage } from './pseudo';
 
@@ -107,8 +111,40 @@ function CampaignProbe() {
   );
 }
 
+function LocaleSwitcher({ locale }: { locale: AppLocale }) {
+  const { setLocale } = useAppLocale();
+  return (
+    <button onClick={() => setLocale(locale)} type="button">
+      Switch to {locale}
+    </button>
+  );
+}
+
+function RootSaveProbe({ onMessages }: ProbeProps) {
+  onMessages(useMessages());
+  const actions = useTranslations('common.actions');
+  return <span>{actions('save')}</span>;
+}
+
+function RouteQuotaProbe({ onMessages }: ProbeProps) {
+  onMessages(useMessages());
+  const t = useTranslations('pages.agentCampaigns.contentQuota');
+  return <span>{t('contentQuota')}</span>;
+}
+
+function AdminFlagsProbe() {
+  const t = useTranslations('pages.adminFlags');
+  return <span>{t('title')}</span>;
+}
+
 describe('AppPageIntlProvider', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+    resetLocaleStore();
+    window.localStorage.clear();
+    document.documentElement.lang = '';
+  });
 
   it('keeps the translated pack over the English page scope and falls back per key', () => {
     render(
@@ -257,5 +293,64 @@ describe('AppPageIntlProvider', () => {
     expect(onError).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'MISSING_MESSAGE' }),
     );
+  });
+
+  it.each([
+    { locale: 'fr' as const, save: 'Enregistrer', quota: 'Quota de contenu' },
+    { locale: 'de' as const, save: 'Speichern', quota: 'Content-Kontingent' },
+    { locale: 'es' as const, save: 'Guardar', quota: 'Cuota de contenido' },
+  ])(
+    'lazily loads only the active route page catalog when switching to $locale',
+    async ({ locale, save, quota }) => {
+      const loadPageSpy = vi.spyOn(localePacks, 'loadLocalePage');
+      const rootMessages = vi.fn();
+      const pageMessages = vi.fn();
+
+      render(
+        <AppIntlProvider locale={DEFAULT_LOCALE}>
+          <RootSaveProbe onMessages={rootMessages} />
+          <LocaleSwitcher locale={locale} />
+          <AppPageIntlProvider pages={{ agentCampaigns: pages.agentCampaigns }}>
+            <RouteQuotaProbe onMessages={pageMessages} />
+          </AppPageIntlProvider>
+        </AppIntlProvider>,
+      );
+
+      expect(screen.getByText('Save')).toBeTruthy();
+      expect(loadPageSpy).not.toHaveBeenCalled();
+
+      await act(async () => {
+        screen.getByRole('button', { name: `Switch to ${locale}` }).click();
+      });
+
+      expect(await screen.findByText(save)).toBeTruthy();
+      expect(await screen.findByText(quota)).toBeTruthy();
+
+      // Base provider carries only shared namespaces — never the full pages barrel.
+      expect(
+        Object.keys(rootMessages.mock.calls.at(-1)?.[0] ?? {}).sort(),
+      ).toEqual(['agent', 'common', 'ui']);
+      // Only the active route's page catalog was requested and merged.
+      expect(loadPageSpy.mock.calls).toEqual([[locale, 'agentCampaigns']]);
+      const mergedPages = pageMessages.mock.calls.at(-1)?.[0].pages ?? {};
+      expect(Object.keys(mergedPages)).toEqual(['agentCampaigns']);
+      expect(mergedPages).not.toHaveProperty('library');
+      expect(mergedPages).not.toHaveProperty('workflows');
+    },
+  );
+
+  it('keeps English-only admin page slices readable under a non-English locale', async () => {
+    const onError = vi.fn();
+
+    render(
+      <NextIntlClientProvider locale="fr" messages={{}} onError={onError}>
+        <AppPageIntlProvider pages={{ adminFlags: pages.adminFlags }}>
+          <AdminFlagsProbe />
+        </AppPageIntlProvider>
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.getByText(pages.adminFlags.title)).toBeTruthy();
+    expect(onError).not.toHaveBeenCalled();
   });
 });

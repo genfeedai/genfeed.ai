@@ -2,6 +2,7 @@
 
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { PageScope } from '@genfeedai/contracts';
+import type { IActivity } from '@genfeedai/contracts/interfaces';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
@@ -29,6 +30,7 @@ import {
 } from '@/hooks/utils/on-foreground/on-foreground';
 
 const LIVE_ACTIVITY_LIMIT = 50;
+const EMPTY_ACTIVITIES: IActivity[] = [];
 export const ACTIVITY_RECONCILE_MS = 15_000;
 /** A connect-time reconcile skips activity reads newer than this. */
 const ACTIVITY_CONNECT_FRESH_MS = 5_000;
@@ -45,9 +47,9 @@ const REFRESH_EVENTS = [
 /**
  * Toasts the signed-in user's own generation completions and failures. The
  * bell shows alerts only (#5197); the full history lives on the activities
- * pages. This hook reads the scoped activity records the socket and focus
- * refreshes, and polls only while a generation is running or the socket is
- * down.
+ * pages. This hook reads one scoped activity feed refreshed by socket events
+ * and foreground transitions, and polls only while a generation is running or
+ * the socket is down and the tab is visible.
  */
 export function useGenerationToasts(): void {
   const { organizationId, isReady: scopeReady } = useCollectionScope();
@@ -65,12 +67,6 @@ export function useGenerationToasts(): void {
     scope: PageScope.ORGANIZATION,
     autoLoad: scopeReady && isSignedIn,
   });
-  const active = useActivities({
-    limit: 100,
-    activeOnly: true,
-    scope: PageScope.ORGANIZATION,
-    autoLoad: scopeReady && isSignedIn,
-  });
   const seen = useRef<{
     scope: string;
     statuses: Map<string, string>;
@@ -81,10 +77,10 @@ export function useGenerationToasts(): void {
     () =>
       mergeGenerationActivities(
         activity.filteredActivities,
-        active.filteredActivities,
+        EMPTY_ACTIVITIES,
         organizationId,
       ),
-    [activity.filteredActivities, active.filteredActivities, organizationId],
+    [activity.filteredActivities, organizationId],
   );
   const scopeKey = `${userId ?? ''}:${organizationId}`;
   const activeCount = useMemo(
@@ -106,6 +102,7 @@ export function useGenerationToasts(): void {
   useEffect(() => {
     if (!isActivityScopeReady) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let interval: ReturnType<typeof setInterval> | undefined;
     const refresh = () => {
       void client.invalidateQueries(
         { predicate: (query) => isScopedActivityQuery(query.queryKey) },
@@ -124,22 +121,29 @@ export function useGenerationToasts(): void {
     const disposers = isReady
       ? REFRESH_EVENTS.map((event) => subscribe(event, scheduleRefresh))
       : [];
-    const reconcileVisible = () => {
-      if (document.visibilityState !== 'hidden') refresh();
-    };
     // Mounted on every page: reconcile on a timer only while something is
-    // running or the socket cannot deliver updates; focus, visibility, and
-    // socket events still refresh on demand.
+    // running or the socket cannot deliver updates, and pause completely while
+    // the tab is hidden; focus, visibility, and socket events still refresh on
+    // demand.
     const needsPolling = activeCount > 0 || connectionState !== 'connected';
-    const interval = needsPolling
-      ? setInterval(reconcileVisible, ACTIVITY_RECONCILE_MS)
-      : undefined;
+    const syncPolling = () => {
+      const shouldPoll = needsPolling && document.visibilityState !== 'hidden';
+      if (shouldPoll && !interval) {
+        interval = setInterval(refresh, ACTIVITY_RECONCILE_MS);
+      } else if (!shouldPoll && interval) {
+        clearInterval(interval);
+        interval = undefined;
+      }
+    };
+    syncPolling();
+    document.addEventListener('visibilitychange', syncPolling);
     const disposeForeground = onForeground(refresh, {
       minAwayMs: FOREGROUND_MIN_AWAY_MS,
     });
     return () => {
       if (timer) clearTimeout(timer);
       if (interval) clearInterval(interval);
+      document.removeEventListener('visibilitychange', syncPolling);
       for (const dispose of disposers) dispose();
       disposeForeground();
     };
@@ -155,7 +159,7 @@ export function useGenerationToasts(): void {
 
   // Catch up on events missed while the socket was down, once per (re)connect.
   // Not part of the effect above: that one re-runs whenever the active count
-  // changes, which would re-read both lists on every status change. Reads
+  // changes, which would re-read the list on every status change. Reads
   // fetched moments ago (the mount reads) are already current.
   // use-effect-audit: ignore invalidates cached queries when the socket reconnects
   useEffect(() => {
@@ -179,13 +183,7 @@ export function useGenerationToasts(): void {
         initialized: false,
         since: Date.now(),
       };
-    if (
-      activity.isLoading ||
-      activity.isError ||
-      active.isLoading ||
-      active.isError
-    )
-      return;
+    if (activity.isLoading || activity.isError) return;
     const baseline = !seen.current.initialized;
     for (const item of scopedActivities) {
       if (item.organizationId !== organizationId || !isBackgroundTask(item))
@@ -223,8 +221,6 @@ export function useGenerationToasts(): void {
     scopedActivities,
     activity.isError,
     activity.isLoading,
-    active.isError,
-    active.isLoading,
     brands,
     formatter,
     organizationId,
