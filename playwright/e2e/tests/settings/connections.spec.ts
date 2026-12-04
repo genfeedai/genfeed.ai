@@ -4,6 +4,7 @@ import type { Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
+import { generateMockBrand } from '../../utils/api-interceptor';
 import { brandPath, orgPath, orgSettingsRoute } from '../../utils/app-chrome';
 import {
   chooseFilterOption,
@@ -415,6 +416,23 @@ test.describe('Settings Connections & Sub-Pages', () => {
       const statsRequests: string[] = [];
       // GET /analytics/brands (`AnalyticsBrandStatsSerializer`): one read of
       // every brand's totals for the period, joined to the rows by id.
+      // The row's id is the JSON:API resource id, so the list is answered here
+      // with a known one for the stats below to join to.
+      const brand = generateMockBrand();
+      await authenticatedPage.route(BRANDS_LIST_PATTERN, async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          body: JSON.stringify({
+            data: [{ attributes: brand, id: brand.id, type: 'brands' }],
+            meta: { page: 1, pageSize: 1, totalCount: 1 },
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      });
       await authenticatedPage.route(BRAND_STATS_PATTERN, async (route) => {
         statsRequests.push(route.request().url());
         await route.fulfill({
@@ -426,7 +444,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
                     activePlatforms: ['instagram', 'tiktok'],
                     avgEngagementRate: 7.6,
                     growth: 0,
-                    id: 'brand-1',
+                    id: brand.id,
                     name: 'Brand 1',
                     organizationId: 'mock-org-id-e2e-test',
                     organizationName: 'Test Organization',
