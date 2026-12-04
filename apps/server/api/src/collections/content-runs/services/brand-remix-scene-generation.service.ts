@@ -205,23 +205,17 @@ export class BrandRemixSceneGenerationService {
       );
     return reconcileOnly ? !isInFlight : false;
   }
-  private async reconcileSubmittedStage(
+  private async findStageAsset(
     organizationId: string,
-    runId: string,
-    operationId: string,
     brandId: string,
-    sceneId: string,
-    stageName: SceneStageName,
-    stage: SceneStage,
-    saved: SavedRemixScene,
-    quote: BrandRemixSceneQuote,
     groupId: string,
     category: 'IMAGE' | 'AVATAR',
-    reconcileOnly: boolean,
-  ): Promise<'ready' | 'failed' | 'processing' | 'undispatched'> {
+    stage: SceneStage,
+    saved: SavedRemixScene,
+  ) {
     // A retried attempt keeps its group; abandoned placeholders are excluded
     // so an old FAILED row never stands in for the live attempt.
-    const found = await this.prisma.ingredient.findFirst({
+    return this.prisma.ingredient.findFirst({
       where: scopedWhere(organizationId, {
         brandId,
         groupId,
@@ -244,6 +238,30 @@ export class BrandRemixSceneGenerationService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  private async reconcileSubmittedStage(
+    organizationId: string,
+    runId: string,
+    operationId: string,
+    brandId: string,
+    sceneId: string,
+    stageName: SceneStageName,
+    stage: SceneStage,
+    saved: SavedRemixScene,
+    quote: BrandRemixSceneQuote,
+    groupId: string,
+    category: 'IMAGE' | 'AVATAR',
+    reconcileOnly: boolean,
+  ): Promise<'ready' | 'failed' | 'processing' | 'undispatched'> {
+    const found = await this.findStageAsset(
+      organizationId,
+      brandId,
+      groupId,
+      category,
+      stage,
+      saved,
+    );
     const acceptedLine = quote.items.find(
       (item) =>
         item.sceneId === sceneId &&
