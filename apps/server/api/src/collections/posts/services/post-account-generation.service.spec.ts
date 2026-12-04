@@ -486,15 +486,17 @@ describe('PostAccountGenerationService', () => {
       expect(seam.generate).not.toHaveBeenCalled();
     });
 
-    it('asks the registry for the content writing model, not its default', async () => {
+    it('bills the content writing model, not the agent chat default', async () => {
       seam.generate.mockImplementation(seamAnswers(async () => 'ok'));
+      registry.resolveModelKey.mockImplementation(
+        async (key?: string) => key ?? 'openai/agent-chat-default',
+      );
 
       await run();
 
-      expect(registry.resolveModelKey).toHaveBeenCalledWith(
-        LLM_DEFAULTS.contentWriting,
+      expect(billing.reserveRun).toHaveBeenCalledWith(
+        expect.objectContaining({ model: LLM_DEFAULTS.contentWriting }),
       );
-      expect(registry.resolveModelKey).not.toHaveBeenCalledWith(undefined);
     });
 
     it('takes ONE hold covering every dispatch of the run', async () => {
