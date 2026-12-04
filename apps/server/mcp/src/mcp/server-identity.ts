@@ -16,6 +16,7 @@ export const MCP_SERVER_DESCRIPTION =
 /** Returned once per session in `initialize`; clients add it to the model context. */
 export const MCP_SERVER_INSTRUCTIONS = [
   'Genfeed is an AI content OS for brands.',
+  "Before you write or save copy, call get_context(action=brand_context) with brandId, contentType and platform and follow the brand's writing rules for that copy, or let generate_text(action=content) write it.",
   'Call get_context(action=account) first: if profile.isOnboardingCompleted is false, the user just signed up, so run setup_brand(action=onboard) with them before generating anything.',
   'Call get_context(action=brands) and work inside the brand the user means.',
   "When get_context(action=organizations) lists several organizations with ids, the user connected all of them: every other tool call must pass organization (name, slug or id) with that organization's brandId, and a call that names none is refused with the list. A connection that lists one organization stays in it.",
@@ -48,8 +49,9 @@ function buildAdminMcpServerInstructions(): string {
 export function buildClaudeMcpServerInstructions(): string {
   return [
     'Genfeed connects Claude to brands, drafts, scheduling and analytics.',
+    "Before you write copy, call get_context(action=brand_context) with brandId, contentType and platform and follow the brand's writing rules for that copy.",
     'Call get_context(action=account) and get_context(action=brands) first; use setup_brand(action=onboard) when onboarding is incomplete.',
-    'Write copy yourself, then use save_post(action=post or article) to save it for review.',
+    'Write the copy yourself, then use save_post(action=post or article) to save it for review.',
     'Never schedule anything unless the user explicitly asks. Use existing assets from get_assets.',
     'Image, video and audio generation, workflows, batches and remix are unavailable through this connector.',
     'Use find_tools to discover supported content operations.',

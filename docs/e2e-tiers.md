@@ -56,6 +56,19 @@ It is reporting only: a red run opens or comments on the issue "Playwright core
 is red on master", and the next green run closes it. It never feeds
 `full-suite.yml` or `release.yml`.
 
+## Website on master
+
+The `core` and `full` tiers drive the mocked Studio app and ignore
+`playwright/e2e/tests/website/`. Those specs run in the `website` project of
+`playwright-cross-app.config.ts`, which `playwright-master-website.yml` runs
+against a built `apps/marketing` after merges that touch `apps/marketing/`,
+`packages/`, `playwright/` or the lockfile (`bun run test:e2e:website` builds
+nothing: build and start the website on port 3002 first). It follows the core
+rules: no pull request runs it, a run in progress is never cancelled, it is
+reporting only, a red run opens or comments on the issue "Playwright website is
+red on master", and the next green run closes it. A website spec is therefore
+checked after it merges, not before; run it locally for a website change.
+
 ## API tiers and acceptance on master
 
 `master-merge-check.yml` runs the API E2E core and full tiers and the acceptance

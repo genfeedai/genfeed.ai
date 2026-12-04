@@ -1,3 +1,4 @@
+import { withWritingRulesHint } from '@api/services/agent-orchestrator/constants/writing-rules-hint.constant';
 import type { AgentAdsResearchToolHandler } from '@api/services/agent-orchestrator/tools/agent-ads-research-tool-handler.service';
 import type { AgentAnalyticsToolHandler } from '@api/services/agent-orchestrator/tools/agent-analytics-tool-handler.service';
 import type { AgentBrandContentToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-content-tool-handler.service';
@@ -137,7 +138,9 @@ function dispatchWorkspaceFamily(
     case 'get_account':
       return handlers.workspaceHandler.getAccount(params, ctx);
     case 'get_brands':
-      return handlers.workspaceHandler.getBrands(params, ctx);
+      return handlers.workspaceHandler
+        .getBrands(params, ctx)
+        .then(withWritingRulesHint);
     case 'get_assets':
       return handlers.workspaceHandler.listAssets(params, ctx);
     case 'get_current_brand':

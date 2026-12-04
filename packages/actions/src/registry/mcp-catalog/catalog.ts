@@ -297,7 +297,7 @@ export const MCP_CATALOG_TOOLS = [
         action: 'brand_context',
         executes: 'get_brand_context',
         summary:
-          'Read brand identity, guidelines, visual kit, voice, strategy, Knowledge and recent posts. Pass contentType and/or platform to also get the writing rules; read them before writing copy yourself.',
+          'Read brand identity, guidelines, visual kit, voice, strategy, Knowledge and recent posts. Pass contentType and/or platform to also get the writing rules for that kind of copy.',
       },
       { action: 'brand_completeness', executes: 'get_brand_completeness' },
       { action: 'brand_scan_status', executes: 'get_brand_scan_status' },
