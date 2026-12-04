@@ -19,6 +19,8 @@ import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 interface CurrentWeekDates {
   monday9am: string;
+  thursday3pm: string;
+  thursdayDateKey: string;
   wednesday11am: string;
   mondayDateKey: string;
   wednesdayDateKey: string;
@@ -52,12 +54,11 @@ function currentWeekUtcDates(): CurrentWeekDates {
   const dateKey = (offsetDays: number) =>
     at(offsetDays, 0).slice(0, 'YYYY-MM-DD'.length);
 
-  // Both morning hours: FullCalendar's default event-time label omits the
-  // meridiem but keeps a 12-hour clock, so "14:00" would otherwise render as
-  // "02:00" -- picking two AM hours keeps the label unambiguous.
   return {
     monday9am: at(0, 9),
     mondayDateKey: dateKey(0),
+    thursday3pm: at(3, 15),
+    thursdayDateKey: dateKey(3),
     wednesday11am: at(2, 11),
     wednesdayDateKey: dateKey(2),
   };
@@ -175,10 +176,10 @@ test.describe('Calendar — Scheduling', () => {
     await expect(morningEvent).toBeVisible();
     await expect(afternoonEvent).toBeVisible();
     await expect(morningEvent.locator('.gen-calendar-event-time')).toHaveText(
-      '09:00',
+      '9:00am',
     );
     await expect(afternoonEvent.locator('.gen-calendar-event-time')).toHaveText(
-      '11:00',
+      '11:00am',
     );
 
     // Not cross-wired onto each other's day.
@@ -253,7 +254,9 @@ test.describe('Calendar — Scheduling', () => {
     await expect(event).toBeVisible();
     // Scheduled for Wednesday 11am, inside Wednesday's own day column --
     // not Monday's or any other day's.
-    await expect(event.locator('.gen-calendar-event-time')).toHaveText('11:00');
+    await expect(event.locator('.gen-calendar-event-time')).toHaveText(
+      '11:00am',
+    );
     await expect(
       mondayColumn.locator('.gen-calendar-event', {
         hasText: 'Date-specific Post',
@@ -287,6 +290,100 @@ test.describe('Calendar — Scheduling', () => {
     // The context sidebar's own close control deselects the post.
     await calendarPage.closeModal();
     await expect(calendarPage.postModal).toBeHidden();
+  });
+
+  test('labels an afternoon post with am/pm so 15:00 never reads as 03:00', async ({
+    authenticatedPage,
+  }) => {
+    const calendarPage = new CalendarPage(authenticatedPage);
+    const dates = currentWeekUtcDates();
+
+    await mockCalendarPosts(authenticatedPage, [
+      generateMockPost({
+        description: 'Afternoon reel',
+        id: 'cal-pm-001',
+        label: 'Afternoon Reel',
+        platform: 'instagram',
+        scheduledDate: dates.thursday3pm,
+        status: PostStatus.SCHEDULED,
+      }),
+    ]);
+    await calendarPage.gotoPosts();
+
+    const event = dayColumn(authenticatedPage, dates.thursdayDateKey).locator(
+      '.gen-calendar-event',
+      { hasText: 'Afternoon Reel' },
+    );
+    await expect(event.locator('.gen-calendar-event-time')).toHaveText(
+      '3:00pm',
+    );
+  });
+
+  test('locks a published post: disabled, not draggable, and it opens no editor', async ({
+    authenticatedPage,
+  }) => {
+    const calendarPage = new CalendarPage(authenticatedPage);
+    const dates = currentWeekUtcDates();
+
+    await mockCalendarPosts(authenticatedPage, [
+      generateMockPost({
+        description: 'Already out',
+        id: 'cal-lock-published',
+        label: 'Published Reel',
+        platform: 'instagram',
+        scheduledDate: dates.monday9am,
+        status: PostStatus.PUBLIC,
+      }),
+      generateMockPost({
+        description: 'Still queued',
+        id: 'cal-lock-scheduled',
+        label: 'Queued Reel',
+        platform: 'instagram',
+        scheduledDate: dates.wednesday11am,
+        status: PostStatus.SCHEDULED,
+      }),
+    ]);
+    await calendarPage.gotoPosts();
+
+    const publishedHost = authenticatedPage.locator(
+      '.gen-calendar-event-host',
+      { hasText: 'Published Reel' },
+    );
+    const queuedHost = authenticatedPage.locator('.gen-calendar-event-host', {
+      hasText: 'Queued Reel',
+    });
+    await expect(publishedHost).toHaveClass(/event-disabled/);
+    await expect(publishedHost).not.toHaveClass(/gen-calendar-event-draggable/);
+    await expect(queuedHost).not.toHaveClass(/event-disabled/);
+    await expect(queuedHost).toHaveClass(/gen-calendar-event-draggable/);
+
+    // No sidebar, no editor, no open arrow: the published post is history.
+    await publishedHost.click();
+    await expect(calendarPage.postModal).toBeHidden();
+    await publishedHost.hover();
+    await expect(
+      publishedHost.getByRole('button', { name: 'Open post' }),
+    ).toHaveCount(0);
+  });
+
+  test('disables the days before today and keeps the coming days open', async ({
+    authenticatedPage,
+  }) => {
+    const calendarPage = new CalendarPage(authenticatedPage);
+
+    await mockCalendarPosts(authenticatedPage, []);
+    await calendarPage.gotoPosts();
+
+    await calendarPage.goToPreviousPeriod();
+    await expect(
+      authenticatedPage.locator('.gen-calendar-day-past').first(),
+    ).toBeVisible();
+
+    await calendarPage.goToNextPeriod();
+    await calendarPage.goToNextPeriod();
+    await expect(
+      authenticatedPage.locator('.gen-calendar-day-past'),
+    ).toHaveCount(0);
   });
 
   test('should navigate to the post editor from calendar', async ({

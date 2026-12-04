@@ -415,6 +415,15 @@
   z-index: 3;
 }
 
+/*
+ * Days before today are closed: nothing is created, generated or dropped there.
+ * Only the background changes, so the events on a past day keep their own look.
+ */
+.gen-calendar-day-past {
+  background-color: hsl(var(--muted) / 0.35);
+  cursor: not-allowed;
+}
+
 /* Disabled events - past or published */
 .event-disabled {
   opacity: 0.5;

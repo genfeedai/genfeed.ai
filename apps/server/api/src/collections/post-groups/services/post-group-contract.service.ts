@@ -70,6 +70,9 @@ const CREATE_ALLOWED_STATUSES = new Set<string>([
   ReleaseStatus.SCHEDULED,
 ]);
 
+const PUBLISHED_SCHEDULE_LOCKED_MESSAGE =
+  'A published post is locked and cannot be rescheduled. Publish it again to schedule a new post.';
+
 const STRICT_SCHEDULE_DATE_SCHEMA = z.string().datetime({ offset: true });
 
 // A failed target is schedulable again: scheduling it is the retry. The failure
@@ -193,6 +196,32 @@ export class PostGroupContractService {
     return target.targetExecutionState === TargetExecutionState.FAILED
       ? { lastAttemptAt: null, retryCount: 0, targetError: Prisma.JsonNull }
       : {};
+  }
+
+  /**
+   * A release whose targets have all published is history: its schedule never
+   * moves. Publishing it again creates a new release instead.
+   */
+  assertReleaseScheduleUnlocked(
+    releaseId: string,
+    targets: readonly Pick<SchedulerPostTarget, 'targetExecutionState'>[],
+  ): void {
+    const status = this.deriveReleaseStatus(
+      releaseId,
+      targets.map((target) => target.targetExecutionState),
+    );
+    if (status === ReleaseStatus.PUBLISHED) {
+      throw new ConflictException(PUBLISHED_SCHEDULE_LOCKED_MESSAGE);
+    }
+  }
+
+  /** A published channel target keeps the time it went out. */
+  assertTargetScheduleUnlocked(
+    target: Pick<SchedulerPostTarget, 'targetExecutionState'>,
+  ): void {
+    if (target.targetExecutionState === TargetExecutionState.PUBLISHED) {
+      throw new ConflictException(PUBLISHED_SCHEDULE_LOCKED_MESSAGE);
+    }
   }
 
   assertSchedulableTarget(

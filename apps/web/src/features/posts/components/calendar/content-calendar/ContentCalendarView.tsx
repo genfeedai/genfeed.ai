@@ -149,6 +149,18 @@ function CalendarEventActions({ actions }: { actions: CalendarEventAction[] }) {
   );
 }
 
+/** The grace the API allows for clock skew when it checks a schedule time. */
+const PAST_TOLERANCE_MS = 1000;
+
+function isPastInstant(date: Date): boolean {
+  return date.getTime() < Date.now() - PAST_TOLERANCE_MS;
+}
+
+/** Days before today wear the disabled look; the class is styled in `calendar.css`. */
+function pastDayClass(info: { isPast: boolean }): string {
+  return info.isPast ? 'gen-calendar-day-past' : '';
+}
+
 function isSameDateRange(
   dateRange: CalendarDateRange | null,
   start: Date,
@@ -517,11 +529,24 @@ export default function ContentCalendarView<T extends CalendarItem>({
     accountRootsRef.current.delete(info.el);
   }, []);
 
-  const handleDateClick = useCallback(
-    (info: { date: Date }) => {
-      onDateClick?.(info.date);
+  // A moment that has passed is closed: nothing is created or generated for it.
+  const handleOpenInstant = useCallback(
+    (date: Date) => {
+      if (!isPastInstant(date)) {
+        onDateClick?.(date);
+      }
     },
     [onDateClick],
+  );
+
+  const handleDateClick = useCallback(
+    (info: { date: Date }) => handleOpenInstant(info.date),
+    [handleOpenInstant],
+  );
+
+  const allowEventDrop = useCallback(
+    (span: { start: Date }) => !isPastInstant(span.start),
+    [],
   );
 
   const handleEventDrop = useCallback(
@@ -729,16 +754,21 @@ export default function ContentCalendarView<T extends CalendarItem>({
 
       dateClick: onDateClick ? handleDateClick : undefined,
       datesSet: handleDatesSet,
+      dayCellClass: pastDayClass,
+      dayLaneClass: pastDayClass,
       defaultTimedEventDuration: '00:15:00',
       editable: isDragEnabled,
+      eventAllow: allowEventDrop,
       eventClick: handleEventClick,
       eventContent: handleEventContent,
       eventDidMount: handleEventDidMount,
       eventDrop: handleEventDrop,
       eventWillUnmount: handleEventWillUnmount,
+      // Same clock as the hour axis: "3:00pm" on a 12-hour clock, "15:00" on a
+      // 24-hour one. Dropping the meridiem alone left "03:00" for 15:00.
       eventTimeFormat: {
-        hour: '2-digit',
-        meridiem: false,
+        hour: 'numeric',
+        meridiem: 'short',
         minute: '2-digit',
       },
       events,
@@ -756,6 +786,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
     }),
     [
       events,
+      allowEventDrop,
       handleDateClick,
       handleEventClick,
       handleEventContent,
@@ -888,7 +919,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
                 <DayViewRows
                   getEventColor={getEventColor}
                   items={items}
-                  onDateClick={onDateClick}
+                  onDateClick={onDateClick ? handleOpenInstant : undefined}
                   onEventClick={onEventClick}
                   onEventIntent={onEventIntent}
                   rows={dayViewRows}
