@@ -220,6 +220,59 @@ describe('PostLifecycleService', () => {
     });
   });
 
+  describe('scheduled date of a row that goes live early', () => {
+    const publishing = {
+      ...target,
+      targetExecutionState: TargetExecutionState.PUBLISHING,
+    };
+
+    async function publishWith(
+      current: typeof target & { scheduledDate?: Date | null },
+      mutation: Prisma.PostUncheckedUpdateManyInput,
+    ) {
+      const transaction = createTransaction({ current });
+      const service = new PostLifecycleService(
+        {
+          $transaction: vi.fn(async (callback) => callback(transaction)),
+        } as never,
+        { warn: vi.fn() } as never,
+      );
+      await service.transition({
+        mutation,
+        nextState: TargetExecutionState.PUBLISHED,
+        organizationId: 'org-1',
+        postId: 'post-1',
+      });
+      return transaction.post.updateMany.mock.calls[0]?.[0]?.data;
+    }
+
+    it('moves a future scheduled date back to the time it went live', async () => {
+      const publicationDate = new Date('2026-12-04T15:01:52.000Z');
+
+      const data = await publishWith(
+        {
+          ...publishing,
+          scheduledDate: new Date('2026-12-05T13:00:00.000Z'),
+        },
+        { publicationDate },
+      );
+
+      expect(data.scheduledDate).toEqual(publicationDate);
+    });
+
+    it('keeps the slot of a row published after it', async () => {
+      const data = await publishWith(
+        {
+          ...publishing,
+          scheduledDate: new Date('2026-12-03T16:00:00.000Z'),
+        },
+        { publicationDate: new Date('2026-12-03T16:30:00.000Z') },
+      );
+
+      expect(data).not.toHaveProperty('scheduledDate');
+    });
+  });
+
   it('rolls the state change back when the audit insert fails', async () => {
     const durableState = { ...target };
     const transaction = {
