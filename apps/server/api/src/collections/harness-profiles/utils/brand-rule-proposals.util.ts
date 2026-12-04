@@ -219,3 +219,25 @@ export function normalizeBrandRule(rule: string): string {
     .replace(WHITESPACE_RUNS_PATTERN, ' ')
     .trim();
 }
+
+/** Splits accepted rules into the ones a profile does not hold yet and the ones it already does. */
+export function selectNewBrandRules(
+  existing: readonly string[],
+  rules: readonly string[],
+): { added: string[]; alreadySaved: string[] } {
+  const known = new Set(existing.map(normalizeBrandRule));
+  const added: string[] = [];
+  const alreadySaved: string[] = [];
+  for (const rule of rules) {
+    const text = rule.trim();
+    const identity = normalizeBrandRule(text);
+    if (!identity) continue;
+    if (known.has(identity)) {
+      alreadySaved.push(text);
+      continue;
+    }
+    known.add(identity);
+    added.push(text);
+  }
+  return { added, alreadySaved };
+}

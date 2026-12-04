@@ -6,6 +6,9 @@ const unusedApproval = {
   getApprovalDraft: async () => {
     throw new Error('not used');
   },
+  saveRules: async () => {
+    throw new Error('not used');
+  },
 };
 
 describe('Brand Kit section tool', () => {
@@ -173,5 +176,88 @@ describe('Brand Kit section tool', () => {
 
       expect(result.content[0]?.text).toContain('action identity');
     });
+  });
+});
+
+describe('Brand Kit rule action', () => {
+  const calls: unknown[] = [];
+  const client = (result: {
+    added: string[];
+    alreadySaved?: string[];
+    saved: boolean;
+  }) => ({
+    ...unusedApproval,
+    saveRules: async (brandId: string, rules: string[], confirmed: boolean) => {
+      calls.push({ brandId, confirmed, rules });
+      return result;
+    },
+    updateSection: async () => undefined,
+  });
+
+  beforeEach(() => {
+    calls.length = 0;
+  });
+
+  it('asks the person to confirm and saves nothing on the first call', async () => {
+    const result = await handleBrandKitTool(
+      client({ added: ['Never use hashtags'], saved: false }),
+      {
+        action: 'rule',
+        brandId: 'brand-1',
+        rules: ['Never use hashtags'],
+      },
+    );
+
+    expect(calls).toEqual([
+      { brandId: 'brand-1', confirmed: false, rules: ['Never use hashtags'] },
+    ]);
+    expect(result.structuredContent.data).toMatchObject({
+      saved: false,
+      added: ['Never use hashtags'],
+    });
+    expect(result.content[0].text).toContain('Never set confirmed on your own');
+  });
+
+  it('says there is nothing to confirm when the brand already has the rule', async () => {
+    const result = await handleBrandKitTool(
+      client({
+        added: [],
+        alreadySaved: ['Never use hashtags'],
+        saved: false,
+      }),
+      { action: 'rule', brandId: 'brand-1', rules: ['Never use hashtags'] },
+    );
+
+    expect(result.content[0].text).toContain('already has this rule');
+  });
+
+  it('saves the rules once the person has confirmed', async () => {
+    const result = await handleBrandKitTool(
+      client({ added: ['Never use hashtags'], saved: true }),
+      {
+        action: 'rule',
+        brandId: 'brand-1',
+        confirmed: true,
+        rules: ['Never use hashtags'],
+      },
+    );
+
+    expect(calls).toEqual([
+      { brandId: 'brand-1', confirmed: true, rules: ['Never use hashtags'] },
+    ]);
+    expect(result.structuredContent.data).toMatchObject({ saved: true });
+    expect(result.content[0].text).toContain('Saved 1 brand rule');
+  });
+
+  it('rejects an empty rule list and a rule over 200 characters', async () => {
+    for (const rules of [[], ['x'.repeat(201)]])
+      await expect(
+        handleBrandKitTool(client({ added: [], saved: false }), {
+          action: 'rule',
+          brandId: 'brand-1',
+          rules,
+        }),
+      ).rejects.toThrow();
+    expect(calls).toEqual([]);
   });
 });

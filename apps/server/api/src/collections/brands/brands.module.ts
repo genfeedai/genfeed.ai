@@ -10,6 +10,7 @@ import { BrandRelocationJobsModule } from '@api/collections/brands/brand-relocat
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { BrandFontAssetsController } from '@api/collections/brands/controllers/brand-font-assets.controller';
 import { BrandKitController } from '@api/collections/brands/controllers/brand-kit.controller';
+import { HarnessProfilesModule } from '@api/collections/harness-profiles/harness-profiles.module';
 import { BrandKitEditsController } from '@api/collections/brands/controllers/brand-kit-edits.controller';
 import { BrandLutController } from '@api/collections/brands/controllers/brand-lut.controller';
 import { BrandOsRevisionsController } from '@api/collections/brands/controllers/brand-os-revisions.controller';
@@ -82,6 +83,7 @@ import { Module } from '@nestjs/common';
     MasterPromptGeneratorService,
   ],
   imports: [
+    HarnessProfilesModule,
     BrandRelocationJobsModule,
     BrandAccessModule,
     PlatformSettingsModule,

@@ -21,6 +21,14 @@ export interface BrandKitApprovalDraft {
   version: number;
 }
 
+/** The API answer to a brand rule call: what would be added, or what was saved. */
+export interface BrandRulesResult {
+  added: string[];
+  alreadySaved?: string[];
+  profileId?: string;
+  saved: boolean;
+}
+
 interface ApprovalDraftResource {
   attributes?: {
     content?: {
@@ -105,6 +113,25 @@ export class BrandKitClient {
         );
       },
       this.refusal('Failed to approve the Brand Kit'),
+    );
+  }
+
+  /** What saving these rules would add, or (confirmed) saves them to the brand's active profile. */
+  saveRules(
+    brandId: string,
+    rules: string[],
+    confirmed: boolean,
+  ): Promise<BrandRulesResult> {
+    return this.base.request(
+      confirmed ? 'saving brand rules' : 'previewing brand rules',
+      async (http) => {
+        const response = await http.post(
+          `/brands/${encodeURIComponent(brandId)}/brand-kit/rules`,
+          { confirmed, rules },
+        );
+        return this.base.unwrapData<BrandRulesResult>(response);
+      },
+      this.refusal('Failed to save the brand rules'),
     );
   }
 
