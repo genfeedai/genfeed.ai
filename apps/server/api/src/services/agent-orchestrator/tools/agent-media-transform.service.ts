@@ -1,6 +1,9 @@
+import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import {
   AGENT_VIDEO_MERGE_GATEWAY,
+  AGENT_VIDEO_UPSCALE_GATEWAY,
   type IAgentVideoMergeGateway,
+  type IAgentVideoUpscaleGateway,
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import { AgentAvatarTwinToolHandler } from '@api/services/agent-orchestrator/tools/agent-avatar-twin-tool-handler.service';
 import { AgentMediaAssetGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-asset-generation.service';
@@ -18,6 +21,7 @@ import {
   MEDIA_REFRAME_ASPECT_RATIOS,
   MEDIA_TRANSFORM_OPERATIONS,
   MEDIA_TRANSFORM_RESULT_KINDS,
+  MEDIA_UPSCALE_QUOTE_OPERATION,
   type MediaOutputTransformOperation,
 } from '@genfeedai/actions';
 import { IngredientCategory, Status } from '@genfeedai/contracts';
@@ -36,6 +40,13 @@ const MERGE_OPTIONAL_PARAMETERS = [
   'musicVolume',
   'transition',
   'transitionDuration',
+] as const;
+
+/** Upscale fields that only a video upscale reads. */
+const VIDEO_UPSCALE_PARAMETERS = [
+  'model',
+  'targetFps',
+  'targetResolution',
 ] as const;
 
 function fail(error: string): AgentToolResult {
@@ -68,6 +79,8 @@ export class AgentMediaTransformService {
     @Inject(AGENT_VIDEO_MERGE_GATEWAY)
     private readonly mergeGateway: IAgentVideoMergeGateway,
     private readonly avatarTwins: AgentAvatarTwinToolHandler,
+    @Inject(AGENT_VIDEO_UPSCALE_GATEWAY)
+    private readonly upscaleGateway: IAgentVideoUpscaleGateway,
   ) {}
 
   async transformMedia(
@@ -102,13 +115,16 @@ export class AgentMediaTransformService {
     }
 
     const { operation: _operation, ...rest } = params;
+    if (operation === MEDIA_UPSCALE_QUOTE_OPERATION) {
+      return this.upscaleQuote(rest, ctx);
+    }
     if (isDigitalTwinTransformOperation(operation)) {
       return operation === 'digital_twin'
         ? this.avatarTwins.start(rest, ctx)
         : this.avatarTwins.requestConsent(rest, ctx);
     }
     const result = await this.run(operation, rest, ctx);
-    return result.success ? this.withKind(result, operation) : result;
+    return result.success ? this.withKind(result, operation, rest) : result;
   }
 
   private run(
@@ -150,10 +166,164 @@ export class AgentMediaTransformService {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
-    if (!isNonEmptyString(params.imageUrl)) {
-      return fail('imageUrl is required for operation upscale');
+    const hasImage = isNonEmptyString(params.imageUrl);
+    const hasVideo = isNonEmptyString(params.videoId);
+    if (hasImage === hasVideo) {
+      return fail(
+        'Give exactly one of imageUrl or videoId for operation upscale',
+      );
+    }
+    if (hasVideo) {
+      return this.upscaleVideo(params, ctx);
+    }
+    const videoOnly = VIDEO_UPSCALE_PARAMETERS.filter(
+      (key) => params[key] !== undefined && params[key] !== null,
+    );
+    if (videoOnly.length > 0) {
+      return fail(
+        `${videoOnly.join(', ')} ${videoOnly.length === 1 ? 'applies' : 'apply'} only to operation upscale with videoId`,
+      );
     }
     return this.assetGeneration.upscaleImage(params, ctx);
+  }
+
+  private async upscaleQuote(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    if (!isNonEmptyString(params.videoId)) {
+      return fail('videoId is required for operation upscale_quote');
+    }
+    return this.quoteVideoUpscale(params, ctx);
+  }
+
+  /**
+   * Upscales a finished Library video through the same endpoint the API uses,
+   * so admission, the credit hold and its settlement are the API's. The new
+   * video renders asynchronously; the caller polls it by id.
+   */
+  private async upscaleVideo(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    const videoId = String(params.videoId ?? '');
+    const scoped = await this.assetGeneration.resolveMediaBrandContext(
+      params,
+      ctx,
+    );
+    if ('error' in scoped) {
+      return scoped.error;
+    }
+
+    try {
+      const response = toMediaResponseRecord(
+        await this.upscaleGateway.upscaleVideo({
+          body: {
+            ...(params.model !== undefined ? { model: params.model } : {}),
+            ...(params.targetFps !== undefined
+              ? { targetFps: params.targetFps }
+              : {}),
+            ...(params.targetResolution !== undefined
+              ? { targetResolution: params.targetResolution }
+              : {}),
+          },
+          principal: {
+            brandId: scoped.context.brandId,
+            organizationId: ctx.organizationId,
+            userId: ctx.userId,
+          },
+          resourceId: videoId,
+        }),
+      );
+      const id = readMediaResponseString(response, 'id');
+      if (!id) {
+        return {
+          creditsUsed: 0,
+          error: 'Video upscale did not return an output id',
+          isBillingDelegated: true,
+          success: false,
+        };
+      }
+
+      return {
+        creditsUsed: 0,
+        data: {
+          id,
+          sourceVideoId: videoId,
+          status:
+            readMediaResponseString(response, 'status') ?? Status.PROCESSING,
+        },
+        isBillingDelegated: true,
+        nextActions: [
+          {
+            assetId: id,
+            assetKind: 'video',
+            ctas: [
+              {
+                href: createLibraryAssetRoute(IngredientCategory.VIDEO, id),
+                label: 'View Library',
+              },
+            ],
+            description: 'Upscaling the video into a new Library clip.',
+            id: `video-upscale-${id}`,
+            status: 'processing',
+            title: 'Video upscale started',
+            type: 'content_preview_card',
+            videos: [],
+          },
+        ],
+        success: true,
+      };
+    } catch (error: unknown) {
+      return {
+        creditsUsed: 0,
+        error: readHttpExceptionDetail(error) ?? 'Video upscale failed',
+        isBillingDelegated: true,
+        success: false,
+      };
+    }
+  }
+
+  /** What a video upscale will cost, priced like the charge. Spends nothing. */
+  private async quoteVideoUpscale(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    const videoId = String(params.videoId ?? '');
+    const targetFps =
+      typeof params.targetFps === 'number' ? params.targetFps : 30;
+    const targetResolution =
+      typeof params.targetResolution === 'string'
+        ? params.targetResolution
+        : '1080p';
+
+    try {
+      const quote = await this.upscaleGateway.quoteVideoUpscale({
+        model: typeof params.model === 'string' ? params.model : undefined,
+        organizationId: ctx.organizationId,
+        targetFps,
+        targetResolution,
+        videoId,
+      });
+
+      return {
+        creditsUsed: 0,
+        data: {
+          credits: quote.credits,
+          model: quote.model,
+          sourceVideoId: videoId,
+          targetFps,
+          targetResolution,
+        },
+        success: true,
+      };
+    } catch (error: unknown) {
+      return {
+        creditsUsed: 0,
+        error: readHttpExceptionDetail(error) ?? 'Video upscale quote failed',
+        success: false,
+      };
+    }
   }
 
   private async merge(
@@ -234,14 +404,19 @@ export class AgentMediaTransformService {
   private withKind(
     result: AgentToolResult,
     operation: MediaOutputTransformOperation,
+    params: Record<string, unknown>,
   ): AgentToolResult {
+    const isVideoUpscale =
+      operation === 'upscale' && isNonEmptyString(params.videoId);
     return {
       ...result,
       data: {
         ...(typeof result.data === 'object' && result.data !== null
           ? result.data
           : {}),
-        kind: MEDIA_TRANSFORM_RESULT_KINDS[operation],
+        kind: isVideoUpscale
+          ? 'video'
+          : MEDIA_TRANSFORM_RESULT_KINDS[operation],
       },
     };
   }

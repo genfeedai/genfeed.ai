@@ -151,6 +151,7 @@ export {
   MEDIA_TRANSFORM_OPERATIONS,
   MEDIA_TRANSFORM_RESULT_KINDS,
   MEDIA_TRANSFORM_TOOL_NAME,
+  MEDIA_UPSCALE_QUOTE_OPERATION,
   type MediaOutputTransformOperation,
   type MediaTransformOperation,
 } from './registry/media-transform';

@@ -1,7 +1,10 @@
 import { ENHANCE_PROMPT_CREDIT_COST } from '@genfeedai/contracts/constants/tool-credit.constant';
 import { TURBO_RUN_CAPTION_BASE_CREDITS } from '@genfeedai/contracts/constants/turbo-run-pricing.constant';
 import type { SourceTool } from '../../interfaces/source-tool.interface';
-import { MEDIA_TRANSFORM_OPERATIONS } from '../media-transform';
+import {
+  MEDIA_TRANSFORM_OPERATIONS,
+  MEDIA_VIDEO_UPSCALE_RESOLUTIONS,
+} from '../media-transform';
 
 /**
  * Turbo run definition split out of `overlap.tools.ts` to keep that
@@ -83,10 +86,10 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
   },
   {
     mcpDescription:
-      "Transform existing media; fields for other operations reject. edit: exact instruction on primary Library imageId; original unchanged. Never enhance/rewrite instructions. Ordered references: Ideogram max 4, FLUX.3 max 9. FLUX.3: one output, resolution/aspectRatio, no mask/seed. Mask must match primary dimensions; black changes, white stays. Uses image-editing default, never generation model. reframe: re-crop ratio. upscale: increase resolution from URL. merge: join 2+ videos with transitions/captions/resize/mute/music; isBeatSyncEnabled trims clips so cuts land on music beats; brand end card appended automatically when on; zoomEaseCurve/zoomConfigs slideshow zoom rejects before starting. edit/reframe/upscale spend via shared generation settlement; local merge is free. digital_twin: train a twin (avatar plus cloned voice) from videoId, the caller's own 15 s-10 min Library recording of themselves, in the organization's own HeyGen account; no Genfeed credits. Result has consentUrl: the person on camera records consent there. Not ready until get_assets type digital_twin reports READY; same videoId returns the same twin. digital_twin_consent: fresh 24-hour consent link for twinId after expiry or rejection.",
+      "Transform existing media; fields for other operations reject. edit: exact instruction on primary Library imageId; original unchanged. Never enhance/rewrite instructions. Ordered references: Ideogram max 4, FLUX.3 max 9. FLUX.3: one output, resolution/aspectRatio, no mask/seed. Mask must match primary dimensions; black changes, white stays. Uses image-editing default, never generation model. reframe: re-crop ratio. upscale: increase image resolution from imageUrl, or upscale a finished Library video with videoId (async: poll check_job; model, targetResolution and targetFps apply to video only). upscale_quote: free; read the credits a video upscale will cost before spending them. merge: join 2+ videos with transitions/captions/resize/mute/music; isBeatSyncEnabled trims clips so cuts land on music beats; brand end card appended automatically when on; zoomEaseCurve/zoomConfigs slideshow zoom rejects before starting. edit/reframe/upscale spend via shared generation settlement; local merge is free; upscale_quote is free. digital_twin: train a twin (avatar plus cloned voice) from videoId, the caller's own 15 s-10 min Library recording of themselves, in the organization's own HeyGen account; no Genfeed credits. Result has consentUrl: the person on camera records consent there. Not ready until get_assets type digital_twin reports READY; same videoId returns the same twin. digital_twin_consent: fresh 24-hour consent link for twinId after expiry or rejection.",
     name: 'transform_media',
     description:
-      "Change existing media or join clips. operation edit: apply an exact instruction to a Library image (the original stays unchanged; imageId is the primary source, references adds up to four ordered images for Ideogram or nine for FLUX.3; FLUX.3 supports one output, resolution and aspectRatio, with no mask or seed; optional maskId must match the primary dimensions, black changes and white stays; uses the image-editing category default, never the generation model; do not enhance or rewrite the instruction). operation reframe: re-crop an image to a new aspect ratio. operation upscale: upscale an image to higher resolution from its URL. operation merge: join two or more existing videos into one clip with transitions, captions, resizing, mute and background music (with music, isBeatSyncEnabled trims each clip so every cut lands on a beat; the brand end card, when the brand has one switched on, is appended automatically); slideshow zoom (zoomEaseCurve and zoomConfigs) is not supported and is rejected before any merge starts. Each field lists the operations it applies to; a field for another operation is rejected. Edit, reframe and upscale spend credits through the shared generation settlement; merge runs locally and is free. operation digital_twin: start training a digital twin (avatar plus cloned voice) from videoId, the caller's own private Library recording of themselves (an uploaded or recorded Library video; 15 s to 10 min, one person facing the camera, clear speech). The twin is made in the organization's own connected HeyGen account, never a platform account; it costs no Genfeed credits, and HeyGen bills its own account. The result includes a consentUrl: the person on camera must open it and record a consent statement on HeyGen's page before the twin can be used. Give them the link, and say plainly that the twin is not ready until HeyGen reports status READY; check with get_assets type digital_twin. Starting again from the same videoId returns the same twin. operation digital_twin_consent: a fresh consent link for twinId, when the last one expired (links last 24 hours) or HeyGen declined the consent.",
+      "Change existing media or join clips. operation edit: apply an exact instruction to a Library image (the original stays unchanged; imageId is the primary source, references adds up to four ordered images for Ideogram or nine for FLUX.3; FLUX.3 supports one output, resolution and aspectRatio, with no mask or seed; optional maskId must match the primary dimensions, black changes and white stays; uses the image-editing category default, never the generation model; do not enhance or rewrite the instruction). operation reframe: re-crop an image to a new aspect ratio. operation upscale: upscale an image to higher resolution from its URL (imageUrl), or a finished Library video from its id (videoId; Topaz 720p, 1080p or 4k, ByteDance up to 4k; the new video renders asynchronously, poll check_job; model, targetResolution and targetFps apply only to video). Quote a video upscale first: operation upscale_quote with the same videoId, model, targetResolution and targetFps returns the credits the upscale will cost, priced exactly like the charge, and spends nothing. operation merge: join two or more existing videos into one clip with transitions, captions, resizing, mute and background music (with music, isBeatSyncEnabled trims each clip so every cut lands on a beat; the brand end card, when the brand has one switched on, is appended automatically); slideshow zoom (zoomEaseCurve and zoomConfigs) is not supported and is rejected before any merge starts. Each field lists the operations it applies to; a field for another operation is rejected. Edit, reframe and upscale spend credits through the shared generation settlement; merge runs locally and is free, and so is upscale_quote. operation digital_twin: start training a digital twin (avatar plus cloned voice) from videoId, the caller's own private Library recording of themselves (an uploaded or recorded Library video; 15 s to 10 min, one person facing the camera, clear speech). The twin is made in the organization's own connected HeyGen account, never a platform account; it costs no Genfeed credits, and HeyGen bills its own account. The result includes a consentUrl: the person on camera must open it and record a consent statement on HeyGen's page before the twin can be used. Give them the link, and say plainly that the twin is not ready until HeyGen reports status READY; check with get_assets type digital_twin. Starting again from the same videoId returns the same twin. operation digital_twin_consent: a fresh consent link for twinId, when the last one expired (links last 24 hours) or HeyGen declined the consent.",
     creditCost: 0,
     requiredRole: 'user',
     parameters: {
@@ -111,7 +114,21 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
         },
         imageUrl: {
           type: 'string',
-          description: 'upscale. URL of the image to upscale.',
+          description:
+            'upscale. URL of the image to upscale. Give imageUrl or videoId, not both.',
+        },
+        targetResolution: {
+          type: 'string',
+          enum: [...MEDIA_VIDEO_UPSCALE_RESOLUTIONS],
+          description:
+            'upscale, upscale_quote. With videoId, the output resolution; default 1080p. Topaz supports 720p, 1080p and 4k; 2k is ByteDance only.',
+        },
+        targetFps: {
+          type: 'integer',
+          minimum: 15,
+          maximum: 120,
+          description:
+            'upscale, upscale_quote. With videoId, the output frames per second; default 30. Topaz takes 15 to 60; ByteDance takes 24, 30, 60 or 120.',
         },
         prompt: {
           type: 'string',
@@ -122,7 +139,7 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
         model: {
           type: 'string',
           description:
-            'edit. Exact image-edit key from get_generation_options models. Omit for the image-editing category default.',
+            'edit. Exact image-edit key from get_generation_options models. Omit for the image-editing category default. upscale (with videoId) and upscale_quote: a video-upscale model key from get_generation_options; omit for the default.',
         },
         references: {
           type: 'array',
@@ -242,7 +259,7 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
         videoId: {
           type: 'string',
           description:
-            "digital_twin. Library video id of the caller's own recording of themselves (from get_assets type video). Required for digital_twin.",
+            "digital_twin. Library video id of the caller's own recording of themselves (from get_assets type video). Required for digital_twin. upscale (instead of imageUrl) and upscale_quote: Library video id of a finished video to upscale (from get_assets type video). Required for upscale_quote.",
         },
         name: {
           type: 'string',

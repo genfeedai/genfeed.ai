@@ -10,6 +10,7 @@ export const MEDIA_TRANSFORM_OPERATIONS = [
   'edit',
   'reframe',
   'upscale',
+  'upscale_quote',
   'merge',
   'digital_twin',
   'digital_twin_consent',
@@ -31,10 +32,24 @@ export const DIGITAL_TWIN_TRANSFORM_OPERATIONS = [
 export type DigitalTwinTransformOperation =
   (typeof DIGITAL_TWIN_TRANSFORM_OPERATIONS)[number];
 
+/**
+ * Reads what a video upscale will cost and renders nothing. It prices with the
+ * same rules as the charge, so the caller can show the amount before any spend.
+ */
+export const MEDIA_UPSCALE_QUOTE_OPERATION = 'upscale_quote' as const;
+
 export type MediaOutputTransformOperation = Exclude<
   MediaTransformOperation,
-  DigitalTwinTransformOperation
+  DigitalTwinTransformOperation | typeof MEDIA_UPSCALE_QUOTE_OPERATION
 >;
+
+/** Video upscale targets the API accepts, one set for the quote and the charge. */
+export const MEDIA_VIDEO_UPSCALE_RESOLUTIONS = [
+  '720p',
+  '1080p',
+  '2k',
+  '4k',
+] as const;
 
 /** Result card kind per operation: edits, reframes and upscales yield images. */
 export const MEDIA_TRANSFORM_RESULT_KINDS: Readonly<
@@ -100,7 +115,21 @@ export const MEDIA_TRANSFORM_OPERATION_PARAMETERS: Readonly<
     'transitionDuration',
   ]),
   reframe: new Set([...SHARED_PARAMETERS, 'aspectRatio', 'imageId']),
-  upscale: new Set([...SHARED_PARAMETERS, 'imageUrl']),
+  upscale: new Set([
+    ...SHARED_PARAMETERS,
+    'imageUrl',
+    'model',
+    'targetFps',
+    'targetResolution',
+    'videoId',
+  ]),
+  upscale_quote: new Set([
+    ...SHARED_PARAMETERS,
+    'model',
+    'targetFps',
+    'targetResolution',
+    'videoId',
+  ]),
   digital_twin: new Set([
     ...SHARED_PARAMETERS,
     'isRecordingKept',
@@ -140,13 +169,17 @@ export function isDigitalTwinTransformOperation(
 
 /**
  * Operations that never charge Genfeed credits and need no brand: merge runs
- * on the local files queue, and a digital twin lives in the organization's own
- * HeyGen account, not in a brand.
+ * on the local files queue, a digital twin lives in the organization's own
+ * HeyGen account, not in a brand, and an upscale quote only reads a price.
  */
 export function isFreeMediaTransformOperation(
   operation: MediaTransformOperation | undefined,
 ): boolean {
-  return operation === 'merge' || isDigitalTwinTransformOperation(operation);
+  return (
+    operation === 'merge' ||
+    operation === MEDIA_UPSCALE_QUOTE_OPERATION ||
+    isDigitalTwinTransformOperation(operation)
+  );
 }
 
 export function isMediaTransformOperation(
