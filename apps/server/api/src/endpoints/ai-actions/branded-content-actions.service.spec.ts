@@ -110,6 +110,7 @@ describe('BrandedContentActionsService', () => {
         hasNewDispatch: true,
         kind: 'completed',
         result: {
+          model: 'google/gemini-4-neon',
           maxCharacters: getChannelCapability('linkedin')?.caption.maxLength,
           platform: 'linkedin',
           posts: ['First post', 'Second post'],
@@ -460,6 +461,7 @@ describe('BrandedContentActionsService', () => {
         kind: 'completed',
         result: {
           maxCharacters: 280,
+          model: 'google/gemini-4-neon',
           platform: 'twitter',
           posts: ['Reply one', 'Reply two'],
           postId: 'post-1',

@@ -102,6 +102,8 @@ export interface ThreadRepliesRequestV1 {
 
 /** Posts a receipt-backed generation proposed; the receipt's draft artifact holds the exact text. */
 interface BrandedPostsResultV1 {
+  /** The model key that wrote the posts. */
+  model?: string;
   postId: string;
   maxCharacters: number;
   platform: string;
@@ -144,6 +146,8 @@ export interface BrandedTextRunSpecV1 {
 export type BrandedTextRunOutcomeV1 =
   | {
       kind: 'completed';
+      /** The model key that wrote the text. */
+      model: string;
       postId: string;
       hasNewDispatch: boolean;
       isReplayed: boolean;

@@ -74,6 +74,7 @@ function createHandler() {
           ),
       } as never,
       { generate: vi.fn() } as never,
+      { build: vi.fn().mockResolvedValue({ model: null, reasonCode: 'no_brand_rules', status: 'none' }) } as never,
     ),
     assetGeneration,
     new AgentMediaTurboRunService(

@@ -38,6 +38,10 @@ import {
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
+import {
+  type TextGenerationReceipt,
+  TextGenerationReceiptService,
+} from '@api/services/harness/text-generation-receipt.service';
 import { ScriptGenerationService } from '@api/services/script-generation/script-generation.service';
 import {
   ActivitySource,
@@ -48,11 +52,13 @@ import {
 import {
   ARTIFACT_EDITOR_ROUTES,
   GENERATE_CONTENT_TEXT_CREDITS,
+  LLM_DEFAULTS,
 } from '@genfeedai/contracts/constants';
 import type {
   AgentToolResult,
   KnowledgeSelection,
 } from '@genfeedai/contracts/interfaces';
+import type { ContentKind } from '@genfeedai/harness';
 import { extractHashtags } from '@genfeedai/utils/server';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
@@ -225,7 +231,28 @@ export class AgentMediaTextGenerationService {
     private readonly contentGenerator: ContentGeneratorService,
     private readonly knowledgeSelection: KnowledgeSelectionService,
     private readonly scriptGeneration: ScriptGenerationService,
+    private readonly textReceipt: TextGenerationReceiptService,
   ) {}
+
+  /** The receipt every text result carries; it never fails the generation. */
+  private buildReceipt(
+    ctx: ToolExecutionContext,
+    request: {
+      brandId: string;
+      contentType: ContentKind;
+      model: string | null;
+      platform?: string;
+    },
+  ): Promise<TextGenerationReceipt> {
+    return this.textReceipt.build({
+      ...request,
+      apiKeyId: ctx.apiKeyContext?.apiKeyId,
+      isApiKey: ctx.apiKeyContext?.isApiKey,
+      organizationId: ctx.organizationId,
+      scopes: ctx.apiKeyContext?.scopes,
+      userId: ctx.userId,
+    });
+  }
 
   /**
    * Explicit brandId, then the thread brand, then the member's current brand
@@ -516,7 +543,16 @@ export class AgentMediaTextGenerationService {
     );
     return {
       creditsUsed: TEXT_GENERATION_CREDITS,
-      data: { content, type: 'script' },
+      data: {
+        content,
+        receipt: await this.buildReceipt(ctx, {
+          brandId,
+          contentType: 'script',
+          model: ctx.generationModelOverride ?? LLM_DEFAULTS.contentWriting,
+          platform: readOptionalString(params.platform),
+        }),
+        type: 'script',
+      },
       isBillingDelegated: true,
       success: true,
     };
@@ -568,7 +604,17 @@ export class AgentMediaTextGenerationService {
 
     return {
       creditsUsed: TEXT_GENERATION_CREDITS,
-      data: { content, newsletterId, preheader, subject },
+      data: {
+        content,
+        newsletterId,
+        preheader,
+        receipt: await this.buildReceipt(ctx, {
+          brandId,
+          contentType: 'newsletter',
+          model: null,
+        }),
+        subject,
+      },
       isBillingDelegated: true,
       nextActions: newsletterId
         ? [
@@ -653,6 +699,11 @@ export class AgentMediaTextGenerationService {
       data: {
         articleId,
         content: articleContent,
+        receipt: await this.buildReceipt(ctx, {
+          brandId,
+          contentType: 'article',
+          model: ctx.generationModelOverride ?? LLM_DEFAULTS.contentWriting,
+        }),
         summary: (attributes.summary as string) || '',
         title: articleTitle,
         type: articleType,
@@ -800,6 +851,12 @@ export class AgentMediaTextGenerationService {
         content,
         hashtags: extractHashtags(content),
         postId,
+        receipt: await this.buildReceipt(ctx, {
+          brandId,
+          contentType: isThread ? 'thread' : 'post',
+          model: outcome.result.model ?? null,
+          platform,
+        }),
         receiptId,
         receiptState,
         ...(variationsCount > 1 && !isThread
