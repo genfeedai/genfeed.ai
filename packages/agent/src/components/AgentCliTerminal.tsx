@@ -66,6 +66,8 @@ import { isAgentCliTerminalAvailable } from './agent-terminal-availability';
 
 export type { AgentCliTerminalController } from '@genfeedai/agent/components/agent-cli-terminal.helpers';
 
+const TERMINAL_RESIZE_DEBOUNCE_MS = 60;
+
 export function useAgentCliTerminal(
   apiService: AgentApiService,
   authReady = true,
@@ -332,6 +334,7 @@ export function useAgentCliTerminal(
     let detachConnectHandler: (() => void) | null = null;
     // Declared in effect scope so cleanup can always disconnect (async boot).
     let resizeObserver: ResizeObserver | null = null;
+    let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
     let socket: Socket | null = null;
     let terminal: XtermTerminal | null = null;
     let dataDisposable: XtermDisposable | null = null;
@@ -416,7 +419,15 @@ export function useAgentCliTerminal(
       });
 
       if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
-        resizeObserver = new ResizeObserver(() => fitAndSyncSize());
+        resizeObserver = new ResizeObserver(() => {
+          if (resizeDebounceTimer !== null) {
+            clearTimeout(resizeDebounceTimer);
+          }
+          resizeDebounceTimer = setTimeout(() => {
+            resizeDebounceTimer = null;
+            fitAndSyncSize();
+          }, TERMINAL_RESIZE_DEBOUNCE_MS);
+        });
         resizeObserver.observe(containerRef.current);
         resizeObserverRef.current = resizeObserver;
       }
@@ -560,6 +571,10 @@ export function useAgentCliTerminal(
 
       if (rafId != null) {
         cancelAnimationFrame(rafId);
+      }
+      if (resizeDebounceTimer !== null) {
+        clearTimeout(resizeDebounceTimer);
+        resizeDebounceTimer = null;
       }
       resizeObserver?.disconnect();
       resizeObserverRef.current?.disconnect();

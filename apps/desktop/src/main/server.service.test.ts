@@ -273,4 +273,41 @@ describe('DesktopServerService', () => {
       ['cloud', selfHosted.id].sort(),
     );
   });
+
+  it('caches decrypted server config in memory and updates it on write', async () => {
+    const store = new MemoryStore();
+    let allowDecrypt = true;
+    const guardedCipher: DesktopValueCipher = {
+      decrypt: (value) => {
+        if (!allowDecrypt) {
+          throw new Error('cipher should not be re-invoked for cached config');
+        }
+        return cipher.decrypt(value);
+      },
+      encrypt: cipher.encrypt,
+    };
+    const service = new DesktopServerService(
+      store,
+      guardedCipher,
+      defaultProfile,
+      healthyFetch,
+    );
+
+    await service.select({
+      kind: 'self-hosted',
+      selfHosted: { apiEndpoint: 'https://api.acme.dev' },
+    });
+
+    allowDecrypt = false;
+
+    expect(service.getActiveProfile().apiEndpoint).toBe(
+      'https://api.acme.dev/v1',
+    );
+    expect(service.getState().selfHosted?.apiEndpoint).toBe(
+      'https://api.acme.dev/v1',
+    );
+
+    await service.select({ kind: 'cloud' });
+    expect(service.getActiveProfile().id).toBe('cloud');
+  });
 });

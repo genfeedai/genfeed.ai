@@ -45,6 +45,14 @@ function createBridge(options: { threadId?: string } = {}) {
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+const flushAnimationFrame = () =>
+  new Promise<void>((resolve) => {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => resolve());
+    } else {
+      setImmediate(resolve);
+    }
+  });
 
 describe('runDesktopCliAgentTurn', () => {
   let activeTurnRef: DesktopCliAgentTurnHandleRef;
@@ -195,6 +203,7 @@ describe('runDesktopCliAgentTurn', () => {
     });
     emit({ text: 'Hello', type: 'text-delta' });
     emit({ text: ' world', type: 'text-delta' });
+    await flushAnimationFrame();
 
     let assistant = useAgentChatStore
       .getState()
@@ -363,5 +372,67 @@ describe('runDesktopCliAgentTurn', () => {
 
     expect(bridge.agentRuntime.startTurn).not.toHaveBeenCalled();
     expect(useAgentChatStore.getState().error).toContain('Attachments');
+  });
+
+  it('batches text-delta store updates per animation frame and flushes synchronously on error', async () => {
+    const queuedFrames: FrameRequestCallback[] = [];
+    const originalRaf = globalThis.requestAnimationFrame;
+    const originalCancelRaf = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      queuedFrames.push(cb);
+      return queuedFrames.length;
+    }) as typeof requestAnimationFrame;
+    globalThis.cancelAnimationFrame = (() => {}) as typeof cancelAnimationFrame;
+
+    try {
+      useAgentChatStore.setState({ activeThreadId: 'thread-1' });
+      const { bridge, emit } = createBridge();
+
+      const done = runDesktopCliAgentTurn({
+        activeTurnRef,
+        bridge,
+        content: 'Stream test',
+        runtimeKey: 'local/claude-cli',
+      });
+      await flush();
+
+      emit({ text: 'Chunk 1 ', type: 'text-delta' });
+      emit({ text: 'Chunk 2 ', type: 'text-delta' });
+      emit({ text: 'Chunk 3', type: 'text-delta' });
+
+      // Buffered until animation frame fires — only one frame scheduled.
+      expect(queuedFrames).toHaveLength(1);
+      expect(
+        useAgentChatStore
+          .getState()
+          .messages.find((message) => message.role === 'assistant'),
+      ).toBeUndefined();
+
+      queuedFrames.shift()?.(16);
+      expect(
+        useAgentChatStore
+          .getState()
+          .messages.find((message) => message.role === 'assistant')?.content,
+      ).toBe('Chunk 1 Chunk 2 Chunk 3');
+
+      // Trailing text-delta before an error is flushed synchronously without waiting for rAF.
+      emit({ text: ' trailing', type: 'text-delta' });
+      emit({
+        code: 'process-failed',
+        message: 'CLI crashed',
+        type: 'error',
+      });
+      await done;
+
+      expect(
+        useAgentChatStore
+          .getState()
+          .messages.find((message) => message.role === 'assistant')?.content,
+      ).toBe('Chunk 1 Chunk 2 Chunk 3 trailing');
+      expect(useAgentChatStore.getState().error).toBe('CLI crashed');
+    } finally {
+      globalThis.requestAnimationFrame = originalRaf;
+      globalThis.cancelAnimationFrame = originalCancelRaf;
+    }
   });
 });

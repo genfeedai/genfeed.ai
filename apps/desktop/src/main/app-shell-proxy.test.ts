@@ -118,4 +118,27 @@ describe('createDesktopShellProxyServer', () => {
     expect(response.status).toBe(502);
     expect(errors.length).toBe(1);
   });
+
+  it('answers 504 when an upstream stalls past the timeout', async () => {
+    const errors: string[] = [];
+    const stalledOrigin = await listen(
+      http.createServer((_req, _res) => {
+        // Intentionally never responds.
+      }),
+    );
+    const proxyOrigin = await listen(
+      createDesktopShellProxyServer(
+        {
+          apiEndpoint: `${stalledOrigin}/v1`,
+          nextOrigin: stalledOrigin,
+        },
+        (message) => errors.push(message),
+        { upstreamTimeoutMs: 50 },
+      ),
+    );
+
+    const response = await fetch(`${proxyOrigin}/v1/slow`);
+    expect(response.status).toBe(504);
+    expect(errors.some((message) => message.includes('timed out'))).toBe(true);
+  });
 });

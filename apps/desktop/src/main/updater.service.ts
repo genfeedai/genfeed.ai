@@ -9,12 +9,14 @@ export interface IDesktopUpdaterDeps {
     | 'logger'
     | 'on'
   >;
+  initialCheckDelayMs?: number;
   isPackaged: boolean;
   notify: (notification: { body: string; title: string }) => void;
   onError: (error: unknown, context?: Record<string, unknown>) => void;
 }
 
 export class DesktopUpdaterService {
+  private initialCheckTimer: ReturnType<typeof setTimeout> | null = null;
   private isInitialized = false;
 
   constructor(private readonly deps: IDesktopUpdaterDeps) {}
@@ -51,7 +53,23 @@ export class DesktopUpdaterService {
       this.deps.onError(error, { source: 'auto-updater' });
     });
 
-    void this.checkForUpdates();
+    const delayMs = this.deps.initialCheckDelayMs ?? 0;
+    if (delayMs > 0) {
+      this.initialCheckTimer = setTimeout(() => {
+        this.initialCheckTimer = null;
+        void this.checkForUpdates();
+      }, delayMs);
+      this.initialCheckTimer.unref?.();
+    } else {
+      void this.checkForUpdates();
+    }
+  }
+
+  dispose(): void {
+    if (this.initialCheckTimer) {
+      clearTimeout(this.initialCheckTimer);
+      this.initialCheckTimer = null;
+    }
   }
 
   async checkForUpdates(): Promise<void> {

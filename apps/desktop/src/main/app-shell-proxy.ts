@@ -19,8 +19,13 @@ export interface DesktopShellProxyTargets {
   nextOrigin: string;
 }
 
+export interface DesktopShellProxyOptions {
+  upstreamTimeoutMs?: number;
+}
+
 const API_PATH_PREFIX = '/v1';
 const PLACEHOLDER_ORIGIN = 'http://desktop-shell.invalid';
+const DEFAULT_UPSTREAM_TIMEOUT_MS = 30_000;
 
 function isApiPath(pathname: string): boolean {
   return (
@@ -75,56 +80,121 @@ function buildUpstreamHeaders(
 export function createDesktopShellProxyServer(
   targets: DesktopShellProxyTargets,
   onError: (message: string) => void,
+  options: DesktopShellProxyOptions = {},
 ): http.Server {
-  return http.createServer((req: IncomingMessage, res: ServerResponse) => {
-    let resolved: { isApi: boolean; url: URL };
+  const upstreamTimeoutMs =
+    options.upstreamTimeoutMs ?? DEFAULT_UPSTREAM_TIMEOUT_MS;
+  const httpAgent = new http.Agent({ keepAlive: true });
+  const httpsAgent = new https.Agent({ keepAlive: true });
 
-    try {
-      resolved = resolveDesktopShellProxyTarget(req.url ?? '/', targets);
-    } catch {
-      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
-      res.end('Bad request');
-      return;
-    }
+  const server = http.createServer(
+    (req: IncomingMessage, res: ServerResponse) => {
+      let resolved: { isApi: boolean; url: URL };
 
-    const transport = resolved.url.protocol === 'https:' ? https : http;
-    const upstream = transport.request(
-      resolved.url,
-      {
-        headers: buildUpstreamHeaders(
-          req.headers,
-          resolved.url,
-          resolved.isApi,
-        ),
-        method: req.method,
-      },
-      (upstreamResponse) => {
-        res.writeHead(
-          upstreamResponse.statusCode ?? 502,
-          upstreamResponse.headers,
-        );
-        upstreamResponse.pipe(res);
-      },
-    );
+      try {
+        resolved = resolveDesktopShellProxyTarget(req.url ?? '/', targets);
+      } catch {
+        res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end('Bad request');
+        return;
+      }
 
-    upstream.on('error', (error) => {
-      onError(
-        `[desktop-app] shell proxy could not reach ${resolved.url.origin}: ${error.message}\n`,
+      const isHttps = resolved.url.protocol === 'https:';
+      const transport = isHttps ? https : http;
+      let isFailed = false;
+
+      const failRequest = (
+        statusCode: number,
+        body: string,
+        logMessage: string,
+      ): void => {
+        if (isFailed) {
+          return;
+        }
+        isFailed = true;
+        onError(logMessage);
+        if (!res.headersSent) {
+          res.writeHead(statusCode, {
+            'content-type': 'text/plain; charset=utf-8',
+          });
+        }
+        if (!res.writableEnded) {
+          res.end(body);
+        }
+      };
+
+      const upstream = transport.request(
+        resolved.url,
+        {
+          agent: isHttps ? httpsAgent : httpAgent,
+          headers: buildUpstreamHeaders(
+            req.headers,
+            resolved.url,
+            resolved.isApi,
+          ),
+          method: req.method,
+          timeout: upstreamTimeoutMs,
+        },
+        (upstreamResponse) => {
+          upstreamResponse.on('error', (error) => {
+            failRequest(
+              502,
+              'Genfeed Desktop could not read the server response.',
+              `[desktop-app] shell proxy response error from ${resolved.url.origin}: ${error.message}\n`,
+            );
+          });
+
+          if (!res.headersSent) {
+            res.writeHead(
+              upstreamResponse.statusCode ?? 502,
+              upstreamResponse.headers,
+            );
+          }
+          upstreamResponse.pipe(res);
+        },
       );
-      if (!res.headersSent) {
-        res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' });
-      }
-      res.end('Genfeed Desktop could not reach the server.');
-    });
 
-    res.on('close', () => {
-      if (!res.writableFinished) {
+      upstream.on('timeout', () => {
+        failRequest(
+          504,
+          'Genfeed Desktop timed out waiting for the server.',
+          `[desktop-app] shell proxy timed out reaching ${resolved.url.origin}\n`,
+        );
         upstream.destroy();
-      }
-    });
+      });
 
-    req.pipe(upstream);
+      upstream.on('error', (error) => {
+        failRequest(
+          502,
+          'Genfeed Desktop could not reach the server.',
+          `[desktop-app] shell proxy could not reach ${resolved.url.origin}: ${error.message}\n`,
+        );
+      });
+
+      req.on('error', () => {
+        upstream.destroy();
+      });
+
+      res.on('error', () => {
+        upstream.destroy();
+      });
+
+      res.on('close', () => {
+        if (!res.writableFinished) {
+          upstream.destroy();
+        }
+      });
+
+      req.pipe(upstream);
+    },
+  );
+
+  server.on('close', () => {
+    httpAgent.destroy();
+    httpsAgent.destroy();
   });
+
+  return server;
 }
 
 /** Asks the OS for a free loopback port for the internal Next server. */

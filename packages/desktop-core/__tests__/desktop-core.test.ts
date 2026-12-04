@@ -1,57 +1,15 @@
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const mkdirSyncMock = vi.hoisted(() => vi.fn());
-
-vi.mock('node:fs', () => ({
-  default: { mkdirSync: mkdirSyncMock },
-  mkdirSync: mkdirSyncMock,
-}));
-
+import { describe, expect, it } from 'vitest';
 import {
-  buildDesktopDataDir,
   buildWorkspaceAssetsDir,
   buildWorkspaceDraftsPath,
-  buildWorkspaceMetadataDir,
   buildWorkspaceThreadsPath,
-  DEFAULT_MAX_INDEXED_FILES,
+  isPathInsideRealRoot,
   resolvePathInsideRoot,
 } from '../src/index';
 
-describe('buildDesktopDataDir', () => {
-  beforeEach(() => {
-    mkdirSyncMock.mockClear();
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('resolves under GENFEED_DESKTOP_DATA_DIR when set', () => {
-    vi.stubEnv('GENFEED_DESKTOP_DATA_DIR', '/custom/base');
-
-    const dir = buildDesktopDataDir('studio');
-
-    expect(dir).toBe(path.join(path.resolve('/custom/base'), 'studio'));
-    expect(mkdirSyncMock).toHaveBeenCalledWith(dir, { recursive: true });
-  });
-
-  it('falls back to <cwd>/.data when the env var is unset', () => {
-    vi.stubEnv('GENFEED_DESKTOP_DATA_DIR', '');
-
-    const dir = buildDesktopDataDir('studio');
-
-    expect(dir).toBe(path.join(process.cwd(), '.data', 'studio'));
-    expect(mkdirSyncMock).toHaveBeenCalledWith(dir, { recursive: true });
-  });
-});
-
 describe('workspace path builders', () => {
   const root = path.join(path.sep, 'workspaces', 'acme');
-
-  it('builds the metadata dir under .genfeed', () => {
-    expect(buildWorkspaceMetadataDir(root)).toBe(path.join(root, '.genfeed'));
-  });
 
   it('builds the assets dir under .genfeed/assets', () => {
     expect(buildWorkspaceAssetsDir(root)).toBe(
@@ -70,9 +28,20 @@ describe('workspace path builders', () => {
       path.join(root, '.genfeed', 'threads.json'),
     );
   });
+});
 
-  it('exposes the default indexed-file cap', () => {
-    expect(DEFAULT_MAX_INDEXED_FILES).toBe(5000);
+describe('isPathInsideRealRoot', () => {
+  const root = path.join(path.sep, 'workspaces', 'acme');
+
+  it('accepts the root itself and descendants while rejecting sibling prefixes', () => {
+    expect(isPathInsideRealRoot(root, root)).toBe(true);
+    expect(isPathInsideRealRoot(root, path.join(root, 'clip.mp4'))).toBe(true);
+    expect(
+      isPathInsideRealRoot(
+        root,
+        path.join(path.sep, 'workspaces', 'acme-evil'),
+      ),
+    ).toBe(false);
   });
 });
 

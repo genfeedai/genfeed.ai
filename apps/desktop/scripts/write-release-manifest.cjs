@@ -42,36 +42,42 @@ function getReleaseChannel() {
   return 'local';
 }
 
-function getArtifactSha256(filePath) {
+async function getArtifactSha256(filePath) {
   const hash = crypto.createHash('sha256');
-  hash.update(fs.readFileSync(filePath));
+  for await (const chunk of fs.createReadStream(filePath)) {
+    hash.update(chunk);
+  }
   return hash.digest('hex');
 }
 
-function listReleaseArtifacts() {
-  if (!fs.existsSync(releaseRoot)) {
+async function listReleaseArtifacts(targetReleaseRoot = releaseRoot) {
+  if (!fs.existsSync(targetReleaseRoot)) {
     return [];
   }
 
-  return fs
-    .readdirSync(releaseRoot, { withFileTypes: true })
+  const entries = fs
+    .readdirSync(targetReleaseRoot, { withFileTypes: true })
     .filter((entry) => entry.isFile())
     .filter((entry) => entry.name !== path.basename(manifestPath))
     .filter((entry) => RELEASE_ARTIFACT_EXTENSION_PATTERN.test(entry.name))
-    .sort((left, right) => left.name.localeCompare(right.name))
-    .map((entry) => {
-      const filePath = path.join(releaseRoot, entry.name);
-      const stat = fs.statSync(filePath);
+    .sort((left, right) => left.name.localeCompare(right.name));
 
-      return {
-        name: entry.name,
-        sha256: getArtifactSha256(filePath),
-        sizeBytes: stat.size,
-      };
+  const artifacts = [];
+  for (const entry of entries) {
+    const filePath = path.join(targetReleaseRoot, entry.name);
+    const stat = fs.statSync(filePath);
+
+    artifacts.push({
+      name: entry.name,
+      sha256: await getArtifactSha256(filePath),
+      sizeBytes: stat.size,
     });
+  }
+
+  return artifacts;
 }
 
-function writeManifest() {
+async function writeManifest(targetReleaseRoot = releaseRoot) {
   const packageJson = readPackageJson();
   const build = packageJson.build || {};
   const mac = build.mac || {};
@@ -80,11 +86,15 @@ function writeManifest() {
   const gitTag =
     process.env.GITHUB_REF_NAME ||
     readGitValue('describe --tags --exact-match', '');
+  const outputManifestPath = path.join(
+    targetReleaseRoot,
+    'genfeed-desktop-release.json',
+  );
 
   const manifest = {
     appId: build.appId,
     artifactName: build.artifactName,
-    artifacts: listReleaseArtifacts(),
+    artifacts: await listReleaseArtifacts(targetReleaseRoot),
     channel: getReleaseChannel(),
     commit: gitCommit,
     generatedAt: new Date().toISOString(),
@@ -114,9 +124,27 @@ function writeManifest() {
     version: packageJson.version,
   };
 
-  fs.mkdirSync(releaseRoot, { recursive: true });
-  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-  process.stdout.write(`Wrote desktop release manifest to ${manifestPath}\n`);
+  fs.mkdirSync(targetReleaseRoot, { recursive: true });
+  fs.writeFileSync(
+    outputManifestPath,
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+  process.stdout.write(
+    `Wrote desktop release manifest to ${outputManifestPath}\n`,
+  );
 }
 
-writeManifest();
+module.exports = {
+  getArtifactSha256,
+  listReleaseArtifacts,
+  writeManifest,
+};
+
+if (require.main === module) {
+  writeManifest().catch((error) => {
+    process.stderr.write(
+      `${error instanceof Error ? error.stack || error.message : String(error)}\n`,
+    );
+    process.exit(1);
+  });
+}

@@ -198,8 +198,99 @@ describe('DesktopSessionService', () => {
     await expect(restartedService.validateStoredSession()).resolves.toEqual(
       createSession(),
     );
-    expect(restartCookieMock.setCalls.length).toBeGreaterThanOrEqual(1);
+    expect(restartCookieMock.setCalls).toHaveLength(1);
     expect(restartCookieMock.setCalls[0]?.url).toBe(APP_ORIGIN);
+  });
+
+  it('serves cached sessions from memory without re-decrypting and updates on clear', async () => {
+    const service = createSessionService(kvService, cookieMock);
+    const session = createSession();
+    await service.setSession(session);
+
+    const originalDecryptString = electronMockState.safeStorage.decryptString;
+    // If getSession() hit safeStorage.decryptString again it would throw and discard the session.
+    electronMockState.safeStorage.decryptString = () => {
+      throw new Error('keychain should not be re-queried for cached session');
+    };
+
+    try {
+      expect(service.getSession()).toEqual(session);
+
+      await service.clearSession();
+      expect(service.getSession()).toBeNull();
+    } finally {
+      electronMockState.safeStorage.decryptString = originalDecryptString;
+    }
+  });
+
+  it('skips disk rewrite when whoami metadata is unchanged, and updates it when metadata changes', async () => {
+    const firstService = createSessionService(kvService, cookieMock);
+    await firstService.setSession(createSession());
+
+    const unchangedStore = createKvMock();
+    unchangedStore.values.set(
+      SESSION_STORAGE_KEY,
+      kvService.values.get(SESSION_STORAGE_KEY) as string,
+    );
+    let unchangedWriteHappened = false;
+    unchangedStore.setValue = async () => {
+      unchangedWriteHappened = true;
+    };
+    stubWhoami();
+
+    const unchangedService = createSessionService(
+      unchangedStore,
+      createCookieMock(),
+    );
+    await expect(unchangedService.validateStoredSession()).resolves.toEqual(
+      createSession(),
+    );
+    expect(unchangedWriteHappened).toBe(false);
+
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          data: {
+            user: {
+              email: 'renamed@example.com',
+              id: 'user-123',
+              name: 'Renamed User',
+            },
+          },
+        }),
+        {
+          headers: { 'content-type': 'application/json' },
+          status: 200,
+        },
+      )) as typeof fetch;
+
+    const updatedCookieMock = createCookieMock();
+    const updatedService = createSessionService(kvService, updatedCookieMock);
+    await expect(updatedService.validateStoredSession()).resolves.toEqual({
+      ...createSession(),
+      userEmail: 'renamed@example.com',
+      userName: 'Renamed User',
+    });
+    expect(updatedCookieMock.setCalls).toHaveLength(1);
+    expect(updatedService.getSession()?.userName).toBe('Renamed User');
+  });
+
+  it('passes a timeout abort signal to /auth/whoami during session validation', async () => {
+    const firstService = createSessionService(kvService, cookieMock);
+    await firstService.setSession(createSession());
+
+    let receivedSignal: AbortSignal | null | undefined;
+    globalThis.fetch = (async (
+      _input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      receivedSignal = init?.signal;
+      throw new DOMException('Timed out', 'TimeoutError');
+    }) as typeof fetch;
+
+    const restarted = createSessionService(kvService, createCookieMock());
+    await expect(restarted.validateStoredSession()).resolves.toBeNull();
+    expect(receivedSignal).toBeInstanceOf(AbortSignal);
   });
 
   it('installs a __Secure- prefixed cookie on the loopback origin unrenamed', async () => {

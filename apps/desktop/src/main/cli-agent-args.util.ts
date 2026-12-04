@@ -115,7 +115,7 @@ export function buildCodexCliArgs(input: CodexCliArgsInput): string[] {
 }
 
 export interface ClaudeMcpConfigFile {
-  cleanup: () => void;
+  cleanup: () => Promise<void>;
   path: string;
 }
 
@@ -124,14 +124,14 @@ export interface ClaudeMcpConfigFile {
  * key, so it lives in a private (0700) directory, is written 0600, and is
  * removed as soon as the turn ends.
  */
-export function writeClaudeMcpConfig(params: {
+export async function writeClaudeMcpConfig(params: {
   directory: string;
   mcpEndpoint: string;
   token: string;
   turnId: string;
-}): ClaudeMcpConfigFile {
-  fs.mkdirSync(params.directory, { mode: 0o700, recursive: true });
-  fs.chmodSync(params.directory, 0o700);
+}): Promise<ClaudeMcpConfigFile> {
+  await fs.promises.mkdir(params.directory, { mode: 0o700, recursive: true });
+  await fs.promises.chmod(params.directory, 0o700);
 
   const filePath = path.join(params.directory, `mcp-${params.turnId}.json`);
   const config = {
@@ -144,30 +144,38 @@ export function writeClaudeMcpConfig(params: {
     },
   };
 
-  fs.writeFileSync(filePath, JSON.stringify(config), {
+  await fs.promises.writeFile(filePath, JSON.stringify(config), {
     encoding: 'utf8',
     flag: 'wx',
     mode: 0o600,
   });
-  fs.chmodSync(filePath, 0o600);
+  await fs.promises.chmod(filePath, 0o600);
 
   return {
-    cleanup: () => {
-      fs.rmSync(filePath, { force: true });
-    },
+    cleanup: () => fs.promises.rm(filePath, { force: true }),
     path: filePath,
   };
 }
 
 /** Removes MCP config files left behind by a crash of a previous run. */
-export function removeStaleClaudeMcpConfigs(directory: string): void {
-  if (!fs.existsSync(directory)) {
-    return;
+export async function removeStaleClaudeMcpConfigs(
+  directory: string,
+): Promise<void> {
+  let entries: string[];
+  try {
+    entries = await fs.promises.readdir(directory);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return;
+    }
+    throw error;
   }
 
-  for (const entry of fs.readdirSync(directory)) {
-    if (entry.startsWith('mcp-') && entry.endsWith('.json')) {
-      fs.rmSync(path.join(directory, entry), { force: true });
-    }
-  }
+  await Promise.all(
+    entries
+      .filter((entry) => entry.startsWith('mcp-') && entry.endsWith('.json'))
+      .map((entry) =>
+        fs.promises.rm(path.join(directory, entry), { force: true }),
+      ),
+  );
 }

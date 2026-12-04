@@ -116,6 +116,10 @@ function pruneFullSegmentPayloads(serverDirectory) {
 // Files inside `node_modules` that the packaged production server never loads.
 // Paths are relative to `node_modules`.
 const UNUSED_RUNTIME_FILES = [
+  // Build-time and dev-only packages that can leak into standalone node_modules.
+  'esbuild',
+  '@esbuild',
+  'pino-pretty',
   // Next's build-time font fallback helper and its 4 MiB metrics table.
   // Nothing in the production server requires them (`next/font` resolves at
   // build time).

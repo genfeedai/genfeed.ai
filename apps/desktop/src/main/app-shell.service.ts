@@ -21,8 +21,134 @@ import {
 import { resolveDesktopAuthLandingUrl } from './auth-continuation.util';
 
 const API_VERSION_SUFFIX_PATTERN = /\/v1\/?$/;
+const STATIC_ASSET_EXTENSION_PATTERN =
+  /\.(?:avif|css|eot|gif|ico|jpe?g|js|map|mjs|otf|png|svg|ttf|webp|woff2?)$/i;
+const SKIPPED_SHELL_SEARCH_DIRS = new Set(['.next', 'node_modules']);
+const WAIT_FOR_SERVER_INITIAL_DELAY_MS = 50;
+const WAIT_FOR_SERVER_MAX_DELAY_MS = 250;
+const STOP_PROCESS_GRACE_MS = 4_000;
+const STOP_PROCESS_ABANDON_EXTRA_MS = 1_000;
 
 const mainDir = path.dirname(fileURLToPath(import.meta.url));
+
+export function shouldAttachDesktopAuthHeaders(rawUrl: string): boolean {
+  let pathname: string;
+  try {
+    pathname = new URL(rawUrl).pathname;
+  } catch {
+    return true;
+  }
+
+  if (pathname.startsWith('/_next/static/')) {
+    return false;
+  }
+
+  if (
+    !pathname.startsWith('/v1/') &&
+    !pathname.startsWith('/api/') &&
+    STATIC_ASSET_EXTENSION_PATTERN.test(pathname)
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+export function findBundledDesktopServerPath(root: string): string {
+  const monorepoServerPath = path.join(root, 'apps', 'web', 'server.js');
+  if (fs.existsSync(monorepoServerPath)) {
+    return monorepoServerPath;
+  }
+
+  const directServerPath = path.join(root, 'server.js');
+  if (fs.existsSync(directServerPath)) {
+    return directServerPath;
+  }
+
+  if (!fs.existsSync(root)) {
+    return monorepoServerPath;
+  }
+
+  const queue = [root];
+  let head = 0;
+
+  while (head < queue.length) {
+    const current = queue[head++];
+
+    if (!current) {
+      continue;
+    }
+
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (!SKIPPED_SHELL_SEARCH_DIRS.has(entry.name)) {
+          queue.push(path.join(current, entry.name));
+        }
+        continue;
+      }
+
+      if (entry.isFile() && entry.name === 'server.js') {
+        return path.join(current, entry.name);
+      }
+    }
+  }
+
+  return monorepoServerPath;
+}
+
+export function stopChildProcessWithGrace(
+  activeProcess: Pick<
+    ChildProcess,
+    'exitCode' | 'kill' | 'once' | 'signalCode'
+  >,
+  graceTimeoutMs = STOP_PROCESS_GRACE_MS,
+): Promise<void> {
+  return new Promise<void>((resolve) => {
+    if (activeProcess.exitCode !== null || activeProcess.signalCode !== null) {
+      resolve();
+      return;
+    }
+
+    let settled = false;
+    const finish = (): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(forceKillTimer);
+      clearTimeout(abandonTimer);
+      resolve();
+    };
+
+    activeProcess.once('exit', finish);
+
+    const forceKillTimer = setTimeout(() => {
+      if (
+        activeProcess.exitCode === null &&
+        activeProcess.signalCode === null
+      ) {
+        try {
+          activeProcess.kill('SIGKILL');
+        } catch {
+          finish();
+        }
+      }
+    }, graceTimeoutMs);
+    forceKillTimer.unref();
+
+    const abandonTimer = setTimeout(
+      finish,
+      graceTimeoutMs + STOP_PROCESS_ABANDON_EXTRA_MS,
+    );
+    abandonTimer.unref();
+
+    try {
+      activeProcess.kill('SIGTERM');
+    } catch {
+      finish();
+    }
+  });
+}
 
 type DesktopAppShellLogWriter = (
   level: 'error' | 'info',
@@ -45,6 +171,7 @@ function stripApiVersionSuffix(value: string): string {
 
 async function waitForServer(url: string, timeoutMs = 60_000): Promise<void> {
   const startedAt = Date.now();
+  let delayMs = WAIT_FOR_SERVER_INITIAL_DELAY_MS;
 
   while (Date.now() - startedAt < timeoutMs) {
     try {
@@ -59,7 +186,15 @@ async function waitForServer(url: string, timeoutMs = 60_000): Promise<void> {
       // Server not ready yet.
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    const remainingMs = timeoutMs - (Date.now() - startedAt);
+    if (remainingMs <= 0) {
+      break;
+    }
+
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(delayMs, remainingMs)),
+    );
+    delayMs = Math.min(delayMs * 2, WAIT_FOR_SERVER_MAX_DELAY_MS);
   }
 
   throw new Error(`Timed out waiting for desktop app shell at ${url}`);
@@ -111,37 +246,7 @@ export class DesktopAppShellService {
   }
 
   private getBundledServerPath(): string {
-    const root = this.getBundledShellRoot();
-    const directServerPath = path.join(root, 'server.js');
-
-    if (fs.existsSync(directServerPath)) {
-      return directServerPath;
-    }
-
-    const queue = [root];
-
-    while (queue.length > 0) {
-      const current = queue.shift();
-
-      if (!current) {
-        continue;
-      }
-
-      for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-        const absolutePath = path.join(current, entry.name);
-
-        if (entry.isDirectory()) {
-          queue.push(absolutePath);
-          continue;
-        }
-
-        if (entry.isFile() && entry.name === 'server.js') {
-          return absolutePath;
-        }
-      }
-    }
-
-    return directServerPath;
+    return findBundledDesktopServerPath(this.getBundledShellRoot());
   }
 
   private buildServerEnvironment(internalPort: number): NodeJS.ProcessEnv {
@@ -244,12 +349,18 @@ export class DesktopAppShellService {
     }
 
     this.headersRegistered = true;
+    const appVersion = app.getVersion();
 
     window.webContents.session.webRequest.onBeforeSendHeaders(
       {
         urls: [this.getOriginPattern()],
       },
       (details, callback) => {
+        if (!shouldAttachDesktopAuthHeaders(details.url)) {
+          callback({ requestHeaders: details.requestHeaders });
+          return;
+        }
+
         const nextHeaders = {
           ...details.requestHeaders,
         };
@@ -259,7 +370,7 @@ export class DesktopAppShellService {
         delete nextHeaders[DESKTOP_HTTP_HEADERS.userEmail];
         delete nextHeaders[DESKTOP_HTTP_HEADERS.userId];
         delete nextHeaders[DESKTOP_HTTP_HEADERS.userName];
-        nextHeaders[DESKTOP_HTTP_HEADERS.version] = app.getVersion();
+        nextHeaders[DESKTOP_HTTP_HEADERS.version] = appVersion;
 
         if (session) {
           nextHeaders[DESKTOP_HTTP_HEADERS.token] = session.token;
@@ -339,15 +450,7 @@ export class DesktopAppShellService {
     this.appServerProcess = null;
     this.started = false;
 
-    await new Promise<void>((resolve) => {
-      if (activeProcess.exitCode !== null) {
-        resolve();
-        return;
-      }
-
-      activeProcess.once('exit', () => resolve());
-      activeProcess.kill();
-    });
+    await stopChildProcessWithGrace(activeProcess);
   }
 
   buildInitialUrl(

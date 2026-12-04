@@ -1,15 +1,22 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
+  clearDesktopEditingToolsCache,
   detectDesktopEditingTools,
   type EditingToolProbe,
+  findExecutableOnPath,
   isVersionOlderThan,
 } from './editing-tools.util';
+
+const tempDirs: string[] = [];
 
 function createProbe(
   installed: Record<string, string | null>,
 ): EditingToolProbe {
   return {
-    findExecutable: (candidate) =>
+    findExecutable: async (candidate) =>
       candidate in installed ? `/opt/homebrew/bin/${candidate}` : null,
     readVersion: async (executable) =>
       installed[executable.split('/').pop() ?? ''] ?? null,
@@ -17,11 +24,24 @@ function createProbe(
 }
 
 async function detect(installed: Record<string, string | null>) {
-  const { tools } = await detectDesktopEditingTools(createProbe(installed));
+  const { tools } = await detectDesktopEditingTools({
+    forceRefresh: true,
+    probe: createProbe(installed),
+  });
   return Object.fromEntries(tools.map((tool) => [tool.key, tool]));
 }
 
 describe('detectDesktopEditingTools', () => {
+  beforeEach(() => {
+    clearDesktopEditingToolsCache();
+  });
+
+  afterEach(() => {
+    clearDesktopEditingToolsCache();
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { force: true, recursive: true });
+    }
+  });
   it('reports a tool at or above its minimum as found, with its version and path', async () => {
     const tools = await detect({ bun: '1.1.0', ffmpeg: '6.1.1' });
 
@@ -92,6 +112,41 @@ describe('detectDesktopEditingTools', () => {
     });
 
     expect(tools.browser.status).toBe('found');
+  });
+
+  it('caches detection results until forceRefresh is requested', async () => {
+    const first = await detectDesktopEditingTools({
+      probe: createProbe({ ffmpeg: '6.1.1' }),
+    });
+    const cached = await detectDesktopEditingTools({
+      probe: createProbe({}),
+    });
+    expect(cached.tools.find((tool) => tool.key === 'ffmpeg')?.status).toBe(
+      first.tools.find((tool) => tool.key === 'ffmpeg')?.status,
+    );
+
+    const refreshed = await detectDesktopEditingTools({
+      forceRefresh: true,
+      probe: createProbe({}),
+    });
+    expect(refreshed.tools.find((tool) => tool.key === 'ffmpeg')?.status).toBe(
+      'missing',
+    );
+  });
+
+  it('finds executables asynchronously on PATH and refreshes when cache is cleared', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'genfeed-path-probe-'));
+    tempDirs.push(dir);
+    const binPath = path.join(dir, 'custom-tool');
+
+    expect(await findExecutableOnPath('custom-tool', dir)).toBeNull();
+
+    fs.writeFileSync(binPath, '#!/bin/sh\necho 1.0\n', { mode: 0o755 });
+    // Still returns cached miss before invalidation.
+    expect(await findExecutableOnPath('custom-tool', dir)).toBeNull();
+
+    clearDesktopEditingToolsCache();
+    expect(await findExecutableOnPath('custom-tool', dir)).toBe(binPath);
   });
 });
 

@@ -141,6 +141,21 @@ describe('desktop app shell pruning', () => {
     ]);
   });
 
+  it('prunes leaked esbuild, @esbuild, and pino-pretty packages while keeping runtime deps', () => {
+    write('esbuild/lib/main.js', 'esbuild');
+    write('@esbuild/darwin-arm64/bin/esbuild', 'binary');
+    write('pino-pretty/index.js', 'pretty');
+    write('pino/pino.js', 'runtime');
+
+    expect(prune.pruneUnusedNextRuntimeFiles(root)).toBe(
+      'esbuild'.length + 'binary'.length + 'pretty'.length,
+    );
+    expect(fs.existsSync(path.join(root, 'esbuild'))).toBe(false);
+    expect(fs.existsSync(path.join(root, '@esbuild'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'pino-pretty'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'pino/pino.js'))).toBe(true);
+  });
+
   it('removes full-page segment payloads only where the HTML does not request them', () => {
     const app = '.next/server/app';
     write(`${app}/plain.html`, '<html/>');

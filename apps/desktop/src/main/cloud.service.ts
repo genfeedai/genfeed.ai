@@ -152,6 +152,8 @@ type AgentThreadResponse = {
   data?: { attributes?: Record<string, unknown>; id?: string };
 };
 
+const CLOUD_REQUEST_TIMEOUT_MS = 30_000;
+
 export class DesktopCloudService implements IDesktopDataService {
   constructor(
     private readonly environment: IDesktopEnvironment,
@@ -168,6 +170,10 @@ export class DesktopCloudService implements IDesktopDataService {
 
   private async fetchJson<T>(pathname: string, init?: RequestInit): Promise<T> {
     const activeSession = this.requireSession(this.getSession());
+    const timeoutSignal = AbortSignal.timeout(CLOUD_REQUEST_TIMEOUT_MS);
+    const signal = init?.signal
+      ? AbortSignal.any([init.signal, timeoutSignal])
+      : timeoutSignal;
     const response = await fetch(`${this.environment.apiEndpoint}${pathname}`, {
       ...init,
       headers: {
@@ -175,6 +181,7 @@ export class DesktopCloudService implements IDesktopDataService {
         'Content-Type': 'application/json',
         ...(init?.headers ?? {}),
       },
+      signal,
     });
 
     if (!response.ok) {

@@ -104,10 +104,10 @@ jobs:
         run: bunx turbo run build --filter=@genfeedai/desktop
 
       - name: Desktop smoke test
-        run: bun run --filter=@genfeedai/desktop smoke
+        run: bun run --filter=@genfeedai/desktop smoke:built
 
       - name: Build macOS release artifact
-        run: bun run --filter=@genfeedai/desktop release:mac
+        run: bun run --filter=@genfeedai/desktop release:mac:built
 
       - name: Notarize and staple macOS disk images
         run: |

@@ -112,7 +112,7 @@ const EDITING_TOOLS: readonly EditingToolSpec[] = [
 
 export interface EditingToolProbe {
   /** Absolute path of the executable, or null when it is not installed. */
-  findExecutable(candidate: string): string | null;
+  findExecutable(candidate: string): Promise<string | null>;
   /** The version number the executable prints, or null when it prints none. */
   readVersion(
     executable: string,
@@ -120,28 +120,60 @@ export interface EditingToolProbe {
   ): Promise<string | null>;
 }
 
-function isExecutableFile(filePath: string): boolean {
+export interface DetectDesktopEditingToolsOptions {
+  forceRefresh?: boolean;
+  probe?: EditingToolProbe;
+}
+
+const executablePathCache = new Map<string, string | null>();
+let cachedEditingToolsReadiness: IDesktopEditingToolsReadiness | null = null;
+let inFlightEditingToolsReadiness: Promise<IDesktopEditingToolsReadiness> | null =
+  null;
+
+export function clearDesktopEditingToolsCache(): void {
+  executablePathCache.clear();
+  cachedEditingToolsReadiness = null;
+  inFlightEditingToolsReadiness = null;
+}
+
+async function isExecutableFile(filePath: string): Promise<boolean> {
   try {
-    fs.accessSync(filePath, fs.constants.X_OK);
-    return fs.statSync(filePath).isFile();
+    await fs.promises.access(filePath, fs.constants.X_OK);
+    const stat = await fs.promises.stat(filePath);
+    return stat.isFile();
   } catch {
     return false;
   }
 }
 
-function findExecutableOnPath(candidate: string): string | null {
+export async function findExecutableOnPath(
+  candidate: string,
+  pathEnv: string = buildDesktopToolPath(),
+): Promise<string | null> {
+  const cacheKey = path.isAbsolute(candidate)
+    ? candidate
+    : `${pathEnv}\0${candidate}`;
+
+  if (executablePathCache.has(cacheKey)) {
+    return executablePathCache.get(cacheKey) ?? null;
+  }
+
+  let resolved: string | null = null;
   if (path.isAbsolute(candidate)) {
-    return isExecutableFile(candidate) ? candidate : null;
+    resolved = (await isExecutableFile(candidate)) ? candidate : null;
+  } else {
+    const directories = pathEnv.split(':').filter(Boolean);
+    const checks = await Promise.all(
+      directories.map(async (directory) => {
+        const filePath = path.join(directory, candidate);
+        return (await isExecutableFile(filePath)) ? filePath : null;
+      }),
+    );
+    resolved = checks.find((match): match is string => match !== null) ?? null;
   }
 
-  for (const directory of buildDesktopToolPath().split(':')) {
-    const filePath = path.join(directory, candidate);
-    if (isExecutableFile(filePath)) {
-      return filePath;
-    }
-  }
-
-  return null;
+  executablePathCache.set(cacheKey, resolved);
+  return resolved;
 }
 
 function readVersionFromExecutable(
@@ -168,7 +200,7 @@ function readVersionFromExecutable(
 }
 
 const defaultProbe: EditingToolProbe = {
-  findExecutable: findExecutableOnPath,
+  findExecutable: (candidate) => findExecutableOnPath(candidate),
   readVersion: readVersionFromExecutable,
 };
 
@@ -203,7 +235,7 @@ async function detectEditingTool(
   };
 
   for (const candidate of spec.candidates) {
-    const executable = probe.findExecutable(candidate);
+    const executable = await probe.findExecutable(candidate);
     if (!executable) {
       continue;
     }
@@ -231,11 +263,38 @@ async function detectEditingTool(
 
 /** Looks for each tool a local edit calls. Nothing is installed or changed. */
 export async function detectDesktopEditingTools(
-  probe: EditingToolProbe = defaultProbe,
+  options: DetectDesktopEditingToolsOptions = {},
 ): Promise<IDesktopEditingToolsReadiness> {
-  return {
-    tools: await Promise.all(
-      EDITING_TOOLS.map((spec) => detectEditingTool(spec, probe)),
-    ),
-  };
+  const probe = options.probe ?? defaultProbe;
+
+  if (options.forceRefresh) {
+    executablePathCache.clear();
+    cachedEditingToolsReadiness = null;
+  } else {
+    if (cachedEditingToolsReadiness) {
+      return cachedEditingToolsReadiness;
+    }
+
+    if (inFlightEditingToolsReadiness) {
+      return inFlightEditingToolsReadiness;
+    }
+  }
+
+  const probePromise = Promise.all(
+    EDITING_TOOLS.map((spec) => detectEditingTool(spec, probe)),
+  ).then((tools) => {
+    const readiness: IDesktopEditingToolsReadiness = { tools };
+    cachedEditingToolsReadiness = readiness;
+    return readiness;
+  });
+
+  inFlightEditingToolsReadiness = probePromise;
+
+  try {
+    return await probePromise;
+  } finally {
+    if (inFlightEditingToolsReadiness === probePromise) {
+      inFlightEditingToolsReadiness = null;
+    }
+  }
 }

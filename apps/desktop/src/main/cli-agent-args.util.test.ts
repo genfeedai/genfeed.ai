@@ -175,9 +175,9 @@ describe('buildCodexCliArgs', () => {
 });
 
 describe('writeClaudeMcpConfig', () => {
-  it('writes a private 0600 file in a 0700 directory and cleans it up', () => {
+  it('writes a private 0600 file in a 0700 directory and cleans it up', async () => {
     const directory = path.join(makeTemporaryDirectory(), 'mcp');
-    const config = writeClaudeMcpConfig({
+    const config = await writeClaudeMcpConfig({
       directory,
       mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
       token: TOKEN,
@@ -196,11 +196,11 @@ describe('writeClaudeMcpConfig', () => {
       },
     });
 
-    config.cleanup();
+    await config.cleanup();
     expect(fs.existsSync(config.path)).toBe(false);
   });
 
-  it('refuses to overwrite an existing file for the same turn', () => {
+  it('refuses to overwrite an existing file for the same turn', async () => {
     const directory = makeTemporaryDirectory();
     const params = {
       directory,
@@ -209,16 +209,16 @@ describe('writeClaudeMcpConfig', () => {
       turnId: 'turn-12345678',
     };
 
-    writeClaudeMcpConfig(params);
-    expect(() => writeClaudeMcpConfig(params)).toThrow();
+    await writeClaudeMcpConfig(params);
+    await expect(writeClaudeMcpConfig(params)).rejects.toThrow();
   });
 
-  it('sweeps stale configs left by a crash', () => {
+  it('sweeps stale configs left by a crash', async () => {
     const directory = makeTemporaryDirectory();
     fs.writeFileSync(path.join(directory, 'mcp-old.json'), '{}');
     fs.writeFileSync(path.join(directory, 'keep.txt'), 'x');
 
-    removeStaleClaudeMcpConfigs(directory);
+    await removeStaleClaudeMcpConfigs(directory);
 
     expect(fs.readdirSync(directory)).toEqual(['keep.txt']);
   });

@@ -650,6 +650,87 @@ describe('DesktopCliAgentRuntimeService', () => {
     ).rejects.toThrow(/Sign in to Genfeed/);
     expect(spawnCalls).toEqual([]);
   });
+
+  it('enforces the concurrent turn cap and parses multi-line chunks across boundaries', async () => {
+    const firstChild = new FakeChild();
+    const secondChild = new FakeChild();
+    const spawnedChildren = [firstChild, secondChild];
+    const service = createService({
+      maxConcurrentTurns: 1,
+      spawnProcess: (command, args, options) => {
+        spawnCalls.push({ args, command, options });
+        return (spawnedChildren.shift() ??
+          new FakeChild()) as unknown as ChildProcess;
+      },
+    });
+
+    await service.startTurn(
+      {
+        prompt: 'First',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-cap-0001',
+      },
+      (event) => events.push(event),
+    );
+
+    await expect(
+      service.startTurn(
+        {
+          prompt: 'Second while busy',
+          runtimeKey: 'local/claude-cli',
+          threadId: 'thread-1',
+          turnId: 'turn-cap-0002',
+        },
+        () => {},
+      ),
+    ).rejects.toThrow(/Too many local agent turns/);
+
+    // Stream lines split arbitrarily across chunks.
+    const payload = [
+      JSON.stringify({
+        model: 'sonnet',
+        session_id: 'sess-chunked',
+        subtype: 'init',
+        type: 'system',
+      }),
+      JSON.stringify({
+        message: { content: [{ text: 'Part 1', type: 'text' }], id: 'm1' },
+        type: 'assistant',
+      }),
+      JSON.stringify({
+        is_error: false,
+        result: 'Part 1',
+        session_id: 'sess-chunked',
+        subtype: 'success',
+        type: 'result',
+      }),
+    ].join('\n');
+    const midpoint = Math.floor(payload.length / 2);
+    firstChild.stdout.write(payload.slice(0, midpoint));
+    firstChild.stdout.write(`${payload.slice(midpoint)}\n`);
+    firstChild.close(0);
+
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+    expect(events.at(-1)?.event).toMatchObject({
+      sessionId: 'sess-chunked',
+      text: 'Part 1',
+      type: 'completed',
+    });
+
+    // Once the first turn finishes, another turn can start.
+    const secondHandle = await service.startTurn(
+      {
+        prompt: 'Second after finish',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-cap-0003',
+      },
+      () => {},
+    );
+    expect(secondHandle.turnId).toBe('turn-cap-0003');
+    secondChild.close(0);
+  });
 });
 
 describe('parseDesktopCliAgentTurnRequest', () => {

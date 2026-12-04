@@ -111,9 +111,94 @@ describe('DesktopTerminalService', () => {
       '/opt/homebrew/bin',
     );
 
+    const firstEvent = new Promise<IDesktopTerminalDataEvent>((resolve) => {
+      const originalPush = dataEvents.push.bind(dataEvents);
+      dataEvents.push = (...items: IDesktopTerminalDataEvent[]) => {
+        const result = originalPush(...items);
+        if (items[0]) {
+          resolve(items[0]);
+        }
+        return result;
+      };
+    });
+
     ptyState.dataHandler?.('ls\r\n');
+    await firstEvent;
 
     expect(dataEvents).toEqual([{ data: 'ls\r\n', sessionId: session.id }]);
+  });
+
+  it('coalesces rapid PTY output chunks and flushes immediately past the byte threshold or on exit', async () => {
+    const dataEvents: IDesktopTerminalDataEvent[] = [];
+    const exitEvents: Array<{ exitCode?: number; sessionId: string }> = [];
+    let resolveFirstBatch: (() => void) | null = null;
+    const firstBatchFlushed = new Promise<void>((resolve) => {
+      resolveFirstBatch = resolve;
+    });
+    const service = new DesktopTerminalService(() => null, {
+      flushIntervalMs: 10,
+      flushMaxBytes: 16,
+    });
+    const session = await service.createSession(
+      undefined,
+      (event) => {
+        dataEvents.push(event);
+        resolveFirstBatch?.();
+        resolveFirstBatch = null;
+      },
+      (event) => exitEvents.push(event),
+    );
+
+    ptyState.dataHandler?.('hello ');
+    ptyState.dataHandler?.('world');
+    expect(dataEvents).toEqual([]);
+
+    await firstBatchFlushed;
+    expect(dataEvents).toEqual([
+      { data: 'hello world', sessionId: session.id },
+    ]);
+
+    // Exceeding flushMaxBytes flushes synchronously without waiting for the timer.
+    ptyState.dataHandler?.('0123456789abcdef');
+    expect(dataEvents).toHaveLength(2);
+    expect(dataEvents[1]?.data).toBe('0123456789abcdef');
+
+    // Buffered output is flushed before exit is delivered.
+    ptyState.dataHandler?.('goodbye');
+    ptyState.exitHandler?.({ exitCode: 0 });
+    expect(dataEvents).toHaveLength(3);
+    expect(dataEvents[2]?.data).toBe('goodbye');
+    expect(exitEvents).toEqual([{ exitCode: 0, sessionId: session.id }]);
+  });
+
+  it('enforces the maximum concurrent PTY session cap', async () => {
+    const service = new DesktopTerminalService(() => null, { maxSessions: 2 });
+    const first = await service.createSession(
+      undefined,
+      () => {},
+      () => {},
+    );
+    await service.createSession(
+      undefined,
+      () => {},
+      () => {},
+    );
+
+    await expect(
+      service.createSession(
+        undefined,
+        () => {},
+        () => {},
+      ),
+    ).rejects.toThrow(/Maximum of 2 open terminal sessions/);
+
+    service.killSession(first.id);
+    const third = await service.createSession(
+      undefined,
+      () => {},
+      () => {},
+    );
+    expect(third.id).toBeTruthy();
   });
 
   it('writes, resizes, and kills only active sessions', async () => {
