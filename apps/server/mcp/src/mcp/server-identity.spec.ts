@@ -1,5 +1,6 @@
 import {
   buildClaudeMcpServerInstructions,
+  buildMcpServerInstructions,
   getMcpServerInfo,
   MCP_SERVER_INSTRUCTIONS,
 } from '@mcp/mcp/server-identity';
@@ -11,6 +12,22 @@ describe('MCP server instructions', () => {
     );
     expect(MCP_SERVER_INSTRUCTIONS).toContain('models key');
     expect(MCP_SERVER_INSTRUCTIONS).toContain('Do not invent model aliases');
+  });
+
+  describe.each([
+    ['standard', buildMcpServerInstructions('standard')],
+    ['claude', buildMcpServerInstructions('claude')],
+  ])('%s instructions', (_mode, instructions) => {
+    it('state the writing-rules step within the first 512 characters', () => {
+      const opening = instructions.slice(0, 512);
+      expect(opening).toContain('get_context(action=brand_context)');
+      expect(opening).toContain('contentType and platform');
+      expect(opening).toContain("brand's writing rules");
+    });
+
+    it('stay under the 4,096 characters Claude Code keeps', () => {
+      expect(instructions.length).toBeLessThan(4096);
+    });
   });
 
   it('describes Claude capabilities without directing external navigation', () => {
