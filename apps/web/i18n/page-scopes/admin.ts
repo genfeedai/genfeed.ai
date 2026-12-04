@@ -1,4 +1,5 @@
 import activities from '../../messages/en/pages/activities.json';
+import adminAccess from '../../messages/en/pages/adminAccess.json';
 import adminAgents from '../../messages/en/pages/adminAgents.json';
 import adminBots from '../../messages/en/pages/adminBots.json';
 import adminContent from '../../messages/en/pages/adminContent.json';
@@ -34,6 +35,7 @@ import unitEconomics from '../../messages/en/pages/unitEconomics.json';
 import warmupAccounts from '../../messages/en/pages/warmupAccounts.json';
 
 const messages = {
+  adminAccess,
   adminContent,
   adminCustomers,
   adminElements,

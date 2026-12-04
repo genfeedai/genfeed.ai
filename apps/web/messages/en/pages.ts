@@ -1,6 +1,7 @@
 import about from './pages/about.json';
 import accountHistoryImport from './pages/accountHistoryImport.json';
 import activities from './pages/activities.json';
+import adminAccess from './pages/adminAccess.json';
 import adminAgents from './pages/adminAgents.json';
 import adminBots from './pages/adminBots.json';
 import adminContent from './pages/adminContent.json';
@@ -109,6 +110,7 @@ const pages = {
   adminModelPricing,
   adminOrganizationReleases,
   adminOrganizations,
+  adminAccess,
   adminOverview,
   adminPlatform,
   adminTemplates,

@@ -1,0 +1,7 @@
+{
+  "ipNotAllowed": {
+    "title": "Admin access is limited to allowed networks",
+    "description": "You are signed in as a platform admin, but this network address ({ip}) is not on the admin allowlist. Ask an operator to add it to ADMIN_ALLOWED_IPS, or open Admin from an allowed network.",
+    "descriptionUnknownIp": "You are signed in as a platform admin, but this network address is not on the admin allowlist. Ask an operator to add it to ADMIN_ALLOWED_IPS, or open Admin from an allowed network."
+  }
+}

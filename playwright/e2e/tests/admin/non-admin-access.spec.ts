@@ -32,3 +32,34 @@ test.describe('Admin access without superadmin', () => {
     ).toHaveCount(0);
   });
 });
+
+/**
+ * A super admin on a network off `ADMIN_ALLOWED_IPS` used to be redirected to
+ * the workspace without a word. `__playwright_admin_ip_denied` makes the
+ * isolated build treat the mocked session that way.
+ */
+test.describe('Admin access from a network off the allowlist', () => {
+  test('says the network is not allowed instead of redirecting', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.context().addCookies(
+      ['127.0.0.1', 'localhost'].map((domain) => ({
+        domain,
+        name: '__playwright_admin_ip_denied',
+        path: '/',
+        value: 'true',
+      })),
+    );
+
+    await authenticatedPage.goto(APP_ROUTES.ADMIN.OVERVIEW.ROOT, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(authenticatedPage).toHaveURL(/\/admin(\/|$)/);
+    await expect(
+      authenticatedPage.getByText(
+        'Admin access is limited to allowed networks',
+      ),
+    ).toBeVisible();
+  });
+});

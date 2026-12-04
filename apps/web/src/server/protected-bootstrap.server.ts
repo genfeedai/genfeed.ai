@@ -12,8 +12,9 @@ import { PublicService } from '@services/external/public.service';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import {
+  resolveServerAdminAccessFromToken,
   resolveServerSuperAdmin,
-  resolveServerSuperAdminFromToken,
+  type ServerAdminAccess,
 } from './admin-ip-access.server';
 import { isDesktopServerRequest } from './desktop-request.server';
 import { getRequestDeployment } from './request-deployment.server';
@@ -53,6 +54,20 @@ export const isPlaywrightAdminDenied = cache(async (): Promise<boolean> => {
 
   const cookieStore = await cookies();
   return cookieStore.get('__playwright_admin_denied')?.value === 'true';
+});
+
+/**
+ * Isolated Playwright builds only: lets a spec visit `/admin` as a super admin
+ * on a network that is off the allowlist, to see the notice that replaces the
+ * page. Same trust rule as the bypass: test build AND cookie.
+ */
+export const isPlaywrightAdminIpDenied = cache(async (): Promise<boolean> => {
+  if (!(await isProtectedBootstrapBypassed())) {
+    return false;
+  }
+
+  const cookieStore = await cookies();
+  return cookieStore.get('__playwright_admin_ip_denied')?.value === 'true';
 });
 
 /**
@@ -206,15 +221,17 @@ export const loadProtectedBootstrap = cache(
  * one token exchange rather than a token exchange, the bootstrap and the
  * platform flags in sequence.
  */
-export const loadServerSuperAdmin = cache(async (): Promise<boolean> => {
-  const token = await getServerAuthToken();
+export const loadServerAdminAccess = cache(
+  async (): Promise<ServerAdminAccess> => {
+    const token = await getServerAuthToken();
 
-  if (
-    shouldSkipCloudBootstrap(token, await isDesktopServerRequest()) ||
-    !(await hasUsableServerAuthToken(token))
-  ) {
-    return false;
-  }
+    if (
+      shouldSkipCloudBootstrap(token, await isDesktopServerRequest()) ||
+      !(await hasUsableServerAuthToken(token))
+    ) {
+      return { status: 'not-super-admin' };
+    }
 
-  return resolveServerSuperAdminFromToken(token);
-});
+    return resolveServerAdminAccessFromToken(token);
+  },
+);

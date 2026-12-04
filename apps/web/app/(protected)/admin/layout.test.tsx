@@ -3,16 +3,18 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const isProtectedBootstrapBypassedMock = vi.fn();
-const loadServerSuperAdminMock = vi.fn();
+const loadServerAdminAccessMock = vi.fn();
 const isPlaywrightAdminDeniedMock = vi.fn();
+const isPlaywrightAdminIpDeniedMock = vi.fn();
 const redirectMock = vi.fn((_path: string) => {
   throw new Error('NEXT_REDIRECT');
 });
 
 vi.mock('@/server/protected-bootstrap.server', () => ({
   isPlaywrightAdminDenied: isPlaywrightAdminDeniedMock,
+  isPlaywrightAdminIpDenied: isPlaywrightAdminIpDeniedMock,
   isProtectedBootstrapBypassed: isProtectedBootstrapBypassedMock,
-  loadServerSuperAdmin: loadServerSuperAdminMock,
+  loadServerAdminAccess: loadServerAdminAccessMock,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -27,7 +29,7 @@ describe('app/(protected)/admin/layout.tsx', () => {
       'utf8',
     );
 
-    expect(source).toContain('loadServerSuperAdmin');
+    expect(source).toContain('loadServerAdminAccess');
     expect(source).toContain('isProtectedBootstrapBypassed');
     expect(source).toContain('redirect(APP_ROUTES.ROOT)');
     expect(source).not.toContain('notFound');
@@ -48,6 +50,7 @@ describe('AdminLayout authorization', () => {
     vi.clearAllMocks();
     vi.resetModules();
     isPlaywrightAdminDeniedMock.mockResolvedValue(false);
+    isPlaywrightAdminIpDeniedMock.mockResolvedValue(false);
     redirectMock.mockImplementation(() => {
       throw new Error('NEXT_REDIRECT');
     });
@@ -60,17 +63,17 @@ describe('AdminLayout authorization', () => {
     await expect(AdminLayout({ children })).resolves.toMatchObject({
       props: { children: expect.arrayContaining([children]) },
     });
-    expect(loadServerSuperAdminMock).not.toHaveBeenCalled();
+    expect(loadServerAdminAccessMock).not.toHaveBeenCalled();
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
   it('redirects a non-superadmin to the app root when the Playwright bypass is off', async () => {
     isProtectedBootstrapBypassedMock.mockResolvedValue(false);
-    loadServerSuperAdminMock.mockResolvedValue(false);
+    loadServerAdminAccessMock.mockResolvedValue({ status: 'not-super-admin' });
     const AdminLayout = (await import('./layout')).default;
 
     await expect(AdminLayout({ children })).rejects.toThrow('NEXT_REDIRECT');
-    expect(loadServerSuperAdminMock).toHaveBeenCalledTimes(1);
+    expect(loadServerAdminAccessMock).toHaveBeenCalledTimes(1);
     expect(redirectMock).toHaveBeenCalledWith('/');
   });
 
@@ -80,18 +83,33 @@ describe('AdminLayout authorization', () => {
     const AdminLayout = (await import('./layout')).default;
 
     await expect(AdminLayout({ children })).rejects.toThrow('NEXT_REDIRECT');
-    expect(loadServerSuperAdminMock).not.toHaveBeenCalled();
+    expect(loadServerAdminAccessMock).not.toHaveBeenCalled();
     expect(redirectMock).toHaveBeenCalledWith('/');
   });
 
   it('renders admin children for a superadmin when the Playwright bypass is off', async () => {
     isProtectedBootstrapBypassedMock.mockResolvedValue(false);
-    loadServerSuperAdminMock.mockResolvedValue(true);
+    loadServerAdminAccessMock.mockResolvedValue({ status: 'granted' });
     const AdminLayout = (await import('./layout')).default;
 
     await expect(AdminLayout({ children })).resolves.toMatchObject({
       props: { children: expect.arrayContaining([children]) },
     });
     expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it('tells a super admin on a network off the allowlist, instead of redirecting', async () => {
+    isProtectedBootstrapBypassedMock.mockResolvedValue(false);
+    loadServerAdminAccessMock.mockResolvedValue({
+      clientIp: '198.51.100.9',
+      status: 'ip-not-allowed',
+    });
+    const AdminLayout = (await import('./layout')).default;
+
+    const page = await AdminLayout({ children });
+
+    expect(redirectMock).not.toHaveBeenCalled();
+    expect(JSON.stringify(page)).not.toContain(children);
+    expect(JSON.stringify(page)).toContain('198.51.100.9');
   });
 });

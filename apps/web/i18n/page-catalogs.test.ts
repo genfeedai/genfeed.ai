@@ -8,6 +8,7 @@ const ORIGINAL_NAMES = [
   'about',
   'accountHistoryImport',
   'activities',
+  'adminAccess',
   'adminAgents',
   'adminBots',
   'adminContent',
