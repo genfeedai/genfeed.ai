@@ -37,7 +37,7 @@ describe('TurboContentService', () => {
   };
   const harness = {
     formatBrief: vi.fn(),
-    resolveBrief: vi.fn(),
+    resolveTextBrief: vi.fn(),
   };
   const service = new TurboContentService(
     brands as unknown as BrandsService,
@@ -118,12 +118,12 @@ describe('TurboContentService', () => {
     }
 
     it('passes the brand harness brief, with past feedback, as the brand voice', async () => {
-      harness.resolveBrief.mockResolvedValue({ appliedPacks: [] });
+      harness.resolveTextBrief.mockResolvedValue({ appliedPacks: [] });
       harness.formatBrief.mockReturnValue('  Avoid: salesy hooks  ');
 
       const prepared = await prepareItem();
 
-      expect(harness.resolveBrief).toHaveBeenCalledWith({
+      expect(harness.resolveTextBrief).toHaveBeenCalledWith({
         brandId: 'brand-1',
         contentType: 'post',
         organizationId: 'org-1',
@@ -135,12 +135,28 @@ describe('TurboContentService', () => {
       expect(prepared.context.platforms).toEqual([]);
     });
 
-    it('falls back to an empty brand voice when the brief cannot be resolved', async () => {
-      harness.resolveBrief.mockRejectedValue(new Error('Brand access denied'));
+    it('flags the item for review when the brand rules fell back to the default packs', async () => {
+      harness.resolveTextBrief.mockResolvedValue({
+        receipts: { brandOs: 'none', fallback: 'default_packs' },
+      });
+      harness.formatBrief.mockReturnValue('Default pack voice');
 
-      const prepared = await prepareItem();
+      const prepared = (await prepareItem()) as {
+        context: { brandRulesNotice?: string; brandVoice: string };
+      };
 
-      expect(prepared.context.brandVoice).toBe('');
+      expect(prepared.context.brandVoice).toBe('Default pack voice');
+      expect(prepared.context.brandRulesNotice).toContain(
+        "Genfeed's default style",
+      );
+    });
+
+    it('fails the item instead of writing with no rules when brand access is refused', async () => {
+      harness.resolveTextBrief.mockRejectedValue(
+        new Error('Brand access denied'),
+      );
+
+      await expect(prepareItem()).rejects.toThrow('Brand access denied');
     });
   });
 });

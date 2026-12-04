@@ -113,10 +113,22 @@ export class SkillWorkflowService implements OnModuleInit {
       request.context.userId,
       this.readRecord(request.input.context, 'context'),
     );
-    return this.handlers[skillSlug].execute(
-      { ...context, userId: request.context.userId },
+    const scoped = { ...context, userId: request.context.userId };
+    const draft = await this.handlers[skillSlug].execute(
+      scoped,
       this.readRecord(request.input.params, 'params'),
     );
+    // A handler's brief lookup records the fallback on the context it was given.
+    return scoped.brandRulesNotice
+      ? {
+          ...draft,
+          metadata: {
+            ...draft.metadata,
+            brandRulesNotice: scoped.brandRulesNotice,
+            needsReview: true,
+          },
+        }
+      : draft;
   }
 
   private async contextWithPins(
@@ -258,6 +270,9 @@ export class SkillWorkflowService implements OnModuleInit {
       brandId: this.requiredString(context.brandId, 'context.brandId'),
       brandVoice:
         typeof context.brandVoice === 'string' ? context.brandVoice : '',
+      ...(typeof context.brandRulesNotice === 'string'
+        ? { brandRulesNotice: context.brandRulesNotice }
+        : {}),
       ...(this.isRecord(context.memory) ? { memory: context.memory } : {}),
       organizationId: this.requiredString(
         context.organizationId,

@@ -44,6 +44,12 @@ export interface ICalendarSlot {
 
 export interface ICalendarSlotFillResult {
   articleId?: string;
+  /**
+   * Set when the copy was written from Genfeed's default packs because the
+   * brand's own rules could not be read. The draft is held back from
+   * scheduling and needs review.
+   */
+  notice?: string;
   releaseId?: string;
   slot: ICalendarSlot;
   targetId: string;

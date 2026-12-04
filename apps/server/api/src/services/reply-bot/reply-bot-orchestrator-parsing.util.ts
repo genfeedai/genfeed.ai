@@ -4,8 +4,15 @@
  * service file from growing past its runtime-complexity ratchet baseline.
  */
 
+import type { ReplyBotConfigDocument } from '@api/collections/reply-bot-configs/schemas/reply-bot-config.schema';
 import type { ReplyCandidate } from '@api/services/reply-bot/reply-candidate-prefilter.service';
-import type { BotActivitySkipReason } from '@genfeedai/contracts';
+import { getReplyIntentPersona } from '@api/services/reply-bot/reply-intent.util';
+import {
+  type BotActivitySkipReason,
+  ReplyBotType,
+  ReplyLength,
+  ReplyTone,
+} from '@genfeedai/contracts';
 import type {
   ReplyIntent,
   ReplyIntentSource,
@@ -69,6 +76,8 @@ export type ReplyBotContentState = ReplyBotContentRequest & {
   replyContentUrl?: string;
   replySent: boolean;
   replyText?: string;
+  /** Why the reply was queued for a person instead of sent. */
+  reviewNote?: string;
   skipReason?: BotActivitySkipReason;
   skipped: boolean;
   test?: boolean;
@@ -160,4 +169,39 @@ export function deserializeCandidate(
   candidate: SerializedReplyCandidate,
 ): ReplyCandidate {
   return { ...candidate, createdAt: new Date(candidate.createdAt) };
+}
+
+const OWN_POST_TONES: Partial<Record<ReplyIntent, ReplyTone>> = {
+  question: ReplyTone.INFORMATIVE,
+  thanks: ReplyTone.FRIENDLY,
+  troll: ReplyTone.HUMOROUS,
+};
+
+/**
+ * How a bot writes its reply: its own instructions, plus the intent's persona
+ * and tone when it answers a comment on its owner's own post.
+ */
+export function replyStyleFor(
+  botConfig: ReplyBotConfigDocument,
+  intent: ReplyIntent,
+): { customInstructions: string; length: ReplyLength; tone: ReplyTone } {
+  const isOwnPost = botConfig.type === ReplyBotType.COMMENT_RESPONDER;
+  const persona = getReplyIntentPersona(intent);
+  return {
+    customInstructions: [
+      botConfig.replyInstructions,
+      ...(isOwnPost
+        ? [persona.instructions, `Tone: ${persona.toneHint}.`]
+        : []),
+    ]
+      .filter(Boolean)
+      .join(' '),
+    length:
+      isOwnPost && (intent === 'thanks' || intent === 'troll')
+        ? ReplyLength.SHORT
+        : (botConfig.replyLength as ReplyLength) || ReplyLength.MEDIUM,
+    tone: isOwnPost
+      ? (OWN_POST_TONES[intent] ?? ReplyTone.ENGAGING)
+      : (botConfig.replyTone as ReplyTone) || ReplyTone.FRIENDLY,
+  };
 }

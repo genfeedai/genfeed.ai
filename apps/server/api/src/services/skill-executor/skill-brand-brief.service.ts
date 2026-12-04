@@ -1,4 +1,5 @@
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import type { ContentKind } from '@genfeedai/harness';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -33,7 +34,7 @@ export class SkillBrandBriefService {
     context: SkillExecutionContext,
     { contentType, platform, topic }: SkillBriefRequest,
   ): Promise<string> {
-    const brief = await this.harnessGenerationService.resolveBrief({
+    const brief = await this.harnessGenerationService.resolveTextBrief({
       brandId: context.brandId,
       contentType,
       includeContentMemory: true,
@@ -55,6 +56,9 @@ export class SkillBrandBriefService {
       });
       throw new ServiceUnavailableException(SKILL_BRAND_CONTEXT_UNAVAILABLE);
     }
+    // The handler reads this back from its context to mark the draft.
+    const notice = briefFallbackNotice(brief);
+    if (notice) context.brandRulesNotice = notice;
     return formatted;
   }
 }

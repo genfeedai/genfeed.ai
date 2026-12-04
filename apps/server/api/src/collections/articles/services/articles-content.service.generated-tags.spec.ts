@@ -107,7 +107,6 @@ describe('ArticlesContentService generated tags', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       replicateService,
     );
 

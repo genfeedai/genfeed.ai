@@ -96,7 +96,7 @@ export const STUDIO_TURBO_PROPOSALS_SCHEMA_NAME = 'studio_turbo_proposals';
  * `isBrandApproved` false means the brand has no approved Brand OS: the
  * surface keeps its empty composer and asks the member to approve the kit.
  */
-export type StudioProposalsResult =
+export type StudioProposalsResult = (
   | {
       isBrandApproved: boolean;
       proposals: StudioMediaProposal[];
@@ -111,4 +111,8 @@ export type StudioProposalsResult =
       isBrandApproved: boolean;
       proposals: StudioTurboProposal[];
       surface: 'turbo';
-    };
+    }
+) & {
+  /** Set when the brand's own rules could not be read and the default style was used. */
+  notice?: string;
+};

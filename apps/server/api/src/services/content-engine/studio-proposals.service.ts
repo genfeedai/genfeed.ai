@@ -3,6 +3,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import { PlanPerformanceContextService } from '@api/services/content-engine/plan-performance-context.service';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import {
@@ -82,7 +83,9 @@ export class StudioProposalsService {
           : { isBrandApproved: false, proposals: [], surface };
     }
 
-    const harnessBrief = await this.resolveHarnessBrief(request);
+    const { notice, text: harnessBrief } =
+      await this.resolveHarnessBrief(request);
+    const noticeResult = notice ? { notice } : {};
     const [context, performance] = await Promise.all([
       this.agentContextAssemblyService.assembleContext({
         brandId,
@@ -126,7 +129,7 @@ export class StudioProposalsService {
         },
         organizationId,
       );
-      return { isBrandApproved: true, proposals, surface };
+      return { isBrandApproved: true, ...noticeResult, proposals, surface };
     }
 
     if (surface === 'turbo') {
@@ -140,7 +143,7 @@ export class StudioProposalsService {
         },
         organizationId,
       );
-      return { isBrandApproved: true, proposals, surface };
+      return { isBrandApproved: true, ...noticeResult, proposals, surface };
     }
 
     const { proposals } = await this.llmDispatcherService.completeStructured(
@@ -153,21 +156,21 @@ export class StudioProposalsService {
       },
       organizationId,
     );
-    return { isBrandApproved: true, proposals, surface };
+    return { isBrandApproved: true, ...noticeResult, proposals, surface };
   }
 
   /**
    * Proposals are copy the team generates from, so they are written against
-   * the composed harness brief. Without it the request fails before any model
-   * call instead of drafting from the generic brand context alone.
+   * the composed harness brief. When the brand's own rules cannot be read the
+   * default packs are used and the result carries a notice.
    */
   private async resolveHarnessBrief({
     brandId,
     organizationId,
     surface,
     userId,
-  }: StudioProposalsRequest): Promise<string> {
-    const brief = await this.harnessGenerationService.resolveBrief({
+  }: StudioProposalsRequest): Promise<{ notice?: string; text: string }> {
+    const brief = await this.harnessGenerationService.resolveTextBrief({
       brandId,
       contentType: SURFACE_CONTENT_KIND[surface],
       includeContentMemory: true,
@@ -197,6 +200,7 @@ export class StudioProposalsService {
         STUDIO_PROPOSALS_BRAND_CONTEXT_UNAVAILABLE,
       );
     }
-    return formatted;
+    const notice = briefFallbackNotice(brief);
+    return { ...(notice ? { notice } : {}), text: formatted };
   }
 }

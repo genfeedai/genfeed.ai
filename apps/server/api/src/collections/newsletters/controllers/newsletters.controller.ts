@@ -133,8 +133,12 @@ export class NewslettersController {
     @Body() dto: GenerateNewsletterDraftDto,
   ) {
     const ctx = extractRequestContext(user);
-    const data = await this.newslettersService.generateDraft(dto, ctx);
-    return serializeSingle(request, NewsletterSerializer, data);
+    const { notice, ...data } = await this.newslettersService.generateDraft(
+      dto,
+      ctx,
+    );
+    const serialized = serializeSingle(request, NewsletterSerializer, data);
+    return notice ? { ...serialized, meta: { notice } } : serialized;
   }
 
   @TenantReadPolicy('selected')

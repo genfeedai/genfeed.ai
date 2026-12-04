@@ -14,7 +14,7 @@ const request = {
 function createService(brief: { text: string } | null = { text: 'BRIEF' }) {
   const harness = {
     formatBrief: vi.fn((value: { text: string } | null) => value?.text ?? ''),
-    resolveBrief: vi.fn().mockResolvedValue(brief),
+    resolveTextBrief: vi.fn().mockResolvedValue(brief),
   };
   const llm = {
     chatCompletion: vi.fn().mockResolvedValue({
@@ -34,11 +34,11 @@ describe('ScriptGenerationService', () => {
   it('writes the script against the composed script brief', async () => {
     const { harness, llm, service } = createService();
 
-    await expect(service.generate(request)).resolves.toBe(
-      'Hook line.\nBeat one.',
-    );
+    await expect(service.generate(request)).resolves.toEqual({
+      content: 'Hook line.\nBeat one.',
+    });
 
-    expect(harness.resolveBrief).toHaveBeenCalledWith(
+    expect(harness.resolveTextBrief).toHaveBeenCalledWith(
       expect.objectContaining({
         brandId: 'brand-1',
         contentType: 'script',
@@ -51,6 +51,21 @@ describe('ScriptGenerationService', () => {
     expect(params.messages[0].content).toContain('BRIEF');
     expect(params.messages[1].content).toContain('Launch day');
     expect(params.messages[1].content).toContain('about 30 seconds');
+  });
+
+  it('writes from the default packs and returns the notice when the brand rules could not be read', async () => {
+    const { llm, service } = createService({
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+      text: 'DEFAULT BRIEF',
+    } as never);
+
+    const result = await service.generate(request);
+
+    expect(llm.chatCompletion.mock.calls[0][0].messages[0].content).toContain(
+      'DEFAULT BRIEF',
+    );
+    expect(result.content).toBe('Hook line.\nBeat one.');
+    expect(result.notice).toContain("Genfeed's default style");
   });
 
   it.each([null, { text: '   ' }])(

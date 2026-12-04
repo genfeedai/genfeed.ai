@@ -209,6 +209,7 @@ export class ReplyBotConfigsService extends BaseService<ReplyBotConfig> {
     harnessApplied: boolean;
     intent: string;
     intentLabel: string;
+    notice?: string;
   }> {
     const response = await this.instance.post('author-reply/draft', params);
     return response.data;

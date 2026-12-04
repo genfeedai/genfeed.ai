@@ -42,7 +42,9 @@ describe('Manual actions HTTP routes', () => {
   let app: INestApplication;
   let hasCredits = true;
   const enhanceDescription = vi.fn().mockResolvedValue('Rewritten');
-  const generateReply = vi.fn().mockResolvedValue('Suggested response');
+  const generateReply = vi
+    .fn()
+    .mockResolvedValue({ text: 'Suggested response' });
   const rewriteQueue = {
     add: vi.fn(
       async (_name: string, _data: unknown, opts: { jobId: string }) => ({

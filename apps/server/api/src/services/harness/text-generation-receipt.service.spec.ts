@@ -29,10 +29,10 @@ function briefWith(
 }
 
 function createService(
-  resolveBrief: () => Promise<ContentHarnessBrief | null>,
+  resolveTextBrief: () => Promise<ContentHarnessBrief | null>,
 ) {
   return new TextGenerationReceiptService(
-    { resolveBrief } as never,
+    { resolveTextBrief } as never,
     {
       listLoadedPackVersions: async () => [
         { id: 'core-content', version: '1.2.0' },
@@ -81,6 +81,21 @@ describe('TextGenerationReceiptService', () => {
     expect(await service.build(REQUEST)).toEqual({
       model: 'google/gemini-4-neon',
       reasonCode: 'no_brand_rules',
+      status: 'none',
+    });
+  });
+
+  it('says the default packs wrote the text when the brand rules could not be read', async () => {
+    const service = createService(async () =>
+      briefWith({
+        appliedPacks: ['core-content', 'platform-x'],
+        receipts: { brandOs: 'none', fallback: 'default_packs' },
+      }),
+    );
+
+    expect(await service.build(REQUEST)).toEqual({
+      model: 'google/gemini-4-neon',
+      reasonCode: 'default_packs',
       status: 'none',
     });
   });

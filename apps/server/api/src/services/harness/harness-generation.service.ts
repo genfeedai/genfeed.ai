@@ -857,6 +857,50 @@ export class HarnessGenerationService {
     }
   }
 
+  /**
+   * The brief for a text path: without the brand's own brief it falls back to
+   * the default packs and says so (`receipts.fallback`). Image and video keep
+   * `resolveBrief`, because a failed brief there costs credits on a bad asset.
+   */
+  async resolveTextBrief(
+    params: ResolveHarnessBriefParams,
+  ): Promise<ContentHarnessBrief | null> {
+    const brief = await this.resolveBrief(params);
+    if (brief || !params.brandId) {
+      return brief;
+    }
+    const { brandId, contentType, organizationId } = params;
+    try {
+      const defaults = await this.contentHarnessService.composeBrief(
+        buildHarnessInput({
+          intent: {
+            contentType,
+            objective: params.objective ?? 'engagement',
+            platform: params.platform,
+            topic: params.topic,
+          },
+          organizationId,
+        }),
+        params.surface ? { surface: params.surface } : undefined,
+      );
+      this.logger.warn(`${this.constructorName} wrote with default packs`, {
+        brandId,
+        organizationId,
+      });
+      return {
+        ...defaults,
+        metadata: { ...defaults.metadata, brandId },
+        receipts: { brandOs: 'none', fallback: 'default_packs' },
+      };
+    } catch (error: unknown) {
+      this.logger.warn(`${this.constructorName} default packs failed`, {
+        brandId,
+        error: error instanceof Error ? error.message : 'unknown',
+      });
+      return null;
+    }
+  }
+
   formatBrief(brief: ContentHarnessBrief | null | undefined): string {
     return formatHarnessBrief(brief);
   }

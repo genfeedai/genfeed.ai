@@ -106,6 +106,7 @@ export function useMessagesActions({
         draftRevisionRef.current += 1;
         pendingIdempotencyKeysRef.current.clear();
         setDraft(result.draft);
+        if (result.notice) setNotice(result.notice);
       }
     } catch (error) {
       if (!controller.signal.aborted)

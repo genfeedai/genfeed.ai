@@ -21,6 +21,8 @@ export interface ITwitterOpportunity {
   targetAuthor?: string;
   targetTweet?: string;
   engagement?: { likes: number; retweets: number };
+  /** Set when the draft was written from Genfeed's default style, not the brand's rules. */
+  notice?: string;
 }
 
 export interface ITwitterVoiceConfig {

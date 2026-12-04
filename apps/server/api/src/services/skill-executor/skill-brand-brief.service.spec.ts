@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 describe('SkillBrandBriefService', () => {
   const harnessGenerationService = {
     formatBrief: vi.fn(),
-    resolveBrief: vi.fn(),
+    resolveTextBrief: vi.fn(),
   };
   const logger = { warn: vi.fn() };
   const context = {
@@ -28,7 +28,9 @@ describe('SkillBrandBriefService', () => {
   });
 
   it('resolves the brief for the acting user and returns it trimmed', async () => {
-    harnessGenerationService.resolveBrief.mockResolvedValue({ id: 'brief' });
+    harnessGenerationService.resolveTextBrief.mockResolvedValue({
+      id: 'brief',
+    });
     harnessGenerationService.formatBrief.mockReturnValue(
       '  Brand voice: direct.  ',
     );
@@ -40,7 +42,7 @@ describe('SkillBrandBriefService', () => {
     });
 
     expect(brief).toBe('Brand voice: direct.');
-    expect(harnessGenerationService.resolveBrief).toHaveBeenCalledWith({
+    expect(harnessGenerationService.resolveTextBrief).toHaveBeenCalledWith({
       brandId: 'brand-1',
       contentType: 'post',
       includeContentMemory: true,
@@ -60,7 +62,7 @@ describe('SkillBrandBriefService', () => {
       'x'.repeat(BRAND_CONTEXT_CHARACTER_BUDGET + 1),
     ],
   ])('fails with a retryable 503 when %s', async (_name, brief, formatted) => {
-    harnessGenerationService.resolveBrief.mockResolvedValue(brief);
+    harnessGenerationService.resolveTextBrief.mockResolvedValue(brief);
     harnessGenerationService.formatBrief.mockReturnValue(formatted);
 
     await expect(
@@ -68,8 +70,37 @@ describe('SkillBrandBriefService', () => {
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
+  it('records the default-style notice on the context when the brief is a fallback', async () => {
+    const fallbackContext = { ...context };
+    harnessGenerationService.resolveTextBrief.mockResolvedValue({
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+    });
+    harnessGenerationService.formatBrief.mockReturnValue('Default voice');
+
+    const brief = await service.resolve(fallbackContext, {
+      contentType: 'post',
+    });
+
+    expect(brief).toBe('Default voice');
+    expect(fallbackContext).toMatchObject({
+      brandRulesNotice: expect.stringContaining("Genfeed's default style"),
+    });
+  });
+
+  it('records no notice when the brand rules were applied', async () => {
+    const brandContext = { ...context };
+    harnessGenerationService.resolveTextBrief.mockResolvedValue({
+      receipts: { brandOs: 'applied' },
+    });
+    harnessGenerationService.formatBrief.mockReturnValue('Brand voice');
+
+    await service.resolve(brandContext, { contentType: 'post' });
+
+    expect(brandContext).not.toHaveProperty('brandRulesNotice');
+  });
+
   it('lets a brand access refusal through instead of hiding it as a 503', async () => {
-    harnessGenerationService.resolveBrief.mockRejectedValue(
+    harnessGenerationService.resolveTextBrief.mockRejectedValue(
       new Error('Brand access denied'),
     );
 
