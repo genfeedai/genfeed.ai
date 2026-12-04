@@ -1,10 +1,12 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { ButtonVariant } from '@genfeedai/contracts';
-import { normalizeSignupReferralCode } from '@genfeedai/helpers';
+import { cn, normalizeSignupReferralCode } from '@genfeedai/helpers';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import { ArrowRight } from 'lucide-react';
 
 interface ProfileSignupCtaProps {
+  /** Extra classes for the button, such as full width on a narrow screen. */
+  className?: string;
   handle: string;
   /** Replaces the default wording, for a spot too narrow for the referral line. */
   label?: string;
@@ -28,6 +30,7 @@ export function getProfileSignupHref(referralCode?: string | null): string {
  * carries it; without one it is a plain sign-up.
  */
 export default function ProfileSignupCta({
+  className,
   handle,
   label: labelOverride,
   referralCode,
@@ -43,7 +46,7 @@ export default function ProfileSignupCta({
     <ButtonTracked
       asChild
       variant={ButtonVariant.SECONDARY}
-      className="min-w-0 max-w-full overflow-hidden"
+      className={cn('min-w-0 max-w-full overflow-hidden', className)}
       withWrapper={false}
       trackingName="signup_cta_click"
       trackingData={{

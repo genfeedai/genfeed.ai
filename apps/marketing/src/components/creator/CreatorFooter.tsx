@@ -22,20 +22,23 @@ export default function CreatorFooter({
     <footer className="relative z-20 mt-auto border-t border-foreground/10">
       <nav
         aria-label="Genfeed"
-        className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-5 text-xs text-foreground/50 lg:px-6"
+        className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-5 text-xs text-foreground/60 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2 lg:px-6"
       >
         <span>Made with Genfeed</span>
-        {FOOTER_LINKS.map((link) => (
-          <Link
-            className="transition-colors hover:text-foreground"
-            href={link.href}
-            key={link.href}
-          >
-            {link.label}
-          </Link>
-        ))}
-        <span className="ml-auto">
+        <div className="flex flex-wrap gap-x-5 sm:contents">
+          {FOOTER_LINKS.map((link) => (
+            <Link
+              className="inline-flex min-h-11 items-center transition-colors hover:text-foreground sm:min-h-0"
+              href={link.href}
+              key={link.href}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </div>
+        <span className="w-full sm:ml-auto sm:w-auto">
           <ProfileSignupCta
+            className="w-full justify-center sm:w-auto"
             handle={handle}
             label="Join Genfeed"
             referralCode={referralCode}

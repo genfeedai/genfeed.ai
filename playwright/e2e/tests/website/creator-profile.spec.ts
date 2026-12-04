@@ -23,3 +23,35 @@ test.describe('Creator profile: unknown handle', () => {
     });
   }
 });
+
+/**
+ * The footer under a creator's page on a phone: links keep a thumb-sized
+ * target and Join Genfeed spans the row instead of hiding at the right edge.
+ */
+test.describe('Creator profile: mobile footer', () => {
+  test.use({ viewport: { height: 844, width: 390 } });
+
+  test('Join Genfeed spans the row and links are tappable', async ({
+    page,
+  }) => {
+    const handle = process.env.E2E_CREATOR_HANDLE || 'vincentshipsit';
+    await page.goto(`/@${handle}`, { waitUntil: 'networkidle' });
+
+    const footer = page.getByRole('navigation', { name: 'Genfeed' });
+    await footer.scrollIntoViewIfNeeded();
+
+    const join = footer.getByRole('link', { name: 'Join Genfeed' });
+    const joinBox = await join.boundingBox();
+    expect(joinBox?.width ?? 0).toBeGreaterThan(390 - 48);
+
+    for (const name of ['Pricing', 'Docs', 'Terms', 'Privacy']) {
+      const box = await footer.getByRole('link', { name }).boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+    }
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
+  });
+});
