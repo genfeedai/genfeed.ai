@@ -26,6 +26,7 @@ import './scheduled-suite-ownership.test.mjs';
 import './selfhosted-auth-readiness.test.mjs';
 import './selfhosted-schedule-readiness.test.mjs';
 import './stale-branches.test.mjs';
+import './twins-workflow.test.mjs';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const WORKFLOWS_DIRECTORY = path.join(REPOSITORY_ROOT, '.github', 'workflows');
@@ -656,7 +657,7 @@ test('master SHA verdict fails closed for incomplete required verification', () 
   assert.match(verdict, /^ {4}if: always\(\)$/m);
   assert.match(
     verdict,
-    /needs: \[ci, build-verify, e2e, visual-connected, runtime-acceptance-gate\]/,
+    /needs: \[ci, build-verify, e2e, e2e-twins, visual-connected, runtime-acceptance-gate\]/,
   );
   const script = verdict
     .split('        run: |\n')[1]
@@ -667,6 +668,7 @@ test('master SHA verdict fails closed for incomplete required verification', () 
     CI_RESULT: 'success',
     BUILD_RESULT: 'success',
     E2E_RESULT: 'success',
+    TWINS_RESULT: 'success',
     VISUAL_RESULT: 'skipped',
     CONNECTED_RESULT: 'skipped',
     RUN_CONNECTED: 'false',
@@ -683,6 +685,7 @@ test('master SHA verdict fails closed for incomplete required verification', () 
       'CI_RESULT',
       'BUILD_RESULT',
       'E2E_RESULT',
+      'TWINS_RESULT',
       ...(green.RUN_CONNECTED === 'true'
         ? ['VISUAL_RESULT', 'CONNECTED_RESULT']
         : []),

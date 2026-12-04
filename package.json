@@ -202,6 +202,7 @@
     "test:e2e:sharded": "node scripts/e2e-sharded.mjs",
     "test:e2e:core:changed": "node scripts/playwright-e2e-tiers.mjs --tier=core -- --only-changed=${E2E_BASE_REF:-origin/master}",
     "test:e2e:core:failed": "node scripts/playwright-e2e-tiers.mjs --tier=core -- --last-failed",
+    "test:e2e:twins": "node scripts/twins/run-twins-e2e.mjs",
     "test:e2e:authed": "bunx playwright test --config=playwright/configs/playwright.config.ts --project=app-authed",
     "test:e2e:authed:local": "E2E_AUTHED_LOCAL=1 NEXT_PUBLIC_PLAYWRIGHT_TEST=false bunx playwright test --config=playwright/configs/playwright.config.ts --project=app-authed",
     "test:e2e:authed:failed": "bunx playwright test --config=playwright/configs/playwright.config.ts --project=app-authed --last-failed",
