@@ -20,13 +20,17 @@ import type {
   AssembleContextParams,
   AssembledBrandContext,
   AssembledContextLayerName,
+  BrandContextBudgetResult,
   BrandContextContribution,
   BrandContextContributionOptions,
   ContextLayers,
   RenderedBrandSystemPrompt,
   SystemPromptOptions,
 } from '@api/services/agent-context-assembly/interfaces/context-assembly.interface';
-import { buildMissingBrandContextSection } from '@api/services/agent-orchestrator/constants/missing-brand-context.constant';
+import {
+  buildMissingBrandContextSection,
+  MISSING_BRAND_CONTEXT_HEADER,
+} from '@api/services/agent-orchestrator/constants/missing-brand-context.constant';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PatternMatcherService } from '@api/services/pattern-matcher/pattern-matcher.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -38,8 +42,8 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import {
-  BRAND_CONTEXT_CHARACTER_BUDGET,
   BRAND_KNOWLEDGE_HEADER,
+  brandContextBudgetForModel,
   fitBrandContextToBudgetWithReport,
   KNOWLEDGE_COVERAGE_HEADER,
   RETRIEVED_BRAND_MEMORY_HEADER,
@@ -503,9 +507,25 @@ export class AgentContextAssemblyService {
     options: SystemPromptOptions = {},
   ): RenderedBrandSystemPrompt {
     const maxLength =
-      options.maxBrandContextLength ?? BRAND_CONTEXT_CHARACTER_BUDGET;
-    const sections = this.buildBrandContextContributions(context, options);
-    const brandContext = fitBrandContextToBudgetWithReport(sections, maxLength);
+      options.maxBrandContextLength ??
+      brandContextBudgetForModel(options.modelContextTokens);
+    const contributions = this.buildBrandContextContributions(context, options);
+    // The setup-gap list is for the owner, not the model's content, so it
+    // never spends the budget the voice, strategy and recent posts share.
+    const setupGaps = contributions.filter(
+      (contribution) => contribution.header === MISSING_BRAND_CONTEXT_HEADER,
+    );
+    const content = fitBrandContextToBudgetWithReport(
+      contributions.filter((contribution) => !setupGaps.includes(contribution)),
+      maxLength,
+    );
+    const gaps = fitBrandContextToBudgetWithReport(setupGaps, Infinity);
+    const brandContext: BrandContextBudgetResult = {
+      ...content,
+      sections: [...content.sections, ...gaps.sections],
+      text: [content.text, gaps.text].filter(Boolean).join('\n\n'),
+      untrimmedLength: content.untrimmedLength + gaps.untrimmedLength,
+    };
     return {
       basePrompt,
       brandContext,

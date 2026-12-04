@@ -132,4 +132,52 @@ describe('missing brand context layer', () => {
     ).assembleContext(PARAMS);
     expect(context?.missingBrandContext).toBeUndefined();
   });
+
+  it('keeps the setup-gap list out of the content budget', async () => {
+    const service = createService();
+    const context = await service.assembleContext(PARAMS);
+    if (!context) throw new Error('Expected a brand context');
+    const rendered = service.renderSystemPrompt('BASE', context, {
+      maxBrandContextLength: 700,
+    });
+    const gaps = rendered.brandContext.sections.find(
+      (section) => section.header === MISSING_BRAND_CONTEXT_HEADER,
+    );
+
+    expect(gaps?.status).toBe('kept');
+    expect(rendered.prompt).toContain('Offer (field: offer, missing)');
+    expect(rendered.brandContext.maxLength).toBe(700);
+  });
+
+  it('keeps recent posts and the setup gaps for a brand whose voice alone exceeds 6,000 characters', async () => {
+    const service = createService();
+    const context = await service.assembleContext(PARAMS);
+    if (!context) throw new Error('Expected a brand context');
+    const rendered = service.renderSystemPrompt(
+      'BASE',
+      {
+        ...context,
+        recentPostSummaries: [
+          'Post one',
+          'Post two',
+          'Post three',
+          'Post four',
+        ],
+        voice: {
+          ...context.voice,
+          writingRules: Array.from(
+            { length: 120 },
+            (_, i) => `Rule ${i} ${'w'.repeat(60)}`,
+          ),
+        },
+      },
+      {},
+    );
+
+    expect(rendered.brandContext.maxLength).toBe(6000);
+    expect(rendered.prompt).toContain('Post one');
+    expect(rendered.prompt).toContain('Post two');
+    expect(rendered.prompt).toContain('Post three');
+    expect(rendered.prompt).toContain('Offer (field: offer, missing)');
+  });
 });

@@ -975,12 +975,15 @@ describe('AgentContextAssemblyService', () => {
         },
       ],
       layersUsed: ['brandIdentity', 'brandKnowledge', 'recentPosts'],
-      recentPostSummaries: ['p'.repeat(400)],
+      recentPostSummaries: Array.from(
+        { length: 6 },
+        (_, i) => `post ${i + 1} ${'p'.repeat(80)}`,
+      ),
       voice: { tone: 'direct' },
     };
 
     const rendered = service.renderSystemPrompt('Base.', context, {
-      maxBrandContextLength: 650,
+      maxBrandContextLength: 1200,
     });
     const byHeader = new Map(
       rendered.brandContext.sections.map((section) => [
@@ -991,16 +994,19 @@ describe('AgentContextAssemblyService', () => {
 
     expect(rendered.prompt).toBe(
       service.buildSystemPrompt('Base.', context, {
-        maxBrandContextLength: 650,
+        maxBrandContextLength: 1200,
       }),
     );
     expect(rendered.basePrompt).toBe('Base.');
     expect(rendered.prompt).toBe(`Base.\n\n${rendered.brandContext.text}`);
     expect(rendered.brandContext.isTrimmed).toBe(true);
-    expect(rendered.brandContext.text.length).toBeLessThanOrEqual(650);
+    expect(rendered.brandContext.text.length).toBeLessThanOrEqual(1200);
     expect(byHeader.get('## Recent Posts (avoid repetition)')?.status).toBe(
-      'dropped',
+      'trimmed',
     );
+    expect(rendered.prompt).toContain('post 3 ');
+    expect(rendered.prompt).not.toContain('post 4 ');
+    expect(rendered.brandContext.maxLength).toBe(1200);
     expect(byHeader.get('## Brand Knowledge')?.status).toBe('trimmed');
     expect(byHeader.get('## Brand Voice')?.status).toBe('kept');
     expect(byHeader.get('## Brand: Identity')?.status).toBe('kept');
