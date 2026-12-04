@@ -178,6 +178,7 @@ const CONTENT_ITEM = closedObjectSchema(
 const SKILL_CONTEXT = closedObjectSchema(
   {
     brandId: STRING_SCHEMA,
+    brandRulesNotice: STRING_SCHEMA,
     brandVoice: STRING_SCHEMA,
     organizationId: STRING_SCHEMA,
     platforms: arraySchema(STRING_SCHEMA),

@@ -221,7 +221,9 @@ export default function RepliesPage() {
           [item.commentId]: result.intent as ReplyIntent,
         }));
       }
-      if (result.harnessApplied) {
+      if (result.notice) {
+        toast.warning(result.notice);
+      } else if (result.harnessApplied) {
         toast.success(`Draft ready (${result.intentLabel})`);
       } else if (result.intent === 'spam') {
         toast.message('Marked spam — auto draft skipped');

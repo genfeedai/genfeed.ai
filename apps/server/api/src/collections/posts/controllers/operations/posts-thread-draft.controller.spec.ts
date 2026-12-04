@@ -49,10 +49,9 @@ describe('PostsThreadDraftController', () => {
     vi.clearAllMocks();
     postsService.findOne.mockResolvedValue(xPost);
     postsService.count.mockResolvedValue(0);
-    postGenerationService.draftThread.mockResolvedValue([
-      'Reply one',
-      'Reply two',
-    ]);
+    postGenerationService.draftThread.mockResolvedValue({
+      posts: ['Reply one', 'Reply two'],
+    });
   });
 
   it('is registered as POST /posts/:postId/thread-drafts', () => {

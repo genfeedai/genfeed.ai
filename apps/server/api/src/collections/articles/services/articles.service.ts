@@ -760,6 +760,7 @@ export class ArticlesService
       article,
       organizationId,
       modelConfig,
+      userId,
       focus,
     );
   }

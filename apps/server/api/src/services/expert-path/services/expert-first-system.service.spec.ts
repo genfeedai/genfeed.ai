@@ -73,7 +73,7 @@ describe('ExpertFirstSystemService', () => {
     settleReservation: ReturnType<typeof vi.fn>;
   };
   let expertCorpusService: { summarize: ReturnType<typeof vi.fn> };
-  let harnessGenerationService: { resolveBrief: ReturnType<typeof vi.fn> };
+  let harnessGenerationService: { resolveTextBrief: ReturnType<typeof vi.fn> };
   let harnessProfilesService: { getActiveForBrand: ReturnType<typeof vi.fn> };
   let systemWorkflowRunner: { runWorkflow: ReturnType<typeof vi.fn> };
   let moduleRef: ModuleRef;
@@ -124,7 +124,7 @@ describe('ExpertFirstSystemService', () => {
         .mockResolvedValue({ readySourceIds: ['source-1'], sourceCount: 1 }),
     };
     harnessGenerationService = {
-      resolveBrief: vi.fn().mockResolvedValue(BRIEF),
+      resolveTextBrief: vi.fn().mockResolvedValue(BRIEF),
     };
     harnessProfilesService = {
       getActiveForBrand: vi.fn().mockResolvedValue({
@@ -297,7 +297,7 @@ describe('ExpertFirstSystemService', () => {
         userId: 'user-1',
       });
 
-      expect(harnessGenerationService.resolveBrief).toHaveBeenCalledWith(
+      expect(harnessGenerationService.resolveTextBrief).toHaveBeenCalledWith(
         expect.objectContaining({
           brandId: 'brand-1',
           knowledgeSelection: { purposes: ['BRAND_TRUTH'] },
@@ -368,6 +368,41 @@ describe('ExpertFirstSystemService', () => {
         id: 'plan-1',
         provenance: expect.anything(),
       });
+    });
+
+    it('names the default packs in the result and the provenance when the brand rules could not be read', async () => {
+      harnessGenerationService.resolveTextBrief.mockResolvedValueOnce({
+        ...BRIEF,
+        receipts: { brandOs: 'none', fallback: 'default_packs' },
+      });
+
+      const result = await service.generate({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      });
+
+      expect(result.notice).toContain("Genfeed's default style");
+      expect(contentPlansService.recordProvenance).toHaveBeenCalledWith(
+        'org-1',
+        'plan-1',
+        expect.objectContaining({ briefFallback: 'default_packs' }),
+      );
+    });
+
+    it('leaves the result and provenance unmarked when the brand rules applied', async () => {
+      const result = await service.generate({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      });
+
+      expect(result.notice).toBeUndefined();
+      expect(contentPlansService.recordProvenance).toHaveBeenCalledWith(
+        'org-1',
+        'plan-1',
+        expect.not.objectContaining({ briefFallback: expect.anything() }),
+      );
     });
 
     it('records connectToSchedulePlatforms only when using interview platforms', async () => {

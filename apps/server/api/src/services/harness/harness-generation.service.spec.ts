@@ -7,6 +7,7 @@ import {
   compileSnapshotBriefResolution,
   projectBrandSnapshotContributions,
 } from '@api/services/harness/branded-generation-compiler';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { SkillRuntimeService } from '@api/services/skill-runtime/skill-runtime.service';
 import {
@@ -111,6 +112,122 @@ function createService(overrides?: {
     service,
   };
 }
+
+describe('HarnessGenerationService#resolveTextBrief', () => {
+  const params = {
+    brandId: 'brand-1',
+    contentType: 'post' as const,
+    organizationId: 'org-1',
+    platform: 'twitter',
+    topic: 'Launch day',
+    userId: 'fixture-user',
+  };
+  const DEFAULT_BRIEF: ContentHarnessBrief = {
+    ...EMPTY_BRIEF,
+    appliedPacks: ['core-baseline'],
+    packs: ['core-baseline', 'platform-x'],
+    systemDirectives: ['Write plainly.'],
+  };
+
+  it('leaves a brief that resolved untouched', async () => {
+    const { service } = createService();
+
+    await expect(service.resolveTextBrief(params)).resolves.toEqual(
+      EMPTY_BRIEF,
+    );
+  });
+
+  it('writes from the default packs when the brand rules cannot be read', async () => {
+    const { contentHarnessService, harnessProfilesService, logger, service } =
+      createService({
+        contentHarnessService: {
+          composeBrief: vi.fn().mockResolvedValue(DEFAULT_BRIEF),
+        },
+        harnessProfilesService: {
+          resolveContributionForBrand: vi
+            .fn()
+            .mockRejectedValue(new Error('profile lookup failed')),
+        },
+      });
+
+    await expect(service.resolveBrief(params)).resolves.toBeNull();
+    const brief = await service.resolveTextBrief(params);
+
+    expect(
+      harnessProfilesService.resolveContributionForBrand,
+    ).toHaveBeenCalled();
+    expect(brief).toMatchObject({
+      appliedPacks: ['core-baseline'],
+      metadata: { brandId: 'brand-1', contentType: 'post' },
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+      systemDirectives: ['Write plainly.'],
+    });
+    const [input] = contentHarnessService.composeBrief.mock.calls.at(-1) ?? [];
+    expect(input).toMatchObject({
+      intent: { contentType: 'post', platform: 'twitter', topic: 'Launch day' },
+      organizationId: 'org-1',
+    });
+    expect(input.brandId).toBeUndefined();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('default packs'),
+      expect.objectContaining({ brandId: 'brand-1' }),
+    );
+  });
+
+  it('writes from the default packs when the brand cannot be found', async () => {
+    const { service } = createService({
+      brandsService: { findOne: vi.fn().mockResolvedValue(null) },
+    });
+
+    const brief = await service.resolveTextBrief(params);
+
+    expect(brief?.receipts).toEqual({
+      brandOs: 'none',
+      fallback: 'default_packs',
+    });
+  });
+
+  it('returns null without a brand instead of inventing a brief', async () => {
+    const { contentHarnessService, service } = createService();
+
+    await expect(
+      service.resolveTextBrief({ ...params, brandId: undefined }),
+    ).resolves.toBeNull();
+    expect(contentHarnessService.composeBrief).not.toHaveBeenCalled();
+  });
+
+  it('returns null when the default packs cannot be composed either', async () => {
+    const { service } = createService({
+      contentHarnessService: {
+        composeBrief: vi.fn().mockRejectedValue(new Error('registry down')),
+      },
+    });
+
+    await expect(service.resolveTextBrief(params)).resolves.toBeNull();
+  });
+
+  it('does not fall back when brand access is refused', async () => {
+    const { service } = createService();
+    vi.spyOn(service, 'resolveBrief').mockRejectedValue(
+      new Error('Brand access denied'),
+    );
+
+    await expect(service.resolveTextBrief(params)).rejects.toThrow(
+      'Brand access denied',
+    );
+  });
+
+  it('names the fallback in words a member can read', () => {
+    expect(
+      briefFallbackNotice({
+        ...DEFAULT_BRIEF,
+        receipts: { brandOs: 'none', fallback: 'default_packs' },
+      }),
+    ).toContain("Genfeed's default style");
+    expect(briefFallbackNotice(DEFAULT_BRIEF)).toBeUndefined();
+    expect(briefFallbackNotice(null)).toBeUndefined();
+  });
+});
 
 describe('HarnessGenerationService#resolveBrief', () => {
   it('returns null when brandId is missing', async () => {

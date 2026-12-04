@@ -7,7 +7,7 @@ describe('TwitterPipelineService workflow boundary', () => {
     registerAction: vi.fn(),
     runWorkflow: vi.fn(),
   };
-  const harness = { formatBrief: vi.fn(), resolveBrief: vi.fn() };
+  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
   const caller = {
     apiKeyId: 'key-1',
     isApiKey: true,
@@ -64,7 +64,7 @@ describe('TwitterPipelineService workflow boundary', () => {
 
     await service.draft('org-1', [], voiceConfig, undefined, caller);
 
-    expect(harness.resolveBrief).not.toHaveBeenCalled();
+    expect(harness.resolveTextBrief).not.toHaveBeenCalled();
     expect(runner.runWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
         canonicalId: 'twitter.pipeline.draft',
@@ -77,13 +77,13 @@ describe('TwitterPipelineService workflow boundary', () => {
   });
 
   it('resolves the brand brief for the caller, not the workflow owner', async () => {
-    harness.resolveBrief.mockResolvedValueOnce({ id: 'brief' });
+    harness.resolveTextBrief.mockResolvedValueOnce({ id: 'brief' });
     harness.formatBrief.mockReturnValueOnce('BRAND BRIEF: dry, concrete.');
     runner.runWorkflow.mockResolvedValueOnce({ result: [] });
 
     await service.draft('org-1', [], voiceConfig, 'brand-1', caller);
 
-    expect(harness.resolveBrief).toHaveBeenCalledWith(
+    expect(harness.resolveTextBrief).toHaveBeenCalledWith(
       expect.objectContaining({
         apiKeyId: 'key-1',
         brandId: 'brand-1',
@@ -106,8 +106,40 @@ describe('TwitterPipelineService workflow boundary', () => {
     );
   });
 
+  it('drafts from the default packs and marks every suggestion when the brand rules could not be read', async () => {
+    harness.resolveTextBrief.mockResolvedValueOnce({
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+    });
+    harness.formatBrief.mockReturnValueOnce('DEFAULT BRIEF');
+    runner.runWorkflow.mockResolvedValueOnce({
+      result: [{ reason: 'fits', suggestedText: 'Hi', type: 'original' }],
+    });
+
+    const drafts = await service.draft(
+      'org-1',
+      [],
+      voiceConfig,
+      'brand-1',
+      caller,
+    );
+
+    expect(runner.runWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        inputValues: {
+          request: expect.objectContaining({ brandBrief: 'DEFAULT BRIEF' }),
+        },
+      }),
+    );
+    expect(drafts).toEqual([
+      expect.objectContaining({
+        notice: expect.stringContaining("Genfeed's default style"),
+        suggestedText: 'Hi',
+      }),
+    ]);
+  });
+
   it('fails with a retryable 503 before the workflow when the brief is unavailable', async () => {
-    harness.resolveBrief.mockResolvedValueOnce({ id: 'brief' });
+    harness.resolveTextBrief.mockResolvedValueOnce({ id: 'brief' });
     harness.formatBrief.mockReturnValueOnce('  ');
 
     await expect(
@@ -151,7 +183,7 @@ describe('TwitterPipelineService draft actions', () => {
 
   let actions: Map<string, ActionHandler>;
   let llmDispatcherService: { completeStructured: ReturnType<typeof vi.fn> };
-  const harness = { formatBrief: vi.fn(), resolveBrief: vi.fn() };
+  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
 
   const searchResults = [
     {
@@ -180,7 +212,7 @@ describe('TwitterPipelineService draft actions', () => {
       } as never,
       harness as never,
     );
-    harness.resolveBrief.mockResolvedValue({ id: 'brief' });
+    harness.resolveTextBrief.mockResolvedValue({ id: 'brief' });
     harness.formatBrief.mockReturnValue('BRAND BRIEF: dry, concrete.');
     service.onModuleInit();
   });
@@ -204,7 +236,7 @@ describe('TwitterPipelineService draft actions', () => {
       voiceConfig,
     });
 
-    expect(harness.resolveBrief).not.toHaveBeenCalled();
+    expect(harness.resolveTextBrief).not.toHaveBeenCalled();
     expect(built.prompt).toContain('BRAND BRIEF: dry, concrete.');
   });
 

@@ -80,6 +80,7 @@ const DRAFT_CONTEXT_PROPERTIES = {
   contextNewsletters: arraySchema(NEWSLETTER_CONTEXT_SNAPSHOT),
   ctx: TENANT,
   dto: DRAFT_DTO,
+  notice: STRING_SCHEMA,
   prompt: STRING_SCHEMA,
 } as const;
 const DRAFT_CONTEXT = closedObjectSchema(DRAFT_CONTEXT_PROPERTIES, [
@@ -118,9 +119,10 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
   },
   'newsletter.persist-draft': {
     inputSchema: closedObjectSchema({ state: GENERATED_DRAFT }, ['state']),
-    outputSchema: closedObjectSchema({ newsletterId: STRING_SCHEMA }, [
-      'newsletterId',
-    ]),
+    outputSchema: closedObjectSchema(
+      { newsletterId: STRING_SCHEMA, notice: STRING_SCHEMA },
+      ['newsletterId'],
+    ),
   },
 };
 

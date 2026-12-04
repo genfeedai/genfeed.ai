@@ -84,7 +84,7 @@ function createService(options: { hasCredits?: boolean } = {}) {
       ),
   };
   const scriptGeneration = {
-    generate: vi.fn().mockResolvedValue('HOOK: ...\nBEAT 1: ...'),
+    generate: vi.fn().mockResolvedValue({ content: 'HOOK: ...\nBEAT 1: ...' }),
   };
   const textReceipt = {
     build: vi.fn(async (request: { model: string | null }) => ({

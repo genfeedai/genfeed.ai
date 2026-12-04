@@ -23,6 +23,7 @@ import {
   textDispatchApiKey,
 } from '@api/services/byok/text-dispatch-byok.util';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
@@ -52,6 +53,12 @@ function escapeConversationData(value: string): string {
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
+}
+
+/** A written reply; `notice` is set when it used Genfeed's default style, not the brand's rules. */
+export interface GeneratedReply {
+  notice?: string;
+  text: string;
 }
 
 export interface ReplyGenerationOptions {
@@ -109,7 +116,9 @@ export class ReplyGenerationService {
   /**
    * Generate an AI-powered reply to a tweet
    */
-  async generateReply(options: ReplyGenerationOptions): Promise<string> {
+  async generateReply(
+    options: ReplyGenerationOptions,
+  ): Promise<GeneratedReply> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     if (!options.userId) {
       throw new Error('Reply generation billing user is required');
@@ -123,7 +132,8 @@ export class ReplyGenerationService {
     const byok = admission.byok;
 
     try {
-      const harnessBlock = await this.resolveHarnessContext(options);
+      const { notice, text: harnessBlock } =
+        await this.resolveHarnessContext(options);
       const mergedContext = [options.context, harnessBlock]
         .filter((part) => part?.trim())
         .join('\n\n');
@@ -212,7 +222,7 @@ Body: ${escapeConversationData(options.tweetContent.slice(0, CONVERSATION_MESSAG
         tone: options.tone,
       });
 
-      return replyText;
+      return { ...(notice ? { notice } : {}), text: replyText };
     } catch (error: unknown) {
       await releaseTextCredits(
         this.creditsUtilsService,
@@ -347,34 +357,27 @@ DM text:`;
    */
   private async resolveHarnessContext(
     options: ReplyGenerationOptions,
-  ): Promise<string | undefined> {
+  ): Promise<{ notice?: string; text?: string }> {
     const harnessGenerationService = this.resolveHarnessGenerationService();
     if (!options.brandId || !harnessGenerationService) {
-      return undefined;
+      return {};
     }
 
-    try {
-      const brief = await harnessGenerationService.resolveBrief({
-        userId: options.userId,
-        brandId: options.brandId,
-        contentType: 'reply',
-        includeContentMemory: true,
-        organizationId: options.organizationId,
-        platform: options.platform ?? 'twitter',
-        topic: options.tweetContent.slice(0, 200),
-      });
-      const formatted = harnessGenerationService.formatBrief(brief);
-      return formatted.trim() || undefined;
-    } catch (error: unknown) {
-      this.loggerService.warn(
-        `${this.constructorName} harness brief unavailable for reply`,
-        {
-          brandId: options.brandId,
-          error: error instanceof Error ? error.message : 'unknown',
-        },
-      );
-      return undefined;
-    }
+    // A brand whose rules cannot be read gets the default packs and a notice.
+    // A failure of the lookup itself (such as a refused brand access) fails the
+    // reply: it is never written with no rules at all.
+    const brief = await harnessGenerationService.resolveTextBrief({
+      userId: options.userId,
+      brandId: options.brandId,
+      contentType: 'reply',
+      includeContentMemory: true,
+      organizationId: options.organizationId,
+      platform: options.platform ?? 'twitter',
+      topic: options.tweetContent.slice(0, 200),
+    });
+    const text = harnessGenerationService.formatBrief(brief).trim();
+    const notice = briefFallbackNotice(brief);
+    return { ...(notice ? { notice } : {}), ...(text ? { text } : {}) };
   }
 
   private resolveHarnessGenerationService():

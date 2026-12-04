@@ -54,7 +54,7 @@ describe('PostThreadGenerationService', () => {
   const BRIEF = 'BRAND BRIEF: dry, concrete, no hashtags.';
   const harnessService = {
     formatBrief: vi.fn(),
-    resolveBrief: vi.fn(),
+    resolveTextBrief: vi.fn(),
   };
   const postsService = {
     patch: vi
@@ -93,7 +93,7 @@ describe('PostThreadGenerationService', () => {
     );
     templatesService.getRenderedPrompt.mockResolvedValue('Expand this thread');
     websocketService.emit.mockResolvedValue(undefined);
-    harnessService.resolveBrief.mockResolvedValue({ id: 'brief' });
+    harnessService.resolveTextBrief.mockResolvedValue({ id: 'brief' });
     harnessService.formatBrief.mockReturnValue(BRIEF);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -123,7 +123,7 @@ describe('PostThreadGenerationService', () => {
       identity,
     );
 
-    expect(replies).toEqual(['Reply one', 'Reply two']);
+    expect(replies).toEqual({ posts: ['Reply one', 'Reply two'] });
     expect(postsService.patch).not.toHaveBeenCalled();
     expect(websocketService.emit).not.toHaveBeenCalled();
     expect(activitiesService.record).not.toHaveBeenCalled();
@@ -136,7 +136,7 @@ describe('PostThreadGenerationService', () => {
       identity,
     );
 
-    expect(harnessService.resolveBrief).toHaveBeenCalledWith(
+    expect(harnessService.resolveTextBrief).toHaveBeenCalledWith(
       expect.objectContaining({
         brandId: 'brand-of-post',
         contentType: 'thread',
@@ -149,6 +149,65 @@ describe('PostThreadGenerationService', () => {
       ?.prompt as string;
     expect(prompt).toContain('Expand this thread');
     expect(prompt).toContain(BRIEF);
+  });
+
+  describe('when the brand rules could not be read', () => {
+    const FALLBACK_NOTICE = "Written with Genfeed's default style";
+
+    beforeEach(() => {
+      harnessService.resolveTextBrief.mockResolvedValue({
+        receipts: { brandOs: 'none', fallback: 'default_packs' },
+      });
+    });
+
+    it('writes the replies from the default packs and says so on the draft', async () => {
+      const drafted = await service.draftThread(
+        originalPost,
+        { count: 3 },
+        identity,
+      );
+
+      const prompt = promptBuilderService.buildPrompt.mock.calls[0]?.[1]
+        ?.prompt as string;
+      expect(prompt).toContain(BRIEF);
+      expect(drafted.posts).toEqual(['Reply one', 'Reply two']);
+      expect(drafted.notice).toContain(FALLBACK_NOTICE);
+    });
+
+    it('marks every saved reply as needing review', async () => {
+      await service.expandThread(
+        originalPost,
+        childPosts,
+        { count: 3, tone: TweetTone.PROFESSIONAL },
+        identity,
+      );
+
+      for (const [, patch] of postsService.patch.mock.calls) {
+        expect(patch).toMatchObject({ brandedReceiptState: 'needs_review' });
+      }
+      expect(websocketService.emit).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          notice: expect.stringContaining(FALLBACK_NOTICE),
+          status: Status.COMPLETED,
+        }),
+      );
+    });
+
+    it('does not mark replies written from the brand rules', async () => {
+      harnessService.resolveTextBrief.mockResolvedValue({ id: 'brief' });
+
+      await service.expandThread(
+        originalPost,
+        childPosts,
+        { count: 3, tone: TweetTone.PROFESSIONAL },
+        identity,
+      );
+
+      for (const [, patch] of postsService.patch.mock.calls) {
+        expect(patch).not.toHaveProperty('brandedReceiptState');
+      }
+    });
   });
 
   it('fails with a retryable 503, and spends nothing, when the brief is unavailable', async () => {
@@ -171,7 +230,7 @@ describe('PostThreadGenerationService', () => {
       identity,
     );
 
-    expect(replies).toEqual(['Reply one']);
+    expect(replies).toEqual({ posts: ['Reply one'] });
   });
 
   it('completes generated children in order with activities and websocket evidence', async () => {

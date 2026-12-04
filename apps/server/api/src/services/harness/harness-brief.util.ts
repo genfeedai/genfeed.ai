@@ -487,6 +487,21 @@ function formatSourceLines(sources: readonly HarnessSourceRecord[]): string {
     .join('\n');
 }
 
+/**
+ * What a member reads on a draft written from the default packs because the
+ * brand's own rules could not be read. Shown wherever the draft is.
+ */
+const BRIEF_FALLBACK_NOTICE =
+  "Written with Genfeed's default style because this brand's rules could not be read. Check it against your brand before you publish.";
+
+/** The notice for a brief built from the default packs alone, else nothing. */
+export const briefFallbackNotice = (
+  brief: ContentHarnessBrief | null | undefined,
+): string | undefined =>
+  brief?.receipts?.fallback === 'default_packs'
+    ? BRIEF_FALLBACK_NOTICE
+    : undefined;
+
 export const formatHarnessBrief = (
   brief: ContentHarnessBrief | null | undefined,
 ): string => {

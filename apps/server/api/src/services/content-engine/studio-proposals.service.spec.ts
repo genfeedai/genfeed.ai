@@ -18,7 +18,7 @@ describe('StudioProposalsService', () => {
   const findApproved = vi.fn();
   const completeStructured = vi.fn();
   const buildPerformance = vi.fn();
-  const resolveBrief = vi.fn();
+  const resolveTextBrief = vi.fn();
   const formatBrief = vi.fn();
   const warn = vi.fn();
   let service: StudioProposalsService;
@@ -43,14 +43,14 @@ describe('StudioProposalsService', () => {
       isColdStart: false,
       section: 'Top posts: behind-the-scenes reels.',
     });
-    resolveBrief.mockResolvedValue({ id: 'brief-1' });
+    resolveTextBrief.mockResolvedValue({ id: 'brief-1' });
     formatBrief.mockReturnValue('HARNESS BRIEF: no hype, short sentences.');
     service = new StudioProposalsService(
       { assembleContext, buildSystemPrompt } as never,
       { findApproved } as never,
       { completeStructured } as never,
       { build: buildPerformance } as never,
-      { formatBrief, resolveBrief } as never,
+      { formatBrief, resolveTextBrief } as never,
       { warn } as never,
     );
   });
@@ -151,7 +151,20 @@ describe('StudioProposalsService', () => {
     expect(completeStructured.mock.calls[0][0].schemaName).toBe(
       STUDIO_TURBO_PROPOSALS_SCHEMA_NAME,
     );
-    expect(resolveBrief.mock.calls[0][0].contentType).toBe('post');
+    expect(resolveTextBrief.mock.calls[0][0].contentType).toBe('post');
+  });
+
+  it('marks the proposals when they were written from the default packs', async () => {
+    resolveTextBrief.mockResolvedValue({
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+    });
+    completeStructured.mockResolvedValue({
+      proposals: [{ prompt: 'A sunrise', title: 'Sunrise', why: 'Fits' }],
+    });
+
+    const result = await service.propose({ ...request, surface: 'turbo' });
+
+    expect(result.notice).toContain("Genfeed's default style");
   });
 
   it('keeps the fallback Turbo starters for a brand without an approved Brand OS', async () => {
@@ -182,9 +195,9 @@ describe('StudioProposalsService', () => {
     await service.propose({ ...request, surface: 'storyboard' });
 
     expect(
-      resolveBrief.mock.calls.map(([params]) => params.contentType),
+      resolveTextBrief.mock.calls.map(([params]) => params.contentType),
     ).toEqual(['image', 'video', 'video-script']);
-    expect(resolveBrief.mock.calls[0][0]).toMatchObject({
+    expect(resolveTextBrief.mock.calls[0][0]).toMatchObject({
       brandId: 'brand-1',
       organizationId: 'org-1',
       userId: 'user-1',
@@ -208,7 +221,7 @@ describe('StudioProposalsService', () => {
   ])(
     'fails with a retryable 503 and drafts nothing for %s',
     async (_label, brief, formatted, reason) => {
-      resolveBrief.mockResolvedValue(brief);
+      resolveTextBrief.mockResolvedValue(brief);
       formatBrief.mockReturnValue(formatted);
 
       await expect(service.propose(request)).rejects.toBeInstanceOf(
@@ -224,7 +237,7 @@ describe('StudioProposalsService', () => {
   );
 
   it('lets a brand access refusal through without drafting', async () => {
-    resolveBrief.mockRejectedValue(
+    resolveTextBrief.mockRejectedValue(
       new ForbiddenException('Brand access denied'),
     );
 
@@ -239,6 +252,6 @@ describe('StudioProposalsService', () => {
 
     await service.propose(request);
 
-    expect(resolveBrief).not.toHaveBeenCalled();
+    expect(resolveTextBrief).not.toHaveBeenCalled();
   });
 });

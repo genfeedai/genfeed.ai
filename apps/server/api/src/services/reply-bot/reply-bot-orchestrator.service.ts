@@ -28,6 +28,7 @@ import {
   readDmRequest,
   readDmState,
   readForEachResult,
+  replyStyleFor,
   requiredString,
   type SerializedReplyCandidate,
   serializeCandidate,
@@ -47,7 +48,6 @@ import {
 } from '@api/services/reply-bot/reply-bot-workflow-definition';
 import { ReplyCandidatePrefilterService } from '@api/services/reply-bot/reply-candidate-prefilter.service';
 import { ReplyGenerationService } from '@api/services/reply-bot/reply-generation.service';
-import { getReplyIntentPersona } from '@api/services/reply-bot/reply-intent.util';
 import { ReplyIntentClassifierService } from '@api/services/reply-bot/reply-intent-classifier.service';
 import {
   type SocialContentData,
@@ -60,8 +60,6 @@ import {
   ReplyBotActionType,
   ReplyBotPlatform,
   ReplyBotType,
-  ReplyLength,
-  ReplyTone,
   WorkflowExecutionTrigger,
 } from '@genfeedai/contracts';
 import type { IReplyBotCredentialData } from '@genfeedai/contracts/interfaces';
@@ -519,44 +517,29 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         botConfig,
         state.botConfigId,
       );
-      const ownPost = botConfig.type === ReplyBotType.COMMENT_RESPONDER;
       const intent = state.intent ?? 'default';
-      const persona = getReplyIntentPersona(intent);
-      const replyText = await this.replyGenerationService.generateReply({
+      const reply = await this.replyGenerationService.generateReply({
         brandId:
           typeof botConfig.brandId === 'string' ? botConfig.brandId : undefined,
         context: mergeReplyContext(
           botConfig.context,
           state.content.replyContext,
         ),
-        customInstructions: [
-          botConfig.replyInstructions,
-          ...(ownPost
-            ? [persona.instructions, `Tone: ${persona.toneHint}.`]
-            : []),
-        ]
-          .filter(Boolean)
-          .join(' '),
-        length:
-          ownPost && (intent === 'thanks' || intent === 'troll')
-            ? ReplyLength.SHORT
-            : (botConfig.replyLength as ReplyLength) || ReplyLength.MEDIUM,
+        ...replyStyleFor(botConfig, intent),
         organizationId: state.organizationId,
         platform: String(botConfig.platform ?? 'twitter'),
-        tone: ownPost
-          ? intent === 'troll'
-            ? ReplyTone.HUMOROUS
-            : intent === 'thanks'
-              ? ReplyTone.FRIENDLY
-              : intent === 'question'
-                ? ReplyTone.INFORMATIVE
-                : ReplyTone.ENGAGING
-          : (botConfig.replyTone as ReplyTone) || ReplyTone.FRIENDLY,
         tweetAuthor: state.content.authorUsername,
         tweetContent: state.content.text,
         userId: ownerUserId,
       });
-      return { ...state, replyText };
+      // Written without the brand's rules: queue it for a person, never send it.
+      return {
+        ...state,
+        ...(reply.notice
+          ? { isAwaitingApproval: true, reviewNote: reply.notice }
+          : {}),
+        replyText: reply.text,
+      };
     } catch (error: unknown) {
       return { ...state, error: this.errorMessage(error) };
     }
@@ -569,7 +552,10 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
     if (state.skipped || state.error) return state;
     try {
       const botConfig = await this.loadBotConfig(state);
-      if (await this.isManualReply(state, botConfig)) {
+      if (
+        state.isAwaitingApproval ||
+        (await this.isManualReply(state, botConfig))
+      ) {
         return state;
       }
       if (
@@ -610,7 +596,10 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
     const state = readContentState(action.input);
     if (state.skipped || state.error || state.test) return state;
     const botConfig = await this.loadBotConfig(state);
-    if (await this.isManualReply(state, botConfig)) {
+    if (
+      state.isAwaitingApproval ||
+      (await this.isManualReply(state, botConfig))
+    ) {
       return { ...state, isAwaitingApproval: true };
     }
     let next = state;
@@ -695,6 +684,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         state.organizationId,
         {
           draftReplyText: state.replyText,
+          ...(state.reviewNote ? { reviewNote: state.reviewNote } : {}),
           status: BotActivityStatus.AWAITING_APPROVAL,
         },
       );

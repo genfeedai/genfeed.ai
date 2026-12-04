@@ -138,7 +138,7 @@ export class PostGenerationService {
     dto: ExpandToThreadDto,
     identity: GenerationMetadata,
     byokApiKeyOverride?: string,
-  ): Promise<string[]> {
+  ): Promise<{ notice?: string; posts: string[] }> {
     return this.postThreadGenerationService.draftThread(
       originalPost,
       dto,

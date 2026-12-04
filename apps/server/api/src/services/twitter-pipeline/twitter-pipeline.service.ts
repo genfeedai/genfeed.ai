@@ -4,6 +4,7 @@ import { isValidPostLength } from '@api/collections/posts/services/post-generati
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import { toReplyBotCredentialData } from '@api/services/campaign/reply-bot-credential.util';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
@@ -179,9 +180,11 @@ export class TwitterPipelineService implements OnModuleInit {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     // Resolved here, where the caller is known, so brand access is checked
     // for them rather than for the workflow's system owner.
-    const brandBrief = brandId
+    const resolved = brandId
       ? await this.resolveDraftBrief(orgId, brandId, searchResults, caller)
       : null;
+    const brandBrief = resolved?.text ?? null;
+    const notice = resolved?.notice;
 
     try {
       const definition = buildTwitterDraftWorkflowDefinition();
@@ -208,7 +211,9 @@ export class TwitterPipelineService implements OnModuleInit {
         { orgId, voice: voiceConfig.handle },
       );
 
-      return opportunities;
+      return notice
+        ? opportunities.map((opportunity) => ({ ...opportunity, notice }))
+        : opportunities;
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;
@@ -430,18 +435,18 @@ export class TwitterPipelineService implements OnModuleInit {
    */
   /**
    * With a brand, the drafts follow its composed harness brief (voice, X craft,
-   * guardrails). An unresolved brief fails the request instead of letting
-   * generic drafts through, like the other branded text generators.
+   * guardrails). When the brand's own rules cannot be read the default packs
+   * are used and every draft carries a notice.
    */
   private async resolveDraftBrief(
     organizationId: string,
     brandId: string,
     searchResults: ITwitterSearchResult[],
     caller: TwitterDraftCaller,
-  ): Promise<string> {
+  ): Promise<{ notice?: string; text: string }> {
     const harness = this.harnessGenerationService;
     const brief = harness
-      ? await harness.resolveBrief({
+      ? await harness.resolveTextBrief({
           apiKeyId: caller.apiKeyId,
           brandId,
           isApiKey: caller.isApiKey,
@@ -469,7 +474,8 @@ export class TwitterPipelineService implements OnModuleInit {
         TWITTER_DRAFT_BRAND_CONTEXT_UNAVAILABLE,
       );
     }
-    return formatted;
+    const notice = briefFallbackNotice(brief);
+    return { ...(notice ? { notice } : {}), text: formatted };
   }
 
   private buildHybridPrompt(

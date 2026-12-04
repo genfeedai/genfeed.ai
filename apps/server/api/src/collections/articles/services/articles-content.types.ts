@@ -73,6 +73,8 @@ export interface ArticleReviewRubric {
 
 export interface ArticleHarnessContext {
   brief?: ContentHarnessBrief;
+  /** Set when the article was written from Genfeed's default packs. */
+  notice?: string;
   promptBuilder: Pick<
     PromptBuilderParams,
     'brand' | 'branding' | 'brandingMode' | 'isBrandingEnabled'

@@ -550,7 +550,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
         replyText: '',
       };
     }
-    const replyText =
+    const generated =
       explicitReply ??
       (await this.replyGenerationService.generateReply({
         brandId: request.brandId,
@@ -582,12 +582,16 @@ export class AuthorReplyLoopService implements OnModuleInit {
         tweetContent: request.commentText,
         userId: request.userId,
       }));
+    const replyText =
+      typeof generated === 'string' ? generated : generated.text;
+    const notice = typeof generated === 'string' ? undefined : generated.notice;
     return {
       ...state,
       draftResult: {
         commentId: request.commentId,
         draft: replyText,
-        harnessApplied: !explicitReply,
+        harnessApplied: !explicitReply && !notice,
+        ...(notice ? { notice } : {}),
         intent: state.intent,
         ...(state.intentConfidence === undefined
           ? {}

@@ -55,6 +55,7 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
   const botActionExecutorService = { postReply: vi.fn() };
   const credentialsService = { findOne: vi.fn() };
   const replyIntentClassifierService = { classify: vi.fn() };
+  const replyGenerationService = { generateReply: vi.fn() };
   let service: ReplyBotOrchestratorService;
 
   const CONTENT_REQUEST = {
@@ -100,7 +101,7 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
         ReplyBotOrchestratorService,
         { provide: LoggerService, useValue: { error: vi.fn() } },
         { provide: SocialMonitorService, useValue: {} },
-        { provide: ReplyGenerationService, useValue: {} },
+        { provide: ReplyGenerationService, useValue: replyGenerationService },
         {
           provide: BotActionExecutorService,
           useValue: botActionExecutorService,
@@ -194,6 +195,81 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
         replySent: false,
         skipped: false,
       });
+    });
+
+    it('holds a reply written from the default packs for approval and never posts it', async () => {
+      replyBotConfigsService.findOneById.mockResolvedValue({
+        brandId: 'brand-1',
+        id: 'bot-1',
+        type: ReplyBotType.REPLY_GUY,
+        userId: 'user-1',
+      });
+      replyGenerationService.generateReply.mockResolvedValue({
+        notice: 'Written with the default style.',
+        text: 'A default reply',
+      });
+
+      const drafted = await action(REPLY_BOT_ACTION_IDS.GENERATE_REPLY)({
+        input: { state: { ...CONTENT_REQUEST, activityId: 'activity-1' } },
+      });
+      const sent = await action(REPLY_BOT_ACTION_IDS.SEND_REPLY)({
+        input: { state: drafted },
+      });
+
+      expect(drafted).toMatchObject({
+        isAwaitingApproval: true,
+        replyText: 'A default reply',
+        reviewNote: 'Written with the default style.',
+      });
+      expect(botActionExecutorService.postReply).not.toHaveBeenCalled();
+      expect(sent).toMatchObject({ isAwaitingApproval: true });
+    });
+
+    it('does not hold a reply that applied the brand rules', async () => {
+      replyBotConfigsService.findOneById.mockResolvedValue({
+        brandId: 'brand-1',
+        id: 'bot-1',
+        type: ReplyBotType.REPLY_GUY,
+        userId: 'user-1',
+      });
+      replyGenerationService.generateReply.mockResolvedValue({
+        text: 'A brand reply',
+      });
+
+      const drafted = await action(REPLY_BOT_ACTION_IDS.GENERATE_REPLY)({
+        input: { state: { ...CONTENT_REQUEST, activityId: 'activity-1' } },
+      });
+
+      expect(drafted.isAwaitingApproval).toBeUndefined();
+      expect(drafted.reviewNote).toBeUndefined();
+    });
+
+    it('files the review note with the draft awaiting approval', async () => {
+      replyBotConfigsService.findOneById.mockResolvedValue({
+        id: 'bot-1',
+        type: ReplyBotType.REPLY_GUY,
+        userId: 'user-1',
+      });
+
+      await action(REPLY_BOT_ACTION_IDS.FINALIZE_CONTENT)({
+        input: {
+          state: {
+            ...DRAFTED_STATE,
+            isAwaitingApproval: true,
+            reviewNote: 'Written with the default style.',
+          },
+        },
+      });
+
+      expect(botActivitiesService.updateStatus).toHaveBeenCalledWith(
+        'activity-1',
+        'org-1',
+        {
+          draftReplyText: DRAFTED_STATE.replyText,
+          reviewNote: 'Written with the default style.',
+          status: BotActivityStatus.AWAITING_APPROVAL,
+        },
+      );
     });
 
     it('still posts when someone mentioned the brand', async () => {

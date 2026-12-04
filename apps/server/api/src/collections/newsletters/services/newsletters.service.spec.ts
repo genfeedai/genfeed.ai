@@ -84,7 +84,7 @@ describe('NewslettersService (Prisma schema reconciliation)', () => {
   };
   let harnessGenerationService: {
     formatBrief: ReturnType<typeof vi.fn>;
-    resolveBrief: ReturnType<typeof vi.fn>;
+    resolveTextBrief: ReturnType<typeof vi.fn>;
   };
   let openRouterService: { chatCompletion: ReturnType<typeof vi.fn> };
   let brandsService: { findOne: ReturnType<typeof vi.fn> };
@@ -122,7 +122,7 @@ describe('NewslettersService (Prisma schema reconciliation)', () => {
     };
     harnessGenerationService = {
       formatBrief: vi.fn().mockReturnValue('HARNESS BRIEF: org directive'),
-      resolveBrief: vi.fn().mockResolvedValue({ appliedPacks: [] }),
+      resolveTextBrief: vi.fn().mockResolvedValue({ appliedPacks: [] }),
     };
     openRouterService = { chatCompletion: vi.fn() };
     brandsService = { findOne: vi.fn().mockResolvedValue({ id: ctx.brandId }) };
@@ -354,7 +354,7 @@ describe('NewslettersService (Prisma schema reconciliation)', () => {
         loadRequest,
       );
 
-      expect(harnessGenerationService.resolveBrief).toHaveBeenCalledWith(
+      expect(harnessGenerationService.resolveTextBrief).toHaveBeenCalledWith(
         expect.objectContaining({
           brandId: ctx.brandId,
           contentType: 'newsletter',
@@ -366,8 +366,27 @@ describe('NewslettersService (Prisma schema reconciliation)', () => {
       expect(String(state.prompt)).toContain('Topic: Cast iron care');
     });
 
+    it('writes from the default packs and carries the notice when the brand rules could not be read', async () => {
+      harnessGenerationService.resolveTextBrief.mockResolvedValue({
+        appliedPacks: [],
+        receipts: { brandOs: 'none', fallback: 'default_packs' },
+      });
+
+      const state = await actionHandler('newsletter.load-draft-context')(
+        loadRequest,
+      );
+      const persisted = await actionHandler('newsletter.persist-draft')({
+        context: loadRequest.context,
+        input: { state: { ...state, generatedContent: '# Cast iron\n\nBody' } },
+      });
+
+      expect(String(state.prompt)).toContain('HARNESS BRIEF: org directive');
+      expect(state.notice).toContain("Genfeed's default style");
+      expect(persisted.notice).toContain("Genfeed's default style");
+    });
+
     it('fails the draft when the harness brief is unavailable', async () => {
-      harnessGenerationService.resolveBrief.mockResolvedValue(null);
+      harnessGenerationService.resolveTextBrief.mockResolvedValue(null);
       harnessGenerationService.formatBrief.mockReturnValue('');
 
       await expect(
@@ -382,7 +401,7 @@ describe('NewslettersService (Prisma schema reconciliation)', () => {
       await expect(
         actionHandler('newsletter.load-draft-context')(loadRequest),
       ).rejects.toThrow('Newsletter draft unavailable');
-      expect(harnessGenerationService.resolveBrief).not.toHaveBeenCalled();
+      expect(harnessGenerationService.resolveTextBrief).not.toHaveBeenCalled();
     });
 
     it('never serves a template when the provider fails or returns nothing', async () => {

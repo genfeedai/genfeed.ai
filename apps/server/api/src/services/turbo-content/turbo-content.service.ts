@@ -4,6 +4,7 @@ import { WorkflowExecutionQueueService } from '@api/collections/workflows/servic
 import type { SystemWorkflowActionRequest } from '@api/collections/workflows/system-workflow-runner.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import type { GeneratedContent } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { isExecutableSkillSlug } from '@api/services/skill-executor/skill-workflow-definition';
@@ -145,6 +146,7 @@ export class TurboContentService implements OnModuleInit {
   ): Promise<{
     context: {
       brandId: string;
+      brandRulesNotice?: string;
       brandVoice: string;
       organizationId: string;
       platforms: string[];
@@ -155,14 +157,16 @@ export class TurboContentService implements OnModuleInit {
     const params = item.params ?? {};
     const platform =
       typeof params.platform === 'string' ? params.platform : undefined;
+    const { notice, text: brandVoice } = await this.resolveBrandVoice(
+      item,
+      request.context.userId,
+      platform,
+    );
     return {
       context: {
         brandId: item.brandId,
-        brandVoice: await this.resolveBrandVoice(
-          item,
-          request.context.userId,
-          platform,
-        ),
+        ...(notice ? { brandRulesNotice: notice } : {}),
+        brandVoice,
         organizationId: item.organizationId,
         platforms: [],
       },
@@ -173,38 +177,35 @@ export class TurboContentService implements OnModuleInit {
   /**
    * The brand harness brief (voice, anti-examples from past rejections,
    * positive examples from approvals) so MCP-queued batches learn the same way
-   * Turbo Project batches do. Empty when the brand has none or the brief
-   * can't be resolved; generation must not fail on it.
+   * Turbo Project batches do. When the brand's own rules cannot be read the
+   * default packs are used and the drafts carry a notice. Only a failure of the
+   * lookup itself (such as a refused brand access) fails the item.
    */
   private async resolveBrandVoice(
     item: TurboContentItem,
     userId: string | undefined,
     platform: string | undefined,
-  ): Promise<string> {
+  ): Promise<{ notice?: string; text: string }> {
     if (!this.harnessGenerationService) {
-      return '';
+      return { text: '' };
     }
-    try {
-      const topic =
-        typeof item.params?.topic === 'string'
-          ? item.params.topic.slice(0, 200)
-          : undefined;
-      const brief = await this.harnessGenerationService.resolveBrief({
-        brandId: item.brandId,
-        contentType: 'post',
-        organizationId: item.organizationId,
-        platform,
-        topic,
-        userId,
-      });
-      return this.harnessGenerationService.formatBrief(brief).trim();
-    } catch (error: unknown) {
-      this.logger.warn(`${this.context} harness brief unavailable`, {
-        brandId: item.brandId,
-        error: error instanceof Error ? error.message : 'unknown',
-      });
-      return '';
-    }
+    const topic =
+      typeof item.params?.topic === 'string'
+        ? item.params.topic.slice(0, 200)
+        : undefined;
+    const brief = await this.harnessGenerationService.resolveTextBrief({
+      brandId: item.brandId,
+      contentType: 'post',
+      organizationId: item.organizationId,
+      platform,
+      topic,
+      userId,
+    });
+    const notice = briefFallbackNotice(brief);
+    return {
+      ...(notice ? { notice } : {}),
+      text: this.harnessGenerationService.formatBrief(brief).trim(),
+    };
   }
 
   private rankDraftsAction(

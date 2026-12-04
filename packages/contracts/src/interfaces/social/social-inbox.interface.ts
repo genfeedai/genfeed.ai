@@ -336,4 +336,6 @@ export interface SocialReplyCampaignRecipientQuery {
 export interface SocialSuggestedReply {
   id: string;
   draft: string;
+  /** Set when the draft used Genfeed's default style, not the brand's rules. */
+  notice?: string;
 }

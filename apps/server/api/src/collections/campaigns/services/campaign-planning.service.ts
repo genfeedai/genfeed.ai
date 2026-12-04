@@ -15,6 +15,7 @@ import { scopedWhere } from '@api/index';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import { CacheService } from '@api/services/cache/cache.service';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -98,9 +99,9 @@ export class CampaignPlanningService {
         dto.brandId,
         dto.idempotencyKey,
       );
-      if (existing) return existing;
+      if (existing) return { campaign: existing };
     }
-    const harnessBrief = await this.resolveHarnessBrief(
+    const { notice, text: harnessBrief } = await this.resolveHarnessBrief(
       organizationId,
       userId,
       dto.brandId,
@@ -158,28 +159,29 @@ export class CampaignPlanningService {
       },
       organizationId,
     );
-    return this.campaigns.create(organizationId, userId, {
+    const campaign = await this.campaigns.create(organizationId, userId, {
       ...plan,
       brandId: dto.brandId,
       name,
       idempotencyKey: dto.idempotencyKey,
       status: ContentCampaignStatus.DRAFT,
     });
+    return { campaign, ...(notice ? { notice } : {}) };
   }
 
   /**
    * The plan sets the objective and the brief every post is later written
-   * from, so it is written against the composed harness brief. Without it the
-   * request fails before any pricing check or model call instead of planning
-   * from generic brand context.
+   * from, so it is written against the composed harness brief. When the
+   * brand's own rules cannot be read the default packs are used and the plan
+   * carries a notice.
    */
   private async resolveHarnessBrief(
     organizationId: string,
     userId: string,
     brandId: string,
     topic: string,
-  ): Promise<string> {
-    const brief = await this.harnessGenerationService.resolveBrief({
+  ): Promise<{ notice?: string; text: string }> {
+    const brief = await this.harnessGenerationService.resolveTextBrief({
       brandId,
       contentType: 'post',
       includeContentMemory: true,
@@ -201,6 +203,7 @@ export class CampaignPlanningService {
         CAMPAIGN_PLAN_BRAND_CONTEXT_UNAVAILABLE,
       );
     }
-    return formatted;
+    const notice = briefFallbackNotice(brief);
+    return { ...(notice ? { notice } : {}), text: formatted };
   }
 }

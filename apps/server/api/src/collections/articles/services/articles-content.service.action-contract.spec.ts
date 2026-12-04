@@ -8,6 +8,8 @@ import type { BrandsService } from '@api/collections/brands/services/brands.serv
 import type { PersonasService } from '@api/collections/personas/services/personas.service';
 import type { TemplatesService } from '@api/collections/templates/services/templates.service';
 import { ContentHarnessService } from '@api/services/harness/harness.service';
+import { buildHarnessInput } from '@api/services/harness/harness-brief.util';
+import type { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { getActionDefinition } from '@genfeedai/actions';
@@ -81,8 +83,15 @@ describe('ArticlesContentService load-context action output', () => {
       {
         findOne: vi.fn().mockResolvedValue(null),
       } as unknown as PersonasService,
-      new ContentHarnessService(configService, logger),
-      undefined,
+      {
+        resolveTextBrief: (params: { brandId: string }) =>
+          new ContentHarnessService(configService, logger).composeBrief(
+            buildHarnessInput({
+              intent: { contentType: 'article', objective: 'authority' },
+              organizationId: params.brandId,
+            }),
+          ),
+      } as unknown as HarnessGenerationService,
       undefined,
       {} as ReplicateService,
     );
@@ -120,6 +129,7 @@ describe('ArticlesContentService load-context action output', () => {
       } as ArticleDocument,
       organizationId,
       modelConfig,
+      'user_1',
     );
 
     expect(() =>

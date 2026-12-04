@@ -156,7 +156,7 @@ describe('PostingCadencesService', () => {
   const modelsService = { findOne: vi.fn() };
   const harnessGenerationService = {
     formatBrief: vi.fn(),
-    resolveBrief: vi.fn(),
+    resolveTextBrief: vi.fn(),
   };
   const slotReservation = {
     findFirst: vi.fn(),
@@ -270,7 +270,9 @@ describe('PostingCadencesService', () => {
     prisma.article.findMany.mockResolvedValue([]);
     slotReservation.findMany.mockResolvedValue([]);
     slotReservation.updateMany.mockResolvedValue({ count: 1 });
-    harnessGenerationService.resolveBrief.mockResolvedValue({ id: 'brief' });
+    harnessGenerationService.resolveTextBrief.mockResolvedValue({
+      id: 'brief',
+    });
     harnessGenerationService.formatBrief.mockReturnValue(
       'Brand voice: direct, operator-to-operator.\nGuardrails: no hype claims.',
     );
@@ -555,7 +557,7 @@ describe('PostingCadencesService', () => {
     );
     expect(creditsUtilsService.settleReservation).toHaveBeenCalled();
     expect(result.releaseId).toBe('release-2');
-    expect(harnessGenerationService.resolveBrief).toHaveBeenCalledWith(
+    expect(harnessGenerationService.resolveTextBrief).toHaveBeenCalledWith(
       expect.objectContaining({
         brandId: BRAND_ID,
         contentType: 'post',
@@ -563,6 +565,53 @@ describe('PostingCadencesService', () => {
         userId: USER_ID,
       }),
     );
+  });
+
+  it('holds back and marks a slot written from the default packs because the brand rules could not be read', async () => {
+    slotReservation.findFirst.mockResolvedValue(null);
+    findFirst.mockResolvedValue(cadenceRow({ generateLanding: 'scheduled' }));
+    slotReservation.upsert.mockResolvedValue(missingReservation());
+    harnessGenerationService.resolveTextBrief.mockResolvedValue({
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+    });
+    modelsService.findOne.mockResolvedValue({
+      minCost: 1,
+      pricingType: 'per-token',
+      inputCostPerMillionTokens: 10,
+      outputCostPerMillionTokens: 40,
+    });
+    creditsUtilsService.checkOrganizationCreditsAvailable.mockResolvedValue(
+      true,
+    );
+    llmDispatcherService.chatCompletion.mockResolvedValue({
+      choices: [{ message: { content: 'Hook: default style copy.' } }],
+    });
+    postGroupsService.create.mockResolvedValue({
+      id: 'release-3',
+      targets: [{ id: 'post-3' }],
+    });
+
+    const result = await service.generate(ORG_ID, USER_ID, IDENTITY_KEY);
+
+    const system = llmDispatcherService.chatCompletion.mock.calls[0]?.[0]
+      ?.messages as Array<{ content: string; role: string }>;
+    expect(system.map((message) => message.content).join('\n')).toContain(
+      'Guardrails: no hype claims.',
+    );
+    expect(postGroupsService.create).toHaveBeenCalledWith(
+      ORG_ID,
+      USER_ID,
+      expect.objectContaining({ status: 'draft' }),
+      IDENTITY_KEY,
+      { source: 'calendar-slot' },
+      undefined,
+    );
+    expect(prisma.post.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ brandedReceiptState: 'needs_review' }),
+      }),
+    );
+    expect(result.notice).toContain("Genfeed's default style");
   });
 
   it.each([
@@ -579,7 +628,7 @@ describe('PostingCadencesService', () => {
       slotReservation.findFirst.mockResolvedValue(null);
       findFirst.mockResolvedValue(cadenceRow());
       slotReservation.upsert.mockResolvedValue(missingReservation());
-      harnessGenerationService.resolveBrief.mockResolvedValue(brief);
+      harnessGenerationService.resolveTextBrief.mockResolvedValue(brief);
       harnessGenerationService.formatBrief.mockReturnValue(formatted);
 
       await expect(
@@ -598,7 +647,7 @@ describe('PostingCadencesService', () => {
     slotReservation.findFirst.mockResolvedValue(null);
     findFirst.mockResolvedValue(cadenceRow());
     slotReservation.upsert.mockResolvedValue(missingReservation());
-    harnessGenerationService.resolveBrief.mockRejectedValue(
+    harnessGenerationService.resolveTextBrief.mockRejectedValue(
       new ForbiddenException('No access to this brand'),
     );
 

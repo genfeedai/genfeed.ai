@@ -98,6 +98,10 @@ export class SocialInboxSuggestedReplyService {
       length: ReplyLength.MEDIUM,
       tone: ReplyTone.FRIENDLY,
     });
-    return { id: conversationId, draft };
+    return {
+      draft: draft.text,
+      id: conversationId,
+      ...(draft.notice ? { notice: draft.notice } : {}),
+    };
   }
 }
