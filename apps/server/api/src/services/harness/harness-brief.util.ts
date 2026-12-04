@@ -4,6 +4,7 @@ import type {
   BrandAgentPlatformOverride,
 } from '@api/collections/brands/schemas/brand.schema';
 import { resolveEffectiveBrandAgentConfig } from '@api/collections/brands/utils/brand-agent-config-resolution.util';
+import { readApprovedBrandOsVoice } from '@api/services/harness/brand-os-voice.util';
 import type { PromptBuilderParams } from '@api/services/prompt-builder/interfaces/prompt-builder-params.interface';
 import { readBrandPalette } from '@genfeedai/contracts/api-types/contracts/brand-kit-style.contract';
 import { parseBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
@@ -222,19 +223,10 @@ function splitVisualDirection(text: string | undefined): string[] {
 function buildApprovedBrandOsVoice(
   revision: IBrandOsRevision,
 ): HarnessVoiceProfile {
-  return {
-    audience: toStringArray(readBrandOsValue(revision, 'voiceAudience')),
-    doNotSoundLike: toStringArray(
-      readBrandOsValue(revision, 'voiceDoNotSoundLike'),
-    ),
-    messagingPillars: toStringArray(
-      readBrandOsValue(revision, 'voiceMessagingPillars'),
-    ),
-    sampleOutput: readBrandOsString(revision, 'voiceSampleOutput'),
-    style: readBrandOsString(revision, 'voiceStyle'),
-    tone: readBrandOsString(revision, 'voiceTone'),
-    values: toStringArray(readBrandOsValue(revision, 'voiceValues')),
-  };
+  // Banned phrases reach the brief as the policy's own guardrails below.
+  const { bannedPhrases: _bannedPhrases, ...voice } =
+    readApprovedBrandOsVoice(revision);
+  return voice;
 }
 
 function buildApprovedBrandOsIdentity(
