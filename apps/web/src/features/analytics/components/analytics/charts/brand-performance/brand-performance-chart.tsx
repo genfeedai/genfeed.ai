@@ -1,11 +1,6 @@
 'use client';
 import { AnalyticsMetric } from '@genfeedai/contracts';
-import {
-  formatCompactNumberIntl,
-  formatFullNumber,
-} from '@genfeedai/helpers/formatting/format/format.helper';
 import Card from '@ui/card/Card';
-import { ChartContainer, ChartTooltipContent } from '@ui/charts';
 import { ChartEmptyState } from '@ui/primitives/chart-empty-state';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
@@ -13,33 +8,16 @@ import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
-import {
-  chartAxisStroke,
-  chartAxisTick,
-  chartGridStroke,
-  chartNeutralSeries,
-} from '@/features/analytics/components/analytics/charts/chart-theme';
+import { chartNeutralSeries } from '@/features/analytics/components/analytics/charts/chart-theme';
 import type { BrandPerformanceChartProps } from '@/props/analytics/charts.props';
 
-const BarChart = dynamic(() => import('recharts').then((m) => m.BarChart), {
-  ssr: false,
-});
-const Bar = dynamic(() => import('recharts').then((m) => m.Bar), {
-  ssr: false,
-});
-const CartesianGrid = dynamic(
-  () => import('recharts').then((m) => m.CartesianGrid),
+const BrandPerformanceChartCanvas = dynamic(
+  () =>
+    import('./brand-performance-chart-canvas').then(
+      (m) => m.BrandPerformanceChartCanvas,
+    ),
   { ssr: false },
 );
-const Tooltip = dynamic(() => import('recharts').then((m) => m.Tooltip), {
-  ssr: false,
-});
-const XAxis = dynamic(() => import('recharts').then((m) => m.XAxis), {
-  ssr: false,
-});
-const YAxis = dynamic(() => import('recharts').then((m) => m.YAxis), {
-  ssr: false,
-});
 
 const METRIC_COLORS = {
   engagement: 'var(--accent-rose)',
@@ -54,10 +32,6 @@ const METRIC_LABELS = {
 };
 
 type BrandMetricKey = keyof typeof METRIC_COLORS;
-
-function formatBrandName(name: string): string {
-  return name.length > 15 ? `${name.substring(0, 15)}…` : name;
-}
 
 export function BrandPerformanceChart({
   data,
@@ -165,59 +139,12 @@ export function BrandPerformanceChart({
           ) : null}
 
           {!isEmpty && !isMetricEmpty ? (
-            <ChartContainer
-              config={chartConfig}
-              className="h-full border-0 bg-transparent p-0 shadow-none"
-              height="100%"
-              style={{ minWidth: 0 }}
-            >
-              <BarChart
-                data={sortedData}
-                margin={{ bottom: 60, left: 20, right: 30, top: 5 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="0"
-                  stroke={chartGridStroke}
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="name"
-                  angle={-45}
-                  textAnchor="end"
-                  height={80}
-                  tick={chartAxisTick}
-                  tickFormatter={formatBrandName}
-                  stroke={chartAxisStroke}
-                />
-                <YAxis
-                  tick={chartAxisTick}
-                  tickFormatter={formatCompactNumberIntl}
-                  stroke={chartAxisStroke}
-                />
-                <Tooltip
-                  content={
-                    <ChartTooltipContent
-                      labelFormatter={(label) => String(label)}
-                      valueFormatter={(value) =>
-                        formatFullNumber(
-                          typeof value === 'number'
-                            ? value
-                            : typeof value === 'string'
-                              ? Number(value)
-                              : undefined,
-                        )
-                      }
-                    />
-                  }
-                />
-                <Bar
-                  dataKey={activeMetric as 'engagement' | 'posts' | 'views'}
-                  fill={METRIC_COLORS[activeMetric]}
-                  radius={[8, 8, 0, 0]}
-                  maxBarSize={60}
-                />
-              </BarChart>
-            </ChartContainer>
+            <BrandPerformanceChartCanvas
+              activeMetric={activeMetric}
+              chartConfig={chartConfig}
+              data={sortedData}
+              fill={METRIC_COLORS[activeMetric]}
+            />
           ) : null}
         </div>
       </Card>

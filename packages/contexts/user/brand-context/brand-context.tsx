@@ -68,6 +68,26 @@ const DEFAULT_BRAND_CONTEXT: BrandContextType = {
   settingsLoading: false,
 };
 
+interface BrandIdentityContextType {
+  brandId: string;
+  organizationId: string;
+  selectedBrand: Brand | undefined;
+  isReady: boolean;
+  isBrandScopeResolved: boolean;
+}
+
+const DEFAULT_BRAND_IDENTITY_CONTEXT: BrandIdentityContextType = {
+  brandId: '',
+  isBrandScopeResolved: false,
+  isReady: false,
+  organizationId: '',
+  selectedBrand: undefined,
+};
+
+const BrandIdentityContext = createContext<
+  BrandIdentityContextType | undefined
+>(undefined);
+
 const BrandContext = createContext<BrandContextType | undefined>(undefined);
 
 interface BrandProviderProps extends PropsWithChildren<LayoutProps> {
@@ -79,6 +99,23 @@ export function BrandProvider({
   initialBootstrap = null,
 }: BrandProviderProps) {
   const state = useBrandProviderState({ initialBootstrap });
+
+  const identityValue = useMemo<BrandIdentityContextType>(
+    () => ({
+      brandId: state.brandId,
+      isBrandScopeResolved: state.isBrandScopeResolved,
+      isReady: state.isReady,
+      organizationId: state.organizationId,
+      selectedBrand: state.selectedBrand,
+    }),
+    [
+      state.brandId,
+      state.isBrandScopeResolved,
+      state.isReady,
+      state.organizationId,
+      state.selectedBrand,
+    ],
+  );
 
   const contextValue = useMemo<BrandContextType>(
     () => ({
@@ -122,9 +159,11 @@ export function BrandProvider({
   );
 
   return (
-    <BrandContext.Provider value={contextValue}>
-      {children}
-    </BrandContext.Provider>
+    <BrandIdentityContext.Provider value={identityValue}>
+      <BrandContext.Provider value={contextValue}>
+        {children}
+      </BrandContext.Provider>
+    </BrandIdentityContext.Provider>
   );
 }
 
@@ -132,7 +171,13 @@ export function useBrand(): BrandContextType {
   return use(BrandContext) ?? DEFAULT_BRAND_CONTEXT;
 }
 
-/** Use when you only need the brand ID — won't re-render on other changes */
+/** Use when you only need the brand ID — won't re-render on unrelated brand state changes */
 export function useBrandId(): string {
-  return useBrand().brandId;
+  return (use(BrandIdentityContext) ?? DEFAULT_BRAND_IDENTITY_CONTEXT).brandId;
+}
+
+/** Use when you only need the selected brand — won't re-render on unrelated brand state changes */
+export function useSelectedBrand(): Brand | undefined {
+  return (use(BrandIdentityContext) ?? DEFAULT_BRAND_IDENTITY_CONTEXT)
+    .selectedBrand;
 }

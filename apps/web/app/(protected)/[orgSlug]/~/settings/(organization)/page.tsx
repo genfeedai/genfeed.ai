@@ -1,14 +1,14 @@
-import {
-  APP_ROUTES,
-  createOrganizationAppRoute,
-} from '@genfeedai/contracts/constants';
-import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
+import OrganizationSettingsRedirect from './organization-settings-redirect';
 
-export default async function OrganizationSettingsIndexPage({
+export default function OrganizationSettingsIndexPage({
   params,
 }: {
   params: Promise<{ orgSlug: string }>;
 }) {
-  const { orgSlug } = await params;
-  redirect(createOrganizationAppRoute(orgSlug, APP_ROUTES.SETTINGS.GENERAL));
+  return (
+    <Suspense fallback={null}>
+      <OrganizationSettingsRedirect params={params} />
+    </Suspense>
+  );
 }

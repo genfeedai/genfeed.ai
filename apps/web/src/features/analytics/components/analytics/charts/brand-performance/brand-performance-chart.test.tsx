@@ -2,7 +2,7 @@ import { BrandPerformanceChart } from '@/features/analytics/components/analytics
 import '@testing-library/jest-dom/vitest';
 import { AnalyticsMetric } from '@genfeedai/contracts';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', async () => {
@@ -68,28 +68,16 @@ const rechartsMocks = vi.hoisted(() => ({
 
 vi.mock('recharts', () => rechartsMocks);
 
-// Chart uses `dynamic(() => import('recharts').then((m) => m.BarChart), …)`.
-// Resolve those loaders from the recharts mock so tests stay synchronous.
-vi.mock('next/dynamic', () => ({
-  default: (loader: () => Promise<unknown>) => {
-    const source = String(loader);
-    const propertyAccesses = [...source.matchAll(/\.([A-Za-z]+)/g)].map(
-      (entry) => entry[1],
-    );
-    // Prefer the last recharts export name (BarChart, Bar, XAxis, …).
-    const exportName = [...propertyAccesses]
-      .reverse()
-      .find((name) => name in rechartsMocks);
-    const Comp = (
-      exportName && exportName in rechartsMocks
-        ? rechartsMocks[exportName as keyof typeof rechartsMocks]
-        : () => null
-    ) as ComponentType<Record<string, unknown>>;
-    return function DynamicChartPiece(props: Record<string, unknown>) {
-      return <Comp {...props} />;
-    };
-  },
-}));
+// Chart wraps its Recharts canvas in a single `next/dynamic(..., { ssr: false })`.
+// Render the real canvas module synchronously so tests stay deterministic.
+vi.mock('next/dynamic', async () => {
+  const { BrandPerformanceChartCanvas } = await import(
+    './brand-performance-chart-canvas'
+  );
+  return {
+    default: () => BrandPerformanceChartCanvas,
+  };
+});
 
 vi.mock('@ui/card/Card', () => ({
   default: ({

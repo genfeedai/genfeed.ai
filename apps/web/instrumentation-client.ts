@@ -1,18 +1,17 @@
 // Must stay the first import: it sets zod's jitless flag before any module
 // that builds a schema runs. See the file for why.
 import '@/lib/security/zod-jitless';
-import * as Sentry from '@sentry/nextjs';
+import { type captureRouterTransitionStart, init } from '@sentry/nextjs';
 import { initAnalytics } from '@/lib/analytics';
 import {
   dispatchNavigationStart,
   toNavigationType,
 } from '@/lib/navigation/navigation-events';
 import { dropUnhandledJsonApiObjectRejection } from '@/lib/sentry/drop-json-api-object-rejection';
-import { startHeapWatchdog } from '@/lib/sentry/heap-watchdog';
 import { recordHydrationEntryContext } from '@/lib/sentry/hydration-entry-context';
 import { tagHydrationErrorDetail } from '@/lib/sentry/tag-hydration-error-detail';
 
-Sentry.init({
+init({
   beforeSend(event, hint) {
     const kept = dropUnhandledJsonApiObjectRejection(event, hint);
 
@@ -61,17 +60,15 @@ Sentry.init({
 });
 
 recordHydrationEntryContext();
-startHeapWatchdog();
 
-const REPLAY_IDLE_TIMEOUT_MS = 5000;
-const REPLAY_IDLE_FALLBACK_MS = 2000;
+const IDLE_DEFER_TIMEOUT_MS = 5000;
+const IDLE_DEFER_FALLBACK_MS = 2000;
 
 /**
- * Error replay buffers every DOM mutation through rrweb. Loading it with the
- * initial bundle puts its download and parse in front of first paint and its
- * mutation recording on top of hydration, so attach it once the page is idle.
+ * Error replay (rrweb) and the periodic heap watchdog are not needed before
+ * first paint or hydration, so load and start both once the page is idle.
  */
-function attachErrorReplayWhenIdle(): void {
+function attachDeferredTelemetryWhenIdle(): void {
   if (typeof window === 'undefined') {
     return;
   }
@@ -84,17 +81,20 @@ function attachErrorReplayWhenIdle(): void {
         );
       },
     );
+    void import('@/lib/sentry/heap-watchdog').then(({ startHeapWatchdog }) => {
+      startHeapWatchdog();
+    });
   };
 
   if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(attach, { timeout: REPLAY_IDLE_TIMEOUT_MS });
+    window.requestIdleCallback(attach, { timeout: IDLE_DEFER_TIMEOUT_MS });
     return;
   }
 
-  window.setTimeout(attach, REPLAY_IDLE_FALLBACK_MS);
+  window.setTimeout(attach, IDLE_DEFER_FALLBACK_MS);
 }
 
-attachErrorReplayWhenIdle();
+attachDeferredTelemetryWhenIdle();
 
 // Product analytics (Genfeed Cloud only). No-ops — and never loads posthog-js —
 // in self-hosted or desktop builds. See src/lib/analytics/posthog-client.ts.
@@ -104,15 +104,15 @@ initAnalytics();
  * The only hook that sees every router transition (Link clicks, router.push
  * and replace, back/forward). The app shell's NavigationProgress arms on the
  * event so a slow navigation is acknowledged right away instead of looking
- * like an ignored click.
+ * like an ignored click. Performance tracing is disabled (`tracesSampleRate: 0`),
+ * so Sentry's router span helper is not pulled onto the critical path.
  */
 export function onRouterTransitionStart(
-  ...args: Parameters<typeof Sentry.captureRouterTransitionStart>
+  ...args: Parameters<typeof captureRouterTransitionStart>
 ): void {
   const [url, navigationType] = args;
   dispatchNavigationStart({
     navigationType: toNavigationType(navigationType),
     url: String(url),
   });
-  Sentry.captureRouterTransitionStart(...args);
 }

@@ -17,7 +17,6 @@ import { useQuery } from '@tanstack/react-query';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import MetricCard from '@ui/cards/metric-card/MetricCard';
-import { ChartContainer, ChartTooltipContent } from '@ui/charts';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
@@ -38,31 +37,10 @@ import {
   usageModelLabel,
 } from '@/features/settings/cost-usage/usage-report.util';
 
-const AreaChart = dynamic(() => import('recharts').then((m) => m.AreaChart), {
-  ssr: false,
-});
-const Area = dynamic(() => import('recharts').then((m) => m.Area), {
-  ssr: false,
-});
-const BarChart = dynamic(() => import('recharts').then((m) => m.BarChart), {
-  ssr: false,
-});
-const Bar = dynamic(() => import('recharts').then((m) => m.Bar), {
-  ssr: false,
-});
-const CartesianGrid = dynamic(
-  () => import('recharts').then((m) => m.CartesianGrid),
+const CostUsageChart = dynamic(
+  () => import('./CostUsageChart').then((m) => m.CostUsageChart),
   { ssr: false },
 );
-const Tooltip = dynamic(() => import('recharts').then((m) => m.Tooltip), {
-  ssr: false,
-});
-const XAxis = dynamic(() => import('recharts').then((m) => m.XAxis), {
-  ssr: false,
-});
-const YAxis = dynamic(() => import('recharts').then((m) => m.YAxis), {
-  ssr: false,
-});
 
 const PAGE_SIZE = 25;
 const ALL_BRANDS_VALUE = '__all_brands__';
@@ -75,10 +53,6 @@ interface CostUsagePageProps {
 /** Usage is a measured amount: zero is `0 GEN`, never the "Free" price label. */
 function formatUsageCredits(value: number): string {
   return value === 0 ? '0 GEN' : formatCreditCost(value, { unit: 'GEN' });
-}
-
-function formatChartCredits(value: number): string {
-  return value === 0 ? '0' : formatCreditCost(value);
 }
 
 function downloadCsv(csv: string | ArrayBuffer, filename: string): void {
@@ -381,70 +355,11 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
                       />
                     </div>
                   ) : (
-                    <ChartContainer
-                      className="rounded-none border-0 bg-transparent p-0 shadow-none"
-                      height={240}
-                      config={{
-                        [metric]: {
-                          label: translate(`charts.${metric}`),
-                          color: 'hsl(var(--foreground))',
-                        },
-                      }}
-                      aria-label={translate(`charts.${metric}`)}
-                    >
-                      {metric === 'creditsUsed' ? (
-                        <AreaChart data={daily}>
-                          <CartesianGrid
-                            vertical={false}
-                            stroke="hsl(var(--border))"
-                          />
-                          <XAxis
-                            dataKey="date"
-                            tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                            tickFormatter={(date: string) => date.slice(5)}
-                            minTickGap={30}
-                          />
-                          <YAxis
-                            tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                            width={45}
-                            tickFormatter={formatChartCredits}
-                          />
-                          <Tooltip content={<ChartTooltipContent />} />
-                          <Area
-                            dataKey={metric}
-                            type="monotone"
-                            stroke="hsl(var(--foreground))"
-                            fill="hsl(var(--foreground))"
-                            fillOpacity={0.12}
-                          />
-                        </AreaChart>
-                      ) : (
-                        <BarChart data={daily}>
-                          <CartesianGrid
-                            vertical={false}
-                            stroke="hsl(var(--border))"
-                          />
-                          <XAxis
-                            dataKey="date"
-                            tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                            tickFormatter={(date: string) => date.slice(5)}
-                            minTickGap={30}
-                          />
-                          <YAxis
-                            tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                            width={45}
-                            allowDecimals={false}
-                          />
-                          <Tooltip content={<ChartTooltipContent />} />
-                          <Bar
-                            dataKey={metric}
-                            fill="hsl(var(--foreground))"
-                            fillOpacity={0.6}
-                            radius={[3, 3, 0, 0]}
-                          />
-                        </BarChart>
-                      )}
-                    </ChartContainer>
+                    <CostUsageChart
+                      daily={daily}
+                      label={translate(`charts.${metric}`)}
+                      metric={metric}
+                    />
                   )}
                 </Card>
               ))}

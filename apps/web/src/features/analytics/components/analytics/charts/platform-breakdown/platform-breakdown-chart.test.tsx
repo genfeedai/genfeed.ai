@@ -57,6 +57,15 @@ vi.mock('recharts', () => ({
   Tooltip: () => <div data-testid="tooltip" />,
 }));
 
+vi.mock('next/dynamic', async () => {
+  const { PlatformBreakdownChartCanvas } = await import(
+    './platform-breakdown-chart-canvas'
+  );
+  return {
+    default: () => PlatformBreakdownChartCanvas,
+  };
+});
+
 const mockData = [
   { platform: 'instagram', value: 5000 },
   { platform: 'tiktok', value: 3000 },

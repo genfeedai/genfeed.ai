@@ -1,23 +1,17 @@
 import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
-import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import type { WorkflowDetailPageProps } from '@/features/automation/props/workflow-detail-page.props';
-import WorkflowDetailPageClient from './WorkflowDetailPageClient';
+import WorkflowDetailContent from './workflow-detail-content';
 
 export const generateMetadata = createPageMetadata('Agent Workflow Editor');
 
-const RESERVED_WORKFLOW_PATHS = new Set(['executions', 'templates']);
-
-export default async function WorkflowDetailPage({
+export default function WorkflowDetailPage({
   params,
   searchParams,
 }: WorkflowDetailPageProps) {
-  const [{ id }, { execution }] = await Promise.all([params, searchParams]);
-
-  if (RESERVED_WORKFLOW_PATHS.has(id)) {
-    notFound();
-  }
-
   return (
-    <WorkflowDetailPageClient initialExecutionId={execution} workflowId={id} />
+    <Suspense fallback={null}>
+      <WorkflowDetailContent params={params} searchParams={searchParams} />
+    </Suspense>
   );
 }

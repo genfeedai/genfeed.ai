@@ -1,7 +1,9 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { assertSourceHasExport } from '@shared/pages/sourceContractTestUtils';
+import { Suspense } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PostsRemixPage from './page';
+import PostsRemixRedirect from './posts-remix-redirect';
 
 const mocks = vi.hoisted(() => ({
   redirect: vi.fn(),
@@ -20,15 +22,23 @@ describe('PostsRemixPage', () => {
     mocks.redirect.mockClear();
   });
 
-  it('sends remix into Studio instead of the retired variations page', async () => {
-    await PostsRemixPage({
+  it('wraps the remix redirect in a Suspense boundary without awaiting params at top level', () => {
+    const element = PostsRemixPage({
       params: Promise.resolve({
         brandSlug: 'moonrise',
         orgSlug: 'acme',
       }),
-      searchParams: Promise.resolve({
-        sourceArtifact: 'ingredient:ingredient-1',
-        sourceVersion: '7',
+      searchParams: Promise.resolve({}),
+    });
+
+    expect(element.type).toBe(Suspense);
+  });
+
+  it('sends remix into Studio instead of the retired variations page', async () => {
+    await PostsRemixRedirect({
+      params: Promise.resolve({
+        brandSlug: 'moonrise',
+        orgSlug: 'acme',
       }),
     });
 

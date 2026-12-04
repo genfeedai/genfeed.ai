@@ -11,6 +11,7 @@ import {
 } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProtectedProviders, {
+  ProtectedAuthTokenProvider,
   TOKEN_WAIT_TIMEOUT_MS,
 } from '@/providers/protected-providers/protected-providers';
 
@@ -319,6 +320,43 @@ describe('ProtectedProviders', () => {
 
     await waitFor(() => expect(secondGetToken).toHaveBeenCalledTimes(1));
     expect(firstGetToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses a pre-resolved session token from ProtectedAuthTokenProvider without flashing fallback', async () => {
+    const getToken = vi.fn().mockResolvedValue('preloaded-jwt-token');
+    useAuthMock.mockReturnValue({
+      getToken,
+      isLoaded: true,
+      isSignedIn: true,
+      orgId: 'org-1',
+      sessionId: 'session-preload',
+      userId: 'user-1',
+    });
+
+    const { rerender } = render(
+      <ProtectedAuthTokenProvider>
+        <span data-testid="pre-gate">waiting-on-flags</span>
+      </ProtectedAuthTokenProvider>,
+    );
+
+    await waitFor(() => expect(getToken).toHaveBeenCalledTimes(1));
+
+    // Once upstream gates open, ProtectedProviders mounts and renders immediately
+    // with the pre-resolved token instead of flashing pending fallback or
+    // repeating the token exchange.
+    rerender(
+      <ProtectedAuthTokenProvider>
+        <ProtectedProviders
+          authPendingFallback={<span data-testid="pending">loading</span>}
+        >
+          <span data-testid="child">instant-workspace</span>
+        </ProtectedProviders>
+      </ProtectedAuthTokenProvider>,
+    );
+
+    expect(screen.getByTestId('child')).toHaveTextContent('instant-workspace');
+    expect(screen.queryByTestId('pending')).not.toBeInTheDocument();
+    expect(getToken).toHaveBeenCalledTimes(1);
   });
 
   describe('when the session token never arrives', () => {

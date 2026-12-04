@@ -5,8 +5,10 @@ type SentryInitOptions = Parameters<typeof import('@sentry/nextjs').init>[0];
 // What the module handed to Sentry and to analytics, in the order it did so.
 const recorded = vi.hoisted(() => ({
   analyticsInits: 0,
+  heapWatchdogStarts: 0,
   hydrationRecords: 0,
   integrations: [] as unknown[],
+  navigationStarts: [] as unknown[],
   replayOptions: [] as unknown[],
   sentryInitOptions: [] as SentryInitOptions[],
 }));
@@ -37,8 +39,18 @@ vi.mock('@/lib/sentry/hydration-entry-context', () => ({
   },
 }));
 
+vi.mock('@/lib/navigation/navigation-events', () => ({
+  dispatchNavigationStart: (detail: unknown) => {
+    recorded.navigationStarts.push(detail);
+  },
+  toNavigationType: (type: unknown) => type ?? 'push',
+}));
+
 vi.mock('@/lib/sentry/heap-watchdog', () => ({
-  startHeapWatchdog: vi.fn(() => () => undefined),
+  startHeapWatchdog: () => {
+    recorded.heapWatchdogStarts += 1;
+    return () => undefined;
+  },
 }));
 
 vi.mock('@/lib/sentry/drop-json-api-object-rejection', () => ({
@@ -48,8 +60,10 @@ vi.mock('@/lib/sentry/drop-json-api-object-rejection', () => ({
 describe('app Sentry instrumentation', () => {
   beforeEach(() => {
     recorded.analyticsInits = 0;
+    recorded.heapWatchdogStarts = 0;
     recorded.hydrationRecords = 0;
     recorded.integrations.length = 0;
+    recorded.navigationStarts.length = 0;
     recorded.replayOptions.length = 0;
     recorded.sentryInitOptions.length = 0;
     vi.resetModules();
@@ -120,12 +134,27 @@ describe('app Sentry instrumentation', () => {
     await import('./instrumentation-client');
 
     expect(recorded.integrations).toEqual([]);
+    expect(recorded.heapWatchdogStarts).toBe(0);
 
     await vi.runOnlyPendingTimersAsync();
 
+    // Replay and the heap watchdog load through dynamic imports, which settle
+    // after the idle callback fires.
+    await vi.waitFor(() => {
+      expect(recorded.heapWatchdogStarts).toBe(1);
+      expect(recorded.integrations).toEqual([{ name: 'Replay' }]);
+    });
     expect(recorded.replayOptions).toEqual([
       { maskAllInputs: true, maskAllText: true },
     ]);
-    expect(recorded.integrations).toEqual([{ name: 'Replay' }]);
+  });
+
+  it('dispatches router transitions', async () => {
+    const mod = await import('./instrumentation-client');
+    mod.onRouterTransitionStart('/acme/brand/studio', 'push');
+
+    expect(recorded.navigationStarts).toEqual([
+      { navigationType: 'push', url: '/acme/brand/studio' },
+    ]);
   });
 });
