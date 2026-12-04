@@ -198,10 +198,35 @@ describe('AgentBrandContextToolHandler', () => {
           text: 'acme.coffee',
         },
       },
+      finishingScope: {
+        watermark: {
+          appliesTo: [
+            'video cover images, including the YouTube thumbnail at publish',
+            'a watermarked copy the user exports on request',
+          ],
+          isBurnedIntoRenders: false,
+          note: expect.stringContaining('not burned into generated videos'),
+        },
+      },
       revisionId: 'rev-7',
       revisionVersion: 7,
       rules: VIDEO_RULES,
     });
+  });
+
+  it('says the watermark is not part of every render', async () => {
+    const { handler } = createHandler({
+      content: { generationRules: { video: VIDEO_RULES } },
+      id: 'rev-7',
+      version: 7,
+    });
+    const result = await handler.execute('get_brand_context', {}, CONTEXT);
+    const video = result.data?.video as {
+      finishing: { watermark: { text: string } };
+      finishingScope: { watermark: { isBurnedIntoRenders: boolean } };
+    };
+    expect(video.finishing.watermark.text).toBe('acme.coffee');
+    expect(video.finishingScope.watermark.isBurnedIntoRenders).toBe(false);
   });
 
   it('prefers the owner-authored video identity stored on the revision', async () => {
