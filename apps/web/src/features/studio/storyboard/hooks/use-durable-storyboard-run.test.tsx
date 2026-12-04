@@ -4,6 +4,7 @@ import {
 } from '@app-tests/query-client.harness';
 import type { StoryboardRun } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDurableStoryboardRun } from './use-durable-storyboard-run';
 
@@ -179,11 +180,13 @@ describe('brand-scoped durable storyboard loading', () => {
     const run = persistedRun();
     mocks.get.mockResolvedValue(run);
     mocks.draft.mockImplementation(async (_brand, _id, input) => ({
-      ...run,
-      config: {
-        ...run.config,
-        revision: input.expectedRevision + 1,
-        plan: { ...run.config.plan, title: 'Drafted title' },
+      run: {
+        ...run,
+        config: {
+          ...run.config,
+          revision: input.expectedRevision + 1,
+          plan: { ...run.config.plan, title: 'Drafted title' },
+        },
       },
     }));
     const { result } = renderHook(() => useDurableStoryboardRun('run'), {
@@ -204,6 +207,28 @@ describe('brand-scoped durable storyboard loading', () => {
     expect(mocks.draft).toHaveBeenLastCalledWith('brand-one', 'run', {
       expectedRevision: 2,
     });
+  });
+  it('warns when the plan was written without the brand rules', async () => {
+    const run = persistedRun();
+    const warning = vi.spyOn(toast, 'warning').mockReturnValue('toast-1');
+    mocks.get.mockResolvedValue(run);
+    mocks.draft.mockResolvedValue({
+      notice: "Written with Genfeed's default style.",
+      run,
+    });
+    const { result } = renderHook(() => useDurableStoryboardRun('run'), {
+      wrapper: queryClientWrapper(),
+    });
+    await waitFor(() => expect(result.current.run).not.toBeNull());
+
+    await act(async () => {
+      await result.current.draftPlan();
+    });
+
+    expect(warning).toHaveBeenCalledWith(
+      "Written with Genfeed's default style.",
+    );
+    warning.mockRestore();
   });
   it('rejects a foreign canonical organization response before publishing a run', async () => {
     mocks.get.mockResolvedValue({
@@ -382,8 +407,7 @@ describe('brand-scoped durable storyboard loading', () => {
         }),
     );
     mocks.draft.mockResolvedValue({
-      ...run,
-      config: { ...run.config, revision: 2 },
+      run: { ...run, config: { ...run.config, revision: 2 } },
     });
     const { result } = renderHook(() => useDurableStoryboardRun('run'), {
       wrapper: queryClientWrapper(),

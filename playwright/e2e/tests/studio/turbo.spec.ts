@@ -248,6 +248,21 @@ test.describe('Persisted Turbo projects', () => {
     ).toBeEnabled();
   });
 
+  test('says so when the ideas were written without the brand rules', async ({
+    authenticatedPage: page,
+  }) => {
+    const notice =
+      "Written with Genfeed's default style because this brand's rules could not be read. Check it against your brand before you publish.";
+    await mockTurboProject(page, TurboProjectKind.IDEAS, {
+      ideasNotice: notice,
+    });
+    await page.goto(`${base}/persisted-project`);
+    await page
+      .getByRole('button', { name: 'Generate ideas', exact: true })
+      .click();
+    await expect(page.getByText(notice)).toBeVisible();
+  });
+
   test('the workspace offers ideas and workflow creation when there are no saved workflows', async ({
     authenticatedPage: page,
   }) => {

@@ -102,6 +102,7 @@ export function buildAdsResearchAdPack(params: {
   ad: AdsResearchDetail;
   brandName?: string;
   harnessNotes?: string;
+  harnessNotice?: string;
   industry?: string;
   objective?: string;
   channel?: AdsChannel;
@@ -148,6 +149,7 @@ export function buildAdsResearchAdPack(params: {
     ],
     primaryText: `${sourceBody}\n\nAdapt this around ${brandName}, make the offer concrete for ${niche}, and tie every line back to the ${objective.toLowerCase()} goal.${harnessSuffix}`,
     targetingNotes: `Target ${niche} audiences already showing intent. Mirror the source angle, but replace broad claims with ${brandName}-specific proof, objections, and outcome language.`,
+    ...(params.harnessNotice ? { notice: params.harnessNotice } : {}),
   };
 }
 

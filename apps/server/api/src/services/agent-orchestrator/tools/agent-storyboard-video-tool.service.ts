@@ -170,21 +170,22 @@ export class AgentStoryboardVideoTool {
         return summarizeVideoRun(
           await this.runs.get(organizationId, brandId, input.runId),
         );
-      case 'draft_plan':
-        return summarizeVideoRun(
-          await this.runs.draftPlan(
-            organizationId,
-            brandId,
-            input.runId,
-            userId,
-            {
-              expectedRevision: input.expectedRevision,
-              ...(input.instruction === undefined
-                ? {}
-                : { instruction: input.instruction }),
-            },
-          ),
+      case 'draft_plan': {
+        const { notice, run } = await this.runs.draftPlan(
+          organizationId,
+          brandId,
+          input.runId,
+          userId,
+          {
+            expectedRevision: input.expectedRevision,
+            ...(input.instruction === undefined
+              ? {}
+              : { instruction: input.instruction }),
+          },
         );
+        // A plan written without the brand's rules says so to the agent.
+        return { ...summarizeVideoRun(run), ...(notice ? { notice } : {}) };
+      }
       case 'reverse': {
         const { analysis, run } = await this.reverseRuns.reverse(
           organizationId,

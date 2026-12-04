@@ -159,21 +159,22 @@ export class AgentStoryboardToolHandler {
         return summarizeRun(
           await this.runs.get(organizationId, brandId, input.runId),
         );
-      case 'draft_plan':
-        return summarizeRun(
-          await this.runs.draftPlan(
-            organizationId,
-            brandId,
-            input.runId,
-            userId,
-            {
-              expectedRevision: input.expectedRevision,
-              ...(input.instruction === undefined
-                ? {}
-                : { instruction: input.instruction }),
-            },
-          ),
+      case 'draft_plan': {
+        const { notice, run } = await this.runs.draftPlan(
+          organizationId,
+          brandId,
+          input.runId,
+          userId,
+          {
+            expectedRevision: input.expectedRevision,
+            ...(input.instruction === undefined
+              ? {}
+              : { instruction: input.instruction }),
+          },
         );
+        // A plan written without the brand's rules says so to the agent.
+        return { ...summarizeRun(run), ...(notice ? { notice } : {}) };
+      }
       case 'edit_slides': {
         const current = await this.runs.get(
           organizationId,
@@ -255,21 +256,22 @@ export class AgentStoryboardToolHandler {
         return summarizeRun(
           await this.runs.get(organizationId, brandId, input.runId),
         );
-      case 'draft_plan':
-        return summarizeRun(
-          await this.runs.draftPlan(
-            organizationId,
-            brandId,
-            input.runId,
-            userId,
-            {
-              expectedRevision: input.expectedRevision,
-              ...(input.instruction === undefined
-                ? {}
-                : { instruction: input.instruction }),
-            },
-          ),
+      case 'draft_plan': {
+        const { notice, run } = await this.runs.draftPlan(
+          organizationId,
+          brandId,
+          input.runId,
+          userId,
+          {
+            expectedRevision: input.expectedRevision,
+            ...(input.instruction === undefined
+              ? {}
+              : { instruction: input.instruction }),
+          },
         );
+        // A plan written without the brand's rules says so to the agent.
+        return { ...summarizeRun(run), ...(notice ? { notice } : {}) };
+      }
       case 'edit_script':
         return this.editScript(organizationId, brandId, input);
       case 'approve_plan':

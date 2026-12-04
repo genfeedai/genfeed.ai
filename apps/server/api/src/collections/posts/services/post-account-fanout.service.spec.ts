@@ -50,6 +50,24 @@ describe('PostAccountFanoutService', () => {
     await expect(service.resolveTargets(input)).rejects.toThrow('distinct');
   });
 
+  it('marks every target with the notice when the variations used the default packs', async () => {
+    generator.generateContent.mockResolvedValue([
+      {
+        content: 'First distinct angle on shipping.',
+        notice: 'Default style.',
+      },
+      { content: 'A second, different take on daily shipping.' },
+    ]);
+
+    const targets = await service.resolveTargets(input);
+
+    expect(targets).toHaveLength(2);
+    expect(targets.map((target) => target.notice)).toEqual([
+      'Default style.',
+      'Default style.',
+    ]);
+  });
+
   it('rejects insufficient valid variations instead of padding accounts', async () => {
     credentials.findConnectedAccounts.mockResolvedValue([
       { id: 'a' },

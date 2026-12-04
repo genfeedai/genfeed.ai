@@ -14,12 +14,14 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
 describe('storyboard plan draft route', () => {
   it('drafts with the authenticated organization and serializes the run', async () => {
     const draftPlan = vi.fn(async () => ({
-      id: 'run-1',
-      brandId: 'brand-1',
-      organizationId: 'authenticated-org',
-      createdAt: '2026-09-30T12:00:00.000Z',
-      updatedAt: '2026-09-30T12:00:00.000Z',
-      config: {},
+      run: {
+        id: 'run-1',
+        brandId: 'brand-1',
+        organizationId: 'authenticated-org',
+        createdAt: '2026-09-30T12:00:00.000Z',
+        updatedAt: '2026-09-30T12:00:00.000Z',
+        config: {},
+      },
     }));
     const controller = new StoryboardRunsController(
       { draftPlan } as never,
@@ -50,6 +52,34 @@ describe('storyboard plan draft route', () => {
       'user-1',
       body,
     );
+  });
+
+  it('puts the default-style notice on the response meta', async () => {
+    const draftPlan = vi.fn(async () => ({
+      notice: "Written with Genfeed's default style.",
+      run: { id: 'run-1', config: {} },
+    }));
+    const controller = new StoryboardRunsController(
+      { draftPlan } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const result = await controller.draftPlan(
+      { url: '/brands/brand-1/storyboard-runs/run-1/plan/draft' } as never,
+      'brand-1',
+      'run-1',
+      { organizationId: 'authenticated-org', userId: 'user-1' } as never,
+      { expectedRevision: 2 },
+    );
+    expect(result).toMatchObject({
+      meta: { notice: "Written with Genfeed's default style." },
+    });
   });
 
   it('is a POST under plan/draft', () => {
