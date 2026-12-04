@@ -457,8 +457,13 @@ export function readAgentPostText(
   return typeof text === 'string' ? text.trim() : undefined;
 }
 
-const attachGeneratedDraftMedia = traced(
-  'attachGeneratedDraftMedia',
+/**
+ * Edits an agent draft in place: text and title change when sent, media
+ * changes only when `mediaUrls` is sent (an empty list removes it). A missing
+ * or foreign draft fails, so an edit never leaves a second copy behind.
+ */
+const updateAgentDraft = traced(
+  'updateAgentDraft',
   async (
     postsService: PostsService,
     params: Record<string, unknown>,
@@ -470,7 +475,7 @@ const attachGeneratedDraftMedia = traced(
     if (!postId || !brandId) {
       return {
         creditsUsed: 0,
-        error: 'Use the postId and brandId of the generated draft.',
+        error: 'Use the postId and brandId of the saved draft.',
         success: false,
       };
     }
@@ -482,6 +487,9 @@ const attachGeneratedDraftMedia = traced(
       };
     }
     const { organizationId, userId } = ctx;
+    const text = readAgentPostText(params) || undefined;
+    const title = readOptionalString(params.title);
+    const isChangingMedia = Array.isArray(params.mediaUrls);
     const media = await resolveDraftMediaUrls({
       brandId,
       ingredients: ingredientsService,
@@ -492,14 +500,13 @@ const attachGeneratedDraftMedia = traced(
       return { creditsUsed: 0, error: media.error, success: false };
     }
     // An empty list sent on purpose removes the media; a call that leaves
-    // mediaUrls out has asked for nothing.
-    const isClearingMedia =
-      Array.isArray(params.mediaUrls) && params.mediaUrls.length === 0;
-    if (media.ingredientIds.length === 0 && !isClearingMedia) {
+    // mediaUrls out leaves the media as it is.
+    const isClearingMedia = isChangingMedia && media.ingredientIds.length === 0;
+    if (text === undefined && title === undefined && !isChangingMedia) {
       return {
         creditsUsed: 0,
         error:
-          'Provide at least one Library asset URL in mediaUrls, or an empty list to remove the draft’s media.',
+          'Send content, title or mediaUrls to change on the draft. Use an empty mediaUrls list to remove its media.',
         success: false,
       };
     }
@@ -507,26 +514,52 @@ const attachGeneratedDraftMedia = traced(
     const post = await postsService.patch(
       postId,
       {
-        category: isClearingMedia ? PostCategory.TEXT : media.category,
-        ingredients: media.ingredientIds,
+        ...(text !== undefined ? { description: text } : {}),
+        ...(title !== undefined ? { label: title } : {}),
+        ...(isChangingMedia
+          ? {
+              category: isClearingMedia ? PostCategory.TEXT : media.category,
+              ingredients: media.ingredientIds,
+            }
+          : {}),
       },
       [],
       { brandId, organizationId, userId },
     );
+    const href = `${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(postId)}`;
     return {
       creditsUsed: 0,
       data: {
         ...serializeAgentPost(post),
         executionState: TargetExecutionState.DRAFT,
-        href: `${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(postId)}`,
-        media: media.ingredientIds.map((assetId, order) => ({
-          assetId,
-          ingredientId: assetId,
-          order,
-        })),
+        href,
+        ...(isChangingMedia
+          ? {
+              media: media.ingredientIds.map((assetId, order) => ({
+                assetId,
+                ingredientId: assetId,
+                order,
+              })),
+            }
+          : {}),
         title: post.label,
         visibility: post.visibility,
       },
+      ...(text !== undefined
+        ? {
+            nextActions: [
+              {
+                id: `saved-post-${postId}`,
+                type: 'content_preview_card',
+                contentFormat: 'social_post',
+                textContent: text,
+                title: post.label || 'Draft saved',
+                description: 'Draft updated. It is still unpublished.',
+                ctas: [{ href, label: 'Open draft' }],
+              },
+            ],
+          }
+        : {}),
       success: true,
     };
   },
@@ -540,12 +573,7 @@ export async function createAgentTextDraft(
   ingredientsService?: DraftMediaLookup,
 ): Promise<AgentToolResult> {
   if (Object.hasOwn(params, 'postId')) {
-    return attachGeneratedDraftMedia(
-      postsService,
-      params,
-      ctx,
-      ingredientsService,
-    );
+    return updateAgentDraft(postsService, params, ctx, ingredientsService);
   }
   // A thread carries its validated brand; an MCP caller names it (#10071).
   const brandId =
