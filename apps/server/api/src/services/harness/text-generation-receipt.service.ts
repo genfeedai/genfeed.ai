@@ -20,7 +20,7 @@ export type TextGenerationReceipt =
     }
   | {
       model: string | null;
-      reasonCode: 'no_brand_rules' | 'rules_unavailable';
+      reasonCode: 'default_packs' | 'no_brand_rules' | 'rules_unavailable';
       status: 'none';
     };
 
@@ -41,7 +41,8 @@ export interface TextGenerationReceiptRequest {
  * The short receipt a connected agent, and the person behind it, reads to tell
  * a branded draft from a generic one: which packs contributed, which profile
  * and Brand OS revision, and which model wrote the text. It is rebuilt from the
- * same brief the writing rules come from; it never fails the generation.
+ * same brief the writing rules come from; it never fails the generation. A
+ * text written from the default packs says so (`default_packs`).
  */
 @Traced()
 @Injectable()
@@ -56,7 +57,7 @@ export class TextGenerationReceiptService {
   ): Promise<TextGenerationReceipt> {
     const { model } = request;
     try {
-      const brief = await this.harnessGenerationService.resolveBrief({
+      const brief = await this.harnessGenerationService.resolveTextBrief({
         apiKeyId: request.apiKeyId,
         brandId: request.brandId,
         contentType: request.contentType,
@@ -70,6 +71,9 @@ export class TextGenerationReceiptService {
         return { model, reasonCode: 'rules_unavailable', status: 'none' };
 
       const receipts = brief.receipts;
+      // The brand's own rules could not be read, so the default packs wrote it.
+      if (receipts?.fallback === 'default_packs')
+        return { model, reasonCode: 'default_packs', status: 'none' };
       const hasApprovedBrandOs = receipts?.brandOs === 'approved';
       if (
         brief.appliedPacks.length === 0 &&
