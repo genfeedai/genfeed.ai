@@ -3,6 +3,20 @@ import { isTrustedMcpOriginProof } from '@api/action-origin/mcp-origin-proof.uti
 import { CreateApiKeyDto } from '@api/collections/api-keys/dto/create-api-key.dto';
 import { UpdateApiKeyDto } from '@api/collections/api-keys/dto/update-api-key.dto';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
+import {
+  type LocalLastUsedThrottle,
+  takeLastUsedIncrement,
+} from '@api/collections/api-keys/utils/api-key-last-used-throttle.util';
+import {
+  buildApiKeyMetadata,
+  signActionOrigin,
+} from '@api/collections/api-keys/utils/api-key-origin-metadata.util';
+import {
+  API_KEY_VERIFY_CACHE_ID_PREFIX,
+  API_KEY_VERIFY_CACHE_PREFIX,
+  readVerifiedKeyCache,
+  writeVerifiedKeyCache,
+} from '@api/collections/api-keys/utils/api-key-verify-cache.util';
 import { assertBrandKitWriteGrant } from '@api/collections/api-keys/utils/brand-kit-write-grant.util';
 import {
   CACHE_PATTERNS,
@@ -22,8 +36,6 @@ import {
   ApiKeyScope,
 } from '@genfeedai/contracts';
 import {
-  API_KEY_ALLOWED_BRANDS_METADATA_KEY,
-  CONNECT_GENFEED_VERIFICATION_METADATA_KEY,
   MCP_ACTIVE_ORGANIZATION_METADATA_KEY,
   MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY,
   MCP_OAUTH_SESSION_KIND,
@@ -45,7 +57,6 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
-  InternalServerErrorException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 
@@ -87,19 +98,8 @@ export class ApiKeysService extends BaseService<
   Prisma.ApiKeyWhereInput
 > {
   private static readonly RATE_LIMIT_WINDOW_MS = 60_000; // 1 minute sliding window
-  private static readonly VERIFY_CACHE_TTL_SECONDS = 90;
-  private static readonly VERIFY_CACHE_PREFIX = 'apikey:verify:';
-  private static readonly VERIFY_CACHE_ID_PREFIX = 'apikey:verify:id:';
-  private static readonly LAST_USED_THROTTLE_SECONDS = 60;
-  private static readonly LAST_USED_GATE_PREFIX = 'apikey:last-used:gate:';
-  private static readonly LAST_USED_PENDING_PREFIX =
-    'apikey:last-used:pending:';
-  private static readonly LOCAL_THROTTLE_MAX_ENTRIES = 10_000;
 
-  private readonly localLastUsedThrottle = new Map<
-    string,
-    { lastFlushedAtMs: number; pendingCount: number }
-  >();
+  private readonly localLastUsedThrottle: LocalLastUsedThrottle = new Map();
 
   /**
    * Atomic sliding-window rate-limit check, ported from the MCP transport's
@@ -299,6 +299,13 @@ export class ApiKeysService extends BaseService<
     return `${prefix}_${randomBytes}`;
   }
 
+  private actionOriginSecret(): string | undefined {
+    const secret =
+      this.configService.get('GENFEEDAI_API_KEY') ||
+      this.configService.get('BETTER_AUTH_SECRET');
+    return typeof secret === 'string' ? secret : undefined;
+  }
+
   /**
    * Compute a fingerprint (SHA-256 of the first 16 chars) for fast indexed lookup.
    */
@@ -363,7 +370,8 @@ export class ApiKeysService extends BaseService<
       key: hashedKey,
       keyFingerprint,
       keyLastFour: plainKey.slice(-4),
-      metadata: this.buildApiKeyMetadata(
+      metadata: buildApiKeyMetadata(
+        this.actionOriginSecret(),
         createApiKeyDto,
         keyFingerprint,
         trustedOrigin,
@@ -471,7 +479,7 @@ export class ApiKeysService extends BaseService<
       return;
     }
 
-    const indexKey = `${ApiKeysService.VERIFY_CACHE_ID_PREFIX}${keyId}`;
+    const indexKey = `${API_KEY_VERIFY_CACHE_ID_PREFIX}${keyId}`;
     try {
       const verifyKeys = await client.smembers(indexKey);
       const keysToDelete =
@@ -505,100 +513,6 @@ export class ApiKeysService extends BaseService<
     return crypto.createHash('sha256').update(plainKey).digest('hex');
   }
 
-  private reviveCachedApiKey(raw: string): ApiKeyDocument | null {
-    try {
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      if (
-        !parsed ||
-        typeof parsed !== 'object' ||
-        typeof parsed.id !== 'string'
-      ) {
-        return null;
-      }
-      for (const dateField of [
-        'createdAt',
-        'updatedAt',
-        'expiresAt',
-        'lastUsedAt',
-        'revokedAt',
-      ] as const) {
-        const value = parsed[dateField];
-        if (typeof value === 'string') {
-          parsed[dateField] = new Date(value);
-        }
-      }
-      return parsed as unknown as ApiKeyDocument;
-    } catch {
-      return null;
-    }
-  }
-
-  private async readVerifiedKeyCache(
-    verifyKey: string,
-    now: Date,
-  ): Promise<ApiKeyDocument | null> {
-    const client = this.redisService?.getPublisher?.();
-    if (!client) {
-      return null;
-    }
-
-    try {
-      const cached = await client.get(verifyKey);
-      if (!cached) {
-        return null;
-      }
-      const doc = this.reviveCachedApiKey(cached);
-      if (!doc || doc.isRevoked) {
-        return null;
-      }
-      if (doc.expiresAt && doc.expiresAt.getTime() <= now.getTime()) {
-        return null;
-      }
-      return doc;
-    } catch (error: unknown) {
-      this.logger?.warn('Failed to read API key verification cache', {
-        error: (error as Error)?.message,
-      });
-      return null;
-    }
-  }
-
-  private async writeVerifiedKeyCache(
-    verifyKey: string,
-    apiKey: ApiKeyDocument,
-    now: Date,
-  ): Promise<void> {
-    const client = this.redisService?.getPublisher?.();
-    if (!client) {
-      return;
-    }
-
-    let ttlSeconds = ApiKeysService.VERIFY_CACHE_TTL_SECONDS;
-    if (apiKey.expiresAt) {
-      const remainingSeconds = Math.floor(
-        (apiKey.expiresAt.getTime() - now.getTime()) / 1000,
-      );
-      if (remainingSeconds <= 0) {
-        return;
-      }
-      ttlSeconds = Math.min(ttlSeconds, remainingSeconds);
-    }
-
-    const indexKey = `${ApiKeysService.VERIFY_CACHE_ID_PREFIX}${apiKey.id}`;
-    try {
-      const pipeline = client.pipeline();
-      pipeline.setex(verifyKey, ttlSeconds, JSON.stringify(apiKey));
-      pipeline.sadd(indexKey, verifyKey);
-      pipeline.expire(indexKey, ttlSeconds);
-      await pipeline.exec();
-    } catch (error: unknown) {
-      this.logger?.warn('Failed to write API key verification cache', {
-        apiKeyId: apiKey.id,
-        error: (error as Error)?.message,
-      });
-    }
-  }
-
   /**
    * Find an API key by its plain text value.
    * Checks a short-TTL Redis verification cache keyed by sha256(plainKey) first,
@@ -606,9 +520,14 @@ export class ApiKeysService extends BaseService<
    */
   async findByKey(plainKey: string): Promise<ApiKeyDocument | null> {
     const now = new Date();
-    const verifyKey = `${ApiKeysService.VERIFY_CACHE_PREFIX}${this.computePlainKeyHash(plainKey)}`;
+    const verifyKey = `${API_KEY_VERIFY_CACHE_PREFIX}${this.computePlainKeyHash(plainKey)}`;
 
-    const cached = await this.readVerifiedKeyCache(verifyKey, now);
+    const cached = await readVerifiedKeyCache(
+      this.redisService?.getPublisher?.(),
+      this.logger,
+      verifyKey,
+      now,
+    );
     if (cached) {
       return cached;
     }
@@ -635,7 +554,13 @@ export class ApiKeysService extends BaseService<
     for (const key of fingerprintMatches as ApiKeyDocument[]) {
       const isValid = await this.verifyApiKey(plainKey, key.key);
       if (isValid) {
-        await this.writeVerifiedKeyCache(verifyKey, key, now);
+        await writeVerifiedKeyCache(
+          this.redisService?.getPublisher?.(),
+          this.logger,
+          verifyKey,
+          key,
+          now,
+        );
         return key;
       }
     }
@@ -684,67 +609,14 @@ export class ApiKeysService extends BaseService<
    * and flush it on the next write.
    */
   async updateLastUsed(keyId: string, ip?: string): Promise<void> {
-    const client = this.redisService?.getPublisher?.();
-    let incrementBy = 1;
-
-    if (client) {
-      const gateKey = `${ApiKeysService.LAST_USED_GATE_PREFIX}${keyId}`;
-      const pendingKey = `${ApiKeysService.LAST_USED_PENDING_PREFIX}${keyId}`;
-      try {
-        const acquired = await client.set(
-          gateKey,
-          '1',
-          'EX',
-          ApiKeysService.LAST_USED_THROTTLE_SECONDS,
-          'NX',
-        );
-        if (acquired !== 'OK') {
-          const pipeline = client.pipeline();
-          pipeline.incr(pendingKey);
-          pipeline.expire(
-            pendingKey,
-            ApiKeysService.LAST_USED_THROTTLE_SECONDS * 60,
-          );
-          await pipeline.exec();
-          return;
-        }
-
-        const pendingRaw = await client.getdel(pendingKey);
-        const pendingCount = pendingRaw ? Number.parseInt(pendingRaw, 10) : 0;
-        if (Number.isFinite(pendingCount) && pendingCount > 0) {
-          incrementBy += pendingCount;
-        }
-      } catch (error: unknown) {
-        this.logger?.warn(
-          'API key lastUsed throttle fallback due to Redis error',
-          {
-            error: (error as Error)?.message,
-            keyId,
-          },
-        );
-      }
-    } else {
-      const nowMs = Date.now();
-      const windowMs = ApiKeysService.LAST_USED_THROTTLE_SECONDS * 1000;
-      const throttleMap = this.localLastUsedThrottle;
-      if (throttleMap) {
-        const entry = throttleMap.get(keyId);
-        if (entry && nowMs - entry.lastFlushedAtMs < windowMs) {
-          entry.pendingCount += 1;
-          return;
-        }
-        if (entry) {
-          incrementBy += entry.pendingCount;
-        } else if (
-          throttleMap.size >= ApiKeysService.LOCAL_THROTTLE_MAX_ENTRIES
-        ) {
-          const oldest = throttleMap.keys().next().value;
-          if (oldest) {
-            throttleMap.delete(oldest);
-          }
-        }
-        throttleMap.set(keyId, { lastFlushedAtMs: nowMs, pendingCount: 0 });
-      }
+    const incrementBy = await takeLastUsedIncrement(
+      this.redisService?.getPublisher?.(),
+      this.logger,
+      this.localLastUsedThrottle,
+      keyId,
+    );
+    if (incrementBy === null) {
+      return;
     }
 
     void this.delegate
@@ -787,7 +659,8 @@ export class ApiKeysService extends BaseService<
       return ActionOrigin.API;
     }
 
-    const expected = this.signActionOrigin(
+    const expected = signActionOrigin(
+      this.actionOriginSecret(),
       origin,
       apiKey.userId,
       apiKey.organizationId,
@@ -951,99 +824,6 @@ export class ApiKeysService extends BaseService<
       this.configService.get('GENFEEDAI_API_KEY'),
       supplied,
     );
-  }
-
-  private buildApiKeyMetadata(
-    dto: Pick<CreateApiKeyDto, 'allowedBrandIds' | 'metadata'> & {
-      organizationId: string;
-      userId: string;
-    },
-    keyFingerprint: string,
-    trustedOrigin?: ActionOrigin.CLI | ActionOrigin.MCP | ActionOrigin.UI,
-  ): Record<string, unknown> | undefined {
-    // The brand allowlist comes only from the validated field, never from
-    // caller metadata, so it always names live brands of this organization.
-    const {
-      [API_KEY_ALLOWED_BRANDS_METADATA_KEY]: _untrustedAllowedBrands,
-      ...metadataWithoutBrands
-    } = dto.metadata ?? {};
-    const brandMetadata = dto.allowedBrandIds
-      ? { [API_KEY_ALLOWED_BRANDS_METADATA_KEY]: [...dto.allowedBrandIds] }
-      : {};
-    const metadata = this.buildOriginMetadata(
-      { ...dto, metadata: dto.metadata ? metadataWithoutBrands : undefined },
-      keyFingerprint,
-      trustedOrigin,
-    );
-    return metadata || dto.allowedBrandIds
-      ? { ...metadata, ...brandMetadata }
-      : undefined;
-  }
-
-  private buildOriginMetadata(
-    dto: Pick<CreateApiKeyDto, 'metadata'> & {
-      organizationId: string;
-      userId: string;
-    },
-    keyFingerprint: string,
-    trustedOrigin?: ActionOrigin.CLI | ActionOrigin.MCP | ActionOrigin.UI,
-  ): Record<string, unknown> | undefined {
-    const {
-      [API_KEY_ACTION_ORIGIN_METADATA_KEY]: _untrustedOrigin,
-      [API_KEY_ACTION_ORIGIN_PROOF_METADATA_KEY]: _untrustedProof,
-      [CONNECT_GENFEED_VERIFICATION_METADATA_KEY]:
-        _untrustedConnectGenfeedVerification,
-      ...untrustedMetadata
-    } = dto.metadata ?? {};
-    // Organization switching is granted only by the OAuth consent flow, which
-    // issues its keys with a trusted origin; a caller-supplied value is dropped.
-    const {
-      [MCP_ACTIVE_ORGANIZATION_METADATA_KEY]: _untrustedActiveOrganization,
-      [MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY]: _untrustedCanSwitch,
-      ...unprivilegedMetadata
-    } = untrustedMetadata;
-    const safeMetadata = trustedOrigin
-      ? untrustedMetadata
-      : unprivilegedMetadata;
-    if (!trustedOrigin) {
-      return dto.metadata ? safeMetadata : undefined;
-    }
-
-    const proof = this.signActionOrigin(
-      trustedOrigin,
-      dto.userId,
-      dto.organizationId,
-      keyFingerprint,
-    );
-    if (!proof) {
-      throw new InternalServerErrorException(
-        'Action-origin signing is unavailable for trusted API key issuance.',
-      );
-    }
-    return {
-      ...safeMetadata,
-      [API_KEY_ACTION_ORIGIN_METADATA_KEY]: trustedOrigin,
-      [API_KEY_ACTION_ORIGIN_PROOF_METADATA_KEY]: proof,
-    };
-  }
-
-  private signActionOrigin(
-    origin: ActionOrigin.CLI | ActionOrigin.MCP | ActionOrigin.UI,
-    userId: string,
-    organizationId: string,
-    keyFingerprint: string | null,
-  ): string | undefined {
-    const secret =
-      this.configService.get('GENFEEDAI_API_KEY') ||
-      this.configService.get('BETTER_AUTH_SECRET');
-    if (typeof secret !== 'string' || secret.length === 0) {
-      return undefined;
-    }
-
-    return crypto
-      .createHmac('sha256', secret)
-      .update(`${origin}:${userId}:${organizationId}:${keyFingerprint ?? ''}`)
-      .digest('base64url');
   }
 
   /** Revoke an API key */

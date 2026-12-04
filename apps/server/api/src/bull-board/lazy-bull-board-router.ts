@@ -115,9 +115,7 @@ export function createLazyBullBoardRouter(
   }) as LazyBullBoardRouter;
 
   handler.close = async (): Promise<void> => {
-    if (building) {
-      await building.catch(() => undefined);
-    }
+    await building?.catch(() => undefined);
     const queuesToClose = activeQueues;
     const connectionToClose = ownedConnection;
     activeQueues = [];

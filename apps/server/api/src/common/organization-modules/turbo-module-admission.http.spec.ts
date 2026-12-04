@@ -39,13 +39,11 @@ describe('Turbo HTTP organization module admission', () => {
       .mockResolvedValue({ jobId: 'job-1', status: 'queued' });
     const admission = new OrganizationModuleAccessService(
       {
-        organization: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
-        organizationSetting: {
-          findUnique: vi.fn(async () => ({
-            isReleasePreviewEnabled: false,
-            // Hidden by the organization: never refuses API or MCP work.
-            moduleOverrides: { turbo: false },
-          })),
+        // Hidden by the organization: never refuses API or MCP work.
+        organization: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ id: 'org-1', settings: { id: 'settings-1' } }),
         },
       } as never,
       { isSubscriptionGatedFresh: vi.fn().mockResolvedValue(true) } as never,

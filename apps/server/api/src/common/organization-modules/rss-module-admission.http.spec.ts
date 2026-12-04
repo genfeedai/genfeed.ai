@@ -95,13 +95,8 @@ describe('RSS HTTP Publishing module admission', () => {
         organization: {
           findFirst: vi.fn(async ({ where }: { where: { id: string } }) => ({
             id: where.id,
+            settings: settingsByOrganization.get(where.id) ?? null,
           })),
-        },
-        organizationSetting: {
-          findUnique: vi.fn(
-            async ({ where }: { where: { organizationId: string } }) =>
-              settingsByOrganization.get(where.organizationId) ?? null,
-          ),
         },
       } as never,
       { isSubscriptionGatedFresh: vi.fn().mockResolvedValue(true) } as never,

@@ -45,11 +45,10 @@ describe('platform kill switch HTTP admission', () => {
     upscaleImage = vi.fn().mockResolvedValue({ id: 'image-1' });
     const admission = new OrganizationModuleAccessService(
       {
-        organization: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
-        organizationSetting: {
-          findUnique: vi.fn().mockResolvedValue({
-            isReleasePreviewEnabled: false,
-          }),
+        organization: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ id: 'org-1', settings: { id: 'settings-1' } }),
         },
       } as never,
       { isSubscriptionGatedFresh: vi.fn().mockResolvedValue(false) } as never,

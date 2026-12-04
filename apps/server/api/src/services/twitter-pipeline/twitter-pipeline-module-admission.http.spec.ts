@@ -46,12 +46,8 @@ describe('X pipeline HTTP module admission', () => {
         organization: {
           findFirst: vi.fn(async ({ where }: { where: { id: string } }) => ({
             id: where.id,
+            settings: releases === null ? null : { id: 'settings-1' },
           })),
-        },
-        organizationSetting: {
-          findUnique: vi.fn(async () =>
-            releases === null ? null : { isReleasePreviewEnabled: false },
-          ),
         },
       } as never,
       paid as never,

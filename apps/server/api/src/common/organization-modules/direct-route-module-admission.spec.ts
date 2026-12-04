@@ -144,8 +144,9 @@ describe('direct product route module admission inventory', () => {
     '$controller.name denies new work before route effects for unresolved settings and admits it for unreleased modules, except Discovery without a subscription',
     async ({ controller }) => {
       const prisma = {
-        organization: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
-        organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
+        organization: {
+          findFirst: vi.fn().mockResolvedValue({ id: 'org-1', settings: null }),
+        },
       };
       const access = new OrganizationModuleAccessService(
         prisma as never,
@@ -189,8 +190,9 @@ describe('direct product route module admission inventory', () => {
             await expect(guard.canActivate(request)).rejects.toMatchObject({
               status: 503,
             });
-            prisma.organizationSetting.findUnique.mockResolvedValueOnce({
-              isReleasePreviewEnabled: false,
+            prisma.organization.findFirst.mockResolvedValueOnce({
+              id: 'org-1',
+              settings: { id: 'settings-1' },
             });
             if (policy?.moduleId === 'discovery') {
               await expect(guard.canActivate(request)).rejects.toMatchObject({
@@ -217,16 +219,9 @@ describe('direct product route module admission inventory', () => {
       const access = new OrganizationModuleAccessService(
         {
           organization: {
-            findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }),
-          },
-          organizationSetting: {
-            findUnique: vi.fn().mockResolvedValue({
-              moduleOverrides: {
-                motion: false,
-                clipper: false,
-                turbo: false,
-                editor: false,
-              },
+            findFirst: vi.fn().mockResolvedValue({
+              id: 'org-1',
+              settings: { id: 'settings-1' },
             }),
           },
         } as never,
@@ -289,11 +284,10 @@ describe('direct product route module admission inventory', () => {
     const isSubscriptionGatedFresh = vi.fn().mockResolvedValue(true);
     const creditAccess = new OrganizationModuleAccessService(
       {
-        organization: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
-        organizationSetting: {
-          findUnique: vi.fn().mockResolvedValue({
-            moduleOverrides: { motion: false },
-          }),
+        organization: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ id: 'org-1', settings: { id: 'settings-1' } }),
         },
       } as never,
       { isSubscriptionGatedFresh } as never,

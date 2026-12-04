@@ -12,6 +12,11 @@ import { QueryBuilder } from '@api/helpers/utils/query-builder.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  buildReadCacheTags,
+  buildWriteCacheTags,
+  extractOrganizationId,
+} from '@api/shared/services/base/base-cache-tags.util';
+import {
   BaseQueryNormalizationAdapter,
   type PopulateInput,
   type PrismaFilter,
@@ -19,10 +24,8 @@ import {
 } from '@api/shared/services/base/base-query-normalization.adapter';
 import type { TenantScopeAccess } from '@api/shared/services/base/tenant-scope';
 import {
-  GLOBAL_PAGINATED_QUERY_CACHE_TAG,
   generateQueryCacheKey,
   invalidateCollectionQueryCache,
-  paginatedQueryCacheTag,
 } from '@api/shared/utils/query-cache/query-cache.util';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import type { PopulateOption } from '@genfeedai/contracts/interfaces';
@@ -151,61 +154,6 @@ export abstract class BaseService<
    */
   protected get collectionName(): string {
     return this.modelName;
-  }
-
-  private extractOrganizationId(value: unknown): string | undefined {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      return undefined;
-    }
-    const candidate = (value as Record<string, unknown>).organizationId;
-    if (typeof candidate === 'string' && candidate.length > 0) {
-      return candidate;
-    }
-    if (
-      candidate &&
-      typeof candidate === 'object' &&
-      !Array.isArray(candidate)
-    ) {
-      const equals = (candidate as Record<string, unknown>).equals;
-      if (typeof equals === 'string' && equals.length > 0) {
-        return equals;
-      }
-    }
-    return undefined;
-  }
-
-  private buildReadCacheTags(organizationId?: string): string[] {
-    if (organizationId) {
-      return [
-        `collection:${this.collectionName}:org:${organizationId}`,
-        `query:${this.collectionName}:org:${organizationId}`,
-        `${paginatedQueryCacheTag(this.collectionName)}:org:${organizationId}`,
-        GLOBAL_PAGINATED_QUERY_CACHE_TAG,
-      ];
-    }
-    return [
-      `collection:${this.collectionName}`,
-      `query:${this.collectionName}`,
-      paginatedQueryCacheTag(this.collectionName),
-      GLOBAL_PAGINATED_QUERY_CACHE_TAG,
-    ];
-  }
-
-  private buildWriteCacheTags(organizationId?: string): string[] {
-    if (organizationId) {
-      return [
-        this.collectionName,
-        `collection:${this.collectionName}:org:${organizationId}`,
-        `query:${this.collectionName}:org:${organizationId}`,
-        `${paginatedQueryCacheTag(this.collectionName)}:org:${organizationId}`,
-      ];
-    }
-    return [
-      this.collectionName,
-      `collection:${this.collectionName}`,
-      `query:${this.collectionName}`,
-      paginatedQueryCacheTag(this.collectionName),
-    ];
   }
 
   /**
@@ -381,10 +329,9 @@ export abstract class BaseService<
 
       if (this.cacheService) {
         const organizationId =
-          this.extractOrganizationId(doc) ??
-          this.extractOrganizationId(createDto);
+          extractOrganizationId(doc) ?? extractOrganizationId(createDto);
         await this.cacheService.invalidateByTags(
-          this.buildWriteCacheTags(organizationId),
+          buildWriteCacheTags(this.collectionName, organizationId),
         );
       }
 
@@ -438,8 +385,9 @@ export abstract class BaseService<
             )
           : null;
 
-      const cacheTags = this.buildReadCacheTags(
-        this.extractOrganizationId(where),
+      const cacheTags = buildReadCacheTags(
+        this.collectionName,
+        extractOrganizationId(where),
       );
       let tagEpochs: string[] | null = null;
       if (cacheKey && this.cacheService) {
@@ -708,10 +656,9 @@ export abstract class BaseService<
 
         if (this.cacheService) {
           const organizationId =
-            this.extractOrganizationId(result) ??
-            this.extractOrganizationId(scopedWhere);
+            extractOrganizationId(result) ?? extractOrganizationId(scopedWhere);
           await this.cacheService.invalidateByTags(
-            this.buildWriteCacheTags(organizationId),
+            buildWriteCacheTags(this.collectionName, organizationId),
           );
         }
       } else {
@@ -766,10 +713,9 @@ export abstract class BaseService<
       // response caches such as `/elements` register under.
       if (this.cacheService) {
         const organizationId =
-          this.extractOrganizationId(result) ??
-          this.extractOrganizationId(scopedWhere);
+          extractOrganizationId(result) ?? extractOrganizationId(scopedWhere);
         await this.cacheService.invalidateByTags(
-          this.buildWriteCacheTags(organizationId),
+          buildWriteCacheTags(this.collectionName, organizationId),
         );
       }
 
@@ -819,10 +765,10 @@ export abstract class BaseService<
       });
 
       if (this.cacheService && result.count > 0) {
-        const organizationId = this.extractOrganizationId(scopedWhere);
+        const organizationId = extractOrganizationId(scopedWhere);
         if (organizationId) {
           await this.cacheService.invalidateByTags(
-            this.buildWriteCacheTags(organizationId),
+            buildWriteCacheTags(this.collectionName, organizationId),
           );
         } else {
           await invalidateCollectionQueryCache(
@@ -862,10 +808,9 @@ export abstract class BaseService<
 
         if (this.cacheService) {
           const organizationId =
-            this.extractOrganizationId(result) ??
-            this.extractOrganizationId(scopedWhere);
+            extractOrganizationId(result) ?? extractOrganizationId(scopedWhere);
           await this.cacheService.invalidateByTags(
-            this.buildWriteCacheTags(organizationId),
+            buildWriteCacheTags(this.collectionName, organizationId),
           );
         }
       } else {

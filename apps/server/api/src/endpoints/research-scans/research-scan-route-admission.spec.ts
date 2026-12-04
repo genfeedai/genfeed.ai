@@ -77,9 +77,10 @@ const reflector = new Reflector();
 function guardForOrganizationWithoutPlan() {
   const access = new OrganizationModuleAccessService(
     {
-      organization: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
-      organizationSetting: {
-        findUnique: vi.fn().mockResolvedValue({ id: 'settings-1' }),
+      organization: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({ id: 'org-1', settings: { id: 'settings-1' } }),
       },
     } as never,
     { isSubscriptionGatedFresh: vi.fn().mockResolvedValue(true) } as never,
