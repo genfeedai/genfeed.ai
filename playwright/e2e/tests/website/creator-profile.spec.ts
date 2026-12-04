@@ -48,9 +48,10 @@ test.describe('Creator profile: mobile footer', () => {
       'the Genfeed brand page is not served here',
     );
 
-    const footer = page.getByRole('contentinfo');
-    await footer.scrollIntoViewIfNeeded();
-    const nav = footer.getByRole('navigation', { name: 'Genfeed' });
+    // The footer sits inside <main>, so it has no contentinfo landmark: find it
+    // by its labelled navigation.
+    const nav = page.getByRole('navigation', { exact: true, name: 'Genfeed' });
+    await nav.scrollIntoViewIfNeeded();
     await expect(nav).toBeVisible();
 
     const links = await Promise.all(
