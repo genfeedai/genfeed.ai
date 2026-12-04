@@ -1,11 +1,6 @@
-import {
-  REDACTED_VALUE,
-  redactSensitiveValue,
-} from '@genfeedai/helpers/security/redact-sensitive-value.helper';
+import { redactSensitiveValue } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { type IntegrationEvent, REDIS_EVENTS } from './constants';
 import type { BotManager, OrgIntegration } from './types';
-
-const TELEGRAM_BOT_TOKEN_PATTERN = /\d{6,}:[A-Za-z0-9_-]{20,}\b/g;
 
 export interface BotManagerLogger {
   debug(message: string, context?: unknown): void;
@@ -165,19 +160,7 @@ export abstract class BaseBotManager<TBotInstance = unknown>
       safeError = { raw: String(error) };
     }
 
-    const redactedError = redactSensitiveValue(safeError) as Record<
-      string,
-      unknown
-    >;
-
-    return Object.fromEntries(
-      Object.entries(redactedError).map(([key, value]) => [
-        key,
-        typeof value === 'string'
-          ? value.replace(TELEGRAM_BOT_TOKEN_PATTERN, REDACTED_VALUE)
-          : value,
-      ]),
-    );
+    return redactSensitiveValue(safeError) as Record<string, unknown>;
   }
 
   protected abstract fetchAndAddIntegration(
