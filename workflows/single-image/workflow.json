@@ -1,0 +1,114 @@
+{
+  "key": "single-image",
+  "label": "Single Image",
+  "category": "generation",
+  "description": "Generate an AI image from a source image (img2img)",
+  "icon": "image",
+  "inputVariables": [
+    {
+      "key": "sourceImage",
+      "label": "Source Image",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "stylePrompt",
+      "label": "Style Prompt",
+      "type": "text",
+      "required": false,
+      "defaultValue": "A cinematic, detailed version of this image with enhanced lighting"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "workflow-input-source-image",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Source Image",
+        "config": {
+          "inputName": "sourceImage",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-style-prompt",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "label": "Style Prompt",
+        "config": {
+          "inputName": "stylePrompt",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "A cinematic, detailed version of this image with enhanced lighting"
+        }
+      }
+    },
+    {
+      "id": "image-gen",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 75
+      },
+      "data": {
+        "label": "Image Generator",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "nano-banana-pro"
+          }
+        }
+      }
+    },
+    {
+      "id": "output-image",
+      "type": "genfeedAction",
+      "position": {
+        "x": 700,
+        "y": 75
+      },
+      "data": {
+        "label": "Final Image",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "image"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-image",
+      "source": "workflow-input-source-image",
+      "target": "image-gen",
+      "sourceHandle": "value",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-prompt",
+      "source": "workflow-input-style-prompt",
+      "target": "image-gen",
+      "sourceHandle": "value",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-output",
+      "source": "image-gen",
+      "target": "output-image",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "value"
+    }
+  ]
+}

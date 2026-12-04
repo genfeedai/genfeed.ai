@@ -1,0 +1,404 @@
+{
+  "key": "full-pipeline",
+  "label": "Full Content Pipeline",
+  "category": "generation",
+  "description": "Complete workflow: concept to three scene images to two videos to one stitched video",
+  "icon": "film",
+  "inputVariables": [
+    {
+      "key": "concept",
+      "label": "Concept",
+      "type": "text",
+      "required": false,
+      "defaultValue": "Create a 3-scene story about a robot discovering nature for the first time. Scene 1: Robot in city. Scene 2: Robot enters forest. Scene 3: Robot watches sunset."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "workflow-input-concept",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "label": "Concept",
+        "config": {
+          "inputName": "concept",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Create a 3-scene story about a robot discovering nature for the first time. Scene 1: Robot in city. Scene 2: Robot enters forest. Scene 3: Robot watches sunset."
+        }
+      }
+    },
+    {
+      "id": "scene-1-brief",
+      "type": "genfeedAction",
+      "position": {
+        "x": 300,
+        "y": 0
+      },
+      "data": {
+        "label": "Scene 1 Brief",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are a visual story director. The story concept is: {{concept}}. Write one detailed image generation prompt for scene 1 of 3: include setting, lighting, mood, camera angle and specific details, and keep the characters consistent across scenes. Reply with the prompt only.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "scene-1-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 620,
+        "y": 0
+      },
+      "data": {
+        "label": "Scene 1 Prompt",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 512,
+            "temperature": 0.8
+          }
+        }
+      }
+    },
+    {
+      "id": "scene-1-image",
+      "type": "genfeedAction",
+      "position": {
+        "x": 940,
+        "y": 0
+      },
+      "data": {
+        "label": "Scene 1 Image",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "nano-banana-pro"
+          }
+        }
+      }
+    },
+    {
+      "id": "scene-2-brief",
+      "type": "genfeedAction",
+      "position": {
+        "x": 300,
+        "y": 150
+      },
+      "data": {
+        "label": "Scene 2 Brief",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are a visual story director. The story concept is: {{concept}}. Write one detailed image generation prompt for scene 2 of 3: include setting, lighting, mood, camera angle and specific details, and keep the characters consistent across scenes. Reply with the prompt only.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "scene-2-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 620,
+        "y": 150
+      },
+      "data": {
+        "label": "Scene 2 Prompt",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 512,
+            "temperature": 0.8
+          }
+        }
+      }
+    },
+    {
+      "id": "scene-2-image",
+      "type": "genfeedAction",
+      "position": {
+        "x": 940,
+        "y": 150
+      },
+      "data": {
+        "label": "Scene 2 Image",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "nano-banana-pro"
+          }
+        }
+      }
+    },
+    {
+      "id": "scene-3-brief",
+      "type": "genfeedAction",
+      "position": {
+        "x": 300,
+        "y": 300
+      },
+      "data": {
+        "label": "Scene 3 Brief",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are a visual story director. The story concept is: {{concept}}. Write one detailed image generation prompt for scene 3 of 3: include setting, lighting, mood, camera angle and specific details, and keep the characters consistent across scenes. Reply with the prompt only.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "scene-3-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 620,
+        "y": 300
+      },
+      "data": {
+        "label": "Scene 3 Prompt",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 512,
+            "temperature": 0.8
+          }
+        }
+      }
+    },
+    {
+      "id": "scene-3-image",
+      "type": "genfeedAction",
+      "position": {
+        "x": 940,
+        "y": 300
+      },
+      "data": {
+        "label": "Scene 3 Image",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "nano-banana-pro"
+          }
+        }
+      }
+    },
+    {
+      "id": "video-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1260,
+        "y": 50
+      },
+      "data": {
+        "label": "Scene 1-2 Video",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "veo-3.1",
+            "aspectRatio": "16:9",
+            "duration": 6,
+            "resolution": "1080p",
+            "generate_audio": true,
+            "negativePrompt": "blurry, distorted, artifacts"
+          }
+        }
+      }
+    },
+    {
+      "id": "video-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1260,
+        "y": 250
+      },
+      "data": {
+        "label": "Scene 2-3 Video",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "veo-3.1",
+            "aspectRatio": "16:9",
+            "duration": 6,
+            "resolution": "1080p",
+            "generate_audio": true,
+            "negativePrompt": "blurry, distorted, artifacts"
+          }
+        }
+      }
+    },
+    {
+      "id": "stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1580,
+        "y": 150
+      },
+      "data": {
+        "label": "Video Stitcher",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "crossfade",
+            "transitionDuration": 0.5,
+            "audioCodec": "aac",
+            "outputQuality": "full",
+            "seamlessLoop": true
+          }
+        }
+      }
+    },
+    {
+      "id": "output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1900,
+        "y": 150
+      },
+      "data": {
+        "label": "Final Video",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-concept-scene-1",
+      "source": "workflow-input-concept",
+      "target": "scene-1-brief",
+      "sourceHandle": "value",
+      "targetHandle": "concept"
+    },
+    {
+      "id": "edge-brief-scene-1",
+      "source": "scene-1-brief",
+      "target": "scene-1-prompt",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-prompt-scene-1",
+      "source": "scene-1-prompt",
+      "target": "scene-1-image",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-concept-scene-2",
+      "source": "workflow-input-concept",
+      "target": "scene-2-brief",
+      "sourceHandle": "value",
+      "targetHandle": "concept"
+    },
+    {
+      "id": "edge-brief-scene-2",
+      "source": "scene-2-brief",
+      "target": "scene-2-prompt",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-prompt-scene-2",
+      "source": "scene-2-prompt",
+      "target": "scene-2-image",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-concept-scene-3",
+      "source": "workflow-input-concept",
+      "target": "scene-3-brief",
+      "sourceHandle": "value",
+      "targetHandle": "concept"
+    },
+    {
+      "id": "edge-brief-scene-3",
+      "source": "scene-3-brief",
+      "target": "scene-3-prompt",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-prompt-scene-3",
+      "source": "scene-3-prompt",
+      "target": "scene-3-image",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-img1-video1",
+      "source": "scene-1-image",
+      "target": "video-1",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-img2-video1",
+      "source": "scene-2-image",
+      "target": "video-1",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "lastFrame"
+    },
+    {
+      "id": "edge-prompt1-video1",
+      "source": "scene-1-prompt",
+      "target": "video-1",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-img2-video2",
+      "source": "scene-2-image",
+      "target": "video-2",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-img3-video2",
+      "source": "scene-3-image",
+      "target": "video-2",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "lastFrame"
+    },
+    {
+      "id": "edge-prompt2-video2",
+      "source": "scene-2-prompt",
+      "target": "video-2",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-video1-stitch",
+      "source": "video-1",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "edge-video2-stitch",
+      "source": "video-2",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "edge-stitch-output",
+      "source": "stitch",
+      "target": "output-video",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    }
+  ]
+}

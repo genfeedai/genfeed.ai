@@ -49,8 +49,20 @@
       "sha256": "83c5158456f1840e81ac310dd24c60b958176c96addf8febf9535b08510d735d"
     },
     {
+      "path": "full-pipeline/workflow.json",
+      "sha256": "b9dd8d963da7f7c72f7c2f5da655c90675a8975ebc2b1ec0be720eb656ad3dcd"
+    },
+    {
       "path": "generate-speaking-scenes/workflow.json",
       "sha256": "f9de1888512723136d5d8de4f102e709716203a7a36f783873c34d7307df9b53"
+    },
+    {
+      "path": "image-series/workflow.json",
+      "sha256": "0c5185ccb1462765738870205975804ffab32eaef37fdb8c939d500df6929bbe"
+    },
+    {
+      "path": "image-to-video/workflow.json",
+      "sha256": "799ae42fd73cdc6d6235b53635b84563a6390a7ac30b43128521d5df5198abd0"
     },
     {
       "path": "instagram-remix-review/workflow.json",
@@ -81,8 +93,20 @@
       "sha256": "f63276feba1565853f06caf7bc9346b53fd2141dbc9397c16a4077a29ee2e260"
     },
     {
+      "path": "single-image/workflow.json",
+      "sha256": "c641f02c2840b81e84bf8a1c47ce38174fd5c87cf20d57ceb0f6011504424b0b"
+    },
+    {
+      "path": "single-video/workflow.json",
+      "sha256": "69b11f81cf82304787960b2da6c02c80be3c931ac7270d44e3b3c188c2a3468b"
+    },
+    {
       "path": "social-media-video-series/workflow.json",
       "sha256": "181769c4773768b9aad571386f88f4185c3de70024469426e214e955007a9d80"
+    },
+    {
+      "path": "talking-influencer-reel/workflow.json",
+      "sha256": "2cb43915d695e29227c4b2df98a5ad8c5163a6fe5fe0ce7281978e4b61695e97"
     },
     {
       "path": "virtual-staging-rescue/workflow.json",
@@ -114,7 +138,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "ff4dd3d4cdf4b19945c562b42ff6c0f27090d039",
-  "sourceCommittedAt": "2026-11-29T10:05:44.000Z",
+  "sourceCommit": "4815f85f90e846766ad6fe77b4533ca33b23f649",
+  "sourceCommittedAt": "2026-12-04T22:58:09.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
