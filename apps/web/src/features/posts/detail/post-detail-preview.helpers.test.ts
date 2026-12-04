@@ -125,6 +125,28 @@ describe('buildPostTargetPreview', () => {
     ]);
   });
 
+  it('hands the stored pixel size of an attached video to the preview', () => {
+    const preview = buildPostTargetPreview(
+      makePost({
+        ingredients: [
+          makeIngredient({
+            category: IngredientCategory.VIDEO,
+            id: 'reel',
+            ingredientUrl: 'https://cdn.example.com/reel.mp4',
+            metadataHeight: 1920,
+            metadataWidth: 1080,
+          }),
+        ],
+      }),
+      '',
+      undefined,
+    );
+
+    expect(preview?.release.media).toMatchObject([
+      { assetId: 'reel', height: 1920, width: 1080 },
+    ]);
+  });
+
   it.each([
     ['the post visibility', PostVisibility.PRIVATE, {}, 'private'],
     ['the saved setting', undefined, { privacyStatus: 'unlisted' }, 'unlisted'],
