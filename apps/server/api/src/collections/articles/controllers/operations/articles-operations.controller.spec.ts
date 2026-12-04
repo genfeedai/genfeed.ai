@@ -12,9 +12,11 @@ import { MembersService } from '@api/collections/members/services/members.servic
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
+import { REQUEST_TIMEOUT_MS } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
+import { TimeoutInterceptor } from '@api/interceptors/timeout.interceptor';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
@@ -29,10 +31,34 @@ import {
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import { HttpStatus } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { delay, firstValueFrom, of } from 'rxjs';
 import type { Request } from 'express';
 
 describe('ArticlesOperationsController', () => {
+  it('lets a generation outlast the 30 second default request deadline', async () => {
+    const handler = ArticlesOperationsController.prototype.generateArticles;
+    const budget = Reflect.getMetadata(REQUEST_TIMEOUT_MS, handler);
+    expect(budget).toBe(290_000);
+
+    vi.useFakeTimers();
+    try {
+      const context = {
+        getHandler: () => handler,
+      } as unknown as Parameters<TimeoutInterceptor['intercept']>[0];
+      const response = firstValueFrom(
+        new TimeoutInterceptor(new Reflector()).intercept(context, {
+          handle: () => of({ generated: true }).pipe(delay(67_000)),
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(67_000);
+      await expect(response).resolves.toEqual({ generated: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   let controller: ArticlesOperationsController;
   let service: ArticlesService;
 
