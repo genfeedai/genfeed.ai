@@ -137,7 +137,7 @@ export const AGENT_OTHER_TOOLS: SourceTool[] = [
           type: 'string',
         },
       },
-      dependentRequired: { status: ['turboRunId'] },
+      dependencies: { status: ['turboRunId'] },
       required: [],
       type: 'object',
     },
