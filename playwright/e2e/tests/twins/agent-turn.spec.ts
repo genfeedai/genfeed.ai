@@ -5,14 +5,6 @@ import { apiGet, apiPostRaw, signUpTwinUser, type TwinUser } from './session';
 
 const LLM_HOST = 'openrouter.ai';
 
-async function credits(user: TwinUser): Promise<number> {
-  const response = await apiGet<{ data: { total: number } }>(
-    '/subscriptions/current/credits',
-    user,
-  );
-  return response.data.total;
-}
-
 async function llmCalls(): Promise<number> {
   return (await readJournal({ host: LLM_HOST, twin: 'llm' })).length;
 }
@@ -46,6 +38,7 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
 
   test('a scripted turn reaches the twin and its reply lands in the thread', async () => {
     const user = await signUpTwinUser();
+    await buyPlan(user);
     const { response, turn } = await startTurn(user, 'twin-hello');
     expect(response.status).toBeLessThan(300);
 
@@ -60,7 +53,8 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
 
   test('a failed turn is reported and spends no credits', async () => {
     const user = await signUpTwinUser();
-    const before = await credits(user);
+    await buyPlan(user);
+    const before = (await credits(user)).total;
     const { turn } = await startTurn(user, 'twin-fail');
 
     await expect
@@ -73,6 +67,6 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
       body: await threadText(user, turn.threadId),
       contentType: 'application/json',
     });
-    expect(await credits(user)).toBe(before);
+    expect((await credits(user)).total).toBe(before);
   });
 });
