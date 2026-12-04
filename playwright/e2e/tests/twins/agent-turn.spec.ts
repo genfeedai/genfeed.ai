@@ -27,13 +27,13 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
     await resetTwins();
   });
 
-  test('a scripted turn reaches the twin and its reply comes back', async (_fixtures, testInfo) => {
+  test('a scripted turn reaches the twin and its reply comes back', async () => {
     const user = await signUpTwinUser();
 
     const turn = await apiPost<unknown>('/agent/threads/turns', user, {
       content: 'twin-hello',
     });
-    await testInfo.attach('turn.json', {
+    await test.info().attach('turn.json', {
       body: JSON.stringify(turn, null, 2),
       contentType: 'application/json',
     });
@@ -42,14 +42,14 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
     expect(JSON.stringify(turn)).toContain('Hello from the twin.');
   });
 
-  test('a failed turn is reported and spends no credits', async (_fixtures, testInfo) => {
+  test('a failed turn is reported and spends no credits', async () => {
     const user = await signUpTwinUser();
     const before = await credits(user);
 
     const response = await apiPostRaw('/agent/threads/turns', user, {
       content: 'twin-fail',
     });
-    await testInfo.attach('failed-turn.txt', {
+    await test.info().attach('failed-turn.txt', {
       body: `${response.status}\n${await response.text()}`,
       contentType: 'text/plain',
     });
