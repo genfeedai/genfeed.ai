@@ -472,7 +472,7 @@ export default function PostDetail({
             gap={CardGap.SM}
             isHeaderInside
             label={translate('threadFooter.firstComment')}
-            labelAs="p"
+            labelAs="h4"
             padding={CardPadding.SM}
             variant={CardVariant.BORDERED}
           >
