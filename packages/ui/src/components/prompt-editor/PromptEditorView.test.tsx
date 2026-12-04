@@ -180,6 +180,66 @@ describe('PromptEditorView', () => {
     expect(editor).toHaveAttribute('contenteditable', 'false');
   });
 
+  it('does not report a prompt change when the editor is only enabled or disabled', async () => {
+    const onValueChange = vi.fn();
+    const onDocumentChange = vi.fn();
+    const { rerender } = render(
+      <PromptEditorView
+        onDocumentChange={onDocumentChange}
+        onValueChange={onValueChange}
+        value="restored draft"
+      />,
+    );
+    const editor = await screen.findByRole('textbox', { name: 'Prompt' });
+
+    rerender(
+      <PromptEditorView
+        isDisabled
+        onDocumentChange={onDocumentChange}
+        onValueChange={onValueChange}
+        value="restored draft"
+      />,
+    );
+    await waitFor(() =>
+      expect(editor).toHaveAttribute('contenteditable', 'false'),
+    );
+    rerender(
+      <PromptEditorView
+        onDocumentChange={onDocumentChange}
+        onValueChange={onValueChange}
+        value="restored draft"
+      />,
+    );
+    await waitFor(() =>
+      expect(editor).toHaveAttribute('contenteditable', 'true'),
+    );
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onDocumentChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps a restored multi-line prompt without reporting it back', async () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(
+      <PromptEditorView onValueChange={onValueChange} value="" />,
+    );
+    await screen.findByRole('textbox', { name: 'Prompt' });
+
+    rerender(
+      <PromptEditorView onValueChange={onValueChange} value={'one\ntwo'} />,
+    );
+    rerender(
+      <PromptEditorView onValueChange={onValueChange} value={'one\ntwo'} />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Prompt' })).toHaveTextContent(
+        'one',
+      ),
+    );
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it('pastes plain text only', async () => {
     const onValueChange = vi.fn();
     render(<PromptEditorView onValueChange={onValueChange} value="" />);
