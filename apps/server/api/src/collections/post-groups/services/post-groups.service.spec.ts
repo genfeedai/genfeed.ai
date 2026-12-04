@@ -159,6 +159,7 @@ describe('PostGroupsService', () => {
       findFirst: ReturnType<typeof vi.fn>;
       findMany: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
+      updateMany: ReturnType<typeof vi.fn>;
     };
     publishApproval: {
       findFirst: ReturnType<typeof vi.fn>;
@@ -212,6 +213,7 @@ describe('PostGroupsService', () => {
           .mockImplementation(({ data }) =>
             Promise.resolve(makeGroup({ ...data, id: 'group-1' })),
           ),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       publishApproval: {
         findFirst: vi.fn(),
@@ -1084,6 +1086,19 @@ describe('PostGroupsService', () => {
     await expect(
       service.create('org-1', 'user-1', body, 'same-request'),
     ).rejects.toBe(unavailable);
+    expect(prisma.postGroup.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          statusTransitions: expect.arrayContaining([
+            expect.objectContaining({
+              actorId: 'user-1',
+              reason: expect.stringContaining('Approval of the release failed'),
+              to: ReleaseStatus.PAUSED,
+            }),
+          ]),
+        },
+      }),
+    );
     await expect(
       service.create('org-1', 'user-1', body, 'same-request'),
     ).resolves.toMatchObject({
@@ -2485,6 +2500,28 @@ describe('PostGroupsService', () => {
       prisma,
     );
     expect(result.status).toBe(ReleaseStatus.PAUSED);
+    expect(result.statusTransitions?.at(-1)).toMatchObject({
+      actorId: 'user-1',
+      from: ReleaseStatus.SCHEDULED,
+      reason: 'Release targets moved to paused',
+      to: ReleaseStatus.PAUSED,
+    });
+    expect(prisma.post.updateMany).toHaveBeenCalledWith({
+      data: { targetExecutionState: TargetExecutionState.PAUSED },
+      where: expect.objectContaining({
+        parentId: 'target-1',
+        targetExecutionState: { in: [TargetExecutionState.SCHEDULED] },
+      }),
+    });
+    expect(prisma.postGroup.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          statusTransitions: expect.arrayContaining([
+            expect.objectContaining({ to: ReleaseStatus.PAUSED }),
+          ]),
+        },
+      }),
+    );
   });
 
   it('requeues a failed target through the canonical publish worker path', async () => {

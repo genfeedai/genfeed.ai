@@ -21,6 +21,11 @@ import {
 } from '@api/collections/post-groups/services/post-group-release-binding.util';
 import { deriveReleaseTitle } from '@api/collections/post-groups/services/post-group-release-projection.util';
 import {
+  approvalFailureReason,
+  moveCommentRows,
+  trackStatus,
+} from '@api/collections/post-groups/services/post-group-release-transition.util';
+import {
   applyReleaseTargetUpdates,
   GROUP_ACTION_STATES,
   type PostGroupTargetOperationDependencies,
@@ -874,6 +879,8 @@ export class PostGroupsService {
         userId,
         release.id,
         TargetExecutionState.PAUSED,
+        undefined,
+        approvalFailureReason(error),
       );
       throw error;
     }
@@ -887,6 +894,7 @@ export class PostGroupsService {
     fromStates: readonly TargetExecutionState[] = Array.from(
       GROUP_ACTION_STATES,
     ) as TargetExecutionState[],
+    reason = `Release targets moved to ${nextState}`,
   ): Promise<IReleaseGroup> {
     const release = await this.prisma.$transaction(async (tx) => {
       const group = await this.persistenceService.getGroupOrThrow(
@@ -899,6 +907,7 @@ export class PostGroupsService {
         organizationId,
         group.id,
       );
+      const settle = trackStatus(tx, this.contractService, group.id, targets);
       for (const target of targets) {
         if (
           !fromStates.includes(
@@ -915,10 +924,16 @@ export class PostGroupsService {
               nextState,
               organizationId,
               postId: target.id,
-              reason: `Release targets moved to ${nextState}`,
+              reason,
             },
             tx,
           );
+          await moveCommentRows(tx, {
+            fromStates,
+            nextState,
+            organizationId,
+            parentId: target.id,
+          });
         } catch (error: unknown) {
           // Resuming (or otherwise re-entering SCHEDULED) fans out over every
           // target in the release. One target failing the channel contract
@@ -964,11 +979,12 @@ export class PostGroupsService {
         }
       }
 
-      return this.persistenceService.hydrateWithDerivedStatus(
+      const moved = await this.persistenceService.hydrateWithDerivedStatus(
         tx,
         organizationId,
         group.id,
       );
+      return settle(moved, { actorId: userId, reason });
     });
     if (nextState === TargetExecutionState.CANCELLED) {
       await invalidateReleaseApprovals(
