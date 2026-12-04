@@ -16,6 +16,7 @@ const fixturesDirectory = path.resolve(
 const { values } = parseArgs({
   options: {
     'cdn-port': { default: '4713', type: 'string' },
+    's3-port': { default: '4714', type: 'string' },
     'api-origin': { default: 'http://127.0.0.1:3010', type: 'string' },
     'control-port': { default: '0', type: 'string' },
     'proxy-port': { default: '0', type: 'string' },
@@ -66,6 +67,9 @@ console.log(
   `export REPLICATE_WEBHOOK_SIGNING_SECRET=${JSON.stringify(replicateWebhookSecret)}`,
 );
 console.log(`export GENFEEDAI_CDN_URL=${JSON.stringify(cdnOrigin)}`);
+console.log(
+  `export AWS_ENDPOINT_URL_S3=${JSON.stringify(`http://127.0.0.1:${values['s3-port']}`)}`,
+);
 for (const [name, priceId] of Object.entries(STRIPE_PRICE_ENVIRONMENT)) {
   console.log(`export ${name}=${JSON.stringify(priceId)}`);
 }

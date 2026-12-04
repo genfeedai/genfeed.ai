@@ -127,7 +127,8 @@ async function main() {
     !twinEnvironment.HTTPS_PROXY ||
     !twinEnvironment.NODE_EXTRA_CA_CERTS ||
     !twinEnvironment.STRIPE_WEBHOOK_SIGNING_SECRET ||
-    !twinEnvironment.GENFEEDAI_CDN_URL
+    !twinEnvironment.GENFEEDAI_CDN_URL ||
+    !twinEnvironment.AWS_ENDPOINT_URL_S3
   ) {
     throw new Error('The twins did not print their proxy environment.');
   }
