@@ -20,6 +20,7 @@ const CONTROL_PORT = 4711;
 const PROXY_PORT = 4712;
 const API_PORT = 3010;
 const WORKERS_PORT = 3011;
+const FILES_PORT = 3021;
 const WEB_PORT = 3000;
 
 const root = process.cwd();
@@ -29,7 +30,7 @@ const apiOrigin = `http://127.0.0.1:${API_PORT}`;
 // The browser must reach the API on the host name it reaches the app on, or the
 // session cookie is set for one host and sent to another.
 const browserApiEndpoint = `http://localhost:${API_PORT}/v1`;
-const EXPORT_LINE = /^export ([A-Za-z_]+)=(".*")$/gmu;
+const EXPORT_LINE = /^export ([A-Za-z0-9_]+)=(".*")$/gmu;
 
 const children = [];
 let isCancelled = false;
@@ -125,7 +126,9 @@ async function main() {
   if (
     !twinEnvironment.HTTPS_PROXY ||
     !twinEnvironment.NODE_EXTRA_CA_CERTS ||
-    !twinEnvironment.STRIPE_WEBHOOK_SIGNING_SECRET
+    !twinEnvironment.STRIPE_WEBHOOK_SIGNING_SECRET ||
+    !twinEnvironment.GENFEEDAI_CDN_URL ||
+    !twinEnvironment.AWS_ENDPOINT_URL_S3
   ) {
     throw new Error('The twins did not print their proxy environment.');
   }
@@ -169,6 +172,17 @@ async function main() {
     PORT: String(API_PORT),
   });
   await waitFor('api', `${apiOrigin}/v1/health`);
+
+  // Image and video results go through the files service, which stores them in
+  // the storage twin.
+  // The video renderer is an external of the bundle and is installed beside
+  // the service, so the bundle needs the path to find it.
+  start('files', 'node', ['apps/server/dist/apps/files/main.js'], {
+    ...serverEnvironment,
+    NODE_PATH: path.join(root, 'apps', 'server', 'files', 'node_modules'),
+    PORT: String(FILES_PORT),
+  });
+  await waitFor('files', `http://127.0.0.1:${FILES_PORT}/v1/health`);
 
   start('workers', 'node', ['apps/server/dist/apps/workers/main.js'], {
     ...serverEnvironment,
