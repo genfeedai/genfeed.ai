@@ -1,5 +1,6 @@
 import type { Twin } from './twin.js';
 import { createLlmTwin } from './twins/llm/index.js';
+import { createReplicateTwin } from './twins/replicate/index.js';
 import { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
 import { createStripeTwin } from './twins/stripe/index.js';
 
@@ -8,6 +9,8 @@ export interface ProviderTwinConfig {
   apiOrigin: string;
   /** Value of the API's `STRIPE_WEBHOOK_SIGNING_SECRET`. */
   stripeWebhookSecret: string;
+  /** Value of the API's `REPLICATE_WEBHOOK_SIGNING_SECRET`: `whsec_` plus base64. */
+  replicateWebhookSecret: string;
 }
 
 /**
@@ -22,5 +25,6 @@ export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
       webhookUrl: `${config.apiOrigin}/v1/webhooks/stripe/callback`,
     }),
     createLlmTwin(),
+    createReplicateTwin({ webhookSecret: config.replicateWebhookSecret }),
   ];
 }

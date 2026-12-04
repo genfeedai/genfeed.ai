@@ -26,12 +26,16 @@ const stripeWebhookSecret =
   values['stripe-webhook-secret'] ??
   ['whsec', randomBytes(24).toString('hex')].join('_');
 
+// Replicate signs with a base64 key behind the `whsec_` prefix.
+const replicateWebhookSecret = `whsec_${randomBytes(24).toString('base64')}`;
+
 const engine = await startTwins({
   controlPort: Number(values['control-port']),
   fixturesDirectory,
   proxyPort: Number(values['proxy-port']),
   twins: createProviderTwins({
     apiOrigin: values['api-origin'],
+    replicateWebhookSecret,
     stripeWebhookSecret,
   }),
 });
@@ -42,6 +46,9 @@ for (const [name, value] of Object.entries(engine.env)) {
 }
 console.log(
   `export STRIPE_WEBHOOK_SIGNING_SECRET=${JSON.stringify(stripeWebhookSecret)}`,
+);
+console.log(
+  `export REPLICATE_WEBHOOK_SIGNING_SECRET=${JSON.stringify(replicateWebhookSecret)}`,
 );
 for (const [name, priceId] of Object.entries(STRIPE_PRICE_ENVIRONMENT)) {
   console.log(`export ${name}=${JSON.stringify(priceId)}`);
