@@ -3,6 +3,10 @@ import type { PostGroupsService } from '@api/collections/post-groups/services/po
 import { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import {
+  checkSavedDraftCopy,
+  type DraftCopyChecker,
+} from '@api/services/agent-orchestrator/tools/agent-draft-brand-check.util';
+import {
   readDraftFirstComment,
   saveDraftFirstComment,
 } from '@api/services/agent-orchestrator/tools/agent-draft-first-comment.util';
@@ -474,6 +478,7 @@ const updateAgentDraft = traced(
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
     ingredientsService?: DraftMediaLookup,
+    copyChecker?: DraftCopyChecker,
   ): Promise<AgentToolResult> => {
     const postId = readOptionalString(params.postId);
     const brandId = readOptionalString(params.brandId);
@@ -550,11 +555,20 @@ const updateAgentDraft = traced(
           visibility: resolvePostVisibility(post.visibility),
         })
       : undefined;
+    const brandCheck = await checkSavedDraftCopy({
+      brandId,
+      checker: copyChecker,
+      ctx,
+      params,
+      postId,
+      text: text ?? '',
+    });
     const href = `${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(postId)}`;
     return {
       creditsUsed: 0,
       data: {
         ...serializeAgentPost(post),
+        ...(brandCheck ? { brandCheck } : {}),
         executionState: TargetExecutionState.DRAFT,
         ...(firstCommentId
           ? { firstComment: { id: firstCommentId, text: firstComment?.text } }
@@ -598,9 +612,16 @@ export async function createAgentTextDraft(
   ctx: ToolExecutionContext,
   visibility: PostVisibility,
   ingredientsService?: DraftMediaLookup,
+  copyChecker?: DraftCopyChecker,
 ): Promise<AgentToolResult> {
   if (Object.hasOwn(params, 'postId')) {
-    return updateAgentDraft(postsService, params, ctx, ingredientsService);
+    return updateAgentDraft(
+      postsService,
+      params,
+      ctx,
+      ingredientsService,
+      copyChecker,
+    );
   }
   // A thread carries its validated brand; an MCP caller names it (#10071).
   const brandId =
@@ -657,12 +678,21 @@ export async function createAgentTextDraft(
         visibility,
       })
     : undefined;
+  const brandCheck = await checkSavedDraftCopy({
+    brandId,
+    checker: copyChecker,
+    ctx,
+    params,
+    postId,
+    text,
+  });
   const href = `${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(postId)}`;
   const savedTitle = typeof post.label === 'string' ? post.label : title;
   return {
     creditsUsed: 0,
     data: {
       id: postId,
+      ...(brandCheck ? { brandCheck } : {}),
       ...(firstCommentId
         ? { firstComment: { id: firstCommentId, text: firstComment?.text } }
         : {}),
