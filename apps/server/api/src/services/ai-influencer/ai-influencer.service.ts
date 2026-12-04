@@ -3,7 +3,9 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { type PersonaDocument } from '@api/collections/personas/schemas/persona.schema';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
@@ -22,7 +24,12 @@ import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 
 const AI_INFLUENCER_PREFIX_PATTERN = /^ai-influencer/;
 
@@ -83,7 +90,52 @@ export class AiInfluencerService {
     private readonly twitterService: TwitterService,
     private readonly filesClientService: FilesClientService,
     private readonly loggerService: LoggerService,
+    @Optional()
+    private readonly harnessGenerationService?: HarnessGenerationService,
+    @Optional()
+    private readonly moduleRef?: ModuleRef,
   ) {}
+
+  /**
+   * The persona's brand rules for a caption. The autopilot publishes without
+   * review, so a brand whose rules cannot be read stops the caption instead of
+   * posting in the default style. A persona with no brand has no rules to
+   * apply and keeps its own voice.
+   */
+  private async resolveBrandRules(
+    persona: PersonaDocument,
+    topics: string[],
+  ): Promise<string | undefined> {
+    const personaRecord = persona as Record<string, unknown>;
+    const brandId = this.readString(personaRecord.brandId);
+    const organizationId = this.readString(personaRecord.organizationId);
+    if (!brandId || !organizationId) {
+      return undefined;
+    }
+    const harness =
+      this.harnessGenerationService ??
+      resolveOptionalProvider(this.moduleRef, HarnessGenerationService);
+    if (!harness) {
+      return undefined;
+    }
+    const brief = await harness.resolveTextBrief({
+      brandId,
+      contentType: 'post',
+      includeContentMemory: true,
+      objective: 'engagement',
+      organizationId,
+      platform: 'instagram',
+      topic: topics.join(', ').slice(0, 200) || undefined,
+      userId: this.readString(personaRecord.userId),
+    });
+    const rules = harness.formatBrief(brief).trim();
+    if (!rules || brief?.receipts?.fallback === 'default_packs') {
+      throw new ServiceUnavailableException(
+        'The brand rules for this persona could not be read, so no caption was written. Nothing was posted.',
+      );
+    }
+    return rules;
+  }
 
   private readObjectRecord(value: unknown): Record<string, unknown> | null {
     return value && typeof value === 'object'
@@ -281,8 +333,12 @@ export class AiInfluencerService {
     const niche = this.readString(personaRecord.niche) ?? 'lifestyle';
     const name = persona.label;
     const bio = this.readString(personaRecord.bio) ?? '';
+    const brandRules = await this.resolveBrandRules(persona, topics);
 
     const systemPrompt = [
+      brandRules
+        ? `${brandRules}\n\nWhere the brand rules above disagree with the requirements below, the brand rules win.\n`
+        : '',
       `You are a social media caption writer for an AI influencer named "${name}".`,
       bio ? `Bio: ${bio}` : '',
       `Niche: ${niche}`,
