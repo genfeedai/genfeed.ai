@@ -1059,7 +1059,7 @@ describe('useBrandDetail', () => {
       expect(mockNotifyError).not.toHaveBeenCalled();
     });
 
-    it('gives up on a spinner whose status event never arrives', async () => {
+    it('gives up on each spinner on its own three-minute deadline', async () => {
       const { result } = await renderLoaded();
       vi.useFakeTimers();
       try {
@@ -1069,20 +1069,35 @@ describe('useBrandDetail', () => {
         act(() => {
           result.current.handleGenerateConfirm();
         });
+        act(() => {
+          vi.advanceTimersByTime(170 * 1000);
+        });
+        act(() => {
+          result.current.handleGenerateLogo();
+        });
+        act(() => {
+          result.current.handleGenerateConfirm();
+        });
         expect(result.current.isGeneratingBanner).toBe(true);
+        expect(result.current.isGeneratingLogo).toBe(true);
 
         act(() => {
-          vi.advanceTimersByTime(3 * 60 * 1000);
+          vi.advanceTimersByTime(10 * 1000);
         });
-
         expect(result.current.isGeneratingBanner).toBe(false);
+        expect(result.current.isGeneratingLogo).toBe(true);
+
+        act(() => {
+          vi.advanceTimersByTime(170 * 1000);
+        });
+        expect(result.current.isGeneratingLogo).toBe(false);
       } finally {
         vi.useRealTimers();
       }
     });
   });
 
-  it('tells a failed load apart from a missing brand', async () => {
+  it('settles with no brand and no skeleton when the load fails', async () => {
     mockFindOne.mockRejectedValue(new Error('network'));
 
     const { result } = renderHook(() => useBrandDetail(), {
@@ -1090,7 +1105,7 @@ describe('useBrandDetail', () => {
     });
 
     await waitFor(() => {
-      expect(result.current.isLoadError).toBe(true);
+      expect(result.current.isLoading).toBe(false);
     });
     expect(result.current.brand).toBeNull();
   });

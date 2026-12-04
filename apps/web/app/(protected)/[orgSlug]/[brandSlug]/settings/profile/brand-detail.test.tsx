@@ -60,7 +60,6 @@ function createBrandDetailState(overrides: Record<string, unknown> = {}) {
     hasBrandId: true,
     isGeneratingBanner: false,
     isGeneratingLogo: false,
-    isLoadError: false,
     isLoading: false,
     isUpdating: false,
     ...overrides,
@@ -177,10 +176,7 @@ describe('BrandDetail', () => {
   });
 
   it('offers a retry when the brand could not be loaded', () => {
-    mocks.brandDetail = createBrandDetailState({
-      brand: null,
-      isLoadError: true,
-    });
+    mocks.brandDetail = createBrandDetailState({ brand: null });
     render(<BrandDetail />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
