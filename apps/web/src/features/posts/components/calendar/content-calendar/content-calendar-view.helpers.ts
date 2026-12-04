@@ -3,24 +3,19 @@ import type {
   CalendarOptions,
   Calendar as FullCalendarInstance,
 } from 'fullcalendar';
-import dayGridPlugin from 'fullcalendar/daygrid';
-import interactionPlugin from 'fullcalendar/interaction';
-import listPlugin from 'fullcalendar/list';
 import classicThemePlugin from 'fullcalendar/themes/classic';
-import timeGridPlugin from 'fullcalendar/timegrid';
 import type { ComponentProps, CSSProperties, RefObject } from 'react';
 import type {
   CalendarEventAction,
   CalendarViewKey,
 } from '@/props/components/calendar.props';
 
-export const FULLCALENDAR_PLUGINS = [
-  interactionPlugin,
-  dayGridPlugin,
-  timeGridPlugin,
-  listPlugin,
-  classicThemePlugin,
-];
+// `fullcalendar/all` already carries the interaction, day grid, time grid and
+// list plugins; the classic theme is the one it leaves out. Do not import the
+// `Calendar` class from the bare `fullcalendar` entry: in the production build
+// it resolved to undefined, so `new Calendar()` threw "is not a constructor"
+// and the calendar showed "failed to load".
+export const FULLCALENDAR_PLUGINS = [classicThemePlugin];
 
 export interface AccountPortalEntry {
   accounts: ComponentProps<typeof ConnectedAccountStack>['items'];

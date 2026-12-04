@@ -94,19 +94,12 @@ const calendarMocks = vi.hoisted(() => {
   };
 });
 
-vi.mock('fullcalendar', () => {
+vi.mock('fullcalendar/all', () => {
   return {
     Calendar: calendarMocks.Calendar,
     default: calendarMocks.Calendar,
   };
 });
-
-vi.mock('fullcalendar/daygrid', () => ({ default: { name: 'daygrid' } }));
-vi.mock('fullcalendar/interaction', () => ({
-  default: { name: 'interaction' },
-}));
-vi.mock('fullcalendar/list', () => ({ default: { name: 'list' } }));
-vi.mock('fullcalendar/timegrid', () => ({ default: { name: 'timegrid' } }));
 
 vi.mock('fullcalendar/themes/classic', () => {
   return {

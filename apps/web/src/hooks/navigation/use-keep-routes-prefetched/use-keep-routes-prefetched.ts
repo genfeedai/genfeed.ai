@@ -9,7 +9,7 @@ import { useEffect, useMemo } from 'react';
  * prefetched routes after `staleTimes.static`, 300s) is fetched again, so a
  * click never lands on an expired entry for longer than this window.
  */
-export const ROUTE_PREFETCH_REFRESH_MS = 240_000;
+export const ROUTE_PREFETCH_REFRESH_MS = 30_000;
 
 interface PendingAsk {
   isCanceled: boolean;
