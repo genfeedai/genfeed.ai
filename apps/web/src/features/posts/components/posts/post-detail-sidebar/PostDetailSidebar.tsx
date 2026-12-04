@@ -42,6 +42,7 @@ export default function PostDetailSidebar({
   credential,
   scheduleDraft,
   isPublishBlocked = false,
+  connectChannelHref,
   isSavingSchedule,
   isScheduleDirty,
   isScoringSeo = false,
@@ -67,6 +68,12 @@ export default function PostDetailSidebar({
   const contentId = post?.id ?? '';
   const [activeTab, setActiveTab] = useState<InspectorTab>('publish');
   const [isTikTokReady, setIsTikTokReady] = useState(false);
+  // A draft may target no account on purpose; it cannot publish or schedule
+  // until one is connected (#12102).
+  const hasChannel = Boolean(post?.credential || post?.credentialId);
+  const isChannelReconnectNeeded =
+    hasChannel && post?.credential?.isConnected === false;
+  const isChannelConnected = hasChannel && !isChannelReconnectNeeded;
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const viewableIngredients = useMemo(
     () =>
@@ -176,6 +183,9 @@ export default function PostDetailSidebar({
         isPublished={isPublished}
         browserTimezone={scheduleTimezone}
         isTikTokReady={isTikTokReady}
+        isChannelConnected={isChannelConnected}
+        isChannelReconnectNeeded={isChannelReconnectNeeded}
+        {...(connectChannelHref ? { connectChannelHref } : {})}
         onScheduleChange={onScheduleChange}
         onScheduleSave={onScheduleSave}
         onPublishNow={onPublishNow}

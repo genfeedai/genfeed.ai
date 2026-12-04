@@ -45,6 +45,9 @@ export default function PostSidebarWhenDock({
   isPublished,
   browserTimezone,
   isTikTokReady = true,
+  isChannelConnected = true,
+  isChannelReconnectNeeded = false,
+  connectChannelHref,
   onScheduleChange,
   onScheduleSave,
   onPublishNow,
@@ -104,12 +107,18 @@ export default function PostSidebarWhenDock({
   const activeMode: PublishMode = onPublishNow ? mode : 'schedule';
   const isTikTok = post.platform === CredentialPlatform.TIKTOK;
   const isTikTokBlocked = isTikTok && !isTikTokReady;
-  const missingLabel = isTikTokBlocked
-    ? translate('finishTikTokSettings')
-    : activeMode === 'schedule' && !scheduleDraft
-      ? translate('chooseDateTime')
-      : undefined;
-  const isBlocked = isSavingSchedule || isPublishBlocked || isTikTokBlocked;
+  const isChannelMissing = !isChannelConnected;
+  const missingLabel = isChannelMissing
+    ? translate(
+        isChannelReconnectNeeded ? 'reconnectChannel' : 'connectChannel',
+      )
+    : isTikTokBlocked
+      ? translate('finishTikTokSettings')
+      : activeMode === 'schedule' && !scheduleDraft
+        ? translate('chooseDateTime')
+        : undefined;
+  const isBlocked =
+    isSavingSchedule || isPublishBlocked || isTikTokBlocked || isChannelMissing;
 
   return (
     <div className={DOCK_CLASS_NAME} data-testid="post-when-dock">
@@ -238,6 +247,23 @@ export default function PostSidebarWhenDock({
           onClick={onPublishNow}
         />
       )}
+
+      {isChannelMissing && connectChannelHref ? (
+        <Button
+          asChild
+          variant={ButtonVariant.SECONDARY}
+          withWrapper={false}
+          className="w-full"
+        >
+          <Link href={connectChannelHref}>
+            {translate(
+              isChannelReconnectNeeded
+                ? 'reconnectChannelAction'
+                : 'connectChannelAction',
+            )}
+          </Link>
+        </Button>
+      ) : null}
     </div>
   );
 }

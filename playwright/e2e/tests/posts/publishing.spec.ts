@@ -294,6 +294,7 @@ test.describe('Posts — Publishing', () => {
     const postsPage = new PostsPage(authenticatedPage);
 
     const draftPost = generateMockPost({
+      credentialId: 'mock-credential-pub-sched-001',
       description: 'Schedule this for later',
       id: 'pub-sched-001',
       label: 'To Be Scheduled',
@@ -302,6 +303,43 @@ test.describe('Posts — Publishing', () => {
     });
 
     await scheduleDraftPostForTomorrow(authenticatedPage, postsPage, draftPost);
+  });
+
+  test('blocks Publish now and Schedule while the draft has no connected channel', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+
+    // A draft made before any account was connected carries no credentialId.
+    const draftPost = generateMockPost({
+      description: 'Draft with no channel yet',
+      id: 'pub-nochannel-001',
+      label: 'Draft Without Channel',
+      platform: 'linkedin',
+      status: PostStatus.DRAFT,
+    });
+
+    await mockPostsList(authenticatedPage, [draftPost]);
+    await mockPostDetail(authenticatedPage, draftPost);
+    await postsPage.gotoPostDetail(String(draftPost.id));
+
+    const whenDock = authenticatedPage.getByTestId('post-when-dock');
+    await expect(whenDock.getByTestId('post-when-readiness')).toHaveText(
+      'Connect a channel to publish',
+    );
+    await expect(
+      whenDock.getByRole('button', { name: 'Publish now', exact: true }),
+    ).toBeDisabled();
+    await expect(
+      whenDock.getByRole('link', { name: 'Connect a channel', exact: true }),
+    ).toHaveAttribute('href', /\/settings\/profile$/);
+
+    await whenDock
+      .getByRole('radio', { name: 'Schedule', exact: true })
+      .click();
+    await expect(
+      whenDock.getByRole('button', { name: 'Schedule', exact: true }),
+    ).toBeDisabled();
   });
 
   test('should schedule a post across a month boundary', async ({
@@ -321,6 +359,7 @@ test.describe('Posts — Publishing', () => {
     await authenticatedPage.clock.setFixedTime(pinnedNow);
 
     const draftPost = generateMockPost({
+      credentialId: 'mock-credential-pub-sched-002',
       description: 'Schedule this across the month boundary',
       id: 'pub-sched-002',
       label: 'To Be Scheduled Across Months',
