@@ -63,6 +63,11 @@ function parseSelfHostedConfig(
  * the caller relaunches so every endpoint consumer is rebuilt consistently.
  */
 export class DesktopServerService {
+  private readonly decryptedCache = new Map<
+    string,
+    { raw: string | null; value: unknown }
+  >();
+
   constructor(
     private readonly store: DesktopKeyValueStore,
     private readonly cipher: DesktopValueCipher,
@@ -72,20 +77,31 @@ export class DesktopServerService {
 
   private readEncrypted(key: string): unknown {
     const stored = this.store.getValueSync(key);
+    const cached = this.decryptedCache.get(key);
+    if (cached && cached.raw === stored) {
+      return cached.value;
+    }
+
     if (!stored) {
+      this.decryptedCache.set(key, { raw: null, value: null });
       return null;
     }
 
     try {
-      return JSON.parse(this.cipher.decrypt(stored)) as unknown;
+      const parsed = JSON.parse(this.cipher.decrypt(stored)) as unknown;
+      this.decryptedCache.set(key, { raw: stored, value: parsed });
+      return parsed;
     } catch {
+      this.decryptedCache.set(key, { raw: null, value: null });
       void this.store.deleteValue(key);
       return null;
     }
   }
 
   private writeEncrypted(key: string, value: unknown): void {
-    this.store.setValueSync(key, this.cipher.encrypt(JSON.stringify(value)));
+    const encrypted = this.cipher.encrypt(JSON.stringify(value));
+    this.store.setValueSync(key, encrypted);
+    this.decryptedCache.set(key, { raw: encrypted, value });
   }
 
   private readSelection(): StoredServerSelection | null {

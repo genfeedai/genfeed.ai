@@ -409,6 +409,25 @@ describe('DesktopCloudService', () => {
       'Desktop session is required',
     );
   });
+
+  it('attaches a timeout AbortSignal to cloud API requests', async () => {
+    let receivedSignal: AbortSignal | null | undefined;
+    globalThis.fetch = (async (
+      _input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      receivedSignal = init?.signal;
+      return new Response(JSON.stringify({ data: [] }), {
+        headers: { 'content-type': 'application/json' },
+        status: 200,
+      });
+    }) as typeof fetch;
+
+    const service = new DesktopCloudService(environment, () => session);
+    await service.listProjects();
+
+    expect(receivedSignal).toBeInstanceOf(AbortSignal);
+  });
 });
 
 describe('DesktopCloudService agent threads', () => {

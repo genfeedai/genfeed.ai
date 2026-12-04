@@ -6,15 +6,27 @@ import os from 'node:os';
 import path from 'node:path';
 
 interface MacosReleaseFinalizer {
-  finalizeMacosRelease(releaseRoot: string): void;
+  finalizeMacosRelease(releaseRoot: string): Promise<void>;
+}
+
+interface ReleaseManifestWriter {
+  listReleaseArtifacts(releaseRoot: string): Promise<
+    Array<{
+      name: string;
+      sha256: string;
+      sizeBytes: number;
+    }>
+  >;
 }
 
 const require = createRequire(import.meta.url);
 const { finalizeMacosRelease } =
   require('../../scripts/finalize-macos-release.cjs') as MacosReleaseFinalizer;
+const { listReleaseArtifacts } =
+  require('../../scripts/write-release-manifest.cjs') as ReleaseManifestWriter;
 
 describe('finalize macOS release metadata', () => {
-  it('refreshes the stapled DMG checksum and removes its stale blockmap', () => {
+  it('refreshes the stapled DMG checksum via streaming hash and removes its stale blockmap', async () => {
     const releaseRoot = fs.mkdtempSync(
       path.join(os.tmpdir(), 'genfeed-macos-release-'),
     );
@@ -42,7 +54,7 @@ sha512: zip-checksum
 `,
       );
 
-      finalizeMacosRelease(releaseRoot);
+      await finalizeMacosRelease(releaseRoot);
 
       const expectedChecksum = crypto
         .createHash('sha512')
@@ -54,6 +66,15 @@ sha512: zip-checksum
       expect(metadata).toContain(`size: ${dmgBytes.byteLength}`);
       expect(metadata).toContain('sha512: zip-checksum');
       expect(fs.existsSync(blockmapPath)).toBe(false);
+
+      const manifestArtifacts = await listReleaseArtifacts(releaseRoot);
+      expect(manifestArtifacts).toEqual([
+        {
+          name: dmgName,
+          sha256: crypto.createHash('sha256').update(dmgBytes).digest('hex'),
+          sizeBytes: dmgBytes.byteLength,
+        },
+      ]);
     } finally {
       fs.rmSync(releaseRoot, { force: true, recursive: true });
     }

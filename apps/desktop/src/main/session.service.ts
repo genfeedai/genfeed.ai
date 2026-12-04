@@ -364,7 +364,59 @@ const formatExchangeFailureMessage = (
   return `Genfeed could not finish desktop sign-in (HTTP ${status}). Try again.`;
 };
 
+const WHOAMI_TIMEOUT_MS = 4_000;
+
+async function resolveDesktopUserFromToken(
+  apiEndpoint: string,
+  token: string,
+): Promise<ResolvedDesktopUser | null> {
+  try {
+    const response = await fetch(`${apiEndpoint}/auth/whoami`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      signal: AbortSignal.timeout(WHOAMI_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    return parseWhoamiUser(await response.json());
+  } catch {
+    return null;
+  }
+}
+
 export class DesktopSessionService {
+  static prefetchStoredUser(
+    store: DesktopKeyValueStore,
+    environment: IDesktopEnvironment,
+  ): Promise<ResolvedDesktopUser | null> | undefined {
+    const serverId = environment.serverId || CLOUD_SERVER_ID;
+    const stored = store.getValueSync(buildDesktopSessionStorageKey(serverId));
+
+    if (!stored || !isCredentialStorageAvailable()) {
+      return undefined;
+    }
+
+    let session: IDesktopSession | null;
+    try {
+      session = deserializeSession(decryptCredential(stored));
+    } catch {
+      return undefined;
+    }
+
+    if (!session || Date.parse(session.sessionCookie.expiresAt) <= Date.now()) {
+      return undefined;
+    }
+
+    return resolveDesktopUserFromToken(environment.apiEndpoint, session.token);
+  }
+  private cachedRawSession: string | null = null;
+  private cachedSession: IDesktopSession | null = null;
+  private hasCachedSession = false;
   private pendingAuth: PendingDesktopAuth | null = null;
   private readonly pendingAuthStorageKey: string;
   private readonly sessionStorageKey: string;
@@ -384,10 +436,26 @@ export class DesktopSessionService {
     return this.environment;
   }
 
+  private setSessionCache(
+    raw: string | null,
+    session: IDesktopSession | null,
+  ): void {
+    this.cachedRawSession = raw;
+    this.cachedSession = session;
+    this.hasCachedSession = true;
+  }
+
+  private clearSessionCache(): void {
+    this.cachedRawSession = null;
+    this.cachedSession = null;
+    this.hasCachedSession = false;
+  }
+
   getSession(): IDesktopSession | null {
     const stored = this.store.getValueSync(this.sessionStorageKey);
 
     if (!stored) {
+      this.setSessionCache(null, null);
       return null;
     }
 
@@ -397,15 +465,23 @@ export class DesktopSessionService {
       return null;
     }
 
+    if (this.hasCachedSession && this.cachedRawSession === stored) {
+      return this.cachedSession;
+    }
+
     try {
       const session = deserializeSession(decryptCredential(stored));
 
       if (!session) {
+        this.setSessionCache(null, null);
         void this.store.deleteValue(this.sessionStorageKey);
+        return null;
       }
 
+      this.setSessionCache(stored, session);
       return session;
     } catch {
+      this.setSessionCache(null, null);
       void this.store.deleteValue(this.sessionStorageKey);
       return null;
     }
@@ -413,10 +489,9 @@ export class DesktopSessionService {
 
   private async persistSession(session: IDesktopSession): Promise<void> {
     const payload = serializeSession(session);
-    await this.store.setValue(
-      this.sessionStorageKey,
-      encryptCredential(payload),
-    );
+    const encrypted = encryptCredential(payload);
+    await this.store.setValue(this.sessionStorageKey, encrypted);
+    this.setSessionCache(encrypted, session);
   }
 
   private async applySessionCookie(
@@ -508,6 +583,7 @@ export class DesktopSessionService {
       if (previousSession) {
         await this.persistSession(previousSession);
       } else {
+        this.clearSessionCache();
         await this.store.deleteValue(this.sessionStorageKey);
       }
 
@@ -532,10 +608,12 @@ export class DesktopSessionService {
     const previousSession = this.getSession();
 
     if (!previousSession) {
+      this.setSessionCache(null, null);
       await this.store.deleteValue(this.sessionStorageKey);
       return;
     }
 
+    this.setSessionCache(null, null);
     await this.store.deleteValue(this.sessionStorageKey);
 
     try {
@@ -678,25 +756,7 @@ export class DesktopSessionService {
   private async resolveUserFromToken(
     token: string,
   ): Promise<ResolvedDesktopUser | null> {
-    try {
-      const response = await fetch(
-        `${this.environment.apiEndpoint}/auth/whoami`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        },
-      );
-
-      if (!response.ok) {
-        return null;
-      }
-
-      return parseWhoamiUser(await response.json());
-    } catch {
-      return null;
-    }
+    return resolveDesktopUserFromToken(this.environment.apiEndpoint, token);
   }
 
   private async clearPartialSession(): Promise<void> {
@@ -802,7 +862,9 @@ export class DesktopSessionService {
     }
   }
 
-  async validateStoredSession(): Promise<IDesktopSession | null> {
+  async validateStoredSession(
+    prefetchedUser?: Promise<ResolvedDesktopUser | null>,
+  ): Promise<IDesktopSession | null> {
     const storedSession = this.getSession();
 
     if (!storedSession) {
@@ -816,6 +878,9 @@ export class DesktopSessionService {
       return null;
     }
 
+    const userPromise =
+      prefetchedUser ?? this.resolveUserFromToken(storedSession.token);
+
     try {
       await this.applySessionCookie(storedSession.sessionCookie);
     } catch {
@@ -823,18 +888,30 @@ export class DesktopSessionService {
       return null;
     }
 
-    const user = await this.resolveUserFromToken(storedSession.token);
+    const user = await userPromise;
 
     if (!user) {
       await this.clearPartialSession();
       return null;
     }
 
+    const isUnchanged =
+      user.userId === storedSession.userId &&
+      user.userEmail === storedSession.userEmail &&
+      user.userName === storedSession.userName;
+
+    if (isUnchanged) {
+      return storedSession;
+    }
+
     try {
-      return await this.setSession({
+      assertCredentialStorageAvailable();
+      const updatedSession: IDesktopSession = {
         ...storedSession,
         ...user,
-      });
+      };
+      await this.persistSession(updatedSession);
+      return updatedSession;
     } catch {
       await this.clearPartialSession();
       return null;

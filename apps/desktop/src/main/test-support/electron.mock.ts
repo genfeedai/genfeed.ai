@@ -68,6 +68,10 @@ export const electronMockState = {
 };
 
 export const resetElectronMockState = (): void => {
+  electronMockState.safeStorage.decryptString = (buffer: Buffer) =>
+    buffer.toString('utf8');
+  electronMockState.safeStorage.encryptString = (value: string) =>
+    Buffer.from(value, 'utf8');
   electronMockState.safeStorage.isEncryptionAvailable = () => true;
   electronMockState.app.defaultProtocols = [];
   electronMockState.app.quitCalls = 0;

@@ -285,6 +285,98 @@ describe('useAgentCliTerminal', () => {
       delete (window as DesktopWindow).genfeedDesktop;
     }
   });
+
+  it('debounces rapid ResizeObserver bursts before syncing terminal size', async () => {
+    let resizeCallback: ResizeObserverCallback | null = null;
+    const originalResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        resizeCallback = callback;
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    } as unknown as typeof ResizeObserver;
+
+    const terminalBridge = {
+      create: vi.fn().mockResolvedValue({
+        command: 'zsh',
+        createdAt: '2026-09-25T00:00:00.000Z',
+        cwd: '/Users/me',
+        id: 'pty-resize',
+        kind: 'shell',
+        pid: 44,
+      }),
+      kill: vi.fn().mockResolvedValue(undefined),
+      onData: vi.fn(() => () => undefined),
+      onExit: vi.fn(() => () => undefined),
+      resize: vi.fn().mockResolvedValue(undefined),
+      write: vi.fn().mockResolvedValue(undefined),
+    };
+    (window as DesktopWindow).genfeedDesktop = { terminal: terminalBridge };
+    const apiService = {
+      getToken: vi.fn().mockResolvedValue('terminal-token'),
+    } as unknown as AgentApiService;
+    let controller: AgentCliTerminalController | null = null;
+
+    try {
+      const { unmount } = render(
+        <TerminalHarness
+          apiService={apiService}
+          onController={(next) => {
+            controller = next;
+          }}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(controller?.status).toBe('local terminal ready');
+      });
+
+      await act(async () => {
+        controller?.startSession('shell');
+        await Promise.resolve();
+      });
+
+      await waitFor(() => {
+        expect(controller?.activeSessionId).toBe('pty-resize');
+      });
+
+      terminalBridge.resize.mockClear();
+      vi.useFakeTimers();
+
+      // Trigger a burst of resize events within the debounce window.
+      act(() => {
+        resizeCallback?.([], {} as ResizeObserver);
+        resizeCallback?.([], {} as ResizeObserver);
+        resizeCallback?.([], {} as ResizeObserver);
+      });
+
+      // Immediately after the burst, no resize IPC has been sent yet.
+      expect(terminalBridge.resize).not.toHaveBeenCalled();
+
+      // After the debounce interval settles, one coalesced resize sync fires.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(70);
+      });
+      expect(terminalBridge.resize).toHaveBeenCalledTimes(1);
+
+      // Unmounting cancels any pending debounced resize.
+      terminalBridge.resize.mockClear();
+      act(() => {
+        resizeCallback?.([], {} as ResizeObserver);
+      });
+      unmount();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(terminalBridge.resize).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      delete (window as DesktopWindow).genfeedDesktop;
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
 });
 
 function SelectionHarness({

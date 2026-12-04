@@ -16,33 +16,108 @@ export function redactDesktopLogLine(value: string): string {
 }
 
 export class DesktopLogService {
-  constructor(private readonly logPath: string) {}
+  private approxBytes = 0;
+  private flushPromise: Promise<void> | null = null;
+  private isInitialized = false;
+  private pendingChunks: string[] = [];
+
+  constructor(
+    private readonly logPath: string,
+    private readonly maxLogBytes = MAX_LOG_BYTES,
+  ) {}
 
   getPath(): string {
     return this.logPath;
   }
 
-  private rotateIfNeeded(): void {
+  private async ensureInitialized(): Promise<void> {
+    if (this.isInitialized) {
+      return;
+    }
+
+    await fs.promises.mkdir(path.dirname(this.logPath), { recursive: true });
     try {
-      if (fs.statSync(this.logPath).size < MAX_LOG_BYTES) return;
-      const rotatedPath = `${this.logPath}.1`;
-      fs.rmSync(rotatedPath, { force: true });
-      fs.renameSync(this.logPath, rotatedPath);
+      const stat = await fs.promises.stat(this.logPath);
+      this.approxBytes = stat.size;
+      await fs.promises.chmod(this.logPath, 0o600);
     } catch {
-      // The first write has no existing log to rotate.
+      this.approxBytes = 0;
+    }
+
+    this.isInitialized = true;
+  }
+
+  private async rotateIfNeeded(): Promise<boolean> {
+    if (this.approxBytes < this.maxLogBytes) {
+      return false;
+    }
+
+    const rotatedPath = `${this.logPath}.1`;
+    try {
+      await fs.promises.rm(rotatedPath, { force: true });
+      await fs.promises.rename(this.logPath, rotatedPath);
+      this.approxBytes = 0;
+      return true;
+    } catch {
+      this.approxBytes = 0;
+      return false;
+    }
+  }
+
+  private scheduleFlush(): void {
+    if (this.flushPromise) {
+      return;
+    }
+
+    this.flushPromise = this.drainQueue().finally(() => {
+      this.flushPromise = null;
+      if (this.pendingChunks.length > 0) {
+        this.scheduleFlush();
+      }
+    });
+  }
+
+  private async drainQueue(): Promise<void> {
+    try {
+      await this.ensureInitialized();
+
+      while (this.pendingChunks.length > 0) {
+        const wasFreshFile = this.approxBytes === 0;
+        const rotated = await this.rotateIfNeeded();
+        const payload = this.pendingChunks.splice(0).join('');
+        if (!payload) {
+          continue;
+        }
+
+        await fs.promises.appendFile(this.logPath, payload, {
+          encoding: 'utf8',
+          mode: 0o600,
+        });
+        this.approxBytes += Buffer.byteLength(payload, 'utf8');
+
+        if (wasFreshFile || rotated) {
+          await fs.promises.chmod(this.logPath, 0o600);
+        }
+      }
+    } catch {
+      // Diagnostics must never become an application startup dependency.
+      this.pendingChunks.length = 0;
+    }
+  }
+
+  async flush(): Promise<void> {
+    while (this.flushPromise || this.pendingChunks.length > 0) {
+      if (!this.flushPromise) {
+        this.scheduleFlush();
+      }
+      await this.flushPromise;
     }
   }
 
   write(level: 'error' | 'info', message: string): void {
-    try {
-      this.rotateIfNeeded();
-      fs.mkdirSync(path.dirname(this.logPath), { recursive: true });
-      const line = `${new Date().toISOString()} ${level.toUpperCase()} ${redactDesktopLogLine(message).trim()}\n`;
-      fs.appendFileSync(this.logPath, line, { encoding: 'utf8', mode: 0o600 });
-      fs.chmodSync(this.logPath, 0o600);
-    } catch {
-      // Diagnostics must never become an application startup dependency.
-    }
+    const line = `${new Date().toISOString()} ${level.toUpperCase()} ${redactDesktopLogLine(message).trim()}\n`;
+    this.pendingChunks.push(line);
+    this.scheduleFlush();
   }
 
   error(message: string): void {

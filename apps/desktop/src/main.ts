@@ -33,7 +33,6 @@ import {
   safeStorage,
   shell,
 } from 'electron';
-import electronUpdater from 'electron-updater';
 import { DesktopAppShellService } from './main/app-shell.service';
 import {
   buildDesktopFailureScreenUrl,
@@ -88,10 +87,11 @@ const configService = new DesktopConfigService();
 // Re-resolved at startup once the in-app server selection can be read.
 let environment = configService.getEnvironment();
 const mainDir = path.dirname(fileURLToPath(import.meta.url));
-
-const { autoUpdater } = electronUpdater;
+const UPDATER_INITIAL_CHECK_DELAY_MS = 20_000;
 
 let mainWindow: BrowserWindow | null = null;
+let updaterService: DesktopUpdaterService | null = null;
+let updaterInitTimer: ReturnType<typeof setTimeout> | null = null;
 let bootstrapCache: IDesktopBootstrap | null = null;
 let desktopStore: DesktopStoreService;
 let sessionService: DesktopSessionService;
@@ -313,21 +313,49 @@ const waitForCanonicalAppReady = async (
 ): Promise<void> => {
   await window.webContents.executeJavaScript(`
     new Promise((resolve, reject) => {
-      const deadline = Date.now() + ${String(timeoutMs)};
-      const check = () => {
-        const appReady = document.readyState === 'complete' && Boolean(document.body);
-        const bridgeReady = typeof window.genfeedDesktop?.auth?.login === 'function';
-        if (appReady && bridgeReady) {
+      const isBridgeReady = () =>
+        typeof window.genfeedDesktop?.auth?.login === 'function';
+      const isAppReady = () =>
+        document.readyState === 'complete' && Boolean(document.body);
+
+      if (isAppReady()) {
+        if (isBridgeReady()) {
           resolve(true);
           return;
         }
-        if (Date.now() >= deadline) {
-          reject(new Error('Timed out waiting for the hosted app and desktop bridge.'));
+        reject(new Error('Timed out waiting for the hosted app and desktop bridge.'));
+        return;
+      }
+
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        window.removeEventListener('load', onReady);
+        document.removeEventListener('readystatechange', onReady);
+      };
+      const onReady = () => {
+        if (settled || !isAppReady()) {
           return;
         }
-        setTimeout(check, 100);
+        settled = true;
+        cleanup();
+        if (isBridgeReady()) {
+          resolve(true);
+        } else {
+          reject(new Error('Timed out waiting for the hosted app and desktop bridge.'));
+        }
       };
-      check();
+      const timer = setTimeout(() => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        cleanup();
+        reject(new Error('Timed out waiting for the hosted app and desktop bridge.'));
+      }, ${String(timeoutMs)});
+
+      window.addEventListener('load', onReady);
+      document.addEventListener('readystatechange', onReady);
     });
   `);
 };
@@ -495,6 +523,7 @@ const createWindow = async (): Promise<void> => {
   });
 
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    terminalService.killAll();
     telemetryService.captureException(
       new Error(`Renderer process exited: ${details.reason}`),
       {
@@ -510,9 +539,26 @@ const createWindow = async (): Promise<void> => {
     }
   });
 
+  mainWindow.webContents.on(
+    'did-start-navigation',
+    (_event, _url, isInPlace, isMainFrame) => {
+      if (isMainFrame && !isInPlace) {
+        terminalService.killAll();
+      }
+    },
+  );
+
   attachMainWindowLifecycle(mainWindow);
 
   appShellService.registerAuthHeaders(mainWindow);
+  buildDesktopMenu(mainWindow);
+
+  if (!isSmokeTest && !isVisualQa) {
+    trayService.destroy();
+    trayService.initialize(mainWindow, emitQuickGenerate);
+    shortcutsService.unregister();
+    shortcutsService.register(mainWindow, emitQuickGenerate);
+  }
 
   try {
     await mainWindow.loadURL(buildDesktopLoadingScreenUrl());
@@ -551,8 +597,6 @@ const createWindow = async (): Promise<void> => {
 
     await mainWindow.loadURL(buildDesktopFailureScreenUrl());
   }
-
-  buildDesktopMenu(mainWindow);
 };
 
 const showDesktopStartupFailure = async (error: unknown): Promise<void> => {
@@ -875,11 +919,13 @@ const registerIpcHandlers = (): void => {
   );
   registerPrivilegedIpcHandler(
     DESKTOP_IPC_CHANNELS.appDetectLocalTools,
-    async () => detectDesktopLocalTools(),
+    async (_event: unknown, forceRefresh?: unknown) =>
+      detectDesktopLocalTools({ forceRefresh: forceRefresh === true }),
   );
   registerPrivilegedIpcHandler(
     DESKTOP_IPC_CHANNELS.appDetectEditingTools,
-    async () => detectDesktopEditingTools(),
+    async (_event: unknown, forceRefresh?: unknown) =>
+      detectDesktopEditingTools({ forceRefresh: forceRefresh === true }),
   );
   registerPrivilegedIpcHandler(
     DESKTOP_IPC_CHANNELS.appGetDiagnostics,
@@ -1308,12 +1354,18 @@ app.on('before-quit', (event) => {
 
   void (async () => {
     try {
+      if (updaterInitTimer) {
+        clearTimeout(updaterInitTimer);
+        updaterInitTimer = null;
+      }
+      updaterService?.dispose();
       cliAgentRuntimeService?.cancelAll();
       terminalService.killAll();
       await appShellService?.stop();
     } finally {
       shortcutsService.unregister();
       trayService.destroy();
+      await logService?.flush();
       app.quit();
     }
   })();
@@ -1397,6 +1449,10 @@ void app
       () => app.getPath('userData'),
       (level, message) => logService?.write(level, message),
     );
+    const prefetchedUserPromise = DesktopSessionService.prefetchStoredUser(
+      desktopStore,
+      environment,
+    );
     await appShellService.start();
     sessionService = new DesktopSessionService(
       desktopStore,
@@ -1404,7 +1460,7 @@ void app
       appShellService.appOrigin,
       electronSession.defaultSession.cookies,
     );
-    await sessionService.validateStoredSession();
+    await sessionService.validateStoredSession(prefetchedUserPromise);
     cloudService = new DesktopCloudService(environment, () =>
       sessionService.getSession(),
     );
@@ -1436,24 +1492,33 @@ void app
       return;
     }
 
-    if (mainWindow) {
-      trayService.initialize(mainWindow, emitQuickGenerate);
-      shortcutsService.register(mainWindow, emitQuickGenerate);
+    if (app.isPackaged) {
+      updaterInitTimer = setTimeout(() => {
+        updaterInitTimer = null;
+        void import('electron-updater')
+          .then(({ default: electronUpdater }) => {
+            updaterService = new DesktopUpdaterService({
+              autoUpdater: electronUpdater.autoUpdater,
+              isPackaged: app.isPackaged,
+              notify: ({ body, title }) => {
+                if (Notification.isSupported()) {
+                  void new Notification({ body, title }).show();
+                }
+              },
+              onError: (error, context) => {
+                telemetryService.captureException(error, context);
+              },
+            });
+            updaterService.initialize();
+          })
+          .catch((error) => {
+            telemetryService.captureException(error, {
+              source: 'auto-updater.load',
+            });
+          });
+      }, UPDATER_INITIAL_CHECK_DELAY_MS);
+      updaterInitTimer.unref();
     }
-
-    const updaterService = new DesktopUpdaterService({
-      autoUpdater,
-      isPackaged: app.isPackaged,
-      notify: ({ body, title }) => {
-        if (Notification.isSupported()) {
-          void new Notification({ body, title }).show();
-        }
-      },
-      onError: (error, context) => {
-        telemetryService.captureException(error, context);
-      },
-    });
-    updaterService.initialize();
 
     const deepLinkArgument = process.argv.find((value: string) =>
       value.startsWith(`${DESKTOP_APP_PROTOCOL_SCHEME}://`),

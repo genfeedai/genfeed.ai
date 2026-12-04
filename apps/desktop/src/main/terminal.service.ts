@@ -11,13 +11,23 @@ import type {
   IDesktopTerminalSession,
 } from '@genfeedai/contracts/desktop';
 import type { IDisposable, IPty } from 'node-pty';
-import { spawn } from 'node-pty';
 import { resolveGenfeedCliLaunch } from './genfeed-cli-launch.util';
 
 interface DesktopTerminalProcess {
   dataSubscription: IDisposable;
   exitSubscription: IDisposable;
+  flushTimer: ReturnType<typeof setTimeout> | null;
+  onData: TerminalDataCallback;
+  pendingBytes: number;
+  pendingChunks: string[];
   pty: IPty;
+  sessionId: string;
+}
+
+export interface DesktopTerminalServiceOptions {
+  flushIntervalMs?: number;
+  flushMaxBytes?: number;
+  maxSessions?: number;
 }
 
 type TerminalDataCallback = (event: IDesktopTerminalDataEvent) => void;
@@ -25,6 +35,9 @@ type TerminalExitCallback = (event: IDesktopTerminalExitEvent) => void;
 
 const DEFAULT_COLS = 120;
 const DEFAULT_ROWS = 32;
+export const MAX_TERMINAL_SESSIONS = 16;
+export const PTY_DATA_FLUSH_INTERVAL_MS = 16;
+export const PTY_DATA_FLUSH_MAX_BYTES = 64 * 1024;
 /** Keeps one argv entry far below the OS argument limit. */
 const MAX_CLAUDE_PROMPT_LENGTH = 100_000;
 
@@ -39,11 +52,22 @@ const TERMINAL_PATHS = [
 
 const nodeRequire = createRequire(import.meta.url);
 
+let nodePtyModulePromise: Promise<typeof import('node-pty')> | null = null;
+let ptyHelperChecked = false;
+
+function loadNodePty(): Promise<typeof import('node-pty')> {
+  nodePtyModulePromise ??= import('node-pty');
+  return nodePtyModulePromise;
+}
+
 /**
  * Local PTY sessions (shell, Genfeed CLI, Claude Code, Codex) for the agent
  * panel terminal. They only need this machine.
  */
 export class DesktopTerminalService {
+  private readonly flushIntervalMs: number;
+  private readonly flushMaxBytes: number;
+  private readonly maxSessions: number;
   private readonly sessions = new Map<string, DesktopTerminalProcess>();
 
   /**
@@ -56,13 +80,25 @@ export class DesktopTerminalService {
       string,
       string
     > | null = () => null,
-  ) {}
+    options: DesktopTerminalServiceOptions = {},
+  ) {
+    this.flushIntervalMs =
+      options.flushIntervalMs ?? PTY_DATA_FLUSH_INTERVAL_MS;
+    this.flushMaxBytes = options.flushMaxBytes ?? PTY_DATA_FLUSH_MAX_BYTES;
+    this.maxSessions = options.maxSessions ?? MAX_TERMINAL_SESSIONS;
+  }
 
   async createSession(
     options: IDesktopTerminalCreateOptions | undefined,
     onData: TerminalDataCallback,
     onExit: TerminalExitCallback,
   ): Promise<IDesktopTerminalSession> {
+    if (this.sessions.size >= this.maxSessions) {
+      throw new Error(
+        `Maximum of ${String(this.maxSessions)} open terminal sessions reached. Close an existing terminal first.`,
+      );
+    }
+
     const kind = options?.kind ?? 'shell';
     const cwd = this.resolveWorkingDirectory(options?.cwd);
     const { args, command } = this.resolveCommand(kind, options?.prompt);
@@ -70,6 +106,7 @@ export class DesktopTerminalService {
 
     this.ensurePtyHelperExecutable();
 
+    const { spawn } = await loadNodePty();
     const pty = spawn(command, args, {
       cols: options?.cols ?? DEFAULT_COLS,
       cwd,
@@ -80,23 +117,43 @@ export class DesktopTerminalService {
       rows: options?.rows ?? DEFAULT_ROWS,
     });
 
-    const dataSubscription = pty.onData((data) => {
-      onData({ data, sessionId });
+    const sessionProcess: DesktopTerminalProcess = {
+      dataSubscription: { dispose: () => {} },
+      exitSubscription: { dispose: () => {} },
+      flushTimer: null,
+      onData,
+      pendingBytes: 0,
+      pendingChunks: [],
+      pty,
+      sessionId,
+    };
+
+    sessionProcess.dataSubscription = pty.onData((data) => {
+      sessionProcess.pendingChunks.push(data);
+      sessionProcess.pendingBytes += data.length;
+
+      if (sessionProcess.pendingBytes >= this.flushMaxBytes) {
+        this.flushSessionData(sessionProcess);
+        return;
+      }
+
+      if (!sessionProcess.flushTimer) {
+        sessionProcess.flushTimer = setTimeout(() => {
+          this.flushSessionData(sessionProcess);
+        }, this.flushIntervalMs);
+      }
     });
-    const exitSubscription = pty.onExit(({ exitCode, signal }) => {
+    sessionProcess.exitSubscription = pty.onExit(({ exitCode, signal }) => {
       const session = this.sessions.get(sessionId);
       if (session) {
+        this.flushSessionData(session);
         this.disposeSession(session);
         this.sessions.delete(sessionId);
       }
       onExit({ exitCode, sessionId, signal });
     });
 
-    this.sessions.set(sessionId, {
-      dataSubscription,
-      exitSubscription,
-      pty,
-    });
+    this.sessions.set(sessionId, sessionProcess);
 
     return {
       command,
@@ -121,7 +178,7 @@ export class DesktopTerminalService {
   }
 
   killAll(): void {
-    for (const sessionId of this.sessions.keys()) {
+    for (const sessionId of [...this.sessions.keys()]) {
       this.killSession(sessionId);
     }
   }
@@ -134,7 +191,32 @@ export class DesktopTerminalService {
     this.sessions.get(sessionId)?.pty.write(data);
   }
 
+  private flushSessionData(session: DesktopTerminalProcess): void {
+    if (session.flushTimer) {
+      clearTimeout(session.flushTimer);
+      session.flushTimer = null;
+    }
+
+    if (session.pendingChunks.length === 0) {
+      return;
+    }
+
+    const data =
+      session.pendingChunks.length === 1
+        ? (session.pendingChunks[0] ?? '')
+        : session.pendingChunks.join('');
+    session.pendingChunks.length = 0;
+    session.pendingBytes = 0;
+    session.onData({ data, sessionId: session.sessionId });
+  }
+
   private disposeSession(session: DesktopTerminalProcess): void {
+    if (session.flushTimer) {
+      clearTimeout(session.flushTimer);
+      session.flushTimer = null;
+    }
+    session.pendingChunks.length = 0;
+    session.pendingBytes = 0;
     session.dataSubscription.dispose();
     session.exitSubscription.dispose();
   }
@@ -158,9 +240,11 @@ export class DesktopTerminalService {
   }
 
   private ensurePtyHelperExecutable(): void {
-    if (process.platform === 'win32') {
+    if (ptyHelperChecked || process.platform === 'win32') {
       return;
     }
+
+    ptyHelperChecked = true;
 
     const packagePath = nodeRequire.resolve('node-pty/package.json');
     const helperPath = path.join(

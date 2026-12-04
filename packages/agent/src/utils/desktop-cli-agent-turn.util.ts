@@ -209,12 +209,56 @@ export function runDesktopCliAgentTurn(params: {
 
   return new Promise<void>((resolve) => {
     let isSettled = false;
+    let pendingRenderFrame: number | null = null;
+    let hasPendingTextDelta = false;
+
+    const cancelPendingRender = () => {
+      if (
+        pendingRenderFrame !== null &&
+        typeof cancelAnimationFrame === 'function'
+      ) {
+        cancelAnimationFrame(pendingRenderFrame);
+      }
+      pendingRenderFrame = null;
+      hasPendingTextDelta = false;
+    };
+
+    const flushPendingRender = () => {
+      const shouldRender = hasPendingTextDelta;
+      cancelPendingRender();
+      if (shouldRender) {
+        renderAssistant();
+      }
+    };
+
+    const scheduleAssistantRender = () => {
+      hasPendingTextDelta = true;
+      if (pendingRenderFrame !== null) {
+        return;
+      }
+
+      if (typeof requestAnimationFrame !== 'function') {
+        flushPendingRender();
+        return;
+      }
+
+      pendingRenderFrame = requestAnimationFrame(() => {
+        pendingRenderFrame = null;
+        if (!hasPendingTextDelta || isSettled) {
+          hasPendingTextDelta = false;
+          return;
+        }
+        hasPendingTextDelta = false;
+        renderAssistant();
+      });
+    };
 
     const settle = (status: 'cancelled' | 'completed' | 'failed') => {
       if (isSettled) {
         return;
       }
       isSettled = true;
+      cancelPendingRender();
       unsubscribe();
       options?.signal?.removeEventListener('abort', handleAbort);
       if (activeTurnRef.current?.turnId === turnId) {
@@ -236,11 +280,12 @@ export function runDesktopCliAgentTurn(params: {
           return;
         case 'text-delta':
           text += event.text;
-          renderAssistant();
+          scheduleAssistantRender();
           return;
         case 'tool-call-started':
         case 'tool-call-finished':
           toolCalls.set(event.toolCall.id, toAgentToolCall(event.toolCall));
+          cancelPendingRender();
           renderAssistant();
           return;
         case 'completed': {
@@ -248,6 +293,7 @@ export function runDesktopCliAgentTurn(params: {
           for (const toolCall of event.toolCalls) {
             toolCalls.set(toolCall.id, toAgentToolCall(toolCall));
           }
+          cancelPendingRender();
           renderAssistant();
           if (visibleThreadId) {
             store.getState().updateThread(visibleThreadId, {
@@ -267,6 +313,7 @@ export function runDesktopCliAgentTurn(params: {
           return;
         }
         case 'error':
+          flushPendingRender();
           settle(event.code === 'cancelled' ? 'cancelled' : 'failed');
           if (event.code !== 'cancelled') {
             store.getState().setError(event.message);

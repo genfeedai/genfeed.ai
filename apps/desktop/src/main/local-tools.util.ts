@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import type { IDesktopLocalToolUpgrade } from '@genfeedai/contracts/desktop';
 import {
   CODEX_IGNORE_USER_CONFIG_FLAG,
@@ -14,7 +14,27 @@ export interface DesktopLocalToolReadiness {
   upgradesRequired: IDesktopLocalToolUpgrade[];
 }
 
-const CODEX_HELP_TIMEOUT_MS = 10_000;
+export interface DesktopLocalToolCommandResult {
+  ok: boolean;
+  stdout: string;
+}
+
+export type DesktopLocalToolRunner = (
+  command: string,
+  args: readonly string[],
+  options: { env: NodeJS.ProcessEnv; timeout: number },
+) => Promise<DesktopLocalToolCommandResult>;
+
+export interface DetectDesktopLocalToolsOptions {
+  forceRefresh?: boolean;
+  isCodexAgentRuntimeSupported?: () => Promise<boolean>;
+  isCommandAvailable?: (command: string) => Promise<boolean>;
+  now?: () => number;
+  ttlMs?: number;
+}
+
+export const LOCAL_TOOL_PROBE_TIMEOUT_MS = 4_000;
+const LOCAL_TOOLS_CACHE_TTL_MS = 30_000;
 
 export const CODEX_UPGRADE_MESSAGE = `This Codex CLI is too old to run Genfeed agent turns. Update it with \`${CODEX_UPGRADE_COMMAND}\`, then restart Genfeed Desktop.`;
 
@@ -44,25 +64,48 @@ export function buildDesktopToolPath(
   ].join(':');
 }
 
-function isDesktopLocalToolCommandAvailable(
+export function runDesktopLocalToolCommand(
   command: string,
-  spawnCommand: typeof spawnSync = spawnSync,
-): boolean {
-  const result = spawnCommand(command, ['--version'], {
-    encoding: 'utf8',
+  args: readonly string[],
+  options: { env: NodeJS.ProcessEnv; timeout: number },
+): Promise<DesktopLocalToolCommandResult> {
+  return new Promise((resolve) => {
+    execFile(
+      command,
+      [...args],
+      {
+        encoding: 'utf8',
+        env: options.env,
+        timeout: options.timeout,
+      },
+      (error, stdout) => {
+        if (error) {
+          resolve({ ok: false, stdout: '' });
+          return;
+        }
+
+        resolve({
+          ok: true,
+          stdout: typeof stdout === 'string' ? stdout : String(stdout ?? ''),
+        });
+      },
+    );
+  });
+}
+
+async function isDesktopLocalToolCommandAvailable(
+  command: string,
+  runCommand: DesktopLocalToolRunner = runDesktopLocalToolCommand,
+): Promise<boolean> {
+  const result = await runCommand(command, ['--version'], {
     env: {
       ...process.env,
       PATH: buildDesktopToolPath(),
     },
-    shell: false,
-    stdio: 'ignore',
+    timeout: LOCAL_TOOL_PROBE_TIMEOUT_MS,
   });
 
-  if (result.error) {
-    return false;
-  }
-
-  return result.status === 0;
+  return result.ok;
 }
 
 /**
@@ -70,37 +113,45 @@ function isDesktopLocalToolCommandAvailable(
  * user's own Codex config. Older CLIs reject them during argument parsing, so
  * the installed CLI must advertise them before Codex counts as ready.
  */
-export function isDesktopCodexAgentRuntimeSupported(
-  spawnCommand: typeof spawnSync = spawnSync,
-): boolean {
-  const result = spawnCommand('codex', ['exec', '--help'], {
-    encoding: 'utf8',
+export async function isDesktopCodexAgentRuntimeSupported(
+  runCommand: DesktopLocalToolRunner = runDesktopLocalToolCommand,
+): Promise<boolean> {
+  const result = await runCommand('codex', ['exec', '--help'], {
     env: {
       ...process.env,
       PATH: buildDesktopToolPath(),
     },
-    shell: false,
-    stdio: ['ignore', 'pipe', 'ignore'],
-    timeout: CODEX_HELP_TIMEOUT_MS,
+    timeout: LOCAL_TOOL_PROBE_TIMEOUT_MS,
   });
 
-  if (result.error || result.status !== 0) {
+  if (!result.ok) {
     return false;
   }
 
-  return String(result.stdout ?? '').includes(CODEX_IGNORE_USER_CONFIG_FLAG);
+  return result.stdout.includes(CODEX_IGNORE_USER_CONFIG_FLAG);
 }
 
-export function detectDesktopLocalTools(
-  isCommandAvailable: (
-    command: string,
-  ) => boolean = isDesktopLocalToolCommandAvailable,
-  isCodexAgentRuntimeSupported: () => boolean = isDesktopCodexAgentRuntimeSupported,
-): DesktopLocalToolReadiness {
-  const claude = isCommandAvailable('claude');
-  const isCodexInstalled = isCommandAvailable('codex');
-  const codex = isCodexInstalled && isCodexAgentRuntimeSupported();
-  const grok = isCommandAvailable('grok');
+let cachedLocalTools: {
+  expiresAt: number;
+  value: DesktopLocalToolReadiness;
+} | null = null;
+let inFlightLocalTools: Promise<DesktopLocalToolReadiness> | null = null;
+
+export function clearDesktopLocalToolsCache(): void {
+  cachedLocalTools = null;
+  inFlightLocalTools = null;
+}
+
+async function probeDesktopLocalTools(
+  isCommandAvailable: (command: string) => Promise<boolean>,
+  isCodexAgentRuntimeSupportedFn: () => Promise<boolean>,
+): Promise<DesktopLocalToolReadiness> {
+  const [claude, isCodexInstalled, grok] = await Promise.all([
+    isCommandAvailable('claude'),
+    isCommandAvailable('codex'),
+    isCommandAvailable('grok'),
+  ]);
+  const codex = isCodexInstalled && (await isCodexAgentRuntimeSupportedFn());
   const detected = DESKTOP_LOCAL_TOOL_COMMANDS.flatMap(({ key }) => {
     if (key === 'claude' && claude) return [key];
     if (key === 'codex' && codex) return [key];
@@ -119,4 +170,46 @@ export function detectDesktopLocalTools(
         ? [{ key: 'codex', message: CODEX_UPGRADE_MESSAGE }]
         : [],
   };
+}
+
+export async function detectDesktopLocalTools(
+  options: DetectDesktopLocalToolsOptions = {},
+): Promise<DesktopLocalToolReadiness> {
+  const now = options.now ?? Date.now;
+  const ttlMs = options.ttlMs ?? LOCAL_TOOLS_CACHE_TTL_MS;
+  const isCommandAvailable =
+    options.isCommandAvailable ?? isDesktopLocalToolCommandAvailable;
+  const isCodexSupported =
+    options.isCodexAgentRuntimeSupported ?? isDesktopCodexAgentRuntimeSupported;
+
+  if (!options.forceRefresh) {
+    if (cachedLocalTools && now() < cachedLocalTools.expiresAt) {
+      return cachedLocalTools.value;
+    }
+
+    if (inFlightLocalTools) {
+      return inFlightLocalTools;
+    }
+  }
+
+  const probePromise = probeDesktopLocalTools(
+    isCommandAvailable,
+    isCodexSupported,
+  ).then((result) => {
+    cachedLocalTools = {
+      expiresAt: now() + ttlMs,
+      value: result,
+    };
+    return result;
+  });
+
+  inFlightLocalTools = probePromise;
+
+  try {
+    return await probePromise;
+  } finally {
+    if (inFlightLocalTools === probePromise) {
+      inFlightLocalTools = null;
+    }
+  }
 }

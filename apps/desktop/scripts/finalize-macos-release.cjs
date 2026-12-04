@@ -13,9 +13,11 @@ function escapeRegularExpression(value) {
   return value.replace(REGEX_SPECIAL_CHARS_PATTERN, '\\$&');
 }
 
-function getArtifactSha512(filePath) {
+async function getArtifactSha512(filePath) {
   const hash = crypto.createHash('sha512');
-  hash.update(fs.readFileSync(filePath));
+  for await (const chunk of fs.createReadStream(filePath)) {
+    hash.update(chunk);
+  }
   return hash.digest('base64');
 }
 
@@ -36,7 +38,7 @@ function updateArtifactMetadata(metadata, artifactName, sha512, sizeBytes) {
   return metadata.replace(entryPattern, `$1${sha512}$2${sizeBytes}`);
 }
 
-function finalizeMacosRelease(releaseRoot = defaultReleaseRoot) {
+async function finalizeMacosRelease(releaseRoot = defaultReleaseRoot) {
   const metadataPath = path.join(releaseRoot, 'latest-mac.yml');
 
   if (!fs.existsSync(metadataPath)) {
@@ -58,7 +60,7 @@ function finalizeMacosRelease(releaseRoot = defaultReleaseRoot) {
   for (const dmgName of dmgNames) {
     const dmgPath = path.join(releaseRoot, dmgName);
     const sizeBytes = fs.statSync(dmgPath).size;
-    const sha512 = getArtifactSha512(dmgPath);
+    const sha512 = await getArtifactSha512(dmgPath);
 
     metadata = updateArtifactMetadata(metadata, dmgName, sha512, sizeBytes);
 
@@ -76,9 +78,15 @@ function finalizeMacosRelease(releaseRoot = defaultReleaseRoot) {
 
 module.exports = {
   finalizeMacosRelease,
+  getArtifactSha512,
   updateArtifactMetadata,
 };
 
 if (require.main === module) {
-  finalizeMacosRelease();
+  finalizeMacosRelease().catch((error) => {
+    process.stderr.write(
+      `${error instanceof Error ? error.stack || error.message : String(error)}\n`,
+    );
+    process.exit(1);
+  });
 }

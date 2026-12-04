@@ -204,5 +204,42 @@ describe('DesktopUpdaterService', () => {
 
       expect(fake.onErrorCalls.length).toBeGreaterThanOrEqual(1);
     });
+
+    it('defers the initial update check when initialCheckDelayMs is set and cancels on dispose', async () => {
+      const fake = buildDeps({ isPackaged: true });
+      const svc = new DesktopUpdaterService({
+        ...fake.deps,
+        initialCheckDelayMs: 10,
+      });
+
+      svc.initialize();
+      expect(fake.autoUpdater.checkForUpdatesCallCount).toBe(0);
+      svc.dispose();
+
+      let resolveDelayedCheck: (() => void) | null = null;
+      const delayedCheckRan = new Promise<void>((resolve) => {
+        resolveDelayedCheck = resolve;
+      });
+      const second = buildDeps({ isPackaged: true });
+      const originalCheck = second.autoUpdater.checkForUpdates.bind(
+        second.autoUpdater,
+      );
+      second.autoUpdater.checkForUpdates = async () => {
+        const result = await originalCheck();
+        resolveDelayedCheck?.();
+        return result;
+      };
+      const delayedSvc = new DesktopUpdaterService({
+        ...second.deps,
+        initialCheckDelayMs: 25,
+      });
+      delayedSvc.initialize();
+      expect(second.autoUpdater.checkForUpdatesCallCount).toBe(0);
+
+      await delayedCheckRan;
+      expect(second.autoUpdater.checkForUpdatesCallCount).toBe(1);
+      // Disposed updater stayed cancelled well past its 10ms delay.
+      expect(fake.autoUpdater.checkForUpdatesCallCount).toBe(0);
+    });
   });
 });

@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { resolveRealPathInsideRoot } from '../src/index';
+import {
+  resolveRealPathInsideRoot,
+  resolveRealPathInsideRootAsync,
+} from '../src/index';
 
 describe('resolveRealPathInsideRoot', () => {
   let base: string;
@@ -68,5 +71,20 @@ describe('resolveRealPathInsideRoot', () => {
     expect(resolveRealPathInsideRoot(root, 'alias/clip.mov')).toBe(
       path.join(root, 'alias', 'clip.mov'),
     );
+  });
+
+  it('resolves and enforces containment asynchronously with optional preResolvedRealRoot', async () => {
+    fs.symlinkSync(outside, path.join(root, 'escape-link'));
+    fs.symlinkSync(path.join(root, 'footage'), path.join(root, 'local-alias'));
+
+    expect(await resolveRealPathInsideRootAsync(root, 'footage', root)).toBe(
+      path.join(root, 'footage'),
+    );
+    expect(
+      await resolveRealPathInsideRootAsync(root, 'local-alias/clip.mov', root),
+    ).toBe(path.join(root, 'local-alias', 'clip.mov'));
+    await expect(
+      resolveRealPathInsideRootAsync(root, 'escape-link/secret.txt', root),
+    ).rejects.toThrow('Path escapes workspace root');
   });
 });

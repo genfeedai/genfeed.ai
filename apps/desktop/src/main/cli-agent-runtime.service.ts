@@ -92,6 +92,8 @@ export type DesktopCliAgentSpawn = (
   options: SpawnOptions,
 ) => ChildProcess;
 
+export const MAX_CONCURRENT_CLI_AGENT_TURNS = 8;
+
 export interface DesktopCliAgentRuntimeServiceOptions {
   cloud: DesktopCliAgentCloudClient;
   getMcpEndpoint: () => string;
@@ -99,6 +101,7 @@ export interface DesktopCliAgentRuntimeServiceOptions {
   idleTimeoutMs?: number;
   killProcessTree?: (child: ChildProcess) => void;
   log?: (level: 'error' | 'info', message: string) => void;
+  maxConcurrentTurns?: number;
   now?: () => Date;
   spawnProcess?: DesktopCliAgentSpawn;
   turnTimeoutMs?: number;
@@ -286,16 +289,20 @@ export class DesktopCliAgentRuntimeService {
   private readonly pendingTurns = new Map<string, PendingCliTurn>();
   private readonly idleTimeoutMs: number;
   private readonly killProcessTree: (child: ChildProcess) => void;
+  private readonly maxConcurrentTurns: number;
   private readonly mcpConfigDir: string;
   private readonly now: () => Date;
   private readonly spawnProcess: DesktopCliAgentSpawn;
   private readonly turnTimeoutMs: number;
   private readonly workspaceDir: string;
+  private workspaceDirPrepared = false;
 
   constructor(private readonly options: DesktopCliAgentRuntimeServiceOptions) {
     this.idleTimeoutMs =
       options.idleTimeoutMs ?? DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS;
     this.killProcessTree = options.killProcessTree ?? killDesktopCliProcessTree;
+    this.maxConcurrentTurns =
+      options.maxConcurrentTurns ?? MAX_CONCURRENT_CLI_AGENT_TURNS;
     this.mcpConfigDir = path.join(options.workDir, 'mcp');
     this.now = options.now ?? (() => new Date());
     this.spawnProcess = options.spawnProcess ?? spawn;
@@ -303,11 +310,9 @@ export class DesktopCliAgentRuntimeService {
       options.turnTimeoutMs ?? DESKTOP_CLI_AGENT_TURN_TIMEOUT_MS;
     this.workspaceDir = path.join(options.workDir, 'workspace');
 
-    try {
-      removeStaleClaudeMcpConfigs(this.mcpConfigDir);
-    } catch {
+    void removeStaleClaudeMcpConfigs(this.mcpConfigDir).catch(() => {
       // Best effort; each turn writes a fresh uniquely named file.
-    }
+    });
   }
 
   hasActiveTurns(): boolean {
@@ -326,6 +331,12 @@ export class DesktopCliAgentRuntimeService {
     ) {
       throw new DesktopCliAgentRequestError(
         'That agent turn is already running.',
+      );
+    }
+
+    if (this.turns.size + this.pendingTurns.size >= this.maxConcurrentTurns) {
+      throw new DesktopCliAgentRequestError(
+        'Too many local agent turns are running at once. Wait for one to finish or stop an active turn.',
       );
     }
 
@@ -352,44 +363,46 @@ export class DesktopCliAgentRuntimeService {
               .replace(WHITESPACE_RUNS_PATTERN, ' ')
               .slice(0, 60),
           });
+
+      if (pending.isCancelled) {
+        this.options.log?.(
+          'info',
+          `cli agent turn cancelled before launch runtime=${request.runtimeKey} thread=${thread.id}`,
+        );
+        emit({
+          event: { code: 'cancelled', message: 'Stopped.', type: 'error' },
+          threadId: thread.id,
+          turnId: request.turnId,
+        });
+        return { threadId: thread.id, turnId: request.turnId };
+      }
+
+      const resumeSessionId =
+        thread.externalRuntime?.runtimeKey === request.runtimeKey
+          ? thread.externalRuntime.sessionId
+          : null;
+
+      await this.launch({
+        emit: (event) =>
+          emit({ event, threadId: thread.id, turnId: request.turnId }),
+        isCancelled: () => pending.isCancelled,
+        request,
+        resumeSessionId,
+        runtime,
+        systemPrompt: buildDesktopCliAgentSystemPrompt({
+          brandId: thread.brandId,
+          organizationId: thread.organizationId,
+          runtimeLabel: runtime.label,
+          threadId: thread.id,
+        }),
+        threadId: thread.id,
+        token,
+      });
+
+      return { threadId: thread.id, turnId: request.turnId };
     } finally {
       this.pendingTurns.delete(request.turnId);
     }
-
-    if (pending.isCancelled) {
-      this.options.log?.(
-        'info',
-        `cli agent turn cancelled before launch runtime=${request.runtimeKey} thread=${thread.id}`,
-      );
-      emit({
-        event: { code: 'cancelled', message: 'Stopped.', type: 'error' },
-        threadId: thread.id,
-        turnId: request.turnId,
-      });
-      return { threadId: thread.id, turnId: request.turnId };
-    }
-    const resumeSessionId =
-      thread.externalRuntime?.runtimeKey === request.runtimeKey
-        ? thread.externalRuntime.sessionId
-        : null;
-
-    this.launch({
-      emit: (event) =>
-        emit({ event, threadId: thread.id, turnId: request.turnId }),
-      request,
-      resumeSessionId,
-      runtime,
-      systemPrompt: buildDesktopCliAgentSystemPrompt({
-        brandId: thread.brandId,
-        organizationId: thread.organizationId,
-        runtimeLabel: runtime.label,
-        threadId: thread.id,
-      }),
-      threadId: thread.id,
-      token,
-    });
-
-    return { threadId: thread.id, turnId: request.turnId };
   }
 
   cancelTurn(turnId: unknown): void {
@@ -418,18 +431,25 @@ export class DesktopCliAgentRuntimeService {
     }
   }
 
-  private launch(params: {
+  private async launch(params: {
     emit: (event: DesktopCliAgentEvent) => void;
+    isCancelled: () => boolean;
     request: IDesktopCliAgentTurnRequest;
     resumeSessionId: string | null;
     runtime: DesktopCliAgentRuntimeDefinition;
     systemPrompt: string;
     threadId: string;
     token: string;
-  }): void {
+  }): Promise<void> {
     const { request, runtime } = params;
     const mcpEndpoint = this.options.getMcpEndpoint();
-    fs.mkdirSync(this.workspaceDir, { mode: 0o700, recursive: true });
+    if (!this.workspaceDirPrepared) {
+      await fs.promises.mkdir(this.workspaceDir, {
+        mode: 0o700,
+        recursive: true,
+      });
+      this.workspaceDirPrepared = true;
+    }
 
     const environment: NodeJS.ProcessEnv = {
       ...process.env,
@@ -448,7 +468,7 @@ export class DesktopCliAgentRuntimeService {
     );
 
     if (runtime.provider === 'claude') {
-      mcpConfig = writeClaudeMcpConfig({
+      mcpConfig = await writeClaudeMcpConfig({
         directory: this.mcpConfigDir,
         mcpEndpoint,
         token: params.token,
@@ -481,6 +501,16 @@ export class DesktopCliAgentRuntimeService {
         : request.prompt;
     }
 
+    if (params.isCancelled()) {
+      await mcpConfig?.cleanup().catch(() => undefined);
+      this.options.log?.(
+        'info',
+        `cli agent turn cancelled before launch runtime=${request.runtimeKey} thread=${params.threadId}`,
+      );
+      params.emit({ code: 'cancelled', message: 'Stopped.', type: 'error' });
+      return;
+    }
+
     let child: ChildProcess;
     try {
       child = this.spawnProcess(runtime.command, args, {
@@ -491,7 +521,7 @@ export class DesktopCliAgentRuntimeService {
         windowsHide: true,
       });
     } catch (error) {
-      mcpConfig?.cleanup();
+      await mcpConfig?.cleanup().catch(() => undefined);
       throw error;
     }
 
@@ -579,15 +609,18 @@ export class DesktopCliAgentRuntimeService {
 
   private handleStdout(turn: ActiveCliTurn, chunk: string): void {
     this.touchIdleTimer(turn);
-    turn.stdoutBuffer += chunk;
+    const buffer = turn.stdoutBuffer + chunk;
+    let cursor = 0;
+    let newlineIndex = buffer.indexOf('\n', cursor);
 
-    let newlineIndex = turn.stdoutBuffer.indexOf('\n');
     while (newlineIndex !== -1) {
-      const line = turn.stdoutBuffer.slice(0, newlineIndex);
-      turn.stdoutBuffer = turn.stdoutBuffer.slice(newlineIndex + 1);
+      const line = buffer.slice(cursor, newlineIndex);
+      cursor = newlineIndex + 1;
       this.handleLine(turn, line);
-      newlineIndex = turn.stdoutBuffer.indexOf('\n');
+      newlineIndex = buffer.indexOf('\n', cursor);
     }
+
+    turn.stdoutBuffer = cursor === 0 ? buffer : buffer.slice(cursor);
   }
 
   private handleLine(turn: ActiveCliTurn, line: string): void {
@@ -623,7 +656,7 @@ export class DesktopCliAgentRuntimeService {
     this.turns.delete(turn.request.turnId);
 
     try {
-      turn.mcpConfig?.cleanup();
+      await turn.mcpConfig?.cleanup();
     } catch {
       this.options.log?.('error', 'cli agent MCP config cleanup failed');
     }

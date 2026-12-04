@@ -1,30 +1,40 @@
-import { describe, expect, it } from 'bun:test';
-import type { spawnSync } from 'node:child_process';
+import { beforeEach, describe, expect, it } from 'bun:test';
 import {
   CODEX_UPGRADE_MESSAGE,
+  clearDesktopLocalToolsCache,
+  type DesktopLocalToolRunner,
   detectDesktopLocalTools,
   isDesktopCodexAgentRuntimeSupported,
+  LOCAL_TOOL_PROBE_TIMEOUT_MS,
 } from './local-tools.util';
 
-function fakeSpawn(result: {
-  error?: Error;
-  status: number | null;
-  stdout?: string;
-}): { calls: string[][]; spawn: typeof spawnSync } {
-  const calls: string[][] = [];
-  const spawn = ((command: string, args: readonly string[]) => {
-    calls.push([command, ...args]);
-    return { ...result, stdout: result.stdout ?? '' };
-  }) as unknown as typeof spawnSync;
-  return { calls, spawn };
+function fakeRunner(result: { ok: boolean; stdout?: string }): {
+  calls: Array<{ args: readonly string[]; command: string; timeout: number }>;
+  runner: DesktopLocalToolRunner;
+} {
+  const calls: Array<{
+    args: readonly string[];
+    command: string;
+    timeout: number;
+  }> = [];
+  const runner: DesktopLocalToolRunner = async (command, args, options) => {
+    calls.push({ args, command, timeout: options.timeout });
+    return { ok: result.ok, stdout: result.stdout ?? '' };
+  };
+  return { calls, runner };
 }
 
 describe('detectDesktopLocalTools', () => {
-  it('reports Claude, Codex, and Grok when those CLIs are on PATH', () => {
-    const readiness = detectDesktopLocalTools(
-      (command) => ['claude', 'codex', 'grok'].includes(command),
-      () => true,
-    );
+  beforeEach(() => {
+    clearDesktopLocalToolsCache();
+  });
+
+  it('reports Claude, Codex, and Grok when those CLIs are on PATH', async () => {
+    const readiness = await detectDesktopLocalTools({
+      isCodexAgentRuntimeSupported: async () => true,
+      isCommandAvailable: async (command) =>
+        ['claude', 'codex', 'grok'].includes(command),
+    });
 
     expect(readiness).toEqual({
       anyDetected: true,
@@ -36,15 +46,15 @@ describe('detectDesktopLocalTools', () => {
     });
   });
 
-  it('reports an empty local-tool set when no CLI is installed', () => {
+  it('reports an empty local-tool set when no CLI is installed', async () => {
     let isCodexProbed = false;
-    const readiness = detectDesktopLocalTools(
-      () => false,
-      () => {
+    const readiness = await detectDesktopLocalTools({
+      isCodexAgentRuntimeSupported: async () => {
         isCodexProbed = true;
         return true;
       },
-    );
+      isCommandAvailable: async () => false,
+    });
 
     expect(readiness).toEqual({
       anyDetected: false,
@@ -57,11 +67,11 @@ describe('detectDesktopLocalTools', () => {
     expect(isCodexProbed).toBe(false);
   });
 
-  it('keeps a Codex CLI without the isolation flags not ready, with an upgrade step', () => {
-    const readiness = detectDesktopLocalTools(
-      (command) => command === 'codex',
-      () => false,
-    );
+  it('keeps a Codex CLI without the isolation flags not ready, with an upgrade step', async () => {
+    const readiness = await detectDesktopLocalTools({
+      isCodexAgentRuntimeSupported: async () => false,
+      isCommandAvailable: async (command) => command === 'codex',
+    });
 
     expect(readiness).toEqual({
       anyDetected: false,
@@ -75,37 +85,81 @@ describe('detectDesktopLocalTools', () => {
       'npm install -g @openai/codex@latest',
     );
   });
+
+  it('caches probe results within TTL and refreshes on expiry or forceRefresh', async () => {
+    let currentTime = 1_000;
+    let available = new Set<string>(['claude']);
+
+    const first = await detectDesktopLocalTools({
+      isCodexAgentRuntimeSupported: async () => true,
+      isCommandAvailable: async (command) => available.has(command),
+      now: () => currentTime,
+      ttlMs: 5_000,
+    });
+    expect(first.detected).toEqual(['claude']);
+
+    available = new Set<string>(['claude', 'grok']);
+    const cached = await detectDesktopLocalTools({
+      isCodexAgentRuntimeSupported: async () => true,
+      isCommandAvailable: async (command) => available.has(command),
+      now: () => currentTime,
+      ttlMs: 5_000,
+    });
+    expect(cached.detected).toEqual(['claude']);
+
+    const forced = await detectDesktopLocalTools({
+      forceRefresh: true,
+      isCodexAgentRuntimeSupported: async () => true,
+      isCommandAvailable: async (command) => available.has(command),
+      now: () => currentTime,
+      ttlMs: 5_000,
+    });
+    expect(forced.detected).toEqual(['claude', 'grok']);
+
+    available = new Set<string>([]);
+    currentTime += 6_000;
+    const afterExpiry = await detectDesktopLocalTools({
+      isCodexAgentRuntimeSupported: async () => true,
+      isCommandAvailable: async (command) => available.has(command),
+      now: () => currentTime,
+      ttlMs: 5_000,
+    });
+    expect(afterExpiry.detected).toEqual([]);
+  });
 });
 
 describe('isDesktopCodexAgentRuntimeSupported', () => {
-  it('accepts a Codex CLI whose exec help lists --ignore-user-config', () => {
-    const { calls, spawn } = fakeSpawn({
-      status: 0,
+  it('accepts a Codex CLI whose exec help lists --ignore-user-config with a 4s timeout', async () => {
+    const { calls, runner } = fakeRunner({
+      ok: true,
       stdout:
         '      --ignore-user-config\n          Do not load `$CODEX_HOME/config.toml`',
     });
 
-    expect(isDesktopCodexAgentRuntimeSupported(spawn)).toBe(true);
-    expect(calls).toEqual([['codex', 'exec', '--help']]);
+    expect(await isDesktopCodexAgentRuntimeSupported(runner)).toBe(true);
+    expect(calls).toEqual([
+      {
+        args: ['exec', '--help'],
+        command: 'codex',
+        timeout: LOCAL_TOOL_PROBE_TIMEOUT_MS,
+      },
+    ]);
   });
 
-  it('rejects an older Codex CLI (0.114.0) that lacks the flag', () => {
-    const { spawn } = fakeSpawn({
-      status: 0,
+  it('rejects an older Codex CLI (0.114.0) that lacks the flag', async () => {
+    const { runner } = fakeRunner({
+      ok: true,
       stdout:
         'Run Codex non-interactively\n      --skip-git-repo-check\n      --json\n',
     });
 
-    expect(isDesktopCodexAgentRuntimeSupported(spawn)).toBe(false);
+    expect(await isDesktopCodexAgentRuntimeSupported(runner)).toBe(false);
   });
 
-  it('rejects a Codex CLI whose help fails to run', () => {
+  it('rejects a Codex CLI whose help fails to run', async () => {
     expect(
-      isDesktopCodexAgentRuntimeSupported(fakeSpawn({ status: 2 }).spawn),
-    ).toBe(false);
-    expect(
-      isDesktopCodexAgentRuntimeSupported(
-        fakeSpawn({ error: new Error('ETIMEDOUT'), status: null }).spawn,
+      await isDesktopCodexAgentRuntimeSupported(
+        fakeRunner({ ok: false }).runner,
       ),
     ).toBe(false);
   });

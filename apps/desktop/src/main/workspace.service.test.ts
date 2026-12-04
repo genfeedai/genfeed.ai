@@ -263,12 +263,12 @@ describe('DesktopWorkspaceService', () => {
       workspaceId = service.openFolder(folder, context).id;
     });
 
-    it('lists folders first, with sizes and paths relative to the workspace', () => {
-      expect(service.listDirectory(workspaceId)).toEqual([
+    it('lists folders first, with sizes and paths relative to the workspace', async () => {
+      expect(await service.listDirectory(workspaceId)).toEqual([
         { isDirectory: true, name: 'footage', path: 'footage', size: 0 },
         { isDirectory: false, name: 'notes.md', path: 'notes.md', size: 2 },
       ]);
-      expect(service.listDirectory(workspaceId, 'footage')).toEqual([
+      expect(await service.listDirectory(workspaceId, 'footage')).toEqual([
         {
           isDirectory: false,
           name: 'raw.mov',
@@ -280,10 +280,10 @@ describe('DesktopWorkspaceService', () => {
 
     it.each(['..', '../other-project', 'footage/../../other-project', '/etc'])(
       'refuses to read %s outside the folder',
-      (relativePath) => {
-        expect(() => service.listDirectory(workspaceId, relativePath)).toThrow(
-          'Path escapes workspace root',
-        );
+      async (relativePath) => {
+        await expect(
+          service.listDirectory(workspaceId, relativePath),
+        ).rejects.toThrow('Path escapes workspace root');
       },
     );
 
@@ -296,26 +296,30 @@ describe('DesktopWorkspaceService', () => {
       );
     });
 
-    it('refuses a symlink out of the folder and leaves it out of listings', () => {
+    it('refuses a symlink out of the folder and leaves it out of listings while keeping in-root symlinks', async () => {
       const outside = makeFolder('somewhere-else');
       fs.writeFileSync(path.join(outside, 'secret.txt'), 'secret');
       fs.symlinkSync(outside, path.join(folder, 'link'));
+      fs.symlinkSync(
+        path.join(folder, 'footage'),
+        path.join(folder, 'footage-alias'),
+      );
 
-      expect(() => service.listDirectory(workspaceId, 'link')).toThrow(
+      await expect(service.listDirectory(workspaceId, 'link')).rejects.toThrow(
         'Path escapes workspace root',
       );
       expect(() => service.resolvePath(workspaceId, 'link/new.txt')).toThrow(
         'Path escapes workspace root',
       );
       expect(
-        service.listDirectory(workspaceId).map(({ name }) => name),
-      ).toEqual(['footage', 'notes.md']);
+        (await service.listDirectory(workspaceId)).map(({ name }) => name),
+      ).toEqual(['footage', 'footage-alias', 'notes.md']);
     });
 
-    it('refuses files in a workspace of another server', () => {
+    it('refuses files in a workspace of another server', async () => {
       serverId = 'self-hosted:abc';
 
-      expect(() => service.listDirectory(workspaceId)).toThrow(
+      await expect(service.listDirectory(workspaceId)).rejects.toThrow(
         'Unknown workspace.',
       );
     });

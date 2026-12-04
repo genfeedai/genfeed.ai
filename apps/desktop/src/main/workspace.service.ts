@@ -10,12 +10,17 @@ import type {
   IDesktopWorkspaceEntry,
   IDesktopWorkspaceState,
 } from '@genfeedai/contracts/desktop';
-import { resolveRealPathInsideRoot } from '@genfeedai/desktop-core';
+import {
+  isPathInsideRealRoot,
+  resolveRealPathInsideRoot,
+  resolveRealPathInsideRootAsync,
+} from '@genfeedai/desktop-core';
 import type { DesktopKeyValueStore } from './store.service';
 
 const WORKSPACES_STORAGE_KEY = 'desktop.workspaces';
 const MAX_PROJECT_NAME_LENGTH = 80;
 const MAX_LISTED_ENTRIES = 5_000;
+const LIST_DIRECTORY_CONCURRENCY = 32;
 const UNSAFE_FOLDER_CHARACTERS = /[^\p{L}\p{N}._ -]+/gu;
 const DOT_RUNS = /\.{2,}/g;
 const WHITESPACE_RUNS = /\s+/g;
@@ -144,6 +149,8 @@ function isDirectory(directory: string): boolean {
  * Library it belongs to.
  */
 export class DesktopWorkspaceService {
+  private cachedRaw: string | null = null;
+  private cachedStored: StoredWorkspaces | null = null;
   private readonly homeDirectory: string;
   private readonly now: () => Date;
 
@@ -156,11 +163,22 @@ export class DesktopWorkspaceService {
   }
 
   private read(): StoredWorkspaces {
-    return parseStored(this.store.getValueSync(WORKSPACES_STORAGE_KEY));
+    const raw = this.store.getValueSync(WORKSPACES_STORAGE_KEY);
+    if (this.cachedStored && this.cachedRaw === raw) {
+      return this.cachedStored;
+    }
+
+    const parsed = parseStored(raw);
+    this.cachedRaw = raw;
+    this.cachedStored = parsed;
+    return parsed;
   }
 
   private write(stored: StoredWorkspaces): void {
-    this.store.setValueSync(WORKSPACES_STORAGE_KEY, JSON.stringify(stored));
+    const serialized = JSON.stringify(stored);
+    this.store.setValueSync(WORKSPACES_STORAGE_KEY, serialized);
+    this.cachedRaw = serialized;
+    this.cachedStored = stored;
   }
 
   getDefaultProjectsHome(): string {
@@ -274,6 +292,7 @@ export class DesktopWorkspaceService {
     const stored = this.read();
     const serverId = this.options.getServerId();
     const activeByServer = { ...stored.activeByServer };
+    let workspaces = stored.workspaces;
 
     if (workspaceId === null) {
       delete activeByServer[serverId];
@@ -283,14 +302,14 @@ export class DesktopWorkspaceService {
         throw new DesktopWorkspaceError('This folder no longer exists.');
       }
       activeByServer[serverId] = workspaceId;
-      stored.workspaces = stored.workspaces.map((entry) =>
+      workspaces = stored.workspaces.map((entry) =>
         entry.id === workspaceId
           ? { ...entry, lastOpenedAt: this.now().toISOString() }
           : entry,
       );
     }
 
-    this.write({ ...stored, activeByServer });
+    this.write({ ...stored, activeByServer, workspaces });
     return this.getState();
   }
 
@@ -350,40 +369,112 @@ export class DesktopWorkspaceService {
     return resolveRealPathInsideRoot(workspace.path, relativePath);
   }
 
-  listDirectory(
+  async listDirectory(
     workspaceId: string,
     relativePath = '.',
-  ): IDesktopWorkspaceEntry[] {
-    const directory = this.resolvePath(workspaceId, relativePath);
-    const root = fs.realpathSync(this.requireWorkspace(workspaceId).path);
+  ): Promise<IDesktopWorkspaceEntry[]> {
+    const workspace = this.requireWorkspace(workspaceId);
+    let realRoot: string;
+    try {
+      const rootStats = await fs.promises.stat(workspace.path);
+      if (!rootStats.isDirectory()) {
+        throw new DesktopWorkspaceError('This folder no longer exists.');
+      }
+      realRoot = await fs.promises.realpath(workspace.path);
+    } catch (error) {
+      if (error instanceof DesktopWorkspaceError) {
+        throw error;
+      }
+      throw new DesktopWorkspaceError('This folder no longer exists.');
+    }
 
-    return fs
-      .readdirSync(directory, { withFileTypes: true })
-      .slice(0, MAX_LISTED_ENTRIES)
-      .flatMap((entry) => {
+    const directory = await resolveRealPathInsideRootAsync(
+      workspace.path,
+      relativePath,
+      realRoot,
+    );
+    const dirents = (
+      await fs.promises.readdir(directory, { withFileTypes: true })
+    ).slice(0, MAX_LISTED_ENTRIES);
+
+    const results: IDesktopWorkspaceEntry[] = [];
+    let nextIndex = 0;
+
+    const worker = async (): Promise<void> => {
+      while (nextIndex < dirents.length) {
+        const entry = dirents[nextIndex++];
+        if (!entry) {
+          continue;
+        }
+
         const entryPath = path.join(directory, entry.name);
+        const relEntryPath = path
+          .relative(realRoot, entryPath)
+          .split(path.sep)
+          .join('/');
+
         try {
-          // `stat` follows links, and an entry that points out of the folder is
-          // left out of the listing instead of leaking where it leads.
-          resolveRealPathInsideRoot(root, path.relative(root, entryPath));
-          const stats = fs.statSync(entryPath);
-          return [
-            {
+          if (entry.isSymbolicLink()) {
+            const realTarget = await fs.promises.realpath(entryPath);
+            if (!isPathInsideRealRoot(realRoot, realTarget)) {
+              continue;
+            }
+            const stats = await fs.promises.stat(realTarget);
+            results.push({
               isDirectory: stats.isDirectory(),
               name: entry.name,
-              path: path.relative(root, entryPath).split(path.sep).join('/'),
+              path: relEntryPath,
               size: stats.isDirectory() ? 0 : stats.size,
-            },
-          ];
+            });
+            continue;
+          }
+
+          if (entry.isDirectory()) {
+            results.push({
+              isDirectory: true,
+              name: entry.name,
+              path: relEntryPath,
+              size: 0,
+            });
+            continue;
+          }
+
+          if (entry.isFile()) {
+            const stats = await fs.promises.lstat(entryPath);
+            results.push({
+              isDirectory: false,
+              name: entry.name,
+              path: relEntryPath,
+              size: stats.size,
+            });
+            continue;
+          }
+
+          const realTarget = await fs.promises.realpath(entryPath);
+          if (!isPathInsideRealRoot(realRoot, realTarget)) {
+            continue;
+          }
+          const stats = await fs.promises.stat(realTarget);
+          results.push({
+            isDirectory: stats.isDirectory(),
+            name: entry.name,
+            path: relEntryPath,
+            size: stats.isDirectory() ? 0 : stats.size,
+          });
         } catch {
-          return [];
+          // Skip broken symlinks or unreadable entries.
         }
-      })
-      .sort(
-        (a, b) =>
-          Number(b.isDirectory) - Number(a.isDirectory) ||
-          a.name.localeCompare(b.name),
-      );
+      }
+    };
+
+    const workerCount = Math.min(LIST_DIRECTORY_CONCURRENCY, dirents.length);
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+    return results.sort(
+      (a, b) =>
+        Number(b.isDirectory) - Number(a.isDirectory) ||
+        a.name.localeCompare(b.name),
+    );
   }
 
   private requireWorkspace(workspaceId: string): IDesktopWorkspace {
