@@ -89,7 +89,7 @@ function setup(config: StoryboardNativeRunConfig = emptyConfig()) {
   const logger = { error: vi.fn(), warn: vi.fn() };
   const harness = {
     formatBrief: vi.fn(() => 'BRAND BRIEF'),
-    resolveBrief: vi.fn(async () => ({ id: 'brief-1' })),
+    resolveTextBrief: vi.fn(async () => ({ id: 'brief-1' })),
   };
   const source = { validatePlanAssets: vi.fn(async () => undefined) };
   const planning = {
@@ -135,15 +135,11 @@ describe('Storyboard plan drafting', () => {
       logline: 'A bottle changes the day.',
       shots: [shotJson(1), shotJson(2), shotJson(3)],
     });
-    const run = (await service.draftPlan(
-      'org-1',
-      'brand-1',
-      'run-1',
-      'user-1',
-      {
+    const run = (
+      await service.draftPlan('org-1', 'brand-1', 'run-1', 'user-1', {
         expectedRevision: 3,
-      },
-    )) as unknown as StoryboardNativeRunConfig;
+      })
+    ).run as unknown as StoryboardNativeRunConfig;
     expect(run).toMatchObject({ revision: 4, state: 'storyboard' });
     expect(run.plan.title).toBe('Bottle launch');
     expect(run.plan.runtimeBudgetSeconds).toBe(30);
@@ -170,15 +166,11 @@ describe('Storyboard plan drafting', () => {
         shotJson(3, { durationSeconds: 5 }),
       ],
     });
-    const run = (await service.draftPlan(
-      'org-1',
-      'brand-1',
-      'run-1',
-      'user-1',
-      {
+    const run = (
+      await service.draftPlan('org-1', 'brand-1', 'run-1', 'user-1', {
         expectedRevision: 3,
-      },
-    )) as unknown as StoryboardNativeRunConfig;
+      })
+    ).run as unknown as StoryboardNativeRunConfig;
     const durations = run.plan.shots.map((shot) => shot.durationSeconds ?? 0);
     expect(durations.every((value) => [4, 6, 8].includes(value))).toBe(true);
     expect(
@@ -211,16 +203,12 @@ describe('Storyboard plan drafting', () => {
         shotJson(2, { existingShotId: 'shot-2', action: 'Action 2 reworked' }),
       ],
     });
-    const run = (await service.draftPlan(
-      'org-1',
-      'brand-1',
-      'run-1',
-      'user-1',
-      {
+    const run = (
+      await service.draftPlan('org-1', 'brand-1', 'run-1', 'user-1', {
         expectedRevision: 3,
         instruction: 'Make the second shot punchier',
-      },
-    )) as unknown as StoryboardNativeRunConfig;
+      })
+    ).run as unknown as StoryboardNativeRunConfig;
     expect(run.plan.shots[0]).toMatchObject({
       id: 'shot-1',
       stillAssetId: 'image-1',
@@ -329,7 +317,7 @@ describe('Storyboard plan drafting', () => {
     await service.draftPlan('org-1', 'brand-1', 'run-1', 'user-9', {
       expectedRevision: 3,
     });
-    expect(harness.resolveBrief).toHaveBeenCalledWith(
+    expect(harness.resolveTextBrief).toHaveBeenCalledWith(
       expect.objectContaining({
         brandId: 'brand-1',
         organizationId: 'org-1',
@@ -339,6 +327,29 @@ describe('Storyboard plan drafting', () => {
     expect(chatCompletion.mock.calls[0][0].messages[0].content).toContain(
       'BRAND BRIEF',
     );
+  });
+
+  it('drafts and saves from the default packs and returns the notice', async () => {
+    const { service, harness, store, reply } = setup();
+    harness.resolveTextBrief.mockResolvedValueOnce({
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+    });
+    reply({
+      title: 'Bottle launch',
+      logline: '',
+      shots: [shotJson(1), shotJson(2)],
+    });
+    const result = await service.draftPlan(
+      'org-1',
+      'brand-1',
+      'run-1',
+      'user-1',
+      {
+        expectedRevision: 3,
+      },
+    );
+    expect(result.notice).toContain("Genfeed's default style");
+    expect(store.save).toHaveBeenCalled();
   });
 
   it('saves nothing and calls no model when the brand brief is unavailable', async () => {

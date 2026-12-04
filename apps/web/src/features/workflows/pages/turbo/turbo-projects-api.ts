@@ -59,8 +59,15 @@ export class TurboProjectsApi extends HTTPBaseService {
   async addItems(id: string, input: IAddTurboProjectItemsInput) {
     return this.postProject(id, 'items', input);
   }
+  /** `notice` is set when the ideas were written without the brand's own rules. */
   async generateIdeas(id: string, input: ITurboProjectIdeaSettings) {
-    return this.postProject(id, 'ideas', input);
+    const { data } = await this.instance.post<
+      JsonApiResponseDocument & { meta?: { notice?: string } }
+    >(`/${id}/ideas`, input);
+    return {
+      notice: data.meta?.notice,
+      project: deserializeResource<ITurboProject>(data),
+    };
   }
   async updateCaption(id: string, itemId: string, caption: string) {
     const { data } = await this.instance.patch<JsonApiResponseDocument>(

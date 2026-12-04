@@ -29,7 +29,7 @@ const json = (route: Route, payload: unknown) =>
 export async function mockTurboProject(
   page: Page,
   kind: TurboProjectKind,
-  options: { deferGeneration?: boolean } = {},
+  options: { deferGeneration?: boolean; ideasNotice?: string } = {},
 ) {
   const bootstrap = buildProtectedAppBootstrapPayload();
   const credential = {
@@ -238,6 +238,11 @@ export async function mockTurboProject(
           return json(route, { scheduledCount: 1, failedCount: 0 });
         }
         project.itemCounts.total = project.items?.length ?? 0;
+        if (path.endsWith('/ideas') && options.ideasNotice)
+          return json(route, {
+            ...response(),
+            meta: { notice: options.ideasNotice },
+          });
       }
       return json(route, response());
     },

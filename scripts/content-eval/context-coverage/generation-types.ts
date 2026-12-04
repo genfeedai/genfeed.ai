@@ -109,7 +109,7 @@ export const GENERATION_TYPES: readonly GenerationTypeEntry[] = [
   {
     enumRefs: {},
     id: 'ad-copy',
-    marker: 'resolveBrief',
+    marker: 'resolveTextBrief',
     path: 'harness',
     smoke: 'text',
     source: `${API}/endpoints/ads-research/ads-research.service.ts`,
@@ -229,8 +229,8 @@ export const GENERATION_TYPES: readonly GenerationTypeEntry[] = [
   {
     enumRefs: {},
     id: 'storyboard-plan',
-    marker: 'resolveBrief',
-    note: 'Short and long-form storyboard plans (shots, narration, cutaways) are drafted against the composed harness brief (contentType video-script) and fail with a retryable 503 when it is unavailable; there is no generic fallback. Translating an existing long-form script is exempt: it keeps the approved words.',
+    marker: 'resolveTextBrief',
+    note: 'Short and long-form storyboard plans (shots, narration, cutaways) are drafted against the composed harness brief (contentType video-script) and fail with a retryable 503 when it is unavailable; there is no generic fallback. Translating an existing long-form script is exempt: it keeps the approved words. When the brand's own rules cannot be read, the default packs write it and the result is marked for review (#12126).',
     path: 'harness',
     smoke: null,
     source: `${API}/collections/content-runs/services/storyboard-plan-draft.service.ts`,
