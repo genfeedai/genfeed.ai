@@ -625,8 +625,13 @@ export class WorkflowTrendPublishExecutorRegistrarService {
           const groupId = randomUUID();
 
           for (const target of targets) {
+            // A caption written without the brand's rules waits for a person.
+            const slot = target.notice ? null : scheduledSlot;
             const post = await postsService.create({
               brandId: brandId,
+              ...(target.notice
+                ? { brandedReceiptState: 'needs_review' as const }
+                : {}),
               category,
               credentialId: target.credentialId,
               description: target.caption,
@@ -635,8 +640,8 @@ export class WorkflowTrendPublishExecutorRegistrarService {
               label: this.helper.buildPostLabel(target.caption),
               organizationId: organizationId,
               platform: target.platform,
-              scheduledDate: scheduledSlot ?? undefined,
-              targetExecutionState: scheduledSlot
+              scheduledDate: slot ?? undefined,
+              targetExecutionState: slot
                 ? TargetExecutionState.SCHEDULED
                 : TargetExecutionState.DRAFT,
               userId: userId,

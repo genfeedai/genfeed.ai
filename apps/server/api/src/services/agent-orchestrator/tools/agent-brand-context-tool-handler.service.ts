@@ -5,6 +5,7 @@ import { WRITING_RULES_HINT } from '@api/services/agent-orchestrator/constants/w
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { fenceUntrustedContent } from '@api/services/agent-orchestrator/utils/agent-untrusted-content.util';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { buildBrandVideoFinishing } from '@genfeedai/contracts/api-types/contracts/brand-video-finishing.contract';
 import type {
@@ -170,7 +171,7 @@ export class AgentBrandContextToolHandler {
 
   /**
    * The brief the in-app text generators append to their prompts, from the
-   * same resolver (`HarnessGenerationService.resolveBrief`), scoped to the
+   * same resolver (`HarnessGenerationService.resolveTextBrief`), scoped to the
    * caller's organization and brand access. An agent that writes its own
    * copy reads this before it drafts.
    */
@@ -182,7 +183,7 @@ export class AgentBrandContextToolHandler {
     topic?: string;
   }): Promise<Record<string, unknown>> {
     const { brandId, contentType, ctx, platform, topic } = params;
-    const brief = await this.harnessGenerationService.resolveBrief({
+    const brief = await this.harnessGenerationService.resolveTextBrief({
       apiKeyId: ctx.apiKeyContext?.apiKeyId,
       brandId,
       contentType,
@@ -206,10 +207,12 @@ export class AgentBrandContextToolHandler {
       };
     }
 
+    const notice = briefFallbackNotice(brief);
     return {
       brandId,
       contentType,
       isUntrusted: true,
+      ...(notice ? { notice } : {}),
       platform,
       receipt: this.buildWritingRulesReceipt(clientBrief),
       status: 'ready',
@@ -229,6 +232,7 @@ export class AgentBrandContextToolHandler {
         ? { privatePacks: brief.privacy.packs }
         : {}),
       brandOs: receipts?.brandOs ?? 'none',
+      ...(receipts?.fallback ? { fallback: receipts.fallback } : {}),
       ...(receipts?.brandOs === 'approved'
         ? { brandOsRevisionId: receipts.brandOsRevisionId }
         : {}),

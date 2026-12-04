@@ -106,7 +106,7 @@ function createHandler(
   // Only organization org-1 has a brief, so a wrong scope reads as unavailable.
   const harness = {
     formatBrief: formatHarnessBrief,
-    resolveBrief: vi.fn(async (params: { organizationId: string }) =>
+    resolveTextBrief: vi.fn(async (params: { organizationId: string }) =>
       params.organizationId === 'org-1' ? BRIEF : null,
     ),
   };
@@ -278,9 +278,31 @@ describe('AgentBrandContextToolHandler', () => {
     expect(rules.text).toContain('[REMOVED]');
   });
 
+  it('says so when the writing rules come from the default packs', async () => {
+    const { handler, harness } = createHandler();
+    harness.resolveTextBrief.mockResolvedValueOnce({
+      ...BRIEF,
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+    });
+
+    const result = await handler.execute(
+      'get_brand_context',
+      { contentType: 'post', platform: 'X' },
+      CONTEXT,
+    );
+
+    const rules = (result.data as { writingRules: Record<string, unknown> })
+      .writingRules;
+    expect(rules.status).toBe('ready');
+    expect(rules.notice).toEqual(
+      expect.stringContaining("Genfeed's default style"),
+    );
+    expect(rules.receipt).toMatchObject({ fallback: 'default_packs' });
+  });
+
   it('keeps the text of a private pack out of the writing rules and lists its id and version', async () => {
     const { handler, harness } = createHandler();
-    harness.resolveBrief.mockResolvedValueOnce({
+    harness.resolveTextBrief.mockResolvedValueOnce({
       ...BRIEF,
       appliedPacks: ['core-content', 'private-pack'],
       guardrails: ['Never claim: guaranteed results', 'Secret hook formula'],
