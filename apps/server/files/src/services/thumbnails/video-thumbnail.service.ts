@@ -150,7 +150,7 @@ export class VideoThumbnailService {
       );
       const totalDuration = Date.now() - thumbnailStartTime;
 
-      this.ffmpegService.cleanupTempFiles(
+      await this.ffmpegService.cleanupTempFiles(
         videoPath,
         thumbnailPath,
         resizedThumbnailPath,

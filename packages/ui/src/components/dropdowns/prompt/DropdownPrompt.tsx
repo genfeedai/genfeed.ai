@@ -90,7 +90,7 @@ export default function DropdownPrompt({
       return;
     }
 
-    clipboardService.copyToClipboard(promptText);
+    void clipboardService.copyToClipboard(promptText);
     onCopy?.(promptText);
     setIsOpen(false);
   };

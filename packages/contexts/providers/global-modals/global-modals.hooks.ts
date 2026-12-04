@@ -27,7 +27,7 @@ export function usePostModal(
       options.onClose();
     }
     if (options.onRefresh) {
-      options.onRefresh();
+      void options.onRefresh();
     }
   }, [context, options]);
 

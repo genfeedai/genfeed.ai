@@ -90,7 +90,7 @@ export function AgentStrategyConfig({
       }
     };
 
-    fetchStrategy();
+    void fetchStrategy();
     return () => controller.abort();
   }, [apiService, setStrategy, setIsLoading, setError, populateForm]);
 

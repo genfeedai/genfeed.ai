@@ -82,7 +82,7 @@ export class PostProcessingOrchestratorService {
     category: IngredientCategory,
     organizationId?: string | null,
   ): void {
-    (async () => {
+    void (async () => {
       try {
         const mediaType =
           category === IngredientCategory.IMAGE ? 'image' : 'video';

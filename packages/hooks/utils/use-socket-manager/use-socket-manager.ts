@@ -138,7 +138,7 @@ export function useSocketManager(
       }
     };
 
-    initializeSocket();
+    void initializeSocket();
 
     // We don't cleanup the singleton on unmount, as it's shared
     // The singleton will handle its own cleanup when needed
