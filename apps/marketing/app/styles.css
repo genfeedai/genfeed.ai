@@ -1,15 +1,40 @@
 @import "../../../packages/styles/globals.css";
 
-/* Marketing-site class sources only. Do not add apps/web here. */
+/* Marketing-site class sources only. Do not add apps/web or unused packages here. */
 @source ".";
 @source "../src";
-@source "../../../packages/agent";
-@source "../../../packages/auth-client";
-@source "../../../packages/contexts";
-@source "../../../packages/helpers";
-@source "../../../packages/hooks";
-@source "../../../packages/ui";
-@source "../../../packages/workflows";
+@source "../../../packages/agent/src/components/SafeMarkdown.tsx";
+@source "../../../packages/agent/src/components/MarkdownCodeBlock.tsx";
+@source "../../../packages/helpers/src/ui/platform-icon";
+@source "../../../packages/ui/src/primitives";
+@source "../../../packages/ui/src/styles";
+@source "../../../packages/ui/src/dashboard/MetricCardGrid.tsx";
+@source "../../../packages/ui/src/components/analytics/metric-definition";
+@source "../../../packages/ui/src/components/brand";
+@source "../../../packages/ui/src/components/buttons/CopyButton.tsx";
+@source "../../../packages/ui/src/components/card";
+@source "../../../packages/ui/src/components/cards/metric-card";
+@source "../../../packages/ui/src/components/collection/CollectionGrid.tsx";
+@source "../../../packages/ui/src/components/collection/CollectionSection.tsx";
+@source "../../../packages/ui/src/components/collection/collection.constants.ts";
+@source "../../../packages/ui/src/components/display/connected-account";
+@source "../../../packages/ui/src/components/display/error-boundary";
+@source "../../../packages/ui/src/components/display/html-content";
+@source "../../../packages/ui/src/components/display/masonry";
+@source "../../../packages/ui/src/components/display/platform-badge";
+@source "../../../packages/ui/src/components/display/skeleton";
+@source "../../../packages/ui/src/components/display/video-player";
+@source "../../../packages/ui/src/components/error";
+@source "../../../packages/ui/src/components/loading";
+@source "../../../packages/ui/src/components/masonry";
+@source "../../../packages/ui/src/components/modals/actions";
+@source "../../../packages/ui/src/components/modals/modal";
+@source "../../../packages/ui/src/components/modals/system/error-debug";
+@source "../../../packages/ui/src/components/navigation/filter-menu";
+@source "../../../packages/ui/src/components/navigation/pagination";
+@source "../../../packages/ui/src/components/shell";
+@source "../../../packages/ui/src/components/topbars/logo";
+@source "../../../packages/ui/src/components/typography";
 @source not "../../../**/*.test.ts";
 @source not "../../../**/*.test.tsx";
 @source not "../../../**/*.spec.ts";

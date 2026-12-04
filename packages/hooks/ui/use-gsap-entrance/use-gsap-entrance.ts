@@ -7,6 +7,12 @@ import { useEffect, useRef } from 'react';
 
 const INSERT_BEFORE_ERROR_PATTERN = /insertBefore/;
 const NOT_A_CHILD_ERROR_PATTERN = /not a child of this node/i;
+const TOP_PERCENT_START_PATTERN = /^top\s+(\d{1,3})%$/;
+
+const DEFAULT_DURATION_SECONDS = 0.8;
+const DEFAULT_CSS_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const DEFAULT_ROOT_MARGIN = '0px 0px -15% 0px';
+const CLEANUP_BUFFER_MS = 100;
 
 export interface GsapAnimation {
   /** CSS selector for elements to animate */
@@ -29,9 +35,9 @@ export interface GsapAnimation {
     trigger?: string;
     start?: string;
     /**
-     * Give every matched element its own trigger instead of one shared trigger.
-     * Elements entering the viewport together stagger as a group, so long lists
-     * reveal row by row as the reader scrolls.
+     * Give every matched element its own observer entry instead of one shared
+     * trigger. Elements entering the viewport together stagger as a group, so
+     * long lists reveal row by row as the reader scrolls.
      */
     batch?: boolean;
   };
@@ -41,6 +47,13 @@ type GsapContextHandle = {
   revert: () => void;
 };
 
+interface SavedInlineStyle {
+  opacity: string;
+  transform: string;
+  transition: string;
+  willChange: string;
+}
+
 function isMountedHost(node: EventTarget | null | undefined): node is Element {
   return node instanceof Element && node.isConnected;
 }
@@ -48,6 +61,15 @@ function isMountedHost(node: EventTarget | null | undefined): node is Element {
 function queryMountedElements(container: Element, selector: string): Element[] {
   return Array.from(container.querySelectorAll(selector)).filter(
     (element) => element.isConnected && container.contains(element),
+  );
+}
+
+function queryMountedHtmlElements(
+  container: Element,
+  selector: string,
+): HTMLElement[] {
+  return queryMountedElements(container, selector).filter(
+    (element): element is HTMLElement => element instanceof HTMLElement,
   );
 }
 
@@ -97,13 +119,66 @@ function revertGsapContext(ctx: GsapContextHandle | null): void {
 }
 
 /**
- * Content the reader can already see is never hidden for a reveal. The GSAP
- * import resolves after first paint, so hiding it would flash on anchor
- * entry or a restored scroll position.
+ * Content the reader can already see — or has already scrolled past on an
+ * anchor entry or restored scroll position — is never hidden for a reveal.
  */
 function isInViewport(element: Element): boolean {
   const { bottom, top } = element.getBoundingClientRect();
+  if (top < 0 && bottom <= 0) {
+    return true;
+  }
   return bottom > 0 && top < window.innerHeight;
+}
+
+function parseRootMargin(start?: string): string {
+  const match = start?.trim().match(TOP_PERCENT_START_PATTERN);
+  if (!match) {
+    return DEFAULT_ROOT_MARGIN;
+  }
+  const viewportPercent = Math.min(100, Math.max(0, Number(match[1])));
+  const bottomInset = 100 - viewportPercent;
+  return `0px 0px -${bottomInset}% 0px`;
+}
+
+function buildInitialTransform(
+  from: GsapAnimation['from'],
+  index: number,
+): string {
+  const transforms: string[] = [];
+  const x = typeof from.x === 'function' ? from.x(index) : (from.x ?? 0);
+  const y = from.y ?? 0;
+
+  if (x !== 0 || y !== 0) {
+    transforms.push(`translate3d(${x}px, ${y}px, 0)`);
+  }
+
+  if (from.scale !== undefined && from.scale !== 1) {
+    transforms.push(`scale(${from.scale})`);
+  }
+
+  return transforms.join(' ');
+}
+
+function restoreInlineStyle(
+  element: HTMLElement,
+  saved: SavedInlineStyle,
+): void {
+  element.style.opacity = saved.opacity;
+  element.style.transform = saved.transform;
+  element.style.transition = saved.transition;
+  element.style.willChange = saved.willChange;
+}
+
+function resolveCssEasing(ease?: string): string {
+  if (
+    !ease ||
+    ease.startsWith('power') ||
+    ease.startsWith('expo') ||
+    ease.startsWith('circ')
+  ) {
+    return DEFAULT_CSS_EASING;
+  }
+  return ease;
 }
 
 export interface UseGsapEntranceOptions {
@@ -114,24 +189,11 @@ export interface UseGsapEntranceOptions {
 }
 
 /**
- * Centralized hook for GSAP entrance animations.
- * Handles dynamic import, ScrollTrigger registration, and cleanup.
+ * Lightweight IntersectionObserver + CSS transition scroll-reveal entrance hook.
  *
- * @example
- * ```tsx
- * const ref = useGsapEntrance({
- *   animations: [
- *     { selector: '.hero', from: { opacity: 0, y: 30 }, duration: 1 },
- *     {
- *       selector: '.card',
- *       from: { opacity: 0, y: 40 },
- *       stagger: 0.1,
- *       scrollTrigger: { trigger: '.cards-grid', start: 'top 85%' }
- *     },
- *   ],
- * });
- * return <div ref={ref}>...</div>;
- * ```
+ * Replaces the former GSAP + ScrollTrigger runtime so marketing and landing
+ * pages avoid downloading ~70–100 KB of animation JS while keeping the same
+ * declarative preset API, reduced-motion safety, and above-the-fold protection.
  */
 export function useGsapEntrance<T extends HTMLElement = HTMLDivElement>(
   options: UseGsapEntranceOptions,
@@ -139,152 +201,264 @@ export function useGsapEntrance<T extends HTMLElement = HTMLDivElement>(
   const { animations, enabled = true } = options;
   const containerRef = useRef<T | null>(null);
 
-  // use-effect-audit: ignore creates and reverts a GSAP animation context on the DOM
+  // use-effect-audit: ignore observes DOM elements with IntersectionObserver and applies CSS reveal transitions
   useEffect(() => {
+    const container = containerRef.current;
     if (
       !enabled ||
+      !isMountedHost(container) ||
       typeof window === 'undefined' ||
+      typeof IntersectionObserver === 'undefined' ||
       animations.length === 0 ||
       prefersReducedMotion()
     ) {
       return;
     }
 
-    let ctx: GsapContextHandle | null = null;
-    const abortController = new AbortController();
+    const observers: IntersectionObserver[] = [];
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const rafIds = new Set<number>();
+    const touched = new Map<HTMLElement, SavedInlineStyle>();
+    const revealed = new WeakSet<HTMLElement>();
+    const transitionListeners: Array<{
+      element: HTMLElement;
+      handler: (event: TransitionEvent) => void;
+    }> = [];
 
-    const initGsap = async () => {
-      let gsap: typeof import('gsap').default;
-      let ScrollTrigger: typeof import('gsap/ScrollTrigger').ScrollTrigger;
+    const prepareHidden = (
+      element: HTMLElement,
+      from: GsapAnimation['from'],
+      index: number,
+    ): void => {
+      if (!touched.has(element)) {
+        touched.set(element, {
+          opacity: element.style.opacity,
+          transform: element.style.transform,
+          transition: element.style.transition,
+          willChange: element.style.willChange,
+        });
+      }
 
-      try {
-        const [gsapModule, scrollTriggerModule] = await Promise.all([
-          import('gsap'),
-          import('gsap/ScrollTrigger'),
-        ]);
-        gsap = gsapModule.default;
-        ScrollTrigger = scrollTriggerModule.ScrollTrigger;
-      } catch {
+      if (from.opacity !== undefined) {
+        element.style.opacity = String(from.opacity);
+      }
+
+      const initialTransform = buildInitialTransform(from, index);
+      if (initialTransform) {
+        element.style.transform = initialTransform;
+      }
+
+      element.style.willChange = 'opacity, transform';
+    };
+
+    const revealElements = (
+      elements: HTMLElement[],
+      anim: GsapAnimation,
+    ): void => {
+      const pending = elements.filter(
+        (element) =>
+          element.isConnected &&
+          container.contains(element) &&
+          !revealed.has(element),
+      );
+      if (pending.length === 0) {
         return;
       }
 
-      const container = containerRef.current;
-      if (abortController.signal.aborted || !isMountedHost(container)) {
-        return;
-      }
+      const duration = anim.duration ?? DEFAULT_DURATION_SECONDS;
+      const easing = resolveCssEasing(anim.ease);
+      const stagger = anim.stagger ?? 0;
 
-      gsap.registerPlugin(ScrollTrigger);
+      pending.forEach((element, index) => {
+        revealed.add(element);
+        const delay = stagger * index;
+        element.style.transition = `opacity ${duration}s ${easing} ${delay}s, transform ${duration}s ${easing} ${delay}s`;
+        element.style.opacity = '1';
+        element.style.transform = 'none';
 
-      try {
-        ctx = gsap.context(() => {
-          for (const anim of animations) {
-            if (!isMountedHost(container)) {
-              return;
-            }
-
-            const elements = queryMountedElements(container, anim.selector);
-            if (elements.length === 0) continue;
-
-            const fromVars: Record<string, unknown> = { ...anim.from };
-            const toVars: Record<string, unknown> = {
-              duration: anim.duration ?? 0.8,
-              ease: anim.ease ?? 'power4.out',
-              opacity: 1,
-              scale: 1,
-              x: 0,
-              y: 0,
-            };
-
-            if (anim.stagger) {
-              toVars.stagger = anim.stagger;
-            }
-
-            const start = anim.scrollTrigger?.start ?? 'top 85%';
-
-            if (anim.scrollTrigger?.batch) {
-              const pending = elements.filter(
-                (element) =>
-                  element.isConnected &&
-                  container.contains(element) &&
-                  !isInViewport(element),
-              );
-              if (pending.length === 0) continue;
-
-              if (
-                !runMountedInsertion(() => {
-                  gsap.set(pending, fromVars);
-                  ScrollTrigger.batch(pending, {
-                    onEnter: (batch) => {
-                      const mountedBatch = Array.from(batch).filter(
-                        (element) =>
-                          element.isConnected && container.contains(element),
-                      );
-                      if (mountedBatch.length === 0) {
-                        return;
-                      }
-                      runMountedInsertion(() => {
-                        gsap.to(mountedBatch, toVars);
-                      });
-                    },
-                    once: true,
-                    start,
-                  });
-                })
-              ) {
-                continue;
-              }
-              continue;
-            }
-
-            if (anim.scrollTrigger) {
-              // Resolve the trigger here rather than handing ScrollTrigger a
-              // selector it may not find. An unresolvable trigger parks the
-              // tween on its `from` state — `opacity: 0` — so one missing
-              // marker class hides a whole section of a live page and says
-              // nothing but a console warning. Falling back to the first
-              // animated element keeps the reveal tied to the content.
-              const triggerSelector =
-                anim.scrollTrigger.trigger ?? anim.selector;
-              const trigger =
-                queryMountedElements(container, triggerSelector)[0] ??
-                elements[0];
-              if (!isMountedHost(trigger) || !container.contains(trigger)) {
-                continue;
-              }
-              toVars.scrollTrigger = {
-                start,
-                trigger,
-              };
-            }
-
-            // The same rule as the batch path. GSAP resolves after first
-            // paint, so tweening an element that is already on screen from
-            // `opacity: 0` blanks painted content and fades it back in — a
-            // flash on every load, and a later LCP for the hero it hides.
-            const offscreen = elements.filter(
-              (element) => !isInViewport(element),
-            );
-            if (offscreen.length === 0) continue;
-
-            runMountedInsertion(() => {
-              gsap.fromTo(offscreen, fromVars, toVars);
-            });
-          }
-        }, container);
-      } catch (error) {
-        if (isDomInsertionRace(error)) {
+        const saved = touched.get(element);
+        if (!saved) {
           return;
         }
 
-        deferredLogger.error('Failed to start GSAP entrance animation', error);
+        let cleaned = false;
+        const finish = () => {
+          if (cleaned) {
+            return;
+          }
+          cleaned = true;
+          element.removeEventListener('transitionend', onTransitionEnd);
+          if (element.isConnected) {
+            restoreInlineStyle(element, saved);
+          }
+        };
+
+        const onTransitionEnd = (event: TransitionEvent) => {
+          if (event.target === element) {
+            finish();
+          }
+        };
+
+        element.addEventListener('transitionend', onTransitionEnd);
+        transitionListeners.push({ element, handler: onTransitionEnd });
+
+        const timer = setTimeout(
+          () => {
+            timers.delete(timer);
+            finish();
+          },
+          Math.round((duration + delay) * 1000) + CLEANUP_BUFFER_MS,
+        );
+        timers.add(timer);
+      });
+    };
+
+    const observeEach = (
+      elements: HTMLElement[],
+      anim: GsapAnimation,
+      rootMargin: string,
+    ): void => {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const entering: HTMLElement[] = [];
+          for (const entry of entries) {
+            if (!entry.isIntersecting) {
+              continue;
+            }
+            observer.unobserve(entry.target);
+            if (entry.target instanceof HTMLElement) {
+              entering.push(entry.target);
+            }
+          }
+          if (entering.length > 0) {
+            revealElements(entering, anim);
+          }
+        },
+        { rootMargin, threshold: 0.01 },
+      );
+
+      observers.push(observer);
+      for (const element of elements) {
+        observer.observe(element);
       }
     };
 
-    void initGsap();
+    for (const anim of animations) {
+      const elements = queryMountedHtmlElements(container, anim.selector);
+      if (elements.length === 0) {
+        continue;
+      }
+
+      const offscreen = elements.filter((element) => !isInViewport(element));
+      if (offscreen.length === 0) {
+        continue;
+      }
+
+      offscreen.forEach((element, index) => {
+        prepareHidden(element, anim.from, index);
+      });
+
+      const { scrollTrigger } = anim;
+      if (!scrollTrigger) {
+        if (typeof requestAnimationFrame === 'function') {
+          const id = requestAnimationFrame(() => {
+            rafIds.delete(id);
+            revealElements(offscreen, anim);
+          });
+          rafIds.add(id);
+        } else {
+          const timer = setTimeout(() => {
+            timers.delete(timer);
+            revealElements(offscreen, anim);
+          }, 0);
+          timers.add(timer);
+        }
+        continue;
+      }
+
+      const rootMargin = parseRootMargin(scrollTrigger.start);
+      if (
+        scrollTrigger.batch ||
+        !scrollTrigger.trigger ||
+        scrollTrigger.trigger === anim.selector
+      ) {
+        observeEach(offscreen, anim, rootMargin);
+        continue;
+      }
+
+      const triggers = queryMountedHtmlElements(
+        container,
+        scrollTrigger.trigger,
+      );
+      if (triggers.length === 0) {
+        observeEach(offscreen, anim, rootMargin);
+        continue;
+      }
+
+      const grouped = new Map<HTMLElement, HTMLElement[]>();
+      const ungrouped: HTMLElement[] = [];
+
+      for (const element of offscreen) {
+        const owner = triggers.find((trigger) => trigger.contains(element));
+        if (owner) {
+          const list = grouped.get(owner) ?? [];
+          list.push(element);
+          grouped.set(owner, list);
+        } else {
+          ungrouped.push(element);
+        }
+      }
+
+      if (grouped.size > 0) {
+        const triggerObserver = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) {
+                continue;
+              }
+              triggerObserver.unobserve(entry.target);
+              if (entry.target instanceof HTMLElement) {
+                const targets = grouped.get(entry.target);
+                if (targets) {
+                  revealElements(targets, anim);
+                }
+              }
+            }
+          },
+          { rootMargin, threshold: 0.01 },
+        );
+        observers.push(triggerObserver);
+        for (const trigger of grouped.keys()) {
+          triggerObserver.observe(trigger);
+        }
+      }
+
+      if (ungrouped.length > 0) {
+        observeEach(ungrouped, anim, rootMargin);
+      }
+    }
 
     return () => {
-      abortController.abort();
-      revertGsapContext(ctx);
+      for (const observer of observers) {
+        observer.disconnect();
+      }
+      for (const timer of timers) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+      for (const rafId of rafIds) {
+        cancelAnimationFrame(rafId);
+      }
+      rafIds.clear();
+      for (const { element, handler } of transitionListeners) {
+        element.removeEventListener('transitionend', handler);
+      }
+      for (const [element, saved] of touched.entries()) {
+        if (element.isConnected) {
+          restoreInlineStyle(element, saved);
+        }
+      }
+      touched.clear();
     };
   }, [animations, enabled]);
 

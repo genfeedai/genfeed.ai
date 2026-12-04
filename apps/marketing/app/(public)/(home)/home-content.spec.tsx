@@ -52,11 +52,6 @@ vi.mock('@web-components/home/_footer', () => ({
   default: () => <footer>Footer</footer>,
 }));
 
-vi.mock('@hooks/ui/use-gsap-entrance', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@hooks/ui/use-gsap-entrance')>()),
-  useGsapEntrance: () => ({ current: null }),
-}));
-
 describe('HomeContent', () => {
   it('wraps every section in the scroll reveal container', () => {
     render(<HomeContent />);

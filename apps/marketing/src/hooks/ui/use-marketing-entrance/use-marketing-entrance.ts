@@ -22,9 +22,10 @@ export interface UseMarketingEntranceOptions {
 }
 
 /**
- * Shared GSAP entrance animation preset for marketing pages.
+ * Shared scroll-reveal entrance preset for marketing pages.
  *
- * By default applies the standard three-animation recipe:
+ * By default applies the standard three-animation recipe using native
+ * IntersectionObserver + CSS transitions:
  *   1. fadeUp('.gsap-hero')
  *   2. staggerCards('.gsap-card', '.gsap-grid')
  *   3. fadeUp('.gsap-section', '.gsap-section')

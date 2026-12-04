@@ -163,4 +163,38 @@ describe('server-rendered marketing pages', () => {
       ),
     ).toContain('createMarkup(');
   });
+
+  it('keeps GSAP ScrollTrigger out of marketing scroll-reveal entrances', () => {
+    const entranceSource = readSource(
+      '../../packages/hooks/ui/use-gsap-entrance/use-gsap-entrance.ts',
+    );
+    expect(entranceSource).not.toContain('gsap/ScrollTrigger');
+    const entranceBody = entranceSource.slice(
+      entranceSource.indexOf('export function useGsapEntrance'),
+      entranceSource.indexOf('export function useGsapTimeline'),
+    );
+    expect(entranceBody).not.toMatch(/import\(['"]gsap/);
+  });
+
+  it('scopes Tailwind @source directives in app/styles.css to packages marketing actually renders', () => {
+    const styles = readSource('app/styles.css');
+    expect(styles).not.toMatch(
+      /@source\s+["']\.\.\/\.\.\/\.\.\/packages\/workflows["'];/,
+    );
+    expect(styles).not.toMatch(
+      /@source\s+["']\.\.\/\.\.\/\.\.\/packages\/contexts["'];/,
+    );
+    expect(styles).not.toMatch(
+      /@source\s+["']\.\.\/\.\.\/\.\.\/packages\/hooks["'];/,
+    );
+    expect(styles).not.toMatch(
+      /@source\s+["']\.\.\/\.\.\/\.\.\/packages\/auth-client["'];/,
+    );
+    expect(styles).not.toMatch(
+      /@source\s+["']\.\.\/\.\.\/\.\.\/packages\/ui["'];/,
+    );
+    expect(styles).not.toMatch(
+      /@source\s+["']\.\.\/\.\.\/\.\.\/packages\/agent["'];/,
+    );
+  });
 });

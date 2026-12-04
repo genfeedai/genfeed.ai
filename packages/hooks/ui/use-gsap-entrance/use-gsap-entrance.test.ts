@@ -3,9 +3,9 @@ import {
   useGsapEntrance,
   useGsapTimeline,
 } from '@hooks/ui/use-gsap-entrance/use-gsap-entrance';
-import { render, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const timelineFromTo = vi.fn();
 const gsapMock = {
@@ -20,17 +20,81 @@ const gsapMock = {
   to: vi.fn(),
 };
 
-const scrollTriggerMock = {
-  batch: vi.fn(),
-};
-
 vi.mock('gsap', () => ({
   default: gsapMock,
 }));
 
-vi.mock('gsap/ScrollTrigger', () => ({
-  ScrollTrigger: scrollTriggerMock,
-}));
+interface MockObserverRecord {
+  callback: IntersectionObserverCallback;
+  disconnected: boolean;
+  observed: Set<Element>;
+  options?: IntersectionObserverInit;
+}
+
+const observerRecords: MockObserverRecord[] = [];
+
+class MockIntersectionObserver implements IntersectionObserver {
+  readonly root: Element | Document | null = null;
+  readonly rootMargin: string;
+  readonly scrollMargin: string = '0px';
+  readonly thresholds: readonly number[];
+  private readonly record: MockObserverRecord;
+
+  constructor(
+    callback: IntersectionObserverCallback,
+    options?: IntersectionObserverInit,
+  ) {
+    this.rootMargin = options?.rootMargin ?? '0px';
+    this.thresholds = Array.isArray(options?.threshold)
+      ? options.threshold
+      : [options?.threshold ?? 0];
+    this.record = {
+      callback,
+      disconnected: false,
+      observed: new Set(),
+      options,
+    };
+    observerRecords.push(this.record);
+  }
+
+  disconnect(): void {
+    this.record.disconnected = true;
+    this.record.observed.clear();
+  }
+
+  observe(target: Element): void {
+    this.record.observed.add(target);
+  }
+
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+
+  unobserve(target: Element): void {
+    this.record.observed.delete(target);
+  }
+}
+
+function triggerIntersection(targets: Element[]): void {
+  for (const record of observerRecords) {
+    if (record.disconnected) continue;
+    const matching = targets.filter((target) => record.observed.has(target));
+    if (matching.length === 0) continue;
+    const entries = matching.map(
+      (target) =>
+        ({
+          boundingClientRect: target.getBoundingClientRect(),
+          intersectionRatio: 1,
+          intersectionRect: target.getBoundingClientRect(),
+          isIntersecting: true,
+          rootBounds: null,
+          target,
+          time: 0,
+        }) as IntersectionObserverEntry,
+    );
+    record.callback(entries, {} as IntersectionObserver);
+  }
+}
 
 function stubReducedMotion(matches: boolean) {
   vi.stubGlobal(
@@ -50,6 +114,29 @@ function RevealList({
     { ref },
     createElement('p', { className: 'item' }, 'one'),
     createElement('p', { className: 'item' }, 'two'),
+  );
+}
+
+function MultiGridHost({
+  animations,
+}: {
+  animations: Parameters<typeof useGsapEntrance>[0]['animations'];
+}) {
+  const ref = useGsapEntrance({ animations });
+  return createElement(
+    'div',
+    { ref },
+    createElement(
+      'div',
+      { className: 'grid-a gsap-grid' },
+      createElement('div', { className: 'gsap-card' }, 'a1'),
+      createElement('div', { className: 'gsap-card' }, 'a2'),
+    ),
+    createElement(
+      'div',
+      { className: 'grid-b gsap-grid' },
+      createElement('div', { className: 'gsap-card' }, 'b1'),
+    ),
   );
 }
 
@@ -73,6 +160,12 @@ function createInsertBeforeError(): DOMException {
     'NotFoundError',
   );
 }
+
+beforeEach(() => {
+  observerRecords.length = 0;
+  vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+  stubReducedMotion(false);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -110,110 +203,174 @@ describe('useGsapEntrance', () => {
   });
 });
 
-describe('useGsapEntrance batch reveals', () => {
-  it('hides every element up front and gives each its own scroll trigger', async () => {
-    render(
-      createElement(RevealList, {
-        animations: [gsapPresets.revealEach('.item')],
-      }),
-    );
-
-    await waitFor(() => expect(scrollTriggerMock.batch).toHaveBeenCalled());
-
-    const [elements, vars] = scrollTriggerMock.batch.mock.calls[0];
-    expect(elements).toHaveLength(2);
-    expect(gsapMock.set).toHaveBeenCalledWith(elements, { opacity: 0, y: 32 });
-    expect(vars).toMatchObject({ once: true, start: 'top 88%' });
-    expect(gsapMock.fromTo).not.toHaveBeenCalled();
-
-    vars.onEnter(Array.from(elements));
-    expect(gsapMock.to).toHaveBeenCalledWith(
-      Array.from(elements),
-      expect.objectContaining({ opacity: 1, stagger: 0.12, y: 0 }),
-    );
-  });
-
-  it('never hides an element the reader can already see', async () => {
-    const inView = vi
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockReturnValue({ bottom: 120, top: 40 } as DOMRect);
-
-    render(
-      createElement(RevealList, {
-        animations: [gsapPresets.revealEach('.item')],
-      }),
-    );
-
-    await waitFor(() => expect(gsapMock.context).toHaveBeenCalled());
-    expect(gsapMock.set).not.toHaveBeenCalled();
-    expect(scrollTriggerMock.batch).not.toHaveBeenCalled();
-    inView.mockRestore();
-  });
-
-  it('does nothing when unmounted before GSAP finishes loading', async () => {
-    const { unmount } = render(
-      createElement(RevealList, {
-        animations: [gsapPresets.revealEach('.item')],
-      }),
-    );
-    unmount();
-
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(gsapMock.context).not.toHaveBeenCalled();
-    expect(gsapMock.set).not.toHaveBeenCalled();
-  });
-
-  it('skips reveal targets a third party removed from the container', async () => {
+describe('useGsapEntrance IntersectionObserver reveals', () => {
+  it('hides offscreen batch elements and transitions them with stagger on intersection without loading GSAP', () => {
     const { container } = render(
       createElement(RevealList, {
         animations: [gsapPresets.revealEach('.item')],
       }),
     );
-    container.querySelector('.item')?.remove();
 
-    await waitFor(() => expect(scrollTriggerMock.batch).toHaveBeenCalled());
-    expect(scrollTriggerMock.batch.mock.calls[0][0]).toHaveLength(1);
+    const items = Array.from(container.querySelectorAll<HTMLElement>('.item'));
+    expect(items).toHaveLength(2);
+    expect(items[0].style.opacity).toBe('0');
+    expect(items[0].style.transform).toBe('translate3d(0px, 32px, 0)');
+    expect(observerRecords).toHaveLength(1);
+    expect(observerRecords[0].options?.rootMargin).toBe('0px 0px -12% 0px');
+    expect(gsapMock.context).not.toHaveBeenCalled();
+
+    act(() => {
+      triggerIntersection(items);
+    });
+
+    expect(items[0].style.opacity).toBe('1');
+    expect(items[0].style.transform).toBe('none');
+    expect(items[1].style.opacity).toBe('1');
+    expect(items[1].style.transition).toContain('0.12s');
+
+    items[0].dispatchEvent(new Event('transitionend'));
+    expect(items[0].style.opacity).toBe('');
+    expect(items[0].style.transform).toBe('');
+    expect(items[0].style.willChange).toBe('');
   });
 
-  it('keeps shared-trigger animations on a single tween', async () => {
-    render(
-      createElement(RevealList, {
-        animations: [gsapPresets.staggerCards('.item', '.item')],
-      }),
-    );
-
-    await waitFor(() => expect(gsapMock.fromTo).toHaveBeenCalled());
-    expect(scrollTriggerMock.batch).not.toHaveBeenCalled();
-  });
-
-  it('never tweens painted content on the immediate path', async () => {
+  it('never hides an element the reader can already see', () => {
     const inView = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockReturnValue({ bottom: 120, top: 40 } as DOMRect);
 
-    render(
-      createElement(RevealList, {
-        animations: [gsapPresets.fadeUp('.item')],
-      }),
-    );
-
-    await waitFor(() => expect(gsapMock.context).toHaveBeenCalled());
-    expect(gsapMock.fromTo).not.toHaveBeenCalled();
-    inView.mockRestore();
-  });
-
-  it('leaves content untouched when the reader prefers reduced motion', async () => {
-    stubReducedMotion(true);
-
-    render(
+    const { container } = render(
       createElement(RevealList, {
         animations: [gsapPresets.revealEach('.item')],
       }),
     );
 
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(gsapMock.context).not.toHaveBeenCalled();
-    expect(gsapMock.set).not.toHaveBeenCalled();
+    const items = Array.from(container.querySelectorAll<HTMLElement>('.item'));
+    expect(items[0].style.opacity).toBe('');
+    expect(items[1].style.opacity).toBe('');
+    expect(observerRecords).toHaveLength(0);
+    inView.mockRestore();
+  });
+
+  it('disconnects observers and cleans up inline styles on unmount', () => {
+    const { container, unmount } = render(
+      createElement(RevealList, {
+        animations: [gsapPresets.scaleEach('.item')],
+      }),
+    );
+
+    const item = container.querySelector<HTMLElement>('.item');
+    expect(item?.style.transform).toBe('scale(0.94)');
+    expect(observerRecords).toHaveLength(1);
+
+    unmount();
+
+    expect(observerRecords[0].disconnected).toBe(true);
+  });
+
+  it('reveals only cards belonging to each intersecting shared trigger', () => {
+    const { container } = render(
+      createElement(MultiGridHost, {
+        animations: [gsapPresets.staggerCards('.gsap-card', '.gsap-grid')],
+      }),
+    );
+
+    const gridA = container.querySelector<HTMLElement>('.grid-a');
+    const gridB = container.querySelector<HTMLElement>('.grid-b');
+    const cards = Array.from(
+      container.querySelectorAll<HTMLElement>('.gsap-card'),
+    );
+    expect(cards.every((card) => card.style.opacity === '0')).toBe(true);
+
+    act(() => {
+      if (gridA) triggerIntersection([gridA]);
+    });
+
+    expect(cards[0].style.opacity).toBe('1');
+    expect(cards[1].style.opacity).toBe('1');
+    expect(cards[2].style.opacity).toBe('0');
+
+    act(() => {
+      if (gridB) triggerIntersection([gridB]);
+    });
+
+    expect(cards[2].style.opacity).toBe('1');
+  });
+
+  it('falls back to observing elements directly when a shared trigger is absent', () => {
+    const { container } = render(
+      createElement(RevealList, {
+        animations: [gsapPresets.staggerCards('.item', '.missing-grid')],
+      }),
+    );
+
+    const items = Array.from(container.querySelectorAll<HTMLElement>('.item'));
+    expect(items[0].style.opacity).toBe('0');
+
+    act(() => {
+      triggerIntersection([items[0]]);
+    });
+
+    expect(items[0].style.opacity).toBe('1');
+    expect(items[1].style.opacity).toBe('0');
+  });
+
+  it('never hides painted content on the immediate path', () => {
+    const inView = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ bottom: 120, top: 40 } as DOMRect);
+
+    const { container } = render(
+      createElement(RevealList, {
+        animations: [gsapPresets.fadeUp('.item')],
+      }),
+    );
+
+    const items = Array.from(container.querySelectorAll<HTMLElement>('.item'));
+    expect(items[0].style.opacity).toBe('');
+    expect(items[1].style.opacity).toBe('');
+    inView.mockRestore();
+  });
+
+  it('reveals offscreen immediate animations on the next frame', () => {
+    let scheduledFrame: FrameRequestCallback | null = null;
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        scheduledFrame = cb;
+        return 1;
+      }),
+    );
+
+    const { container } = render(
+      createElement(RevealList, {
+        animations: [gsapPresets.fadeUp('.item')],
+      }),
+    );
+
+    const items = Array.from(container.querySelectorAll<HTMLElement>('.item'));
+    expect(items[0].style.opacity).toBe('0');
+
+    act(() => {
+      scheduledFrame?.(16);
+    });
+
+    expect(items[0].style.opacity).toBe('1');
+    expect(items[1].style.opacity).toBe('1');
+  });
+
+  it('leaves content untouched when the reader prefers reduced motion', () => {
+    stubReducedMotion(true);
+
+    const { container } = render(
+      createElement(RevealList, {
+        animations: [gsapPresets.revealEach('.item')],
+      }),
+    );
+
+    const items = Array.from(container.querySelectorAll<HTMLElement>('.item'));
+    expect(items[0].style.opacity).toBe('');
+    expect(observerRecords).toHaveLength(0);
   });
 });
 

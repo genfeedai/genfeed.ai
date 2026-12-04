@@ -6,8 +6,9 @@ import type { LayoutProps } from '@props/layout/layout.props';
 
 /**
  * Sections opt into scroll reveals by marking elements with `data-reveal`.
- * Each marked element gets its own trigger, so a tall list reveals row by
- * row instead of all at once when its container enters the viewport.
+ * Each marked element gets its own IntersectionObserver entry, so a tall list
+ * reveals row by row instead of all at once when its container enters the
+ * viewport.
  */
 export const HOME_REVEAL_ANIMATIONS: GsapAnimation[] = [
   gsapPresets.revealEach('[data-reveal="up"]'),

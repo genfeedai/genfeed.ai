@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { CHROME_COPY_EN } from './copy/chrome.en';
 import type { ChromeCopy } from './copy/chrome-types';
 import type { MarketingLocale } from './locale-codes';
@@ -27,8 +27,10 @@ export function MarketingLocaleProvider({
   chrome: ChromeCopy;
   locale: MarketingLocale;
 }) {
+  const value = useMemo(() => ({ chrome, locale }), [chrome, locale]);
+
   return (
-    <MarketingLocaleContext.Provider value={{ chrome, locale }}>
+    <MarketingLocaleContext.Provider value={value}>
       {children}
     </MarketingLocaleContext.Provider>
   );
