@@ -122,6 +122,12 @@ export const PLAYWRIGHT_E2E_LANE_EXCLUSIONS = [
   },
   {
     lane: 'twins',
+    file: 'playwright/e2e/tests/twins/agent-page.spec.ts',
+    reason:
+      'Asks the agent page a question against the real stack and the LLM twin. Executed by e2e-twins.yml (`test:e2e:twins`), not the mocked app-core full tier.',
+  },
+  {
+    lane: 'twins',
     file: 'playwright/e2e/tests/twins/sign-up.spec.ts',
     reason:
       'Needs the real stack behind the provider twins and a launcher that sets the proxy and CA. Executed by e2e-twins.yml (`test:e2e:twins`), not the mocked app-core full tier.',

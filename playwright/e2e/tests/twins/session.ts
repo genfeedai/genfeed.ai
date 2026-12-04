@@ -14,6 +14,8 @@ const SESSION_COOKIE_NAMES = [
 ] as const;
 
 export interface TwinUser {
+  /** The Better Auth session cookie, for a browser that acts as this user. */
+  cookie: { name: string; value: string };
   email: string;
   token: string;
 }
@@ -33,11 +35,11 @@ export function appOriginHeader(): { origin: string } {
   return { origin: appOrigin() };
 }
 
-function sessionCookie(response: Response): string {
+function sessionCookie(response: Response): { name: string; value: string } {
   for (const cookie of response.headers.getSetCookie()) {
     for (const name of SESSION_COOKIE_NAMES) {
       if (cookie.startsWith(`${name}=`)) {
-        return `${name}=${cookie.slice(name.length + 1).split(';')[0]}`;
+        return { name, value: cookie.slice(name.length + 1).split(';')[0] };
       }
     }
   }
@@ -105,7 +107,9 @@ export async function signUpTwinUser(): Promise<TwinUser> {
   const cookie = sessionCookie(signUp);
 
   const tokenResponse = await expectOk(
-    await fetch(`${apiBase()}/auth/token`, { headers: { cookie } }),
+    await fetch(`${apiBase()}/auth/token`, {
+      headers: { cookie: `${cookie.name}=${cookie.value}` },
+    }),
     'Token exchange',
   );
   const { token } = (await tokenResponse.json()) as { token?: string };
@@ -124,7 +128,7 @@ export async function signUpTwinUser(): Promise<TwinUser> {
     }),
     'Onboarding',
   );
-  return { email, token };
+  return { cookie, email, token };
 }
 
 export async function apiGet<T>(path: string, user: TwinUser): Promise<T> {
