@@ -34,7 +34,6 @@ concurrency:
 
 permissions:
   contents: read
-  issues: write
 
 env:
   APP_BASE_URL: http://localhost:3000

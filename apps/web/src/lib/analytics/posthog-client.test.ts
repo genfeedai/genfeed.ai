@@ -790,6 +790,58 @@ describe('signup person properties (#12105)', () => {
     });
   });
 
+  it('lets the profile through a later person update, which posthog-js sends as properties.$set', async () => {
+    const client = await loadClient();
+    client.initAnalytics();
+    await flushInit();
+    const config = mocks.posthogInit.mock.calls[0]?.[1] as {
+      before_send: (event: unknown) => {
+        properties: { $set: Record<string, unknown> };
+      };
+    };
+
+    const scrubbed = config.before_send({
+      event: '$set',
+      properties: {
+        $set: {
+          email: 'ada@example.com',
+          name: 'Ada Lovelace',
+          organization_id: 'org-1',
+          prompt: 'a private prompt',
+        },
+        $set_once: {},
+        token: 'phc_testkey',
+      },
+    });
+
+    expect(scrubbed.properties.$set).toEqual({
+      email: 'ada@example.com',
+      name: 'Ada Lovelace',
+      organization_id: 'org-1',
+    });
+  });
+
+  it('still drops the profile from properties.$set on any other event', async () => {
+    const client = await loadClient();
+    client.initAnalytics();
+    await flushInit();
+    const config = mocks.posthogInit.mock.calls[0]?.[1] as {
+      before_send: (event: unknown) => {
+        properties: { $set: Record<string, unknown> };
+      };
+    };
+
+    const scrubbed = config.before_send({
+      event: '$pageview',
+      properties: {
+        $set: { email: 'ada@example.com', name: 'Ada Lovelace' },
+        token: 'phc_testkey',
+      },
+    });
+
+    expect(scrubbed.properties.$set).toEqual({});
+  });
+
   it('refuses a malformed email or a name that is a URL in the person $set', async () => {
     const client = await loadClient();
     client.initAnalytics();

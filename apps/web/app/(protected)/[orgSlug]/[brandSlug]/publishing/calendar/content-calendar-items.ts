@@ -14,7 +14,10 @@ import type {
   ReleaseContentCalendarItem,
   SlotContentCalendarItem,
 } from '@/features/posts/props/content-calendar-page.props';
-import { releaseScheduledInstant } from '@/features/posts/shared/release-status.helpers';
+import {
+  isReleasePublishedLocked,
+  releaseScheduledInstant,
+} from '@/features/posts/shared/release-status.helpers';
 import {
   aggregateCalendarItemsByDay,
   isMissingCalendarSlot,
@@ -86,6 +89,7 @@ export function buildContentCalendarItems({
     )
     .map((release) => ({
       id: release.id,
+      isDisabled: isReleasePublishedLocked(release),
       itemType: 'release',
       release,
       scheduledDate: releaseScheduledInstant(release),

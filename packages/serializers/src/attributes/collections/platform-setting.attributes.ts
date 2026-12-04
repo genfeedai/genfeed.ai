@@ -34,6 +34,7 @@ export const platformSettingAttributes = createEntityAttributes([
   'discordWebhookReason',
   'emailFromAddress',
   'emailReplyToAddress',
+  'adminRecapRecipientEmail',
   'isMediaPerceptionEnabled',
   'mediaPerceptionFrameCount',
   'mediaPerceptionLookbackHours',

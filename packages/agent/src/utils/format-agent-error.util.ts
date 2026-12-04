@@ -1,8 +1,7 @@
 import { AgentFailureReason } from '@genfeedai/contracts';
 import type { IAgentFailure } from '@genfeedai/contracts/interfaces';
+import { redactTokenShapes } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 
-const OPENAI_SECRET_KEYS_PATTERN = /sk-[a-zA-Z0-9_-]{8,}/g;
-const BEARER_TOKENS_PATTERN = /Bearer\s+[^\s]+/gi;
 const OPENROUTER_API_KEY_NAME_PATTERN = /OPENROUTER_API_KEY/gi;
 const API_KEY_ENV_NAMES_PATTERN = /[A-Z][A-Z0-9_]{2,}_API_KEY/g;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
@@ -239,9 +238,7 @@ const CONFIG_PATTERNS: Array<{
 ];
 
 function scrubSecrets(text: string): string {
-  return text
-    .replace(OPENAI_SECRET_KEYS_PATTERN, 'sk-…')
-    .replace(BEARER_TOKENS_PATTERN, 'Bearer …')
+  return redactTokenShapes(text)
     .replace(OPENROUTER_API_KEY_NAME_PATTERN, 'provider key')
     .replace(API_KEY_ENV_NAMES_PATTERN, 'provider key')
     .replace(WHITESPACE_RUNS_PATTERN, ' ')

@@ -10,6 +10,10 @@ fi
 
 bun x lint-staged
 
+# Prose that is about to be committed carries no private address, number, chat
+# link or console detail (the same scan runs on the pull request in CI).
+node scripts/ci/pr-text-gate.mjs --staged
+
 # Real env files (.env, .env.local, .env.production, ...) never get committed;
 # only .env.example templates do.
 bun scripts/env-check.ts --staged

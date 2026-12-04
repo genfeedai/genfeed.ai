@@ -20,6 +20,7 @@ import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-o
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { mapAdsCredentialPlatform } from '@api/services/ads-gateway/ads-credential-platform.util';
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import {
   toPrismaCredentialPlatform,
@@ -188,18 +189,17 @@ export class AdsResearchService {
 
     this.assertRemixAllowed(ad);
 
-    const harnessNotes = await this.resolveAdHarnessNotes(
+    const harness = await this.resolveAdHarnessNotes(
       organizationId,
       input.userId,
       input.brandId,
       input.platform ?? ad.platform,
     );
-
     return buildAdsResearchAdPack({
       ad,
       brandName: input.brandName,
       channel: input.channel,
-      harnessNotes,
+      ...harness,
       industry: input.industry,
       objective: input.objective,
     });
@@ -219,7 +219,7 @@ export class AdsResearchService {
       source: input.source,
     });
     this.assertRemixAllowed(ad);
-    const harnessNotes = await this.resolveAdHarnessNotes(
+    const harness = await this.resolveAdHarnessNotes(
       input.organizationId,
       input.userId,
       input.brandId,
@@ -229,7 +229,7 @@ export class AdsResearchService {
       ad,
       brandName: input.brandName,
       channel: input.channel,
-      harnessNotes,
+      ...harness,
       industry: input.industry,
       objective: input.objective,
     });
@@ -875,12 +875,10 @@ export class AdsResearchService {
     userId: string,
     brandId: string | undefined,
     platform: string | undefined,
-  ): Promise<string | undefined> {
+  ): Promise<{ harnessNotes?: string; harnessNotice?: string }> {
     const harnessGenerationService = this.resolveHarnessGenerationService();
-    if (!brandId || !harnessGenerationService) {
-      return undefined;
-    }
-    const brief = await harnessGenerationService.resolveBrief({
+    if (!brandId || !harnessGenerationService) return {};
+    const brief = await harnessGenerationService.resolveTextBrief({
       userId,
       brandId,
       contentType: 'ad-creative',
@@ -888,8 +886,10 @@ export class AdsResearchService {
       organizationId,
       platform,
     });
-    const formatted = harnessGenerationService.formatBrief(brief);
-    return formatted || undefined;
+    return {
+      harnessNotes: harnessGenerationService.formatBrief(brief) || undefined,
+      harnessNotice: briefFallbackNotice(brief),
+    };
   }
 
   private assertRemixAllowed(ad: AdsResearchDetail): void {

@@ -122,6 +122,14 @@ const checks = [
     name: 'Every outbound provider host has a twin or a reason (#12042)',
   },
   {
+    command: ['bun', 'run', 'scripts/architecture/check-ast-grep.ts'],
+    name: 'ast-grep structural rules (rules/ast-grep)',
+  },
+  {
+    command: ['bun', 'run', 'scripts/architecture/check-promise-lint.ts'],
+    name: 'Floating and misused promises (type-aware, baseline can only shrink)',
+  },
+  {
     command: ['bun', 'run', 'scripts/architecture/check-twin-fixtures.ts'],
     name: 'Provider twin fixtures hold fixture data only (#12041)',
   },

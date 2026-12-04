@@ -295,6 +295,23 @@ nothing falls back to a platform account.
   for a saved voice, or `externalVoiceId` to first save a voice from the
   connected account) makes the voice the brand default.
 
+## Video upscale
+
+`generate_media(action=transform)` upscales a finished Library video the same way the
+`POST /videos/:videoId/upscale` endpoint does, with the same credit admission and settlement.
+
+1. `operation: "upscale_quote"` with `videoId` (and optionally `model`, `targetResolution`
+   and `targetFps`) returns the credits the upscale will cost and the model it priced. It is
+   free, and it prices the stored source by its length, so a video with no recorded length
+   cannot be quoted.
+2. `operation: "upscale"` with the same `videoId`, `model`, `targetResolution` and `targetFps`
+   starts the upscale and returns the new video's id. The new video renders asynchronously: poll
+   it with `check_job`. Credits are held when it starts and settle when the render completes.
+
+Topaz takes 720p, 1080p or 4k at 15 to 60 fps. ByteDance also takes 2k and 120 fps. The default
+is 1080p at 30 fps. `operation: "upscale"` with `imageUrl` upscales an image and takes none of
+these options.
+
 ## Digital twin
 
 A person can train a digital twin of themselves (an avatar plus a voice cloned

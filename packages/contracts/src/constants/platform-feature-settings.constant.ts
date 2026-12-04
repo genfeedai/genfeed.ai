@@ -94,6 +94,7 @@ export const DEFAULT_PLATFORM_FEATURE_SETTINGS: Readonly<IPlatformFeatureSetting
     discordWebhookReason: null,
     emailFromAddress: null,
     emailReplyToAddress: null,
+    adminRecapRecipientEmail: null,
     agentAutoRoutingDecisionMode: 'off',
     // Nothing pinned: the templates page hides Featured (#5511).
     featuredWorkflowIds: [],
@@ -440,6 +441,11 @@ export function parsePlatformFeatureSettings(
     emailReplyToAddress: pickRuntimeString(
       row.emailReplyToAddress,
       defaults.emailReplyToAddress,
+      EMAIL_PATTERN,
+    ),
+    adminRecapRecipientEmail: pickRuntimeString(
+      row.adminRecapRecipientEmail,
+      defaults.adminRecapRecipientEmail,
       EMAIL_PATTERN,
     ),
     agentAutoRoutingDecisionMode: pickOption(

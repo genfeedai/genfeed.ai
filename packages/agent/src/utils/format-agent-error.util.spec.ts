@@ -419,4 +419,13 @@ describe('shared failure classification', () => {
     expect(message).toContain('Verify the provider API key');
     expect(message).not.toContain('sk-secret');
   });
+
+  it('removes bearer tokens and provider key shapes from the shown detail', () => {
+    const { detail } = formatAgentError(
+      'Odd upstream failure: Authorization Bearer abc.def-123 and key ghp_1234567890abcdef',
+    );
+    expect(detail).toContain('Odd upstream failure');
+    expect(detail).not.toContain('abc.def-123');
+    expect(detail).not.toContain('ghp_1234567890abcdef');
+  });
 });

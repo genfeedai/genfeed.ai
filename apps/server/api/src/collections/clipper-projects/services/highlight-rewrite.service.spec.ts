@@ -1,5 +1,8 @@
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { HighlightRewriteService } from './highlight-rewrite.service';
 
 describe('HighlightRewriteService', () => {
@@ -193,5 +196,107 @@ describe('HighlightRewriteService', () => {
         'hook',
       ),
     ).rejects.toThrow(NotFoundException);
+  });
+});
+
+describe('HighlightRewriteService brand rules', () => {
+  const caller = { isApiKey: false, userId: 'user-1' };
+  const project = {
+    brandId: 'brand-1',
+    highlights: [{ id: 'h1', summary: 'AI is changing the world.' }],
+    id: 'project-1',
+    isDeleted: false,
+  };
+  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
+  const openRouter = {
+    chatCompletion: vi.fn().mockResolvedValue({
+      choices: [{ message: { content: 'Rewritten.' } }],
+    }),
+  };
+  const projects = { findOne: vi.fn(), patch: vi.fn() };
+  const service = new HighlightRewriteService(
+    openRouter as never,
+    projects as never,
+    { error: vi.fn() } as never,
+    harness as never,
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    projects.findOne.mockResolvedValue(project);
+    openRouter.chatCompletion.mockResolvedValue({
+      choices: [{ message: { content: 'Rewritten.' } }],
+    });
+    harness.resolveTextBrief.mockResolvedValue({ id: 'brief' });
+    harness.formatBrief.mockReturnValue('BRAND BRIEF: dry, concrete.');
+  });
+
+  const promptSent = () =>
+    openRouter.chatCompletion.mock.calls[0][0].messages[0].content as string;
+
+  it("writes against the project's brand brief, ahead of the rewrite rules", async () => {
+    const result = await service.rewrite(
+      'project-1',
+      'h1',
+      'org-1',
+      'tiktok',
+      'hook',
+      caller,
+    );
+
+    expect(harness.resolveTextBrief).toHaveBeenCalledWith(
+      expect.objectContaining({
+        brandId: 'brand-1',
+        contentType: 'script',
+        organizationId: 'org-1',
+        platform: 'tiktok',
+        userId: 'user-1',
+      }),
+    );
+    expect(promptSent().startsWith('BRAND BRIEF: dry, concrete.')).toBe(true);
+    expect(promptSent()).toContain('the brand rules win');
+    expect(result).not.toHaveProperty('notice');
+  });
+
+  it('says so when the default packs wrote it', async () => {
+    harness.resolveTextBrief.mockResolvedValue({
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+    });
+
+    const result = await service.rewrite(
+      'project-1',
+      'h1',
+      'org-1',
+      'tiktok',
+      'hook',
+      caller,
+    );
+
+    expect(result.notice).toContain("Genfeed's default style");
+  });
+
+  it('fails with a retryable 503 when no brief can be built', async () => {
+    harness.formatBrief.mockReturnValue('  ');
+
+    await expect(
+      service.rewrite('project-1', 'h1', 'org-1', 'tiktok', 'hook', caller),
+    ).rejects.toThrow(ServiceUnavailableException);
+    expect(openRouter.chatCompletion).not.toHaveBeenCalled();
+  });
+
+  it('rewrites a project with no brand in the default style and says so', async () => {
+    projects.findOne.mockResolvedValue({ ...project, brandId: null });
+
+    const result = await service.rewrite(
+      'project-1',
+      'h1',
+      'org-1',
+      'tiktok',
+      'hook',
+      caller,
+    );
+
+    expect(harness.resolveTextBrief).not.toHaveBeenCalled();
+    expect(result.notice).toContain('no brand');
   });
 });

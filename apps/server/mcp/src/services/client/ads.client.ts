@@ -1,9 +1,9 @@
+import { redactTokenShapes } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import type { BaseApiClient } from './base-api-client';
 import type { AdsGatewayInsightsParams, ApiError } from './client.types';
 
 const CLIENT_OR_SERVER_ERROR_STATUS_PATTERN = /^[45]\d\d$/;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
-const AUTHORIZATION_CREDENTIALS_PATTERN = /\b(Bearer|Basic)\s+\S+/gi;
 const SECRET_ASSIGNMENTS_PATTERN =
   /\b((?:access[_-]?token|api[_-]?key|refresh[_-]?token|client[_-]?secret|password|secret)\s*[:=]\s*)\S+/gi;
 const JWTS_PATTERN =
@@ -111,9 +111,7 @@ function readSafeAdsDetail(error: ApiError): string | undefined {
     return undefined;
   }
 
-  const redacted = raw
-    .replace(WHITESPACE_RUNS_PATTERN, ' ')
-    .replace(AUTHORIZATION_CREDENTIALS_PATTERN, '$1 [redacted]')
+  const redacted = redactTokenShapes(raw.replace(WHITESPACE_RUNS_PATTERN, ' '))
     .replace(SECRET_ASSIGNMENTS_PATTERN, '$1[redacted]')
     .replace(JWTS_PATTERN, '[redacted]')
     .trim();

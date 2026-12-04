@@ -14,7 +14,8 @@ runs:
 
     - name: Start website
       shell: bash
-      run: |
+      # The value written is `$!`, the PID of the server this step just started.
+      run: | # zizmor: ignore[github-env]
         cd apps/marketing
         PORT=3000 bun run start &
         echo "SERVER_PID=$!" >> "$GITHUB_ENV"

@@ -28,6 +28,7 @@ import {
   storyboardSlideshowDraftOutputSchema,
 } from '@api/collections/content-runs/services/storyboard-slideshow-draft';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import type { StoryboardPlan } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
@@ -47,6 +48,17 @@ const RETRYABLE_MESSAGE =
 export const STORYBOARD_BRAND_CONTEXT_UNAVAILABLE =
   'Brand context is unavailable for this storyboard. Nothing was changed; try again.';
 
+/** A drafted plan; `notice` is set when it used the default packs, not the brand's rules. */
+export interface StoryboardDraftResult {
+  notice?: string;
+  plan: StoryboardPlan;
+}
+
+const withNotice = (
+  plan: StoryboardPlan,
+  notice: string | undefined,
+): StoryboardDraftResult => ({ ...(notice ? { notice } : {}), plan });
+
 @Traced()
 @Injectable()
 export class StoryboardPlanDraftService {
@@ -65,8 +77,8 @@ export class StoryboardPlanDraftService {
   private async resolveHarnessBrief(
     request: StoryboardDraftActor & { brief: string },
     contentType: 'post' | 'video-script' = 'video-script',
-  ): Promise<string> {
-    const brief = await this.harness.resolveBrief({
+  ): Promise<{ notice?: string; text: string }> {
+    const brief = await this.harness.resolveTextBrief({
       brandId: request.brandId,
       contentType,
       includeContentMemory: true,
@@ -89,7 +101,8 @@ export class StoryboardPlanDraftService {
         STORYBOARD_BRAND_CONTEXT_UNAVAILABLE,
       );
     }
-    return formattedBrief;
+    const notice = briefFallbackNotice(brief);
+    return { ...(notice ? { notice } : {}), text: formattedBrief };
   }
 
   /**
@@ -97,7 +110,7 @@ export class StoryboardPlanDraftService {
    * runtime budget. Throws a retryable 503 when the model fails or answers with
    * something that cannot be a plan, so the caller never saves a partial result.
    */
-  async draft(request: StoryboardDraftRequest): Promise<StoryboardPlan> {
+  async draft(request: StoryboardDraftRequest): Promise<StoryboardDraftResult> {
     if (
       storyboardMaxShots(
         request.model.supportedDurationsSeconds,
@@ -107,7 +120,8 @@ export class StoryboardPlanDraftService {
       throw new ConflictException(
         'The runtime budget is too short for two shots with the selected video model. Increase the runtime budget.',
       );
-    const harnessBrief = await this.resolveHarnessBrief(request);
+    const { notice, text: harnessBrief } =
+      await this.resolveHarnessBrief(request);
     try {
       const response = await this.openrouter.chatCompletion({
         // First-party OpenRouter calls send `zdr: true`, so only a model with
@@ -130,7 +144,7 @@ export class StoryboardPlanDraftService {
           JSON.parse(response.choices[0]?.message.content ?? ''),
         ),
       );
-      return assembleStoryboardDraft(request, output);
+      return withNotice(assembleStoryboardDraft(request, output), notice);
     } catch (error: unknown) {
       return this.fail(error);
     }
@@ -143,8 +157,11 @@ export class StoryboardPlanDraftService {
    */
   async draftSlideshow(
     request: StoryboardSlideshowDraftRequest,
-  ): Promise<StoryboardPlan> {
-    const harnessBrief = await this.resolveHarnessBrief(request, 'post');
+  ): Promise<StoryboardDraftResult> {
+    const { notice, text: harnessBrief } = await this.resolveHarnessBrief(
+      request,
+      'post',
+    );
     try {
       const response = await this.openrouter.chatCompletion({
         model: LLM_DEFAULTS.productTextFallback,
@@ -164,7 +181,10 @@ export class StoryboardPlanDraftService {
           JSON.parse(response.choices[0]?.message.content ?? ''),
         ),
       );
-      return assembleStoryboardSlideshowDraft(request, output);
+      return withNotice(
+        assembleStoryboardSlideshowDraft(request, output),
+        notice,
+      );
     } catch (error: unknown) {
       return this.fail(error);
     }
@@ -176,8 +196,9 @@ export class StoryboardPlanDraftService {
    */
   async draftLongForm(
     request: StoryboardLongFormDraftRequest,
-  ): Promise<StoryboardPlan> {
-    const harnessBrief = await this.resolveHarnessBrief(request);
+  ): Promise<StoryboardDraftResult> {
+    const { notice, text: harnessBrief } =
+      await this.resolveHarnessBrief(request);
     try {
       const response = await this.openrouter.chatCompletion({
         model: LLM_DEFAULTS.productTextFallback,
@@ -199,7 +220,10 @@ export class StoryboardPlanDraftService {
           JSON.parse(response.choices[0]?.message.content ?? ''),
         ),
       );
-      return assembleStoryboardLongFormDraft(request, output);
+      return withNotice(
+        assembleStoryboardLongFormDraft(request, output),
+        notice,
+      );
     } catch (error: unknown) {
       return this.fail(error);
     }

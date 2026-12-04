@@ -1,7 +1,9 @@
 import {
   ModelCategory,
+  ModelLifecycle,
   ModelProvider,
   type PageScope,
+  SystemModelPinStatus,
 } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import type { TableAction } from '@props/ui/display/table.props';
@@ -51,6 +53,27 @@ export interface ModelsListProps {
   scope?: PageScope;
 }
 
+/** Models the system does not pin to an operation. */
+export const SYSTEM_USE_NONE = 'none';
+
+export type AdminSystemUseFilter =
+  | SystemModelPinStatus
+  | typeof SYSTEM_USE_NONE;
+
+/** Legacy and retired models stay hidden until the operator asks for them. */
+const DEFAULT_ADMIN_MODEL_LIFECYCLES: ModelLifecycle[] = [
+  ModelLifecycle.RECOMMENDED,
+  ModelLifecycle.AVAILABLE,
+];
+
+export const ADMIN_SYSTEM_USE_FILTERS: AdminSystemUseFilter[] = [
+  SystemModelPinStatus.UPGRADE,
+  SystemModelPinStatus.REVIEW,
+  SystemModelPinStatus.UNVERIFIED,
+  SystemModelPinStatus.CURRENT,
+  SYSTEM_USE_NONE,
+];
+
 export function resolveAdminModelFilters(
   params: URLSearchParams,
   legacyType?: string,
@@ -87,7 +110,23 @@ export function resolveAdminModelFilters(
     : legacyType === 'active'
       ? ['active']
       : [];
-  return { categories, providers, statuses };
+  // No lifecycle param means the default; `all` is an explicit "show every stage",
+  // and so is the legacy All tab.
+  const lifecycles = params.has('lifecycle')
+    ? params
+        .getAll('lifecycle')
+        .filter((value): value is ModelLifecycle =>
+          Object.values(ModelLifecycle).some((entry) => entry === value),
+        )
+    : legacyType === 'all'
+      ? []
+      : DEFAULT_ADMIN_MODEL_LIFECYCLES;
+  const systemUse = params
+    .getAll('system')
+    .filter((value): value is AdminSystemUseFilter =>
+      ADMIN_SYSTEM_USE_FILTERS.some((entry) => entry === value),
+    );
+  return { categories, lifecycles, providers, statuses, systemUse };
 }
 
 export interface AdminModelsFiltersProps {

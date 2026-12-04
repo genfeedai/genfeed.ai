@@ -180,7 +180,7 @@ export class VideoProcessor extends WorkerHost {
     room?: string,
   ): (progress: FFmpegProgress) => void {
     return (progress) => {
-      this.webSocketService.emitProgress(
+      void this.webSocketService.emitProgress(
         websocketUrl,
         toJobProgress(progress),
         userId,
@@ -202,7 +202,7 @@ export class VideoProcessor extends WorkerHost {
     await this.s3Service.uploadFile(s3Key, outputPath, contentType);
     const url = this.s3Service.getPublicUrl(s3Key);
 
-    this.webSocketService.emitSuccess(
+    await this.webSocketService.emitSuccess(
       websocketUrl,
       { ingredientId, s3Key, url },
       userId,
@@ -249,7 +249,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       const message = getErrorMessage(error);
       this.logger.error(`Resize job failed: ${message}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         message,
         userId,
@@ -326,7 +326,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       const message = getErrorMessage(error);
       this.logger.error(`Captions job failed: ${message}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         message,
         userId,
@@ -382,7 +382,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       const message = getErrorMessage(error);
       this.logger.error(`GIF conversion failed: ${message}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         message,
         userId,
@@ -456,7 +456,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       const message = getErrorMessage(error);
       this.logger.error(`${name} job failed: ${message}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         message,
         userId,
@@ -518,7 +518,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       const message = getErrorMessage(error);
       this.logger.error(`Trim job failed: ${message}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         message,
         userId,
@@ -563,7 +563,7 @@ export class VideoProcessor extends WorkerHost {
       const s3Key = this.s3Service.generateS3Key('videos', ingredientId);
       await this.s3Service.uploadFile(s3Key, outputPath, 'video/mp4');
       const url = this.s3Service.getPublicUrl(s3Key);
-      this.ffmpegService.removeTempDir('clip-trim', ingredientId);
+      await this.ffmpegService.removeTempDir('clip-trim', ingredientId);
 
       await this.publishVideoCompletion(
         ingredientId,
@@ -593,7 +593,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       const message = getErrorMessage(error);
       this.logger.error(`Clip trim job failed: ${message}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         message,
         userId,
@@ -659,7 +659,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       const message = getErrorMessage(error);
       this.logger.error(`Text overlay job failed: ${message}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         message,
         userId,
@@ -699,7 +699,7 @@ export class VideoProcessor extends WorkerHost {
         room,
       );
 
-      this.ffmpegService.removeTempDir('portrait', ingredientId);
+      await this.ffmpegService.removeTempDir('portrait', ingredientId);
       const result = {
         jobId: String(job.id),
         jobType: JOB_TYPES.CONVERT_TO_PORTRAIT,
@@ -726,7 +726,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       const message = getErrorMessage(error);
       this.logger.error(`Portrait conversion failed: ${message}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         message,
         userId,
@@ -856,7 +856,7 @@ export class VideoProcessor extends WorkerHost {
           );
         }
       }
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         message,
         userId,

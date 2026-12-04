@@ -226,6 +226,12 @@ function scrubPersonSet(
   };
 }
 
+function scrubPersonBag(eventName: string | undefined, bag: unknown): unknown {
+  return Object.prototype.toString.call(bag) === '[object Object]'
+    ? scrubPersonSet(eventName, bag as Record<string, unknown>)
+    : scrubPropertyValue(bag, 0);
+}
+
 /**
  * `before_send` hook — the final-payload scrub applied to every outbound event.
  * Runs after PostHog has assembled all auto-properties ($current_url, $referrer,
@@ -239,8 +245,22 @@ function scrubEventProperties(
 ): CaptureResult | null {
   if (event?.properties) {
     const transport = pickTransportProperties(event.properties);
+    // `setPersonProperties` (the update after the first identify) sends its
+    // person bag as `properties.$set`, so it takes the same person scrub as
+    // the top-level `$set` of an identify.
+    const {
+      $set: personSet,
+      $set_once: personSetOnce,
+      ...rest
+    } = event.properties;
     event.properties = {
-      ...(scrubPropertyValue(event.properties, 0) as typeof event.properties),
+      ...(scrubPropertyValue(rest, 0) as typeof event.properties),
+      ...(personSet === undefined
+        ? {}
+        : { $set: scrubPersonBag(event.event, personSet) }),
+      ...(personSetOnce === undefined
+        ? {}
+        : { $set_once: scrubPropertyValue(personSetOnce, 0) }),
       ...transport,
     };
   }

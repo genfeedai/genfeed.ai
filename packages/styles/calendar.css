@@ -1,8 +1,9 @@
 /* FullCalendar Custom Styling */
 .fullcalendar-container {
   width: 100%;
-  height: calc(100vh - 280px);
-  min-height: 600px;
+  /* One scroller: the page. FullCalendar grows to its full height instead of
+     keeping its own scroll area, and the day header sticks (stickyHeaderDates). */
+  height: auto;
 }
 
 .gen-calendar-custom-day {
@@ -285,14 +286,17 @@
 }
 
 /*
- * The status is a glyph in a white circle (check, exclamation mark) because a
- * week column is about 110px wide; the word is in the hover title, the preview
- * and the sidebar. From 11rem up the word fits, so it replaces the glyph.
+ * The status is a glyph in a solid circle ringed in white (check, exclamation
+ * mark) because a week column is about 110px wide; the word is in the hover
+ * title, the preview and the sidebar. The colour carries the meaning: green is
+ * published, red failed, blue in flight. From 11rem up the word fits, so the
+ * circle becomes a pill that keeps the glyph beside it.
  */
 .gen-calendar-event-host--chip .gen-calendar-event-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.25rem;
   width: 1.125rem;
   height: 1.125rem;
   margin-left: auto;
@@ -300,66 +304,55 @@
   font-size: 0;
   letter-spacing: 0;
   line-height: 1;
-  background: #fff;
-  color: #111;
+  background: #525252;
+  color: #fff;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.92);
+  --gen-badge-glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round'><path d='M7 12h10'/></svg>");
 }
 
+/* One drawn glyph per tone, so it is the same size and weight everywhere. */
 .gen-calendar-event-host--chip .gen-calendar-event-badge::before {
-  content: "\2022";
-  font-size: 0.6875rem;
-  font-weight: 800;
+  content: "";
+  flex: none;
+  width: 0.72rem;
+  height: 0.72rem;
+  background: currentcolor;
+  -webkit-mask: var(--gen-badge-glyph) center / contain no-repeat;
+  mask: var(--gen-badge-glyph) center / contain no-repeat;
 }
 
 .gen-calendar-event-host--chip .gen-calendar-event-badge--danger {
-  color: #b91c1c;
-}
-
-.gen-calendar-event-host--chip .gen-calendar-event-badge--danger::before {
-  content: "!";
+  background: #dc2626;
+  --gen-badge-glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round'><path d='M12 5v8'/><path d='M12 18.5v.01'/></svg>");
 }
 
 .gen-calendar-event-host--chip .gen-calendar-event-badge--success {
-  color: #047857;
-}
-
-.gen-calendar-event-host--chip .gen-calendar-event-badge--success::before {
-  content: "\2713";
+  background: #047857;
+  --gen-badge-glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'><path d='M5 12.5l4.5 4.5L19 7.5'/></svg>");
 }
 
 .gen-calendar-event-host--chip .gen-calendar-event-badge--warning {
-  color: #b45309;
-}
-
-.gen-calendar-event-host--chip .gen-calendar-event-badge--warning::before {
-  content: "~";
+  background: #b45309;
+  --gen-badge-glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.6' stroke-linecap='round'><path d='M6 12v.01M12 12v.01M18 12v.01'/></svg>");
 }
 
 .gen-calendar-event-host--chip .gen-calendar-event-badge--info {
-  color: #1d4ed8;
-}
-
-.gen-calendar-event-host--chip .gen-calendar-event-badge--info::before {
-  content: "\2026";
-}
-
-.gen-calendar-event-host--chip .gen-calendar-event-badge--muted {
-  color: #525252;
-}
-
-.gen-calendar-event-host--chip .gen-calendar-event-badge--muted::before {
-  content: "\2013";
+  background: #2563eb;
+  --gen-badge-glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.6' stroke-linecap='round'><path d='M6 12v.01M12 12v.01M18 12v.01'/></svg>");
 }
 
 @container (min-width: 11rem) {
   .gen-calendar-event-host--chip .gen-calendar-event-badge {
     width: auto;
-    padding: 0 0.4375rem;
+    padding: 0 0.45rem 0 0.35rem;
     font-size: 0.625rem;
+    font-weight: 700;
     letter-spacing: 0.03em;
   }
 
   .gen-calendar-event-host--chip .gen-calendar-event-badge::before {
-    content: none;
+    width: 0.62rem;
+    height: 0.62rem;
   }
 }
 
@@ -413,6 +406,19 @@
   outline-offset: 1px;
   position: relative;
   z-index: 3;
+}
+
+/*
+ * Days before today are closed: nothing is created, generated or dropped there.
+ * Only the background changes, so the events on a past day keep their own look.
+ */
+.gen-calendar-day-past {
+  background-image: repeating-linear-gradient(
+    135deg,
+    hsl(var(--foreground) / 0.06) 0 1px,
+    transparent 1px 8px
+  );
+  cursor: not-allowed;
 }
 
 /* Disabled events - past or published */

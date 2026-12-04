@@ -4,22 +4,24 @@ import CreatorArticleTile from './CreatorArticleTile';
 import CreatorWallTile from './CreatorWallTile';
 
 /**
- * The creator's wall: posts and articles in the shared `Masonry`, newest first,
- * at most three columns. Posts are portrait and articles landscape, so each
- * tile keeps its own shape and the columns fill from the top. The order comes
- * from the caller, which merges the two lists.
+ * One kind of the creator's work in the shared `Masonry`, newest first, in at
+ * most two columns that sit in the profile's one centered column. Posts are
+ * portrait and articles landscape, so each tile keeps its own shape and the
+ * columns fill from the top. A phone fits two columns of posts when the caller
+ * passes a narrower `minColumnWidth`.
  */
 export default function CreatorFeed({
   brand,
   handle,
   items,
+  minColumnWidth,
 }: CreatorFeedProps): React.ReactElement | null {
   if (items.length === 0) {
     return null;
   }
 
   return (
-    <Masonry isList maxColumns={3}>
+    <Masonry gap={12} isList maxColumns={2} minColumnWidth={minColumnWidth}>
       {items.map((item) =>
         item.kind === 'post' ? (
           <CreatorWallTile

@@ -18,6 +18,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { ICalendarSlot } from '@genfeedai/contracts/interfaces';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
+import { getBrowserTimezone } from '@helpers/formatting/timezone/timezone.helper';
 import { openModal } from '@helpers/ui/modal/modal.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -51,6 +52,7 @@ import type { ReleaseCalendarFilters as ReleaseFilters } from '@/props/publisher
 import CadenceFormSheet from './cadence-form-sheet';
 import { isMissingCalendarSlot } from './calendar-day-aggregate';
 import CalendarEventPreview from './calendar-event-preview';
+import { CALENDAR_POST_PARAM } from './calendar-selection-url';
 import CalendarSlotPanel from './calendar-slot-panel';
 import { buildContentCalendarItems } from './content-calendar-items';
 import EvergreenSeriesControls from './evergreen-series-controls';
@@ -142,6 +144,7 @@ export default function ContentCalendarPage({
     handleAddChannel,
   } = useCalendarReleaseActions({
     campaignId,
+    initialSelectedReleaseId: searchParams.get(CALENDAR_POST_PARAM),
     releases,
     setReleases,
     getReleaseGroupsService,
@@ -248,8 +251,14 @@ export default function ContentCalendarPage({
     return () => setRefresh(() => () => {});
   }, [embedded, reload, setRefresh]);
 
-  const timezone =
-    selectedBrand?.agentConfig?.schedule?.timezone?.trim() || 'UTC';
+  // The brand's schedule zone when it has one, otherwise the viewer's own zone,
+  // so the grid and the side panel (which formats in the viewer's zone) show the
+  // same clock time for a post.
+  const brandTimezone = selectedBrand?.agentConfig?.schedule?.timezone;
+  const timezone = useMemo(
+    () => brandTimezone?.trim() || getBrowserTimezone(),
+    [brandTimezone],
+  );
 
   const missingIdentityKeys = useMemo(
     () =>

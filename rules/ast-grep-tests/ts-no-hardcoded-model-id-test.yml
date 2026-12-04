@@ -1,0 +1,16 @@
+id: ts-no-hardcoded-model-id
+valid:
+  - const key = MODEL_KEYS.REPLICATE_GOOGLE_VEO_3;
+  - const title = 'Open the model picker';
+  - const route = 'openai/resources/chat/completions';
+  - const prefix = 'gpt';
+  - const uses = `gpt-${family}`;
+  - const label = "o";
+invalid:
+  - const model = 'gpt-5';
+  - const model = "claude-sonnet-5";
+  - const model = 'gemini-3.1-flash-image';
+  - const model = 'google/veo-3.1';
+  - const model = 'black-forest-labs/flux-2-pro';
+  - "const model = { model: 'o3-mini' };"
+  - 'const view = <Picker model="gpt-image-2" />;'

@@ -354,19 +354,26 @@ describe('StoryboardPlanDraftService', () => {
     });
     const error = vi.fn();
     const warn = vi.fn();
-    const resolveBrief = vi.fn(async () => brief.brief);
+    const resolveTextBrief = vi.fn(async () => brief.brief);
     const formatBrief = vi.fn(() => brief.formatted);
     const service = new StoryboardPlanDraftService(
-      { formatBrief, resolveBrief } as never,
+      { formatBrief, resolveTextBrief } as never,
       { chatCompletion } as never,
       { error, warn } as never,
     );
-    return { service, chatCompletion, error, formatBrief, resolveBrief, warn };
+    return {
+      service,
+      chatCompletion,
+      error,
+      formatBrief,
+      resolveTextBrief,
+      warn,
+    };
   }
 
   it('asks for structured output and returns a fitted plan', async () => {
     const { service, chatCompletion } = build(JSON.stringify(output));
-    const plan = await service.draft(request());
+    const { plan } = await service.draft(request());
     expect(plan.shots).toHaveLength(2);
     expect(chatCompletion).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -388,11 +395,31 @@ describe('StoryboardPlanDraftService', () => {
         ],
       }),
     );
-    const plan = await service.draft(request());
+    const { plan } = await service.draft(request());
     expect(plan.shots).toHaveLength(2);
     expect(plan.shots[0].sectionLabel).toBe(
       'The moment the product finally reaches t',
     );
+  });
+
+  it('drafts from the default packs and says so when the brand rules could not be read', async () => {
+    const { service, chatCompletion } = build(JSON.stringify(output), {
+      brief: { receipts: { brandOs: 'none', fallback: 'default_packs' } },
+      formatted: 'DEFAULT BRIEF',
+    });
+    const result = await service.draft(request());
+    expect(result.plan.shots).toHaveLength(2);
+    expect(result.notice).toContain("Genfeed's default style");
+    const [call] = chatCompletion.mock.calls as unknown as [
+      [{ messages: { content: string }[] }],
+    ];
+    expect(call[0].messages[0].content).toContain('DEFAULT BRIEF');
+  });
+
+  it('gives no notice when the brand rules applied', async () => {
+    const { service } = build(JSON.stringify(output));
+    const result = await service.draft(request());
+    expect(result).not.toHaveProperty('notice');
   });
 
   it('uses a model with a zero-data-retention endpoint', async () => {
@@ -424,11 +451,11 @@ describe('StoryboardPlanDraftService', () => {
   });
 
   it('writes the plan against the composed harness brief for the acting user', async () => {
-    const { service, chatCompletion, resolveBrief } = build(
+    const { service, chatCompletion, resolveTextBrief } = build(
       JSON.stringify(output),
     );
     await service.draft(request());
-    expect(resolveBrief).toHaveBeenCalledWith(
+    expect(resolveTextBrief).toHaveBeenCalledWith(
       expect.objectContaining({
         brandId: 'brand-1',
         contentType: 'video-script',
@@ -466,10 +493,10 @@ describe('StoryboardPlanDraftService', () => {
   );
 
   it('lets a brand access refusal through without calling the model', async () => {
-    const { service, chatCompletion, resolveBrief } = build(
+    const { service, chatCompletion, resolveTextBrief } = build(
       JSON.stringify(output),
     );
-    resolveBrief.mockRejectedValueOnce(new ForbiddenException('No access'));
+    resolveTextBrief.mockRejectedValueOnce(new ForbiddenException('No access'));
     await expect(service.draft(request())).rejects.toBeInstanceOf(
       ForbiddenException,
     );

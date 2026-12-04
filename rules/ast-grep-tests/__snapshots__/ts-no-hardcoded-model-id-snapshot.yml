@@ -1,0 +1,44 @@
+id: ts-no-hardcoded-model-id
+snapshots:
+  const model = "claude-sonnet-5";:
+    labels:
+    - source: claude-sonnet-5
+      style: primary
+      start: 15
+      end: 30
+  const model = 'black-forest-labs/flux-2-pro';:
+    labels:
+    - source: black-forest-labs/flux-2-pro
+      style: primary
+      start: 15
+      end: 43
+  const model = 'gemini-3.1-flash-image';:
+    labels:
+    - source: gemini-3.1-flash-image
+      style: primary
+      start: 15
+      end: 37
+  const model = 'google/veo-3.1';:
+    labels:
+    - source: google/veo-3.1
+      style: primary
+      start: 15
+      end: 29
+  const model = 'gpt-5';:
+    labels:
+    - source: gpt-5
+      style: primary
+      start: 15
+      end: 20
+  "const model = { model: 'o3-mini' };":
+    labels:
+    - source: o3-mini
+      style: primary
+      start: 24
+      end: 31
+  const view = <Picker model="gpt-image-2" />;:
+    labels:
+    - source: gpt-image-2
+      style: primary
+      start: 28
+      end: 39

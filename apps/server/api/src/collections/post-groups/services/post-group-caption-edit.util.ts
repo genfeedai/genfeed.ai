@@ -1,4 +1,5 @@
 import type { SchedulerPostTarget } from '@api/collections/post-groups/services/post-group.types';
+import { assertReleaseEditKeepsSchedule } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import type { PublishingCapability } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import type { UpdateReleaseGroupInput } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
@@ -54,13 +55,15 @@ export function changesReleaseDelivery(
 /**
  * The publishing scope an edit of a release needs. A text-only edit of a
  * release whose targets have all published sends nothing: it fixes the stored
- * record, so it needs only the draft scope and no re-approval.
+ * record, so it needs only the draft scope and no re-approval. An edit that
+ * moves the schedule of a published release is refused.
  */
 export function classifyReleaseEdit(
   input: UpdateReleaseGroupInput,
   currentStatus: ReleaseStatus,
   currentTargets: readonly Pick<SchedulerPostTarget, 'targetExecutionState'>[],
 ): { capability: PublishingCapability; isPublishedCaptionEdit: boolean } {
+  assertReleaseEditKeepsSchedule(input, currentStatus);
   if (isCaptionOnlyEdit(input) && isEveryTargetPublished(currentTargets)) {
     return { capability: 'draft', isPublishedCaptionEdit: true };
   }

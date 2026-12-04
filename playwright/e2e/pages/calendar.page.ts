@@ -147,6 +147,14 @@ export class CalendarPage {
     await this.waitForPageLoad();
   }
 
+  /** The calendar with one post already open in the side panel (`?post=<id>`). */
+  async gotoPost(releaseId: string): Promise<void> {
+    await this.page.goto(
+      `${brandPath(APP_ROUTES.PUBLISHING.CALENDAR)}?post=${encodeURIComponent(releaseId)}`,
+    );
+    await this.waitForPageLoad();
+  }
+
   async waitForPageLoad(): Promise<void> {
     await this.page.waitForLoadState('domcontentloaded');
     await this.mainContent

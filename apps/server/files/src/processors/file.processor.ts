@@ -414,7 +414,7 @@ export class FileProcessor extends WorkerHost {
     await job.updateProgress(progress);
 
     // Send WebSocket update
-    this.websocketService.sendProgress(job.data.ingredientId, {
+    await this.websocketService.sendProgress(job.data.ingredientId, {
       jobId: job.id?.toString() || 'unknown',
       progress: percent,
       status,

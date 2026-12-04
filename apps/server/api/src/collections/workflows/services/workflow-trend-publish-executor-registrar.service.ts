@@ -625,8 +625,10 @@ export class WorkflowTrendPublishExecutorRegistrarService {
           const groupId = randomUUID();
 
           for (const target of targets) {
+            const slot = target.notice ? null : scheduledSlot;
             const post = await postsService.create({
               brandId: brandId,
+              brandedReceiptState: target.notice ? 'needs_review' : undefined,
               category,
               credentialId: target.credentialId,
               description: target.caption,
@@ -635,8 +637,8 @@ export class WorkflowTrendPublishExecutorRegistrarService {
               label: this.helper.buildPostLabel(target.caption),
               organizationId: organizationId,
               platform: target.platform,
-              scheduledDate: scheduledSlot ?? undefined,
-              targetExecutionState: scheduledSlot
+              scheduledDate: slot ?? undefined,
+              targetExecutionState: slot
                 ? TargetExecutionState.SCHEDULED
                 : TargetExecutionState.DRAFT,
               userId: userId,

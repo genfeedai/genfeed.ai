@@ -41,10 +41,3 @@ export async function readJournal(
   const body = (await response.json()) as { entries: JournalEntry[] };
   return body.entries;
 }
-
-export async function resetTwins(): Promise<void> {
-  const response = await fetch(`${controlUrl()}/reset`, { method: 'POST' });
-  if (!response.ok) {
-    throw new Error(`Twin reset answered ${response.status}.`);
-  }
-}

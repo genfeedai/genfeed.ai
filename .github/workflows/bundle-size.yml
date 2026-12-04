@@ -28,4 +28,5 @@ jobs:
       contents: read
       pull-requests: write
     uses: ./.github/workflows/_bundle-size.yml
-    secrets: inherit
+    secrets:
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
