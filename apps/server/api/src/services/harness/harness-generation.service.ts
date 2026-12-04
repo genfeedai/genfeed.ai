@@ -858,10 +858,9 @@ export class HarnessGenerationService {
   }
 
   /**
-   * The brief for a text path. When the brand's own brief cannot be resolved,
-   * the text is still written, from Genfeed's default packs, and the brief
-   * says so (`receipts.fallback`). Image and video keep `resolveBrief`: a
-   * failed brief there costs credits on an off-brand asset.
+   * The brief for a text path: without the brand's own brief it falls back to
+   * the default packs and says so (`receipts.fallback`). Image and video keep
+   * `resolveBrief`, because a failed brief there costs credits on a bad asset.
    */
   async resolveTextBrief(
     params: ResolveHarnessBriefParams,
@@ -870,41 +869,34 @@ export class HarnessGenerationService {
     if (brief || !params.brandId) {
       return brief;
     }
+    const { brandId, contentType, organizationId } = params;
     try {
       const defaults = await this.contentHarnessService.composeBrief(
         buildHarnessInput({
           intent: {
-            contentType: params.contentType,
+            contentType,
             objective: params.objective ?? 'engagement',
             platform: params.platform,
             topic: params.topic,
           },
-          organizationId: params.organizationId,
+          organizationId,
         }),
         params.surface ? { surface: params.surface } : undefined,
       );
-      this.logger.warn(
-        `${this.constructorName} wrote with the default packs; the brand brief was unavailable`,
-        {
-          brandId: params.brandId,
-          contentType: params.contentType,
-          organizationId: params.organizationId,
-        },
-      );
+      this.logger.warn(`${this.constructorName} wrote with default packs`, {
+        brandId,
+        organizationId,
+      });
       return {
         ...defaults,
-        metadata: { ...defaults.metadata, brandId: params.brandId },
+        metadata: { ...defaults.metadata, brandId },
         receipts: { brandOs: 'none', fallback: 'default_packs' },
       };
     } catch (error: unknown) {
-      this.logger.warn(
-        `${this.constructorName} could not compose the default packs`,
-        {
-          brandId: params.brandId,
-          error: error instanceof Error ? error.message : 'unknown',
-          organizationId: params.organizationId,
-        },
-      );
+      this.logger.warn(`${this.constructorName} default packs failed`, {
+        brandId,
+        error: error instanceof Error ? error.message : 'unknown',
+      });
       return null;
     }
   }

@@ -19,6 +19,7 @@ import type {
   ICalendarSlot,
   IPostingCadence,
 } from '@genfeedai/contracts/interfaces';
+import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 import type {
   CadenceRecord,
@@ -254,33 +255,36 @@ export function toCadence(row: CadenceRecord): IPostingCadence {
  * The platform a calendar slot publishes to. It also checks, in the slot's
  * organization and brand, that the credential and the campaign exist.
  */
-export async function resolveSlotPlatform(
-  prisma: PrismaService,
-  organizationId: string,
-  slot: ICalendarSlot,
-  campaignId?: string,
-) {
-  const credential = await prisma.credential.findFirst({
-    where: scopedWhere(organizationId, { id: slot.credentialId }),
-  });
-  if (!credential) {
-    throw new NotFoundException('Credential', slot.credentialId);
-  }
-  const platform = fromPrismaCredentialPlatform(credential.platform);
-  if (!platform) {
-    throw new BadRequestException('The credential platform is unsupported.');
-  }
-  if (campaignId) {
-    const campaign = await prisma.campaign.findFirst({
-      select: { id: true },
-      where: scopedWhere(organizationId, {
-        brandId: slot.brandId,
-        id: campaignId,
-      }),
+export const resolveSlotPlatform = traced(
+  'resolveSlotPlatform',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    slot: ICalendarSlot,
+    campaignId?: string,
+  ) => {
+    const credential = await prisma.credential.findFirst({
+      where: scopedWhere(organizationId, { id: slot.credentialId }),
     });
-    if (!campaign) {
-      throw new NotFoundException('Campaign', campaignId);
+    if (!credential) {
+      throw new NotFoundException('Credential', slot.credentialId);
     }
-  }
-  return platform;
-}
+    const platform = fromPrismaCredentialPlatform(credential.platform);
+    if (!platform) {
+      throw new BadRequestException('The credential platform is unsupported.');
+    }
+    if (campaignId) {
+      const campaign = await prisma.campaign.findFirst({
+        select: { id: true },
+        where: scopedWhere(organizationId, {
+          brandId: slot.brandId,
+          id: campaignId,
+        }),
+      });
+      if (!campaign) {
+        throw new NotFoundException('Campaign', campaignId);
+      }
+    }
+    return platform;
+  },
+);

@@ -65,6 +65,7 @@ const OPPORTUNITY = closedObjectSchema(
       { likes: NUMBER_SCHEMA, retweets: NUMBER_SCHEMA },
       ['likes', 'retweets'],
     ),
+    notice: STRING_SCHEMA,
     reason: STRING_SCHEMA,
     suggestedText: STRING_SCHEMA,
     targetAuthor: STRING_SCHEMA,

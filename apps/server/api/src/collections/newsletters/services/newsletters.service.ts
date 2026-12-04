@@ -612,10 +612,8 @@ export class NewslettersService
         trigger: WorkflowExecutionTrigger.API,
         userId: ctx.userId,
       });
-      const newsletter = await this.findOneScoped(result.newsletterId, ctx);
-      return result.notice
-        ? { ...newsletter, notice: result.notice }
-        : newsletter;
+      const found = await this.findOneScoped(result.newsletterId, ctx);
+      return result.notice ? { ...found, notice: result.notice } : found;
     } catch (error: unknown) {
       // The workflow runner flattens action failures into a plain Error, so
       // a draft that could not be written against brand context is restored
@@ -657,20 +655,14 @@ export class NewslettersService
       harnessBrief,
       contextNewsletters,
     );
-    return {
-      contextNewsletters,
-      ctx,
-      dto: request,
-      ...(notice ? { notice } : {}),
-      prompt,
-    };
+    const draft = { contextNewsletters, ctx, dto: request, prompt };
+    return notice ? { ...draft, notice } : draft;
   }
 
   /**
    * The composed harness brief (org directive, brand voice, guardrails,
-   * criteria, examples), shared with the other copy kinds. When the brand's own
-   * rules cannot be read, the default packs write the draft and it carries a
-   * notice.
+   * criteria, examples), shared with the other copy kinds. Without the brand's
+   * own rules the default packs write the draft and it carries a notice.
    */
   private async resolveDraftHarnessBrief(
     dto: GenerateNewsletterDraftDto,

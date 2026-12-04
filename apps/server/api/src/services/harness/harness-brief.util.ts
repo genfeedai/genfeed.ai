@@ -491,7 +491,7 @@ function formatSourceLines(sources: readonly HarnessSourceRecord[]): string {
  * What a member reads on a draft written from the default packs because the
  * brand's own rules could not be read. Shown wherever the draft is.
  */
-export const BRIEF_FALLBACK_NOTICE =
+const BRIEF_FALLBACK_NOTICE =
   "Written with Genfeed's default style because this brand's rules could not be read. Check it against your brand before you publish.";
 
 /** The notice for a brief built from the default packs alone, else nothing. */

@@ -39,6 +39,7 @@ const SKILL_EXECUTION_CONTRACT: ActionContractSchemas = {
       context: closedObjectSchema(
         {
           brandId: STRING_SCHEMA,
+          brandRulesNotice: STRING_SCHEMA,
           brandVoice: STRING_SCHEMA,
           memory: JSON_OBJECT_SCHEMA,
           organizationId: STRING_SCHEMA,
