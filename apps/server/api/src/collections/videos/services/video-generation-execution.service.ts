@@ -63,6 +63,11 @@ type StartedVideoGeneration = VideoGenerationProviderResult & {
   externalId: string;
 };
 
+type SubmissionAttemptOutcome = {
+  error?: unknown;
+  started: boolean;
+};
+
 const MAX_PARALLEL_VIDEO_OUTPUTS = 4;
 
 @Traced()
@@ -72,6 +77,10 @@ export class VideoGenerationExecutionService {
     VideoGenerationContext,
     Set<string>
   >();
+  private readonly submissionAttempts = new WeakMap<
+    VideoGenerationContext,
+    Map<string, SubmissionAttemptOutcome[]>
+  >();
 
   private beginSubmission(
     context: VideoGenerationContext,
@@ -80,6 +89,41 @@ export class VideoGenerationExecutionService {
     const started = this.submissionStarted.get(context) ?? new Set<string>();
     for (const id of ids) started.add(id);
     this.submissionStarted.set(context, started);
+  }
+
+  private recordAttempt(
+    context: VideoGenerationContext,
+    ids: readonly string[],
+    attempt: SubmissionAttemptOutcome,
+  ): void {
+    const byId =
+      this.submissionAttempts.get(context) ??
+      new Map<string, SubmissionAttemptOutcome[]>();
+    for (const id of ids) {
+      const list = byId.get(id) ?? [];
+      list.push(attempt);
+      byId.set(id, list);
+    }
+    this.submissionAttempts.set(context, byId);
+  }
+
+  private hasUnresolvedStartedAttempt(
+    context: VideoGenerationContext,
+    ingredientId: string,
+    fallbackError: unknown,
+  ): boolean {
+    const attempts = this.submissionAttempts.get(context)?.get(ingredientId);
+    if (attempts && attempts.length > 0) {
+      const startedAttempts = attempts.filter((attempt) => attempt.started);
+      if (startedAttempts.length === 0) return false;
+      return startedAttempts.some(
+        (attempt) => !isReplicateSubmissionRejected(attempt.error),
+      );
+    }
+    return Boolean(
+      this.submissionStarted.get(context)?.has(ingredientId) &&
+        !isReplicateSubmissionRejected(fallbackError),
+    );
   }
 
   constructor(
@@ -100,6 +144,7 @@ export class VideoGenerationExecutionService {
 
   async execute(context: VideoGenerationContext): Promise<void> {
     const accepted = new Set<string>();
+    let outputErrors: Map<string, unknown> | undefined;
     await this.createPlaceholderActivity({
       brandId: context.brand.id,
       ingredientId: context.ingredientData.id,
@@ -121,7 +166,13 @@ export class VideoGenerationExecutionService {
       if (placement === 'batch') {
         await this.createBatchOutputs(context, outputs, accepted);
       } else if (placement === 'sequential') {
-        await this.createSequentialOutputs(context, outputs, accepted);
+        outputErrors = new Map<string, unknown>();
+        await this.createSequentialOutputs(
+          context,
+          outputs,
+          accepted,
+          outputErrors,
+        );
       } else {
         await this.admitOutput(
           context,
@@ -143,7 +194,7 @@ export class VideoGenerationExecutionService {
         );
       }
     } catch (error: unknown) {
-      await this.failPendingOutputs(context, error, accepted);
+      await this.failPendingOutputs(context, error, accepted, outputErrors);
       throw this.toDispatchException(error);
     }
   }
@@ -257,6 +308,7 @@ export class VideoGenerationExecutionService {
     context: VideoGenerationContext,
     outputs: number,
     accepted: Set<string>,
+    outputErrors: Map<string, unknown>,
   ): Promise<void> {
     const allTasks: Promise<void>[] = [];
     const inFlight = new Set<Promise<void>>();
@@ -283,6 +335,7 @@ export class VideoGenerationExecutionService {
       };
 
       const task = (async () => {
+        let id: string | undefined;
         try {
           const documents =
             index === 0
@@ -291,7 +344,7 @@ export class VideoGenerationExecutionService {
                   metadataData: context.metadataData,
                 }
               : await this.createAdditionalDocuments(context);
-          const id = documents.ingredientData.id.toString();
+          id = documents.ingredientData.id.toString();
           if (index > 0) context.pendingIngredientIds.push(id);
           await this.admitOutput(context, id, outputs);
           const generation = await this.dispatch(
@@ -318,6 +371,7 @@ export class VideoGenerationExecutionService {
               userId: context.user.userId ?? context.user.id,
             });
         } catch (error: unknown) {
+          if (id) outputErrors.set(id, error);
           if (!started) {
             started = true;
             rejectDispatchStarted(error);
@@ -541,6 +595,8 @@ export class VideoGenerationExecutionService {
             new MetadataEntity({ externalProvider: target.provider }),
           );
         }
+        const attempt: SubmissionAttemptOutcome = { started: false };
+        this.recordAttempt(context, ingredientIds, attempt);
         try {
           const dispatchPromise = this.providerDispatchService.dispatch({
             ...this.dispatchParams(context),
@@ -558,8 +614,10 @@ export class VideoGenerationExecutionService {
               target.provider === 'fal'
                 ? { endpoint: target.endpoint, input }
                 : undefined,
-            onProviderSubmissionStarted: () =>
-              this.beginSubmission(context, ingredientIds),
+            onProviderSubmissionStarted: () => {
+              attempt.started = true;
+              this.beginSubmission(context, ingredientIds);
+            },
             onProviderJobQueued: (externalRef) =>
               this.storeQueuedJobRef(metadataId, externalRef),
           });
@@ -569,6 +627,7 @@ export class VideoGenerationExecutionService {
           context.modelProvider = result.provider;
           return { ...result, externalId: result.externalId };
         } catch (error: unknown) {
+          attempt.error = error;
           if (
             (target.provider === 'higgsfield' &&
               this.hasUncertainCinemaSubmission(
@@ -603,20 +662,29 @@ export class VideoGenerationExecutionService {
         new MetadataEntity({ externalProvider }),
       );
     }
-    const dispatchPromise = this.providerDispatchService.dispatch({
-      ...this.dispatchParams(context),
-      idempotencyKey: this.idempotencyKey(ingredientIds),
-      onProviderSubmissionStarted: () =>
-        this.beginSubmission(context, ingredientIds),
-      onProviderJobQueued: (externalRef) =>
-        this.storeQueuedJobRef(metadataId, externalRef),
-    });
-    onDispatchStarted?.();
-    const result = await dispatchPromise;
-    if (!result.externalId) {
-      throw this.generationStartError(output);
+    const attempt: SubmissionAttemptOutcome = { started: false };
+    this.recordAttempt(context, ingredientIds, attempt);
+    try {
+      const dispatchPromise = this.providerDispatchService.dispatch({
+        ...this.dispatchParams(context),
+        idempotencyKey: this.idempotencyKey(ingredientIds),
+        onProviderSubmissionStarted: () => {
+          attempt.started = true;
+          this.beginSubmission(context, ingredientIds);
+        },
+        onProviderJobQueued: (externalRef) =>
+          this.storeQueuedJobRef(metadataId, externalRef),
+      });
+      onDispatchStarted?.();
+      const result = await dispatchPromise;
+      if (!result.externalId) {
+        throw this.generationStartError(output);
+      }
+      return { ...result, externalId: result.externalId };
+    } catch (error: unknown) {
+      attempt.error = error;
+      throw error;
     }
-    return { ...result, externalId: result.externalId };
   }
 
   /**
@@ -731,12 +799,15 @@ export class VideoGenerationExecutionService {
     context: VideoGenerationContext,
     error: unknown,
     accepted = new Set<string>(),
+    outputErrors?: ReadonlyMap<string, unknown>,
   ): Promise<void> {
     this.loggerService.error('VideoGenerationService create failed', error);
+    const errorForOutput = (ingredientId: string): unknown =>
+      outputErrors ? outputErrors.get(ingredientId) : error;
     const failedIds = context.pendingIngredientIds.filter(
       (id) =>
         !accepted.has(id) &&
-        !this.hasUncertainCinemaSubmission(context, [id], error),
+        !this.hasUncertainCinemaSubmission(context, [id], errorForOutput(id)),
     );
     if (
       (context.request as unknown as DeferredCreditsRequest | undefined)
@@ -744,13 +815,13 @@ export class VideoGenerationExecutionService {
     ) {
       await Promise.all(
         failedIds.map(async (pendingId) => {
+          const outputError = errorForOutput(pendingId);
           if (
-            this.submissionStarted.get(context)?.has(pendingId) &&
-            !isReplicateSubmissionRejected(error)
+            this.hasUnresolvedStartedAttempt(context, pendingId, outputError)
           ) {
             this.loggerService.error(
               'Video provider submission outcome is unknown; retain funding',
-              error,
+              outputError ?? error,
               { ingredientId: pendingId },
             );
             return;
@@ -785,8 +856,9 @@ export class VideoGenerationExecutionService {
       ),
     );
     await Promise.all(
-      failedIds.map((pendingId) =>
-        this.failedGenerationService.handleFailedVideoGeneration(
+      failedIds.map((pendingId) => {
+        const outputError = errorForOutput(pendingId) ?? error;
+        return this.failedGenerationService.handleFailedVideoGeneration(
           this.videosService,
           pendingId,
           context.user.organizationId,
@@ -800,12 +872,12 @@ export class VideoGenerationExecutionService {
             source: ActivitySource.VIDEO_GENERATION,
             userId: context.user.userId,
             value: JSON.stringify({
-              error: (error as Error)?.message || 'Generation failed',
+              error: (outputError as Error)?.message || 'Generation failed',
               ingredientId: pendingId,
             }),
           },
-        ),
-      ),
+        );
+      }),
     );
   }
 

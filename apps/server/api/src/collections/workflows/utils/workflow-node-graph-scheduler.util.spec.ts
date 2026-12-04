@@ -80,4 +80,55 @@ describe('scheduleGraphNodes', () => {
     });
     expect(pending).toEqual(['b']);
   });
+
+  it('stops launching new nodes and drains in-flight tasks before rethrowing a rejection', async () => {
+    let releaseB!: () => void;
+    const bGate = new Promise<void>((resolve) => {
+      releaseB = resolve;
+    });
+    const started: string[] = [];
+    let bFinished = false;
+    let schedulerSettled = false;
+
+    const runPromise = scheduleGraphNodes<string>({
+      areDependenciesReady: () => true,
+      execute: async (id) => {
+        started.push(id);
+        if (id === 'a') {
+          await Promise.resolve();
+          throw new Error('node a crashed');
+        }
+        if (id === 'b') {
+          await bGate;
+          bFinished = true;
+        }
+        return { kind: 'continue' };
+      },
+      isBarrier: () => false,
+      isSettled: () => false,
+      maxParallel: 2,
+      pending: ['a', 'b', 'c'],
+    });
+    const observed = runPromise.then(
+      () => {
+        schedulerSettled = true;
+      },
+      () => {
+        schedulerSettled = true;
+      },
+    );
+
+    for (let i = 0; i < 20; i += 1) {
+      await Promise.resolve();
+    }
+    expect(started).toEqual(['a', 'b']);
+    expect(schedulerSettled).toBe(false);
+    expect(bFinished).toBe(false);
+
+    releaseB();
+    await observed;
+    expect(bFinished).toBe(true);
+    expect(started).toEqual(['a', 'b']);
+    await expect(runPromise).rejects.toThrow('node a crashed');
+  });
 });

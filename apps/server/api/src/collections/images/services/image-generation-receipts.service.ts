@@ -68,11 +68,12 @@ export class ImageGenerationReceiptsService {
     context: ImageGenerationContext,
     ingredientId: ImageGenerationSavedIngredient['id'],
     externalId: string = String(ingredientId),
+    acceptedProvider?: string,
   ): void {
     void this.receipts.recordAccepted({
       organizationId: context.user.organizationId,
       ingredientId: String(ingredientId),
-      provider: this.provider(context),
+      provider: acceptedProvider ?? this.provider(context),
       model: context.model,
       externalId,
     });

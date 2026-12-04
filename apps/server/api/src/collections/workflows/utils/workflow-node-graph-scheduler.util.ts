@@ -33,56 +33,78 @@ export const scheduleGraphNodes = traced(
     const inFlight = new Set<Promise<void>>();
     let stopScheduling = false;
     let earlyReturnResult: TResult | undefined;
+    let firstError: unknown;
+    let hasError = false;
 
     const start = (nodeId: string): void => {
-      const task = options
-        .execute(nodeId)
-        .then((step) => {
-          if (step.kind === 'return') {
-            earlyReturnResult ??= step.result;
+      const task = Promise.resolve()
+        .then(() => options.execute(nodeId))
+        .then(
+          (step) => {
+            if (step.kind === 'return') {
+              earlyReturnResult ??= step.result;
+              stopScheduling = true;
+            } else if (step.kind === 'break') {
+              stopScheduling = true;
+            }
+          },
+          (error: unknown) => {
+            if (!hasError) {
+              hasError = true;
+              firstError = error;
+            }
             stopScheduling = true;
-          } else if (step.kind === 'break') {
-            stopScheduling = true;
-          }
-        })
+          },
+        )
         .finally(() => {
           inFlight.delete(task);
         });
       inFlight.add(task);
     };
 
-    while (pending.length > 0 || inFlight.size > 0) {
-      let index = 0;
-      while (
-        !stopScheduling &&
-        index < pending.length &&
-        inFlight.size < options.maxParallel
-      ) {
-        const nodeId = pending[index];
-        if (options.isSettled(nodeId)) {
+    try {
+      while (pending.length > 0 || inFlight.size > 0) {
+        let index = 0;
+        while (
+          !stopScheduling &&
+          index < pending.length &&
+          inFlight.size < options.maxParallel
+        ) {
+          const nodeId = pending[index];
+          if (options.isSettled(nodeId)) {
+            pending.splice(index, 1);
+            continue;
+          }
+          if (!options.areDependenciesReady(nodeId)) {
+            index += 1;
+            continue;
+          }
+          const isBarrier = options.isBarrier(nodeId);
+          if (isBarrier && inFlight.size > 0) {
+            index += 1;
+            continue;
+          }
           pending.splice(index, 1);
-          continue;
+          start(nodeId);
+          if (isBarrier) {
+            break;
+          }
         }
-        if (!options.areDependenciesReady(nodeId)) {
-          index += 1;
-          continue;
-        }
-        const isBarrier = options.isBarrier(nodeId);
-        if (isBarrier && inFlight.size > 0) {
-          index += 1;
-          continue;
-        }
-        pending.splice(index, 1);
-        start(nodeId);
-        if (isBarrier) {
+
+        if (inFlight.size === 0) {
           break;
         }
+        await Promise.race(inFlight);
+        if (hasError) {
+          await Promise.allSettled(inFlight);
+          throw firstError;
+        }
       }
-
-      if (inFlight.size === 0) {
-        break;
+    } catch (error: unknown) {
+      if (inFlight.size > 0) {
+        await Promise.allSettled(inFlight);
       }
-      await Promise.race(inFlight);
+      throw error;
     }
 
     return { earlyReturnResult };

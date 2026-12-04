@@ -5,7 +5,7 @@ import { FileRuntimeSettingsService } from '@files/services/runtime-settings/fil
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import sharp from 'sharp';
 import type { Mock, Mocked } from 'vitest';
 
@@ -730,6 +730,120 @@ describe('FilesService', () => {
       expect(prepared.images).toHaveLength(4);
       expect(prepared.voices).toHaveLength(4);
       expect(maxConcurrent).toBe(5);
+    });
+
+    it('stops claiming new downloads and drains in-flight workers before rejecting', async () => {
+      const started: string[] = [];
+      const finished: string[] = [];
+      const resolvers: Array<() => void> = [];
+      let settled = false;
+
+      vi.spyOn(service, 'downloadFile').mockImplementation(
+        async (_id, _folder, fileId) => {
+          started.push(fileId);
+          if (fileId === 'img-0') {
+            await Promise.resolve();
+            throw new Error('download img-0 failed');
+          }
+          await new Promise<void>((resolve) => {
+            resolvers.push(resolve);
+          });
+          finished.push(fileId);
+          return `/tmp/${fileId}`;
+        },
+      );
+
+      const frames = Array.from({ length: 4 }, (_, i) => ({
+        duration: 3,
+        image: `img-${i}`,
+        overlayText: `Slide ${i}`,
+        voice: `voice-${i}`,
+        voiceText: `Voice ${i}`,
+      }));
+
+      const runPromise = service.prepareAllFiles(
+        mockIngredientId,
+        frames,
+        'music-1',
+      );
+      const observed = runPromise.then(
+        () => {
+          settled = true;
+        },
+        () => {
+          settled = true;
+        },
+      );
+
+      for (let i = 0; i < 20; i += 1) {
+        await Promise.resolve();
+      }
+      expect(started).toHaveLength(5);
+      expect(settled).toBe(false);
+      expect(finished).toEqual([]);
+
+      for (const resolve of resolvers) {
+        resolve();
+      }
+      await observed;
+      expect(started).toHaveLength(5);
+      expect(finished).toHaveLength(4);
+      await expect(runPromise).rejects.toThrow('download img-0 failed');
+    });
+
+    it('sets a finite per-request timeout and aborts stalled sibling downloads on first failure', async () => {
+      const receivedConfigs: Array<{
+        signal?: AbortSignal;
+        timeout?: number;
+      }> = [];
+      let siblingUnsubscribed = false;
+
+      httpService.get.mockImplementation(
+        (url: string, config?: { signal?: AbortSignal; timeout?: number }) => {
+          receivedConfigs.push(config ?? {});
+          if (url.endsWith('/img-0')) {
+            return throwError(() => new Error('img-0 failed'));
+          }
+          return new Observable(() => {
+            return () => {
+              siblingUnsubscribed = true;
+            };
+          });
+        },
+      );
+
+      const frames = [
+        { duration: 3, image: 'img-0', voiceText: 'a' },
+        { duration: 3, image: 'img-1', voiceText: 'b' },
+      ];
+
+      let settled = false;
+      const runPromise = service.prepareAllFiles(mockIngredientId, frames, '');
+      const observed = runPromise.then(
+        () => {
+          settled = true;
+        },
+        () => {
+          settled = true;
+        },
+      );
+
+      for (let i = 0; i < 20; i += 1) {
+        await Promise.resolve();
+      }
+
+      expect(settled).toBe(true);
+      await observed;
+      await expect(runPromise).rejects.toThrow(
+        'Failed to download file: img-0 failed',
+      );
+      expect(siblingUnsubscribed).toBe(true);
+      expect(receivedConfigs).toHaveLength(2);
+      for (const cfg of receivedConfigs) {
+        expect(cfg.timeout).toBe(30_000);
+        expect(cfg.signal).toBeInstanceOf(AbortSignal);
+      }
+      expect(receivedConfigs[1].signal?.aborted).toBe(true);
     });
   });
 });

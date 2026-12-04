@@ -37,6 +37,7 @@ interface S3Error extends Error {
 const MAX_DOWNLOAD_ERROR_BYTES = 64 * 1024;
 const DOWNLOAD_ERROR_BODY_TIMEOUT_MS = 10_000;
 const DEFAULT_IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+export const REVALIDATING_CACHE_CONTROL = 'public, max-age=60, must-revalidate';
 
 function asNodeReadable(body: unknown, emptyMessage: string): Readable {
   if (body instanceof Readable) {

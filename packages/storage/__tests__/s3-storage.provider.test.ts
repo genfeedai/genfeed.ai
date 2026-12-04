@@ -56,6 +56,7 @@ vi.mock('@aws-sdk/client-s3', () => {
   };
 });
 
+import { HeadObjectCommand } from '@aws-sdk/client-s3';
 import { S3StorageProvider } from '../src/s3-storage.provider';
 
 describe('S3StorageProvider', () => {
@@ -75,30 +76,57 @@ describe('S3StorageProvider', () => {
   });
 
   describe('readVersionedBytes', () => {
-    it.each([
-      ['version-1', 's3:v:version-1', { VersionId: 'version-1' }],
-      [undefined, 's3:e:"etag"', { IfMatch: '"etag"' }],
-    ])(
-      'returns the pin captured by the read (%s) in a single GET',
-      async (VersionId, token, expectedParams) => {
-        mockSend.mockResolvedValueOnce({
+    it('verifies current version via HEAD before reading an s3:v: token', async () => {
+      mockSend
+        .mockResolvedValueOnce({
+          ContentLength: 5,
+          ETag: '"etag"',
+          VersionId: 'version-1',
+        })
+        .mockResolvedValueOnce({
           Body: Readable.from([Buffer.from('hello')]),
           ContentLength: 5,
           ETag: '"etag"',
-          VersionId,
+          VersionId: 'version-1',
         });
-        const provider = new S3StorageProvider({ bucket: 'bucket' });
-        expect(
-          await provider.readVersionedBytes('image.png', {
-            expectedVersion: token,
-            maxBytes: 20,
-            timeoutMs: 1000,
-          }),
-        ).toEqual({ bytes: Buffer.from('hello'), version: token });
-        expect(mockSend).toHaveBeenCalledTimes(1);
-        expect(mockSend.mock.calls[0][0].params).toMatchObject(expectedParams);
-      },
-    );
+      const provider = new S3StorageProvider({ bucket: 'bucket' });
+      expect(
+        await provider.readVersionedBytes('image.png', {
+          expectedVersion: 's3:v:version-1',
+          maxBytes: 20,
+          timeoutMs: 1000,
+        }),
+      ).toEqual({ bytes: Buffer.from('hello'), version: 's3:v:version-1' });
+      expect(mockSend).toHaveBeenCalledTimes(2);
+      expect(mockSend.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand);
+      expect(mockSend.mock.calls[0][0].params).toEqual({
+        Bucket: 'bucket',
+        Key: 'image.png',
+      });
+      expect(mockSend.mock.calls[1][0].params).toMatchObject({
+        IfMatch: '"etag"',
+      });
+      expect(mockSend.mock.calls[1][0].params).not.toHaveProperty('VersionId');
+    });
+    it('returns an s3:e: pin in a single conditional GET without HEAD', async () => {
+      mockSend.mockResolvedValueOnce({
+        Body: Readable.from([Buffer.from('hello')]),
+        ContentLength: 5,
+        ETag: '"etag"',
+      });
+      const provider = new S3StorageProvider({ bucket: 'bucket' });
+      expect(
+        await provider.readVersionedBytes('image.png', {
+          expectedVersion: 's3:e:"etag"',
+          maxBytes: 20,
+          timeoutMs: 1000,
+        }),
+      ).toEqual({ bytes: Buffer.from('hello'), version: 's3:e:"etag"' });
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(mockSend.mock.calls[0][0].params).toMatchObject({
+        IfMatch: '"etag"',
+      });
+    });
     it('rejects an oversized versioned object and destroys the body without buffering', async () => {
       const body = Readable.from([Buffer.alloc(21, 1)]);
       const destroySpy = vi.spyOn(body, 'destroy');
@@ -135,6 +163,60 @@ describe('S3StorageProvider', () => {
       expect(mockSend.mock.calls[0][0].params).toMatchObject({
         IfMatch: 'old',
       });
+    });
+    it('rejects a replaced versioned object even when S3 still retains the old VersionId', async () => {
+      mockSend.mockImplementation(async (command: unknown) => {
+        if (command instanceof HeadObjectCommand) {
+          return {
+            ContentLength: 5,
+            ETag: '"etag-v2"',
+            VersionId: 'v2',
+          };
+        }
+        return {
+          Body: Readable.from([Buffer.from('stale')]),
+          ContentLength: 5,
+          ETag: '"etag-v1"',
+          VersionId: 'v1',
+        };
+      });
+      const provider = new S3StorageProvider({ bucket: 'bucket' });
+      await expect(
+        provider.readVersionedBytes('image.png', {
+          expectedVersion: 's3:v:v1',
+          maxBytes: 20,
+          timeoutMs: 1000,
+        }),
+      ).rejects.toThrow('storage_read_changed');
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(mockSend.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand);
+    });
+    it('rejects with storage_read_unavailable when a delete marker lands between HEAD and unversioned GET', async () => {
+      mockSend
+        .mockResolvedValueOnce({
+          ContentLength: 5,
+          ETag: '"etag-v1"',
+          VersionId: 'v1',
+        })
+        .mockRejectedValueOnce({
+          $metadata: { httpStatusCode: 404 },
+          name: 'NoSuchKey',
+        });
+      const provider = new S3StorageProvider({ bucket: 'bucket' });
+      await expect(
+        provider.readVersionedBytes('image.png', {
+          expectedVersion: 's3:v:v1',
+          maxBytes: 20,
+          timeoutMs: 1000,
+        }),
+      ).rejects.toThrow('storage_read_unavailable');
+      expect(mockSend).toHaveBeenCalledTimes(2);
+      expect(mockSend.mock.calls[1][0].params).toMatchObject({
+        Bucket: 'bucket',
+        IfMatch: '"etag-v1"',
+        Key: 'image.png',
+      });
+      expect(mockSend.mock.calls[1][0].params).not.toHaveProperty('VersionId');
     });
   });
   describe('constructor options', () => {
@@ -663,12 +745,17 @@ describe('S3StorageProvider', () => {
         Key: 'key',
       });
     });
-    it('passes IfMatch or VersionId directly on GET when expectedVersion is supplied', async () => {
+    it('uses single-GET IfMatch for s3:e: and HEAD + GET for s3:v: tokens', async () => {
       mockSend
         .mockResolvedValueOnce({
           ContentLength: 2,
           ETag: '"abc"',
           Body: Readable.from([Buffer.from([1, 2])]),
+        })
+        .mockResolvedValueOnce({
+          ContentLength: 2,
+          ETag: '"abc"',
+          VersionId: 'v-42',
         })
         .mockResolvedValueOnce({
           ContentLength: 2,
@@ -698,11 +785,13 @@ describe('S3StorageProvider', () => {
           timeoutMs: 1000,
         }),
       ).toEqual({ bytes: Buffer.from([3, 4]), version: 's3:v:v-42' });
-      expect(mockSend.mock.calls[1][0].params).toMatchObject({
+      expect(mockSend.mock.calls[1][0]).toBeInstanceOf(HeadObjectCommand);
+      expect(mockSend.mock.calls[2][0].params).toMatchObject({
         Bucket: 'bucket',
+        IfMatch: '"abc"',
         Key: 'key',
-        VersionId: 'v-42',
       });
+      expect(mockSend.mock.calls[2][0].params).not.toHaveProperty('VersionId');
     });
     it.each([
       {
@@ -760,7 +849,11 @@ describe('S3StorageProvider', () => {
     });
     it.each([
       ['etag mismatch', 's3:e:expected', { ETag: 'other' }],
-      ['version mismatch', 's3:v:v1', { ETag: 'etag', VersionId: 'v2' }],
+      [
+        'version mismatch on GET after matching HEAD',
+        's3:v:v1',
+        { ETag: 'etag', VersionId: 'v2' },
+      ],
       [
         'versioned object vs etag token',
         's3:e:etag',
@@ -770,6 +863,13 @@ describe('S3StorageProvider', () => {
       'destroys response body on expectedVersion %s',
       async (_label, expectedVersion, meta) => {
         const body = Readable.from([Buffer.from([1])]);
+        if (expectedVersion.startsWith('s3:v:')) {
+          mockSend.mockResolvedValueOnce({
+            ContentLength: 1,
+            ETag: 'etag',
+            VersionId: 'v1',
+          });
+        }
         mockSend.mockResolvedValueOnce({
           ContentLength: 1,
           ...meta,

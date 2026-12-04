@@ -13,11 +13,12 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import ffmpegPath from 'ffmpeg-static';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Observable } from 'rxjs';
 import sharp from 'sharp';
 
 const DIGITS_PATTERN = /\d+/;
 const PREPARE_FILES_CONCURRENCY = 5;
+const DOWNLOAD_FILE_TIMEOUT_MS = 30_000;
 
 @Injectable()
 export class FilesService {
@@ -153,15 +154,15 @@ export class FilesService {
       voiceText: frame.voiceText,
     }));
 
-    const downloadTasks: Array<() => Promise<string>> = [];
+    const downloadTasks: Array<(signal: AbortSignal) => Promise<string>> = [];
 
     // 1 - Save all images OR image-to-videos clips
     if (imageToVideos.length > 0) {
       this.loggerService.log('Downloading all image to videos');
       for (let i = 0; i < imageToVideos.length; i++) {
         const clipId = imageToVideos[i];
-        downloadTasks.push(() =>
-          this.downloadFile(ingredientId, 'image-to-videos', clipId, i),
+        downloadTasks.push((signal) =>
+          this.downloadFile(ingredientId, 'image-to-videos', clipId, i, signal),
         );
       }
     } else {
@@ -169,8 +170,8 @@ export class FilesService {
       this.loggerService.log('Downloading all images');
       for (let i = 0; i < images.length; i++) {
         const imageId = images[i];
-        downloadTasks.push(() =>
-          this.downloadFile(ingredientId, 'images', imageId, i),
+        downloadTasks.push((signal) =>
+          this.downloadFile(ingredientId, 'images', imageId, i, signal),
         );
       }
     }
@@ -179,16 +180,16 @@ export class FilesService {
     this.loggerService.log('Downloading all voices');
     for (let i = 0; i < voices.length; i++) {
       const voiceId = voices[i];
-      downloadTasks.push(() =>
-        this.downloadFile(ingredientId, 'voices', voiceId, i),
+      downloadTasks.push((signal) =>
+        this.downloadFile(ingredientId, 'voices', voiceId, i, signal),
       );
     }
 
     // 3 - Save background music from script variable
     if (musicId) {
       this.loggerService.log('Downloading background music');
-      downloadTasks.push(() =>
-        this.downloadFile(ingredientId, 'musics', musicId, 0),
+      downloadTasks.push((signal) =>
+        this.downloadFile(ingredientId, 'musics', musicId, 0, signal),
       );
     }
 
@@ -208,23 +209,91 @@ export class FilesService {
   }
 
   private async runWithBoundedConcurrency(
-    tasks: ReadonlyArray<() => Promise<unknown>>,
+    tasks: ReadonlyArray<(signal: AbortSignal) => Promise<unknown>>,
     maxConcurrency: number,
   ): Promise<void> {
     if (tasks.length === 0) {
       return;
     }
     let nextIndex = 0;
+    const failures: unknown[] = [];
+    const abortController = new AbortController();
     const workerCount = Math.min(maxConcurrency, tasks.length);
     await Promise.all(
       Array.from({ length: workerCount }, async () => {
-        while (nextIndex < tasks.length) {
+        while (failures.length === 0 && nextIndex < tasks.length) {
           const currentIndex = nextIndex;
           nextIndex += 1;
-          await tasks[currentIndex]();
+          try {
+            await tasks[currentIndex](abortController.signal);
+          } catch (error: unknown) {
+            failures.push(error);
+            if (!abortController.signal.aborted) {
+              abortController.abort(error);
+            }
+          }
         }
       }),
     );
+    if (failures.length > 0) {
+      throw failures[0];
+    }
+  }
+
+  private firstValueWithAbort<T>(
+    source: Observable<T>,
+    signal: AbortSignal,
+  ): Promise<T> {
+    if (signal.aborted) {
+      return Promise.reject(
+        signal.reason instanceof Error
+          ? signal.reason
+          : new Error('Download aborted'),
+      );
+    }
+    return new Promise<T>((resolve, reject) => {
+      let settled = false;
+      let subscription: { unsubscribe: () => void } | undefined;
+      const cleanup = () => {
+        signal.removeEventListener('abort', onAbort);
+      };
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        subscription?.unsubscribe();
+        reject(
+          signal.reason instanceof Error
+            ? signal.reason
+            : new Error('Download aborted'),
+        );
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      subscription = source.subscribe({
+        complete: () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(new Error('Download stream completed without a response'));
+        },
+        error: (err: unknown) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(err);
+        },
+        next: (value: T) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          subscription?.unsubscribe();
+          resolve(value);
+        },
+      });
+      if (settled) {
+        subscription.unsubscribe();
+      }
+    });
   }
 
   public async downloadFile(
@@ -232,6 +301,7 @@ export class FilesService {
     type: string,
     ingredientId: string,
     index: number,
+    signal?: AbortSignal,
   ): Promise<string> {
     const url = `${this.configService.ingredientsEndpoint}/${type}/${ingredientId}`;
 
@@ -241,11 +311,19 @@ export class FilesService {
       const filename = `frame-${index}.${extension}`;
       const filePath = path.join(tmpDir, filename);
 
-      // Download the file
-      const response = await firstValueFrom(
+      const timeoutSignal = AbortSignal.timeout(DOWNLOAD_FILE_TIMEOUT_MS);
+      const effectiveSignal = signal
+        ? AbortSignal.any([signal, timeoutSignal])
+        : timeoutSignal;
+
+      // Download the file with a finite per-request timeout and sibling abort support
+      const response = await this.firstValueWithAbort(
         this.httpService.get(url, {
           responseType: 'arraybuffer',
+          signal: effectiveSignal,
+          timeout: DOWNLOAD_FILE_TIMEOUT_MS,
         }),
+        effectiveSignal,
       );
 
       const buffer = Buffer.from(response.data);

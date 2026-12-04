@@ -1,5 +1,8 @@
 import { ConfigService } from '@files/config/config.service';
-import { S3Service } from '@files/services/s3/s3.service';
+import {
+  REVALIDATING_CACHE_CONTROL,
+  S3Service,
+} from '@files/services/s3/s3.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -250,6 +253,25 @@ describe('S3Service', () => {
       expect(PutObjectCommand).toHaveBeenCalledWith(
         expect.objectContaining({
           CacheControl: 'private, max-age=60',
+        }),
+      );
+    });
+
+    it('tags reused plain thumbnail uploads with a revalidating CacheControl policy instead of immutable', async () => {
+      s3SendMock.mockResolvedValue({ ETag: 'etag-revalidating' });
+
+      await service.uploadBuffer(
+        'ingredients/thumbnails/ing-123',
+        Buffer.from('jpeg-data'),
+        'image/jpeg',
+        REVALIDATING_CACHE_CONTROL,
+      );
+
+      expect(PutObjectCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          CacheControl: 'public, max-age=60, must-revalidate',
+          ContentType: 'image/jpeg',
+          Key: 'ingredients/thumbnails/ing-123',
         }),
       );
     });

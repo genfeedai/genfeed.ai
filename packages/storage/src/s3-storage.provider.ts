@@ -147,32 +147,16 @@ export class S3StorageProvider implements VersionedStorageProvider {
         filePath,
         () => new StorageReadError('storage_read_invalid_key'),
       );
-      let ifMatch: string | undefined;
-      let expectedVersionId: string | undefined;
-      if (options.expectedVersion !== undefined) {
-        if (options.expectedVersion.startsWith('s3:v:')) {
-          const parsedVersion = options.expectedVersion.slice(5);
-          if (!parsedVersion || parsedVersion === 'null') {
-            throw new StorageReadError('storage_read_changed');
-          }
-          expectedVersionId = parsedVersion;
-        } else if (options.expectedVersion.startsWith('s3:e:')) {
-          const parsedEtag = options.expectedVersion.slice(5);
-          if (!parsedEtag.trim()) {
-            throw new StorageReadError('storage_read_changed');
-          }
-          ifMatch = parsedEtag;
-        } else {
-          throw new StorageReadError('storage_read_changed');
-        }
-      }
-
+      const precondition = await this.resolveReadPrecondition(
+        key,
+        options.expectedVersion,
+        context,
+      );
       const response = await this.client.send(
         new GetObjectCommand({
           Bucket: this.bucket,
           Key: key,
-          ...(ifMatch ? { IfMatch: ifMatch } : {}),
-          ...(expectedVersionId ? { VersionId: expectedVersionId } : {}),
+          ...(precondition.ifMatch ? { IfMatch: precondition.ifMatch } : {}),
         }),
         { abortSignal: context.signal },
       );
@@ -192,6 +176,15 @@ export class S3StorageProvider implements VersionedStorageProvider {
         response.ContentRange !== undefined
       )
         throw new StorageReadError('storage_read_invalid_response');
+      if (
+        precondition.expectedHead &&
+        (response.ContentLength !== precondition.expectedHead.ContentLength ||
+          response.ETag !== precondition.expectedHead.ETag ||
+          response.VersionId !== precondition.expectedVersionId ||
+          response.ContentEncoding !==
+            precondition.expectedHead.ContentEncoding)
+      )
+        throw new StorageReadError('storage_read_changed');
       if (response.ContentLength > context.maxBytes)
         throw new StorageReadError('storage_read_limit_exceeded');
       const version =
@@ -234,6 +227,82 @@ export class S3StorageProvider implements VersionedStorageProvider {
     if (primary) throw primary;
     if (!result) throw new StorageReadError('storage_read_unavailable');
     return { bytes: result, version: token };
+  }
+
+  private async resolveReadPrecondition(
+    key: string,
+    expectedVersion: string | undefined,
+    context: ReturnType<typeof createStorageReadContext>,
+  ): Promise<{
+    expectedHead?: {
+      ContentEncoding?: string;
+      ContentLength: number;
+      ETag: string;
+    };
+    expectedVersionId?: string;
+    ifMatch?: string;
+  }> {
+    if (expectedVersion === undefined) {
+      return {};
+    }
+    if (expectedVersion.startsWith('s3:e:')) {
+      const parsedEtag = expectedVersion.slice(5);
+      if (!parsedEtag.trim()) {
+        throw new StorageReadError('storage_read_changed');
+      }
+      return { ifMatch: parsedEtag };
+    }
+    if (!expectedVersion.startsWith('s3:v:')) {
+      throw new StorageReadError('storage_read_changed');
+    }
+    const parsedVersion = expectedVersion.slice(5);
+    if (!parsedVersion || parsedVersion === 'null') {
+      throw new StorageReadError('storage_read_changed');
+    }
+    // GetObject with VersionId alone returns an old retained version even
+    // after the object has been replaced or delete-marked. Verify the current
+    // object version via HeadObject first.
+    const head = await this.client.send(
+      new HeadObjectCommand({ Bucket: this.bucket, Key: key }),
+      { abortSignal: context.signal },
+    );
+    context.throwIfAborted();
+    if (head.DeleteMarker) {
+      throw new StorageReadError('storage_read_unavailable');
+    }
+    if (
+      typeof head.ContentLength !== 'number' ||
+      !Number.isSafeInteger(head.ContentLength) ||
+      head.ContentLength < 0 ||
+      typeof head.ETag !== 'string' ||
+      !head.ETag.trim()
+    ) {
+      throw new StorageReadError('storage_read_invalid_response');
+    }
+    if (head.ContentLength > context.maxBytes) {
+      throw new StorageReadError('storage_read_limit_exceeded');
+    }
+    const currentVersion =
+      typeof head.VersionId === 'string' &&
+      head.VersionId.length &&
+      head.VersionId !== 'null'
+        ? head.VersionId
+        : undefined;
+    const headToken = currentVersion
+      ? `s3:v:${currentVersion}`
+      : `s3:e:${head.ETag}`;
+    if (expectedVersion !== headToken) {
+      throw new StorageReadError('storage_read_changed');
+    }
+    return {
+      expectedHead: {
+        ContentEncoding: head.ContentEncoding,
+        ContentLength: head.ContentLength,
+        ETag: head.ETag,
+      },
+      expectedVersionId: parsedVersion,
+      ifMatch: head.ETag,
+    };
   }
 
   async upload(
