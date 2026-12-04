@@ -7,10 +7,9 @@ import { MCP_ADMIN_EMAIL_DOMAIN } from '@genfeedai/contracts/constants';
  * one the REST admin routes check (`users.platformRole`). On Genfeed Cloud the
  * account also needs a verified staff email; a self-hosted install has no staff
  * domain, so its own superadmin qualifies. Used at consent and again on every
- * operator call, so a demoted or banned account stops at once. Without a
- * `userId` it selects every platform operator (the weekly admin recap).
+ * operator call, so a demoted or banned account stops at once.
  */
-export function platformOperatorUserWhere(userId?: string) {
+export function platformOperatorUserWhere(userId: string) {
   return {
     banned: false,
     ...(isSelfHostedDeployment()
@@ -22,7 +21,7 @@ export function platformOperatorUserWhere(userId?: string) {
           },
           emailVerified: true,
         }),
-    ...(userId ? { id: userId } : {}),
+    id: userId,
     isDeleted: false,
     platformRole: PlatformRole.SUPERADMIN,
   };

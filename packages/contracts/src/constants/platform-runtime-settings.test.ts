@@ -31,4 +31,19 @@ describe('admin runtime product settings', () => {
       'Operator <notifications@example.com>',
     );
   });
+
+  it('sends no weekly recap until a valid recipient is set', () => {
+    expect(
+      parsePlatformFeatureSettings({}).adminRecapRecipientEmail,
+    ).toBeNull();
+    expect(
+      parsePlatformFeatureSettings({
+        adminRecapRecipientEmail: 'ops@example.com',
+      }).adminRecapRecipientEmail,
+    ).toBe('ops@example.com');
+    expect(
+      parsePlatformFeatureSettings({ adminRecapRecipientEmail: 'not an email' })
+        .adminRecapRecipientEmail,
+    ).toBeNull();
+  });
 });

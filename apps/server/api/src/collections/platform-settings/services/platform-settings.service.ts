@@ -71,6 +71,7 @@ const NULLABLE_RUNTIME_KEYS = [
   'discordWebhookReason',
   'emailFromAddress',
   'emailReplyToAddress',
+  'adminRecapRecipientEmail',
 ] as const;
 
 const PATCHABLE_FEATURE_KEYS = [
@@ -103,6 +104,7 @@ const PATCHABLE_FEATURE_KEYS = [
   'discordWebhookReason',
   'emailFromAddress',
   'emailReplyToAddress',
+  'adminRecapRecipientEmail',
   'agentAutoRoutingDecisionMode',
   'isAgentContextCompressionEnabled',
   'isBrandVisualAnalysisEnabled',

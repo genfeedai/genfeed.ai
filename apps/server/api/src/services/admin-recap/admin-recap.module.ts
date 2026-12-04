@@ -1,3 +1,4 @@
+import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
 import { UnitEconomicsService } from '@api/endpoints/admin/unit-economics/unit-economics.service';
 import { AdminRecapService } from '@api/services/admin-recap/admin-recap.service';
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
@@ -8,7 +9,13 @@ import { Module } from '@nestjs/common';
 
 @Module({
   exports: [AdminRecapService],
-  imports: [ConfigModule, LoggerModule, NotificationsModule, PrismaModule],
+  imports: [
+    ConfigModule,
+    LoggerModule,
+    NotificationsModule,
+    PlatformSettingsModule,
+    PrismaModule,
+  ],
   providers: [AdminRecapService, UnitEconomicsService],
 })
 export class AdminRecapModule {}

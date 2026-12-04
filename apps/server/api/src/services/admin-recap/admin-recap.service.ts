@@ -1,8 +1,8 @@
-import { platformOperatorUserWhere } from '@api/auth/shared/platform-operator.util';
 import {
   CREDIT_USAGE_AMOUNT_SQL,
   CREDIT_USAGE_FILTER_SQL,
 } from '@api/collections/credits/services/credit-usage.util';
+import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { UnitEconomicsService } from '@api/endpoints/admin/unit-economics/unit-economics.service';
 import {
   type AdminRecapWindows,
@@ -29,8 +29,6 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const TOP_ROWS = 5;
-/** Platform operators are a handful of staff accounts. */
-const MAX_RECIPIENTS = 20;
 const COUNT_COLUMN = Prisma.sql`COUNT(*)::int`;
 /** Generated content as the lifecycle recaps count it: top-level image, video and music assets. */
 const CONTENT_CATEGORIES = [
@@ -45,7 +43,7 @@ type CountRow = { current: number; previous: number };
  * Platform-wide weekly recap for the operator. Cross-tenant on purpose: every
  * query is bounded by the two weeks and `isDeleted = false`, aggregates in
  * Postgres, and returns counts and organization labels only. It is mailed to
- * platform operators, never to a tenant.
+ * the operator's recipient setting, never to a tenant.
  */
 @Traced()
 @Injectable()
@@ -56,47 +54,38 @@ export class AdminRecapService {
     private readonly notifications: NotificationsService,
     private readonly config: ConfigService,
     private readonly logger: LoggerService,
+    private readonly platformSettings: PlatformSettingsService,
   ) {}
 
   /**
-   * Mails the last complete UTC week to every platform operator. One provider
-   * idempotency key per week and recipient, so a retried run never doubles up.
+   * Mails the last complete UTC week to the recipient set in the admin platform
+   * settings; no recipient set means no recap. One provider idempotency key per
+   * week, so a retried run never doubles up.
    */
   async sendWeeklyRecap(reference: Date = new Date()): Promise<number> {
     if (isSelfHostedDeployment()) return 0;
 
-    const windows = completedUtcWeek(reference);
-    // tenant-scope-ignore: platform operators are selected by platform role, not tenant
-    const recipients = await this.prisma.user.findMany({
-      orderBy: { id: 'asc' },
-      select: { email: true, id: true },
-      take: MAX_RECIPIENTS,
-      where: platformOperatorUserWhere(),
-    });
-    if (recipients.length === 0) {
+    const { adminRecapRecipientEmail: recipient } =
+      await this.platformSettings.getFeatureSettings();
+    if (!recipient) {
       this.logger.warn(
-        'Weekly admin recap has no platform operator to send to',
+        'Weekly admin recap skipped: no recipient is set in platform settings',
       );
       return 0;
     }
 
+    const windows = completedUtcWeek(reference);
     const report = await this.buildReport(windows);
     const { html, subject } = buildAdminRecapEmail(report, {
       appUrl: this.config.get('GENFEEDAI_APP_URL'),
     });
-
-    let sent = 0;
-    for (const recipient of recipients) {
-      if (!recipient.email) continue;
-      await this.notifications.deliverEmail({
-        html,
-        idempotencyKey: `admin-weekly-recap/${windows.weekStart.toISOString()}/${recipient.id}`,
-        subject,
-        to: recipient.email,
-      });
-      sent += 1;
-    }
-    return sent;
+    await this.notifications.deliverEmail({
+      html,
+      idempotencyKey: `admin-weekly-recap/${windows.weekStart.toISOString()}`,
+      subject,
+      to: recipient,
+    });
+    return 1;
   }
 
   async buildReport(windows: AdminRecapWindows): Promise<AdminRecapReport> {
