@@ -438,6 +438,128 @@ test('injects each internal caller key only into the service that owns it', () =
   );
 });
 
+// Removes Terraform comments (#, // and /* */) while leaving string literals
+// untouched, so a commented-out setting never satisfies an assertion.
+function stripTerraformComments(source) {
+  let result = '';
+  let inString = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i];
+    const next = source[i + 1];
+    if (inString) {
+      result += char;
+      if (char === '\\') {
+        result += next ?? '';
+        i += 1;
+      } else if (char === '"') {
+        inString = false;
+      }
+    } else if (char === '"') {
+      inString = true;
+      result += char;
+    } else if (char === '#' || (char === '/' && next === '/')) {
+      while (i < source.length && source[i] !== '\n') {
+        i += 1;
+      }
+      result += '\n';
+    } else if (char === '/' && next === '*') {
+      const end = source.indexOf('*/', i + 2);
+      i = end === -1 ? source.length : end + 1;
+      result += ' ';
+    } else {
+      result += char;
+    }
+  }
+  return result;
+}
+
+// Returns the body of `resource "<type>" "<name>" { ... }` with comments
+// removed, or an empty string when the resource is not declared.
+function terraformResourceBody(source, type, name) {
+  const code = stripTerraformComments(source);
+  const header = new RegExp(`resource\\s+"${type}"\\s+"${name}"\\s*\\{`);
+  const match = header.exec(code);
+  if (!match) {
+    return '';
+  }
+  const start = match.index + match[0].length;
+  let depth = 1;
+  let inString = false;
+  for (let i = start; i < code.length; i += 1) {
+    if (inString) {
+      if (code[i] === '\\') {
+        i += 1;
+      } else if (code[i] === '"') {
+        inString = false;
+      }
+    } else if (code[i] === '"') {
+      inString = true;
+    } else if (code[i] === '{') {
+      depth += 1;
+    } else if (code[i] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return code.slice(start, i);
+      }
+    }
+  }
+  return '';
+}
+
+const REDIS_RETENTION_PATTERN =
+  /^\s*snapshot_retention_limit\s*=\s*[1-9]\d*\s*$/m;
+
+function hasActiveRedisRetention(source) {
+  return REDIS_RETENTION_PATTERN.test(
+    terraformResourceBody(source, 'aws_elasticache_replication_group', 'redis'),
+  );
+}
+
+test('requires active Redis backup retention inside the replication group', () => {
+  const group = (body) =>
+    `resource "aws_elasticache_replication_group" "redis" {\n${body}\n}\n`;
+  const other = `resource "aws_elasticache_cluster" "other" {\n  snapshot_retention_limit = 7\n}\n`;
+
+  // Active seven-day retention on the intended resource passes.
+  assert.equal(
+    hasActiveRedisRetention(group('  snapshot_retention_limit = 7')),
+    true,
+  );
+  // Commented out (all three Terraform comment styles) fails.
+  assert.equal(
+    hasActiveRedisRetention(group('  # snapshot_retention_limit = 7')),
+    false,
+  );
+  assert.equal(
+    hasActiveRedisRetention(group('  // snapshot_retention_limit = 7')),
+    false,
+  );
+  assert.equal(
+    hasActiveRedisRetention(group('  /* snapshot_retention_limit = 7 */')),
+    false,
+  );
+  // Missing or zero fails.
+  assert.equal(hasActiveRedisRetention(group('  port = 6379')), false);
+  assert.equal(
+    hasActiveRedisRetention(group('  snapshot_retention_limit = 0')),
+    false,
+  );
+  // A positive value on a different resource fails.
+  assert.equal(
+    hasActiveRedisRetention(`${other}${group('  port = 6379')}`),
+    false,
+  );
+  // Nested blocks and string braces do not end the resource early.
+  assert.equal(
+    hasActiveRedisRetention(
+      group(
+        '  description = "a # b }"\n  lifecycle {\n    ignore_changes = []\n  }\n  snapshot_retention_limit = 7',
+      ),
+    ),
+    true,
+  );
+});
+
 test('requires Redis TLS plus AUTH for shared ECS tasks', () => {
   const localsTf = readFileSync(
     fileURLToPath(
@@ -467,7 +589,7 @@ test('requires Redis TLS plus AUTH for shared ECS tasks', () => {
   assert.match(elasticacheTf, /transit_encryption_enabled\s+=\s+true/);
   assert.match(elasticacheTf, /transit_encryption_mode\s+=\s+"required"/);
   // A single node with no snapshot loses every queued job when it is replaced.
-  assert.match(elasticacheTf, /snapshot_retention_limit\s+=\s+[1-9]/);
+  assert.equal(hasActiveRedisRetention(elasticacheTf), true);
   assert.match(
     elasticacheTf,
     /auth_token\s+=\s+random_password\.redis_auth_token\.result/,
