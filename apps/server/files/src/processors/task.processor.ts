@@ -50,7 +50,7 @@ export class TaskProcessor extends WorkerHost {
   ) {
     await job.updateProgress({ message, percent });
     if (job.data.metadata?.websocketUrl) {
-      this.websocketService.emitProgress(job.data.metadata.websocketUrl, {
+      await this.websocketService.emitProgress(job.data.metadata.websocketUrl, {
         percent,
       });
     }
@@ -121,14 +121,14 @@ export class TaskProcessor extends WorkerHost {
       };
 
       if (metadata?.websocketUrl) {
-        this.websocketService.emitSuccess(metadata.websocketUrl, result);
+        await this.websocketService.emitSuccess(metadata.websocketUrl, result);
       }
 
       return result;
     } catch (error: unknown) {
       this.logger.error(`Transform job failed: ${getErrorMessage(error)}`);
       if (metadata?.websocketUrl) {
-        this.websocketService.emitError(
+        await this.websocketService.emitError(
           metadata.websocketUrl,
           getErrorMessage(error),
         );
@@ -199,14 +199,14 @@ export class TaskProcessor extends WorkerHost {
       };
 
       if (metadata?.websocketUrl) {
-        this.websocketService.emitSuccess(metadata.websocketUrl, result);
+        await this.websocketService.emitSuccess(metadata.websocketUrl, result);
       }
 
       return result;
     } catch (error: unknown) {
       this.logger.error(`Upscale job failed: ${getErrorMessage(error)}`);
       if (metadata?.websocketUrl) {
-        this.websocketService.emitError(
+        await this.websocketService.emitError(
           metadata.websocketUrl,
           getErrorMessage(error),
         );
@@ -276,14 +276,14 @@ export class TaskProcessor extends WorkerHost {
       };
 
       if (metadata?.websocketUrl) {
-        this.websocketService.emitSuccess(metadata.websocketUrl, result);
+        await this.websocketService.emitSuccess(metadata.websocketUrl, result);
       }
 
       return result;
     } catch (error: unknown) {
       this.logger.error(`Caption job failed: ${getErrorMessage(error)}`);
       if (metadata?.websocketUrl) {
-        this.websocketService.emitError(
+        await this.websocketService.emitError(
           metadata.websocketUrl,
           getErrorMessage(error),
         );
@@ -346,14 +346,14 @@ export class TaskProcessor extends WorkerHost {
       };
 
       if (metadata?.websocketUrl) {
-        this.websocketService.emitSuccess(metadata.websocketUrl, result);
+        await this.websocketService.emitSuccess(metadata.websocketUrl, result);
       }
 
       return result;
     } catch (error: unknown) {
       this.logger.error(`Resize job failed: ${getErrorMessage(error)}`);
       if (metadata?.websocketUrl) {
-        this.websocketService.emitError(
+        await this.websocketService.emitError(
           metadata.websocketUrl,
           getErrorMessage(error),
         );
@@ -453,14 +453,14 @@ export class TaskProcessor extends WorkerHost {
       };
 
       if (metadata?.websocketUrl) {
-        this.websocketService.emitSuccess(metadata.websocketUrl, result);
+        await this.websocketService.emitSuccess(metadata.websocketUrl, result);
       }
 
       return result;
     } catch (error: unknown) {
       this.logger.error(`Clip job failed: ${getErrorMessage(error)}`);
       if (metadata?.websocketUrl) {
-        this.websocketService.emitError(
+        await this.websocketService.emitError(
           metadata.websocketUrl,
           getErrorMessage(error),
         );

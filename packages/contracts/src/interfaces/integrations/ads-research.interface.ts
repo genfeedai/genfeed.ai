@@ -153,6 +153,8 @@ export interface AdPack {
   cta: string;
   assetCreativeBrief: string;
   targetingNotes: string;
+  /** Set when the pack used Genfeed's default style, not the brand's own rules. */
+  notice?: string;
   campaignRecipe: {
     objective: string;
     platform: AdsResearchPlatform;

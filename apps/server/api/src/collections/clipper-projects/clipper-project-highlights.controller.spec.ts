@@ -12,7 +12,7 @@ import { validateSync } from 'class-validator';
 describe('ClipperProjectHighlightsController', () => {
   const organizationId = testId('org');
   const projectId = testId('project');
-  const currentUser = { organizationId };
+  const currentUser = { id: 'user-1', organizationId };
   const project = {
     highlights: [
       {
@@ -112,6 +112,7 @@ describe('ClipperProjectHighlightsController', () => {
       organizationId,
       'tiktok',
       'hook',
+      expect.objectContaining({ userId: 'user-1' }),
     );
     expect(result).toEqual({
       originalScript: 'Original script',
@@ -133,6 +134,7 @@ describe('ClipperProjectHighlightsController', () => {
       organizationId,
       'linkedin',
       'educational',
+      expect.objectContaining({ userId: 'user-1' }),
     );
   });
 

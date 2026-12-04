@@ -1,0 +1,52 @@
+id: ts-no-token-regex-outside-redactor
+language: Tsx
+severity: error
+message: A regex for a secret's shape is written here. Redact through the shared helper instead.
+note: |-
+  Token shapes (Bearer and Basic credentials, provider API keys, GitHub and AWS
+  keys, Telegram bot tokens, secrets in a webhook URL path) live in one table,
+  TOKEN_SHAPES in packages/helpers/src/security/redact-sensitive-value.helper.ts.
+  A second copy drifts: it misses the next shape the table learns and redacts to
+  a different marker. Call redactTokenShapes (a string of text), redactSensitiveString
+  (also query strings and inline `key=value`) or redactSensitiveValue (an object or
+  an error), and add a new shape to the table.
+# A pattern anchored at the start checks a whole string (a key format, a
+# placeholder), it does not scan text for a secret, so it is not a redactor.
+rule:
+  kind: regex_pattern
+  not:
+    regex: ^\^
+  regex: (?:^|[^A-Za-z0-9])sk[-_]|gh(?:\[pousr\]|[pousr]_)|github_pat_|AKIA|xox(?:\[|[a-z]-)|(?:Bearer|Basic)\)?\\s\+?(?:\[|\\S)|\\d\{6,\}:\[
+files:
+  - apps/**/*.ts
+  - apps/**/*.tsx
+  - packages/**/*.ts
+  - packages/**/*.tsx
+ignores:
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/.next/**"
+  - "**/*.d.ts"
+  - "**/*.spec.ts"
+  - "**/*.spec.tsx"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.testing.ts"
+  - "**/__tests__/**"
+  - "**/__mocks__/**"
+  - "**/fixtures/**"
+  - "**/test/**"
+  # The one table.
+  - packages/helpers/src/security/redact-sensitive-value.helper.ts
+  # Exceptions, each with its reason. A new entry needs a reviewed reason too.
+  # contracts sits below helpers (helpers imports contracts), so it cannot call
+  # the table; it redacts webhook event errors before they leave the platform.
+  - packages/contracts/src/api-types/contracts/webhook-events.shared.ts
+  # Detects whether a message may hold a credential, to hide it. It does not
+  # rewrite the text.
+  - packages/services/core/operation-error.ts
+  - apps/server/api/src/services/generation-brief/redact-generation-brief-evidence.ts
+  # The Electron main process has no dependency on helpers. Replace both when
+  # it gains one.
+  - apps/desktop/src/main/log.service.ts
+  - apps/desktop/src/main/cli-agent-runtime.service.ts

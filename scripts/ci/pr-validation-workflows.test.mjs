@@ -139,6 +139,7 @@ test('keeps privileged PR triggers limited to metadata and trusted master code',
 
   assert.deepEqual(targetWorkflows, [
     'cla-status-recovery.yml',
+    'pr-text-gate.yml',
     'pr-title.yml',
   ]);
   const title = jobBlock(
@@ -164,6 +165,19 @@ test('keeps privileged PR triggers limited to metadata and trusted master code',
   );
   assert.match(cla, /persist-credentials: false/);
   assert.doesNotMatch(cla, /pull_request\.head|uses: \.\//);
+  // The text gate reads the pull request through the API and runs the scanner
+  // from the default branch, so a branch cannot edit the scan that judges it.
+  const gate = readWorkflow('pr-text-gate.yml');
+  assert.deepEqual(parseYaml(gate).jobs.scan.permissions, {
+    contents: 'read',
+    'pull-requests': 'read',
+  });
+  assert.match(
+    gate,
+    /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/,
+  );
+  assert.match(gate, /persist-credentials: false/);
+  assert.doesNotMatch(gate, /pull_request\.head|uses: \.\/|secrets\./);
 });
 
 test('enforces executable contracts through the aggregate suite', () => {
@@ -884,21 +898,21 @@ test('only the master merge check may skip the browser jobs of e2e.yml', () => {
   // skip_frontend asked for it, and a default run still needs every shard green.
   const gate = jobBlock(workflow, 'e2e-gate', 'e2e.yml');
   const script = gate.match(/run: \|\n((?: {10}.*\n)+)/)[1];
-  const evaluate = (skip, frontend) => {
-    const resolved = script
-      .replaceAll('${{ inputs.skip_frontend == true }}', String(skip))
-      .replaceAll('${{ needs.e2e-frontend.result }}', frontend)
-      .replaceAll('${{ needs.e2e-route-coverage.result }}', 'success')
-      .replaceAll('${{ needs.e2e-api.result }}', 'success')
-      .replaceAll('${{ inputs.run_runtime_acceptance == true }}', 'false')
-      .replaceAll('${{ needs.runtime-acceptance.result }}', 'skipped')
-      .replaceAll(
-        '${{ needs.context-embedding-acceptance.result }}',
-        'success',
-      );
+  const evaluate = (skip, frontend) =>
     // GitHub runs steps as `bash -e`, so a failing `test` stops the gate.
-    return spawnSync('bash', ['-e', '-c', resolved]).status;
-  };
+    spawnSync('bash', ['-e', '-c', script], {
+      env: {
+        ...process.env,
+        API_RESULT: 'success',
+        CONTEXT_EMBEDDING_RESULT: 'success',
+        FRONTEND_RESULT: frontend,
+        ROUTE_COVERAGE_RESULT: 'success',
+        RUN_RUNTIME_ACCEPTANCE: 'false',
+        RUNTIME_ACCEPTANCE_OUTPUT: '',
+        RUNTIME_ACCEPTANCE_RESULT: 'skipped',
+        SKIP_FRONTEND: String(skip),
+      },
+    }).status;
   assert.equal(evaluate(false, 'success'), 0);
   assert.notEqual(evaluate(false, 'skipped'), 0);
   assert.notEqual(evaluate(false, 'failure'), 0);
@@ -1173,9 +1187,11 @@ test('ordinary labels do not restart CI and full-suite has an isolated dispatche
     /^ {4}types: \[opened, synchronize, reopened, ready_for_review\]$/m,
   );
   assert.doesNotMatch(ci, /\b(?:labeled|unlabeled)\b/);
+  const validation = readWorkflow('_ci-validation.yml');
+  assert.match(validation, /--run-heavy "\$RUN_HEAVY"/);
   assert.match(
-    readWorkflow('_ci-validation.yml'),
-    /--run-heavy "\$\{\{ steps\.tier\.outputs\.heavy \}\}"/,
+    validation,
+    /RUN_HEAVY: \$\{\{ steps\.tier\.outputs\.heavy \}\}/,
   );
 
   assert.match(dispatcher, /^ {4}types: \[labeled\]$/m);
@@ -1227,7 +1243,8 @@ test('external contributor pull requests run the heavy tier maintainers skip', (
       .replaceAll(/run-heavy: \$\{\{ inputs\.run_heavy_tests \}\}/g, ''),
     /inputs\.run_heavy_tests(?![^\n]*description)/,
   );
-  assert.match(trust, /--run-heavy "\$\{\{ steps\.tier\.outputs\.heavy \}\}"/);
+  assert.match(trust, /--run-heavy "\$RUN_HEAVY"/);
+  assert.match(trust, /RUN_HEAVY: \$\{\{ steps\.tier\.outputs\.heavy \}\}\n/);
   assert.match(
     trust,
     /RUN_HEAVY: \$\{\{ steps\.tier\.outputs\.heavy == 'true' \}\}/,
@@ -1779,7 +1796,7 @@ test('serial runtime acceptance preserves ordinary E2E routing and requires rece
     /needs: \[e2e-route-coverage, e2e-frontend, e2e-api, runtime-acceptance, context-embedding-acceptance\]/,
   );
   assert.ok(gate.includes('needs.runtime-acceptance.outputs.result'));
-  assert.match(gate, /needs\.runtime-acceptance\.result \}\}" = skipped/);
+  assert.match(gate, /"\$\{RUNTIME_ACCEPTANCE_RESULT\}" = skipped/);
 });
 
 test('final visual proof uses separate bounded isolation and connected jobs with plaintext uploads', () => {

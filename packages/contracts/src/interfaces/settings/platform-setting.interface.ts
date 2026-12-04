@@ -57,6 +57,8 @@ export interface IPlatformFeatureSettings {
   discordWebhookReason: string | null;
   emailFromAddress: string | null;
   emailReplyToAddress: string | null;
+  /** Where the weekly platform recap goes; `null` sends none. */
+  adminRecapRecipientEmail: string | null;
   /** Media perception sweep (#4879). `false` stops the workers enqueuing assets. */
   isMediaPerceptionEnabled: boolean;
   /** Evenly spaced stills sampled per video, 1..24. */

@@ -108,7 +108,7 @@ export function toolCreditPricingFor(
   }
   if (name === MEDIA_TRANSFORM_TOOL_NAME) {
     return {
-      maximum: MEDIA_GENERATION_CREDIT_FLOORS.image,
+      maximum: MEDIA_GENERATION_CREDIT_FLOORS.video,
       minimum: 0,
       mode: 'variable',
       unit: 'transform',
@@ -208,6 +208,10 @@ export function estimateToolCreditCost(
     const operation = getMediaTransformOperation(name, args);
     if (!operation) return null;
     if (isFreeMediaTransformOperation(operation)) return 0;
+    // A video upscale is billed per second of the stored source at the target
+    // resolution and frame rate, so only upscale_quote can name the amount.
+    if (operation === 'upscale' && typeof args.videoId === 'string')
+      return null;
     return MEDIA_GENERATION_CREDIT_FLOORS.image;
   }
   if (name === 'repurpose_post') {

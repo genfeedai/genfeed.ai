@@ -37,4 +37,63 @@ describe('ModelDetailPanel', () => {
     expect(screen.getByText('Max: 2048 x 1024px')).toBeInTheDocument();
     expect(screen.getByText('google/imagen-4')).toBeInTheDocument();
   });
+
+  it('shows each operation the system pins to a model in the admin', () => {
+    render(
+      <ModelDetailPanel
+        isSystemUseVisible
+        model={
+          {
+            category: 'image',
+            id: 'model-1',
+            key: 'google/imagen-4',
+            label: 'Imagen 4',
+            provider: 'replicate',
+          } as IModel
+        }
+      />,
+    );
+
+    const section = screen.getByTestId('model-system-use');
+    expect(section).toHaveTextContent('System use');
+    expect(section).toHaveTextContent('Image skill fallback');
+    expect(section).toHaveTextContent('Upgrade');
+    expect(section).toHaveTextContent('Checked 2026-12-04 against:');
+  });
+
+  it('says so when the system pins the model nowhere', () => {
+    render(
+      <ModelDetailPanel
+        isSystemUseVisible
+        model={{ id: 'm', key: 'not/pinned', provider: 'fal' } as IModel}
+      />,
+    );
+
+    expect(screen.getByTestId('model-system-use')).toHaveTextContent(
+      'The system pins this model nowhere.',
+    );
+  });
+
+  it('flags a pinned model that is missing from the catalog', () => {
+    render(
+      <ModelDetailPanel
+        isSystemUseVisible
+        model={{ id: 'unregistered:kling-v2', key: 'kling-v2' } as IModel}
+      />,
+    );
+
+    expect(screen.getByTestId('model-system-use')).toHaveTextContent(
+      'Not in the model catalog yet.',
+    );
+  });
+
+  it('keeps the system use section out of the organization view', () => {
+    render(
+      <ModelDetailPanel
+        model={{ id: 'm', key: 'google/imagen-4', provider: 'fal' } as IModel}
+      />,
+    );
+
+    expect(screen.queryByTestId('model-system-use')).not.toBeInTheDocument();
+  });
 });

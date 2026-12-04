@@ -8,6 +8,7 @@ import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tool
 import { AgentGenerationMode } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 function createHandler() {
@@ -31,6 +32,10 @@ function createHandler() {
     mergeVideos: vi.fn(),
     reframeImage: vi.fn(),
     upscaleImage: vi.fn(),
+  };
+  const upscaleGateway = {
+    quoteVideoUpscale: vi.fn(),
+    upscaleVideo: vi.fn(),
   };
   const onboardingHandler = {
     checkOnboardingStatus: vi.fn().mockResolvedValue({ nextActions: [] }),
@@ -93,6 +98,7 @@ function createHandler() {
       assetGeneration,
       gateway as never,
       {} as never,
+      upscaleGateway as never,
     ),
   );
 
@@ -104,6 +110,7 @@ function createHandler() {
     handler,
     newslettersService,
     onboardingHandler,
+    upscaleGateway,
   };
 }
 
@@ -2470,4 +2477,117 @@ describe('generation enhancement failure tool signal', () => {
       });
     },
   );
+});
+
+describe('AgentMediaGenerationToolHandler video upscale', () => {
+  it('upscales a video through the gateway as the calling user and reports it as pending', async () => {
+    const { handler, upscaleGateway } = createHandler();
+    upscaleGateway.upscaleVideo.mockResolvedValue({
+      data: { attributes: { status: 'processing' }, id: 'upscaled-1' },
+    });
+
+    const result = await handler.transformMedia(
+      {
+        operation: 'upscale',
+        targetFps: 30,
+        targetResolution: '1080p',
+        videoId: 'video-1',
+      },
+      context,
+    );
+
+    expect(upscaleGateway.upscaleVideo).toHaveBeenCalledWith({
+      body: { targetFps: 30, targetResolution: '1080p' },
+      principal: {
+        brandId: 'brand-1',
+        organizationId: 'organization-1',
+        userId: 'user-1',
+      },
+      resourceId: 'video-1',
+    });
+    expect(result).toMatchObject({
+      creditsUsed: 0,
+      data: {
+        id: 'upscaled-1',
+        kind: 'video',
+        sourceVideoId: 'video-1',
+        status: 'processing',
+      },
+      isBillingDelegated: true,
+      success: true,
+    });
+  });
+
+  it('returns the API reason when the upscale is refused, with nothing billed here', async () => {
+    const { handler, upscaleGateway } = createHandler();
+    upscaleGateway.upscaleVideo.mockRejectedValue(
+      new HttpException(
+        { detail: 'Only completed videos can be upscaled' },
+        HttpStatus.BAD_REQUEST,
+      ),
+    );
+
+    const result = await handler.transformMedia(
+      { operation: 'upscale', videoId: 'video-1' },
+      context,
+    );
+
+    expect(result).toMatchObject({
+      creditsUsed: 0,
+      error: 'Only completed videos can be upscaled',
+      isBillingDelegated: true,
+      success: false,
+    });
+  });
+
+  it('quotes an upscale for the organization and spends nothing', async () => {
+    const { handler, upscaleGateway } = createHandler();
+    upscaleGateway.quoteVideoUpscale.mockResolvedValue({
+      credits: 54,
+      model: 'topazlabs/video-upscale',
+    });
+
+    const result = await handler.transformMedia(
+      { operation: 'upscale_quote', videoId: 'video-1' },
+      context,
+    );
+
+    expect(upscaleGateway.upscaleVideo).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      creditsUsed: 0,
+      data: {
+        credits: 54,
+        model: 'topazlabs/video-upscale',
+        sourceVideoId: 'video-1',
+        targetFps: 30,
+        targetResolution: '1080p',
+      },
+      success: true,
+    });
+  });
+
+  it('returns why a quote is unavailable instead of throwing', async () => {
+    const { handler, upscaleGateway } = createHandler();
+    upscaleGateway.quoteVideoUpscale.mockRejectedValue(
+      new HttpException(
+        {
+          detail:
+            'The source video length is unknown, so this upscale cannot be priced.',
+        },
+        HttpStatus.BAD_REQUEST,
+      ),
+    );
+
+    const result = await handler.transformMedia(
+      { operation: 'upscale_quote', videoId: 'video-1' },
+      context,
+    );
+
+    expect(result).toEqual({
+      creditsUsed: 0,
+      error:
+        'The source video length is unknown, so this upscale cannot be priced.',
+      success: false,
+    });
+  });
 });

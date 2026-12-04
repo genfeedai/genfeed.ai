@@ -190,6 +190,8 @@ export interface RewriteHighlightPayload {
 }
 
 export interface RewriteHighlightResponse {
+  /** Set when the rewrite was not written from the project's brand rules. */
+  notice?: string;
   rewrittenScript: string;
 }
 

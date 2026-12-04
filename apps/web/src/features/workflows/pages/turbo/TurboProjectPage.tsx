@@ -99,7 +99,9 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
   function generateAndQuote() {
     if (blocked || !readiness.ready) return;
     void write(async (api) => {
-      await api.generateIdeas(projectId, settings);
+      const written = await api.generateIdeas(projectId, settings);
+      // Ideas written without the brand's own rules say so, next to the quote.
+      setNotice(written.notice ?? null);
       await api.quote(projectId);
       return api.get(projectId);
     });

@@ -94,7 +94,7 @@ export class VideoMergeJobService {
         ...(finalOutput !== gradedOutput ? [gradedOutput] : []),
         ...(musicPath ? [musicPath] : []),
       );
-      this.webSocketService.emitSuccess(
+      await this.webSocketService.emitSuccess(
         metadata.websocketUrl,
         {
           ingredientId,
@@ -127,7 +127,7 @@ export class VideoMergeJobService {
     } catch (error: unknown) {
       const message = getErrorMessage(error);
       this.logger.error(`Merge job failed: ${message}`);
-      this.webSocketService.emitError(
+      await this.webSocketService.emitError(
         metadata.websocketUrl,
         message,
         userId,
@@ -686,7 +686,7 @@ export class VideoMergeJobService {
     currentStepLabel: string,
   ): void {
     const { metadata, userId, room, params } = job.data;
-    this.webSocketService.emitProgress(
+    void this.webSocketService.emitProgress(
       metadata.websocketUrl,
       {
         currentStepLabel,

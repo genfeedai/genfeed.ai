@@ -482,6 +482,20 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
       'write the provider twin in packages/twins (#12039) instead of baselining the host',
     name: 'provider hosts without a twin',
   },
+  {
+    entryKeys: typeAssertionEntryKeys,
+    file: 'scripts/architecture/ast-grep.baseline.json',
+    instead:
+      'fix the hit the ast-grep rule names (rules/ast-grep) instead of baselining it',
+    name: 'ast-grep rule hits',
+  },
+  {
+    entryKeys: typeAssertionEntryKeys,
+    file: 'scripts/architecture/promise-lint.baseline.json',
+    instead:
+      'await, return or catch the promise instead of baselining it (check:promise-lint)',
+    name: 'misused promise hits',
+  },
 ];
 
 function countKeys(keys: readonly string[]): Map<string, number> {

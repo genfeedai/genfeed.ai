@@ -17,6 +17,7 @@ import {
   BRAND_CONTEXT_CHARACTER_BUDGET,
   fitBrandContextToBudget,
 } from '@api/services/agent-context-assembly/brand-context-budget.util';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { collectKnowledgeReceipts } from '@api/services/harness/harness-context-sources.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
@@ -253,6 +254,8 @@ export interface GeneratedContent {
   hashtags: string[];
   /** Source versions whose passages reached the brief for this output. */
   knowledgeReceipts?: KnowledgeReceipt[];
+  /** Set when this was written from the default packs, not the brand's rules. */
+  notice?: string;
 }
 
 type PlaybookInsightsView = {
@@ -268,6 +271,7 @@ type PlaybookInsightsView = {
 type ContentGenerationContext = {
   dto: GenerateContentDto;
   knowledgeReceipts?: KnowledgeReceipt[];
+  notice?: string;
   organizationId: string;
   playbookInsights?: PlaybookInsightsView;
   systemPrompt?: string;
@@ -285,12 +289,19 @@ type GeneratedPatternState = ContentGenerationItem & {
 /** Receipts describe the brief, so every variation of one run shares them. */
 function withKnowledgeReceipts(
   generated: GeneratedContent,
-  context: Pick<ContentGenerationContext, 'knowledgeReceipts'>,
+  context: Pick<ContentGenerationContext, 'knowledgeReceipts' | 'notice'>,
 ): GeneratedContent {
-  return context.knowledgeReceipts?.length
-    ? { ...generated, knowledgeReceipts: context.knowledgeReceipts }
-    : generated;
+  return {
+    ...generated,
+    ...(context.knowledgeReceipts?.length
+      ? { knowledgeReceipts: context.knowledgeReceipts }
+      : {}),
+    ...(context.notice ? { notice: context.notice } : {}),
+  };
 }
+
+const BRAND_CONTEXT_UNAVAILABLE =
+  'Brand context is unavailable for this draft. Please retry.';
 
 @Traced()
 @Injectable()
@@ -516,6 +527,7 @@ export class ContentGeneratorService implements OnModuleInit {
       ...(harness.knowledgeReceipts.length > 0
         ? { knowledgeReceipts: harness.knowledgeReceipts }
         : {}),
+      ...(harness.notice ? { notice: harness.notice } : {}),
       organizationId,
       playbookInsights,
       systemPrompt,
@@ -622,70 +634,63 @@ export class ContentGeneratorService implements OnModuleInit {
     userId: string,
     dto: GenerateContentDto,
     requireBrandHarness = false,
-  ): Promise<{ knowledgeReceipts: KnowledgeReceipt[]; prompt?: string }> {
+  ): Promise<{
+    knowledgeReceipts: KnowledgeReceipt[];
+    notice?: string;
+    prompt?: string;
+  }> {
+    // No brand, or no harness wired in (tests only): there are no rules to read.
+    if (!dto.brandId || !this.harnessGenerationService) {
+      if (requireBrandHarness) throw new Error(BRAND_CONTEXT_UNAVAILABLE);
+      return { knowledgeReceipts: [] };
+    }
+    // A failed lookup fails the draft: a brand's copy is never written with no
+    // rules at all.
+    const persona = this.personasService
+      ? await this.personasService.findOne({
+          brandId: dto.brandId,
+          organizationId: organizationId,
+        })
+      : null;
+
+    // Single seam: HarnessGenerationService.resolveTextBrief (over
+    // resolveBrief) is the only place that folds pgvector brand content memory
+    // into the brief (#3020). `includeContentMemory` is left unset so its own
+    // gate (`includeContentMemory ?? Boolean(topic?.trim())`) decides. A brand
+    // whose rules cannot be read gets the default packs.
+    const brief = await this.harnessGenerationService.resolveTextBrief({
+      userId,
+      additionalSources:
+        dto.additionalContext?.map((content, index) => ({
+          content,
+          id: `content-context-${index}`,
+          kind: 'audience_signal',
+        })) ?? [],
+      brandId: dto.brandId,
+      contentType: 'post',
+      ...(dto.knowledge ? { knowledgeSelection: dto.knowledge } : {}),
+      objective: 'engagement',
+      organizationId,
+      persona,
+      platform: dto.platform,
+      topic: dto.topic,
+    });
+
+    const formattedBrief = this.harnessGenerationService.formatBrief(brief);
     if (
-      !dto.brandId ||
-      (!requireBrandHarness && !this.personasService) ||
-      !this.harnessGenerationService
+      !brief ||
+      !formattedBrief?.trim() ||
+      (requireBrandHarness &&
+        formattedBrief.length > BRAND_CONTEXT_CHARACTER_BUDGET)
     ) {
-      if (requireBrandHarness) {
-        throw new Error(
-          'Brand context is unavailable for this draft. Please retry.',
-        );
-      }
-      return { knowledgeReceipts: [] };
+      throw new Error(BRAND_CONTEXT_UNAVAILABLE);
     }
-
-    try {
-      const persona = this.personasService
-        ? await this.personasService.findOne({
-            brandId: dto.brandId,
-            organizationId: organizationId,
-          })
-        : null;
-
-      // Single seam: HarnessGenerationService.resolveBrief is the only place
-      // that folds pgvector brand content memory into the brief (#3020).
-      // `includeContentMemory` is intentionally left unset so resolveBrief's
-      // own gate (`includeContentMemory ?? Boolean(topic?.trim())`) decides —
-      // passing `topic` through is what drives that gate here.
-      const brief = await this.harnessGenerationService.resolveBrief({
-        userId,
-        additionalSources:
-          dto.additionalContext?.map((content, index) => ({
-            content,
-            id: `content-context-${index}`,
-            kind: 'audience_signal',
-          })) ?? [],
-        brandId: dto.brandId,
-        contentType: 'post',
-        ...(dto.knowledge ? { knowledgeSelection: dto.knowledge } : {}),
-        objective: 'engagement',
-        organizationId,
-        persona,
-        platform: dto.platform,
-        topic: dto.topic,
-      });
-
-      const formattedBrief = this.harnessGenerationService.formatBrief(brief);
-      if (
-        requireBrandHarness &&
-        (!brief ||
-          !formattedBrief?.trim() ||
-          formattedBrief.length > BRAND_CONTEXT_CHARACTER_BUDGET)
-      ) {
-        throw new Error(
-          'Brand context is unavailable for this draft. Please retry.',
-        );
-      }
-      return {
-        knowledgeReceipts: collectKnowledgeReceipts(brief?.sources),
-        prompt: formattedBrief || undefined,
-      };
-    } catch (error: unknown) {
-      if (requireBrandHarness) throw error;
-      return { knowledgeReceipts: [] };
-    }
+    const notice = briefFallbackNotice(brief);
+    return {
+      knowledgeReceipts: collectKnowledgeReceipts(brief.sources),
+      ...(notice ? { notice } : {}),
+      prompt: formattedBrief,
+    };
   }
 
   private async buildTopPerformerSystemPrompt(

@@ -31,7 +31,7 @@ export function usePaneActions() {
   }, [reactFlow]);
 
   const fitView = useCallback(() => {
-    reactFlow.fitView({ padding: 0.2 });
+    void reactFlow.fitView({ padding: 0.2 });
   }, [reactFlow]);
 
   const autoLayout = useCallback(
@@ -55,7 +55,7 @@ export function usePaneActions() {
 
       // Fit view after layout with a small delay to allow DOM update
       setTimeout(() => {
-        reactFlow.fitView({ padding: 0.2 });
+        void reactFlow.fitView({ padding: 0.2 });
       }, 50);
     },
     [reactFlow],

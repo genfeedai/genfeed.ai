@@ -116,5 +116,11 @@ test('one Spec Typecheck job checks the whole selection', () => {
     SCOPED_WORKSPACES:
       '${{ fromJSON(steps.start.outputs.plan).spec_workspaces }}',
   });
-  assert.equal(check.run, 'bun run check:spec-typecheck ${SCOPED_WORKSPACES}');
+  // The plan lists workspaces separated by spaces, so the variable is left
+  // unquoted on purpose and the script says so for shellcheck.
+  assert.equal(
+    check.run,
+    '# shellcheck disable=SC2086 # the plan is a space separated workspace list\n' +
+      'bun run check:spec-typecheck ${SCOPED_WORKSPACES}\n',
+  );
 });

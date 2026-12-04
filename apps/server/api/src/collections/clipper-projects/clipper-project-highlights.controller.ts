@@ -1,7 +1,10 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import { RewriteHighlightDto } from '@api/collections/clipper-projects/dto/rewrite-highlight.dto';
-import { HighlightRewriteService } from '@api/collections/clipper-projects/services/highlight-rewrite.service';
+import {
+  type HighlightRewriteResult,
+  HighlightRewriteService,
+} from '@api/collections/clipper-projects/services/highlight-rewrite.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -84,13 +87,19 @@ export class ClipperProjectHighlightsController {
     @Param('projectId') projectId: string,
     @Param('highlightId') highlightId: string,
     @Body() dto: RewriteHighlightDto,
-  ): Promise<{ rewrittenScript: string; originalScript: string }> {
+  ): Promise<HighlightRewriteResult> {
     return this.highlightRewriteService.rewrite(
       projectId,
       highlightId,
       user.organizationId,
       dto.platform ?? 'tiktok',
       dto.tone ?? 'hook',
+      {
+        apiKeyId: user.apiKeyId,
+        isApiKey: user.isApiKey,
+        scopes: user.scopes,
+        userId: user.userId ?? user.id,
+      },
     );
   }
 }

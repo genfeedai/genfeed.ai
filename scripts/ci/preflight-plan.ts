@@ -62,6 +62,11 @@ const BIOME_FILE_PATTERN = /\.(?:js|jsx|ts|tsx|mjs|cjs|json|css)$/u;
 const SECRETLINT_FILE_PATTERN =
   /\.(?:ts|tsx|js|jsx|mjs|cjs|json|yml|yaml|toml|sh|env.*)$/u;
 
+/** Workflows, local actions and the linter's own config or runner. */
+function touchesWorkflowLint(file: string): boolean {
+  return file.startsWith('.github/') || file === 'scripts/ci/workflow-lint.mjs';
+}
+
 export function selectBiomeFiles(files: readonly string[]): string[] {
   return files.filter((file) => BIOME_FILE_PATTERN.test(file));
 }
@@ -262,6 +267,15 @@ export function planPreflight(input: PreflightPlanInput): PreflightStep[] {
       command: ['bunx', 'secretlint', ...secretFiles],
       id: 'secretlint',
       label: `Secretlint (${secretFiles.length} changed files)`,
+      stage: 'static',
+    });
+  }
+
+  if (input.changedFiles.some(touchesWorkflowLint)) {
+    steps.push({
+      command: ['node', 'scripts/ci/workflow-lint.mjs'],
+      id: 'workflow-lint',
+      label: 'Workflow lint (actionlint, zizmor)',
       stage: 'static',
     });
   }

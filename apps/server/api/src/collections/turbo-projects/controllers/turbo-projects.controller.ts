@@ -201,12 +201,17 @@ export class TurboProjectsController {
     @Param('id') id: string,
     @Body() body: GenerateTurboIdeasDto,
   ) {
-    const project = await this.turboProjectsService.generateIdeas(
+    const { notice, project } = await this.turboProjectsService.generateIdeas(
       id,
       body,
       this.requireScope(user, request),
     );
-    return serializeSingle(request, TurboProjectSerializer, project);
+    const serialized = serializeSingle(
+      request,
+      TurboProjectSerializer,
+      project,
+    );
+    return notice ? { ...serialized, meta: { notice } } : serialized;
   }
 
   @Post(':id/quote')

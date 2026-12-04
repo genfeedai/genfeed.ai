@@ -19,6 +19,7 @@ describe('media transform operation parsing', () => {
       'edit',
       'reframe',
       'upscale',
+      'upscale_quote',
       'merge',
       'digital_twin',
       'digital_twin_consent',
@@ -29,6 +30,7 @@ describe('media transform operation parsing', () => {
     ['edit', false, false],
     ['reframe', false, false],
     ['upscale', false, false],
+    ['upscale_quote', false, true],
     ['merge', false, true],
     ['digital_twin', true, true],
     ['digital_twin_consent', true, true],
@@ -106,6 +108,33 @@ describe('inapplicable media transform parameters', () => {
     ).toEqual(['imageId']);
   });
 
+  it('accepts the video upscale options on upscale and its quote alike', () => {
+    const options = {
+      model: 'topazlabs/video-upscale',
+      targetFps: 30,
+      targetResolution: '1080p',
+      videoId: 'video-1',
+    };
+    expect(
+      findInapplicableMediaTransformParameters('upscale', {
+        ...options,
+        operation: 'upscale',
+      }),
+    ).toEqual([]);
+    expect(
+      findInapplicableMediaTransformParameters('upscale_quote', {
+        ...options,
+        operation: 'upscale_quote',
+      }),
+    ).toEqual([]);
+    expect(
+      findInapplicableMediaTransformParameters('upscale_quote', {
+        imageUrl: 'https://cdn.example.com/a.png',
+        operation: 'upscale_quote',
+      }),
+    ).toEqual(['imageUrl']);
+  });
+
   it('treats zoom fields as inapplicable to merge', () => {
     expect(
       findInapplicableMediaTransformParameters('merge', {
@@ -157,6 +186,7 @@ describe('transform_media tool definition', () => {
         'edit',
         'reframe',
         'upscale',
+        'upscale_quote',
         'merge',
         'digital_twin',
         'digital_twin_consent',
@@ -187,7 +217,7 @@ describe('transform_media tool definition', () => {
         (schema as { description?: string }).description,
       );
       expect(description, key).toMatch(
-        /^(edit|reframe|upscale|merge|digital_twin|digital_twin_consent)[,.:]/,
+        /^(edit|reframe|upscale|upscale_quote|merge|digital_twin|digital_twin_consent)[,.:]/,
       );
     }
   });

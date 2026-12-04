@@ -66,7 +66,7 @@ const GripIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         if (isControlledRef.current) {
           onMouseEnter?.(e);
         } else {
-          startAnimation();
+          void startAnimation();
         }
       },
       [startAnimation, onMouseEnter],
@@ -77,7 +77,7 @@ const GripIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
         if (isControlledRef.current) {
           onMouseLeave?.(e);
         } else {
-          stopAnimation();
+          void stopAnimation();
         }
       },
       [stopAnimation, onMouseLeave],

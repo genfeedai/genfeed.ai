@@ -4,6 +4,7 @@ import type {
   SchedulerPostTarget,
 } from '@api/collections/post-groups/services/post-group.types';
 import { releasePlacement } from '@api/collections/post-groups/services/post-group-release-placement.util';
+import { assertTargetScheduleUnlocked } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { toValidationMediaFromIngredients } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PostLifecycleMutation } from '@api/index';
@@ -233,6 +234,7 @@ export class PostGroupContractService {
     existing: SchedulerPostTarget,
     input: UpdateChannelTargetInput,
   ): ChannelTargetValidationResult | undefined {
+    assertTargetScheduleUnlocked(existing, input);
     // Settings/visibility are this endpoint's own validation trigger (an
     // unrelated field edit — order, externalProviderId, retryCount — isn't
     // asserting the content is still valid, so it doesn't re-run this). But
