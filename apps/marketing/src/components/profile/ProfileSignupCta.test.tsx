@@ -15,6 +15,14 @@ describe('ProfileSignupCta', () => {
     expect(url.searchParams.get('ref')).toBe('frend2345xyz');
   });
 
+  it('lets the spot that holds it size the button', () => {
+    render(<ProfileSignupCta className="w-full" handle="acme" />);
+
+    const link = screen.getByRole('link', { name: 'Sign up to Genfeed' });
+
+    expect(link).toHaveClass('w-full', 'overflow-hidden');
+  });
+
   it('clips a long referral label inside the button', () => {
     render(
       <ProfileSignupCta

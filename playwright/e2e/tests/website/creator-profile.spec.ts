@@ -23,3 +23,57 @@ test.describe('Creator profile: unknown handle', () => {
     });
   }
 });
+
+/**
+ * The one-line footer under a creator's page, on a phone: the four links stay
+ * on one row with thumb-sized targets, Join Genfeed spans the footer, and
+ * nothing pushes the page wider than the screen. Needs the public API with
+ * the Genfeed brand's page, so it stands down where that page is not served.
+ */
+test.describe('Creator profile: mobile footer', () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { height: 844, width: 390 },
+  });
+
+  test('keeps the links on one row and Join Genfeed full width', async ({
+    page,
+  }) => {
+    const response = await page.goto('/@genfeedai', {
+      waitUntil: 'networkidle',
+    });
+    test.skip(
+      response?.status() !== 200,
+      'the Genfeed brand page is not served here',
+    );
+
+    const footer = page.getByRole('contentinfo');
+    await footer.scrollIntoViewIfNeeded();
+    const nav = footer.getByRole('navigation', { name: 'Genfeed' });
+    await expect(nav).toBeVisible();
+
+    const links = await Promise.all(
+      ['Pricing', 'Docs', 'Terms', 'Privacy'].map((name) =>
+        nav.getByRole('link', { name, exact: true }).boundingBox(),
+      ),
+    );
+    const tops = new Set<number>();
+    for (const box of links) {
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      tops.add(Math.round(box?.y ?? -1));
+    }
+    expect(tops.size).toBe(1);
+
+    const join = await nav
+      .getByRole('link', { name: 'Join Genfeed' })
+      .boundingBox();
+    const navBox = await nav.boundingBox();
+    expect(join?.width ?? 0).toBeGreaterThan((navBox?.width ?? 0) - 40);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
