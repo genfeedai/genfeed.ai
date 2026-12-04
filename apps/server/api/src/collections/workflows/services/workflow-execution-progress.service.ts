@@ -239,7 +239,7 @@ export class WorkflowExecutionProgressService {
       this.recordEtaWrite(executionId, eta);
     }
 
-    await this.publishEta(executionId, eta, { ...options, progress });
+    this.publishEta(executionId, eta, { ...options, progress });
   }
 
   @Traced()
@@ -262,7 +262,7 @@ export class WorkflowExecutionProgressService {
       this.recordEtaWrite(executionId, eta);
     }
 
-    await this.publishEta(executionId, eta, {
+    this.publishEta(executionId, eta, {
       ...options,
       progress: options.progress ?? 0,
     });
@@ -296,8 +296,8 @@ export class WorkflowExecutionProgressService {
     executionId: string,
     eta: WorkflowEtaSnapshot,
     options: EtaProgressOptions & { progress: number },
-  ): Promise<void> {
-    return this.publishWorkflowTaskUpdate({
+  ): void {
+    void this.publishWorkflowTaskUpdate({
       error: options.error,
       eta,
       executionId,
@@ -306,6 +306,13 @@ export class WorkflowExecutionProgressService {
       userId: options.userId,
       workflowId: options.workflowId,
       workflowLabel: options.workflowLabel,
+    }).catch((error: unknown) => {
+      if (typeof this.logger.warn === 'function') {
+        this.logger.warn(`${this.logContext} failed to publish ETA update`, {
+          error,
+          executionId,
+        });
+      }
     });
   }
 

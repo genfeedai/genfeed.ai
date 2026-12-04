@@ -322,31 +322,31 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
         ]);
       }
     }
-    for (const [organizationId, ids] of grouped) {
-      const posts = await this.prisma.post.findMany({
-        select: {
-          ingredientLinks: {
-            where: {
-              ingredient: { id: { in: ids }, organizationId, isDeleted: false },
-            },
-            select: { ingredientId: true },
-          },
-        },
-        where: {
+    const batches = await Promise.all(
+      [...grouped].map(([organizationId, ids]) => {
+        const ingredient = {
+          id: { in: ids },
           organizationId,
           isDeleted: false,
-          visibility: PostVisibility.PUBLIC,
-          ingredientLinks: {
-            some: {
-              ingredient: { id: { in: ids }, organizationId, isDeleted: false },
+        };
+        return this.prisma.post.findMany({
+          select: {
+            ingredientLinks: {
+              where: { ingredient },
+              select: { ingredientId: true },
             },
           },
-        },
-      });
-      for (const post of posts)
-        for (const link of post.ingredientLinks)
-          publicIds.add(link.ingredientId);
-    }
+          where: {
+            organizationId,
+            isDeleted: false,
+            visibility: PostVisibility.PUBLIC,
+            ingredientLinks: { some: { ingredient } },
+          },
+        });
+      }),
+    );
+    for (const link of batches.flat().flatMap((p) => p.ingredientLinks))
+      publicIds.add(link.ingredientId);
     return discovered.filter((source) => publicIds.has(source.id));
   }
 

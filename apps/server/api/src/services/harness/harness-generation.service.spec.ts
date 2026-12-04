@@ -2159,4 +2159,121 @@ describe('snapshot compiler recipe capture', () => {
     expect(env.profile.resolveContributionForBrand).not.toHaveBeenCalled();
     expect(env.packs.composeBriefLayers).not.toHaveBeenCalled();
   });
+
+  it('resolves multiple snapshot knowledge spaces concurrently while preserving source order', async () => {
+    const env = snapshotService();
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let secondStarted = false;
+
+    env.selection.resolve
+      .mockImplementationOnce(async () => {
+        await firstGate;
+        return { knowledgeSourceIds: ['src-a'] };
+      })
+      .mockImplementationOnce(async () => {
+        secondStarted = true;
+        releaseFirst();
+        return { knowledgeSourceIds: ['src-b'] };
+      });
+    env.retrieval.retrieveSelectedBrandContentMemory.mockResolvedValue([
+      {
+        citation: {
+          kind: KnowledgeSourceKind.URL,
+          purpose: KnowledgeSourcePurpose.BRAND_TRUTH,
+          sourceId: 'src-a',
+          title: 'Source A',
+          version: 1,
+          versionId: 'src-a-v1',
+        },
+        content: 'Fact A',
+        source: 'Source A',
+      },
+      {
+        citation: {
+          kind: KnowledgeSourceKind.URL,
+          purpose: KnowledgeSourcePurpose.BRAND_TRUTH,
+          sourceId: 'src-b',
+          title: 'Source B',
+          version: 1,
+          versionId: 'src-b-v1',
+        },
+        content: 'Fact B',
+        source: 'Source B',
+      },
+    ]);
+
+    const input = {
+      ...generationInput(),
+      knowledgeSpaceIds: ['space-1', 'space-2'],
+    };
+    const [result] = await env.service.resolveSnapshotBriefWithRecipe(
+      input,
+      snapshot(),
+      [],
+      [],
+      env.formatter,
+      baselineLearning(),
+      {},
+      snapshotInitiatingActor(input),
+    );
+
+    expect(secondStarted).toBe(true);
+    expect(result.status).toBe('resolved');
+    expect(
+      env.retrieval.retrieveSelectedBrandContentMemory,
+    ).toHaveBeenCalledWith(expect.anything(), ['src-a', 'src-b']);
+  });
+
+  it('loads brand, Brand OS revision, and harness profile concurrently inside resolveBrief after authorization', async () => {
+    let releaseBrand!: () => void;
+    const brandGate = new Promise<void>((resolve) => {
+      releaseBrand = resolve;
+    });
+    let revisionStarted = false;
+    let profileStarted = false;
+
+    const releaseIfBothStarted = () => {
+      if (revisionStarted && profileStarted) {
+        releaseBrand();
+      }
+    };
+
+    const { service } = createService({
+      brandOsRevisionsService: {
+        findApproved: vi.fn().mockImplementation(async () => {
+          revisionStarted = true;
+          releaseIfBothStarted();
+          return null;
+        }),
+      },
+      brandsService: {
+        findOne: vi.fn().mockImplementation(async () => {
+          await brandGate;
+          return BRAND;
+        }),
+      },
+      harnessProfilesService: {
+        resolveContributionForBrand: vi.fn().mockImplementation(async () => {
+          profileStarted = true;
+          releaseIfBothStarted();
+          return null;
+        }),
+      },
+    });
+
+    const brief = await service.resolveBrief({
+      brandId: 'brand-1',
+      contentType: 'post',
+      includeContentMemory: false,
+      organizationId: 'org-1',
+      userId: 'fixture-user',
+    });
+
+    expect(revisionStarted).toBe(true);
+    expect(profileStarted).toBe(true);
+    expect(brief).toEqual(EMPTY_BRIEF);
+  });
 });

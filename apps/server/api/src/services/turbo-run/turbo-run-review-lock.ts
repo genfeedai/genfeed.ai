@@ -15,6 +15,18 @@ import { Pool } from 'pg';
 
 type ReviewLockContext = { keys: ReadonlySet<string>; active: boolean };
 
+const REVIEW_LOCK_TIMEOUT_MS = 5_000;
+const PG_LOCK_NOT_AVAILABLE_SQLSTATE = '55P03';
+
+function isLockTimeoutError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === PG_LOCK_NOT_AVAILABLE_SQLSTATE
+  );
+}
+
 /** A dedicated lock transaction outlives nested publishing transactions. */
 @Traced()
 @Injectable()
@@ -72,21 +84,27 @@ export class TurboRunReviewLockService implements OnModuleDestroy {
     let destroy = false;
     try {
       await client.query('BEGIN');
-      const deadline = Date.now() + 5000;
+      const deadline = Date.now() + REVIEW_LOCK_TIMEOUT_MS;
       for (const key of keys) {
-        for (;;) {
-          if (!context.active)
-            throw new ConflictException('The review lock connection was lost.');
-          const result = await client.query<{ acquired: boolean }>(
-            'SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS acquired',
+        if (!context.active)
+          throw new ConflictException('The review lock connection was lost.');
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0)
+          throw new ConflictException('This review is updating. Try again.');
+        try {
+          await client.query("SELECT set_config('lock_timeout', $1, true)", [
+            `${Math.max(1, Math.ceil(remainingMs))}ms`,
+          ]);
+          await client.query(
+            'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
             [key],
           );
-          if (result.rows[0]?.acquired) {
-            break;
-          }
-          if (Date.now() >= deadline)
+        } catch (error: unknown) {
+          if (!context.active)
+            throw new ConflictException('The review lock connection was lost.');
+          if (isLockTimeoutError(error))
             throw new ConflictException('This review is updating. Try again.');
-          await new Promise((resolve) => setTimeout(resolve, 100));
+          throw error;
         }
       }
       return await this.held.run(context, async () => {

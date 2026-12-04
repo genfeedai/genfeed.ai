@@ -15,6 +15,17 @@ import type { ContentHarnessBrief } from '@genfeedai/harness';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
+const CLEAN_REVIEW_SCORE_THRESHOLD = 85;
+
+function canSkipRevision(review: ArticleReviewRubric): boolean {
+  if (review.score < CLEAN_REVIEW_SCORE_THRESHOLD) {
+    return false;
+  }
+  return !review.issues.some(
+    (issue) => issue.severity === 'high' || issue.severity === 'medium',
+  );
+}
+
 @Traced()
 @Injectable()
 export class ArticleReviewService {
@@ -101,6 +112,21 @@ export class ArticleReviewService {
   }> {
     const updateModel =
       params.modelConfig.updateModel || DEFAULT_MINI_TEXT_MODEL;
+    if (canSkipRevision(params.review)) {
+      return {
+        charge: {
+          amount: 0,
+          inputTokens: 0,
+          modelKey: updateModel,
+          outputTokens: 0,
+        },
+        updated: {
+          content: params.draft.content,
+          label: params.draft.label,
+          summary: params.draft.summary,
+        },
+      };
+    }
     const { output, charge } =
       await this.articleTextGenerationService.generateTextWithModel(
         updateModel,

@@ -1,6 +1,6 @@
 import { reserveIdempotentJob } from '@api/queues/idempotent-job';
 import {
-  HIGGSFIELD_POLL_DELAY_MS,
+  getProgressivePollDelayMs,
   HIGGSFIELD_POLL_QUEUE,
   type HiggsFieldPollJobData,
 } from '@genfeedai/contracts/queue';
@@ -29,7 +29,7 @@ export class HiggsFieldPollQueueService {
 
   async schedule(
     data: Omit<HiggsFieldPollJobData, 'attempt'> & { attempt?: number },
-    delayMs: number = HIGGSFIELD_POLL_DELAY_MS,
+    delayMs?: number,
   ): Promise<string | undefined> {
     if (!this.queue) {
       this.logger.warn(
@@ -39,6 +39,7 @@ export class HiggsFieldPollQueueService {
     }
 
     const attempt = data.attempt ?? 1;
+    const resolvedDelayMs = delayMs ?? getProgressivePollDelayMs(attempt);
     const jobId = `higgsfield-poll-${data.ingredientId}-${attempt}`;
     const reservation = await reserveIdempotentJob(this.queue, jobId);
     if (reservation.alreadyQueued) {
@@ -55,7 +56,7 @@ export class HiggsFieldPollQueueService {
       {
         attempts: 2,
         backoff: { delay: 5_000, type: 'exponential' },
-        delay: delayMs,
+        delay: resolvedDelayMs,
         jobId,
         removeOnComplete: 100,
         removeOnFail: 50,
@@ -63,7 +64,7 @@ export class HiggsFieldPollQueueService {
     );
 
     this.logger.log(`${this.logContext}: scheduled poll attempt ${attempt}`, {
-      delayMs,
+      delayMs: resolvedDelayMs,
       externalId: data.externalId,
       ingredientId: data.ingredientId,
       jobId: job.id,

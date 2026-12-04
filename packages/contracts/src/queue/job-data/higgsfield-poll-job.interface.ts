@@ -6,8 +6,8 @@
  * billed) the job resumes it instead of losing the output.
  */
 export const HIGGSFIELD_POLL_DELAY_MS = 15_000;
-/** 60 attempts at 15 seconds: the 15 minute ceiling the in-process wait had. */
-export const HIGGSFIELD_POLL_MAX_ATTEMPTS = 60;
+/** 62 attempts along the progressive curve (3s, 5s, 10s, then 15s) preserves the 15-minute ceiling (903s). */
+export const HIGGSFIELD_POLL_MAX_ATTEMPTS = 62;
 
 export interface HiggsFieldPollJobData {
   /** Attempt counter; the job reschedules itself with this incremented. */

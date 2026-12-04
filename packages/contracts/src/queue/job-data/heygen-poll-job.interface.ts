@@ -6,7 +6,8 @@
  * not reachable from HeyGen.
  */
 export const HEYGEN_POLL_DELAY_MS = 15_000;
-export const HEYGEN_POLL_MAX_ATTEMPTS = 40; // ≈10 min ceiling at 15s cadence
+/** 42 attempts along the progressive curve (3s, 5s, 10s, then 15s) preserves the 10-minute ceiling (603s). */
+export const HEYGEN_POLL_MAX_ATTEMPTS = 42;
 
 export interface HeygenPollJobData {
   /** Exact durable workflow continuation that owns this provider job. */

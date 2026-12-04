@@ -1,6 +1,6 @@
 import { reserveIdempotentJob } from '@api/queues/idempotent-job';
 import {
-  REPLICATE_POLL_DELAY_MS,
+  getProgressivePollDelayMs,
   REPLICATE_POLL_QUEUE,
   type ReplicatePollJobData,
 } from '@genfeedai/contracts/queue';
@@ -24,7 +24,7 @@ export class ReplicatePollQueueService {
 
   async schedule(
     data: Omit<ReplicatePollJobData, 'attempt'> & { attempt?: number },
-    delayMs: number = REPLICATE_POLL_DELAY_MS,
+    delayMs?: number,
   ): Promise<string | undefined> {
     if (!this.queue) {
       this.logger.warn(
@@ -34,6 +34,7 @@ export class ReplicatePollQueueService {
     }
 
     const attempt = data.attempt ?? 1;
+    const resolvedDelayMs = delayMs ?? getProgressivePollDelayMs(attempt);
     const jobId = `replicate-poll-${data.ingredientId}-${attempt}`;
     const reservation = await reserveIdempotentJob(this.queue, jobId);
     if (reservation.alreadyQueued) {
@@ -50,7 +51,7 @@ export class ReplicatePollQueueService {
       {
         attempts: 2,
         backoff: { delay: 5_000, type: 'exponential' },
-        delay: delayMs,
+        delay: resolvedDelayMs,
         jobId,
         removeOnComplete: 100,
         removeOnFail: 50,
@@ -58,7 +59,7 @@ export class ReplicatePollQueueService {
     );
 
     this.logger.log(`${this.logContext}: scheduled poll attempt ${attempt}`, {
-      delayMs,
+      delayMs: resolvedDelayMs,
       externalId: data.externalId,
       ingredientId: data.ingredientId,
       jobId: job.id,

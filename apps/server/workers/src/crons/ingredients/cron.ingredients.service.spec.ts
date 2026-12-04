@@ -10,6 +10,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import { REPLICATE_POLL_MAX_ATTEMPTS } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as Sentry from '@sentry/nestjs';
@@ -259,14 +260,14 @@ describe('CronIngredientsService', () => {
         );
         // The ceiling attempt keeps the processor to one read per sweep.
         expect(replicatePollQueue.schedule).toHaveBeenCalledWith({
-          attempt: 40,
+          attempt: REPLICATE_POLL_MAX_ATTEMPTS,
           category: IngredientCategory.IMAGE,
           externalId: 'pred-1',
           ingredientId: 'ingredient-old',
           organizationId: 'org-1',
         });
         expect(replicatePollQueue.schedule).toHaveBeenCalledWith({
-          attempt: 40,
+          attempt: REPLICATE_POLL_MAX_ATTEMPTS,
           category: IngredientCategory.IMAGE,
           externalId: 'pred-2',
           ingredientId: 'ingredient-batch',

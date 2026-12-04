@@ -11,6 +11,13 @@ import type {
   ModelSelectionOptions,
   PromptAnalysis,
 } from '@api/services/router/interfaces/router.interfaces';
+import {
+  PRICING_PROFILE_CACHE_MAX_ENTRIES,
+  type RouterCache,
+  readRouterCache,
+  USABLE_MODELS_CACHE_MAX_ENTRIES,
+  writeRouterCache,
+} from '@api/services/router/router-cache.util';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
@@ -39,6 +46,10 @@ const LANDSCAPE_PROMPT_PATTERN = /landscape|nature|outdoor/;
 const PORTRAIT_PROMPT_PATTERN = /portrait|person|face/;
 const CREATIVE_PROMPT_PATTERN = /artistic|creative|abstract/;
 const WHITESPACE_RUN_PATTERN = /\s+/;
+
+type BillablePricingProfileResult = Awaited<
+  ReturnType<ModelsService['findBillablePricingProfile']>
+>;
 
 /** Registry-backed model selection and recommendation policy. */
 @Traced()
@@ -98,11 +109,21 @@ export class RouterService {
     medium: 2,
   };
 
+  private readonly usableModelsCache: RouterCache<ModelDocument[]> = new Map();
+  private readonly pricingProfileCache: RouterCache<BillablePricingProfileResult> =
+    new Map();
+
   constructor(
     private readonly logger: LoggerService,
     private readonly modelsService: ModelsService,
     private readonly orgSettingsService: OrganizationSettingsService,
   ) {}
+
+  /** Clears cached active model lists and billable pricing profiles. */
+  public invalidateCache(): void {
+    this.usableModelsCache.clear();
+    this.pricingProfileCache.clear();
+  }
 
   private readString(value: unknown): string | undefined {
     return typeof value === 'string' && value.length > 0 ? value : undefined;
@@ -144,6 +165,12 @@ export class RouterService {
     category: ModelCategory,
     organizationId?: string,
   ): Promise<ModelDocument[]> {
+    const cacheKey = `${category}:${organizationId || '__global__'}`;
+    const cached = readRouterCache(this.usableModelsCache, cacheKey);
+    if (cached.hit) {
+      return [...cached.value];
+    }
+
     const models = await this.modelsService.findAllActive({
       category,
       lifecycle: ModelLifecycle.RECOMMENDED,
@@ -154,13 +181,43 @@ export class RouterService {
         : { organizationId: null }),
     });
 
-    return models.filter(
+    const usable = models.filter(
       (model) =>
         (!model.organizationId || model.organizationId === organizationId) &&
         model.isFree !== true &&
         this.readNumericCost(model) !== null &&
         (!model.isDiscovered || model.reviewStatus === 'approved'),
     );
+    writeRouterCache(
+      this.usableModelsCache,
+      USABLE_MODELS_CACHE_MAX_ENTRIES,
+      cacheKey,
+      usable,
+    );
+    return [...usable];
+  }
+
+  private async getBillablePricingProfile(
+    modelKey: string,
+    organizationId?: string,
+  ): Promise<BillablePricingProfileResult> {
+    const cacheKey = `${organizationId || '__global__'}:${modelKey}`;
+    const cached = readRouterCache(this.pricingProfileCache, cacheKey);
+    if (cached.hit) {
+      return cached.value;
+    }
+
+    const profile = await this.modelsService.findBillablePricingProfile(
+      modelKey,
+      organizationId,
+    );
+    writeRouterCache(
+      this.pricingProfileCache,
+      PRICING_PROFILE_CACHE_MAX_ENTRIES,
+      cacheKey,
+      profile,
+    );
+    return profile;
   }
 
   private async resolveExplicitCandidate(
@@ -275,7 +332,7 @@ export class RouterService {
         if (!modelKey) {
           return false;
         }
-        const profile = await this.modelsService.findBillablePricingProfile(
+        const profile = await this.getBillablePricingProfile(
           modelKey,
           organizationId,
         );

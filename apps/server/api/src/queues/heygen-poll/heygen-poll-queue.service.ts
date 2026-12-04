@@ -11,7 +11,7 @@
  */
 import { hasLiveJob, reserveIdempotentJob } from '@api/queues/idempotent-job';
 import {
-  HEYGEN_POLL_DELAY_MS,
+  getProgressivePollDelayMs,
   HEYGEN_POLL_QUEUE,
   HeygenPollJobData,
 } from '@genfeedai/contracts/queue';
@@ -40,7 +40,7 @@ export class HeygenPollQueueService {
    */
   async schedule(
     data: Omit<HeygenPollJobData, 'attempt'> & { attempt?: number },
-    delayMs: number = HEYGEN_POLL_DELAY_MS,
+    delayMs?: number,
   ): Promise<string | undefined> {
     if (!this.queue) {
       this.logger.warn(
@@ -50,6 +50,7 @@ export class HeygenPollQueueService {
     }
 
     const attempt = data.attempt ?? 1;
+    const resolvedDelayMs = delayMs ?? getProgressivePollDelayMs(attempt);
     const jobId = this.jobId(data.continuationId, attempt);
     const reservation = await reserveIdempotentJob(this.queue, jobId);
     if (reservation.alreadyQueued) {
@@ -66,7 +67,7 @@ export class HeygenPollQueueService {
       {
         attempts: 2,
         backoff: { delay: 5000, type: 'exponential' },
-        delay: delayMs,
+        delay: resolvedDelayMs,
         jobId,
         removeOnComplete: 100,
         removeOnFail: 50,
@@ -74,7 +75,7 @@ export class HeygenPollQueueService {
     );
 
     this.logger.log(`${this.logContext}: scheduled poll attempt ${attempt}`, {
-      delayMs,
+      delayMs: resolvedDelayMs,
       externalId: data.externalId,
       ingredientId: data.ingredientId,
       jobId: job.id,

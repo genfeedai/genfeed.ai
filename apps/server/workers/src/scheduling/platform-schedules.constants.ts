@@ -123,7 +123,7 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.CRUN_TASK_RECONCILE]: {
-    pattern: '*/30 * * * * *',
+    pattern: '*/5 * * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.CRUN_CONTRACT_SYNC]: {
