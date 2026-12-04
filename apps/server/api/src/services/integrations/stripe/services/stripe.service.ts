@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BILLING_ACCOUNT_METADATA } from '@api/services/integrations/stripe/services/billing-account-metadata.constant';
 import { applyCheckoutPromotion } from '@api/services/integrations/stripe/services/stripe-checkout-promotion.util';
+import { createStripeClient } from '@api/services/integrations/stripe/services/stripe-client.util';
 import {
   classifyStripeFailure,
   isStripeResourceMissingError,
@@ -111,13 +112,9 @@ export class StripeService {
     }
 
     // Eager initialization - create Stripe client in constructor
-    this.stripe = new StripeConstructor(
+    this.stripe = createStripeClient(
       this.configService.get('STRIPE_SECRET_KEY') ?? '',
-      {
-        apiVersion: resolveStripeApiVersion(
-          this.configService.get('STRIPE_API_VERSION'),
-        ),
-      },
+      resolveStripeApiVersion(this.configService.get('STRIPE_API_VERSION')),
     );
   }
 
