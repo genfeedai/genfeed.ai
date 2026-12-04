@@ -301,6 +301,12 @@ export function bootHeapEntryKeys(content: string): string[] {
   return Array.from({ length: parsed.budgetMb }, () => 'boot-heap-mb');
 }
 
+/** One key per provider host that has no twin yet (#12042). */
+export function providerHostEntryKeys(content: string): string[] {
+  const parsed = JSON.parse(content) as { hosts?: Record<string, string> };
+  return Object.keys(parsed.hosts ?? {}).map((host) => `host|${host}`);
+}
+
 export const RATCHET_SOURCES: readonly RatchetSource[] = [
   {
     entryKeys: crossOrgEntryKeys,
@@ -468,6 +474,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     instead:
       'delete the unused message key from apps/web/messages instead of baselining it',
     name: 'unused message keys',
+  },
+  {
+    entryKeys: providerHostEntryKeys,
+    file: 'scripts/architecture/provider-hosts.baseline.json',
+    instead:
+      'write the provider twin in packages/twins (#12039) instead of baselining the host',
+    name: 'provider hosts without a twin',
   },
 ];
 
