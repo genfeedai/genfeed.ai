@@ -512,8 +512,9 @@ test.describe('Tasks', () => {
     await authenticatedPage.goto(tasksUrl, { waitUntil: 'domcontentloaded' });
     await assertNoErrorBoundaryFallback(authenticatedPage, tasksUrl);
 
-    const toolbar = authenticatedPage.getByTestId('container-header-actions');
-    await toolbar.getByRole('button', { name: 'New Task' }).click();
+    // "New Task" is a secondary action: it sits right of the page title.
+    const actions = authenticatedPage.getByTestId('page-header-secondary');
+    await actions.getByRole('button', { name: 'New Task' }).click();
     const dialog = authenticatedPage.getByRole('dialog');
     await expect(
       dialog.getByRole('heading', { name: 'Create Task' }),

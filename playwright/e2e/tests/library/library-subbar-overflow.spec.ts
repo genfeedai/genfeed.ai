@@ -16,7 +16,8 @@ test('Library page header controls lead with the "..." menu, then Refresh, and k
     waitUntil: 'domcontentloaded',
   });
 
-  const bar = page.getByTestId('section-topbar-actions');
+  // Every button of the page sits right of the title, in the page header.
+  const bar = page.getByTestId('page-header-actions');
   const more = bar.getByRole('button', { name: 'More actions', exact: true });
   const refresh = bar.getByRole('button', { name: 'Refresh', exact: true });
   await expect(more).toBeVisible();
