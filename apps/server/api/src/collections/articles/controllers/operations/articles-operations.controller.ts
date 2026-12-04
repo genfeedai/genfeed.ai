@@ -29,6 +29,7 @@ import {
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -100,6 +101,7 @@ export class ArticlesOperationsController {
   ) {}
 
   @Post('generations')
+  @RequestTimeout(290_000)
   @UseGuards(CreditsGuard)
   @Credits({
     description: 'Article generation (text model bundle)',
