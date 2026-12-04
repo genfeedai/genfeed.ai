@@ -21,6 +21,8 @@ export function proxiedRequest(
     method?: string;
     headers?: Record<string, string>;
     body?: string;
+    /** Cancels the request, the way a client that presses Stop does. */
+    signal?: AbortSignal;
   } = {},
 ): Promise<ProxiedResponse> {
   const url = new URL(target);
@@ -61,6 +63,10 @@ export function proxiedRequest(
         },
       );
       request.once('error', reject);
+      init.signal?.addEventListener('abort', () => {
+        request.destroy(new Error('aborted'));
+        socket.destroy();
+      });
       request.end(init.body);
     });
     tunnel.end();
