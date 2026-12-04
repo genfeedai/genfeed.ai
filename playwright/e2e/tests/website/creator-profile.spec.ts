@@ -34,7 +34,7 @@ test.describe('Creator profile: mobile footer', () => {
   test('Join Genfeed spans the row and links are tappable', async ({
     page,
   }) => {
-    const handle = process.env.E2E_CREATOR_HANDLE || 'vincentshipsit';
+    const handle = 'vincentshipsit';
     await page.goto(`/@${handle}`, { waitUntil: 'networkidle' });
 
     const footer = page.getByRole('navigation', { name: 'Genfeed' });
