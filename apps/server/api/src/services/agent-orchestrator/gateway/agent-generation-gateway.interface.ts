@@ -81,30 +81,6 @@ export interface IAgentGenerationGateway {
   upscaleImage(
     input: AgentGenerationResourceInput,
   ): Promise<JsonApiSingleResponse>;
-  upscaleVideo(
-    input: AgentGenerationResourceInput,
-  ): Promise<JsonApiSingleResponse>;
-  /**
-   * Credits an upscale of this video costs, priced by the rules the charge
-   * uses, with the model that was priced. Reads only: nothing is held or spent.
-   */
-  quoteVideoUpscale(
-    input: AgentVideoUpscaleQuoteInput,
-  ): Promise<AgentVideoUpscaleQuote>;
-}
-
-export interface AgentVideoUpscaleQuote {
-  credits: number;
-  model: string;
-}
-
-export interface AgentVideoUpscaleQuoteInput {
-  /** Omitted: the default video-upscale model, as the charge picks it. */
-  model?: string;
-  organizationId: string;
-  targetFps: number;
-  targetResolution: string;
-  videoId: string;
 }
 
 /**
@@ -116,4 +92,40 @@ export const AGENT_VIDEO_MERGE_GATEWAY = Symbol('AGENT_VIDEO_MERGE_GATEWAY');
 
 export interface IAgentVideoMergeGateway {
   mergeVideos(input: AgentGenerationInput): Promise<JsonApiSingleResponse>;
+}
+
+/**
+ * DI token for the in-process video upscale gateway. An upscale needs its own
+ * seam because it also reads a quote, which no other generation endpoint does,
+ * so it is not a method on {@link IAgentGenerationGateway}.
+ */
+export const AGENT_VIDEO_UPSCALE_GATEWAY = Symbol(
+  'AGENT_VIDEO_UPSCALE_GATEWAY',
+);
+
+export interface AgentVideoUpscaleQuoteInput {
+  /** Omitted: the default video-upscale model, as the charge picks it. */
+  model?: string;
+  organizationId: string;
+  targetFps: number;
+  targetResolution: string;
+  videoId: string;
+}
+
+export interface AgentVideoUpscaleQuote {
+  credits: number;
+  model: string;
+}
+
+export interface IAgentVideoUpscaleGateway {
+  /**
+   * Credits an upscale of this video costs, priced by the rules the charge
+   * uses, with the model that was priced. Reads only: nothing is held or spent.
+   */
+  quoteVideoUpscale(
+    input: AgentVideoUpscaleQuoteInput,
+  ): Promise<AgentVideoUpscaleQuote>;
+  upscaleVideo(
+    input: AgentGenerationResourceInput,
+  ): Promise<JsonApiSingleResponse>;
 }

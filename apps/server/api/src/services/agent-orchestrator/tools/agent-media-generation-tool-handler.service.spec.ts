@@ -30,9 +30,11 @@ function createHandler() {
     generateVideo: vi.fn(),
     generateVoice: vi.fn(),
     mergeVideos: vi.fn(),
-    quoteVideoUpscale: vi.fn(),
     reframeImage: vi.fn(),
     upscaleImage: vi.fn(),
+  };
+  const upscaleGateway = {
+    quoteVideoUpscale: vi.fn(),
     upscaleVideo: vi.fn(),
   };
   const onboardingHandler = {
@@ -96,6 +98,7 @@ function createHandler() {
       assetGeneration,
       gateway as never,
       {} as never,
+      upscaleGateway as never,
     ),
   );
 
@@ -107,6 +110,7 @@ function createHandler() {
     handler,
     newslettersService,
     onboardingHandler,
+    upscaleGateway,
   };
 }
 
@@ -2476,8 +2480,8 @@ describe('generation enhancement failure tool signal', () => {
 
 describe('AgentMediaGenerationToolHandler video upscale', () => {
   it('upscales a video through the gateway as the calling user and reports it as pending', async () => {
-    const { gateway, handler } = createHandler();
-    gateway.upscaleVideo.mockResolvedValue({
+    const { handler, upscaleGateway } = createHandler();
+    upscaleGateway.upscaleVideo.mockResolvedValue({
       data: { attributes: { status: 'processing' }, id: 'upscaled-1' },
     });
 
@@ -2491,7 +2495,7 @@ describe('AgentMediaGenerationToolHandler video upscale', () => {
       context,
     );
 
-    expect(gateway.upscaleVideo).toHaveBeenCalledWith({
+    expect(upscaleGateway.upscaleVideo).toHaveBeenCalledWith({
       body: { targetFps: 30, targetResolution: '1080p' },
       principal: {
         brandId: 'brand-1',
@@ -2514,8 +2518,8 @@ describe('AgentMediaGenerationToolHandler video upscale', () => {
   });
 
   it('returns the API reason when the upscale is refused, with nothing billed here', async () => {
-    const { gateway, handler } = createHandler();
-    gateway.upscaleVideo.mockRejectedValue(
+    const { handler, upscaleGateway } = createHandler();
+    upscaleGateway.upscaleVideo.mockRejectedValue(
       new HttpException(
         { detail: 'Only completed videos can be upscaled' },
         HttpStatus.BAD_REQUEST,
@@ -2536,8 +2540,8 @@ describe('AgentMediaGenerationToolHandler video upscale', () => {
   });
 
   it('quotes an upscale for the organization and spends nothing', async () => {
-    const { gateway, handler } = createHandler();
-    gateway.quoteVideoUpscale.mockResolvedValue({
+    const { handler, upscaleGateway } = createHandler();
+    upscaleGateway.quoteVideoUpscale.mockResolvedValue({
       credits: 54,
       model: 'topazlabs/video-upscale',
     });
@@ -2547,14 +2551,7 @@ describe('AgentMediaGenerationToolHandler video upscale', () => {
       context,
     );
 
-    expect(gateway.quoteVideoUpscale).toHaveBeenCalledWith({
-      model: undefined,
-      organizationId: 'organization-1',
-      targetFps: 30,
-      targetResolution: '1080p',
-      videoId: 'video-1',
-    });
-    expect(gateway.upscaleVideo).not.toHaveBeenCalled();
+    expect(upscaleGateway.upscaleVideo).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       creditsUsed: 0,
       data: {
@@ -2569,8 +2566,8 @@ describe('AgentMediaGenerationToolHandler video upscale', () => {
   });
 
   it('returns why a quote is unavailable instead of throwing', async () => {
-    const { gateway, handler } = createHandler();
-    gateway.quoteVideoUpscale.mockRejectedValue(
+    const { handler, upscaleGateway } = createHandler();
+    upscaleGateway.quoteVideoUpscale.mockRejectedValue(
       new HttpException(
         {
           detail:

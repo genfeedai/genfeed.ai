@@ -205,30 +205,45 @@ describe('VideoUpscaleService', () => {
 
   afterEach(() => vi.clearAllMocks());
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
+  /** Models handed to the provider, in submission order. */
+  const submittedModels = () =>
+    mockServices.replicateService.runModel.mock.calls.map(([model]) => model);
+  /** Prompt inputs built per model, in build order. */
+  const builtPrompts = () =>
+    mockServices.promptBuilderService.buildPrompt.mock.calls.map(
+      ([model, input]) => ({ input, model }),
+    );
+  const copiedObjects = () =>
+    mockServices.filesClientService.copyInS3.mock.calls;
+  const presignedVideoIds = () =>
+    mockServices.filesClientService.getPresignedDownloadUrl.mock.calls;
+  const createdOutputs = () =>
+    mockServices.sharedService.createMediaDocuments.mock.calls;
+  const failedGenerations = () =>
+    mockServices.failedGenerationService.handleFailedVideoGeneration.mock.calls;
 
-  it('should upscale video and return ingredient data', async () => {
+  it('upscales the video and returns the new ingredient', async () => {
     mockServices.videosService.findOne.mockResolvedValue(mockVideo);
     const dto: VideoEditDto = { targetFps: 60, targetResolution: '4k' };
+
     const result = await service.upscaleVideo(mockReq, mockUser, videoId, dto);
-    expect(result).toBeDefined();
+
     expect(result).toHaveProperty('id', ingredientId);
-    expect(mockServices.promptBuilderService.buildPrompt).toHaveBeenCalledWith(
+    expect(submittedModels()).toEqual([
       MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-      expect.objectContaining({
-        target_fps: 60,
-        target_resolution: '4k',
-      }),
-    );
-    expect(mockServices.replicateService.runModel).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-      expect.anything(),
-    );
+    ]);
+    expect(builtPrompts()).toEqual([
+      {
+        input: expect.objectContaining({
+          target_fps: 60,
+          target_resolution: '4k',
+        }),
+        model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+      },
+    ]);
   });
 
-  it('dispatches the selected ByteDance upscale model and options', async () => {
+  it('runs the selected ByteDance upscale model with its options', async () => {
     mockServices.videosService.findOne.mockResolvedValue(mockVideo);
 
     await service.upscaleVideo(mockReq, mockUser, videoId, {
@@ -237,17 +252,18 @@ describe('VideoUpscaleService', () => {
       targetResolution: '2k',
     });
 
-    expect(mockServices.promptBuilderService.buildPrompt).toHaveBeenCalledWith(
+    expect(submittedModels()).toEqual([
       MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
-      expect.objectContaining({
-        target_fps: 60,
-        target_resolution: '2k',
-      }),
-    );
-    expect(mockServices.replicateService.runModel).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
-      expect.anything(),
-    );
+    ]);
+    expect(builtPrompts()).toEqual([
+      {
+        input: expect.objectContaining({
+          target_fps: 60,
+          target_resolution: '2k',
+        }),
+        model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+      },
+    ]);
   });
 
   it('rejects an unsupported target before creating a child', async () => {
@@ -259,9 +275,7 @@ describe('VideoUpscaleService', () => {
         targetResolution: '2k',
       }),
     ).rejects.toThrow('does not support target resolution');
-    expect(
-      mockServices.sharedService.createMediaDocuments,
-    ).not.toHaveBeenCalled();
+    expect(createdOutputs()).toEqual([]);
   });
 
   it.each([
@@ -278,9 +292,7 @@ describe('VideoUpscaleService', () => {
           targetFps,
         }),
       ).rejects.toThrow('does not support target FPS');
-      expect(
-        mockServices.sharedService.createMediaDocuments,
-      ).not.toHaveBeenCalled();
+      expect(createdOutputs()).toEqual([]);
     },
   );
 
@@ -289,12 +301,16 @@ describe('VideoUpscaleService', () => {
 
     await service.upscaleVideo(mockReq, mockUser, videoId, {});
 
-    expect(mockServices.videosService.findOne).toHaveBeenCalledWith({
-      category: IngredientCategory.VIDEO,
-      id: videoId,
-      isDeleted: false,
-      organizationId: videoOrganizationId,
-    });
+    expect(mockServices.videosService.findOne.mock.calls).toEqual([
+      [
+        {
+          category: IngredientCategory.VIDEO,
+          id: videoId,
+          isDeleted: false,
+          organizationId: videoOrganizationId,
+        },
+      ],
+    ]);
   });
 
   it('rejects a source that is not completed before creating an output', async () => {
@@ -306,10 +322,8 @@ describe('VideoUpscaleService', () => {
     await expect(
       service.upscaleVideo(mockReq, mockUser, videoId, {}),
     ).rejects.toThrow('Only completed videos can be upscaled');
-    expect(
-      mockServices.sharedService.createMediaDocuments,
-    ).not.toHaveBeenCalled();
-    expect(mockServices.replicateService.runModel).not.toHaveBeenCalled();
+    expect(createdOutputs()).toEqual([]);
+    expect(submittedModels()).toEqual([]);
   });
 
   it('accepts a validated keep as a completed upscale source', async () => {
@@ -322,7 +336,9 @@ describe('VideoUpscaleService', () => {
       targetResolution: '4k',
     });
 
-    expect(mockServices.replicateService.runModel).toHaveBeenCalled();
+    expect(submittedModels()).toEqual([
+      MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+    ]);
   });
 
   it('hands Topaz a presigned URL for an .mp4-named copy of the stored video', async () => {
@@ -330,20 +346,17 @@ describe('VideoUpscaleService', () => {
 
     await service.upscaleVideo(mockReq, mockUser, videoId, {});
 
-    expect(mockServices.filesClientService.copyInS3).toHaveBeenCalledWith(
-      videoId,
-      `provider-inputs/videos/${videoId}.mp4`,
-      'videos',
-    );
-    expect(
-      mockServices.filesClientService.getPresignedDownloadUrlForObjectKey,
-    ).toHaveBeenCalledWith(`provider-inputs/videos/${videoId}.mp4`);
-    expect(mockServices.promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-      expect.objectContaining({
-        video: 'https://s3.example.com/opaque?sig=fresh',
-      }),
-    );
+    expect(copiedObjects()).toEqual([
+      [videoId, `provider-inputs/videos/${videoId}.mp4`, 'videos'],
+    ]);
+    expect(builtPrompts()).toEqual([
+      {
+        input: expect.objectContaining({
+          video: 'https://s3.example.com/opaque?sig=fresh',
+        }),
+        model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+      },
+    ]);
   });
 
   it('copies the canonical random key for an activated Topaz upscale instead of deriving it from the video ID', async () => {
@@ -352,14 +365,16 @@ describe('VideoUpscaleService', () => {
       ...mockVideo,
       s3Key: 'ingredients/videos/opaque%2F?#token.mp4',
     });
+
     await service.upscaleVideo(mockReq, mockUser, videoId, {});
-    expect(mockServices.filesClientService.copyInS3).toHaveBeenCalledWith(
-      'ingredients/videos/opaque%2F?#token.mp4',
-      `provider-inputs/videos/${videoId}.mp4`,
-    );
-    expect(
-      mockServices.filesClientService.getPresignedDownloadUrl,
-    ).not.toHaveBeenCalled();
+
+    expect(copiedObjects()).toEqual([
+      [
+        'ingredients/videos/opaque%2F?#token.mp4',
+        `provider-inputs/videos/${videoId}.mp4`,
+      ],
+    ]);
+    expect(presignedVideoIds()).toEqual([]);
   });
 
   it('does not submit a paid prediction when the .mp4-named copy fails', async () => {
@@ -371,7 +386,7 @@ describe('VideoUpscaleService', () => {
     await expect(
       service.upscaleVideo(mockReq, mockUser, videoId, {}),
     ).rejects.toThrow('copy unavailable');
-    expect(mockServices.replicateService.runModel).not.toHaveBeenCalled();
+    expect(submittedModels()).toEqual([]);
   });
 
   it('hands other upscale models the presigned stored URL without copying', async () => {
@@ -383,16 +398,16 @@ describe('VideoUpscaleService', () => {
       targetResolution: '2k',
     });
 
-    expect(
-      mockServices.filesClientService.getPresignedDownloadUrl,
-    ).toHaveBeenCalledWith(videoId, 'videos');
-    expect(mockServices.filesClientService.copyInS3).not.toHaveBeenCalled();
-    expect(mockServices.promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
-      expect.objectContaining({
-        video: 'https://s3.example.com/videos/signed?sig=abc',
-      }),
-    );
+    expect(presignedVideoIds()).toEqual([[videoId, 'videos']]);
+    expect(copiedObjects()).toEqual([]);
+    expect(builtPrompts()).toEqual([
+      {
+        input: expect.objectContaining({
+          video: 'https://s3.example.com/videos/signed?sig=abc',
+        }),
+        model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+      },
+    ]);
   });
 
   it('should throw when video does not exist for upscale', async () => {
@@ -413,90 +428,103 @@ describe('VideoUpscaleService', () => {
     mockServices.metadataService.patch.mockRejectedValueOnce(
       new Error('metadata unavailable'),
     );
+
     await service.upscaleVideo(mockReq, mockUser, videoId, {});
-    expect(generationBilling.rememberAcceptedOutput).toHaveBeenCalledWith(
-      expect.objectContaining({
-        ingredientId,
-        organizationId: mockUser.organizationId,
-        userId: mockUser.userId,
-      }),
-    );
-    expect(generationBilling.releaseOutput).not.toHaveBeenCalled();
-    expect(
-      mockServices.failedGenerationService.handleFailedVideoGeneration,
-    ).not.toHaveBeenCalled();
+
+    expect(generationBilling.rememberAcceptedOutput.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          ingredientId,
+          organizationId: mockUser.organizationId,
+          userId: mockUser.userId,
+        }),
+      ],
+    ]);
+    expect(generationBilling.releaseOutput.mock.calls).toEqual([]);
+    expect(failedGenerations()).toEqual([]);
   });
 
-  it('should handle failed generation when runModel returns null', async () => {
+  it('records a failed generation when the provider returns no prediction', async () => {
     mockServices.videosService.findOne.mockResolvedValue(mockVideo);
     mockServices.replicateService.runModel.mockResolvedValueOnce(null);
-    const dto: VideoEditDto = {};
-    await service.upscaleVideo(mockReq, mockUser, videoId, dto);
+
+    await service.upscaleVideo(mockReq, mockUser, videoId, {});
+
+    expect(failedGenerations()).toHaveLength(1);
+  });
+
+  it('publishes a processing task update on upscale start', async () => {
+    mockServices.videosService.findOne.mockResolvedValue(mockVideo);
+
+    await service.upscaleVideo(mockReq, mockUser, videoId, {});
+
     expect(
-      mockServices.failedGenerationService.handleFailedVideoGeneration,
-    ).toHaveBeenCalled();
+      mockServices.websocketService.publishBackgroundTaskUpdate.mock.calls.map(
+        ([update]) => ({ label: update.label, status: update.status }),
+      ),
+    ).toContainEqual({ label: 'Video Upscale', status: 'processing' });
   });
 
-  it('should publish background task update on upscale start', async () => {
+  it('records a video-upscale-processing activity', async () => {
     mockServices.videosService.findOne.mockResolvedValue(mockVideo);
-    const dto: VideoEditDto = {};
-    await service.upscaleVideo(mockReq, mockUser, videoId, dto);
+
+    await service.upscaleVideo(mockReq, mockUser, videoId, {});
+
     expect(
-      mockServices.websocketService.publishBackgroundTaskUpdate,
-    ).toHaveBeenCalledWith(
-      expect.objectContaining({ label: 'Video Upscale', status: 'processing' }),
-    );
+      mockServices.activitiesService.record.mock.calls.map(
+        ([activity]) => activity.key,
+      ),
+    ).toContain('video-upscale-processing');
   });
 
-  it('should create activity for video upscale', async () => {
+  it('uses the router default model when the request names none', async () => {
     mockServices.videosService.findOne.mockResolvedValue(mockVideo);
-    const dto: VideoEditDto = {};
-    await service.upscaleVideo(mockReq, mockUser, videoId, dto);
-    expect(mockServices.activitiesService.record).toHaveBeenCalledWith(
-      expect.objectContaining({ key: 'video-upscale-processing' }),
+    mockServices.routerService.getDefaultModel.mockResolvedValueOnce(
+      MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
     );
+
+    await service.upscaleVideo(mockReq, mockUser, videoId, {});
+
+    expect(submittedModels()).toEqual([
+      MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+    ]);
   });
 
-  it('should use router default model when dto does not specify one', async () => {
+  it('saves the output as an UPSCALED transformation', async () => {
     mockServices.videosService.findOne.mockResolvedValue(mockVideo);
-    const dto: VideoEditDto = {};
-    await service.upscaleVideo(mockReq, mockUser, videoId, dto);
-    expect(mockServices.routerService.getDefaultModel).toHaveBeenCalled();
+
+    await service.upscaleVideo(mockReq, mockUser, videoId, {});
+
+    expect(createdOutputs()).toEqual([
+      [
+        mockUser,
+        expect.objectContaining({
+          transformations: [TransformationCategory.UPSCALED],
+        }),
+      ],
+    ]);
   });
 
-  it('should save ingredient with UPSCALED transformation', async () => {
-    mockServices.videosService.findOne.mockResolvedValue(mockVideo);
-    const dto: VideoEditDto = {};
-    await service.upscaleVideo(mockReq, mockUser, videoId, dto);
-    expect(
-      mockServices.sharedService.createMediaDocuments,
-    ).toHaveBeenCalledWith(
-      mockUser,
-      expect.objectContaining({
-        transformations: [TransformationCategory.UPSCALED],
-      }),
-    );
-  });
-
-  it('should handle exception in replicate service gracefully', async () => {
+  it('marks the output failed and logs when the provider throws', async () => {
     mockServices.videosService.findOne.mockResolvedValue(mockVideo);
     mockServices.replicateService.runModel.mockRejectedValueOnce(
       new Error('timeout'),
     );
-    const dto: VideoEditDto = {};
+
     await expect(
-      service.upscaleVideo(mockReq, mockUser, videoId, dto),
+      service.upscaleVideo(mockReq, mockUser, videoId, {}),
     ).rejects.toThrow();
-    expect(
-      mockServices.failedGenerationService.handleFailedVideoGeneration,
-    ).toHaveBeenCalledWith(
-      mockServices.videosService,
-      ingredientId,
-      mockUser.organizationId,
-      `/videos/${ingredientId}`,
-      mockUser.id,
-      `user:${mockUser.id}`,
-    );
-    expect(mockServices.loggerService.error).toHaveBeenCalled();
+
+    expect(failedGenerations()).toEqual([
+      [
+        mockServices.videosService,
+        ingredientId,
+        mockUser.organizationId,
+        `/videos/${ingredientId}`,
+        mockUser.id,
+        `user:${mockUser.id}`,
+      ],
+    ]);
+    expect(mockServices.loggerService.error.mock.calls).toHaveLength(1);
   });
 });

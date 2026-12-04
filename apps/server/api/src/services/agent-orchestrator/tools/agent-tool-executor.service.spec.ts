@@ -1185,6 +1185,7 @@ describe('AgentToolExecutorService', () => {
         assetGenerationService,
         generationGateway as never,
         {} as never,
+        {} as never,
       ),
     );
     const qualityHandler = new AgentQualityToolHandler(

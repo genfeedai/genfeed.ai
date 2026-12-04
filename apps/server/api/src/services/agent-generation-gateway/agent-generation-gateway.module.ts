@@ -21,9 +21,11 @@ import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.in
 import { AgentEndpointInvoker } from '@api/services/agent-generation-gateway/agent-endpoint-invoker.service';
 import { AgentGenerationGatewayService } from '@api/services/agent-generation-gateway/agent-generation-gateway.service';
 import { AgentVideoMergeGatewayService } from '@api/services/agent-generation-gateway/agent-video-merge-gateway.service';
+import { AgentVideoUpscaleGatewayService } from '@api/services/agent-generation-gateway/agent-video-upscale-gateway.service';
 import {
   AGENT_GENERATION_GATEWAY,
   AGENT_VIDEO_MERGE_GATEWAY,
+  AGENT_VIDEO_UPSCALE_GATEWAY,
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
@@ -45,9 +47,11 @@ import { Module } from '@nestjs/common';
   exports: [
     AGENT_GENERATION_GATEWAY,
     AGENT_VIDEO_MERGE_GATEWAY,
+    AGENT_VIDEO_UPSCALE_GATEWAY,
     AgentEndpointInvoker,
     AgentGenerationGatewayService,
     AgentVideoMergeGatewayService,
+    AgentVideoUpscaleGatewayService,
   ],
   imports: [
     OrganizationModuleAccessModule,
@@ -73,6 +77,7 @@ import { Module } from '@nestjs/common';
     AgentEndpointInvoker,
     AgentGenerationGatewayService,
     AgentVideoMergeGatewayService,
+    AgentVideoUpscaleGatewayService,
     CreditsGuard,
     CreditsInterceptor,
     ModelsGuard,
@@ -85,6 +90,10 @@ import { Module } from '@nestjs/common';
     {
       provide: AGENT_VIDEO_MERGE_GATEWAY,
       useExisting: AgentVideoMergeGatewayService,
+    },
+    {
+      provide: AGENT_VIDEO_UPSCALE_GATEWAY,
+      useExisting: AgentVideoUpscaleGatewayService,
     },
   ],
 })
