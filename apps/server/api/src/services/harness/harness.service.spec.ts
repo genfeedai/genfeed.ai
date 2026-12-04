@@ -211,6 +211,37 @@ describe('ContentHarnessService', () => {
     );
   });
 
+  it('refuses to start a self-hosted build with a private pack', async () => {
+    vi.stubEnv('GENFEED_CLOUD', 'false');
+    const { logger, service } = createService(EXTERNAL_PACK_SPECIFIER);
+    injectRuntimeRequire(
+      service,
+      createRuntimeRequire(
+        () => ({ default: { ...EXTERNAL_PACK, isPrivate: true } }),
+        () => '/virtual/private.js',
+      ),
+    );
+
+    await expect(service.onModuleInit()).rejects.toThrow('failed activation');
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('acme-tone');
+  });
+
+  it('loads a private pack on the hosted service', async () => {
+    vi.stubEnv('GENFEED_CLOUD', 'true');
+    const { service } = createService(EXTERNAL_PACK_SPECIFIER);
+    injectRuntimeRequire(
+      service,
+      createRuntimeRequire(
+        () => ({ default: { ...EXTERNAL_PACK, isPrivate: true } }),
+        () => '/virtual/private.js',
+      ),
+    );
+
+    await service.onModuleInit();
+
+    expect(await service.listLoadedPackIds()).toContain('acme-tone');
+  });
+
   it('rejects an explicitly configured empty package list', async () => {
     const { service } = createService(' , ');
     await expect(service.onModuleInit()).rejects.toThrow(

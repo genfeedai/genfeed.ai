@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import process from 'node:process';
+import { isCloudDeployment } from '@genfeedai/config';
 import {
   B2B_MEDIA_CRAFT_HARNESS_PACK,
   BRAND_FIDELITY_HARNESS_PACK,
@@ -309,6 +310,18 @@ export class ContentHarnessService implements OnModuleInit {
 
       if (!isContentHarnessPack(candidate)) {
         return this.failedActivation(specifier, 'invalid');
+      }
+
+      // A private pack is the hosted service's own. A self-hosted build would
+      // hand its text to whoever runs the server, so it refuses to start.
+      if (candidate.isPrivate && !isCloudDeployment()) {
+        return this.failedActivation(
+          specifier,
+          'invalid',
+          new Error(
+            'A private harness pack cannot load in a self-hosted build.',
+          ),
+        );
       }
 
       return {

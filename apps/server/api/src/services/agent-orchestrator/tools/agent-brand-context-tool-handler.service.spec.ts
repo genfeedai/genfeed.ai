@@ -278,6 +278,35 @@ describe('AgentBrandContextToolHandler', () => {
     expect(rules.text).toContain('[REMOVED]');
   });
 
+  it('keeps the text of a private pack out of the writing rules and lists its id and version', async () => {
+    const { handler, harness } = createHandler();
+    harness.resolveBrief.mockResolvedValueOnce({
+      ...BRIEF,
+      appliedPacks: ['core-content', 'private-pack'],
+      guardrails: ['Never claim: guaranteed results', 'Secret hook formula'],
+      privacy: {
+        lines: ['Secret hook formula'],
+        packs: [{ id: 'private-pack', version: '2.3.0' }],
+        sourceIds: [],
+      },
+    });
+
+    const result = await handler.execute(
+      'get_brand_context',
+      { contentType: 'post', platform: 'X' },
+      CONTEXT,
+    );
+
+    const rules = (result.data as { writingRules: Record<string, unknown> })
+      .writingRules;
+    expect(JSON.stringify(rules)).not.toContain('Secret hook formula');
+    expect(rules.text).toContain('Never claim: guaranteed results');
+    expect(rules.receipt).toMatchObject({
+      appliedPacks: ['core-content', 'private-pack'],
+      privatePacks: [{ id: 'private-pack', version: '2.3.0' }],
+    });
+  });
+
   it('defaults the content type to post when only a platform is given', async () => {
     const { handler } = createHandler();
 

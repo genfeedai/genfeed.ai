@@ -12,7 +12,11 @@ import type {
   IAgentBrandContextLayers,
   IAgentBrandContextSnapshot,
 } from '@genfeedai/contracts/interfaces';
-import type { ContentHarnessBrief, ContentKind } from '@genfeedai/harness';
+import {
+  type ContentHarnessBrief,
+  type ContentKind,
+  redactPrivateBrief,
+} from '@genfeedai/harness';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -189,9 +193,11 @@ export class AgentBrandContextToolHandler {
       topic,
       userId: ctx.userId,
     });
-    const text = this.harnessGenerationService.formatBrief(brief).trim();
+    // Private packs are applied on the server; a client reads their ids only.
+    const clientBrief = brief ? redactPrivateBrief(brief) : brief;
+    const text = this.harnessGenerationService.formatBrief(clientBrief).trim();
 
-    if (!brief || !text) {
+    if (!brief || !clientBrief || !text) {
       return {
         brandId,
         contentType,
@@ -205,7 +211,7 @@ export class AgentBrandContextToolHandler {
       contentType,
       isUntrusted: true,
       platform,
-      receipt: this.buildWritingRulesReceipt(brief),
+      receipt: this.buildWritingRulesReceipt(clientBrief),
       status: 'ready',
       text: fenceUntrustedContent(text, WRITING_RULES_FRAMING),
       topic,
@@ -219,6 +225,9 @@ export class AgentBrandContextToolHandler {
     const receipts = brief.receipts;
     return {
       appliedPacks: brief.appliedPacks,
+      ...(brief.privacy?.packs.length
+        ? { privatePacks: brief.privacy.packs }
+        : {}),
       brandOs: receipts?.brandOs ?? 'none',
       ...(receipts?.brandOs === 'approved'
         ? { brandOsRevisionId: receipts.brandOsRevisionId }
