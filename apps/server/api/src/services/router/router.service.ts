@@ -11,6 +11,13 @@ import type {
   ModelSelectionOptions,
   PromptAnalysis,
 } from '@api/services/router/interfaces/router.interfaces';
+import {
+  PRICING_PROFILE_CACHE_MAX_ENTRIES,
+  type RouterCache,
+  readRouterCache,
+  USABLE_MODELS_CACHE_MAX_ENTRIES,
+  writeRouterCache,
+} from '@api/services/router/router-cache.util';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
@@ -39,14 +46,6 @@ const LANDSCAPE_PROMPT_PATTERN = /landscape|nature|outdoor/;
 const PORTRAIT_PROMPT_PATTERN = /portrait|person|face/;
 const CREATIVE_PROMPT_PATTERN = /artistic|creative|abstract/;
 const WHITESPACE_RUN_PATTERN = /\s+/;
-const ROUTER_CACHE_TTL_MS = 30_000;
-const USABLE_MODELS_CACHE_MAX_ENTRIES = 500;
-const PRICING_PROFILE_CACHE_MAX_ENTRIES = 2_000;
-
-interface RouterCacheEntry<T> {
-  expiresAt: number;
-  value: T;
-}
 
 type BillablePricingProfileResult = Awaited<
   ReturnType<ModelsService['findBillablePricingProfile']>
@@ -110,14 +109,9 @@ export class RouterService {
     medium: 2,
   };
 
-  private readonly usableModelsCache = new Map<
-    string,
-    RouterCacheEntry<ModelDocument[]>
-  >();
-  private readonly pricingProfileCache = new Map<
-    string,
-    RouterCacheEntry<BillablePricingProfileResult>
-  >();
+  private readonly usableModelsCache: RouterCache<ModelDocument[]> = new Map();
+  private readonly pricingProfileCache: RouterCache<BillablePricingProfileResult> =
+    new Map();
 
   constructor(
     private readonly logger: LoggerService,
@@ -129,43 +123,6 @@ export class RouterService {
   public invalidateCache(): void {
     this.usableModelsCache.clear();
     this.pricingProfileCache.clear();
-  }
-
-  private readCache<T>(
-    cache: Map<string, RouterCacheEntry<T>>,
-    key: string,
-  ): { hit: true; value: T } | { hit: false } {
-    const entry = cache.get(key);
-    if (!entry) {
-      return { hit: false };
-    }
-    if (entry.expiresAt <= Date.now()) {
-      cache.delete(key);
-      return { hit: false };
-    }
-    return { hit: true, value: entry.value };
-  }
-
-  private writeCache<T>(
-    cache: Map<string, RouterCacheEntry<T>>,
-    maxEntries: number,
-    key: string,
-    value: T,
-  ): void {
-    const now = Date.now();
-    if (!cache.has(key) && cache.size >= maxEntries) {
-      for (const [entryKey, entry] of cache) {
-        if (entry.expiresAt <= now) {
-          cache.delete(entryKey);
-        }
-      }
-      while (cache.size >= maxEntries) {
-        const oldestKey = cache.keys().next().value;
-        if (oldestKey === undefined) break;
-        cache.delete(oldestKey);
-      }
-    }
-    cache.set(key, { expiresAt: now + ROUTER_CACHE_TTL_MS, value });
   }
 
   private readString(value: unknown): string | undefined {
@@ -209,7 +166,7 @@ export class RouterService {
     organizationId?: string,
   ): Promise<ModelDocument[]> {
     const cacheKey = `${category}:${organizationId || '__global__'}`;
-    const cached = this.readCache(this.usableModelsCache, cacheKey);
+    const cached = readRouterCache(this.usableModelsCache, cacheKey);
     if (cached.hit) {
       return [...cached.value];
     }
@@ -231,7 +188,7 @@ export class RouterService {
         this.readNumericCost(model) !== null &&
         (!model.isDiscovered || model.reviewStatus === 'approved'),
     );
-    this.writeCache(
+    writeRouterCache(
       this.usableModelsCache,
       USABLE_MODELS_CACHE_MAX_ENTRIES,
       cacheKey,
@@ -245,7 +202,7 @@ export class RouterService {
     organizationId?: string,
   ): Promise<BillablePricingProfileResult> {
     const cacheKey = `${organizationId || '__global__'}:${modelKey}`;
-    const cached = this.readCache(this.pricingProfileCache, cacheKey);
+    const cached = readRouterCache(this.pricingProfileCache, cacheKey);
     if (cached.hit) {
       return cached.value;
     }
@@ -254,7 +211,7 @@ export class RouterService {
       modelKey,
       organizationId,
     );
-    this.writeCache(
+    writeRouterCache(
       this.pricingProfileCache,
       PRICING_PROFILE_CACHE_MAX_ENTRIES,
       cacheKey,

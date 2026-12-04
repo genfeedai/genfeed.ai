@@ -2217,10 +2217,10 @@ describe('RouterService', () => {
           }),
         );
         modelsService.findAllActive.mockImplementation(
-          async (query: { OR?: Array<{ organizationId: string | null }> }) => {
-            const tenant = query.OR?.find(
-              (c) => c.organizationId,
-            )?.organizationId;
+          async (query?: Record<string, unknown>) => {
+            const tenant = (
+              query?.OR as Array<{ organizationId: string | null }> | undefined
+            )?.find((c) => c.organizationId)?.organizationId;
             return tenant ? (activeByOrg[tenant] ?? []) : [sharedModel];
           },
         );
