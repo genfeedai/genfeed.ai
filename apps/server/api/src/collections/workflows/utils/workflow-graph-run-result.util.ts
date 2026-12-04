@@ -3,6 +3,7 @@ import type {
   ExecutionRunResult,
   NodeExecutionResult,
 } from '@genfeedai/workflows/engine';
+import { traced } from '@libs/tracing/traced';
 
 export type FailedNodeGraphPruner = {
   hasFailureEdge: (nodeId: string, edges: ExecutableEdge[]) => boolean;
@@ -80,54 +81,57 @@ export function buildRunningGraphResult(
   };
 }
 
-export async function rehydrateSuspendedGraphNodes(input: {
-  completedNodes: Set<string>;
-  deferredNodes: Set<string>;
-  hydrate: () => Promise<number>;
-  nodeResults: Map<string, NodeExecutionResult>;
-  pending: string[];
-  restoreBranches: () => void;
-  suspendedNodes: Set<string>;
-}): Promise<{ creditsDelta: number; madeProgress: boolean }> {
-  const runningSnapshots = new Map<string, NodeExecutionResult>();
-  for (const nodeId of input.suspendedNodes) {
-    const existing = input.nodeResults.get(nodeId);
-    if (existing?.status === 'running') {
-      runningSnapshots.set(nodeId, existing);
-      input.nodeResults.delete(nodeId);
+export const rehydrateSuspendedGraphNodes = traced(
+  'rehydrateSuspendedGraphNodes',
+  async (input: {
+    completedNodes: Set<string>;
+    deferredNodes: Set<string>;
+    hydrate: () => Promise<number>;
+    nodeResults: Map<string, NodeExecutionResult>;
+    pending: string[];
+    restoreBranches: () => void;
+    suspendedNodes: Set<string>;
+  }): Promise<{ creditsDelta: number; madeProgress: boolean }> => {
+    const runningSnapshots = new Map<string, NodeExecutionResult>();
+    for (const nodeId of input.suspendedNodes) {
+      const existing = input.nodeResults.get(nodeId);
+      if (existing?.status === 'running') {
+        runningSnapshots.set(nodeId, existing);
+        input.nodeResults.delete(nodeId);
+      }
     }
-  }
-  const creditsDelta = await input.hydrate();
-  for (const [nodeId, snapshot] of runningSnapshots) {
-    if (!input.nodeResults.has(nodeId)) {
-      input.nodeResults.set(nodeId, snapshot);
+    const creditsDelta = await input.hydrate();
+    for (const [nodeId, snapshot] of runningSnapshots) {
+      if (!input.nodeResults.has(nodeId)) {
+        input.nodeResults.set(nodeId, snapshot);
+      }
     }
-  }
-  let hydratedAny = false;
-  for (const nodeId of [...input.suspendedNodes]) {
-    if (
-      input.completedNodes.has(nodeId) ||
-      input.nodeResults.get(nodeId)?.status === 'failed'
-    ) {
+    let hydratedAny = false;
+    for (const nodeId of [...input.suspendedNodes]) {
+      if (
+        input.completedNodes.has(nodeId) ||
+        input.nodeResults.get(nodeId)?.status === 'failed'
+      ) {
+        input.suspendedNodes.delete(nodeId);
+        input.deferredNodes.delete(nodeId);
+        hydratedAny = true;
+      }
+    }
+    if (hydratedAny) {
+      input.restoreBranches();
+    }
+    let requeuedAny = false;
+    for (const nodeId of [...input.deferredNodes]) {
       input.suspendedNodes.delete(nodeId);
       input.deferredNodes.delete(nodeId);
-      hydratedAny = true;
+      if (!input.pending.includes(nodeId)) {
+        input.pending.push(nodeId);
+      }
+      requeuedAny = true;
     }
-  }
-  if (hydratedAny) {
-    input.restoreBranches();
-  }
-  let requeuedAny = false;
-  for (const nodeId of [...input.deferredNodes]) {
-    input.suspendedNodes.delete(nodeId);
-    input.deferredNodes.delete(nodeId);
-    if (!input.pending.includes(nodeId)) {
-      input.pending.push(nodeId);
-    }
-    requeuedAny = true;
-  }
-  return { creditsDelta, madeProgress: hydratedAny || requeuedAny };
-}
+    return { creditsDelta, madeProgress: hydratedAny || requeuedAny };
+  },
+);
 
 export function finalizeGraphRunResult(
   state: GraphRunResultState,
