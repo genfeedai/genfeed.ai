@@ -188,6 +188,41 @@ describe('applyReleaseTargetUpdates', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it('rewrites the stored text of published targets only for a published caption edit', async () => {
+    const run = (isPublishedCaptionEdit: boolean) =>
+      applyReleaseTargetUpdates(
+        tx,
+        {
+          currentTargets: [
+            makeTarget({
+              id: 'target-published',
+              targetExecutionState: TargetExecutionState.PUBLISHED,
+            }),
+          ],
+          groupId: 'group-1',
+          input: { baseContent: 'Fixed caption' },
+          isPublishedCaptionEdit,
+          organizationId: 'org-1',
+          userId: 'user-1',
+        },
+        dependencies,
+      );
+    const publishedWrites = () =>
+      updateMany.mock.calls.filter(
+        ([args]) =>
+          args.where.targetExecutionState === TargetExecutionState.PUBLISHED,
+      );
+
+    await run(false);
+    expect(publishedWrites()).toEqual([]);
+
+    await run(true);
+    expect(publishedWrites()).toHaveLength(1);
+    expect(publishedWrites()[0][0].data).toEqual({
+      description: 'Fixed caption',
+    });
+  });
+
   it('resyncs each target ingredients relation when the release media changes', async () => {
     const update = vi.fn().mockResolvedValue({ id: 'target-scheduled' });
     const findMany = vi.fn().mockResolvedValue([
