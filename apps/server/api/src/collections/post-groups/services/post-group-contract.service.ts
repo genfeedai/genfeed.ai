@@ -3,6 +3,7 @@ import type {
   SchedulerPostGroup,
   SchedulerPostTarget,
 } from '@api/collections/post-groups/services/post-group.types';
+import { releasePlacement } from '@api/collections/post-groups/services/post-group-release-placement.util';
 import { toValidationMediaFromIngredients } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PostLifecycleMutation } from '@api/index';
@@ -314,7 +315,9 @@ export class PostGroupContractService {
       rssFeedItemId: group.rssFeedItemId,
       rssSourceId: group.rssSourceId,
       recurrence: this.asRecurrence(group.recurrence),
-      scheduledAt: this.toIso(group.scheduledAt),
+      scheduledAt: this.toIso(
+        releasePlacement(group, targets, status, new Date()),
+      ),
       status,
       statusTransitions: this.asTransitions(group.statusTransitions),
       targetSummary: this.summarizeTargets(targets),
