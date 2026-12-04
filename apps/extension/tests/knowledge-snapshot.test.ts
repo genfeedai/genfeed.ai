@@ -90,6 +90,15 @@ describe('Knowledge snapshot boundary', () => {
     expect(text).toContain('Evidence');
   });
 
+  it('redacts underscore provider keys and keeps ordinary Basic page text', () => {
+    const stripeKey = ['sk', 'live', '1234567890abcdef'].join('_');
+    const text = sanitizeCaptureText(
+      `Basic plan, Stripe credential ${stripeKey}`,
+    );
+    expect(text).not.toContain(stripeKey);
+    expect(text).toContain('Basic plan');
+  });
+
   it('rejects oversized captures rather than silently truncating evidence', () => {
     expect(() =>
       prepareKnowledgeSnapshot({
