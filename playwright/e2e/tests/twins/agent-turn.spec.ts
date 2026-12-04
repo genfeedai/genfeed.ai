@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { readJournal, resetTwins } from './journal';
+import { readJournal } from './journal';
 import { apiGet, apiPostRaw, signUpTwinUser, type TwinUser } from './session';
 import { buyPlan, credits } from './stripe';
 
@@ -33,13 +33,10 @@ async function threadText(user: TwinUser, threadId: string): Promise<string> {
 }
 
 test.describe('Provider twins — an agent turn against the LLM twin', () => {
-  test.beforeEach(async () => {
-    await resetTwins();
-  });
-
   test('a scripted turn reaches the twin and its reply lands in the thread', async () => {
     const user = await signUpTwinUser();
     await buyPlan(user);
+    const callsBefore = await llmCalls();
     const { response, turn } = await startTurn(user, 'twin-hello');
     expect(response.status).toBeLessThan(300);
 
@@ -49,13 +46,14 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
         timeout: 60000,
       })
       .toContain('Hello from the twin.');
-    expect(await llmCalls()).toBeGreaterThan(0);
+    expect(await llmCalls()).toBeGreaterThan(callsBefore);
   });
 
   test('a failed turn is reported and spends no credits', async () => {
     const user = await signUpTwinUser();
     await buyPlan(user);
     const before = (await credits(user)).total;
+    const callsBefore = await llmCalls();
     const { turn } = await startTurn(user, 'twin-fail');
 
     await expect
@@ -63,7 +61,7 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
         message: 'the turn never reached the twin',
         timeout: 60000,
       })
-      .toBeGreaterThan(0);
+      .toBeGreaterThan(callsBefore);
     await test.info().attach('thread.json', {
       body: await threadText(user, turn.threadId),
       contentType: 'application/json',
