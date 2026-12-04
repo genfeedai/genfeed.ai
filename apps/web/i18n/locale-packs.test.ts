@@ -86,6 +86,42 @@ const english: Record<(typeof NAMESPACES)[number], Record<string, string>> = {
   ui: flatten(ui as Tree),
 };
 
+/**
+ * Pages that back the super-admin console under `app/(protected)/admin`. Only
+ * Genfeed operators see them, and they work in English, so the packs carry no
+ * copy for them. Every other page is translated in full.
+ */
+const ENGLISH_ONLY_PAGES: ReadonlySet<string> = new Set([
+  'adminAgents',
+  'adminBots',
+  'adminContent',
+  'adminCreditHolds',
+  'adminCustomers',
+  'adminEconomics',
+  'adminElements',
+  'adminFlags',
+  'adminFolders',
+  'adminGenerations',
+  'adminLearning',
+  'adminModelDetail',
+  'adminModelPricing',
+  'adminOrganizationReleases',
+  'adminOrganizations',
+  'adminOverview',
+  'adminPlatform',
+  'adminTemplates',
+  'adminTitles',
+  'adminTrainings',
+  'adminUsers',
+  'adminVoices',
+  'adminWorkflows',
+  'agentFailures',
+  'platformSettings',
+  'systemEmailPerformance',
+  'unitEconomics',
+  'warmupAccounts',
+]);
+
 describe.each(['fr', 'de', 'es'] as const)('the %s pack', (locale) => {
   it.each(NAMESPACES)('only translates %s keys English has', async (name) => {
     const pack = await loadLocalePack(locale);
@@ -116,7 +152,7 @@ describe.each(['fr', 'de', 'es'] as const)('the %s pack', (locale) => {
     },
   );
 
-  it.each(['agent', 'ui'] as const)(
+  it.each(['agent', 'common', 'ui'] as const)(
     'translates the whole %s catalog',
     async (name) => {
       const pack = await loadLocalePack(locale);
@@ -130,30 +166,13 @@ describe.each(['fr', 'de', 'es'] as const)('the %s pack', (locale) => {
     },
   );
 
-  it('translates every key of each page it carries', async () => {
+  it('translates every key of every page outside the English-only admin console', async () => {
     const pack = await loadLocalePack(locale);
     const translated = flatten((pack?.pages ?? {}) as Tree);
-    const carried = new Set(
-      Object.keys(translated).map((key) => key.split('.')[0]),
-    );
 
     const missing = Object.keys(english.pages).filter(
-      (key) => carried.has(key.split('.')[0]) && !(key in translated),
-    );
-
-    expect(missing).toEqual([]);
-  });
-
-  it('translates the whole personal settings page and the menu', async () => {
-    const pack = await loadLocalePack(locale);
-    const translated = flatten((pack?.common ?? {}) as Tree);
-
-    const missing = Object.keys(english.common).filter(
       (key) =>
-        (key.startsWith('settings.profile.') ||
-          key.startsWith('settings.menu.') ||
-          key.startsWith('sidebar.')) &&
-        !(key in translated),
+        !ENGLISH_ONLY_PAGES.has(key.split('.')[0]) && !(key in translated),
     );
 
     expect(missing).toEqual([]);
