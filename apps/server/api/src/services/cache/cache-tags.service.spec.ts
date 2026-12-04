@@ -16,6 +16,8 @@ function buildService(
   const values = new Map<string, string>();
   const sets = new Map<string, Set<string>>();
   const epochs = new Map<string, number>();
+  const expirations = new Map<string, number>();
+  const unlinked: string[] = [];
   const logs: Log[] = [];
   const redis = {
     multi: () => {
@@ -33,7 +35,12 @@ function buildService(
           for (const command of queued) command();
           return [];
         },
-        expire: () => pipeline,
+        expire: (key: string, seconds: number) => {
+          queued.push(() => {
+            expirations.set(key, seconds);
+          });
+          return pipeline;
+        },
         incr: (key: string) => {
           queued.push(() => {
             epochs.set(key, (epochs.get(key) ?? 0) + 1);
@@ -43,6 +50,14 @@ function buildService(
         sadd: (key: string, member: string) => {
           queued.push(() => {
             sets.set(key, (sets.get(key) ?? new Set()).add(member));
+          });
+          return pipeline;
+        },
+        unlink: (key: string) => {
+          queued.push(() => {
+            unlinked.push(key);
+            values.delete(key);
+            sets.delete(key);
           });
           return pipeline;
         },
@@ -69,14 +84,14 @@ function buildService(
       warn: record('warn'),
     } as unknown as LoggerService,
   );
-  return { epochs, logs, service, sets, values };
+  return { epochs, expirations, logs, service, sets, unlinked, values };
 }
 
 describe('CacheTagsService', () => {
-  it('adds the key to every tag set', async () => {
-    const { service, sets } = buildService();
+  it('adds the key to every tag set and bounds each tag set with a TTL', async () => {
+    const { expirations, service, sets } = buildService();
 
-    await service.setTags('posts:123', ['org:abc', 'brand:xyz']);
+    await service.setTags('posts:123', ['org:abc', 'brand:xyz'], 7200);
 
     expect(sets).toEqual(
       new Map([
@@ -84,6 +99,8 @@ describe('CacheTagsService', () => {
         ['tag:brand:xyz', new Set(['posts:123'])],
       ]),
     );
+    expect(expirations.get('tag:org:abc')).toBe(7200);
+    expect(expirations.get('tag:brand:xyz')).toBe(7200);
   });
 
   it('writes nothing for an empty tag list or a cache that is not ready', async () => {
@@ -132,8 +149,8 @@ describe('CacheTagsService', () => {
     expect(logs).toEqual([]);
   });
 
-  it('deletes every tagged key and the tag set, leaving other keys', async () => {
-    const { service, sets, values } = buildService();
+  it('unlinks every tagged key and the tag set, leaving other keys', async () => {
+    const { service, sets, unlinked, values } = buildService();
     values.set('key:1', 'one');
     values.set('key:2', 'two');
     values.set('key:untagged', 'kept');
@@ -144,6 +161,7 @@ describe('CacheTagsService', () => {
 
     expect([...values.keys()]).toEqual(['key:untagged']);
     expect(sets.has('tag:my-tag')).toBe(false);
+    expect(unlinked).toEqual(['key:1', 'key:2', 'tag:my-tag']);
   });
 
   it('sums counts across tags and logs what it invalidated', async () => {

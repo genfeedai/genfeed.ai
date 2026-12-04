@@ -43,10 +43,27 @@ for i = 1, count do
   if current ~= ARGV[3 + i] then return 0 end
 end
 redis.call('SETEX', KEYS[1], ARGV[1], ARGV[2])
+local tagTtl = math.max(tonumber(ARGV[1]) or 0, 3600)
 for i = 1, count do
   redis.call('SADD', KEYS[1 + count + i], KEYS[1])
+  redis.call('EXPIRE', KEYS[1 + count + i], tagTtl)
 end
 return 1
+`;
+
+/**
+ * Atomically increments a counter and ensures a TTL is attached on the first
+ * increment (or if the key ever lacks an expiration), preventing leaked keys.
+ * KEYS[1]: counter key. ARGV[1]: increment delta. ARGV[2]: TTL in seconds.
+ */
+const INCR_WITH_EXPIRE_SCRIPT = `
+local by = tonumber(ARGV[1])
+local ttl = tonumber(ARGV[2])
+local count = redis.call('INCRBY', KEYS[1], by)
+if count == by or redis.call('TTL', KEYS[1]) == -1 then
+  redis.call('EXPIRE', KEYS[1], ttl)
+end
+return count
 `;
 
 const COUNTER_INTEGER_SCRIPT = `
@@ -432,7 +449,7 @@ export class CacheService {
       const ttl = options.ttl || this.defaultTtl;
 
       await this.client.setex(key, ttl, serialized);
-      await this.cacheTagsService.setTags(key, options.tags ?? []);
+      await this.cacheTagsService.setTags(key, options.tags ?? [], ttl);
       return true;
     } catch (error: unknown) {
       this.logOperationError('set', { error, key });
@@ -499,6 +516,39 @@ export class CacheService {
         by,
         error,
         key,
+      });
+      return 0;
+    }
+  }
+
+  /**
+   * Atomically increment a counter and attach a TTL when created (or missing),
+   * using a single Lua script round-trip so rate-limit keys never leak.
+   */
+  async incrWithExpire(
+    key: string,
+    ttlSeconds: number,
+    by: number = 1,
+  ): Promise<number> {
+    if (!this.isAvailable) {
+      return 0;
+    }
+
+    try {
+      const count = await this.client.eval(
+        INCR_WITH_EXPIRE_SCRIPT,
+        1,
+        key,
+        String(by),
+        String(ttlSeconds),
+      );
+      return Number(count) || 0;
+    } catch (error: unknown) {
+      this.logOperationError('incrWithExpire', {
+        by,
+        error,
+        key,
+        ttlSeconds,
       });
       return 0;
     }

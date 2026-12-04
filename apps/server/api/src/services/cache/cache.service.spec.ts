@@ -216,7 +216,11 @@ describe('CacheService', () => {
     it('writes cache tags when provided', async () => {
       mockRedisClient.setex.mockResolvedValue('OK');
       await service.set('key', {}, { tags: ['tag'] });
-      expect(cacheTagsService.setTags).toHaveBeenCalledWith('key', ['tag']);
+      expect(cacheTagsService.setTags).toHaveBeenCalledWith(
+        'key',
+        ['tag'],
+        300,
+      );
     });
 
     it('gracefully handles errors', async () => {
@@ -248,6 +252,28 @@ describe('CacheService', () => {
     it('delegates to cache tag service', async () => {
       (cacheTagsService.invalidateByTags as vi.Mock).mockResolvedValue(2);
       await expect(service.invalidateByTags(['tag'])).resolves.toBe(2);
+    });
+  });
+
+  describe('incrWithExpire', () => {
+    it('atomically increments and attaches TTL via a Lua script', async () => {
+      mockRedisClient.eval.mockResolvedValue(3);
+
+      await expect(service.incrWithExpire('rl:key', 60, 1)).resolves.toBe(3);
+      expect(mockRedisClient.eval).toHaveBeenCalledWith(
+        expect.stringContaining("redis.call('INCRBY'"),
+        1,
+        'rl:key',
+        '1',
+        '60',
+      );
+    });
+
+    it('returns 0 without touching Redis when cache is unavailable', async () => {
+      isClientReady = false;
+
+      await expect(service.incrWithExpire('rl:key', 60, 1)).resolves.toBe(0);
+      expect(mockRedisClient.eval).not.toHaveBeenCalled();
     });
   });
 

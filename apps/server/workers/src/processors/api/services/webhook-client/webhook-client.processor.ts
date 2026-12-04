@@ -29,7 +29,7 @@ import {
 
 const WEBHOOK_REQUEST_TIMEOUT_MS = 30_000;
 
-@Processor(WEBHOOK_CLIENT_QUEUE)
+@Processor(WEBHOOK_CLIENT_QUEUE, { concurrency: 10 })
 export class WebhookClientProcessor extends WorkerHost {
   private readonly constructorName = 'WebhookClientProcessor';
 

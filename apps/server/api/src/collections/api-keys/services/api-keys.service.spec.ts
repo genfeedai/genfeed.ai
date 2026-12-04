@@ -489,6 +489,199 @@ describe('ApiKeysService', () => {
       );
       expect(service.verifyApiKey).not.toHaveBeenCalled();
     });
+
+    it('never runs an unbounded legacy scan when fingerprint lookup finds no matching key', async () => {
+      const findMany = vi.fn().mockResolvedValue([]);
+      const verifyApiKey = vi.fn().mockResolvedValue(false);
+      const service = Object.create(
+        ApiKeysService.prototype,
+      ) as ApiKeysService & { delegate: { findMany: MockFn } };
+      Object.defineProperty(service, 'delegate', {
+        configurable: true,
+        value: { findMany },
+      });
+      service.computeFingerprint = ApiKeysService.prototype.computeFingerprint;
+      service.verifyApiKey = verifyApiKey;
+
+      const result = await service.findByKey('gf_live_completely_invalid_key');
+
+      expect(result).toBeNull();
+      expect(findMany).toHaveBeenCalledTimes(1);
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            keyFingerprint: expect.any(String),
+          }),
+        }),
+      );
+      expect(verifyApiKey).not.toHaveBeenCalled();
+    });
+
+    it('caches verified keys in Redis keyed by sha256(plainKey) and evicts on revoke/patch/remove', async () => {
+      const store = new Map<string, string>();
+      const sets = new Map<string, Set<string>>();
+      const redisClient = {
+        get: vi.fn(async (key: string) => store.get(key) ?? null),
+        pipeline: vi.fn(() => {
+          const ops: Array<() => void> = [];
+          const pipe = {
+            expire: vi.fn(() => pipe),
+            sadd: vi.fn((key: string, member: string) => {
+              ops.push(() => {
+                const members = sets.get(key) ?? new Set<string>();
+                members.add(member);
+                sets.set(key, members);
+              });
+              return pipe;
+            }),
+            setex: vi.fn((key: string, _ttl: number, value: string) => {
+              ops.push(() => {
+                store.set(key, value);
+              });
+              return pipe;
+            }),
+            exec: vi.fn(async () => {
+              for (const op of ops) op();
+              return [];
+            }),
+          };
+          return pipe;
+        }),
+        smembers: vi.fn(async (key: string) => [...(sets.get(key) ?? [])]),
+        unlink: vi.fn(async (...keys: string[]) => {
+          for (const key of keys) {
+            store.delete(key);
+            sets.delete(key);
+          }
+          return keys.length;
+        }),
+      };
+
+      const futureExpiry = new Date(Date.now() + 3_600_000);
+      const activeKey = {
+        createdAt: new Date(),
+        expiresAt: futureExpiry,
+        id: 'key-cached-1',
+        isRevoked: false,
+        key: '$2b$10$hashed',
+        keyFingerprint: ApiKeysService.prototype.computeFingerprint(
+          'gf_live_secret_1234',
+        ),
+        organizationId: 'org-1',
+        scopes: ['videos:read'],
+        updatedAt: new Date(),
+        userId: 'user-1',
+      } as unknown as ApiKeyDocument;
+
+      let dbActive = true;
+      const findMany = vi.fn(async () => (dbActive ? [activeKey] : []));
+      const verifyApiKey = vi.fn(async () => true);
+
+      const service = Object.create(
+        ApiKeysService.prototype,
+      ) as ApiKeysService & { delegate: { findMany: MockFn } };
+      Object.defineProperty(service, 'delegate', {
+        configurable: true,
+        value: { findMany },
+      });
+      Object.defineProperty(service, 'redisService', {
+        configurable: true,
+        value: { getPublisher: () => redisClient },
+      });
+      service.computeFingerprint = ApiKeysService.prototype.computeFingerprint;
+      service.verifyApiKey = verifyApiKey;
+
+      // First lookup populates cache via DB + bcrypt.
+      const first = await service.findByKey('gf_live_secret_1234');
+      expect(first?.id).toBe('key-cached-1');
+      expect(first?.expiresAt).toBeInstanceOf(Date);
+      expect(verifyApiKey).toHaveBeenCalledTimes(1);
+
+      // Second lookup hits Redis cache and skips DB + bcrypt, reviving Dates.
+      const second = await service.findByKey('gf_live_secret_1234');
+      expect(second?.id).toBe('key-cached-1');
+      expect(second?.expiresAt).toBeInstanceOf(Date);
+      expect(second?.expiresAt?.getTime()).toBe(futureExpiry.getTime());
+      expect(findMany).toHaveBeenCalledTimes(1);
+      expect(verifyApiKey).toHaveBeenCalledTimes(1);
+
+      // Invalidation evicts the cached entry so a revoked key is rejected immediately.
+      dbActive = false;
+      await service.invalidateVerificationCache('key-cached-1');
+      const afterRevoke = await service.findByKey('gf_live_secret_1234');
+      expect(afterRevoke).toBeNull();
+      expect(findMany).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('updateLastUsed throttling', () => {
+    it('throttles repeated writes within the window and flushes accumulated usage counts', async () => {
+      const updates: Array<{ data: Record<string, unknown>; where: unknown }> =
+        [];
+      const store = new Map<string, string>();
+      const redisClient = {
+        getdel: vi.fn(async (key: string) => {
+          const val = store.get(key) ?? null;
+          store.delete(key);
+          return val;
+        }),
+        pipeline: vi.fn(() => {
+          const ops: Array<() => void> = [];
+          const pipe = {
+            expire: vi.fn(() => pipe),
+            incr: vi.fn((key: string) => {
+              ops.push(() => {
+                const next = Number.parseInt(store.get(key) ?? '0', 10) + 1;
+                store.set(key, String(next));
+              });
+              return pipe;
+            }),
+            exec: vi.fn(async () => {
+              for (const op of ops) op();
+              return [];
+            }),
+          };
+          return pipe;
+        }),
+        set: vi.fn(async (key: string, value: string) => {
+          if (store.has(key)) return null;
+          store.set(key, value);
+          return 'OK';
+        }),
+      };
+
+      const service = Object.create(ApiKeysService.prototype) as ApiKeysService;
+      Object.defineProperty(service, 'delegate', {
+        configurable: true,
+        value: {
+          update: vi.fn(async (args) => {
+            updates.push(args);
+            return {};
+          }),
+        },
+      });
+      Object.defineProperty(service, 'redisService', {
+        configurable: true,
+        value: { getPublisher: () => redisClient },
+      });
+
+      // First call acquires gate and writes immediately (increment: 1).
+      await service.updateLastUsed('key-1', '10.0.0.1');
+      // Next two calls inside window are throttled and accumulate pending count.
+      await service.updateLastUsed('key-1', '10.0.0.1');
+      await service.updateLastUsed('key-1', '10.0.0.1');
+
+      expect(updates).toHaveLength(1);
+      expect(updates[0].data.usageCount).toEqual({ increment: 1 });
+
+      // Simulate gate expiry: next call flushes itself + 2 accumulated hits = 3.
+      store.delete('apikey:last-used:gate:key-1');
+      await service.updateLastUsed('key-1', '10.0.0.2');
+
+      expect(updates).toHaveLength(2);
+      expect(updates[1].data.usageCount).toEqual({ increment: 3 });
+      expect(updates[1].data.lastUsedIp).toBe('10.0.0.2');
+    });
   });
 
   describe('expired keys', () => {

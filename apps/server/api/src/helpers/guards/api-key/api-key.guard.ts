@@ -121,13 +121,26 @@ export class ApiKeyAuthGuard implements CanActivate {
     // A key limited to some brands (#9130) reaches only the ones still live
     // in this organization. Any brand the request names outside that list is
     // reported as missing, exactly like a brand of another organization.
+    // `AuthenticatedUser.brandId` is a general request-scoping convenience
+    // read by many non-generation endpoints, so it must always resolve to a
+    // real brand — never the organizationId (a prior bug here) and never
+    // undefined. This is NOT the #5219 generation-brand resolution: MCP
+    // generation tools look up the key's validated `defaultBrandId`
+    // separately (explicit param > key default > reject); they must not
+    // trust this ambient value as if it were that stricter signal.
     const keyAllowedBrandIds = readApiKeyAllowedBrandIds(apiKey.metadata);
-    const allowedBrandIds = keyAllowedBrandIds
-      ? await this.apiKeysService.resolveLiveAllowedBrandIds(
-          organizationId,
-          keyAllowedBrandIds,
-        )
-      : undefined;
+    const [allowedBrandIds, defaultBrandId] = await Promise.all([
+      keyAllowedBrandIds
+        ? this.apiKeysService.resolveLiveAllowedBrandIds(
+            organizationId,
+            keyAllowedBrandIds,
+          )
+        : Promise.resolve(undefined),
+      this.apiKeysService.resolveValidDefaultBrandId(
+        organizationId,
+        apiKey.defaultBrandId,
+      ),
+    ]);
     if (allowedBrandIds?.length === 0) {
       throw new UnauthorizedException('API key has no brand left to act on');
     }
@@ -140,17 +153,6 @@ export class ApiKeyAuthGuard implements CanActivate {
       throw new NotFoundException('Brand');
     }
 
-    // `AuthenticatedUser.brandId` is a general request-scoping convenience
-    // read by many non-generation endpoints, so it must always resolve to a
-    // real brand — never the organizationId (a prior bug here) and never
-    // undefined. This is NOT the #5219 generation-brand resolution: MCP
-    // generation tools look up the key's validated `defaultBrandId`
-    // separately (explicit param > key default > reject); they must not
-    // trust this ambient value as if it were that stricter signal.
-    const defaultBrandId = await this.apiKeysService.resolveValidDefaultBrandId(
-      organizationId,
-      apiKey.defaultBrandId,
-    );
     const requestScopedBrandId = allowedBrandIds
       ? defaultBrandId && allowedBrandIds.includes(defaultBrandId)
         ? defaultBrandId
@@ -178,7 +180,9 @@ export class ApiKeyAuthGuard implements CanActivate {
       userId: apiKey.userId,
     };
 
-    await this.apiKeysService.updateLastUsed(apiKeyId, clientIp);
+    void Promise.resolve(
+      this.apiKeysService.updateLastUsed(apiKeyId, clientIp),
+    ).catch(() => undefined);
 
     return true;
   }

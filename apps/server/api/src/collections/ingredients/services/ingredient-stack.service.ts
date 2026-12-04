@@ -132,15 +132,28 @@ export class IngredientStackService {
         post: { is: { isDeleted: false } },
       },
     });
-    for (const { postId } of links) {
-      const slides = await this.prisma.postIngredient.findMany({
-        orderBy: { position: 'asc' },
-        select: { ingredientId: true },
-        take: MAX_STACK_SLIDES,
-        where: { organizationId, postId },
-      });
-      if (slides.length > 1) {
-        return slides.map((slide) => slide.ingredientId);
+    const postIds = [...new Set(links.map((link) => link.postId))];
+    if (postIds.length === 0) {
+      return [];
+    }
+    const allSlides = await this.prisma.postIngredient.findMany({
+      orderBy: { position: 'asc' },
+      select: { ingredientId: true, postId: true },
+      take: postIds.length * MAX_STACK_SLIDES,
+      where: { organizationId, postId: { in: postIds } },
+    });
+    const slidesByPost = new Map<string, string[]>();
+    for (const slide of allSlides) {
+      const list = slidesByPost.get(slide.postId) ?? [];
+      if (list.length < MAX_STACK_SLIDES) {
+        list.push(slide.ingredientId);
+        slidesByPost.set(slide.postId, list);
+      }
+    }
+    for (const postId of postIds) {
+      const slides = slidesByPost.get(postId);
+      if (slides && slides.length > 1) {
+        return slides;
       }
     }
     return [];

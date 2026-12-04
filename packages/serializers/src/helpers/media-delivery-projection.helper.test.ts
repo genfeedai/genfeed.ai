@@ -3,6 +3,7 @@ import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import {
   assetResponseIds,
   ingredientResponseIds,
+  inspectMediaResponse,
   projectMediaResponse,
   projectSocialAvatarUrls,
 } from '@serializers/helpers/media-delivery-projection.helper';
@@ -362,5 +363,72 @@ describe('social avatar projection', () => {
   it('returns the same reference when nothing needs signing', () => {
     const response = { data: [{ id: 'a', externalAvatar: null }] };
     expect(projectSocialAvatarUrls(response, sign)).toBe(response);
+  });
+});
+
+describe('single-pass media inspection and copy-on-write projection', () => {
+  it('inspects ingredients, assets, and social avatars in one pass and flags plain responses as clean', () => {
+    const plain = {
+      items: [
+        { id: '1', name: 'Plain item', tags: ['a', 'b'] },
+        { id: '2', name: 'Another item' },
+      ],
+      meta: { total: 2 },
+    };
+    expect(inspectMediaResponse(plain, true)).toEqual({
+      assetIds: [],
+      hasMediaNodes: false,
+      hasSocialAvatars: false,
+      ingredientIds: [],
+    });
+
+    const mixed = {
+      avatar: 'https://cdn.example/ingredients/social-avatars/cred-1',
+      item: {
+        category: 'IMAGE',
+        cdnUrl: 'https://cdn.example/original.png',
+        id,
+      },
+      logo: {
+        category: 'LOGO',
+        cdnUrl: 'https://cdn.example/logo.png',
+        id: assetId,
+      },
+    };
+    expect(inspectMediaResponse(mixed, true)).toEqual({
+      assetIds: [assetId],
+      hasMediaNodes: true,
+      hasSocialAvatars: true,
+      ingredientIds: [id],
+    });
+  });
+
+  it('returns the exact same object reference when no node needs projection', () => {
+    const unchanged = {
+      data: [{ id: 'row-1', label: 'No media here' }],
+      meta: { count: 1 },
+    };
+    expect(projectMediaResponse(unchanged, [], true)).toBe(unchanged);
+  });
+
+  it('uses copy-on-write so unchanged sibling subtrees retain their original references', () => {
+    const untouchedSibling = { id: 'note-1', nested: { text: 'untouched' } };
+    const response = {
+      media: {
+        category: 'IMAGE',
+        cdnUrl: 'https://cdn.example/original.png',
+        id,
+      },
+      sibling: untouchedSibling,
+    };
+    const projected = projectMediaResponse(response, [preview], true) as {
+      media: { cdnUrl: string | null };
+      sibling: typeof untouchedSibling;
+    };
+
+    expect(projected).not.toBe(response);
+    expect(projected.media.cdnUrl).toBe(preview.grant.url);
+    expect(projected.sibling).toBe(untouchedSibling);
+    expect(response.media.cdnUrl).toBe('https://cdn.example/original.png');
   });
 });

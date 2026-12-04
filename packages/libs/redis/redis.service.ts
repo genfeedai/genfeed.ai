@@ -70,37 +70,45 @@ export class RedisService
       this.publisher.on('error', (err) =>
         this.logger.error('Redis Publisher Error', err, this.context),
       );
-      await Promise.race([
-        this.publisher.connect(),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error('Redis publisher connection timeout')),
-            RedisService.CONNECT_TIMEOUT_MS,
-          ),
-        ),
-      ]);
 
       this.subscriber = new Redis(clientOptions);
       this.subscriber.on('error', (err) =>
         this.logger.error('Redis Subscriber Error', err, this.context),
       );
       this.subscriber.on('message', (channel: string, message: string) => {
-        const parsedMessage = JSON.parse(message);
         // Emit for EventEmitter listeners
         this.emit('message', channel, message);
         // Call specific handlers
-        const handlers = this.handlers.get(channel) || [];
+        const handlers = this.handlers.get(channel);
+        if (!handlers?.length) {
+          return;
+        }
+        let parsedMessage: unknown;
+        try {
+          parsedMessage = JSON.parse(message);
+        } catch (error: unknown) {
+          this.logger.error(
+            `Failed to parse Redis pub/sub message on channel ${channel}`,
+            error,
+            this.context,
+          );
+          return;
+        }
         for (const h of handlers) {
           h(parsedMessage);
         }
       });
-      await Promise.race([
-        this.subscriber.connect(),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error('Redis subscriber connection timeout')),
-            RedisService.CONNECT_TIMEOUT_MS,
-          ),
+
+      await Promise.all([
+        this.withTimeout(
+          this.publisher.connect(),
+          RedisService.CONNECT_TIMEOUT_MS,
+          'Redis publisher connection timeout',
+        ),
+        this.withTimeout(
+          this.subscriber.connect(),
+          RedisService.CONNECT_TIMEOUT_MS,
+          'Redis subscriber connection timeout',
         ),
       ]);
 

@@ -23,7 +23,12 @@ function createService(
   flags: Record<string, boolean> = RELEASED_FLAGS,
 ) {
   const prisma = {
-    organization: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
+    organization: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: 'org-1',
+        settings: { id: 'settings-1' },
+      }),
+    },
     organizationSetting: {
       findUnique: vi.fn().mockResolvedValue({ isReleasePreviewEnabled }),
     },
@@ -102,9 +107,7 @@ describe('OrganizationModuleAccessService', () => {
 
   it('skips optional background fills for unverifiable access while admitting released work', async () => {
     const { service, prisma } = createService();
-    prisma.organizationSetting.findUnique.mockRejectedValueOnce(
-      new Error('offline'),
-    );
+    prisma.organization.findFirst.mockRejectedValueOnce(new Error('offline'));
     await expect(service.canStartWork('org-1', 'analytics')).resolves.toBe(
       false,
     );
@@ -113,12 +116,8 @@ describe('OrganizationModuleAccessService', () => {
     );
   });
 
-  it('admits work in a module the organization hides from its members', async () => {
+  it('admits work in a module the organization hides from its members in a single relational query', async () => {
     const { service, prisma, paidAccess } = createService();
-    prisma.organizationSetting.findUnique.mockResolvedValue({
-      isReleasePreviewEnabled: false,
-      moduleOverrides: { playground: false, turbo: false },
-    });
     await expect(
       service.assertAccess('org-1', 'playground'),
     ).resolves.toBeUndefined();
@@ -127,8 +126,9 @@ describe('OrganizationModuleAccessService', () => {
     ).resolves.toBeUndefined();
     expect(prisma.organization.findFirst).toHaveBeenCalledWith({
       where: { id: 'org-1', isDeleted: false },
-      select: { id: true },
+      select: { id: true, settings: { select: { id: true } } },
     });
+    expect(prisma.organizationSetting.findUnique).not.toHaveBeenCalled();
     expect(paidAccess.isSubscriptionGatedFresh).not.toHaveBeenCalled();
   });
 
@@ -264,7 +264,10 @@ describe('OrganizationModuleAccessService', () => {
       status: 503,
     });
     expect(prisma.organizationSetting.findUnique).not.toHaveBeenCalled();
-    prisma.organizationSetting.findUnique.mockResolvedValueOnce(null);
+    prisma.organization.findFirst.mockResolvedValueOnce({
+      id: 'org-1',
+      settings: null,
+    });
     await expect(service.assertAccess('org-1', 'turbo')).rejects.toMatchObject({
       status: 503,
     });

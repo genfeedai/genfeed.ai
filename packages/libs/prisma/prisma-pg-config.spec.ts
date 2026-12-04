@@ -8,11 +8,13 @@ let tempDirectories: string[] = [];
 
 const defaultPool = {
   connectionTimeoutMillis: 10_000,
+  idle_in_transaction_session_timeout: 60_000,
   idleTimeoutMillis: 300_000,
   keepAlive: true,
   max: 10,
   maxLifetimeSeconds: 1_800,
   min: 2,
+  statement_timeout: 30_000,
 } as const;
 
 function pgUrl(host: string, query = ''): string {
@@ -115,7 +117,7 @@ describe('createPrismaPgConfig', () => {
   it('resolves Prisma pool params into pg pool config and strips them', () => {
     const connectionString = pgUrl(
       'db.example.com',
-      '?schema=public&sslmode=require&connection_limit=5&pool_timeout=20',
+      '?schema=public&sslmode=require&connection_limit=5&pool_timeout=20&statement_timeout=45000&idle_in_transaction_session_timeout=90000',
     );
 
     expect(createPrismaPgConfig(connectionString)).toEqual({
@@ -123,7 +125,9 @@ describe('createPrismaPgConfig', () => {
       ssl: true,
       ...defaultPool,
       connectionTimeoutMillis: 20_000,
+      idle_in_transaction_session_timeout: 90_000,
       max: 5,
+      statement_timeout: 45_000,
     });
   });
 

@@ -68,14 +68,13 @@ describe('Motion existing-work cancellation admission', () => {
 
     const admission = new OrganizationModuleAccessService(
       {
-        organization: { findFirst: async () => ({ id: 'org-1' }) },
-        organizationSetting: {
-          findUnique: async () => {
+        organization: {
+          findFirst: async () => {
             reads.settings += 1;
             if (isSettingsDown) {
               throw new Error('settings unavailable');
             }
-            return { moduleOverrides: { motion: false } };
+            return { id: 'org-1', settings: { id: 'settings-1' } };
           },
         },
       } as unknown as ConstructorParameters<

@@ -147,7 +147,8 @@ async function main() {
     const app = await NestFactory.create<NestExpressApplication>(AppModule, {
       abortOnError: false,
       logger: ['error'],
-      snapshot: true,
+      // biome-ignore lint/style/noProcessEnv: NestFactory.create runs before ConfigService exists
+      snapshot: process.env.NODE_ENV === 'development',
     });
     bootstrapLogger.log('API bootstrap: Nest application created');
 
@@ -480,6 +481,9 @@ async function main() {
     };
 
     expressApp.use('/admin/queues', bullBoardAuth, bullBoardRouter);
+    app.getHttpServer().once('close', () => {
+      void bullBoardRouter.close();
+    });
 
     // Sentry API-GENFEED-AI-71 / 72: refuse to bind the listener when the
     // running Prisma Article client still selects the retired title column or

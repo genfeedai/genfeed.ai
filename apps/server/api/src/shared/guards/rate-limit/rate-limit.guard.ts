@@ -55,13 +55,18 @@ export class RateLimitGuard implements CanActivate {
 
     const windowMs = rateLimitOptions.windowMs || 60000; // Default 1 minute
     const limit = rateLimitOptions.limit || 100; // Default 100 requests
+    const ttlSeconds = Math.ceil(windowMs / 1000);
 
-    // Get current count from cache
-    const currentCount = await this.cacheService.incr(key, 1);
-
-    // If this is the first request, set expiry
-    if (currentCount === 1) {
-      await this.cacheService.expire(key, Math.ceil(windowMs / 1000));
+    // Atomically increment and ensure expiry in a single Lua script round-trip
+    // so a crash between INCR and EXPIRE can never leak a TTL-less key.
+    let currentCount: number;
+    if (typeof this.cacheService.incrWithExpire === 'function') {
+      currentCount = await this.cacheService.incrWithExpire(key, ttlSeconds, 1);
+    } else {
+      currentCount = await this.cacheService.incr(key, 1);
+      if (currentCount === 1) {
+        await this.cacheService.expire(key, ttlSeconds);
+      }
     }
 
     // A shared window says nothing about this caller's own allowance.

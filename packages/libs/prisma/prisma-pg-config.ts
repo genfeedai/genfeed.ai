@@ -13,6 +13,8 @@ const DEFAULT_POOL_MIN = 2;
 const DEFAULT_POOL_IDLE_TIMEOUT_MS = 300_000;
 const DEFAULT_POOL_ACQUIRE_TIMEOUT_MS = 10_000;
 const DEFAULT_POOL_MAX_LIFETIME_SECONDS = 1_800;
+const DEFAULT_STATEMENT_TIMEOUT_MS = 30_000;
+const DEFAULT_IDLE_IN_TRANSACTION_SESSION_TIMEOUT_MS = 60_000;
 
 export type PrismaPgConnectionConfig = {
   connectionString: string;
@@ -22,6 +24,8 @@ export type PrismaPgConnectionConfig = {
   connectionTimeoutMillis: number;
   maxLifetimeSeconds: number;
   keepAlive: boolean;
+  statement_timeout: number;
+  idle_in_transaction_session_timeout: number;
   ssl?:
     | boolean
     | {
@@ -38,6 +42,8 @@ type PrismaPgPoolConfig = Pick<
   | 'connectionTimeoutMillis'
   | 'maxLifetimeSeconds'
   | 'keepAlive'
+  | 'statement_timeout'
+  | 'idle_in_transaction_session_timeout'
 >;
 
 export type PrismaPgConfigOptions = {
@@ -110,15 +116,26 @@ function resolvePoolConfig(databaseUrl: URL | undefined): PrismaPgPoolConfig {
   const poolTimeoutSeconds = parsePositiveInteger(
     databaseUrl?.searchParams.get('pool_timeout') ?? null,
   );
+  const statementTimeoutMs =
+    parsePositiveInteger(
+      databaseUrl?.searchParams.get('statement_timeout') ?? null,
+    ) ?? DEFAULT_STATEMENT_TIMEOUT_MS;
+  const idleInTransactionTimeoutMs =
+    parsePositiveInteger(
+      databaseUrl?.searchParams.get('idle_in_transaction_session_timeout') ??
+        null,
+    ) ?? DEFAULT_IDLE_IN_TRANSACTION_SESSION_TIMEOUT_MS;
   return {
     connectionTimeoutMillis: poolTimeoutSeconds
       ? poolTimeoutSeconds * 1000
       : DEFAULT_POOL_ACQUIRE_TIMEOUT_MS,
+    idle_in_transaction_session_timeout: idleInTransactionTimeoutMs,
     idleTimeoutMillis: DEFAULT_POOL_IDLE_TIMEOUT_MS,
     keepAlive: true,
     max,
     maxLifetimeSeconds: DEFAULT_POOL_MAX_LIFETIME_SECONDS,
     min: Math.min(DEFAULT_POOL_MIN, max),
+    statement_timeout: statementTimeoutMs,
   };
 }
 
@@ -156,7 +173,12 @@ export function createPrismaPgConfig(
   const databaseUrl = parseDatabaseUrl(connectionString);
   const sslMode = databaseUrl?.searchParams.get('sslmode')?.toLowerCase();
   const poolConfig = resolvePoolConfig(databaseUrl);
-  const poolParamKeys = ['connection_limit', 'pool_timeout'] as const;
+  const poolParamKeys = [
+    'connection_limit',
+    'pool_timeout',
+    'statement_timeout',
+    'idle_in_transaction_session_timeout',
+  ] as const;
   const poolAndSslParamKeys = ['sslmode', 'ssl', ...poolParamKeys] as const;
 
   if (sslMode === 'disable') {

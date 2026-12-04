@@ -25,7 +25,7 @@ export class CacheInvalidationService {
    * No-ops silently when keys array is empty.
    */
   async invalidate(...keys: string[]): Promise<void> {
-    if (!keys.length) {
+    if (!keys.length || !this.cacheClientService.isReady) {
       return;
     }
 

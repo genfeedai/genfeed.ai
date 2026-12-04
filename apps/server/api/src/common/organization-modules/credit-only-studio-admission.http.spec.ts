@@ -68,15 +68,10 @@ describe('credit-only Studio HTTP admission', () => {
     });
     const admission = new OrganizationModuleAccessService(
       {
-        organization: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
-        organizationSetting: {
-          findUnique: vi.fn().mockResolvedValue({
-            moduleOverrides: {
-              motion: false,
-              turbo: false,
-              automation: false,
-            },
-          }),
+        organization: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ id: 'org-1', settings: { id: 'settings-1' } }),
         },
       } as never,
       { isSubscriptionGatedFresh: paidGrant } as never,

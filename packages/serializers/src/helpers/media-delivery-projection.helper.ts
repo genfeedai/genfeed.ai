@@ -136,6 +136,93 @@ function walkRecords(
   }
 }
 
+function isBrandRecord(record: Record<string, unknown>): boolean {
+  return (
+    record.type === 'brand' ||
+    (typeof record.slug === 'string' &&
+      ('logo' in record || 'banner' in record))
+  );
+}
+
+function isOrganizationSettingRecord(record: Record<string, unknown>): boolean {
+  return (
+    record.type === 'organization-setting' || 'defaultAvatarPhotoUrl' in record
+  );
+}
+
+export interface MediaResponseInventory {
+  assetIds: string[];
+  hasMediaNodes: boolean;
+  hasSocialAvatars: boolean;
+  ingredientIds: string[];
+}
+
+/**
+ * Single-pass inventory of a response payload: collects canonical ingredient
+ * and asset identities and detects whether any media projection or social
+ * avatar signing is needed so responses without media can fast-return with
+ * zero allocations.
+ */
+export function inspectMediaResponse(
+  value: unknown,
+  isOrganizationView: boolean,
+): MediaResponseInventory {
+  const ingredientIds = new Set<string>();
+  const assetIds = new Set<string>();
+  let hasMediaNodes = false;
+  let hasSocialAvatars = false;
+
+  const walk = (current: unknown): void => {
+    if (typeof current === 'string') {
+      if (!hasSocialAvatars && isSocialAvatarUrl(current)) {
+        hasSocialAvatars = true;
+      }
+      return;
+    }
+    if (Array.isArray(current)) {
+      for (let i = 0; i < current.length; i++) {
+        walk(current[i]);
+      }
+      return;
+    }
+    if (!isPlainObjectRecord(current)) return;
+
+    const ingredientId = ingredientIdentity(current);
+    if (ingredientId) {
+      ingredientIds.add(ingredientId);
+      hasMediaNodes = true;
+    }
+    const assetId = assetIdentity(current);
+    if (assetId) {
+      assetIds.add(assetId);
+      hasMediaNodes = true;
+    }
+    if (
+      !hasMediaNodes &&
+      (current.type === 'metadata' ||
+        (!isOrganizationView &&
+          (isBrandRecord(current) || isOrganizationSettingRecord(current))))
+    ) {
+      hasMediaNodes = true;
+    }
+
+    for (const key in current) {
+      if (Object.hasOwn(current, key)) {
+        walk(current[key]);
+      }
+    }
+  };
+
+  walk(value);
+
+  return {
+    assetIds: [...assetIds],
+    hasMediaNodes,
+    hasSocialAvatars,
+    ingredientIds: [...ingredientIds],
+  };
+}
+
 /** Inventory canonical record identities from known media response contracts. */
 export function ingredientResponseIds(value: unknown): string[] {
   const ids = new Set<string>();
@@ -157,8 +244,9 @@ export function assetResponseIds(value: unknown): string[] {
 
 /**
  * Typed record projection, including nested JSON:API and bootstrap/import
- * contracts. No arbitrary string is parsed, rewritten or signed here. Cached
- * objects are copied; authorization always comes from canonical scoped rows.
+ * contracts. No arbitrary string is parsed, rewritten or signed here. Uses
+ * copy-on-write so cached inputs are never mutated while unchanged subtrees
+ * keep their original references with zero allocations.
  */
 export function projectMediaResponse(
   value: unknown,
@@ -176,41 +264,96 @@ export function projectMediaResponse(
   );
   const assetUrls = new Map(assets.map((asset) => [asset.assetId, asset.url]));
   const project = (input: unknown): unknown => {
-    if (Array.isArray(input)) return input.map(project);
+    if (Array.isArray(input)) {
+      let output: unknown[] | undefined;
+      for (let i = 0; i < input.length; i++) {
+        const entry = input[i];
+        const projected = project(entry);
+        if (projected !== entry) {
+          if (!output) {
+            output = input.slice(0, i);
+          }
+          output.push(projected);
+        } else if (output) {
+          output.push(entry);
+        }
+      }
+      return output ?? input;
+    }
     if (!isPlainObjectRecord(input)) return input;
-    const output = Object.fromEntries(
-      Object.entries(input).map(([key, entry]) => [key, project(entry)]),
-    );
+
+    let output: Record<string, unknown> | undefined;
+    const keys = Object.keys(input);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      const entry = input[key];
+      const projected = project(entry);
+      if (projected !== entry) {
+        if (!output) {
+          output = {};
+          for (let j = 0; j < i; j++) {
+            const prevKey = keys[j];
+            output[prevKey] = input[prevKey];
+          }
+        }
+        output[key] = projected;
+      } else if (output) {
+        output[key] = entry;
+      }
+    }
+
+    const ingredientId = ingredientIdentity(input);
+    const assetId = ingredientId ? undefined : assetIdentity(input);
+    const isMetadata = !ingredientId && !assetId && input.type === 'metadata';
+    const isPublicBrand =
+      !ingredientId &&
+      !assetId &&
+      !isMetadata &&
+      !isOrganizationView &&
+      isBrandRecord(input);
+    const isPublicOrgSetting =
+      !ingredientId &&
+      !assetId &&
+      !isMetadata &&
+      !isPublicBrand &&
+      !isOrganizationView &&
+      isOrganizationSettingRecord(input);
+
+    if (
+      !ingredientId &&
+      !assetId &&
+      !isMetadata &&
+      !isPublicBrand &&
+      !isPublicOrgSetting
+    ) {
+      return output ?? input;
+    }
+
+    const clonedOutput = output ?? { ...input };
     const isResource =
       typeof input.type === 'string' &&
       typeof input.id === 'string' &&
       isPlainObjectRecord(input.attributes);
     const fields = isResource
-      ? { ...(output.attributes as Record<string, unknown>) }
-      : output;
-    const ingredientId = ingredientIdentity(input);
-    const assetId = assetIdentity(input);
-    if (ingredientId)
+      ? { ...(clonedOutput.attributes as Record<string, unknown>) }
+      : clonedOutput;
+
+    if (ingredientId) {
       projectIngredient(
         fields,
         ingredients.get(ingredientId),
         ingredientId,
         isOrganizationView,
       );
-    else if (assetId) {
+    } else if (assetId) {
       fields.cdnUrl = assetUrls.get(assetId) ?? null;
       for (const field of ['url', 'publicUrl'])
         if (field in fields) fields[field] = fields.cdnUrl;
       fields.cloudObjectKey = null;
       fields.origin = null;
-    } else if (input.type === 'metadata') {
+    } else if (isMetadata) {
       fields.result = metadata.get(String(input.id))?.grant.url ?? null;
-    } else if (
-      !isOrganizationView &&
-      (input.type === 'brand' ||
-        (typeof input.slug === 'string' &&
-          ('logo' in input || 'banner' in input)))
-    ) {
+    } else if (isPublicBrand) {
       // The logo and banner are brand identity, not generated media: their
       // asset records were already projected above (signed for the brand's own
       // members, null when unavailable), so only the original reference images
@@ -218,14 +361,11 @@ export function projectMediaResponse(
       fields.references = null;
       fields.logoUrl = projectedAssetUrl(fields.logo);
       fields.bannerUrl = projectedAssetUrl(fields.banner);
-    } else if (
-      !isOrganizationView &&
-      (input.type === 'organization-setting' ||
-        'defaultAvatarPhotoUrl' in input)
-    ) {
+    } else if (isPublicOrgSetting) {
       fields.defaultAvatarPhotoUrl = null;
     }
-    return isResource ? { ...output, attributes: fields } : fields;
+
+    return isResource ? { ...clonedOutput, attributes: fields } : fields;
   };
   return project(value);
 }
@@ -326,20 +466,40 @@ export function projectSocialAvatarUrls(
     }
   }
   if (Array.isArray(value)) {
-    const projected = value.map((entry) =>
-      projectSocialAvatarUrls(entry, signUrl),
-    );
-    return projected.some((entry, index) => entry !== value[index])
-      ? projected
-      : value;
+    let output: unknown[] | undefined;
+    for (let i = 0; i < value.length; i++) {
+      const entry = value[i];
+      const projected = projectSocialAvatarUrls(entry, signUrl);
+      if (projected !== entry) {
+        if (!output) {
+          output = value.slice(0, i);
+        }
+        output.push(projected);
+      } else if (output) {
+        output.push(entry);
+      }
+    }
+    return output ?? value;
   }
   if (!isPlainObjectRecord(value)) return value;
-  let hasChanged = false;
-  const output: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value)) {
+  let output: Record<string, unknown> | undefined;
+  const keys = Object.keys(value);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const entry = value[key];
     const projected = projectSocialAvatarUrls(entry, signUrl);
-    if (projected !== entry) hasChanged = true;
-    output[key] = projected;
+    if (projected !== entry) {
+      if (!output) {
+        output = {};
+        for (let j = 0; j < i; j++) {
+          const prevKey = keys[j];
+          output[prevKey] = value[prevKey];
+        }
+      }
+      output[key] = projected;
+    } else if (output) {
+      output[key] = entry;
+    }
   }
-  return hasChanged ? output : value;
+  return output ?? value;
 }

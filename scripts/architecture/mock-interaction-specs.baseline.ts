@@ -322,7 +322,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'packages/libs/bootstrap/run-service.spec.ts',
   'packages/libs/logger/logger.service.spec.ts',
   'packages/libs/redis/in-process-redis.service.spec.ts',
-  'packages/libs/redis/redis.service.spec.ts',
   'packages/libs/websockets/websockets.gateway.spec.ts',
   // keep: Wire contract: the room and event payload published for each status.
   'packages/libs/websockets/websockets.service.spec.ts',

@@ -341,4 +341,46 @@ describe('RateLimitGuard shared daily window', () => {
     expect(setHeader).toHaveBeenCalledWith('X-RateLimit-Limit', 3);
     expect(setHeader).not.toHaveBeenCalledWith('X-RateLimit-Limit', 2);
   });
+
+  it('uses atomic incrWithExpire when available on CacheService so keys always receive a TTL', async () => {
+    const atomicCalls: Array<{ by: number; key: string; ttlSeconds: number }> =
+      [];
+    const cacheService = {
+      expire: vi.fn(),
+      incr: vi.fn(),
+      incrWithExpire: vi.fn(async (key: string, ttlSeconds: number, by = 1) => {
+        atomicCalls.push({ by, key, ttlSeconds });
+        return atomicCalls.length;
+      }),
+    };
+    const guard = new RateLimitGuard(
+      { get: vi.fn().mockReturnValue({ limit: 2, windowMs: 30_000 }) } as never,
+      cacheService as never,
+    );
+    const ctx = {
+      getHandler: vi.fn().mockReturnValue(() => {}),
+      switchToHttp: vi.fn().mockReturnValue({
+        getRequest: () => ({
+          connection: { remoteAddress: '10.0.0.1' },
+          headers: {},
+          ip: '10.0.0.1',
+          method: 'POST',
+          params: {},
+          path: '/atomic',
+          route: { path: '/atomic' },
+        }),
+        getResponse: () => ({ setHeader: vi.fn() }),
+      }),
+    };
+
+    await expect(guard.canActivate(ctx as never)).resolves.toBe(true);
+    await expect(guard.canActivate(ctx as never)).resolves.toBe(true);
+    await expect(guard.canActivate(ctx as never)).rejects.toThrow(
+      HttpException,
+    );
+    expect(atomicCalls).toHaveLength(3);
+    expect(atomicCalls[0].ttlSeconds).toBe(30);
+    expect(cacheService.incr).not.toHaveBeenCalled();
+    expect(cacheService.expire).not.toHaveBeenCalled();
+  });
 });

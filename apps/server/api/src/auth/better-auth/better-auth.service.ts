@@ -14,7 +14,13 @@ import {
 } from 'better-auth/cookies';
 import { toNodeHandler } from 'better-auth/node';
 import type { RequestHandler } from 'express';
-import { decodeProtectedHeader, importJWK, type JWK, jwtVerify } from 'jose';
+import {
+  type CryptoKey,
+  decodeProtectedHeader,
+  importJWK,
+  type JWK,
+  jwtVerify,
+} from 'jose';
 import {
   BETTER_AUTH_BASE_PATH,
   BETTER_AUTH_INSTANCE,
@@ -29,6 +35,11 @@ import type {
 interface CachedClaims {
   claims: IBetterAuthJwtClaims;
   expiresAtMs: number;
+}
+
+interface CachedJwksKey {
+  expiresAtMs: number;
+  key: CryptoKey | Uint8Array;
 }
 
 interface DesktopSessionEndpointResponse {
@@ -109,6 +120,7 @@ export function parseDesktopSessionCookie(
 // checks revocation, only signature + expiry.
 const CLAIMS_CACHE_TTL_MS = 60_000;
 const CLAIMS_CACHE_MAX_ENTRIES = 5_000;
+const JWKS_KEY_CACHE_TTL_MS = 5 * 60_000;
 
 /**
  * Thin wrapper around the constructed Better Auth instance (epic #735).
@@ -123,6 +135,7 @@ export class BetterAuthService {
   readonly basePath = BETTER_AUTH_BASE_PATH;
   private readonly handler: RequestHandler | null;
   private readonly claimsCache = new Map<string, CachedClaims>();
+  private readonly jwksKeyCache = new Map<string, CachedJwksKey>();
 
   constructor(
     @Inject(BETTER_AUTH_INSTANCE)
@@ -293,6 +306,30 @@ export class BetterAuthService {
       throw new UnauthorizedException('Invalid token');
     }
 
+    const cryptoKey = await this.resolveJwksKey(kid, alg);
+
+    try {
+      const { payload } = await jwtVerify(token, cryptoKey);
+      return payload as Record<string, unknown>;
+    } catch {
+      throw new UnauthorizedException('Invalid token');
+    }
+  }
+
+  private async resolveJwksKey(
+    kid: string,
+    alg: string | undefined,
+  ): Promise<CryptoKey | Uint8Array> {
+    const now = Date.now();
+    const cached = this.jwksKeyCache.get(kid);
+    if (cached && cached.expiresAtMs > now) {
+      return cached.key;
+    }
+
+    if (!this.instance) {
+      throw new UnauthorizedException('Invalid token');
+    }
+
     let keys: IJwksPublicKey[];
     try {
       const jwks = (await this.instance.api.getJwks()) as IJwksResponse;
@@ -301,15 +338,23 @@ export class BetterAuthService {
       throw new UnauthorizedException('Invalid token');
     }
 
+    const expiresAtMs = now + JWKS_KEY_CACHE_TTL_MS;
     const jwk = keys.find((key) => key.kid === kid);
     if (!jwk) {
+      this.jwksKeyCache.delete(kid);
       throw new UnauthorizedException('Invalid token');
     }
 
     try {
-      const cryptoKey = await importJWK(jwk as JWK, jwk.alg ?? alg ?? 'EdDSA');
-      const { payload } = await jwtVerify(token, cryptoKey);
-      return payload as Record<string, unknown>;
+      const imported = await importJWK(jwk as JWK, jwk.alg ?? alg ?? 'EdDSA');
+      // Prune expired entries on refresh so rotated kids do not accumulate.
+      for (const [cachedKid, entry] of this.jwksKeyCache) {
+        if (entry.expiresAtMs <= now) {
+          this.jwksKeyCache.delete(cachedKid);
+        }
+      }
+      this.jwksKeyCache.set(kid, { expiresAtMs, key: imported });
+      return imported;
     } catch {
       throw new UnauthorizedException('Invalid token');
     }

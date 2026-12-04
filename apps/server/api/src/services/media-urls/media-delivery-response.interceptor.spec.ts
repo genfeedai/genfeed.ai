@@ -303,15 +303,17 @@ describe('MediaDeliveryResponseInterceptor on an unauthenticated response with n
       switchToHttp: () => ({ getRequest: () => ({}) }),
     } as unknown as ExecutionContext;
 
+    const healthPayload = { status: 'ok' };
+    const emptyPayload = { data: null };
     const health = await lastValueFrom(
-      interceptor.intercept(context, { handle: () => of({ status: 'ok' }) }),
+      interceptor.intercept(context, { handle: () => of(healthPayload) }),
     );
     const empty = await lastValueFrom(
-      interceptor.intercept(context, { handle: () => of({ data: null }) }),
+      interceptor.intercept(context, { handle: () => of(emptyPayload) }),
     );
 
-    expect(health).toEqual({ status: 'ok' });
-    expect(empty).toEqual({ data: null });
+    expect(health).toBe(healthPayload);
+    expect(empty).toBe(emptyPayload);
     expect(queries).toEqual([]);
   });
 });
