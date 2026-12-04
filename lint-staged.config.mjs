@@ -8,6 +8,10 @@ export default {
     `bun scripts/architecture/check-e2e-recordings.ts ${files.join(' ')}`,
   'packages/twins/fixtures/**':
     'bun scripts/architecture/check-twin-fixtures.ts',
+  // Declarative structural rules (rules/ast-grep): a staged file may not carry
+  // more hits than its baseline.
+  '*.{ts,tsx}': (files) =>
+    `bun scripts/architecture/check-ast-grep.ts --files ${files.join(' ')}`,
   '*.{js,ts,jsx,tsx,json,css}': (files) =>
     `biome check --write --config-path=biome-staged.json --no-errors-on-unmatched ${files.join(' ')}`,
   // Same canonical raw-control scanner CI runs (scripts/ui/check-ui-guards.ts),

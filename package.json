@@ -38,6 +38,7 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "biome": "sh scripts/sh/biome.sh",
+    "ast-grep": "ast-grep",
     "audit:api": "bun run audit:api:endpoints && bun run audit:api:sql",
     "audit:api:endpoints": "bun run scripts/api-audit/endpoint-inventory.ts",
     "audit:api:smoke": "bun run scripts/api-audit/openapi-smoke.ts",
@@ -76,6 +77,7 @@
     "check:agent-instructions": "bun run scripts/architecture/check-agent-instructions.ts",
     "check:agent-tool-dispatch": "bun run scripts/architecture/check-agent-tool-dispatch.ts",
     "check:architecture": "bun run scripts/check-architecture.ts",
+    "check:ast-grep": "bun run scripts/architecture/check-ast-grep.ts",
     "check:bull-board-parity": "bun run scripts/architecture/check-bull-board-queue-parity.ts",
     "check:dead-code": "bun run scripts/architecture/check-dead-code.ts",
     "check:unused-message-keys": "bun run scripts/architecture/check-unused-message-keys.ts",
@@ -236,11 +238,12 @@
     "verify:agent-smoke-evidence": "bun run scripts/agent-eval/verify-live-evidence.ts"
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@ast-grep/cli": "0.51.3",
     "@biomejs/biome": "2.6.9",
     "@genfeedai/contracts": "workspace:*",
     "@genfeedai/helpers": "workspace:*",
     "@google/design.md": "0.4.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@nestjs/cli": "12.0.15",
     "@nestjs/testing": "12.6.3",
     "@playwright/test": "1.65.2",
