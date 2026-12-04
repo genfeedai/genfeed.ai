@@ -12,6 +12,28 @@ curl <control url>/journal         # every request, with the twin that answered
 curl -X POST <control url>/reset   # clear every twin's state and the journal
 ```
 
+## Twins
+
+| Twin | Hosts | Covers |
+| --- | --- | --- |
+| `stripe` | `api.stripe.com`, `checkout.stripe.com`, `billing.stripe.com` | The 16 call sites the app uses: customers (create, retrieve, search), prices, promotion codes, Checkout in payment, subscription and setup mode with a hosted page to pay, decline or expire, subscriptions (retrieve, cancel at period end, price swap), upcoming-invoice preview and its lines, invoice payments, payment intents with balance transactions, charges, billing portal, and webhooks signed with `Stripe-Signature`. |
+
+### Stripe
+
+`emulate` ships a Stripe emulator, but it returns route-level 404s for subscription retrieve and update, invoice lines and preview, billing portal and promotion codes, and its state cannot be extended by routes. So the Stripe twin is written here as one store, so a checkout, its subscription, invoice and payment stay consistent.
+
+Start the API with the twin's prices and secret, and send its webhooks to the real route:
+
+```bash
+bun run twins -- --api-origin http://127.0.0.1:3010 --stripe-webhook-secret whsec_twinFixture
+# STRIPE_WEBHOOK_SECRET=whsec_twinFixture
+# STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY=price_twinProMonthly   (see default-catalog.ts for the rest)
+```
+
+A checkout `url` opens the twin's page. Pay, decline or expire there; the real webhook handler then receives the events. `POST https://api.stripe.com/__twin/events/<id>/redeliver` sends an event again, to prove idempotency.
+
+The Stripe SDK ignores `HTTPS_PROXY`. Until the app builds its client with a proxy-aware agent ([#12040](https://github.com/genfeedai/genfeed.ai/issues/12040) found this), specs pass `createProxyAgent(engine)` from `src/testing/proxy-agent.ts` as `httpAgent`.
+
 ## Strict mode
 
 - A host with no twin answers `599` and shows in the journal with `twin: null`.
