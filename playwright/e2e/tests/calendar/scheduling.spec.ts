@@ -27,11 +27,11 @@ interface CurrentWeekDates {
 }
 
 /**
- * Monday 9am / Wednesday 11am UTC of the current week, plus their FullCalendar
- * day-cell `data-date` keys. The calendar renders in the selected brand's
- * schedule timezone and falls back to UTC when the brand has none (the e2e
- * brand has none), so the fixtures are expressed in UTC to land on the same
- * day and clock label regardless of the runner's or the pinned browser's zone.
+ * Monday 9am / Wednesday 11am / Thursday 3pm UTC of the current week, plus
+ * their FullCalendar day-cell `data-date` keys. The calendar renders in the
+ * selected brand's schedule timezone and falls back to the viewer's zone when
+ * the brand has none (the e2e brand has none). The describe block pins the
+ * browser to UTC, so these land on the same day and clock label on any runner.
  */
 function currentWeekUtcDates(): CurrentWeekDates {
   const now = new Date();
@@ -77,6 +77,10 @@ function dayColumn(page: Page, dateKey: string) {
 }
 
 test.describe('Calendar — Scheduling', () => {
+  // The e2e brand has no schedule timezone, so the calendar shows the viewer's
+  // zone. The fixtures are written in UTC, so the browser is pinned to UTC too.
+  test.use({ timezoneId: 'UTC' });
+
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,
