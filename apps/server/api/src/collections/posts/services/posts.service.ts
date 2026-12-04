@@ -36,7 +36,6 @@ import {
   findPublicationInsight,
   listPublicationInsights,
 } from '@api/collections/posts/services/post-publication-insights.read';
-import { withPublishedAtFromPublicationDate } from '@api/collections/posts/services/post-published-at.util';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import { assertNewPostReferences } from '@api/collections/posts/services/post-reference-scope.util';
 import { bindScheduledPublishApproval } from '@api/collections/posts/services/post-schedule-approval.util';
@@ -128,7 +127,6 @@ export type PostCreateInput = Omit<CreatePostDto, 'credentialId'> & {
 export type PostUpdateInput = Partial<UpdatePostDto> &
   PostGenerationUpdateFields & {
     agentStrategyId?: string;
-    publishedAt?: Date;
     brandId?: string;
     organizationId?: string;
     platform?: CredentialPlatform;
@@ -351,12 +349,7 @@ export class PostsService extends BaseService<
     if (!dto || typeof dto !== 'object')
       throw new ValidationException('Update data is required');
     const context = this.postLearningContext();
-    const patch = {
-      id,
-      dto: withPublishedAtFromPublicationDate(dto),
-      populate,
-      draftScope,
-    };
+    const patch = { id, dto, populate, draftScope };
     const result = await withLearningFenceEscalation((fenceScope) =>
       this.prisma.$transaction((tx) =>
         patchPostWithLearning(tx, context, patch, fenceScope),

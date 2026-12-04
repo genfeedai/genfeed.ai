@@ -16,6 +16,7 @@ import {
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { readPostGenerationReceipts } from '@api/collections/posts/services/post-generation-receipts.read';
 import { preparePostPatchWrite } from '@api/collections/posts/services/post-patch-write.util';
+import { withPublishedAtFromPublicationDate } from '@api/collections/posts/services/post-published-at.util';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import { assertStrategyCadenceAdmission } from '@api/collections/posts/services/post-strategy-cadence-admission.util';
 import type { PostUpdateInput } from '@api/collections/posts/services/posts.service';
@@ -568,7 +569,8 @@ export async function patchPostWithLearning(
   },
   fenceScope: LearningMutationFenceScope,
 ): Promise<PostLearningPatchResult> {
-  const { id, dto, populate, draftScope } = patch;
+  const { id, populate, draftScope } = patch;
+  const dto = withPublishedAtFromPublicationDate(patch.dto);
   const plan = await preparePostMutation(
     tx,
     id,
