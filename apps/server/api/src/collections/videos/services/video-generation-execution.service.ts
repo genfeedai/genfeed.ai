@@ -63,6 +63,8 @@ type StartedVideoGeneration = VideoGenerationProviderResult & {
   externalId: string;
 };
 
+const MAX_PARALLEL_VIDEO_OUTPUTS = 4;
+
 @Traced()
 @Injectable()
 export class VideoGenerationExecutionService {
@@ -256,39 +258,96 @@ export class VideoGenerationExecutionService {
     outputs: number,
     accepted: Set<string>,
   ): Promise<void> {
+    const allTasks: Promise<void>[] = [];
+    const inFlight = new Set<Promise<void>>();
+    let launchError: unknown;
+    let hasLaunchError = false;
+
     for (let index = 0; index < outputs; index += 1) {
-      const documents =
-        index === 0
-          ? {
-              ingredientData: context.ingredientData,
-              metadataData: context.metadataData,
-            }
-          : await this.createAdditionalDocuments(context);
-      const id = documents.ingredientData.id.toString();
-      if (index > 0) context.pendingIngredientIds.push(id);
-      await this.admitOutput(context, id, outputs);
-      const generation = await this.dispatch(
-        context,
-        index + 1,
-        [id],
-        documents.metadataData.id,
-      );
-      accepted.add(id);
-      await this.persistAcceptedOutput(
-        context,
-        id,
-        documents.metadataData.id,
-        generation,
-      );
-      await this.completeOrScheduleOutput(context, id, generation);
-      if (index > 0)
-        await this.createPlaceholderActivity({
-          brandId: context.brand.id,
-          ingredientId: documents.ingredientData.id,
-          model: context.model,
-          organizationId: context.user.organizationId,
-          userId: context.user.userId ?? context.user.id,
-        });
+      if (inFlight.size >= MAX_PARALLEL_VIDEO_OUTPUTS) {
+        await Promise.race(inFlight).catch(() => undefined);
+      }
+
+      let signalDispatchStarted!: () => void;
+      let rejectDispatchStarted!: (reason: unknown) => void;
+      const dispatchStarted = new Promise<void>((resolve, reject) => {
+        signalDispatchStarted = resolve;
+        rejectDispatchStarted = reject;
+      });
+      let started = false;
+      const markDispatchStarted = () => {
+        if (!started) {
+          started = true;
+          signalDispatchStarted();
+        }
+      };
+
+      const task = (async () => {
+        try {
+          const documents =
+            index === 0
+              ? {
+                  ingredientData: context.ingredientData,
+                  metadataData: context.metadataData,
+                }
+              : await this.createAdditionalDocuments(context);
+          const id = documents.ingredientData.id.toString();
+          if (index > 0) context.pendingIngredientIds.push(id);
+          await this.admitOutput(context, id, outputs);
+          const generation = await this.dispatch(
+            context,
+            index + 1,
+            [id],
+            documents.metadataData.id,
+            markDispatchStarted,
+          );
+          accepted.add(id);
+          await this.persistAcceptedOutput(
+            context,
+            id,
+            documents.metadataData.id,
+            generation,
+          );
+          await this.completeOrScheduleOutput(context, id, generation);
+          if (index > 0)
+            await this.createPlaceholderActivity({
+              brandId: context.brand.id,
+              ingredientId: documents.ingredientData.id,
+              model: context.model,
+              organizationId: context.user.organizationId,
+              userId: context.user.userId ?? context.user.id,
+            });
+        } catch (error: unknown) {
+          if (!started) {
+            started = true;
+            rejectDispatchStarted(error);
+          }
+          throw error;
+        }
+      })();
+
+      allTasks.push(task);
+      inFlight.add(task);
+      void task.finally(() => inFlight.delete(task)).catch(() => undefined);
+
+      try {
+        await dispatchStarted;
+      } catch (error: unknown) {
+        hasLaunchError = true;
+        launchError = error;
+        break;
+      }
+    }
+
+    const settled = await Promise.allSettled(allTasks);
+    if (hasLaunchError) {
+      throw launchError;
+    }
+    const firstFailure = settled.find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
+    if (firstFailure) {
+      throw firstFailure.reason;
     }
   }
 
@@ -429,6 +488,7 @@ export class VideoGenerationExecutionService {
     output?: number,
     ingredientIds: readonly string[] = [context.ingredientData.id.toString()],
     metadataId: string = context.metadataData.id,
+    onDispatchStarted?: () => void,
   ): Promise<StartedVideoGeneration> {
     const quote = (
       context.request as unknown as DeferredCreditsRequest | undefined
@@ -482,7 +542,7 @@ export class VideoGenerationExecutionService {
           );
         }
         try {
-          const result = await this.providerDispatchService.dispatch({
+          const dispatchPromise = this.providerDispatchService.dispatch({
             ...this.dispatchParams(context),
             idempotencyKey: this.idempotencyKey(ingredientIds),
             isRoutedOffer: true,
@@ -503,6 +563,8 @@ export class VideoGenerationExecutionService {
             onProviderJobQueued: (externalRef) =>
               this.storeQueuedJobRef(metadataId, externalRef),
           });
+          onDispatchStarted?.();
+          const result = await dispatchPromise;
           if (!result.externalId) throw this.generationStartError(output);
           context.modelProvider = result.provider;
           return { ...result, externalId: result.externalId };
@@ -541,7 +603,7 @@ export class VideoGenerationExecutionService {
         new MetadataEntity({ externalProvider }),
       );
     }
-    const result = await this.providerDispatchService.dispatch({
+    const dispatchPromise = this.providerDispatchService.dispatch({
       ...this.dispatchParams(context),
       idempotencyKey: this.idempotencyKey(ingredientIds),
       onProviderSubmissionStarted: () =>
@@ -549,6 +611,8 @@ export class VideoGenerationExecutionService {
       onProviderJobQueued: (externalRef) =>
         this.storeQueuedJobRef(metadataId, externalRef),
     });
+    onDispatchStarted?.();
+    const result = await dispatchPromise;
     if (!result.externalId) {
       throw this.generationStartError(output);
     }

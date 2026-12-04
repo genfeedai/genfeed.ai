@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import {
   type GenerationBillingRequest,
@@ -80,6 +81,8 @@ type OutputDocument = Pick<
   'ingredientData' | 'metadataData'
 >;
 
+const MAX_PARALLEL_IMAGE_OUTPUTS = 4;
+
 /**
  * Coordinates provider-neutral output persistence and completion behavior.
  * Provider request construction and response normalization live in the typed
@@ -97,10 +100,7 @@ export class ImageGenerationProviderDispatchService {
     OutputDocument[]
   >();
 
-  private readonly activeDocument = new WeakMap<
-    ImageGenerationContext,
-    OutputDocument
-  >();
+  private readonly activeDocument = new AsyncLocalStorage<OutputDocument>();
 
   private readonly submissionStarted = new WeakMap<
     ImageGenerationContext,
@@ -175,7 +175,7 @@ export class ImageGenerationProviderDispatchService {
       installRoutedFallback(
         {
           metadataService: this.metadataService,
-          getActiveDocument: (current) => this.activeDocument.get(current),
+          getActiveDocument: () => this.activeDocument.getStore(),
           prepareProvider: (current) => this.prepareProvider(current),
         },
         context,
@@ -279,7 +279,7 @@ export class ImageGenerationProviderDispatchService {
         providerRegistry: this.providerRegistry,
         metadataService: this.metadataService,
         getBatchDocuments: (current) => this.batchDocuments.get(current),
-        getActiveDocument: (current) => this.activeDocument.get(current),
+        getActiveDocument: () => this.activeDocument.getStore(),
         beginSubmission: (current, ids) => this.beginSubmission(current, ids),
         patchExternalId: (metadataId, result, current, ingredientId) =>
           this.patchExternalId(metadataId, result, current, ingredientId),
@@ -521,8 +521,41 @@ export class ImageGenerationProviderDispatchService {
       return this.handleProviderFailure(context, error, provider.failureLabel);
     }
 
-    for (let index = 1; index < context.outputs; index += 1) {
-      await this.createSequentialOutput(context, provider, pollIds);
+    const remainingCount = context.outputs - 1;
+    const trackInResponse = shouldTrackSequentialOutputInResponse(
+      provider.trackAdditionalOutputsInResponse,
+    );
+    for (
+      let start = 0;
+      start < remainingCount;
+      start += MAX_PARALLEL_IMAGE_OUTPUTS
+    ) {
+      const batchSize = Math.min(
+        MAX_PARALLEL_IMAGE_OUTPUTS,
+        remainingCount - start,
+      );
+      const settled = await Promise.allSettled(
+        Array.from({ length: batchSize }, () =>
+          this.createSequentialOutput(context, provider),
+        ),
+      );
+      let firstError: unknown;
+      let hasError = false;
+      for (const outcome of settled) {
+        if (outcome.status === 'fulfilled') {
+          if (trackInResponse) {
+            context.pendingIngredientIds.push(outcome.value);
+          } else {
+            pollIds.push(outcome.value);
+          }
+        } else if (!hasError) {
+          hasError = true;
+          firstError = outcome.reason;
+        }
+      }
+      if (hasError) {
+        throw firstError;
+      }
     }
 
     if (context.outputs > 1 && !provider.trackAdditionalOutputsInResponse) {
@@ -541,60 +574,53 @@ export class ImageGenerationProviderDispatchService {
   private async createSequentialOutput(
     context: ImageGenerationContext,
     provider: PreparedImageGenerationProvider,
-    pollIds: string[],
-  ): Promise<void> {
+  ): Promise<string> {
     let ingredientId: ImageGenerationSavedIngredient['id'] | null = null;
     try {
       const documents = await this.createAdditionalDocuments(context);
       ingredientId = documents.ingredientData.id;
       await this.admitOutput(context, ingredientId);
-      this.activeDocument.set(context, documents);
-      if (!provider.tracksSubmissionStarted)
-        this.beginSubmission(context, [ingredientId]);
-      const result = await provider.generate();
-      await Promise.all([
-        this.patchExternalId(
+      await this.activeDocument.run(documents, async () => {
+        if (!provider.tracksSubmissionStarted)
+          this.beginSubmission(context, [documents.ingredientData.id]);
+        const result = await provider.generate();
+        await Promise.all([
+          this.patchExternalId(
+            documents.metadataData.id,
+            result,
+            context,
+            documents.ingredientData.id,
+          ),
+          this.imagesService.patch(documents.ingredientData.id, {
+            promptId: context.promptData.id,
+          }),
+        ]);
+        await this.finalizeReturnedOutput(
+          context,
+          documents.ingredientData.id,
           documents.metadataData.id,
           result,
-          context,
-          documents.ingredientData.id,
-        ),
-        this.imagesService.patch(documents.ingredientData.id, {
-          promptId: context.promptData.id,
-        }),
-      ]);
-      await this.finalizeReturnedOutput(
-        context,
-        documents.ingredientData.id,
-        documents.metadataData.id,
-        result,
-      );
-
-      try {
-        await this.createPlaceholderActivity(
-          context,
-          documents.ingredientData.id,
         );
-      } catch (activityError: unknown) {
-        if (shouldFailAdditionalActivity(provider.additionalActivityFailure)) {
-          throw activityError;
+
+        try {
+          await this.createPlaceholderActivity(
+            context,
+            documents.ingredientData.id,
+          );
+        } catch (activityError: unknown) {
+          if (
+            shouldFailAdditionalActivity(provider.additionalActivityFailure)
+          ) {
+            throw activityError;
+          }
+          this.loggerService.error(
+            'Failed to publish placeholder activity for additional output',
+            { error: activityError },
+          );
         }
-        this.loggerService.error(
-          'Failed to publish placeholder activity for additional output',
-          { error: activityError },
-        );
-      }
+      });
 
-      const id = documents.ingredientData.id.toString();
-      if (
-        shouldTrackSequentialOutputInResponse(
-          provider.trackAdditionalOutputsInResponse,
-        )
-      ) {
-        context.pendingIngredientIds.push(id);
-      } else {
-        pollIds.push(id);
-      }
+      return documents.ingredientData.id.toString();
     } catch (error: unknown) {
       if (ingredientId) {
         return this.handleProviderFailure(
@@ -609,8 +635,6 @@ export class ImageGenerationProviderDispatchService {
         error,
       );
       throw error;
-    } finally {
-      this.activeDocument.delete(context);
     }
   }
 

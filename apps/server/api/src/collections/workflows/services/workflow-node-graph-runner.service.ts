@@ -65,6 +65,7 @@ type GraphExecutionState = {
   ownedClaimKeys: Set<string>;
   skippedNodes: Set<string>;
   startedAt: Date;
+  suspendedNodes: Set<string>;
   totalCreditsUsed: number;
   triggerEvent: TriggerEvent;
   workflow: ExecutableWorkflow;
@@ -72,8 +73,11 @@ type GraphExecutionState = {
 
 type GraphNodeStep =
   | { kind: 'continue' }
+  | { kind: 'suspended' }
   | { kind: 'break' }
   | { kind: 'return'; result: ExecutionRunResult };
+
+const MAX_PARALLEL_GRAPH_NODES = 4;
 
 type ClaimedGraphNode = {
   claim: ReturnType<typeof claimNodeOnce>;
@@ -148,10 +152,89 @@ export class WorkflowNodeGraphRunnerService {
       return initialized.result;
     }
     const state = initialized.state;
-    for (const nodeId of state.executionOrder) {
-      const step = await this.executeGraphNode(state, nodeId);
-      if (step.kind === 'return') return step.result;
-      if (step.kind === 'break') break;
+    const pending = [...state.executionOrder];
+    const inFlight = new Set<Promise<void>>();
+    let stopScheduling = false;
+    let earlyReturnResult: ExecutionRunResult | undefined;
+
+    while (pending.length > 0 || inFlight.size > 0) {
+      if (!stopScheduling) {
+        let index = 0;
+        while (
+          index < pending.length &&
+          inFlight.size < MAX_PARALLEL_GRAPH_NODES
+        ) {
+          const nodeId = pending[index];
+          if (
+            state.completedNodes.has(nodeId) ||
+            state.skippedNodes.has(nodeId) ||
+            state.suspendedNodes.has(nodeId)
+          ) {
+            pending.splice(index, 1);
+            continue;
+          }
+
+          if (!this.areNodeDependenciesReady(state, nodeId)) {
+            index += 1;
+            continue;
+          }
+
+          const node = state.workflow.nodes.find(
+            (candidate) => candidate.id === nodeId,
+          );
+          const isBarrierNode =
+            node?.type === 'reviewGate' || node?.type === 'delay';
+          if (isBarrierNode && inFlight.size > 0) {
+            index += 1;
+            continue;
+          }
+
+          pending.splice(index, 1);
+          const task = this.executeGraphNode(state, nodeId)
+            .then((step) => {
+              if (step.kind === 'return') {
+                earlyReturnResult ??= step.result;
+                stopScheduling = true;
+              } else if (step.kind === 'break') {
+                stopScheduling = true;
+              }
+            })
+            .finally(() => {
+              inFlight.delete(task);
+            });
+          inFlight.add(task);
+
+          if (isBarrierNode) {
+            break;
+          }
+        }
+      }
+
+      if (inFlight.size === 0) {
+        break;
+      }
+
+      await Promise.race(inFlight);
+    }
+
+    if (earlyReturnResult) {
+      return earlyReturnResult;
+    }
+    if (state.executionStatus === 'failed') {
+      return this.finalizeGraphExecution(state);
+    }
+    if (state.suspendedNodes.size > 0) {
+      return this.buildRunningResult(state);
+    }
+    const blockedNodeId = pending.find(
+      (nodeId) =>
+        !state.completedNodes.has(nodeId) && !state.skippedNodes.has(nodeId),
+    );
+    if (blockedNodeId) {
+      this.failGraphPass(
+        state,
+        `Dependencies not satisfied for node ${blockedNodeId}`,
+      );
     }
     return this.finalizeGraphExecution(state);
   }
@@ -184,6 +267,7 @@ export class WorkflowNodeGraphRunnerService {
       ownedClaimKeys,
       skippedNodes: new Set(skippedNodes.map((node) => node.id)),
       startedAt: options.startedAt,
+      suspendedNodes: new Set<string>(),
       totalCreditsUsed: 0,
       triggerEvent,
       workflow,
@@ -486,7 +570,8 @@ export class WorkflowNodeGraphRunnerService {
           workflowVersionId: state.workflow.versionId,
         }));
       if (ownsSuspension) {
-        return { kind: 'return', result: this.buildRunningResult(state) };
+        state.suspendedNodes.add(node.id);
+        return { kind: 'suspended' };
       }
       return this.failGraphPass(
         state,
@@ -588,7 +673,9 @@ export class WorkflowNodeGraphRunnerService {
         node,
         initialResult,
       );
-      if (settled.kind === 'return') return settled;
+      if (settled.kind === 'return' || settled.kind === 'suspended') {
+        return settled;
+      }
       await this.completeGraphNodeClaims(
         state,
         node.id,
@@ -616,6 +703,7 @@ export class WorkflowNodeGraphRunnerService {
     initialResult: NodeExecutionResult,
   ): Promise<
     | { kind: 'return'; result: ExecutionRunResult }
+    | { kind: 'suspended' }
     | {
         kind: 'settled';
         inlineContinuationId?: string;
@@ -652,11 +740,13 @@ export class WorkflowNodeGraphRunnerService {
       workflowVersionId: state.workflow.versionId,
     });
     if (attached.kind === 'settled-elsewhere') {
-      return { kind: 'return', result: this.buildRunningResult(state) };
+      state.suspendedNodes.add(node.id);
+      return { kind: 'suspended' };
     }
     if (attached.kind === 'waiting') {
       state.nodeResults.set(node.id, initialResult);
       state.totalCreditsUsed += initialResult.creditsUsed;
+      state.suspendedNodes.add(node.id);
       await this.progressService.trackNodeResult(
         state.executionId,
         node.id,
@@ -667,7 +757,7 @@ export class WorkflowNodeGraphRunnerService {
           status: WorkflowExecutionStatus.RUNNING,
         },
       );
-      return { kind: 'return', result: this.buildRunningResult(state) };
+      return { kind: 'suspended' };
     }
     return {
       inlineContinuationId: attached.continuationId,

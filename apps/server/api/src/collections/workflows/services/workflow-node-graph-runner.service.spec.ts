@@ -467,4 +467,207 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
     expect(result.error).toContain('Post held for review');
     expect(result.error).not.toContain('Conflict Exception');
   });
+
+  it('executes independent ready DAG branches concurrently up to maxConcurrency before running their join node', async () => {
+    const parallelRunner = new WorkflowNodeGraphRunnerService(
+      engineAdapter as never,
+      new WorkflowExecutionGraphService(),
+      progressService as never,
+      nodeProgressTracker as never,
+      reviewGateService as never,
+      undefined,
+      undefined,
+      undefined,
+    );
+
+    const branchNodes = [
+      'branch-1',
+      'branch-2',
+      'branch-3',
+      'branch-4',
+      'branch-5',
+    ].map((id) =>
+      createExecutableActionNode({
+        actionId: 'publish',
+        id,
+        label: id,
+      }),
+    );
+    const joinNode = createExecutableActionNode({
+      actionId: 'publish',
+      id: 'join',
+      label: 'Join',
+    });
+
+    const dag: ExecutableWorkflow = {
+      ...workflow,
+      edges: branchNodes.map((b, index) => ({
+        id: `e-${index}`,
+        source: b.id,
+        sourceHandle: 'out',
+        target: joinNode.id,
+        targetHandle: `in-${index}`,
+      })),
+      nodes: [...branchNodes, joinNode],
+    };
+
+    let inFlight = 0;
+    let maxConcurrent = 0;
+    const completedBeforeJoin = new Set<string>();
+    let releaseBatch!: () => void;
+    let fourStarted!: () => void;
+    let startedCount = 0;
+    const batchGate = new Promise<void>((resolve) => {
+      releaseBatch = resolve;
+    });
+    const fourStartedPromise = new Promise<void>((resolve) => {
+      fourStarted = resolve;
+    });
+
+    engineAdapter.executeNode.mockImplementation(
+      async (current: ExecutableNode): Promise<NodeExecutionResult> => {
+        if (current.id === 'join') {
+          expect(completedBeforeJoin.size).toBe(5);
+          return {
+            creditsUsed: 0,
+            nodeId: current.id,
+            output: 'joined',
+            retryCount: 0,
+            startedAt: new Date(),
+            status: 'completed',
+          };
+        }
+        inFlight += 1;
+        maxConcurrent = Math.max(maxConcurrent, inFlight);
+        startedCount += 1;
+        if (startedCount === 4) {
+          fourStarted();
+        }
+        if (startedCount <= 4) {
+          await batchGate;
+        }
+        inFlight -= 1;
+        completedBeforeJoin.add(current.id);
+        return {
+          creditsUsed: 0,
+          nodeId: current.id,
+          output: `out:${current.id}`,
+          retryCount: 0,
+          startedAt: new Date(),
+          status: 'completed',
+        };
+      },
+    );
+
+    const runPromise = parallelRunner.executeNodeGraph(
+      dag,
+      triggerEvent,
+      'execution-parallel',
+      {
+        startedAt: new Date(),
+        workflowLabel: 'Parallel DAG',
+      },
+    );
+
+    await fourStartedPromise;
+    expect(maxConcurrent).toBe(4);
+    releaseBatch();
+
+    const result = await runPromise;
+    expect(result.status).toBe('completed');
+    expect(result.nodeResults.get('join')?.output).toBe('joined');
+  });
+
+  it('continues dispatching independent sibling branches when a provider-callback node suspends', async () => {
+    const continuationService = {
+      attachInitialOutput: vi.fn().mockResolvedValue({ kind: 'waiting' }),
+    };
+    const parallelRunner = new WorkflowNodeGraphRunnerService(
+      engineAdapter as never,
+      new WorkflowExecutionGraphService(),
+      progressService as never,
+      nodeProgressTracker as never,
+      reviewGateService as never,
+      undefined,
+      undefined,
+      continuationService as never,
+    );
+
+    const asyncBranch = createExecutableActionNode({
+      actionId: 'imageGen',
+      id: 'async-branch',
+      label: 'Async Branch',
+    });
+    const dependentChild = createExecutableActionNode({
+      actionId: 'publish',
+      id: 'dependent-child',
+      label: 'Dependent Child',
+    });
+    const siblingBranch = createExecutableActionNode({
+      actionId: 'publish',
+      id: 'sibling-branch',
+      label: 'Sibling Branch',
+    });
+
+    const dag: ExecutableWorkflow = {
+      ...workflow,
+      edges: [
+        {
+          id: 'e-dep',
+          source: asyncBranch.id,
+          sourceHandle: 'out',
+          target: dependentChild.id,
+          targetHandle: 'in',
+        },
+      ],
+      nodes: [asyncBranch, dependentChild, siblingBranch],
+    };
+
+    const executed: string[] = [];
+    engineAdapter.executeNode.mockImplementation(
+      async (current: ExecutableNode): Promise<NodeExecutionResult> => {
+        executed.push(current.id);
+        if (current.id === 'async-branch') {
+          return {
+            creditsUsed: 0,
+            nodeId: current.id,
+            output: {
+              id: 'ing-async-1',
+              model: 'flux',
+              provider: 'replicate',
+              status: 'PROCESSING',
+            },
+            retryCount: 0,
+            startedAt: new Date(),
+            status: 'running',
+          };
+        }
+        return {
+          creditsUsed: 0,
+          nodeId: current.id,
+          output: `done:${current.id}`,
+          retryCount: 0,
+          startedAt: new Date(),
+          status: 'completed',
+        };
+      },
+    );
+
+    const result = await parallelRunner.executeNodeGraph(
+      dag,
+      triggerEvent,
+      'execution-suspend',
+      {
+        startedAt: new Date(),
+        workflowLabel: 'Suspend + Sibling DAG',
+      },
+    );
+
+    expect(result.status).toBe('running');
+    expect(executed).toContain('async-branch');
+    expect(executed).toContain('sibling-branch');
+    expect(executed).not.toContain('dependent-child');
+    expect(result.nodeResults.get('sibling-branch')?.status).toBe('completed');
+    expect(result.nodeResults.get('dependent-child')).toBeUndefined();
+  });
 });

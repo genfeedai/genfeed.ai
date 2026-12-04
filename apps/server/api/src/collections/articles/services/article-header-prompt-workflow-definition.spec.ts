@@ -28,7 +28,7 @@ describe('article header prompt workflow definitions', () => {
     expect(headerFanOut?.data.config.actionId).toBe('workflow.for-each');
     expect(headerFanOut?.data.config.parameters).toMatchObject({
       childWorkflowId: ARTICLE_HEADER_PROMPT_WORKFLOW_ID,
-      maxConcurrency: 1,
+      maxConcurrency: 4,
       mode: 'await',
     });
     expect(definition.definition.edges).toContainEqual(

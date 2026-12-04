@@ -76,31 +76,37 @@ describe('S3StorageProvider', () => {
 
   describe('readVersionedBytes', () => {
     it.each([
-      ['version-1', 's3:v:version-1'],
-      [undefined, 's3:e:"etag"'],
+      ['version-1', 's3:v:version-1', { VersionId: 'version-1' }],
+      [undefined, 's3:e:"etag"', { IfMatch: '"etag"' }],
     ])(
-      'returns the pin captured by the read (%s)',
-      async (VersionId, token) => {
-        const metadata = { ContentLength: 5, ETag: '"etag"', VersionId };
-        mockSend.mockResolvedValueOnce(metadata).mockResolvedValueOnce({
-          ...metadata,
+      'returns the pin captured by the read (%s) in a single GET',
+      async (VersionId, token, expectedParams) => {
+        mockSend.mockResolvedValueOnce({
           Body: Readable.from([Buffer.from('hello')]),
+          ContentLength: 5,
+          ETag: '"etag"',
+          VersionId,
         });
         const provider = new S3StorageProvider({ bucket: 'bucket' });
         expect(
           await provider.readVersionedBytes('image.png', {
+            expectedVersion: token,
             maxBytes: 20,
             timeoutMs: 1000,
-            expectedVersion: token,
           }),
         ).toEqual({ bytes: Buffer.from('hello'), version: token });
-        expect(mockSend.mock.calls[1][0].params).toMatchObject({
-          IfMatch: '"etag"',
-        });
+        expect(mockSend).toHaveBeenCalledTimes(1);
+        expect(mockSend.mock.calls[0][0].params).toMatchObject(expectedParams);
       },
     );
-    it('rejects an oversized versioned object before GET', async () => {
-      mockSend.mockResolvedValueOnce({ ContentLength: 21, ETag: '"etag"' });
+    it('rejects an oversized versioned object and destroys the body without buffering', async () => {
+      const body = Readable.from([Buffer.alloc(21, 1)]);
+      const destroySpy = vi.spyOn(body, 'destroy');
+      mockSend.mockResolvedValueOnce({
+        Body: body,
+        ContentLength: 21,
+        ETag: '"etag"',
+      });
       const provider = new S3StorageProvider({ bucket: 'bucket' });
       await expect(
         provider.readVersionedBytes('image.png', {
@@ -109,18 +115,26 @@ describe('S3StorageProvider', () => {
         }),
       ).rejects.toThrow('storage_read_limit_exceeded');
       expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(destroySpy).toHaveBeenCalled();
     });
-    it('rejects a stale pin before sending GET', async () => {
-      mockSend.mockResolvedValueOnce({ ContentLength: 5, ETag: '"etag"' });
+    it('rejects a stale pin on a single conditional GET', async () => {
+      mockSend.mockResolvedValueOnce({
+        Body: Readable.from([Buffer.from('hello')]),
+        ContentLength: 5,
+        ETag: '"etag"',
+      });
       const provider = new S3StorageProvider({ bucket: 'bucket' });
       await expect(
         provider.readVersionedBytes('image.png', {
+          expectedVersion: 's3:e:old',
           maxBytes: 20,
           timeoutMs: 1000,
-          expectedVersion: 's3:e:old',
         }),
       ).rejects.toThrow('storage_read_changed');
       expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(mockSend.mock.calls[0][0].params).toMatchObject({
+        IfMatch: 'old',
+      });
     });
   });
   describe('constructor options', () => {
@@ -214,6 +228,30 @@ describe('S3StorageProvider', () => {
       ];
       expect(command.params.Key).toBe('images/org-1/nested/photo.png');
     });
+
+    it('sets immutable CacheControl by default and honors caller override', async () => {
+      mockSend.mockResolvedValue({});
+      const provider = new S3StorageProvider({ bucket: 'b' });
+
+      await provider.upload(Buffer.from('a'), 'images/a.png', 'image/png');
+      await provider.upload(
+        Buffer.from('b'),
+        'images/b.png',
+        'image/png',
+        'no-cache',
+      );
+
+      const [first] = mockSend.mock.calls[0] as [
+        { params: Record<string, unknown> },
+      ];
+      const [second] = mockSend.mock.calls[1] as [
+        { params: Record<string, unknown> },
+      ];
+      expect(first.params.CacheControl).toBe(
+        'public, max-age=31536000, immutable',
+      );
+      expect(second.params.CacheControl).toBe('no-cache');
+    });
   });
 
   describe('uploadFromFile', () => {
@@ -290,7 +328,33 @@ describe('S3StorageProvider', () => {
         { params: Record<string, unknown> },
       ];
       expect(first.params.ContentType).toBe('application/octet-stream');
+      expect(first.params.CacheControl).toBe(
+        'public, max-age=31536000, immutable',
+      );
       expect(second.params.ContentType).toBe('x/y');
+      expect(second.params.CacheControl).toBe(
+        'public, max-age=31536000, immutable',
+      );
+    });
+
+    it('honors explicit cacheControl on uploadFromFile', async () => {
+      uploadDoneMock.mockResolvedValue({});
+      const source = path.join(scratchDir, 'clip.mp4');
+      await fs.writeFile(source, 'video-bytes');
+      const provider = new S3StorageProvider({ bucket: 'b' });
+
+      await provider.uploadFromFile(
+        'videos/clip.mp4',
+        source,
+        scratchDir,
+        'video/mp4',
+        'private, max-age=60',
+      );
+
+      const [call] = uploadCtorMock.mock.calls[0] as [
+        { params: Record<string, unknown> },
+      ];
+      expect(call.params.CacheControl).toBe('private, max-age=60');
     });
   });
 
@@ -578,37 +642,74 @@ describe('S3StorageProvider', () => {
   });
   describe('native bounded conditional reads', () => {
     afterEach(() => vi.useRealTimers());
-    it('pins HEAD ETag/version and returns raw exact bytes without decoding descriptive encoding', async () => {
+    it('reads raw exact bytes in a single GET without a redundant HEAD round-trip', async () => {
+      mockSend.mockResolvedValueOnce({
+        ContentLength: 2,
+        ETag: 'etag',
+        VersionId: 'version',
+        ContentEncoding: 'gzip',
+        Body: Readable.from([Buffer.from([1, 2])]),
+      });
+      const provider = new S3StorageProvider({ bucket: 'bucket' });
+      expect(
+        await provider.readVersionedBytes('key', {
+          maxBytes: 2,
+          timeoutMs: 1000,
+        }),
+      ).toEqual({ bytes: Buffer.from([1, 2]), version: 's3:v:version' });
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(mockSend.mock.calls[0][0].params).toMatchObject({
+        Bucket: 'bucket',
+        Key: 'key',
+      });
+    });
+    it('passes IfMatch or VersionId directly on GET when expectedVersion is supplied', async () => {
       mockSend
         .mockResolvedValueOnce({
           ContentLength: 2,
-          ETag: 'etag',
-          VersionId: 'version',
-          ContentEncoding: 'gzip',
+          ETag: '"abc"',
+          Body: Readable.from([Buffer.from([1, 2])]),
         })
         .mockResolvedValueOnce({
           ContentLength: 2,
-          ETag: 'etag',
-          VersionId: 'version',
-          ContentEncoding: 'gzip',
-          Body: Readable.from([Buffer.from([1, 2])]),
+          ETag: '"abc"',
+          VersionId: 'v-42',
+          Body: Readable.from([Buffer.from([3, 4])]),
         });
       const provider = new S3StorageProvider({ bucket: 'bucket' });
+
       expect(
-        await provider.readBytes('key', { maxBytes: 2, timeoutMs: 1000 }),
-      ).toEqual(Buffer.from([1, 2]));
+        await provider.readVersionedBytes('key', {
+          expectedVersion: 's3:e:"abc"',
+          maxBytes: 2,
+          timeoutMs: 1000,
+        }),
+      ).toEqual({ bytes: Buffer.from([1, 2]), version: 's3:e:"abc"' });
+      expect(mockSend.mock.calls[0][0].params).toMatchObject({
+        Bucket: 'bucket',
+        IfMatch: '"abc"',
+        Key: 'key',
+      });
+
+      expect(
+        await provider.readVersionedBytes('key', {
+          expectedVersion: 's3:v:v-42',
+          maxBytes: 2,
+          timeoutMs: 1000,
+        }),
+      ).toEqual({ bytes: Buffer.from([3, 4]), version: 's3:v:v-42' });
       expect(mockSend.mock.calls[1][0].params).toMatchObject({
         Bucket: 'bucket',
         Key: 'key',
-        IfMatch: 'etag',
-        VersionId: 'version',
+        VersionId: 'v-42',
       });
-      expect(mockSend.mock.calls[0][1].abortSignal).toBe(
-        mockSend.mock.calls[1][1].abortSignal,
-      );
     });
     it.each([
-      { ContentLength: 3, ETag: 'etag', code: 'storage_read_limit_exceeded' },
+      {
+        ContentLength: 3,
+        ETag: 'etag',
+        code: 'storage_read_limit_exceeded',
+      },
       { ETag: 'etag', code: 'storage_read_invalid_response' },
       { ContentLength: 1, code: 'storage_read_invalid_response' },
       {
@@ -616,10 +717,23 @@ describe('S3StorageProvider', () => {
         ETag: 'etag',
         code: 'storage_read_invalid_response',
       },
+      {
+        ContentLength: 1,
+        ETag: 'etag',
+        ContentRange: 'bytes 0-0/1',
+        code: 'storage_read_invalid_response',
+      },
+      {
+        ContentLength: 1,
+        ETag: 'etag',
+        DeleteMarker: true,
+        code: 'storage_read_unavailable',
+      },
     ])(
-      'rejects invalid HEAD before GET (case %#)',
-      async ({ code, ...head }) => {
-        mockSend.mockResolvedValueOnce(head);
+      'rejects invalid GET response and destroys body (case %#)',
+      async ({ code, ...response }) => {
+        const body = Readable.from([Buffer.from([1])]);
+        mockSend.mockResolvedValueOnce({ ...response, Body: body });
         await expect(
           new S3StorageProvider().readBytes('key', {
             maxBytes: 2,
@@ -627,51 +741,47 @@ describe('S3StorageProvider', () => {
           }),
         ).rejects.toThrow(code);
         expect(mockSend).toHaveBeenCalledTimes(1);
+        expect(body.destroyed).toBe(true);
       },
     );
-    it('maps 412 to changed without another HEAD or GET', async () => {
-      mockSend
-        .mockResolvedValueOnce({ ContentLength: 1, ETag: 'etag' })
-        .mockRejectedValueOnce({
-          $metadata: { httpStatusCode: 412 },
-          secret: 'private',
-        });
+    it('maps 412 to changed in a single GET request', async () => {
+      mockSend.mockRejectedValueOnce({
+        $metadata: { httpStatusCode: 412 },
+        secret: 'private',
+      });
       await expect(
-        new S3StorageProvider().readBytes('key', {
+        new S3StorageProvider().readVersionedBytes('key', {
+          expectedVersion: 's3:e:etag',
           maxBytes: 1,
           timeoutMs: 1000,
         }),
       ).rejects.toThrow('storage_read_changed');
-      expect(mockSend).toHaveBeenCalledTimes(2);
+      expect(mockSend).toHaveBeenCalledTimes(1);
     });
-    it.each(['size', 'etag', 'version', 'range', 'encoding'] as const)(
-      'destroys changed response %s',
-      async (field) => {
+    it.each([
+      ['etag mismatch', 's3:e:expected', { ETag: 'other' }],
+      ['version mismatch', 's3:v:v1', { ETag: 'etag', VersionId: 'v2' }],
+      [
+        'versioned object vs etag token',
+        's3:e:etag',
+        { ETag: 'etag', VersionId: 'v1' },
+      ],
+    ] as const)(
+      'destroys response body on expectedVersion %s',
+      async (_label, expectedVersion, meta) => {
         const body = Readable.from([Buffer.from([1])]);
-        mockSend
-          .mockResolvedValueOnce({
-            ContentLength: 1,
-            ETag: 'etag',
-            VersionId: 'v',
-          })
-          .mockResolvedValueOnce({
-            ContentLength: field === 'size' ? 2 : 1,
-            ETag: field === 'etag' ? 'other' : 'etag',
-            VersionId: field === 'version' ? 'other' : 'v',
-            ...(field === 'range' ? { ContentRange: 'bytes 0-0/1' } : {}),
-            ...(field === 'encoding' ? { ContentEncoding: 'gzip' } : {}),
-            Body: body,
-          });
+        mockSend.mockResolvedValueOnce({
+          ContentLength: 1,
+          ...meta,
+          Body: body,
+        });
         await expect(
-          new S3StorageProvider().readBytes('key', {
+          new S3StorageProvider().readVersionedBytes('key', {
+            expectedVersion,
             maxBytes: 2,
             timeoutMs: 1000,
           }),
-        ).rejects.toThrow(
-          field === 'range'
-            ? 'storage_read_invalid_response'
-            : 'storage_read_changed',
-        );
+        ).rejects.toThrow('storage_read_changed');
         expect(body.destroyed).toBe(true);
       },
     );
@@ -688,13 +798,11 @@ describe('S3StorageProvider', () => {
             }
           },
         });
-        mockSend
-          .mockResolvedValueOnce({ ContentLength: 2, ETag: 'etag' })
-          .mockResolvedValueOnce({
-            ContentLength: 2,
-            ETag: 'etag',
-            Body: body,
-          });
+        mockSend.mockResolvedValueOnce({
+          ContentLength: 2,
+          ETag: 'etag',
+          Body: body,
+        });
         const rejection = expect(
           new S3StorageProvider().readBytes('key', {
             maxBytes: 2,
@@ -707,7 +815,7 @@ describe('S3StorageProvider', () => {
         expect(vi.getTimerCount()).toBe(0);
       },
     );
-    it('deadline aborts stalled HEAD request, and pre-aborted calls perform no I/O', async () => {
+    it('deadline aborts stalled GET request, and pre-aborted calls perform no I/O', async () => {
       vi.useFakeTimers();
       mockSend.mockImplementationOnce(
         (_command, options: { abortSignal: AbortSignal }) =>
@@ -748,9 +856,11 @@ describe('S3StorageProvider', () => {
           controller.abort();
         },
       });
-      mockSend
-        .mockResolvedValueOnce({ ContentLength: 1, ETag: 'etag' })
-        .mockResolvedValueOnce({ ContentLength: 1, ETag: 'etag', Body: body });
+      mockSend.mockResolvedValueOnce({
+        ContentLength: 1,
+        ETag: 'etag',
+        Body: body,
+      });
       await expect(
         new S3StorageProvider().readBytes('key', {
           maxBytes: 1,
@@ -761,20 +871,18 @@ describe('S3StorageProvider', () => {
       expect(body.destroyed).toBe(true);
       mockSend.mockClear();
       const excess = Readable.from([Buffer.from([1, 2])]);
-      mockSend
-        .mockResolvedValueOnce({ ContentLength: 1, ETag: 'etag' })
-        .mockResolvedValueOnce({
-          ContentLength: 1,
-          ETag: 'etag',
-          Body: excess,
-        });
+      mockSend.mockResolvedValueOnce({
+        ContentLength: 1,
+        ETag: 'etag',
+        Body: excess,
+      });
       await expect(
         new S3StorageProvider().readBytes('key', {
           maxBytes: 1,
           timeoutMs: 1000,
         }),
       ).rejects.toThrow('storage_read_limit_exceeded');
-      expect(mockSend.mock.calls[1][1].abortSignal.aborted).toBe(true);
+      expect(mockSend.mock.calls[0][1].abortSignal.aborted).toBe(true);
       expect(excess.destroyed).toBe(true);
     });
   });
@@ -782,7 +890,7 @@ describe('S3StorageProvider', () => {
 
 describe('bounded GET terminal cleanup', () => {
   it.each([true, false])(
-    'awaits native close on metadata mismatch=%s',
+    'awaits native close on expectedVersion mismatch=%s',
     async (mismatch) => {
       mockSend.mockReset();
       let release: (() => void) | undefined;
@@ -800,16 +908,18 @@ describe('bounded GET terminal cleanup', () => {
         },
         destroy,
       });
-      mockSend
-        .mockResolvedValueOnce({ ContentLength: 1, ETag: 'etag' })
-        .mockResolvedValueOnce({
-          ContentLength: 1,
-          ETag: mismatch ? 'changed' : 'etag',
-          Body: body,
-        });
+      mockSend.mockResolvedValueOnce({
+        ContentLength: 1,
+        ETag: mismatch ? 'changed' : 'etag',
+        Body: body,
+      });
       let settled = false;
       const pending = new S3StorageProvider()
-        .readBytes('key', { maxBytes: 1, timeoutMs: 1000 })
+        .readVersionedBytes('key', {
+          expectedVersion: 's3:e:etag',
+          maxBytes: 1,
+          timeoutMs: 1000,
+        })
         .then(
           () => {
             settled = true;

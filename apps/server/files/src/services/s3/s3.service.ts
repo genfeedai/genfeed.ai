@@ -36,6 +36,7 @@ interface S3Error extends Error {
 
 const MAX_DOWNLOAD_ERROR_BYTES = 64 * 1024;
 const DOWNLOAD_ERROR_BODY_TIMEOUT_MS = 10_000;
+const DEFAULT_IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 function asNodeReadable(body: unknown, emptyMessage: string): Readable {
   if (body instanceof Readable) {
@@ -73,6 +74,7 @@ export class S3Service {
     key: string,
     filePath: string,
     contentType?: string,
+    cacheControl?: string,
   ): Promise<{ Location: string; ETag: string; Key: string }> {
     const safeKey = assertSafeObjectKey(key, createBadRequest);
     const containedFilePath = resolveContainedPath(
@@ -88,6 +90,7 @@ export class S3Service {
         params: {
           Body: fileStream,
           Bucket: this.bucket,
+          CacheControl: cacheControl ?? DEFAULT_IMMUTABLE_CACHE_CONTROL,
           ContentType: contentType || 'video/mp4',
           Key: safeKey,
         },
@@ -117,6 +120,7 @@ export class S3Service {
     key: string,
     buffer: Buffer,
     contentType?: string,
+    cacheControl?: string,
   ): Promise<{ Location: string; ETag: string; Key: string }> {
     const safeKey = assertSafeObjectKey(key, createBadRequest);
     const startTime = Date.now();
@@ -134,6 +138,7 @@ export class S3Service {
       const command = new PutObjectCommand({
         Body: buffer,
         Bucket: this.bucket,
+        CacheControl: cacheControl ?? DEFAULT_IMMUTABLE_CACHE_CONTROL,
         ContentLength: buffer.length,
         ContentType: contentType || 'application/octet-stream',
         Key: safeKey,

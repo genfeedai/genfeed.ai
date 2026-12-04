@@ -169,59 +169,51 @@ export class ReplicateGenerationWebhookHandler {
     }
   }
 
-  /**
-   * The job's own persisted category — read from the ingredient row created
-   * at dispatch time — is the source of truth for classification. Guessing
-   * from the model registry is only a fallback for the rare case where no
-   * ingredient can be found yet (e.g. the registry row was deleted after the
-   * job started): a missing/stale registry row must never silently
-   * reclassify an existing music (or video) job as IMAGE (#4679).
-   */
-  private async resolveIngredientCategory(
-    payload: ReplicateWebhookPayload,
-  ): Promise<IngredientCategory> {
-    const byIngredient = await this.resolveIngredientCategoryFromRecord(
-      payload.id,
+  private async findBatchPrimaryMetadata(externalId: string) {
+    const primaryIdentity = {
+      externalId: `${externalId}_0`,
+      externalProvider: 'replicate',
+    };
+    return (
+      (await this.metadataService.findOne({
+        ...primaryIdentity,
+        isDeleted: false,
+      })) ??
+      (await this.metadataService.findOne({
+        ...primaryIdentity,
+        isDeleted: true,
+      }))
     );
-    if (byIngredient) {
-      return byIngredient;
-    }
-
-    return this.resolveIngredientCategoryFromModelRegistry(payload.model);
   }
 
-  /**
-   * Reads the category straight off the ingredient tied to this prediction's
-   * metadata, following the same indexed-then-base-id fallback the rest of
-   * the webhook pipeline uses for a multi-output externalId.
-   */
-  private async resolveIngredientCategoryFromRecord(
-    externalId: string,
-  ): Promise<IngredientCategory | null> {
-    const metadata =
-      (await this.metadataService.findOne({ externalId })) ??
-      (await this.metadataService.findOne({
-        externalId: `${externalId}_0`,
-        externalProvider: 'replicate',
+  private async findBatchOwnerIngredient(primaryMetadataId: string) {
+    const ownerIdentity = { metadataId: primaryMetadataId };
+    return (
+      (await this.ingredientsService.findOne({
+        ...ownerIdentity,
+        isDeleted: false,
       })) ??
-      (externalId.includes('_')
-        ? await this.metadataService.findOne({
-            externalId: externalId.split('_')[0],
-          })
-        : null);
+      (await this.ingredientsService.findOne({
+        ...ownerIdentity,
+        isDeleted: true,
+      }))
+    );
+  }
 
-    if (!metadata) {
-      return null;
-    }
-
+  private async resolveIngredientCategoryForMetadataId(
+    metadataId: string,
+    modelKey: unknown,
+  ): Promise<IngredientCategory> {
     const ingredient = await this.ingredientsService.findOneSelect(
-      { metadataId: metadata.id },
+      { metadataId },
       { category: true },
     );
 
-    return ingredient?.category
-      ? (ingredient.category as IngredientCategory)
-      : null;
+    if (ingredient?.category) {
+      return ingredient.category as IngredientCategory;
+    }
+
+    return this.resolveIngredientCategoryFromModelRegistry(modelKey);
   }
 
   /**
@@ -304,7 +296,7 @@ export class ReplicateGenerationWebhookHandler {
           organizationId: target.organizationId,
           isDeleted: false,
         },
-        { metadataId: true },
+        { category: true, metadataId: true },
       );
       const workflowOutputUrl = await this.requireSingleOutput(
         payload,
@@ -317,8 +309,11 @@ export class ReplicateGenerationWebhookHandler {
         );
         return;
       }
-      const ingredientCategory =
-        await this.resolveIngredientCategoryForIngredient(target.ingredientId);
+      const ingredientCategory = targetIngredient?.category
+        ? (targetIngredient.category as IngredientCategory)
+        : await this.resolveIngredientCategoryForIngredient(
+            target.ingredientId,
+          );
       await this.webhooksService.processMediaForIngredient(
         target.ingredientId,
         ingredientCategory,
@@ -336,33 +331,68 @@ export class ReplicateGenerationWebhookHandler {
       return;
     }
 
-    const ingredientCategory = await this.resolveIngredientCategory(payload);
+    const directMetadata = await this.metadataService.findOne({
+      externalId: payload.id,
+    });
 
-    // Persisted indexed metadata proves native dispatch. A provider cap may return just one output.
-    const primaryIdentity = {
-      externalId: `${payload.id}_0`,
-      externalProvider: 'replicate',
-    };
-    const batchPrimary =
-      (await this.metadataService.findOne({
-        ...primaryIdentity,
-        isDeleted: false,
-      })) ??
-      (await this.metadataService.findOne({
-        ...primaryIdentity,
-        isDeleted: true,
-      }));
-    if (batchPrimary) {
-      await this.completePersistedBatch(
+    if (directMetadata) {
+      const ingredientCategory =
+        await this.resolveIngredientCategoryForMetadataId(
+          directMetadata.id,
+          payload.model,
+        );
+      const singleOutput = await this.requireSingleOutput(
         payload,
-        output,
+        directMetadata.id,
+      );
+      await this.finalizeSingleOutput(
+        payload,
         ingredientCategory,
-        batchPrimary.id,
+        singleOutput,
       );
       return;
     }
 
-    const singleOutput = await this.requireSingleOutput(payload);
+    // Persisted indexed metadata proves native dispatch. A provider cap may return just one output.
+    const batchPrimary = await this.findBatchPrimaryMetadata(payload.id);
+    if (batchPrimary) {
+      const owner = await this.findBatchOwnerIngredient(batchPrimary.id);
+      const ingredientCategory = owner?.category
+        ? (owner.category as IngredientCategory)
+        : await this.resolveIngredientCategoryFromModelRegistry(payload.model);
+      await this.completePersistedBatch(
+        payload,
+        output,
+        ingredientCategory,
+        owner?.organizationId ?? undefined,
+      );
+      return;
+    }
+
+    const baseMetadata = payload.id.includes('_')
+      ? await this.metadataService.findOne({
+          externalId: payload.id.split('_')[0],
+        })
+      : null;
+    const ingredientCategory = baseMetadata
+      ? await this.resolveIngredientCategoryForMetadataId(
+          baseMetadata.id,
+          payload.model,
+        )
+      : await this.resolveIngredientCategoryFromModelRegistry(payload.model);
+
+    const singleOutput = await this.requireSingleOutput(
+      payload,
+      baseMetadata?.id,
+    );
+    await this.finalizeSingleOutput(payload, ingredientCategory, singleOutput);
+  }
+
+  private async finalizeSingleOutput(
+    payload: ReplicateWebhookPayload,
+    ingredientCategory: IngredientCategory,
+    singleOutput: string | undefined,
+  ): Promise<void> {
     if (isAllowedReplicateOutputUrl(singleOutput)) {
       await this.webhooksService.processMediaFromWebhook(
         'replicate',
@@ -436,19 +466,8 @@ export class ReplicateGenerationWebhookHandler {
     payload: ReplicateWebhookPayload,
     output: unknown,
     category: IngredientCategory,
-    primaryMetadataId: string,
+    organizationId: string | undefined,
   ): Promise<void> {
-    const ownerIdentity = { metadataId: primaryMetadataId };
-    const owner =
-      (await this.ingredientsService.findOne({
-        ...ownerIdentity,
-        isDeleted: false,
-      })) ??
-      (await this.ingredientsService.findOne({
-        ...ownerIdentity,
-        isDeleted: true,
-      }));
-    const organizationId = owner?.organizationId;
     if (!organizationId)
       throw new Error('Replicate batch tenant identity is missing');
     // Deleted library entries remain part of the original provider manifest.

@@ -13,23 +13,25 @@ export class GenerationHarnessSettingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async assertScope(organizationId: string, brandId?: string): Promise<void> {
-    if (
-      !organizationId ||
-      !(await this.prisma.organization.findFirst({
-        where: { id: organizationId, isDeleted: false },
-        select: { id: true },
-      }))
-    ) {
+    if (!organizationId) {
       throw new NotFoundException('Organization');
     }
-    if (
-      brandId !== undefined &&
-      (!brandId ||
-        !(await this.prisma.brand.findFirst({
-          where: { id: brandId, organizationId, isDeleted: false },
-          select: { id: true },
-        })))
-    ) {
+    const [organization, brand] = await Promise.all([
+      this.prisma.organization.findFirst({
+        where: { id: organizationId, isDeleted: false },
+        select: { id: true },
+      }),
+      brandId
+        ? this.prisma.brand.findFirst({
+            where: { id: brandId, organizationId, isDeleted: false },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+    ]);
+    if (!organization) {
+      throw new NotFoundException('Organization');
+    }
+    if (brandId !== undefined && (!brandId || !brand)) {
       throw new NotFoundException('Brand');
     }
   }
@@ -38,17 +40,31 @@ export class GenerationHarnessSettingsService {
     organizationId: string,
     brandId?: string,
   ): Promise<GenerationHarnessSettings> {
-    await this.assertScope(organizationId, brandId);
-    const organization = await this.prisma.organizationSetting.findUnique({
-      where: { organizationId },
-      select: { isPromptEnhancementEnabled: true },
-    });
-    const brand = brandId
-      ? await this.prisma.brand.findFirst({
-          where: { id: brandId, organizationId, isDeleted: false },
-          select: { isPromptEnhancementEnabled: true },
-        })
-      : null;
+    if (!organizationId) {
+      throw new NotFoundException('Organization');
+    }
+    const [organizationRecord, organization, brand] = await Promise.all([
+      this.prisma.organization.findFirst({
+        where: { id: organizationId, isDeleted: false },
+        select: { id: true },
+      }),
+      this.prisma.organizationSetting.findUnique({
+        where: { organizationId },
+        select: { isPromptEnhancementEnabled: true },
+      }),
+      brandId
+        ? this.prisma.brand.findFirst({
+            where: { id: brandId, organizationId, isDeleted: false },
+            select: { id: true, isPromptEnhancementEnabled: true },
+          })
+        : Promise.resolve(null),
+    ]);
+    if (!organizationRecord) {
+      throw new NotFoundException('Organization');
+    }
+    if (brandId !== undefined && (!brandId || !brand)) {
+      throw new NotFoundException('Brand');
+    }
     const organizationEnabled =
       organization?.isPromptEnhancementEnabled ?? null;
     const brandEnabled = brand?.isPromptEnhancementEnabled ?? null;

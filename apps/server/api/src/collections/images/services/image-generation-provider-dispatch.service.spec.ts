@@ -1653,4 +1653,70 @@ describe('ImageGenerationProviderDispatchService', () => {
       }
     },
   );
+
+  it('dispatches additional sequential outputs concurrently while preserving output order and per-output isolation', async () => {
+    let docIndex = 1;
+    sharedService.createMediaDocuments.mockImplementation(async () => {
+      docIndex += 1;
+      return {
+        ingredientData: { id: `ingredient-${docIndex}` },
+        metadataData: { id: `metadata-${docIndex}` },
+      };
+    });
+
+    let inFlightAdditional = 0;
+    let maxConcurrentAdditional = 0;
+    let releaseOutput2!: () => void;
+    let output3Started!: () => void;
+    const output2Gate = new Promise<void>((resolve) => {
+      releaseOutput2 = resolve;
+    });
+    const output3StartedPromise = new Promise<void>((resolve) => {
+      output3Started = resolve;
+    });
+
+    let callIndex = 0;
+    replicateService.generateTextToImage.mockImplementation(async () => {
+      callIndex += 1;
+      const current = callIndex;
+      if (current === 1) {
+        return 'job-1';
+      }
+      inFlightAdditional += 1;
+      maxConcurrentAdditional = Math.max(
+        maxConcurrentAdditional,
+        inFlightAdditional,
+      );
+      if (current === 2) {
+        await output2Gate;
+      } else if (current === 3) {
+        output3Started();
+      }
+      inFlightAdditional -= 1;
+      return `job-${current}`;
+    });
+    replicateService.getPrediction.mockImplementation(
+      async (jobId: string) => ({
+        output: [`https://replicate.delivery/${jobId}.png`],
+        status: 'succeeded',
+      }),
+    );
+
+    const context = buildContext({
+      model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL,
+      outputs: 3,
+    });
+
+    const plan = await service.dispatch(context);
+    await output3StartedPromise;
+    expect(maxConcurrentAdditional).toBe(2);
+    releaseOutput2();
+
+    await plan?.generationPromise;
+    expect(plan?.pollIds).toEqual([
+      'ingredient-1',
+      'ingredient-2',
+      'ingredient-3',
+    ]);
+  });
 });

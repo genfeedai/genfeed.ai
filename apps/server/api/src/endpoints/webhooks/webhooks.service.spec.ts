@@ -484,7 +484,6 @@ describe('WebhooksService', () => {
       };
       ingredientsService.findOne
         .mockResolvedValueOnce(timedOut)
-        .mockResolvedValueOnce(timedOut)
         .mockResolvedValue(mockVideoIngredientDoc);
       ingredientsService.patchAll.mockResolvedValue({ modifiedCount: 1 });
       metadataService.findOne.mockResolvedValue(mockVideoMetadataDoc);

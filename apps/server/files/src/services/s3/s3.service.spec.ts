@@ -60,6 +60,7 @@ vi.mock('fs', () => ({
 import * as fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 function asyncIterableOf(chunks: Buffer[]) {
@@ -165,11 +166,39 @@ describe('S3Service', () => {
       );
 
       expect(fs.createReadStream).toHaveBeenCalled();
+      expect(Upload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: expect.objectContaining({
+            CacheControl: 'public, max-age=31536000, immutable',
+            ContentType: 'video/mp4',
+            Key: 'videos/output.mp4',
+          }),
+        }),
+      );
       expect(result).toEqual({
         ETag: 'etag-1',
         Key: 'videos/output.mp4',
         Location: 'https://cdn.example.com/videos/output.mp4',
       });
+    });
+
+    it('honors an explicit cacheControl override on uploadFile', async () => {
+      uploadDoneMock.mockResolvedValue({ ETag: 'etag-override' });
+
+      await service.uploadFile(
+        'videos/output.mp4',
+        'videos/output.mp4',
+        'video/mp4',
+        'no-cache',
+      );
+
+      expect(Upload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: expect.objectContaining({
+            CacheControl: 'no-cache',
+          }),
+        }),
+      );
     });
 
     it('rejects a local path outside the temp root', async () => {
@@ -198,7 +227,31 @@ describe('S3Service', () => {
       );
 
       expect(s3SendMock).toHaveBeenCalled();
+      expect(PutObjectCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          CacheControl: 'public, max-age=31536000, immutable',
+          ContentType: 'image/jpeg',
+          Key: 'images/thumb.jpg',
+        }),
+      );
       expect(result.Location).toBe('https://cdn.example.com/images/thumb.jpg');
+    });
+
+    it('honors an explicit cacheControl override on uploadBuffer', async () => {
+      s3SendMock.mockResolvedValue({ ETag: 'etag-override' });
+
+      await service.uploadBuffer(
+        'images/thumb.jpg',
+        Buffer.from('data'),
+        'image/jpeg',
+        'private, max-age=60',
+      );
+
+      expect(PutObjectCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          CacheControl: 'private, max-age=60',
+        }),
+      );
     });
 
     it('rethrows on S3 error', async () => {

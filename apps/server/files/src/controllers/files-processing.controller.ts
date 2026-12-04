@@ -1,7 +1,10 @@
 import * as fs from 'node:fs';
 import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
-import { downloadPublicMedia } from '@files/services/audio-overlay/media-download';
+import {
+  downloadPublicMedia,
+  downloadPublicMediaToFile,
+} from '@files/services/audio-overlay/media-download';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { FilesService } from '@files/services/files/files.service';
 import { ImagesSplitService } from '@files/services/images/images-split.service';
@@ -285,16 +288,16 @@ export class FilesProcessingController {
       const randomSuffix = Math.random().toString(36).substring(7);
 
       this.logger.log(`Downloading video for QA from: ${videoUrl}`);
-      const videoBuffer = await downloadPublicMedia(
-        videoUrl,
-        VIDEO_DOWNLOAD_LIMIT_BYTES,
-        this.configService,
-      );
       videoTempPath = path.resolve(
         tmpDir,
         `video_${timestamp}_${randomSuffix}.mp4`,
       );
-      fs.writeFileSync(videoTempPath, videoBuffer);
+      await downloadPublicMediaToFile(
+        videoUrl,
+        videoTempPath,
+        VIDEO_DOWNLOAD_LIMIT_BYTES,
+        this.configService,
+      );
 
       if (isContactSheetEnabled) {
         contactSheetPath = path.resolve(
@@ -313,21 +316,23 @@ export class FilesProcessingController {
       );
 
       let contactSheetUrl: string | null = null;
-      if (
-        contactSheetPath &&
-        fs.existsSync(contactSheetPath) &&
-        fs.statSync(contactSheetPath).size > 0
-      ) {
-        const sheetKey = `video-qa/${timestamp}_${randomSuffix}_contact.png`;
-        const uploaded = await this.uploadService.uploadToS3(
-          sheetKey,
-          'images',
-          {
-            path: contactSheetPath,
-            type: 'file',
-          },
-        );
-        contactSheetUrl = uploaded.publicUrl;
+      if (contactSheetPath) {
+        const sheetSize = await fs.promises
+          .stat(contactSheetPath)
+          .then((stats) => stats.size)
+          .catch(() => 0);
+        if (sheetSize > 0) {
+          const sheetKey = `video-qa/${timestamp}_${randomSuffix}_contact.png`;
+          const uploaded = await this.uploadService.uploadToS3(
+            sheetKey,
+            'images',
+            {
+              path: contactSheetPath,
+              type: 'file',
+            },
+          );
+          contactSheetUrl = uploaded.publicUrl;
+        }
       }
 
       return {
@@ -353,21 +358,26 @@ export class FilesProcessingController {
       );
     } finally {
       const filesToClean = [videoTempPath, contactSheetPath].filter(
-        (file): file is string => !!file && fs.existsSync(file),
+        (file): file is string => Boolean(file),
       );
-      for (const file of filesToClean) {
-        try {
-          fs.unlinkSync(file);
-        } catch (cleanupError) {
-          this.logger.warn(
-            `Failed to cleanup temp file: ${file}`,
-            getErrorMessage(cleanupError, {
-              fallback: String,
-              messageSource: 'error-instance',
-            }),
-          );
-        }
-      }
+      await Promise.all(
+        filesToClean.map(async (file) => {
+          try {
+            await fs.promises.unlink(file);
+          } catch (cleanupError: unknown) {
+            if ((cleanupError as NodeJS.ErrnoException)?.code === 'ENOENT') {
+              return;
+            }
+            this.logger.warn(
+              `Failed to cleanup temp file: ${file}`,
+              getErrorMessage(cleanupError, {
+                fallback: String,
+                messageSource: 'error-instance',
+              }),
+            );
+          }
+        }),
+      );
     }
   }
 }

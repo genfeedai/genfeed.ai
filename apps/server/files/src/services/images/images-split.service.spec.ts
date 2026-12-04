@@ -342,5 +342,52 @@ describe('ImagesSplitService', () => {
         width: 190,
       });
     });
+
+    it('extracts grid frames concurrently while preserving row-major frame order', async () => {
+      mockSharpInstance.metadata.mockResolvedValue({
+        height: 400,
+        width: 400,
+      });
+
+      let inFlight = 0;
+      let maxConcurrent = 0;
+      let frameCall = 0;
+      let releaseBatch!: () => void;
+      let fourthStarted!: () => void;
+      const batchGate = new Promise<void>((resolve) => {
+        releaseBatch = resolve;
+      });
+      const fourthStartedPromise = new Promise<void>((resolve) => {
+        fourthStarted = resolve;
+      });
+
+      mockSharpInstance.toBuffer.mockImplementation(async () => {
+        frameCall += 1;
+        const current = frameCall;
+        inFlight += 1;
+        maxConcurrent = Math.max(maxConcurrent, inFlight);
+        if (current < 4) {
+          await batchGate;
+        } else {
+          fourthStarted();
+        }
+        inFlight -= 1;
+        return Buffer.from(`frame-${current}`);
+      });
+
+      const splitPromise = service.splitImage(Buffer.from('grid'), 2, 2);
+
+      await fourthStartedPromise;
+      expect(maxConcurrent).toBe(4);
+      releaseBatch();
+
+      const frames = await splitPromise;
+      expect(frames.map((frame) => frame.buffer.toString())).toEqual([
+        'frame-1',
+        'frame-2',
+        'frame-3',
+        'frame-4',
+      ]);
+    });
   });
 });
