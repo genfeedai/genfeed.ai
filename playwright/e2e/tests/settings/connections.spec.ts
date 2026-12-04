@@ -1,10 +1,10 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IApiKeyAttributes } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
-import { createPlaywrightApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
+import { generateMockBrand } from '../../utils/api-interceptor';
 import { brandPath, orgPath, orgSettingsRoute } from '../../utils/app-chrome';
 import {
   chooseFilterOption,
@@ -33,6 +33,7 @@ const BRANDS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.BRANDS);
 
 const API_KEYS_PATTERN = '**/api.genfeed.ai/v1/api-keys**';
 const BRANDS_LIST_PATTERN = '**/api.genfeed.ai/v1/brands?**';
+const BRAND_STATS_PATTERN = '**/api.genfeed.ai/v1/analytics/brands?**';
 
 async function chooseModelCategory(
   settingsPage: SettingsPage,
@@ -415,39 +416,53 @@ test.describe('Settings Connections & Sub-Pages', () => {
       const statsRequests: string[] = [];
       // GET /analytics/brands (`AnalyticsBrandStatsSerializer`): one read of
       // every brand's totals for the period, joined to the rows by id.
-      await authenticatedPage.route(
-        createPlaywrightApiRoutePattern('analytics/brands\\?'),
-        async (route) => {
-          statsRequests.push(route.request().url());
-          await route.fulfill({
-            body: JSON.stringify({
-              data: {
-                attributes: {
-                  data: [
-                    {
-                      activePlatforms: ['instagram', 'tiktok'],
-                      avgEngagementRate: 7.6,
-                      growth: 0,
-                      id: 'brand-1',
-                      name: 'Brand 1',
-                      organizationId: 'mock-org-id-e2e-test',
-                      organizationName: 'Test Organization',
-                      totalEngagement: 14250,
-                      totalPosts: 26,
-                      totalViews: 187500,
-                    },
-                  ],
-                  pagination: { limit: 100, page: 1, total: 1, totalPages: 1 },
-                },
-                id: 'analytics-brands',
-                type: 'analytics-brand-stats',
+      // The row's id is the JSON:API resource id, so the list is answered here
+      // with a known one for the stats below to join to.
+      const brand = generateMockBrand();
+      await authenticatedPage.route(BRANDS_LIST_PATTERN, async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          body: JSON.stringify({
+            data: [{ attributes: brand, id: brand.id, type: 'brands' }],
+            meta: { page: 1, pageSize: 1, totalCount: 1 },
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      });
+      await authenticatedPage.route(BRAND_STATS_PATTERN, async (route) => {
+        statsRequests.push(route.request().url());
+        await route.fulfill({
+          body: JSON.stringify({
+            data: {
+              attributes: {
+                data: [
+                  {
+                    activePlatforms: ['instagram', 'tiktok'],
+                    avgEngagementRate: 7.6,
+                    growth: 0,
+                    id: brand.id,
+                    name: 'Brand 1',
+                    organizationId: 'mock-org-id-e2e-test',
+                    organizationName: 'Test Organization',
+                    totalEngagement: 14250,
+                    totalPosts: 26,
+                    totalViews: 187500,
+                  },
+                ],
+                pagination: { limit: 100, page: 1, total: 1, totalPages: 1 },
               },
-            }),
-            contentType: 'application/json',
-            status: 200,
-          });
-        },
-      );
+              id: 'analytics-brands',
+              type: 'analytics-brand-stats',
+            },
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      });
 
       await settingsPage.open(BRANDS_ROUTE);
 
