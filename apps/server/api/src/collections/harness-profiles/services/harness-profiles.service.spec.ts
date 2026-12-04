@@ -10,11 +10,16 @@ vi.mock('@genfeedai/prisma', async () => {
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ExpertHarnessDraft } from '@api/services/expert-path/utils/expert-harness-draft.util';
+import type { HarnessPackSeed } from '@api/services/harness/harness-profile-seed.util';
 import {
   createHarnessProfileStore,
   type StoredHarnessProfile,
 } from '@api/shared/testing/harness-profile-store';
 import type { IExpertPositioningScore } from '@genfeedai/contracts/interfaces';
+import {
+  ContentHarnessRegistry,
+  composeContentHarnessBrief,
+} from '@genfeedai/harness';
 import type { LoggerService } from '@libs/logger/logger.service';
 
 const SCORE: IExpertPositioningScore = {
@@ -417,5 +422,184 @@ describe('HarnessProfilesService revisions', () => {
     expect(
       store.revisions.filter((r) => r.harnessProfileId === first.id),
     ).toHaveLength(2);
+  });
+});
+
+describe('HarnessProfilesService pack seeds', () => {
+  const logger = {
+    debug: vi.fn(),
+    error: vi.fn(),
+    log: vi.fn(),
+    warn: vi.fn(),
+  } as unknown as LoggerService;
+  let store: ReturnType<typeof createHarnessProfileStore>;
+  let service: HarnessProfilesService;
+
+  const seed: HarnessPackSeed = {
+    brandName: 'Brand One',
+    evaluationCriteria: ['Hook is the first line', 'Ends on a question'],
+    guardrails: ['Never promise results'],
+    id: 'seed-1',
+    styleDirectives: [
+      'Premium and product-led.',
+      'Lead with why.',
+      'Captions are three to five words.',
+      'Hashtags go in the first comment.',
+      'No emoji.',
+    ],
+    systemDirectives: ['Position as infrastructure.'],
+  };
+
+  async function briefFor(brandId = 'brand-1') {
+    const resolved = await service.resolveContributionForBrand(
+      'org-1',
+      brandId,
+    );
+    return composeContentHarnessBrief(new ContentHarnessRegistry(), {
+      brandId,
+      identityContribution: resolved?.contribution,
+      intent: { contentType: 'post', objective: 'engage', platform: 'x' },
+    });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    store = createHarnessProfileStore({ 'brand-1': 'org-1' });
+    service = new HarnessProfilesService(store.prisma, logger);
+  });
+
+  it('puts all five style directives, the system directive, the guardrail and the criteria in the brief', async () => {
+    await service.upsertSeedForBrand({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      seed,
+      userId: 'user-1',
+    });
+
+    const brief = await briefFor();
+
+    expect(brief.styleDirectives).toEqual(
+      expect.arrayContaining(seed.styleDirectives as string[]),
+    );
+    expect(brief.systemDirectives).toContain('Position as infrastructure.');
+    expect(brief.guardrails).toContain('Never promise results');
+    expect(brief.evaluationCriteria).toEqual(
+      expect.arrayContaining(seed.evaluationCriteria as string[]),
+    );
+    expect(brief.systemDirectives.join(' ')).not.toContain('Core beliefs');
+  });
+
+  it('adds missing seed lines on a re-seed and keeps a rule saved in the app', async () => {
+    await service.upsertSeedForBrand({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      seed,
+      userId: 'user-1',
+    });
+    await service.saveAcceptedRules({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      rules: ['Never mention pricing'],
+    });
+
+    await service.upsertSeedForBrand({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      seed: {
+        ...seed,
+        guardrails: [...(seed.guardrails ?? []), 'New seed rule'],
+      },
+      userId: 'user-1',
+    });
+
+    const brief = await briefFor();
+    expect(brief.guardrails).toEqual(
+      expect.arrayContaining([
+        'Never promise results',
+        'Never mention pricing',
+        'New seed rule',
+      ]),
+    );
+  });
+
+  it('changes and removes a seed rule on the next run and keeps a rule saved in the app', async () => {
+    await service.upsertSeedForBrand({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      seed,
+      userId: 'user-1',
+    });
+    await service.saveAcceptedRules({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      rules: ['Never mention pricing'],
+    });
+
+    await service.upsertSeedForBrand({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      seed: {
+        ...seed,
+        guardrails: [],
+        styleDirectives: [
+          'Premium and product-led.',
+          'Captions are two words.',
+        ],
+      },
+      userId: 'user-1',
+    });
+
+    const brief = await briefFor();
+    expect(brief.styleDirectives).toEqual(
+      expect.arrayContaining([
+        'Premium and product-led.',
+        'Captions are two words.',
+      ]),
+    );
+    expect(brief.styleDirectives).not.toContain(
+      'Captions are three to five words.',
+    );
+    expect(brief.styleDirectives).not.toContain('No emoji.');
+    expect(brief.guardrails).toContain('Never mention pricing');
+    expect(brief.guardrails).not.toContain('Never promise results');
+  });
+
+  it('records which lines the seed wrote', async () => {
+    const profile = await service.upsertSeedForBrand({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      seed,
+      userId: 'user-1',
+    });
+
+    expect(profile.seedRules?.styleDirectives).toEqual(seed.styleDirectives);
+    expect(profile.seedRules?.guardrails).toEqual(['Never promise results']);
+  });
+
+  it('drops the voice style, tone and beliefs an earlier seed filed from the same lines', async () => {
+    store.profiles.push(
+      storedProfile({
+        content: {
+          guardrails: ['Never promise results'],
+          thesis: {
+            beliefs: ['Position as infrastructure.', 'Operator belief'],
+          },
+          voice: { style: 'Premium and product-led.', tone: 'Operator tone' },
+        },
+        scope: 'brand',
+      }),
+    );
+
+    const profile = await service.upsertSeedForBrand({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      seed,
+      userId: 'user-1',
+    });
+
+    expect(profile.voice.style).toBeUndefined();
+    expect(profile.voice.tone).toBe('Operator tone');
+    expect(profile.thesis.beliefs).toEqual(['Operator belief']);
+    expect(profile.rules?.styleDirectives).toEqual(seed.styleDirectives);
   });
 });

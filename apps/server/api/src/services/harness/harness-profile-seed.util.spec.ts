@@ -3,6 +3,7 @@ import {
   mergeSeedIntoExistingExamples,
   packSeedMatchesBrand,
   packSeedToProfilePayload,
+  reconcileSeedRules,
 } from '@api/services/harness/harness-profile-seed.util';
 import { describe, expect, it } from 'vitest';
 
@@ -45,6 +46,62 @@ describe('harness-profile-seed.util', () => {
     expect(payload.voice.bannedPhrases).toContain('wrapper marketing');
     expect(payload.thesis.offers).toEqual(['content OS']);
     expect(payload.handles.handle1).toBe('@genfeedai');
+  });
+
+  it('keeps every style, system and evaluation line in a list of its own kind', () => {
+    const payload = packSeedToProfilePayload(
+      {
+        ...seed,
+        evaluationCriteria: ['Hook lands in the first line', 'No hashtags'],
+        styleDirectives: ['one', 'two', 'three', 'four', 'five'],
+      },
+      'brand-1',
+    );
+
+    expect(payload.rules).toEqual({
+      evaluationCriteria: ['Hook lands in the first line', 'No hashtags'],
+      styleDirectives: ['one', 'two', 'three', 'four', 'five'],
+      systemDirectives: ['Infrastructure for brand-native content'],
+    });
+    expect(payload.seedRules.guardrails).toEqual([
+      'Do not sound like: wrapper marketing.',
+    ]);
+    expect(payload.voice).toEqual({ bannedPhrases: ['wrapper marketing'] });
+    expect(payload.thesis).toEqual({ offers: ['content OS'] });
+  });
+
+  describe('reconcileSeedRules', () => {
+    it('adds new seed lines and keeps lines saved in the app', () => {
+      expect(
+        reconcileSeedRules(['Saved in the app'], ['Old seed'], ['New seed']),
+      ).toEqual(['Saved in the app', 'New seed']);
+    });
+
+    it('removes a line the previous seed wrote and the seed dropped', () => {
+      expect(
+        reconcileSeedRules(
+          ['Old seed', 'Saved in the app', 'Kept seed'],
+          ['Old seed', 'Kept seed'],
+          ['Kept seed'],
+        ),
+      ).toEqual(['Saved in the app', 'Kept seed']);
+    });
+
+    it('replaces a changed line with its new text', () => {
+      expect(
+        reconcileSeedRules(
+          ['Caption: 10 words'],
+          ['Caption: 10 words'],
+          ['Caption: 3 words'],
+        ),
+      ).toEqual(['Caption: 3 words']);
+    });
+
+    it('does not repeat a line that differs only in case or spacing', () => {
+      expect(
+        reconcileSeedRules(['No  Hashtags'], undefined, ['no hashtags']),
+      ).toEqual(['No  Hashtags']);
+    });
   });
 
   it('merges seed examples into existing profile examples without duplicates', () => {
