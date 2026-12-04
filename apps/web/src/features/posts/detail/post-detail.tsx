@@ -8,6 +8,9 @@ import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-moda
 import {
   ButtonSize,
   ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
   CredentialPlatform,
   normalizeReviewDecision,
   PageScope,
@@ -21,6 +24,7 @@ import {
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { Button } from '@ui/primitives/button';
 import {
@@ -464,14 +468,18 @@ export default function PostDetail({
           return preview ? <TargetPreview key={item.id} {...preview} /> : null;
         })}
         {firstCommentText ? (
-          <div className="rounded-lg border border-border bg-background px-3 py-2.5">
-            <p className="text-xs font-medium text-muted-foreground">
-              {translate('threadFooter.firstComment')}
-            </p>
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">
+          <Card
+            gap={CardGap.SM}
+            isHeaderInside
+            label={translate('threadFooter.firstComment')}
+            labelAs="p"
+            padding={CardPadding.SM}
+            variant={CardVariant.BORDERED}
+          >
+            <p className="whitespace-pre-wrap break-words text-sm text-foreground">
               {firstCommentText}
             </p>
-          </div>
+          </Card>
         ) : null}
         {!post.platform ? (
           <p className="text-sm text-muted-foreground">
