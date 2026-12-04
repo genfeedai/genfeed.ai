@@ -3,6 +3,7 @@ import type {
   BrandKitFieldKey,
   IBrandOsRevision,
 } from '@genfeedai/contracts/interfaces';
+import { readNonEmptyString } from '@genfeedai/utils/data/extract.util';
 
 /**
  * A brand's voice as the approved Brand OS revision states it. Every assembler
@@ -24,12 +25,11 @@ function readField(revision: IBrandOsRevision, key: BrandKitFieldKey): unknown {
   return revision.content.fields[key]?.currentValue;
 }
 
-function readString(
+function readText(
   revision: IBrandOsRevision,
   key: BrandKitFieldKey,
 ): string | undefined {
-  const value = readField(revision, key);
-  return typeof value === 'string' ? value : undefined;
+  return readNonEmptyString(readField(revision, key));
 }
 
 function readStrings(
@@ -56,9 +56,9 @@ export function readApprovedBrandOsVoice(
       bannedPhrases && bannedPhrases.length > 0 ? bannedPhrases : undefined,
     doNotSoundLike: readStrings(revision, 'voiceDoNotSoundLike'),
     messagingPillars: readStrings(revision, 'voiceMessagingPillars'),
-    sampleOutput: readString(revision, 'voiceSampleOutput'),
-    style: readString(revision, 'voiceStyle'),
-    tone: readString(revision, 'voiceTone'),
+    sampleOutput: readText(revision, 'voiceSampleOutput'),
+    style: readText(revision, 'voiceStyle'),
+    tone: readText(revision, 'voiceTone'),
     values: readStrings(revision, 'voiceValues'),
   };
 }

@@ -256,14 +256,12 @@ describe('AgentContextAssemblyService', () => {
         id: 'brand-1',
         label: 'Acme',
       });
-      content.fields.voiceTone = {
-        ...content.fields.voiceTone,
+      Object.assign(content.fields.voiceTone ?? {}, {
         currentValue: 'warm and plain',
-      };
-      content.fields.voiceStyle = {
-        ...content.fields.voiceStyle,
+      });
+      Object.assign(content.fields.voiceStyle ?? {}, {
         currentValue: 'two short sentences',
-      };
+      });
       return {
         content: {
           ...content,
@@ -354,10 +352,7 @@ describe('AgentContextAssemblyService', () => {
 
     it('leaves a field the revision does not state empty instead of filling it from the record', async () => {
       const revision = approvedRevision();
-      revision.content.fields.voiceTone = {
-        ...revision.content.fields.voiceTone,
-        currentValue: undefined as never,
-      };
+      delete revision.content.fields.voiceTone;
 
       const context = await serviceWith(revision).assembleContext({
         brandId: 'brand-1',
