@@ -1,10 +1,11 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   mockAdminBotsScope,
+  mockAdminModelsList,
   mockWorkflowCrud,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { chooseFilterOption } from '../../utils/filter-menu';
+import { chooseFilterOption, openFilterFacet } from '../../utils/filter-menu';
 import { assertRouteRenders, tryClick } from '../../utils/route-assertions';
 
 /**
@@ -72,6 +73,35 @@ test.describe('Admin Automation', () => {
       brandId: 'brand-e2e-beta-2',
       organizationId: 'org-e2e-beta',
     });
+  });
+
+  test('Models list shows system use, hides legacy by default and filters by system use', async ({
+    adminPage,
+  }) => {
+    const reads = await mockAdminModelsList(adminPage);
+    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.AUTOMATION.MODELS);
+    const table = adminPage.getByRole('main').getByRole('table');
+
+    // Legacy and retired models stay hidden until asked for.
+    await expect(table.getByText('Imagen 4')).toBeVisible();
+    expect(reads.at(-1)).toContain('lifecycles=RECOMMENDED%2CAVAILABLE');
+    // A model the system pins shows what it is pinned to; one it does not shows a dash.
+    const pinned = table.getByRole('row', { name: /Imagen 4/ });
+    await expect(pinned.getByText('Upgrade')).toBeVisible();
+    const unpinned = table.getByRole('row', { name: /Unpinned One/ });
+    await expect(unpinned.getByText('Upgrade')).toHaveCount(0);
+
+    // A row click opens the side panel with each operation that pins the model.
+    await pinned.click();
+    await expect(adminPage.getByTestId('model-system-use')).toContainText(
+      'Image skill fallback',
+    );
+    await adminPage.keyboard.press('Escape');
+
+    const submenu = await openFilterFacet(adminPage, 'System use');
+    await submenu.getByRole('menuitemcheckbox', { name: 'Upgrade' }).click();
+    await expect(adminPage).toHaveURL(/[?&]system=upgrade(&|$)/);
+    await expect.poll(() => reads.at(-1)).toContain('systemUse=upgrade');
   });
 
   test('workflows list stays interactive', async ({ adminPage }) => {

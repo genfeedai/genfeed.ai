@@ -32,6 +32,8 @@ import {
 import { Switch } from '@ui/primitives/switch';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { LockKeyhole } from 'lucide-react';
+import SystemUseCell from '@/features/models/components/models/SystemUseCell';
+import { isUnregisteredModel } from '@/features/models/helpers/system-use.helper';
 
 type ModelsTableTranslate = (
   key: string,
@@ -49,6 +51,13 @@ export type BuildModelsTableColumnsParams = {
   togglingModelId: string | null;
   translate: ModelsTableTranslate;
 };
+
+const REGISTRY_ONLY_COLUMNS = new Set([
+  'cost',
+  'isDefault',
+  'lifecycle',
+  'qualityTier',
+]);
 
 const BREAKDOWN_PRICING_TYPES = new Set<string>([
   PricingType.FLAT,
@@ -326,7 +335,7 @@ export function buildModelsTableColumns({
     };
   };
 
-  return [
+  const columns: TableColumn<IModel>[] = [
     {
       header: translate('table.labelHeader'),
       key: 'label',
@@ -336,7 +345,7 @@ export function buildModelsTableColumns({
           <ModelAvatar model={model} isProviderVisible={!isAdminScope} />
           <div className="min-w-0">
             {/* Outside the admin the row opens the model in the sidebar. */}
-            {isAdminScope ? (
+            {isAdminScope && !isUnregisteredModel(model) ? (
               <Button
                 variant={ButtonVariant.UNSTYLED}
                 withWrapper={false}
@@ -366,18 +375,33 @@ export function buildModelsTableColumns({
             header: translate('table.providerHeader'),
             key: 'provider',
             sortable: true,
-            render: (model: IModel) => (
-              <Badge>{getModelProviderLabel(model.provider)}</Badge>
-            ),
+            render: (model: IModel) =>
+              model.provider ? (
+                <Badge>{getModelProviderLabel(model.provider)}</Badge>
+              ) : (
+                <span className="text-muted-foreground">-</span>
+              ),
           },
           {
             header: translate('table.registryHeader'),
             key: 'reviewStatus',
             sortable: true,
             render: (model: IModel) => {
+              if (isUnregisteredModel(model)) {
+                return (
+                  <Badge variant="warning">
+                    {translate('table.notInCatalog')}
+                  </Badge>
+                );
+              }
               const status = getRegistryStatus(model);
               return <Badge variant={status.variant}>{status.label}</Badge>;
             },
+          },
+          {
+            header: translate('table.systemUseHeader'),
+            key: 'systemUse',
+            render: (model: IModel) => <SystemUseCell modelKey={model.key} />,
           },
         ]
       : []),
@@ -497,4 +521,21 @@ export function buildModelsTableColumns({
           },
         ]),
   ];
+
+  // A pinned model the registry has no row for has no price, quality or
+  // lifecycle to show or edit.
+  return columns.map((column) => {
+    const { render } = column;
+    if (!render || !REGISTRY_ONLY_COLUMNS.has(String(column.key)))
+      return column;
+    return {
+      ...column,
+      render: (model: IModel) =>
+        isUnregisteredModel(model) ? (
+          <span className="text-muted-foreground">-</span>
+        ) : (
+          render(model)
+        ),
+    };
+  });
 }

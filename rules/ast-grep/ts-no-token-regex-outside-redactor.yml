@@ -16,7 +16,7 @@ rule:
   kind: regex_pattern
   not:
     regex: ^\^
-  regex: (?:^|[^A-Za-z0-9])sk-|gh\[pousr\]|github_pat_|AKIA\[|xox\[|(?:Bearer|Basic)\)?\\s\+?(?:\[|\\S)|\\d\{6,\}:\[
+  regex: (?:^|[^A-Za-z0-9])sk[-_]|gh(?:\[pousr\]|[pousr]_)|github_pat_|AKIA|xox(?:\[|[a-z]-)|(?:Bearer|Basic)\)?\\s\+?(?:\[|\\S)|\\d\{6,\}:\[
 files:
   - apps/**/*.ts
   - apps/**/*.tsx

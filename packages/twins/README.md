@@ -17,8 +17,9 @@ curl -X POST <control url>/reset   # clear every twin's state and the journal
 | Twin | Hosts | Covers |
 | --- | --- | --- |
 | `stripe` | `api.stripe.com`, `checkout.stripe.com`, `billing.stripe.com` | The 16 call sites the app uses: customers (create, retrieve, search), prices, promotion codes, Checkout in payment, subscription and setup mode with a hosted page to pay, decline or expire, subscriptions (retrieve, cancel at period end, price swap), upcoming-invoice preview and its lines, invoice payments, payment intents with balance transactions, charges, billing portal, and webhooks signed with `Stripe-Signature`. |
-
 | `llm` | `openrouter.ai`, `api.openai.com`, `api.anthropic.com` | Chat Completions, Responses and Anthropic Messages (streaming, tool calls, errors, stalls), embeddings, generation lookup with cost, provider-shaped model lists and key checks. |
+| `replicate` | `api.replicate.com` | Predictions (create from a model or a version, get, cancel). A prediction finishes by itself after about 300 ms with a fixture URL and posts a webhook signed the way the SDK checks it. `twin-fail` in the input ends in an error, `twin-slow` stays processing for a minute. Printed: `REPLICATE_WEBHOOK_SIGNING_SECRET`. |
+| `storage` | `*.amazonaws.com`, `cdn.genfeed.ai` | S3 and the CDN in front of it: put (also multipart), get with ranges, head, copy, delete, list. Any bucket works without being created; the CDN host serves the `cdn.genfeed.ai` bucket read only, so a stored URL resolves to the uploaded bytes. The files service downloads straight to the address in a URL and the AWS SDK ignores the proxy, so the twin also listens on loopback ports (`4713` for the CDN, `4714` for S3) and prints `GENFEEDAI_CDN_URL` and `AWS_ENDPOINT_URL_S3` to match. |
 
 ### Stripe
 

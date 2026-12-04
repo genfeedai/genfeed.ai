@@ -37,6 +37,7 @@ export default function ProfileSubscribe({
   layout = 'bar',
   sourceRef,
   variant = ButtonVariant.DEFAULT,
+  className,
 }: ProfileSubscribeProps) {
   const [state, setState] = useState<SubscribeState>('idle');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -100,7 +101,7 @@ export default function ProfileSubscribe({
 
   const subscribeButton = (
     <ButtonTracked
-      className={isCompact ? undefined : 'flex-1'}
+      className={isCompact ? className : 'flex-1'}
       isDisabled={isDone}
       isLoading={state === 'sending'}
       onClick={() => void handleSubscribe()}

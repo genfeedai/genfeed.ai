@@ -76,4 +76,16 @@ describe('CreatorAccounts', () => {
 
     expect(assign.mock.calls).toEqual([]);
   });
+
+  it('shows each account as a full-width button with its platform and handle', () => {
+    render(<CreatorAccounts brand={brand} handle="vincentshipsit" />);
+
+    const link = screen.getByRole('link', {
+      name: 'Instagram: @vincentshipsit',
+    });
+    expect(link).toHaveTextContent('Instagram');
+    expect(link).toHaveTextContent('@vincentshipsit');
+    expect(link.className).toContain('w-full');
+    expect(link.className).toContain('h-14');
+  });
 });

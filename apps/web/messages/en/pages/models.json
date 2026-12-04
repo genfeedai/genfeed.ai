@@ -18,6 +18,7 @@
     "labelHeader": "Label",
     "legacyStatus": "Legacy",
     "lifecycleHeader": "Lifecycle",
+    "notInCatalog": "Not in catalog",
     "pendingStatus": "Pending",
     "pricingLockedReason": "This paid model has no usable price, so it cannot be marked Available or Recommended.",
     "pricingUnavailable": "Pricing unavailable",
@@ -29,6 +30,8 @@
     "secondUnit": "second",
     "secondsUnit": "seconds",
     "seededStatus": "Seeded",
+    "systemOperations": "{count, plural, one {# operation} other {# operations}}",
+    "systemUseHeader": "System use",
     "variablePricing": "Variable",
     "variablePricingDescription": "Uses reviewed rates. Final cost depends on the generation settings."
   },
@@ -43,12 +46,17 @@
   "inactive": "Inactive",
   "detail": {
     "capabilities": "Capabilities",
+    "checkedAgainst": "Checked {date} against: {source}",
     "description": "Description",
     "maxDimensions": "Max: {width} x {height}px",
     "minDimensions": "Min: {width} x {height}px",
+    "notInCatalog": "Not in the model catalog yet. The system pins it by file only.",
     "recommendedFor": "Recommended For",
     "supportedDimensions": "Supported Dimensions",
-    "supportedFeatures": "Supported Features"
+    "supportedFeatures": "Supported Features",
+    "systemUse": "System use",
+    "systemUseNone": "The system pins this model nowhere. Users can still pick it.",
+    "usedBy": "Used by: {value}"
   },
   "viewDetails": "View Details",
   "approve": "Approve",
@@ -73,5 +81,14 @@
     "pickAction": "Pick a new model",
     "badge": "Retired",
     "saveError": "The new model could not be saved. Try again."
+  },
+  "filterLifecycle": "Lifecycle",
+  "filterSystemUse": "System use",
+  "systemUse": {
+    "current": "Current",
+    "none": "Not used by system",
+    "review": "Review",
+    "unverified": "Unverified",
+    "upgrade": "Upgrade"
   }
 }

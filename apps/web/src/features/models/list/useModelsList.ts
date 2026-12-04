@@ -1,10 +1,15 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { Model } from '@genfeedai/client/models';
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
-import { ModalEnum, ModelLifecycle, PageScope } from '@genfeedai/contracts';
+import {
+  ModalEnum,
+  type ModelLifecycle,
+  PageScope,
+} from '@genfeedai/contracts';
 import {
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
+  SYSTEM_PINNED_MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 import type {
   IModel,
@@ -23,6 +28,10 @@ import { ErrorHandler } from '@utils/error/error-handler.util';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  buildUnregisteredPinnedModels,
+  matchesSystemUseFilter,
+} from '@/features/models/helpers/system-use.helper';
 import {
   type ModelsListProps,
   resolveAdminModelFilters,
@@ -153,11 +162,8 @@ export function useModelsList({
     isAdminScope && adminFilters.statuses.length === 1
       ? adminFilters.statuses[0]
       : null;
-  const includeRetired =
-    isAdminScope &&
-    (category === 'all' ||
-      parsedSearchParams.get('status') === 'all' ||
-      adminFilters.statuses.length === 2);
+  const lifecycleFilter = isAdminScope ? adminFilters.lifecycles.join(',') : '';
+  const systemUseFilter = isAdminScope ? adminFilters.systemUse.join(',') : '';
 
   // Fetch all system models with pagination
   const modelsQueryKey = [
@@ -167,7 +173,8 @@ export function useModelsList({
     statusFilter,
     selectedGroupKey,
     category ?? type ?? 'active',
-    includeRetired,
+    lifecycleFilter,
+    systemUseFilter,
     currentPage,
     isAdminScope,
     adminOrg,
@@ -208,7 +215,8 @@ export function useModelsList({
       }
 
       if (isAdminScope) {
-        query.includeRetired = includeRetired;
+        if (lifecycleFilter) query.lifecycles = lifecycleFilter;
+        if (systemUseFilter) query.systemUse = systemUseFilter;
         if (providerFilter) query.providers = providerFilter;
         if (statusFilter) query.isActive = statusFilter === 'active';
         if (adminOrg) {
@@ -297,7 +305,10 @@ export function useModelsList({
         adminFilters.providers.some((value) => value === model.provider)) &&
       (adminFilters.statuses.length !== 1 ||
         model.isActive === (adminFilters.statuses[0] === 'active')) &&
-      (includeRetired || model.lifecycle !== ModelLifecycle.RETIRED) &&
+      (adminFilters.lifecycles.length === 0 ||
+        adminFilters.lifecycles.includes(model.lifecycle) ||
+        SYSTEM_PINNED_MODEL_KEYS.includes(model.key)) &&
+      matchesSystemUseFilter(model.key, adminFilters.systemUse) &&
       (!search ||
         [model.label, model.key, model.description].some((value) =>
           value?.toLowerCase().includes(search),
@@ -321,12 +332,57 @@ export function useModelsList({
     adminFilters,
     catalogModels,
     currentPage,
-    includeRetired,
     isAdminScope,
     isModelPinned,
     models,
     normalizedSearchTerm,
   ]);
+
+  // Models the system pins that the registry has no row for lead the first
+  // page, read-only. The registry cannot tell their category or status, so a
+  // filter on either leaves them out.
+  const unregisteredModels = useMemo(() => {
+    if (
+      !isAdminScope ||
+      currentPage !== 1 ||
+      isLoadingCatalog ||
+      adminOrg ||
+      adminBrand ||
+      adminFilters.categories.length > 0 ||
+      adminFilters.statuses.length === 1
+    ) {
+      return EMPTY_MODELS;
+    }
+    const search = normalizedSearchTerm.toLowerCase();
+    return buildUnregisteredPinnedModels(
+      new Set(catalogModels.map((model) => model.key)),
+    ).filter(
+      (model) =>
+        (adminFilters.providers.length === 0 ||
+          adminFilters.providers.some((value) => value === model.provider)) &&
+        matchesSystemUseFilter(model.key, adminFilters.systemUse) &&
+        (!search ||
+          [model.label, model.key].some((value) =>
+            value.toLowerCase().includes(search),
+          )),
+    );
+  }, [
+    adminBrand,
+    adminFilters,
+    adminOrg,
+    catalogModels,
+    currentPage,
+    isAdminScope,
+    isLoadingCatalog,
+    normalizedSearchTerm,
+  ]);
+  const listedModels = useMemo(
+    () =>
+      unregisteredModels.length > 0
+        ? [...unregisteredModels, ...displayModels]
+        : displayModels,
+    [displayModels, unregisteredModels],
+  );
 
   const refresh = useCallback(async () => {
     await Promise.all([refetchModels(), refetchCatalogModels(), onRefresh?.()]);
@@ -697,7 +753,7 @@ export function useModelsList({
     isLoading,
     selectedGroupKey,
     columns,
-    models: displayModels,
+    models: listedModels,
     pageTotals: modelsPage
       ? { totalDocs: modelsPage.total, totalPages: modelsPage.totalPages }
       : EMPTY_PAGE_TOTALS,
