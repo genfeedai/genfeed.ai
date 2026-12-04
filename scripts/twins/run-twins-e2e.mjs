@@ -152,8 +152,6 @@ async function main() {
     [
       '--max-old-space-size=8192',
       '--expose-gc',
-      '-r',
-      'tsconfig-paths/register',
       'apps/server/dist/apps/api-reference-data-sync/main',
       '--live',
     ],
