@@ -25,6 +25,7 @@ import {
   IngredientCategory,
   ModelCategory,
 } from '@genfeedai/contracts';
+import { getProgressivePollDelayMs } from '@genfeedai/contracts/queue';
 import { crunCreditsEqual } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { type CrunGenerationTask, toPrismaJson } from '@genfeedai/prisma';
@@ -41,6 +42,23 @@ const CRUN_TASK_NOT_FOUND_CODE_PATTERN = /^CRUN_TASK_NOT_FOUND_(\d+)$/;
 
 /** Prepared rows live seconds; anything older was abandoned mid-dispatch. */
 const STALE_PREPARED_AGE_MS = 15 * 60 * 1000;
+
+/**
+ * Progressive polling intervals for active Crun tasks (initial 3s probe,
+ * stepping up to 30s steady-state). 43 attempts preserve the 20-minute
+ * (`1_200_000ms`) deadline window (`3+5+10+15 + 39*30 = 1203s`).
+ */
+export const CRUN_POLL_DELAY_CURVE_MS = [
+  3_000, 5_000, 10_000, 15_000, 30_000,
+] as const;
+export const CRUN_POLL_MAX_ATTEMPTS = 43;
+
+export function getCrunNextPollDelayMs(completedPolls: number): number {
+  return getProgressivePollDelayMs(
+    completedPolls + 1,
+    CRUN_POLL_DELAY_CURVE_MS,
+  );
+}
 
 @Traced()
 @Injectable()
@@ -257,7 +275,7 @@ export class CrunTaskService {
           state: 'submitting',
           submittedAt: now,
           deadlineAt: new Date(now.getTime() + 1200000),
-          nextPollAt: new Date(now.getTime() + 30000),
+          nextPollAt: new Date(now.getTime() + getCrunNextPollDelayMs(0)),
           version: { increment: 1 },
         },
       });
@@ -577,7 +595,9 @@ export class CrunTaskService {
       task.state === 'provider-success' || task.state === 'provider-failed';
     if (
       !terminal &&
-      (task.pollCount >= 40 || !task.deadlineAt || task.deadlineAt <= now)
+      (task.pollCount >= CRUN_POLL_MAX_ATTEMPTS ||
+        !task.deadlineAt ||
+        task.deadlineAt <= now)
     ) {
       await this.markRecovery(task, 'CRUN_POLL_EXHAUSTED');
       return null;
@@ -754,7 +774,7 @@ export class CrunTaskService {
               leaseUntil: null,
               nextPollAt: new Date(
                 Math.min(
-                  now.getTime() + 30000,
+                  now.getTime() + getCrunNextPollDelayMs(task.pollCount + 1),
                   task.deadlineAt?.getTime() ?? now.getTime(),
                 ),
               ),

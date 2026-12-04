@@ -375,6 +375,48 @@ describe('KnowledgeContentRetrievalService', () => {
       expect(embeddings).toHaveBeenCalledTimes(1);
       expect(queryRaw).not.toHaveBeenCalled();
     });
+
+    it('runs per-source similarity queries concurrently while preserving input source order', async () => {
+      const { contextBase, queryRaw, service } = buildService();
+      contextBase.findMany.mockResolvedValue([base]);
+      let releaseFirst!: () => void;
+      const firstGate = new Promise<void>((resolve) => {
+        releaseFirst = resolve;
+      });
+      let secondStarted = false;
+
+      queryRaw
+        .mockImplementationOnce(async () => {
+          await firstGate;
+          return [
+            knowledgeRow({
+              content: 'First source fact',
+              knowledgeSourceId: 'source-first',
+            }),
+          ];
+        })
+        .mockImplementationOnce(async () => {
+          secondStarted = true;
+          releaseFirst();
+          return [
+            knowledgeRow({
+              content: 'Second source fact',
+              knowledgeSourceId: 'source-second',
+            }),
+          ];
+        });
+
+      const hits = await service.retrieveSelectedBrandContentMemory(params, [
+        'source-first',
+        'source-second',
+      ]);
+
+      expect(secondStarted).toBe(true);
+      expect(hits.map((hit) => hit.citation?.sourceId)).toEqual([
+        'source-first',
+        'source-second',
+      ]);
+    });
   });
 
   describe('retrieveOrgAndPersonalContentMemory', () => {

@@ -94,4 +94,108 @@ describe('ArticleReviewService', () => {
       summary: 'Summary',
     });
   });
+
+  it('skips the revision LLM call when a passing review has no high or medium issues', async () => {
+    const textGeneration = {
+      generateTextWithModel: vi
+        .fn()
+        .mockRejectedValue(new Error('should not run')),
+    } as unknown as ArticleTextGenerationService;
+    const service = new ArticleReviewService(textGeneration);
+    const storedDraft = {
+      content: '<p>Crisp body</p>',
+      label: 'Crisp title',
+      slug: 'crisp-title',
+      summary: 'Crisp summary',
+      tags: ['ai'],
+    };
+
+    const result = await service.reviseDraft({
+      draft: storedDraft,
+      modelConfig: { updateModel: 'update-model' },
+      organizationId: 'org_1',
+      prompt: 'Write it',
+      review: {
+        issues: [
+          {
+            category: 'tone',
+            message: 'Optional stylistic nit',
+            recommendation: 'Consider a punchier closer',
+            severity: 'low',
+          },
+        ],
+        revisionInstructions: 'Optional polish only.',
+        score: 90,
+        strengths: ['Clear structure'],
+        summary: 'Ready to publish.',
+      },
+      type: ArticleGenerationType.STANDARD,
+    });
+
+    expect(result).toStrictEqual({
+      charge: {
+        amount: 0,
+        inputTokens: 0,
+        modelKey: 'update-model',
+        outputTokens: 0,
+      },
+      updated: {
+        content: '<p>Crisp body</p>',
+        label: 'Crisp title',
+        summary: 'Crisp summary',
+      },
+    });
+  });
+
+  it('still runs the revision LLM when a high-scoring review flags a medium or high issue', async () => {
+    const textGeneration = {
+      generateTextWithModel: vi.fn().mockResolvedValue({
+        charge: {
+          amount: 2,
+          inputTokens: 120,
+          modelKey: 'update-model',
+          outputTokens: 80,
+        },
+        output: JSON.stringify({
+          content: '<p>Fixed body</p>',
+          label: 'Fixed title',
+          summary: 'Fixed summary',
+        }),
+      }),
+    } as unknown as ArticleTextGenerationService;
+    const service = new ArticleReviewService(textGeneration);
+
+    const result = await service.reviseDraft({
+      draft: {
+        content: '<p>Original body</p>',
+        label: 'Original title',
+        summary: 'Original summary',
+      },
+      modelConfig: { updateModel: 'update-model' },
+      organizationId: 'org_1',
+      prompt: 'Write it',
+      review: {
+        issues: [
+          {
+            category: 'accuracy',
+            message: 'Missing citation',
+            recommendation: 'Add the source',
+            severity: 'medium',
+          },
+        ],
+        revisionInstructions: 'Add the missing citation.',
+        score: 88,
+        strengths: ['Strong hook'],
+        summary: 'One medium accuracy fix needed.',
+      },
+      type: ArticleGenerationType.STANDARD,
+    });
+
+    expect(result.charge.amount).toBe(2);
+    expect(result.updated).toStrictEqual({
+      content: '<p>Fixed body</p>',
+      label: 'Fixed title',
+      summary: 'Fixed summary',
+    });
+  });
 });

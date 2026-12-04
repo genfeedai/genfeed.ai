@@ -525,13 +525,17 @@ export class HarnessGenerationService {
     if (!selection || !retrieval) return [[], true, 'knowledge_unavailable'];
     const sources = new Set(input.knowledgeSourceIds);
     try {
-      for (const spaceId of input.knowledgeSpaceIds) {
-        const expanded = await selection.resolve(
-          input.organizationId,
-          input.brandId,
-          { spaceIds: [spaceId] },
-          initiatingActor,
-        );
+      const expansions = await Promise.all(
+        input.knowledgeSpaceIds.map((spaceId) =>
+          selection.resolve(
+            input.organizationId,
+            input.brandId,
+            { spaceIds: [spaceId] },
+            initiatingActor,
+          ),
+        ),
+      );
+      for (const expanded of expansions) {
         if (!expanded?.knowledgeSourceIds?.length)
           return [[], true, 'knowledge_unavailable'];
         for (const id of expanded.knowledgeSourceIds) sources.add(id);
@@ -764,37 +768,36 @@ export class HarnessGenerationService {
       params.brandId,
     );
     try {
-      const brand = await brandsService.findOne({
-        id: params.brandId,
-        isDeleted: false,
-        organizationId: params.organizationId,
-      });
-      if (!brand) {
-        return null;
-      }
-
       const brandOsRevisionsService = this.resolveProvider(
         this.brandOsRevisionsService,
         BrandOsRevisionsService,
       );
-      const brandOsRevision = params.brandRevisionId
-        ? await brandOsRevisionsService?.get(
+      const [brand, brandOsRevision, profile, knowledgeFilters] =
+        await Promise.all([
+          brandsService.findOne({
+            id: params.brandId,
+            isDeleted: false,
+            organizationId: params.organizationId,
+          }),
+          params.brandRevisionId
+            ? brandOsRevisionsService?.get(
+                params.organizationId,
+                params.brandId,
+                params.brandRevisionId,
+              )
+            : brandOsRevisionsService?.findApproved(
+                params.organizationId,
+                params.brandId,
+              ),
+          harnessProfilesService.resolveContributionForBrand(
             params.organizationId,
             params.brandId,
-            params.brandRevisionId,
-          )
-        : await brandOsRevisionsService?.findApproved(
-            params.organizationId,
-            params.brandId,
-          );
-
-      const [profile, knowledgeFilters] = await Promise.all([
-        harnessProfilesService.resolveContributionForBrand(
-          params.organizationId,
-          params.brandId,
-        ),
-        this.resolveKnowledgeFilters(params),
-      ]);
+          ),
+          this.resolveKnowledgeFilters(params),
+        ]);
+      if (!brand) {
+        return null;
+      }
       const includeMemory =
         params.includeContentMemory ??
         (Boolean(knowledgeFilters) || Boolean(params.topic?.trim()));

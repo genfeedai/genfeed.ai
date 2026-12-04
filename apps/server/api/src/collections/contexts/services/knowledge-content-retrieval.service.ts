@@ -196,40 +196,41 @@ export class KnowledgeContentRetrievalService {
     // The vector belongs to this request; every selected source shares one paid embedding.
     const embedding = await this.contextsService.generateEmbedding(query);
     const baseIds = bases.map((base) => base.id);
-    const hits: BrandContentMemoryHit[] = [];
     const baseQuota = Math.floor(
       SELECTED_KNOWLEDGE_PASSAGE_BUDGET / sourceIds.length,
     );
     const remainder = SELECTED_KNOWLEDGE_PASSAGE_BUDGET % sourceIds.length;
-    for (const [index, sourceId] of sourceIds.entries()) {
-      const quota = baseQuota + (index < remainder ? 1 : 0);
-      const entries = await this.contextsService.findSimilarEntries(
-        params.organizationId,
-        baseIds,
-        embedding,
-        quota,
-        0,
-        {
-          viewerUserId: params.userId,
-          knowledgeSourceIds: [sourceId],
-          isKnowledgeOnly: true,
-          knowledgeBrandId: brandId,
-          ...(params.knowledgePurposes?.length
-            ? { knowledgePurposes: params.knowledgePurposes }
-            : {}),
-        },
-      );
-      const selected = toBrandContentMemoryHits(entries, bases);
-      if (
-        !selected.length ||
-        selected.length > quota ||
-        selected.some((hit) => hit.citation?.sourceId !== sourceId)
-      ) {
-        throw new Error('knowledge_unavailable');
-      }
-      hits.push(...selected);
-    }
-    return hits;
+    const perSourceHits = await Promise.all(
+      sourceIds.map(async (sourceId, index) => {
+        const quota = baseQuota + (index < remainder ? 1 : 0);
+        const entries = await this.contextsService.findSimilarEntries(
+          params.organizationId,
+          baseIds,
+          embedding,
+          quota,
+          0,
+          {
+            viewerUserId: params.userId,
+            knowledgeSourceIds: [sourceId],
+            isKnowledgeOnly: true,
+            knowledgeBrandId: brandId,
+            ...(params.knowledgePurposes?.length
+              ? { knowledgePurposes: params.knowledgePurposes }
+              : {}),
+          },
+        );
+        const selected = toBrandContentMemoryHits(entries, bases);
+        if (
+          !selected.length ||
+          selected.length > quota ||
+          selected.some((hit) => hit.citation?.sourceId !== sourceId)
+        ) {
+          throw new Error('knowledge_unavailable');
+        }
+        return selected;
+      }),
+    );
+    return perSourceHits.flat();
   }
 
   /**

@@ -181,51 +181,76 @@ export class ArticlesContentService {
     this.assertGenerationReady();
     const generationType = generateDto.type || ArticleGenerationType.STANDARD;
     const isXArticle = generationType === ArticleGenerationType.X_ARTICLE;
-    const accountPublishingContext = isXArticle
-      ? await this.resolveArticleAccountPublishingContext({
+    const templateKey = isXArticle
+      ? PromptTemplateKey.X_ARTICLE_GENERATE
+      : PromptTemplateKey.ARTICLE_GENERATE;
+    const templateVariables = isXArticle
+      ? {
+          keywords: generateDto.keywords?.join(', ') || '',
+          prompt: generateDto.prompt,
+          targetWordCount: generateDto.targetWordCount || 5000,
+          tone: generateDto.tone || 'authoritative',
+        }
+      : {
+          category: generateDto.category || '',
+          count: generateDto.count || 1,
+          keywords: generateDto.keywords?.join(', ') || '',
+          prompt: generateDto.prompt,
+        };
+    const baseSourceLines = [
+      ...(generateDto.keywords?.map((keyword) => `keyword: ${keyword}`) ?? []),
+      ...(generateDto.tone ? [`tone: ${generateDto.tone}`] : []),
+      ...(isXArticle
+        ? [`targetWordCount: ${generateDto.targetWordCount || 5000}`]
+        : []),
+    ];
+    let accountPublishingContext: AccountPublishingContext | undefined;
+    let prompt: string;
+    let harnessContext: ArticleHarnessContext;
+    if (isXArticle) {
+      [accountPublishingContext, prompt] = await Promise.all([
+        this.resolveArticleAccountPublishingContext({
           brandId,
           credentialId: generateDto.credential,
           organizationId,
           type: generationType,
-        })
-      : undefined;
-    const templateKey = isXArticle
-      ? PromptTemplateKey.X_ARTICLE_GENERATE
-      : PromptTemplateKey.ARTICLE_GENERATE;
-    const prompt = await this.renderGenerationPrompt(
-      templateKey,
-      isXArticle
-        ? {
-            keywords: generateDto.keywords?.join(', ') || '',
-            prompt: generateDto.prompt,
-            targetWordCount: generateDto.targetWordCount || 5000,
-            tone: generateDto.tone || 'authoritative',
-          }
-        : {
-            category: generateDto.category || '',
-            count: generateDto.count || 1,
-            keywords: generateDto.keywords?.join(', ') || '',
-            prompt: generateDto.prompt,
-          },
-      organizationId,
-    );
-    const harnessContext = await this.buildArticleHarnessContext({
-      brandId,
-      contentType: 'article',
-      objective: 'authority',
-      organizationId,
-      userId,
-      sourceLines: [
-        ...(accountPublishingContext?.promptHints ?? []),
-        ...(generateDto.keywords?.map((keyword) => `keyword: ${keyword}`) ??
-          []),
-        ...(generateDto.tone ? [`tone: ${generateDto.tone}`] : []),
-        ...(isXArticle
-          ? [`targetWordCount: ${generateDto.targetWordCount || 5000}`]
-          : []),
-      ],
-      topic: generateDto.prompt,
-    });
+        }),
+        this.renderGenerationPrompt(
+          templateKey,
+          templateVariables,
+          organizationId,
+        ),
+      ]);
+      harnessContext = await this.buildArticleHarnessContext({
+        brandId,
+        contentType: 'article',
+        objective: 'authority',
+        organizationId,
+        sourceLines: [
+          ...(accountPublishingContext?.promptHints ?? []),
+          ...baseSourceLines,
+        ],
+        topic: generateDto.prompt,
+        userId,
+      });
+    } else {
+      [prompt, harnessContext] = await Promise.all([
+        this.renderGenerationPrompt(
+          templateKey,
+          templateVariables,
+          organizationId,
+        ),
+        this.buildArticleHarnessContext({
+          brandId,
+          contentType: 'article',
+          objective: 'authority',
+          organizationId,
+          sourceLines: baseSourceLines,
+          topic: generateDto.prompt,
+          userId,
+        }),
+      ]);
+    }
     return {
       brandId,
       category: isXArticle
@@ -608,13 +633,15 @@ export class ArticlesContentService {
       return { promptBuilder: {} };
     }
 
-    const brand = await this.brandsService.findOne(
-      scopedWhere(params.organizationId, { id: params.brandId }),
-      'none',
-    );
-    const persona = await this.personasService.findOne(
-      scopedWhere(params.organizationId, { brandId: params.brandId }),
-    );
+    const [brand, persona] = await Promise.all([
+      this.brandsService.findOne(
+        scopedWhere(params.organizationId, { id: params.brandId }),
+        'none',
+      ),
+      this.personasService.findOne(
+        scopedWhere(params.organizationId, { brandId: params.brandId }),
+      ),
+    ]);
     const harnessPersona = this.normalizeHarnessPersona(persona);
 
     const brief = await this.harnessGenerationService.resolveTextBrief({

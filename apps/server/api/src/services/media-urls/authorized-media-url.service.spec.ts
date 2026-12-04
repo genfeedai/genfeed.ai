@@ -935,4 +935,39 @@ describe('AuthorizedMediaUrlService member projection of shared media', () => {
       null,
     ]);
   });
+
+  it('queries public post links concurrently across organizations in readPublicSources', async () => {
+    const { service, prisma } = await setup();
+    const orgA = testId('org', 21);
+    const orgB = testId('org', 22);
+    const ingA = testId('ingredient', 21);
+    const ingB = testId('ingredient', 22);
+    prisma.ingredient.findMany.mockResolvedValue([
+      { ...source, id: ingA, isPublic: false, organizationId: orgA },
+      { ...source, id: ingB, isPublic: false, organizationId: orgB },
+    ] as never);
+
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let secondStarted = false;
+
+    prisma.post.findMany.mockImplementation((async (args: {
+      where: { organizationId: string };
+    }) => {
+      if (args.where.organizationId === orgA) {
+        await firstGate;
+        return [{ ingredientLinks: [{ ingredientId: ingA }] }];
+      }
+      secondStarted = true;
+      releaseFirst();
+      return [{ ingredientLinks: [{ ingredientId: ingB }] }];
+    }) as never);
+
+    const sources = await service.readPublicSources([ingA, ingB]);
+
+    expect(secondStarted).toBe(true);
+    expect(sources.map((entry) => entry.id)).toEqual([ingA, ingB]);
+  });
 });

@@ -380,6 +380,7 @@ describe('RouterService', () => {
 
         // Until the rates are seeded, Auto must not pick a voice admission refuses.
         modelsService.findBillablePricingProfile.mockResolvedValue(null);
+        service.invalidateCache();
         await expect(
           service.selectModel({
             category: ModelCategory.VOICE,
@@ -2171,6 +2172,116 @@ describe('RouterService', () => {
       const result = await service.selectModel(options);
 
       expect(result.selectedModel).toBe('creative-model');
+    });
+  });
+
+  describe('short-TTL model and pricing cache', () => {
+    it('serves cached models and pricing within 30s, refreshes after TTL expiry or invalidateCache, and isolates tenants', async () => {
+      vi.useFakeTimers();
+      try {
+        const orgA = testId('org', 11);
+        const orgB = testId('org', 12);
+        const orgAModel = createMockModel({
+          category: ModelCategory.IMAGE,
+          key: 'org-a-private',
+          organizationId: orgA,
+          qualityTier: 'ultra',
+        });
+        const sharedModel = createMockModel({
+          category: ModelCategory.IMAGE,
+          key: 'shared-model',
+          organizationId: null,
+          qualityTier: 'standard',
+        });
+        const replacementModel = createMockModel({
+          category: ModelCategory.IMAGE,
+          key: 'replacement-model',
+          organizationId: null,
+          qualityTier: 'ultra',
+        });
+
+        let activeByOrg: Record<string, ModelDocument[]> = {
+          [orgA]: [orgAModel, sharedModel],
+          [orgB]: [sharedModel],
+        };
+        let pricedKeys = new Set(['org-a-private', 'shared-model']);
+
+        orgSettingsService.findOne.mockImplementation(
+          async ({ organizationId }: { organizationId: string }) => ({
+            enabledModelIds: [
+              'org-a-private',
+              'shared-model',
+              'replacement-model',
+            ],
+            organizationId,
+          }),
+        );
+        modelsService.findAllActive.mockImplementation(
+          async (query: { OR?: Array<{ organizationId: string | null }> }) => {
+            const tenant = query.OR?.find(
+              (c) => c.organizationId,
+            )?.organizationId;
+            return tenant ? (activeByOrg[tenant] ?? []) : [sharedModel];
+          },
+        );
+        modelsService.findBillablePricingProfile.mockImplementation(
+          async (key: string) =>
+            pricedKeys.has(key) ? billableProfile({ key }) : null,
+        );
+
+        const firstA = await service.selectModel({
+          category: ModelCategory.IMAGE,
+          organizationId: orgA,
+          prioritize: 'quality',
+          prompt: 'A portrait',
+        });
+        const firstB = await service.selectModel({
+          category: ModelCategory.IMAGE,
+          organizationId: orgB,
+          prioritize: 'quality',
+          prompt: 'A portrait',
+        });
+        expect(firstA.selectedModel).toBe('org-a-private');
+        expect(firstB.selectedModel).toBe('shared-model');
+
+        // Mutate underlying backing store; within the 30s TTL window, cached
+        // entries continue serving the prior snapshot without hitting the DB.
+        activeByOrg = {
+          [orgA]: [replacementModel],
+          [orgB]: [replacementModel],
+        };
+        pricedKeys = new Set(['replacement-model']);
+
+        const cachedA = await service.selectModel({
+          category: ModelCategory.IMAGE,
+          organizationId: orgA,
+          prioritize: 'quality',
+          prompt: 'A portrait',
+        });
+        expect(cachedA.selectedModel).toBe('org-a-private');
+
+        // Explicit invalidation immediately reloads models and pricing.
+        service.invalidateCache();
+        const invalidatedA = await service.selectModel({
+          category: ModelCategory.IMAGE,
+          organizationId: orgA,
+          prioritize: 'quality',
+          prompt: 'A portrait',
+        });
+        expect(invalidatedA.selectedModel).toBe('replacement-model');
+
+        // Advance past 30s TTL; org B refreshes automatically as well.
+        await vi.advanceTimersByTimeAsync(30_001);
+        const expiredB = await service.selectModel({
+          category: ModelCategory.IMAGE,
+          organizationId: orgB,
+          prioritize: 'quality',
+          prompt: 'A portrait',
+        });
+        expect(expiredB.selectedModel).toBe('replacement-model');
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

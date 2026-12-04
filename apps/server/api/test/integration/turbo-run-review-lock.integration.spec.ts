@@ -79,8 +79,9 @@ describe('Turbo run review advisory transactions (real Postgres)', () => {
         .poll(async () => {
           const activity = await observer.query(
             `SELECT COUNT(*)::int AS sessions FROM pg_stat_activity
-           WHERE application_name = $1 AND state = 'idle in transaction'
-             AND query LIKE 'SELECT pg_try_advisory_xact_lock%'`,
+           WHERE application_name = $1 AND state = 'active'
+             AND wait_event_type = 'Lock'
+             AND query LIKE 'SELECT pg_advisory_xact_lock%'`,
             [secondApplication],
           );
           return activity.rows[0].sessions;

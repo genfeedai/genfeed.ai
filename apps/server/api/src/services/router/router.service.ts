@@ -39,6 +39,18 @@ const LANDSCAPE_PROMPT_PATTERN = /landscape|nature|outdoor/;
 const PORTRAIT_PROMPT_PATTERN = /portrait|person|face/;
 const CREATIVE_PROMPT_PATTERN = /artistic|creative|abstract/;
 const WHITESPACE_RUN_PATTERN = /\s+/;
+const ROUTER_CACHE_TTL_MS = 30_000;
+const USABLE_MODELS_CACHE_MAX_ENTRIES = 500;
+const PRICING_PROFILE_CACHE_MAX_ENTRIES = 2_000;
+
+interface RouterCacheEntry<T> {
+  expiresAt: number;
+  value: T;
+}
+
+type BillablePricingProfileResult = Awaited<
+  ReturnType<ModelsService['findBillablePricingProfile']>
+>;
 
 /** Registry-backed model selection and recommendation policy. */
 @Traced()
@@ -98,11 +110,63 @@ export class RouterService {
     medium: 2,
   };
 
+  private readonly usableModelsCache = new Map<
+    string,
+    RouterCacheEntry<ModelDocument[]>
+  >();
+  private readonly pricingProfileCache = new Map<
+    string,
+    RouterCacheEntry<BillablePricingProfileResult>
+  >();
+
   constructor(
     private readonly logger: LoggerService,
     private readonly modelsService: ModelsService,
     private readonly orgSettingsService: OrganizationSettingsService,
   ) {}
+
+  /** Clears cached active model lists and billable pricing profiles. */
+  public invalidateCache(): void {
+    this.usableModelsCache.clear();
+    this.pricingProfileCache.clear();
+  }
+
+  private readCache<T>(
+    cache: Map<string, RouterCacheEntry<T>>,
+    key: string,
+  ): { hit: true; value: T } | { hit: false } {
+    const entry = cache.get(key);
+    if (!entry) {
+      return { hit: false };
+    }
+    if (entry.expiresAt <= Date.now()) {
+      cache.delete(key);
+      return { hit: false };
+    }
+    return { hit: true, value: entry.value };
+  }
+
+  private writeCache<T>(
+    cache: Map<string, RouterCacheEntry<T>>,
+    maxEntries: number,
+    key: string,
+    value: T,
+  ): void {
+    const now = Date.now();
+    if (!cache.has(key) && cache.size >= maxEntries) {
+      for (const [entryKey, entry] of cache) {
+        if (entry.expiresAt <= now) {
+          cache.delete(entryKey);
+        }
+      }
+      while (cache.size >= maxEntries) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey === undefined) break;
+        cache.delete(oldestKey);
+      }
+    }
+    cache.set(key, { expiresAt: now + ROUTER_CACHE_TTL_MS, value });
+  }
 
   private readString(value: unknown): string | undefined {
     return typeof value === 'string' && value.length > 0 ? value : undefined;
@@ -144,6 +208,12 @@ export class RouterService {
     category: ModelCategory,
     organizationId?: string,
   ): Promise<ModelDocument[]> {
+    const cacheKey = `${category}:${organizationId || '__global__'}`;
+    const cached = this.readCache(this.usableModelsCache, cacheKey);
+    if (cached.hit) {
+      return [...cached.value];
+    }
+
     const models = await this.modelsService.findAllActive({
       category,
       lifecycle: ModelLifecycle.RECOMMENDED,
@@ -154,13 +224,43 @@ export class RouterService {
         : { organizationId: null }),
     });
 
-    return models.filter(
+    const usable = models.filter(
       (model) =>
         (!model.organizationId || model.organizationId === organizationId) &&
         model.isFree !== true &&
         this.readNumericCost(model) !== null &&
         (!model.isDiscovered || model.reviewStatus === 'approved'),
     );
+    this.writeCache(
+      this.usableModelsCache,
+      USABLE_MODELS_CACHE_MAX_ENTRIES,
+      cacheKey,
+      usable,
+    );
+    return [...usable];
+  }
+
+  private async getBillablePricingProfile(
+    modelKey: string,
+    organizationId?: string,
+  ): Promise<BillablePricingProfileResult> {
+    const cacheKey = `${organizationId || '__global__'}:${modelKey}`;
+    const cached = this.readCache(this.pricingProfileCache, cacheKey);
+    if (cached.hit) {
+      return cached.value;
+    }
+
+    const profile = await this.modelsService.findBillablePricingProfile(
+      modelKey,
+      organizationId,
+    );
+    this.writeCache(
+      this.pricingProfileCache,
+      PRICING_PROFILE_CACHE_MAX_ENTRIES,
+      cacheKey,
+      profile,
+    );
+    return profile;
   }
 
   private async resolveExplicitCandidate(
@@ -275,7 +375,7 @@ export class RouterService {
         if (!modelKey) {
           return false;
         }
-        const profile = await this.modelsService.findBillablePricingProfile(
+        const profile = await this.getBillablePricingProfile(
           modelKey,
           organizationId,
         );

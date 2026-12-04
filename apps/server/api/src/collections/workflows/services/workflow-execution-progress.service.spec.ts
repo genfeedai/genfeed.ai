@@ -197,4 +197,60 @@ describe('WorkflowExecutionProgressService', () => {
     expect(execution.progress).toBe(20);
     expect(published).toEqual([expect.objectContaining({ progress: 20 })]);
   });
+
+  it('does not block progress tracking on slow websocket ETA emits and handles emit rejections', async () => {
+    let releaseEmit!: () => void;
+    const pendingEmit = new Promise<void>((resolve) => {
+      releaseEmit = resolve;
+    });
+    const warnings: Array<Record<string, unknown>> = [];
+    const executionsService = {
+      updateExecutionProgress: async () => ({
+        id: 'execution-1',
+        metadata: {},
+        progress: 25,
+      }),
+      updateNodeResult: async () => ({
+        id: 'execution-1',
+        metadata: {},
+        progress: 50,
+      }),
+    };
+    const websocketService = {
+      emit: async () => undefined,
+      publishBackgroundTaskUpdate: vi
+        .fn()
+        .mockImplementationOnce(() => pendingEmit)
+        .mockRejectedValueOnce(new Error('redis pubsub down')),
+    };
+    const service = new WorkflowExecutionProgressService(
+      executionsService as never,
+      {
+        error: () => undefined,
+        warn: (_msg: string, meta: Record<string, unknown>) => {
+          warnings.push(meta);
+        },
+      } as never,
+      websocketService as never,
+    );
+
+    // Resolves immediately even though the first websocket emit is still pending.
+    await service.trackNodeProgress(
+      'execution-1',
+      workflow,
+      runningImage,
+      runningImageEta,
+    );
+    releaseEmit();
+
+    // A rejected websocket publish does not fail ETA tracking and logs a warning.
+    await expect(
+      service.updateExecutionEta('execution-1', workflow, etaOptions),
+    ).resolves.toBeUndefined();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(warnings).toEqual([
+      expect.objectContaining({ executionId: 'execution-1' }),
+    ]);
+  });
 });

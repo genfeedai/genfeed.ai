@@ -69,4 +69,26 @@ describe('HeygenPollQueueService recovery', () => {
       expect(queue.liveJobIds()).toEqual([jobId]);
     });
   }
+
+  it('applies the progressive delay curve by attempt and honors explicit delay overrides', async () => {
+    const { queue, service } = setup();
+    const recordedDelays = new Map<string, number | undefined>();
+    const originalAdd = queue.add.bind(queue);
+    queue.add = async (name, payload, options) => {
+      recordedDelays.set(options.jobId, options.delay);
+      return originalAdd(name, payload, options);
+    };
+
+    await service.schedule(data);
+    await service.schedule({ ...data, attempt: 2 });
+    await service.schedule({ ...data, attempt: 3 });
+    await service.schedule({ ...data, attempt: 4 });
+    await service.schedule({ ...data, attempt: 5 }, 0);
+
+    expect(recordedDelays.get('heygen-poll-cont-1-1')).toBe(3_000);
+    expect(recordedDelays.get('heygen-poll-cont-1-2')).toBe(5_000);
+    expect(recordedDelays.get('heygen-poll-cont-1-3')).toBe(10_000);
+    expect(recordedDelays.get('heygen-poll-cont-1-4')).toBe(15_000);
+    expect(recordedDelays.get('heygen-poll-cont-1-5')).toBe(0);
+  });
 });

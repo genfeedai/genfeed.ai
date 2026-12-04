@@ -11,8 +11,8 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import { MembersService } from '@api/collections/members/services/members.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
-import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { REQUEST_TIMEOUT_MS } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
+import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
@@ -33,8 +33,8 @@ import { testId } from '@helpers/testing/test-id.helper';
 import { HttpStatus } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { delay, firstValueFrom, of } from 'rxjs';
 import type { Request } from 'express';
+import { delay, firstValueFrom, of } from 'rxjs';
 
 describe('ArticlesOperationsController', () => {
   it('lets a generation outlast the 30 second default request deadline', async () => {
@@ -54,6 +54,28 @@ describe('ArticlesOperationsController', () => {
       );
       await vi.advanceTimersByTimeAsync(67_000);
       await expect(response).resolves.toEqual({ generated: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lets a review outlast the 30 second default request deadline', async () => {
+    const handler = ArticlesOperationsController.prototype.reviewArticle;
+    const budget = Reflect.getMetadata(REQUEST_TIMEOUT_MS, handler);
+    expect(budget).toBe(120_000);
+
+    vi.useFakeTimers();
+    try {
+      const context = {
+        getHandler: () => handler,
+      } as unknown as Parameters<TimeoutInterceptor['intercept']>[0];
+      const response = firstValueFrom(
+        new TimeoutInterceptor(new Reflector()).intercept(context, {
+          handle: () => of({ score: 92 }).pipe(delay(45_000)),
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(45_000);
+      await expect(response).resolves.toEqual({ score: 92 });
     } finally {
       vi.useRealTimers();
     }

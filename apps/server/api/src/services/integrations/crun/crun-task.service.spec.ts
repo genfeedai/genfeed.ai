@@ -3,9 +3,15 @@ import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote
 import { modelBillableQuoteSnapshotSchema } from '@api/helpers/utils/credits/model-billable-quote.schema';
 import type { ByokService } from '@api/services/byok/byok.service';
 import type { CrunClient } from '@api/services/integrations/crun/crun-client.service';
-import { CrunTaskService } from '@api/services/integrations/crun/crun-task.service';
+import {
+  CRUN_POLL_DELAY_CURVE_MS,
+  CRUN_POLL_MAX_ATTEMPTS,
+  CrunTaskService,
+  getCrunNextPollDelayMs,
+} from '@api/services/integrations/crun/crun-task.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, ModelCategory } from '@genfeedai/contracts';
+import { computeTotalPollWindowMs } from '@genfeedai/contracts/queue';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { CrunGenerationTask } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
@@ -438,6 +444,69 @@ describe('Crun durable credential and lease boundaries', () => {
       }),
     );
     expect(createTask).not.toHaveBeenCalled();
+  });
+
+  it('schedules fast initial polling on submit and steps up progressively while preserving the 20-minute window', async () => {
+    const now = new Date('2026-10-04T12:00:00Z');
+    modelFind.mockResolvedValue({ id: 'model-1' });
+    updateMany.mockResolvedValue({ count: 1 });
+    createTask.mockResolvedValue({
+      isValid: true,
+      data: { taskId: 'fast-id' },
+    });
+    const prepared = task({
+      state: 'prepared',
+      endpoint: 'google/nano-banana-pro',
+    });
+    findFirst.mockResolvedValue(prepared);
+
+    await service.submit(
+      prepared,
+      { model: prepared.endpoint, input: { prompt: 'fixture' } },
+      now,
+    );
+
+    expect(updateMany.mock.calls[0][0].data.nextPollAt).toEqual(
+      new Date(now.getTime() + 3_000),
+    );
+
+    const deadlineAt = new Date(now.getTime() + 1_200_000);
+    const expectedDelays = [5_000, 10_000, 15_000, 30_000, 30_000];
+    for (const [pollCount, expectedDelay] of expectedDelays.entries()) {
+      updateMany.mockClear();
+      const running = task({
+        providerTaskId: 'fast-id',
+        deadlineAt,
+        pollCount,
+      });
+      findFirst.mockResolvedValue(running);
+      taskInfo.mockResolvedValue({
+        isValid: true,
+        data: {
+          taskId: 'fast-id',
+          provider: 'google',
+          modelVersion: 'upstream-v1',
+          status: 'running',
+          credits: null,
+          createdAtSeconds: 1,
+          mediaCount: 0,
+          mediaUrls: [],
+          recoveryCode: null,
+        },
+      });
+      await service.poll(running, now);
+      expect(updateMany.mock.calls[0][0].data.nextPollAt).toEqual(
+        new Date(now.getTime() + expectedDelay),
+      );
+    }
+
+    expect(getCrunNextPollDelayMs(0)).toBe(3_000);
+    expect(
+      computeTotalPollWindowMs(
+        CRUN_POLL_MAX_ATTEMPTS,
+        CRUN_POLL_DELAY_CURVE_MS,
+      ),
+    ).toBeGreaterThanOrEqual(1_200_000);
   });
 });
 

@@ -222,6 +222,7 @@ export class ArticlesOperationsController {
   }
 
   @Post(':articleId/reviews')
+  @RequestTimeout(120_000)
   @UseGuards(CreditsGuard)
   @Credits({
     description: 'Article review (text model)',

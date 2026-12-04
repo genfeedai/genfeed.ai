@@ -2,6 +2,10 @@ import type { CrunContractImportService } from '@api/services/integrations/crun/
 import type { CrunTaskService } from '@api/services/integrations/crun/crun-task.service';
 import type { CrunTaskFinalizationService } from '@api/services/integrations/crun/crun-task-finalization.service';
 import type { LoggerService } from '@libs/logger/logger.service';
+import {
+  PLATFORM_SCHEDULE_CATALOG,
+  PLATFORM_SCHEDULED_TASKS,
+} from '@workers/scheduling/platform-schedules.constants';
 import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
 
 interface TaskRow {
@@ -184,5 +188,14 @@ describe('Crun shared worker ownership', () => {
     await f.service.reconcile();
 
     expect(f.state.finalized).toEqual([]);
+  });
+
+  it('schedules Crun reconciliation at a 5-second cadence to avoid 30s idle lag', () => {
+    expect(
+      PLATFORM_SCHEDULE_CATALOG[PLATFORM_SCHEDULED_TASKS.CRUN_TASK_RECONCILE],
+    ).toEqual({
+      pattern: '*/5 * * * * *',
+      timezone: 'UTC',
+    });
   });
 });
