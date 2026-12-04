@@ -41,7 +41,15 @@ function createService() {
         return { context: { ...ctx, brandId } };
       },
     ),
+    quoteVideoUpscale: vi
+      .fn()
+      .mockResolvedValue(success({ credits: 54, model: 'topaz' })),
     upscaleImage: vi.fn().mockResolvedValue(success({ id: 'upscaled-1' })),
+    upscaleVideo: vi
+      .fn()
+      .mockResolvedValue(
+        success({ id: 'upscaled-video-1', status: 'processing' }),
+      ),
   };
   const gateway = {
     mergeVideos: vi.fn().mockResolvedValue({
@@ -215,9 +223,29 @@ describe('AgentMediaTransformService required fields', () => {
       'aspectRatio must be one of: 1:1, 16:9, 9:16, 4:3, 3:4 for operation reframe',
     ],
     [
-      'upscale without imageUrl',
+      'upscale without a source',
       { operation: 'upscale' },
-      'imageUrl is required for operation upscale',
+      'Give exactly one of imageUrl or videoId for operation upscale',
+    ],
+    [
+      'upscale with both an image and a video',
+      { imageUrl: 'https://x.test/a.png', operation: 'upscale', videoId: 'v' },
+      'Give exactly one of imageUrl or videoId for operation upscale',
+    ],
+    [
+      'an image upscale with video options',
+      {
+        imageUrl: 'https://x.test/a.png',
+        operation: 'upscale',
+        targetFps: 30,
+        targetResolution: '1080p',
+      },
+      'targetFps, targetResolution apply only to operation upscale with videoId',
+    ],
+    [
+      'upscale_quote without videoId',
+      { operation: 'upscale_quote' },
+      'videoId is required for operation upscale_quote',
     ],
     [
       'merge with one clip',
@@ -236,6 +264,78 @@ describe('AgentMediaTransformService required fields', () => {
 
     expect(result).toEqual({ creditsUsed: 0, error: message, success: false });
     expectNoWork({ ...assetGeneration, ...gateway });
+  });
+});
+
+describe('AgentMediaTransformService video upscale', () => {
+  it('upscales a Library video and tags a video result', async () => {
+    const { assetGeneration, service } = createService();
+
+    const result = await service.transformMedia(
+      {
+        model: 'topazlabs/video-upscale',
+        operation: 'upscale',
+        targetFps: 30,
+        targetResolution: '1080p',
+        videoId: 'video-1',
+      },
+      context,
+    );
+
+    expect(assetGeneration.upscaleVideo).toHaveBeenCalledWith(
+      {
+        model: 'topazlabs/video-upscale',
+        targetFps: 30,
+        targetResolution: '1080p',
+        videoId: 'video-1',
+      },
+      context,
+    );
+    expect(assetGeneration.upscaleImage).not.toHaveBeenCalled();
+    expect(result.data).toMatchObject({
+      id: 'upscaled-video-1',
+      kind: 'video',
+    });
+  });
+
+  it('quotes a video upscale without rendering anything', async () => {
+    const { assetGeneration, service } = createService();
+
+    const result = await service.transformMedia(
+      {
+        operation: 'upscale_quote',
+        targetResolution: '4k',
+        videoId: 'video-1',
+      },
+      context,
+    );
+
+    expect(assetGeneration.quoteVideoUpscale).toHaveBeenCalledWith(
+      { targetResolution: '4k', videoId: 'video-1' },
+      context,
+    );
+    expect(assetGeneration.upscaleVideo).not.toHaveBeenCalled();
+    expect(result.data).toEqual({ credits: 54, model: 'topaz' });
+  });
+
+  it('rejects image fields on a quote', async () => {
+    const { assetGeneration, service } = createService();
+
+    const result = await service.transformMedia(
+      {
+        imageUrl: 'https://x.test/a.png',
+        operation: 'upscale_quote',
+        videoId: 'v',
+      },
+      context,
+    );
+
+    expect(result).toEqual({
+      creditsUsed: 0,
+      error: 'imageUrl does not apply to operation upscale_quote',
+      success: false,
+    });
+    expect(assetGeneration.quoteVideoUpscale).not.toHaveBeenCalled();
   });
 });
 

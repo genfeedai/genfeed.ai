@@ -81,6 +81,30 @@ export interface IAgentGenerationGateway {
   upscaleImage(
     input: AgentGenerationResourceInput,
   ): Promise<JsonApiSingleResponse>;
+  upscaleVideo(
+    input: AgentGenerationResourceInput,
+  ): Promise<JsonApiSingleResponse>;
+  /**
+   * Credits an upscale of this video costs, priced by the rules the charge
+   * uses, with the model that was priced. Reads only: nothing is held or spent.
+   */
+  quoteVideoUpscale(
+    input: AgentVideoUpscaleQuoteInput,
+  ): Promise<AgentVideoUpscaleQuote>;
+}
+
+export interface AgentVideoUpscaleQuote {
+  credits: number;
+  model: string;
+}
+
+export interface AgentVideoUpscaleQuoteInput {
+  /** Omitted: the default video-upscale model, as the charge picks it. */
+  model?: string;
+  organizationId: string;
+  targetFps: number;
+  targetResolution: string;
+  videoId: string;
 }
 
 /**

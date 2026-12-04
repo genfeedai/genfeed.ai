@@ -18,8 +18,11 @@ import { MusicGenerationService } from '@api/collections/musics/services/music-g
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { CreateAvatarVideoDto } from '@api/collections/videos/dto/create-avatar-video.dto';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
+import { VideoEditDto } from '@api/collections/videos/dto/video-edit.dto';
 import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
 import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
+import { VideoUpscaleService } from '@api/collections/videos/services/video-upscale.service';
+import { VideoUpscaleQuoteService } from '@api/collections/videos/services/video-upscale-quote.service';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { GenerateVoiceDto } from '@api/collections/voices/dto/generate-voice.dto';
 import { VoiceGenerationService } from '@api/collections/voices/services/voice-generation.service';
@@ -34,6 +37,8 @@ import { AgentEndpointInvoker } from '@api/services/agent-generation-gateway/age
 import type {
   AgentGenerationInput,
   AgentGenerationResourceInput,
+  AgentVideoUpscaleQuote,
+  AgentVideoUpscaleQuoteInput,
   IAgentGenerationGateway,
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
@@ -96,6 +101,8 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
     private readonly musicGenerationService: MusicGenerationService,
     private readonly organizationSettingsService: OrganizationSettingsService,
     private readonly videoGenerationService: VideoGenerationService,
+    private readonly videoUpscaleQuoteService: VideoUpscaleQuoteService,
+    private readonly videoUpscaleService: VideoUpscaleService,
     private readonly videosService: VideosService,
     private readonly voiceGenerationService: VoiceGenerationService,
     private readonly websocketService: NotificationsPublisherService,
@@ -555,6 +562,75 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
       },
       input,
     );
+  }
+
+  /** Mirrors `VideosUpscaleController.upscaleVideo` — `POST /v1/videos/:videoId/upscale`. */
+  async upscaleVideo(
+    input: AgentGenerationResourceInput,
+  ): Promise<JsonApiSingleResponse> {
+    return this.invoker.invoke<VideoEditDto, JsonApiSingleResponse>(
+      {
+        creditsConfig: {
+          description: 'Video upscaling',
+          settlement: 'completion',
+          modelKey: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+          source: ActivitySource.VIDEO_UPSCALE,
+        },
+        dto: VideoEditDto,
+        handle: async ({ dto, request, user }) => {
+          const upscaledVideo = await this.videoUpscaleService.upscaleVideo(
+            request,
+            user,
+            input.resourceId,
+            dto,
+          );
+
+          return serializeSingle(request, IngredientSerializer, upscaledVideo);
+        },
+        organizationModule: { moduleId: 'playground' },
+        isSubscriptionCheckSkipped: true,
+        hasCreditsInterceptor: true,
+        hasRolesGuard: false,
+        modelValidation: { category: ModelCategory.VIDEO_UPSCALE },
+        originalUrl: `/v1/videos/${input.resourceId}/upscale`,
+        params: { videoId: input.resourceId },
+      },
+      {
+        ...input,
+        // An upscale always yields one video. Only the upscale options reach
+        // credit admission, so a stray `outputs` cannot move the reservation
+        // away from the one-output quote (SingleOutputCreditsGuard on HTTP).
+        body: {
+          ...(input.body.model !== undefined
+            ? { model: input.body.model }
+            : {}),
+          ...(input.body.targetFps !== undefined
+            ? { targetFps: input.body.targetFps }
+            : {}),
+          ...(input.body.targetResolution !== undefined
+            ? { targetResolution: input.body.targetResolution }
+            : {}),
+        },
+      },
+    );
+  }
+
+  /** Mirrors `VideosUpscaleQuoteController.findUpscaleQuote` — `GET /v1/videos/:videoId/upscale-quote`. */
+  async quoteVideoUpscale(
+    input: AgentVideoUpscaleQuoteInput,
+  ): Promise<AgentVideoUpscaleQuote> {
+    const model = await this.videoUpscaleService.resolveModel(input.model);
+    const credits = await this.videoUpscaleQuoteService.quote(
+      input.organizationId,
+      input.videoId,
+      {
+        model,
+        targetFps: input.targetFps,
+        targetResolution: input.targetResolution,
+      },
+    );
+
+    return { credits, model };
   }
 
   /**

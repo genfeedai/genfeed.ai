@@ -18,6 +18,7 @@ import {
   MEDIA_REFRAME_ASPECT_RATIOS,
   MEDIA_TRANSFORM_OPERATIONS,
   MEDIA_TRANSFORM_RESULT_KINDS,
+  MEDIA_UPSCALE_QUOTE_OPERATION,
   type MediaOutputTransformOperation,
 } from '@genfeedai/actions';
 import { IngredientCategory, Status } from '@genfeedai/contracts';
@@ -36,6 +37,13 @@ const MERGE_OPTIONAL_PARAMETERS = [
   'musicVolume',
   'transition',
   'transitionDuration',
+] as const;
+
+/** Upscale fields that only a video upscale reads. */
+const VIDEO_UPSCALE_PARAMETERS = [
+  'model',
+  'targetFps',
+  'targetResolution',
 ] as const;
 
 function fail(error: string): AgentToolResult {
@@ -102,13 +110,16 @@ export class AgentMediaTransformService {
     }
 
     const { operation: _operation, ...rest } = params;
+    if (operation === MEDIA_UPSCALE_QUOTE_OPERATION) {
+      return this.upscaleQuote(rest, ctx);
+    }
     if (isDigitalTwinTransformOperation(operation)) {
       return operation === 'digital_twin'
         ? this.avatarTwins.start(rest, ctx)
         : this.avatarTwins.requestConsent(rest, ctx);
     }
     const result = await this.run(operation, rest, ctx);
-    return result.success ? this.withKind(result, operation) : result;
+    return result.success ? this.withKind(result, operation, rest) : result;
   }
 
   private run(
@@ -150,10 +161,35 @@ export class AgentMediaTransformService {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
-    if (!isNonEmptyString(params.imageUrl)) {
-      return fail('imageUrl is required for operation upscale');
+    const hasImage = isNonEmptyString(params.imageUrl);
+    const hasVideo = isNonEmptyString(params.videoId);
+    if (hasImage === hasVideo) {
+      return fail(
+        'Give exactly one of imageUrl or videoId for operation upscale',
+      );
+    }
+    if (hasVideo) {
+      return this.assetGeneration.upscaleVideo(params, ctx);
+    }
+    const videoOnly = VIDEO_UPSCALE_PARAMETERS.filter(
+      (key) => params[key] !== undefined && params[key] !== null,
+    );
+    if (videoOnly.length > 0) {
+      return fail(
+        `${videoOnly.join(', ')} ${videoOnly.length === 1 ? 'applies' : 'apply'} only to operation upscale with videoId`,
+      );
     }
     return this.assetGeneration.upscaleImage(params, ctx);
+  }
+
+  private async upscaleQuote(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    if (!isNonEmptyString(params.videoId)) {
+      return fail('videoId is required for operation upscale_quote');
+    }
+    return this.assetGeneration.quoteVideoUpscale(params, ctx);
   }
 
   private async merge(
@@ -234,14 +270,19 @@ export class AgentMediaTransformService {
   private withKind(
     result: AgentToolResult,
     operation: MediaOutputTransformOperation,
+    params: Record<string, unknown>,
   ): AgentToolResult {
+    const isVideoUpscale =
+      operation === 'upscale' && isNonEmptyString(params.videoId);
     return {
       ...result,
       data: {
         ...(typeof result.data === 'object' && result.data !== null
           ? result.data
           : {}),
-        kind: MEDIA_TRANSFORM_RESULT_KINDS[operation],
+        kind: isVideoUpscale
+          ? 'video'
+          : MEDIA_TRANSFORM_RESULT_KINDS[operation],
       },
     };
   }

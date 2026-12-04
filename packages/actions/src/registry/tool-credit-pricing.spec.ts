@@ -247,6 +247,29 @@ describe('tool credit pricing', () => {
     expect(
       estimateToolCreditCost(
         'transform_media',
+        { operation: 'upscale_quote', videoId: 'video-1' },
+        pricingOf('transform_media'),
+      ),
+    ).toBe(0);
+    // A video upscale bills per second of the stored source: only the quote
+    // operation can name the amount, so the estimate stays open.
+    expect(
+      estimateToolCreditCost(
+        'transform_media',
+        { operation: 'upscale', videoId: 'video-1' },
+        pricingOf('transform_media'),
+      ),
+    ).toBeNull();
+    expect(
+      estimateToolCreditCost(
+        'transform_media',
+        { imageUrl: 'https://x.test/a.png', operation: 'upscale' },
+        pricingOf('transform_media'),
+      ),
+    ).toBe(MEDIA_GENERATION_CREDIT_FLOORS.image);
+    expect(
+      estimateToolCreditCost(
+        'transform_media',
         { operation: 'edit' },
         pricingOf('transform_media'),
       ),

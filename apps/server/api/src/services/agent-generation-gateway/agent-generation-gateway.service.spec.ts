@@ -4,6 +4,7 @@ import { ImagesReframeController } from '@api/collections/images/controllers/tra
 import { ImagesUpscaleController } from '@api/collections/images/controllers/transformations/images-upscale.controller';
 import { MusicsOperationsController } from '@api/collections/musics/controllers/musics-operations.controller';
 import { AvatarVideoController } from '@api/collections/videos/controllers/avatar-video.controller';
+import { VideosUpscaleController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale.controller';
 import { VideosController } from '@api/collections/videos/controllers/videos.controller';
 import { VoicesOperationsController } from '@api/collections/voices/controllers/voices-operations.controller';
 import {
@@ -101,6 +102,11 @@ const ROUTES: Record<string, RouteFixture> = {
     bodyParamIndex: 3,
     controller: ImagesUpscaleController,
     methodName: 'upscaleImage',
+  },
+  upscaleVideo: {
+    bodyParamIndex: 3,
+    controller: VideosUpscaleController,
+    methodName: 'upscaleVideo',
   },
 };
 
@@ -232,6 +238,8 @@ describe('AgentGenerationGatewayService decorator parity', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
     );
   });
 
@@ -278,7 +286,7 @@ describe('AgentGenerationGatewayService decorator parity', () => {
     expect(JSON.stringify(persisted)).not.toContain('illustrative.invalid');
   });
 
-  /** Calls all 9 gateway methods in the exact order `ROUTES` declares them. */
+  /** Calls all 10 gateway methods in the exact order `ROUTES` declares them. */
   async function runAllRoutes(): Promise<
     Map<string, AgentEndpoint<object, unknown>>
   > {
@@ -298,6 +306,7 @@ describe('AgentGenerationGatewayService decorator parity', () => {
     await service.generateVoice({ body: {}, principal });
     await service.reframeImage(resourceInput);
     await service.upscaleImage(resourceInput);
+    await service.upscaleVideo(resourceInput);
 
     return new Map(
       ROUTE_ENTRIES.map(([gatewayMethod], index) => [
@@ -307,7 +316,7 @@ describe('AgentGenerationGatewayService decorator parity', () => {
     );
   }
 
-  it('captures a descriptor for all 9 gateway methods', async () => {
+  it('captures a descriptor for all 10 gateway methods', async () => {
     const captured = await runAllRoutes();
     expect(invoke).toHaveBeenCalledTimes(ROUTE_ENTRIES.length);
     for (const [gatewayMethod] of ROUTE_ENTRIES) {
@@ -422,6 +431,8 @@ describe('AgentGenerationGatewayService decorator parity', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
       { findOne: vi.fn().mockResolvedValue({ id: 'ingredient-1' }) } as never,
       {} as never,
       {} as never,
@@ -471,5 +482,82 @@ describe('AgentGenerationGatewayService decorator parity', () => {
         `${gatewayMethod} originalUrl "${descriptor.originalUrl}" does not match ${controller.name}.${methodName}'s route ${pattern}`,
       ).toBe(true);
     }
+  });
+
+  describe('video upscale', () => {
+    const principal = { organizationId: ORGANIZATION_ID, userId: USER_ID };
+
+    function createUpscaleGateway(
+      videoUpscaleQuoteService: unknown,
+      videoUpscaleService: unknown,
+    ) {
+      return new AgentGenerationGatewayService(
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        { invoke } as unknown as AgentEndpointInvoker,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        videoUpscaleQuoteService as never,
+        videoUpscaleService as never,
+        {} as never,
+        {} as never,
+        {} as never,
+      );
+    }
+
+    it('admits only the upscale options, so a stray outputs value cannot move the quote', async () => {
+      const gateway = createUpscaleGateway({}, {});
+
+      await gateway.upscaleVideo({
+        body: {
+          model: 'topazlabs/video-upscale',
+          outputs: 8,
+          targetFps: 30,
+          targetResolution: '1080p',
+        },
+        principal,
+        resourceId: 'video-1',
+      });
+
+      expect(invoke.mock.calls[0]?.[1]).toEqual({
+        body: {
+          model: 'topazlabs/video-upscale',
+          targetFps: 30,
+          targetResolution: '1080p',
+        },
+        principal,
+        resourceId: 'video-1',
+      });
+    });
+
+    it('quotes with the default model and reports which model it priced', async () => {
+      const quote = vi.fn().mockResolvedValue(54);
+      const resolveModel = vi.fn().mockResolvedValue('topazlabs/video-upscale');
+      const gateway = createUpscaleGateway({ quote }, { resolveModel });
+
+      await expect(
+        gateway.quoteVideoUpscale({
+          organizationId: ORGANIZATION_ID,
+          targetFps: 30,
+          targetResolution: '1080p',
+          videoId: 'video-1',
+        }),
+      ).resolves.toEqual({ credits: 54, model: 'topazlabs/video-upscale' });
+
+      expect(resolveModel).toHaveBeenCalledWith(undefined);
+      expect(quote).toHaveBeenCalledWith(ORGANIZATION_ID, 'video-1', {
+        model: 'topazlabs/video-upscale',
+        targetFps: 30,
+        targetResolution: '1080p',
+      });
+      expect(invoke).not.toHaveBeenCalled();
+    });
   });
 });
