@@ -173,8 +173,11 @@ async function main() {
 
   // Image and video results go through the files service, which stores them in
   // the storage twin.
+  // The video renderer is an external of the bundle and is installed beside
+  // the service, so the bundle needs the path to find it.
   start('files', 'node', ['apps/server/dist/apps/files/main.js'], {
     ...serverEnvironment,
+    NODE_PATH: path.join(root, 'apps', 'server', 'files', 'node_modules'),
     PORT: String(FILES_PORT),
   });
   await waitFor('files', `http://127.0.0.1:${FILES_PORT}/v1/health`);
