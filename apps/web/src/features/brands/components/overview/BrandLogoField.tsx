@@ -36,8 +36,7 @@ export default function BrandLogoField({
 
   return (
     <BrandAvatar
-      alt={`${name} logo`}
-      key={hasLogo ? 'logo' : 'empty'}
+      alt={t('logoAlt', { name })}
       name={name}
       size="3xl"
       src={logoUrl}
@@ -48,7 +47,8 @@ export default function BrandLogoField({
           hasLogo
             ? cn(
                 'items-center bg-black/50' /* design-system-allow-content-color */,
-                hoverRevealClassName(),
+                // The spinner stays on screen while it generates.
+                !isGenerating && hoverRevealClassName(),
               )
             : 'items-end pb-2',
         )}
@@ -58,6 +58,7 @@ export default function BrandLogoField({
             ariaLabel={t('uploadProfilePicture')}
             className={ICON_BUTTON_CLASS}
             icon={<Upload className="size-3.5" />}
+            isDisabled={isGenerating}
             onClick={onUpload}
             size={ButtonSize.ICON}
             variant={ButtonVariant.DEFAULT}

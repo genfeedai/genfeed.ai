@@ -28,6 +28,8 @@ export interface BrandBannerProps
   /** Responsive `sizes` hint for the picture. */
   sizes?: string;
   isPriority?: boolean;
+  /** The picture could not be loaded; the owner can show the empty tile instead. */
+  onImageError?: () => void;
   /** Drawn over the picture, such as edit actions. */
   children?: ReactNode;
 }
@@ -42,6 +44,7 @@ function BrandBanner({
   children,
   className,
   isPriority = false,
+  onImageError,
   ref,
   shape,
   sizes = '100vw',
@@ -60,6 +63,7 @@ function BrandBanner({
           alt={alt}
           className="object-cover object-center"
           fill
+          onError={onImageError}
           priority={isPriority}
           sizes={sizes}
           src={src}

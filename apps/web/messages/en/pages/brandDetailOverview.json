@@ -22,5 +22,11 @@
   "primaryColorHex": "Primary color hex code",
   "primaryColorDescription": "The brand's accent on its public page and in generated content.",
   "publicProfileLabel": "Public profile",
-  "publicProfileDescription": "Anyone with the link can see the profile. Copy and open turn on when it is public."
+  "publicProfileDescription": "Anyone with the link can see the profile. Copy and open turn on when it is public.",
+  "uploadBanner": "Upload banner",
+  "generateBanner": "Generate banner",
+  "bannerAlt": "{name} banner",
+  "logoAlt": "{name} logo",
+  "loadFailed": "The profile could not be loaded.",
+  "loadRetry": "Try again"
 }

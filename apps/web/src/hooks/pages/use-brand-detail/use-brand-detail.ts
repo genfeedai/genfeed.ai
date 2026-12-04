@@ -54,6 +54,8 @@ interface BrandDetailData {
 }
 
 const EMPTY_LINKS: ILink[] = [];
+// How long a generating spinner waits for its status event before it gives up.
+const GENERATION_FALLBACK_MS = 3 * 60 * 1000;
 
 function brandDetailQueryKey(brandSlug: string) {
   return ['brand-detail', brandSlug] as const;
@@ -388,6 +390,31 @@ export function useBrandDetail(): UseBrandDetailReturn {
     openModal(ModalEnum.BRAND_GENERATE);
   }, [brand]);
 
+  // The generate request returned, so the picture is now being made on a
+  // webhook. Show the spinner on that picture until its status event arrives.
+  // A status event that never arrives must not leave a spinner on forever, so
+  // give up after a while and show what the brand holds now.
+  const generationFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const handleGenerateConfirm = useCallback(() => {
+    if (generateModalType === 'banner') {
+      setIsGeneratingBanner(true);
+    } else if (generateModalType === 'logo') {
+      setIsGeneratingLogo(true);
+    }
+    setGenerateModalType(null);
+
+    if (generationFallbackRef.current) {
+      clearTimeout(generationFallbackRef.current);
+    }
+    generationFallbackRef.current = setTimeout(() => {
+      setIsGeneratingBanner(false);
+      setIsGeneratingLogo(false);
+      void findOneBrand();
+    }, GENERATION_FALLBACK_MS);
+  }, [findOneBrand, generateModalType]);
+
   const selectLink = useCallback((link: ILink | null) => {
     setSelectedLink(link);
   }, []);
@@ -431,9 +458,21 @@ export function useBrandDetail(): UseBrandDetailReturn {
           return;
         }
 
+        // Only a banner or a logo is this page's picture, and only a final
+        // status ends its spinner; a banner event never stops a logo's.
         const isBanner = metadata?.category === AssetCategory.BANNER;
-        setIsGeneratingBanner(false);
-        setIsGeneratingLogo(false);
+        const isLogo = metadata?.category === AssetCategory.LOGO;
+        if (!isBanner && !isLogo) {
+          return;
+        }
+        if (status !== 'completed' && status !== 'failed') {
+          return;
+        }
+        if (isBanner) {
+          setIsGeneratingBanner(false);
+        } else {
+          setIsGeneratingLogo(false);
+        }
 
         if (status === 'completed') {
           notificationsService.success(
@@ -487,6 +526,7 @@ export function useBrandDetail(): UseBrandDetailReturn {
     generateModalType,
     handleCopy,
     handleGenerateBanner,
+    handleGenerateConfirm,
     handleGenerateLogo,
     handleLinkConfirm,
     handleOpenUploadModal,
@@ -497,6 +537,7 @@ export function useBrandDetail(): UseBrandDetailReturn {
     hasBrandId,
     isGeneratingBanner,
     isGeneratingLogo,
+    isLoadError: brandQuery.isError,
     isLoading,
     isUpdating,
     links,

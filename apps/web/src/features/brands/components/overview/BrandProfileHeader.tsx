@@ -21,7 +21,9 @@ export interface BrandProfileHeaderProps
  * fades into the page and the logo sits centered on its lower edge. It is one
  * picture block, so the logo and the banner read as the two images of one
  * brand instead of two separate settings rows. Each keeps its own upload and
- * generate actions on the picture.
+ * generate actions on the picture. The fade covers only the lower half, so the
+ * banner's actions in its top corner stay clear, and the logo overlaps less on
+ * a narrow screen, where the banner is short.
  */
 export default function BrandProfileHeader({
   brand,
@@ -46,11 +48,11 @@ export default function BrandProfileHeader({
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-b from-background/10 via-background/40 to-background"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 rounded-b-xl bg-gradient-to-b from-transparent to-background"
           data-testid="brand-profile-banner-fade"
         />
       </div>
-      <div className="-mt-16">
+      <div className="relative z-10 -mt-8 sm:-mt-16">
         <BrandLogoField
           isGenerating={isGeneratingLogo}
           logoUrl={brand.logoUrl}

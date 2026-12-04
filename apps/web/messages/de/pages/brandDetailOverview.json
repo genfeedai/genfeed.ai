@@ -22,5 +22,11 @@
   "primaryColorHex": "Hex-Code der Primärfarbe",
   "primaryColorDescription": "Die Akzentfarbe der Marke auf ihrer öffentlichen Seite und in generierten Inhalten.",
   "publicProfileLabel": "Öffentliches Profil",
-  "publicProfileDescription": "Jeder mit dem Link kann das Profil sehen. Kopieren und Öffnen sind aktiv, sobald es öffentlich ist."
+  "publicProfileDescription": "Jeder mit dem Link kann das Profil sehen. Kopieren und Öffnen sind aktiv, sobald es öffentlich ist.",
+  "uploadBanner": "Banner hochladen",
+  "generateBanner": "Banner generieren",
+  "bannerAlt": "Banner von {name}",
+  "logoAlt": "Logo von {name}",
+  "loadFailed": "Das Profil konnte nicht geladen werden.",
+  "loadRetry": "Erneut versuchen"
 }

@@ -314,6 +314,8 @@ export interface UseBrandDetailReturn {
   links: ILink[];
   selectedLink: ILink | null;
   isLoading: boolean;
+  /** The brand failed to load (not that it is missing); retry with `handleRefreshBrand`. */
+  isLoadError: boolean;
   isGeneratingBanner: boolean;
   isGeneratingLogo: boolean;
   deletingRefId: string | null;
@@ -321,6 +323,8 @@ export interface UseBrandDetailReturn {
   connectedPlatformsCount: number;
   handleGenerateBanner: () => void;
   handleGenerateLogo: () => void;
+  /** Call once the generate request went through: starts the spinner and closes the modal state. */
+  handleGenerateConfirm: () => void;
   handleUpdateAccount: (
     field: string,
     value: boolean | string,

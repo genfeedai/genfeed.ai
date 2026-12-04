@@ -1,6 +1,6 @@
 'use client';
 
-import { AssetCategory, AssetScope } from '@genfeedai/contracts';
+import { AssetCategory, AssetScope, ButtonVariant } from '@genfeedai/contracts';
 import { creatorProfilePath, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { isPublicAssetScope } from '@genfeedai/helpers';
 import { useElements } from '@hooks/data/elements/use-elements/use-elements';
@@ -8,8 +8,10 @@ import { EnvironmentService } from '@services/core/environment.service';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import Container from '@ui/layout/container/Container';
 import { Alert } from '@ui/primitives/alert';
+import { Button } from '@ui/primitives/button';
 import { ColorInput } from '@ui/primitives/color-input';
 import { Input } from '@ui/primitives/input';
+import { Skeleton } from '@ui/primitives/skeleton';
 import { Switch } from '@ui/primitives/switch';
 import { Textarea } from '@ui/primitives/textarea';
 import SettingsRow from '@ui/settings/SettingsRow';
@@ -40,8 +42,10 @@ export default function BrandDetail() {
     brandId,
     isGeneratingBanner,
     isGeneratingLogo,
+    isLoadError,
     isUpdating,
     handleGenerateBanner,
+    handleGenerateConfirm,
     handleGenerateLogo,
     handleUpdateAccount,
     handleUpdateHandle,
@@ -49,7 +53,6 @@ export default function BrandDetail() {
     handleCopy,
     handleRefreshBrand,
     generateModalType,
-    setGenerateModalType,
   } = useBrandDetail();
   const { imageModels } = useElements();
 
@@ -67,11 +70,6 @@ export default function BrandDetail() {
     return model?.cost || 5;
   }, [brand, generateModalType, imageModels]);
 
-  const handleGenerateConfirm = () => {
-    setGenerateModalType(null);
-    void handleRefreshBrand();
-  };
-
   if (!hasBrandId) {
     return (
       <Container>
@@ -83,18 +81,32 @@ export default function BrandDetail() {
   if (isLoading) {
     return (
       <Container icon={IdCard} label={t('profileTitle')}>
-        <div className="flex flex-col gap-6" data-testid="brand-detail-loading">
-          <SkeletonCard showImage />
+        <div
+          className="flex max-w-3xl flex-col gap-10"
+          data-testid="brand-detail-loading"
+        >
+          <div className="flex flex-col items-center">
+            <Skeleton className="aspect-[3/1] w-full rounded-xl" />
+            <Skeleton className="relative z-10 -mt-8 size-32 rounded-xl sm:-mt-16" />
+          </div>
           <SkeletonCard showImage={false} />
         </div>
       </Container>
     );
   }
 
-  if (!brand) {
+  if (!brand || isLoadError) {
     return (
-      <Container>
-        <Alert variant="destructive">Error! Account not found.</Alert>
+      <Container icon={IdCard} label={t('profileTitle')}>
+        <div className="flex max-w-3xl flex-col items-start gap-3">
+          <Alert variant="destructive">{t('loadFailed')}</Alert>
+          <Button
+            onClick={() => void handleRefreshBrand()}
+            variant={ButtonVariant.SECONDARY}
+          >
+            {t('loadRetry')}
+          </Button>
+        </div>
       </Container>
     );
   }
