@@ -395,6 +395,26 @@
   display: inline-flex;
 }
 
+/*
+ * The post the side panel shows keeps full weight and a ring; with a selection
+ * the other chips and day-view rows drop back. The ring uses the foreground
+ * token so it reads on every platform color, light or dark.
+ */
+[data-has-selection] .gen-calendar-event-host--chip,
+[data-has-selection] .gen-calendar-day-row-event {
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+
+[data-has-selection] .gen-calendar-event-host--chip[data-selected],
+[data-has-selection] .gen-calendar-day-row-event[data-selected] {
+  opacity: 1;
+  outline: 2px solid hsl(var(--foreground));
+  outline-offset: 1px;
+  position: relative;
+  z-index: 3;
+}
+
 /* Disabled events - past or published */
 .event-disabled {
   opacity: 0.5;

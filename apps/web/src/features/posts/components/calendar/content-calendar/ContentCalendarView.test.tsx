@@ -838,6 +838,50 @@ describe('ContentCalendarView', () => {
       expect(list).not.toHaveClass('gen-calendar-event-host--chip');
     });
 
+    it('highlights the selected post and follows the selection without rebuilding the grid', async () => {
+      const selected = makeItem();
+      const other = makeItem({ id: 'other-item' });
+      const items = [selected, other];
+      const onEventClick = vi.fn();
+      const onDatesChange = vi.fn();
+      const getEventColor = () => '#E1306C';
+      const selectedEl = document.createElement('div');
+      const otherEl = document.createElement('div');
+      const calendarWith = (selectedItemId: string | null) => (
+        <ContentCalendarView
+          items={items}
+          onEventClick={onEventClick}
+          onDatesChange={onDatesChange}
+          getEventColor={getEventColor}
+          selectedItemId={selectedItemId}
+        />
+      );
+
+      const { container, rerender } = render(calendarWith(selected.id));
+      await waitFor(() => {
+        expect(calendarMocks.instances).toHaveLength(1);
+      });
+
+      const grid = container.querySelector('.fullcalendar-container');
+      expect(grid).toHaveAttribute('data-has-selection', 'true');
+
+      mountEvent(selectedEl, selected);
+      mountEvent(otherEl, other);
+      grid?.append(selectedEl, otherEl);
+      expect(selectedEl).toHaveAttribute('data-selected', 'true');
+      expect(selectedEl).toHaveAttribute('aria-current', 'true');
+      expect(otherEl).not.toHaveAttribute('data-selected');
+
+      rerender(calendarWith(other.id));
+      expect(selectedEl).not.toHaveAttribute('data-selected');
+      expect(otherEl).toHaveAttribute('data-selected', 'true');
+
+      rerender(calendarWith(null));
+      expect(grid).not.toHaveAttribute('data-has-selection');
+      expect(otherEl).not.toHaveAttribute('data-selected');
+      expect(calendarMocks.instances).toHaveLength(1);
+    });
+
     it('goes straight to the post from the arrow and from a double-click', async () => {
       const item = makeItem();
       const onEventOpen = vi.fn();

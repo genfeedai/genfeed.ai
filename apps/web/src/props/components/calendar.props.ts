@@ -158,6 +158,12 @@ export interface ContentCalendarProps<T extends CalendarItem> {
    */
   preferredTimes?: IClockTime[];
   /**
+   * The item the host's side panel is showing. Its event is highlighted and the
+   * rest are dimmed so the selection is visible at a glance. Controlled by the
+   * host; changing it never rebuilds the grid.
+   */
+  selectedItemId?: string | null;
+  /**
    * Brand IANA timezone used to label day-view rows and map occupied instants.
    * Falls back to UTC when omitted.
    */

@@ -6,11 +6,7 @@ import {
   CardPadding,
   CardVariant,
 } from '@genfeedai/contracts';
-import {
-  buildDayViewRows,
-  formatClockTime,
-  instantForClockTime,
-} from '@genfeedai/contracts/api-types/contracts/credential-posting-times.contract';
+import { buildDayViewRows } from '@genfeedai/contracts/api-types/contracts/credential-posting-times.contract';
 import { getPlatformIcon } from '@genfeedai/helpers/ui/platform-icon/platform-icon.helper';
 import Card from '@ui/card/Card';
 import ConnectedAccountStack from '@ui/display/connected-account/ConnectedAccountStack';
@@ -35,6 +31,7 @@ import type {
   CalendarViewKey,
   ContentCalendarProps,
 } from '@/props/components/calendar.props';
+import DayViewRows, { scheduledInstant } from './day-view-rows';
 import { applyChipColors } from './event-contrast';
 import {
   attachEventPreview,
@@ -52,6 +49,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -104,127 +102,21 @@ const VIEW_KEYS: Record<string, CalendarViewKey> = {
 
 const DEFAULT_VIEWS: CalendarViewKey[] = ['day', 'week', 'month', 'list'];
 const DAY_VIEW_ID = VIEW_IDS.day;
-
-function localDateKey(instant: Date, timezone: string): string | null {
-  try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(
-      instant,
-    );
-  } catch {
-    return null;
+/**
+ * Marks which event the side panel belongs to. The calendar instance is rebuilt
+ * whenever its options change, so the selection is written onto the DOM instead
+ * of into the options, and a selection change never rebuilds the grid.
+ */
+function markSelectedEvent(el: HTMLElement, selectedItemId: string | null) {
+  const isSelected =
+    selectedItemId !== null && el.dataset.eventId === selectedItemId;
+  if (isSelected) {
+    el.setAttribute('data-selected', 'true');
+    el.setAttribute('aria-current', 'true');
+  } else {
+    el.removeAttribute('data-selected');
+    el.removeAttribute('aria-current');
   }
-}
-
-function localClockLabel(instant: Date, timezone: string): string | null {
-  try {
-    return new Intl.DateTimeFormat('en-GB', {
-      hour: '2-digit',
-      hourCycle: 'h23',
-      minute: '2-digit',
-      timeZone: timezone,
-    }).format(instant);
-  } catch {
-    return null;
-  }
-}
-
-function scheduledInstant(item: CalendarItem): Date | null {
-  if (!item.scheduledDate) {
-    return null;
-  }
-  const date =
-    item.scheduledDate instanceof Date
-      ? item.scheduledDate
-      : new Date(item.scheduledDate);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-interface DayViewRowsProps<T extends CalendarItem> {
-  getEventColor: (item: T) => string;
-  items: T[];
-  onDateClick?: (start: Date) => void;
-  onEventClick: (item: T) => void;
-  onEventIntent?: (item: T) => void;
-  rows: Array<{ hour: number; minute: number }>;
-  timezone: string;
-  visibleDay: Date;
-}
-
-function DayViewRows<T extends CalendarItem>({
-  getEventColor,
-  items,
-  onDateClick,
-  onEventClick,
-  onEventIntent,
-  rows,
-  timezone,
-  visibleDay,
-}: DayViewRowsProps<T>) {
-  const translate = useTranslations('pages.publishing.calendar');
-  const visibleKey = localDateKey(visibleDay, timezone);
-
-  return (
-    <div className="gen-calendar-day-rows" data-testid="calendar-day-view-rows">
-      {rows.map((row) => {
-        const label = formatClockTime(row);
-        const rowItems = items.filter((item) => {
-          const instant = scheduledInstant(item);
-          if (!instant) {
-            return false;
-          }
-          return (
-            localDateKey(instant, timezone) === visibleKey &&
-            localClockLabel(instant, timezone) === label
-          );
-        });
-        const slotInstant = instantForClockTime({
-          date: visibleDay,
-          time: row,
-          timezone,
-        });
-
-        return (
-          <div
-            className="gen-calendar-day-row"
-            data-testid="calendar-day-view-row"
-            data-time={label}
-            key={label}
-          >
-            <span className="gen-calendar-day-row-time">{label}</span>
-            <div className="gen-calendar-day-row-events">
-              {rowItems.map((item) => (
-                <Button
-                  className="gen-calendar-day-row-event"
-                  isDisabled={item.isDisabled}
-                  key={item.id}
-                  onClick={() => onEventClick(item)}
-                  onFocus={() => onEventIntent?.(item)}
-                  onPointerDown={() => onEventIntent?.(item)}
-                  onPointerEnter={() => onEventIntent?.(item)}
-                  style={{ backgroundColor: getEventColor(item) }}
-                  variant={ButtonVariant.UNSTYLED}
-                  withWrapper={false}
-                >
-                  {item.title}
-                </Button>
-              ))}
-              {rowItems.length === 0 && onDateClick && slotInstant ? (
-                <Button
-                  aria-label={translate('scheduleAt', { label })}
-                  className="gen-calendar-day-row-empty"
-                  onClick={() => onDateClick(slotInstant)}
-                  variant={ButtonVariant.UNSTYLED}
-                  withWrapper={false}
-                >
-                  {translate('schedule')}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 function toViewId(view: CalendarViewKey): string {
@@ -368,6 +260,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
   emptyState,
   isLoading = false,
   preferredTimes = [],
+  selectedItemId = null,
   timezone = 'UTC',
 }: ContentCalendarProps<T>) {
   const translate = useTranslations('pages.publishing.calendar');
@@ -396,6 +289,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
     setAnchor: setPreviewAnchor,
     timerRef: previewTimerRef,
   } = useEventPreview(renderEventPreview);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const selectedItemIdRef = useRef<string | null>(selectedItemId);
   const actionRootsRef = useRef(new WeakMap<HTMLElement, Root>());
   const accountRootsRef = useRef(new WeakMap<HTMLElement, Root>());
 
@@ -490,6 +385,10 @@ export default function ContentCalendarView<T extends CalendarItem>({
       view: { type: string };
     }) => {
       const item = info.event.extendedProps.item;
+      if (item) {
+        info.el.dataset.eventId = item.id;
+        markSelectedEvent(info.el, selectedItemIdRef.current);
+      }
       const actions = item && getEventActions ? getEventActions(item) : [];
 
       // Lets the page prepare what a click opens while the pointer or focus is
@@ -921,6 +820,21 @@ export default function ContentCalendarView<T extends CalendarItem>({
     [activeView, translate, views],
   );
 
+  // Runs before FullCalendar's own effect rebuilds the grid, so the ref is
+  // current when `eventDidMount` marks the fresh elements.
+  useLayoutEffect(() => {
+    selectedItemIdRef.current = selectedItemId;
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    for (const el of container.querySelectorAll<HTMLElement>(
+      '[data-event-id]',
+    )) {
+      markSelectedEvent(el, selectedItemId);
+    }
+  }, [selectedItemId]);
+
   // use-effect-audit: ignore registers the toolbar with the page shell
   useEffect(() => {
     onToolbarChange({ navigation, viewMenu });
@@ -962,6 +876,8 @@ export default function ContentCalendarView<T extends CalendarItem>({
                   ? 'fullcalendar-container gen-calendar-custom-day'
                   : 'fullcalendar-container'
               }
+              data-has-selection={selectedItemId ? 'true' : undefined}
+              ref={containerRef}
               style={calendarThemeStyle}
             >
               <FullCalendarHost
@@ -976,6 +892,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
                   onEventClick={onEventClick}
                   onEventIntent={onEventIntent}
                   rows={dayViewRows}
+                  selectedItemId={selectedItemId}
                   timezone={timezone}
                   visibleDay={visibleDay}
                 />
