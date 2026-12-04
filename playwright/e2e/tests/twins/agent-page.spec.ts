@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { APP_ROUTES } from '../../../../packages/contracts/src/constants/routes.constant';
 import { openReleasePreview } from './release';
 import { signUpTwinUser } from './session';
 import { buyPlan } from './stripe';
@@ -20,7 +21,7 @@ test.describe('Provider twins — the agent page against the LLM twin', () => {
       },
     ]);
 
-    await page.goto('/agent', { waitUntil: 'domcontentloaded' });
+    await page.goto(APP_ROUTES.AGENT.ROOT, { waitUntil: 'domcontentloaded' });
     const composer = page.getByRole('textbox').first();
     await composer.click();
     await composer.fill('twin-hello');
