@@ -1,0 +1,77 @@
+# Licence policy for the Dependency Review workflow.
+#
+# The product is AGPL-3.0-or-later, so a new or upgraded dependency has to carry
+# a licence that can be combined with it. `review` fails a pull request that
+# adds or upgrades a package whose licence is not on this list. A package with
+# a compound expression (`MIT OR Apache-2.0`) passes when the expression is
+# satisfied by the list, and a package with no licence information fails.
+#
+# Adding a licence here is a legal decision, not a way to turn a check green:
+# say in the pull request why the licence combines with AGPL-3.0-or-later.
+allow-licenses:
+  # Permissive licences.
+  - 0BSD
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - BlueOak-1.0.0
+  - ISC
+  - MIT
+  - MIT-0
+  - PSF-2.0
+  - Python-2.0
+  - Unlicense
+  - WTFPL
+  - Zlib
+  # Public domain dedications and data licences.
+  - CC-BY-4.0
+  - CC0-1.0
+  # Copyleft that GPL-3.0 and AGPL-3.0 explicitly allow combining.
+  - AGPL-3.0-only
+  - AGPL-3.0-or-later
+  - Artistic-2.0
+  - GPL-3.0-only
+  - GPL-3.0-or-later
+  - LGPL-3.0-only
+  - LGPL-3.0-or-later
+  - MPL-2.0
+
+# Packages already in the lockfile when the list was added whose licence is not
+# a recognised SPDX id (a custom licence file, a source-available licence, or
+# none declared in the registry). They stay exempt so their routine upgrades do
+# not fail every dependency PR. Each entry names why it is exempt; a new entry
+# needs a licence review first, and the long-term fix is to remove the package.
+allow-dependencies-licenses:
+  # `BSD` without a version: a BSD licence in the registry metadata.
+  - pkg:npm/esprima
+  - pkg:npm/parse-cache-control
+  - pkg:npm/url-template
+  # `MIT and ISC`: a lower-case expression the SPDX parser does not read.
+  - pkg:npm/%40visx/vendor
+  # EPL-2.0: weak copyleft that needs a GPL secondary-licence notice to combine.
+  - pkg:npm/elkjs
+  # Functional Source License, converts to MIT or Apache-2.0 after two years.
+  - pkg:npm/%40sentry/cli
+  - pkg:npm/%40sentry/cli-linux-x64
+  - pkg:npm/sentry
+  # Custom licence files; each needs a licence review.
+  - pkg:npm/remotion
+  - pkg:npm/%40remotion/bundler
+  - pkg:npm/%40remotion/compositor-linux-x64-gnu
+  - pkg:npm/%40remotion/effects
+  - pkg:npm/%40remotion/media
+  - pkg:npm/%40remotion/player
+  - pkg:npm/%40remotion/renderer
+  - pkg:npm/%40remotion/sdk
+  - pkg:npm/%40remotion/studio-protocol
+  - pkg:npm/%40remotion/web-renderer
+  - pkg:npm/linkedin-api-client
+  - pkg:npm/gsap
+  # CC-BY-4.0 data pointed to from a `SEE LICENSE IN` field.
+  - pkg:npm/%40ip-location-db/dbip-city-mmdb
+  # No licence field in the registry metadata.
+  - pkg:npm/%40google/design.md
+  - pkg:npm/buffers
+  - pkg:npm/khroma
+  - pkg:npm/pause
+  - pkg:npm/twitter-text
