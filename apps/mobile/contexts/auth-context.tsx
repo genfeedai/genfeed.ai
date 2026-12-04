@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -36,6 +37,9 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
   const [cookieHeader, setCookieHeader] = useState<string | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [user, setUser] = useState<MobileAuthUser | null>(null);
+  // Identifies the current session. Sign-in and sign-out replace it, so async
+  // work that started under an older session can tell it was superseded.
+  const sessionEpochRef = useRef(0);
 
   const refreshSession = useCallback(async () => {
     if (!cookieHeader) {
@@ -43,18 +47,28 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const refreshedUser = await mobileAuthService.refreshSession(cookieHeader);
-    setUser(refreshedUser);
+    const epoch = sessionEpochRef.current;
+    const isCurrent = () => sessionEpochRef.current === epoch;
+    const refreshedUser = await mobileAuthService.refreshSession(
+      cookieHeader,
+      isCurrent,
+    );
+    if (isCurrent()) {
+      setUser(refreshedUser);
+    }
   }, [cookieHeader]);
 
   // use-effect-audit: ignore abortable restore of the stored session
   useEffect(() => {
     const abortController = new AbortController();
+    const epoch = sessionEpochRef.current;
+    const isCurrent = () =>
+      !abortController.signal.aborted && sessionEpochRef.current === epoch;
 
     const loadStoredSession = async () => {
       try {
         const stored = await mobileAuthService.getStoredSession();
-        if (abortController.signal.aborted) {
+        if (!isCurrent()) {
           return;
         }
 
@@ -64,16 +78,20 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
         if (stored.cookieHeader) {
           const refreshedUser = await mobileAuthService.refreshSession(
             stored.cookieHeader,
+            isCurrent,
           );
-          if (!abortController.signal.aborted) {
+          if (isCurrent()) {
             setUser(refreshedUser);
           }
         }
       } catch {
-        await mobileAuthService.clearStoredSession();
-        if (!abortController.signal.aborted) {
-          setCookieHeader(null);
-          setUser(null);
+        // A newer sign-in or sign-out owns the stored session now.
+        if (isCurrent()) {
+          await mobileAuthService.clearStoredSession();
+          if (isCurrent()) {
+            setCookieHeader(null);
+            setUser(null);
+          }
         }
       } finally {
         if (!abortController.signal.aborted) {
@@ -94,18 +112,25 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
       return null;
     }
 
+    const epoch = sessionEpochRef.current;
+
     try {
       return await mobileAuthService.getJwt(cookieHeader);
     } catch {
-      await mobileAuthService.clearStoredSession();
-      setCookieHeader(null);
-      setUser(null);
+      if (sessionEpochRef.current === epoch) {
+        await mobileAuthService.clearStoredSession();
+        if (sessionEpochRef.current === epoch) {
+          setCookieHeader(null);
+          setUser(null);
+        }
+      }
       return null;
     }
   }, [cookieHeader]);
 
   const signInWithEmail = useCallback(
     async (input: { email: string; password: string }) => {
+      sessionEpochRef.current += 1;
       const result = await mobileAuthService.signInWithEmail(input);
       setCookieHeader(result.cookieHeader);
       setUser(result.user);
@@ -119,6 +144,7 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
       idToken: string;
       nonce?: string | null;
     }) => {
+      sessionEpochRef.current += 1;
       const result = await mobileAuthService.signInWithGoogleIdToken(input);
       setCookieHeader(result.cookieHeader);
       setUser(result.user);
@@ -127,6 +153,7 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    sessionEpochRef.current += 1;
     await mobileAuthService.signOut(cookieHeader);
     setCookieHeader(null);
     setUser(null);
