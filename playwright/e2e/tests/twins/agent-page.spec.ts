@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openReleasePreview } from './release';
 import { signUpTwinUser } from './session';
 import { buyPlan } from './stripe';
 
@@ -9,6 +10,7 @@ test.describe('Provider twins — the agent page against the LLM twin', () => {
   }) => {
     const user = await signUpTwinUser();
     await buyPlan(user);
+    await openReleasePreview();
     await context.addCookies([
       {
         domain: 'localhost',
