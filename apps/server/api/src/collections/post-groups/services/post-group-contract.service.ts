@@ -319,7 +319,9 @@ export class PostGroupContractService {
       publishedAt: this.toIso(group.publishedAt),
       rssFeedItemId: group.rssFeedItemId,
       rssSourceId: group.rssSourceId,
-      recurrence: this.asRecurrence(group.recurrence),
+      recurrence: this.asJsonObject<IReleaseGroup['recurrence']>(
+        group.recurrence,
+      ),
       scheduledAt: this.toIso(
         releasePlacement(group, targets, status, new Date()),
       ),
@@ -704,7 +706,7 @@ export class PostGroupContractService {
       createdAt: target.createdAt.toISOString(),
       category: target.category ?? PostCategory.TEXT,
       credentialId: target.credentialId,
-      error: this.asTargetError(target.targetError),
+      error: this.asJsonObject<IChannelTarget['error']>(target.targetError),
       executionState: target.targetExecutionState as TargetExecutionState,
       externalProviderId: target.externalId,
       externalShortcode: target.externalShortcode,
@@ -716,7 +718,9 @@ export class PostGroupContractService {
       order: target.order,
       platform: target.platform as CredentialPlatform,
       publishedAt: this.toIso(target.publishedAt),
-      readiness: this.asReadiness(target.targetReadiness),
+      readiness: this.asJsonObject<IChannelTarget['readiness']>(
+        target.targetReadiness,
+      ),
       releaseId: group.id,
       retryCount: target.retryCount,
       scheduledAt: this.toIso(
@@ -976,30 +980,10 @@ export class PostGroupContractService {
     );
   }
 
-  private asRecurrence(
-    value: Prisma.JsonValue | null,
-  ): IReleaseGroup['recurrence'] {
+  private asJsonObject<T>(value: Prisma.JsonValue | null): T | null {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       return null;
     }
-    return value as unknown as IReleaseGroup['recurrence'];
-  }
-
-  private asReadiness(
-    value: Prisma.JsonValue | null,
-  ): IChannelTarget['readiness'] {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      return null;
-    }
-    return value as unknown as IChannelTarget['readiness'];
-  }
-
-  private asTargetError(
-    value: Prisma.JsonValue | null,
-  ): IChannelTarget['error'] {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      return null;
-    }
-    return value as unknown as IChannelTarget['error'];
+    return value as unknown as T;
   }
 }
