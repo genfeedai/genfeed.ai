@@ -112,6 +112,15 @@ jobs:
       run_runtime_acceptance: ${{ inputs.run_runtime_acceptance == true || github.event_name == 'schedule' }}
     secrets: inherit
 
+  # The provider-twin project: the real stack against local twins of every
+  # provider. A red tier 1 flow fails the suite, so it fails the release (#12045).
+  e2e-twins:
+    name: Provider Twins E2E
+    permissions:
+      contents: read
+    uses: ./.github/workflows/e2e-twins.yml
+    secrets: inherit
+
   visual-connected:
     name: Connected Visual Acceptance
     if: inputs.run_runtime_acceptance == true || github.event_name == 'schedule'
@@ -156,7 +165,7 @@ jobs:
   master-sha-verdict:
     name: Master SHA Verdict
     if: always()
-    needs: [ci, build-verify, e2e, visual-connected, runtime-acceptance-gate]
+    needs: [ci, build-verify, e2e, e2e-twins, visual-connected, runtime-acceptance-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -167,6 +176,7 @@ jobs:
           CI_RESULT: ${{ needs.ci.result }}
           BUILD_RESULT: ${{ needs.build-verify.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
+          TWINS_RESULT: ${{ needs.e2e-twins.result }}
           VISUAL_RESULT: ${{ needs.visual-connected.result }}
           CONNECTED_RESULT: ${{ needs.runtime-acceptance-gate.result }}
           RUN_CONNECTED: ${{ inputs.run_runtime_acceptance == true || github.event_name == 'schedule' }}
@@ -175,6 +185,7 @@ jobs:
           test "$CI_RESULT" = success
           test "$BUILD_RESULT" = success
           test "$E2E_RESULT" = success
+          test "$TWINS_RESULT" = success
           if [ "$RUN_CONNECTED" = true ]; then
             test "$VISUAL_RESULT" = success
             test "$CONNECTED_RESULT" = success

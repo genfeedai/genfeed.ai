@@ -1,0 +1,116 @@
+name: E2E Provider Twins
+
+# Runs the real web app, API and workers against local twins of every provider
+# (packages/twins) and walks the tier 1 flows. Never on a pull request: it
+# boots a whole stack, and Playwright does not run on pull requests (#9768).
+# It runs nightly and at the release gate through full-suite.yml, and on demand.
+# scripts/ci/twins-workflow.test.mjs keeps it out of every PR workflow.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: e2e-twins-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+
+jobs:
+  twins:
+    name: Provider twins E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: test
+          POSTGRES_USER: genfeed
+          POSTGRES_PASSWORD: genfeed_local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U genfeed -d test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/test
+      REDIS_URL: redis://localhost:6379
+      # Synthetic signing secret: the whole stack is job-local.
+      BETTER_AUTH_SECRET: twins-hermetic-better-auth-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build web app with real Better Auth
+        uses: ./.github/actions/setup-playwright-app
+        with:
+          test-mode: 'false'
+          api-endpoint: http://localhost:3010/v1
+          better-auth-secret: ${{ env.BETTER_AUTH_SECRET }}
+
+      - name: Build API, workers and twins
+        run: bunx turbo run build --filter=@genfeedai/api --filter=@genfeedai/workers --filter=@genfeedai/twins
+
+      - name: Apply Prisma migrations to test DB
+        run: bun x prisma migrate deploy
+        working-directory: packages/prisma
+
+      - name: Run the twin project
+        run: bun run test:e2e:twins
+        env:
+          CI: true
+
+      - name: Print stack logs (on failure)
+        if: failure()
+        run: |
+          for f in playwright/artifacts/twins/*.log; do
+            [ -f "$f" ] || continue
+            echo "::group::$f"
+            tail -n 200 "$f"
+            echo "::endgroup::"
+          done
+
+      - name: Upload stack logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: twins-stack-logs
+          path: playwright/artifacts/twins/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload twin Playwright report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-twins
+          path: playwright/artifacts/report/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload twin traces (on failure)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces-twins
+          path: playwright/artifacts/results/
+          retention-days: 7
+          if-no-files-found: ignore

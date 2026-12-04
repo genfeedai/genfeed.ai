@@ -219,6 +219,7 @@ export default defineConfig({
         /marketplace\/.+\.spec\.ts/,
         /website\/.+\.spec\.ts/,
         /\.authed\.spec\.ts/,
+        /twins\/.+\.spec\.ts/,
       ],
       use: {
         ...devices['Desktop Chrome'],

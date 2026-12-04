@@ -109,6 +109,12 @@ export const PLAYWRIGHT_E2E_LANE_EXCLUSIONS = [
       'Google sign-in is hidden on a Community build without a key; Cloud always shows it. Needs the Cloud build (test-only `NEXT_PUBLIC_GENFEED_E2E_DEPLOYMENT=cloud`). Executed by the e2e-cloud-billing job in playwright-full-nightly.yml.',
   },
   {
+    lane: 'twins',
+    file: 'playwright/e2e/tests/twins/sign-up.spec.ts',
+    reason:
+      'Needs the real stack behind the provider twins and a launcher that sets the proxy and CA. Executed by e2e-twins.yml (`test:e2e:twins`), not the mocked app-core full tier.',
+  },
+  {
     lane: 'release-install',
     file: 'playwright/e2e/tests/release/app-loads.spec.ts',
     reason:
