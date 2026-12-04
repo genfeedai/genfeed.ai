@@ -30,7 +30,7 @@ const apiOrigin = `http://127.0.0.1:${API_PORT}`;
 // The browser must reach the API on the host name it reaches the app on, or the
 // session cookie is set for one host and sent to another.
 const browserApiEndpoint = `http://localhost:${API_PORT}/v1`;
-const EXPORT_LINE = /^export ([A-Za-z_]+)=(".*")$/gmu;
+const EXPORT_LINE = /^export ([A-Za-z0-9_]+)=(".*")$/gmu;
 
 const children = [];
 let isCancelled = false;
