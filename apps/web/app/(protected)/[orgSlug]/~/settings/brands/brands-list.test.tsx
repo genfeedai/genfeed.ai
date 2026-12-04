@@ -4,7 +4,7 @@ import {
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
 import { MemberRole } from '@genfeedai/contracts';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandsList from './brands-list';
@@ -77,21 +77,38 @@ vi.mock('./brand-move-dialog', () => ({
   default: vi.fn(() => <div data-testid="brand-move-dialog" />),
 }));
 
+// What GET /analytics/brands returns: Test Brand has numbers, Nologo has none.
+const mockBrandStats = {
+  data: [
+    {
+      avgEngagementRate: 7.6,
+      id: '1',
+      totalEngagement: 14250,
+      totalPosts: 26,
+      totalViews: 187500,
+    },
+  ],
+};
+
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: vi.fn((options: { queryKey: string[] }) =>
-    options.queryKey[0] === 'member-organizations'
-      ? {
-          data: [
-            { id: 'org-123', label: 'Current' },
-            { id: 'org-456', label: 'Other' },
-          ],
-        }
-      : {
-          data: paginatedResponse(mockBrands, { totalDocs: 61, totalPages: 5 }),
-          isLoading: false,
-          refetch: vi.fn(),
-        },
-  ),
+  useQuery: vi.fn((options: { queryKey: string[] }) => {
+    if (options.queryKey[0] === 'member-organizations') {
+      return {
+        data: [
+          { id: 'org-123', label: 'Current' },
+          { id: 'org-456', label: 'Other' },
+        ],
+      };
+    }
+    if (options.queryKey[0] === 'brands-performance') {
+      return { data: mockBrandStats, refetch: vi.fn() };
+    }
+    return {
+      data: paginatedResponse(mockBrands, { totalDocs: 61, totalPages: 5 }),
+      isLoading: false,
+      refetch: vi.fn(),
+    };
+  }),
   useQueryClient: vi.fn(() => ({
     setQueryData: vi.fn(),
   })),
@@ -235,8 +252,7 @@ describe('BrandsList', () => {
 
   it.each([
     ['label', 'label: 1'],
-    ['-slug', 'slug: -1'],
-    ['-createdAt', 'createdAt: -1'],
+    ['-label', 'label: -1'],
   ])('sorts the request by ?sort=%s', async (urlSort, apiSort) => {
     const { useQuery } = await import('@tanstack/react-query');
     const { useAuthedService } = await import(
@@ -267,6 +283,85 @@ describe('BrandsList', () => {
       },
       expect.any(AbortSignal),
     );
+  });
+
+  it('shows the slug under the brand name and no Slug or Created column', () => {
+    render(<BrandsList />);
+
+    const slug = screen.getByText('@testbrand');
+    const name = screen.getByText('Test Brand');
+    expect(slug.parentElement).toBe(name.parentElement);
+    expect(
+      screen.queryByRole('columnheader', { name: /^slug/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('columnheader', { name: /^created/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows each brand's views, posts and engagement for the last 30 days", () => {
+    render(<BrandsList />);
+
+    for (const header of [
+      'Posts (30d)',
+      'Views (30d)',
+      'Engagement (30d)',
+      'Eng. rate (30d)',
+    ]) {
+      expect(
+        screen.getByRole('columnheader', { name: header }),
+      ).toBeInTheDocument();
+    }
+    const row = screen.getByText('Test Brand').closest('tr') as HTMLElement;
+    expect(row).toHaveTextContent('26');
+    expect(row).toHaveTextContent('188K');
+    expect(row).toHaveTextContent('14K');
+    expect(row).toHaveTextContent('7.60%');
+  });
+
+  it('shows a dash for a brand the analytics read did not return', () => {
+    render(<BrandsList />);
+
+    const row = screen.getByText('Nologo').closest('tr') as HTMLElement;
+    expect(within(row).getAllByText('-')).toHaveLength(4);
+  });
+
+  it("reads the organization's brand analytics for the last 30 UTC days", async () => {
+    const { useQuery } = await import('@tanstack/react-query');
+    const { useAuthedService } = await import(
+      '@hooks/auth/use-authed-service/use-authed-service'
+    );
+    const getBrandsWithStats = vi.fn().mockResolvedValue(mockBrandStats);
+    vi.mocked(useAuthedService).mockReturnValue((async () => ({
+      getBrandsWithStats,
+    })) as never);
+    render(<BrandsList />);
+
+    const [options] = vi
+      .mocked(useQuery)
+      .mock.calls.map(
+        ([call]) =>
+          call as unknown as {
+            queryFn: (context: { signal: AbortSignal }) => Promise<unknown>;
+            queryKey: string[];
+          },
+      )
+      .filter((call) => call.queryKey[0] === 'brands-performance');
+    await options.queryFn({ signal: new AbortController().signal });
+
+    const [params] = getBrandsWithStats.mock.calls[0] as [
+      {
+        endDate: string;
+        limit: number;
+        organizationId: string;
+        startDate: string;
+      },
+    ];
+    expect(params.organizationId).toBe('org-123');
+    expect(params.limit).toBe(100);
+    const days =
+      (Date.parse(params.endDate) - Date.parse(params.startDate)) / 86_400_000;
+    expect(days).toBe(29);
   });
 
   it('links the brand name to its profile page', () => {
