@@ -208,6 +208,33 @@ describe('UsersService', () => {
     expect(updated).toMatchObject({ id: 'opaque-user', ...profile });
   });
 
+  it('marks a user churned and reports which subscriptions still bill', async () => {
+    http.post.mockResolvedValue(
+      axiosResponse({
+        ...resourceDocument({ email: 'a@example.com' }, { id: 'user_1' }),
+        meta: {
+          churn: {
+            cancelledSubscriptions: 1,
+            failedSubscriptions: ['sub_stripe_2'],
+          },
+        },
+      }),
+    );
+
+    const outcome = await service.markChurned('user_1');
+
+    expect(http.post).toHaveBeenCalledWith(
+      '/user_1/churn',
+      undefined,
+      expect.anything(),
+    );
+    expect(outcome.user).toMatchObject({ id: 'user_1' });
+    expect(outcome.churn).toEqual({
+      cancelledSubscriptions: 1,
+      failedSubscriptions: ['sub_stripe_2'],
+    });
+  });
+
   it('resets onboarding through the dedicated action, without a completion payload', async () => {
     http.post.mockResolvedValue(
       axiosResponse(

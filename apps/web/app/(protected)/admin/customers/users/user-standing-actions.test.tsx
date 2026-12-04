@@ -93,7 +93,10 @@ describe('UserStandingActions', () => {
       ...user,
       lifecycleEmailPreference: { marketingUnsubscribedAt: 'now' },
     } as IUser;
-    mocks.markChurned.mockResolvedValue(updated);
+    mocks.markChurned.mockResolvedValue({
+      churn: { cancelledSubscriptions: 2, failedSubscriptions: [] },
+      user: updated,
+    });
     const onUpdated = vi.fn();
     render(<UserStandingActions onUpdated={onUpdated} user={user} />);
 
@@ -108,6 +111,32 @@ describe('UserStandingActions', () => {
 
     await waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated));
     expect(mocks.markChurned).toHaveBeenCalledWith('user_1');
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Marked churned. 2 subscriptions end at the close of the paid period.',
+    );
+  });
+
+  it('tells the admin which subscriptions Stripe did not cancel', async () => {
+    mocks.markChurned.mockResolvedValue({
+      churn: {
+        cancelledSubscriptions: 1,
+        failedSubscriptions: ['sub_stripe_2'],
+      },
+      user,
+    });
+    render(<UserStandingActions user={user} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark churned' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      Array.from(dialog.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Mark churned',
+      ) as HTMLButtonElement,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Stripe did not cancel 1 subscription. sub_stripe_2 still bills',
+    );
   });
 
   it('bans only with a reason, for the chosen length', async () => {

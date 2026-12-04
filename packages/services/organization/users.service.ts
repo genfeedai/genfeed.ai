@@ -26,6 +26,37 @@ import { normalizeOperationError } from '@services/core/operation-error';
 import { serializeRequest } from '@services/core/request-serializers';
 import type { AxiosRequestConfig } from 'axios';
 
+/** What "Mark churned" did to the user's paid subscriptions. */
+export interface IUserChurnOutcome {
+  churn: {
+    /** Subscriptions set to end at the close of the paid period. */
+    cancelledSubscriptions: number;
+    /** Stripe ids Stripe refused to cancel; these still bill. */
+    failedSubscriptions: string[];
+  };
+  user: IUser;
+}
+
+function parseChurnMeta(
+  meta: Record<string, unknown> | undefined,
+): IUserChurnOutcome['churn'] {
+  const churn = (meta?.churn ?? {}) as {
+    cancelledSubscriptions?: unknown;
+    failedSubscriptions?: unknown;
+  };
+  return {
+    cancelledSubscriptions:
+      typeof churn.cancelledSubscriptions === 'number'
+        ? churn.cancelledSubscriptions
+        : 0,
+    failedSubscriptions: Array.isArray(churn.failedSubscriptions)
+      ? churn.failedSubscriptions.filter(
+          (id): id is string => typeof id === 'string',
+        )
+      : [],
+  };
+}
+
 export class UsersService extends BaseService<User> {
   constructor(token: string) {
     super(API_ENDPOINTS.USERS, token, User);
@@ -296,31 +327,38 @@ export class UsersService extends BaseService<User> {
     reason: string,
     days?: number,
   ): Promise<IUser> {
-    return await this.postStandingAction(
-      userId,
-      'ban',
-      days ? { days, reason } : { reason },
-    );
+    return (
+      await this.postStandingAction(
+        userId,
+        'ban',
+        days ? { days, reason } : { reason },
+      )
+    ).user;
   }
 
   public async unbanUser(userId: string): Promise<IUser> {
-    return await this.postStandingAction(userId, 'unban');
+    return (await this.postStandingAction(userId, 'unban')).user;
   }
 
-  /** Unsubscribes the user from email and ends any subscription at period end. */
-  public async markChurned(userId: string): Promise<IUser> {
-    return await this.postStandingAction(userId, 'churn');
+  /**
+   * Unsubscribes the user from email and ends any subscription at period end.
+   * `churn` says how many subscriptions were set to end and the Stripe ids of
+   * those Stripe refused to cancel, which still bill.
+   */
+  public async markChurned(userId: string): Promise<IUserChurnOutcome> {
+    const { user, meta } = await this.postStandingAction(userId, 'churn');
+    return { churn: parseChurnMeta(meta), user };
   }
 
   public async reopenUser(userId: string): Promise<IUser> {
-    return await this.postStandingAction(userId, 'reopen');
+    return (await this.postStandingAction(userId, 'reopen')).user;
   }
 
   private async postStandingAction(
     userId: string,
     action: 'ban' | 'unban' | 'churn' | 'reopen',
     body?: Record<string, unknown>,
-  ): Promise<IUser> {
+  ): Promise<{ user: IUser; meta?: Record<string, unknown> }> {
     const options: AxiosRequestConfig & IHttpRequestOptions = {
       handledErrorStatuses: [400, 404, 409, 422, 500, 502, 503, 504],
     };
@@ -330,7 +368,10 @@ export class UsersService extends BaseService<User> {
         body,
         options,
       );
-      return this.mapOne(response.data);
+      return {
+        meta: response.data.meta,
+        user: await this.mapOne(response.data),
+      };
     } catch (error) {
       throw normalizeOperationError(`${action}User`, error);
     }
