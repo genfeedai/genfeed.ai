@@ -1141,7 +1141,7 @@ describe('create_post mediaUrls through the MCP (#9673)', () => {
     });
 
     await expect(run).resolves.toMatchObject({
-      error: 'Use the postId and brandId of the generated draft.',
+      error: 'Use the postId and brandId of the saved draft.',
       success: false,
     });
     expect(postsService.create).not.toHaveBeenCalled();
@@ -1150,7 +1150,12 @@ describe('create_post mediaUrls through the MCP (#9673)', () => {
 
   describe('a draft that already exists (postId)', () => {
     function attachTo(params: Record<string, unknown>) {
-      const f = mcpDraft({ brandId: 'brand-1', postId: 'post-1', ...params });
+      const f = mcpDraft({
+        brandId: 'brand-1',
+        content: undefined,
+        postId: 'post-1',
+        ...params,
+      });
       f.postsService.patch.mockImplementation(
         async (id: string, dto: Record<string, unknown>) => ({
           id,
@@ -1190,14 +1195,30 @@ describe('create_post mediaUrls through the MCP (#9673)', () => {
       );
     });
 
-    it('leaves the media alone and says so when mediaUrls is left out', async () => {
+    it('rewrites the text in place and leaves the media alone when mediaUrls is left out', async () => {
+      const f = attachTo({ content: 'Reworded caption' });
+
+      const result = await f.run;
+
+      expect(result.success).toBe(true);
+      expect(f.postsService.patch).toHaveBeenCalledWith(
+        'post-1',
+        { description: 'Reworded caption' },
+        [],
+        expect.objectContaining({ brandId: 'brand-1' }),
+      );
+      expect(f.postsService.create).not.toHaveBeenCalled();
+    });
+
+    it('says what to send when the call changes nothing', async () => {
       const f = attachTo({});
 
       await expect(f.run).resolves.toMatchObject({
-        error: expect.stringContaining('empty list to remove'),
+        error: expect.stringContaining('empty mediaUrls list to remove'),
         success: false,
       });
       expect(f.postsService.patch).not.toHaveBeenCalled();
+      expect(f.postsService.create).not.toHaveBeenCalled();
     });
   });
 

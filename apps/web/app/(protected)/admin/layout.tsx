@@ -4,11 +4,14 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { LayoutProps } from '@props/layout/layout.props';
 import { redirect } from 'next/navigation';
 import AdminContextSidebar from '@/components/workspace-shell/AdminContextSidebar';
+import type { ServerAdminAccess } from '@/server/admin-ip-access.server';
 import {
   isPlaywrightAdminDenied,
+  isPlaywrightAdminIpDenied,
   isProtectedBootstrapBypassed,
-  loadServerSuperAdmin,
+  loadServerAdminAccess,
 } from '@/server/protected-bootstrap.server';
+import AdminAccessRestricted from './admin-access-restricted';
 
 /**
  * Platform admin is gated on `platformRole = SUPERADMIN` only.
@@ -17,7 +20,7 @@ import {
  * self-host / local Portless while the app switcher still offered Admin for
  * superadmins — shell chrome without content.
  *
- * The gate reads the JWT's `isSuperAdmin` claim (`loadServerSuperAdmin`), not
+ * The gate reads the JWT's `isSuperAdmin` claim (`loadServerAdminAccess`), not
  * the full bootstrap: it runs on every navigation into `/admin`, and the shell
  * above this layout already loads the bootstrap client-side.
  *
@@ -27,17 +30,37 @@ import {
  * admin pages render. A client cookie alone does not bypass this gate.
  *
  * A visitor without admin access is redirected to the app root, which resolves
- * their workspace, instead of getting a 404 inside the admin chrome.
+ * their workspace, instead of getting a 404 inside the admin chrome. A super
+ * admin on a network outside `ADMIN_ALLOWED_IPS` is told so, with the address
+ * to add, because a redirect looks the same as a missing role.
  */
-export default async function AdminLayout({ children }: LayoutProps) {
-  const isSuperAdmin = (await isProtectedBootstrapBypassed())
-    ? !(await isPlaywrightAdminDenied())
-    : await loadServerSuperAdmin();
+async function playwrightAdminAccess(): Promise<ServerAdminAccess> {
+  if (await isPlaywrightAdminDenied()) {
+    return { status: 'not-admin' };
+  }
 
-  if (!isSuperAdmin) {
+  return (await isPlaywrightAdminIpDenied())
+    ? { clientIp: '198.51.100.9', status: 'ip-denied' }
+    : { status: 'granted' };
+}
+
+export default async function AdminLayout({ children }: LayoutProps) {
+  const access = (await isProtectedBootstrapBypassed())
+    ? await playwrightAdminAccess()
+    : await loadServerAdminAccess();
+
+  if (access.status === 'not-admin') {
     // Send the visitor back to their workspace. Rendering a 404 here would
     // leave the admin shell's rails around it.
     redirect(APP_ROUTES.ROOT);
+  }
+
+  if (access.status === 'ip-denied') {
+    return (
+      <AppPageIntlProvider pages={messages}>
+        <AdminAccessRestricted clientIp={access.clientIp} />
+      </AppPageIntlProvider>
+    );
   }
 
   return (

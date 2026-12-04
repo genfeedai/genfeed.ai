@@ -333,6 +333,8 @@
   },
   "postSidebarSchedule": {
     "chooseDateTime": "Datum und Uhrzeit wählen",
+    "connectChannel": "Kanal verbinden, um zu veröffentlichen",
+    "connectChannelAction": "Kanal verbinden",
     "finishTikTokSettings": "TikTok-Einstellungen abschließen",
     "localTimezone": "Lokale Zeitzone",
     "moreTikTokOptions": "Weitere TikTok-Veröffentlichungsoptionen",
@@ -347,6 +349,8 @@
     "published": "Veröffentlicht",
     "publishing": "Wird veröffentlicht…",
     "ready": "Bereit",
+    "reconnectChannel": "Kanal erneut verbinden, um zu veröffentlichen",
+    "reconnectChannelAction": "Kanal erneut verbinden",
     "saving": "Wird gespeichert…",
     "schedule": "Planen",
     "scheduledTime": "Geplante Zeit",

@@ -330,7 +330,7 @@ describe('loadProtectedBootstrap', () => {
   });
 });
 
-describe('loadServerSuperAdmin', () => {
+describe('loadServerAdminAccess', () => {
   const adminToken = `h.${Buffer.from(JSON.stringify({ isSuperAdmin: true })).toString('base64url')}.s`;
 
   beforeEach(() => {
@@ -365,11 +365,13 @@ describe('loadServerSuperAdmin', () => {
   it('decides from the token claim without loading the bootstrap or flags', async () => {
     getBetterAuthServerTokenMock.mockResolvedValue(adminToken);
 
-    const { loadServerSuperAdmin } = await import(
+    const { loadServerAdminAccess } = await import(
       '@/server/protected-bootstrap.server'
     );
 
-    await expect(loadServerSuperAdmin()).resolves.toBe(true);
+    await expect(loadServerAdminAccess()).resolves.toEqual({
+      status: 'granted',
+    });
     expect(getBootstrapMock).not.toHaveBeenCalled();
     expect(getPlatformFlagsMock).not.toHaveBeenCalled();
   });
@@ -377,21 +379,41 @@ describe('loadServerSuperAdmin', () => {
   it('denies a visitor whose token has no super-admin claim', async () => {
     getBetterAuthServerTokenMock.mockResolvedValue('h.e30.s');
 
-    const { loadServerSuperAdmin } = await import(
+    const { loadServerAdminAccess } = await import(
       '@/server/protected-bootstrap.server'
     );
 
-    await expect(loadServerSuperAdmin()).resolves.toBe(false);
+    await expect(loadServerAdminAccess()).resolves.toEqual({
+      status: 'not-admin',
+    });
+  });
+
+  it('names the visitor IP when a super admin is outside the allowlist', async () => {
+    getBetterAuthServerTokenMock.mockResolvedValue(adminToken);
+    headersMock.mockResolvedValue(
+      new Headers({ 'x-forwarded-for': '198.51.100.9' }),
+    );
+
+    const { loadServerAdminAccess } = await import(
+      '@/server/protected-bootstrap.server'
+    );
+
+    await expect(loadServerAdminAccess()).resolves.toEqual({
+      clientIp: '198.51.100.9',
+      status: 'ip-denied',
+    });
   });
 
   it('denies a visitor with no token', async () => {
     getBetterAuthServerTokenMock.mockResolvedValue(null);
 
-    const { loadServerSuperAdmin } = await import(
+    const { loadServerAdminAccess } = await import(
       '@/server/protected-bootstrap.server'
     );
 
-    await expect(loadServerSuperAdmin()).resolves.toBe(false);
+    await expect(loadServerAdminAccess()).resolves.toEqual({
+      status: 'not-admin',
+    });
   });
 });
 

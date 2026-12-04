@@ -3,7 +3,6 @@
 import {
   ButtonVariant,
   formatEnumLabel,
-  IngredientCategory,
   PageScope,
   Platform,
   PostCategory,
@@ -17,12 +16,12 @@ import { EnvironmentService } from '@services/core/environment.service';
 import HtmlContent from '@ui/display/html-content/HtmlContent';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import TableDateCell from '@ui/display/table/TableDateCell';
-import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import DropdownStatus from '@ui/dropdowns/status/DropdownStatus';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import Image from 'next/image';
+import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateBadge';
 import EvalCell from './EvalCell';
 
@@ -64,13 +63,11 @@ export function buildPostsTableColumns({
       key: 'thumbnail',
       render: (post: IPost) => {
         const ingredient = post.ingredients?.[0] as IIngredient;
-        const isVideo = ingredient?.category === IngredientCategory.VIDEO;
-
         return (
           <Button
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}
-            className="w-16 aspect-video overflow-hidden bg-background cursor-pointer hover:opacity-80 transition-opacity"
+            className="relative w-16 aspect-video overflow-hidden bg-background cursor-pointer hover:opacity-80 transition-opacity"
             aria-label={translate('viewIngredient')}
             onClick={(e) => {
               e.stopPropagation();
@@ -79,25 +76,17 @@ export function buildPostsTableColumns({
               }
             }}
           >
-            {isVideo ? (
-              <VideoPlayer
-                src={ingredient?.ingredientUrl}
-                thumbnail={ingredient.thumbnailUrl}
-                config={{
-                  controls: false,
-                  loop: true,
-                  muted: true,
-                  playsInline: false,
-                  preload: 'metadata',
-                }}
+            {ingredient ? (
+              <IngredientThumbnail
+                alt={ingredient.metadataLabel || 'Thumbnail'}
+                className="object-cover"
+                ingredient={ingredient}
+                sizes="64px"
               />
             ) : (
               <Image
-                src={
-                  ingredient?.ingredientUrl ||
-                  `${EnvironmentService.assetsEndpoint}/placeholders/square.jpg`
-                }
-                alt={ingredient?.metadataLabel || 'Thumbnail'}
+                src={`${EnvironmentService.assetsEndpoint}/placeholders/square.jpg`}
+                alt=""
                 width={64}
                 height={36}
                 className="object-cover w-full h-full"

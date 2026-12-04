@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { AdsDiscoveryService } from '@api/endpoints/ads-research/ads-discovery.service';
@@ -51,6 +52,7 @@ import {
 export class AdsResearchController {
   constructor(
     private readonly adsResearchService: AdsResearchService,
+    private readonly adPerformanceService: AdPerformanceService,
     private readonly paidCreativeProviderRegistry: PaidCreativeProviderRegistry,
     private readonly adsDiscoveryService: AdsDiscoveryService,
     private readonly paidCreativeResearchIngestionService: PaidCreativeResearchIngestionService,
@@ -120,6 +122,24 @@ export class AdsResearchController {
         principal: toWorkflowSchedulePrincipal(user),
       },
     );
+  }
+
+  /**
+   * Niches the Ads query accepts, read from the corpus rather than from the
+   * ads a request happened to return, so a niche stays selectable when the
+   * current result set is empty or narrowed.
+   */
+  @TenantReadPolicy('selected')
+  @Get('industries')
+  async listIndustries(
+    @CurrentUser() user: User,
+    @Query('brandId') brandId?: string,
+  ): Promise<string[]> {
+    const readScope = resolveTenantReadScope(user);
+    return this.adPerformanceService.listIndustries({
+      brandId: this.resolveAuthorizedBrandId(user, brandId, readScope),
+      organizationId: readScope.organizationId,
+    });
   }
 
   @TenantReadPolicy('selected')

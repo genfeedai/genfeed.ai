@@ -79,6 +79,13 @@ export class AdsResearchService extends HTTPBaseService {
       .then((res) => res.data);
   }
 
+  /** Niches the Ads query accepts, independent of the loaded results. */
+  public async listIndustries(brandId?: string): Promise<string[]> {
+    return await this.instance
+      .get<string[]>('industries', { params: { brandId } })
+      .then((res) => res.data);
+  }
+
   public async getDetail(params: AdDetailParams): Promise<AdsResearchDetail> {
     const { id, source, ...query } = params;
 

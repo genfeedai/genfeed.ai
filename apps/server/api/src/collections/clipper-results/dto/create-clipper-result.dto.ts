@@ -1,6 +1,10 @@
-import { ClipperResultStatus } from '@api/collections/clipper-results/schemas/clipper-result.schema';
+import {
+  type ClipperResultAvatarQuality,
+  ClipperResultStatus,
+} from '@api/collections/clipper-results/schemas/clipper-result.schema';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { OrganizationalCreateDto } from '@api/shared/dto/base/base.dto';
+import { AVATAR_RENDER_QUALITIES } from '@genfeedai/contracts/constants';
 import { CLIPPER_RESULT_MODES } from '@genfeedai/contracts/interfaces';
 import { ApiProperty } from '@nestjs/swagger';
 import {
@@ -82,6 +86,16 @@ export class CreateClipperResultDto extends OrganizationalCreateDto {
   @IsOptional()
   @ApiProperty({ description: 'Avatar video provider name', required: false })
   readonly providerName?: string;
+
+  @IsIn([...AVATAR_RENDER_QUALITIES, 'auto'])
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Avatar render quality the generation run requested, frozen so a retry renders at the same tier; auto means the run let the look choose.',
+    enum: [...AVATAR_RENDER_QUALITIES, 'auto'],
+    required: false,
+  })
+  readonly avatarQuality?: ClipperResultAvatarQuality;
 
   @IsString()
   @IsOptional()

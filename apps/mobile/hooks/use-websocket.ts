@@ -33,18 +33,27 @@ export function useWebSocket(): UseWebSocketReturn {
   );
   const [lastMessage, setLastMessage] = useState<WebSocketMessage | null>(null);
   const appStateRef = useRef(AppState.currentState);
+  // Identifies the latest connect or disconnect request. A token lookup that
+  // resolves after a newer request (sign-out, cleanup, reconnect) is dropped.
+  const connectEpochRef = useRef(0);
 
   const connect = useCallback(async () => {
     if (!isSignedIn) {
       return;
     }
 
+    connectEpochRef.current += 1;
+    const epoch = connectEpochRef.current;
+
     try {
       const token = await getToken();
-      if (token) {
+      if (token && connectEpochRef.current === epoch) {
         websocketService.connect(token);
       }
     } catch (error) {
+      if (connectEpochRef.current !== epoch) {
+        return;
+      }
       sentryService.captureException(
         error instanceof Error ? error : new Error(String(error)),
         { operation: 'getWebSocketToken' },
@@ -53,6 +62,7 @@ export function useWebSocket(): UseWebSocketReturn {
   }, [getToken, isSignedIn]);
 
   const disconnect = useCallback(() => {
+    connectEpochRef.current += 1;
     websocketService.disconnect();
   }, []);
 

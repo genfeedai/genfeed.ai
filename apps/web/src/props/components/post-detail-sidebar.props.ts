@@ -27,6 +27,8 @@ export interface PostDetailSidebarProps {
   credential: ICredential | undefined;
   scheduleDraft: string;
   isPublishBlocked?: boolean;
+  /** Where the user connects an account when the post has none. */
+  connectChannelHref?: string;
   isSavingSchedule: boolean;
   isScheduleDirty: boolean;
   isScoringSeo?: boolean;
@@ -84,6 +86,12 @@ export interface PostSidebarWhenDockProps {
   browserTimezone: string;
   /** False while a required TikTok setting is missing; blocks publishing. */
   isTikTokReady?: boolean;
+  /** False when the post's target has no connected account; blocks publishing and scheduling. */
+  isChannelConnected?: boolean;
+  /** True when the target's account exists but needs reconnecting. */
+  isChannelReconnectNeeded?: boolean;
+  /** Where the user connects an account; shown while no channel is connected. */
+  connectChannelHref?: string;
   onScheduleChange: (value: string) => void;
   onScheduleSave: () => void;
   onPublishNow?: () => void;

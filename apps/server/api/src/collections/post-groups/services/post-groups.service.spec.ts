@@ -1359,6 +1359,35 @@ describe('PostGroupsService', () => {
     expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
   });
 
+  it('keeps the stored text of a published target when a caption edit retries a failed one', async () => {
+    prisma.postGroup.findFirst.mockResolvedValue(
+      makeGroup({ id: 'group-1', status: ReleaseStatus.PARTIALLY_PUBLISHED }),
+    );
+    prisma.post.findMany.mockResolvedValue([
+      makeTarget({
+        id: 'target-instagram',
+        targetExecutionState: TargetExecutionState.PUBLISHED,
+      }),
+      makeTarget({
+        id: 'target-x',
+        targetExecutionState: TargetExecutionState.FAILED,
+      }),
+    ]);
+
+    await service.update(
+      'org-1',
+      'user-1',
+      'group-1',
+      { baseContent: 'Shorter caption' },
+      { isApiKey: true, scopes: [ApiKeyScope.POSTS_PUBLISH] },
+    );
+
+    const publishedWrites = prisma.post.updateMany.mock.calls.filter(([args]) =>
+      JSON.stringify(args.where).includes(TargetExecutionState.PUBLISHED),
+    );
+    expect(publishedWrites).toEqual([]);
+  });
+
   it('still requires publish scope when an edit of a published release changes more than its text', async () => {
     prisma.postGroup.findFirst.mockResolvedValue(
       makeGroup({ id: 'group-1', status: ReleaseStatus.PUBLISHED }),

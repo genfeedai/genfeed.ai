@@ -218,8 +218,10 @@ export class TrendIngestionHealthService {
         title: 'Trend ingestion recovered',
       });
     }
-    // Empty and fallback responses are successful completed refreshes. Failed
-    // or absent work cannot advance the timestamp or reset the incident.
+    // Empty responses and empty fallbacks are successful completed refreshes,
+    // unless the empty fallback followed a provider failure (the receipt then
+    // holds no new success). Failed or absent work cannot advance the
+    // timestamp or reset the incident.
     const baseline =
       successAt && successAt > dataset.enrollmentAt
         ? successAt

@@ -470,6 +470,7 @@ export default function PostDetail({
   ]);
 
   const editorHref = href(getPublishingPostHref(postId));
+  const connectChannelHref = href(APP_ROUTES.SETTINGS.PROFILE);
 
   // Stable node for workspace Context adapter registration — rebuilding this
   // JSX every keystroke was thrashing parent memos. Hooks stay above early returns.
@@ -519,6 +520,7 @@ export default function PostDetail({
         credential={credential}
         scheduleDraft={scheduleDraft}
         isPublishBlocked={isPublishBlocked}
+        connectChannelHref={connectChannelHref}
         isSavingSchedule={isSavingSchedule}
         isScheduleDirty={isScheduleDirty}
         isScoringSeo={isScoringSeo}
@@ -536,6 +538,7 @@ export default function PostDetail({
     );
   }, [
     analyticsStats,
+    connectChannelHref,
     credential,
     descriptionDraft,
     threadPreview,

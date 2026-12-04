@@ -481,6 +481,7 @@ export class AgentWorkspaceToolHandler {
     const matchStage: Record<string, unknown> = {
       isDeleted: false,
       organizationId: ctx.organizationId,
+      parentId: null,
       ...(await brandReadScope(this.brandAccessService, ctx)),
     };
     const brandId = readRequiredString(params.brandId);
@@ -497,7 +498,6 @@ export class AgentWorkspaceToolHandler {
         postRollupExecutionStateFilter(executionState as TargetExecutionState),
       ];
     }
-
     const posts = await this.postsService.findAll(
       {
         include: agentPostPreviewInclude(ctx.organizationId),

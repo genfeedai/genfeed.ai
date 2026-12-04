@@ -81,6 +81,67 @@ describe('PostSidebarWhenDock', () => {
     expect(onScheduleSave).toHaveBeenCalledTimes(1);
   });
 
+  it('blocks Publish now and asks to connect a channel when none is connected', () => {
+    render(
+      <PostSidebarWhenDock
+        {...baseProps}
+        connectChannelHref="/acme/brand/settings/profile"
+        isChannelConnected={false}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Publish now' })).toBeDisabled();
+    expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
+      'Connect a channel to publish',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Connect a channel' }),
+    ).toHaveAttribute('href', '/acme/brand/settings/profile');
+  });
+
+  it('blocks Schedule when no channel is connected, even with a date chosen', () => {
+    render(
+      <PostSidebarWhenDock
+        {...baseProps}
+        isChannelConnected={false}
+        isScheduleDirty
+        scheduleDraft="2026-10-20T10:00:00.000Z"
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Schedule' })).toBeDisabled();
+  });
+
+  it('asks to reconnect when the channel needs reconnecting', () => {
+    render(
+      <PostSidebarWhenDock
+        {...baseProps}
+        connectChannelHref="/acme/brand/settings/profile"
+        isChannelConnected={false}
+        isChannelReconnectNeeded
+      />,
+    );
+
+    expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
+      'Reconnect the channel to publish',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Reconnect channel' }),
+    ).toBeVisible();
+  });
+
+  it('shows no connect link while a channel is connected', () => {
+    render(
+      <PostSidebarWhenDock
+        {...baseProps}
+        connectChannelHref="/acme/brand/settings/profile"
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Publish now' })).toBeEnabled();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('disables Publish now while a blocking save runs', () => {
     render(<PostSidebarWhenDock {...baseProps} isPublishBlocked />);
 

@@ -112,12 +112,17 @@ async function resolveServerRequestIp(): Promise<string> {
   );
 }
 
+interface AdminIpCheck {
+  clientIp: string;
+  isAllowed: boolean;
+}
+
 /**
- * A super admin whose IP is not on `ADMIN_ALLOWED_IPS` is redirected without a
- * word. Naming the IP they came from is what tells an operator which address
- * to add; it is a warning, never an application error.
+ * A super admin whose IP is not on `ADMIN_ALLOWED_IPS` is refused. Naming the
+ * IP they came from is what tells an operator which address to add; it is a
+ * warning, never an application error.
  */
-async function isAdminIpAllowedForServerRequest(): Promise<boolean> {
+async function checkAdminIpForServerRequest(): Promise<AdminIpCheck> {
   const allowedIps = (process.env.ADMIN_ALLOWED_IPS || '')
     .split(',')
     .map(normalizeIp)
@@ -134,7 +139,7 @@ async function isAdminIpAllowedForServerRequest(): Promise<boolean> {
       },
     );
   }
-  return isAllowed;
+  return { clientIp, isAllowed };
 }
 
 async function isLocalIdentityDeployment(): Promise<boolean> {
@@ -182,8 +187,18 @@ export async function resolveServerSuperAdmin(
     access.isSuperAdmin === true ||
     currentUser?.platformRole === PlatformRole.SUPERADMIN;
 
-  return hasSuperAdminRole && (await isAdminIpAllowedForServerRequest());
+  return hasSuperAdminRole && (await checkAdminIpForServerRequest()).isAllowed;
 }
+
+/**
+ * Why a visitor may or may not enter `/admin`. `ip-denied` is a super admin on
+ * a network outside `ADMIN_ALLOWED_IPS`: the one refusal the visitor can act
+ * on, so the admin layout explains it instead of redirecting away.
+ */
+export type ServerAdminAccess =
+  | { status: 'granted' }
+  | { status: 'ip-denied'; clientIp: string }
+  | { status: 'not-admin' };
 
 /**
  * Same decision as {@link resolveServerSuperAdmin}, from the JWT the server
@@ -191,11 +206,16 @@ export async function resolveServerSuperAdmin(
  * every navigation into `/admin`, so it must not pay for brands, credits and
  * paywall signals it never reads.
  */
-export async function resolveServerSuperAdminFromToken(
+export async function resolveServerAdminAccessFromToken(
   token: string,
-): Promise<boolean> {
+): Promise<ServerAdminAccess> {
   const hasSuperAdminRole =
     (await isLocalIdentityDeployment()) || readTokenSuperAdminClaim(token);
 
-  return hasSuperAdminRole && (await isAdminIpAllowedForServerRequest());
+  if (!hasSuperAdminRole) {
+    return { status: 'not-admin' };
+  }
+
+  const { clientIp, isAllowed } = await checkAdminIpForServerRequest();
+  return isAllowed ? { status: 'granted' } : { status: 'ip-denied', clientIp };
 }

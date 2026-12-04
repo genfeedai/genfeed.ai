@@ -20,6 +20,13 @@ const ORG = 'org-1';
 const posts: Row[] = [
   { brandId: 'brand-a', id: 'post-a', isDeleted: false, organizationId: ORG },
   { brandId: 'brand-b', id: 'post-b', isDeleted: false, organizationId: ORG },
+  {
+    brandId: 'brand-a',
+    id: 'comment-a',
+    isDeleted: false,
+    organizationId: ORG,
+    parentId: 'post-a',
+  },
 ];
 const ctx: ToolExecutionContext = { organizationId: ORG, userId: 'user-1' };
 
@@ -28,6 +35,8 @@ function visible(row: Row, where: Row): boolean {
     ?.is.id.in;
   return (
     (where.id === undefined || where.id === row.id) &&
+    (where.parentId === undefined ||
+      where.parentId === (row.parentId ?? null)) &&
     (where.brandId === undefined || where.brandId === row.brandId) &&
     (allowed === undefined || allowed.includes(String(row.brandId)))
   );
@@ -103,6 +112,16 @@ describe('get_posts brand access (#10133)', () => {
 
     expect(all.data).toMatchObject({ count: 1 });
     expect(narrowed.data).toMatchObject({ count: 0 });
+  });
+
+  it('lists parent posts only, so a first comment is not a post without media (#12090)', async () => {
+    const handler = createHandler(['brand-a']);
+
+    const listed = await handler.listPosts({}, ctx);
+    const comment = await handler.getPost({ postId: 'comment-a' }, ctx);
+
+    expect(listed.data).toMatchObject({ count: 1 });
+    expect(comment.success).toBe(true);
   });
 
   it('opens any post of the organization on a self-hosted install without a key brand limit', async () => {

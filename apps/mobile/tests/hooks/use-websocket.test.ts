@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const appState = vi.hoisted(() => ({
@@ -33,8 +33,14 @@ import { useMobileAuth } from '@/contexts/auth-context';
 import { useWebSocket } from '@/hooks/use-websocket';
 
 describe('useWebSocket', () => {
+  let connectedTokens: string[] = [];
+
   beforeEach(() => {
     vi.clearAllMocks();
+    connectedTokens = [];
+    socket.connect.mockImplementation((token: string) => {
+      connectedTokens.push(token);
+    });
   });
 
   it('connects with the current authentication token', async () => {
@@ -46,7 +52,7 @@ describe('useWebSocket', () => {
     renderHook(() => useWebSocket());
 
     await waitFor(() => {
-      expect(socket.connect).toHaveBeenCalledWith('test-token');
+      expect(connectedTokens).toEqual(['test-token']);
     });
   });
 
@@ -60,10 +66,89 @@ describe('useWebSocket', () => {
     renderHook(() => useWebSocket());
 
     await waitFor(() => {
-      expect(sentry.captureException).toHaveBeenCalledWith(tokenError, {
-        operation: 'getWebSocketToken',
-      });
+      expect(sentry.captureException.mock.calls).toEqual([
+        [tokenError, { operation: 'getWebSocketToken' }],
+      ]);
     });
-    expect(socket.connect).not.toHaveBeenCalled();
+    expect(connectedTokens).toEqual([]);
+  });
+
+  it('does not connect when sign-out supersedes a pending token lookup', async () => {
+    let resolveToken!: (token: string) => void;
+    const getToken = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveToken = resolve;
+        }),
+    );
+    let isSignedIn = true;
+    vi.mocked(useMobileAuth).mockImplementation(
+      () =>
+        ({ getToken, isSignedIn }) as unknown as ReturnType<
+          typeof useMobileAuth
+        >,
+    );
+
+    const { rerender } = renderHook(() => useWebSocket());
+    await waitFor(() => expect(getToken.mock.calls.length).toBe(1));
+
+    isSignedIn = false;
+    rerender();
+    await act(async () => {
+      resolveToken('stale-token');
+    });
+
+    expect(connectedTokens).toEqual([]);
+  });
+
+  it('does not connect when the hook unmounts during a pending token lookup', async () => {
+    let resolveToken!: (token: string) => void;
+    const getToken = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveToken = resolve;
+        }),
+    );
+    vi.mocked(useMobileAuth).mockReturnValue({
+      getToken,
+      isSignedIn: true,
+    } as unknown as ReturnType<typeof useMobileAuth>);
+
+    const { unmount } = renderHook(() => useWebSocket());
+    await waitFor(() => expect(getToken.mock.calls.length).toBe(1));
+
+    unmount();
+    await act(async () => {
+      resolveToken('stale-token');
+    });
+
+    expect(connectedTokens).toEqual([]);
+  });
+
+  it('connects with the latest token when a newer connect supersedes an older one', async () => {
+    const resolvers: Array<(token: string) => void> = [];
+    const getToken = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+    vi.mocked(useMobileAuth).mockReturnValue({
+      getToken,
+      isSignedIn: true,
+    } as unknown as ReturnType<typeof useMobileAuth>);
+
+    const { result } = renderHook(() => useWebSocket());
+    await waitFor(() => expect(getToken.mock.calls.length).toBe(1));
+
+    act(() => {
+      void result.current.connect();
+    });
+    await act(async () => {
+      resolvers[1]('fresh-token');
+      resolvers[0]('stale-token');
+    });
+
+    expect(connectedTokens).toEqual(['fresh-token']);
   });
 });
