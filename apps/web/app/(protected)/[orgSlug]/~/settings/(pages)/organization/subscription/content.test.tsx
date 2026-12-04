@@ -1,4 +1,4 @@
-import Route from '@app/(protected)/[orgSlug]/~/settings/(organization)/subscription/page';
+import Route from '@app/(protected)/[orgSlug]/~/settings/(organization)/subscription/subscription-route-content';
 import { Subscription } from '@genfeedai/client/models/billing/subscription.model';
 import { SubscriptionStatus, SubscriptionTier } from '@genfeedai/contracts';
 import type { IDesktopRuntimeContext } from '@genfeedai/contracts/desktop';
