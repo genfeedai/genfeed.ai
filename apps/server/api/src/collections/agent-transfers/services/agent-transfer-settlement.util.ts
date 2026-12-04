@@ -549,10 +549,21 @@ export const recoverStalledAgentTransfers = traced(
           status: { in: SETTLEABLE_STATUSES },
         },
       });
+      const executionIdsByOrg = new Map<string, Set<string>>();
       for (const transfer of transfers) {
-        try {
-          const execution = transfer.destinationExecutionId
-            ? await prisma.workflowExecution.findFirst({
+        if (!transfer.destinationExecutionId) continue;
+        const orgExecutionIds =
+          executionIdsByOrg.get(transfer.organizationId) ?? new Set<string>();
+        orgExecutionIds.add(transfer.destinationExecutionId);
+        executionIdsByOrg.set(transfer.organizationId, orgExecutionIds);
+      }
+      const executionsByOrgAndId = new Map<string, SettlingExecution>();
+      const failedOrgs = new Map<string, unknown>();
+      await Promise.all(
+        [...executionIdsByOrg.entries()].map(
+          async ([organizationId, executionIds]) => {
+            try {
+              const executions = await prisma.workflowExecution.findMany({
                 select: {
                   completedAt: true,
                   error: true,
@@ -562,10 +573,36 @@ export const recoverStalledAgentTransfers = traced(
                   startedAt: true,
                   status: true,
                 },
-                where: scopedWhere(transfer.organizationId, {
-                  id: transfer.destinationExecutionId,
+                where: scopedWhere(organizationId, {
+                  id: { in: [...executionIds] },
                 }),
-              })
+              });
+              for (const execution of executions) {
+                executionsByOrgAndId.set(
+                  `${organizationId}:${execution.id}`,
+                  execution,
+                );
+              }
+            } catch (error: unknown) {
+              failedOrgs.set(organizationId, error);
+            }
+          },
+        ),
+      );
+      for (const transfer of transfers) {
+        if (failedOrgs.has(transfer.organizationId)) {
+          counts.failed += 1;
+          options.onError?.(
+            failedOrgs.get(transfer.organizationId),
+            transfer.id,
+          );
+          continue;
+        }
+        try {
+          const execution = transfer.destinationExecutionId
+            ? (executionsByOrgAndId.get(
+                `${transfer.organizationId}:${transfer.destinationExecutionId}`,
+              ) ?? null)
             : null;
           if (
             execution &&

@@ -3049,6 +3049,7 @@ model Asset {
   // assets_brand_reference_category_idx; Prisma cannot represent their WHERE
   // predicates.
   @@index([parentOrgId, parentBrandId, updatedAt(sort: Desc)])
+  @@index([parentOrgId, isDeleted, updatedAt(sort: Desc)], map: "assets_parent_org_deleted_updated_at_idx")
   @@index([parentOrgId, updatedAt, id], map: "assets_parent_org_updated_at_id_idx")
   @@index([sha256, sizeBytes])
   @@index([localAssetId])
@@ -6136,6 +6137,7 @@ model Workflow {
   // concurrent writes to `workflows` (different org/brand) from aborting the
   // Serializable transaction with a false-positive P2034.
   @@index([organizationId, isDeleted])
+  @@index([organizationId, isDeleted, updatedAt(sort: Desc)], map: "workflows_org_deleted_updated_at_idx")
   @@index([organizationId, brandId, isDeleted])
   // Supporting index for the partial unique constraint lookup.
   @@index([defaultRecurringBrandId, organizationId])
@@ -7178,6 +7180,7 @@ model ContentScore {
 
   optimizations Optimization[]
 
+  @@index([organizationId])
   @@map("content_scores")
 }
 
@@ -8473,6 +8476,7 @@ model Announcement {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
+  @@index([organizationId])
   @@map("announcements")
 }
 

@@ -35,6 +35,11 @@ import {
 } from 'electron';
 import { DesktopAppShellService } from './main/app-shell.service';
 import {
+  createDesktopRuntimeEnvSyncResponder,
+  DESKTOP_RUNTIME_ENV_SYNC_CHANNEL,
+  runDesktopColdBootSequence,
+} from './main/boot-runtime-env.util';
+import {
   buildDesktopFailureScreenUrl,
   buildDesktopLoadingScreenUrl,
   getDesktopBootBackground,
@@ -274,12 +279,41 @@ const openValidatedExternalUrl = async (rawUrl: string): Promise<void> => {
   await shell.openExternal(url.toString());
 };
 
-const isShellOrigin = (rawUrl: string): boolean => {
+const getActiveAppOrigin = (): string | null => {
+  if (!appShellService) {
+    return null;
+  }
+
   try {
-    return new URL(rawUrl).origin === appShellService.appOrigin;
+    return appShellService.appOrigin;
+  } catch {
+    return null;
+  }
+};
+
+const isShellOrigin = (rawUrl: string): boolean => {
+  const activeOrigin = getActiveAppOrigin();
+  if (!activeOrigin) {
+    return false;
+  }
+
+  try {
+    return new URL(rawUrl).origin === activeOrigin;
   } catch {
     return false;
   }
+};
+
+const registerRuntimeEnvSyncHandler = (): void => {
+  ipcMain.removeAllListeners(DESKTOP_RUNTIME_ENV_SYNC_CHANNEL);
+  ipcMain.on(
+    DESKTOP_RUNTIME_ENV_SYNC_CHANNEL,
+    createDesktopRuntimeEnvSyncResponder({
+      getAppOrigin: getActiveAppOrigin,
+      getWsEndpoint: () => environment.wsEndpoint,
+      isShellOrigin,
+    }),
+  );
 };
 
 const assertTrustedIpcSender = (event: IpcMainInvokeEvent): void => {
@@ -433,7 +467,15 @@ const attachMainWindowLifecycle = (window: BrowserWindow): void => {
   });
 };
 
-const createWindow = async (): Promise<void> => {
+const openBootWindow = async (): Promise<void> => {
+  const activeOrigin = getActiveAppOrigin();
+  const additionalArguments = activeOrigin
+    ? [
+        `--genfeed-app-origin=${activeOrigin}`,
+        `--genfeed-ws-endpoint=${environment.wsEndpoint}`,
+      ]
+    : [];
+
   mainWindow = new BrowserWindow({
     backgroundColor: getDesktopBootBackground(
       nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
@@ -448,10 +490,7 @@ const createWindow = async (): Promise<void> => {
     titleBarStyle: process.platform === 'darwin' ? 'hidden' : 'default',
     trafficLightPosition: MAC_TRAFFIC_LIGHT_POSITION,
     webPreferences: {
-      additionalArguments: [
-        `--genfeed-app-origin=${appShellService.appOrigin}`,
-        `--genfeed-ws-endpoint=${environment.wsEndpoint}`,
-      ],
+      additionalArguments,
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(mainDir, 'preload.cjs'),
@@ -472,8 +511,6 @@ const createWindow = async (): Promise<void> => {
   };
   mainWindow.on('enter-full-screen', emitWindowChrome);
   mainWindow.on('leave-full-screen', emitWindowChrome);
-
-  const isDev = !app.isPackaged;
 
   const guardNavigation = (
     event: { preventDefault(): void },
@@ -549,9 +586,22 @@ const createWindow = async (): Promise<void> => {
   );
 
   attachMainWindowLifecycle(mainWindow);
-
-  appShellService.registerAuthHeaders(mainWindow);
   buildDesktopMenu(mainWindow);
+
+  await mainWindow.loadURL(buildDesktopLoadingScreenUrl());
+};
+
+const loadAppIntoMainWindow = async (): Promise<void> => {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    await openBootWindow();
+  }
+
+  if (!mainWindow) {
+    throw new Error('Desktop main window is unavailable.');
+  }
+
+  const isDev = !app.isPackaged;
+  appShellService.registerAuthHeaders(mainWindow);
 
   if (!isSmokeTest && !isVisualQa) {
     trayService.destroy();
@@ -561,7 +611,6 @@ const createWindow = async (): Promise<void> => {
   }
 
   try {
-    await mainWindow.loadURL(buildDesktopLoadingScreenUrl());
     await loadCanonicalApp(
       mainWindow,
       appShellService.buildInitialUrl(sessionService.getSession()),
@@ -597,6 +646,11 @@ const createWindow = async (): Promise<void> => {
 
     await mainWindow.loadURL(buildDesktopFailureScreenUrl());
   }
+};
+
+const createWindow = async (): Promise<void> => {
+  await openBootWindow();
+  await loadAppIntoMainWindow();
 };
 
 const showDesktopStartupFailure = async (error: unknown): Promise<void> => {
@@ -1420,64 +1474,72 @@ void app
         ),
       );
     });
-    logService = new DesktopLogService(
-      path.join(app.getPath('userData'), 'logs', 'main.log'),
-    );
-    logService.info('desktop startup');
-    telemetryService.init();
-    desktopStore = new DesktopStoreService(
-      path.join(app.getPath('userData'), 'desktop-state.json'),
-    );
-    serverService = new DesktopServerService(
-      desktopStore,
-      desktopValueCipher,
-      configService.getDefaultServerProfile(),
-    );
-    environment = configService.getEnvironment(
-      serverService.getActiveProfile(),
-    );
-    workspaceService = new DesktopWorkspaceService(desktopStore, {
-      getServerId: () => environment.serverId,
+    registerRuntimeEnvSyncHandler();
+    await runDesktopColdBootSequence({
+      loadCanonicalShell: loadAppIntoMainWindow,
+      openBootWindow,
+      startRuntime: async () => {
+        logService = new DesktopLogService(
+          path.join(app.getPath('userData'), 'logs', 'main.log'),
+        );
+        logService.info('desktop startup');
+        telemetryService.init();
+        desktopStore = new DesktopStoreService(
+          path.join(app.getPath('userData'), 'desktop-state.json'),
+        );
+        serverService = new DesktopServerService(
+          desktopStore,
+          desktopValueCipher,
+          configService.getDefaultServerProfile(),
+        );
+        environment = configService.getEnvironment(
+          serverService.getActiveProfile(),
+        );
+        workspaceService = new DesktopWorkspaceService(desktopStore, {
+          getServerId: () => environment.serverId,
+        });
+        EXTERNAL_NAVIGATION_HOSTS.add(
+          new URL(environment.authEndpoint).hostname,
+        );
+        logService.info(`desktop server ${environment.serverId}`);
+        appShellService = new DesktopAppShellService(
+          environment,
+          () => sessionService.getSession(),
+          // Spawned server processes carve their own storage directories out of the
+          // Electron data root.
+          () => app.getPath('userData'),
+          (level, message) => logService?.write(level, message),
+        );
+        const prefetchedUserPromise = DesktopSessionService.prefetchStoredUser(
+          desktopStore,
+          environment,
+        );
+        await appShellService.start();
+        sessionService = new DesktopSessionService(
+          desktopStore,
+          environment,
+          appShellService.appOrigin,
+          electronSession.defaultSession.cookies,
+        );
+        await sessionService.validateStoredSession(prefetchedUserPromise);
+        cloudService = new DesktopCloudService(environment, () =>
+          sessionService.getSession(),
+        );
+        cliAgentRuntimeService = new DesktopCliAgentRuntimeService({
+          cloud: cloudService,
+          getMcpEndpoint: () => environment.mcpEndpoint,
+          getSessionToken: () => sessionService.getSession()?.token ?? null,
+          log: (level, message) => logService?.write(level, message),
+          workDir: path.join(app.getPath('userData'), 'cli-agent'),
+        });
+        runtimeContextCache = null;
+        getRuntimeContext();
+        telemetryService.setUser(sessionService.getSession());
+        registerProtocolHandling();
+        configureSessionPermissions();
+        registerIpcHandlers();
+      },
     });
-    EXTERNAL_NAVIGATION_HOSTS.add(new URL(environment.authEndpoint).hostname);
-    logService.info(`desktop server ${environment.serverId}`);
-    appShellService = new DesktopAppShellService(
-      environment,
-      () => sessionService.getSession(),
-      // Spawned server processes carve their own storage directories out of the
-      // Electron data root.
-      () => app.getPath('userData'),
-      (level, message) => logService?.write(level, message),
-    );
-    const prefetchedUserPromise = DesktopSessionService.prefetchStoredUser(
-      desktopStore,
-      environment,
-    );
-    await appShellService.start();
-    sessionService = new DesktopSessionService(
-      desktopStore,
-      environment,
-      appShellService.appOrigin,
-      electronSession.defaultSession.cookies,
-    );
-    await sessionService.validateStoredSession(prefetchedUserPromise);
-    cloudService = new DesktopCloudService(environment, () =>
-      sessionService.getSession(),
-    );
-    cliAgentRuntimeService = new DesktopCliAgentRuntimeService({
-      cloud: cloudService,
-      getMcpEndpoint: () => environment.mcpEndpoint,
-      getSessionToken: () => sessionService.getSession()?.token ?? null,
-      log: (level, message) => logService?.write(level, message),
-      workDir: path.join(app.getPath('userData'), 'cli-agent'),
-    });
-    runtimeContextCache = null;
-    getRuntimeContext();
-    telemetryService.setUser(sessionService.getSession());
-    registerProtocolHandling();
-    configureSessionPermissions();
-    registerIpcHandlers();
-    await createWindow();
 
     if (isVisualQa) {
       try {

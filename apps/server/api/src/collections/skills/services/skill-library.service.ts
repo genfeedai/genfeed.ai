@@ -705,35 +705,51 @@ export class SkillLibraryService {
     organizationId: string,
     defaults: readonly Skill[],
   ): Promise<number> {
-    let attached = 0;
+    const eligible: Array<{ id: string; currentVersionId: string }> = [];
+    const seenSkillIds = new Set<string>();
     for (const skill of defaults) {
       const slug = readConfig(skill as unknown as SkillRow).slug;
-      if (!isDefaultFirstPartySkillSlug(slug) || !skill.currentVersionId) {
+      if (
+        !isDefaultFirstPartySkillSlug(slug) ||
+        !skill.currentVersionId ||
+        seenSkillIds.has(skill.id)
+      ) {
         continue;
       }
-      const existing = await this.prisma.skillAssignment.findFirst({
-        where: {
-          isDeleted: false,
-          organizationId,
-          skillId: skill.id,
-          targetKind: 'organization',
-        },
-        select: { id: true },
+      seenSkillIds.add(skill.id);
+      eligible.push({
+        currentVersionId: skill.currentVersionId,
+        id: skill.id,
       });
-      if (existing) continue;
-      await this.prisma.skillAssignment.create({
-        data: {
-          isDeleted: false,
-          isEnabled: true,
-          organizationId,
-          skillId: skill.id,
-          skillVersionId: skill.currentVersionId,
-          targetKind: 'organization',
-        },
-      });
-      attached += 1;
     }
-    return attached;
+    if (eligible.length === 0) return 0;
+
+    const existing = await this.prisma.skillAssignment.findMany({
+      where: {
+        isDeleted: false,
+        organizationId,
+        skillId: { in: eligible.map((skill) => skill.id) },
+        targetKind: 'organization',
+      },
+      select: { skillId: true },
+      take: eligible.length,
+    });
+    const existingSkillIds = new Set(existing.map((row) => row.skillId));
+    const missing = eligible.filter((skill) => !existingSkillIds.has(skill.id));
+    if (missing.length === 0) return 0;
+
+    const result = await this.prisma.skillAssignment.createMany({
+      data: missing.map((skill) => ({
+        isDeleted: false,
+        isEnabled: true,
+        organizationId,
+        skillId: skill.id,
+        skillVersionId: skill.currentVersionId,
+        targetKind: 'organization',
+      })),
+      skipDuplicates: true,
+    });
+    return result.count;
   }
 
   private async captureOutstandingVersions(maxBatches: number): Promise<void> {

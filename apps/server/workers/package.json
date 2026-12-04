@@ -37,8 +37,8 @@
   "name": "@genfeedai/workers",
   "private": true,
   "scripts": {
-    "build": "cd .. && nest build workers && nest build workers-default-queue-drain && nest build workers-fal-model-sync",
-    "build:prod": "cd .. && nest build workers && nest build workers-default-queue-drain && nest build workers-fal-model-sync && cd workers && if [ -n \"$SENTRY_AUTH_TOKEN\" ]; then bun run sentry:sourcemaps || true; fi",
+    "build": "cd .. && nest build workers --webpackPath workers/webpack.all.config.cjs",
+    "build:prod": "cd .. && nest build workers --webpackPath workers/webpack.all.config.cjs && cd workers && if [ -n \"$SENTRY_AUTH_TOKEN\" ]; then bun run sentry:sourcemaps || true; fi",
     "deps:update": "bunx npm-check-updates -u --reject typescript && bun install",
     "dev": "NODE_OPTIONS=\"--max-old-space-size=4096 --expose-gc\" bun run ../../../scripts/dev/run-portless-client.ts -- bun run ../../../scripts/dev/nest-fast-dev.ts workers",
     "dev:debug": "bun run dev",

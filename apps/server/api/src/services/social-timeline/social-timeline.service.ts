@@ -245,19 +245,39 @@ export class SocialTimelineService implements OnModuleInit {
     });
     if (credentialId && !credentials.length)
       throw new NotFoundException({ message: 'Connected account not found.' });
-    for (const credential of credentials) {
+    const supportedCredentials = credentials.flatMap((credential) => {
       const platform = fromPrismaCredentialPlatform(credential.platform);
       if (!platform || timelineCapability(platform).kind === 'unsupported')
-        continue;
+        return [];
+      return [{ credential, platform }];
+    });
+    const existingSources = supportedCredentials.length
+      ? await this.prisma.socialSource.findMany({
+          where: scopedWhere(scope.organizationId, {
+            brandId: scope.brandId,
+            credentialId: {
+              in: supportedCredentials.map(({ credential }) => credential.id),
+            },
+            sourceType: SocialSourceType.TIMELINE,
+          }),
+          take: supportedCredentials.length,
+        })
+      : [];
+    const sourceByCredentialId = new Map<
+      string,
+      (typeof existingSources)[number]
+    >();
+    for (const existing of existingSources) {
+      if (
+        existing.credentialId &&
+        !sourceByCredentialId.has(existing.credentialId)
+      ) {
+        sourceByCredentialId.set(existing.credentialId, existing);
+      }
+    }
+    for (const { credential, platform } of supportedCredentials) {
       const handle = `timeline:${credential.id}`;
-      const existing = await this.prisma.socialSource.findFirst({
-        where: scopedWhere(scope.organizationId, {
-          brandId: scope.brandId,
-          credentialId: credential.id,
-          sourceType: SocialSourceType.TIMELINE,
-        }),
-      });
-      let source = existing;
+      let source = sourceByCredentialId.get(credential.id) ?? null;
       if (!source) {
         try {
           source = await this.prisma.socialSource.create({

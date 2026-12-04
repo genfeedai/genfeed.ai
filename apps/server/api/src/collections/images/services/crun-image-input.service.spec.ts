@@ -38,15 +38,21 @@ function fixture(index = 0) {
       findFirst: vi.fn().mockResolvedValue({ enhanced: 'enhanced prompt' }),
     },
     ingredient: {
-      findFirst: vi.fn().mockResolvedValue({
-        metadata: {
-          width: 1024,
-          height: 1024,
-          size: 512,
-          extension: 'PNG',
-          isDeleted: false,
-        },
-      }),
+      findMany: vi
+        .fn()
+        .mockImplementation(
+          async ({ where }: { where: { id: { in: string[] } } }) =>
+            where.id.in.map((id) => ({
+              id,
+              metadata: {
+                width: 1024,
+                height: 1024,
+                size: 512,
+                extension: 'PNG',
+                isDeleted: false,
+              },
+            })),
+        ),
     },
     modelProviderContract: {
       findFirst: vi.fn().mockResolvedValue({ pricing: CRUN_PRICING_SNAPSHOT }),
@@ -273,7 +279,9 @@ describe('Crun deterministic image preparation', () => {
     'rejects Seedream references without complete nondeleted image facts',
     async (metadata) => {
       const f = fixture(1);
-      f.prisma.ingredient.findFirst.mockResolvedValue({ metadata });
+      f.prisma.ingredient.findMany.mockResolvedValue([
+        { id: 'c2345678901234567890123456', metadata },
+      ]);
       await expect(
         f.service.prepare(
           { ...f.raw, references: ['c2345678901234567890123456'] },
@@ -283,6 +291,54 @@ describe('Crun deterministic image preparation', () => {
       expect(f.builder.buildPrompt).not.toHaveBeenCalled();
     },
   );
+  it('validates multiple Seedream image references in one batch and rejects when any reference fails limits', async () => {
+    const f = fixture(1);
+    const refOne = 'c2345678901234567890123456';
+    const refTwo = 'c3456789012345678901234567';
+    f.ingredients.findOne.mockImplementation(
+      async (where: { id: string; category: string }) =>
+        where.category === 'IMAGE' && [refOne, refTwo].includes(where.id)
+          ? { id: where.id }
+          : null,
+    );
+
+    const prepared = await f.service.prepare(
+      { ...f.raw, references: [refOne, refTwo] },
+      user,
+    );
+    expect(prepared.isAvailable).toBe(true);
+    if (!prepared.isAvailable) throw new Error(prepared.reasonCode);
+    expect(prepared.data.preparation.request.input.img_urls).toEqual([
+      `https://owned.fixture.test/images/${refOne}`,
+      `https://owned.fixture.test/images/${refTwo}`,
+    ]);
+
+    f.prisma.ingredient.findMany.mockResolvedValue([
+      {
+        id: refOne,
+        metadata: {
+          width: 1024,
+          height: 1024,
+          size: 512,
+          extension: 'PNG',
+          isDeleted: false,
+        },
+      },
+      {
+        id: refTwo,
+        metadata: {
+          width: 10,
+          height: 1024,
+          size: 512,
+          extension: 'PNG',
+          isDeleted: false,
+        },
+      },
+    ]);
+    await expect(
+      f.service.prepare({ ...f.raw, references: [refOne, refTwo] }, user),
+    ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
+  });
   it('rejects foreign brand before deterministic render', async () => {
     const f = fixture();
     f.prisma.brand.findFirst.mockResolvedValue(null);

@@ -233,6 +233,22 @@ function createStore(input: {
         completedAt: input.executionCompletedAt ?? COMPLETED_AT,
         status: input.executionStatus ?? WorkflowExecutionStatus.COMPLETED,
       }),
+      findMany: async ({
+        where,
+      }: {
+        where: { id: { in: string[] }; organizationId: string };
+      }) =>
+        where.organizationId === ORG &&
+        where.id.in.includes(transfer.destinationExecutionId)
+          ? [
+              {
+                ...completedExecution(input.outputs ?? []),
+                completedAt: input.executionCompletedAt ?? COMPLETED_AT,
+                status:
+                  input.executionStatus ?? WorkflowExecutionStatus.COMPLETED,
+              },
+            ]
+          : [],
     },
   } as unknown as PrismaService;
   Object.assign(prisma, {
@@ -500,5 +516,151 @@ describe('recovering a stalled hand-off', () => {
       failureReason: MEDIA_RENDER_FAILED_REASON,
       status: AgentTransferStatus.FAILED,
     });
+  });
+
+  it('recovers stalled hand-offs across multiple tenants while isolating each tenant execution lookup', async () => {
+    const transfers: FakeTransfer[] = [
+      {
+        completedAt: null,
+        completionSummary: null,
+        destinationExecutionId: 'exec-shared-id',
+        destinationThreadId: 'thread-a1',
+        failureReason: null,
+        id: 'transfer-a1',
+        organizationId: 'org-a',
+        outputArtifactReferences: [],
+        status: AgentTransferStatus.RUNNING,
+      },
+      {
+        completedAt: null,
+        completionSummary: null,
+        destinationExecutionId: 'exec-a2',
+        destinationThreadId: 'thread-a2',
+        failureReason: null,
+        id: 'transfer-a2',
+        organizationId: 'org-a',
+        outputArtifactReferences: [],
+        status: AgentTransferStatus.RUNNING,
+      },
+      {
+        completedAt: null,
+        completionSummary: null,
+        destinationExecutionId: 'exec-shared-id',
+        destinationThreadId: 'thread-b1',
+        failureReason: null,
+        id: 'transfer-b1',
+        organizationId: 'org-b',
+        outputArtifactReferences: [],
+        status: AgentTransferStatus.RUNNING,
+      },
+    ];
+    const executions = [
+      {
+        ...completedExecution([]),
+        id: 'exec-shared-id',
+        organizationId: 'org-a',
+        result: { artifactReferences: [], summary: 'Tenant A summary.' },
+      },
+      {
+        ...completedExecution([]),
+        id: 'exec-a2',
+        organizationId: 'org-a',
+        result: { artifactReferences: [], summary: 'Tenant A second summary.' },
+      },
+      {
+        ...completedExecution([]),
+        id: 'exec-shared-id',
+        organizationId: 'org-b',
+        result: { artifactReferences: [], summary: 'Tenant B summary.' },
+      },
+    ];
+    const messages: FakeMessage[] = [];
+    const prisma = {
+      agentMessage: {
+        create: async ({ data }: { data: FakeMessage }) => {
+          messages.push(data);
+          return data;
+        },
+      },
+      agentTransfer: {
+        findFirst: async ({
+          where,
+        }: {
+          where: { id: string; organizationId: string };
+        }) => {
+          const match = transfers.find(
+            (row) =>
+              row.id === where.id &&
+              row.organizationId === where.organizationId,
+          );
+          if (!match) return null;
+          return {
+            ...match,
+            destinationThread: { title: `Thread for ${match.id}` },
+            sourceBrandId: 'brand-1',
+            sourceThreadId: `master-${match.organizationId}`,
+            userId: 'user-1',
+          };
+        },
+        findMany: async ({ where }: { where: { id?: { gt: string } } }) =>
+          where.id ? [] : transfers,
+        updateMany: async ({
+          data,
+          where,
+        }: {
+          data: Partial<FakeTransfer>;
+          where: {
+            destinationExecutionId: string;
+            id: string;
+            organizationId: string;
+            status: { in: AgentTransferStatus[] };
+          };
+        }) => {
+          const match = transfers.find(
+            (row) =>
+              row.id === where.id &&
+              row.organizationId === where.organizationId &&
+              row.destinationExecutionId === where.destinationExecutionId &&
+              where.status.in.includes(row.status),
+          );
+          if (!match) return { count: 0 };
+          Object.assign(match, data);
+          return { count: 1 };
+        },
+      },
+      creditReservation: { findMany: async () => [] },
+      ingredient: { findMany: async () => [] },
+      workflowExecution: {
+        findMany: async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; organizationId: string };
+        }) =>
+          executions.filter(
+            (row) =>
+              row.organizationId === where.organizationId &&
+              where.id.in.includes(row.id),
+          ),
+      },
+    } as unknown as PrismaService;
+    Object.assign(prisma, {
+      $transaction: (run: (tx: PrismaService) => Promise<unknown>) =>
+        run(prisma),
+    });
+
+    await expect(
+      recoverStalledAgentTransfers(prisma, { now: NOW }),
+    ).resolves.toEqual({ failed: 0, recovered: 3 });
+
+    expect(transfers.map((row) => row.status)).toEqual([
+      AgentTransferStatus.COMPLETED,
+      AgentTransferStatus.COMPLETED,
+      AgentTransferStatus.COMPLETED,
+    ]);
+    expect(messages.map((message) => message.content)).toEqual([
+      'Thread for transfer-a1 finished.\n\nTenant A summary.',
+      'Thread for transfer-a2 finished.\n\nTenant A second summary.',
+      'Thread for transfer-b1 finished.\n\nTenant B summary.',
+    ]);
   });
 });
