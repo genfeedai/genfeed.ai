@@ -86,7 +86,7 @@ export const stripeTwin = defineTwin({
 });
 ```
 
-Add it to `src/registry.ts`. The twin sees the provider host the app called in `x-forwarded-host`. Hosts that match a wildcard (`*.example.com`) lose to an exact host.
+Add it to `src/registry.ts`, and delete its hosts from `scripts/architecture/provider-hosts.baseline.json` (`bun run check:provider-hosts`): a host the app calls must have a twin or a baseline reason, and a baselined host a twin now serves fails the check. The twin sees the provider host the app called in `x-forwarded-host`. Hosts that match a wildcard (`*.example.com`) lose to an exact host.
 
 ## Fixtures
 
