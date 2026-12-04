@@ -23,10 +23,10 @@ import { ModuleRef } from '@nestjs/core';
  * default is seven days, which left a brand whose last measured post was older
  * than a week with nothing to promote.
  */
-export const WINNER_PROMOTION_WINDOW_DAYS = 30;
+const WINNER_PROMOTION_WINDOW_DAYS = 30;
 
 /** Why a brand's promotion run had no candidate to promote. */
-export type WinnerPromotionEmptyReason =
+type WinnerPromotionEmptyReason =
   | 'no_measured_posts_in_window'
   | 'no_usable_content';
 
