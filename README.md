@@ -201,19 +201,18 @@ tree; this repository does not claim a public store listing for them.
 
 ## How agents work in this repo
 
-This repository is [agent-native](.agents/memory/architecture/ADR-AGENT-NATIVE-REPO-PUBLIC.md):
+This repository is [agent-native](docs/architecture/ADR-AGENT-NATIVE-REPO-PUBLIC.md):
 most of its code is written by AI agents under human direction, and the tree is
 laid out so an agent can be productive from a cold clone.
 
-- **[AGENTS.md](AGENTS.md)** — operating rules for every agent
-  every agent (and human) follows: type safety, UI primitives, serializers,
-  tenancy filters, commit conventions.
-- **[CONTEXT.md](CONTEXT.md)** — the glossary. One spelling per concept, used
-  in code, issues, docs, and PRs.
-- **`.agents/`** — durable project memory (rules, ADRs under
-  `architecture/ADR-*.md`, specs) plus build/dev skills for working _on_ the
-  app. `MEMORY.md` is the index. **`skills/`** at the repo root is different:
-  those are product/content skills the app _ships_.
+- **[AGENTS.md](AGENTS.md)** — the only agent instructions: the commands to
+  run and the few rules no check can decide. Everything else is a lint, type,
+  test or CI check whose failure message says what to fix. A blinded ablation
+  (`scripts/agent-ablation`) found that longer instructions and dev skills did
+  not improve agent work, so the repository keeps none.
+- **[`skills/`](skills/)** — product and content skills the app _ships_, not
+  instructions for working on the repository.
+- **Decisions of record** are ADRs in `docs/architecture/ADR-*.md`.
 - **Issues carry EARS acceptance criteria** (`WHEN … THE SYSTEM SHALL …`) so an
   agent can pick one up and know what "done" means. Triage rewrites weak
   criteria; it never bounces.

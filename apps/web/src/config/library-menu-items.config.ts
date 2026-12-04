@@ -12,8 +12,7 @@ import {
  * Library pages that list assets. Type, Starred, Recent and shelves are query
  * filters on All assets (`/library/assets?type=image`), not pages of their own,
  * so the sidebar never lists them.
- *
- * @see .agents/memory/feedback_library_information_architecture.md
+
  */
 export const LIBRARY_ASSET_ROUTES = [
   APP_ROUTES.LIBRARY.ASSETS,

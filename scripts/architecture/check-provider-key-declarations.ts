@@ -3,7 +3,8 @@
  *
  * A provider key that code reads but no template documents is invisible to
  * self-hosters and to the next agent, who then invents a second spelling or a
- * second enable flag (see `.agents/memory/context/provider-integration-pattern.md`).
+ * second enable flag. A provider is on when its key is set; there is no separate
+ * `<PROVIDER>_ENABLED` flag.
  *
  * A credential-shaped key (`<PROVIDER>_API_KEY`, `<PROVIDER>_KEY`,
  * `<PROVIDER>_API_TOKEN`, `<PROVIDER>_SECRET`, ...) read through `ConfigService`
@@ -246,7 +247,7 @@ if (import.meta.main) {
       );
     }
     console.error(
-      'Declare a provider key in scripts/env-spec.ts, .env.example, a Joi schema in packages/config/src/schemas, and the env-config typing. See .agents/memory/context/provider-integration-pattern.md.',
+      'Declare a provider key in scripts/env-spec.ts, .env.example, a Joi schema in packages/config/src/schemas, and the env-config typing. A provider is on when its key is set; do not add an enable flag.',
     );
     process.exit(1);
   }

@@ -3057,7 +3057,6 @@ When adding a new Replicate model:
 
 - [Prompt Builder Service](../../../prompt-builder/README.md)
 - [Model Router Service](../../../router/README.md)
-- [Architecture: AI Model Integration](./../../../../../.agents/SYSTEM/ARCHITECTURE.md)
 
 ---
 

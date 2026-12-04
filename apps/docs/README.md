@@ -36,8 +36,6 @@ bun run start  # :3001
 4. These docs are for people running their own instance. Do not add Cloud, credits, billing, or hosted-URL content; Genfeed Cloud gets one line on the intro page only.
 5. Keep user-facing integration setup in `content/integrations`; root `docs/`
    remains for contributor architecture, migrations, and operational runbooks.
-6. Treat `.agents/memory` specs and decisions as implementation records, not
-   substitutes for published product documentation.
 
 ## Integration Documentation Contract
 
@@ -54,6 +52,6 @@ integration, provider, or credential-platform value.
 
 ## Canonical Cross-Links
 
-- Workspace hub: `../.agents/README.md`
+- Repository instructions: `../../AGENTS.md`
 
 Update this README whenever docs scope or governance changes.

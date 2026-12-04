@@ -33,4 +33,4 @@ Some migration and integration tests need a local PostgreSQL.
 
 ## Changing data
 
-Which channel a data change belongs in (data migration, reference-data sync or fixture seed) is decided in [`.agents/memory/context/data-change-protocol.md`](../../.agents/memory/context/data-change-protocol.md). Read it before adding a migration.
+A one-time tenant or product data change is a Prisma data migration. A code-owned catalog (models, rates, skills, Studio presets, studio elements) is reconciled by the reference-data sync. Local QA data is the fixture seed.

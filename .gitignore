@@ -62,7 +62,6 @@ apps/server/files/remotion-bundle/
 .agents/sessions/
 .agents/SESSIONS/
 .agents/plans/
-.agents/memory/local/
 .clawpatch/
 .genfeed/
 .package-release/

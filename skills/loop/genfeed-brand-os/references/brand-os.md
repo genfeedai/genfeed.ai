@@ -6,9 +6,7 @@ Sources used:
 
 - `README.md`: "The open source AI OS for content creation", self-hostable content platform, images/video/text/voice/music, visual workflow editor, multi-platform publishing, desktop/mobile/API/SDK, self-hosted GPU.
 - `DESIGN.md`: dark-first, information-dense UI, ShipCode/Linear visual language, operational confidence over flashy aesthetics, calm neutral surfaces, explicit states.
-- `.agents/memory/context/product-context.md`: autonomous content generation, multi-platform distribution, brand consistency, self-hosted control, extensibility.
-- `.agents/memory/context/project-brief.md`: self-hosted sovereignty, open-source extensibility, brand consistency, quality scoring, multi-platform reach.
-- `.agents/memory/context/project-vision.md`: autonomous content operations, strategic oversight, community marketplace, enterprise team operations.
+- The product context, brief and vision notes (since removed from the repository): autonomous content generation and operations, multi-platform distribution, brand consistency, self-hosted sovereignty, open-source extensibility, quality scoring, strategic oversight, community marketplace, enterprise team operations.
 - `genfeedai/skills` README: public skills for content creation, optimization, analysis, communications, visual systems, advertising, GTM, platform development, and onboarding.
 - `brand-os-architect/references/source-pack.md`, Seigensha's Sanzo Wada book page, and Wada Sanzo Colors: Wada/Sanzo is used as a color-harmony and palette-validation reference, not as an existing Genfeed product palette source.
 

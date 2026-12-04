@@ -102,7 +102,6 @@ test.describe('Content Library', () => {
     // Destinations live in the nav; asset type is a filter chip on the browser
     // toolbar and never a tab, so navigation is asserted through the sidebar
     // places rather than through type routes.
-    // @see .agents/memory/feedback_library_information_architecture.md
     test('should navigate between library destinations', async ({
       authenticatedPage,
     }) => {

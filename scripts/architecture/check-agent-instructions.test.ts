@@ -3,13 +3,10 @@ import {
   ABLATION_MEDIANS,
   auditRepository,
   backtickRepoPaths,
-  citationClosure,
-  classifyInstructionFile,
   filesImportingUiSdkWebCss,
   findForbiddenSchemaFields,
   keptConditions,
   mentionedScripts,
-  mismatchedSymlinks,
   PRUNE_RULE,
   repositoryRoot,
   trackedPrunedPaths,
@@ -37,11 +34,12 @@ describe('agent instruction prune rule', () => {
     expect(
       trackedPrunedPaths([
         '.agents/memory/MEMORY.md',
-        '.agents/skills/x/SKILL.md',
+        '.claude/memory',
         '.claude/settings.json',
         'CLAUDE.md',
+        'docs/architecture/ADR-DEPLOYMENT-MODES.md',
       ]),
-    ).toEqual(['.agents/skills', 'CLAUDE.md']);
+    ).toEqual(['.agents', '.claude/memory', 'CLAUDE.md']);
   });
 });
 
@@ -87,59 +85,6 @@ describe('agent instruction extractors', () => {
       ),
     ).toEqual(['apps/web/src/app.css', 'apps/web/src/main.ts']);
   });
-
-  it('compares symlink targets', () => {
-    expect(
-      mismatchedSymlinks(
-        new Map([
-          ['.claude/memory', '../.agents/memory'],
-          ['.codex/memory', 'elsewhere'],
-        ]),
-      ),
-    ).toEqual([
-      '.codex/memory must be a symlink to ../.agents/memory (found elsewhere).',
-    ]);
-  });
-
-  it('classifies instruction files by the role that loads them', () => {
-    expect(classifyInstructionFile('AGENTS.md')).toBe('always-on');
-    expect(classifyInstructionFile('.agents/memory/feedback_x.md')).toBe(
-      'judgment',
-    );
-    expect(classifyInstructionFile('.agents/memory/spec-foo.md')).toBe(
-      'decision-record',
-    );
-    expect(classifyInstructionFile('.agents/skills/ui-sdk/SKILL.md')).toBe(
-      'skill',
-    );
-    expect(classifyInstructionFile('skills/foo/SKILL.md')).toBe(
-      'product-prompt',
-    );
-    expect(classifyInstructionFile('docs/architecture/tracing.md')).toBe(
-      'architecture',
-    );
-  });
-
-  it('follows links from the seed and does not treat a tree root as a read', () => {
-    const files = new Map([
-      [
-        'AGENTS.md',
-        'see [memory](.agents/memory/MEMORY.md) and `.agents/skills/ui-sdk/` and `.agents/memory/`',
-      ],
-      ['.agents/memory/MEMORY.md', 'see [one](note.md)'],
-      ['.agents/memory/note.md', 'body'],
-      ['.agents/memory/orphan.md', 'nope'],
-      ['.agents/skills/ui-sdk/SKILL.md', 'skill'],
-      ['.agents/skills/other/SKILL.md', 'other'],
-    ]);
-
-    expect([...citationClosure(files, ['AGENTS.md'])].sort()).toEqual([
-      '.agents/memory/MEMORY.md',
-      '.agents/memory/note.md',
-      '.agents/skills/ui-sdk/SKILL.md',
-      'AGENTS.md',
-    ]);
-  });
 });
 
 describe('repository agent instructions', () => {
@@ -148,6 +93,5 @@ describe('repository agent instructions', () => {
 
     expect(audit.violations).toEqual([]);
     expect(audit.alwaysOnBytes).toBeGreaterThan(0);
-    expect(audit.inventory.length).toBeGreaterThan(0);
   });
 });

@@ -8,13 +8,4 @@ Plasmo-based Chrome/Firefox extension for Genfeed.ai. React + TypeScript + Tailw
 - Shared types come from the monorepo `packages/` workspaces.
 - Extension builds use Plasmo's Chrome/Firefox targets.
 
-## Project Documentation
-
-**Start here:** `../../.agents/README.md`
-
-- `../../.agents/memory/system/ARCHITECTURE.md` - System architecture
-- `../../AGENTS.md` - Coding standards
-- `../../.agents/memory/system/CROSS-PROJECT-RULES.md` - Project-wide rules
-- GitHub Issues - Extension tasks and requirements
-
-**Single source of truth:** All project docs are in `../../.agents/`.
+Repository commands and rules: `../../AGENTS.md`. Tasks and requirements: GitHub Issues.

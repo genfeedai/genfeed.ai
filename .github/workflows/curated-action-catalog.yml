@@ -2,7 +2,7 @@
 #
 # packages/actions/src/registry/curated-actions.catalog.ts is the single source of
 # truth for whether a product action is exposed on the in-app Agent surface, the
-# MCP surface, or both (.agents/memory/curated_agent_mcp_actions.md). Additions,
+# MCP surface, or both. Additions,
 # removals, and surface transitions must be intentional, but a sorted 200-line
 # array reviews poorly by eye — a one-word `surfaces` edit buried mid-file looks
 # identical to a rename.

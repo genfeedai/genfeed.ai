@@ -14,7 +14,6 @@
  * fails CI instead of shipping.
  *
  * @see packages/prisma/prisma/schema.prisma `enum CredentialPlatform`
- * @see .agents/memory/rules/enum_source_of_truth.md
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

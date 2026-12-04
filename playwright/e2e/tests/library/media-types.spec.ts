@@ -112,7 +112,6 @@ test.describe('Library Media Types', () => {
       // on the query string, so a music route lists its tracks as rows rather
       // than as the standalone sound player. `Ambient Loop` is the MUSIC entry
       // the library fixture serves for `categories=MUSIC`.
-      // @see .agents/memory/feedback_library_information_architecture.md
       await expect(
         authenticatedPage
           .getByText('Ambient Loop')

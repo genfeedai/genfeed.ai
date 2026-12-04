@@ -106,4 +106,4 @@ Clerk-shaped `publicMetadata`.
   ownership boundary between Better Auth org compat and Genfeed domain rows
 - `users.platformRole` is the deployment administrator role; organization roles are separate.
 - [Deployment Modes](./deployment-modes.md) — SaaS / Community / Desktop axes
-- [ADR-DEPLOYMENT-MODES](../.agents/memory/architecture/ADR-DEPLOYMENT-MODES.md)
+- [ADR-DEPLOYMENT-MODES](architecture/ADR-DEPLOYMENT-MODES.md)
