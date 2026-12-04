@@ -976,6 +976,80 @@ describe('WebhooksService', () => {
       );
     });
 
+    it('replaces the timeout marker before releasing the hold so a concurrent success callback cannot reopen it', async () => {
+      let currentRow: Record<string, unknown> = {
+        ...mockIngredientDoc,
+        generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+        status: IngredientStatus.FAILED,
+      };
+      const events: string[] = [];
+
+      ingredientsService.findOne.mockImplementation(
+        async () => currentRow as never,
+      );
+      ingredientsService.patchAll.mockImplementation(
+        async (
+          filter: Record<string, unknown>,
+          data: Record<string, unknown>,
+        ) => {
+          if (
+            filter.status === currentRow.status &&
+            (filter.generationError === undefined ||
+              filter.generationError === currentRow.generationError)
+          ) {
+            currentRow = { ...currentRow, ...data };
+            events.push(
+              `patch:${String(data.status ?? currentRow.status)}:${String(data.generationError)}`,
+            );
+            return { modifiedCount: 1 } as never;
+          }
+          return { modifiedCount: 0 } as never;
+        },
+      );
+      generationBilling.releaseOutput.mockImplementation(async () => {
+        events.push('releaseOutput');
+        // Concurrent late success callback arrives while hold is being released.
+        await service.processMediaForIngredient(
+          mockIngredientId.toString(),
+          IngredientCategory.IMAGE,
+          'https://cdn.example.com/late.png',
+        );
+        return 'released' as never;
+      });
+
+      await service.handleFailedGenerationForIngredient(
+        mockIngredientId.toString(),
+        errorMessage,
+      );
+
+      expect(events).toEqual([`patch:FAILED:${errorMessage}`, 'releaseOutput']);
+      expect(currentRow.status).toBe(IngredientStatus.FAILED);
+      expect(currentRow.generationError).toBe(errorMessage);
+      expect(mediaUploadService.uploadAndUpdateMetadata).not.toHaveBeenCalled();
+    });
+
+    it('does not release the hold if a late success callback reopened the timed-out row before confirmation won', async () => {
+      ingredientsService.findOne
+        .mockResolvedValueOnce({
+          ...mockIngredientDoc,
+          generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+          status: IngredientStatus.FAILED,
+        })
+        .mockResolvedValueOnce({
+          ...mockIngredientDoc,
+          generationError: null,
+          status: IngredientStatus.PROCESSING,
+        });
+      ingredientsService.patchAll.mockResolvedValueOnce({ modifiedCount: 0 });
+
+      await service.handleFailedGenerationForIngredient(
+        mockIngredientId.toString(),
+        errorMessage,
+      );
+
+      expect(generationBilling.releaseOutput).not.toHaveBeenCalled();
+    });
+
     it('releases the output credit hold when the generation fails', async () => {
       await service.handleFailedGeneration(externalId, errorMessage);
 

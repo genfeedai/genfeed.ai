@@ -1856,6 +1856,20 @@ describe('ImageGenerationProviderDispatchService', () => {
         externalId: 'backup-job-3',
         externalProvider: 'fal',
       });
+      expect(mediaReceipts.recordAccepted).toHaveBeenCalledWith(
+        expect.objectContaining({
+          externalId: 'primary-job-2',
+          ingredientId: 'ingredient-2',
+          provider: 'replicate',
+        }),
+      );
+      expect(mediaReceipts.recordAccepted).toHaveBeenCalledWith(
+        expect.objectContaining({
+          externalId: 'backup-job-3',
+          ingredientId: 'ingredient-3',
+          provider: 'fal',
+        }),
+      );
     } finally {
       prepare.mockRestore();
     }

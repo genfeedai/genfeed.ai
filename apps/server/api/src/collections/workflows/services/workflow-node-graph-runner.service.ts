@@ -19,6 +19,8 @@ import { WorkflowReviewGateService } from '@api/collections/workflows/services/w
 import {
   buildRunningGraphResult,
   finalizeGraphRunResult,
+  rehydrateSuspendedGraphNodes,
+  resolveFailedGraphNode,
 } from '@api/collections/workflows/utils/workflow-graph-run-result.util';
 import { prepopulateInitialWorkflowLockedNodes } from '@api/collections/workflows/utils/workflow-initial-node-state.util';
 import {
@@ -38,7 +40,6 @@ import {
   WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
 import type {
-  ExecutableEdge,
   ExecutableNode,
   ExecutableWorkflow,
   ExecutionRunResult,
@@ -63,6 +64,7 @@ type GraphRunOptions = {
 
 type GraphExecutionState = {
   completedNodes: Set<string>;
+  deferredNodes: Set<string>;
   executionError?: string;
   executionId: string;
   executionOrder: string[];
@@ -71,6 +73,7 @@ type GraphExecutionState = {
   nodeResults: Map<string, NodeExecutionResult>;
   options: GraphRunOptions;
   ownedClaimKeys: Set<string>;
+  roundProgress: number;
   skippedNodes: Set<string>;
   startedAt: Date;
   suspendedNodes: Set<string>;
@@ -157,23 +160,57 @@ export class WorkflowNodeGraphRunnerService {
     }
     const state = initialized.state;
     const pending = [...state.executionOrder];
-    const { earlyReturnResult } = await scheduleGraphNodes<ExecutionRunResult>({
-      areDependenciesReady: (nodeId) =>
-        this.areNodeDependenciesReady(state, nodeId),
-      execute: (nodeId) => this.executeGraphNode(state, nodeId),
-      isBarrier: (nodeId) => {
-        const type = state.workflow.nodes.find(
-          (candidate) => candidate.id === nodeId,
-        )?.type;
-        return type === 'reviewGate' || type === 'delay';
-      },
-      isSettled: (nodeId) =>
-        state.completedNodes.has(nodeId) ||
-        state.skippedNodes.has(nodeId) ||
-        state.suspendedNodes.has(nodeId),
-      maxParallel: MAX_PARALLEL_GRAPH_NODES,
-      pending,
-    });
+    let earlyReturnResult: ExecutionRunResult | undefined;
+    for (;;) {
+      state.roundProgress = 0;
+      const round = await scheduleGraphNodes<ExecutionRunResult>({
+        areDependenciesReady: (nodeId) =>
+          this.areNodeDependenciesReady(state, nodeId),
+        execute: (nodeId) => this.executeGraphNode(state, nodeId),
+        isBarrier: (nodeId) => {
+          const type = state.workflow.nodes.find(
+            (candidate) => candidate.id === nodeId,
+          )?.type;
+          return type === 'reviewGate' || type === 'delay';
+        },
+        isSettled: (nodeId) =>
+          state.completedNodes.has(nodeId) ||
+          state.skippedNodes.has(nodeId) ||
+          state.suspendedNodes.has(nodeId),
+        maxParallel: MAX_PARALLEL_GRAPH_NODES,
+        pending,
+      });
+      earlyReturnResult = round.earlyReturnResult;
+      if (
+        earlyReturnResult ||
+        state.executionStatus === 'failed' ||
+        state.suspendedNodes.size === 0 ||
+        state.roundProgress === 0
+      ) {
+        break;
+      }
+      const { creditsDelta, madeProgress } = await rehydrateSuspendedGraphNodes(
+        {
+          completedNodes: state.completedNodes,
+          deferredNodes: state.deferredNodes,
+          hydrate: () =>
+            this.runtimeService.hydrateCompletedNodesFromExecution(
+              executionId,
+              state.nodeCache,
+              state.nodeResults,
+              state.completedNodes,
+            ),
+          nodeResults: state.nodeResults,
+          pending,
+          restoreBranches: () => this.restorePersistedGraphBranches(state),
+          suspendedNodes: state.suspendedNodes,
+        },
+      );
+      state.totalCreditsUsed += creditsDelta;
+      if (!madeProgress) {
+        break;
+      }
+    }
 
     if (earlyReturnResult) {
       return earlyReturnResult;
@@ -213,6 +250,7 @@ export class WorkflowNodeGraphRunnerService {
     const skippedNodes = options.skippedVariationNodes ?? [];
     const state: GraphExecutionState = {
       completedNodes: new Set<string>(),
+      deferredNodes: new Set<string>(),
       executionId,
       executionOrder: this.graphService.topologicalSort(
         workflow.nodes,
@@ -223,6 +261,7 @@ export class WorkflowNodeGraphRunnerService {
       nodeResults: new Map<string, NodeExecutionResult>(),
       options,
       ownedClaimKeys,
+      roundProgress: 0,
       skippedNodes: new Set(skippedNodes.map((node) => node.id)),
       startedAt: options.startedAt,
       suspendedNodes: new Set<string>(),
@@ -346,7 +385,7 @@ export class WorkflowNodeGraphRunnerService {
     }
     for (const [failedNodeId, failedResult] of state.nodeResults) {
       if (failedResult.status !== 'failed') continue;
-      this.resolveFailedNode({
+      resolveFailedGraphNode(this.graphService, {
         completedNodes: state.completedNodes,
         edges: state.workflow.edges,
         error: failedResult.error ?? `Node ${failedNodeId} failed`,
@@ -475,6 +514,7 @@ export class WorkflowNodeGraphRunnerService {
     }
     if (claim.action === 'busy') {
       state.suspendedNodes.add(node.id);
+      state.deferredNodes.add(node.id);
       return { kind: 'suspended' };
     }
     state.ownedClaimKeys.add(claim.key);
@@ -530,6 +570,7 @@ export class WorkflowNodeGraphRunnerService {
         );
       if (shouldDefer) {
         state.suspendedNodes.add(node.id);
+        if (!isProviderCallback) state.deferredNodes.add(node.id);
         return { kind: 'suspended' };
       }
       return this.failGraphPass(
@@ -557,6 +598,7 @@ export class WorkflowNodeGraphRunnerService {
       status: claimed.status === 'failed' ? 'failed' : 'completed',
     };
     state.nodeResults.set(nodeId, result);
+    state.roundProgress += 1;
     if (result.status === 'completed') {
       state.completedNodes.add(nodeId);
       if (result.output !== undefined) {
@@ -570,7 +612,7 @@ export class WorkflowNodeGraphRunnerService {
       );
       return;
     }
-    this.resolveFailedNode({
+    resolveFailedGraphNode(this.graphService, {
       completedNodes: state.completedNodes,
       edges: state.workflow.edges,
       error: result.error ?? `Node ${nodeId} failed`,
@@ -778,6 +820,7 @@ export class WorkflowNodeGraphRunnerService {
     nodeResult: NodeExecutionResult,
   ): Promise<GraphNodeStep> {
     state.completedNodes.add(node.id);
+    state.roundProgress += 1;
     if (nodeResult.output !== undefined) {
       state.nodeCache.set(node.id, nodeResult.output);
     }
@@ -836,7 +879,8 @@ export class WorkflowNodeGraphRunnerService {
     node: ExecutableNode,
     nodeResult: NodeExecutionResult,
   ): Promise<GraphNodeStep> {
-    this.resolveFailedNode({
+    state.roundProgress += 1;
+    resolveFailedGraphNode(this.graphService, {
       completedNodes: state.completedNodes,
       edges: state.workflow.edges,
       error: nodeResult.error ?? `Node ${node.id} failed`,
@@ -881,6 +925,8 @@ export class WorkflowNodeGraphRunnerService {
     // the new owner settle that row's terminal state instead.
     const isLeaseLost = error instanceof WorkflowNodeClaimLeaseLostError;
     state.suspendedNodes.delete(node.id);
+    state.deferredNodes.delete(node.id);
+    state.roundProgress += 1;
     completeNodeClaim(this.nodeClaims, claimed.claim.key, {
       error: errorMessage,
       status: 'failed',
@@ -908,7 +954,7 @@ export class WorkflowNodeGraphRunnerService {
       startedAt: new Date(),
       status: 'failed',
     });
-    this.resolveFailedNode({
+    resolveFailedGraphNode(this.graphService, {
       completedNodes: state.completedNodes,
       edges: state.workflow.edges,
       error: errorMessage,
@@ -943,39 +989,5 @@ export class WorkflowNodeGraphRunnerService {
     for (const key of ownedClaimKeys) {
       this.nodeClaims.delete(key);
     }
-  }
-
-  private resolveFailedNode(input: {
-    completedNodes: Set<string>;
-    edges: ExecutableEdge[];
-    error: string;
-    nodeCache: Map<string, unknown>;
-    nodeId: string;
-    skippedNodes: Set<string>;
-  }): void {
-    const nodeOutputs = Object.fromEntries(input.nodeCache);
-    input.completedNodes.add(input.nodeId);
-    input.nodeCache.set(input.nodeId, {
-      failure: {
-        error: input.error,
-        failedNodeId: input.nodeId,
-        nodeOutputs,
-      },
-    });
-    if (this.graphService.hasFailureEdge(input.nodeId, input.edges)) {
-      this.graphService.pruneSuccessPathsAfterFailure(
-        input.nodeId,
-        input.edges,
-        input.skippedNodes,
-        input.completedNodes,
-      );
-      return;
-    }
-    this.graphService.skipDownstreamNodes(
-      input.nodeId,
-      input.edges,
-      input.skippedNodes,
-      input.completedNodes,
-    );
   }
 }

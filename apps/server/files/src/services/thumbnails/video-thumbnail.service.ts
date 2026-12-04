@@ -1,5 +1,10 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
+import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import { ConfigService } from '@files/config/config.service';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import {
@@ -23,6 +28,154 @@ import sharp from 'sharp';
 const FAST_SEEK_PROBE_TIMEOUT_MS = 5_000;
 const FAST_SEEK_RW_TIMEOUT_US = 10_000_000;
 const FAST_SEEK_TIMEOUT_MS = 15_000;
+const MAX_FAST_SEEK_PROXY_REQUESTS = 16;
+const MAX_FAST_SEEK_PROXY_BYTES = 16 * 1024 * 1024;
+const FORWARDED_RESPONSE_HEADERS = [
+  'accept-ranges',
+  'content-length',
+  'content-range',
+  'content-type',
+  'etag',
+  'last-modified',
+] as const;
+
+function copySafeProxyHeaders(headers: Headers): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of FORWARDED_RESPONSE_HEADERS) {
+    const value = headers.get(name);
+    if (value) out[name] = value;
+  }
+  return out;
+}
+
+interface SafeRangeProxyHandle {
+  close: () => Promise<void>;
+  getSsrfError: () => DestinationGuardError | undefined;
+  url: string;
+}
+
+/**
+ * Ephemeral 127.0.0.1 range proxy bound for a single thumbnail extraction.
+ * FFmpeg never receives the remote URL directly; every byte/range request
+ * flows through `safeFetch` (public IPs, per-hop redirect validation, DNS pin).
+ */
+async function startSafeRangeProxy(
+  targetUrl: string,
+): Promise<SafeRangeProxyHandle> {
+  const token = randomBytes(16).toString('hex');
+  const expectedPath = `/${token}`;
+  let requestCount = 0;
+  let totalBytesSent = 0;
+  let ssrfError: DestinationGuardError | undefined;
+  const activeControllers = new Set<AbortController>();
+
+  const handleRequest = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> => {
+    const method = req.method?.toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD') {
+      res.writeHead(405).end();
+      return;
+    }
+    if (req.url !== expectedPath) {
+      res.writeHead(404).end();
+      return;
+    }
+    requestCount += 1;
+    if (requestCount > MAX_FAST_SEEK_PROXY_REQUESTS) {
+      res.writeHead(429).end();
+      return;
+    }
+
+    const controller = new AbortController();
+    activeControllers.add(controller);
+    const onClose = () => controller.abort();
+    req.once('close', onClose);
+
+    try {
+      const headers: Record<string, string> = {};
+      if (typeof req.headers.range === 'string' && req.headers.range.trim()) {
+        headers.Range = req.headers.range;
+      }
+      const timeoutSignal = AbortSignal.timeout(FAST_SEEK_TIMEOUT_MS);
+      const signal = AbortSignal.any([controller.signal, timeoutSignal]);
+      const upstream = await safeFetch(targetUrl, {
+        headers,
+        method,
+        signal,
+      });
+
+      res.writeHead(upstream.status, copySafeProxyHeaders(upstream.headers));
+      if (method === 'HEAD' || !upstream.body) {
+        await upstream.body?.cancel();
+        res.end();
+        return;
+      }
+
+      const upstreamStream = Readable.fromWeb(
+        upstream.body as NodeWebReadableStream<Uint8Array>,
+      );
+      const byteCap = new Transform({
+        transform(chunk: Buffer, _encoding, callback) {
+          totalBytesSent += chunk.byteLength;
+          callback(
+            totalBytesSent > MAX_FAST_SEEK_PROXY_BYTES
+              ? new Error('Fast-seek proxy byte cap exceeded')
+              : null,
+            chunk,
+          );
+        },
+      });
+      await pipeline(upstreamStream, byteCap, res, { signal });
+    } catch (error: unknown) {
+      if (error instanceof DestinationGuardError) {
+        ssrfError ??= error;
+        if (!res.headersSent) res.writeHead(403);
+        res.end();
+        return;
+      }
+      if (!res.headersSent) {
+        res.writeHead(502).end();
+      } else {
+        res.destroy();
+      }
+    } finally {
+      req.removeListener('close', onClose);
+      activeControllers.delete(controller);
+    }
+  };
+
+  const server = http.createServer((req, res) => {
+    void handleRequest(req, res).catch(() => {
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    });
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.removeListener('error', reject);
+      resolve();
+    });
+  });
+
+  const { port } = server.address() as AddressInfo;
+  return {
+    close: async () => {
+      for (const controller of activeControllers) {
+        controller.abort();
+      }
+      server.closeAllConnections?.();
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    },
+    getSsrfError: () => ssrfError,
+    url: `http://127.0.0.1:${port}${expectedPath}`,
+  };
+}
 
 @Injectable()
 export class VideoThumbnailService {
@@ -259,8 +412,9 @@ export class VideoThumbnailService {
   }
 
   /**
-   * Attempts HTTP range fast-seek extraction directly from a validated remote
-   * URL so large videos do not need to be downloaded to disk just for 1 frame.
+   * Attempts HTTP range fast-seek extraction through an ephemeral loopback
+   * proxy backed exclusively by `safeFetch`, so FFmpeg never resolves remote
+   * DNS or follows remote redirects directly while avoiding full downloads.
    * Preserves SSRF / destination-guard checks by rethrowing DestinationGuardError.
    */
   private async tryFastSeekRemoteFrame(
@@ -269,7 +423,6 @@ export class VideoThumbnailService {
     timeInSeconds: number,
     ingredientId: string,
   ): Promise<boolean> {
-    let validatedUrl: string;
     try {
       const probe = await safeFetch(videoUrl, {
         headers: { Range: 'bytes=0-0' },
@@ -282,7 +435,6 @@ export class VideoThumbnailService {
       if (!probe.ok || !supportsRanges) {
         return false;
       }
-      validatedUrl = probe.url || videoUrl;
     } catch (error: unknown) {
       if (error instanceof DestinationGuardError) {
         throw error;
@@ -299,15 +451,18 @@ export class VideoThumbnailService {
 
     const safeSeekSeconds =
       Number.isFinite(timeInSeconds) && timeInSeconds >= 0 ? timeInSeconds : 0;
+    const proxy = await startSafeRangeProxy(videoUrl);
     const args = [
       '-protocol_whitelist',
-      'file,http,https,tcp,tls,crypto',
+      'file,http,tcp',
       '-rw_timeout',
       String(FAST_SEEK_RW_TIMEOUT_US),
+      '-reconnect',
+      '0',
       '-ss',
       safeSeekSeconds.toString(),
       '-i',
-      validatedUrl,
+      proxy.url,
       '-frames:v',
       '1',
       '-y',
@@ -319,6 +474,10 @@ export class VideoThumbnailService {
         this.ffmpegService.executeFFmpegCapture(args),
         FAST_SEEK_TIMEOUT_MS,
       );
+      const ssrfError = proxy.getSsrfError();
+      if (ssrfError) {
+        throw ssrfError;
+      }
       if (captureResult.code === 0) {
         const stats = await fs.promises.stat(thumbnailPath).catch(() => null);
         if (stats && stats.size > 0) {
@@ -326,6 +485,13 @@ export class VideoThumbnailService {
         }
       }
     } catch (error: unknown) {
+      if (error instanceof DestinationGuardError) {
+        throw error;
+      }
+      const ssrfError = proxy.getSsrfError();
+      if (ssrfError) {
+        throw ssrfError;
+      }
       this.loggerService.warn(
         `${this.constructorName} remote fast-seek extraction failed, falling back to full download`,
         {
@@ -333,6 +499,8 @@ export class VideoThumbnailService {
           ingredientId,
         },
       );
+    } finally {
+      await proxy.close();
     }
 
     await fs.promises.unlink(thumbnailPath).catch(() => undefined);

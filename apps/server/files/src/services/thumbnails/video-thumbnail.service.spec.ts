@@ -6,6 +6,8 @@ vi.mock('@libs/security/destination-guard', async (importOriginal) => ({
   safeFetch: safeFetchMock,
 }));
 
+import http from 'node:http';
+import { Readable } from 'node:stream';
 import { ConfigService } from '@files/config/config.service';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import {
@@ -21,17 +23,52 @@ import { Test, TestingModule } from '@nestjs/testing';
 import sharp from 'sharp';
 import type { Mocked } from 'vitest';
 
+function httpRequest(
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<{
+  body: Buffer;
+  headers: http.IncomingHttpHeaders;
+  status: number;
+}> {
+  return new Promise((resolve, reject) => {
+    const req = http.get(url, { headers }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('end', () =>
+        resolve({
+          body: Buffer.concat(chunks),
+          headers: res.headers,
+          status: res.statusCode ?? 0,
+        }),
+      );
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+  });
+}
+
 function createRangeProbeResponse(
   url: string,
-  options: { status?: number; acceptRanges?: string | null } = {},
+  options: {
+    status?: number;
+    acceptRanges?: string | null;
+    body?: Buffer;
+  } = {},
 ) {
   const status = options.status ?? 206;
   const headers = new Headers();
   if (options.acceptRanges !== null) {
     headers.set('accept-ranges', options.acceptRanges ?? 'bytes');
   }
+  if (options.body) {
+    headers.set('content-length', String(options.body.byteLength));
+    headers.set('content-type', 'video/mp4');
+  }
   return {
-    body: { cancel: vi.fn().mockResolvedValue(undefined) },
+    body: options.body
+      ? Readable.toWeb(Readable.from([options.body]))
+      : { cancel: vi.fn().mockResolvedValue(undefined) },
     headers,
     ok: status >= 200 && status < 300,
     status,
@@ -254,29 +291,79 @@ describe('VideoThumbnailService', () => {
   });
 
   describe('generateThumbnail', () => {
-    it('extracts a remote video frame via fast-seek HTTP range without downloading the full video', async () => {
+    it('routes fast-seek range requests through a token-authenticated loopback safeFetch proxy without exposing the remote URL to ffmpeg', async () => {
       const videoUrl = 'https://example.com/video.mp4';
       const ingredientId = 'test-id';
+      const rangePayload = Buffer.from('partial-mp4-bytes');
+      let capturedProxyUrl = '';
+
+      safeFetchMock
+        .mockResolvedValueOnce(createRangeProbeResponse(videoUrl))
+        .mockResolvedValueOnce(
+          createRangeProbeResponse(videoUrl, {
+            body: rangePayload,
+            status: 206,
+          }),
+        );
+
+      ffmpegService.executeFFmpegCapture.mockImplementationOnce(
+        async (args: string[]) => {
+          const inputIndex = args.indexOf('-i');
+          capturedProxyUrl = args[inputIndex + 1] ?? '';
+          expect(capturedProxyUrl).toMatch(
+            /^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{32}$/,
+          );
+          expect(args).not.toContain(videoUrl);
+
+          const proxied = await httpRequest(capturedProxyUrl, {
+            Range: 'bytes=0-16',
+          });
+          expect(proxied.status).toBe(206);
+          expect(proxied.body.toString('utf8')).toBe('partial-mp4-bytes');
+
+          const badTokenUrl = capturedProxyUrl.replace(
+            /\/[a-f0-9]{32}$/,
+            '/wrong-token',
+          );
+          const unauthorized = await httpRequest(badTokenUrl);
+          expect(unauthorized.status).toBe(404);
+
+          const outputPath = args[args.length - 1];
+          await writeStubJpeg(outputPath);
+          return { code: 0, stderr: '', stdout: '' };
+        },
+      );
 
       const thumbnailUrl = await service.generateThumbnail(
         videoUrl,
         ingredientId,
       );
 
-      expect(safeFetchMock).toHaveBeenCalledWith(
+      expect(safeFetchMock).toHaveBeenNthCalledWith(
+        1,
         videoUrl,
         expect.objectContaining({
           headers: { Range: 'bytes=0-0' },
         }),
       );
+      expect(safeFetchMock).toHaveBeenNthCalledWith(
+        2,
+        videoUrl,
+        expect.objectContaining({
+          headers: { Range: 'bytes=0-16' },
+          method: 'GET',
+        }),
+      );
       expect(ffmpegService.executeFFmpegCapture).toHaveBeenCalledWith(
         expect.arrayContaining([
           '-protocol_whitelist',
-          'file,http,https,tcp,tls,crypto',
+          'file,http,tcp',
+          '-reconnect',
+          '0',
           '-ss',
           '1',
           '-i',
-          videoUrl,
+          capturedProxyUrl,
           '-frames:v',
           '1',
         ]),
@@ -291,6 +378,8 @@ describe('VideoThumbnailService', () => {
       );
       expect(s3Service.uploadFile).not.toHaveBeenCalled();
       expect(thumbnailUrl).toContain('thumbnails/test-id');
+      // Verify proxy server is closed after extraction completes.
+      await expect(httpRequest(capturedProxyUrl)).rejects.toThrow();
     });
 
     it('falls back to downloading the full video when fast-seek ffmpeg exits non-zero', async () => {
@@ -414,7 +503,12 @@ describe('VideoThumbnailService', () => {
         ingredientId,
       );
       expect(ffmpegService.executeFFmpegCapture).toHaveBeenCalledWith(
-        expect.arrayContaining(['-ss', '2', '-i', videoUrl]),
+        expect.arrayContaining([
+          '-ss',
+          '2',
+          '-i',
+          expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{32}$/),
+        ]),
       );
     });
 
@@ -454,10 +548,14 @@ describe('VideoThumbnailService', () => {
       await service.generateThumbnailFromS3Key(s3Key, ingredientId);
 
       expect(s3Service.getPublicUrl).toHaveBeenCalledWith(s3Key);
+      expect(safeFetchMock).toHaveBeenCalledWith(
+        `https://bucket.s3.amazonaws.com/${s3Key}`,
+        expect.objectContaining({ headers: { Range: 'bytes=0-0' } }),
+      );
       expect(ffmpegService.executeFFmpegCapture).toHaveBeenCalledWith(
         expect.arrayContaining([
           '-i',
-          `https://bucket.s3.amazonaws.com/${s3Key}`,
+          expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{32}$/),
         ]),
       );
     });

@@ -746,21 +746,19 @@ export class ImageGenerationProviderDispatchService {
     ingredientId: string,
   ): Promise<void> {
     const externalId = requireExternalId(result);
+    const externalProvider =
+      this.activeDispatch.getStore()?.externalProvider ??
+      context.routedDispatch?.provider ??
+      this.providerRegistry.providerFor(context.model, context.modelProvider) ??
+      undefined;
     this.markAccepted(context, ingredientId);
-    this.receipts.accepted(context, ingredientId, externalId);
+    this.receipts.accepted(context, ingredientId, externalId, externalProvider);
     try {
       await this.metadataService.patch(
         metadataId,
         new MetadataEntity({
           externalId,
-          externalProvider:
-            this.activeDispatch.getStore()?.externalProvider ??
-            context.routedDispatch?.provider ??
-            this.providerRegistry.providerFor(
-              context.model,
-              context.modelProvider,
-            ) ??
-            undefined,
+          externalProvider,
           ...(result.kind === 'external-id' && result.promptId
             ? { promptId: result.promptId }
             : {}),

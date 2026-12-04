@@ -157,9 +157,6 @@ export class S3StorageProvider implements VersionedStorageProvider {
           Bucket: this.bucket,
           Key: key,
           ...(precondition.ifMatch ? { IfMatch: precondition.ifMatch } : {}),
-          ...(precondition.expectedVersionId
-            ? { VersionId: precondition.expectedVersionId }
-            : {}),
         }),
         { abortSignal: context.signal },
       );

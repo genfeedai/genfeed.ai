@@ -888,4 +888,265 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
     expect(result.status).toBe('failed');
     expect(result.error).toContain('durable claim busy');
   });
+
+  it.each(['sync-finishes-first', 'callback-branch-finishes-first'] as const)(
+    'never strands a fork-join when a deferred non-provider-callback sibling finishes concurrently (%s)',
+    async (order) => {
+      const durableClaims = new Map<
+        string,
+        {
+          error?: string;
+          output?: unknown;
+          status: 'completed' | 'failed' | 'running';
+        }
+      >();
+      const persistedResults = new Map<
+        string,
+        {
+          creditsUsed: number;
+          nodeId: string;
+          output?: unknown;
+          status: string;
+        }
+      >();
+
+      const sharedClaimService = {
+        complete: vi
+          .fn()
+          .mockImplementation(async ({ nodeId, output, status, error }) => {
+            durableClaims.set(nodeId, { error, output, status });
+          }),
+        runWithLeaseHeartbeat: vi.fn(async (_lease, op) =>
+          op(new AbortController().signal),
+        ),
+        tryClaim: vi.fn().mockImplementation(async ({ nodeId }) => {
+          const existing = durableClaims.get(nodeId);
+          if (existing) {
+            return { action: 'skip', ...existing };
+          }
+          durableClaims.set(nodeId, { status: 'running' });
+          return {
+            action: 'claimed',
+            lease: {
+              executionId: `exec-fork-join-${order}`,
+              leaseOwnerId: `owner-${nodeId}`,
+              nodeId,
+              organizationId: 'org-1',
+            },
+          };
+        }),
+      };
+
+      const sharedExecutionsService = {
+        findOne: vi.fn().mockImplementation(async () => ({
+          nodeResults: [...persistedResults.values()],
+        })),
+      };
+
+      const sharedProgressTracker = {
+        injectTriggerNode: vi.fn().mockResolvedValue(undefined),
+        trackNodeCompleted: vi
+          .fn()
+          .mockImplementation(async ({ nodeId, nodeResult }) => {
+            persistedResults.set(nodeId, {
+              creditsUsed: nodeResult.creditsUsed ?? 0,
+              nodeId,
+              output: nodeResult.output,
+              status: 'completed',
+            });
+          }),
+        trackNodeFailed: vi.fn().mockResolvedValue(undefined),
+        trackNodeStarted: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const continuationService = {
+        attachInitialOutput: vi.fn().mockResolvedValue({ kind: 'waiting' }),
+        ownsSuspendedNode: vi.fn().mockResolvedValue(true),
+      };
+
+      const forkJoinRunner = new WorkflowNodeGraphRunnerService(
+        engineAdapter as never,
+        new WorkflowExecutionGraphService(),
+        progressService as never,
+        sharedProgressTracker as never,
+        reviewGateService as never,
+        sharedExecutionsService as never,
+        sharedClaimService as never,
+        continuationService as never,
+      );
+
+      const asyncBranch = createExecutableActionNode({
+        actionId: 'imageGen',
+        id: 'async-branch',
+        label: 'Async Branch',
+      });
+      const afterAsync = createExecutableActionNode({
+        actionId: 'publish',
+        id: 'after-async',
+        label: 'After Async',
+      });
+      const syncSibling = createExecutableActionNode({
+        actionId: 'publish',
+        id: 'sync-sibling',
+        label: 'Sync Sibling',
+      });
+      const join = createExecutableActionNode({
+        actionId: 'publish',
+        id: 'join',
+        label: 'Join',
+      });
+
+      const dag: ExecutableWorkflow = {
+        ...workflow,
+        edges: [
+          { id: 'e1', source: 'async-branch', target: 'after-async' },
+          {
+            id: 'e2',
+            source: 'after-async',
+            target: 'join',
+            targetHandle: 'left',
+          },
+          {
+            id: 'e3',
+            source: 'sync-sibling',
+            target: 'join',
+            targetHandle: 'right',
+          },
+        ],
+        nodes: [asyncBranch, afterAsync, syncSibling, join],
+      };
+
+      let releaseSyncSibling!: () => void;
+      let syncSiblingStarted!: () => void;
+      let releaseAfterAsync!: () => void;
+      let afterAsyncStarted!: () => void;
+      const syncSiblingGate = new Promise<void>((r) => {
+        releaseSyncSibling = r;
+      });
+      const syncSiblingStartedPromise = new Promise<void>((r) => {
+        syncSiblingStarted = r;
+      });
+      const afterAsyncGate = new Promise<void>((r) => {
+        releaseAfterAsync = r;
+      });
+      const afterAsyncStartedPromise = new Promise<void>((r) => {
+        afterAsyncStarted = r;
+      });
+
+      const joinInputs: Array<{ left: unknown; right: unknown }> = [];
+      engineAdapter.executeNode.mockImplementation(
+        async (
+          current: ExecutableNode,
+          inputs: Map<string, unknown>,
+        ): Promise<NodeExecutionResult> => {
+          if (current.id === 'async-branch') {
+            return {
+              creditsUsed: 0,
+              nodeId: current.id,
+              output: {
+                id: 'ing-async-fj',
+                model: 'flux',
+                provider: 'replicate',
+                status: 'PROCESSING',
+              },
+              retryCount: 0,
+              startedAt: new Date(),
+              status: 'running',
+            };
+          }
+          if (current.id === 'sync-sibling') {
+            syncSiblingStarted();
+            await syncSiblingGate;
+            return {
+              creditsUsed: 0,
+              nodeId: current.id,
+              output: 'sync-done',
+              retryCount: 0,
+              startedAt: new Date(),
+              status: 'completed',
+            };
+          }
+          if (current.id === 'after-async') {
+            afterAsyncStarted();
+            await afterAsyncGate;
+            return {
+              creditsUsed: 0,
+              nodeId: current.id,
+              output: 'after-async-done',
+              retryCount: 0,
+              startedAt: new Date(),
+              status: 'completed',
+            };
+          }
+          joinInputs.push({
+            left: inputs.get('left'),
+            right: inputs.get('right'),
+          });
+          return {
+            creditsUsed: 0,
+            nodeId: current.id,
+            output: 'joined',
+            retryCount: 0,
+            startedAt: new Date(),
+            status: 'completed',
+          };
+        },
+      );
+
+      const executionId = `exec-fork-join-${order}`;
+      const pass1Promise = forkJoinRunner.executeNodeGraph(
+        dag,
+        triggerEvent,
+        executionId,
+        { startedAt: new Date(), workflowLabel: 'Fork-Join Pass 1' },
+      );
+
+      await syncSiblingStartedPromise;
+      // Wait for async-branch suspension to settle while sync-sibling is still running.
+      for (let i = 0; i < 10; i += 1) {
+        await Promise.resolve();
+      }
+
+      // Provider callback settles async-branch and launches Pass 2 concurrently.
+      durableClaims.set('async-branch', {
+        output: { url: 'https://cdn.test/img.png' },
+        status: 'completed',
+      });
+      persistedResults.set('async-branch', {
+        creditsUsed: 0,
+        nodeId: 'async-branch',
+        output: { url: 'https://cdn.test/img.png' },
+        status: 'completed',
+      });
+
+      const pass2Promise = forkJoinRunner.executeNodeGraph(
+        dag,
+        triggerEvent,
+        executionId,
+        { startedAt: new Date(), workflowLabel: 'Fork-Join Pass 2' },
+      );
+
+      await afterAsyncStartedPromise;
+      if (order === 'sync-finishes-first') {
+        releaseSyncSibling();
+        for (let i = 0; i < 20; i += 1) {
+          await Promise.resolve();
+        }
+        releaseAfterAsync();
+      } else {
+        releaseAfterAsync();
+        for (let i = 0; i < 20; i += 1) {
+          await Promise.resolve();
+        }
+        releaseSyncSibling();
+      }
+
+      const [pass1, pass2] = await Promise.all([pass1Promise, pass2Promise]);
+
+      expect([pass1.status, pass2.status]).toContain('completed');
+      expect(joinInputs).toEqual([
+        { left: 'after-async-done', right: 'sync-done' },
+      ]);
+    },
+  );
 });

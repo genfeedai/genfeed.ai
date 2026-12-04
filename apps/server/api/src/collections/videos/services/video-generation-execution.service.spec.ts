@@ -1183,5 +1183,93 @@ describe('VideoGenerationExecutionService', () => {
         state.generationBilling.releaseOutput,
       ).toHaveBeenCalledExactlyOnceWith('ingredient-2', 'org-1');
     });
+
+    it('retains funding when a routed primary submission is unresolved and the fallback returns a definite 402 rejection', async () => {
+      const state = createHarness();
+      const priced = quoteModelBillablePricing(
+        billableProfile({ key: 'replicate/model' }),
+        {
+          modelKey: 'replicate/model',
+          provider: 'replicate',
+          outputs: 1,
+          requests: 1,
+        },
+        1,
+        '2026-10-23T00:00:00.000Z',
+      );
+      if (priced.status !== 'priced') throw new Error(priced.reason);
+      const modelQuote = {
+        ...priced.snapshot,
+        routedDispatch: {
+          offerId: 'primary',
+          executionModelKey: 'replicate/model',
+          provider: 'fal',
+          endpoint: 'fal/model',
+          schemaFamily: null,
+          fallback: {
+            offerId: 'fallback',
+            executionModelKey: 'replicate/model',
+            provider: 'replicate',
+            endpoint: 'replicate/model',
+            schemaFamily: null,
+            rateVersion: 'fallback-v1',
+            providerCostUsd: 0.2,
+          },
+        },
+      };
+      state.metadataService.prisma.modelProviderOffer.findFirst.mockImplementation(
+        async ({ where }) => ({
+          model: { pinnedProvider: null },
+          executionModel: {
+            provider: where.id === 'primary' ? 'fal' : 'replicate',
+            reviewedProviderContractVersion:
+              where.id === 'primary' ? null : 'fallback-v1',
+            endpoint: where.id === 'primary' ? 'fal/model' : 'replicate/model',
+            providerInputSchema: {
+              type: 'object',
+              properties: { prompt: { type: 'string' } },
+              required: ['prompt'],
+            },
+          },
+        }),
+      );
+
+      let attempt = 0;
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          attempt += 1;
+          params.onProviderSubmissionStarted();
+          if (attempt === 1) {
+            throw new Error('primary connection reset after submit');
+          }
+          throw new ReplicateProviderError(
+            AgentFailureReason.INSUFFICIENT_CREDITS,
+            'provider out of credit',
+            { statusCode: 402, isRetryable: false },
+          );
+        },
+      );
+
+      const context = buildContext({
+        model: 'replicate/model',
+        pendingIngredientIds: ['ingredient-1'],
+        request: {
+          creditsConfig: {
+            modelQuote,
+            amount: modelQuote.credits,
+            settlement: 'completion',
+            reservationId: 'hold-1',
+          },
+        } as never,
+      });
+
+      await expect(state.service.execute(context)).rejects.toBeInstanceOf(
+        HttpException,
+      );
+
+      expect(state.providerDispatchService.dispatch).toHaveBeenCalledTimes(2);
+      expect(state.videosService.patchAll).not.toHaveBeenCalled();
+      expect(state.generationBilling.releaseOutput).not.toHaveBeenCalled();
+    });
   });
 });

@@ -105,8 +105,8 @@ describe('S3StorageProvider', () => {
       });
       expect(mockSend.mock.calls[1][0].params).toMatchObject({
         IfMatch: '"etag"',
-        VersionId: 'version-1',
       });
+      expect(mockSend.mock.calls[1][0].params).not.toHaveProperty('VersionId');
     });
     it('returns an s3:e: pin in a single conditional GET without HEAD', async () => {
       mockSend.mockResolvedValueOnce({
@@ -190,6 +190,33 @@ describe('S3StorageProvider', () => {
       ).rejects.toThrow('storage_read_changed');
       expect(mockSend).toHaveBeenCalledTimes(1);
       expect(mockSend.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand);
+    });
+    it('rejects with storage_read_unavailable when a delete marker lands between HEAD and unversioned GET', async () => {
+      mockSend
+        .mockResolvedValueOnce({
+          ContentLength: 5,
+          ETag: '"etag-v1"',
+          VersionId: 'v1',
+        })
+        .mockRejectedValueOnce({
+          $metadata: { httpStatusCode: 404 },
+          name: 'NoSuchKey',
+        });
+      const provider = new S3StorageProvider({ bucket: 'bucket' });
+      await expect(
+        provider.readVersionedBytes('image.png', {
+          expectedVersion: 's3:v:v1',
+          maxBytes: 20,
+          timeoutMs: 1000,
+        }),
+      ).rejects.toThrow('storage_read_unavailable');
+      expect(mockSend).toHaveBeenCalledTimes(2);
+      expect(mockSend.mock.calls[1][0].params).toMatchObject({
+        Bucket: 'bucket',
+        IfMatch: '"etag-v1"',
+        Key: 'image.png',
+      });
+      expect(mockSend.mock.calls[1][0].params).not.toHaveProperty('VersionId');
     });
   });
   describe('constructor options', () => {
@@ -763,8 +790,8 @@ describe('S3StorageProvider', () => {
         Bucket: 'bucket',
         IfMatch: '"abc"',
         Key: 'key',
-        VersionId: 'v-42',
       });
+      expect(mockSend.mock.calls[2][0].params).not.toHaveProperty('VersionId');
     });
     it.each([
       {

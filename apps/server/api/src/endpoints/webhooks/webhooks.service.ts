@@ -615,11 +615,11 @@ export class WebhooksService {
     existingGenerationError: string | null | undefined,
     generationError: string,
   ): Promise<void> {
-    await this.generationSettlement.releaseOutput(ingredientId, organizationId);
-    // The provider confirmed the failure the cron only guessed at, and the
-    // hold is gone, so a later success callback must not reopen it.
+    // Replace the cron's timeout marker BEFORE releasing the hold so a late
+    // success callback arriving concurrently cannot reopen the row into
+    // PROCESSING while its hold is being released.
     if (existingGenerationError === INGREDIENT_PROCESSING_TIMEOUT_ERROR) {
-      await this.ingredientsService.patchAll(
+      const confirmed = await this.ingredientsService.patchAll(
         {
           generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
           id: recordId,
@@ -631,7 +631,17 @@ export class WebhooksService {
           generationError,
         },
       );
+      if ((confirmed?.modifiedCount ?? 0) === 0) {
+        const latest = await this.ingredientsService.findOneSelect(
+          { id: ingredientId },
+          { organizationId: true, status: true },
+        );
+        if (latest?.status !== IngredientStatus.FAILED) {
+          return;
+        }
+      }
     }
+    await this.generationSettlement.releaseOutput(ingredientId, organizationId);
   }
 
   /**
