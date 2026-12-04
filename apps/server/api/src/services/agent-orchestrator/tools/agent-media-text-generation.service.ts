@@ -520,7 +520,7 @@ export class AgentMediaTextGenerationService {
       return INSUFFICIENT_TEXT_CREDITS_RESULT;
     }
     const durationSeconds = Number(params.durationSeconds);
-    const content = await this.scriptGeneration.generate({
+    const { content, notice } = await this.scriptGeneration.generate({
       brandId,
       durationSeconds:
         Number.isFinite(durationSeconds) && durationSeconds > 0
@@ -545,6 +545,7 @@ export class AgentMediaTextGenerationService {
       creditsUsed: TEXT_GENERATION_CREDITS,
       data: {
         content,
+        ...(notice ? { notice } : {}),
         receipt: await this.buildReceipt(ctx, {
           brandId,
           contentType: 'script',
@@ -607,6 +608,7 @@ export class AgentMediaTextGenerationService {
       data: {
         content,
         newsletterId,
+        ...(newsletter.notice ? { notice: newsletter.notice } : {}),
         preheader,
         receipt: await this.buildReceipt(ctx, {
           brandId,

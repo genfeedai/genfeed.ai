@@ -2,6 +2,11 @@ export interface SkillExecutionContext {
   organizationId: string;
   brandId: string;
   brandVoice: string;
+  /**
+   * Set when the brand's own rules could not be read and the default style was
+   * used. The executor marks the draft as needing review.
+   */
+  brandRulesNotice?: string;
   platforms: string[];
   memory?: Record<string, unknown>;
   /** The acting user of the workflow run; brand access is checked for them. */

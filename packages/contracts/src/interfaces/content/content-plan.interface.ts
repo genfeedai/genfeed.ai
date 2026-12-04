@@ -20,6 +20,11 @@ export interface IContentPlanProvenance {
   harnessProfileId?: string;
   harnessProfileRevision?: number;
   brandOsRevisionId?: string;
+  /**
+   * Set when the brand's own rules could not be read and the plan was written
+   * from Genfeed's default packs alone.
+   */
+  briefFallback?: 'default_packs';
   knowledgeReceipts: KnowledgeReceipt[];
   /** Authoritative corpus sources that were ready when the plan was built. */
   corpusSourceIds: string[];

@@ -22,7 +22,10 @@ import {
 import { scopedWhere } from '@api/index';
 import { ContentPlannerService } from '@api/services/content-engine/content-planner.service';
 import { ExpertCorpusService } from '@api/services/expert-path/services/expert-corpus.service';
-import { formatHarnessBrief } from '@api/services/harness/harness-brief.util';
+import {
+  briefFallbackNotice,
+  formatHarnessBrief,
+} from '@api/services/harness/harness-brief.util';
 import { collectKnowledgeReceipts } from '@api/services/harness/harness-context-sources.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -56,6 +59,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface ExpertFirstSystemResult {
   items: ContentPlanItemDocument[];
+  /** Set when the plan used Genfeed's default style, not the brand's rules. */
+  notice?: string;
   plan: ContentPlanDocument;
   provenance: IContentPlanProvenance;
 }
@@ -410,7 +415,7 @@ export class ExpertFirstSystemService {
       profile?.thesis?.transformation?.[0] ??
       profile?.label;
 
-    const brief = await this.harnessGenerationService.resolveBrief({
+    const brief = await this.harnessGenerationService.resolveTextBrief({
       userId,
       brandId,
       contentType: 'post',
@@ -424,6 +429,7 @@ export class ExpertFirstSystemService {
       throw new Error('The harness brief for this brand is unavailable.');
     }
 
+    const notice = briefFallbackNotice(brief);
     const now = Date.now();
     const { items, plan } = await this.contentPlannerService.generatePlan(
       organizationId,
@@ -449,6 +455,7 @@ export class ExpertFirstSystemService {
         ? readiness.platforms
         : [],
       corpusSourceIds: corpus.readySourceIds,
+      ...(notice ? { briefFallback: 'default_packs' as const } : {}),
       knowledgeReceipts: collectKnowledgeReceipts(brief.sources),
       source: EXPERT_FIRST_SYSTEM_PLAN_SOURCE,
       ...(brief.receipts?.harnessProfileId
@@ -468,7 +475,7 @@ export class ExpertFirstSystemService {
       provenance,
     );
 
-    return { items, plan: recorded, provenance };
+    return { items, ...(notice ? { notice } : {}), plan: recorded, provenance };
   }
 
   /**

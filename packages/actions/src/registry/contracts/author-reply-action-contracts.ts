@@ -64,6 +64,7 @@ const DRAFT_RESULT = closedObjectSchema(
     harnessApplied: BOOLEAN_SCHEMA,
     intent: REPLY_INTENT,
     intentLabel: STRING_SCHEMA,
+    notice: STRING_SCHEMA,
   },
   ['commentId', 'draft', 'harnessApplied', 'intent', 'intentLabel'],
 );

@@ -51,6 +51,8 @@ export type AuthorReplyDraftResult = {
   draft: string;
   harnessApplied: boolean;
   intent: ReplyIntent;
+  /** Set when the draft used Genfeed's default style, not the brand's rules. */
+  notice?: string;
   /** Present only when a decision answered; 0..1 (#4866). */
   intentConfidence?: number;
   intentLabel: string;

@@ -421,6 +421,8 @@ export class BotActivitiesService extends BaseService<
     organizationId: string,
     updateData: {
       draftReplyText?: string;
+      /** Why a drafted reply needs a person's review before it is posted. */
+      reviewNote?: string;
       status?: BotActivityStatus;
       replyTweetId?: string;
       replyTweetUrl?: string;
@@ -435,6 +437,9 @@ export class BotActivitiesService extends BaseService<
 
     if (updateData.draftReplyText !== undefined) {
       update.draftReplyText = updateData.draftReplyText;
+    }
+    if (updateData.reviewNote !== undefined) {
+      update.reviewNote = updateData.reviewNote;
     }
     if (updateData.status !== undefined) {
       update.status = updateData.status;

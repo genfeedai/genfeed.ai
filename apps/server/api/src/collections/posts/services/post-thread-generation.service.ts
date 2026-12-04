@@ -14,6 +14,7 @@ import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.co
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
@@ -42,6 +43,12 @@ type ThreadGenerationMetadata = Pick<
 
 const THREAD_BRAND_CONTEXT_UNAVAILABLE =
   'Brand context is unavailable for this thread. Please retry.';
+
+export interface ThreadLines {
+  lines: Array<string | null>;
+  /** Set when the replies were written from the default packs. */
+  notice?: string;
+}
 
 const TWITTER_THREAD_CONSTRAINTS: AccountPublishingConstraints = {
   maxWeightedCharacters: 280,
@@ -90,7 +97,7 @@ export class PostThreadGenerationService {
         }),
       });
 
-      const tweetLines = await this.generateThreadLines(
+      const { lines: tweetLines, notice } = await this.generateThreadLines(
         originalPost,
         dto,
         identity,
@@ -101,6 +108,7 @@ export class PostThreadGenerationService {
         childPosts,
         tweetLines,
         identity,
+        notice,
       );
       try {
         await this.activityRecorder.update(activity, {
@@ -115,6 +123,7 @@ export class PostThreadGenerationService {
             resultId: String(originalPost.id),
             completedCount,
             totalCount: childPosts.length,
+            ...(notice ? { notice } : {}),
             ...(completedCount < childPosts.length
               ? { error: 'Some posts could not be generated' }
               : {}),
@@ -145,14 +154,17 @@ export class PostThreadGenerationService {
     dto: ExpandToThreadDto,
     identity: ThreadGenerationMetadata,
     byokApiKeyOverride?: string,
-  ): Promise<string[]> {
-    const lines = await this.generateThreadLines(
+  ): Promise<{ notice?: string; posts: string[] }> {
+    const { lines, notice } = await this.generateThreadLines(
       originalPost,
       dto,
       identity,
       byokApiKeyOverride,
     );
-    return lines.filter((line): line is string => Boolean(line));
+    return {
+      ...(notice ? { notice } : {}),
+      posts: lines.filter((line): line is string => Boolean(line)),
+    };
   }
 
   /** One slot per reply after the original; invalid replies stay `null`. */
@@ -161,7 +173,7 @@ export class PostThreadGenerationService {
     dto: ExpandToThreadDto,
     identity: ThreadGenerationMetadata,
     byokApiKeyOverride?: string,
-  ): Promise<Array<string | null>> {
+  ): Promise<ThreadLines> {
     const additionalCount = dto.count - 1;
     const originalContent =
       originalPost.description?.replace(HTML_TAGS_PATTERN, ' ').trim() || '';
@@ -180,7 +192,7 @@ export class PostThreadGenerationService {
     ]);
     const prompt = [
       template,
-      `Brand brief for this thread. Write every reply in this voice and follow its X thread craft and guardrails:\n${brief}`,
+      `Brand brief for this thread. Write every reply in this voice and follow its X thread craft and guardrails:\n${brief.text}`,
       'Keep the output format asked for above.',
     ].join('\n\n');
     const { input } = await this.promptBuilderService.buildPrompt(
@@ -205,26 +217,29 @@ export class PostThreadGenerationService {
       throw new Error('No content generated from AI service');
     }
 
-    return parsePostGenerationSlots(content, additionalCount, {
-      constraints: TWITTER_THREAD_CONSTRAINTS,
-    });
+    return {
+      lines: parsePostGenerationSlots(content, additionalCount, {
+        constraints: TWITTER_THREAD_CONSTRAINTS,
+      }),
+      ...(brief.notice ? { notice: brief.notice } : {}),
+    };
   }
 
   /**
    * Replies are written against the composed harness brief (brand voice, X
    * thread craft, guardrails), like posts, scripts and newsletters. A thread is
-   * never expanded without it: an unresolved brief fails the request, and the
-   * caller can retry, instead of letting a generic thread through.
+   * never expanded without one: when the brand's own rules cannot be read the
+   * default packs are used and the replies are marked as needing review.
    */
   private async resolveThreadBrief(
     originalPost: PostDocument,
     originalContent: string,
     identity: ThreadGenerationMetadata,
-  ): Promise<string> {
+  ): Promise<{ notice?: string; text: string }> {
     const brandId = originalPost.brandId
       ? String(originalPost.brandId)
       : identity.brandId;
-    const brief = await this.harness.resolveBrief({
+    const brief = await this.harness.resolveTextBrief({
       brandId,
       contentType: 'thread',
       includeContentMemory: true,
@@ -246,13 +261,15 @@ export class PostThreadGenerationService {
       });
       throw new ServiceUnavailableException(THREAD_BRAND_CONTEXT_UNAVAILABLE);
     }
-    return formatted;
+    const notice = briefFallbackNotice(brief);
+    return { ...(notice ? { notice } : {}), text: formatted };
   }
 
   private async completeGeneratedChildren(
     childPosts: PostDocument[],
     tweetLines: Array<string | null>,
     identity: ThreadGenerationMetadata,
+    notice?: string,
   ): Promise<number> {
     let completedCount = 0;
     for (let index = 0; index < childPosts.length; index++) {
@@ -277,6 +294,7 @@ export class PostThreadGenerationService {
             description: tweetText,
             label: extractPostGenerationLabel(tweetText),
             targetExecutionState: TargetExecutionState.DRAFT,
+            ...(notice ? { brandedReceiptState: 'needs_review' as const } : {}),
           },
           [
             { path: 'ingredients', select: ['id', 'cdnUrl'] },
@@ -288,6 +306,7 @@ export class PostThreadGenerationService {
         );
 
         await this.websocketService.emit(WebSocketPaths.post(childId), {
+          ...(notice ? { notice } : {}),
           result: updatedPost,
           status: Status.COMPLETED,
         });

@@ -1,5 +1,6 @@
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import type { ScriptGenerationRequest } from '@api/services/script-generation/script-generation.interface';
@@ -29,8 +30,10 @@ export class ScriptGenerationService {
     private readonly logger: LoggerService,
   ) {}
 
-  async generate(request: ScriptGenerationRequest): Promise<string> {
-    const brief = await this.harness.resolveBrief({
+  async generate(
+    request: ScriptGenerationRequest,
+  ): Promise<{ content: string; notice?: string }> {
+    const brief = await this.harness.resolveTextBrief({
       brandId: request.brandId,
       contentType: 'script',
       includeContentMemory: true,
@@ -68,7 +71,11 @@ export class ScriptGenerationService {
       },
       request.organizationId,
     );
-    return completion.choices[0]?.message?.content?.trim() ?? '';
+    const notice = briefFallbackNotice(brief);
+    return {
+      content: completion.choices[0]?.message?.content?.trim() ?? '',
+      ...(notice ? { notice } : {}),
+    };
   }
 }
 

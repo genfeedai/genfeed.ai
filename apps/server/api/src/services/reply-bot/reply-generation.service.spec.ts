@@ -63,7 +63,7 @@ describe('ReplyGenerationService', () => {
   };
 
   const mockHarnessService = {
-    resolveBrief: vi.fn().mockResolvedValue({}),
+    resolveTextBrief: vi.fn().mockResolvedValue({}),
     formatBrief: vi.fn().mockReturnValue('Brand harness brief'),
   };
 
@@ -220,7 +220,7 @@ describe('ReplyGenerationService', () => {
 
       const result = await service.generateReply(baseOptions);
 
-      expect(result).toBe('AI generated reply');
+      expect(result).toEqual({ text: 'AI generated reply' });
       expect(mockTemplatesService.getRenderedPrompt).toHaveBeenCalled();
       expect(mockPromptBuilderService.buildPrompt).toHaveBeenCalled();
       expect(
@@ -319,6 +319,47 @@ describe('ReplyGenerationService', () => {
         }),
         'org-123',
       );
+    });
+
+    it('returns a notice when the brand rules could not be read and the default packs were used', async () => {
+      mockHarnessService.resolveTextBrief.mockResolvedValueOnce({
+        receipts: { brandOs: 'none', fallback: 'default_packs' },
+      });
+      mockTemplatesService.getRenderedPrompt.mockResolvedValue(
+        'rendered prompt',
+      );
+      mockPromptBuilderService.buildPrompt.mockResolvedValue({ input: {} });
+      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
+        'default reply',
+      );
+
+      const result = await service.generateReply({
+        ...baseOptions,
+        brandId: 'brand-1',
+      });
+
+      expect(result.text).toBe('default reply');
+      expect(result.notice).toContain("Genfeed's default style");
+    });
+
+    it('returns no notice when the brand rules were applied', async () => {
+      mockHarnessService.resolveTextBrief.mockResolvedValueOnce({
+        receipts: { brandOs: 'applied' },
+      });
+      mockTemplatesService.getRenderedPrompt.mockResolvedValue(
+        'rendered prompt',
+      );
+      mockPromptBuilderService.buildPrompt.mockResolvedValue({ input: {} });
+      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
+        'brand reply',
+      );
+
+      const result = await service.generateReply({
+        ...baseOptions,
+        brandId: 'brand-1',
+      });
+
+      expect(result).toEqual({ text: 'brand reply' });
     });
 
     it('fails instead of answering with a canned reply when AI generation fails', async () => {

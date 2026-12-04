@@ -42,4 +42,7 @@ export const socialInboxUnreadCountAttributes = createEntityAttributes([
   'unreadCount',
 ]);
 
-export const socialSuggestedReplyAttributes = createEntityAttributes(['draft']);
+export const socialSuggestedReplyAttributes = createEntityAttributes([
+  'draft',
+  'notice',
+]);

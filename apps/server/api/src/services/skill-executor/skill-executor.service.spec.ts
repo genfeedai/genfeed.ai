@@ -136,12 +136,18 @@ describe('SkillWorkflowService', () => {
       execute: async (
         executed: SkillExecutionContext & { userId?: string },
         params: Record<string, unknown>,
-      ) => ({
-        content: `Post about ${String(params.topic)} for ${executed.brandId} by ${executed.userId}`,
-        metadata: {},
-        platforms: executed.platforms,
-        type: 'text',
-      }),
+      ) => {
+        // A brief lookup on the default packs records its notice on the context.
+        if (params.usesDefaultPacks) {
+          executed.brandRulesNotice = 'Written with the default style.';
+        }
+        return {
+          content: `Post about ${String(params.topic)} for ${executed.brandId} by ${executed.userId}`,
+          metadata: {},
+          platforms: executed.platforms,
+          type: 'text',
+        };
+      },
     };
 
     service = new SkillWorkflowService(
@@ -188,6 +194,31 @@ describe('SkillWorkflowService', () => {
       },
     ]);
     expect(resolutions).toEqual([{ userId: 'user-1', versionIds: ['sv-1'] }]);
+  });
+
+  it('marks the draft for review when the brand rules fell back to the default packs', async () => {
+    const result = await service.execute(
+      'content-writing',
+      context,
+      { usesDefaultPacks: true },
+      'user-1',
+    );
+
+    expect(result.draft.metadata).toMatchObject({
+      brandRulesNotice: 'Written with the default style.',
+      needsReview: true,
+    });
+  });
+
+  it('leaves a draft written with the brand rules unmarked', async () => {
+    const result = await service.execute(
+      'content-writing',
+      context,
+      {},
+      'user-1',
+    );
+
+    expect(result.draft.metadata).toEqual({});
   });
 
   it('pins the authorized version on the workflow input before execution', async () => {

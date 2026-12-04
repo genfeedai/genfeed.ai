@@ -604,7 +604,9 @@ export class CampaignExecutorService implements OnModuleInit {
       userId: owner.userId || '',
     };
 
-    return this.replyGenerationService.generateReply(options);
+    return this.replyGenerationService
+      .generateReply(options)
+      .then(({ text }) => text);
   }
 
   /**

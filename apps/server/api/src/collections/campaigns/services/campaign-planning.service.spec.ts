@@ -26,7 +26,7 @@ describe('CampaignPlanningService', () => {
   const createCampaign = vi.spyOn(campaigns, 'create');
   const models = { findOne: vi.fn() };
   const cache = { withLock: vi.fn() };
-  const harness = { formatBrief: vi.fn(), resolveBrief: vi.fn() };
+  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
   const logger = { warn: vi.fn() };
   const credits = {
     checkOrganizationCreditsAvailable: vi.fn(),
@@ -58,7 +58,7 @@ describe('CampaignPlanningService', () => {
     context.buildSystemPrompt.mockReturnValue(
       'Scoped brand voice and guidance',
     );
-    harness.resolveBrief.mockResolvedValue({ id: 'brief-1' });
+    harness.resolveTextBrief.mockResolvedValue({ id: 'brief-1' });
     harness.formatBrief.mockReturnValue('HARNESS BRIEF: plain words only.');
     llm.completeStructured.mockResolvedValue(plan);
     createCampaign.mockResolvedValue({
@@ -134,7 +134,7 @@ describe('CampaignPlanningService', () => {
       updatedAt: new Date(),
     });
     const result = await service.generate('org-1', 'user-1', dto);
-    expect(result.id).toBe('campaign-1');
+    expect(result.campaign.id).toBe('campaign-1');
     expect(llm.completeStructured).not.toHaveBeenCalled();
     expect(campaigns.create).not.toHaveBeenCalled();
   });
@@ -246,7 +246,7 @@ describe('CampaignPlanningService', () => {
   });
   it('writes the plan against the harness brief of the brand', async () => {
     await service.generate('org-1', 'user-1', dto);
-    expect(harness.resolveBrief).toHaveBeenCalledWith(
+    expect(harness.resolveTextBrief).toHaveBeenCalledWith(
       expect.objectContaining({
         brandId: dto.brandId,
         contentType: 'post',
@@ -259,6 +259,22 @@ describe('CampaignPlanningService', () => {
       'HARNESS BRIEF: plain words only.',
     );
   });
+  it('returns a notice with the draft campaign when the brand rules fell back to the default packs', async () => {
+    harness.resolveTextBrief.mockResolvedValue({
+      receipts: { brandOs: 'none', fallback: 'default_packs' },
+    });
+    const result = await service.generate('org-1', 'user-1', dto);
+    expect(result.notice).toContain("Genfeed's default style");
+    expect(campaigns.create).toHaveBeenCalledWith(
+      'org-1',
+      'user-1',
+      expect.objectContaining({ status: ContentCampaignStatus.DRAFT }),
+    );
+  });
+  it('returns no notice when the brand rules applied', async () => {
+    const result = await service.generate('org-1', 'user-1', dto);
+    expect(result).not.toHaveProperty('notice');
+  });
   it.each([
     ['no brief', null, ''],
     ['an empty brief', { id: 'brief-1' }, '  '],
@@ -270,7 +286,7 @@ describe('CampaignPlanningService', () => {
   ])(
     'fails with a retryable 503 before pricing or the model for %s',
     async (_label, brief, formatted) => {
-      harness.resolveBrief.mockResolvedValue(brief);
+      harness.resolveTextBrief.mockResolvedValue(brief);
       harness.formatBrief.mockReturnValue(formatted);
       const onBilling = vi.fn();
       await expect(
@@ -283,7 +299,7 @@ describe('CampaignPlanningService', () => {
     },
   );
   it('lets a brand access refusal through without planning', async () => {
-    harness.resolveBrief.mockRejectedValue(
+    harness.resolveTextBrief.mockRejectedValue(
       new ForbiddenException('Brand access denied'),
     );
     await expect(

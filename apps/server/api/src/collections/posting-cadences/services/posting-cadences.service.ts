@@ -17,7 +17,6 @@ import {
   CadenceGenerateLanding,
   CalendarSlotItemType,
   CalendarSlotState,
-  fromPrismaCredentialPlatform,
   PostCategory,
   PostingCadenceStatus,
   ReleaseStatus,
@@ -51,6 +50,7 @@ import {
   projectedSlot,
   pruneVanishedReservations,
   reservationToSlot,
+  resolveSlotPlatform,
   resolveWriteBrief,
   toArticleSlug,
   toCadence,
@@ -666,14 +666,16 @@ export class PostingCadencesService {
         apiKeyContext ?? {},
         landing === ReleaseStatus.DRAFT ? 'draft' : 'schedule',
       );
-      const resolvedBrief = isWrite
-        ? resolveWriteBrief(brief)
+      const written = isWrite
+        ? { copy: resolveWriteBrief(brief) }
         : await this.copyService.generateCampaignCopy(
             organizationId,
             userId,
             slot,
             { apiKeyContext, brief, cadence },
           );
+      const resolvedBrief = written.copy;
+      const notice = 'notice' in written ? written.notice : undefined;
 
       if (slot.format === PostCategory.ARTICLE) {
         return await this.fillArticleSlot(
@@ -684,6 +686,7 @@ export class PostingCadencesService {
           cadence,
           resolvedBrief,
           isWrite,
+          notice,
         );
       }
 
@@ -696,9 +699,10 @@ export class PostingCadencesService {
         cadence,
         resolvedBrief,
         isWrite,
-        landing,
+        notice ? ReleaseStatus.DRAFT : landing,
         apiKeyContext,
         campaignId,
+        notice,
       );
     } catch (error) {
       await this.reservationDelegate().updateMany({
@@ -844,6 +848,7 @@ export class PostingCadencesService {
     cadence: CadenceRecord | null,
     resolvedBrief: string,
     isWrite: boolean,
+    notice?: string,
   ): Promise<ICalendarSlotFillResult> {
     const label = isWrite
       ? 'Untitled'
@@ -874,6 +879,7 @@ export class PostingCadencesService {
 
     return {
       articleId: article.id,
+      ...(notice ? { notice } : {}),
       slot: reservationToSlot(filled, resolvedBrief),
       targetId: article.id,
     };
@@ -891,29 +897,14 @@ export class PostingCadencesService {
     landing: ReleaseStatus,
     apiKeyContext?: ApiKeyPublishingContext,
     campaignId?: string,
+    notice?: string,
   ): Promise<ICalendarSlotFillResult> {
-    const credential = await this.prisma.credential.findFirst({
-      where: scopedWhere(organizationId, { id: slot.credentialId }),
-    });
-    if (!credential) {
-      throw new NotFoundException('Credential', slot.credentialId);
-    }
-    const platform = fromPrismaCredentialPlatform(credential.platform);
-    if (!platform) {
-      throw new BadRequestException('The credential platform is unsupported.');
-    }
-    if (campaignId) {
-      const campaign = await this.prisma.campaign.findFirst({
-        select: { id: true },
-        where: scopedWhere(organizationId, {
-          brandId: slot.brandId,
-          id: campaignId,
-        }),
-      });
-      if (!campaign) {
-        throw new NotFoundException('Campaign', campaignId);
-      }
-    }
+    const platform = await resolveSlotPlatform(
+      this.prisma,
+      organizationId,
+      slot,
+      campaignId,
+    );
 
     const release = await this.postGroupsService.create(
       organizationId,
@@ -943,7 +934,10 @@ export class PostingCadencesService {
     const targetId = release.targets?.[0]?.id ?? release.id;
     if (release.targets?.[0]?.id) {
       await this.prisma.post.updateMany({
-        data: { category: slot.format },
+        data: {
+          category: slot.format,
+          ...(notice ? { brandedReceiptState: 'needs_review' } : {}),
+        },
         where: scopedWhere(organizationId, { id: release.targets[0].id }),
       });
     }
@@ -960,6 +954,7 @@ export class PostingCadencesService {
     );
 
     return {
+      ...(notice ? { notice } : {}),
       releaseId: release.id,
       slot: reservationToSlot(filled, resolvedBrief),
       targetId,

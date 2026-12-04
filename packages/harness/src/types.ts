@@ -152,6 +152,11 @@ export type ContentHarnessReceipts = (
   harnessProfileId?: string;
   /** The revision of that profile that was applied. */
   harnessProfileRevision?: number;
+  /**
+   * Set when the brand's own rules could not be read and the brief was
+   * composed from Genfeed's default packs alone.
+   */
+  fallback?: 'default_packs';
 };
 
 /**

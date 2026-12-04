@@ -68,7 +68,7 @@ export class PostsThreadDraftController {
     @CurrentUser() user: User,
     @Param('postId') postId: string,
     @Body() dto: ExpandToThreadDto,
-  ): Promise<{ posts: string[] }> {
+  ): Promise<{ notice?: string; posts: string[] }> {
     const originalPost = await this.postsService.findOne({ id: postId }, [
       PopulatePatterns.credentialMinimal,
     ]);
@@ -93,13 +93,13 @@ export class PostsThreadDraftController {
     }
 
     try {
-      const posts = await this.postGenerationService.draftThread(
+      const drafted = await this.postGenerationService.draftThread(
         originalPost,
         dto,
         user,
         resolveByokApiKeyOverride(request),
       );
-      return { posts };
+      return drafted;
     } catch (error: unknown) {
       const errorMessage = generationFailureMessage(error, 'Unknown error');
       this.logger.error(`Thread draft failed: ${errorMessage}`);

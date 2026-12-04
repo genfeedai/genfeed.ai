@@ -19,6 +19,7 @@ import {
 } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { scopedWhere } from '@api/index';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -75,10 +76,10 @@ export class PostingCadenceCopyService {
     userId: string,
     slot: ICalendarSlot,
     { apiKeyContext, brief: overrideBrief, cadence }: SlotCopyRequest,
-  ): Promise<string> {
+  ): Promise<{ copy: string; notice?: string }> {
     // The brief is resolved first so a slot with no brand context is refused
     // before the model is priced or credits are checked.
-    const harnessBrief = await this.resolveSlotHarnessBrief(
+    const { notice, text: harnessBrief } = await this.resolveSlotHarnessBrief(
       organizationId,
       userId,
       slot,
@@ -96,7 +97,7 @@ export class PostingCadenceCopyService {
     );
 
     try {
-      return await this.generateHeldCopy({
+      const copy = await this.generateHeldCopy({
         apiKeyContext,
         cadence,
         harnessBrief,
@@ -108,6 +109,7 @@ export class PostingCadenceCopyService {
         slot,
         userId,
       });
+      return { copy, ...(notice ? { notice } : {}) };
     } catch (error: unknown) {
       await releaseTextCredits(this.creditsUtilsService, hold, organizationId);
       throw error;
@@ -192,8 +194,10 @@ export class PostingCadenceCopyService {
   /**
    * Slot copy is written against the composed harness brief (org directive,
    * brand voice, guardrails, criteria, examples), like posts and newsletters.
-   * It is never written without it: a missing, empty or over-budget brief
-   * fails the slot with a retryable 503 before any credit is checked.
+   * It is never written without one: when the brand's own rules cannot be
+   * read the default packs are used and the slot carries a notice. An empty or
+   * over-budget brief fails the slot with a retryable 503 before any credit is
+   * checked.
    */
   private async resolveSlotHarnessBrief(
     organizationId: string,
@@ -202,8 +206,8 @@ export class PostingCadenceCopyService {
     cadence: CadenceRecord | null,
     overrideBrief: string | undefined,
     apiKeyContext?: ApiKeyPublishingContext,
-  ): Promise<string> {
-    const brief = await this.harnessGenerationService.resolveBrief({
+  ): Promise<{ notice?: string; text: string }> {
+    const brief = await this.harnessGenerationService.resolveTextBrief({
       ...apiKeyContext,
       brandId: slot.brandId,
       contentType: slot.format === PostCategory.ARTICLE ? 'article' : 'post',
@@ -230,7 +234,8 @@ export class PostingCadenceCopyService {
       );
       throw new ServiceUnavailableException(SLOT_BRAND_CONTEXT_UNAVAILABLE);
     }
-    return harnessBrief;
+    const notice = briefFallbackNotice(brief);
+    return { ...(notice ? { notice } : {}), text: harnessBrief };
   }
 
   private async loadBrandLabel(

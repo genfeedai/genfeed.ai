@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CadenceGenerateLanding,
   CalendarSlotItemType,
   CalendarSlotState,
+  fromPrismaCredentialPlatform,
   PostCategory,
   PostingCadenceStatus,
 } from '@genfeedai/contracts';
@@ -245,4 +248,39 @@ export function toCadence(row: CadenceRecord): IPostingCadence {
     windowEndMinute: row.windowEndMinute,
     windowStartMinute: row.windowStartMinute,
   };
+}
+
+/**
+ * The platform a calendar slot publishes to. It also checks, in the slot's
+ * organization and brand, that the credential and the campaign exist.
+ */
+export async function resolveSlotPlatform(
+  prisma: PrismaService,
+  organizationId: string,
+  slot: ICalendarSlot,
+  campaignId?: string,
+) {
+  const credential = await prisma.credential.findFirst({
+    where: scopedWhere(organizationId, { id: slot.credentialId }),
+  });
+  if (!credential) {
+    throw new NotFoundException('Credential', slot.credentialId);
+  }
+  const platform = fromPrismaCredentialPlatform(credential.platform);
+  if (!platform) {
+    throw new BadRequestException('The credential platform is unsupported.');
+  }
+  if (campaignId) {
+    const campaign = await prisma.campaign.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId, {
+        brandId: slot.brandId,
+        id: campaignId,
+      }),
+    });
+    if (!campaign) {
+      throw new NotFoundException('Campaign', campaignId);
+    }
+  }
+  return platform;
 }

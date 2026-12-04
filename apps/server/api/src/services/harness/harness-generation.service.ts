@@ -857,6 +857,58 @@ export class HarnessGenerationService {
     }
   }
 
+  /**
+   * The brief for a text path. When the brand's own brief cannot be resolved,
+   * the text is still written, from Genfeed's default packs, and the brief
+   * says so (`receipts.fallback`). Image and video keep `resolveBrief`: a
+   * failed brief there costs credits on an off-brand asset.
+   */
+  async resolveTextBrief(
+    params: ResolveHarnessBriefParams,
+  ): Promise<ContentHarnessBrief | null> {
+    const brief = await this.resolveBrief(params);
+    if (brief || !params.brandId) {
+      return brief;
+    }
+    try {
+      const defaults = await this.contentHarnessService.composeBrief(
+        buildHarnessInput({
+          intent: {
+            contentType: params.contentType,
+            objective: params.objective ?? 'engagement',
+            platform: params.platform,
+            topic: params.topic,
+          },
+          organizationId: params.organizationId,
+        }),
+        params.surface ? { surface: params.surface } : undefined,
+      );
+      this.logger.warn(
+        `${this.constructorName} wrote with the default packs; the brand brief was unavailable`,
+        {
+          brandId: params.brandId,
+          contentType: params.contentType,
+          organizationId: params.organizationId,
+        },
+      );
+      return {
+        ...defaults,
+        metadata: { ...defaults.metadata, brandId: params.brandId },
+        receipts: { brandOs: 'none', fallback: 'default_packs' },
+      };
+    } catch (error: unknown) {
+      this.logger.warn(
+        `${this.constructorName} could not compose the default packs`,
+        {
+          brandId: params.brandId,
+          error: error instanceof Error ? error.message : 'unknown',
+          organizationId: params.organizationId,
+        },
+      );
+      return null;
+    }
+  }
+
   formatBrief(brief: ContentHarnessBrief | null | undefined): string {
     return formatHarnessBrief(brief);
   }

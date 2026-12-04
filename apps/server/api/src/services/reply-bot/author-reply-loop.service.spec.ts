@@ -262,6 +262,27 @@ describe('AuthorReplyLoopService', () => {
     expect(result.harnessApplied).toBe(true);
   });
 
+  it('reports the default style and not an applied harness when the brand rules could not be read', async () => {
+    replyGenerationService.generateReply.mockResolvedValueOnce({
+      notice: "Written with Genfeed's default style.",
+      text: 'A default reply',
+    });
+
+    const result = await service.draftReply({
+      brandId: 'brand-1',
+      commentAuthor: 'viewer',
+      commentId: 'c1',
+      commentText: 'Great video!',
+      organizationId: 'org-1',
+      platform: 'youtube',
+      userId: 'user-1',
+    });
+
+    expect(result.draft).toBe('A default reply');
+    expect(result.harnessApplied).toBe(false);
+    expect(result.notice).toContain("Genfeed's default style");
+  });
+
   it('sends X replies via OAuth2 brand credential and executor', async () => {
     replyBotConfigsService.find.mockResolvedValue([
       {

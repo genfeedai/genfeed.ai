@@ -147,7 +147,6 @@ describe('ArticlesContentService generation orchestration', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       accountPublishingContextService,
       replicateService,
     );

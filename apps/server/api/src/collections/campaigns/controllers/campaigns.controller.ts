@@ -233,7 +233,7 @@ export class CampaignsController {
     @Body() dto: GenerateCampaignPlanDto,
   ) {
     let billedCredits = 0;
-    const data = await this.planningService.generate(
+    const { campaign, notice } = await this.planningService.generate(
       user.organizationId,
       this.resolveUserId(user),
       dto,
@@ -242,7 +242,8 @@ export class CampaignsController {
       },
     );
     finalizeDeferredTextCredits(request, billedCredits);
-    return serializeSingle(request, CampaignSerializer, data);
+    const serialized = serializeSingle(request, CampaignSerializer, campaign);
+    return notice ? { ...serialized, meta: { notice } } : serialized;
   }
 
   @Post()

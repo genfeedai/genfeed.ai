@@ -37,18 +37,18 @@ import type {
 import { buildTwitterThreadTweets } from '@api/collections/articles/utils/article-thread.util';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { AccountPublishingContextService } from '@api/collections/credentials/services/account-publishing-context.service';
-import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import type { PersonaDocument } from '@api/collections/personas/schemas/persona.schema';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
 import { scopedWhere } from '@api/index';
 import { toActionJsonOutput } from '@api/services/agent-orchestrator/utils/agent-action-output.util';
 import type { TextByokDispatch } from '@api/services/byok/text-dispatch-byok.util';
-import { ContentHarnessService } from '@api/services/harness/harness.service';
 import {
+  briefFallbackNotice,
   buildHarnessInput,
   buildPromptBuilderBrandContext,
 } from '@api/services/harness/harness-brief.util';
+import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
@@ -123,9 +123,8 @@ export class ArticlesContentService {
     @Optional() private readonly templatesService?: TemplatesService,
     @Optional() private readonly brandsService?: BrandsService,
     @Optional() private readonly personasService?: PersonasService,
-    @Optional() private readonly contentHarnessService?: ContentHarnessService,
     @Optional()
-    private readonly harnessProfilesService?: HarnessProfilesService,
+    private readonly harnessGenerationService?: HarnessGenerationService,
     @Optional()
     private readonly accountPublishingContextService?: AccountPublishingContextService,
     @Optional() private readonly replicateService?: ReplicateService,
@@ -215,6 +214,7 @@ export class ArticlesContentService {
       contentType: 'article',
       objective: 'authority',
       organizationId,
+      userId,
       sourceLines: [
         ...(accountPublishingContext?.promptHints ?? []),
         ...(generateDto.keywords?.map((keyword) => `keyword: ${keyword}`) ??
@@ -584,6 +584,12 @@ export class ArticlesContentService {
     };
   }
 
+  /**
+   * The article's brief comes from the shared resolver, like every other text
+   * path: the approved Brand OS revision, the harness profile and the brand
+   * memory. When the brand's own rules cannot be read the default packs write
+   * the article and `notice` says so.
+   */
   private async buildArticleHarnessContext(params: {
     brandId?: string;
     contentType: 'article';
@@ -591,11 +597,12 @@ export class ArticlesContentService {
     organizationId: string;
     sourceLines?: string[];
     topic: string;
+    userId: string;
   }): Promise<ArticleHarnessContext> {
     if (
       !params.brandId ||
       !this.brandsService ||
-      !this.contentHarnessService ||
+      !this.harnessGenerationService ||
       !this.personasService
     ) {
       return { promptBuilder: {} };
@@ -605,40 +612,31 @@ export class ArticlesContentService {
       scopedWhere(params.organizationId, { id: params.brandId }),
       'none',
     );
-
-    if (!brand) {
-      return { promptBuilder: {} };
-    }
-
     const persona = await this.personasService.findOne(
       scopedWhere(params.organizationId, { brandId: params.brandId }),
     );
     const harnessPersona = this.normalizeHarnessPersona(persona);
-    const profileContribution =
-      await this.harnessProfilesService?.buildContributionForBrand(
-        params.organizationId,
-        params.brandId,
-      );
 
-    const brief = await this.contentHarnessService.composeBrief(
-      buildHarnessInput({
-        additionalSources:
-          params.sourceLines?.map((content, index) => ({
-            content,
-            id: `article-context-${index}`,
-            kind: 'audience_signal',
-          })) ?? [],
-        brand,
-        intent: {
-          contentType: params.contentType,
-          objective: params.objective,
-          topic: params.topic,
-        },
-        organizationId: params.organizationId,
-        persona: harnessPersona,
-        profileContribution: profileContribution ?? undefined,
-      }),
-    );
+    const brief = await this.harnessGenerationService.resolveTextBrief({
+      additionalSources:
+        params.sourceLines?.map((content, index) => ({
+          content,
+          id: `article-context-${index}`,
+          kind: 'audience_signal',
+        })) ?? [],
+      brandId: params.brandId,
+      contentType: params.contentType,
+      includeContentMemory: true,
+      objective: params.objective,
+      organizationId: params.organizationId,
+      persona: harnessPersona,
+      topic: params.topic,
+      userId: params.userId,
+    });
+    if (!brief) {
+      return { promptBuilder: {} };
+    }
+    const notice = briefFallbackNotice(brief);
 
     // The context travels through workflow actions whose output contracts
     // validate it as a JSON document. Prompt-builder fields copied across as
@@ -646,6 +644,7 @@ export class ArticlesContentService {
     // hand over the JSON form (API-GENFEED-AI-BF).
     return toActionJsonOutput({
       brief,
+      ...(notice ? { notice } : {}),
       promptBuilder: buildPromptBuilderBrandContext({
         brand,
         persona: harnessPersona,
@@ -657,6 +656,7 @@ export class ArticlesContentService {
     article: ArticleDocument,
     organizationId: string,
     modelConfig: ArticleCycleModelConfig,
+    userId: string,
     focus?: string,
   ): Promise<ArticleExistingReviewContext> {
     const harnessContext = await this.buildArticleHarnessContext({
@@ -666,6 +666,7 @@ export class ArticlesContentService {
       organizationId,
       sourceLines: focus ? [`review-focus: ${focus}`] : [],
       topic: this.getArticleLabel(article),
+      userId,
     });
 
     return {

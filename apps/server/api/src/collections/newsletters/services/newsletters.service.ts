@@ -17,6 +17,7 @@ import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-exe
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentArtifactReferenceService, scopedWhere } from '@api/index';
+import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -71,6 +72,8 @@ type NewsletterDraftContext = {
   contextNewsletters: NewsletterContextSnapshot[];
   ctx: TenantContext;
   dto: GenerateNewsletterDraftDto;
+  /** Set when the draft was written from the default packs. */
+  notice?: string;
   prompt: string;
 };
 
@@ -593,11 +596,12 @@ export class NewslettersService
   async generateDraft(
     dto: GenerateNewsletterDraftDto,
     ctx: TenantContext,
-  ): Promise<NewsletterDocument> {
+  ): Promise<NewsletterDocument & { notice?: string }> {
     const request = this.projectDraftDto(dto);
     try {
       const { result } = await this.requireWorkflowRunner().runWorkflow<{
         newsletterId: string;
+        notice?: string;
       }>({
         actionType: NEWSLETTER_DRAFT_ACTION_ID,
         canonicalId: NEWSLETTER_DRAFT_WORKFLOW_ID,
@@ -608,7 +612,10 @@ export class NewslettersService
         trigger: WorkflowExecutionTrigger.API,
         userId: ctx.userId,
       });
-      return await this.findOneScoped(result.newsletterId, ctx);
+      const newsletter = await this.findOneScoped(result.newsletterId, ctx);
+      return result.notice
+        ? { ...newsletter, notice: result.notice }
+        : newsletter;
     } catch (error: unknown) {
       // The workflow runner flattens action failures into a plain Error, so
       // a draft that could not be written against brand context is restored
@@ -640,7 +647,7 @@ export class NewslettersService
       this.projectNewsletterContext(newsletter),
     );
 
-    const harnessBrief = await this.resolveDraftHarnessBrief(
+    const { notice, text: harnessBrief } = await this.resolveDraftHarnessBrief(
       request,
       ctx,
       Boolean(brand),
@@ -650,22 +657,28 @@ export class NewslettersService
       harnessBrief,
       contextNewsletters,
     );
-    return { contextNewsletters, ctx, dto: request, prompt };
+    return {
+      contextNewsletters,
+      ctx,
+      dto: request,
+      ...(notice ? { notice } : {}),
+      prompt,
+    };
   }
 
   /**
    * The composed harness brief (org directive, brand voice, guardrails,
-   * criteria, examples), shared with the other copy kinds. A draft is never
-   * written without it: an unresolved brief fails the draft instead of
-   * letting a generic one through.
+   * criteria, examples), shared with the other copy kinds. When the brand's own
+   * rules cannot be read, the default packs write the draft and it carries a
+   * notice.
    */
   private async resolveDraftHarnessBrief(
     dto: GenerateNewsletterDraftDto,
     ctx: TenantContext,
     hasBrand: boolean,
-  ): Promise<string> {
+  ): Promise<{ notice?: string; text: string }> {
     const brief = hasBrand
-      ? await this.harnessGenerationService.resolveBrief({
+      ? await this.harnessGenerationService.resolveTextBrief({
           brandId: ctx.brandId,
           contentType: 'newsletter',
           includeContentMemory: true,
@@ -684,7 +697,8 @@ export class NewslettersService
       );
       throw new Error(DRAFT_BRAND_CONTEXT_UNAVAILABLE);
     }
-    return harnessBrief;
+    const notice = briefFallbackNotice(brief);
+    return { ...(notice ? { notice } : {}), text: harnessBrief };
   }
 
   private async generateDraftAction(
@@ -721,8 +735,10 @@ export class NewslettersService
 
   private async persistDraftAction(
     state: NewsletterGeneratedDraft,
-  ): Promise<{ newsletterId: string }> {
-    const { contextNewsletters, ctx, dto, generatedContent, prompt } = state;
+  ): Promise<{ newsletterId: string; notice?: string }> {
+    const { contextNewsletters, ctx, dto, generatedContent, notice, prompt } =
+      state;
+    const noticeResult = notice ? { notice } : {};
     const sourceRefs = dto.sourceRefs ?? [];
     const label = resolveDraftTitle(dto.topic, generatedContent);
     const summary = this.extractSummary(generatedContent);
@@ -744,14 +760,14 @@ export class NewslettersService
         payload,
         ctx,
       );
-      return { newsletterId: newsletter.id.toString() };
+      return { newsletterId: newsletter.id.toString(), ...noticeResult };
     }
 
     const newsletter = await this.createScoped(
       payload as CreateNewsletterDto,
       ctx,
     );
-    return { newsletterId: newsletter.id.toString() };
+    return { newsletterId: newsletter.id.toString(), ...noticeResult };
   }
 
   private readTopicsDto(value: unknown): GenerateNewsletterTopicsDto {

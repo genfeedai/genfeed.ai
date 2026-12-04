@@ -23,7 +23,9 @@ function setup(platform = 'instagram', conversationType = 'dm') {
         ]),
     },
   };
-  const generation = { generateReply: vi.fn().mockResolvedValue('Of course') };
+  const generation = {
+    generateReply: vi.fn().mockResolvedValue({ text: 'Of course' }),
+  };
   return {
     prisma,
     generation,
@@ -114,6 +116,25 @@ describe('Social inbox suggested reply', () => {
           line.length === 'inbound: '.length + CONVERSATION_MESSAGE_MAX_CHARS,
       ),
     ).toBe(true);
+  });
+
+  it('passes the default-style notice through with the draft', async () => {
+    const { service, generation } = setup();
+    generation.generateReply.mockResolvedValue({
+      notice: "Written with Genfeed's default style.",
+      text: 'Of course',
+    });
+
+    await expect(
+      service.suggestReply(
+        { organizationId: 'org-1', userId: 'user-1' },
+        'conversation-1',
+      ),
+    ).resolves.toEqual({
+      draft: 'Of course',
+      id: 'conversation-1',
+      notice: "Written with Genfeed's default style.",
+    });
   });
 
   it('distinguishes a public reply from a DM', async () => {
