@@ -17,6 +17,19 @@ const REPLICATE_OUTPUT_HOST_SUFFIXES: readonly string[] = [
 ];
 
 /**
+ * Exact hosts Replicate serves output from outside its own domains.
+ *
+ * Since December 2026 `black-forest-labs/flux-2-klein-4b` returns signed URLs
+ * on Replicate's AI gateway bucket on Cloudflare R2 (17 rejected deliveries
+ * between 2026-12-01 and 12-02). The host carries the owning account id, so it
+ * is pinned whole: `*.r2.cloudflarestorage.com` is rentable by anyone and would
+ * reopen the forged-callback SSRF this list exists to block.
+ */
+const REPLICATE_OUTPUT_EXACT_HOSTS: readonly string[] = [
+  'ai-gateway-outputs.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com',
+];
+
+/**
  * Whether `candidate` is an HTTPS URL on a Replicate-owned host.
  *
  * Plain `http:` is rejected outright: Replicate never serves output over it, and
@@ -43,8 +56,11 @@ export function isAllowedReplicateOutputUrl(
 
   const hostname = parsed.hostname.toLowerCase();
 
-  return REPLICATE_OUTPUT_HOST_SUFFIXES.some(
-    (suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`),
+  return (
+    REPLICATE_OUTPUT_EXACT_HOSTS.includes(hostname) ||
+    REPLICATE_OUTPUT_HOST_SUFFIXES.some(
+      (suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`),
+    )
   );
 }
 
