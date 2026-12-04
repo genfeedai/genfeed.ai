@@ -86,6 +86,7 @@
     "check:canonical-json-helpers": "bun run scripts/architecture/check-canonical-json-helpers.ts",
     "check:local-type-guards": "bun run scripts/architecture/check-local-type-guards.ts",
     "check:e2e-recordings": "bun run scripts/architecture/check-e2e-recordings.ts",
+    "check:provider-hosts": "bun run scripts/architecture/check-provider-hosts.ts",
     "check:twin-fixtures": "bun run scripts/architecture/check-twin-fixtures.ts",
     "check:mock-interaction-specs": "bun run scripts/architecture/check-mock-interaction-specs.ts",
     "check:package-layering": "bun run scripts/architecture/check-package-layering.ts",

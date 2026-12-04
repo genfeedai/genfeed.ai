@@ -118,6 +118,10 @@ const checks = [
     name: 'E2E recordings hold fixture data only (#7426)',
   },
   {
+    command: ['bun', 'run', 'scripts/architecture/check-provider-hosts.ts'],
+    name: 'Every outbound provider host has a twin or a reason (#12042)',
+  },
+  {
     command: ['bun', 'run', 'scripts/architecture/check-twin-fixtures.ts'],
     name: 'Provider twin fixtures hold fixture data only (#12041)',
   },
