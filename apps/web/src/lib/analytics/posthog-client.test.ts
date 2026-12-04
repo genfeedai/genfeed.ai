@@ -667,6 +667,176 @@ describe('authenticated feature flags', () => {
   });
 });
 
+describe('signup person properties (#12105)', () => {
+  const profile = {
+    email: 'ada@example.com',
+    name: 'Ada Lovelace',
+    organizationId: 'org-1',
+  };
+
+  let cookieSpy: { mockRestore: () => void } | null = null;
+
+  function stubConsentCookie(choice: 'denied' | 'granted'): void {
+    cookieSpy = vi
+      .spyOn(document, 'cookie', 'get')
+      .mockReturnValue(`genfeed_consent=${choice}`);
+  }
+
+  afterEach(() => {
+    cookieSpy?.mockRestore();
+    cookieSpy = null;
+  });
+
+  it('sets email, name and organization id as person properties for an external account', async () => {
+    const client = await loadClient();
+
+    client.identifyAnalyticsUser({
+      id: 'user-123',
+      isInternal: false,
+      profile,
+    });
+    client.initAnalytics();
+    await flushInit();
+
+    expect(mocks.posthogIdentify).toHaveBeenCalledWith(
+      'user-123',
+      {
+        email: 'ada@example.com',
+        name: 'Ada Lovelace',
+        organization_id: 'org-1',
+      },
+      { is_internal: false },
+    );
+  });
+
+  it('keeps an internal account id-only', async () => {
+    const client = await loadClient();
+
+    client.identifyAnalyticsUser({
+      id: 'user-123',
+      isInternal: true,
+      profile: { ...profile, email: 'me@genfeed.ai' },
+    });
+    client.initAnalytics();
+    await flushInit();
+
+    expect(mocks.posthogIdentify).toHaveBeenCalledWith(
+      'user-123',
+      { is_internal: true },
+      undefined,
+    );
+  });
+
+  it('keeps a visitor who declined consent id-only', async () => {
+    stubConsentCookie('denied');
+    const client = await loadClient();
+
+    client.identifyAnalyticsUser({
+      id: 'user-123',
+      isInternal: false,
+      profile,
+    });
+    client.initAnalytics();
+    await flushInit();
+
+    expect(mocks.posthogIdentify).toHaveBeenCalledWith('user-123', undefined, {
+      is_internal: false,
+    });
+  });
+
+  it('still sends the profile to a visitor who accepted consent', async () => {
+    stubConsentCookie('granted');
+    const client = await loadClient();
+
+    client.identifyAnalyticsUser({
+      id: 'user-123',
+      isInternal: false,
+      profile,
+    });
+    client.initAnalytics();
+    await flushInit();
+
+    expect(mocks.posthogIdentify).toHaveBeenCalledWith(
+      'user-123',
+      expect.objectContaining({ email: 'ada@example.com' }),
+      { is_internal: false },
+    );
+  });
+
+  it('lets only email, name and organization id through the person $set on an identify', async () => {
+    const client = await loadClient();
+    client.initAnalytics();
+    await flushInit();
+    const config = mocks.posthogInit.mock.calls[0]?.[1] as {
+      before_send: (event: unknown) => { $set: Record<string, unknown> };
+    };
+
+    const scrubbed = config.before_send({
+      $set: {
+        email: 'ada@example.com',
+        name: 'Ada Lovelace',
+        organization_id: 'org-1',
+        payment_email: 'ada@example.com',
+        prompt: 'a private prompt',
+      },
+      event: '$identify',
+      properties: { token: 'phc_testkey' },
+    });
+
+    expect(scrubbed.$set).toEqual({
+      email: 'ada@example.com',
+      name: 'Ada Lovelace',
+      organization_id: 'org-1',
+    });
+  });
+
+  it('refuses a malformed email or a name that is a URL in the person $set', async () => {
+    const client = await loadClient();
+    client.initAnalytics();
+    await flushInit();
+    const config = mocks.posthogInit.mock.calls[0]?.[1] as {
+      before_send: (event: unknown) => { $set: Record<string, unknown> };
+    };
+
+    const scrubbed = config.before_send({
+      $set: { email: 'not an email', name: 'https://evil.example/x' },
+      event: '$identify',
+      properties: { token: 'phc_testkey' },
+    });
+
+    expect(scrubbed.$set).toEqual({});
+  });
+
+  it('still drops an email on any other event, in properties and in $set', async () => {
+    const client = await loadClient();
+    client.initAnalytics();
+    await flushInit();
+    const config = mocks.posthogInit.mock.calls[0]?.[1] as {
+      before_send: (event: unknown) => {
+        $set: Record<string, unknown>;
+        properties: Record<string, unknown>;
+      };
+    };
+
+    const identify = config.before_send({
+      event: '$identify',
+      properties: {
+        email: 'ada@example.com',
+        owner: 'ada@example.com',
+        token: 'phc_testkey',
+      },
+    });
+    const pageview = config.before_send({
+      $set: { email: 'ada@example.com', name: 'Ada Lovelace' },
+      event: '$pageview',
+      properties: { token: 'phc_testkey' },
+    });
+
+    expect(identify.properties).toEqual({ token: 'phc_testkey' });
+    expect(pageview.$set).toEqual({});
+  });
+});
+
 describe('analytics identity lifecycle', () => {
   it('applies an organization identified before the SDK finishes loading', async () => {
     const client = await loadClient();

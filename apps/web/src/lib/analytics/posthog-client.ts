@@ -16,11 +16,23 @@ import {
 } from './analytics-events';
 import { sanitizeAnalyticsUrl } from './analytics-url';
 import {
+  CREDENTIAL_LIKE_RE,
+  EMAIL_LIKE_RE,
+  EMBEDDED_URL_RE,
+  PAYMENT_CARD_LIKE_RE,
+  URL_LIKE_RE,
+} from './analytics-value-patterns';
+import {
   type BrandOsFunnelStage,
   claimBrandOsFunnelStage,
   hasAcceptedBrandOsDraft,
   markBrandOsDraftAccepted,
 } from './brand-os-funnel-dedupe';
+import {
+  type AnalyticsUserProfile,
+  personProfileFor,
+  splitPersonProfile,
+} from './person-profile';
 
 const POSTHOG_PROJECT_KEY_PATTERN = /^phc_[A-Za-z0-9]+$/;
 
@@ -82,6 +94,7 @@ let shouldResetAnalytics = false;
 export interface AnalyticsUserIdentity {
   id: string;
   isInternal: boolean;
+  profile?: AnalyticsUserProfile;
 }
 
 const pendingAnalyticsEvents: PendingAnalyticsEvent[] = [];
@@ -134,21 +147,6 @@ const FREE_TEXT_PROPERTY_KEYS = new Set([
 const FREE_TEXT_PROPERTY_SUFFIX_PATTERN = /(?:^|_)(?:utm_term|ph_keyword)$/i;
 const SENSITIVE_PROPERTY_KEY_PATTERN =
   /(billing|card|completion|content|cookie|credential|cvv|email|message|password|payment|prompt|secret|stripe|text|token)/i;
-const EMAIL_LIKE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const CREDENTIAL_LIKE_RE =
-  /^(?:bearer\s+|eyJ[A-Za-z0-9_-]+\.|p(?:hc|hx)_[A-Za-z0-9]+|(?:pk|sk)_(?:live|test)_[A-Za-z0-9]+|(?:cs|pi|pm|seti|src|tok)_[A-Za-z0-9_]+$)/i;
-const PAYMENT_CARD_LIKE_RE = /^\d{13,19}$/;
-/**
- * A property value worth sanitising as a URL: absolute or path-relative, in
- * any scheme casing, after trimming (campaign params arrive verbatim).
- */
-const URL_LIKE_RE = /^(?:https?:\/\/|\/)/i;
-/**
- * Any other value still carrying a URL marker (`scheme:/`, `scheme:\`, `//`,
- * a URL embedded mid-string, backslash forms) cannot be templated safely, so
- * it is dropped rather than passed through.
- */
-const EMBEDDED_URL_RE = /[a-z][a-z0-9+.-]*:[\\/]|[\\/]{2}/i;
 /** Bound on recursion into nested property bags ($set/$set_once/$groups). */
 const MAX_SCRUB_DEPTH = 6;
 const BLOCKED_PROPERTY_VALUE = Symbol('blocked-analytics-property');
@@ -217,6 +215,17 @@ function scrubPropertyValue(value: unknown, depth: number): unknown {
   return scrubbed;
 }
 
+function scrubPersonSet(
+  eventName: string | undefined,
+  set: Record<string, unknown>,
+): unknown {
+  const { kept, rest } = splitPersonProfile(eventName, set);
+  return {
+    ...(scrubPropertyValue(rest, 0) as Record<string, unknown>),
+    ...kept,
+  };
+}
+
 /**
  * `before_send` hook — the final-payload scrub applied to every outbound event.
  * Runs after PostHog has assembled all auto-properties ($current_url, $referrer,
@@ -238,7 +247,7 @@ function scrubEventProperties(
   // posthog-js sends person updates (initial URL, referrer, campaign params)
   // as top-level `$set`/`$set_once`, outside `properties`.
   if (event?.$set) {
-    event.$set = scrubPropertyValue(event.$set, 0) as typeof event.$set;
+    event.$set = scrubPersonSet(event.event, event.$set) as typeof event.$set;
   }
   if (event?.$set_once) {
     event.$set_once = scrubPropertyValue(
@@ -545,9 +554,10 @@ function applyPendingIdentity(): void {
   try {
     // `true` is $set; `false` is $set_once so it never overwrites the
     // `is_internal: true` the server sets for internal organizations.
+    const profile = personProfileFor(pendingIdentity);
     client.identify(
       pendingIdentity.id,
-      pendingIdentity.isInternal ? { is_internal: true } : undefined,
+      pendingIdentity.isInternal ? { is_internal: true } : profile,
       pendingIdentity.isInternal ? undefined : { is_internal: false },
     );
   } catch {
@@ -762,8 +772,11 @@ export function initAnalytics(): void {
 
 /**
  * Identify the authenticated account for product analytics.
- * Only the canonical user id and an internal-account boolean leave the client;
- * email addresses and other profile fields remain private.
+ * The canonical user id and an internal-account boolean always go. For an
+ * external account whose visitor has not declined consent, the signup email,
+ * name and organization id also go as person properties (#12105), so the people
+ * who created an account can be followed up. Internal accounts and visitors who
+ * declined stay id-only.
  */
 export function identifyAnalyticsUser(identity: AnalyticsUserIdentity): void {
   if (!identity.id) {

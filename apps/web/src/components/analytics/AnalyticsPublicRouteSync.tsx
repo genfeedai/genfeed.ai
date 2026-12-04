@@ -12,6 +12,7 @@ import {
   isAnalyticsEnabled,
 } from '@/lib/analytics';
 import { ANALYTICS_APP_PUBLIC } from '@/lib/analytics/analytics-app';
+import { buildAnalyticsIdentity } from '@/lib/analytics/analytics-identity';
 import { setSentryAccountContext } from '@/lib/analytics/sentry-context';
 
 function EnabledAnalyticsPublicRouteSync() {
@@ -19,11 +20,8 @@ function EnabledAnalyticsPublicRouteSync() {
   const pathname = usePathname();
   const isLogoutRoute = pathname === APP_ROUTES.LOGOUT;
   const pageviewKey = `${user?.id ?? 'anonymous'}:public:${pathname}`;
-  const isInternal =
-    user?.primaryEmailAddress?.emailAddress
-      ?.trim()
-      .toLowerCase()
-      .endsWith('@genfeed.ai') === true;
+  const identityEmail = user?.primaryEmailAddress?.emailAddress ?? null;
+  const identityName = user?.fullName ?? null;
 
   // use-effect-audit: ignore reports to analytics, an external system
   useEffect(() => {
@@ -32,13 +30,19 @@ function EnabledAnalyticsPublicRouteSync() {
     }
 
     if (user?.id) {
-      identifyAnalyticsUser({ id: user.id, isInternal });
+      identifyAnalyticsUser(
+        buildAnalyticsIdentity({
+          fullName: identityName,
+          id: user.id,
+          primaryEmailAddress: { emailAddress: identityEmail },
+        }),
+      );
       clearAnalyticsOrganization();
       return;
     }
 
     ensureAnalyticsAnonymous();
-  }, [isAuthLoaded, isInternal, isLogoutRoute, user?.id]);
+  }, [identityEmail, identityName, isAuthLoaded, isLogoutRoute, user?.id]);
 
   // use-effect-audit: ignore reports to analytics, an external system
   useEffect(() => {

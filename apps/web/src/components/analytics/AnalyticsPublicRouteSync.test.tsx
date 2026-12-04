@@ -8,6 +8,7 @@ import AnalyticsPublicRouteSync from './AnalyticsPublicRouteSync';
 const mocks = vi.hoisted(() => ({
   authIsLoaded: true,
   authUser: null as {
+    fullName: string | null;
     id: string;
     primaryEmailAddress: { emailAddress: string | null } | null;
   } | null,
@@ -85,6 +86,7 @@ describe('AnalyticsPublicRouteSync', () => {
 
   it('preserves authenticated attribution for signed-in public callbacks', () => {
     mocks.authUser = {
+      fullName: 'Ada Lovelace',
       id: 'user-1',
       primaryEmailAddress: { emailAddress: 'user@example.com' },
     };
@@ -94,6 +96,7 @@ describe('AnalyticsPublicRouteSync', () => {
     expect(mocks.identifyUser).toHaveBeenCalledWith({
       id: 'user-1',
       isInternal: false,
+      profile: { email: 'user@example.com', name: 'Ada Lovelace' },
     });
     expect(mocks.clearOrganization).toHaveBeenCalledOnce();
     expect(mocks.clearOrganization.mock.invocationCallOrder[0]).toBeLessThan(
@@ -110,6 +113,7 @@ describe('AnalyticsPublicRouteSync', () => {
 
   it('leaves explicit logout lifecycle ownership to the logout page', () => {
     mocks.authUser = {
+      fullName: null,
       id: 'user-1',
       primaryEmailAddress: { emailAddress: 'user@example.com' },
     };

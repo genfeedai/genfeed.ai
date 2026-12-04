@@ -13,7 +13,7 @@ describe('app/(protected)/protected-layout-client.tsx', () => {
     expect(source).toContain('initialBootstrap?.platformFlags');
     expect(source).toContain('<FeatureFlagProvider defaults={platformFlags}>');
     expect(source).not.toContain('subscribeAnalyticsFeatureFlags');
-    expect(source).toContain("endsWith('@genfeed.ai')");
+    expect(source).toContain('buildAnalyticsIdentity(');
   });
 
   it('gates module routes outside the shell error boundaries', () => {

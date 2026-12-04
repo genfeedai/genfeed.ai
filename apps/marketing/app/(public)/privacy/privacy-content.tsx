@@ -38,6 +38,16 @@ const privacyPolicySections = [
   },
   {
     content: [
+      'Inside the Genfeed app we use PostHog for product analytics. When you create an account or sign in, we send PostHog your account email, your name and your organization id, together with which pages and features you use. We do this to understand how people sign up and to follow up with the people who created an account. We do not send the content you create, and we do not sell this data or use it for advertising.',
+      'If you press Decline in the consent banner, PostHog receives only an opaque account id: no email, no name and no organization. Our own team’s accounts also stay id-only.',
+      'The app stores a first-party PostHog identifier in your browser’s local storage and a cookie. We keep your PostHog profile until you ask us to delete it. To delete it, email privacy@genfeed.ai from the address on your Genfeed account with the subject Data deletion request, and we delete the profile and confirm by email.',
+    ],
+    id: 'product-analytics',
+    shortLabel: 'Analytics',
+    title: 'Product analytics',
+  },
+  {
+    content: [
       'When you sign in with Google or connect a Google service, Genfeed receives only the data the features you use need: your name, email address, and profile photo for Google sign-in; your YouTube channel details, videos, comments, live chat, and channel analytics for YouTube; the Google Ads accounts and campaign data you authorize for Google Ads; and search performance data for the properties you authorize in Google Search Console.',
       'We use this data to show your content and analytics in Genfeed and to upload videos and post the comment and live chat replies you create or configure. OAuth tokens are encrypted at rest. We do not sell Google user data, use it for advertising, or use it to develop, improve, or train generalized AI or machine learning models. We call Google’s APIs only to run the features you use, and we never use your connection to collect or refresh data for our own purposes. Genfeed staff may access Google data already stored in our systems when you ask us for support, to operate and troubleshoot the service, to investigate a security issue or abuse, or when the law requires it.',
       'How we protect Google data: OAuth access and refresh tokens are encrypted with AES-256-GCM before they are stored, and the encryption key is kept in the server configuration, not in the database. Google data moves between your browser, Genfeed and Google over HTTPS. Inside Genfeed, Google data you connect is available only to members of the workspace that connected it, and Genfeed staff access is limited to the cases above.',
@@ -160,7 +170,7 @@ const privacyRights = [
   },
   {
     description:
-      'Genfeed measures its ads with Google tags. For visitors in the EU, the UK and Switzerland these tags set no cookies until you press Accept in the banner. Everywhere else they run by default. Press Decline to refuse, or use Privacy choices in the footer to change your answer at any time; your answer is kept in one cookie named genfeed_consent for a year. Our own analytics are cookieless. You can also control cookies through your browser settings.',
+      'Genfeed measures its ads with Google tags. For visitors in the EU, the UK and Switzerland these tags set no cookies until you press Accept in the banner. Everywhere else they run by default. Press Decline to refuse, or use Privacy choices in the footer to change your answer at any time; your answer is kept in one cookie named genfeed_consent for a year. The analytics on our marketing pages are cookieless and anonymous; the app’s product analytics are described under Product analytics above. You can also control cookies through your browser settings.',
     icon: Cookie,
     shortLabel: 'Cookies',
     title: 'Cookie policy',
