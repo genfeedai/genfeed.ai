@@ -286,8 +286,10 @@ describe('proactive organization to strategy run and attributed draft integratio
         findMany: vi.fn(async () => organizations),
       },
       workflow: {
-        findFirst: vi.fn(async () =>
-          installed ? { id: 'tenant-control' } : null,
+        // The sweep batches the installed-template lookup into one
+        // findMany per organization page (#12272).
+        findMany: vi.fn(async () =>
+          installed ? [{ organizationId: 'org' }] : [],
         ),
       },
       agentStrategy: {
