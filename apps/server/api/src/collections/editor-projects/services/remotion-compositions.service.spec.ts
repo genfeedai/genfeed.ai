@@ -161,6 +161,17 @@ describe('Remotion composition lifecycle', () => {
     await expect(
       service.authorizeBrand(user, 'brand-1'),
     ).resolves.toBeUndefined();
+    expect(prisma.member.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: {
+          brands: { select: { id: true } },
+          role: { select: { key: true } },
+        },
+      }),
+    );
+    expect(prisma.member.findFirst.mock.calls[0]?.[0]).not.toHaveProperty(
+      'include',
+    );
     prisma.member.findFirst.mockResolvedValueOnce({
       brands: [{ id: 'brand-1' }],
       role: { key: MemberRole.USER },
@@ -199,6 +210,10 @@ describe('Remotion composition lifecycle', () => {
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
     expect(prisma.ingredient.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
+        select: {
+          id: true,
+          metadata: { select: { duration: true } },
+        },
         where: expect.objectContaining({
           id: 'source-1',
           organizationId: 'org-1',
@@ -206,6 +221,9 @@ describe('Remotion composition lifecycle', () => {
           isDeleted: false,
         }),
       }),
+    );
+    expect(prisma.ingredient.findFirst.mock.calls[0]?.[0]).not.toHaveProperty(
+      'include',
     );
   });
 

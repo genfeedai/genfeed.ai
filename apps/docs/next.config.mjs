@@ -12,11 +12,10 @@ const withNextra = nextra({
 export default withNextra({
   agentRules: false,
   experimental: {
-    // Nextra builds its own config, so this app never passes through
-    // `createAppNextConfig()` and has to opt in separately. Inlining the
-    // route's CSS into <head> drops the render-blocking stylesheet request
-    // that otherwise gates first paint on every docs page.
-    inlineCss: true,
+    // Docs pages are mostly static copy. Inlined CSS is duplicated across
+    // responses and cannot be cached between pages, so serve one cached
+    // stylesheet instead (matching apps/marketing/next.config.ts).
+    inlineCss: false,
   },
   images: {
     // Documentation media is delivered by the existing CDN pipeline.

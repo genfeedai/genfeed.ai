@@ -113,14 +113,14 @@ describe('CreditDeductionQueueService', () => {
     ['queueDeduction', 'deduct-credits'],
     ['queueByokUsage', 'record-byok-usage'],
   ] as const)(
-    '%s retains accepted generation charges with the seven day retry window',
+    '%s retains accepted generation charges with bounded failed-job retention and the seven day retry window',
     async (method, name) => {
       await service[method](charge({ ...accepted, type: name }));
 
       expect(jobs[0]?.opts).toMatchObject({
         attempts: 20_160,
         backoff: { delay: 30_000, type: 'fixed' },
-        removeOnFail: false,
+        removeOnFail: { age: 30 * 24 * 3600, count: 5000 },
       });
     },
   );

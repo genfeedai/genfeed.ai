@@ -52,6 +52,7 @@ const matches = (row: Row, where: Where): boolean =>
 describe('AgentCampaignsService tenant boundaries', () => {
   let db: Database;
   let failStrategyNumber: number | undefined;
+  let lastCampaignFindFirstArgs: Record<string, unknown> | undefined;
   let service: AgentCampaignsService;
 
   const campaign = () => db.campaigns[0];
@@ -99,10 +100,22 @@ describe('AgentCampaignsService tenant boundaries', () => {
       ],
     };
     failStrategyNumber = undefined;
+    lastCampaignFindFirstArgs = undefined;
 
     const withAgents = (row: Campaign) => {
       const { agentIds, ...rest } = row;
       return { ...rest, agents: agentIds.map((id) => ({ id })) };
+    };
+    const projectRow = (
+      row: Record<string, unknown>,
+      select?: Record<string, unknown>,
+    ): Record<string, unknown> => {
+      if (!select) return row;
+      return Object.fromEntries(
+        Object.entries(select)
+          .filter(([, enabled]) => Boolean(enabled))
+          .map(([key]) => [key, row[key]]),
+      );
     };
     const linked = (relation: unknown, current: string[]) => {
       const { connect, set } = (relation ?? {}) as Relation;
@@ -122,11 +135,16 @@ describe('AgentCampaignsService tenant boundaries', () => {
           db.campaigns.push(row);
           return withAgents(row);
         },
-        findFirst: async ({ where }: { where: Where }) => {
+        findFirst: async (args: {
+          include?: Record<string, unknown>;
+          select?: Record<string, unknown>;
+          where: Where;
+        }) => {
+          lastCampaignFindFirstArgs = args;
           const row = db.campaigns.find((candidate) =>
-            matches(candidate, where),
+            matches(candidate, args.where),
           );
-          return row ? withAgents(row) : null;
+          return row ? projectRow(withAgents(row), args.select) : null;
         },
         update: async ({ data, where }: { data: Row; where: Where }) => {
           const row = db.campaigns.find((candidate) =>
@@ -327,6 +345,29 @@ describe('AgentCampaignsService tenant boundaries', () => {
       expect(campaign()).toMatchObject({
         agentIds: ['agent-1', 'agent-2'],
         campaignLeadStrategyId: 'agent-2',
+      });
+      expect(lastCampaignFindFirstArgs).toMatchObject({
+        select: {
+          agents: { select: { id: true } },
+          brandId: true,
+          campaignLeadStrategyId: true,
+          config: true,
+          organizationId: true,
+        },
+      });
+      expect(lastCampaignFindFirstArgs).not.toHaveProperty('include');
+    });
+
+    it('projects only agent ids in findOneById', async () => {
+      seedCampaign();
+
+      const found = await service.findOneById('program-1', 'org-1');
+
+      expect(found?.agents).toEqual(['agent-1']);
+      expect(lastCampaignFindFirstArgs).toMatchObject({
+        include: {
+          agents: { select: { id: true } },
+        },
       });
     });
 

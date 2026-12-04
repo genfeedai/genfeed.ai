@@ -72,7 +72,12 @@ export class BrandRemixSceneGenerationService {
         groupId,
         category,
       }),
-      include: { metadata: true },
+      select: {
+        id: true,
+        s3Key: true,
+        sourceActionId: true,
+        status: true,
+      },
     });
     if (!asset || asset.sourceActionId?.startsWith('remix-source:'))
       throw new ConflictException(
@@ -200,6 +205,41 @@ export class BrandRemixSceneGenerationService {
       );
     return reconcileOnly ? !isInFlight : false;
   }
+  private async findStageAsset(
+    organizationId: string,
+    brandId: string,
+    groupId: string,
+    category: 'IMAGE' | 'AVATAR',
+    stage: SceneStage,
+    saved: SavedRemixScene,
+  ) {
+    // A retried attempt keeps its group; abandoned placeholders are excluded
+    // so an old FAILED row never stands in for the live attempt.
+    return this.prisma.ingredient.findFirst({
+      where: scopedWhere(organizationId, {
+        brandId,
+        groupId,
+        category,
+        ...(stage.assetId
+          ? { id: stage.assetId }
+          : { id: { notIn: saved.replacedAssetIds } }),
+      }),
+      select: {
+        id: true,
+        s3Key: true,
+        sourceActionId: true,
+        status: true,
+        metadata: {
+          select: {
+            externalId: true,
+            externalProvider: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   private async reconcileSubmittedStage(
     organizationId: string,
     runId: string,
@@ -214,20 +254,14 @@ export class BrandRemixSceneGenerationService {
     category: 'IMAGE' | 'AVATAR',
     reconcileOnly: boolean,
   ): Promise<'ready' | 'failed' | 'processing' | 'undispatched'> {
-    // A retried attempt keeps its group; abandoned placeholders are excluded
-    // so an old FAILED row never stands in for the live attempt.
-    const found = await this.prisma.ingredient.findFirst({
-      where: scopedWhere(organizationId, {
-        brandId,
-        groupId,
-        category,
-        ...(stage.assetId
-          ? { id: stage.assetId }
-          : { id: { notIn: saved.replacedAssetIds } }),
-      }),
-      include: { metadata: true },
-      orderBy: { createdAt: 'desc' },
-    });
+    const found = await this.findStageAsset(
+      organizationId,
+      brandId,
+      groupId,
+      category,
+      stage,
+      saved,
+    );
     const acceptedLine = quote.items.find(
       (item) =>
         item.sceneId === sceneId &&

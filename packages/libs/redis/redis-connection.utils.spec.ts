@@ -2,12 +2,14 @@ import {
   BullMQConnectionProfile,
   buildBullMQConnection,
   buildIoRedisClientOptions,
+  createSharedBullMQProducerConnection,
   parseRedisConnection,
   parseRedisConnectionForWorkload,
   RedisWorkload,
   resolveBullMQWorkerConnectionProfile,
 } from '@libs/redis/redis-connection.utils';
-import { describe, expect, it } from 'vitest';
+import { Queue, Worker } from 'bullmq';
+import { describe, expect, it, vi } from 'vitest';
 
 /** Build a config accessor from a plain env map for the workload tests. */
 function envAccessor(env: Record<string, string | boolean | number>) {
@@ -283,5 +285,123 @@ describe('parseRedisConnectionForWorkload — workload isolation (#1186)', () =>
     expect(socket.password).toBe('secret-from-ssm');
     expect(socket.tls).toBe(true);
     expect(socket.db).toBe(3);
+  });
+});
+
+interface BullMqRedisBackendInternals {
+  blockingConnection?: {
+    _client: unknown;
+    extraOptions: { blocking: boolean; shared: boolean };
+    opts: { maxRetriesPerRequest?: number | null };
+  };
+  connection: {
+    _client: unknown;
+    extraOptions: { blocking: boolean; shared: boolean };
+    skipVersionCheck: boolean;
+  };
+}
+
+describe('createSharedBullMQProducerConnection', () => {
+  const localConfig = {
+    db: 0,
+    host: '127.0.0.1',
+    port: 6399,
+    tls: false,
+    url: 'redis://127.0.0.1:6399',
+  };
+
+  it('shares one non-blocking client across multiple queues while giving workers dedicated blocking connections', async () => {
+    const shared = createSharedBullMQProducerConnection(
+      localConfig,
+      BullMQConnectionProfile.WORKER,
+    );
+    const firstQueue = new Queue('shared-conn-q1', {
+      connection: shared.client,
+    });
+    const secondQueue = new Queue('shared-conn-q2', {
+      connection: shared.client,
+    });
+    const worker = new Worker('shared-conn-q1', async () => undefined, {
+      autorun: false,
+      connection: shared.client,
+    });
+
+    try {
+      const firstBackend =
+        firstQueue.getBackend() as unknown as BullMqRedisBackendInternals;
+      const secondBackend =
+        secondQueue.getBackend() as unknown as BullMqRedisBackendInternals;
+      const workerBackend =
+        worker.getBackend() as unknown as BullMqRedisBackendInternals;
+
+      expect(firstBackend.connection.extraOptions).toMatchObject({
+        blocking: false,
+        shared: true,
+      });
+      expect(firstBackend.connection.skipVersionCheck).toBe(true);
+      expect(secondBackend.connection.extraOptions).toMatchObject({
+        blocking: false,
+        shared: true,
+      });
+      expect(firstBackend.connection._client).toBe(
+        secondBackend.connection._client,
+      );
+
+      expect(workerBackend.connection.extraOptions).toMatchObject({
+        blocking: false,
+        shared: true,
+      });
+      expect(workerBackend.connection._client).toBe(
+        firstBackend.connection._client,
+      );
+      expect(workerBackend.blockingConnection?.extraOptions).toMatchObject({
+        blocking: true,
+        shared: false,
+      });
+      expect(workerBackend.blockingConnection?._client).not.toBe(
+        firstBackend.connection._client,
+      );
+      expect(
+        workerBackend.blockingConnection?.opts.maxRetriesPerRequest,
+      ).toBeNull();
+    } finally {
+      await worker.close();
+      await firstQueue.close();
+      await secondQueue.close();
+      await shared.close();
+    }
+  });
+
+  it('closes idempotently and disconnects without opening a socket when not ready', async () => {
+    const shared = createSharedBullMQProducerConnection(localConfig);
+    const disconnectSpy = vi.spyOn(shared.client, 'disconnect');
+    const quitSpy = vi.spyOn(shared.client, 'quit');
+
+    expect(shared.client.status).toBe('wait');
+
+    await shared.close();
+    await shared.close();
+
+    expect(disconnectSpy).toHaveBeenCalledTimes(1);
+    expect(quitSpy).not.toHaveBeenCalled();
+  });
+
+  it('sends QUIT when the shared client is ready and falls back to disconnect on quit failure', async () => {
+    const shared = createSharedBullMQProducerConnection(localConfig);
+    Object.defineProperty(shared.client, 'status', {
+      configurable: true,
+      value: 'ready',
+    });
+    const quitSpy = vi
+      .spyOn(shared.client, 'quit')
+      .mockRejectedValueOnce(new Error('socket closed'));
+    const disconnectSpy = vi
+      .spyOn(shared.client, 'disconnect')
+      .mockImplementation(() => undefined);
+
+    await shared.close();
+
+    expect(quitSpy).toHaveBeenCalledTimes(1);
+    expect(disconnectSpy).toHaveBeenCalledTimes(1);
   });
 });

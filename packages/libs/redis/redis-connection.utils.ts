@@ -1,3 +1,5 @@
+import Redis from 'ioredis';
+
 const URL_SCHEME_PREFIX_PATTERN = /^.*:\/\//;
 
 /**
@@ -297,5 +299,75 @@ export function buildBullMQConnection(
     retryStrategy: isWorker ? bullMQWorkerRetryStrategy : redisReconnectBackoff,
     skipVersionCheck: true,
     ...(config.tls && { tls: {} }),
+  };
+}
+
+/**
+ * Lifecycle handle for a single non-blocking `ioredis` connection shared across
+ * BullMQ `Queue` producers (and worker non-blocking main connections).
+ *
+ * Passing a live `Redis` instance as BullMQ's `connection` causes every `Queue`
+ * to share that single TCP/TLS socket (`shared: true`), while every `Worker`
+ * automatically duplicates it into a dedicated blocking connection for
+ * `BZPOPMIN`. Because BullMQ leaves caller-owned clients open on `queue.close()`,
+ * the owner must invoke {@link close} during application shutdown.
+ */
+export interface SharedBullMQProducerConnection {
+  readonly client: Redis;
+  close(): Promise<void>;
+}
+
+/**
+ * Create a single shared `ioredis` client configured for BullMQ producers.
+ *
+ * Uses `lazyConnect: true` so no socket opens until the first queue or worker
+ * initializes. Attaches a fallback `error` listener so startup/shutdown races
+ * never surface as uncaught `Unhandled 'error' event` crashes while still
+ * allowing BullMQ queues and workers to observe every error via their own
+ * listeners.
+ */
+export function createSharedBullMQProducerConnection(
+  config: ParsedRedisConfig,
+  profile: BullMQConnectionProfile = BullMQConnectionProfile.PRODUCER,
+): SharedBullMQProducerConnection {
+  const options = buildBullMQConnection(config, profile);
+  const client = new Redis(options);
+  const fallbackErrorHandler = (): void => {
+    // BullMQ attaches its own error listeners on Queue/Worker instances;
+    // keeping a fallback listener prevents uncaught EventEmitter crashes
+    // before the first queue initializes or after the last queue closes.
+  };
+  client.on('error', fallbackErrorHandler);
+
+  let closePromise: Promise<void> | undefined;
+
+  return {
+    client,
+    close(): Promise<void> {
+      if (closePromise !== undefined) {
+        return closePromise;
+      }
+
+      closePromise = (async () => {
+        try {
+          if (client.status === 'end') {
+            return;
+          }
+          if (client.status !== 'ready') {
+            client.disconnect();
+            return;
+          }
+          try {
+            await client.quit();
+          } catch {
+            client.disconnect();
+          }
+        } finally {
+          client.off('error', fallbackErrorHandler);
+        }
+      })();
+
+      return closePromise;
+    },
   };
 }
