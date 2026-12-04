@@ -61,7 +61,7 @@ export type AdminSystemUseFilter =
   | typeof SYSTEM_USE_NONE;
 
 /** Legacy and retired models stay hidden until the operator asks for them. */
-export const DEFAULT_ADMIN_MODEL_LIFECYCLES: ModelLifecycle[] = [
+const DEFAULT_ADMIN_MODEL_LIFECYCLES: ModelLifecycle[] = [
   ModelLifecycle.RECOMMENDED,
   ModelLifecycle.AVAILABLE,
 ];

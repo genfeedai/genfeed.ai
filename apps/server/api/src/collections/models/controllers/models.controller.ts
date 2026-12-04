@@ -1,12 +1,10 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CreateModelDto } from '@api/collections/models/dto/create-model.dto';
-import {
-  ModelsQueryDto,
-  SYSTEM_USE_NONE,
-} from '@api/collections/models/dto/models-query.dto';
+import { ModelsQueryDto } from '@api/collections/models/dto/models-query.dto';
 import { UpdateModelDto } from '@api/collections/models/dto/update-model.dto';
 import { type ModelDocument } from '@api/collections/models/schemas/model.schema';
 import { ModelsService } from '@api/collections/models/services/models.service';
+import { withLifecycleAndSystemUse } from '@api/collections/models/utils/model-list-filters.util';
 import { buildModelListOrderBy } from '@api/collections/models/utils/model-list-order.util';
 import { readUnpriceableModelIds } from '@api/collections/models/utils/unpriceable-model-ids.cache';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
@@ -24,15 +22,7 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
-import {
-  ApiKeyScope,
-  ModelLifecycle,
-  type SystemModelPinStatus,
-} from '@genfeedai/contracts';
-import {
-  getSystemModelKeysByStatus,
-  SYSTEM_PINNED_MODEL_KEYS,
-} from '@genfeedai/contracts/constants';
+import { ApiKeyScope, ModelLifecycle } from '@genfeedai/contracts';
 import type {
   IModelProviderContracts,
   JsonApiCollectionResponse,
@@ -143,7 +133,7 @@ export class ModelsController extends BaseCRUDController<
       ];
     }
 
-    matchConditions = this.withLifecycleAndSystemUse(matchConditions, query);
+    matchConditions = withLifecycleAndSystemUse(matchConditions, query);
 
     // A catalog group (several categories) wins over a single category.
     if (query.categories?.length) {
@@ -190,47 +180,6 @@ export class ModelsController extends BaseCRUDController<
       orderBy: buildModelListOrderBy(query.sort),
       where: matchConditions,
     };
-  }
-
-  /**
-   * Lifecycle hides models by stage, but a model the system pins to an operation
-   * always stays listed. System use narrows to the models in those states.
-   */
-  private withLifecycleAndSystemUse(
-    matchConditions: MatchConditions,
-    query: ModelsQueryDto,
-  ): MatchConditions {
-    const clauses: unknown[] = [];
-
-    if (query.lifecycles?.length) {
-      clauses.push({
-        OR: [
-          { lifecycle: { in: query.lifecycles } },
-          { key: { in: SYSTEM_PINNED_MODEL_KEYS } },
-        ],
-      });
-    }
-
-    if (query.systemUse?.length) {
-      const statuses = query.systemUse.filter(
-        (value): value is SystemModelPinStatus => value !== SYSTEM_USE_NONE,
-      );
-      const systemUse: unknown[] = [];
-      if (statuses.length > 0) {
-        systemUse.push({ key: { in: getSystemModelKeysByStatus(statuses) } });
-      }
-      if (query.systemUse.includes(SYSTEM_USE_NONE)) {
-        systemUse.push({ key: { notIn: SYSTEM_PINNED_MODEL_KEYS } });
-      }
-      clauses.push({ OR: systemUse });
-    }
-
-    if (clauses.length === 0) return matchConditions;
-
-    const existing = Array.isArray(matchConditions.AND)
-      ? matchConditions.AND
-      : [];
-    return { ...matchConditions, AND: [...existing, ...clauses] };
   }
 
   private buildRegistryStatusFilter(
