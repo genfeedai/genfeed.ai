@@ -61,7 +61,7 @@ export type HarnessProfileSeedPayload = {
 };
 
 /** Identity of a rule line: case and spacing do not make a different rule. */
-export function seedRuleKey(value: string): string {
+function seedRuleKey(value: string): string {
   return value.trim().replace(WHITESPACE_PATTERN, ' ').toLowerCase();
 }
 
