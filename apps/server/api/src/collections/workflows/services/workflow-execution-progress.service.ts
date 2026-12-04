@@ -1,6 +1,9 @@
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { WorkflowExecutionStatus } from '@genfeedai/contracts';
+import {
+  WorkflowExecutionStatus,
+  type WorkflowNodeResultStatus,
+} from '@genfeedai/contracts';
 import type {
   ExecutableNode,
   ExecutableWorkflow,
@@ -81,7 +84,7 @@ export class WorkflowExecutionProgressService {
     nodeId: string,
     nodeType: string,
     updates: {
-      status: WorkflowExecutionStatus | 'SKIPPED';
+      status: WorkflowNodeResultStatus;
       output?: Record<string, unknown>;
       error?: string;
       startedAt?: Date;

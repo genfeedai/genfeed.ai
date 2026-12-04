@@ -79,8 +79,9 @@ export function getBadgeStatus(status: string): BadgeStatus {
     case 'draft':
     case 'private':
     case 'unlisted':
-    case 'skipped':
       return fromCanonical('planned', 'Draft', 'secondary');
+    case 'skipped':
+      return fromCanonical('planned', 'Skipped', 'secondary');
 
     // Content type badges
     case 'image':

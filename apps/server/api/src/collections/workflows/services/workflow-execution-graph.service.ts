@@ -1,4 +1,5 @@
 import type { NodeExecutionSummary } from '@api/collections/workflows/services/workflow-executor.types';
+import { WORKFLOW_NODE_RESULT_SKIPPED } from '@genfeedai/contracts';
 import {
   type ExecutableEdge,
   type ExecutableNode,
@@ -267,7 +268,7 @@ export class WorkflowExecutionGraphService {
         startedAt: nodeResult.startedAt,
         status:
           nodeResult.status === 'skipped'
-            ? 'SKIPPED'
+            ? WORKFLOW_NODE_RESULT_SKIPPED
             : mapEngineNodeStatus(nodeResult.status),
       });
     }

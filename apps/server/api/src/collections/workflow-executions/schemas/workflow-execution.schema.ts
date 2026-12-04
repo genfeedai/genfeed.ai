@@ -1,11 +1,11 @@
-import type { WorkflowExecutionStatus } from '@genfeedai/contracts';
+import type { WorkflowNodeResultStatus } from '@genfeedai/contracts';
 import type { WorkflowAccounting } from '@genfeedai/contracts/interfaces';
 import type { WorkflowExecution as PrismaWorkflowExecution } from '@genfeedai/prisma';
 
 export type WorkflowNodeResult = {
   nodeId: string;
   nodeType: string;
-  status: WorkflowExecutionStatus | 'SKIPPED';
+  status: WorkflowNodeResultStatus;
   input?: Record<string, unknown>;
   output?: Record<string, unknown>;
   error?: string;

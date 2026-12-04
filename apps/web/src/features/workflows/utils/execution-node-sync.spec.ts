@@ -1,5 +1,6 @@
 import {
   ReviewGateStatus,
+  WORKFLOW_NODE_RESULT_SKIPPED,
   WorkflowExecutionStatus,
   WorkflowNodeStatus,
 } from '@genfeedai/contracts';
@@ -160,5 +161,15 @@ describe('execution-node-sync', () => {
     });
 
     expect(patch?.patch.status).toBe(WorkflowNodeStatus.IDLE);
+  });
+
+  it('shows a skipped node as complete, never idle', () => {
+    const patch = buildExecutionNodePatch({
+      nodeId: 'node-1',
+      nodeType: 'postReply',
+      status: WORKFLOW_NODE_RESULT_SKIPPED,
+    });
+
+    expect(patch?.patch.status).toBe(WorkflowNodeStatus.COMPLETE);
   });
 });

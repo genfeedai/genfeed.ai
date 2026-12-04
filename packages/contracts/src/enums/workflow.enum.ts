@@ -45,6 +45,21 @@ export enum WorkflowExecutionStatus {
 }
 
 /**
+ * A node the run reached but did not execute: a variation branch that was not
+ * picked, or a node behind a failure branch that was not taken. It is a node
+ * result status only, never an execution status.
+ */
+export const WORKFLOW_NODE_RESULT_SKIPPED = 'SKIPPED' as const;
+
+/**
+ * Status of one node's result in a run: an execution status label, or
+ * `SKIPPED`. Node results arrive over the API with this vocabulary.
+ */
+export type WorkflowNodeResultStatus =
+  | WorkflowExecutionStatus
+  | typeof WORKFLOW_NODE_RESULT_SKIPPED;
+
+/**
  * Legal execution status edges, as written by the API today (#9734):
  *
  * - `createExecution` inserts PENDING.

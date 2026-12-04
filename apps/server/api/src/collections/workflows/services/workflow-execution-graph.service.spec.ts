@@ -347,4 +347,36 @@ describe('WorkflowExecutionGraphService mixed data/control paths', () => {
       ).toBe(true);
     },
   );
+
+  describe('buildNodeSummaries', () => {
+    const service = new WorkflowExecutionGraphService();
+    const buildResult = (
+      statuses: Record<string, NodeExecutionResult['status']>,
+    ) =>
+      ({
+        completedAt: new Date(),
+        nodeResults: new Map(
+          Object.entries(statuses).map(([nodeId, status]) => [
+            nodeId,
+            { nodeId, retryCount: 0, status } as NodeExecutionResult,
+          ]),
+        ),
+        runId: 'run_1',
+        startedAt: new Date(),
+        status: 'completed',
+        totalCreditsUsed: 0,
+        workflowId: 'wf_1',
+      }) as unknown as Parameters<typeof service.buildNodeSummaries>[0];
+
+    it('reports every skipped node as SKIPPED, whatever skipped it', () => {
+      const summaries = service.buildNodeSummaries(
+        buildResult({ done: 'completed', skippedNode: 'skipped' }),
+        [],
+      );
+
+      expect(
+        Object.fromEntries(summaries.map((s) => [s.nodeId, s.status])),
+      ).toEqual({ done: 'COMPLETED', skippedNode: 'SKIPPED' });
+    });
+  });
 });

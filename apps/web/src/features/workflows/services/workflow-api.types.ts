@@ -1,6 +1,7 @@
 import type {
   IngredientStatus,
   WorkflowExecutionStatus,
+  WorkflowNodeResultStatus,
 } from '@genfeedai/contracts';
 import type {
   IFeaturedWorkflowSummary,
@@ -163,7 +164,7 @@ export interface ResumeExecutionResult {
 export interface ExecutionNodeResult {
   nodeId: string;
   nodeType: string;
-  status: WorkflowExecutionStatus;
+  status: WorkflowNodeResultStatus;
   input?: Record<string, unknown>;
   output?: Record<string, unknown>;
   error?: string;
