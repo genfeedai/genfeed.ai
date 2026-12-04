@@ -589,13 +589,24 @@ export async function patchPostWithLearning(
         isDeleted: false,
         targetExecutionState: TargetExecutionState.DRAFT,
       },
-      select: { brandId: true, id: true, sourceActionId: true, userId: true },
+      select: {
+        brandId: true,
+        id: true,
+        source: true,
+        sourceActionId: true,
+        userId: true,
+      },
     });
+    // A draft an agent saved from supplied text has no generation receipt;
+    // it is still the caller's own agent draft.
     if (
       !draft ||
-      !(
-        await readPostGenerationReceipts(tx, draftScope.organizationId, [draft])
-      ).has(id)
+      (draft.source !== 'agent' &&
+        !(
+          await readPostGenerationReceipts(tx, draftScope.organizationId, [
+            draft,
+          ])
+        ).has(id))
     ) {
       throw new NotFoundException('Generated draft post', id);
     }

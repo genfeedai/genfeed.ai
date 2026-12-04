@@ -368,6 +368,76 @@ describe('PostGroupContractService', () => {
     );
   });
 
+  describe('calendar placement (scheduledAt)', () => {
+    const staleGroup = () =>
+      makeGroup({ scheduledAt: new Date('2026-07-22T12:00:00.000Z') });
+
+    it('places a queued release at its target schedule after a target was rescheduled alone', () => {
+      const release = service.toReleaseGroup(staleGroup(), [
+        makeTarget({ scheduledDate: new Date('2026-07-25T12:00:00.000Z') }),
+      ]);
+
+      expect(release.scheduledAt).toBe('2026-07-25T12:00:00.000Z');
+    });
+
+    it('places a queued release at its earliest active target and ignores cancelled and skipped ones', () => {
+      const release = service.toReleaseGroup(staleGroup(), [
+        makeTarget({
+          id: 'target-cancelled',
+          scheduledDate: new Date('2026-07-21T09:00:00.000Z'),
+          targetExecutionState: TargetExecutionState.CANCELLED,
+        }),
+        makeTarget({
+          id: 'target-skipped',
+          scheduledDate: new Date('2026-07-21T10:00:00.000Z'),
+          targetExecutionState: TargetExecutionState.SKIPPED,
+        }),
+        makeTarget({
+          id: 'target-later',
+          scheduledDate: new Date('2026-07-26T12:00:00.000Z'),
+        }),
+        makeTarget({
+          id: 'target-earlier',
+          scheduledDate: new Date('2026-07-24T12:00:00.000Z'),
+        }),
+      ]);
+
+      expect(release.scheduledAt).toBe('2026-07-24T12:00:00.000Z');
+    });
+
+    it('keeps the group date when no active target has a schedule', () => {
+      const release = service.toReleaseGroup(staleGroup(), [
+        makeTarget({
+          scheduledDate: null,
+          targetExecutionState: TargetExecutionState.DRAFT,
+        }),
+      ]);
+
+      expect(release.scheduledAt).toBe('2026-07-22T12:00:00.000Z');
+    });
+
+    it('keeps a live release where it was placed', () => {
+      const release = service.toReleaseGroup(staleGroup(), [
+        makeTarget({
+          publishedAt: new Date('2026-07-19T11:00:00.000Z'),
+          scheduledDate: new Date('2026-07-19T10:00:00.000Z'),
+          targetExecutionState: TargetExecutionState.PUBLISHED,
+        }),
+      ]);
+
+      expect(release.scheduledAt).toBe('2026-07-22T12:00:00.000Z');
+    });
+
+    it('keeps a past-due queued release where it was placed card-only', () => {
+      const release = service.toReleaseGroup(
+        makeGroup({ scheduledAt: new Date('2026-07-19T08:00:00.000Z') }),
+        [makeTarget({ scheduledDate: new Date('2026-07-18T08:00:00.000Z') })],
+      );
+
+      expect(release.scheduledAt).toBe('2026-07-19T08:00:00.000Z');
+    });
+  });
+
   it('reports provider capability gaps without collection errors', () => {
     const group = makeGroup();
     const target = makeTarget({

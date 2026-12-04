@@ -14,6 +14,8 @@ import type {
 export interface ToolParameterSchema {
   $defs?: Record<string, unknown>;
   additionalProperties?: false;
+  /** A property only valid together with others, e.g. `status` needs `turboRunId` (draft-07 form: the contract compiler runs Ajv draft-07). */
+  dependencies?: Record<string, string[]>;
   type: 'object';
   properties: Record<string, unknown>;
   required?: string[];

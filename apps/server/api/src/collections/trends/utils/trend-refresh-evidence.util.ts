@@ -12,6 +12,46 @@ const USAGE_EXHAUSTED_ERROR_PATTERN =
 const INVALID_TOKEN_ERROR_PATTERN =
   /invalid.grant|invalid.*token|expired.*token/i;
 
+/**
+ * Reasons that leave an outcome a plain empty result: the provider answered
+ * with nothing, or has no native feed at all. Any other reason on an empty
+ * fallback is a provider failure the fallback happened to mask.
+ */
+const EMPTY_RESULT_REASONS: readonly (TrendRefreshReason | null)[] = [
+  null,
+  'native_empty',
+  'native_unavailable',
+];
+
+/** Reasons that mean a provider failed, so an empty fallback after them is no success. */
+export const TREND_PROVIDER_FAILURE_REASONS: readonly TrendRefreshReason[] = [
+  'native_failed',
+  'provider_failed',
+  'authentication_required',
+  'access_required',
+  'budget_exhausted',
+  'rate_limited',
+  'actor_unavailable',
+  'persistence_failed',
+];
+
+/**
+ * Whether a finished refresh counts as a successful one. Empty results are
+ * successes, but a native `native_unavailable` skip is not, and an empty
+ * fallback that follows a provider failure (a broken credential, a rate limit)
+ * is that failure, not a genuinely empty dataset.
+ */
+export function isSuccessfulTrendRefresh(
+  outcome: TrendRefreshOutcome,
+  reason: TrendRefreshReason | null,
+): boolean {
+  if (outcome.endsWith('failed')) return false;
+  if (outcome === 'native_empty') return reason !== 'native_unavailable';
+  if (outcome === 'fallback_empty')
+    return EMPTY_RESULT_REASONS.includes(reason);
+  return true;
+}
+
 const attempts = new AsyncLocalStorage<TrendRefreshHealth[]>();
 const current = new AsyncLocalStorage<TrendRefreshHealth>();
 const skipped = new WeakSet<TrendRefreshHealth>();
@@ -35,13 +75,7 @@ export async function captureTrendRefreshEvidence<T>(
     } finally {
       for (const attempt of evidence) {
         attempt.completedAt = new Date().toISOString();
-        if (
-          !attempt.outcome.endsWith('failed') &&
-          !(
-            attempt.outcome === 'native_empty' &&
-            attempt.reason === 'native_unavailable'
-          )
-        )
+        if (isSuccessfulTrendRefresh(attempt.outcome, attempt.reason))
           attempt.lastSuccessfulRefreshAt = attempt.completedAt;
       }
       await persist?.(evidence);
@@ -84,13 +118,7 @@ export async function withTrendRefreshAttempt<T>(
       return await work();
     } finally {
       attempt.completedAt = new Date().toISOString();
-      if (
-        !attempt.outcome.endsWith('failed') &&
-        !(
-          attempt.outcome === 'native_empty' &&
-          attempt.reason === 'native_unavailable'
-        )
-      ) {
+      if (isSuccessfulTrendRefresh(attempt.outcome, attempt.reason)) {
         attempt.lastSuccessfulRefreshAt = attempt.completedAt;
       }
       if (!skipped.has(attempt)) attempts.getStore()?.push(attempt);

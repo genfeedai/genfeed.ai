@@ -89,7 +89,9 @@ function PromptEditorView({
     if (!editor || injectedEditor) {
       return;
     }
-    editor.setEditable(!isDisabled);
+    // No `update` event: the content did not change, and a listener that
+    // writes the text back would loop through the parent's prompt state.
+    editor.setEditable(!isDisabled, false);
   }, [editor, injectedEditor, isDisabled]);
 
   // use-effect-audit: ignore subscribes to the editor update event

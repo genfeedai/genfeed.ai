@@ -181,6 +181,12 @@ const useQueryStates: QueryState[] = [
     isLoading: false,
     refetch: vi.fn(),
   },
+  {
+    data: [] as string[],
+    error: null,
+    isLoading: false,
+    refetch: vi.fn(),
+  },
 ];
 
 vi.mock('next/link', () => ({
@@ -523,6 +529,7 @@ describe('AdsResearchPageClient', () => {
     useQueryStates[2].data = detailResult;
     useQueryStates[2].error = null;
     useQueryStates[2].isLoading = false;
+    useQueryStates[3].data = [];
     createRemixWorkflowMock.mockResolvedValue({
       adPack: {
         assetCreativeBrief: 'Workflow creative brief',
@@ -579,6 +586,7 @@ describe('AdsResearchPageClient', () => {
     getAdsResearchServiceMock.mockResolvedValue({
       createRemixWorkflow: createRemixWorkflowMock,
       generateAdPack: generateAdPackMock,
+      listIndustries: vi.fn().mockResolvedValue([]),
       prepareCampaignForReview: prepareCampaignForReviewMock,
     });
     useBrandMock.mockReturnValue({
@@ -1446,6 +1454,38 @@ describe('AdsResearchPageClient', () => {
     expect(discoveryHook.state.setFormat).toHaveBeenCalledWith('video');
     expect(
       screen.getByRole('button', { name: 'Country: France' }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers every niche from the corpus, not only the niches on the loaded ads', () => {
+    useQueryStates[3].data = ['Fitness', 'Legal', 'Marketing', 'SaaS'];
+
+    render(<AdsResearchPageClient />);
+
+    expect(
+      screen.getByRole('button', { name: 'Niche: Fitness' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Niche: Legal' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps a niche path open when the first result set is empty', () => {
+    useQueryStates[0].data = {
+      ...resultsState,
+      connectedAds: [],
+      publicAds: [],
+      summary: { ...resultsState.summary, connectedCount: 0, publicCount: 0 },
+    };
+    useQueryStates[3].data = ['Fitness', 'Legal'];
+
+    render(<AdsResearchPageClient />);
+
+    expect(
+      screen.getByRole('button', { name: 'Niche: All niches' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Niche: Legal' }),
     ).toBeInTheDocument();
   });
 

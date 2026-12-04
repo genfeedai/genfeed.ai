@@ -43,12 +43,18 @@ const manageTaskSchema = z.discriminatedUnion('action', [
     input: z.strictObject(taskReference),
   }),
 ]);
-const reviewQueueSchema = z.strictObject({
-  brandId: nonBlankText.optional(),
-  limit: z.number().int().min(1).max(MAX_LIMIT).optional(),
-  status: z.enum(['pending', 'completed', 'failed']).optional(),
-  turboRunId: nonBlankText.optional(),
-});
+const reviewQueueSchema = z
+  .strictObject({
+    brandId: nonBlankText.optional(),
+    limit: z.number().int().min(1).max(MAX_LIMIT).optional(),
+    status: z.enum(['pending', 'completed', 'failed']).optional(),
+    turboRunId: nonBlankText.optional(),
+  })
+  .refine(({ status, turboRunId }) => !status || Boolean(turboRunId), {
+    message:
+      'Supply turboRunId to filter Turbo items by status. Omit status to see the full review inbox.',
+    path: ['turboRunId'],
+  });
 
 /**
  * Workspace app MCP handlers: tasks, the review inbox and recent activity.
@@ -119,9 +125,6 @@ async function listReviewQueue(
   client: WorkspaceAppClient,
   { brandId, limit, status, turboRunId }: z.infer<typeof reviewQueueSchema>,
 ) {
-  if (status && !turboRunId) {
-    throw new Error('Supply turboRunId to filter Turbo items by status.');
-  }
   const [run, inbox] = await Promise.all([
     client.getReviewRun(brandId, turboRunId).catch((error: unknown) => {
       if (

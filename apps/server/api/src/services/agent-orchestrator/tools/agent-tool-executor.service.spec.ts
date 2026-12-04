@@ -2267,6 +2267,7 @@ describe('AgentToolExecutorService', () => {
           AND: [postRollupExecutionStateFilter(TargetExecutionState.DRAFT)],
           isDeleted: false,
           organizationId: testId('org'),
+          parentId: null,
         },
       },
       { limit: 10 },

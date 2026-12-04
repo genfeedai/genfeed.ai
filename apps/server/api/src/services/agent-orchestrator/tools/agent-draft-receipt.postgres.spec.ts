@@ -138,7 +138,6 @@ describe.skipIf(!connectionString)(
       });
       const args = {
         brandId: brand.id,
-        content: 'Keep the draft copy instead.',
         mediaUrls: [`https://cdn.test/ingredients/images/${image.id}`],
         postId: draft.id,
       };
@@ -189,6 +188,79 @@ describe.skipIf(!connectionString)(
           where: { id: receipt.id },
         }),
       ).toEqual(receipt);
+    });
+
+    it('edits the text of a saved agent draft in place and refuses another user’s draft', async () => {
+      const db = database();
+      const suffix = randomUUID();
+      const user = await db.user.create({ data: { handle: `edit-${suffix}` } });
+      const other = await db.user.create({
+        data: { handle: `edit-other-${suffix}` },
+      });
+      const organization = await db.organization.create({
+        data: {
+          label: 'Edit fixture',
+          slug: `edit-${suffix}`,
+          userId: user.id,
+        },
+      });
+      const brand = await db.brand.create({
+        data: {
+          label: 'Edit brand',
+          slug: `edit-${suffix}`,
+          organizationId: organization.id,
+        },
+      });
+      const ctx = {
+        organizationId: organization.id,
+        userId: user.id,
+      };
+      const posts = new PostsService(
+        db as unknown as PrismaService,
+        logger,
+        {} as OnboardingCreditGrantsService,
+      );
+      const saved = await createAgentTextDraft(
+        posts,
+        { brandId: brand.id, content: 'First wording.', title: 'Agent post' },
+        ctx,
+        PostVisibility.PRIVATE,
+      );
+      const postId = String(saved.data?.id);
+
+      await expect(
+        createAgentTextDraft(
+          posts,
+          { brandId: brand.id, content: 'Second wording.', postId },
+          ctx,
+          PostVisibility.PRIVATE,
+        ),
+      ).resolves.toMatchObject({ data: { id: postId }, success: true });
+      await expect(
+        createAgentTextDraft(
+          posts,
+          { brandId: brand.id, postId, title: 'Launch post' },
+          ctx,
+          PostVisibility.PRIVATE,
+        ),
+      ).resolves.toMatchObject({ success: true });
+      await expect(
+        createAgentTextDraft(
+          posts,
+          { brandId: brand.id, content: 'Stolen wording.', postId },
+          { ...ctx, userId: other.id },
+          PostVisibility.PRIVATE,
+        ),
+      ).rejects.toThrow();
+
+      expect(
+        await db.post.findMany({
+          where: { organizationId: organization.id, isDeleted: false },
+          select: { description: true, id: true, label: true },
+        }),
+      ).toEqual([
+        { description: 'Second wording.', id: postId, label: 'Launch post' },
+      ]);
     });
 
     it.each([

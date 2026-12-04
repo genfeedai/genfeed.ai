@@ -11,6 +11,7 @@ import type {
 import {
   AgentAutonomyMode,
   AgentPublishDecision,
+  PostCategory,
   PostVisibility,
 } from '@genfeedai/contracts';
 import type { ScheduleCanonicalPostInput } from '@genfeedai/contracts/interfaces';
@@ -300,5 +301,134 @@ describe('createAgentTextDraft', () => {
       success: false,
     });
     expect(world.saved).toEqual([]);
+  });
+});
+
+describe('createAgentTextDraft with a postId', () => {
+  function editWorld() {
+    const patches: Array<{ id: string; dto: Record<string, unknown> }> = [];
+    const created: unknown[] = [];
+    const postsService = {
+      create: async (dto: unknown) => {
+        created.push(dto);
+        return { id: 'copy' };
+      },
+      patch: async (id: string, dto: Record<string, unknown>) => {
+        patches.push({ dto, id });
+        return {
+          description: dto.description ?? 'Old text.',
+          id,
+          label: dto.label ?? 'Agent post',
+          visibility: 'private',
+        };
+      },
+    } as unknown as PostsService;
+    return { created, patches, postsService };
+  }
+
+  it.each([['content'], ['textContent'], ['caption']])(
+    'rewrites the text sent as %s and leaves title and media alone',
+    async (field) => {
+      const world = editWorld();
+
+      const result = await createAgentTextDraft(
+        world.postsService,
+        { brandId: 'brand-1', postId: 'post-1', [field]: '  New wording.  ' },
+        context({}),
+        PostVisibility.PRIVATE,
+      );
+
+      expect(result).toMatchObject({
+        data: { executionState: 'draft', id: 'post-1' },
+        nextActions: [
+          { textContent: 'New wording.', type: 'content_preview_card' },
+        ],
+        success: true,
+      });
+      expect(world.patches).toEqual([
+        { dto: { description: 'New wording.' }, id: 'post-1' },
+      ]);
+      expect(world.created).toEqual([]);
+    },
+  );
+
+  it('changes only the title when only a title is sent', async () => {
+    const world = editWorld();
+
+    const result = await createAgentTextDraft(
+      world.postsService,
+      { brandId: 'brand-1', postId: 'post-1', title: 'Launch post' },
+      context({}),
+      PostVisibility.PRIVATE,
+    );
+
+    expect(result).toMatchObject({
+      data: { title: 'Launch post' },
+      success: true,
+    });
+    expect(world.patches).toEqual([
+      { dto: { label: 'Launch post' }, id: 'post-1' },
+    ]);
+  });
+
+  it('removes the media and edits the text when both are sent', async () => {
+    const world = editWorld();
+
+    const result = await createAgentTextDraft(
+      world.postsService,
+      {
+        brandId: 'brand-1',
+        content: 'Text only now.',
+        mediaUrls: [],
+        postId: 'post-1',
+      },
+      context({}),
+      PostVisibility.PRIVATE,
+    );
+
+    expect(result).toMatchObject({ data: { media: [] }, success: true });
+    expect(world.patches).toEqual([
+      {
+        dto: {
+          category: PostCategory.TEXT,
+          description: 'Text only now.',
+          ingredients: [],
+        },
+        id: 'post-1',
+      },
+    ]);
+  });
+
+  it('refuses a call that changes nothing instead of saving a copy', async () => {
+    const world = editWorld();
+
+    const result = await createAgentTextDraft(
+      world.postsService,
+      { brandId: 'brand-1', postId: 'post-1' },
+      context({}),
+      PostVisibility.PRIVATE,
+    );
+
+    expect(result).toMatchObject({ creditsUsed: 0, success: false });
+    expect(world.patches).toEqual([]);
+    expect(world.created).toEqual([]);
+  });
+
+  it('refuses a postId without the brandId of the draft', async () => {
+    const world = editWorld();
+
+    const result = await createAgentTextDraft(
+      world.postsService,
+      { content: 'New wording.', postId: 'post-1' },
+      context({}),
+      PostVisibility.PRIVATE,
+    );
+
+    expect(result).toEqual({
+      creditsUsed: 0,
+      error: 'Use the postId and brandId of the saved draft.',
+      success: false,
+    });
+    expect(world.patches).toEqual([]);
   });
 });

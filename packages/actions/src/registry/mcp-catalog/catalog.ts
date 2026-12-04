@@ -306,7 +306,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'save_post',
     description:
-      'Save content for review. Never publishes or schedules. post saves a reviewable draft from text or media; article imports reviewed HTML unchanged as an unpublished article draft in the chosen brand; article_update edits an existing article (label, slug, summary, HTML content with inline images, cover image, publication date) without publishing; campaign manages native content campaigns; track_link tracks an already published X or YouTube post by URL.',
+      'Save content for review. Never publishes or schedules. post saves a reviewable draft from text or media, and with postId edits that draft’s text, title or media in place instead of saving another; article imports reviewed HTML unchanged as an unpublished article draft in the chosen brand; article_update edits an existing article (label, slug, summary, HTML content with inline images, cover image, publication date) without publishing; campaign manages native content campaigns; track_link tracks an already published X or YouTube post by URL.',
     claudeActions: ['post', 'article', 'article_update'],
     operations: [
       { action: 'post', executes: 'create_post' },
@@ -382,7 +382,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'generate_text',
     description:
-      'Write copy for a brand. content writes a post or article draft and saves it; turbo runs a batch and needs approval; repurpose turns an existing post into new ones; enhance rewrites a prompt before media generation. Pass brandId. Saved drafts are never published.',
+      'Write copy for a brand. content writes a post or article draft and saves it (to reword that post later, edit it with save_post(action=post, postId), do not generate again); turbo runs a batch and needs approval; repurpose turns an existing post into new ones; enhance rewrites a prompt before media generation. Pass brandId. Saved drafts are never published.',
     operations: [
       { action: 'content', executes: 'generate_content' },
       { action: 'turbo', executes: 'generate_turbo_content' },

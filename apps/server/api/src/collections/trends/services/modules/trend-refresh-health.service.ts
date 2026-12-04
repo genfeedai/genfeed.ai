@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { TREND_PROVIDER_FAILURE_REASONS } from '@api/collections/trends/utils/trend-refresh-evidence.util';
 import { writeNotificationOutbox } from '@api/services/activity-recording/notification-outbox.writer';
 import { APIFY_ACTOR_IDS } from '@api/services/integrations/apify/services/modules/apify-base.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -277,6 +278,16 @@ export class TrendRefreshHealthService {
               ? {
                   NOT: {
                     payload: { path: ['reason'], equals: 'native_unavailable' },
+                  },
+                }
+              : {}),
+            // An empty fallback after a provider failure is that failure.
+            ...(outcome === 'fallback_empty'
+              ? {
+                  NOT: {
+                    OR: TREND_PROVIDER_FAILURE_REASONS.map((reason) => ({
+                      payload: { path: ['reason'], equals: reason },
+                    })),
                   },
                 }
               : {}),

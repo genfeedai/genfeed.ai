@@ -119,6 +119,40 @@ describe('TrendRefreshHealthService', () => {
   });
 });
 
+describe('TrendRefreshHealthService success query', () => {
+  it('keeps an empty fallback out of the successful receipts when a provider failure preceded it', async () => {
+    const findFirst = vi.fn().mockResolvedValue(null);
+    const service = new TrendRefreshHealthService({
+      notificationEvent: { findFirst },
+    } as never);
+    await service.getHealth({ platform: 'reddit' });
+    const successQuery = findFirst.mock.calls
+      .map(([input]) => input.where)
+      .find((where) => where.OR);
+    const fallbackEmpty = successQuery.OR.find(
+      (clause: { payload: { equals: string } }) =>
+        clause.payload.equals === 'fallback_empty',
+    );
+    const excluded = fallbackEmpty.NOT.OR.map(
+      (clause: { payload: { path: string[]; equals: string } }) => {
+        expect(clause.payload.path).toEqual(['reason']);
+        return clause.payload.equals;
+      },
+    );
+    expect(excluded).toEqual(
+      expect.arrayContaining([
+        'authentication_required',
+        'access_required',
+        'provider_failed',
+        'rate_limited',
+        'native_failed',
+      ]),
+    );
+    expect(excluded).not.toContain('native_empty');
+    expect(excluded).not.toContain('native_unavailable');
+  });
+});
+
 describe('TrendRefreshHealthService scrape breaker', () => {
   const now = new Date('2026-11-26T00:15:00.000Z');
   const run = (

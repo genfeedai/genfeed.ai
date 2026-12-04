@@ -118,6 +118,7 @@ export default function AdsResearchPageClient() {
     selectedAdOrigin,
     href,
     activeHref,
+    availableIndustries,
     isLoading,
     launchPrepResult,
     metric,
@@ -184,13 +185,16 @@ export default function AdsResearchPageClient() {
       ),
     [results.publicAds, results.connectedAds],
   );
-  // Picking a niche narrows the ads, so the options are remembered: another
-  // niche stays one pick away without clearing the filter first.
+  // The corpus lists the niches; the ones seen on loaded ads are remembered
+  // too, so a connected account's niche stays one pick away.
   const [knownIndustries, setKnownIndustries] = useState<string[]>([]);
   if (loadedIndustries.some((value) => !knownIndustries.includes(value))) {
     setKnownIndustries([...new Set([...knownIndustries, ...loadedIndustries])]);
   }
-  const industries = knownIndustries;
+  const industries = useMemo(
+    () => [...new Set([...availableIndustries, ...knownIndustries])],
+    [availableIndustries, knownIndustries],
+  );
   // Saved creatives lead the first page; later pages are the page's own ads.
   const discoveryTiles = currentPage === 1 ? discoveryWall.tiles : [];
 
