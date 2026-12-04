@@ -1,64 +1,13 @@
-import { expect, request, test } from '@playwright/test';
-import { apiGet, apiPost, signUpTwinUser, type TwinUser } from './session';
-
-const PRO_MONTHLY = 'price_twinProMonthly';
-const CHECKOUT_HOST = 'https://checkout.stripe.com';
-const STRIPE_API_HOST = 'https://api.stripe.com';
-
-interface CheckoutResponse {
-  data: { attributes: { url: string } };
-}
-
-interface CreditsResponse {
-  data: { planLimit: number; total: number };
-}
-
-interface TwinEvents {
-  data: { id: string; type: string }[];
-  deliveries: { eventId: string; status: number | null }[];
-}
-
-function proxyServer(): string {
-  const url = process.env.TWINS_PROXY_URL;
-  if (!url) {
-    throw new Error(
-      'TWINS_PROXY_URL is not set. Use `bun run test:e2e:twins`.',
-    );
-  }
-  return url;
-}
-
-/** Talks to the twins the way the app does: through the proxy, with its CA. */
-async function twinRequest() {
-  return await request.newContext({
-    ignoreHTTPSErrors: true,
-    proxy: { server: proxyServer() },
-  });
-}
-
-async function twinEvents(
-  twin: Awaited<ReturnType<typeof twinRequest>>,
-): Promise<TwinEvents> {
-  return (await (
-    await twin.get(`${STRIPE_API_HOST}/__twin/events`)
-  ).json()) as TwinEvents;
-}
-
-async function credits(user: TwinUser): Promise<CreditsResponse['data']> {
-  return (await apiGet<CreditsResponse>('/subscriptions/current/credits', user))
-    .data;
-}
-
-async function startCheckout(user: TwinUser): Promise<string> {
-  const session = await apiPost<CheckoutResponse>(
-    '/services/stripe/checkout',
-    user,
-    { stripePriceId: PRO_MONTHLY },
-  );
-  const { url } = session.data.attributes;
-  expect(url).toContain(`${CHECKOUT_HOST}/c/pay/`);
-  return url;
-}
+import { expect, test } from '@playwright/test';
+import { signUpTwinUser } from './session';
+import {
+  credits,
+  STRIPE_API_HOST,
+  startCheckout,
+  type TwinEvents,
+  twinEvents,
+  twinRequest,
+} from './stripe';
 
 test.describe('Provider twins — buying a plan through the Stripe twin', () => {
   test('a paid checkout ends with credits granted once, even when its webhook is delivered twice', async () => {

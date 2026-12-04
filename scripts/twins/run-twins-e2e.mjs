@@ -145,6 +145,25 @@ async function main() {
     REDIS_URL: redisUrl,
   };
 
+  // The agent needs the model catalog; a fresh database has none.
+  const catalog = start(
+    'reference-data',
+    'node',
+    [
+      '--max-old-space-size=8192',
+      '--expose-gc',
+      'apps/server/dist/apps/api-reference-data-sync/main',
+      '--live',
+    ],
+    { ...serverEnvironment, PORT: String(API_PORT) },
+  );
+  const catalogExit = await new Promise((resolve) => {
+    catalog.once('exit', (code) => resolve(code ?? 1));
+  });
+  if (catalogExit !== 0) {
+    throw new Error(`reference-data sync exited with code ${catalogExit}.`);
+  }
+
   start('api', 'node', ['apps/server/dist/apps/api/main.js'], {
     ...serverEnvironment,
     PORT: String(API_PORT),
