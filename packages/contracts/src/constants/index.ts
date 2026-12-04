@@ -100,6 +100,7 @@ export * from './route-manifest.constant';
 export * from './routes.constant';
 export * from './settings-scope.constant';
 export * from './skill-package-import.constant';
+export * from './system-model-pins.constant';
 export * from './tag-colors.constant';
 export * from './text-action.constant';
 export * from './theme.constant';

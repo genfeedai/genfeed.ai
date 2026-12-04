@@ -1,4 +1,5 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer, request as httpRequest, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { generateCACertificate, getLocal } from 'mockttp';
@@ -20,8 +21,21 @@ import type { Twin, TwinRuntime } from './twin.js';
 /** Status for a request that reaches a host no twin serves. */
 export const UNMATCHED_HOST_STATUS = 599;
 
+/**
+ * A plain HTTP port in front of one twin, for a client that connects straight
+ * to the address its URL names and so never reaches the proxy. The twin sees
+ * the request as if it had come for `host`.
+ */
+export interface DirectListener {
+  twin: string;
+  host: string;
+  port: number;
+}
+
 export interface StartTwinsOptions {
   twins: readonly Twin[];
+  /** Plain HTTP ports in front of twins, on loopback. */
+  directListeners?: readonly DirectListener[];
   /** Directory of fixture files served on `media.example.com`. */
   fixturesDirectory?: string;
   /** Port of the HTTPS proxy. Default: any free port. */
@@ -76,6 +90,7 @@ export async function startTwins(
     recordTraffic: false,
   });
   let control: ControlServer | undefined;
+  const directServers: Server[] = [];
 
   async function resetAll(): Promise<void> {
     await Promise.all([...runtimes.values()].map((runtime) => runtime.reset()));
@@ -83,6 +98,15 @@ export async function startTwins(
   }
 
   async function close(): Promise<void> {
+    await Promise.all(
+      directServers.map(
+        (server) =>
+          new Promise<void>((resolve) => {
+            server.closeAllConnections();
+            server.close(() => resolve());
+          }),
+      ),
+    );
     await proxy.stop().catch(() => undefined);
     await control?.close().catch(() => undefined);
     await Promise.all(
@@ -96,6 +120,16 @@ export async function startTwins(
   try {
     for (const twin of twins) {
       runtimes.set(twin.name, await twin.start());
+    }
+
+    for (const listener of options.directListeners ?? []) {
+      const runtime = runtimes.get(listener.twin);
+      if (runtime === undefined) {
+        throw new Error(
+          `No twin named "${listener.twin}" for a direct listener.`,
+        );
+      }
+      directServers.push(await listenDirect(listener, runtime.url));
     }
 
     await proxy.start(options.proxyPort);
@@ -230,4 +264,38 @@ export async function startTwins(
       runtimes.get(twinName)?.state() as State | undefined,
     unmatched: () => journal.list({ unmatched: true }),
   };
+}
+
+function listenDirect(
+  listener: DirectListener,
+  target: string,
+): Promise<Server> {
+  const upstream = new URL(target);
+  const server = createServer((request, response) => {
+    const forwarded = httpRequest(
+      {
+        headers: {
+          ...request.headers,
+          host: upstream.host,
+          'x-forwarded-host': listener.host,
+        },
+        host: upstream.hostname,
+        method: request.method,
+        path: request.url,
+        port: upstream.port,
+      },
+      (answer) => {
+        response.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(response);
+      },
+    );
+    forwarded.once('error', () => {
+      response.writeHead(502).end();
+    });
+    request.pipe(forwarded);
+  });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(listener.port, '127.0.0.1', () => resolve(server));
+  });
 }

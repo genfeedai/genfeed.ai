@@ -30,6 +30,14 @@ export enum ModelLifecycle {
   RETIRED = 'RETIRED',
 }
 
+/** How urgently a model the system pins to an operation needs attention. */
+export enum SystemModelPinStatus {
+  UPGRADE = 'upgrade',
+  REVIEW = 'review',
+  UNVERIFIED = 'unverified',
+  CURRENT = 'current',
+}
+
 export enum ModelCategory {
   TEXT = 'text',
   EMBEDDING = 'embedding',

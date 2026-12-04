@@ -13,6 +13,11 @@ export interface SystemEmailOptions {
   /** Secondary-style button beside the action; dropped without an action. */
   secondaryAction?: SystemEmailAction;
   footerNote?: string;
+  /**
+   * Plain link for when the action button fails, shown in the footer as
+   * "Button not working?". Never rendered in the message body.
+   */
+  fallbackUrl?: string;
   /** Rendered in the footer, never in the message body. */
   unsubscribeUrl?: string;
   appUrl?: string;
@@ -157,7 +162,11 @@ export function buildSystemEmailHtml(input: SystemEmailOptions): string {
   const unsubscribeUrl = input.unsubscribeUrl
     ? sanitizeSystemEmailUrl(input.unsubscribeUrl)
     : null;
+  const fallbackUrl = input.fallbackUrl
+    ? sanitizeSystemEmailUrl(input.fallbackUrl)
+    : null;
   const footerLinks = [
+    fallbackUrl ? buildFooterLink('Button not working?', fallbackUrl) : null,
     appUrl ? buildFooterLink('Open Genfeed', appUrl) : null,
     unsubscribeUrl ? buildFooterLink('Unsubscribe', unsubscribeUrl) : null,
   ].filter((link): link is string => link !== null);
