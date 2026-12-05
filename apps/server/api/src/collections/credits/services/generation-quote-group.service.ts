@@ -12,6 +12,7 @@ import {
   generationQuoteGroupMetadataSchema as metadataSchema,
   generationQuoteGroupReceiptSchema as receiptSchema,
 } from '@api/helpers/utils/credits/generation-quote-group.schema';
+import { persistAbandonedQuoteGroupFailures } from '@api/helpers/utils/credits/persist-abandoned-quote-group-failures.util';
 import { persistQuoteGroupFailure } from '@api/helpers/utils/credits/persist-quote-group-failure.util';
 import {
   abortUnsubmittedCrunOutput,
@@ -560,9 +561,11 @@ export class GenerationQuoteGroupService {
       });
       for (const hold of holds) {
         try {
+          const abandoned = await this.failAbandonedOutputs(hold);
           if (hold.expiresAt <= now)
             await this.expireDispatch(hold.id, hold.organizationId);
-          else await this.settleGroup(hold.id, hold.organizationId);
+          if (hold.expiresAt > now || abandoned > 0)
+            await this.settleGroup(hold.id, hold.organizationId);
           count += 1;
         } catch (error: unknown) {
           this.logger.error(
@@ -576,6 +579,21 @@ export class GenerationQuoteGroupService {
       cursor = holds[holds.length - 1].id;
     }
     return count;
+  }
+
+  /** A failure to read abandoned outputs must not block closing or settling the hold. */
+  private async failAbandonedOutputs(hold: {
+    metadata: unknown;
+    organizationId: string;
+  }): Promise<number> {
+    try {
+      return await persistAbandonedQuoteGroupFailures(this.prisma, hold);
+    } catch (error: unknown) {
+      this.logger.error('Abandoned quote group output check failed', error, {
+        organizationId: hold.organizationId,
+      });
+      return 0;
+    }
   }
 
   private async expireDispatch(
