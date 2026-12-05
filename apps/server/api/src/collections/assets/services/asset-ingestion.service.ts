@@ -13,6 +13,7 @@ import {
   isBrandKitSlotCategory,
   resolveBrandKitSlot,
 } from '@api/collections/assets/utils/brand-kit-slot.util';
+import { resolveIngredientSourceKey } from '@api/collections/assets/utils/ingredient-source-key.util';
 import { readLogoUploadIntake } from '@api/collections/assets/utils/logo-upload-intake.util';
 import { resolveParentOrganizationId } from '@api/collections/assets/utils/parent-organization.util';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -349,7 +350,7 @@ export class AssetIngestionService {
     const userId = user.userId ?? user.id;
     const ingredient = await this.ingredientsService.findOneSelect(
       { id: validatedIngredientId, isDeleted: false, organizationId, userId },
-      { category: true, metadataId: true },
+      { category: true, metadataId: true, s3Key: true },
     );
 
     if (!ingredient) {
@@ -373,8 +374,12 @@ export class AssetIngestionService {
       throw new ValidationException('Ingredient metadata not found');
     }
 
-    const ingredientType = 'images';
-    const sourceKey = `ingredients/${ingredientType}/${validatedIngredientId}`;
+    // Where the file is stored is the ingredient's own key: with authorized
+    // media delivery on, an image is stored under a fresh key, not its id.
+    const sourceKey = resolveIngredientSourceKey(
+      ingredient.s3Key,
+      validatedIngredientId,
+    );
     const kitSlot = resolveBrandKitSlot(
       validatedCategory,
       createFromIngredientDto.kitSlot,

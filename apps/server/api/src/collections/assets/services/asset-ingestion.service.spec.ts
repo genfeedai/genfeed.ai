@@ -611,6 +611,42 @@ describe('AssetIngestionService', () => {
     );
   });
 
+  it('copies from the key the image is stored under, not one built from its id', async () => {
+    // With authorized media delivery on, an image is stored under a fresh key.
+    ingredientsService.findOne.mockResolvedValueOnce({
+      ...ingredient,
+      s3Key: 'ingredients/images/6f1c2d3e-0000-4000-8000-000000000000.jpg',
+    });
+
+    await service.createFromIngredient(user, {
+      ...ingredientDto,
+      category: AssetCategory.BANNER,
+    });
+
+    expect(filesClientService.copyInS3).toHaveBeenCalledWith(
+      '6f1c2d3e-0000-4000-8000-000000000000.jpg',
+      assetId,
+      'images',
+      'banners',
+    );
+  });
+
+  it('falls back to the id key when the recorded key is a URL', async () => {
+    ingredientsService.findOne.mockResolvedValueOnce({
+      ...ingredient,
+      s3Key: 'https://cdn.genfeed.ai/ingredients/images/x.jpg',
+    });
+
+    await service.createFromIngredient(user, ingredientDto);
+
+    expect(filesClientService.copyInS3).toHaveBeenCalledWith(
+      ingredientId,
+      assetId,
+      'images',
+      'logos',
+    );
+  });
+
   it('preserves ingredient not-found behavior for the scoped lookup', async () => {
     ingredientsService.findOne.mockResolvedValueOnce(null);
 
