@@ -2,6 +2,7 @@ import type { ByokService } from '@api/services/byok/byok.service';
 import type { ApifyAdsService } from '@api/services/integrations/apify/services/modules/apify-ads.service';
 import { MetaAdLibraryProvider } from '@api/services/paid-creative-research/providers/meta-ad-library.provider';
 import type { ConfigService } from '@libs/config/config.service';
+import type { LoggerService } from '@libs/logger/logger.service';
 import type { HttpService } from '@nestjs/axios';
 import {
   BadRequestException,
@@ -45,9 +46,11 @@ function setup() {
     ),
     incrementUsage: vi.fn().mockResolvedValue(undefined),
   };
+  const logger = { warn: vi.fn() };
   const service = new VexqoAdsService(
     http as unknown as HttpService,
     byok as unknown as ByokService,
+    logger as unknown as LoggerService,
   );
   const apify = {
     fetchMetaAdLibraryCreatives: vi
@@ -59,7 +62,7 @@ function setup() {
     { get: () => undefined } as unknown as ConfigService,
     service,
   );
-  return { http, byok, service, provider, apify };
+  return { http, byok, service, provider, apify, logger };
 }
 
 describe('Vexqo BYOK Meta research', () => {
@@ -204,6 +207,60 @@ describe('Vexqo BYOK Meta research', () => {
       expect(apify.fetchMetaAdLibraryCreatives.mock.calls).toHaveLength(0);
     },
   );
+
+  it('logs why a request failed without the request headers', async () => {
+    const { service, http, logger } = setup();
+    http.get.mockReturnValue(
+      throwError(() => ({
+        code: 'ERR_BAD_REQUEST',
+        config: { headers: { 'X-API-Key': 'fixture-key' } },
+        message: 'Request failed with status code 402',
+        response: { status: 402 },
+      })),
+    );
+
+    await expect(
+      service.fetchCreatives({
+        limit: 3,
+        organizationId: 'enabled-org',
+        query: 'coffee',
+      }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Vexqo Meta ad collection failed',
+      expect.objectContaining({
+        cause: 'request_failed',
+        code: 'ERR_BAD_REQUEST',
+        organizationId: 'enabled-org',
+        status: 402,
+      }),
+    );
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('fixture-key');
+  });
+
+  it('logs a source refusal as its own cause', async () => {
+    const { service, http, logger } = setup();
+    const refused = response(['1']);
+    refused.data.search_information.refused_requests = 2;
+    http.get.mockReturnValue(of(refused));
+
+    await expect(
+      service.fetchCreatives({
+        limit: 3,
+        organizationId: 'enabled-org',
+        query: 'coffee',
+      }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Vexqo Meta ad collection failed',
+      expect.objectContaining({
+        cause: 'refused_requests',
+        refusedRequests: 2,
+      }),
+    );
+  });
 
   it('does not interpret credential lookup failures as opt-out', async () => {
     const { provider, byok, apify } = setup();
