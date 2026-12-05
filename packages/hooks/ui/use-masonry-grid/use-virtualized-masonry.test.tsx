@@ -187,15 +187,15 @@ describe('useVirtualizedMasonry', () => {
     render(<VirtualizedHarness items={makeItems(200, '1 / 1')} />);
 
     const grid = screen.getByTestId('grid');
-    expect(grid).toHaveAttribute('data-virtualized', 'true');
+    expect(grid.getAttribute('data-virtualized')).toBe('true');
     // 4 columns at 1200px (gap 8) -> 294px square, 50 rows -> 50 * 294 + 49 * 8 = 15092px
     expect(grid.style.height).toBe('15092px');
 
     const initialTiles = grid.querySelectorAll('[data-masonry-item]');
     expect(initialTiles.length).toBeGreaterThan(0);
     expect(initialTiles.length).toBeLessThan(32);
-    expect(screen.getByTestId('item-tile-0')).toBeInTheDocument();
-    expect(screen.queryByTestId('item-tile-100')).not.toBeInTheDocument();
+    expect(screen.getByTestId('item-tile-0').isConnected).toBe(true);
+    expect(screen.queryByTestId('item-tile-100')).toBeNull();
 
     // Scroll far down: row 25 starts at y = 25 * 302 = 7550px (tile-100..103)
     scrollY = 7550;
@@ -204,8 +204,8 @@ describe('useVirtualizedMasonry', () => {
     });
 
     expect(grid.style.height).toBe('15092px');
-    expect(screen.queryByTestId('item-tile-0')).not.toBeInTheDocument();
-    expect(screen.getByTestId('item-tile-100')).toBeInTheDocument();
+    expect(screen.queryByTestId('item-tile-0')).toBeNull();
+    expect(screen.getByTestId('item-tile-100').isConnected).toBe(true);
   });
 
   it('detects and listens to a scrollable ancestor container', () => {
@@ -264,8 +264,8 @@ describe('useVirtualizedMasonry', () => {
     );
 
     const scrollHost = screen.getByTestId('scroll-host');
-    expect(screen.getByTestId('item-tile-0')).toBeInTheDocument();
-    expect(screen.queryByTestId('item-tile-120')).not.toBeInTheDocument();
+    expect(screen.getByTestId('item-tile-0').isConnected).toBe(true);
+    expect(screen.queryByTestId('item-tile-120')).toBeNull();
 
     // Row 30 starts at y = 30 * 302 = 9060px (tile-120)
     scrollTop = 9060;
@@ -273,8 +273,8 @@ describe('useVirtualizedMasonry', () => {
       scrollHost.dispatchEvent(new Event('scroll'));
     });
 
-    expect(screen.queryByTestId('item-tile-0')).not.toBeInTheDocument();
-    expect(screen.getByTestId('item-tile-120')).toBeInTheDocument();
+    expect(screen.queryByTestId('item-tile-0')).toBeNull();
+    expect(screen.getByTestId('item-tile-120').isConnected).toBe(true);
   });
 
   it('keeps a focused tile mounted when scrolled out of view until focus leaves', () => {
@@ -292,11 +292,11 @@ describe('useVirtualizedMasonry', () => {
     });
 
     // Focused tile-0 stays pinned while sibling tile-1 unmounted
-    expect(screen.getByTestId('item-tile-0')).toBeInTheDocument();
-    expect(screen.queryByTestId('item-tile-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('item-tile-0').isConnected).toBe(true);
+    expect(screen.queryByTestId('item-tile-1')).toBeNull();
 
     fireEvent.focusOut(firstButton, { relatedTarget: document.body });
-    expect(screen.queryByTestId('item-tile-0')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('item-tile-0')).toBeNull();
   });
 
   it('observes only mounted unsized tiles and repacks when measured height changes', () => {
@@ -357,8 +357,8 @@ describe('useVirtualizedMasonry', () => {
     render(<VirtualizedHarness items={makeItems(40, '1 / 1')} />);
 
     const grid = screen.getByTestId('grid');
-    expect(grid).toHaveAttribute('data-layout-ready', 'false');
-    expect(grid).toHaveAttribute('data-virtualized', 'false');
+    expect(grid.getAttribute('data-layout-ready')).toBe('false');
+    expect(grid.getAttribute('data-virtualized')).toBe('false');
     expect(grid.querySelectorAll('[data-masonry-item]')).toHaveLength(40);
   });
 
@@ -464,7 +464,7 @@ describe('useVirtualizedMasonry', () => {
       );
     });
 
-    expect(grid).toHaveAttribute('data-transitioning', 'true');
+    expect(grid.getAttribute('data-transitioning')).toBe('true');
 
     // Finish drawer opening at settled width 608
     isAnimating = false;
@@ -476,7 +476,7 @@ describe('useVirtualizedMasonry', () => {
       );
     });
 
-    expect(grid).toHaveAttribute('data-transitioning', 'false');
+    expect(grid.getAttribute('data-transitioning')).toBe('false');
     // At 608px (2 columns, gap 8), each 1:1 tile is 300px tall
     expect(grid.style.height).toBe('300px');
 
