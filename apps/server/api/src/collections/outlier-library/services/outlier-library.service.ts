@@ -68,7 +68,9 @@ function listedWhere(query: OutlierLibraryListQuery, now: Date) {
   const search = query.search?.trim();
   return {
     isDeleted: false,
-    medianViews: { gte: OUTLIER_LISTED_MIN_MEDIAN_VIEWS },
+    // The creator's current typical post, not the one stored on a post: a post
+    // kept for one missed read still carries the median it was listed under.
+    creator: { medianViews: { gte: OUTLIER_LISTED_MIN_MEDIAN_VIEWS } },
     publishedAt: {
       gte: new Date(now.getTime() - OUTLIER_LISTED_MAX_AGE_DAYS * DAY_MS),
     },

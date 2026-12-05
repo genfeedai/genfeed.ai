@@ -308,6 +308,48 @@ describe.skipIf(!connectionString)(
       ).toBe(false);
     });
 
+    it('stops listing a retained post once its creator’s typical post falls under the minimum (#12355)', async () => {
+      const creator = await service.trackCreator({
+        externalId: 'tt-fell',
+        handle: 'fell',
+        platform: Platform.TIKTOK,
+      });
+      await service.recordRead(
+        creator,
+        [
+          ...Array.from({ length: 20 }, (_, index) =>
+            post(`fell-n${index}`, 6 + index, 2_000),
+          ),
+          post('fell-win', 3, 40_000),
+        ],
+        NOW,
+      );
+      expect(
+        (await service.listOutliers({ limit: 100 }, NOW)).some(
+          (row) => row.externalId === 'fell-win',
+        ),
+      ).toBe(true);
+
+      // The next read drops the audience and does not return the win: the
+      // first miss keeps the stored post, with the median it was listed under.
+      await service.recordRead(
+        creator,
+        Array.from({ length: 20 }, (_, index) =>
+          post(`fell-m${index}`, 6 + index, 102),
+        ),
+        NOW,
+      );
+      const kept = await prisma.outlierPost.findFirstOrThrow({
+        where: { externalId: 'fell-win' },
+      });
+      expect(kept).toMatchObject({ isDeleted: false, medianViews: 2_000 });
+      expect(
+        (await service.listOutliers({ limit: 100 }, NOW)).some(
+          (row) => row.externalId === 'fell-win',
+        ),
+      ).toBe(false);
+    });
+
     it('ranks by the multiple only up to the cap, then by views, and keeps the real multiple (#12355)', async () => {
       const small = await service.trackCreator({
         externalId: 'tt-rank-small',
