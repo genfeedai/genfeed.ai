@@ -236,7 +236,7 @@ describe('extractSourceText', () => {
       headers: expect.objectContaining({
         Accept: expect.stringContaining('text/plain'),
       }),
-      redirect: 'manual',
+      redirect: 'follow',
     });
   });
 
@@ -348,7 +348,7 @@ describe('extractSourceText', () => {
             'If-None-Match': '"version-1"',
             'If-Modified-Since': 'yesterday',
           }),
-          redirect: 'manual',
+          redirect: 'follow',
         });
       } else {
         await expect(result).rejects.toThrow(

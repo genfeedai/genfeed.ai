@@ -1,16 +1,17 @@
+import { toPlainMedia } from '@data/public-media-transport';
 import { AssetScope } from '@genfeedai/contracts';
 import {
   CREATOR_PROFILE_TABS,
   type CreatorProfileTab,
 } from '@genfeedai/contracts/constants';
 import type {
+  IImage,
   IPaginatedResponse,
   IPublicBrandReach,
+  IVideo,
 } from '@genfeedai/contracts/interfaces';
 import type { Article } from '@models/content/article.model';
 import type { Post } from '@models/content/post.model';
-import type { Image as ImageModel } from '@models/ingredients/image.model';
-import type { Video } from '@models/ingredients/video.model';
 import type { Brand } from '@models/organization/brand.model';
 import type {
   CreatorFeedItem,
@@ -42,14 +43,14 @@ export type CreatorWallPage =
       totalPages: number;
     }
   | {
-      items: ImageModel[];
+      items: IImage[];
       kind: 'images';
       page: number;
       total: number;
       totalPages: number;
     }
   | {
-      items: Video[];
+      items: IVideo[];
       kind: 'videos';
       page: number;
       total: number;
@@ -195,7 +196,12 @@ export const getCreatorWall = cache(
               publicService.findPublicVideosPage(mediaQuery),
               CREATOR_PAGE_SIZE,
             );
-      return { ...result, kind: type } as CreatorWallPage;
+      // The gallery is a Client Component: it gets plain data, not models.
+      return {
+        ...result,
+        items: toPlainMedia(result.items),
+        kind: type,
+      } as CreatorWallPage;
     }
 
     const result =

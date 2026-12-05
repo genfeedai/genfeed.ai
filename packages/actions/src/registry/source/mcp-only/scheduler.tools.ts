@@ -32,6 +32,8 @@ const credentialPlatforms = [
   'devto',
   'product_hunt',
   'hacker_news',
+  // The brand's own profile at genfeed.ai/@handle: a built-in channel.
+  'genfeed',
 ];
 
 const attachmentSchema = {

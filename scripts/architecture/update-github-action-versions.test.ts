@@ -201,6 +201,10 @@ describe('GitHub Action version updater', () => {
       '@types/vscode',
       '@types/node',
       'portless',
+      '@radix-ui/react-dialog',
+      '@ui-sdk/core',
+      '@ui-sdk/react',
+      'next',
     ]);
     expect(command).toContain('--cooldown 3h');
     expect(command.split(' && ').slice(1)).toEqual([

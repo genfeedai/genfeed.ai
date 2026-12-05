@@ -6,6 +6,7 @@ import useIngredientActions from '@genfeedai/hooks/ui/ingredient/use-ingredient-
 import { useRepostVariant } from '@genfeedai/hooks/ui/ingredient/use-repost-variant/use-repost-variant';
 import type { MasonryVideoProps } from '@genfeedai/props/content/masonry.props';
 import { getIngredientFailureReason } from '@genfeedai/utils/media/ingredient-ledger.util';
+import { MasonryTilePin } from '@ui/display/masonry/MasonryPinContext';
 import DraggableIngredient from '@ui/drag-drop/draggable/DraggableIngredient';
 import DropZoneIngredient from '@ui/drag-drop/zone-ingredient/DropZoneIngredient';
 import MasonryBrandLogo from '@ui/masonry/shared/MasonryBrandLogo';
@@ -62,15 +63,24 @@ function MasonryVideoWithActions(props: MasonryVideoProps): React.ReactElement {
     onRefresh: props.onRefresh,
   });
 
+  const hasPendingAction =
+    Boolean(actions.upscaleConfirmData) ||
+    Boolean(actions.extendConfirmData) ||
+    Boolean(repostVariant.repostVariantIngredient) ||
+    Object.values(actions.actionStates).some(Boolean);
+
   return (
-    <MasonryVideoTile
-      {...props}
-      actions={{
-        ...actions,
-        ...repostVariant,
-        handlers: { ...actions.handlers, handleRepostVariant },
-      }}
-    />
+    <>
+      {hasPendingAction ? <MasonryTilePin id={props.video.id} /> : null}
+      <MasonryVideoTile
+        {...props}
+        actions={{
+          ...actions,
+          ...repostVariant,
+          handlers: { ...actions.handlers, handleRepostVariant },
+        }}
+      />
+    </>
   );
 }
 

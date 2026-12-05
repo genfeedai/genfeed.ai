@@ -423,7 +423,7 @@ export async function extractSourceText(
   }
   const response = await fetchImpl(input.referenceUrl, {
     headers,
-    redirect: 'manual',
+    redirect: 'follow',
   });
 
   if (response.status === 304) {

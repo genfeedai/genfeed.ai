@@ -22,6 +22,12 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { normalizeAspectRatioForModel } from '@genfeedai/helpers';
 import { getVideoResolutionsByModel } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 
+const SEEDANCE_REPLICATE_MODEL_KEYS: ReadonlySet<string> = new Set([
+  MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_0,
+  MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_0_FAST,
+  MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
+]);
+
 export interface CompileRemainingVideoGenerationBriefInput {
   brief: VideoGenerationBrief;
   family: RemainingVideoGenerationBriefFamily;
@@ -177,6 +183,26 @@ export function compileRemainingVideoGenerationBrief(
     );
   }
 
+  // Replicate's Seedance models run either frames (`image`, `last_frame_image`)
+  // or references (`reference_images`, `reference_videos`), never both. A lone
+  // start image rides `image`; once references are present it becomes one of
+  // them. Only a last frame has no reference form.
+  if (SEEDANCE_REPLICATE_MODEL_KEYS.has(modelKey)) {
+    const hasReferences =
+      videoReferenceAssetIds.length > 0 || extraReferenceAssetIds.length > 0;
+    if (hasReferences && lastFrameAssetId) {
+      throw new GenerationBriefCompileError(
+        `${spec.modelLabel} cannot combine first or last frames with reference images or videos.`,
+        'invalid_brief',
+      );
+    }
+    if (hasReferences && firstFrameAssetId) {
+      extraReferenceAssetIds.unshift(firstFrameAssetId);
+      extraReferenceRoles.add('subject');
+      firstFrameAssetId = undefined;
+    }
+  }
+
   const countsFirstFrame =
     modelKey === MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH ||
     modelKey === MODEL_KEYS.HEYGEN_VIDEO ||
@@ -305,17 +331,6 @@ export function compileRemainingVideoGenerationBrief(
       'invalid_brief',
     );
   }
-  if (
-    modelKey === MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5 &&
-    videoReferenceAssetIds.length > 0 &&
-    (firstFrameAssetId || lastFrameAssetId)
-  ) {
-    throw new GenerationBriefCompileError(
-      'Seedance 2.5 cannot combine first or last frames with video references.',
-      'invalid_brief',
-    );
-  }
-
   const presetId = spec.presetField ? brief.output.presetId : undefined;
   if (spec.presetField && !presetId) {
     throw new GenerationBriefCompileError(
