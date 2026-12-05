@@ -134,9 +134,9 @@ describe('runVideoGenerationBrief', () => {
     });
 
     expect(result.dispatch).toMatchObject({
-      image: 'start-frame',
-      reference_images: ['character-front', 'hero-product'],
+      reference_images: ['start-frame', 'character-front', 'hero-product'],
     });
+    expect(result.dispatch).not.toHaveProperty('image');
     expect(result.evidence).toMatchObject({
       actionVerb: 'generate',
       status: 'compiled',
@@ -144,11 +144,33 @@ describe('runVideoGenerationBrief', () => {
     if (result.evidence.status === 'compiled') {
       expect(result.evidence.appliedFields).toEqual(
         expect.arrayContaining([
-          'references.first_frame',
+          'references.subject',
           'references.character',
           'references.product',
         ]),
       );
     }
+  });
+
+  it('sends plain image ids plus a video reference to Seedance 2.5 as references', () => {
+    const result = runVideoGenerationBrief({
+      height: 1920,
+      model: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
+      objective: 'Two players rally under floodlights',
+      referenceIds: ['player-a', 'player-b'],
+      surface: 'studio',
+      videoReferenceIds: ['rally-clip'],
+      width: 1080,
+    });
+
+    expect(result.dispatch).toMatchObject({
+      reference_images: ['player-a', 'player-b'],
+      reference_videos: ['rally-clip'],
+    });
+    expect(result.dispatch).not.toHaveProperty('image');
+    expect(result.evidence).toMatchObject({
+      actionVerb: 'reference_video',
+      status: 'compiled',
+    });
   });
 });
