@@ -605,3 +605,51 @@ describe('hosted SaaS rollback dry-run contract', () => {
     ).not.toContain('rehearse-rollback');
   });
 });
+
+describe('hosted SaaS cost hygiene contract', () => {
+  test('caps core and console pre-migration RDS snapshots to prevent charged backup bloat', async () => {
+    const core = await workflow('_deploy-hosted-saas-core.yml');
+    const snapStepStart = core.indexOf(
+      '- name: Snapshot RDS before migrations (fail-closed)',
+    );
+    const snapStepEnd = core.indexOf(
+      '- name: Run DB migrations',
+      snapStepStart,
+    );
+    const snapStep = core.slice(snapStepStart, snapStepEnd);
+
+    expect(snapStep).toContain('PRE_MIGRATE_SNAPSHOTS_KEEP: "5"');
+    expect(snapStep).toContain('PRE_MIGRATE_CONSOLE_SNAPSHOTS_KEEP: "3"');
+    expect(snapStep).toContain('^pre-migrate-console-.+$');
+    // Must not attempt to delete marketplace-pre-migrate-* (outside snapshot:pre-migrate-* IAM scope).
+    expect(snapStep).not.toContain('marketplace-pre-migrate-');
+  });
+
+  test('routes background/stateless ECS services to FARGATE_SPOT while keeping api and mcp on-demand', async () => {
+    const locals = await Bun.file(
+      '../../../infra/tofu/hosted-saas/locals.tf',
+    ).text();
+    const services = await Bun.file(
+      '../../../infra/tofu/hosted-saas/services.tf',
+    ).text();
+
+    expect(services).toContain(
+      'capacity_provider = each.value.capacity_provider',
+    );
+    expect(locals).toMatch(
+      /api\s*=\s*\{[^}]*cpu = 1024[^}]*mem = 3072[^}]*capacity_provider = "FARGATE"/,
+    );
+    expect(locals).toMatch(
+      /workers\s*=\s*\{[^}]*cpu = 512[^}]*mem = 2048[^}]*capacity_provider = "FARGATE_SPOT"/,
+    );
+    expect(locals).toMatch(
+      /files\s*=\s*\{[^}]*cpu = 256[^}]*mem = 1024[^}]*capacity_provider = "FARGATE_SPOT"/,
+    );
+    expect(locals).toMatch(
+      /mcp\s*=\s*\{[^}]*cpu = 256[^}]*mem = 512[^}]*capacity_provider = "FARGATE"/,
+    );
+    expect(locals).toMatch(
+      /notifications\s*=\s*\{[^}]*cpu = 256[^}]*mem = 512[^}]*capacity_provider = "FARGATE_SPOT"/,
+    );
+  });
+});

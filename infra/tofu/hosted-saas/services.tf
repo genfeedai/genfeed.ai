@@ -34,7 +34,7 @@ module "service" {
   name              = each.key
   name_prefix       = local.name_prefix
   cluster_id        = aws_ecs_cluster.main.id
-  capacity_provider = "FARGATE"
+  capacity_provider = each.value.capacity_provider
   image             = local.image
   command           = ["bun", "--filter", each.value.filter, "start:prod"]
   cpu               = each.value.cpu
@@ -123,8 +123,8 @@ resource "aws_ecs_task_definition" "reference_data_sync" {
   family                   = "${local.name_prefix}-reference-data-sync"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
-  cpu                      = local.services.api.cpu
-  memory                   = local.services.api.mem
+  cpu                      = local.one_off_heavy_cpu
+  memory                   = local.one_off_heavy_mem
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.task.arn
 
@@ -210,8 +210,8 @@ resource "aws_ecs_task_definition" "articles_seed" {
   family                   = "${local.name_prefix}-articles-seed"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
-  cpu                      = local.services.api.cpu
-  memory                   = local.services.api.mem
+  cpu                      = local.one_off_heavy_cpu
+  memory                   = local.one_off_heavy_mem
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.task.arn
 
