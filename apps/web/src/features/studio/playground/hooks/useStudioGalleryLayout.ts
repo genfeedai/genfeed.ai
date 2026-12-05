@@ -10,11 +10,10 @@ import { useElementHeight } from '@/features/studio/playground/hooks/useElementH
 export function useStudioGalleryLayout() {
   const [focusedScope, setFocusedScope] = useState<string | null>(null);
   const galleryScrollRef = useRef<HTMLDivElement>(null);
-  const composerDockRef = useRef<HTMLDivElement>(null);
   // The composer overlays the gallery, so the last card needs scroll room for
   // however tall the composer currently is (it grows with attachments, notices
   // and context rows).
-  const composerHeight = useElementHeight(composerDockRef);
+  const { height: composerHeight, ref: composerDockRef } = useElementHeight();
   const galleryPositionRef = useRef(0);
   const focusReturnRef = useRef<HTMLElement | null>(null);
   return {

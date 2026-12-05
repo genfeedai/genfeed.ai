@@ -1,25 +1,22 @@
 'use client';
 
-import { type RefObject, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 /**
  * The element's current `offsetHeight`, kept up to date with a
- * ResizeObserver. Null until the first measurement, and always null where
- * ResizeObserver does not exist.
+ * ResizeObserver. Attach `ref` to the element; the height is null until the
+ * first measurement, and always null where ResizeObserver does not exist.
+ * The observer lives in the callback ref, so no effect is needed.
  */
-export function useElementHeight(
-  ref: RefObject<HTMLElement | null>,
-): number | null {
+export function useElementHeight() {
   const [height, setHeight] = useState<number | null>(null);
 
-  // use-effect-audit: ignore observes DOM elements with a browser observer
-  useEffect(() => {
-    const element = ref.current;
+  const ref = useCallback((element: HTMLElement | null) => {
     if (!element || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => setHeight(element.offsetHeight));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref]);
+  }, []);
 
-  return height;
+  return { height, ref };
 }

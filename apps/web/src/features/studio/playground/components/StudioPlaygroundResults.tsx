@@ -1,10 +1,9 @@
 'use client';
-import { ViewType } from '@genfeedai/contracts';
 import Masonry from '@ui/display/masonry/Masonry';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { useTranslations } from 'next-intl';
-import { type ReactElement, type ReactNode, useMemo } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import StudioPlaygroundCard from '@/features/studio/playground/components/StudioPlaygroundCard';
 import type { StudioPlaygroundJob } from '@/features/studio/playground/types';
 import { groupStudioPlaygroundJobsByRun } from '@/features/studio/playground/utils/studio-playground-recipe';
@@ -37,28 +36,6 @@ function ResultsSkeleton(): ReactElement {
   );
 }
 
-function ResultsSheet({
-  children,
-  view,
-}: {
-  children: ReactNode;
-  view: StudioPlaygroundResultsProps['view'];
-}): ReactElement {
-  if (view === ViewType.LIST) {
-    return (
-      <div className="flex flex-col gap-2" data-testid="studio-list">
-        {children}
-      </div>
-    );
-  }
-
-  return (
-    <div data-testid="studio-grid">
-      <Masonry>{children}</Masonry>
-    </div>
-  );
-}
-
 /**
  * Everything this brand has generated, newest first — live jobs from the
  * current session merged over the stored library rows so a fresh render never
@@ -75,7 +52,6 @@ export default function StudioPlaygroundResults({
   onUseAsReference,
   previewRevisions,
   selectedJobId,
-  view,
 }: StudioPlaygroundResultsProps): ReactElement {
   const translate = useTranslations('pages.studioPlayground');
   const runs = groupStudioPlaygroundJobsByRun(jobs);
@@ -104,7 +80,6 @@ export default function StudioPlaygroundResults({
           job.parentId ? jobsByIngredientId.get(job.parentId) : undefined
         }
         previewRevision={previewRevisions?.[job.id]}
-        view={view}
       />
     );
   }
@@ -112,7 +87,6 @@ export default function StudioPlaygroundResults({
   return (
     <div
       className="flex flex-col gap-3"
-      data-results-view={view}
       data-testid="studio-playground-results"
     >
       {jobs.length === 0 ? (
@@ -124,7 +98,7 @@ export default function StudioPlaygroundResults({
             description={translate('emptyDescription')}
           />
         )
-      ) : view === ViewType.GRID ? (
+      ) : (
         <>
           {runs
             .filter((run) => run.jobs.length > 1)
@@ -138,28 +112,10 @@ export default function StudioPlaygroundResults({
                 {translate('runOutputs', { count: run.jobs.length })}
               </span>
             ))}
-          <ResultsSheet view={view}>{jobs.map(renderCard)}</ResultsSheet>
+          <div data-testid="studio-grid">
+            <Masonry>{jobs.map(renderCard)}</Masonry>
+          </div>
         </>
-      ) : (
-        <div className="flex flex-col gap-6">
-          {runs.map((run) => (
-            <section
-              className="flex flex-col gap-2"
-              data-run-count={run.jobs.length}
-              data-testid={`studio-run-${run.id}`}
-              key={run.id}
-            >
-              {run.jobs.length > 1 ? (
-                <h2 className="text-xs font-medium text-muted-foreground">
-                  {translate('runOutputs', { count: run.jobs.length })}
-                </h2>
-              ) : null}
-              <ResultsSheet view={view}>
-                {run.jobs.map(renderCard)}
-              </ResultsSheet>
-            </section>
-          ))}
-        </div>
       )}
     </div>
   );

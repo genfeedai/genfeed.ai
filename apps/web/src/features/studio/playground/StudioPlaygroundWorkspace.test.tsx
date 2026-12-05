@@ -1,5 +1,4 @@
 import { queryClientWrapper } from '@app-tests/query-client.harness';
-import { selectView } from '@app-tests/view-menu.helpers';
 import {
   ContextSidebarOutlet,
   ContextSidebarProvider,
@@ -1714,7 +1713,7 @@ describe('StudioPlaygroundWorkspace', () => {
     expect(mocks.rehydratePending).toHaveBeenCalledWith(storedJobs);
   });
 
-  it('defaults to the masonry grid and toggles the results into a list', async () => {
+  it('shows the results as one masonry grid with no list view', () => {
     mocks.gallery.mockReturnValue({
       isLoadingGallery: false,
       refresh: vi.fn(),
@@ -1734,15 +1733,10 @@ describe('StudioPlaygroundWorkspace', () => {
       'w-full',
       'max-w-7xl',
     );
-    expect(mocks.results.mock.calls.at(-1)?.[0]).toEqual(
-      expect.objectContaining({ view: 'grid' }),
-    );
-
-    await selectView(userEvent.setup(), 'viewList');
-
-    expect(mocks.results.mock.calls.at(-1)?.[0]).toEqual(
-      expect.objectContaining({ view: 'list' }),
-    );
+    expect(mocks.results.mock.calls.at(-1)?.[0]).not.toHaveProperty('view');
+    expect(
+      screen.queryByRole('button', { name: /label: view/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('prefills the composer from a card recipe on vary', async () => {

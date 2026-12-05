@@ -8,7 +8,6 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
-import { chooseView } from '../../utils/view-menu';
 
 /**
  * The shell's context sidebar is selection-driven: selecting an asset opens
@@ -73,9 +72,8 @@ async function openStudioList(page: Page): Promise<void> {
   await page.goto(brandPath(APP_ROUTES.STUDIO.PLAYGROUND), {
     waitUntil: 'domcontentloaded',
   });
-  // List rows expose the prompt as plain text, a stable non-control target.
-  await chooseView(page, 'List');
-  await expect(page.getByText(ASSET_PROMPT)).toBeVisible();
+  // The gallery is one masonry grid; the card is the click target.
+  await expect(page.getByTestId(`studio-asset-${ASSET_ID}`)).toBeVisible();
 }
 
 test.describe('Context sidebar — selection driven', () => {
@@ -124,7 +122,7 @@ test.describe('Context sidebar — selection driven', () => {
     await expect(contextSidebar).toHaveCount(0);
 
     const card = authenticatedPage.getByTestId(`studio-asset-${ASSET_ID}`);
-    await card.getByText(ASSET_PROMPT).click();
+    await card.click();
 
     await expect(contextSidebar).toBeVisible();
     await expect(card).toHaveAttribute('data-selected', 'true');
@@ -171,10 +169,7 @@ test.describe('Context sidebar — selection driven', () => {
     await openStudioList(authenticatedPage);
     const studioUrl = authenticatedPage.url();
 
-    await authenticatedPage
-      .getByTestId(`studio-asset-${ASSET_ID}`)
-      .getByText(ASSET_PROMPT)
-      .click();
+    await authenticatedPage.getByTestId(`studio-asset-${ASSET_ID}`).click();
     await authenticatedPage
       .getByRole('group', { name: 'Asset actions' })
       .getByRole('button', { name: 'Ask Agent about this' })
@@ -194,7 +189,7 @@ test.describe('Context sidebar — selection driven', () => {
     await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
     await openStudioList(authenticatedPage);
     const card = authenticatedPage.getByTestId(`studio-asset-${ASSET_ID}`);
-    await card.getByText(ASSET_PROMPT).click();
+    await card.click();
     const contextSidebar = authenticatedPage.getByRole('complementary', {
       name: 'Side panel',
     });
@@ -208,7 +203,7 @@ test.describe('Context sidebar — selection driven', () => {
     await contextToggle.click();
     await expect(card).toHaveAttribute('data-selected', 'false');
     await expect(contextToggle).toHaveCount(0);
-    await card.getByText(ASSET_PROMPT).click();
+    await card.click();
     await expect(
       contextSidebar.getByTestId('studio-playground-inspector'),
     ).toBeVisible();
@@ -219,10 +214,7 @@ test.describe('Context sidebar — selection driven', () => {
   }) => {
     await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
     await openStudioList(authenticatedPage);
-    await authenticatedPage
-      .getByTestId(`studio-asset-${ASSET_ID}`)
-      .getByText(ASSET_PROMPT)
-      .click();
+    await authenticatedPage.getByTestId(`studio-asset-${ASSET_ID}`).click();
 
     const contextSidebar = authenticatedPage.getByRole('complementary', {
       name: 'Side panel',
@@ -269,7 +261,7 @@ test.describe('Context sidebar — selection driven', () => {
     await openStudioList(authenticatedPage);
 
     const card = authenticatedPage.getByTestId(`studio-asset-${ASSET_ID}`);
-    await card.getByText(ASSET_PROMPT).click();
+    await card.click();
 
     const drawer = authenticatedPage.getByRole('dialog', { name: 'Agent' });
     await expect(drawer).toBeVisible();

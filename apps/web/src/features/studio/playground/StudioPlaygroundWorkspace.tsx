@@ -317,7 +317,6 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     recoveredJobs,
     resultSort,
     resultType,
-    resultsView,
     search,
     selectedJob,
     selectedJobId,
@@ -325,7 +324,6 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     selectedRunJobs,
     setResultSort,
     setResultType,
-    setResultsView,
     setSearch,
     setSelectedJobId,
     showEmptyState,
@@ -645,11 +643,9 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
         refresh={refresh}
         resultSort={resultSort}
         resultType={resultType}
-        resultsView={resultsView}
         search={search}
         setResultSort={setResultSort}
         setResultType={setResultType}
-        setResultsView={setResultsView}
         setSearch={setSearch}
       />
 
@@ -674,7 +670,6 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
             recoverPreview={recoverPreview}
             recoveredJobs={recoveredJobs}
             refresh={refresh}
-            resultsView={resultsView}
             selectedJob={selectedJob}
             selectedJobId={selectedJobId}
             selectedParentJob={selectedParentJob}

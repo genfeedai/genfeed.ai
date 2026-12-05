@@ -35,38 +35,41 @@ describe('useElementHeight', () => {
   it('reports the height each time the element resizes', () => {
     const observer = stubResizeObserver();
     const element = elementWithHeight(120);
-    const { result } = renderHook(() => useElementHeight({ current: element }));
-    expect(result.current).toBeNull();
+    const { result } = renderHook(() => useElementHeight());
+    act(() => {
+      result.current.ref(element);
+    });
+    expect(result.current.height).toBeNull();
 
     act(() => observer.callbacks[0]?.());
-    expect(result.current).toBe(120);
+    expect(result.current.height).toBe(120);
 
     Object.defineProperty(element, 'offsetHeight', { value: 184 });
     act(() => observer.callbacks[0]?.());
-    expect(result.current).toBe(184);
+    expect(result.current.height).toBe(184);
   });
 
   it('stops observing on unmount', () => {
     const observer = stubResizeObserver();
-    const { unmount } = renderHook(() =>
-      useElementHeight({ current: elementWithHeight(80) }),
-    );
+    const { result } = renderHook(() => useElementHeight());
+    let cleanup: unknown;
+    act(() => {
+      cleanup = result.current.ref(elementWithHeight(80));
+    });
 
-    unmount();
+    if (typeof cleanup === 'function') cleanup();
 
     expect(observer.disconnected).toHaveLength(1);
   });
 
   it('stays null without an element or without ResizeObserver', () => {
     vi.stubGlobal('ResizeObserver', undefined);
-    const { result } = renderHook(() =>
-      useElementHeight({ current: elementWithHeight(80) }),
-    );
-    const { result: detached } = renderHook(() =>
-      useElementHeight({ current: null }),
-    );
+    const { result } = renderHook(() => useElementHeight());
+    act(() => {
+      result.current.ref(elementWithHeight(80));
+      result.current.ref(null);
+    });
 
-    expect(result.current).toBeNull();
-    expect(detached.current).toBeNull();
+    expect(result.current.height).toBeNull();
   });
 });

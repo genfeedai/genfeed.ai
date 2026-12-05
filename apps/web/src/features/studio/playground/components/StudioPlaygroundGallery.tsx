@@ -21,7 +21,6 @@ export interface StudioPlaygroundGalleryProps
     | 'previewRevisions'
     | 'recoverPreview'
     | 'recoveredJobs'
-    | 'resultsView'
     | 'selectedJob'
     | 'selectedJobId'
     | 'selectedParentJob'
@@ -70,7 +69,6 @@ export default function StudioPlaygroundGallery({
   recoverPreview,
   recoveredJobs,
   refresh,
-  resultsView,
   selectedJob,
   selectedJobId,
   selectedParentJob,
@@ -167,7 +165,6 @@ export default function StudioPlaygroundGallery({
                 onUseAsReference={handleUseGeneratedReference}
                 previewRevisions={previewRevisions}
                 selectedJobId={selectedJobId}
-                view={resultsView}
               />
             ) : null}
           </>

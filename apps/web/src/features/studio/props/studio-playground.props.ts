@@ -1,4 +1,4 @@
-import type { IngredientFormat, ViewType } from '@genfeedai/contracts';
+import type { IngredientFormat } from '@genfeedai/contracts';
 import type { StudioSystemPreset } from '@genfeedai/contracts/constants/studio-system-presets.constant';
 import type {
   HeyGenGender,
@@ -286,7 +286,6 @@ export interface StudioPlaygroundResultsProps {
   /** Successful Inspector preview retries, keyed by job id. */
   previewRevisions?: Readonly<Record<string, number>>;
   selectedJobId?: string | null;
-  view: ViewType.GRID | ViewType.LIST;
 }
 
 export interface StudioPlaygroundCardProps {
@@ -309,7 +308,6 @@ export interface StudioPlaygroundCardProps {
    * value clears the card's preview failure and reauthorizes its media.
    */
   previewRevision?: number;
-  view: ViewType.GRID | ViewType.LIST;
 }
 
 export interface StudioPlaygroundFailureDetailsDialogProps {
