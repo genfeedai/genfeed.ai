@@ -45,10 +45,33 @@ const MAX_LIST_LIMIT = 100;
 /** Fewest matured posts a creator's typical post is trusted from. */
 const OUTLIER_BASELINE_MIN_SAMPLE = 5;
 
-function listedWhere(query: OutlierLibraryListQuery) {
+/**
+ * The list answers "what is working now" (#12355): only posts published within
+ * this many days are listed. Older posts still count toward the creator's
+ * typical post, and drop out of the list on their own as they age.
+ */
+export const OUTLIER_LISTED_MAX_AGE_DAYS = 45;
+/**
+ * A creator whose typical post is under this many views is not listed: on such
+ * an account one lucky post reads as thousands of times typical. Matches the
+ * floor `isBoughtReach` already uses for a post's own reach.
+ */
+export const OUTLIER_LISTED_MIN_MEDIAN_VIEWS = 1_000;
+/**
+ * The default order ranks by the multiple only up to this cap, then by views,
+ * so a post on a very small account never leads by its multiple alone. The
+ * stored multiple, and the Multiple column, stay the real number.
+ */
+export const OUTLIER_RANK_RATIO_CAP = 100;
+
+function listedWhere(query: OutlierLibraryListQuery, now: Date) {
   const search = query.search?.trim();
   return {
     isDeleted: false,
+    medianViews: { gte: OUTLIER_LISTED_MIN_MEDIAN_VIEWS },
+    publishedAt: {
+      gte: new Date(now.getTime() - OUTLIER_LISTED_MAX_AGE_DAYS * DAY_MS),
+    },
     ...(search
       ? {
           OR: [
@@ -542,6 +565,7 @@ export class OutlierLibraryService {
           outlierRatio: ratio,
           outlierTier: tier,
           publishedAt: input.publishedAt,
+          rankRatio: Math.min(ratio, OUTLIER_RANK_RATIO_CAP),
           sampleSize: baseline.sampleSize,
           soundId: input.soundId ?? null,
           url: input.url,
@@ -567,9 +591,13 @@ export class OutlierLibraryService {
     });
   }
 
-  /** Listed posts of readable creators, biggest multiple first. */
+  /**
+   * Recent listed posts of creators with a real audience, biggest multiple
+   * first (the multiple counts up to a cap, then views decide).
+   */
   async listOutliers(
     query: OutlierLibraryListQuery = {},
+    now: Date = new Date(),
   ): Promise<OutlierLibraryPostRecord[]> {
     const limit = Math.min(
       MAX_LIST_LIMIT,
@@ -586,14 +614,10 @@ export class OutlierLibraryService {
           },
         },
       },
-      orderBy: [
-        { outlierRatio: 'desc' },
-        { publishedAt: 'desc' },
-        { id: 'asc' },
-      ],
+      orderBy: [{ rankRatio: 'desc' }, { views: 'desc' }, { id: 'asc' }],
       skip: Math.max(0, query.offset ?? 0),
       take: limit,
-      where: listedWhere(query),
+      where: listedWhere(query, now),
     });
 
     return rows.map((row) => ({
@@ -621,6 +645,7 @@ export class OutlierLibraryService {
   /** One page of the list with the total behind it, for a screen or a tool. */
   async listOutlierPage(
     query: OutlierLibraryListQuery & { page?: number },
+    now: Date = new Date(),
   ): Promise<{
     docs: OutlierLibraryPostRecord[];
     limit: number;
@@ -633,8 +658,8 @@ export class OutlierLibraryService {
     );
     const page = Math.max(1, query.page ?? 1);
     const [docs, totalDocs] = await Promise.all([
-      this.listOutliers({ ...query, limit, offset: (page - 1) * limit }),
-      this.prisma.outlierPost.count({ where: listedWhere(query) }),
+      this.listOutliers({ ...query, limit, offset: (page - 1) * limit }, now),
+      this.prisma.outlierPost.count({ where: listedWhere(query, now) }),
     ]);
     return { docs, limit, page, totalDocs };
   }

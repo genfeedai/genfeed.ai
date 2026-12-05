@@ -40,6 +40,10 @@ function post(
   };
 }
 
+function daysAfterNow(days: number): Date {
+  return new Date(NOW.getTime() + days * DAY_MS);
+}
+
 /** Twenty ordinary posts of 1,000 views: the creator's typical post. */
 function ordinaryPosts(prefix: string): OutlierLibraryPostInput[] {
   return Array.from({ length: 20 }, (_, index) =>
@@ -75,6 +79,7 @@ describe.skipIf(!connectionString)(
           '20261128000000_outlier_library_store',
           '20261128010000_outlier_library_weekly_read',
           '20261128020000_outlier_library_retention',
+          '20261205200000_outlier_posts_rank_ratio',
         ]) {
           const sql = readFileSync(
             path.resolve(
@@ -170,7 +175,7 @@ describe.skipIf(!connectionString)(
       });
       expect(secondRead.listedCount).toBe(1);
 
-      const listed = await service.listOutliers();
+      const listed = await service.listOutliers({}, NOW);
       expect(
         listed.map((row) => [
           row.externalId,
@@ -192,32 +197,153 @@ describe.skipIf(!connectionString)(
       });
 
       expect(
-        (await service.listOutliers({ platform: Platform.TIKTOK })).map(
+        (await service.listOutliers({ platform: Platform.TIKTOK }, NOW)).map(
           (row) => row.externalId,
         ),
       ).toEqual(['second-win']);
       expect(
-        (await service.listOutliers({ tier: 'breakout' })).map(
+        (await service.listOutliers({ tier: 'breakout' }, NOW)).map(
           (row) => row.externalId,
         ),
       ).toEqual(['first-big']);
 
-      const secondPage = await service.listOutlierPage({ limit: 2, page: 2 });
+      const secondPage = await service.listOutlierPage(
+        { limit: 2, page: 2 },
+        NOW,
+      );
       expect(secondPage).toMatchObject({ limit: 2, page: 2, totalDocs: 3 });
       expect(secondPage.docs.map((row) => row.externalId)).toEqual([
         'first-mid',
       ]);
       expect(
-        await service.listOutlierPage({
-          platform: Platform.TIKTOK,
-          tier: 'outlier',
-        }),
+        await service.listOutlierPage(
+          {
+            platform: Platform.TIKTOK,
+            tier: 'outlier',
+          },
+          NOW,
+        ),
       ).toMatchObject({ page: 1, totalDocs: 1 });
-      const searched = await service.listOutlierPage({ search: 'SECOND' });
+      const searched = await service.listOutlierPage({ search: 'SECOND' }, NOW);
       expect(searched.docs.map((row) => row.externalId)).toEqual([
         'second-win',
       ]);
       expect(searched.totalDocs).toBe(1);
+    });
+
+    it('lists only the recent post of a creator whose old post is a far bigger multiple (#12355)', async () => {
+      const creator = await service.trackCreator({
+        externalId: 'tt-old-hit',
+        handle: 'oldhit',
+        platform: Platform.TIKTOK,
+      });
+      await service.recordRead(
+        creator,
+        [
+          // Ten ordinary posts: the old post is inside the baseline window.
+          ...Array.from({ length: 10 }, (_, index) =>
+            post(`old-n${index}`, 6 + index, 1_000),
+          ),
+          post('old-hit', 3 * 365, 5_000_000),
+          post('old-recent', 10, 12_000),
+          post('old-edge', 46, 9_000),
+        ],
+        NOW,
+      );
+
+      const listed = await service.listOutliers({ limit: 100 }, NOW);
+      expect(
+        listed
+          .filter((row) => row.creator.id === creator)
+          .map((row) => row.externalId),
+      ).toEqual(['old-recent']);
+      expect(
+        (await service.listOutlierPage({ limit: 100 }, NOW)).docs.some(
+          (row) => row.externalId === 'old-hit',
+        ),
+      ).toBe(false);
+      // A listed post ages out of the list on its own, with no new read.
+      expect(
+        (await service.listOutliers({ limit: 100 }, daysAfterNow(30))).some(
+          (row) => row.externalId === 'old-recent',
+        ),
+      ).toBe(true);
+      expect(
+        (await service.listOutliers({ limit: 100 }, daysAfterNow(40))).some(
+          (row) => row.externalId === 'old-recent',
+        ),
+      ).toBe(false);
+    });
+
+    it('does not list the posts of a creator whose typical post is under the minimum views (#12355)', async () => {
+      const tiny = await service.trackCreator({
+        externalId: 'tt-tiny',
+        handle: 'tiny',
+        platform: Platform.TIKTOK,
+      });
+      await service.recordRead(
+        tiny,
+        [
+          ...Array.from({ length: 20 }, (_, index) =>
+            post(`tiny-n${index}`, 6 + index, 102),
+          ),
+          post('tiny-win', 3, 9_000),
+        ],
+        NOW,
+      );
+      const read = await prisma.outlierCreator.findUniqueOrThrow({
+        where: { id: tiny },
+      });
+      expect(read.medianViews).toBe(102);
+
+      expect(
+        (await service.listOutliers({ limit: 100 }, NOW)).some(
+          (row) => row.creator.id === tiny,
+        ),
+      ).toBe(false);
+      expect(
+        (await service.listOutlierPage({ limit: 100 }, NOW)).docs.some(
+          (row) => row.creator.id === tiny,
+        ),
+      ).toBe(false);
+    });
+
+    it('ranks by the multiple only up to the cap, then by views, and keeps the real multiple (#12355)', async () => {
+      const small = await service.trackCreator({
+        externalId: 'tt-rank-small',
+        handle: 'ranksmall',
+        platform: Platform.INSTAGRAM,
+      });
+      const large = await service.trackCreator({
+        externalId: 'tt-rank-large',
+        handle: 'ranklarge',
+        platform: Platform.INSTAGRAM,
+      });
+      await service.recordRead(
+        small,
+        [...ordinaryPosts('rs'), post('rank-huge-multiple', 3, 500_000)],
+        NOW,
+      );
+      await service.recordRead(
+        large,
+        [
+          ...Array.from({ length: 20 }, (_, index) =>
+            post(`rl-n${index}`, 6 + index, 20_000),
+          ),
+          post('rank-big-views', 3, 2_000_000),
+          post('rank-lower', 3, 400_000),
+        ],
+        NOW,
+      );
+
+      const ranked = (await service.listOutliers({ limit: 100 }, NOW)).filter(
+        (row) => row.creator.id === small || row.creator.id === large,
+      );
+      expect(ranked.map((row) => [row.externalId, row.outlierRatio])).toEqual([
+        ['rank-big-views', 100],
+        ['rank-huge-multiple', 500],
+        ['rank-lower', 20],
+      ]);
     });
 
     it('drops a post from the list when a later read no longer ranks it', async () => {
@@ -232,7 +358,7 @@ describe.skipIf(!connectionString)(
         NOW,
       );
       const listedOf = async () =>
-        (await service.listOutliers({ platform: Platform.TIKTOK }))
+        (await service.listOutliers({ platform: Platform.TIKTOK }, NOW))
           .filter((row) => row.creator.id === creator)
           .map((row) => row.externalId);
       expect(await listedOf()).toEqual(['drop-win']);
@@ -265,7 +391,7 @@ describe.skipIf(!connectionString)(
         status: 'insufficient_data',
       });
       expect(
-        (await service.listOutliers({ platform: Platform.TIKTOK })).map(
+        (await service.listOutliers({ platform: Platform.TIKTOK }, NOW)).map(
           (row) => row.externalId,
         ),
       ).toContain('thin-win');
@@ -300,7 +426,7 @@ describe.skipIf(!connectionString)(
 
       expect(again).toBe(creator);
       expect(
-        (await service.listOutliers()).some(
+        (await service.listOutliers({}, NOW)).some(
           (row) => row.creator.id === creator,
         ),
       ).toBe(false);
@@ -374,7 +500,7 @@ describe.skipIf(!connectionString)(
       ];
       await service.recordRead(creator, withWin, NOW);
       const listed = async () =>
-        (await service.listOutliers({ platform: Platform.TIKTOK })).some(
+        (await service.listOutliers({ platform: Platform.TIKTOK }, NOW)).some(
           (row) => row.externalId === 'misses-win',
         );
       expect(await listed()).toBe(true);
@@ -416,7 +542,7 @@ describe.skipIf(!connectionString)(
         where: { id: lost },
       });
       const listedIds = async () =>
-        (await service.listOutliers({ platform: Platform.TIKTOK })).map(
+        (await service.listOutliers({ platform: Platform.TIKTOK }, NOW)).map(
           (row) => row.externalId,
         );
 
@@ -467,16 +593,16 @@ describe.skipIf(!connectionString)(
       );
 
       const listedOf = async (creatorId: string) =>
-        (await service.listOutliers({ limit: 100 }))
+        (await service.listOutliers({ limit: 100 }, NOW))
           .filter((row) => row.creator.id === creatorId)
           .map((row) => row.externalId);
       expect(await listedOf(tiktok)).toEqual(['lnk-ok']);
       expect(await listedOf(youtube)).toEqual([]);
       expect(
-        await service.listOutliers({ platform: Platform.YOUTUBE }),
+        await service.listOutliers({ platform: Platform.YOUTUBE }, NOW),
       ).toEqual([]);
       expect(
-        await service.listOutlierPage({ platform: Platform.YOUTUBE }),
+        await service.listOutlierPage({ platform: Platform.YOUTUBE }, NOW),
       ).toMatchObject({ docs: [], totalDocs: 0 });
     });
   },
