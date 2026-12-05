@@ -101,7 +101,7 @@ jobs:
 
   build-and-boot:
     name: Build & Boot Check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     needs: [api-boot-check, server-image]
     permissions:

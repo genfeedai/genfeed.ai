@@ -138,6 +138,16 @@ variable "image_digest" {
   }
 }
 
+variable "cpu_architecture" {
+  description = "Fargate CPU architecture matching the deployed image manifest (ARM64 for Graviton builds, X86_64 for legacy rollback images)."
+  type        = string
+  default     = "ARM64"
+  validation {
+    condition     = contains(["ARM64", "X86_64"], var.cpu_architecture)
+    error_message = "cpu_architecture must be ARM64 or X86_64."
+  }
+}
+
 variable "ignored_ssm_secret_names" {
   description = "Retired or operator-only SSM names excluded from task secrets. Empty excludes nothing beyond the reserved environment names."
   type        = set(string)

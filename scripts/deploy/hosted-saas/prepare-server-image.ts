@@ -72,6 +72,38 @@ export function prepareServerImage(
   return { digest, publicDigest: baseDigest };
 }
 
+export type EcsCpuArchitecture = 'ARM64' | 'X86_64';
+
+function architectureFromImageJson(value: unknown): EcsCpuArchitecture | null {
+  if (!value || typeof value !== 'object') return null;
+  const obj = value as Record<string, unknown>;
+  if (obj.architecture === 'arm64' || 'linux/arm64' in obj) return 'ARM64';
+  if (obj.architecture === 'amd64' || 'linux/amd64' in obj) return 'X86_64';
+  return null;
+}
+
+export function resolveCpuArchitecture(
+  reference: string,
+  execute: CommandRunner = run,
+): EcsCpuArchitecture {
+  const raw = execute('docker', [
+    'buildx',
+    'imagetools',
+    'inspect',
+    reference,
+    '--format',
+    '{{json .Image}}',
+  ]);
+  const parsed: unknown = JSON.parse(raw);
+  const arch = architectureFromImageJson(parsed);
+  if (!arch) {
+    throw new Error(
+      `Unsupported or missing image architecture for ${reference}.`,
+    );
+  }
+  return arch;
+}
+
 if (import.meta.main) {
   try {
     const outputFile = process.env.GITHUB_OUTPUT;
@@ -93,12 +125,21 @@ if (import.meta.main) {
       tag: process.env.IMAGE_SHA ?? '',
       destination,
     });
+    const cpuArchitecture = resolveCpuArchitecture(
+      `${destination}@${result.digest}`,
+      run,
+    );
     appendFileSync(
       outputFile,
-      `image_digest=${result.digest}\npublic_image_digest=${result.publicDigest}\n`,
+      `image_digest=${result.digest}\npublic_image_digest=${result.publicDigest}\ncpu_architecture=${cpuArchitecture}\n`,
     );
-    appendFileSync(environmentFile, `TF_VAR_image_digest=${result.digest}\n`);
-    console.log('Prepared hosted image from the public server digest.');
+    appendFileSync(
+      environmentFile,
+      `TF_VAR_image_digest=${result.digest}\nTF_VAR_cpu_architecture=${cpuArchitecture}\n`,
+    );
+    console.log(
+      `Prepared hosted image (${cpuArchitecture}) from the public server digest.`,
+    );
   } catch (error) {
     console.error(
       error instanceof Error
