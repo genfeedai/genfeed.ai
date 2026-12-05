@@ -44,6 +44,7 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
         'collections/workflows/services/video-qa-continuity-resolver.service.ts',
         'collections/content-intelligence/services/pattern-analyzer.service.ts',
         'collections/insights/services/insights.service.ts',
+        'collections/outlier-library/services/outlier-creator-niche.service.ts',
       ],
     ),
     ...entries(
