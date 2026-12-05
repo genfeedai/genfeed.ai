@@ -197,6 +197,7 @@ export default function BrandWritingVoiceEditor({
             voiceBannedPhrases={form.voiceBannedPhrases}
             voiceWritingRules={form.voiceWritingRules}
             voiceExemplarTexts={form.voiceExemplarTexts}
+            voiceHashtags={form.voiceHashtags}
             voiceSampleOutput={form.voiceSampleOutput}
             isDisabled={isGenerating}
             onCanonicalSourceChange={handleCanonicalSourceChange}
@@ -260,6 +261,34 @@ export default function BrandWritingVoiceEditor({
               onSave={(value) => handleFieldSave('strategyGoals', value)}
               placeholder={translateText('awarenessLeadGen')}
               value={form.strategyGoals}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            htmlFor="brand-agent-offers"
+            label={translateText('offers')}
+          >
+            <EditableText
+              ariaLabel={translateText('offers')}
+              displayClassName="text-sm"
+              isDisabled={isGenerating}
+              onSave={(value) => handleFieldSave('strategyOffers', value)}
+              placeholder={translateText('offersPlaceholder')}
+              value={form.strategyOffers}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            htmlFor="brand-agent-competitors"
+            label={translateText('competitors')}
+          >
+            <EditableText
+              ariaLabel={translateText('competitors')}
+              displayClassName="text-sm"
+              isDisabled={isGenerating}
+              onSave={(value) => handleFieldSave('strategyCompetitors', value)}
+              placeholder={translateText('competitorsPlaceholder')}
+              value={form.strategyCompetitors}
             />
           </SettingsRow>
 
