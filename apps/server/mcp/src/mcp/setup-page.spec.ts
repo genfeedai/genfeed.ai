@@ -1,6 +1,12 @@
-import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
+import {
+  API_KEY_SCOPE_PRESETS,
+  MCP_CLAUDE_SCOPE_CEILING,
+} from '@genfeedai/contracts/constants';
 import { CLIENT_LOGO_SVGS } from '@genfeedai/helpers/integrations/connect-client-logos.helper';
-import { McpResourceConfigurationError } from '@genfeedai/helpers/integrations/mcp-resource.helper';
+import {
+  getMcpSupportedScopes,
+  McpResourceConfigurationError,
+} from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { resolveClientLogo } from '@mcp/mcp/client-logos';
 import {
   getMcpProtectedResourceMetadata,
@@ -143,6 +149,33 @@ describe('MCP setup page', () => {
     );
   });
 
+  it('asks a standard client for every scope the resource supports, Brand Kit write included', () => {
+    const challenge = getMcpWwwAuthenticateHeader('standard');
+    const scope = /scope="([^"]*)"/.exec(challenge)?.[1]?.split(' ') ?? [];
+
+    expect(scope).toEqual(getMcpProtectedResourceMetadata().scopes_supported);
+    expect(scope).toEqual(
+      expect.arrayContaining([
+        ...API_KEY_SCOPE_PRESETS.mcp,
+        'brand-kit:write',
+        'organization-settings:write',
+        'brand-settings:write',
+      ]),
+    );
+  });
+
+  it('keeps write scopes out of the Claude and admin challenges', () => {
+    for (const mode of ['claude', 'admin'] as const) {
+      const scope =
+        /scope="([^"]*)"/.exec(getMcpWwwAuthenticateHeader(mode))?.[1] ?? '';
+      expect(scope).not.toContain('brand-kit:write');
+      expect(scope).not.toContain('settings:write');
+    }
+    expect(getMcpWwwAuthenticateHeader('claude')).toContain(
+      `scope="${MCP_CLAUDE_SCOPE_CEILING.join(' ')}"`,
+    );
+  });
+
   it('publishes the admin endpoint as its own protected resource', () => {
     vi.stubEnv('GENFEEDAI_API_PUBLIC_URL', 'https://api.genfeed.ai');
     vi.stubEnv('GENFEEDAI_MCP_PUBLIC_URL', 'https://mcp.genfeed.ai/mcp');
@@ -184,7 +217,7 @@ describe('MCP setup page', () => {
           'https://mcp.genfeed.ai/.well-known/oauth-protected-resource',
         );
         expect(getMcpWwwAuthenticateHeader()).toBe(
-          `Bearer resource_metadata="https://mcp.genfeed.ai/.well-known/oauth-protected-resource", scope="${API_KEY_SCOPE_PRESETS.mcp.join(' ')}"`,
+          `Bearer resource_metadata="https://mcp.genfeed.ai/.well-known/oauth-protected-resource", scope="${getMcpSupportedScopes('standard').join(' ')}"`,
         );
 
         const html = renderSetupPage();

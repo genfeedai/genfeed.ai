@@ -1,8 +1,4 @@
 import process from 'node:process';
-import {
-  API_KEY_SCOPE_PRESETS,
-  MCP_CLAUDE_SCOPE_CEILING,
-} from '@genfeedai/contracts/constants';
 import type { McpResourceIdentifierResolution } from '@genfeedai/contracts/interfaces';
 import {
   CONNECT_CLIENTS,
@@ -181,8 +177,13 @@ export function getPublicMcpResourceMetadataUrl(
 export function getMcpWwwAuthenticateHeader(
   mode: McpAccessMode = 'standard',
 ): string {
-  const scopes =
-    mode === 'claude' ? MCP_CLAUDE_SCOPE_CEILING : API_KEY_SCOPE_PRESETS.mcp;
+  // A client that follows the MCP authorization spec requests the scopes of
+  // this challenge and falls back to `scopes_supported` only when it has none.
+  // The challenge therefore names the same list the resource supports, or a
+  // standard connection would never ask for `brand-kit:write` and the settings
+  // scopes. Consent still decides who gets them: a brand choice, and the owner
+  // or admin role for the settings scopes.
+  const scopes = getMcpSupportedScopes(mode);
   return `Bearer resource_metadata="${getPublicMcpResourceMetadataUrl(mode)}", scope="${scopes.join(' ')}"`;
 }
 
