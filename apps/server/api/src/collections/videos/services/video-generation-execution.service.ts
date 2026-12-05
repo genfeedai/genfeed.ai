@@ -200,16 +200,14 @@ export class VideoGenerationExecutionService {
   }
 
   /**
-   * Maps a typed, non-retryable provider failure to a client-facing
-   * NestJS exception so it never leaves this service as an unhandled 500.
-   * Any other error is rethrown unchanged.
+   * Maps a submission Replicate refused outright to a client-facing NestJS
+   * exception so it never leaves this service as an unhandled 500. The refusal
+   * is definite, so the output is already failed and its credits released. Any
+   * other error is rethrown unchanged.
    */
   private toDispatchException(error: unknown): unknown {
-    if (
-      error instanceof ReplicateProviderError &&
-      error.statusCode === 402 &&
-      !error.isRetryable
-    ) {
+    if (!(error instanceof ReplicateProviderError)) return error;
+    if (error.statusCode === 402 && !error.isRetryable) {
       return new HttpException(
         {
           detail: 'Replicate reported insufficient credit for this request.',
@@ -218,7 +216,24 @@ export class VideoGenerationExecutionService {
         HttpStatus.BAD_GATEWAY,
       );
     }
-    return error;
+    if (!isReplicateSubmissionRejected(error)) return error;
+    if (error.statusCode === 429) {
+      return new HttpException(
+        {
+          detail:
+            'Replicate is throttling this account, usually because its credit balance is low. No credits were charged. Try again shortly.',
+          title: 'Provider throttled',
+        },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+    return new HttpException(
+      {
+        detail: 'Replicate refused this request. No credits were charged.',
+        title: 'Provider rejected the request',
+      },
+      HttpStatus.BAD_GATEWAY,
+    );
   }
 
   async failPlaceholderBeforeDispatch(
