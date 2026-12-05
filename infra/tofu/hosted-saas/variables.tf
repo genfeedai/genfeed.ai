@@ -70,27 +70,6 @@ variable "enable_dns_cutover" {
   default = false
 }
 
-# ── Capacity ─────────────────────────────────────────────────────────
-variable "instance_type" {
-  type    = string
-  default = "t3a.medium"
-}
-
-variable "asg_min" {
-  type    = number
-  default = 2
-}
-
-variable "asg_max" {
-  type    = number
-  default = 3
-}
-
-variable "asg_desired" {
-  type    = number
-  default = 2
-}
-
 variable "redis_auth_token_update_strategy" {
   type        = string
   default     = "SET"
