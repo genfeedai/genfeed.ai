@@ -89,7 +89,6 @@
       "softwareLead": "Une phrase sur la recherche, une phrase sur le fait d’être choisi. Aucun objet produit."
     }
   },
-  "results": "Résultats",
   "start": {
     "description": "Choisissez une idée ci-dessous ou écrivez votre propre prompt.",
     "title": "Commencer à créer"

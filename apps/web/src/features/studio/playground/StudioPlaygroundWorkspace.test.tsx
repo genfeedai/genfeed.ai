@@ -1,5 +1,5 @@
 import { queryClientWrapper } from '@app-tests/query-client.harness';
-import { AgentOutputHostContext } from '@contexts/ui/agent-output-host-context';
+import { selectView } from '@app-tests/view-menu.helpers';
 import {
   ContextSidebarOutlet,
   ContextSidebarProvider,
@@ -835,20 +835,6 @@ function controlsFor(endpoint = 'kling/v2-5-turbo-pro'): CrunInputControls {
 }
 
 /**
- * The workspace shell publishes this on `/playground`: the page's own prompt
- * pane sits on the left and its results on the right.
- */
-const AGENT_OUTPUT_HOST = {
-  agent: null,
-  contextPanel: null,
-  isContextOpen: false,
-  onCloseContext: () => undefined,
-  onNewThread: () => undefined,
-  onOpenContext: () => undefined,
-  threadsPanel: null,
-};
-
-/**
  * Every render gets its own query cache, inside any wrapper the spec passes;
  * a `rerender` keeps it.
  */
@@ -859,9 +845,7 @@ function render(ui: ReactElement, options?: RenderOptions) {
     ...options,
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientHost>
-        <AgentOutputHostContext value={AGENT_OUTPUT_HOST}>
-          <Host>{children}</Host>
-        </AgentOutputHostContext>
+        <Host>{children}</Host>
       </QueryClientHost>
     ),
   });
@@ -1231,12 +1215,9 @@ describe('StudioPlaygroundWorkspace', () => {
     });
     render(<StudioPlaygroundWorkspace />);
 
-    // Inside the output pane the bar's controls join the pane's own header.
-    const header = screen.getByTestId('agent-output-header-slot');
     const leading = screen.getByTestId('section-topbar-leading');
     const search = screen.getByPlaceholderText('searchPlaceholder');
     expect(leading).toContainElement(search);
-    expect(header).toContainElement(search);
     // Type and sort live in the Filters menu inside the search field, not as
     // loose dropdowns on the bar.
     expect(screen.queryByRole('combobox')).toBeNull();
@@ -1272,22 +1253,18 @@ describe('StudioPlaygroundWorkspace', () => {
     );
   });
 
-  it('puts the composer in the prompt pane on the left, not in the results pane on the right', () => {
+  it('floats the composer over the gallery like the Agent dock', () => {
     render(<StudioPlaygroundWorkspace />);
 
-    const agentPane = screen.getByTestId('agent-output-agent-pane');
-    const outputPane = screen.getByTestId('agent-output-output-pane');
     const container = screen
       .getByTestId('studio-composer')
       .closest('[data-layout-mode]');
 
-    expect(agentPane).toContainElement(screen.getByTestId('studio-composer'));
-    expect(outputPane).not.toContainElement(
-      screen.getByTestId('studio-composer'),
-    );
-    expect(container).toHaveAttribute('data-layout-mode', 'inflow');
-    expect(container).toHaveAttribute('data-max-width', 'full');
+    expect(container).toHaveAttribute('data-layout-mode', 'surface-fixed');
+    expect(container).toHaveAttribute('data-max-width', '4xl');
     expect(container).not.toHaveClass('bg-background');
+    expect(container).toHaveStyle({ zIndex: '40' });
+    expect(container?.querySelector('[data-composer-top-fade]')).toBeNull();
   });
 
   it('represents handoff selections as removable tokens and invalidates the harness override on scope change', async () => {
@@ -1761,16 +1738,7 @@ describe('StudioPlaygroundWorkspace', () => {
       expect.objectContaining({ view: 'grid' }),
     );
 
-    const user = userEvent.setup();
-    await user.click(
-      within(screen.getByTestId('agent-output-output-pane')).getByRole(
-        'button',
-        { name: 'label: viewGrid' },
-      ),
-    );
-    await user.click(
-      await screen.findByRole('menuitemradio', { name: 'viewList' }),
-    );
+    await selectView(userEvent.setup(), 'viewList');
 
     expect(mocks.results.mock.calls.at(-1)?.[0]).toEqual(
       expect.objectContaining({ view: 'list' }),
