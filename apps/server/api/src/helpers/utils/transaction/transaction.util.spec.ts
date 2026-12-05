@@ -2,49 +2,61 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { TransactionUtil } from './transaction.util';
 
-describe('TransactionUtil.runInTransaction', () => {
-  const logger = { error: vi.fn(), warn: vi.fn() };
+type LogEntry = { level: 'error' | 'warn'; message: string };
 
-  const utilFailingWith = (error: unknown) =>
+describe('TransactionUtil.runInTransaction', () => {
+  const entries: LogEntry[] = [];
+  const logger = {
+    error: (message: string) => entries.push({ level: 'error', message }),
+    warn: (message: string) => entries.push({ level: 'warn', message }),
+  } as unknown as LoggerService;
+
+  const utilWith = (transaction: () => Promise<unknown>) =>
     new TransactionUtil(
-      {
-        $transaction: vi.fn().mockRejectedValue(error),
-      } as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      { $transaction: transaction } as unknown as PrismaService,
+      logger,
     );
 
   beforeEach(() => {
-    logger.error.mockReset();
-    logger.warn.mockReset();
+    entries.length = 0;
   });
 
-  it('warns, and rethrows, when the transaction hit a write conflict', async () => {
+  it('returns the result of the transaction and logs nothing', async () => {
+    const result = await utilWith(async () => 'done').runInTransaction(
+      async () => 'ignored',
+    );
+
+    expect(result).toBe('done');
+    expect(entries).toEqual([]);
+  });
+
+  it('logs a warning, and rethrows, when the transaction hit a write conflict', async () => {
     const conflict = Object.assign(new Error('Transaction failed'), {
       code: 'P2034',
     });
 
     await expect(
-      utilFailingWith(conflict).runInTransaction(async () => undefined),
+      utilWith(() => Promise.reject(conflict)).runInTransaction(
+        async () => undefined,
+      ),
     ).rejects.toBe(conflict);
 
-    expect(logger.warn).toHaveBeenCalledWith(
-      'Transaction aborted',
-      expect.anything(),
-    );
-    expect(logger.error).not.toHaveBeenCalled();
+    expect(entries).toEqual([
+      { level: 'warn', message: 'Transaction aborted' },
+    ]);
   });
 
-  it('reports any other failure as an error and rethrows it', async () => {
+  it('logs any other failure as an error and rethrows it', async () => {
     const failure = new Error('constraint violated');
 
     await expect(
-      utilFailingWith(failure).runInTransaction(async () => undefined),
+      utilWith(() => Promise.reject(failure)).runInTransaction(
+        async () => undefined,
+      ),
     ).rejects.toBe(failure);
 
-    expect(logger.error).toHaveBeenCalledWith(
-      'Transaction aborted',
-      expect.anything(),
-    );
-    expect(logger.warn).not.toHaveBeenCalled();
+    expect(entries).toEqual([
+      { level: 'error', message: 'Transaction aborted' },
+    ]);
   });
 });
