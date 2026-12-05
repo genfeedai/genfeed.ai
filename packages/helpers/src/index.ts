@@ -2,6 +2,7 @@ export * from './analytics/breakout-baseline.helper';
 export * from './analytics/breakout-capacity.helper';
 export * from './analytics/outlier-baseline.helper';
 export * from './analytics/outlier-multiple.helper';
+export * from './analytics/outlier-niche.helper';
 export * from './analytics/posting-windows.helper';
 export * from './analytics/winner-classification.helper';
 export * from './aspect-ratio.helper';

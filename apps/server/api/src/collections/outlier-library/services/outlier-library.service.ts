@@ -1,6 +1,7 @@
 import { outlierBlockKey } from '@api/collections/outlier-library/outlier-creator-block.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  OUTLIER_ACCOUNT_SIZE_RANGES,
   OUTLIER_BASELINE_LOOKUP_MAX_HANDLES,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_LIBRARY_PLATFORMS,
@@ -42,6 +43,8 @@ const OUTLIER_CREATOR_MISSED_READS_LIMIT = 2;
 const OUTLIER_DROPPED_POST_PURGE_DAYS = 7;
 const DROP_BATCH = 1_000;
 const MAX_LIST_LIMIT = 100;
+/** `followersCount` is a 32 bit integer. */
+const MAX_FOLLOWERS = 2_147_483_647;
 /** Fewest matured posts a creator's typical post is trusted from. */
 const OUTLIER_BASELINE_MIN_SAMPLE = 5;
 
@@ -97,6 +100,34 @@ function listedWhere(query: OutlierLibraryListQuery, now: Date) {
       ),
     },
     ...(query.tier ? { outlierTier: query.tier } : {}),
+    ...(query.type?.length ? { format: { in: [...query.type] } } : {}),
+    ...creatorWhere(query),
+  };
+}
+
+/** The filters that live on the creator: niche and account size. */
+function creatorWhere(query: OutlierLibraryListQuery) {
+  const niches = query.niche?.length ? [...query.niche] : null;
+  const sizes = query.accountSize?.length
+    ? query.accountSize.map((size) => OUTLIER_ACCOUNT_SIZE_RANGES[size])
+    : null;
+  if (!niches && !sizes) {
+    return {};
+  }
+  return {
+    creator: {
+      ...(niches ? { nicheTags: { hasSome: niches } } : {}),
+      ...(sizes
+        ? {
+            OR: sizes.map(({ max, min }) => ({
+              followersCount: {
+                gte: min,
+                ...(max === null ? {} : { lt: max }),
+              },
+            })),
+          }
+        : {}),
+    },
   };
 }
 
@@ -188,6 +219,7 @@ export class OutlierLibraryService {
           externalId,
           followersCount: input.followersCount ?? null,
           handle,
+          nicheSource: nicheTags.length > 0 ? 'seed' : null,
           nicheTags,
           platform: input.platform,
         },
@@ -195,7 +227,7 @@ export class OutlierLibraryService {
       skipDuplicates: true,
     });
     const creator = await this.prisma.outlierCreator.findUniqueOrThrow({
-      select: { id: true, nicheTags: true, status: true },
+      select: { id: true, nicheSource: true, nicheTags: true, status: true },
       where: { platform_externalId: { externalId, platform: input.platform } },
     });
     if (creator.status === 'removed') {
@@ -211,7 +243,12 @@ export class OutlierLibraryService {
         followersCount: input.followersCount ?? undefined,
         handle,
         ...(missingTags.length > 0
-          ? { nicheTags: [...creator.nicheTags, ...missingTags] }
+          ? {
+              // A hand-listed niche is the first word and is kept over any
+              // niche the hashtags or the model gave.
+              nicheSource: 'seed',
+              nicheTags: [...missingTags, ...creator.nicheTags],
+            }
           : {}),
       },
       where: { id: creator.id },
@@ -270,6 +307,8 @@ export class OutlierLibraryService {
       lastReadAttemptAt: null,
       medianViews: null,
       missedReads: 0,
+      nicheCheckedAt: null,
+      nicheSource: null,
       nicheTags: [],
       readClaimId: null,
       readClaimedUntil: null,
@@ -428,6 +467,12 @@ export class OutlierLibraryService {
     }
 
     const median = baseline.median;
+    const followersCount = posts
+      .map((post) => post.authorFollowersCount)
+      .find(
+        (count): count is number =>
+          typeof count === 'number' && Number.isFinite(count) && count >= 0,
+      );
     const results = new Map(baseline.posts.map((post) => [post.id, post]));
     const listed: Array<{
       input: OutlierLibraryPostInput;
@@ -450,6 +495,7 @@ export class OutlierLibraryService {
       claimId,
       creator,
       creatorId,
+      followersCount,
       listed,
       median,
       now,
@@ -482,6 +528,7 @@ export class OutlierLibraryService {
     claimId,
     creator,
     creatorId,
+    followersCount,
     listed,
     median,
     now,
@@ -491,6 +538,7 @@ export class OutlierLibraryService {
     claimId?: string;
     creator: { platform: string };
     creatorId: string;
+    followersCount?: number;
     listed: ReadonlyArray<{
       input: OutlierLibraryPostInput;
       ratio: number;
@@ -507,6 +555,16 @@ export class OutlierLibraryService {
       // this read and a read that starts after a removal writes nothing.
       const tracked = await transaction.outlierCreator.updateMany({
         data: {
+          // A read that returns the creator's followers keeps the account size
+          // filter current; one that does not leaves the last count alone.
+          ...(followersCount === undefined
+            ? {}
+            : {
+                followersCount: Math.min(
+                  Math.round(followersCount),
+                  MAX_FOLLOWERS,
+                ),
+              }),
           lastReadAt: now,
           medianViews: median,
           sampleSize: baseline.sampleSize,
@@ -613,6 +671,7 @@ export class OutlierLibraryService {
             followersCount: true,
             handle: true,
             id: true,
+            nicheTags: true,
           },
         },
       },
@@ -642,6 +701,28 @@ export class OutlierLibraryService {
       url: row.url,
       views: row.views,
     }));
+  }
+
+  /**
+   * Creators the list could show that have no niche yet, for the weekly read's
+   * log line: their posts are the "no niche" posts the niche filter leaves out.
+   */
+  async countCreatorsWithoutNiche(): Promise<{
+    withoutNiche: number;
+    withNiche: number;
+  }> {
+    const where = {
+      isDeleted: false,
+      platform: { in: [...OUTLIER_LIBRARY_LISTED_PLATFORMS] },
+      status: 'active',
+    };
+    const [withNiche, total] = await Promise.all([
+      this.prisma.outlierCreator.count({
+        where: { ...where, nicheTags: { isEmpty: false } },
+      }),
+      this.prisma.outlierCreator.count({ where }),
+    ]);
+    return { withNiche, withoutNiche: total - withNiche };
   }
 
   /** One page of the list with the total behind it, for a screen or a tool. */

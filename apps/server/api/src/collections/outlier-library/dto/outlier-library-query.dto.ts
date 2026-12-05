@@ -1,9 +1,15 @@
 import { OutlierPaginationDto } from '@api/collections/outliers/dto/outlier-query.dto';
 import {
+  OUTLIER_ACCOUNT_SIZES,
   OUTLIER_BASELINE_LOOKUP_MAX_HANDLES,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
+  OUTLIER_NICHES,
+  OUTLIER_POST_TYPES,
+  type OutlierAccountSize,
   type OutlierLibraryListedPlatform,
   type OutlierLibraryTier,
+  type OutlierNiche,
+  type OutlierPostType,
 } from '@genfeedai/contracts/interfaces';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
@@ -18,6 +24,19 @@ import {
 } from 'class-validator';
 
 const LEADING_AT = /^@/;
+
+/** `niche=pets,food` or a repeated key: both reach the service as a list. */
+function toList({ value }: { value: unknown }): unknown {
+  const values = Array.isArray(value) ? value : [value];
+  return values.flatMap((entry) =>
+    typeof entry === 'string'
+      ? entry
+          .split(',')
+          .map((part) => part.trim())
+          .filter(Boolean)
+      : [entry],
+  );
+}
 
 export class OutlierLibraryQueryDto extends OutlierPaginationDto {
   @ApiProperty({ enum: OUTLIER_LIBRARY_LISTED_PLATFORMS, required: false })
@@ -35,6 +54,46 @@ export class OutlierLibraryQueryDto extends OutlierPaginationDto {
   @IsOptional()
   @IsIn(['outlier', 'breakout'])
   tier?: OutlierLibraryTier;
+
+  @ApiProperty({
+    description: 'Comma separated niches; a post matches any of them.',
+    enum: OUTLIER_NICHES,
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @Transform(toList)
+  @IsArray()
+  @ArrayMaxSize(OUTLIER_NICHES.length)
+  @IsIn(OUTLIER_NICHES, { each: true })
+  niche?: OutlierNiche[];
+
+  @ApiProperty({
+    description: 'Comma separated post types; a post matches any of them.',
+    enum: OUTLIER_POST_TYPES,
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @Transform(toList)
+  @IsArray()
+  @ArrayMaxSize(OUTLIER_POST_TYPES.length)
+  @IsIn(OUTLIER_POST_TYPES, { each: true })
+  type?: OutlierPostType[];
+
+  @ApiProperty({
+    description:
+      'Comma separated account size bands by followers; a post matches any of them.',
+    enum: OUTLIER_ACCOUNT_SIZES,
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @Transform(toList)
+  @IsArray()
+  @ArrayMaxSize(OUTLIER_ACCOUNT_SIZES.length)
+  @IsIn(OUTLIER_ACCOUNT_SIZES, { each: true })
+  accountSize?: OutlierAccountSize[];
 }
 
 /** Creator handles to look up, as `handles=a,b,c`. */

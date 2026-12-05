@@ -33,6 +33,50 @@ export type OutlierCreatorStatus = (typeof OUTLIER_CREATOR_STATUSES)[number];
 
 export type OutlierLibraryTier = 'outlier' | 'breakout';
 
+/**
+ * The one fixed list of niches (#12356). A creator, a brand's own niche, a UGC
+ * format's topic (#12306) and the niche pages (#11662) all use these keys; the
+ * label of each is a translation, never stored. Add a niche here, with its
+ * hashtag rules in `@genfeedai/helpers`, and nowhere else.
+ */
+export const OUTLIER_NICHES = [
+  'ai',
+  'beauty',
+  'business',
+  'education',
+  'entertainment',
+  'fashion',
+  'finance',
+  'fitness',
+  'food',
+  'gaming',
+  'health',
+  'home',
+  'lifestyle',
+  'parenting',
+  'pets',
+  'travel',
+] as const;
+
+export type OutlierNiche = (typeof OUTLIER_NICHES)[number];
+
+/** Account size bands by followers; `max` is exclusive, `null` is open. */
+export const OUTLIER_ACCOUNT_SIZE_RANGES = {
+  macro: { max: null, min: 1_000_000 },
+  mid: { max: 1_000_000, min: 100_000 },
+  micro: { max: 100_000, min: 10_000 },
+  nano: { max: 10_000, min: 0 },
+} as const satisfies Record<string, { max: number | null; min: number }>;
+
+export const OUTLIER_ACCOUNT_SIZES = ['nano', 'micro', 'mid', 'macro'] as const;
+
+export type OutlierAccountSize = (typeof OUTLIER_ACCOUNT_SIZES)[number];
+
+/** What a source calls a post: a TikTok video, an Instagram reel or post. */
+export const OUTLIER_POST_TYPES = ['video', 'reel', 'post'] as const;
+
+export type OutlierPostType = (typeof OUTLIER_POST_TYPES)[number];
+
 /** A creator to track, from a trend refresh, a niche scan or a niche seed list. */
 export interface OutlierLibraryCreatorInput {
   platform: OutlierLibraryPlatform;
@@ -59,6 +103,8 @@ export interface OutlierLibraryPostInput {
   hashtags?: readonly string[];
   caption?: string | null;
   format?: string | null;
+  /** The creator's followers when the read returned them. */
+  authorFollowersCount?: number | null;
 }
 
 export interface OutlierLibraryReadResult {
@@ -76,6 +122,12 @@ export interface OutlierLibraryListQuery {
   /** Matches a creator's handle or a post's caption, ignoring case. */
   search?: string;
   tier?: OutlierLibraryTier;
+  /** A post matches when its creator has any of these niches. */
+  niche?: readonly OutlierNiche[];
+  /** A post matches when it is any of these types. */
+  type?: readonly OutlierPostType[];
+  /** A post matches when its creator is in any of these bands. */
+  accountSize?: readonly OutlierAccountSize[];
   limit?: number;
   offset?: number;
 }
@@ -104,6 +156,8 @@ export interface OutlierLibraryPostRecord {
     handle: string;
     displayName: string | null;
     followersCount: number | null;
+    /** The creator's niche, or empty while none could be told. */
+    nicheTags: string[];
   };
 }
 
@@ -120,6 +174,9 @@ export interface OutlierLibraryListParams {
   platform?: OutlierLibraryPlatform;
   search?: string;
   tier?: OutlierLibraryTier;
+  niche?: readonly OutlierNiche[];
+  type?: readonly OutlierPostType[];
+  accountSize?: readonly OutlierAccountSize[];
 }
 
 /** Most creators one baseline lookup may name. */
