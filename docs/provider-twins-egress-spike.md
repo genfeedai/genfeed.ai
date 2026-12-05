@@ -56,24 +56,3 @@ A separate local smoke check used [`emulate@0.15.0`](https://www.npmjs.com/packa
 | Google | `/oauth2/token` recognized a token exchange and rejected the fixture code with `invalid_grant`. Genfeed's Google OAuth client sends `/token` to `oauth2.googleapis.com`, so the route needs a mapping. The YouTube data endpoint returned 404. |
 
 [Engine issue #12041](https://github.com/genfeedai/genfeed.ai/issues/12041) can use `emulate` for service behavior and Mockttp for ingress. Its shared journal and reset need to cover both built-in and custom services. Check unknown paths as well as unknown hosts when mapping the engine's strict 599 behavior. Preserve known resource-level 404s from service routes.
-
-## Reproduce the transport matrix
-
-Run from a Genfeed checkout with the Node version from `.node-version`. Install the probe dependencies into a scratch directory to keep the repository dependency graph unchanged. The probe launches its own proxy and generates a temporary CA. It uses fixture-only request data and forwards nothing to the internet.
-
-```sh
-mkdir -p ../scratch
-spike_dir="$(mktemp -d ../scratch/twins-egress.XXXXXX)"
-cp docs/provider-twins-egress-spike.mjs "$spike_dir/twins-egress-spike.mjs"
-npm --prefix "$spike_dir" install --ignore-scripts --no-audit --no-fund --save-exact \
-  mockttp@4.7.0 axios@1.21.1 @nestjs/axios@12.0.2 @nestjs/common@12.6.3 rxjs@7.8.2 \
-  stripe@23.2.0 replicate@1.4.0 @fal-ai/client@1.11.0 openai@7.68.0 \
-  @anthropic-ai/sdk@1.16.0 @elevenlabs/elevenlabs-js@2.81.0 twitter-api-v2@1.31.0 \
-  @googleapis/youtube@40.1.0 google-auth-library@11.3.4 linkedin-api-client@0.3.0 \
-  @atproto-labs/fetch-node@0.5.0 grammy@1.48.0 discord.js@14.28.1 \
-  @slack/bolt@5.1.0 @slack/web-api@8.5.0 resend@6.41.0 @posthog/mcp@1.10.0 \
-  @sentry/nestjs@11.22.0 @aws-sdk/client-s3@3.1183.0 @aws-sdk/client-cloudwatch@3.1183.0
-(cd "$spike_dir" && node twins-egress-spike.mjs)
-```
-
-The output columns are client, proxy with CA, proxy without CA, and direct connection control. Indented rows record the result of injecting the explicit agent or, for Sentry, setting lowercase `https_proxy`. The proxy fixture is intentionally generic, so an SDK can reject the response even when its request reached the journal.
