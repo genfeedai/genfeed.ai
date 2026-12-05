@@ -28,6 +28,8 @@ export interface IEnvConfig {
   GENFEEDAI_APP_URL?: string;
   GENFEEDAI_MCP_PUBLIC_URL?: string;
   GENFEEDAI_PUBLIC_URL?: string;
+  /** Shared secret the API sends to the website to refresh its cached pages. */
+  GENFEEDAI_REVALIDATE_TOKEN?: string;
   GENFEEDAI_WEBHOOKS_URL?: string;
 
   GENFEEDAI_MICROSERVICES_FILES_URL?: string;
