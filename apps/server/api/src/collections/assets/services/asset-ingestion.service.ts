@@ -13,6 +13,7 @@ import {
   isBrandKitSlotCategory,
   resolveBrandKitSlot,
 } from '@api/collections/assets/utils/brand-kit-slot.util';
+import { resolveIngredientSourceKey } from '@api/collections/assets/utils/ingredient-source-key.util';
 import { readLogoUploadIntake } from '@api/collections/assets/utils/logo-upload-intake.util';
 import { resolveParentOrganizationId } from '@api/collections/assets/utils/parent-organization.util';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -42,23 +43,6 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-
-const HTTP_URL_PATTERN = /^https?:\/\//i;
-
-/**
- * The stored key of an image ingredient to copy from: its recorded `s3Key`,
- * else the key legacy uploads were stored under (`ingredients/images/<id>`).
- * A URL is no key, so it falls back too.
- */
-function resolveIngredientSourceKey(
-  s3Key: string | null | undefined,
-  ingredientId: string,
-): string {
-  const recorded = s3Key?.trim();
-  return recorded && !HTTP_URL_PATTERN.test(recorded)
-    ? recorded
-    : `ingredients/images/${ingredientId}`;
-}
 
 const INGREDIENT_PATH_PATTERN = /ingredients\/([^/]+)\/(.+)$/;
 const INGREDIENT_PATH_PREFIX_PATTERN = /^ingredients\/[^/]+\//;
