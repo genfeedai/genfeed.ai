@@ -43,6 +43,23 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 
+const HTTP_URL_PATTERN = /^https?:\/\//i;
+
+/**
+ * The stored key of an image ingredient to copy from: its recorded `s3Key`,
+ * else the key legacy uploads were stored under (`ingredients/images/<id>`).
+ * A URL is no key, so it falls back too.
+ */
+function resolveIngredientSourceKey(
+  s3Key: string | null | undefined,
+  ingredientId: string,
+): string {
+  const recorded = s3Key?.trim();
+  return recorded && !HTTP_URL_PATTERN.test(recorded)
+    ? recorded
+    : `ingredients/images/${ingredientId}`;
+}
+
 const INGREDIENT_PATH_PATTERN = /ingredients\/([^/]+)\/(.+)$/;
 const INGREDIENT_PATH_PREFIX_PATTERN = /^ingredients\/[^/]+\//;
 
@@ -349,7 +366,7 @@ export class AssetIngestionService {
     const userId = user.userId ?? user.id;
     const ingredient = await this.ingredientsService.findOneSelect(
       { id: validatedIngredientId, isDeleted: false, organizationId, userId },
-      { category: true, metadataId: true },
+      { category: true, metadataId: true, s3Key: true },
     );
 
     if (!ingredient) {
@@ -373,8 +390,12 @@ export class AssetIngestionService {
       throw new ValidationException('Ingredient metadata not found');
     }
 
-    const ingredientType = 'images';
-    const sourceKey = `ingredients/${ingredientType}/${validatedIngredientId}`;
+    // Where the file is stored is the ingredient's own key: with authorized
+    // media delivery on, an image is stored under a fresh key, not its id.
+    const sourceKey = resolveIngredientSourceKey(
+      ingredient.s3Key,
+      validatedIngredientId,
+    );
     const kitSlot = resolveBrandKitSlot(
       validatedCategory,
       createFromIngredientDto.kitSlot,
