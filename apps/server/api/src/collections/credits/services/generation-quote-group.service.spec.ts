@@ -920,8 +920,8 @@ describe('GenerationQuoteGroupService', () => {
           generationError: 'Processing timed out',
           status: 'FAILED',
         });
-      state.outputs[0].metadata = {};
-      state.outputs[1].metadata = {};
+      Object.assign(state.outputs[0], { metadata: {} });
+      Object.assign(state.outputs[1], { metadata: {} });
 
       await state.service.reconcile(new Date('2027-01-02'));
 
