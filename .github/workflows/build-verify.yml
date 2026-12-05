@@ -9,6 +9,8 @@ on:
     secrets:
       SENTRY_AUTH_TOKEN:
         required: false
+      TURBO_TOKEN:
+        required: false
 
 concurrency:
   # Every caller on a ref writes the same Docker build cache. Queue those
@@ -23,6 +25,8 @@ permissions:
 
 env:
   IMAGE_NAME: genfeed-server-verify
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
 jobs:
   server-image:

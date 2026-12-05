@@ -1048,11 +1048,6 @@ test('server image keeps exact build inputs and fail-closed scope with bounded p
   assert.equal(composite.runs.using, 'composite');
   assert.deepEqual(composite.runs.steps, [
     {
-      name: 'Checkout code',
-      uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
-      with: { 'persist-credentials': false },
-    },
-    {
       name: 'Read Node version',
       id: 'node',
       uses: './.github/actions/node-version',
@@ -1378,7 +1373,15 @@ test('self-hosted release builds the image once and publishes the digest it test
     /^ {12}BUILD_ID=\$\{\{ inputs\.checkout_ref \|\| 'dev' \}\}$/m,
   );
   assert.match(verify, /^ {10}ref: \$\{\{ inputs\.checkout_ref \}\}$/m);
-  assert.match(verify, /cache-from: type=gha,scope=selfhosted\n/);
+  assert.match(
+    verify,
+    /cache-from: type=registry,ref=\$\{\{ steps\.cache-identity\.outputs\.ref \}\}\n/,
+  );
+  assert.match(
+    verify,
+    /cache-to: type=registry,ref=\$\{\{ steps\.cache-identity\.outputs\.ref \}\},mode=max,ignore-error=true\n/,
+  );
+  assert.doesNotMatch(verify, /type=gha/);
 
   // Staged, the build is pushed by digest with no tag, and the boot check
   // pulls that digest back, so a failed check leaves no public tag behind.

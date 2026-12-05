@@ -564,3 +564,27 @@ test('shared link scope retains original filters and validates relocated routing
     assert.equal(workflow.env.TZ, 'UTC');
   }
 });
+
+test('CodeQL covers apps/web and Trivy fails on fixable CRITICAL vulnerabilities', () => {
+  const codeql = read('.github/workflows/codeql.yml');
+  assert.match(codeql, /- apps\/server\//);
+  assert.match(codeql, /- apps\/web\//);
+  assert.match(codeql, /- packages\//);
+
+  const security = read('.github/workflows/security-scan.yml');
+  const containerJob = security
+    .split('  trivy-container:')[1]
+    .split('  trivy-fs:')[0];
+  const fsJob = security.split('  trivy-fs:')[1];
+  for (const [name, job] of [
+    ['trivy-container', containerJob],
+    ['trivy-fs', fsJob],
+  ]) {
+    assert.match(job, /severity: "CRITICAL,HIGH"/, `${name} uploads SARIF`);
+    assert.match(
+      job,
+      /severity: "CRITICAL"[\s\S]*?ignore-unfixed: true[\s\S]*?exit-code: "1"/,
+      `${name} must fail on fixable CRITICAL vulnerabilities`,
+    );
+  }
+});

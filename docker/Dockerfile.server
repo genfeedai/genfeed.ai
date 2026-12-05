@@ -57,7 +57,7 @@ FROM toolchain AS pruner
 # Keep this exact version aligned with the root turbo devDependency. The
 # resulting /pruned/json tree contains both the reduced workspace manifests and
 # the matching pruned bun.lock, so subsequent installs can be frozen.
-RUN bun add --global turbo@2.11.8
+RUN bun add --global turbo@2.11.13
 
 WORKDIR /ctx
 
@@ -317,10 +317,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # on boot with "FFmpeg binary not found". Points at the apt ffmpeg installed above.
 ENV FFMPEG_BIN=/usr/bin/ffmpeg
 
-# Install bun for running production scripts
-RUN curl -fsSL https://bun.sh/install | bash && \
-    cp /root/.bun/bin/bun /usr/local/bin/bun && \
-    chmod +x /usr/local/bin/bun
+# Reuse the Bun binary installed in the toolchain stage instead of
+# running a second remote curl-pipe-bash download in production.
+COPY --from=toolchain /usr/local/bin/bun /usr/local/bin/bun
 ENV PATH="/usr/local/bin:${PATH}"
 
 WORKDIR /usr/src/app

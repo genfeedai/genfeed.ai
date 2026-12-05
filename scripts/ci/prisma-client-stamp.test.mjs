@@ -390,12 +390,12 @@ const action = parse(
 const actionSteps = action.runs.steps;
 const stepNames = actionSteps.map((step) => step.name);
 
-test('the setup action restores the generated client before the install, only when asked', () => {
+test('the setup action restores the generated client before the install by default', () => {
   const restore = actionSteps.find(
     (step) => step.name === 'Restore generated Prisma client',
   );
 
-  assert.equal(action.inputs['cache-prisma-client'].default, 'false');
+  assert.equal(action.inputs['cache-prisma-client'].default, 'true');
   assert.equal(restore.if, "${{ inputs.cache-prisma-client == 'true' }}");
   assert.equal(restore.with.path, 'packages/prisma/generated');
   assert.equal(

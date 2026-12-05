@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { getPlaywrightCorePaths } from './playwright-e2e-tiers.mjs';
+import {
+  getPlaywrightCorePaths,
+  loadSpecDurations,
+  resolvePlaywrightCoreSpecFiles,
+  resolveShardFiles,
+} from './playwright-e2e-tiers.mjs';
 
 const SHARD_PATTERN = /^(\d+)\/(\d+)$/;
 
@@ -132,14 +137,40 @@ if (!['core', 'all'].includes(scope)) {
   process.exit(1);
 }
 
-const testPaths = scope === 'core' ? getPlaywrightCorePaths() : [];
+// Duration-balanced sharding for app-core prevents Playwright's default
+// count-based --shard from stacking all-app-pages specs onto one shard.
+const useDurationBalancedCoreSharding =
+  scope === 'core' && (!project || project === DEFAULT_PROJECT);
+
+let testPaths = [];
+if (useDurationBalancedCoreSharding) {
+  const coreFiles = resolvePlaywrightCoreSpecFiles();
+  const durations = loadSpecDurations();
+  testPaths = resolveShardFiles(coreFiles, shard, durations);
+  const recordedSeconds = testPaths.reduce(
+    (sum, file) => sum + (durations[file] ?? 0),
+    0,
+  );
+  writeStdout(
+    `[e2e-sharded] core shard ${shard} runs ${testPaths.length} of ${coreFiles.length} files (~${Math.round(recordedSeconds)}s recorded test time)`,
+  );
+  if (testPaths.length === 0) {
+    writeStdout('[e2e-sharded] nothing assigned to this shard');
+    process.exit(0);
+  }
+} else if (scope === 'core') {
+  testPaths = getPlaywrightCorePaths();
+}
+
 const args = ['playwright', 'test', `--config=${config}`, ...testPaths];
 
 if (project && !hasOption(playwrightArgs, '--project')) {
   args.push(`--project=${project}`);
 }
 
-args.push(`--shard=${shard}`);
+if (!useDurationBalancedCoreSharding) {
+  args.push(`--shard=${shard}`);
+}
 
 // Only forward retries when explicitly overridden on the CLI; otherwise leave it
 // to playwright.config.ts (single authority — see explicitRetries above).
