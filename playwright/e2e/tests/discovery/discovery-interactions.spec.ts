@@ -7,7 +7,7 @@ import {
   mockOutlierLibrary,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { chooseFilterOption } from '../../utils/filter-menu';
+import { chooseFilterOption, openFilterFacet } from '../../utils/filter-menu';
 import {
   assertNoErrorBoundaryFallback,
   assertRouteRenders,
@@ -157,7 +157,7 @@ test.describe('Discovery — deep interactions', () => {
     authenticatedPage,
   }) => {
     await mockDiscoveryDeskFollowingFeed(authenticatedPage);
-    await mockOutlierLibrary(authenticatedPage);
+    const { requestedUrls } = await mockOutlierLibrary(authenticatedPage);
 
     await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
     await chooseFilterOption(authenticatedPage, 'Source', /^Outliers/);
@@ -168,6 +168,18 @@ test.describe('Discovery — deep interactions', () => {
     });
     await expect(row).toBeVisible();
     await expect(row.getByText('6.3x')).toBeVisible();
+    // The creator's niche has its own column.
+    await expect(row.getByText('Business')).toBeVisible();
+
+    // The niche, type and account size facets sit in the one Filters menu and
+    // are sent to the list as comma lists.
+    const niche = await openFilterFacet(authenticatedPage, 'Niche');
+    await niche.getByRole('menuitemcheckbox', { name: /^Pets/ }).click();
+    await expect(authenticatedPage).toHaveURL(/niche=pets/);
+    await expect
+      .poll(() => requestedUrls.some((url) => url.includes('niche=pets')))
+      .toBe(true);
+    await authenticatedPage.keyboard.press('Escape');
 
     await row.click();
     await authenticatedPage

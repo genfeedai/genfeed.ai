@@ -6341,6 +6341,8 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'lastReadAttemptAt',
       'medianViews',
       'missedReads',
+      'nicheCheckedAt',
+      'nicheSource',
       'platform',
       'readClaimId',
       'readClaimedUntil',

@@ -6090,7 +6090,10 @@ export async function mockDiscoveryDeskFollowingFeed(
  * that beat its creator's typical post, and one whose stored link is not
  * http(s), in the JSON:API shape the serializer returns.
  */
-export async function mockOutlierLibrary(page: Page): Promise<void> {
+export async function mockOutlierLibrary(
+  page: Page,
+): Promise<{ requestedUrls: string[] }> {
+  const requestedUrls: string[] = [];
   const now = new Date().toISOString();
   const body = {
     data: [
@@ -6103,6 +6106,7 @@ export async function mockOutlierLibrary(page: Page): Promise<void> {
             followersCount: null,
             handle: 'buildlog',
             id: 'outlier-creator-1',
+            nicheTags: ['business'],
           },
           externalId: '7300000000000000000',
           format: 'One-take demo',
@@ -6128,6 +6132,7 @@ export async function mockOutlierLibrary(page: Page): Promise<void> {
             followersCount: null,
             handle: 'oddlink',
             id: 'outlier-creator-2',
+            nicheTags: [],
           },
           externalId: '7300000000000000001',
           format: null,
@@ -6149,12 +6154,14 @@ export async function mockOutlierLibrary(page: Page): Promise<void> {
   };
 
   await routeApiPattern(page, '/outlier-library**', async (route) => {
+    requestedUrls.push(route.request().url());
     await route.fulfill({
       body: JSON.stringify(body),
       contentType: 'application/vnd.api+json',
       status: 200,
     });
   });
+  return { requestedUrls };
 }
 
 /**

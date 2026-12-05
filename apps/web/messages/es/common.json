@@ -3246,15 +3246,18 @@
       "empty": "Ningún atípico coincide con estos filtros",
       "filters": {
         "group": "Agrupar por",
+        "niche": "Nicho",
         "platform": "Plataforma",
-        "tier": "Tamaño del éxito"
+        "size": "Tamaño de la cuenta",
+        "tier": "Tamaño del éxito",
+        "type": "Tipo"
       },
       "footnote": "El múltiplo son las visualizaciones de un vídeo divididas por la publicación típica de su creador: la mediana de sus últimas 20 publicaciones con más de 48 horas (el número entre paréntesis). Genfeed lo calcula a partir de los recuentos públicos de la plataforma. YouTube se une cuando termine su paso de políticas.",
       "groups": {
         "creator": "Creador",
         "none": "Sin agrupar"
       },
-      "intro": "Vídeos que superan la publicación típica de su creador, el mayor éxito primero. Haz clic en una fila para verlo.",
+      "intro": "Vídeos recientes que superan la publicación típica de su creador. Haz clic en una fila para verlo.",
       "loadError": "No se pudo cargar la lista de atípicos",
       "openOriginal": "Abrir original",
       "platforms": {
@@ -3268,6 +3271,7 @@
       },
       "columns": {
         "multiple": "Múltiplo",
+        "niche": "Nicho",
         "platform": "Plataforma",
         "posted": "Publicado",
         "tier": "Nivel",
@@ -3284,7 +3288,36 @@
         "outlier": "Atípico, 3x o más"
       },
       "totalLabel": "atípicos",
-      "videoBy": "Vídeo de {handle}"
+      "videoBy": "Vídeo de {handle}",
+      "niches": {
+        "ai": "IA",
+        "beauty": "Belleza",
+        "business": "Negocios",
+        "education": "Educación",
+        "entertainment": "Entretenimiento",
+        "fashion": "Moda",
+        "finance": "Finanzas",
+        "fitness": "Fitness",
+        "food": "Comida",
+        "gaming": "Videojuegos",
+        "health": "Salud",
+        "home": "Hogar",
+        "lifestyle": "Estilo de vida",
+        "parenting": "Crianza",
+        "pets": "Mascotas",
+        "travel": "Viajes"
+      },
+      "types": {
+        "post": "Publicación",
+        "reel": "Reel",
+        "video": "Vídeo"
+      },
+      "sizes": {
+        "macro": "1 M de seguidores o más",
+        "micro": "De 10 k a 100 k seguidores",
+        "mid": "De 100 k a 1 M de seguidores",
+        "nano": "Menos de 10 k seguidores"
+      }
     }
   },
   "referrals": {
