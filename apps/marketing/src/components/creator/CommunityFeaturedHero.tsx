@@ -7,6 +7,7 @@ import {
   mediaModelKey,
   publicMediaUrl,
 } from '@data/public-media';
+import { hydrateImage, hydrateVideo } from '@data/public-media-transport';
 import { trackRecreation } from '@data/public-views';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
@@ -14,6 +15,8 @@ import {
   creatorProfileTypePath,
 } from '@genfeedai/contracts/constants';
 import type { IImage, IVideo } from '@genfeedai/contracts/interfaces';
+import type { Image } from '@models/ingredients/image.model';
+import type { Video } from '@models/ingredients/video.model';
 import type { CommunityFeaturedHeroProps } from '@props/content/creator.props';
 import {
   LazyMasonryImage,
@@ -23,6 +26,7 @@ import { Button } from '@ui/primitives/button';
 import { useGalleryViews } from '@web-hooks/ui/use-gallery-views';
 import { Play, Sparkles } from 'lucide-react';
 import Link from 'next/link';
+import { useMemo } from 'react';
 
 /**
  * The image or video an operator featured at the top of the community page,
@@ -33,7 +37,15 @@ export default function CommunityFeaturedHero({
   featured,
   modelCredits = {},
 }: CommunityFeaturedHeroProps): React.ReactElement {
-  const { handle, kind, media } = featured;
+  const { handle, kind } = featured;
+  // The server hands over plain data; the tile and the link read the model.
+  const media = useMemo(
+    () =>
+      kind === 'video'
+        ? hydrateVideo(featured.media as IVideo)
+        : hydrateImage(featured.media as IImage),
+    [featured.media, kind],
+  );
   const modelKey = mediaModelKey(media);
   const modelLabel = modelKey ? modelCredits[modelKey] : undefined;
   const isVideo = kind === 'video';
@@ -48,14 +60,14 @@ export default function CommunityFeaturedHero({
       <div className="min-w-0" data-gallery-id={media.id} ref={observe}>
         {isVideo ? (
           <LazyMasonryVideo
-            video={media as IVideo}
+            video={media as Video}
             isActionsEnabled={false}
             isPublicGallery={true}
             isPublicProfile={true}
           />
         ) : (
           <LazyMasonryImage
-            image={media as IImage}
+            image={media as Image}
             isActionsEnabled={false}
             isPublicGallery={true}
             isPublicProfile={true}

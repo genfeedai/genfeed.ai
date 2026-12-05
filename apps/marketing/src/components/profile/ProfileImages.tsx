@@ -5,6 +5,7 @@ import {
   mediaModelKey,
   publicMediaUrl,
 } from '@data/public-media';
+import { hydrateImage } from '@data/public-media-transport';
 import { IngredientStatus } from '@genfeedai/contracts';
 import type { IImage } from '@genfeedai/contracts/interfaces';
 import type { ProfileImagesProps } from '@props/content/profile.props';
@@ -12,6 +13,7 @@ import Masonry from '@ui/display/masonry/Masonry';
 import { LazyMasonryImage } from '@ui/lazy/masonry/LazyMasonry';
 import ProfileMediaCredit from '@web-components/profile/ProfileMediaCredit';
 import { useGalleryViews } from '@web-hooks/ui/use-gallery-views';
+import { useMemo } from 'react';
 
 export default function ProfileImages({
   creators = {},
@@ -22,8 +24,13 @@ export default function ProfileImages({
   // The public API only returns generated assets. A failed one would render
   // its failure notice, which needs the app's translations; public profiles
   // mount no intl provider, so it is never shown here.
-  const visibleImages = images.filter(
-    (image) => image.status !== IngredientStatus.FAILED,
+  // The server hands over plain data; the tiles read the model's getters.
+  const visibleImages = useMemo(
+    () =>
+      images
+        .filter((image) => image.status !== IngredientStatus.FAILED)
+        .map(hydrateImage),
+    [images],
   );
 
   if (visibleImages.length === 0) {
