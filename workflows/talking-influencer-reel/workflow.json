@@ -1,0 +1,148 @@
+{
+  "key": "talking-influencer-reel",
+  "label": "Talking Influencer Reel",
+  "category": "generation",
+  "icon": "video",
+  "description": "Turn one reference photo and a script into a 15-second vertical selfie reel of a person talking to a friend, with a new voice and lip sync. Prompt: talking-influencer-armchair.",
+  "inputVariables": [
+    {
+      "key": "image1",
+      "label": "Reference photo",
+      "type": "image",
+      "required": true,
+      "description": "The person who talks. Use a persona you own or have consent for."
+    },
+    {
+      "key": "script",
+      "label": "Script",
+      "type": "text",
+      "required": true,
+      "description": "Spoken word for word. About 35 to 45 words fit in 15 seconds."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "workflow-input-image1",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Reference photo",
+        "config": {
+          "inputName": "image1",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-script",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 160
+      },
+      "data": {
+        "label": "Script",
+        "config": {
+          "inputName": "script",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "ai-prompt-constructor-talking-influencer",
+      "type": "genfeedAction",
+      "position": {
+        "x": 280,
+        "y": 160
+      },
+      "data": {
+        "label": "Talking Influencer Prompt",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Create a hyper-realistic 15-second vertical iPhone video featuring the woman in the reference image.\n\nUse the reference image as the exclusive character identity reference. Strictly preserve her facial features, hairstyle, skin tone and physical characteristics throughout the entire video.\n\nSCENE & BACKGROUND:\n\nShe is casually sitting in a textured beige armchair with one knee raised toward her chest, wearing an oversized knitted sweater and comfortable trousers.\n\nThe room features floor-to-ceiling gray curtains, dark wooden wall paneling and warm amber LED lighting. The atmosphere is cozy, intimate and slightly dim.\n\nShe holds a small white wired earphone microphone close to her mouth, with the cable naturally hanging across her sweater.\n\nPERFORMANCE:\n\nShe speaks naturally, as if sharing something interesting with a close friend. Her personality is expressive, charismatic, confident and slightly playful.\n\nInclude frequent eyebrow movements, natural blinking, subtle eye widening, spontaneous smiles, head tilts, small nods and occasional glances away from the camera.\n\nWith her free hand, she makes natural pinching gestures, open-palm movements, subtle pointing and expressive hand movements synchronized with her words.\n\nHer head, shoulders and upper body remain naturally animated. Avoid static posture, repetitive gestures and robotic movements.\n\nCAMERA & LIGHTING:\n\nAuthentic iPhone front-camera recording, vertical 9:16, medium-wide seated framing showing her head, upper body, hands and raised knee.\n\nPosition the camera slightly below eye level, with generous negative space above her head.\n\nUse warm indoor lighting, realistic skin texture, visible pores, natural shadows, subtle low-light noise, smartphone compression and realistic motion blur.\n\nEXACT SCRIPT:\n\n“{{script}}”\n\nVOICE & DELIVERY:\n\nGenerate a new, realistic female voice with natural conversational pacing, dynamic intonation, subtle breaths and spontaneous pitch variations.\n\nShe must sound like she’s casually talking to a friend, not reading a script or recording an advertisement.\n\nSynchronize facial expressions, eyebrow movements, hand gestures and emotional intensity with the meaning of the script.\n\nSTRICT REQUIREMENTS:\n\nExactly 15 seconds.\nSpeak only the provided script, word for word.\nStart speaking immediately.\nAccurate lip sync.\nNo invented, repeated or skipped words.\nNo on-screen text, subtitles or captions.\nNo cuts, transitions, graphics or B-roll.\nNo background music.\nNo beauty filters or artificial skin smoothing.\nNo identity drift or distorted hands.\nNo exaggerated acting.\n\nThe result must feel like an authentic, spontaneous Instagram Reel recorded by a real influencer casually talking to a friend from her armchair at night.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "generate-talking-influencer-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 560,
+        "y": 80
+      },
+      "data": {
+        "label": "Generate Talking Reel",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "fal/google/gemini-omni-flash",
+            "duration": 15,
+            "width": 1080,
+            "height": 1920,
+            "aspectRatio": "9:16",
+            "resolution": "720p",
+            "generate_audio": true
+          }
+        }
+      }
+    },
+    {
+      "id": "workflow-output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 840,
+        "y": 80
+      },
+      "data": {
+        "label": "Video",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-script-prompt",
+      "source": "workflow-input-script",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-talking-influencer",
+      "targetHandle": "script"
+    },
+    {
+      "id": "edge-prompt-video",
+      "source": "ai-prompt-constructor-talking-influencer",
+      "sourceHandle": "prompt",
+      "target": "generate-talking-influencer-video",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-image-video",
+      "source": "workflow-input-image1",
+      "sourceHandle": "value",
+      "target": "generate-talking-influencer-video",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-video-output",
+      "source": "generate-talking-influencer-video",
+      "sourceHandle": "videoUrl",
+      "target": "workflow-output-video",
+      "targetHandle": "value"
+    }
+  ]
+}

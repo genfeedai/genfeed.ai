@@ -73,6 +73,7 @@ describe('app Sentry instrumentation', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.useRealTimers();
   });
 
@@ -131,6 +132,7 @@ describe('app Sentry instrumentation', () => {
   });
 
   it('attaches error replay with masked text and inputs once the page is idle', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'https://key@sentry.example/1');
     await import('./instrumentation-client');
 
     expect(recorded.integrations).toEqual([]);
@@ -147,6 +149,19 @@ describe('app Sentry instrumentation', () => {
     expect(recorded.replayOptions).toEqual([
       { maskAllInputs: true, maskAllText: true },
     ]);
+  });
+
+  it('does not record error replay without a Sentry DSN', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', '');
+    await import('./instrumentation-client');
+    await vi.runOnlyPendingTimersAsync();
+
+    // The heap watchdog still starts, so the idle callback did run.
+    await vi.waitFor(() => {
+      expect(recorded.heapWatchdogStarts).toBe(1);
+    });
+    expect(recorded.replayOptions).toEqual([]);
+    expect(recorded.integrations).toEqual([]);
   });
 
   it('dispatches router transitions', async () => {

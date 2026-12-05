@@ -32,7 +32,12 @@ import { KlingWebhookService } from '@api/endpoints/webhooks/klingai/webhooks.kl
 import { LeonardoaiWebhookService } from '@api/endpoints/webhooks/leonardoai/webhooks.leonardoai.service';
 import { OpusProWebhookService } from '@api/endpoints/webhooks/opuspro/webhooks.opuspro.service';
 import { ReplicateGenerationWebhookHandler } from '@api/endpoints/webhooks/replicate/handlers/replicate-generation-webhook.handler';
+import { ReplicateWebhookProcessorService } from '@api/endpoints/webhooks/replicate/webhooks.replicate.processor.service';
 import { ReplicateWebhookVerificationService } from '@api/endpoints/webhooks/replicate/webhooks.replicate.verification.service';
+import {
+  REPLICATE_WEBHOOK_JOB_OPTIONS,
+  ReplicateWebhookQueueService,
+} from '@api/endpoints/webhooks/replicate/webhooks.replicate-queue.service';
 import { StripeWebhooksModule } from '@api/endpoints/webhooks/stripe/stripe-webhooks.module';
 import { VercelWebhookService } from '@api/endpoints/webhooks/vercel/webhooks.vercel.service';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
@@ -49,8 +54,10 @@ import { MediaVendorCostModule } from '@api/services/media-vendor-cost/media-ven
 import { MicroservicesModule } from '@api/services/microservices/microservices.module';
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
+import { REPLICATE_WEBHOOK_QUEUE } from '@genfeedai/contracts/queue';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 
 /**
@@ -74,6 +81,8 @@ import { Module } from '@nestjs/common';
     NotificationsPublisherModule,
     OpusProWebhookService,
     ReplicateGenerationWebhookHandler,
+    ReplicateWebhookProcessorService,
+    ReplicateWebhookQueueService,
     ReplicateWebhookVerificationService,
     TrainingsModule,
     VercelWebhookService,
@@ -86,6 +95,10 @@ import { Module } from '@nestjs/common';
     AssetsModule,
     BotGatewayModule,
     BrandsModule,
+    BullModule.registerQueue({
+      defaultJobOptions: REPLICATE_WEBHOOK_JOB_OPTIONS,
+      name: REPLICATE_WEBHOOK_QUEUE,
+    }),
     ClipperProjectsModule,
     ClipperResultsModule,
     CommonModule,
@@ -129,6 +142,8 @@ import { Module } from '@nestjs/common';
     LeonardoaiWebhookService,
     OpusProWebhookService,
     ReplicateGenerationWebhookHandler,
+    ReplicateWebhookProcessorService,
+    ReplicateWebhookQueueService,
     // Framework-agnostic construction: factory injects deps without relying on
     // decorator metadata for this verification service (#2738).
     {

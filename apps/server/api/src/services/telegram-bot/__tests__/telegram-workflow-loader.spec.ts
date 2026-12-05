@@ -1,9 +1,11 @@
 import type { WorkflowJson } from '@api/services/telegram-bot/telegram-bot.types';
 import {
   extractWorkflowInputs,
+  loadTelegramWorkflows,
   toTelegramSystemWorkflowDefinition,
 } from '@api/services/telegram-bot/telegram-workflow-loader';
-import { describe, expect, it } from 'vitest';
+import type { LoggerService } from '@libs/logger/logger.service';
+import { describe, expect, it, vi } from 'vitest';
 
 const workflow: WorkflowJson = {
   description: 'Generates one image.',
@@ -128,5 +130,30 @@ describe('toTelegramSystemWorkflowDefinition', () => {
         nodes: workflow.nodes.filter((node) => node.id !== 'output'),
       }),
     ).toThrow('must contain exactly one workflow.collect-output action');
+  });
+
+  it('loads the five pinned catalog workflows and turns each into a system workflow', async () => {
+    const logger = {
+      error: vi.fn(),
+      log: vi.fn(),
+      warn: vi.fn(),
+    } as unknown as LoggerService;
+
+    const workflows = await loadTelegramWorkflows(logger);
+
+    expect([...workflows.keys()].sort()).toEqual([
+      'full-pipeline',
+      'image-series',
+      'image-to-video',
+      'single-image',
+      'single-video',
+    ]);
+    expect(logger.warn).not.toHaveBeenCalled();
+    for (const [name, loaded] of workflows) {
+      expect(extractWorkflowInputs(loaded).length).toBeGreaterThan(0);
+      expect(() =>
+        toTelegramSystemWorkflowDefinition(name, loaded),
+      ).not.toThrow();
+    }
   });
 });

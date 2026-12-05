@@ -65,6 +65,14 @@ const IDLE_DEFER_TIMEOUT_MS = 5000;
 const IDLE_DEFER_FALLBACK_MS = 2000;
 
 /**
+ * Without a DSN Sentry has nowhere to send a replay (Community builds, the
+ * Playwright build), yet rrweb would still serialise every DOM mutation into
+ * its buffer: ~23 ms of main-thread work inside a single route commit in a CPU
+ * profile of the 150 ms click-to-commit navigation the specs budget.
+ */
+const RECORDS_ERROR_REPLAY = Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN);
+
+/**
  * Error replay (rrweb) and the periodic heap watchdog are not needed before
  * first paint or hydration, so load and start both once the page is idle.
  */
@@ -74,13 +82,15 @@ function attachDeferredTelemetryWhenIdle(): void {
   }
 
   const attach = () => {
-    void import('@sentry/nextjs').then(
-      ({ addIntegration, replayIntegration }) => {
-        addIntegration(
-          replayIntegration({ maskAllInputs: true, maskAllText: true }),
-        );
-      },
-    );
+    if (RECORDS_ERROR_REPLAY) {
+      void import('@sentry/nextjs').then(
+        ({ addIntegration, replayIntegration }) => {
+          addIntegration(
+            replayIntegration({ maskAllInputs: true, maskAllText: true }),
+          );
+        },
+      );
+    }
     void import('@/lib/sentry/heap-watchdog').then(({ startHeapWatchdog }) => {
       startHeapWatchdog();
     });

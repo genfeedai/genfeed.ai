@@ -23,7 +23,7 @@ import type {
   EventInput,
   Calendar as FullCalendarInstance,
 } from 'fullcalendar';
-import { Calendar as FullCalendar } from 'fullcalendar';
+import { Calendar as FullCalendar } from 'fullcalendar/all';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type {
   CalendarEventAction,

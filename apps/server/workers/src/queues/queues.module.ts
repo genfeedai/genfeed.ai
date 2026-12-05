@@ -21,11 +21,13 @@ import {
   DEFAULT_QUEUE,
   HEYGEN_POLL_QUEUE,
   HIGGSFIELD_POLL_QUEUE,
+  IMAGE_GENERATION_QUEUE,
   MEDIA_MODERATION_QUEUE,
   MEDIA_PERCEPTION_QUEUE,
   NOTIFICATION_DELIVERY_QUEUE,
   PLATFORM_SYSTEM_WORKFLOW_QUEUE,
   REPLICATE_POLL_QUEUE,
+  REPLICATE_WEBHOOK_QUEUE,
   SCHEDULED_PUBLISH_QUEUE,
   TURBO_REWRITE_QUEUE,
   VIDEO_COMPLETION_QUEUE,
@@ -234,12 +236,29 @@ interface ManagedBullMQSharedConnection
       },
       {
         defaultJobOptions: {
+          attempts: 5,
+          backoff: { delay: 3000, type: 'exponential' },
+          removeOnComplete: { age: 86_400, count: 1000 },
+          removeOnFail: { age: 604_800, count: 2000 },
+        },
+        name: REPLICATE_WEBHOOK_QUEUE,
+      },
+      {
+        defaultJobOptions: {
           attempts: 2,
           backoff: { delay: 5000, type: 'exponential' },
           removeOnComplete: 100,
           removeOnFail: 50,
         },
         name: HIGGSFIELD_POLL_QUEUE,
+      },
+      {
+        defaultJobOptions: {
+          attempts: 1,
+          removeOnComplete: { age: 86_400, count: 1000 },
+          removeOnFail: { age: 604_800, count: 2000 },
+        },
+        name: IMAGE_GENERATION_QUEUE,
       },
       {
         defaultJobOptions: {
