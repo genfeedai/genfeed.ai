@@ -1,11 +1,13 @@
 import { ByokService } from '@api/services/byok/byok.service';
 import type { PaidCreativeFetchRequest } from '@api/services/paid-creative-research/interfaces/paid-creative-research.interface';
+import { noteResearchRunStarted } from '@api/services/research-access/research-scan.context';
 import { ByokProvider } from '@genfeedai/contracts';
 import {
   archiveObject,
   type NormalizedPaidCreativeRecord,
   normalizeVexqoMetaAd,
 } from '@genfeedai/integrations/ads';
+import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import {
@@ -26,12 +28,35 @@ function unavailable(): ServiceUnavailableException {
   );
 }
 
+/**
+ * What a failed request tells us, without the request itself: an axios error
+ * carries the request headers, and with them the organization's key.
+ */
+function describeRequestError(error: unknown): {
+  code?: string;
+  message?: string;
+  status?: number;
+} {
+  if (typeof error !== 'object' || error === null) return {};
+  const { code, message, response } = error as {
+    code?: unknown;
+    message?: unknown;
+    response?: { status?: unknown };
+  };
+  return {
+    code: typeof code === 'string' ? code : undefined,
+    message: typeof message === 'string' ? message : undefined,
+    status: typeof response?.status === 'number' ? response.status : undefined,
+  };
+}
+
 @Traced()
 @Injectable()
 export class VexqoAdsService {
   constructor(
     private readonly http: HttpService,
     private readonly byok: ByokService,
+    private readonly logger: LoggerService,
   ) {}
 
   async isConfigured(organizationId?: string): Promise<boolean> {
@@ -42,9 +67,27 @@ export class VexqoAdsService {
     if (!organizationId) return undefined;
     try {
       return await this.byok.lookupApiKey(organizationId, ByokProvider.VEXQO);
-    } catch {
+    } catch (error: unknown) {
+      this.logger.warn('Vexqo key lookup failed', {
+        error: error instanceof Error ? error.message : 'unknown',
+        organizationId,
+      });
       throw unavailable();
     }
+  }
+
+  /** The caller sees one message for every failure; the log keeps the cause. */
+  private unavailable(
+    cause: string,
+    organizationId: string | undefined,
+    details: Record<string, unknown> = {},
+  ): ServiceUnavailableException {
+    this.logger.warn('Vexqo Meta ad collection failed', {
+      cause,
+      organizationId,
+      ...details,
+    });
+    return unavailable();
   }
 
   /** Undefined means opt-out; provider failures must never trigger paid Apify fallback. */
@@ -97,6 +140,10 @@ export class VexqoAdsService {
       const countryRecords = new Set<string>();
       for (let page = 0; page < MAX_PAGES_PER_COUNTRY; page++) {
         let body: Record<string, unknown>;
+        // The request is sent from here on, so the scan it belongs to counts,
+        // whatever the answer is. Only a refusal before this point releases it.
+        if (request.organizationId)
+          noteResearchRunStarted(request.organizationId);
         try {
           const response = await firstValueFrom(
             this.http.get<unknown>(
@@ -109,8 +156,12 @@ export class VexqoAdsService {
             ),
           );
           body = archiveObject(response.data);
-        } catch {
-          throw unavailable();
+        } catch (error: unknown) {
+          throw this.unavailable('request_failed', request.organizationId, {
+            country,
+            page,
+            ...describeRequestError(error),
+          });
         }
         const info = archiveObject(body.search_information);
         // A refusal is an upstream error in place of data. Even an HTTP 200
@@ -118,13 +169,31 @@ export class VexqoAdsService {
         if (
           !Array.isArray(body.ads) ||
           typeof info.has_more !== 'boolean' ||
-          typeof info.refused_requests !== 'number' ||
-          info.refused_requests !== 0 ||
-          info.ads_returned !== body.ads.length
+          typeof info.refused_requests !== 'number'
         )
-          throw unavailable();
+          throw this.unavailable('malformed_response', request.organizationId, {
+            country,
+            page,
+          });
+        if (info.refused_requests !== 0)
+          throw this.unavailable('refused_requests', request.organizationId, {
+            country,
+            page,
+            refusedRequests: info.refused_requests,
+          });
+        if (info.ads_returned !== body.ads.length)
+          throw this.unavailable('ads_count_mismatch', request.organizationId, {
+            adsLength: body.ads.length,
+            adsReturned: info.ads_returned,
+            country,
+            page,
+          });
         const rows = body.ads.map(normalizeVexqoMetaAd);
-        if (rows.some((row) => row === undefined)) throw unavailable();
+        if (rows.some((row) => row === undefined))
+          throw this.unavailable('unreadable_ad', request.organizationId, {
+            country,
+            page,
+          });
         if (request.organizationId)
           await this.byok.incrementUsage(
             request.organizationId,
@@ -156,7 +225,10 @@ export class VexqoAdsService {
           break;
         const cursor = info.next_cursor;
         if (typeof cursor !== 'string' || !cursor || seenCursors.has(cursor))
-          throw unavailable();
+          throw this.unavailable('invalid_cursor', request.organizationId, {
+            country,
+            page,
+          });
         seenCursors.add(cursor);
         params.set('cursor', cursor);
       }
