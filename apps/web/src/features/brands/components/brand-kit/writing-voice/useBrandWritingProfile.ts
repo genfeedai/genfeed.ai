@@ -24,7 +24,10 @@ import { BrandsService } from '@services/social/brands.service';
 import { useTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
-import { useSaveQueue } from '@/hooks/utils/use-save-queue/use-save-queue';
+import {
+  enqueueBrandAgentConfigSave,
+  waitForBrandAgentConfigSaves,
+} from './brand-agent-config-save-queue';
 import { getBrandVoiceFailureView } from './brand-voice-failure.util';
 
 const EXEMPLAR_SEPARATOR_PATTERN = /\n\s*---\s*\n/;
@@ -149,8 +152,10 @@ function toFormState(brand: BrandWritingVoiceEditorProps['brand']) {
     ),
     promptingSeeds: config?.prompting?.seeds ?? [],
     promptingStarters: config?.prompting?.conversationStarters ?? [],
+    strategyCompetitors: joinList(config?.strategy?.competitors),
     strategyContentTypes: joinList(config?.strategy?.contentTypes),
     strategyGoals: joinList(config?.strategy?.goals),
+    strategyOffers: joinList(config?.strategy?.offers),
     strategyPlatforms: joinList(config?.strategy?.platforms),
     strategyTopics: joinList(config?.strategy?.topics),
     voiceApprovedHooks: joinList(config?.voice?.approvedHooks),
@@ -162,6 +167,7 @@ function toFormState(brand: BrandWritingVoiceEditorProps['brand']) {
         ?.doNotSoundLike,
     ),
     voiceExemplarTexts: joinExemplars(config?.voice?.exemplarTexts),
+    voiceHashtags: joinList(config?.voice?.hashtags),
     voiceMessagingPillars: joinList(
       (config?.voice as { messagingPillars?: string[] } | undefined)
         ?.messagingPillars,
@@ -189,6 +195,7 @@ function buildVoice(
   bannedPhrases: string,
   writingRules: string,
   exemplarTexts: string,
+  hashtags: string,
 ): IBrandAgentVoice {
   return {
     approvedHooks: parseCommaList(approvedHooks),
@@ -197,6 +204,7 @@ function buildVoice(
     canonicalSource,
     doNotSoundLike: parseCommaList(doNotSoundLike),
     exemplarTexts: parseExemplars(exemplarTexts),
+    hashtags: parseCommaList(hashtags),
     messagingPillars: parseCommaList(messagingPillars),
     sampleOutput: sampleOutput.trim(),
     style: style.trim(),
@@ -212,11 +220,15 @@ function buildStrategy(
   frequency: string,
   goals: string,
   topics: string,
+  offers: string,
+  competitors: string,
 ): IBrandAgentStrategy {
   return {
+    competitors: parseCommaList(competitors),
     contentTypes: parseCommaList(contentTypes),
     frequency: frequency.trim(),
     goals: parseCommaList(goals),
+    offers: parseCommaList(offers),
     platforms: parseCommaList(platforms),
     topics: parseCommaList(topics),
   };
@@ -266,9 +278,13 @@ function applyGeneratedProfileToForm(
   return {
     ...current,
     persona: current.persona.trim() || personaSeed,
+    strategyCompetitors:
+      joinList(profile.strategy?.competitors) || current.strategyCompetitors,
     strategyContentTypes:
       joinList(profile.strategy?.topics) || current.strategyContentTypes,
     strategyGoals: joinList(profile.strategy?.goals) || current.strategyGoals,
+    strategyOffers:
+      joinList(profile.strategy?.offers) || current.strategyOffers,
     strategyTopics:
       joinList(profile.strategy?.topics) || current.strategyTopics,
     ...(profile.prompting &&
@@ -287,6 +303,7 @@ function applyGeneratedProfileToForm(
       joinList(profile.messagingPillars) || current.voiceMessagingPillars,
     voiceSampleOutput:
       profile.sampleOutput?.trim() || current.voiceSampleOutput,
+    voiceHashtags: joinList(profile.hashtags) || current.voiceHashtags,
     voiceStyle: style || current.voiceStyle,
     voiceTone: tone || current.voiceTone,
     voiceValues: joinList(profile.values) || current.voiceValues,
@@ -351,6 +368,8 @@ function buildAgentConfigPayload(form: AgentProfileFormState) {
       form.frequency,
       form.strategyGoals,
       form.strategyTopics,
+      form.strategyOffers,
+      form.strategyCompetitors,
     ),
     voice: buildVoice(
       form.voiceCanonicalSource,
@@ -365,8 +384,68 @@ function buildAgentConfigPayload(form: AgentProfileFormState) {
       form.voiceBannedPhrases,
       form.voiceWritingRules,
       form.voiceExemplarTexts,
+      form.voiceHashtags,
     ),
   };
+}
+
+type AgentConfigPayload = ReturnType<typeof buildAgentConfigPayload>;
+
+function isSameValue(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function changedKeys<T extends object>(before: T, after: T): Partial<T> {
+  const changed: Partial<T> = {};
+
+  for (const key of Object.keys(after) as Array<keyof T>) {
+    if (!isSameValue(before[key], after[key])) {
+      changed[key] = after[key];
+    }
+  }
+
+  return changed;
+}
+
+/**
+ * Only what an edit changed. The API merges `voice` and `strategy` key by key,
+ * so a save that carries just its own keys cannot overwrite a field another
+ * editor, tab or agent saved in the meantime. A full-form payload from a stale
+ * snapshot did exactly that. `platformOverrides` is the exception: the API
+ * replaces it wholesale, so a change to it carries the whole map.
+ */
+function buildAgentConfigPatch(
+  previous: AgentProfileFormState,
+  next: AgentProfileFormState,
+): Partial<AgentConfigPayload> {
+  const before = buildAgentConfigPayload(previous);
+  const after = buildAgentConfigPayload(next);
+  const patch: Partial<AgentConfigPayload> = {};
+
+  if (!isSameValue(before.defaultModel, after.defaultModel)) {
+    patch.defaultModel = after.defaultModel;
+  }
+  if (before.persona !== after.persona) {
+    patch.persona = after.persona;
+  }
+  if (!isSameValue(before.prompting, after.prompting)) {
+    patch.prompting = after.prompting;
+  }
+  if (!isSameValue(before.platformOverrides, after.platformOverrides)) {
+    patch.platformOverrides = after.platformOverrides;
+  }
+
+  const voice = changedKeys(before.voice, after.voice);
+  if (Object.keys(voice).length > 0) {
+    patch.voice = voice;
+  }
+
+  const strategy = changedKeys(before.strategy, after.strategy);
+  if (Object.keys(strategy).length > 0) {
+    patch.strategy = strategy;
+  }
+
+  return patch;
 }
 
 export function useBrandWritingProfile({
@@ -385,7 +464,6 @@ export function useBrandWritingProfile({
   const [voiceCorpus, setVoiceCorpus] =
     useState<IBrandVoiceCorpusSummary | null>(null);
   const formRef = useRef(form);
-  const { enqueueSave, waitForIdle } = useSaveQueue();
 
   const getBrandsService = useAuthedService((token: string) =>
     BrandsService.getInstance(token),
@@ -407,21 +485,30 @@ export function useBrandWritingProfile({
     (
       updateForm: (current: AgentProfileFormState) => AgentProfileFormState,
     ): Promise<void> =>
-      enqueueSave(async () => {
+      enqueueBrandAgentConfigSave(brandId, async () => {
         const previousForm = formRef.current;
         const nextForm = updateForm(previousForm);
+        const patch = buildAgentConfigPatch(previousForm, nextForm);
 
         formRef.current = nextForm;
         setForm(nextForm);
 
+        if (JSON.stringify(patch) === '{}') {
+          return;
+        }
+
         try {
           const service = await getBrandsService();
-          await service.updateAgentConfig(
-            brandId,
-            buildAgentConfigPayload(nextForm),
-          );
-          await refreshBrands();
-          await onRefreshBrand();
+          try {
+            await service.updateAgentConfig(brandId, patch);
+          } catch (firstError) {
+            // The patch only sets values, so sending it again is safe. One
+            // retry absorbs a write the API lost to a concurrent update.
+            logger.warn('Retrying brand agent profile save', {
+              error: firstError,
+            });
+            await service.updateAgentConfig(brandId, patch);
+          }
         } catch (error) {
           formRef.current = previousForm;
           setForm(previousForm);
@@ -431,10 +518,21 @@ export function useBrandWritingProfile({
           });
           throw error;
         }
+
+        // The save is stored by now. A failed refresh must not revert the field
+        // or report the save as lost; the next refresh catches the page up.
+        try {
+          await refreshBrands();
+          await onRefreshBrand();
+        } catch (error) {
+          logger.error(
+            'Failed to refresh brand after agent profile save',
+            error,
+          );
+        }
       }),
     [
       brandId,
-      enqueueSave,
       getBrandsService,
       notifications,
       onRefreshBrand,
@@ -530,7 +628,7 @@ export function useBrandWritingProfile({
   const handleGenerate = useCallback(async () => {
     setIsGenerating(true);
     try {
-      await waitForIdle();
+      await waitForBrandAgentConfigSaves(brandId);
       const service = await getBrandsService();
       const websiteFromLinks = brand.links?.find(
         (link) =>
@@ -592,7 +690,6 @@ export function useBrandWritingProfile({
     onRefreshBrand,
     refreshBrands,
     translate,
-    waitForIdle,
   ]);
 
   return {

@@ -277,10 +277,12 @@ export class BrandsService extends BaseService<Brand> {
         writingRules?: string[];
       };
       strategy?: {
+        competitors?: string[];
         contentTypes?: string[];
         platforms?: string[];
         frequency?: string;
         goals?: string[];
+        offers?: string[];
         topics?: string[];
       };
       schedule?: {

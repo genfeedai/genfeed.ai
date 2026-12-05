@@ -53,6 +53,7 @@ vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
 vi.mock('@services/core/logger.service', () => ({
   logger: {
     error: vi.fn(),
+    warn: vi.fn(),
   },
 }));
 
@@ -228,7 +229,7 @@ describe('BrandWritingVoiceEditor', () => {
     ).toBeInTheDocument();
   });
 
-  it('auto-saves a committed field with the full updated payload', async () => {
+  it('auto-saves a committed field with only the changed keys', async () => {
     const user = userEvent.setup();
     render(
       <BrandWritingVoiceEditor
@@ -248,30 +249,7 @@ describe('BrandWritingVoiceEditor', () => {
 
     await waitFor(() => {
       expect(updateAgentConfigMock).toHaveBeenCalledWith('brand-1', {
-        defaultModel: undefined,
-        persona: '',
-        platformOverrides: {},
-        strategy: {
-          contentTypes: [],
-          frequency: '',
-          goals: [],
-          platforms: [],
-          topics: [],
-        },
-        voice: {
-          approvedHooks: [],
-          audience: [],
-          bannedPhrases: [],
-          canonicalSource: 'brand',
-          doNotSoundLike: [],
-          exemplarTexts: [],
-          messagingPillars: ['clarity', 'proof'],
-          sampleOutput: '',
-          style: 'direct',
-          tone: 'steady',
-          values: [],
-          writingRules: [],
-        },
+        voice: { messagingPillars: ['clarity', 'proof'] },
       });
     });
 
@@ -280,7 +258,63 @@ describe('BrandWritingVoiceEditor', () => {
     expect(successMock).not.toHaveBeenCalled();
   });
 
-  it('auto-saves platform override fields in the full payload', async () => {
+  it.each([
+    ['Offers', 'free trial, annual plan', 'strategy', 'offers'],
+    ['Competitors', 'Acme, Globex', 'strategy', 'competitors'],
+    ['Hashtags', '#buildinpublic, #aitools', 'voice', 'hashtags'],
+  ])('saves the %s field inline', async (label, typed, section, key) => {
+    const user = userEvent.setup();
+    render(
+      <BrandWritingVoiceEditor
+        brand={brand}
+        brandId="brand-1"
+        onRefreshBrand={onRefreshBrand}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: label }));
+    await user.type(screen.getByRole('textbox', { name: label }), typed);
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(updateAgentConfigMock).toHaveBeenCalledWith('brand-1', {
+        [section]: { [key]: typed.split(', ') },
+      });
+    });
+  });
+
+  it('shows the stored offers, competitors and hashtags', () => {
+    render(
+      <BrandWritingVoiceEditor
+        brand={
+          new Brand({
+            ...brand,
+            agentConfig: {
+              strategy: {
+                competitors: ['Globex'],
+                offers: ['Free trial'],
+              },
+              voice: { hashtags: ['#acme'] },
+            },
+          })
+        }
+        brandId="brand-1"
+        onRefreshBrand={onRefreshBrand}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Offers' })).toHaveTextContent(
+      'Free trial',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Competitors' }),
+    ).toHaveTextContent('Globex');
+    expect(screen.getByRole('button', { name: 'Hashtags' })).toHaveTextContent(
+      '#acme',
+    );
+  });
+
+  it('auto-saves platform override fields as the whole override map', async () => {
     const user = userEvent.setup();
     render(
       <BrandWritingVoiceEditor
@@ -311,31 +345,26 @@ describe('BrandWritingVoiceEditor', () => {
     await user.keyboard('{Enter}');
 
     await waitFor(() => {
-      expect(updateAgentConfigMock).toHaveBeenCalledWith(
-        'brand-1',
-        expect.objectContaining({
-          platformOverrides: {
-            twitter: expect.objectContaining({
-              strategy: expect.objectContaining({
-                platforms: ['twitter'],
-              }),
-              voice: expect.objectContaining({
-                messagingPillars: ['speed', 'practicality'],
-              }),
+      expect(updateAgentConfigMock).toHaveBeenCalledWith('brand-1', {
+        platformOverrides: {
+          twitter: expect.objectContaining({
+            strategy: expect.objectContaining({
+              platforms: ['twitter'],
             }),
-          },
-          voice: expect.objectContaining({
-            style: 'direct',
-            tone: 'steady',
+            voice: expect.objectContaining({
+              messagingPillars: ['speed', 'practicality'],
+            }),
           }),
-        }),
-      );
+        },
+      });
     });
   });
 
   it('reverts the inline value and reports an error when saving fails', async () => {
     const user = userEvent.setup();
-    updateAgentConfigMock.mockRejectedValueOnce(new Error('save failed'));
+    updateAgentConfigMock
+      .mockRejectedValueOnce(new Error('save failed'))
+      .mockRejectedValueOnce(new Error('save failed again'));
     render(
       <BrandWritingVoiceEditor
         brand={brand}
@@ -399,14 +428,119 @@ describe('BrandWritingVoiceEditor', () => {
     resolveFirstSave?.();
 
     await waitFor(() => expect(updateAgentConfigMock).toHaveBeenCalledTimes(2));
-    expect(updateAgentConfigMock).toHaveBeenLastCalledWith(
-      'brand-1',
-      expect.objectContaining({
-        voice: expect.objectContaining({
-          style: 'concise',
-          tone: 'bold',
-        }),
-      }),
+    expect(updateAgentConfigMock).toHaveBeenNthCalledWith(1, 'brand-1', {
+      voice: { tone: 'bold' },
+    });
+    expect(updateAgentConfigMock).toHaveBeenNthCalledWith(2, 'brand-1', {
+      voice: { style: 'concise' },
+    });
+  });
+
+  it('keeps saves from the voice and strategy editors one at a time', async () => {
+    const user = userEvent.setup();
+    let resolveFirstSave: (() => void) | undefined;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    updateAgentConfigMock.mockImplementation(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      if (!resolveFirstSave) {
+        await new Promise<void>((resolve) => {
+          resolveFirstSave = resolve;
+        });
+      }
+      inFlight -= 1;
+    });
+
+    // The Brand Kit page mounts one editor per section, each with its own form.
+    render(
+      <>
+        <BrandWritingVoiceEditor
+          brand={brand}
+          brandId="brand-1"
+          onRefreshBrand={onRefreshBrand}
+          section="voice"
+        />
+        <BrandWritingVoiceEditor
+          brand={brand}
+          brandId="brand-1"
+          onRefreshBrand={onRefreshBrand}
+          section="strategy"
+        />
+      </>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Tone' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Tone' }));
+    await user.type(screen.getByRole('textbox', { name: 'Tone' }), 'bold');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(updateAgentConfigMock).toHaveBeenCalledOnce());
+
+    await user.click(screen.getByRole('button', { name: 'Offers' }));
+    await user.type(screen.getByRole('textbox', { name: 'Offers' }), 'trial');
+    await user.keyboard('{Enter}');
+
+    // The strategy save waits for the voice save instead of racing it.
+    expect(updateAgentConfigMock).toHaveBeenCalledOnce();
+    resolveFirstSave?.();
+
+    await waitFor(() => expect(updateAgentConfigMock).toHaveBeenCalledTimes(2));
+    expect(maxInFlight).toBe(1);
+    // Neither save carries the other editor's field, so neither can undo it.
+    expect(updateAgentConfigMock).toHaveBeenNthCalledWith(1, 'brand-1', {
+      voice: { tone: 'bold' },
+    });
+    expect(updateAgentConfigMock).toHaveBeenNthCalledWith(2, 'brand-1', {
+      strategy: { offers: ['trial'] },
+    });
+    expect(errorMock).not.toHaveBeenCalled();
+  });
+
+  it('retries a failed save once without reporting an error', async () => {
+    const user = userEvent.setup();
+    updateAgentConfigMock.mockRejectedValueOnce(new Error('lost the write'));
+    render(
+      <BrandWritingVoiceEditor
+        brand={brand}
+        brandId="brand-1"
+        onRefreshBrand={onRefreshBrand}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Tone' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Tone' }));
+    await user.type(screen.getByRole('textbox', { name: 'Tone' }), 'bold');
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(updateAgentConfigMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(onRefreshBrand).toHaveBeenCalledOnce());
+    expect(errorMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Tone' })).toHaveTextContent(
+      'bold',
+    );
+  });
+
+  it('keeps a saved field when the refresh after the save fails', async () => {
+    const user = userEvent.setup();
+    refreshBrandsMock.mockRejectedValueOnce(new Error('refetch aborted'));
+    render(
+      <BrandWritingVoiceEditor
+        brand={brand}
+        brandId="brand-1"
+        onRefreshBrand={onRefreshBrand}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Tone' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Tone' }));
+    await user.type(screen.getByRole('textbox', { name: 'Tone' }), 'bold');
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(refreshBrandsMock).toHaveBeenCalledOnce());
+    expect(updateAgentConfigMock).toHaveBeenCalledOnce();
+    expect(errorMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Tone' })).toHaveTextContent(
+      'bold',
     );
   });
 

@@ -3819,13 +3819,18 @@ export async function mockBrandIdentityDefaults(page: Page): Promise<{
   });
 
   await routeApiPattern(page, '/brands/brand-1/agent-config', async (route) => {
-    brand = {
-      ...brand,
-      agentConfig: {
-        ...brand.agentConfig,
-        ...extractRequestPayload(route),
-      },
-    };
+    const patch = extractRequestPayload(route);
+    const current = brand.agentConfig as Record<string, unknown>;
+    // The API merges `voice` and `strategy` key by key; every other key
+    // replaces the stored value.
+    const merged = { ...current, ...patch };
+    for (const key of ['strategy', 'voice']) {
+      merged[key] = {
+        ...(current[key] as Record<string, unknown> | undefined),
+        ...(patch[key] as Record<string, unknown> | undefined),
+      };
+    }
+    brand = { ...brand, agentConfig: merged as typeof brand.agentConfig };
 
     await route.fulfill({
       body: JSON.stringify({ success: true }),
