@@ -506,7 +506,95 @@ describe('compileRemainingVideoGenerationBrief', () => {
     });
   });
 
-  it('rejects Seedance frames combined with a video reference', () => {
+  it('turns a Seedance start image into a reference when a video reference is present', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'guided',
+      intent: { objective: 'Follow the supplied source' },
+      mediaKind: 'video',
+      output: {},
+      references: [
+        { assetId: 'start-frame', role: 'first_frame' },
+        { assetId: 'source-video', role: 'reference_video' },
+      ],
+      version: 1,
+    });
+
+    for (const modelKey of [
+      MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_0,
+      MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_0_FAST,
+      MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
+    ]) {
+      const result = compileRemainingVideoGenerationBrief({
+        brief,
+        family: familyFor(modelKey),
+        modelKey,
+      });
+
+      expect(result.dispatch).not.toHaveProperty('image');
+      expect(result.dispatch.reference_images).toEqual(['start-frame']);
+      expect(result.dispatch.reference_videos).toEqual(['source-video']);
+    }
+  });
+
+  it('sends several Seedance still references with a video reference and no frame field', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'guided',
+      intent: { objective: 'The players rally on the court' },
+      mediaKind: 'video',
+      output: { resolution: '720p' },
+      references: [
+        { assetId: 'player-a', role: 'subject' },
+        { assetId: 'player-b', role: 'subject' },
+        { assetId: 'rally-clip', role: 'reference_video' },
+      ],
+      version: 1,
+    });
+
+    const result = compileRemainingVideoGenerationBrief({
+      brief,
+      family: familyFor(MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5),
+      modelKey: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
+    });
+
+    expect(result.dispatch).not.toHaveProperty('image');
+    expect(result.dispatch).not.toHaveProperty('last_frame_image');
+    expect(result.dispatch.reference_images).toEqual(['player-a', 'player-b']);
+    expect(result.dispatch.reference_videos).toEqual(['rally-clip']);
+    expect(result.evidence.appliedFields).not.toContain(
+      'references.first_frame',
+    );
+    expect(result.evidence.appliedFields).toEqual(
+      expect.arrayContaining([
+        'references.subject',
+        'references.reference_video',
+      ]),
+    );
+  });
+
+  it('keeps a lone Seedance start image on the image field', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'guided',
+      intent: { objective: 'Bring the still to life' },
+      mediaKind: 'video',
+      output: { resolution: '720p' },
+      references: [{ assetId: 'start-frame', role: 'first_frame' }],
+      version: 1,
+    });
+
+    const result = compileRemainingVideoGenerationBrief({
+      brief,
+      family: familyFor(MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5),
+      modelKey: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
+    });
+
+    expect(result.dispatch.image).toBe('start-frame');
+    expect(result.dispatch).not.toHaveProperty('reference_images');
+  });
+
+  it('rejects Seedance first and last frames combined with a video reference', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],
       fidelityMode: 'guided',
@@ -515,6 +603,7 @@ describe('compileRemainingVideoGenerationBrief', () => {
       output: { resolution: '720p' },
       references: [
         { assetId: 'start-frame', role: 'first_frame' },
+        { assetId: 'end-frame', role: 'last_frame' },
         { assetId: 'source-video', role: 'reference_video' },
       ],
       version: 1,
@@ -529,7 +618,7 @@ describe('compileRemainingVideoGenerationBrief', () => {
     ).toThrow('cannot combine');
   });
 
-  it('sends Seedance 2.5 identity stills alongside the start frame (#4652)', () => {
+  it('sends Seedance 2.5 identity stills with the start frame as a reference (#4652)', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],
       fidelityMode: 'strict',
@@ -551,8 +640,9 @@ describe('compileRemainingVideoGenerationBrief', () => {
       modelKey: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
     });
 
-    expect(result.dispatch.image).toBe('start-frame');
+    expect(result.dispatch).not.toHaveProperty('image');
     expect(result.dispatch.reference_images).toEqual([
+      'start-frame',
       'character-front',
       'character-profile',
       'hero-product',
@@ -561,7 +651,7 @@ describe('compileRemainingVideoGenerationBrief', () => {
     expect(result.evidence.omittedSignals).toEqual([]);
     expect(result.evidence.appliedFields).toEqual(
       expect.arrayContaining([
-        'references.first_frame',
+        'references.subject',
         'references.character',
         'references.product',
       ]),
@@ -625,7 +715,7 @@ describe('compileRemainingVideoGenerationBrief', () => {
     expect(result.dispatch.reference_videos).toEqual(['motion-clip']);
   });
 
-  it('keeps identity stills on a Seedance 2.5 last-frame interpolation', () => {
+  it('rejects Seedance 2.5 identity stills on a last-frame interpolation', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],
       fidelityMode: 'strict',
@@ -640,17 +730,13 @@ describe('compileRemainingVideoGenerationBrief', () => {
       version: 1,
     });
 
-    const result = compileRemainingVideoGenerationBrief({
-      brief,
-      family: familyFor(MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5),
-      modelKey: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
-    });
-
-    expect(result.dispatch).toMatchObject({
-      image: 'start-frame',
-      last_frame_image: 'end-frame',
-      reference_images: ['character-front'],
-    });
+    expect(() =>
+      compileRemainingVideoGenerationBrief({
+        brief,
+        family: familyFor(MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5),
+        modelKey: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
+      }),
+    ).toThrow('cannot combine');
   });
 
   it('caps Seedance 2.0 identity stills at its nine-image ceiling', () => {
@@ -662,7 +748,7 @@ describe('compileRemainingVideoGenerationBrief', () => {
       output: {},
       references: [
         { assetId: 'start-frame', role: 'first_frame' },
-        ...Array.from({ length: 9 }, (_, index) => ({
+        ...Array.from({ length: 8 }, (_, index) => ({
           assetId: `sheet-${index + 1}`,
           role: 'character' as const,
         })),
@@ -681,7 +767,7 @@ describe('compileRemainingVideoGenerationBrief', () => {
       ...withinCeiling,
       references: [
         ...withinCeiling.references,
-        { assetId: 'sheet-10', role: 'character' },
+        { assetId: 'sheet-9', role: 'character' },
       ],
     });
     expect(() =>
