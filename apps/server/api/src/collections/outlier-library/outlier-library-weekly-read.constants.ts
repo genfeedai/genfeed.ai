@@ -49,3 +49,11 @@ export function startOfReadWeek(now: Date): Date {
   const weeks = Math.floor((now.getTime() - FIRST_MONDAY_MS) / WEEK_MS);
   return new Date(FIRST_MONDAY_MS + weeks * WEEK_MS);
 }
+
+/**
+ * Creators the niche step may ask a small model about per day (#12356). It
+ * only asks when the hashtag rules name no niche, asks once per creator and
+ * keeps the answer, so the spend ends once the tracked creators are covered.
+ * Raising this is a reviewed commit, never an environment variable.
+ */
+export const OUTLIER_NICHE_MODEL_DAILY_CAP = 20;

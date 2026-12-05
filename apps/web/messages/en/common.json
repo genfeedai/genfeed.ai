@@ -2802,15 +2802,18 @@
       "empty": "No outliers match these filters",
       "filters": {
         "group": "Group by",
+        "niche": "Niche",
         "platform": "Platform",
-        "tier": "Size of the win"
+        "size": "Account size",
+        "tier": "Size of the win",
+        "type": "Type"
       },
       "footnote": "Multiple is a video's views divided by its creator's typical post: the median of their last 20 posts older than 48 hours (the number in brackets). Genfeed calculates it from the platform's public counts. YouTube joins once its policy step is done.",
       "groups": {
         "creator": "Creator",
         "none": "No grouping"
       },
-      "intro": "Videos that beat their own creator's typical post, biggest win first. Click a row to watch it.",
+      "intro": "Recent videos that beat their own creator's typical post. Click a row to watch it.",
       "loadError": "The outlier list could not be loaded",
       "openOriginal": "Open original",
       "platforms": {
@@ -2824,6 +2827,7 @@
       },
       "columns": {
         "multiple": "Multiple",
+        "niche": "Niche",
         "platform": "Platform",
         "posted": "Posted",
         "tier": "Tier",
@@ -2840,7 +2844,36 @@
         "outlier": "Outlier, 3x or more"
       },
       "totalLabel": "outliers",
-      "videoBy": "Video by {handle}"
+      "videoBy": "Video by {handle}",
+      "niches": {
+        "ai": "AI",
+        "beauty": "Beauty",
+        "business": "Business",
+        "education": "Education",
+        "entertainment": "Entertainment",
+        "fashion": "Fashion",
+        "finance": "Finance",
+        "fitness": "Fitness",
+        "food": "Food",
+        "gaming": "Gaming",
+        "health": "Health",
+        "home": "Home",
+        "lifestyle": "Lifestyle",
+        "parenting": "Parenting",
+        "pets": "Pets",
+        "travel": "Travel"
+      },
+      "types": {
+        "post": "Post",
+        "reel": "Reel",
+        "video": "Video"
+      },
+      "sizes": {
+        "macro": "1M followers or more",
+        "micro": "10k to 100k followers",
+        "mid": "100k to 1M followers",
+        "nano": "Under 10k followers"
+      }
     }
   },
   "referrals": {

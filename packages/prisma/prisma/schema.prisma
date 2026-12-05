@@ -9497,6 +9497,12 @@ model OutlierCreator {
   displayName    String?
   followersCount Int?
   nicheTags      String[]      @default([])
+  /// Where nicheTags came from: seed (the hand list) | rules (hashtags) | model.
+  /// A creator with `model` was asked once and is never asked again, even when
+  /// the answer was no niche.
+  nicheSource    String?
+  /// When the one model call for this creator ran; the daily cap counts these.
+  nicheCheckedAt DateTime?
   /// active | unreadable | removed (OutlierCreatorStatus in contracts).
   status         String        @default("active")
   lastReadAt     DateTime?
@@ -9519,6 +9525,7 @@ model OutlierCreator {
   @@unique([platform, externalId])
   @@index([platform, status, lastReadAt])
   @@index([platform, status, lastReadAttemptAt])
+  @@index([nicheSource, nicheCheckedAt])
   @@map("outlier_creators")
 }
 

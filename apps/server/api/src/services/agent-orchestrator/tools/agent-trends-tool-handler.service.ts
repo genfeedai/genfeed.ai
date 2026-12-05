@@ -9,7 +9,10 @@ import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tool
 import { formatPlatformLabel } from '@genfeedai/contracts';
 import {
   type AgentToolResult,
+  OUTLIER_ACCOUNT_SIZES,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
+  OUTLIER_NICHES,
+  OUTLIER_POST_TYPES,
 } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -62,6 +65,15 @@ function interleaveByPlatform<T extends { platform: string; score?: number }>(
     }
   }
   return result;
+}
+
+function readOneOf<Value extends string>(
+  value: unknown,
+  allowed: readonly Value[],
+): Value | undefined {
+  return typeof value === 'string'
+    ? allowed.find((candidate) => candidate === value.trim().toLowerCase())
+    : undefined;
 }
 
 function readOutlierPlatform(
@@ -135,7 +147,7 @@ export class AgentTrendsToolHandler {
         .sort()
         .at(-1) ?? null;
 
-    const outliers = await this.listOutliers(platform);
+    const outliers = await this.listOutliers(platform, params);
     const note = this.describeRelevance(scope, inWindow.length, timeframe);
 
     return {
@@ -240,15 +252,28 @@ export class AgentTrendsToolHandler {
   }
 
   /**
-   * The outlier library: public videos that beat their creator's typical
-   * post, biggest win first. The list is the same for every organization and
-   * is not limited by the timeframe. Numbers and links only, never the video.
+   * The outlier library: public videos of the last 45 days that beat their
+   * creator's typical post, biggest win first. The list is the same for every
+   * organization and is not limited by the timeframe. Numbers and links only,
+   * never the video.
    */
-  private async listOutliers(platform: string | undefined) {
+  private async listOutliers(
+    platform: string | undefined,
+    params: Record<string, unknown>,
+  ) {
     if (platform && !readOutlierPlatform(platform)) return [];
+    const niche = readOneOf(params.outlierNiche, OUTLIER_NICHES);
+    const type = readOneOf(params.outlierType, OUTLIER_POST_TYPES);
+    const accountSize = readOneOf(
+      params.outlierAccountSize,
+      OUTLIER_ACCOUNT_SIZES,
+    );
     const posts = await this.outlierLibrary.listOutliers({
+      ...(accountSize ? { accountSize: [accountSize] } : {}),
       limit: MAX_OUTLIERS,
+      ...(niche ? { niche: [niche] } : {}),
       platform: readOutlierPlatform(platform),
+      ...(type ? { type: [type] } : {}),
     });
     return posts.map((post) => ({
       caption: post.captionExcerpt,
@@ -256,6 +281,7 @@ export class AgentTrendsToolHandler {
       creator: post.creator.handle,
       id: post.id,
       multiple: post.outlierRatio,
+      niche: post.creator.nicheTags[0] ?? null,
       platform: post.platform,
       publishedAt: post.publishedAt.toISOString(),
       tier: post.outlierTier,

@@ -23,6 +23,7 @@ function toPostInput(
     return null;
   }
   return {
+    authorFollowersCount: post.authorFollowersCount ?? null,
     caption: post.text,
     comments: post.metrics?.comments ?? null,
     externalId: post.id,

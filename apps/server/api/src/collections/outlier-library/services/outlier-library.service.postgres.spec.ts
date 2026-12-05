@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { OUTLIER_NICHE_MODEL_DAILY_CAP } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
+import {
+  OutlierCreatorNicheService,
+  readNicheAnswer,
+} from '@api/collections/outlier-library/services/outlier-creator-niche.service';
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
@@ -80,6 +85,7 @@ describe.skipIf(!connectionString)(
           '20261128010000_outlier_library_weekly_read',
           '20261128020000_outlier_library_retention',
           '20261205200000_outlier_posts_rank_ratio',
+          '20261205210000_outlier_creators_niche_source',
         ]) {
           const sql = readFileSync(
             path.resolve(
@@ -386,6 +392,274 @@ describe.skipIf(!connectionString)(
         ['rank-huge-multiple', 500],
         ['rank-lower', 20],
       ]);
+    });
+
+    it('filters the list by niche, post type and account size, and says which creators have no niche (#12356)', async () => {
+      const dogs = await service.trackCreator({
+        externalId: 'tt-dogs',
+        followersCount: 4_000,
+        handle: 'dogs',
+        nicheTags: ['pets'],
+        platform: Platform.TIKTOK,
+      });
+      const chef = await service.trackCreator({
+        externalId: 'ig-chef',
+        followersCount: 250_000,
+        handle: 'chef',
+        nicheTags: ['food'],
+        platform: Platform.INSTAGRAM,
+      });
+      const unknown = await service.trackCreator({
+        externalId: 'tt-unknown',
+        followersCount: 2_000_000,
+        handle: 'unknown',
+        platform: Platform.TIKTOK,
+      });
+      await service.recordRead(
+        dogs,
+        [...ordinaryPosts('fd'), post('f-dog', 3, 8_000, { format: 'video' })],
+        NOW,
+      );
+      await service.recordRead(
+        chef,
+        [...ordinaryPosts('fc'), post('f-chef', 3, 9_000, { format: 'reel' })],
+        NOW,
+      );
+      await service.recordRead(
+        unknown,
+        [
+          ...ordinaryPosts('fu'),
+          post('f-unknown', 3, 7_000, { format: 'post' }),
+        ],
+        NOW,
+      );
+      const ids = async (query: Parameters<typeof service.listOutliers>[0]) =>
+        (await service.listOutliers({ limit: 100, ...query }, NOW))
+          .filter((row) => row.externalId.startsWith('f-'))
+          .map((row) => row.externalId)
+          .sort();
+
+      expect(await ids({})).toEqual(['f-chef', 'f-dog', 'f-unknown']);
+      expect(await ids({ niche: ['pets'] })).toEqual(['f-dog']);
+      expect(await ids({ niche: ['pets', 'food'] })).toEqual([
+        'f-chef',
+        'f-dog',
+      ]);
+      expect(await ids({ type: ['reel', 'post'] })).toEqual([
+        'f-chef',
+        'f-unknown',
+      ]);
+      expect(await ids({ accountSize: ['nano'] })).toEqual(['f-dog']);
+      expect(await ids({ accountSize: ['mid'] })).toEqual(['f-chef']);
+      expect(await ids({ accountSize: ['macro', 'nano'] })).toEqual([
+        'f-dog',
+        'f-unknown',
+      ]);
+      expect(await ids({ accountSize: ['mid'], niche: ['pets'] })).toEqual([]);
+      expect(
+        (
+          await service.listOutlierPage(
+            { accountSize: ['nano'], limit: 100, niche: ['pets'] },
+            NOW,
+          )
+        ).totalDocs,
+      ).toBe(1);
+      const listedDog = (
+        await service.listOutliers({ niche: ['pets'] }, NOW)
+      )[0];
+      expect(listedDog.creator.nicheTags).toEqual(['pets']);
+
+      const coverage = await service.countCreatorsWithoutNiche();
+      expect(coverage.withoutNiche).toBeGreaterThanOrEqual(1);
+      expect(coverage.withNiche).toBeGreaterThanOrEqual(2);
+    });
+
+    describe('creator niche (#12356)', () => {
+      const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+      const chatCompletion = vi.fn();
+      let niches: OutlierCreatorNicheService;
+
+      beforeAll(() => {
+        niches = new OutlierCreatorNicheService(
+          prisma as unknown as PrismaService,
+          { chatCompletion } as never,
+          logger as never,
+        );
+      });
+
+      function nichePosts(
+        hashtags: string[][],
+        caption = 'Our morning with the puppy',
+      ): OutlierLibraryPostInput[] {
+        return hashtags.map((tags, index) =>
+          post(`np-${index}`, 6 + index, 1_000, { caption, hashtags: tags }),
+        );
+      }
+
+      async function creatorRow(id: string) {
+        return prisma.outlierCreator.findUniqueOrThrow({ where: { id } });
+      }
+
+      it('takes the niche from the hashtags of the creator’s own posts, with no model call', async () => {
+        chatCompletion.mockClear();
+        const id = await service.trackCreator({
+          externalId: 'n-rules',
+          handle: 'nrules',
+          platform: Platform.TIKTOK,
+        });
+        const outcome = await niches.assign(
+          id,
+          nichePosts([['gym', 'workout', 'fyp'], ['fitness'], ['viral']]),
+          NOW,
+        );
+
+        expect(outcome).toBe('rules');
+        expect(await creatorRow(id)).toMatchObject({
+          nicheSource: 'rules',
+          nicheTags: ['fitness'],
+        });
+        expect(chatCompletion).not.toHaveBeenCalled();
+      });
+
+      it('asks the model once for a creator the rules give nothing for, and never again', async () => {
+        chatCompletion.mockReset();
+        chatCompletion.mockResolvedValue({
+          choices: [{ message: { content: ' Pets. ' } }],
+        });
+        const id = await service.trackCreator({
+          externalId: 'n-model',
+          handle: 'nmodel',
+          platform: Platform.TIKTOK,
+        });
+        const posts = nichePosts([['fyp'], ['viral'], ['foryou']]);
+
+        expect(await niches.assign(id, posts, NOW)).toBe('model');
+        expect(await niches.assign(id, posts, daysAfterNow(7))).toBe('model');
+        expect(await niches.assign(id, posts, daysAfterNow(14))).toBe('model');
+
+        expect(chatCompletion).toHaveBeenCalledTimes(1);
+        expect(await creatorRow(id)).toMatchObject({
+          nicheSource: 'model',
+          nicheTags: ['pets'],
+        });
+        expect(logger.log).toHaveBeenCalledWith(
+          'Outlier niche from model',
+          expect.objectContaining({ creatorId: id, niche: 'pets' }),
+        );
+      });
+
+      it('keeps "no niche" as the model’s answer for good', async () => {
+        chatCompletion.mockReset();
+        chatCompletion.mockResolvedValue({
+          choices: [{ message: { content: 'none' } }],
+        });
+        const id = await service.trackCreator({
+          externalId: 'n-none',
+          handle: 'nnone',
+          platform: Platform.TIKTOK,
+        });
+        const posts = nichePosts([['fyp']]);
+
+        await niches.assign(id, posts, NOW);
+        await niches.assign(id, posts, daysAfterNow(7));
+
+        expect(chatCompletion).toHaveBeenCalledTimes(1);
+        expect(await creatorRow(id)).toMatchObject({
+          nicheSource: 'model',
+          nicheTags: [],
+        });
+      });
+
+      it('never lets a model answer replace a hand-listed niche, and makes no call for it', async () => {
+        chatCompletion.mockReset();
+        const id = await service.trackCreator({
+          externalId: 'n-seed',
+          handle: 'nseed',
+          nicheTags: ['finance'],
+          platform: Platform.TIKTOK,
+        });
+
+        expect(
+          await niches.assign(
+            id,
+            nichePosts([['gym', 'workout', 'fitness']]),
+            NOW,
+          ),
+        ).toBe('seed');
+        expect(chatCompletion).not.toHaveBeenCalled();
+        expect(await creatorRow(id)).toMatchObject({
+          nicheSource: 'seed',
+          nicheTags: ['finance'],
+        });
+      });
+
+      it('stops asking the model for the rest of the day once the daily cap is reached, and tries again the next day', async () => {
+        chatCompletion.mockReset();
+        chatCompletion.mockResolvedValue({
+          choices: [{ message: { content: 'travel' } }],
+        });
+        const day = new Date('2027-03-01T10:00:00.000Z');
+        const next = new Date('2027-03-02T10:00:00.000Z');
+        const ids: string[] = [];
+        for (
+          let index = 0;
+          index < OUTLIER_NICHE_MODEL_DAILY_CAP + 2;
+          index += 1
+        ) {
+          ids.push(
+            await service.trackCreator({
+              externalId: `n-cap-${index}`,
+              handle: `ncap${index}`,
+              platform: Platform.TIKTOK,
+            }),
+          );
+        }
+        const posts = nichePosts([['fyp']]);
+        for (const id of ids) {
+          await niches.assign(id, posts, day);
+        }
+        expect(chatCompletion).toHaveBeenCalledTimes(
+          OUTLIER_NICHE_MODEL_DAILY_CAP,
+        );
+
+        const left = ids.slice(OUTLIER_NICHE_MODEL_DAILY_CAP);
+        for (const id of left) {
+          await niches.assign(id, posts, next);
+        }
+        expect(chatCompletion).toHaveBeenCalledTimes(
+          OUTLIER_NICHE_MODEL_DAILY_CAP + left.length,
+        );
+      });
+
+      it('keeps a failed call out of the cache so the next read tries again', async () => {
+        chatCompletion.mockReset();
+        chatCompletion.mockRejectedValueOnce(new Error('provider down'));
+        chatCompletion.mockResolvedValueOnce({
+          choices: [{ message: { content: 'gaming' } }],
+        });
+        const id = await service.trackCreator({
+          externalId: 'n-fail',
+          handle: 'nfail',
+          platform: Platform.TIKTOK,
+        });
+        const posts = nichePosts([['fyp']]);
+
+        // A day no other test asks the model on: the daily cap counts per day.
+        const day = new Date('2027-06-01T10:00:00.000Z');
+        expect(await niches.assign(id, posts, day)).toBe('none');
+        expect((await creatorRow(id)).nicheSource).toBeNull();
+        expect(
+          await niches.assign(id, posts, new Date(day.getTime() + 7 * DAY_MS)),
+        ).toBe('model');
+        expect(await creatorRow(id)).toMatchObject({ nicheTags: ['gaming'] });
+      });
+
+      it('reads only a niche from the list out of an answer', () => {
+        expect(readNicheAnswer('Fitness.')).toBe('fitness');
+        expect(readNicheAnswer('none')).toBeNull();
+        expect(readNicheAnswer('astrology')).toBeNull();
+        expect(readNicheAnswer(undefined)).toBeNull();
+      });
     });
 
     it('drops a post from the list when a later read no longer ranks it', async () => {
