@@ -68,6 +68,7 @@ describe('readonly paid module eligibility', () => {
     const get = vi.fn().mockReturnValue({ isSubscriptionGatedFresh: fresh });
     const service = new OrganizationSettingsService(
       {
+        model: { findMany: vi.fn().mockResolvedValue([]) },
         organizationSetting: { findFirst: vi.fn().mockResolvedValue(row) },
       } as never,
       { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
@@ -175,6 +176,7 @@ describe('readonly credit purchase hint', () => {
     return new OrganizationSettingsService(
       {
         creditTransaction: { findFirst: vi.fn(readPurchase) },
+        model: { findMany: vi.fn().mockResolvedValue([]) },
         organizationSetting: { findFirst: vi.fn().mockResolvedValue(row) },
       } as never,
       { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
@@ -211,6 +213,7 @@ describe('readonly credit purchase hint', () => {
     const service = new OrganizationSettingsService(
       {
         creditTransaction: { findFirst },
+        model: { findMany: vi.fn().mockResolvedValue([]) },
         organizationSetting: { findFirst: vi.fn().mockResolvedValue(row) },
       } as never,
       { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
@@ -243,32 +246,5 @@ describe('readonly credit purchase hint', () => {
       organizationId: 'org-1',
     });
     expect(result?.hasPurchasedCredits).toBeNull();
-  });
-
-  it('keeps the resolved hints when the model allowlist is reseeded', async () => {
-    const service = create(() => Promise.resolve(null));
-    vi.spyOn(
-      service as unknown as {
-        resolveDefaultEnabledModelIds: () => Promise<string[]>;
-      },
-      'resolveDefaultEnabledModelIds',
-    ).mockResolvedValue(['model-1']);
-    vi.spyOn(service, 'patch').mockResolvedValue({
-      ...row,
-      enabledModelIds: ['model-1'],
-      hasPaidModuleSubscription: null,
-      hasPurchasedCredits: null,
-    } as never);
-    const result = await service.ensureEnabledModelIds({
-      ...row,
-      enabledModelIds: [],
-      hasPaidModuleSubscription: false,
-      hasPurchasedCredits: true,
-    } as never);
-    expect(result).toMatchObject({
-      enabledModelIds: ['model-1'],
-      hasPaidModuleSubscription: false,
-      hasPurchasedCredits: true,
-    });
   });
 });

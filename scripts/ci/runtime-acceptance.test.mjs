@@ -3414,7 +3414,7 @@ test('prepared owner revisions retain only the exact approved source hashes', ()
   );
   assert.equal(
     AGENT_PRODUCTION_FILES[1].sha256,
-    '5c4d4d49f0f96aa4a86fd5b757e79aa302beebde4c9bdcf4ba17140faf4d8303',
+    '4a1c645bf13c3f8e65086ecccd53be2f06c48c7dd53afeab895593cae5657470',
   );
   assert.equal(
     BRAND_SOURCE_CONTRACT.unitFiles.find(

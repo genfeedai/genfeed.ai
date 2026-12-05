@@ -771,12 +771,6 @@
     {
       "category": "raw-sql-review",
       "count": 1,
-      "file": "apps/server/api/src/seeds/model-catalog-seed.service.ts",
-      "target": "-"
-    },
-    {
-      "category": "raw-sql-review",
-      "count": 1,
       "file": "apps/server/api/src/services/agent-orchestrator/agent-generation-decision.service.ts",
       "target": "-"
     },
@@ -1574,7 +1568,7 @@
     },
     {
       "category": "unbounded-read",
-      "count": 2,
+      "count": 1,
       "file": "apps/server/api/src/collections/models/services/model-registration.service.ts",
       "growth": "catalog",
       "target": "model"

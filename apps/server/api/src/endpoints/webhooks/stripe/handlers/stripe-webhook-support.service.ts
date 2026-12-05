@@ -909,17 +909,14 @@ export class StripeWebhookSupportService {
         return;
       }
 
-      const enabledModelIds =
-        await this.organizationSettingsService.getLatestMajorVersionModelIds();
-
+      // The tier no longer rewrites the organization's models: they are
+      // computed from the catalog and the organization's own overrides.
       await this.organizationSettingsService.patch(orgSetting.id.toString(), {
-        enabledModelIds,
         subscriptionTier: tier,
       });
       await this.invalidateOrganizationCaches(organizationId);
 
-      this.loggerService.log(`${url} organization tier and models updated`, {
-        enabledModelIdsCount: enabledModelIds.length,
+      this.loggerService.log(`${url} organization tier updated`, {
         organizationId,
         tier,
       });

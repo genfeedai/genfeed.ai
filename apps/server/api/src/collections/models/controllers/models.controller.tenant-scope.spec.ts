@@ -28,7 +28,7 @@ describe('ModelsController tenant reads (#6176)', () => {
       },
       loggerService: { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
       organizationSettingsService: {
-        findOne: vi.fn().mockResolvedValue({ enabledModelIds: ['model-1'] }),
+        resolveEnabledModelIds: vi.fn().mockResolvedValue(['model-1']),
       },
     });
     return { controller, mock };

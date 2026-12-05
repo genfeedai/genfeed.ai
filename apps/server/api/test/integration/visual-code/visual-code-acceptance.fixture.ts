@@ -1821,7 +1821,6 @@ export async function seedVisualCodeAcceptanceActor(
     data: createTestOrganizationSetting({
       organizationId,
       defaultModel: modelId,
-      enabledModelIds: [modelId],
       // Motion ships unreleased and hidden by default: a cloud organization
       // reaches it on release preview, so the acceptance tenant is on preview
       // and shows the module.

@@ -1155,7 +1155,6 @@ export async function createProactiveProductionTurnFixture() {
         data: seed.createTestOrganizationSetting({
           organizationId,
           defaultModel: model.id,
-          enabledModelIds: [model.id],
           subscriptionTier: 'pro',
         }),
       });

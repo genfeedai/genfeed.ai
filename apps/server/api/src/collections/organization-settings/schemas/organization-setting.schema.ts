@@ -40,6 +40,11 @@ export interface OrganizationSettingDocument
   readonly hasPurchasedCredits?: boolean | null;
   /** Read-only: sets how high the daily publishing caps can go; null when unverified. */
   readonly publishingQuotaTier?: PublishingQuotaTier | null;
+  /**
+   * Read-only, client reads only: ids of the models the organization can use,
+   * computed from the catalog and its overrides. Never stored.
+   */
+  readonly enabledModelIds?: string[];
   [key: string]: unknown;
 }
 

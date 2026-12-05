@@ -6268,7 +6268,12 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'webhookEndpoint',
       'webhookSecret',
     ],
-    listFields: ['enabledModelIds', 'releasedItemIds', 'webhookEventTypes'],
+    listFields: [
+      'disabledModelKeys',
+      'enabledModelKeys',
+      'releasedItemIds',
+      'webhookEventTypes',
+    ],
     enumFields: {
       agentReplyStyle: { enumType: 'AgentReplyStyle', isRequired: true },
     },

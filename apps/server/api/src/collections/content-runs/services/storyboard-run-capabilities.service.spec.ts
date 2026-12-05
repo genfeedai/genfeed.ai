@@ -70,9 +70,9 @@ function setup(requested: string | null = null) {
   };
   const settings = {
     findOne: vi.fn(async () => ({
-      enabledModelIds: [catalogModel.key],
       defaultVideoModel: catalogModel.key,
     })),
+    resolveEnabledModelIds: vi.fn(async () => [catalogModel.id]),
   };
   const models = {
     findAllActive: vi.fn(async () => [catalogModel]),
@@ -137,10 +137,7 @@ describe('Read-only Storyboard model capabilities', () => {
       (await unknown.service.get('org-1', 'brand-1', 'run-1')).reasonCode,
     ).toBe('MODEL_UNAVAILABLE');
     const disabled = setup(MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1);
-    disabled.settings.findOne.mockResolvedValue({
-      enabledModelIds: [],
-      defaultVideoModel: disabled.catalogModel.key,
-    });
+    disabled.settings.resolveEnabledModelIds.mockResolvedValue([]);
     expect(
       (await disabled.service.get('org-1', 'brand-1', 'run-1')).reasonCode,
     ).toBe('MODEL_DISABLED');

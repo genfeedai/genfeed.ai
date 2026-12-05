@@ -4,7 +4,6 @@ import { type StoryboardStoredRunConfig } from '@api/collections/content-runs/se
 import { StoryboardRunStoreService } from '@api/collections/content-runs/services/storyboard-run-store.service';
 import type { ModelDocument } from '@api/collections/models/schemas/model.schema';
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { isModelOnAllowlist } from '@api/collections/models/utils/enabled-model.util';
 import { toCapabilityModel } from '@api/collections/models/utils/registry-model-capability.util';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -164,16 +163,19 @@ export class StoryboardRunCapabilitiesService {
     runId: string,
     config: StoryboardCapabilityConfig,
   ): Promise<StoryboardRunCapabilities> {
-    const [context, settings, catalog] = await Promise.all([
+    const [context, settings, enabledModelIds, catalog] = await Promise.all([
       this.planning.resolveBrandContext(organizationId, brandId),
       this.settings.findOne({ organizationId }),
+      this.settings.resolveEnabledModelIds(organizationId),
       this.models.findAllActive({
         category: ModelCategory.VIDEO,
         isDeleted: false,
         OR: [{ organizationId }, { organizationId: null }],
       }),
     ]);
-    const enabled = settings?.enabledModelIds ?? [];
+    const enabled = new Set(enabledModelIds);
+    const isEnabled = (model: { id?: unknown }) =>
+      enabled.has(String(model.id ?? ''));
     const { format } = config.plan;
     const requestedModelKey = config.plan.videoModelKey;
     const visible = catalog.filter(
@@ -186,7 +188,7 @@ export class StoryboardRunCapabilitiesService {
           model.isActive &&
           model.lifecycle !== ModelLifecycle.RETIRED &&
           (!model.isDiscovered || model.reviewStatus === 'approved') &&
-          isModelOnAllowlist(model, enabled),
+          isEnabled(model),
       )
       .flatMap((model) => {
         const capability = storyboardCatalogCapability(model).capability;
@@ -211,7 +213,7 @@ export class StoryboardRunCapabilitiesService {
         reasonCode = 'MODEL_UNAVAILABLE';
       else if (selected.lifecycle === ModelLifecycle.RETIRED)
         reasonCode = 'MODEL_RETIRED';
-      else if (!selected.isActive || !isModelOnAllowlist(selected, enabled))
+      else if (!selected.isActive || !isEnabled(selected))
         reasonCode = 'MODEL_DISABLED';
       else if (selected.isDiscovered && selected.reviewStatus !== 'approved')
         reasonCode = 'MODEL_UNAVAILABLE';

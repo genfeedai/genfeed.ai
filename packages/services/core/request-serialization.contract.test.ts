@@ -279,7 +279,6 @@ describe('canonical request wire bodies', () => {
           timezone: 'Europe/Brussels',
           isWatermarkEnabled: false,
           defaultVoiceRef: null,
-          enabledModelIds: ['model-1', 'model-2'],
         }),
     );
     await capture('MemberInvitationSerializer: invitation', organizations, () =>

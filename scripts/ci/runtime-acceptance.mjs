@@ -551,7 +551,7 @@ export const AGENT_PRODUCTION_FILES = [
   },
   {
     path: 'apps/server/api/test/integration/proactive-agent-production-turn.fixture.ts',
-    sha256: '5c4d4d49f0f96aa4a86fd5b757e79aa302beebde4c9bdcf4ba17140faf4d8303',
+    sha256: '4a1c645bf13c3f8e65086ecccd53be2f06c48c7dd53afeab895593cae5657470',
   },
   {
     path: 'apps/server/api/test/integration/proactive-agent-production-turn-cleanup.util.ts',

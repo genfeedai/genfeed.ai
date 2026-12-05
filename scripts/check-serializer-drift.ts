@@ -381,8 +381,9 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'platform',
     'wasApplied',
   ],
-  // Fresh deployment mode, paid eligibility, credit purchases and the publishing cap tier are server-computed settings projections.
+  // Fresh deployment mode, paid eligibility, credit purchases, the publishing cap tier and the organization's available models are server-computed settings projections.
   'organization-setting:OrganizationSetting': [
+    'enabledModelIds',
     'hasOrganizationBilling',
     'hasPaidModuleSubscription',
     'hasPurchasedCredits',

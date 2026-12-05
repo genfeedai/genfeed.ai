@@ -1996,7 +1996,10 @@ model OrganizationSetting {
   quotaTiktok                    Int               @default(1)
   quotaTwitter                   Int               @default(15)
   quotaInstagram                 Int               @default(5)
-  enabledModelIds                String[]          @default([])
+  // Model availability is computed: the catalog rule plus the organization's
+  // own models, minus disabledModelKeys, plus enabledModelKeys (#12318).
+  disabledModelKeys              String[]          @default([])
+  enabledModelKeys               String[]          @default([])
   subscriptionTier               String?
   isByokEnabled                  Boolean           @default(false)
   hasEverHadCredits              Boolean           @default(false)

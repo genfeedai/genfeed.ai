@@ -105,7 +105,6 @@ function createSignupProvisioningHarness() {
     }),
     findOne: vi.fn().mockResolvedValue(null),
     findOneSelect: delegateFindOneSelect(),
-    getLatestMajorVersionModelIds: vi.fn().mockResolvedValue(['model1']),
   };
   const brandsService = {
     create: vi.fn().mockResolvedValue({

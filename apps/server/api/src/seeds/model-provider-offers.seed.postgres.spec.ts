@@ -178,7 +178,8 @@ describe.skipIf(!connectionString)(
         },
       });
       await db.organizationSetting.create({
-        data: { enabledModelIds: ['kie/kling-3.0'], organizationId },
+        // The organization turned the provider copy on outside the catalog.
+        data: { enabledModelKeys: ['kie/kling-3.0'], organizationId },
       });
       return { logical, organizationId, source };
     }
@@ -199,7 +200,7 @@ describe.skipIf(!connectionString)(
           where: { id: { in: [pair.logical.id, pair.source.id] } },
         }),
         db.organizationSetting.findUnique({
-          select: { enabledModelIds: true },
+          select: { disabledModelKeys: true, enabledModelKeys: true },
           where: { organizationId: pair.organizationId },
         }),
       ]);
@@ -214,7 +215,7 @@ describe.skipIf(!connectionString)(
       };
     }
 
-    it('offers the catalog model through its provider copy and hands over the default and grants', async () => {
+    it('offers the catalog model through its provider copy and hands over the default and the choice each organization made', async () => {
       const result = await inRolledBackDatabase(async (db, seed) => {
         const pair = await klingPair(db, {
           isDefault: true,
@@ -248,7 +249,8 @@ describe.skipIf(!connectionString)(
             { executionModelId: 'source', isActive: true, priority: 0 },
           ]),
           setting: {
-            enabledModelIds: ['kie/kling-3.0', 'kwaivgi/kling-v3-video'],
+            disabledModelKeys: [],
+            enabledModelKeys: ['kie/kling-3.0', 'kwaivgi/kling-v3-video'],
           },
         },
       });
@@ -300,7 +302,10 @@ describe.skipIf(!connectionString)(
             { executionModelId: 'logical', isActive: true, priority: 1 },
             { executionModelId: 'source', isActive: false, priority: 4 },
           ],
-          setting: { enabledModelIds: ['kie/kling-3.0'] },
+          setting: {
+            disabledModelKeys: [],
+            enabledModelKeys: ['kie/kling-3.0'],
+          },
         },
       });
     });

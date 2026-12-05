@@ -612,15 +612,11 @@ describe('ModelsController', () => {
       expect(modelsService.findAll).not.toHaveBeenCalled();
     });
 
-    it('self-heals missing settings through the canonical policy before filtering', async () => {
-      const seededModelId = testId('model', 3);
-      const seededSettings = {
-        enabledModelIds: [seededModelId],
-        id: testId('setting'),
-        organizationId: mockOrgId,
-      };
+    it('filters to the models the organization can use, without writing its settings', async () => {
+      const enabledModelId = testId('model', 3);
       const settingsService = {
-        ensureForOrganization: vi.fn().mockResolvedValue(seededSettings),
+        ensureForOrganization: vi.fn(),
+        resolveEnabledModelIds: vi.fn().mockResolvedValue([enabledModelId]),
       };
 
       moduleRefGet.mockReturnValue(settingsService);
@@ -631,35 +627,26 @@ describe('ModelsController', () => {
         organizationId: mockOrgId,
       } as ModelsQueryDto);
 
-      expect(settingsService.ensureForOrganization).toHaveBeenCalledWith(
+      expect(settingsService.resolveEnabledModelIds).toHaveBeenCalledWith(
         mockOrgId,
       );
+      expect(settingsService.ensureForOrganization).not.toHaveBeenCalled();
       expect(moduleRefGet).toHaveBeenCalledWith(OrganizationSettingsService, {
         strict: false,
       });
       expect(modelsService.findAll.mock.calls[0][0]).toMatchObject({
         where: {
           AND: [
-            {
-              OR: [
-                { id: { in: [seededModelId] } },
-                { key: { in: [seededModelId] } },
-              ],
-            },
+            { id: { in: [enabledModelId] } },
             { lifecycle: { not: ModelLifecycle.RETIRED } },
           ],
         },
       });
     });
 
-    it('keeps enable-none when seed still returns an empty allowlist', async () => {
-      const emptySettings = {
-        enabledModelIds: [],
-        id: testId('setting'),
-        organizationId: mockOrgId,
-      };
+    it('shows no models when the organization has none enabled', async () => {
       const settingsService = {
-        ensureForOrganization: vi.fn().mockResolvedValue(emptySettings),
+        resolveEnabledModelIds: vi.fn().mockResolvedValue([]),
       };
 
       moduleRefGet.mockReturnValue(settingsService);
@@ -670,26 +657,22 @@ describe('ModelsController', () => {
         organizationId: mockOrgId,
       } as ModelsQueryDto);
 
-      expect(settingsService.ensureForOrganization).toHaveBeenCalledWith(
-        mockOrgId,
-      );
       expect(modelsService.findAll.mock.calls[0][0]).toMatchObject({
         where: {
-          id: { in: [] },
+          AND: [
+            { id: { in: [] } },
+            { lifecycle: { not: ModelLifecycle.RETIRED } },
+          ],
         },
       });
     });
 
-    it('reads a foreign organization allowlist without mutating it for a superadmin', async () => {
+    it("reads a foreign organization's models without writing its settings for a superadmin", async () => {
       const foreignOrgId = testId('org', 4);
       const enabledModelId = testId('model', 4);
       const settingsService = {
         ensureForOrganization: vi.fn(),
-        findOne: vi.fn().mockResolvedValue({
-          enabledModelIds: [enabledModelId],
-          id: testId('setting', 4),
-          organizationId: foreignOrgId,
-        }),
+        resolveEnabledModelIds: vi.fn().mockResolvedValue([enabledModelId]),
       };
 
       moduleRefGet.mockReturnValue(settingsService);
@@ -699,47 +682,14 @@ describe('ModelsController', () => {
         organizationId: foreignOrgId,
       } as ModelsQueryDto);
 
-      expect(settingsService.findOne).toHaveBeenCalledWith({
-        organizationId: foreignOrgId,
-      });
+      expect(settingsService.resolveEnabledModelIds).toHaveBeenCalledWith(
+        foreignOrgId,
+      );
       expect(settingsService.ensureForOrganization).not.toHaveBeenCalled();
       expect(modelsService.findAll.mock.calls[0][0]).toMatchObject({
         where: {
-          AND: [
-            {
-              OR: [
-                { id: { in: [enabledModelId] } },
-                { key: { in: [enabledModelId] } },
-              ],
-            },
-          ],
+          AND: [{ id: { in: [enabledModelId] } }],
         },
-      });
-    });
-
-    it('returns an empty foreign organization view without creating settings for a superadmin', async () => {
-      const foreignOrgId = testId('org', 6);
-      const settingsService = {
-        ensureForOrganization: vi.fn(),
-        findOne: vi.fn().mockResolvedValue(null),
-      };
-
-      moduleRefGet.mockReturnValue(settingsService);
-      modelsService.findAll.mockResolvedValue(emptyPaginateResult);
-
-      const result = await controller.findAll(
-        mockSuperAdminRequest,
-        mockSuperAdminUser,
-        { organizationId: foreignOrgId } as ModelsQueryDto,
-      );
-
-      expect(result).toBeDefined();
-      expect(settingsService.findOne).toHaveBeenCalledWith({
-        organizationId: foreignOrgId,
-      });
-      expect(settingsService.ensureForOrganization).not.toHaveBeenCalled();
-      expect(modelsService.findAll.mock.calls[0][0]).toMatchObject({
-        where: { id: { in: [] } },
       });
     });
 

@@ -235,15 +235,6 @@ export class OrganizationsSettingsController {
       organizationId,
     );
 
-    if (
-      Array.isArray(settingsDto.enabledModelIds) &&
-      settingsDto.enabledModelIds.length === 0
-    ) {
-      throw new BadRequestException(
-        'At least one model must remain enabled for the organization',
-      );
-    }
-
     if (patchesPublishingQuota(settingsDto)) {
       assertPublishingQuotaPatchAllowed(
         settingsDto,
@@ -262,18 +253,27 @@ export class OrganizationsSettingsController {
         resolvedOrganizationId,
       );
 
-    const normalizedSettingsDto =
+    const { modelChanges, ...settingsFields } =
       this.agentPolicyOverridesService.normalizeOverrides(settingsDto);
 
+    // An agent model override in the same save is checked on the enabled set
+    // the model changes produce.
+    const models = await this.organizationSettingsService.prepareModelSave(
+      organizationSettings,
+      modelChanges,
+    );
     await this.agentPolicyOverridesService.validateOverrides(
       organizationSettings,
-      normalizedSettingsDto,
+      settingsFields,
+      models.enabledModelIds,
     );
-
-    const data = await this.organizationSettingsService.patch(
-      organizationSettings.id,
-      normalizedSettingsDto,
-    );
+    const patched =
+      await this.organizationSettingsService.patchWithModelOverrides(
+        organizationSettings.id,
+        settingsFields,
+        models.overrides,
+      );
+    const data = { ...patched, enabledModelIds: models.enabledModelIds };
     // `isFirstLogin: false` is the classic onboarding skip (REST audit #1354).
     const actorUserId = req.user?.userId || req.user?.id;
     if (settingsDto.isFirstLogin === false && actorUserId) {
