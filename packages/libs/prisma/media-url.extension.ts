@@ -4,8 +4,8 @@ import {
   type MediaUrlConfig,
 } from '@libs/media/media-url.util';
 
-/** The derived field this extension owns on `Ingredient`. */
-const DERIVED_FIELD = 'cdnUrl';
+/** Derived read-only fields this extension owns on `Ingredient`. */
+const DERIVED_FIELDS = ['cdnUrl', 'thumbnailUrl'] as const;
 
 type IngredientWriteParams = {
   args: unknown;
@@ -20,6 +20,10 @@ export type MediaUrlExtension = {
         needs: { s3Key: true };
         compute: (ingredient: { s3Key: string | null }) => string | null;
       };
+      thumbnailUrl: {
+        needs: { thumbnailKey: true };
+        compute: (ingredient: { thumbnailKey: string | null }) => string | null;
+      };
     };
   };
   query: {
@@ -33,10 +37,17 @@ function withoutDerivedField(data: unknown): unknown {
   if (Array.isArray(data)) {
     return data.map(withoutDerivedField);
   }
-  if (!isRecord(data) || !(DERIVED_FIELD in data)) {
+  if (!isRecord(data)) {
     return data;
   }
-  const { [DERIVED_FIELD]: _derived, ...rest } = data;
+  const hasDerived = DERIVED_FIELDS.some((field) => field in data);
+  if (!hasDerived) {
+    return data;
+  }
+  const rest: Record<string, unknown> = { ...data };
+  for (const field of DERIVED_FIELDS) {
+    delete rest[field];
+  }
   return rest;
 }
 
@@ -90,6 +101,13 @@ export function createMediaUrlExtension(
             config.isAuthorizationRequired
               ? null
               : ingredientMediaUrl(ingredient, config),
+        },
+        thumbnailUrl: {
+          needs: { thumbnailKey: true },
+          compute: (ingredient) =>
+            config.isAuthorizationRequired
+              ? null
+              : ingredientMediaUrl({ s3Key: ingredient.thumbnailKey }, config),
         },
       },
     },

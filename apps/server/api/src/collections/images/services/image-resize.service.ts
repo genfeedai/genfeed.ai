@@ -122,6 +122,9 @@ export class ImageResizeService {
         {
           s3Key:
             typeof uploadMeta.s3Key === 'string' ? uploadMeta.s3Key : undefined,
+          ...(typeof uploadMeta.thumbnailKey === 'string'
+            ? { thumbnailKey: uploadMeta.thumbnailKey }
+            : {}),
           status: IngredientStatus.GENERATED,
           transformations: [TransformationCategory.RESIZED],
         },

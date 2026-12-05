@@ -205,6 +205,9 @@ export class IngredientsOperationsController {
       // Update ingredient status to GENERATED
       await this.ingredientsService.patch(newIngredientId, {
         ...(uploadMeta.s3Key ? { s3Key: uploadMeta.s3Key } : {}),
+        ...(uploadMeta.thumbnailKey
+          ? { thumbnailKey: uploadMeta.thumbnailKey }
+          : {}),
         status: IngredientStatus.GENERATED,
       });
       await this.invalidateIngredientListCache();

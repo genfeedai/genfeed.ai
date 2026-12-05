@@ -60,6 +60,7 @@ const INGREDIENT_SCALAR_FIELDS = [
   'qualityStatus',
   'reviewStatus',
   's3Key',
+  'thumbnailKey',
   'sampleAudioUrl',
   'scope',
   'sourceActionId',

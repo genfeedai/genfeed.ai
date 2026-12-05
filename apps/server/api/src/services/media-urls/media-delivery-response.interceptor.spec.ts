@@ -316,4 +316,65 @@ describe('MediaDeliveryResponseInterceptor on an unauthenticated response with n
     expect(empty).toBe(emptyPayload);
     expect(queries).toEqual([]);
   });
+
+  it('projects signed thumbnailUrl alongside cdnUrl and strips raw thumbnailKey', async () => {
+    const issuer = {
+      projectAssets: vi.fn().mockResolvedValue([]),
+      projectIngredients: vi.fn().mockResolvedValue([
+        {
+          grant: {
+            expiresAt: null,
+            id: 'img-thumb-1',
+            purpose: 'preview',
+            state: 'READY',
+            thumbnailUrl:
+              'https://cdn.genfeed.ai/ingredients/images/img-thumb-1-thumb.webp?Signature=t',
+            url: 'https://cdn.genfeed.ai/ingredients/images/img-thumb-1.png?Signature=f',
+          },
+          ingredientId: 'img-thumb-1',
+          metadataId: null,
+        },
+      ]),
+    } as unknown as AuthorizedMediaUrlService;
+    const config = {
+      isAuthorizedMediaDeliveryEnabled: true,
+      mediaUrlConfig: { cdnUrl: 'https://cdn.genfeed.ai' },
+    } as unknown as ConfigService;
+    const interceptor = new MediaDeliveryResponseInterceptor(issuer, config);
+    const context = {
+      switchToHttp: () => ({
+        getRequest: () => ({
+          user: { id: 'user-1', organizationId: 'org-1', userId: 'user-1' },
+        }),
+      }),
+    } as unknown as ExecutionContext;
+
+    const projected = (await lastValueFrom(
+      interceptor.intercept(context, {
+        handle: () =>
+          of({
+            category: 'IMAGE',
+            cdnUrl: null,
+            id: 'img-thumb-1',
+            s3Key: 'ingredients/images/img-thumb-1.png',
+            thumbnailKey: 'ingredients/images/img-thumb-1-thumb.webp',
+            thumbnailUrl: null,
+          }),
+      }),
+    )) as {
+      cdnUrl: string | null;
+      s3Key: string | null;
+      thumbnailKey: string | null;
+      thumbnailUrl: string | null;
+    };
+
+    expect(projected.cdnUrl).toBe(
+      'https://cdn.genfeed.ai/ingredients/images/img-thumb-1.png?Signature=f',
+    );
+    expect(projected.thumbnailUrl).toBe(
+      'https://cdn.genfeed.ai/ingredients/images/img-thumb-1-thumb.webp?Signature=t',
+    );
+    expect(projected.s3Key).toBeNull();
+    expect(projected.thumbnailKey).toBeNull();
+  });
 });

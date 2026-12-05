@@ -41,6 +41,7 @@ export function useAuthorizedMediaPreview(
     initial ? '1' : '0',
     initial?.id,
     initial?.url,
+    initial?.thumbnailUrl,
     initial?.expiresAt,
     initial?.state,
     initial?.purpose,
@@ -53,7 +54,13 @@ export function useAuthorizedMediaPreview(
     fresh?.sourceIdentity === sourceIdentity
       ? fresh.grant
       : requireFreshAuthorization && initial
-        ? { ...initial, state: 'PENDING' as const, url: null, expiresAt: null }
+        ? {
+            ...initial,
+            state: 'PENDING' as const,
+            thumbnailUrl: null,
+            url: null,
+            expiresAt: null,
+          }
         : initial;
 
   // use-effect-audit: ignore abortable request

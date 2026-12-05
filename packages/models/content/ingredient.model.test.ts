@@ -834,12 +834,55 @@ describe('Ingredient', () => {
       expect(ingredient.thumbnailUrl).toContain('square.jpg');
     });
 
-    it('should return undefined for image', () => {
+    it('should return undefined for image without thumbnailUrl', () => {
       const ingredient = createIngredient({
         category: IngredientCategory.IMAGE,
       });
 
       expect(ingredient.thumbnailUrl).toBeUndefined();
+    });
+
+    it('should preserve API-provided thumbnailUrl on an image', () => {
+      const ingredient = createIngredient({
+        category: IngredientCategory.IMAGE,
+        thumbnailUrl:
+          'https://cdn.genfeed.ai/ingredients/images/img-thumb.webp',
+      });
+
+      expect(ingredient.thumbnailUrl).toBe(
+        'https://cdn.genfeed.ai/ingredients/images/img-thumb.webp',
+      );
+    });
+
+    it('should prefer ready mediaDelivery.thumbnailUrl and withhold when mediaDelivery is not ready', () => {
+      const ready = createIngredient({
+        category: IngredientCategory.IMAGE,
+        mediaDelivery: {
+          expiresAt: null,
+          id: 'img-1',
+          purpose: 'preview',
+          state: 'READY',
+          thumbnailUrl: 'https://cdn.genfeed.ai/signed-thumb.webp?sig=1',
+          url: 'https://cdn.genfeed.ai/signed-full.png?sig=1',
+        },
+        thumbnailUrl: 'https://cdn.genfeed.ai/unsigned-thumb.webp',
+      });
+      expect(ready.thumbnailUrl).toBe(
+        'https://cdn.genfeed.ai/signed-thumb.webp?sig=1',
+      );
+
+      const pending = createIngredient({
+        category: IngredientCategory.IMAGE,
+        mediaDelivery: {
+          expiresAt: null,
+          id: 'img-2',
+          purpose: 'preview',
+          state: 'PENDING',
+          url: null,
+        },
+        thumbnailUrl: 'https://cdn.genfeed.ai/unsigned-thumb.webp',
+      });
+      expect(pending.thumbnailUrl).toBeUndefined();
     });
   });
 

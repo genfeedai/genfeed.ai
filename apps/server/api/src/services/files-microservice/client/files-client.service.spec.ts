@@ -1360,10 +1360,12 @@ describe('FilesClientService', () => {
       },
     );
 
-    it('preserves numeric metadata, literal key bytes, and extension fields', async () => {
+    it('preserves numeric metadata, literal key bytes, thumbnail fields, and extension fields', async () => {
       const { post, service } = createHarness();
       const payload = {
         s3Key: 'ingredients/images/raw%2F?#.png',
+        thumbnailKey: 'ingredients/images/raw%2F?#-thumb.webp',
+        thumbnailUrl: 'https://cdn.test/ingredients/images/raw-thumb.webp',
         width: 1080,
         height: 1920,
         size: 4096,

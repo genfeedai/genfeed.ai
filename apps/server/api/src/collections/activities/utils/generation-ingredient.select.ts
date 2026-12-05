@@ -39,6 +39,7 @@ const GENERATION_INGREDIENT_COLUMNS = {
   relationKind: true,
   reviewStatus: true,
   s3Key: true,
+  thumbnailKey: true,
   scope: true,
   status: true,
   storageExpiredAt: true,
@@ -55,6 +56,7 @@ const GENERATION_INGREDIENT_COLUMNS = {
 export const GENERATION_INGREDIENT_SELECT = {
   ...GENERATION_INGREDIENT_COLUMNS,
   cdnUrl: true,
+  thumbnailUrl: true,
   metadata: {
     select: {
       createdAt: true,
@@ -78,7 +80,10 @@ export const GENERATION_INGREDIENT_SELECT = {
       width: true,
     },
   },
-} satisfies Prisma.IngredientSelect & { cdnUrl?: boolean }; // cdnUrl is a Prisma result extension
+} satisfies Prisma.IngredientSelect & {
+  cdnUrl?: boolean;
+  thumbnailUrl?: boolean;
+}; // cdnUrl and thumbnailUrl are Prisma result extensions
 
 export type GenerationIngredient = Prisma.IngredientGetPayload<{
   select: typeof GENERATION_INGREDIENT_COLUMNS & {

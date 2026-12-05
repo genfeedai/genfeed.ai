@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import IngredientThumbnail from './IngredientThumbnail';
 
 const mocks = vi.hoisted(() => ({
-  grant: null as { url: string | null } | null,
+  grant: null as { thumbnailUrl?: string | null; url: string | null } | null,
 }));
 
 vi.mock('next/image', () => ({
@@ -213,6 +213,69 @@ describe('IngredientThumbnail', () => {
     expect(screen.getByRole('img', { name: 'Anna' })).toHaveClass(
       'absolute',
       'inset-0',
+    );
+  });
+
+  it('prefers raster thumbnailUrl for images and falls back to full-res then placeholder on error', () => {
+    const imageWithThumb = {
+      ...ingredient,
+      thumbnailUrl: 'https://cdn.test/images/img-1-thumb.webp',
+    } as IIngredient;
+
+    render(
+      <IngredientThumbnail alt="Anna" ingredient={imageWithThumb} size={40} />,
+    );
+
+    expect(screen.getByText('Anna')).toHaveAttribute(
+      'data-src',
+      'https://cdn.test/images/img-1-thumb.webp',
+    );
+
+    fireEvent.error(screen.getByText('Anna').querySelector('img') as Element);
+    expect(screen.getByText('Anna')).toHaveAttribute(
+      'data-src',
+      'https://cdn.test/images/img-1.jpg',
+    );
+
+    fireEvent.error(screen.getByText('Anna').querySelector('img') as Element);
+    expect(screen.getByRole('img', { name: 'Anna' })).toBeVisible();
+  });
+
+  it('prefers signed grant.thumbnailUrl over grant.url and falls back to grant.url on error', () => {
+    mocks.grant = {
+      thumbnailUrl: 'https://signed.test/img-1-thumb.webp?sig=t',
+      url: 'https://signed.test/img-1.png?sig=f',
+    };
+
+    render(
+      <IngredientThumbnail alt="Anna" ingredient={ingredient} size={40} />,
+    );
+
+    expect(screen.getByText('Anna')).toHaveAttribute(
+      'data-src',
+      'https://signed.test/img-1-thumb.webp?sig=t',
+    );
+
+    fireEvent.error(screen.getByText('Anna').querySelector('img') as Element);
+    expect(screen.getByText('Anna')).toHaveAttribute(
+      'data-src',
+      'https://signed.test/img-1.png?sig=f',
+    );
+  });
+
+  it('does not bypass a pending media grant with thumbnailUrl on an image', () => {
+    mocks.grant = { url: null };
+    const imageWithThumb = {
+      ...ingredient,
+      thumbnailUrl: 'https://cdn.test/images/img-1-thumb.webp',
+    } as IIngredient;
+
+    render(
+      <IngredientThumbnail alt="Anna" ingredient={imageWithThumb} size={40} />,
+    );
+
+    expect(screen.getByRole('img', { name: 'Anna' })).not.toHaveAttribute(
+      'data-src',
     );
   });
 });

@@ -16,3 +16,19 @@ export const splitUploadedFramesResponseSchema = z.object({
 });
 
 export type SplitUploadedFrame = z.infer<typeof splitUploadedFrameSchema>;
+
+export const uploadMetadataSchema = z
+  .object({
+    s3Key: z.string().min(1).optional(),
+    thumbnailKey: z.string().min(1).optional(),
+    thumbnailUrl: z.string().optional(),
+    width: z.number().optional(),
+    height: z.number().optional(),
+    duration: z.number().optional(),
+    size: z.number().optional(),
+    hasAudio: z.boolean().optional(),
+    audioCodec: z.string().optional(),
+    container: z.string().optional(),
+    publicUrl: z.string().optional(),
+  })
+  .passthrough();

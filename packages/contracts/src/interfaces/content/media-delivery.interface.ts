@@ -21,6 +21,7 @@ export interface MediaDeliveryScope {
 export interface MediaDeliveryGrant {
   id: string;
   url: string | null;
+  thumbnailUrl?: string | null;
   expiresAt: string | null;
   state: 'READY' | 'PENDING' | 'FAILED' | 'UNSUPPORTED';
   purpose: MediaDeliveryPurpose | 'original-download';

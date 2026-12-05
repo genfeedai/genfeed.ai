@@ -1318,4 +1318,60 @@ describe('PresignedUploadService', () => {
       expect(ingredientsService.findOne).not.toHaveBeenCalled();
     });
   });
+
+  describe('thumbnailKey persistence and rejection cleanup', () => {
+    it('persists thumbnailKey when confirmUpload returns one', async () => {
+      const pending = createIngredientDocument({
+        category: IngredientCategory.IMAGE,
+        s3Key: `ingredients/images/${mockIngredientId}`,
+      });
+      ingredientsService.findOne.mockResolvedValue(pending);
+      filesClientService.uploadToExistingObject.mockResolvedValue({
+        height: 1200,
+        s3Key: `ingredients/images/${mockIngredientId}`,
+        size: 120_000,
+        thumbnailKey: `ingredients/images/${mockIngredientId}-thumb.webp`,
+        width: 1600,
+      });
+
+      await service.confirmUpload(mockUser, mockIngredientId.toString());
+
+      expect(ingredientsService.patch).toHaveBeenCalledWith(
+        mockIngredientId.toString(),
+        {
+          s3Key: `ingredients/images/${mockIngredientId}`,
+          status: IngredientStatus.UPLOADED,
+          thumbnailKey: `ingredients/images/${mockIngredientId}-thumb.webp`,
+        },
+      );
+    });
+
+    it('deletes both s3Key and thumbnailKey when a confirmed upload exceeds the byte cap', async () => {
+      const pending = createIngredientDocument({
+        category: IngredientCategory.IMAGE,
+        s3Key: `ingredients/images/${mockIngredientId}`,
+      });
+      ingredientsService.findOne.mockResolvedValue(pending);
+      filesClientService.uploadToExistingObject.mockResolvedValue({
+        height: 1200,
+        s3Key: `ingredients/images/${mockIngredientId}`,
+        size: 999_999_999,
+        thumbnailKey: `ingredients/images/${mockIngredientId}-thumb.webp`,
+        width: 1600,
+      });
+
+      await expect(
+        service.confirmUpload(mockUser, mockIngredientId.toString(), {
+          maxBytes: 1024,
+        }),
+      ).rejects.toMatchObject({ status: HttpStatus.PAYLOAD_TOO_LARGE });
+
+      expect(filesClientService.deleteStoredObject).toHaveBeenCalledWith(
+        `ingredients/images/${mockIngredientId}`,
+      );
+      expect(filesClientService.deleteStoredObject).toHaveBeenCalledWith(
+        `ingredients/images/${mockIngredientId}-thumb.webp`,
+      );
+    });
+  });
 });
