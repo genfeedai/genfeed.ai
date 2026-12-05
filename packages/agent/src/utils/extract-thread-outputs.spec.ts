@@ -195,4 +195,119 @@ describe('extractThreadOutputs', () => {
       url: 'https://cdn.test/summary.png',
     });
   });
+
+  it('extracts markdown images and media links from assistant messages without duplicating structured outputs', () => {
+    const outputs = extractThreadOutputs([
+      {
+        content: [
+          'Here are your assets:',
+          '![Hero visual](https://cdn.test/hero.png?sig=abc)',
+          '[Launch reel](https://cdn.test/reel.mp4?token=123)',
+          '[Voiceover](https://cdn.test/vo.mp3)',
+          '[Docs](https://docs.genfeed.ai/guide)',
+          '![Already structured](https://cdn.test/existing.png)',
+          '![Unsafe](javascript:alert(1))',
+        ].join('\n'),
+        createdAt: '2026-12-05T10:00:00.000Z',
+        id: 'message-local-cli',
+        metadata: {
+          uiActions: [
+            {
+              id: 'card-1',
+              images: ['https://cdn.test/existing.png'],
+              title: 'Existing card',
+              type: 'content_preview_card',
+            },
+          ],
+        },
+        role: 'assistant',
+        threadId: 'thread-1',
+      },
+      {
+        content: '![User upload](https://cdn.test/user-only.png)',
+        createdAt: '2026-12-05T09:59:00.000Z',
+        id: 'message-user',
+        role: 'user',
+        threadId: 'thread-1',
+      },
+    ]);
+
+    expect(outputs).toHaveLength(2);
+    expect(outputs[1]).toMatchObject({
+      id: 'message-local-cli:markdown-media',
+      title: 'Generated outputs',
+    });
+    expect(outputs[1].variants).toEqual([
+      {
+        id: 'message-local-cli:markdown-media:0',
+        kind: 'image',
+        messageId: 'message-local-cli',
+        title: 'Hero visual',
+        url: 'https://cdn.test/hero.png?sig=abc',
+      },
+      {
+        id: 'message-local-cli:markdown-media:1',
+        kind: 'video',
+        messageId: 'message-local-cli',
+        title: 'Launch reel',
+        url: 'https://cdn.test/reel.mp4?token=123',
+      },
+      {
+        id: 'message-local-cli:markdown-media:2',
+        kind: 'audio',
+        messageId: 'message-local-cli',
+        title: 'Voiceover',
+        url: 'https://cdn.test/vo.mp3',
+      },
+    ]);
+  });
+
+  it('tracks versionNumber and formatCategory across iterative turns for the same content family', () => {
+    const outputs = extractThreadOutputs([
+      {
+        content: 'v1',
+        createdAt: '2026-12-05T10:00:00.000Z',
+        id: 'm1',
+        metadata: {
+          uiActions: [
+            {
+              id: 'a1',
+              images: ['https://cdn.test/hero-v1.png'],
+              title: 'Hero visuals',
+              type: 'content_preview_card',
+            },
+          ],
+        },
+        role: 'assistant',
+        threadId: 'thread-1',
+      },
+      {
+        content: 'v2',
+        createdAt: '2026-12-05T10:01:00.000Z',
+        id: 'm2',
+        metadata: {
+          uiActions: [
+            {
+              id: 'a2',
+              images: ['https://cdn.test/hero-v2.png'],
+              title: 'Hero visuals',
+              type: 'content_preview_card',
+            },
+          ],
+        },
+        role: 'assistant',
+        threadId: 'thread-1',
+      },
+    ]);
+
+    expect(outputs).toHaveLength(2);
+    expect(outputs[0]).toMatchObject({
+      formatCategory: 'visual',
+      versionNumber: 1,
+    });
+    expect(outputs[1]).toMatchObject({
+      formatCategory: 'visual',
+      versionNumber: 2,
+    });
+  });
 });

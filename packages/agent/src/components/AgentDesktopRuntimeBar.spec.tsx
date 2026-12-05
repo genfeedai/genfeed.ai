@@ -1,7 +1,11 @@
 import { AgentDesktopRuntimeBar } from '@genfeedai/agent/components/AgentDesktopRuntimeBar';
 import type { AgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
-import { buildAgentRuntimeCatalog } from '@genfeedai/agent/utils/agent-runtime-options.util';
-import { render, screen } from '@testing-library/react';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import {
+  buildAgentRuntimeCatalog,
+  DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
+} from '@genfeedai/agent/utils/agent-runtime-options.util';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const UPGRADE_MESSAGE =
@@ -22,6 +26,7 @@ function buildSelection(
   });
 
   return {
+    capabilities: null,
     catalog,
     updateFailure: null,
     hasDesktopCliRuntimes: false,
@@ -62,5 +67,57 @@ describe('AgentDesktopRuntimeBar', () => {
     );
     expect(screen.queryByText(/Runs on Genfeed/)).toBeNull();
     expect(screen.queryByText(/uses Genfeed credits/)).toBeNull();
+  });
+
+  it('renders live ACP model and thinking-level selectors plus a $0 credits badge for local runtimes', () => {
+    useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
+    const onRuntimeChange = vi.fn();
+    const selection: AgentRuntimeSelection = {
+      ...buildSelection([]),
+      capabilities: {
+        configOptions: [
+          {
+            currentValue: 'medium',
+            id: 'thought_level',
+            label: 'Thinking',
+            options: [
+              { label: 'Medium', value: 'medium' },
+              { label: 'High', value: 'high' },
+            ],
+          },
+        ],
+        defaultModelId: 'gemini-3-pro',
+        models: [
+          { id: 'gemini-3-pro', label: 'Gemini 3 Pro' },
+          { id: 'gemini-3-flash', label: 'Gemini 3 Flash' },
+        ],
+        runtimeKey: 'local/antigravity-cli',
+        transport: 'acp',
+      },
+      hasDesktopCliRuntimes: true,
+      onRuntimeChange,
+      selectedRuntime: DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
+    };
+
+    render(<AgentDesktopRuntimeBar selection={selection} />);
+
+    expect(screen.getByTestId('acp-zero-credits-badge')).toHaveTextContent(
+      '$0 credits',
+    );
+
+    fireEvent.change(screen.getByTestId('acp-live-model-select'), {
+      target: { value: 'gemini-3-flash' },
+    });
+    expect(onRuntimeChange).toHaveBeenCalledWith({
+      ...DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
+      requestedModel: 'gemini-3-flash',
+    });
+
+    fireEvent.change(screen.getByTestId('acp-config-select-thought_level'), {
+      target: { value: 'high' },
+    });
+    expect(useAgentChatStore.getState().acpConfigValues.thought_level).toBe(
+      'high',
+    );
   });
 });

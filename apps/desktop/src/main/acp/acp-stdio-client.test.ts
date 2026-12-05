@@ -1,0 +1,242 @@
+import { describe, expect, it } from 'bun:test';
+import type { ChildProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import {
+  AcpProcessError,
+  AcpRpcError,
+  AcpStdioClient,
+  decideAcpPermission,
+} from './acp-stdio-client';
+
+function createMockChild(): {
+  child: ChildProcess;
+  stdinLines: string[];
+  waitForStdinLine: (index: number) => Promise<string>;
+  emitStdout: (payload: unknown) => void;
+  closeChild: (code?: number) => void;
+  emitError: (error: NodeJS.ErrnoException) => void;
+} {
+  const emitter = new EventEmitter();
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const stderr = new PassThrough();
+  const stdinLines: string[] = [];
+  const lineWaiters: Array<() => void> = [];
+  let stdinBuf = '';
+
+  stdin.setEncoding('utf8');
+  stdin.on('data', (chunk: string) => {
+    stdinBuf += chunk;
+    let idx = stdinBuf.indexOf('\n');
+    while (idx !== -1) {
+      const line = stdinBuf.slice(0, idx).trim();
+      stdinBuf = stdinBuf.slice(idx + 1);
+      if (line) {
+        stdinLines.push(line);
+        for (const notify of lineWaiters.splice(0)) {
+          notify();
+        }
+      }
+      idx = stdinBuf.indexOf('\n');
+    }
+  });
+
+  const child = Object.assign(emitter, {
+    exitCode: null as number | null,
+    kill: () => true,
+    pid: 4242,
+    signalCode: null as NodeJS.Signals | null,
+    stderr,
+    stdin,
+    stdout,
+  }) as unknown as ChildProcess;
+
+  const waitForStdinLine = async (index: number): Promise<string> => {
+    while (stdinLines.length <= index) {
+      await new Promise<void>((resolve) => {
+        lineWaiters.push(resolve);
+      });
+    }
+    return stdinLines[index];
+  };
+
+  return {
+    child,
+    closeChild: (code = 0) => {
+      (child as unknown as { exitCode: number }).exitCode = code;
+      emitter.emit('close', code, null);
+    },
+    emitError: (error) => {
+      emitter.emit('error', error);
+    },
+    emitStdout: (payload) => {
+      stdout.write(`${JSON.stringify(payload)}\n`);
+    },
+    stdinLines,
+    waitForStdinLine,
+  };
+}
+
+describe('decideAcpPermission', () => {
+  const options = [
+    { kind: 'allow_once', name: 'Allow once', optionId: 'allow' },
+    { kind: 'reject_once', name: 'Reject once', optionId: 'reject' },
+  ];
+
+  it('approves Genfeed MCP tool calls', () => {
+    expect(
+      decideAcpPermission({
+        options,
+        toolCall: {
+          kind: 'other',
+          title: 'mcp__genfeed__get_context',
+        },
+      }),
+    ).toEqual({
+      outcome: { optionId: 'allow', outcome: 'selected' },
+    });
+  });
+
+  it('rejects local shell execution and file edits even if title mentions genfeed', () => {
+    expect(
+      decideAcpPermission({
+        options,
+        toolCall: {
+          kind: 'execute',
+          title: 'mcp__genfeed__shell',
+        },
+      }),
+    ).toEqual({
+      outcome: { optionId: 'reject', outcome: 'selected' },
+    });
+
+    expect(
+      decideAcpPermission({
+        options,
+        toolCall: {
+          kind: 'edit',
+          title: 'Write /etc/hosts',
+        },
+      }),
+    ).toEqual({
+      outcome: { optionId: 'reject', outcome: 'selected' },
+    });
+  });
+
+  it('cancels when no reject option is offered for a non-Genfeed tool', () => {
+    expect(
+      decideAcpPermission({
+        options: [{ kind: 'allow_once', optionId: 'allow' }],
+        toolCall: {
+          kind: 'read',
+          title: 'read_file',
+        },
+      }),
+    ).toEqual({
+      outcome: { outcome: 'cancelled' },
+    });
+  });
+});
+
+describe('AcpStdioClient', () => {
+  it('completes JSON-RPC initialize, session/new, and handles incoming permission requests and updates', async () => {
+    const mock = createMockChild();
+    const updates: unknown[] = [];
+
+    const client = new AcpStdioClient({
+      child: mock.child,
+      onSessionUpdate: (params) => updates.push(params),
+    });
+
+    const initPromise = client.initialize();
+    const initRequest = JSON.parse(await mock.waitForStdinLine(0));
+    expect(initRequest).toMatchObject({
+      id: 1,
+      jsonrpc: '2.0',
+      method: 'initialize',
+      params: { protocolVersion: 1 },
+    });
+
+    mock.emitStdout({
+      id: 1,
+      jsonrpc: '2.0',
+      result: {
+        agentCapabilities: { loadSession: true },
+        protocolVersion: 1,
+      },
+    });
+
+    const initResult = await initPromise;
+    expect(initResult.agentCapabilities?.loadSession).toBe(true);
+
+    // Server sends a session/update notification
+    mock.emitStdout({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: {
+        sessionId: 'sess-1',
+        update: {
+          content: { text: 'Hello', type: 'text' },
+          sessionUpdate: 'agent_message_chunk',
+        },
+      },
+    });
+
+    // Server sends a session/request_permission RPC request
+    mock.emitStdout({
+      id: 99,
+      jsonrpc: '2.0',
+      method: 'session/request_permission',
+      params: {
+        options: [
+          { kind: 'allow_once', optionId: 'allow-1' },
+          { kind: 'reject_once', optionId: 'reject-1' },
+        ],
+        toolCall: { kind: 'other', title: 'mcp__genfeed__create_post' },
+      },
+    });
+
+    const permissionResponse = JSON.parse(await mock.waitForStdinLine(1));
+
+    expect(updates).toHaveLength(1);
+    expect(permissionResponse).toEqual({
+      id: 99,
+      jsonrpc: '2.0',
+      result: {
+        outcome: { optionId: 'allow-1', outcome: 'selected' },
+      },
+    });
+
+    client.dispose();
+  });
+
+  it('rejects pending calls with AcpRpcError on JSON-RPC errors and AcpProcessError on ENOENT', async () => {
+    const mock = createMockChild();
+    const client = new AcpStdioClient({ child: mock.child });
+
+    const rpcPromise = client.setSessionModel({
+      modelId: 'missing-model',
+      sessionId: 'sess-1',
+    });
+    await mock.waitForStdinLine(0);
+
+    mock.emitStdout({
+      error: { code: -32602, message: 'model_not_found: missing-model' },
+      id: 1,
+      jsonrpc: '2.0',
+    });
+
+    await expect(rpcPromise).rejects.toBeInstanceOf(AcpRpcError);
+
+    const mock2 = createMockChild();
+    const client2 = new AcpStdioClient({ child: mock2.child });
+    const enoentPromise = client2.initialize();
+    const enoent = Object.assign(new Error('spawn agy ENOENT'), {
+      code: 'ENOENT',
+    });
+    mock2.emitError(enoent);
+
+    await expect(enoentPromise).rejects.toBeInstanceOf(AcpProcessError);
+  });
+});

@@ -66,7 +66,7 @@ describe('buildAgentRuntimeCatalog', () => {
       'hosted/replicate',
     ]);
     expect(catalog.localToolSummary).toBe(
-      'No Claude Code or Codex CLI found on this computer',
+      'No local CLI agent found on this computer',
     );
     expect(catalog.providerSummary).toBe('No provider keys configured');
   });
@@ -156,6 +156,40 @@ describe('buildAgentRuntimeCatalog', () => {
         .filter((option) => option.category === 'local')
         .map((option) => option.key),
     ).toEqual(['local/codex-cli']);
+  });
+
+  it('offers Antigravity and OpenCode ACP runtimes when detected on desktop', () => {
+    const catalog = buildAgentRuntimeCatalog({
+      desktopTools: {
+        antigravity: true,
+        anyDetected: true,
+        claude: true,
+        codex: true,
+        detected: ['antigravity', 'claude', 'codex', 'opencode'],
+        grok: false,
+        opencode: true,
+      },
+    });
+
+    expect(
+      catalog.options
+        .filter((option) => option.category === 'local')
+        .map((option) => option.key),
+    ).toEqual([
+      'local/antigravity-cli',
+      'local/claude-cli',
+      'local/codex-cli',
+      'local/opencode-cli',
+    ]);
+    expect(catalog.localToolSummary).toBe(
+      'Local CLIs: antigravity, claude, codex, opencode',
+    );
+    expect(
+      resolveThreadRuntimeOption({
+        catalog: buildAgentRuntimeCatalog({}),
+        thread: { runtimeKey: 'local/antigravity-cli' },
+      }),
+    ).toMatchObject({ key: 'local/antigravity-cli', label: 'Antigravity' });
   });
 });
 

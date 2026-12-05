@@ -201,6 +201,21 @@ describe('runDesktopCliAgentTurn', () => {
       },
       type: 'tool-call-started',
     });
+    // While only tools are running, surface progress via workEvents without an empty assistant bubble.
+    expect(
+      useAgentChatStore
+        .getState()
+        .messages.find((message) => message.role === 'assistant'),
+    ).toBeUndefined();
+    expect(useAgentChatStore.getState().workEvents).toEqual([
+      expect.objectContaining({
+        status: 'running',
+        threadId: 'thread-1',
+        toolCallId: 't1',
+        toolName: 'get_brand_context',
+      }),
+    ]);
+
     emit({ text: 'Hello', type: 'text-delta' });
     emit({ text: ' world', type: 'text-delta' });
     await flushAnimationFrame();
@@ -242,6 +257,14 @@ describe('runDesktopCliAgentTurn', () => {
       resultSummary: 'Voice: bold',
       status: 'completed',
     });
+    expect(state.workEvents).toEqual([
+      expect.objectContaining({
+        detail: 'Voice: bold',
+        status: 'completed',
+        toolCallId: 't1',
+        toolName: 'get_brand_context',
+      }),
+    ]);
     expect(selectActiveRun(state).isGenerating).toBe(false);
     expect(selectActiveRun(state).runId).toBeNull();
     expect(selectActiveRun(state).status).toBe('completed');

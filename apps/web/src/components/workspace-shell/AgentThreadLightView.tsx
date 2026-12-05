@@ -15,8 +15,16 @@ import {
   AGENT_CONVERSATION_SCROLL_CLASS,
   AGENT_CONVERSATION_TRACK_CLASS,
 } from '@genfeedai/agent/constants/conversation-layout.constant';
+import { useDesktopLocalTools } from '@genfeedai/agent/hooks/use-desktop-local-tools';
 import type { AgentChatMessage as AgentChatMessageModel } from '@genfeedai/agent/models/agent-chat.model';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import {
+  DESKTOP_CLI_RUNTIME_CHECKING_MESSAGE,
+  getDesktopCliRuntimeOption,
+  isDesktopCliRuntimeKey,
+  resolveDesktopCliRuntimeBlocker,
+} from '@genfeedai/agent/utils/agent-runtime-options.util';
+import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import { deriveLatestProposedPlan } from '@genfeedai/agent/utils/resolve-latest-proposed-plan.util';
 import {
   AgentThreadAccessLevel,
@@ -97,11 +105,17 @@ export default function AgentThreadLightView({
   thread,
 }: AgentThreadLightViewProps) {
   const translate = useTranslations('common.agentThreads');
+  const translateLocalCli = useTranslations('agent.localCliRuntime');
+  const { isResolved: isLocalToolsResolved, tools: desktopTools } =
+    useDesktopLocalTools();
   const [messages, setMessages] = useState<AgentChatMessageModel[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoadFailed, setHasLoadFailed] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [hasSteerFailed, setHasSteerFailed] = useState(false);
+  const [steerErrorMessage, setSteerErrorMessage] = useState<string | null>(
+    null,
+  );
   const [isDeciding, setIsDeciding] = useState(false);
   const [hasDecisionFailed, setHasDecisionFailed] = useState(false);
   // The plan this view just approved or sent back. Its card stops offering a
@@ -210,11 +224,98 @@ export default function AgentThreadLightView({
     };
   }, [isWorking, loadMessages]);
 
+  const localCliRuntimeKey = isDesktopCliRuntimeKey(thread.runtimeKey)
+    ? thread.runtimeKey
+    : null;
+  const desktopBridge = getGenfeedDesktopBridge();
+  const localCliBlockedReason = !localCliRuntimeKey
+    ? null
+    : !desktopBridge
+      ? translateLocalCli('webBlocked', {
+          runtime: getDesktopCliRuntimeOption(localCliRuntimeKey).label,
+        })
+      : isLocalToolsResolved
+        ? resolveDesktopCliRuntimeBlocker(localCliRuntimeKey, desktopTools)
+        : DESKTOP_CLI_RUNTIME_CHECKING_MESSAGE;
+
   // The composer clears itself once this resolves; a rejection keeps the draft.
   const handleSteer = useCallback(
     async (content: string) => {
-      setIsSending(true);
       setHasSteerFailed(false);
+      setSteerErrorMessage(null);
+
+      if (localCliRuntimeKey) {
+        if (localCliBlockedReason || !desktopBridge) {
+          const message =
+            localCliBlockedReason ??
+            'Local CLI runtimes are only available in Genfeed Desktop.';
+          setHasSteerFailed(true);
+          setSteerErrorMessage(message);
+          throw new Error(message);
+        }
+
+        setIsSending(true);
+        const turnId = crypto.randomUUID();
+        try {
+          await new Promise<void>((resolve, reject) => {
+            let settled = false;
+            const unsubscribe = desktopBridge.agentRuntime.onEvent(
+              (payload) => {
+                if (payload.turnId !== turnId || settled) {
+                  return;
+                }
+                if (payload.event.type === 'completed') {
+                  settled = true;
+                  unsubscribe();
+                  resolve();
+                  return;
+                }
+                if (payload.event.type === 'error') {
+                  settled = true;
+                  unsubscribe();
+                  if (payload.event.code === 'cancelled') {
+                    resolve();
+                  } else {
+                    reject(new Error(payload.event.message));
+                  }
+                }
+              },
+            );
+
+            void desktopBridge.agentRuntime
+              .startTurn({
+                brandId: thread.brandId ?? null,
+                ...(thread.requestedModel?.trim()
+                  ? { model: thread.requestedModel.trim() }
+                  : {}),
+                prompt: content,
+                runtimeKey: localCliRuntimeKey,
+                threadId: thread.id,
+                turnId,
+              })
+              .catch((error: unknown) => {
+                if (settled) {
+                  return;
+                }
+                settled = true;
+                unsubscribe();
+                reject(error);
+              });
+          });
+          void loadMessages(new AbortController().signal);
+          return true;
+        } catch (error) {
+          setHasSteerFailed(true);
+          setSteerErrorMessage(
+            error instanceof Error ? error.message : translate('steerFailed'),
+          );
+          throw error;
+        } finally {
+          setIsSending(false);
+        }
+      }
+
+      setIsSending(true);
       try {
         await apiService.chatStream({
           clientRequestId: crypto.randomUUID(),
@@ -232,7 +333,18 @@ export default function AgentThreadLightView({
         setIsSending(false);
       }
     },
-    [apiService, loadMessages, thread.contextVersion, thread.id],
+    [
+      apiService,
+      desktopBridge,
+      loadMessages,
+      localCliBlockedReason,
+      localCliRuntimeKey,
+      thread.brandId,
+      thread.contextVersion,
+      thread.id,
+      thread.requestedModel,
+      translate,
+    ],
   );
 
   // A plan is approved in its own thread, so the decision is the same ui
@@ -608,25 +720,31 @@ export default function AgentThreadLightView({
             layoutMode="inflow"
             maxWidth="full"
             topContent={
-              isResolved || hasSteerFailed ? (
+              isResolved || hasSteerFailed || localCliBlockedReason ? (
                 <p
                   className={cn(
                     'mb-2 text-xs',
                     hasSteerFailed
                       ? 'text-destructive'
-                      : 'text-muted-foreground',
+                      : localCliBlockedReason
+                        ? 'text-warning'
+                        : 'text-muted-foreground',
                   )}
                   role={hasSteerFailed ? 'alert' : 'status'}
                 >
                   {hasSteerFailed
-                    ? translate('steerFailed')
-                    : translate('reopenToSteer')}
+                    ? (steerErrorMessage ?? translate('steerFailed'))
+                    : localCliBlockedReason
+                      ? localCliBlockedReason
+                      : translate('reopenToSteer')}
                 </p>
               ) : undefined
             }
           >
             <AgentChatInput
-              disabled={isSending || isResolved}
+              disabled={
+                isSending || isResolved || Boolean(localCliBlockedReason)
+              }
               isAgentControlsHidden
               key={thread.id}
               onSend={handleSteer}

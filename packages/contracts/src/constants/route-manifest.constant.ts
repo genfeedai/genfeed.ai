@@ -19,11 +19,20 @@ import type {
  */
 
 /**
- * Product apps on the rail, in rail order: the dashboard (Workspace, Trends,
- * Library, Publishing, Analytics), then Agent and Playground, then the apps a member opens
- * from the launcher.
+ * Product apps on the rail, in rail order: Agent first (the default home),
+ * then the dashboard (Workspace, Trends, Library, Publishing, Analytics), then
+ * Playground and the secondary apps a member opens from the launcher.
  */
 export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
+  {
+    rootPath: '/agent',
+    flag: 'agent',
+    group: 'daily',
+    homePath: '/agent',
+    id: 'agent',
+    isBrandAware: true,
+    releaseItemId: 'agent',
+  },
   {
     rootPath: '/workspace',
     extraActivePathRoots: ['/overview'],
@@ -65,15 +74,6 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
     homePath: '/analytics/overview',
     id: 'analytics',
     organizationModule: 'analytics',
-  },
-  {
-    rootPath: '/agent',
-    flag: 'agent',
-    group: 'daily',
-    homePath: '/agent',
-    id: 'agent',
-    isBrandAware: true,
-    releaseItemId: 'agent',
   },
   // Studio apps need a brand. Their org routes pick the member's last-used
   // brand, or hand one-off generation to Agent when there is none.

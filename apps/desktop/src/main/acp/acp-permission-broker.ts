@@ -1,0 +1,418 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
+import type {
+  IDesktopCliAgentPermissionOption,
+  IDesktopCliAgentPermissionRequestEvent,
+  IDesktopCliAgentPermissionResponse,
+} from '@genfeedai/contracts/desktop';
+import { GENFEED_MCP_SERVER_NAME } from '../cli-agent-runtime.constants';
+import type {
+  AcpPermissionOption,
+  AcpRequestPermissionParams,
+  AcpRequestPermissionResult,
+} from './acp-protocol.types';
+
+const GENFEED_MCP_PREFIX = `mcp__${GENFEED_MCP_SERVER_NAME}__`;
+const DEFAULT_PERMISSION_TIMEOUT_MS = 5 * 60_000;
+const WHITESPACE_SPLIT_PATTERN = /\s+/;
+const WORKSPACE_SAFE_KINDS = new Set([
+  'create',
+  'edit',
+  'glob',
+  'grep',
+  'list',
+  'read',
+  'search',
+  'write',
+]);
+const PATH_FIELD_KEYS = [
+  'absolutePath',
+  'destination',
+  'dir',
+  'directory',
+  'file',
+  'filePath',
+  'file_path',
+  'path',
+  'targetPath',
+  'target_path',
+] as const;
+
+interface PendingPermissionRequest {
+  options: readonly AcpPermissionOption[];
+  resolve: (result: AcpRequestPermissionResult) => void;
+  timer: NodeJS.Timeout | null;
+  turnId: string;
+  workspaceAllowKey: string | null;
+}
+
+function findOptionByKinds(
+  options: readonly AcpPermissionOption[],
+  kinds: readonly string[],
+): AcpPermissionOption | undefined {
+  for (const kind of kinds) {
+    const match = options.find((option) => option.kind === kind);
+    if (match) {
+      return match;
+    }
+  }
+  return undefined;
+}
+
+function selectAllow(
+  options: readonly AcpPermissionOption[],
+  preferredOptionId?: string,
+): AcpRequestPermissionResult {
+  if (preferredOptionId) {
+    const exact = options.find(
+      (option) => option.optionId === preferredOptionId,
+    );
+    if (exact) {
+      return { outcome: { optionId: exact.optionId, outcome: 'selected' } };
+    }
+  }
+  const allow = findOptionByKinds(options, ['allow_once', 'allow_always']);
+  if (allow) {
+    return { outcome: { optionId: allow.optionId, outcome: 'selected' } };
+  }
+  return { outcome: { outcome: 'cancelled' } };
+}
+
+function selectReject(
+  options: readonly AcpPermissionOption[],
+  preferredOptionId?: string,
+): AcpRequestPermissionResult {
+  if (preferredOptionId) {
+    const exact = options.find(
+      (option) => option.optionId === preferredOptionId,
+    );
+    if (exact) {
+      return { outcome: { optionId: exact.optionId, outcome: 'selected' } };
+    }
+  }
+  const reject = findOptionByKinds(options, ['reject_once', 'reject_always']);
+  if (reject) {
+    return { outcome: { optionId: reject.optionId, outcome: 'selected' } };
+  }
+  return { outcome: { outcome: 'cancelled' } };
+}
+
+function isGenfeedMcpToolCall(
+  toolCall: AcpRequestPermissionParams['toolCall'],
+): boolean {
+  if (!toolCall) {
+    return false;
+  }
+
+  const normalizedKind = (toolCall.kind ?? '').trim().toLowerCase();
+  if (
+    normalizedKind === 'execute' ||
+    normalizedKind === 'edit' ||
+    normalizedKind === 'delete' ||
+    normalizedKind === 'move'
+  ) {
+    return false;
+  }
+
+  const normalizedTitle = (toolCall.title ?? '').trim().toLowerCase();
+  if (
+    normalizedTitle.startsWith(GENFEED_MCP_PREFIX) ||
+    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}:`) ||
+    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}/`) ||
+    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}.`) ||
+    normalizedTitle.includes(` ${GENFEED_MCP_SERVER_NAME} `)
+  ) {
+    return true;
+  }
+
+  if (isRecord(toolCall.rawInput)) {
+    const serverName =
+      typeof toolCall.rawInput.serverName === 'string'
+        ? toolCall.rawInput.serverName
+        : typeof toolCall.rawInput.server === 'string'
+          ? toolCall.rawInput.server
+          : '';
+    if (serverName.toLowerCase() === GENFEED_MCP_SERVER_NAME) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function resolveCanonicalPath(targetPath: string): string | null {
+  try {
+    return fs.realpathSync(targetPath);
+  } catch {
+    // Target may not exist yet (e.g. writing a new file). Walk up to the nearest
+    // existing ancestor so symlinks on parent directories are still resolved.
+    const parsed = path.resolve(targetPath);
+    const trailingSegments: string[] = [];
+    let cursor = parsed;
+
+    while (true) {
+      const parent = path.dirname(cursor);
+      trailingSegments.unshift(path.basename(cursor));
+      if (parent === cursor) {
+        return null;
+      }
+      cursor = parent;
+      try {
+        const realParent = fs.realpathSync(cursor);
+        return path.join(realParent, ...trailingSegments);
+      } catch {
+        // Keep walking up.
+      }
+    }
+  }
+}
+
+/**
+ * True strictly when `candidatePath` (resolved relative to `workspaceRoot` if
+ * relative) lies inside `workspaceRoot` after symlink resolution.
+ */
+export function isPathInsideWorkspace(
+  workspaceRoot: string | null | undefined,
+  candidatePath: string,
+): boolean {
+  if (!workspaceRoot || !candidatePath.trim()) {
+    return false;
+  }
+
+  const canonicalRoot = resolveCanonicalPath(workspaceRoot);
+  if (!canonicalRoot) {
+    return false;
+  }
+
+  const resolvedCandidate = path.isAbsolute(candidatePath)
+    ? candidatePath
+    : path.resolve(canonicalRoot, candidatePath);
+  const canonicalCandidate = resolveCanonicalPath(resolvedCandidate);
+  if (!canonicalCandidate) {
+    return false;
+  }
+
+  const relative = path.relative(canonicalRoot, canonicalCandidate);
+  return (
+    relative === '' ||
+    (!relative.startsWith('..') && !path.isAbsolute(relative))
+  );
+}
+
+function extractCandidatePaths(rawInput: unknown): string[] {
+  if (!isRecord(rawInput)) {
+    return [];
+  }
+
+  const paths: string[] = [];
+  for (const key of PATH_FIELD_KEYS) {
+    const val = rawInput[key];
+    if (typeof val === 'string' && val.trim()) {
+      paths.push(val.trim());
+    }
+  }
+  return paths;
+}
+
+function extractCommandPreview(
+  toolCall: AcpRequestPermissionParams['toolCall'],
+): string | undefined {
+  if (!toolCall) {
+    return undefined;
+  }
+
+  if (isRecord(toolCall.rawInput)) {
+    for (const key of ['command', 'cmd', 'commandLine', 'script'] as const) {
+      const value = toolCall.rawInput[key];
+      if (typeof value === 'string' && value.trim()) {
+        return value.trim().slice(0, 300);
+      }
+    }
+    const paths = extractCandidatePaths(toolCall.rawInput);
+    if (paths.length > 0) {
+      return paths.join(', ').slice(0, 300);
+    }
+  }
+
+  return toolCall.title?.trim() || undefined;
+}
+
+function extractWorkspaceAllowKey(
+  workspaceRoot: string | null | undefined,
+  toolCall: AcpRequestPermissionParams['toolCall'],
+): string | null {
+  if (!workspaceRoot || !toolCall) {
+    return null;
+  }
+
+  const normalizedKind = (toolCall.kind ?? 'other').trim().toLowerCase();
+  const preview = extractCommandPreview(toolCall) ?? '';
+  const firstToken = preview.split(WHITESPACE_SPLIT_PATTERN)[0]?.trim() ?? '';
+  const binaryName = firstToken ? path.basename(firstToken) : '';
+  if (!binaryName) {
+    return `${workspaceRoot}::${normalizedKind}::${(toolCall.title ?? '').trim().toLowerCase()}`;
+  }
+  return `${workspaceRoot}::${normalizedKind}::${binaryName.toLowerCase()}`;
+}
+
+export interface AcpPermissionBrokerOptions {
+  permissionTimeoutMs?: number;
+}
+
+/**
+ * Workspace-scoped hybrid permission broker for local ACP turns:
+ * 1. `genfeed` MCP tool calls -> auto-allowed.
+ * 2. Read/write/edit operations strictly inside the active Desktop workspace -> auto-allowed.
+ * 3. Shell commands (`execute`), deletes, or out-of-workspace paths -> pauses and
+ *    emits an interactive `permission-request` event to the renderer for user approval.
+ */
+export class AcpPermissionBroker {
+  private readonly pending = new Map<string, PendingPermissionRequest>();
+  private readonly workspaceAllowlist = new Set<string>();
+  private readonly permissionTimeoutMs: number;
+
+  constructor(options: AcpPermissionBrokerOptions = {}) {
+    this.permissionTimeoutMs =
+      options.permissionTimeoutMs ?? DEFAULT_PERMISSION_TIMEOUT_MS;
+  }
+
+  async requestPermission(params: {
+    emitRequest: (event: IDesktopCliAgentPermissionRequestEvent) => void;
+    permissionParams: AcpRequestPermissionParams;
+    redactSecrets: (value: string) => string;
+    turnId: string;
+    workspaceRoot: string | null;
+  }): Promise<AcpRequestPermissionResult> {
+    const {
+      emitRequest,
+      permissionParams,
+      redactSecrets,
+      turnId,
+      workspaceRoot,
+    } = params;
+    const options = Array.isArray(permissionParams.options)
+      ? permissionParams.options
+      : [];
+    const toolCall = permissionParams.toolCall;
+
+    // 1. Always auto-allow Genfeed MCP tool calls
+    if (isGenfeedMcpToolCall(toolCall)) {
+      return selectAllow(options);
+    }
+
+    // 2. Auto-allow file reads/writes strictly inside the active workspace root
+    const normalizedKind = (toolCall?.kind ?? '').trim().toLowerCase();
+    if (workspaceRoot && WORKSPACE_SAFE_KINDS.has(normalizedKind)) {
+      const candidatePaths = extractCandidatePaths(toolCall?.rawInput);
+      if (
+        candidatePaths.length > 0 &&
+        candidatePaths.every((candidate) =>
+          isPathInsideWorkspace(workspaceRoot, candidate),
+        )
+      ) {
+        return selectAllow(options);
+      }
+    }
+
+    // 3. Check per-workspace "always allow in workspace" allowlist
+    const workspaceAllowKey = extractWorkspaceAllowKey(workspaceRoot, toolCall);
+    if (workspaceAllowKey && this.workspaceAllowlist.has(workspaceAllowKey)) {
+      return selectAllow(options);
+    }
+
+    // 4. Pause turn and prompt the user interactively in chat
+    const requestId = `perm_${crypto.randomBytes(8).toString('hex')}`;
+    const commandPreview = extractCommandPreview(toolCall);
+    const uiOptions: IDesktopCliAgentPermissionOption[] = options.map(
+      (option) => ({
+        id: option.optionId,
+        kind: option.kind ?? 'other',
+        label: option.name ?? option.optionId,
+      }),
+    );
+
+    return new Promise<AcpRequestPermissionResult>((resolve) => {
+      const timer =
+        this.permissionTimeoutMs > 0
+          ? setTimeout(() => {
+              this.pending.delete(requestId);
+              resolve(selectReject(options));
+            }, this.permissionTimeoutMs)
+          : null;
+
+      this.pending.set(requestId, {
+        options,
+        resolve,
+        timer,
+        turnId,
+        workspaceAllowKey,
+      });
+
+      emitRequest({
+        ...(commandPreview
+          ? { commandPreview: redactSecrets(commandPreview) }
+          : {}),
+        kind: normalizedKind || 'other',
+        options: uiOptions,
+        requestId,
+        title: redactSecrets(
+          toolCall?.title?.trim() || 'Local tool permission',
+        ),
+        type: 'permission-request',
+      });
+    });
+  }
+
+  respond(response: IDesktopCliAgentPermissionResponse): boolean {
+    const entry = this.pending.get(response.requestId);
+    if (!entry || entry.turnId !== response.turnId) {
+      return false;
+    }
+
+    this.pending.delete(response.requestId);
+    if (entry.timer) {
+      clearTimeout(entry.timer);
+    }
+
+    if (response.decision === 'deny') {
+      entry.resolve(selectReject(entry.options, response.optionId));
+      return true;
+    }
+
+    if (
+      response.decision === 'allow-always-workspace' &&
+      entry.workspaceAllowKey
+    ) {
+      this.workspaceAllowlist.add(entry.workspaceAllowKey);
+    }
+
+    entry.resolve(selectAllow(entry.options, response.optionId));
+    return true;
+  }
+
+  cancelTurnPermissions(turnId: string): void {
+    for (const [requestId, entry] of this.pending.entries()) {
+      if (entry.turnId !== turnId) {
+        continue;
+      }
+      this.pending.delete(requestId);
+      if (entry.timer) {
+        clearTimeout(entry.timer);
+      }
+      entry.resolve({ outcome: { outcome: 'cancelled' } });
+    }
+  }
+
+  disposeAll(): void {
+    for (const [requestId, entry] of this.pending.entries()) {
+      this.pending.delete(requestId);
+      if (entry.timer) {
+        clearTimeout(entry.timer);
+      }
+      entry.resolve({ outcome: { outcome: 'cancelled' } });
+    }
+    this.workspaceAllowlist.clear();
+  }
+}

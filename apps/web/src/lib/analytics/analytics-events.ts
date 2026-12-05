@@ -22,6 +22,8 @@ import type { ClaimHandleOutcome } from '@/features/onboarding/props/claim-handl
 export const ANALYTICS_EVENTS = {
   APP_RAIL_NAVIGATED: 'app_rail_navigated',
   APP_RAIL_REORDERED: 'app_rail_reordered',
+  AGENT_LAYOUT_MODE_CHANGED: 'agent_layout_mode_changed',
+  AGENT_OUTPUT_ACTION_CLICKED: 'agent_output_action_clicked',
   AGENT_THREAD_CREATED: 'agent_thread_created',
   BRAND_OS_DRAFT_ACCEPTED: 'brand_os_draft_accepted',
   BRAND_OS_DRAFT_SAVED: 'brand_os_draft_saved',
@@ -148,6 +150,14 @@ export interface ConversationShellTelemetryContext {
 export interface AnalyticsEventProperties {
   [ANALYTICS_EVENTS.APP_RAIL_NAVIGATED]: AppRailNavigationEvent;
   [ANALYTICS_EVENTS.APP_RAIL_REORDERED]: AppRailReorderEvent;
+  [ANALYTICS_EVENTS.AGENT_LAYOUT_MODE_CHANGED]: {
+    readonly fromMode: 'board' | 'focus' | 'studio';
+    readonly toMode: 'board' | 'focus' | 'studio';
+  };
+  [ANALYTICS_EVENTS.AGENT_OUTPUT_ACTION_CLICKED]: {
+    readonly action: 'copy' | 'pin' | 'refine';
+    readonly layoutMode: 'board' | 'focus' | 'studio';
+  };
   [ANALYTICS_EVENTS.AGENT_THREAD_CREATED]: {
     /** Optional agent-type slug (e.g. the configured agent kind), never a title. */
     readonly agentType?: string;

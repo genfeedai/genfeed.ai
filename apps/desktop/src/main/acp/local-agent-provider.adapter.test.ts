@@ -1,0 +1,602 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import type { ChildProcess, SpawnOptions } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PassThrough } from 'node:stream';
+import { AGENT_EXTERNAL_RUNTIME_KEYS } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import type {
+  IDesktopCliAgentTurnEvent,
+  IDesktopCloudAgentThread,
+} from '@genfeedai/contracts/desktop';
+import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import {
+  type DesktopCliAgentCloudClient,
+  DesktopCliAgentRuntimeService,
+} from '../cli-agent-runtime.service';
+
+interface FakeAcpSpawn {
+  args: string[];
+  command: string;
+  env: NodeJS.ProcessEnv;
+  receivedRpc: Array<Record<string, unknown>>;
+}
+
+function createFakeAcpServer(
+  onMessage: (
+    message: Record<string, unknown>,
+    send: (payload: unknown) => void,
+    child: ChildProcess,
+  ) => void,
+): {
+  spawns: FakeAcpSpawn[];
+  spawnProcess: (
+    command: string,
+    args: string[],
+    options: SpawnOptions,
+  ) => ChildProcess;
+} {
+  const spawns: FakeAcpSpawn[] = [];
+
+  const spawnProcess = (
+    command: string,
+    args: string[],
+    options: SpawnOptions,
+  ): ChildProcess => {
+    const emitter = new EventEmitter();
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
+    const stderr = new PassThrough();
+    const receivedRpc: Array<Record<string, unknown>> = [];
+
+    const record: FakeAcpSpawn = {
+      args,
+      command,
+      env: (options.env ?? {}) as NodeJS.ProcessEnv,
+      receivedRpc,
+    };
+    spawns.push(record);
+
+    const child = Object.assign(emitter, {
+      exitCode: null as number | null,
+      kill: () => {
+        if (
+          (child as unknown as { exitCode: number | null }).exitCode === null
+        ) {
+          (child as unknown as { exitCode: number }).exitCode = 0;
+          queueMicrotask(() => emitter.emit('close', 0, null));
+        }
+        return true;
+      },
+      pid: 8888,
+      signalCode: null as NodeJS.Signals | null,
+      stderr,
+      stdin,
+      stdout,
+    }) as unknown as ChildProcess;
+
+    const send = (payload: unknown): void => {
+      stdout.write(`${JSON.stringify(payload)}\n`);
+    };
+
+    let stdinBuf = '';
+    stdin.setEncoding('utf8');
+    stdin.on('data', (chunk: string) => {
+      stdinBuf += chunk;
+      let idx = stdinBuf.indexOf('\n');
+      while (idx !== -1) {
+        const line = stdinBuf.slice(0, idx).trim();
+        stdinBuf = stdinBuf.slice(idx + 1);
+        if (line) {
+          const parsed = JSON.parse(line) as Record<string, unknown>;
+          receivedRpc.push(parsed);
+          onMessage(parsed, send, child);
+        }
+        idx = stdinBuf.indexOf('\n');
+      }
+    });
+
+    return child;
+  };
+
+  return { spawnProcess, spawns };
+}
+
+function createEventCollector(): {
+  emit: (event: IDesktopCliAgentTurnEvent) => void;
+  events: IDesktopCliAgentTurnEvent[];
+  waitFor: (
+    predicate: (event: IDesktopCliAgentTurnEvent) => boolean,
+  ) => Promise<IDesktopCliAgentTurnEvent>;
+} {
+  const events: IDesktopCliAgentTurnEvent[] = [];
+  const waiters: Array<{
+    predicate: (event: IDesktopCliAgentTurnEvent) => boolean;
+    resolve: (event: IDesktopCliAgentTurnEvent) => void;
+  }> = [];
+
+  const emit = (event: IDesktopCliAgentTurnEvent): void => {
+    events.push(event);
+    for (let i = waiters.length - 1; i >= 0; i -= 1) {
+      if (waiters[i].predicate(event)) {
+        const [waiter] = waiters.splice(i, 1);
+        waiter.resolve(event);
+      }
+    }
+  };
+
+  const waitFor = (
+    predicate: (event: IDesktopCliAgentTurnEvent) => boolean,
+  ): Promise<IDesktopCliAgentTurnEvent> => {
+    const existing = events.find(predicate);
+    if (existing) {
+      return Promise.resolve(existing);
+    }
+    return new Promise<IDesktopCliAgentTurnEvent>((resolve) => {
+      waiters.push({ predicate, resolve });
+    });
+  };
+
+  return { emit, events, waitFor };
+}
+
+function isTerminalEvent(entry: IDesktopCliAgentTurnEvent): boolean {
+  return entry.event.type === 'completed' || entry.event.type === 'error';
+}
+
+describe('ACP provider adapter integration', () => {
+  let workDir: string;
+  let appendedTurns: Array<{
+    input: IAgentExternalTurnInput;
+    threadId: string;
+  }>;
+  let storedThread: IDesktopCloudAgentThread;
+  let cloud: DesktopCliAgentCloudClient;
+
+  beforeEach(() => {
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'genfeed-acp-test-'));
+    appendedTurns = [];
+    storedThread = {
+      brandId: 'brand-1',
+      externalRuntime: null,
+      id: 'thread-acp-1',
+      organizationId: 'org-1',
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+    };
+    cloud = {
+      appendExternalAgentTurn: async (threadId, input) => {
+        appendedTurns.push({ input, threadId });
+        return storedThread;
+      },
+      createAgentThread: async () => storedThread,
+      getAgentThread: async () => storedThread,
+    };
+  });
+
+  afterEach(() => {
+    fs.rmSync(workDir, { force: true, recursive: true });
+  });
+
+  it('runs an Antigravity ACP turn with HTTP MCP, systemPrompt append, model selection, tool calls, and thread persistence', async () => {
+    const fake = createFakeAcpServer((message, send) => {
+      const id = message.id;
+      const method = message.method;
+
+      if (method === 'initialize') {
+        send({
+          id,
+          jsonrpc: '2.0',
+          result: {
+            agentCapabilities: {
+              _meta: {
+                antigravity: {
+                  systemPrompt: { append: true },
+                },
+              },
+              loadSession: true,
+              sessionCapabilities: { resume: {} },
+            },
+            protocolVersion: 1,
+          },
+        });
+        return;
+      }
+
+      if (method === 'session/new') {
+        send({
+          id,
+          jsonrpc: '2.0',
+          result: {
+            models: { currentModelId: 'gemini-3-pro' },
+            sessionId: 'agy-session-1',
+          },
+        });
+        return;
+      }
+
+      if (method === 'session/set_model') {
+        send({ id, jsonrpc: '2.0', result: {} });
+        return;
+      }
+
+      if (method === 'session/prompt') {
+        send({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId: 'agy-session-1',
+            update: {
+              rawInput: { action: 'brand_context', brandId: 'brand-1' },
+              sessionUpdate: 'tool_call',
+              status: 'in_progress',
+              title: 'mcp__genfeed__get_context',
+              toolCallId: 'tc-1',
+            },
+          },
+        });
+        send({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId: 'agy-session-1',
+            update: {
+              rawOutput: { voice: 'Direct and energetic' },
+              sessionUpdate: 'tool_call_update',
+              status: 'completed',
+              toolCallId: 'tc-1',
+            },
+          },
+        });
+        send({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId: 'agy-session-1',
+            update: {
+              content: { text: 'Draft ready: ', type: 'text' },
+              sessionUpdate: 'agent_message_chunk',
+            },
+          },
+        });
+        send({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId: 'agy-session-1',
+            update: {
+              content: { text: 'Ship the launch post!', type: 'text' },
+              sessionUpdate: 'agent_message_chunk',
+            },
+          },
+        });
+        send({
+          id,
+          jsonrpc: '2.0',
+          result: {
+            stopReason: 'end_turn',
+            usage: { inputTokens: 120, outputTokens: 45 },
+          },
+        });
+      }
+    });
+
+    const service = new DesktopCliAgentRuntimeService({
+      cloud,
+      getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
+      getSessionToken: () => 'gf_test_token_12345',
+      killProcessTree: (child) => {
+        child.kill();
+      },
+      spawnProcess: fake.spawnProcess,
+      workDir,
+    });
+
+    const collector = createEventCollector();
+    await service.startTurn(
+      {
+        brandId: 'brand-1',
+        model: 'gemini-3-flash',
+        prompt: 'Write a launch post',
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+        turnId: 'turn-agy-0001',
+      },
+      collector.emit,
+    );
+
+    const terminal = await collector.waitFor(isTerminalEvent);
+    expect(terminal.event).toMatchObject({
+      isPersisted: true,
+      sessionId: 'agy-session-1',
+      text: 'Draft ready: Ship the launch post!',
+      type: 'completed',
+      usage: { inputTokens: 120, outputTokens: 45 },
+    });
+
+    // Verify agy acp --stdio was invoked
+    expect(fake.spawns[0].command).toBe('agy');
+    expect(fake.spawns[0].args).toEqual(['acp', '--stdio']);
+
+    // Verify session/new passed HTTP MCP server and Antigravity systemPrompt append
+    const sessionNewRpc = fake.spawns[0].receivedRpc.find(
+      (rpc) => rpc.method === 'session/new',
+    );
+    expect(sessionNewRpc?.params).toMatchObject({
+      _meta: {
+        antigravity: {
+          systemPrompt: {
+            append: expect.stringContaining('Active Genfeed brand id: brand-1'),
+          },
+        },
+      },
+      mcpServers: [
+        {
+          headers: [
+            { name: 'Authorization', value: 'Bearer gf_test_token_12345' },
+          ],
+          name: 'genfeed',
+          type: 'http',
+          url: 'https://api.genfeed.ai/mcp',
+        },
+      ],
+    });
+
+    // Verify session/prompt did not duplicate the system prompt
+    const promptRpc = fake.spawns[0].receivedRpc.find(
+      (rpc) => rpc.method === 'session/prompt',
+    );
+    expect(promptRpc?.params).toEqual({
+      prompt: [{ text: 'Write a launch post', type: 'text' }],
+      sessionId: 'agy-session-1',
+    });
+
+    // Verify tool call stripped mcp__genfeed__ prefix and persisted
+    expect(appendedTurns).toHaveLength(1);
+    expect(appendedTurns[0].input).toMatchObject({
+      assistantMessage: 'Draft ready: Ship the launch post!',
+      model: 'gemini-3-flash',
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+      sessionId: 'agy-session-1',
+      toolCalls: [
+        {
+          name: 'get_context',
+          status: 'completed',
+        },
+      ],
+      userMessage: 'Write a launch post',
+    });
+  });
+
+  it('resumes OpenCode ACP sessions and falls back to session/new when resume fails', async () => {
+    storedThread = {
+      brandId: 'brand-1',
+      externalRuntime: {
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.OPENCODE_CLI,
+        sessionId: 'stale-opencode-session',
+      },
+      id: 'thread-oc-1',
+      organizationId: 'org-1',
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.OPENCODE_CLI,
+    };
+
+    const fake = createFakeAcpServer((message, send) => {
+      const id = message.id;
+      const method = message.method;
+
+      if (method === 'initialize') {
+        send({
+          id,
+          jsonrpc: '2.0',
+          result: {
+            agentCapabilities: {
+              loadSession: true,
+              sessionCapabilities: { load: {}, resume: {} },
+            },
+            protocolVersion: 1,
+          },
+        });
+        return;
+      }
+
+      if (method === 'session/resume' || method === 'session/load') {
+        send({
+          error: { code: -32001, message: 'Session expired' },
+          id,
+          jsonrpc: '2.0',
+        });
+        return;
+      }
+
+      if (method === 'session/new') {
+        send({
+          id,
+          jsonrpc: '2.0',
+          result: { sessionId: 'fresh-opencode-session' },
+        });
+        return;
+      }
+
+      if (method === 'session/prompt') {
+        send({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId: 'fresh-opencode-session',
+            update: {
+              content: { text: 'Recovered via new session.', type: 'text' },
+              sessionUpdate: 'agent_message_chunk',
+            },
+          },
+        });
+        send({ id, jsonrpc: '2.0', result: { stopReason: 'end_turn' } });
+      }
+    });
+
+    const service = new DesktopCliAgentRuntimeService({
+      cloud,
+      getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
+      getSessionToken: () => 'gf_test_token_12345',
+      killProcessTree: (child) => {
+        child.kill();
+      },
+      spawnProcess: fake.spawnProcess,
+      workDir,
+    });
+
+    const collector = createEventCollector();
+    await service.startTurn(
+      {
+        brandId: 'brand-1',
+        prompt: 'Continue our campaign',
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.OPENCODE_CLI,
+        threadId: 'thread-oc-1',
+        turnId: 'turn-oc-0001',
+      },
+      collector.emit,
+    );
+
+    const terminal = await collector.waitFor(isTerminalEvent);
+    expect(terminal.event).toMatchObject({
+      sessionId: 'fresh-opencode-session',
+      text: 'Recovered via new session.',
+      type: 'completed',
+    });
+    expect(fake.spawns[0].command).toBe('opencode');
+    expect(fake.spawns[0].args).toEqual(['acp']);
+
+    // Because OpenCode did not advertise Antigravity systemPrompt append,
+    // the fallback fresh session prepends system instructions to the prompt.
+    const promptRpc = fake.spawns[0].receivedRpc.find(
+      (rpc) => rpc.method === 'session/prompt',
+    );
+    expect(promptRpc).toBeDefined();
+    const promptParams = promptRpc?.params as
+      | { prompt: Array<{ text: string }> }
+      | undefined;
+    const promptBlock = promptParams?.prompt[0]?.text ?? '';
+    expect(promptBlock).toContain('Active Genfeed brand id: brand-1');
+    expect(promptBlock).toContain('Continue our campaign');
+  });
+
+  it('upgrades Claude Code automatically to claude-agent-acp when that ACP binary is available', async () => {
+    const fake = createFakeAcpServer((message, send) => {
+      if (message.method === 'initialize') {
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: { agentCapabilities: {}, protocolVersion: 1 },
+        });
+      } else if (message.method === 'session/new') {
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: { sessionId: 'claude-acp-session' },
+        });
+      } else if (message.method === 'session/prompt') {
+        send({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId: 'claude-acp-session',
+            update: {
+              content: { text: 'Hello from Claude ACP', type: 'text' },
+              sessionUpdate: 'agent_message_chunk',
+            },
+          },
+        });
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: { stopReason: 'end_turn' },
+        });
+      }
+    });
+
+    const service = new DesktopCliAgentRuntimeService({
+      cloud,
+      getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
+      getSessionToken: () => 'gf_test_token_12345',
+      isCommandAvailable: async (cmd) => cmd === 'claude-agent-acp',
+      killProcessTree: (child) => {
+        child.kill();
+      },
+      spawnProcess: fake.spawnProcess,
+      workDir,
+    });
+
+    const collector = createEventCollector();
+    await service.startTurn(
+      {
+        brandId: 'brand-1',
+        prompt: 'Hi Claude',
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI,
+        turnId: 'turn-cl-acp1',
+      },
+      collector.emit,
+    );
+
+    const terminal = await collector.waitFor(isTerminalEvent);
+    expect(terminal.event).toMatchObject({
+      sessionId: 'claude-acp-session',
+      text: 'Hello from Claude ACP',
+      type: 'completed',
+    });
+    expect(fake.spawns[0].command).toBe('claude-agent-acp');
+    expect(fake.spawns[0].args).toEqual([]);
+  });
+
+  it('sends session/cancel and reports cancelled when cancelTurn is called during an active ACP turn', async () => {
+    const fake = createFakeAcpServer((message, send) => {
+      if (message.method === 'initialize') {
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: { agentCapabilities: {}, protocolVersion: 1 },
+        });
+      } else if (message.method === 'session/new') {
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: { sessionId: 'agy-cancel-1' },
+        });
+      }
+      // Deliberately leave session/prompt pending until cancelled.
+    });
+
+    const service = new DesktopCliAgentRuntimeService({
+      cloud,
+      getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
+      getSessionToken: () => 'gf_test_token_12345',
+      killProcessTree: (child) => {
+        child.kill();
+      },
+      spawnProcess: fake.spawnProcess,
+      workDir,
+    });
+
+    const collector = createEventCollector();
+    await service.startTurn(
+      {
+        brandId: 'brand-1',
+        prompt: 'Run long generation',
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+        turnId: 'turn-cancel-1',
+      },
+      collector.emit,
+    );
+
+    // Wait for session event before cancelling
+    await collector.waitFor((entry) => entry.event.type === 'session');
+
+    service.cancelTurn('turn-cancel-1');
+    const terminal = await collector.waitFor(isTerminalEvent);
+    expect(terminal.event).toEqual({
+      code: 'cancelled',
+      message: 'Stopped.',
+      type: 'error',
+    });
+    expect(
+      fake.spawns[0].receivedRpc.some((rpc) => rpc.method === 'session/cancel'),
+    ).toBe(true);
+  });
+});

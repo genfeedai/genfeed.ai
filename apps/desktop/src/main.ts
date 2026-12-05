@@ -1167,6 +1167,20 @@ const registerIpcHandlers = (): void => {
       requireCliAgentRuntime().cancelTurn(turnId);
     },
   );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.agentRuntimeListCapabilities,
+    async (_event: unknown, runtimeKey?: unknown, forceRefresh?: boolean) =>
+      requireCliAgentRuntime().listCapabilities(
+        runtimeKey,
+        Boolean(forceRefresh),
+      ),
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.agentRuntimeRespondPermission,
+    async (_event: unknown, response: unknown) => {
+      requireCliAgentRuntime().respondPermission(response);
+    },
+  );
 
   registerWorkspaceIpcHandlers();
 
@@ -1387,7 +1401,7 @@ const switchDesktopServer = async (
       },
     );
     logService?.info(`switching desktop server to ${profile.id}`);
-    cliAgentRuntimeService?.cancelAll();
+    cliAgentRuntimeService?.dispose();
     terminalService.killAll();
     await sessionService.detachShellCookie();
     await appShellService.stop();
@@ -1413,7 +1427,7 @@ app.on('before-quit', (event) => {
         updaterInitTimer = null;
       }
       updaterService?.dispose();
-      cliAgentRuntimeService?.cancelAll();
+      cliAgentRuntimeService?.dispose();
       terminalService.killAll();
       await appShellService?.stop();
     } finally {
@@ -1527,6 +1541,13 @@ void app
         );
         cliAgentRuntimeService = new DesktopCliAgentRuntimeService({
           cloud: cloudService,
+          getActiveWorkspacePath: () => {
+            const state = workspaceService.getState();
+            return (
+              state.workspaces.find((ws) => ws.id === state.activeWorkspaceId)
+                ?.path ?? null
+            );
+          },
           getMcpEndpoint: () => environment.mcpEndpoint,
           getSessionToken: () => sessionService.getSession()?.token ?? null,
           log: (level, message) => logService?.write(level, message),
