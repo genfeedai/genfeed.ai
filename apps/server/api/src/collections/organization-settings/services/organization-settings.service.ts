@@ -309,8 +309,8 @@ export class OrganizationSettingsService extends BaseService<
    * platform models plus the organization's own (`null` = platform only).
    */
   private async loadModelCandidates(organizationId: string | null) {
-    // tenant-scope-ignore: platform catalog rows plus this organization's own rows, with isDeleted:false; other tenants never match
     // sql-risk-audit: ignore unbounded-read -- The model catalog (hundreds of rows) plus one organization's own models, seven narrow columns.
+    // tenant-scope-ignore: platform catalog rows plus this organization's own rows, with isDeleted:false; other tenants never match
     return this.prisma.model.findMany({
       orderBy: { key: 'asc' },
       select: {
