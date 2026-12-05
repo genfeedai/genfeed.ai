@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const PACKAGE_TEST_TASK_PATTERN = /^@genfeedai\/[a-z0-9-]+#test$/u;
+const WHITESPACE_PATTERN = /\s+/u;
 
 // Scheduling estimates from run 37527722448 (2026-10-06), not coverage rules.
 // Each pool runs one Turbo task at a time. Vitest can use the runner's CPUs
@@ -12,16 +13,30 @@ const PACKAGE_SECONDS = {
   '@genfeedai/agent': 650,
   '@genfeedai/workflows': 530,
   '@genfeedai/hooks': 525,
-  '@genfeedai/helpers': 315,
   '@genfeedai/services': 280,
   '@genfeedai/contexts': 230,
+  '@genfeedai/prisma': 220,
   '@genfeedai/serializers': 200,
   '@genfeedai/contracts': 185,
+  '@genfeedai/cli': 160,
+  '@genfeedai/libs': 140,
+  '@genfeedai/models': 110,
+  '@genfeedai/helpers': 110,
+  '@genfeedai/actions': 90,
 };
 
-// The two light groups share a leg with packages instead of paying their own
-// ~90 s checkout and install: web measured 125 s of tests, the extension 50 s.
-// Same units as PACKAGE_SECONDS.
+// The two light groups share legs with packages instead of paying their own
+// ~90 s checkout and install: web measured 125 s of tests (500 in these units),
+// the extension 50 s (200). On multi-pool plans, individual `--filter=` targets
+// split out so heavy marketing tests (~270 files) balance independently of
+// mobile and docs while preserving the 500 total weight (700 with extension,
+// staying below POOL_TARGET_SECONDS = 1000; see test-plan-handoff.mjs).
+const WEB_FILTER_SECONDS = {
+  '--filter=@genfeedai/marketing': 420,
+  '--filter=@genfeedai/mobile': 50,
+  '--filter=@genfeedai/docs': 30,
+};
+const DEFAULT_WEB_FILTER_SECONDS = 30;
 const WEB_SECONDS = 500;
 const BROWSER_EXTENSION_SECONDS = 200;
 // A leg is worth its setup once it carries about this much test work (about
@@ -97,13 +112,37 @@ export function buildWorkspaceTestMatrix({
       filters: `--filter=${name}`,
       weight: PACKAGE_SECONDS[name] ?? 30,
     }));
-  if (webFilters)
-    items.push({
-      key: 'web',
-      kind: 'filter',
-      filters: webFilters,
-      weight: WEB_SECONDS,
-    });
+  const webItems = [];
+  if (webFilters) {
+    const webTokens = webFilters
+      .trim()
+      .split(WHITESPACE_PATTERN)
+      .filter(Boolean);
+    const canSplitWebFilters =
+      webTokens.length > 0 &&
+      webTokens.every(
+        (token) =>
+          token.startsWith('--filter=') && !token.startsWith('--filter=!'),
+      );
+    if (canSplitWebFilters) {
+      for (const token of webTokens) {
+        webItems.push({
+          key: `web:${token}`,
+          kind: 'filter',
+          filters: token,
+          weight: WEB_FILTER_SECONDS[token] ?? DEFAULT_WEB_FILTER_SECONDS,
+        });
+      }
+    } else {
+      webItems.push({
+        key: 'web',
+        kind: 'filter',
+        filters: webFilters,
+        weight: WEB_SECONDS,
+      });
+    }
+  }
+  const webTotal = webItems.reduce((sum, item) => sum + item.weight, 0);
   if (browserExtension)
     items.push({
       key: 'browser-extension',
@@ -112,15 +151,29 @@ export function buildWorkspaceTestMatrix({
       weight: BROWSER_EXTENSION_SECONDS,
     });
 
-  const total = items.reduce((sum, item) => sum + item.weight, 0);
+  const total =
+    items.reduce((sum, item) => sum + item.weight, 0) +
+    (webFilters ? Math.max(webTotal, WEB_SECONDS) : 0);
   const count = hasUi
     ? UI_SHARD_POOLS
-    : items.length === 0
+    : items.length + webItems.length === 0
       ? 0
       : Math.min(
           MAX_POOLS,
           Math.max(1, Math.ceil(total / POOL_TARGET_SECONDS)),
         );
+  if (webFilters) {
+    if (count > 1) {
+      items.push(...webItems);
+    } else {
+      items.push({
+        key: 'web',
+        kind: 'filter',
+        filters: webFilters,
+        weight: WEB_SECONDS,
+      });
+    }
+  }
   const legs = balance(items, count).map((pool, index) => ({
     group: 'workspaces',
     name: `workspaces-${index + 1}/${count}`,

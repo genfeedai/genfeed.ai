@@ -43,6 +43,8 @@ export interface IngredientDocument extends Omit<Ingredient, 'scope'> {
   organization?: IngredientRefDocument | null;
   prompt?: IngredientRefDocument | null;
   scope?: Ingredient['scope'] | null;
+  /** Derived from `thumbnailKey` on read; not a Prisma column. */
+  thumbnailUrl?: string | null;
   user?: IngredientRefDocument | null;
   [key: string]: unknown;
 }

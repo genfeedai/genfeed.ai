@@ -75,6 +75,7 @@ export const ingredientAttributes = createEntityAttributes([
   'workflowExecutionId',
   'agentStrategyId',
   'cdnUrl',
+  'thumbnailUrl',
   'mediaDelivery',
   's3Key',
   // Generation ledger. The Library list view reports what produced an asset and

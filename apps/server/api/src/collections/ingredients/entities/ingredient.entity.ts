@@ -23,8 +23,11 @@ export class IngredientEntity extends BaseEntity implements Ingredient {
   declare readonly promptTemplate: Ingredient['promptTemplate'];
   declare readonly templateVersion: Ingredient['templateVersion'];
   declare readonly s3Key: Ingredient['s3Key'];
+  declare readonly thumbnailKey: Ingredient['thumbnailKey'];
   /** Derived from `s3Key` on every read; not a column. */
   declare readonly cdnUrl: string | null;
+  /** Derived from `thumbnailKey` on every read; not a column. */
+  declare readonly thumbnailUrl?: string | null;
   declare readonly personaSlug: Ingredient['personaSlug'];
   declare readonly contentRating: Ingredient['contentRating'];
   declare readonly origin: Ingredient['origin'];

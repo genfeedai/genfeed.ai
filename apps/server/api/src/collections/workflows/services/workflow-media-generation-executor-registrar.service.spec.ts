@@ -812,7 +812,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       };
     }
 
-    it('sends the run identity stills next to the last-frame start image on a multi-reference model', async () => {
+    it('sends the last-frame start image with the run identity stills as references on a model that cannot mix frames and references', async () => {
       const {
         createAndLinkProcessingOutput,
         engine,
@@ -845,10 +845,11 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       expect(replicateService.runModel).toHaveBeenCalledWith(
         MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
         expect.objectContaining({
-          // The previous segment's last frame stays the start frame …
-          image: 'https://api.test/images/last-frame-1',
-          // … and the identity stills ride the multi-image field beside it.
+          // Seedance takes frames or references, never both, so the previous
+          // segment's last frame leads the reference images …
           reference_images: [
+            'https://api.test/images/last-frame-1',
+            // … followed by the identity stills.
             'https://api.test/images/character-1',
             'https://api.test/images/product-1',
           ],
@@ -861,7 +862,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
           output: expect.objectContaining({
             providerData: expect.objectContaining({
               appliedFields: expect.arrayContaining([
-                'references.first_frame',
+                'references.subject',
                 'references.character',
                 'references.product',
               ]),

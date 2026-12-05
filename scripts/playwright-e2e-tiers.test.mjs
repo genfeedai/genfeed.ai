@@ -27,6 +27,7 @@ import {
   isPlaywrightJsonReport,
   mergePlaywrightJsonReports,
   PLAYWRIGHT_E2E_TIER_CONTRACT,
+  resolvePlaywrightCoreSpecFiles,
   resolveShardFiles,
   validatePlaywrightE2eQuarantines,
 } from './playwright-e2e-tiers.mjs';
@@ -458,7 +459,7 @@ test('every authenticated smoke spec belongs uniquely to its actual execution la
   }
 });
 
-test('core CLI and CI shard runner launch identical selectors with independent shard args', () => {
+test('core CLI and CI shard runner launch identical duration-balanced shard args', () => {
   const rootDir = createFixture([]);
   writeFileSync(
     path.join(rootDir, 'bunx'),
@@ -474,7 +475,7 @@ test('core CLI and CI shard runner launch identical selectors with independent s
   };
   const core = spawnSync(
     process.execPath,
-    ['scripts/playwright-e2e-tiers.mjs', '--tier=core'],
+    ['scripts/playwright-e2e-tiers.mjs', '--tier=core', '--shard=1/4'],
     { encoding: 'utf8', env, cwd: REPOSITORY_ROOT },
   );
   const sharded = spawnSync(
@@ -488,11 +489,41 @@ test('core CLI and CI shard runner launch identical selectors with independent s
     sharded.stdout
       .trim()
       .split('\n')
-      .filter(
-        (line) =>
-          !line.startsWith('[e2e-sharded]') && !line.startsWith('--shard='),
-      ),
-    core.stdout.trim().split('\n'),
+      .filter((line) => !line.startsWith('[e2e-sharded]')),
+    core.stdout
+      .trim()
+      .split('\n')
+      .filter((line) => !line.startsWith('[playwright-e2e]')),
+  );
+
+  // Union of all 4 shards must cover every app-core spec exactly once and
+  // never pass raw --shard= to Playwright (which skews by test count).
+  const dispatchedSpecs = [];
+  for (let index = 1; index <= 4; index += 1) {
+    const run = spawnSync(
+      process.execPath,
+      ['scripts/e2e-sharded.mjs', `--shard=${index}/4`],
+      { encoding: 'utf8', env, cwd: REPOSITORY_ROOT },
+    );
+    assert.equal(run.status, 0, run.stderr);
+    const lines = run.stdout
+      .trim()
+      .split('\n')
+      .filter((line) => !line.startsWith('[e2e-sharded]'));
+    assert.equal(
+      lines.some((line) => line.startsWith('--shard=')),
+      false,
+      'duration-balanced core sharding must not pass raw --shard=',
+    );
+    dispatchedSpecs.push(...lines.filter((line) => line.endsWith('.spec.ts')));
+  }
+
+  const expectedCoreSpecs = resolvePlaywrightCoreSpecFiles();
+  assert.deepEqual(dispatchedSpecs.sort(), expectedCoreSpecs);
+  assert.equal(
+    expectedCoreSpecs.some((file) => file.endsWith('.authed.spec.ts')),
+    false,
+    'app-core spec expansion must exclude *.authed.spec.ts',
   );
 });
 
@@ -641,6 +672,18 @@ test('recorded durations balance the repository shards within 1.1x', () => {
   assert.ok(
     Math.max(...loads) / Math.min(...loads) <= 1.1,
     `shard loads are ${loads.map(Math.round).join(', ')}`,
+  );
+});
+
+test('recorded durations balance the 4 PR core shards within 1.15x', () => {
+  const coreFiles = resolvePlaywrightCoreSpecFiles();
+  const shards = assignSpecsToShards(coreFiles, RECORDED_DURATIONS, 4);
+  const loads = shards.map(shardLoad);
+
+  assert.deepEqual(shards.flat().sort(), coreFiles);
+  assert.ok(
+    Math.max(...loads) / Math.min(...loads) <= 1.15,
+    `core shard loads are ${loads.map(Math.round).join(', ')}`,
   );
 });
 

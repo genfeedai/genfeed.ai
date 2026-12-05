@@ -764,6 +764,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
       # Starts with the Plan job: trust gate, install, then the plan's scope.
       - name: Start test job
         id: start
@@ -782,9 +784,9 @@ jobs:
           set -euo pipefail
           if [ -n "${BUILD_FILTERS}" ]; then
             # shellcheck disable=SC2086 # intentional word-splitting of --filter args
-            bunx turbo run build ${BUILD_FILTERS} --concurrency=1
+            bunx turbo run build ${BUILD_FILTERS} --concurrency=2
           else
-            bunx turbo run build --filter='./packages/*' --concurrency=1
+            bunx turbo run build --filter='./packages/*' --concurrency=2
           fi
       # `bun check` reports the same errors as tsc, on every CPU core: all 33
       # spec configs take about 30 s, against about 6 min for the compiler-API
@@ -1192,6 +1194,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
       - name: Start test job
         id: start
         uses: ./.github/actions/start-test-leg

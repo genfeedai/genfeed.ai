@@ -127,7 +127,7 @@ describe('E2E package build setup', () => {
           block.indexOf('- name: Run serial runtime acceptance'),
         );
       } else {
-        expect(block).toContain('install-command: "bun install"');
+        expect(block).not.toContain('install-command:');
         expect(setup).toBeLessThan(
           block.indexOf('- name: Apply Prisma migrations to test DB'),
         );
@@ -137,7 +137,7 @@ describe('E2E package build setup', () => {
     expect(
       embedding.match(/uses: \.\/\.github\/actions\/build-e2e-packages/g),
     ).toHaveLength(1);
-    expect(embedding).toContain('install-command: "bun install"');
+    expect(embedding).not.toContain('install-command:');
     expect(embedding).toContain('persist-credentials: false');
     const bindings = embedding.indexOf(
       '- name: Configure dedicated disposable database bindings',

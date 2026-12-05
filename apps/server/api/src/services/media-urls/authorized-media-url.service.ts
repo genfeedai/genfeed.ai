@@ -12,6 +12,7 @@ import {
   protectedPreviewCategory,
   requireStoredMediaKey,
 } from '@api/services/media-urls/media-delivery-policy.util';
+import { createTenantTtlCache } from '@api/services/media-urls/media-signing-cache.util';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
@@ -41,7 +42,6 @@ import {
 import * as Sentry from '@sentry/nestjs';
 
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
-
 const MAX_LOGGED_GRANT_SKIPS = 10_000;
 
 /** Only record identities cross this boundary; raw URLs/keys are never inputs. */
@@ -833,10 +833,9 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     if (source.storageExpiredAt) {
       return this.unavailable(source.id, 'preview', 'FAILED');
     }
-    return this.safeGrant(
+    return this.withThumbnailGrant(
       source,
-      () => requireStoredMediaKey(source),
-      'preview',
+      this.safeGrant(source, () => requireStoredMediaKey(source), 'preview'),
     );
   }
 
@@ -847,6 +846,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
   ): MediaDeliveryGrant {
     return { expiresAt: null, id, purpose, state, url: null };
   }
+
   /**
    * Preview grants for a platform operator reading across organizations.
    *
@@ -928,41 +928,31 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
       where: { id: { in: ids }, isDeleted: false, parentOrgId },
     });
   }
+
+  private withThumbnailGrant(
+    source: MediaDeliverySource,
+    grant: MediaDeliveryGrant,
+  ): MediaDeliveryGrant {
+    if (grant.state !== 'READY' || !source.thumbnailKey) return grant;
+    try {
+      const key = requireStoredMediaKey({ s3Key: source.thumbnailKey });
+      const thumbnailUrl = this.grant(source.id, key, 'preview').url;
+      return thumbnailUrl ? { ...grant, thumbnailUrl } : grant;
+    } catch (error) {
+      this.reportGrantFailure(
+        error,
+        source.id,
+        source.organizationId,
+        'preview-thumbnail',
+      );
+      return grant;
+    }
+  }
 }
 
-const SIGNING_CACHE_TTL_MS = 30_000;
-const SIGNING_CACHE_MAX = 10_000;
 type CachedAsset = Awaited<
   ReturnType<AuthorizedMediaUrlService['fetchAssets']>
 >[number];
-
-function createTenantTtlCache<T>() {
-  const map = new Map<string, { exp: number; val: T }>();
-  return {
-    delete: (org: string, id: string) => map.delete(`${org}:${id}`),
-    partition(org: string, ids: readonly string[], now: number) {
-      const hits: T[] = [];
-      const missing: string[] = [];
-      for (const id of ids) {
-        const key = `${org}:${id}`;
-        const hit = map.get(key);
-        if (hit && hit.exp > now) hits.push(hit.val);
-        else {
-          if (hit) map.delete(key);
-          missing.push(id);
-        }
-      }
-      return { hits, missing };
-    },
-    set(org: string, id: string, val: T, now: number) {
-      const key = `${org}:${id}`;
-      if (map.size >= SIGNING_CACHE_MAX && !map.has(key))
-        map.delete(map.keys().next().value as string);
-      map.delete(key);
-      map.set(key, { exp: now + SIGNING_CACHE_TTL_MS, val });
-    },
-  };
-}
 
 const createSigningCache = () => ({
   assets: createTenantTtlCache<CachedAsset>(),

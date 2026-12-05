@@ -179,6 +179,7 @@ export const finalizeReturnedImageOutput = traced(
         data: {
           promptId: context.promptData.id,
           s3Key: optionalUploadString(uploadMeta.s3Key),
+          thumbnailKey: optionalUploadString(uploadMeta.thumbnailKey),
         },
         to: IngredientStatus.GENERATED,
       },

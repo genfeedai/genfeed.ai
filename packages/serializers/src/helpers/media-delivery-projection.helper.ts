@@ -378,6 +378,7 @@ function projectIngredient(
 ): void {
   fields.cdnUrl = projection?.grant.url ?? null;
   fields.s3Key = null;
+  if ('thumbnailKey' in fields) fields.thumbnailKey = null;
   if (fields.type === 'content_preview_card') {
     for (const media of ['images', 'videos', 'audio'])
       if (Array.isArray(fields[media]))
@@ -402,9 +403,15 @@ function projectIngredient(
   if (isPlainObjectRecord(fields.metadata))
     fields.metadata = { ...fields.metadata, result: fields.cdnUrl };
   // Rows that reference an ingredient (analytics top content) have no
-  // generated video thumbnail to sign; images are their own preview.
+  // generated video thumbnail to sign; images prefer their signed thumbnail
+  // when available and otherwise fall back to their signed image URL.
   if ('ingredientId' in fields && 'thumbnailUrl' in fields)
-    fields.thumbnailUrl = fields.isVideo === true ? null : fields.cdnUrl;
+    fields.thumbnailUrl =
+      fields.isVideo === true
+        ? null
+        : (projection?.grant.thumbnailUrl ?? fields.cdnUrl);
+  else if ('thumbnailUrl' in fields || projection?.grant.thumbnailUrl)
+    fields.thumbnailUrl = projection?.grant.thumbnailUrl ?? null;
   if (!isOrganizationView) {
     for (const field of [
       'generationHarness',

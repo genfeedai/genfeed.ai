@@ -182,7 +182,7 @@ describe('pinned serializer bundle workflow', () => {
             'run',
             'build',
             '--filter=@genfeedai/web^...',
-            '--concurrency=1',
+            '--concurrency=2',
           ],
         },
         {
@@ -218,7 +218,7 @@ describe('pinned serializer bundle workflow', () => {
             'run',
             'build',
             '--filter=@genfeedai/web^...',
-            '--concurrency=1',
+            '--concurrency=2',
           ],
         },
       ],

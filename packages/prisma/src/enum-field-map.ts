@@ -4198,6 +4198,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'storageExpiredAt',
       'templateVersion',
+      'thumbnailKey',
       'training',
       'trainingId',
       'updatedAt',

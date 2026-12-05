@@ -31,6 +31,7 @@ const LOCAL_STORAGE_PREFIX_PATTERN = /^local\//;
 
 export class Ingredient extends BaseIngredient {
   private _ingredientUrl: string = '';
+  private _thumbnailUrl?: string;
 
   declare public mediaDelivery?: MediaDeliveryGrant;
   declare public cdnUrl?: string | null;
@@ -49,6 +50,10 @@ export class Ingredient extends BaseIngredient {
     this.isPlaying = false;
     this.isFavorite = partial?.isFavorite || false;
     this.isVoteAnimating = false;
+    this._thumbnailUrl =
+      typeof partial?.thumbnailUrl === 'string' && partial.thumbnailUrl.trim()
+        ? partial.thumbnailUrl
+        : undefined;
 
     if (partial?.brand && typeof partial.brand === 'object') {
       this.brand = new Brand(partial.brand);
@@ -332,7 +337,29 @@ export class Ingredient extends BaseIngredient {
     return trimmed || undefined;
   }
 
+  public set thumbnailUrl(value: string | undefined) {
+    this._thumbnailUrl =
+      typeof value === 'string' && value.trim() ? value : undefined;
+  }
+
   public get thumbnailUrl(): string | undefined {
+    if (this.mediaDelivery) {
+      if (
+        this.mediaDelivery.state === 'READY' &&
+        this.mediaDelivery.thumbnailUrl
+      ) {
+        return this.mediaDelivery.thumbnailUrl;
+      }
+      if (
+        this.category === IngredientCategory.IMAGE ||
+        this.category === IngredientCategory.IMAGE_EDIT
+      ) {
+        return undefined;
+      }
+    } else if (this._thumbnailUrl) {
+      return this.normalizeStorageUrl(this._thumbnailUrl);
+    }
+
     const assetsEndpoint = EnvironmentService.assetsEndpoint;
 
     switch (this.category) {

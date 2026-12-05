@@ -110,6 +110,7 @@ jobs:
     uses: ./.github/workflows/build-verify.yml
     secrets:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
     # Only the image-build sourcemap credential crosses this boundary.
 
   e2e:

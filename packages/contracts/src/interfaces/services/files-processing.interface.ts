@@ -126,6 +126,8 @@ export interface IFileMetadata {
   /** Container (ffprobe format name); set for audio uploads. */
   container?: string;
   publicUrl?: string;
+  thumbnailKey?: string;
+  thumbnailUrl?: string;
   [key: string]: unknown;
 }
 

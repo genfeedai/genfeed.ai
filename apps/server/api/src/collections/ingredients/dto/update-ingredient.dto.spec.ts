@@ -22,18 +22,23 @@ describe('UpdateIngredientDto', () => {
       type: 'body',
     };
 
-    it('strips client-supplied s3Key and cdnUrl through the global pipe', async () => {
+    it('strips client-supplied s3Key, thumbnailKey, cdnUrl, and thumbnailUrl through the global pipe', async () => {
       const result = await pipe.transform(
         {
           cdnUrl: 'https://cdn.genfeed.ai/ingredients/images/other-tenant.png',
           isFavorite: true,
           s3Key: 'ingredients/images/other-tenant.png',
+          thumbnailKey: 'ingredients/images/other-tenant-thumb.webp',
+          thumbnailUrl:
+            'https://cdn.genfeed.ai/ingredients/images/other-tenant-thumb.webp',
         },
         metadata,
       );
 
       expect(result).not.toHaveProperty('s3Key');
+      expect(result).not.toHaveProperty('thumbnailKey');
       expect(result).not.toHaveProperty('cdnUrl');
+      expect(result).not.toHaveProperty('thumbnailUrl');
       expect(result).toHaveProperty('isFavorite', true);
     });
   });

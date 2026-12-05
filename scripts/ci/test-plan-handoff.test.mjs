@@ -231,6 +231,51 @@ const preflightCases = [
     input: { kind: 'workspaces', slot: 'server', changedFiles: ['docs/a.md'] },
     expected: true,
   },
+  {
+    name: 'a web-only change leaves cloud-tenant-guard nothing',
+    input: {
+      kind: 'cloud-tenant-guard',
+      slot: '',
+      changedFiles: ['apps/web/src/a.ts'],
+    },
+    expected: false,
+  },
+  {
+    name: 'an API change runs cloud-tenant-guard',
+    input: {
+      kind: 'cloud-tenant-guard',
+      slot: '',
+      changedFiles: ['apps/server/api/src/a.ts'],
+    },
+    expected: true,
+  },
+  {
+    name: 'a docs-only change leaves spec-typecheck nothing',
+    input: {
+      kind: 'spec-typecheck',
+      slot: '',
+      changedFiles: ['docs/guide.md', '.agents/notes.md', 'README.md'],
+    },
+    expected: false,
+  },
+  {
+    name: 'a markdown file under apps stays conservative for spec-typecheck',
+    input: {
+      kind: 'spec-typecheck',
+      slot: '',
+      changedFiles: ['apps/web/README.md'],
+    },
+    expected: true,
+  },
+  {
+    name: 'a code change runs spec-typecheck',
+    input: {
+      kind: 'spec-typecheck',
+      slot: '',
+      changedFiles: ['packages/contracts/src/a.ts'],
+    },
+    expected: true,
+  },
 ];
 
 for (const { name, input, expected } of preflightCases) {

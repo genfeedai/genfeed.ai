@@ -8,6 +8,7 @@ import { ConfigService } from '@files/config/config.service';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
+import { generateAndUploadImageThumbnail } from '@files/services/thumbnails/image-thumbnail.util';
 import { isSelfHostedDeployment } from '@genfeedai/config';
 import {
   UNATTRIBUTED_FORWARDED_HEADER,
@@ -671,6 +672,36 @@ export class UploadService {
     else this.loggerService.error(message, context);
   }
 
+  private uploadProcessedObject(
+    prepared: PreparedUpload,
+    processed: ProcessedUpload,
+    storagePath: string,
+  ) {
+    const mainUploadPromise = processed.body
+      ? this.storage.upload(processed.body, storagePath, processed.contentType)
+      : processed.filePath
+        ? this.storage.uploadFromFile(
+            storagePath,
+            processed.filePath,
+            FILES_TMP_ROOT,
+            processed.contentType,
+          )
+        : Promise.reject(new Error('Upload source produced no file or buffer'));
+    return Promise.all([
+      mainUploadPromise,
+      generateAndUploadImageThumbnail({
+        body: processed.body,
+        height: processed.height,
+        logger: this.loggerService,
+        processedContentType: processed.contentType,
+        sourceContentType: prepared.contentType,
+        storage: this.storage,
+        storagePath,
+        width: processed.width,
+      }),
+    ]);
+  }
+
   async uploadToS3(
     key: string,
     type: string,
@@ -685,6 +716,8 @@ export class UploadService {
     hasAudio?: boolean;
     publicUrl: string;
     s3Key: string;
+    thumbnailKey?: string;
+    thumbnailUrl?: string;
   }> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     const uploadStartTime = Date.now();
@@ -737,23 +770,11 @@ export class UploadService {
         storagePath,
       });
 
-      let storedPath: string;
-      if (processed.body) {
-        storedPath = await this.storage.upload(
-          processed.body,
-          storagePath,
-          processed.contentType,
-        );
-      } else if (processed.filePath) {
-        storedPath = await this.storage.uploadFromFile(
-          storagePath,
-          processed.filePath,
-          FILES_TMP_ROOT,
-          processed.contentType,
-        );
-      } else {
-        throw new Error('Upload source produced no file or buffer');
-      }
+      const [storedPath, thumbnail] = await this.uploadProcessedObject(
+        prepared,
+        processed,
+        storagePath,
+      );
       const publicUrl = this.storage.getUrl(storedPath);
 
       const s3UploadDuration = Date.now() - s3UploadStartTime;
@@ -782,6 +803,10 @@ export class UploadService {
       return {
         ...(processed.audioCodec && { audioCodec: processed.audioCodec }),
         ...(processed.container && { container: processed.container }),
+        ...(thumbnail && {
+          thumbnailKey: thumbnail.thumbnailKey,
+          thumbnailUrl: thumbnail.thumbnailUrl,
+        }),
         duration: processed.duration || 0,
         hasAudio: processed.hasAudio,
         height: processed.height || 0,
