@@ -3,14 +3,17 @@ import {
   mediaCreatorHandle,
   type PublicMediaFacts,
 } from '@data/public-media';
+import { toPlainMedia } from '@data/public-media-transport';
 import {
   DEFAULT_PUBLIC_MEDIA_SORT,
   type PublicMediaSort,
 } from '@genfeedai/contracts/constants';
-import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
+import type {
+  IImage,
+  IPaginatedResponse,
+  IVideo,
+} from '@genfeedai/contracts/interfaces';
 import type { Article } from '@genfeedai/models/content/article.model';
-import type { Image as ImageModel } from '@genfeedai/models/ingredients/image.model';
-import type { Video } from '@genfeedai/models/ingredients/video.model';
 import type { Brand } from '@genfeedai/models/organization/brand.model';
 import type { CommunityFeaturedMedia } from '@props/content/creator.props';
 import { PublicService } from '@services/external/public.service';
@@ -26,8 +29,8 @@ const LATEST_ARTICLE_LIMIT = 6;
 export interface CommunityMedia {
   /** Creator handles by brand id, so each card names who made it. */
   creatorHandles: Record<string, string>;
-  images: ImageModel[];
-  videos: Video[];
+  images: IImage[];
+  videos: IVideo[];
 }
 
 export interface CommunityPageData extends CommunityMedia {
@@ -78,10 +81,11 @@ async function loadPublicMedia(
     imagePage.status === 'fulfilled' ? imagePage.value.items : [],
   );
 
+  // The galleries are Client Components: they get plain data, not models.
   return {
     creatorHandles: handlesOf([...videos, ...images]),
-    images,
-    videos,
+    images: toPlainMedia(images),
+    videos: toPlainMedia(videos),
   };
 }
 
@@ -114,7 +118,11 @@ async function loadFeaturedMedia(): Promise<CommunityFeaturedMedia | null> {
   if (!media || !handle) {
     return null;
   }
-  return { handle, kind: video ? 'video' : 'image', media };
+  return {
+    handle,
+    kind: video ? 'video' : 'image',
+    media: toPlainMedia([media])[0] as IImage | IVideo,
+  };
 }
 
 /**
