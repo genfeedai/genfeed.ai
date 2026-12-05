@@ -28,6 +28,7 @@ import { ContextsModule } from '@api/collections/contexts/contexts.module';
 import { CreativePatternsModule } from '@api/collections/creative-patterns/creative-patterns.module';
 import { CredentialsModule } from '@api/collections/credentials/credentials.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
+import { ImagesModule } from '@api/collections/images/images.module';
 import { InsightsModule } from '@api/collections/insights/insights.module';
 import { MetadataModule } from '@api/collections/metadata/metadata.module';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
@@ -88,12 +89,14 @@ import { BrandVisionProcessor } from '@workers/processors/api/queues/brand-visio
 import { CreditDeductionProcessor } from '@workers/processors/api/queues/credit-deduction/credit-deduction.processor';
 import { HeygenPollProcessor } from '@workers/processors/api/queues/heygen-poll/heygen-poll.processor';
 import { HiggsFieldPollProcessor } from '@workers/processors/api/queues/higgsfield-poll/higgsfield-poll.processor';
+import { ImageGenerationProcessor } from '@workers/processors/api/queues/image-generation/image-generation.processor';
 import { MediaDeliveryProcessor } from '@workers/processors/api/queues/media-delivery.processor';
 import { MediaModerationProcessor } from '@workers/processors/api/queues/media-moderation/media-moderation.processor';
 import { MediaPerceptionProcessor } from '@workers/processors/api/queues/media-perception/media-perception.processor';
 import { NotificationDeliveryProcessor } from '@workers/processors/api/queues/notification-delivery/notification-delivery.processor';
 import { NotificationDeliveryRecoveryModule } from '@workers/processors/api/queues/notification-delivery/notification-delivery-recovery.module';
 import { ReplicatePollProcessor } from '@workers/processors/api/queues/replicate-poll/replicate-poll.processor';
+import { ReplicateWebhookProcessor } from '@workers/processors/api/queues/replicate-webhook/replicate-webhook.processor';
 import { TurboRewriteProcessor } from '@workers/processors/api/queues/turbo-rewrite/turbo-rewrite.processor';
 import { VideoCompletionProcessor } from '@workers/processors/api/queues/video-completion/video-completion.processor';
 import { WebhookClientProcessor } from '@workers/processors/api/services/webhook-client/webhook-client.processor';
@@ -134,6 +137,7 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     forwardRef(() => CreativePatternsModule),
     forwardRef(() => CredentialsModule),
     forwardRef(() => CreditsModule),
+    ImagesModule,
     forwardRef(() => InsightsModule),
     forwardRef(() => OrganizationsModule),
     forwardRef(() => OrganizationSettingsModule),
@@ -189,7 +193,9 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     LlmCostSettlementProcessor,
     HeygenPollProcessor,
     HiggsFieldPollProcessor,
+    ImageGenerationProcessor,
     ReplicatePollProcessor,
+    ReplicateWebhookProcessor,
     Models3dBuildService,
     NotificationDeliveryProcessor,
     MediaPerceptionProcessor,

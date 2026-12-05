@@ -72,8 +72,22 @@ export const WEBHOOK_CLIENT_QUEUE = 'webhook-client';
 
 export const HEYGEN_POLL_QUEUE = 'heygen-poll';
 export const REPLICATE_POLL_QUEUE = 'replicate-poll';
+/**
+ * Durable finalization of authenticated Replicate webhook callbacks.
+ * The API validates signatures synchronously and enqueues here instead of
+ * running un-durable in-process `setImmediate` work, so a deploy or crash
+ * cannot drop a signed completion or failure callback.
+ */
+export const REPLICATE_WEBHOOK_QUEUE = 'replicate-webhook';
 /** Resumes accepted Higgsfield video requests after the submitting process is gone. */
 export const HIGGSFIELD_POLL_QUEUE = 'higgsfield-poll';
+/**
+ * Durable background execution and polling for image generation requests.
+ * The API validates inputs, reserves credits, and creates the initial
+ * PROCESSING placeholder synchronously, then enqueues execution here instead
+ * of running long-lived 180-600s in-process promises.
+ */
+export const IMAGE_GENERATION_QUEUE = 'image-generation';
 export const CREDIT_DEDUCTION_QUEUE = 'credit-deduction';
 export const ACCOUNT_GENERATION_QUEUE = 'account-generation';
 
@@ -113,7 +127,9 @@ export const ALL_QUEUE_NAMES = [
   WEBHOOK_CLIENT_QUEUE,
   HEYGEN_POLL_QUEUE,
   REPLICATE_POLL_QUEUE,
+  REPLICATE_WEBHOOK_QUEUE,
   HIGGSFIELD_POLL_QUEUE,
+  IMAGE_GENERATION_QUEUE,
   CREDIT_DEDUCTION_QUEUE,
   MEDIA_PERCEPTION_QUEUE,
   MEDIA_MODERATION_QUEUE,

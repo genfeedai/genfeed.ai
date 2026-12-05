@@ -87,6 +87,20 @@ export class ReplicateWebhookVerificationService {
   }
 
   /**
+   * Releases a replay claim when durable enqueueing fails after `isReplay`
+   * succeeded, so the provider's retry with the same `webhook-id` is accepted.
+   */
+  async releaseReplay(webhookId: unknown): Promise<void> {
+    if (typeof webhookId !== 'string' || webhookId.length === 0) {
+      return;
+    }
+
+    await this.cacheService.del(
+      this.cacheService.generateKey(REPLAY_CACHE_NAMESPACE, webhookId),
+    );
+  }
+
+  /**
    * Park an untrusted delivery for later reconciliation. Never dispatches
    * signed status/output; ops/reconcile can re-fetch by prediction id.
    */

@@ -9,6 +9,7 @@ import {
   DEFAULT_QUEUE,
   HEYGEN_POLL_QUEUE,
   HIGGSFIELD_POLL_QUEUE,
+  IMAGE_GENERATION_QUEUE,
   MEDIA_MODERATION_QUEUE,
   MEDIA_PERCEPTION_QUEUE,
   NOTIFICATION_DELIVERY_QUEUE,
@@ -17,6 +18,7 @@ import {
   PROVIDER_PRICE_SYNC_TASKS,
   PUBLISH_SWEEP_QUEUE,
   REPLICATE_POLL_QUEUE,
+  REPLICATE_WEBHOOK_QUEUE,
   SCHEDULED_PUBLISH_QUEUE,
   TURBO_REWRITE_QUEUE,
   VIDEO_COMPLETION_QUEUE,
@@ -33,7 +35,9 @@ describe('queue-names.constant', () => {
     expect(HEYGEN_POLL_QUEUE).toBe('heygen-poll');
     expect(NOTIFICATION_DELIVERY_QUEUE).toBe('notification-delivery');
     expect(REPLICATE_POLL_QUEUE).toBe('replicate-poll');
+    expect(REPLICATE_WEBHOOK_QUEUE).toBe('replicate-webhook');
     expect(HIGGSFIELD_POLL_QUEUE).toBe('higgsfield-poll');
+    expect(IMAGE_GENERATION_QUEUE).toBe('image-generation');
     expect(CREDENTIAL_REFRESH_QUEUE).toBe('credential-refresh');
     expect(CREDIT_DEDUCTION_QUEUE).toBe('credit-deduction');
     expect(WORKFLOW_EXECUTION_QUEUE).toBe('workflow-execution');
