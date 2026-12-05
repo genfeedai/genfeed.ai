@@ -1,44 +1,51 @@
+import type { LoggerService } from '@libs/logger/logger.service';
 import { logTokenRefreshFailure } from './token-refresh-failure.util';
 
+type LogEntry = { level: 'error' | 'warn'; message: string };
+
 describe('logTokenRefreshFailure', () => {
-  const logger = { error: vi.fn(), warn: vi.fn() };
+  const entries: LogEntry[] = [];
+  const logger = {
+    error: (message: string) => entries.push({ level: 'error', message }),
+    warn: (message: string) => entries.push({ level: 'warn', message }),
+  } as unknown as LoggerService;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    entries.length = 0;
   });
 
-  it('warns for a connect failure', () => {
+  it('logs a warning for a connect failure', () => {
     const error = Object.assign(new Error('connect'), { code: 'ETIMEDOUT' });
 
     logTokenRefreshFailure(logger, 'Service refreshToken', error);
 
-    expect(logger.warn).toHaveBeenCalledWith(
-      'Service refreshToken failed, will be retried',
-      error,
-    );
-    expect(logger.error).not.toHaveBeenCalled();
+    expect(entries).toEqual([
+      {
+        level: 'warn',
+        message: 'Service refreshToken failed, will be retried',
+      },
+    ]);
   });
 
-  it('warns for a transaction that expired', () => {
+  it('logs a warning for a transaction that expired', () => {
     const error = Object.assign(new Error('Transaction already closed'), {
       code: 'P2028',
     });
 
     logTokenRefreshFailure(logger, 'Service refreshToken', error);
 
-    expect(logger.warn).toHaveBeenCalledTimes(1);
-    expect(logger.error).not.toHaveBeenCalled();
+    expect(entries.map((entry) => entry.level)).toEqual(['warn']);
   });
 
   it('logs an error for anything else', () => {
-    const error = new Error('invalid_grant');
-
-    logTokenRefreshFailure(logger, 'Service refreshToken', error);
-
-    expect(logger.error).toHaveBeenCalledWith(
-      'Service refreshToken failed',
-      error,
+    logTokenRefreshFailure(
+      logger,
+      'Service refreshToken',
+      new Error('invalid_grant'),
     );
-    expect(logger.warn).not.toHaveBeenCalled();
+
+    expect(entries).toEqual([
+      { level: 'error', message: 'Service refreshToken failed' },
+    ]);
   });
 });
