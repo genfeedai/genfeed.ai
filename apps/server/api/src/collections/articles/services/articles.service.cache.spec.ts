@@ -200,6 +200,7 @@ describe('ArticlesService cache invalidation', () => {
     it('leaves the website alone when a draft is deleted', async () => {
       const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
       vi.stubGlobal('fetch', fetchMock);
+      vi.useFakeTimers();
       try {
         const { service } = buildService({
           config,
@@ -213,10 +214,11 @@ describe('ArticlesService cache invalidation', () => {
           organizationId,
           brandId,
         );
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await vi.advanceTimersByTimeAsync(20);
 
         expect(fetchMock).not.toHaveBeenCalled();
       } finally {
+        vi.useRealTimers();
         vi.unstubAllGlobals();
       }
     });
