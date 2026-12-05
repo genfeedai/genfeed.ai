@@ -522,9 +522,10 @@ describe('useVirtualizedMasonry', () => {
     removeWinListener.mockRestore();
   });
 
-  it('recreates IntersectionObserver and mounts newly covered tiles when overscanPx increases', async () => {
-    // Section starts 1200px below viewport top (viewport height = 800px)
-    mockGridGeometry(() => 1200);
+  it('recreates IntersectionObserver on commit and mounts newly covered tiles when overscanPx increases and the grid moves', () => {
+    // Section starts 1000px below viewport top (viewport height = 800px)
+    let gridTop = 1000;
+    mockGridGeometry(() => gridTop);
 
     const { rerender } = render(
       <VirtualizedHarness
@@ -534,28 +535,34 @@ describe('useVirtualizedMasonry', () => {
       />,
     );
 
-    // 1200 > 800 + 100 -> 0 tiles initially mounted
+    // 1000 > 800 + 100 -> 0 tiles initially mounted
     expect(screen.queryByTestId('item-tile-0')).toBeNull();
     expect(MockIntersectionObserver.instances.at(-1)?.options?.rootMargin).toBe(
       '100px 0px 100px 0px',
     );
 
-    // Expanding overscanPx to 2000 covers the section at top = 1200
-    await act(async () => {
+    // Expanding overscanPx to 800 updates the store on commit and mounts tiles at top = 1000 (1000 <= 800 + 800)
+    act(() => {
       rerender(
         <VirtualizedHarness
           items={makeItems(40, '1 / 1')}
-          overscanPx={2000}
+          overscanPx={800}
           virtualizeThreshold={0}
         />,
       );
-      await Promise.resolve();
     });
 
     expect(MockIntersectionObserver.instances.at(-1)?.options?.rootMargin).toBe(
-      '2000px 0px 2000px 0px',
+      '800px 0px 800px 0px',
     );
     expect(screen.getByTestId('item-tile-0').isConnected).toBe(true);
+
+    // Moving the grid from 1000px to 500px below viewport top keeps mounting additional visible rows
+    gridTop = 500;
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(screen.getByTestId('item-tile-4').isConnected).toBe(true);
   });
 
   it('gracefully falls back to rendering all items when containerWidth is 0 or below virtualizeThreshold', () => {

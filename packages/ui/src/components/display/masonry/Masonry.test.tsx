@@ -350,5 +350,123 @@ describe('Masonry', () => {
         screen.queryByRole('button', { name: 'asset-0' }),
       ).not.toBeInTheDocument();
     });
+
+    it('walks Tab and Shift+Tab past non-focusable neighbor tiles across window boundaries at overscanPx=0', () => {
+      let scrollY = 0;
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: 1200,
+        writable: true,
+      });
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: 800,
+        writable: true,
+      });
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      });
+      vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get() {
+          return (this as HTMLElement).dataset?.masonryLayout === 'ordered'
+            ? 1200
+            : 0;
+        },
+      });
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        if (this.dataset?.masonryLayout === 'ordered') {
+          return {
+            bottom: 15_092 - scrollY,
+            height: 15_092,
+            left: 0,
+            right: 1200,
+            toJSON: () => ({}),
+            top: -scrollY,
+            width: 1200,
+            x: 0,
+            y: -scrollY,
+          };
+        }
+        return {
+          bottom: 0,
+          height: 0,
+          left: 0,
+          right: 0,
+          toJSON: () => ({}),
+          top: 0,
+          width: 0,
+          x: 0,
+          y: 0,
+        };
+      };
+
+      // Tiles 12..13 and all tiles >= 15 are non-focusable; tiles 0..11 and 14 are focusable
+      const items = Array.from({ length: 40 }, (_, index) => ({
+        aspectRatio: '1 / 1',
+        focusable: index <= 11 || index === 14,
+        id: `tile-${index}`,
+      }));
+
+      render(
+        <div>
+          <button type="button">Before grid</button>
+          <Masonry
+            getItemAspectRatio={(item) => item.aspectRatio}
+            getItemKey={(item) => item.id}
+            items={items}
+            overscanPx={0}
+            renderItem={(item) =>
+              item.focusable ? (
+                <button type="button">{item.id}</button>
+              ) : (
+                <div>{item.id}</div>
+              )
+            }
+            virtualizeThreshold={0}
+          />
+          <button type="button">After grid</button>
+        </div>,
+      );
+
+      // Focus the last focusable tile in the initial viewport (tile-11)
+      const tile11Button = screen.getByRole('button', { name: 'tile-11' });
+      act(() => {
+        tile11Button.focus();
+      });
+      expect(
+        screen.queryByRole('button', { name: 'tile-14' }),
+      ).not.toBeInTheDocument();
+
+      // Press Tab -> skips non-focusable tile-12 & tile-13, mounts & focuses tile-14
+      fireEvent.keyDown(tile11Button, { key: 'Tab' });
+      const tile14Button = screen.getByRole('button', { name: 'tile-14' });
+      expect(document.activeElement).toBe(tile14Button);
+
+      // Scroll far enough that tile-11 would otherwise be unmounted, then Shift+Tab back from tile-14
+      scrollY = 1200;
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+      expect(
+        screen.queryByRole('button', { name: 'tile-11' }),
+      ).not.toBeInTheDocument();
+
+      fireEvent.keyDown(tile14Button, { key: 'Tab', shiftKey: true });
+      const remountedTile11 = screen.getByRole('button', { name: 'tile-11' });
+      expect(document.activeElement).toBe(remountedTile11);
+
+      // Tab from tile-14 past unmounted trailing non-focusable tiles 15..39 -> exits to "After grid"
+      act(() => {
+        tile14Button.focus();
+      });
+      fireEvent.keyDown(tile14Button, { key: 'Tab' });
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'After grid' }),
+      );
+    });
   });
 });

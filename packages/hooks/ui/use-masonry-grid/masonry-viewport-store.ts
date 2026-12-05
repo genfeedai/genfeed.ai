@@ -302,11 +302,7 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
     this.forceViewportEmit = true;
     if (this.container) {
       this.attachIntersectionObserver(this.container);
-      queueMicrotask(() => {
-        if (this.container) {
-          this.scheduleSync(false);
-        }
-      });
+      this.scheduleSync(false);
     }
   };
 

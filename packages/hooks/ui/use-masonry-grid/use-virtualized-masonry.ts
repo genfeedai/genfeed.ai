@@ -3,6 +3,7 @@
 import type { IMasonryGridOptions } from '@genfeedai/contracts/interfaces/components/masonry-grid.interface';
 import {
   useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -43,6 +44,9 @@ function getServerSnapshot(): boolean {
 function getServerViewportSnapshot() {
   return SERVER_VIEWPORT_SNAPSHOT;
 }
+
+const useCommitEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : () => {};
 
 interface UseVirtualizedMasonryOptions<T> extends IMasonryGridOptions {
   defaultAspectRatio?: number;
@@ -215,7 +219,10 @@ export function useVirtualizedMasonry<T>({
   virtualizeThreshold = DEFAULT_VIRTUALIZE_THRESHOLD,
 }: UseVirtualizedMasonryOptions<T>): UseVirtualizedMasonryResult<T> {
   const [store] = useState(() => createMasonryViewportStore(overscanPx));
-  store.setOverscanPx(overscanPx);
+
+  useCommitEffect(() => {
+    store.setOverscanPx(overscanPx);
+  }, [store, overscanPx]);
 
   const isClient = useSyncExternalStore(
     subscribeNever,
