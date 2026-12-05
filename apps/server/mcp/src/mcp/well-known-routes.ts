@@ -24,7 +24,7 @@ export const OPENAI_APPS_CHALLENGE_PATH = '/.well-known/openai-apps-challenge';
  * OPENAI_APPS_CHALLENGE_TOKEN, not in source. It is public by design: the
  * portal fetches it unauthenticated and compares it byte for byte.
  */
-export function getOpenAiAppsChallengeToken(): string | null {
+function getOpenAiAppsChallengeToken(): string | null {
   return process.env.OPENAI_APPS_CHALLENGE_TOKEN?.trim() || null;
 }
 
