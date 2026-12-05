@@ -348,6 +348,25 @@ describe('CronCredentialsService token refresh', () => {
     expect(warnings).toHaveLength(queued[0].opts.attempts);
   });
 
+  it('only warns about an expired database transaction on the last attempt when the token lasts past the next sweep', async () => {
+    credentials = [
+      credential('cred-threads-db', {
+        accessTokenExpiry: inDays(3),
+        platform: 'THREADS',
+      }),
+    ];
+    refreshFailures.set(
+      'cred-threads-db',
+      Object.assign(new Error('Transaction API error: transaction expired'), {
+        code: 'P2028',
+      }),
+    );
+
+    await sweepAndDrain();
+
+    expect(reportedErrors).toEqual([]);
+  });
+
   it('still reports a non-connect failure on the last attempt when the token lasts past the next sweep', async () => {
     credentials = [
       credential('cred-threads-bad', {

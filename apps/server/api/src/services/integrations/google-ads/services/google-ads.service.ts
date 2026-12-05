@@ -17,6 +17,7 @@ import type {
   GoogleAdsSearchTerm,
   GoogleAdsUpdateCampaignInput,
 } from '@api/services/integrations/google-ads/interfaces/google-ads.interface';
+import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -275,11 +276,12 @@ export class GoogleAdsService {
         isDeleted: false,
       });
     } catch (error: unknown) {
-      // A connect failure says nothing about the account. The refresh cron
-      // retries it and reports one error if its last attempt fails too, so
-      // reporting here as well would raise one error per attempt.
-      if (isConnectFailure(error)) {
-        this.loggerService.warn(`${caller} could not reach Google`, error);
+      // A connect failure or a database failure that clears on its own says
+      // nothing about the account. The refresh cron retries it and reports one
+      // error if its last attempt fails too, so reporting here as well would
+      // raise one error per attempt.
+      if (isConnectFailure(error) || isTransientDatabaseFailure(error)) {
+        this.loggerService.warn(`${caller} failed, will be retried`, error);
       } else {
         this.loggerService.error(`${caller} failed`, error);
       }

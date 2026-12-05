@@ -19,6 +19,7 @@ import { ThreadsService } from '@api/services/integrations/threads/services/thre
 import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
+import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import {
   CredentialPlatform,
   fromPrismaCredentialPlatform,
@@ -200,12 +201,19 @@ export class CronCredentialsService {
     }
   }
 
-  /** A connect failure on a token that outlives the next sweep needs no report. */
+  /**
+   * A connect failure, or a database failure that clears on its own (an expired
+   * or unstartable transaction), on a token that outlives the next sweep needs
+   * no report.
+   */
   private canWaitForNextSweep(
     credential: CredentialDocument,
     error: unknown,
   ): boolean {
-    if (!credential.accessTokenExpiry || !isConnectFailure(error)) {
+    if (
+      !credential.accessTokenExpiry ||
+      !(isConnectFailure(error) || isTransientDatabaseFailure(error))
+    ) {
       return false;
     }
     return (
