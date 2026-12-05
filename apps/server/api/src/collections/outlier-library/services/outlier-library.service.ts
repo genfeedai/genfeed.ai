@@ -50,19 +50,19 @@ const OUTLIER_BASELINE_MIN_SAMPLE = 5;
  * this many days are listed. Older posts still count toward the creator's
  * typical post, and drop out of the list on their own as they age.
  */
-export const OUTLIER_LISTED_MAX_AGE_DAYS = 45;
+const OUTLIER_LISTED_MAX_AGE_DAYS = 45;
 /**
  * A creator whose typical post is under this many views is not listed: on such
  * an account one lucky post reads as thousands of times typical. Matches the
  * floor `isBoughtReach` already uses for a post's own reach.
  */
-export const OUTLIER_LISTED_MIN_MEDIAN_VIEWS = 1_000;
+const OUTLIER_LISTED_MIN_MEDIAN_VIEWS = 1_000;
 /**
  * The default order ranks by the multiple only up to this cap, then by views,
  * so a post on a very small account never leads by its multiple alone. The
  * stored multiple, and the Multiple column, stay the real number.
  */
-export const OUTLIER_RANK_RATIO_CAP = 100;
+const OUTLIER_RANK_RATIO_CAP = 100;
 
 function listedWhere(query: OutlierLibraryListQuery, now: Date) {
   const search = query.search?.trim();
