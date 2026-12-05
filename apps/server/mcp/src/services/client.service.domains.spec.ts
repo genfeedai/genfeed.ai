@@ -2,6 +2,7 @@ import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConfigService } from '@mcp/config/config.service';
 import { ClientService } from '@mcp/services/client.service';
+import { isMcpToolRefusal } from '@mcp/tools/mcp-tool-error';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Mock } from 'vitest';
@@ -1216,6 +1217,37 @@ describe('ClientService (MCP) domain clients', () => {
       await expect(service.listGoogleAdsCustomers()).rejects.toThrow(
         'Google Ads account is not connected or not authorized. Google Ads credential not found. Please connect your Google Ads account first.',
       );
+    });
+
+    it('makes a Google Ads role refusal a refusal for the tool layer, not a fault', async () => {
+      (mockAxiosInstance.get as Mock).mockRejectedValue({
+        response: {
+          data: {
+            errors: [
+              {
+                detail:
+                  'Required roles: owner, admin, analytics. Your role: user',
+              },
+            ],
+          },
+          status: 403,
+        },
+      });
+
+      const failure = await service.listGoogleAdsCustomers().catch((e) => e);
+
+      expect(failure).toBeInstanceOf(Error);
+      expect(isMcpToolRefusal(failure)).toBe(true);
+    });
+
+    it('keeps a Google Ads server failure a fault', async () => {
+      (mockAxiosInstance.get as Mock).mockRejectedValue({
+        response: { data: {}, status: 500 },
+      });
+
+      const failure = await service.listGoogleAdsCustomers().catch((e) => e);
+
+      expect(isMcpToolRefusal(failure)).toBe(false);
     });
 
     it('labels a Google Ads provider failure with a safe detail', async () => {

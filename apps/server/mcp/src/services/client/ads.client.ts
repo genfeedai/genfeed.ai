@@ -1,4 +1,5 @@
 import { redactTokenShapes } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
+import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import type { BaseApiClient } from './base-api-client';
 import type { AdsGatewayInsightsParams, ApiError } from './client.types';
 
@@ -52,7 +53,15 @@ function adsListOnError(
   fallback: string,
 ): (error: ApiError) => never {
   return (error: ApiError) => {
-    throw new Error(describeAdsListFailure(provider, fallback, error));
+    const message = describeAdsListFailure(provider, fallback, error);
+    const status = readAdsHttpStatus(error);
+    // An account that is not connected, or a role that may not list it, is the
+    // caller's to fix. Carrying a 4xx status lets the tool layer log it as a
+    // refusal; a bare Error was logged as a server fault.
+    if (isAdsNotConnected(status, readSafeAdsDetail(error))) {
+      throw new McpUpstreamError(message, { status: status ?? 403 });
+    }
+    throw new Error(message);
   };
 }
 
