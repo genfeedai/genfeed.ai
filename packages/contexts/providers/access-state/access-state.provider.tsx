@@ -120,6 +120,19 @@ export function AccessStateProvider({
     initialDataUpdatedAt: hasInitialBootstrap
       ? initialDataUpdatedAt
       : undefined,
+    // The brand and organization ids resolve after the first render, and each
+    // one changes the key. The bootstrap itself is cached per user and
+    // organization (`clientBootstrapCacheKey`), so keep what is on screen for
+    // the same user and organization instead of dropping to "no access state"
+    // (Admin leaving the rail, then returning) until the refetch answers.
+    placeholderData: (previousData, previousQuery) => {
+      const previousKey = previousQuery?.queryKey;
+
+      return previousKey?.[3] === effectiveUserId &&
+        previousKey?.[4] === effectiveOrgId
+        ? previousData
+        : undefined;
+    },
     queryFn: async () => {
       if (!shouldFetch) {
         return null;
