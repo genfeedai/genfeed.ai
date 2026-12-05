@@ -36,13 +36,48 @@ type MasonryVideoMediaAreaProps = {
   onReprompt?: (video: IVideo) => void;
 };
 
-function getAspectRatioStyle(metadata: IMetadata | null): React.CSSProperties {
-  return {
-    aspectRatio:
-      metadata?.width && metadata?.height
-        ? `${metadata.width} / ${metadata.height}`
-        : '9 / 16',
+const ASPECT_RATIO_PAIR_PATTERN =
+  /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/;
+
+function isPositiveFinite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function getAspectRatioStyle(
+  metadata: IMetadata | null,
+  video: IVideo,
+): React.CSSProperties {
+  if (isPositiveFinite(metadata?.width) && isPositiveFinite(metadata?.height)) {
+    return { aspectRatio: `${metadata.width} / ${metadata.height}` };
+  }
+
+  const record = video as unknown as {
+    aspectRatio?: unknown;
+    height?: unknown;
+    width?: unknown;
   };
+  if (isPositiveFinite(record.width) && isPositiveFinite(record.height)) {
+    return { aspectRatio: `${record.width} / ${record.height}` };
+  }
+
+  const rawRatio =
+    (metadata as { aspectRatio?: unknown } | null)?.aspectRatio ??
+    record.aspectRatio;
+  if (isPositiveFinite(rawRatio)) {
+    return { aspectRatio: `${rawRatio}` };
+  }
+  if (typeof rawRatio === 'string') {
+    const match = ASPECT_RATIO_PAIR_PATTERN.exec(rawRatio);
+    if (match) {
+      const width = Number(match[1]);
+      const height = Number(match[2]);
+      if (isPositiveFinite(width) && isPositiveFinite(height)) {
+        return { aspectRatio: `${width} / ${height}` };
+      }
+    }
+  }
+
+  return { aspectRatio: '9 / 16' };
 }
 
 export default function MasonryVideoMediaArea({
@@ -77,7 +112,7 @@ export default function MasonryVideoMediaArea({
     className: 'cursor-pointer relative w-full',
     draggable: isDragEnabled && hasUpdateParent,
     onDragStartCapture: handleMediaDragStart,
-    style: getAspectRatioStyle(metadata),
+    style: getAspectRatioStyle(metadata, video),
     onClick: () => {
       if (!isFleetNsfwLocked) {
         onClickIngredient?.(video);
