@@ -44,6 +44,22 @@ describe('PostLinkShortenerService', () => {
     );
   });
 
+  it('leaves an article body written for Dev.to untouched', async () => {
+    const { prisma, service } = makeService();
+    const body =
+      '<p><a href="https://github.com/genfeedai/genfeed.ai">Genfeed</a></p><img src="https://raw.githubusercontent.com/genfeedai/genfeed.ai/master/a.gif">';
+
+    const text = await service.shortenPostLinks({
+      description: body,
+      organizationId: 'org-1',
+      platform: 'devto',
+      postId: 'post-1',
+    });
+
+    expect(text).toBe(body);
+    expect(prisma.trackedLink.create).not.toHaveBeenCalled();
+  });
+
   it('reuses the link already created for the same post and URL', async () => {
     const { prisma, service } = makeService();
     prisma.trackedLink.findFirst.mockResolvedValue({

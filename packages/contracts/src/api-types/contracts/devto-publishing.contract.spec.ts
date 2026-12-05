@@ -19,6 +19,23 @@ describe('Dev.to target settings', () => {
     });
   });
 
+  it('keeps the cover image URL and an AI disclosure level, and drops an unknown level', () => {
+    expect(
+      resolveChannelTargetSettings(CredentialPlatform.DEV_TO, {
+        aiDisclosureLevel: 'some_ai',
+        coverImageUrl: 'https://cdn.genfeed.ai/assets/articles/a.png',
+      }),
+    ).toMatchObject({
+      aiDisclosureLevel: 'some_ai',
+      coverImageUrl: 'https://cdn.genfeed.ai/assets/articles/a.png',
+    });
+    expect(
+      resolveChannelTargetSettings(CredentialPlatform.DEV_TO, {
+        aiDisclosureLevel: 'not_disclosed',
+      }),
+    ).not.toHaveProperty('aiDisclosureLevel', 'not_disclosed');
+  });
+
   it('publishes by default and drops a saveAsDraft value that is not a boolean', () => {
     expect(
       resolveChannelTargetSettings(CredentialPlatform.DEV_TO, {}),

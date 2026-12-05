@@ -1,6 +1,8 @@
 import {
   htmlToDevtoMarkdown,
+  readDevtoAiDisclosureLevel,
   readDevtoCanonicalUrl,
+  readDevtoCoverImageUrl,
   readDevtoOrganizationId,
   readDevtoTags,
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
@@ -104,6 +106,49 @@ describe('readDevtoOrganizationId', () => {
     (value) => {
       expect(readDevtoOrganizationId(value)).toEqual({
         error: 'Dev.to organization id must be a positive whole number',
+      });
+    },
+  );
+});
+
+describe('readDevtoCoverImageUrl', () => {
+  it('sends no cover when none is set', () => {
+    expect(readDevtoCoverImageUrl(undefined)).toEqual({ url: undefined });
+    expect(readDevtoCoverImageUrl('  ')).toEqual({ url: undefined });
+  });
+
+  it('reads an https URL', () => {
+    expect(
+      readDevtoCoverImageUrl(' https://cdn.genfeed.ai/assets/a.png '),
+    ).toEqual({ url: 'https://cdn.genfeed.ai/assets/a.png' });
+  });
+
+  it.each(['http://cdn.genfeed.ai/a.png', 'cdn.genfeed.ai/a.png', 'data:x'])(
+    'reports %p instead of publishing without the cover',
+    (value) => {
+      expect(readDevtoCoverImageUrl(value)).toEqual({
+        error: 'Dev.to cover image URL must be a valid https URL',
+      });
+    },
+  );
+});
+
+describe('readDevtoAiDisclosureLevel', () => {
+  it('sends nothing when no level is chosen', () => {
+    expect(readDevtoAiDisclosureLevel(undefined)).toEqual({ level: undefined });
+    expect(readDevtoAiDisclosureLevel('')).toEqual({ level: undefined });
+  });
+
+  it.each(['no_ai', 'some_ai', 'fully_autonomous'])('reads %p', (level) => {
+    expect(readDevtoAiDisclosureLevel(level)).toEqual({ level });
+  });
+
+  it.each(['not_disclosed', 'some-ai', 'AI'])(
+    'reports %p instead of delivering without the chosen disclosure',
+    (value) => {
+      expect(readDevtoAiDisclosureLevel(value)).toEqual({
+        error:
+          'Dev.to AI disclosure must be one of: no_ai, some_ai, fully_autonomous',
       });
     },
   );

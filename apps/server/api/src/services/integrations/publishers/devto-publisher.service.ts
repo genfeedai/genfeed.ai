@@ -4,7 +4,9 @@ import { toArticlePublishError } from '@api/services/integrations/publishers/art
 import { BasePublisherService } from '@api/services/integrations/publishers/base-publisher.service';
 import {
   htmlToDevtoMarkdown,
+  readDevtoAiDisclosureLevel,
   readDevtoCanonicalUrl,
+  readDevtoCoverImageUrl,
   readDevtoOrganizationId,
   readDevtoTags,
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
@@ -19,7 +21,9 @@ import {
   readChannelSettingString,
 } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import {
+  DEVTO_AI_DISCLOSURE_SETTING_KEY,
   DEVTO_CANONICAL_URL_SETTING_KEY,
+  DEVTO_COVER_IMAGE_URL_SETTING_KEY,
   DEVTO_ORGANIZATION_ID_SETTING_KEY,
   DEVTO_SAVE_AS_DRAFT_SETTING_KEY,
   DEVTO_SERIES_SETTING_KEY,
@@ -177,12 +181,44 @@ export class DevtoPublisherService extends BasePublisherService {
         );
       }
 
+      const cover = readDevtoCoverImageUrl(
+        readChannelSettingString(
+          context.settings,
+          DEVTO_COVER_IMAGE_URL_SETTING_KEY,
+        ),
+      );
+      if ('error' in cover) {
+        return this.createFailedResult(
+          this.platform,
+          cover.error,
+          undefined,
+          PublishErrorKind.CONTENT_REJECTED,
+        );
+      }
+
+      const disclosure = readDevtoAiDisclosureLevel(
+        readChannelSettingString(
+          context.settings,
+          DEVTO_AI_DISCLOSURE_SETTING_KEY,
+        ),
+      );
+      if ('error' in disclosure) {
+        return this.createFailedResult(
+          this.platform,
+          disclosure.error,
+          undefined,
+          PublishErrorKind.CONTENT_REJECTED,
+        );
+      }
+
       const published = !this.isDraftDelivery(context);
       const article = await this.devtoService.createArticle(
         EncryptionUtil.decrypt(credential.accessToken),
         {
+          aiDisclosureLevel: disclosure.level,
           bodyMarkdown,
           canonicalUrl: canonical.url,
+          coverImageUrl: cover.url,
           organizationId: organization.organizationId,
           published,
           series: readChannelSettingString(
