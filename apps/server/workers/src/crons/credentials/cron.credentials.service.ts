@@ -7,6 +7,7 @@ import {
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/index';
+import { isConnectFailure } from '@api/services/integrations/_shared/connect-failure.util';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
 import { GoogleBusinessService } from '@api/services/integrations/google-business/services/google-business.service';
@@ -18,6 +19,7 @@ import { ThreadsService } from '@api/services/integrations/threads/services/thre
 import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
+import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import {
   CredentialPlatform,
   fromPrismaCredentialPlatform,
@@ -45,6 +47,13 @@ const DEFAULT_REFRESH_LEAD_MS = HOUR_MS;
  */
 const LONG_LIVED_REFRESH_LEAD_MS: Partial<Record<CredentialPlatform, number>> =
   { [CredentialPlatform.THREADS]: 7 * DAY_MS };
+
+/**
+ * A connect failure on a job's last attempt is only a warning while the token
+ * has at least this much life left: the hourly sweep tries again before it
+ * expires, so nobody has to look at it.
+ */
+const SKIP_REPORT_WHEN_TOKEN_LASTS_MS = 90 * 60 * 1000;
 
 /** Attempts per job, and the wait before the first retry (it doubles). */
 const CREDENTIAL_REFRESH_ATTEMPTS = 3;
@@ -192,6 +201,27 @@ export class CronCredentialsService {
     }
   }
 
+  /**
+   * A connect failure, or a database failure that clears on its own (an expired
+   * or unstartable transaction), on a token that outlives the next sweep needs
+   * no report.
+   */
+  private canWaitForNextSweep(
+    credential: CredentialDocument,
+    error: unknown,
+  ): boolean {
+    if (
+      !credential.accessTokenExpiry ||
+      !(isConnectFailure(error) || isTransientDatabaseFailure(error))
+    ) {
+      return false;
+    }
+    return (
+      credential.accessTokenExpiry.getTime() - Date.now() >=
+      SKIP_REPORT_WHEN_TOKEN_LASTS_MS
+    );
+  }
+
   private isRefreshDue(credential: CredentialDocument): boolean {
     if (!credential.accessTokenExpiry) {
       return false;
@@ -308,7 +338,10 @@ export class CronCredentialsService {
           `${url} credential no longer exists, skipped`,
           context,
         );
-      } else if (isFinalAttempt) {
+      } else if (
+        isFinalAttempt &&
+        !this.canWaitForNextSweep(credential, error)
+      ) {
         this.logger.error(`${url} failed to refresh token`, {
           ...context,
           error,
