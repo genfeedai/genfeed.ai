@@ -301,7 +301,6 @@ export function stripeWebhookWorld() {
   const organizationSettings = {
     findOne: findSettings,
     findOneSelect: findSettings,
-    getLatestMajorVersionModelIds: async () => ['model_1', 'model_2'],
     patch: async (id: string, data: WorldRow) => {
       const fault = state.faults.settingsPatch.shift();
       if (fault) throw fault;

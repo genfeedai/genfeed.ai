@@ -34,8 +34,7 @@ function makeService() {
     findOne: vi.fn(),
   };
   const orgSettingsService = {
-    ensureEnabledModelIds: vi.fn(),
-    findOne: vi.fn(),
+    resolveEnabledModelIds: vi.fn(),
   };
   const service = new ModelRegistrationService(
     {} as PrismaService,
@@ -53,43 +52,27 @@ function makeService() {
 }
 
 describe('ModelRegistrationService.validateModelForOrg', () => {
-  it('seeds an empty allowlist and allows a model that the seed enables', async () => {
+  it('allows a model in the organization enabled set', async () => {
     const { modelsService, orgSettingsService, service } = makeService();
-    const emptySettings = {
-      enabledModelIds: [],
-      id: testId('setting'),
-      organizationId,
-    };
-    const seededSettings = {
-      ...emptySettings,
-      enabledModelIds: [modelId, testId('model', 2)],
-    };
     const model = makeModel();
-
     modelsService.findOne.mockResolvedValue(model);
-    orgSettingsService.findOne.mockResolvedValue(emptySettings);
-    orgSettingsService.ensureEnabledModelIds.mockResolvedValue(seededSettings);
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+      modelId,
+      testId('model', 2),
+    ]);
 
     await expect(
       service.validateModelForOrg(modelKey, organizationId),
     ).resolves.toEqual(model);
-
-    expect(orgSettingsService.ensureEnabledModelIds).toHaveBeenCalledWith(
-      emptySettings,
+    expect(orgSettingsService.resolveEnabledModelIds).toHaveBeenCalledWith(
+      organizationId,
     );
   });
 
-  it('still 403s when an empty allowlist stays empty after seed', async () => {
+  it('403s when the organization has no model enabled', async () => {
     const { modelsService, orgSettingsService, service } = makeService();
-    const emptySettings = {
-      enabledModelIds: [],
-      id: testId('setting'),
-      organizationId,
-    };
-
     modelsService.findOne.mockResolvedValue(makeModel());
-    orgSettingsService.findOne.mockResolvedValue(emptySettings);
-    orgSettingsService.ensureEnabledModelIds.mockResolvedValue(emptySettings);
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([]);
 
     await expect(
       service.validateModelForOrg(modelKey, organizationId),
@@ -97,56 +80,28 @@ describe('ModelRegistrationService.validateModelForOrg', () => {
     await expect(
       service.validateModelForOrg(modelKey, organizationId),
     ).rejects.toThrow('No models enabled for this workspace');
-
-    expect(orgSettingsService.ensureEnabledModelIds).toHaveBeenCalledWith(
-      emptySettings,
-    );
   });
 
-  it('does not rewrite a non-empty allowlist and 403s models outside it', async () => {
+  it('403s a model the organization turned off', async () => {
     const { modelsService, orgSettingsService, service } = makeService();
-    const explicitSettings = {
-      enabledModelIds: [testId('model', 9)],
-      id: testId('setting'),
-      organizationId,
-    };
-
     modelsService.findOne.mockResolvedValue(makeModel());
-    orgSettingsService.findOne.mockResolvedValue(explicitSettings);
-    orgSettingsService.ensureEnabledModelIds.mockImplementation(
-      (setting: typeof explicitSettings) => Promise.resolve(setting),
-    );
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+      testId('model', 9),
+    ]);
 
     await expect(
       service.validateModelForOrg(modelKey, organizationId),
     ).rejects.toThrow('Model not enabled for this organization');
-
-    expect(orgSettingsService.ensureEnabledModelIds).toHaveBeenCalledWith(
-      explicitSettings,
-    );
-    await expect(
-      orgSettingsService.ensureEnabledModelIds.mock.results[0]?.value,
-    ).resolves.toBe(explicitSettings);
   });
 
-  it('allows a model when the allowlist stores its key instead of its id', async () => {
+  it('reports an inactive model as switched off before reading the enabled set', async () => {
     const { modelsService, orgSettingsService, service } = makeService();
-    const keyedSettings = {
-      enabledModelIds: [modelKey],
-      id: testId('setting'),
-      organizationId,
-    };
-    const model = makeModel();
-
-    modelsService.findOne.mockResolvedValue(model);
-    orgSettingsService.findOne.mockResolvedValue(keyedSettings);
-    orgSettingsService.ensureEnabledModelIds.mockImplementation(
-      (setting: typeof keyedSettings) => Promise.resolve(setting),
-    );
+    modelsService.findOne.mockResolvedValue(makeModel({ isActive: false }));
 
     await expect(
       service.validateModelForOrg(modelKey, organizationId),
-    ).resolves.toEqual(model);
+    ).rejects.toThrow('Model is not available for execution');
+    expect(orgSettingsService.resolveEnabledModelIds).not.toHaveBeenCalled();
   });
 
   it('stops with a clear error when the model is Retired, never resolving another model', async () => {
@@ -159,14 +114,7 @@ describe('ModelRegistrationService.validateModelForOrg', () => {
     modelsService.findOne
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(retired);
-    orgSettingsService.findOne.mockResolvedValue({
-      enabledModelIds: [modelId],
-      id: testId('setting'),
-      organizationId,
-    });
-    orgSettingsService.ensureEnabledModelIds.mockImplementation((settings) =>
-      Promise.resolve(settings),
-    );
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([modelId]);
 
     await expect(
       service.validateModelForOrg(modelKey, organizationId),
@@ -187,7 +135,7 @@ describe('ModelRegistrationService.validateModelForOrg', () => {
           isAllowlistSkipped: true,
         }),
       ).resolves.toEqual(model);
-      expect(orgSettingsService.findOne).not.toHaveBeenCalled();
+      expect(orgSettingsService.resolveEnabledModelIds).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -252,10 +200,7 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
   function makeListService() {
     const findMany = vi.fn();
     const orgSettingsService = {
-      ensureEnabledModelIds: vi.fn((settings: unknown) =>
-        Promise.resolve(settings),
-      ),
-      findOne: vi.fn(),
+      resolveEnabledModelIds: vi.fn(),
     };
     const service = new ModelRegistrationService(
       { model: { findMany } } as unknown as PrismaService,
@@ -274,11 +219,7 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
   it('returns no keys and does not query when the allowlist is empty', async () => {
     const { findMany, orgSettingsService, service } = makeListService();
     vi.mocked(findUnpriceableModelIds).mockClear();
-    orgSettingsService.findOne.mockResolvedValue({
-      enabledModelIds: [],
-      id: testId('setting'),
-      organizationId,
-    });
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([]);
 
     await expect(
       service.listCallableGenerationModels(organizationId),
@@ -287,26 +228,20 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
     expect(findUnpriceableModelIds).not.toHaveBeenCalled();
   });
 
-  it('returns allowlisted catalog keys and hides aliases that are not stored', async () => {
+  it('returns enabled catalog keys and skips blank keys', async () => {
     const { findMany, orgSettingsService, service } = makeListService();
     vi.mocked(findUnpriceableModelIds).mockResolvedValue(['red-model']);
-    orgSettingsService.findOne.mockResolvedValue({
-      enabledModelIds: [modelId, schnellKey],
-      id: testId('setting'),
-      organizationId,
-    });
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+      modelId,
+      'blank',
+      'text-model',
+    ]);
     findMany.mockResolvedValue([
       {
         category: 'image',
         id: modelId,
         key: schnellKey,
         label: 'FLUX.1 Schnell',
-      },
-      {
-        category: 'image',
-        id: 'other',
-        key: 'fal-ai/flux/schnell',
-        label: 'fal Schnell',
       },
       {
         category: 'image',
@@ -337,10 +272,13 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
           category: {
             in: ['image', 'image-edit', 'video', 'voice', 'music'],
           },
+          AND: [
+            { id: { in: [modelId, 'blank', 'text-model'] } },
+            { id: { notIn: ['red-model'] } },
+          ],
           isActive: true,
           isDeleted: false,
           lifecycle: { not: ModelLifecycle.RETIRED },
-          id: { notIn: ['red-model'] },
         }),
       }),
     );
@@ -349,11 +287,9 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
   it('limits the catalog to the requested generation type', async () => {
     const { findMany, orgSettingsService, service } = makeListService();
     vi.mocked(findUnpriceableModelIds).mockResolvedValue([]);
-    orgSettingsService.findOne.mockResolvedValue({
-      enabledModelIds: ['video-model'],
-      id: testId('setting'),
-      organizationId,
-    });
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+      'video-model',
+    ]);
     findMany.mockResolvedValue([
       {
         category: 'video',
@@ -383,23 +319,16 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
   it('lists only enabled, priceable text models and never offers them as media generation types', async () => {
     const { findMany, orgSettingsService, service } = makeListService();
     vi.mocked(findUnpriceableModelIds).mockResolvedValue(['red-model']);
-    orgSettingsService.findOne.mockResolvedValue({
-      enabledModelIds: ['text-model', 'openrouter/other'],
-      id: testId('setting'),
-      organizationId,
-    });
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+      'text-model',
+      'blank',
+    ]);
     findMany.mockResolvedValue([
       {
         category: 'text',
         id: 'text-model',
         key: ' openrouter/text ',
         label: ' Text ',
-      },
-      {
-        category: 'text',
-        id: 'not-enabled',
-        key: 'openrouter/hidden',
-        label: 'Hidden',
       },
       { category: 'text', id: 'blank', key: '   ', label: 'Blank' },
     ]);
@@ -410,11 +339,14 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
+          AND: [
+            { id: { in: ['text-model', 'blank'] } },
+            { id: { notIn: ['red-model'] } },
+          ],
           category: { in: ['text'] },
           isActive: true,
           isDeleted: false,
           lifecycle: { not: ModelLifecycle.RETIRED },
-          id: { notIn: ['red-model'] },
         }),
       }),
     );
@@ -428,11 +360,7 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
 
   it('returns no text keys and does not query when the allowlist is empty', async () => {
     const { findMany, orgSettingsService, service } = makeListService();
-    orgSettingsService.findOne.mockResolvedValue({
-      enabledModelIds: [],
-      id: testId('setting'),
-      organizationId,
-    });
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([]);
 
     await expect(
       service.listCallableTextModels(organizationId),

@@ -117,13 +117,13 @@ export function useModelsList({
         return null;
       }
       const service = await getOrganizationsService();
-      const data = await service.findOne(organizationId);
+      const data = await service.getSettings(organizationId);
       logger.info(
         `GET /organizations/${organizationId}/settings success`,
         data,
       );
 
-      return data.settings;
+      return data;
     },
     queryKey: settingsQueryKey,
   });
@@ -587,7 +587,7 @@ export function useModelsList({
   // Organization toggle handler (enabled/disabled for org)
   const handleToggleModel = useCallback(
     async (model: IModel, enabled: boolean) => {
-      if (!organizationId || !model.id || isAdminScope) {
+      if (!organizationId || !model.id || !model.key || isAdminScope) {
         return;
       }
 
@@ -600,16 +600,16 @@ export function useModelsList({
 
       try {
         const service = await getOrganizationsService();
-        await service.toggleModel(organizationId, model.id, enabled);
+        await service.toggleModel(organizationId, model.key, enabled);
         logger.info(
-          `PATCH /organizations/${organizationId}/settings/models/${model.id} success`,
+          `PATCH /organizations/${organizationId}/settings ${model.key} success`,
         );
 
         // Refresh both settings and models list to ensure UI is in sync
         await Promise.all([refreshSettings(), refresh()]);
       } catch (error: unknown) {
         logger.error(
-          `PATCH /organizations/${organizationId}/settings/models/${model.id} failed`,
+          `PATCH /organizations/${organizationId}/settings ${model.key} failed`,
           error,
         );
         const errorDetails = ErrorHandler.extractErrorDetails(error);

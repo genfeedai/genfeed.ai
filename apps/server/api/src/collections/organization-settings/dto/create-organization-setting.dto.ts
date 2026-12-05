@@ -531,16 +531,6 @@ export class CreateOrganizationSettingDto {
   })
   readonly webhookEventTypes?: OrganizationWebhookEventType[];
 
-  @IsEntityId({ each: true })
-  @IsOptional()
-  @ApiProperty({
-    default: [],
-    description: 'Array of enabled model IDs for the organization',
-    required: false,
-    type: [String],
-  })
-  readonly enabledModelIds?: string[];
-
   @IsString()
   @IsOptional()
   @ApiProperty({

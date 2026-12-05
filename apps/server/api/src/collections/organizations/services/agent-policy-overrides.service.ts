@@ -1,5 +1,4 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { isModelOnAllowlist } from '@api/collections/models/utils/enabled-model.util';
 import type { UpdateOrganizationSettingDto } from '@api/collections/organization-settings/dto/update-organization-setting.dto';
 import type { OrganizationSettingDocument } from '@api/collections/organization-settings/schemas/organization-setting.schema';
 import { ModelCategory } from '@genfeedai/contracts';
@@ -87,6 +86,9 @@ export class AgentPolicyOverridesService {
    * allowlist after it was saved) rather than silently drop it, and that is
    * not a new invalid input for this save to reject.
    *
+   * `enabledModelIds` is the organization's enabled set after this save's
+   * model changes, so an override and the model it names can change together.
+   *
    * Callers must pass `settingsDto` through {@link normalizeOverrides} first —
    * both sides of the preserve comparison below assume the incoming override
    * is already trimmed, so an unrelated save can't be rejected by a
@@ -95,15 +97,13 @@ export class AgentPolicyOverridesService {
   async validateOverrides(
     organizationSetting: OrganizationSettingDocument,
     settingsDto: UpdateOrganizationSettingDto,
+    enabledModelIds: readonly string[],
   ): Promise<void> {
     const overrides = settingsDto.agentPolicy;
     if (!overrides) {
       return;
     }
-
-    const enabledModelIds = Array.isArray(settingsDto.enabledModelIds)
-      ? settingsDto.enabledModelIds
-      : (organizationSetting.enabledModelIds ?? []);
+    const enabled = new Set(enabledModelIds);
 
     const checks: Array<{
       categories: readonly ModelCategory[];
@@ -148,8 +148,7 @@ export class AgentPolicyOverridesService {
       const categorySet = new Set<string>(categories);
       const enabledInCategory = availableModels.filter(
         (model) =>
-          categorySet.has(model.category) &&
-          isModelOnAllowlist(model, enabledModelIds),
+          categorySet.has(model.category) && enabled.has(String(model.id)),
       );
       const isValid = enabledInCategory.some(
         (model) => model.id === value || model.key === value,

@@ -51,6 +51,7 @@ export * from './oauth/direct-message-capability.helper';
 export * from './oauth/parse-granted-oauth-scopes.helper';
 export * from './onboarding/signup-attribution.helper';
 export * from './onboarding/signup-brand-domain.helper';
+export * from './org-model-availability.helper';
 export * from './publisher/permission-scope-readiness.helper';
 export * from './publisher/publishing-diagnostics.helper';
 export * from './quality-routing.helper';
