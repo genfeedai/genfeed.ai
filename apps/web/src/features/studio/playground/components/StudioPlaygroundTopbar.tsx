@@ -1,14 +1,9 @@
 'use client';
 
-import { ViewType } from '@genfeedai/contracts';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
-import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
-import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
-import { SHELL_ICON_CLASS } from '@ui-constants/shell-chrome.constant';
-import { LayoutGrid, Rows3 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import type { UseStudioResultsFiltersReturn } from '@/features/studio/playground/hooks/useStudioResultsFilters';
@@ -23,61 +18,31 @@ export interface StudioPlaygroundTopbarProps
     | 'clearFilters'
     | 'resultSort'
     | 'resultType'
-    | 'resultsView'
     | 'search'
     | 'setResultSort'
     | 'setResultType'
-    | 'setResultsView'
     | 'setSearch'
   > {
   isLoadingGallery: boolean;
   refresh: () => Promise<void>;
 }
 
-/** Title, view switch, refresh, search and filters of the playground. */
+/** Refresh, search and filters of the playground. */
 export default function StudioPlaygroundTopbar({
   clearFilters,
   isLoadingGallery,
   refresh,
   resultSort,
   resultType,
-  resultsView,
   search,
   setResultSort,
   setResultType,
-  setResultsView,
   setSearch,
 }: StudioPlaygroundTopbarProps): ReactElement {
   const translate = useTranslations('pages.studioPlayground');
 
   return (
     <SectionTopbar
-      actions={
-        <SubbarControls
-          views={
-            <ViewMenu
-              activeView={resultsView}
-              onChange={(view) => {
-                if (view === ViewType.GRID || view === ViewType.LIST) {
-                  setResultsView(view);
-                }
-              }}
-              options={[
-                {
-                  icon: <Rows3 className={SHELL_ICON_CLASS} />,
-                  label: translate('viewList'),
-                  type: ViewType.LIST,
-                },
-                {
-                  icon: <LayoutGrid className={SHELL_ICON_CLASS} />,
-                  label: translate('viewGrid'),
-                  type: ViewType.GRID,
-                },
-              ]}
-            />
-          }
-        />
-      }
       refresh={
         <ButtonRefresh isRefreshing={isLoadingGallery} onClick={refresh} />
       }

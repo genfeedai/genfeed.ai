@@ -1,4 +1,5 @@
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -55,7 +56,13 @@ export class TransactionUtil {
           : undefined,
       );
     } catch (error) {
-      this.loggerService.error('Transaction aborted', {
+      // A write conflict, an exhausted pool or a dropped connection goes away
+      // on its own, and the caller (a webhook Replicate delivers again, a
+      // queued job) retries it, so it is not a fault of this code.
+      const log = isTransientDatabaseFailure(error)
+        ? this.loggerService.warn.bind(this.loggerService)
+        : this.loggerService.error.bind(this.loggerService);
+      log('Transaction aborted', {
         error: (error as Error)?.message,
         stack: (error as Error)?.stack,
       });

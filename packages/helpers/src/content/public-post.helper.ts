@@ -1,6 +1,9 @@
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import { stripHtmlToSingleLine } from '../security/strip-html.helper';
+import {
+  stripHtmlToPlainText,
+  stripHtmlToSingleLine,
+} from '../security/strip-html.helper';
 
 const PLATFORM_LABELS: Record<string, string> = {
   facebook: 'Facebook',
@@ -17,6 +20,20 @@ const PLATFORM_LABELS: Record<string, string> = {
 /** Post copy can carry editor HTML; cards and meta tags need plain text. */
 export function toPlainPostText(value: string | undefined): string {
   return stripHtmlToSingleLine(value);
+}
+
+const PARAGRAPH_BREAK_PATTERN = /\n{2,}/;
+
+/**
+ * A post's copy as paragraphs, for the page that shows it whole. Unlike
+ * {@link toPlainPostText} it keeps the author's paragraph breaks, so a long
+ * post is not one wall of text.
+ */
+export function toPostParagraphs(value: string | undefined): string[] {
+  return stripHtmlToPlainText(value)
+    .split(PARAGRAPH_BREAK_PATTERN)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
 }
 
 /** "Posted on X", or nothing for a post published on Genfeed itself. */

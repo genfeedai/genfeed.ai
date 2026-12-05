@@ -1,6 +1,5 @@
 import { type ModelDocument } from '@api/collections/models/schemas/model.schema';
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { isModelOnAllowlist } from '@api/collections/models/utils/enabled-model.util';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
@@ -274,10 +273,8 @@ export class RouterService {
   }
 
   /**
-   * Auto scoring stays inside the org allowlist. #3083 seeds an empty list
-   * with latest-major-version IDs (quality-biased). Lowest Cost used to pick
-   * from the full catalog (e.g. flux-schnell) and then 403 because that id
-   * was not in the seed.
+   * Auto scoring stays inside the models the organization can use, so Lowest
+   * Cost never picks a model dispatch would then refuse with 403.
    */
   private async restrictToEnabledModels(
     models: ModelDocument[],
@@ -287,25 +284,10 @@ export class RouterService {
       return models;
     }
 
-    const orgSettings = await this.orgSettingsService.findOne({
-      organizationId,
-    });
-    if (!orgSettings) {
-      return [];
-    }
-
-    const ensured =
-      await this.orgSettingsService.ensureEnabledModelIds(orgSettings);
-    const rawEnabledModelIds = ensured.enabledModelIds;
-    const enabledModelIds = Array.isArray(rawEnabledModelIds)
-      ? rawEnabledModelIds.filter((id): id is string => typeof id === 'string')
-      : [];
-
-    if (enabledModelIds.length === 0) {
-      return [];
-    }
-
-    return models.filter((model) => isModelOnAllowlist(model, enabledModelIds));
+    const enabledModelIds = new Set(
+      await this.orgSettingsService.resolveEnabledModelIds(organizationId),
+    );
+    return models.filter((model) => enabledModelIds.has(String(model.id)));
   }
 
   /**

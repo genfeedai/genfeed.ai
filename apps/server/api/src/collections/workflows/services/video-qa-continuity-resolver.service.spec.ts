@@ -25,12 +25,46 @@ const input = {
   videoUrl: 'https://cdn.test/video.mp4',
 };
 
+function visionModel(id: string, key: string) {
+  return {
+    capabilities: ['vision'],
+    description: null,
+    id,
+    isActive: true,
+    isProviderVariant: false,
+    isPublic: true,
+    key,
+    lifecycle: 'AVAILABLE',
+    organizationId: null,
+    recommendedFor: [],
+    supportsFeatures: [],
+  };
+}
+
 describe('VideoQaContinuityResolverService', () => {
+  it('skips a vision model the organization turned off', async () => {
+    const { llm, prisma, service } = createHarness();
+    prisma.organizationSetting.findUnique.mockResolvedValue({
+      defaultModel: null,
+      disabledModelKeys: ['openai/vision'],
+      enabledModelKeys: [],
+    });
+    prisma.model.findMany.mockResolvedValue([
+      visionModel('model-1', 'openai/vision'),
+    ]);
+
+    await expect(service.resolve(input)).resolves.toEqual({
+      skipReason: 'vision_model_unavailable',
+    });
+    expect(llm.chatCompletion).not.toHaveBeenCalled();
+  });
+
   it('returns an observable skip when no enabled vision model exists', async () => {
     const { llm, prisma, service } = createHarness();
     prisma.organizationSetting.findUnique.mockResolvedValue({
       defaultModel: null,
-      enabledModelIds: [],
+      disabledModelKeys: [],
+      enabledModelKeys: [],
     });
     prisma.model.findMany.mockResolvedValue([]);
 
@@ -44,17 +78,11 @@ describe('VideoQaContinuityResolverService', () => {
     const { llm, prisma, service } = createHarness();
     prisma.organizationSetting.findUnique.mockResolvedValue({
       defaultModel: 'openai/vision',
-      enabledModelIds: ['model-1'],
+      disabledModelKeys: [],
+      enabledModelKeys: [],
     });
     prisma.model.findMany.mockResolvedValue([
-      {
-        capabilities: ['vision'],
-        description: null,
-        id: 'model-1',
-        key: 'openai/vision',
-        recommendedFor: [],
-        supportsFeatures: [],
-      },
+      visionModel('model-1', 'openai/vision'),
     ]);
     llm.chatCompletion.mockResolvedValue({
       choices: [

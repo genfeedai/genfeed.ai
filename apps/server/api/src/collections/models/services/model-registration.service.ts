@@ -17,7 +17,6 @@ import {
 import { OrganizationSettingsService } from '../../organization-settings/services/organization-settings.service';
 import type { TrainingDocument } from '../../trainings/schemas/training.schema';
 import type { ModelDocument } from '../schemas/model.schema';
-import { isModelOnAllowlist } from '../utils/enabled-model.util';
 import {
   findUnpriceableModelIds,
   unpriceableModelsScope,
@@ -68,24 +67,25 @@ export class ModelRegistrationService {
       throw new RetiredModelException(modelKey, model.label);
     }
 
+    // Checked before the enabled set, which never holds an inactive model, so
+    // the caller learns the model is switched off rather than not enabled.
+    if (!model.isActive) {
+      throw new ForbiddenException('Model is not available for execution');
+    }
+
     if (!options.isAllowlistSkipped) {
-      // Organization enabled-model allowlist check. Seed an empty allowlist
-      // first (same contract as settings GET) so Demo/legacy orgs are not
-      // enable-none until someone opens Org Settings. A non-empty list is an
-      // explicit choice and ensureEnabledModelIds leaves it untouched.
-      const enabledModelIds = await this.readEnabledModelIds(organizationId);
+      // The catalog and the organization's own models, minus what it turned
+      // off, plus what it turned on outside the catalog.
+      const enabledModelIds =
+        await this.orgSettingsService.resolveEnabledModelIds(organizationId);
 
       if (enabledModelIds.length === 0) {
         throw new ForbiddenException('No models enabled for this workspace');
       }
 
-      if (!isModelOnAllowlist(model, enabledModelIds)) {
+      if (!enabledModelIds.includes(model.id)) {
         throw new ForbiddenException('Model not enabled for this organization');
       }
-    }
-
-    if (!model.isActive) {
-      throw new ForbiddenException('Model is not available for execution');
     }
 
     return model;
@@ -148,7 +148,8 @@ export class ModelRegistrationService {
     organizationId: string,
     categories: readonly string[],
   ): Promise<Array<{ category: string; key: string; label: string }>> {
-    const enabledModelIds = await this.readEnabledModelIds(organizationId);
+    const enabledModelIds =
+      await this.orgSettingsService.resolveEnabledModelIds(organizationId);
     if (enabledModelIds.length === 0) {
       return [];
     }
@@ -164,26 +165,23 @@ export class ModelRegistrationService {
       where: {
         ...platformOrTenantScope(organizationId),
         AND: [
-          {
-            OR: [
-              { id: { in: enabledModelIds } },
-              { key: { in: enabledModelIds } },
-            ],
-          },
+          { id: { in: enabledModelIds } },
+          ...(unpriceableIds.length > 0
+            ? [{ id: { notIn: unpriceableIds } }]
+            : []),
         ],
         category: { in: [...categories] },
         isActive: true,
         isDeleted: false,
         isProviderVariant: false,
         lifecycle: { not: ModelLifecycle.RETIRED },
-        ...(unpriceableIds.length > 0 ? { id: { notIn: unpriceableIds } } : {}),
       },
     });
 
     const models: Array<{ category: string; key: string; label: string }> = [];
     for (const row of rows) {
       const key = row.key.trim();
-      if (!key || !isModelOnAllowlist(row, enabledModelIds)) {
+      if (!key) {
         continue;
       }
       models.push({
@@ -193,21 +191,6 @@ export class ModelRegistrationService {
       });
     }
     return models;
-  }
-
-  private async readEnabledModelIds(organizationId: string): Promise<string[]> {
-    const orgSettings = await this.orgSettingsService.findOne({
-      organizationId,
-    });
-    const ensuredSettings = orgSettings
-      ? await this.orgSettingsService.ensureEnabledModelIds(orgSettings)
-      : orgSettings;
-    const enabledModelIds = (
-      ensuredSettings as { enabledModelIds?: unknown } | null
-    )?.enabledModelIds;
-    return Array.isArray(enabledModelIds)
-      ? enabledModelIds.filter((id): id is string => typeof id === 'string')
-      : [];
   }
 
   private async findVisibleModel(
@@ -226,16 +209,8 @@ export class ModelRegistrationService {
 
   async createFromTraining(training: TrainingDocument): Promise<ModelDocument> {
     try {
+      // An organization's own model is in its base set: no settings write.
       const newModel = await this.modelsService.createFromTraining(training);
-      const organizationId = newModel.organizationId;
-
-      if (organizationId && newModel.id) {
-        await this.orgSettingsService.addEnabledModel(
-          organizationId,
-          newModel.id,
-        );
-      }
-
       this.logger.log(
         `Created model ${newModel.key} from training ${training.id}`,
       );
@@ -285,47 +260,5 @@ export class ModelRegistrationService {
     this.logger.log(
       `Reconciled ${orphanedTrainings.length} orphaned trainings`,
     );
-  }
-
-  async reconcileEnabledModels(): Promise<void> {
-    const orgModels = await this.prisma.model.findMany({
-      where: {
-        organizationId: { not: null },
-        isActive: true,
-        isDeleted: false,
-      },
-      select: { id: true, organizationId: true },
-    });
-
-    const modelsByOrg = new Map<string, string[]>();
-    for (const model of orgModels) {
-      if (!model.organizationId) continue;
-      const orgKey = model.organizationId;
-      const modelIds = modelsByOrg.get(orgKey) ?? [];
-      modelIds.push(model.id);
-      modelsByOrg.set(orgKey, modelIds);
-    }
-
-    let repaired = 0;
-    for (const [orgId, modelIds] of modelsByOrg) {
-      const orgSettings = await this.orgSettingsService.findOne({
-        organizationId: orgId,
-      });
-      const enabledModelIds = Array.isArray(
-        (orgSettings as Record<string, unknown> | null)?.enabledModelIds,
-      )
-        ? ((orgSettings as Record<string, unknown>).enabledModelIds as string[])
-        : [];
-      const enabledSet = new Set<string>(enabledModelIds);
-
-      for (const modelId of modelIds) {
-        if (!enabledSet.has(modelId)) {
-          await this.orgSettingsService.addEnabledModel(orgId, modelId);
-          repaired++;
-        }
-      }
-    }
-
-    this.logger.log(`Reconciled ${repaired} enabledModelIds drift entries`);
   }
 }

@@ -761,7 +761,7 @@ describe('StripeWebhookSupportService', () => {
       ]);
     });
 
-    it('moves the organization to its new tier with the latest models, then refreshes its caches', async () => {
+    it('moves the organization to its new tier without touching its models, then refreshes its caches', async () => {
       const w = withSettings();
 
       await w.service.updateOrganizationTierAndModels(
@@ -772,7 +772,6 @@ describe('StripeWebhookSupportService', () => {
 
       expect(w.settings).toEqual([
         {
-          enabledModelIds: ['model_1', 'model_2'],
           id: 'os_1',
           organizationId: 'org_1',
           subscriptionTier: SubscriptionTier.SCALE,

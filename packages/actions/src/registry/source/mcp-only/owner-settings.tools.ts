@@ -2,7 +2,6 @@ import type { SourceTool } from '../../../interfaces/source-tool.interface';
 
 const bool = { type: 'boolean' } as const;
 const text = { type: 'string' } as const;
-const texts = { type: 'array', items: text } as const;
 
 /**
  * Organization settings an owner or admin changes in Settings. Secrets stay
@@ -15,7 +14,7 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
   {
     name: 'manage_organization_settings',
     description:
-      'Read or change the organization settings an owner or admin edits in Settings: MCP approvals, notification channels, watermark, generation and verification toggles, enabled models, default models, timezone, locale and daily publishing caps. read returns the stored settings. update changes only the fields sent and returns the stored settings; owners and admins only. The server keeps refusing plan limits, subscription tier, release access and onboarding state, and the tool adds no rule of its own. Provider keys and webhook secrets are never read or written here; those stay in the Genfeed app. Turning MCP approvals off (isMcpApprovalRequired false) changes nothing on the first call and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true.',
+      'Read or change the organization settings an owner or admin edits in Settings: MCP approvals, notification channels, watermark, generation and verification toggles, turning models on or off (modelChanges), default models, timezone, locale and daily publishing caps. read returns the stored settings. update changes only the fields sent and returns the stored settings; owners and admins only. The server keeps refusing plan limits, subscription tier, release access and onboarding state, and the tool adds no rule of its own. Provider keys and webhook secrets are never read or written here; those stay in the Genfeed app. Turning MCP approvals off (isMcpApprovalRequired false) changes nothing on the first call and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true.',
     creditCost: 0,
     requiredRole: 'user',
     parameters: {
@@ -43,7 +42,20 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
             defaultMusicModel: text,
             defaultVideoModel: text,
             defaultVoiceProvider: text,
-            enabledModelIds: texts,
+            modelChanges: {
+              type: 'array',
+              description:
+                'Models to turn on or off, by model key from get_generation_catalog. Only the models named change. read returns the resulting available models as enabledModelIds.',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                  isEnabled: bool,
+                  modelKey: text,
+                },
+                required: ['modelKey', 'isEnabled'],
+              },
+            },
             isAutoEvaluateEnabled: bool,
             isBrandVisionChecksEnabled: bool,
             isBreakoutAutoPublishEnabled: bool,

@@ -259,8 +259,8 @@ export class ModelsController extends BaseCRUDController<
     const findAllQuery = this.buildFindAllQuery(user, query);
     const where = { ...(findAllQuery.where ?? {}) } as Record<string, unknown>;
 
-    // Only the authenticated organization may self-heal its model allowlist.
-    // Authorization and the effective read tenant were resolved above.
+    // A member reads its own organization's models; a superadmin may read
+    // another organization's. Reading never writes the organization's settings.
     const authenticatedOrgId = request.context?.organizationId
       ? request.context.organizationId
       : null;
@@ -270,36 +270,14 @@ export class ModelsController extends BaseCRUDController<
       Boolean(requestedOrgId) &&
       (isSuperAdmin || requestedOrgId === authenticatedOrgId);
 
-    // Self-heal only the caller's current organization. A superadmin may read
-    // another organization's allowlist, but a list request must not create or
-    // patch that tenant's settings as a side effect.
     if (canReadRequestedOrg && requestedOrgId) {
-      const organizationSettingsService = this.getOrganizationSettingsService();
-      const organizationSettings =
-        requestedOrgId === authenticatedOrgId
-          ? await organizationSettingsService.ensureForOrganization(
-              requestedOrgId,
-            )
-          : await organizationSettingsService.findOne({
-              organizationId: requestedOrgId,
-            });
-      const enabledModelIds = organizationSettings?.enabledModelIds ?? [];
-
-      if (enabledModelIds.length > 0) {
-        const existingAnd = Array.isArray(where.AND) ? where.AND : [];
-        where.AND = [
-          ...existingAnd,
-          {
-            OR: [
-              { id: { in: enabledModelIds } },
-              { key: { in: enabledModelIds } },
-            ],
-          },
-        ];
-      } else {
-        // Strict mode: no settings or an empty allowlist enables no models.
-        where.id = { in: [] };
-      }
+      const enabledModelIds =
+        await this.getOrganizationSettingsService().resolveEnabledModelIds(
+          requestedOrgId,
+        );
+      const existingAnd = Array.isArray(where.AND) ? where.AND : [];
+      // An organization with nothing enabled sees no models.
+      where.AND = [...existingAnd, { id: { in: enabledModelIds } }];
     }
 
     // Superadmin-only rows: retired ones stop a run that picks them, and

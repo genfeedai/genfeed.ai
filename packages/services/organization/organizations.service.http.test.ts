@@ -519,72 +519,27 @@ describe('OrganizationsService HTTP methods', () => {
   });
 
   describe('toggleModel', () => {
-    function mockSettings(enabledModelIds: string[] | undefined): void {
-      http.get.mockResolvedValue(
-        axiosResponse(
-          resourceDocument({ enabledModelIds }, { id: 'settings_1' }),
-        ),
-      );
-    }
-
-    it('adds a model that is not yet enabled', async () => {
-      mockSettings(['m1']);
-      http.patch.mockResolvedValue(
-        axiosResponse(
-          resourceDocument(
-            { enabledModelIds: ['m1', 'm2'] },
-            {
-              id: 'settings_1',
-            },
-          ),
-        ),
-      );
-
-      const result = await service.toggleModel(orgId, 'm2', true);
-
-      expect(http.patch).toHaveBeenCalledWith(`/${orgId}/settings`, {
-        enabledModelIds: ['m1', 'm2'],
-      });
-      expect(result.enabledModelIds).toEqual(['m1', 'm2']);
-    });
-
-    it('returns current settings when the model is already enabled', async () => {
-      mockSettings(['m1']);
-
-      const result = await service.toggleModel(orgId, 'm1', true);
-
-      expect(http.patch).not.toHaveBeenCalled();
-      expect(result.enabledModelIds).toEqual(['m1']);
-    });
-
-    it('removes a model when disabling', async () => {
-      mockSettings(['m1', 'm2']);
+    it.each([
+      ['turns a model on', true],
+      ['turns a model off', false],
+    ])('%s with one model change by key', async (_label, isEnabled) => {
       http.patch.mockResolvedValue(
         axiosResponse(
           resourceDocument({ enabledModelIds: ['m1'] }, { id: 'settings_1' }),
         ),
       );
 
-      await service.toggleModel(orgId, 'm2', false);
-
-      expect(http.patch).toHaveBeenCalledWith(`/${orgId}/settings`, {
-        enabledModelIds: ['m1'],
-      });
-    });
-
-    it('treats missing enabledModelIds as an empty allowlist', async () => {
-      mockSettings(undefined);
-      http.patch.mockResolvedValue(
-        axiosResponse(
-          resourceDocument({ enabledModelIds: ['m9'] }, { id: 'settings_1' }),
-        ),
+      const result = await service.toggleModel(
+        orgId,
+        'google/veo-3',
+        isEnabled,
       );
 
-      await service.toggleModel(orgId, 'm9', true);
-
+      expect(http.get).not.toHaveBeenCalled();
       expect(http.patch).toHaveBeenCalledWith(`/${orgId}/settings`, {
-        enabledModelIds: ['m9'],
+        modelChanges: [{ isEnabled, modelKey: 'google/veo-3' }],
       });
+      expect(result.enabledModelIds).toEqual(['m1']);
     });
   });
 });

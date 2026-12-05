@@ -15,13 +15,17 @@ import { OrganizationSettingsService } from '@api/collections/organization-setti
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { isCloudDeployment } from '@genfeedai/config';
+import { ModelLifecycle } from '@genfeedai/contracts';
 import {
+  LOWEST_COST_AGENT_CHAT_MODEL_KEY,
   LOWEST_COST_IMAGE_MODEL_KEY,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 import { Prisma } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import type { ModuleRef } from '@nestjs/core';
 
 function makePrismaError(code: string): Prisma.PrismaClientKnownRequestError {
@@ -31,33 +35,64 @@ function makePrismaError(code: string): Prisma.PrismaClientKnownRequestError {
   });
 }
 
+type ModelRow = {
+  id: string;
+  isActive?: boolean;
+  isProviderVariant?: boolean;
+  isPublic?: boolean;
+  key: string;
+  lifecycle?: string;
+  organizationId?: string | null;
+};
+
+function modelRow(id: string, key: string, extra: Partial<ModelRow> = {}) {
+  return {
+    id,
+    isActive: true,
+    isProviderVariant: false,
+    isPublic: true,
+    key,
+    lifecycle: ModelLifecycle.AVAILABLE,
+    organizationId: null,
+    ...extra,
+  };
+}
+
 function makeService(
   nodeEnv = 'test',
   configGet?: ReturnType<typeof vi.fn>,
-  modelsService: { findAllActive: ReturnType<typeof vi.fn> } = {
-    findAllActive: vi.fn().mockResolvedValue([]),
-  },
+  models: ModelRow[] = [],
   organizationFindFirst: ReturnType<typeof vi.fn> = vi
     .fn()
     .mockResolvedValue({ id: 'org_1' }),
-): OrganizationSettingsService {
+  storedOverrides: {
+    disabledModelKeys: string[];
+    enabledModelKeys: string[];
+  } | null = null,
+) {
   const resolvedConfigGet =
     configGet ??
     vi.fn((key: string) => (key === 'NODE_ENV' ? nodeEnv : undefined));
-  return new OrganizationSettingsService(
-    {
-      organization: { findFirst: organizationFindFirst },
-      organizationSetting: {},
-    } as never,
+  const prisma = {
+    model: { findMany: vi.fn().mockResolvedValue(models) },
+    organization: { findFirst: organizationFindFirst },
+    organizationSetting: {
+      findFirst: vi.fn().mockResolvedValue(storedOverrides),
+      update: vi.fn().mockResolvedValue({}),
+    },
+  };
+  const service = new OrganizationSettingsService(
+    prisma as never,
     {
       debug: () => undefined,
       error: () => undefined,
       log: () => undefined,
       warn: () => undefined,
     } as unknown as LoggerService,
-    { get: () => modelsService } as unknown as ModuleRef,
+    { get: () => undefined } as unknown as ModuleRef,
     { get: resolvedConfigGet } as unknown as ConfigService,
   );
+  return Object.assign(service, { testPrisma: prisma });
 }
 
 afterEach(() => {
@@ -109,106 +144,215 @@ describe('OrganizationSettings Fastlane column compatibility', () => {
   });
 });
 
-describe('OrganizationSettingsService.ensureEnabledModelIds', () => {
-  it('seeds the allowlist when it is empty', async () => {
-    const service = makeService();
-    const patch = vi
-      .spyOn(service, 'patch')
-      .mockResolvedValue({ id: 'set_1' } as never);
-    vi.spyOn(service, 'getLowestCostModelIds').mockResolvedValue([
-      'model_1',
-      'model_2',
-    ]);
-    vi.spyOn(service, 'getLatestMajorVersionModelIds').mockResolvedValue([
-      'model_cloud_1',
-    ]);
+const CATALOG: ModelRow[] = [
+  modelRow('m_veo3', 'google/veo-3'),
+  modelRow('m_veo4', 'google/veo-4', {
+    lifecycle: ModelLifecycle.RECOMMENDED,
+  }),
+  modelRow('m_legacy', 'google/veo-2', { lifecycle: ModelLifecycle.LEGACY }),
+  modelRow('m_hidden', 'heygen/avatar-engine', { isPublic: false }),
+  modelRow('m_own', 'genfeedai/org-1/face', {
+    isPublic: false,
+    organizationId: 'org_1',
+  }),
+];
 
-    await service.ensureEnabledModelIds({
-      enabledModelIds: [],
-      id: 'set_1',
-    } as never);
+describe('OrganizationSettingsService.resolveEnabledModelIds', () => {
+  it('returns the catalog and own models when the organization changed nothing', async () => {
+    const service = makeService('test', undefined, CATALOG);
 
-    expect(patch).toHaveBeenCalledWith('set_1', {
-      enabledModelIds: ['model_1', 'model_2'],
+    await expect(
+      service.resolveEnabledModelIds('org_1', null),
+    ).resolves.toEqual(['m_veo3', 'm_veo4', 'm_own']);
+  });
+
+  it('drops turned-off models and adds turned-on ones from the stored overrides', async () => {
+    const service = makeService('test', undefined, CATALOG, undefined, {
+      disabledModelKeys: ['google/veo-4'],
+      enabledModelKeys: ['google/veo-2'],
+    });
+
+    await expect(service.resolveEnabledModelIds('org_1')).resolves.toEqual([
+      'm_veo3',
+      'm_legacy',
+      'm_own',
+    ]);
+    expect(
+      service.testPrisma.organizationSetting.findFirst,
+    ).toHaveBeenCalledWith({
+      select: { disabledModelKeys: true, enabledModelKeys: true },
+      where: { organizationId: 'org_1' },
     });
   });
 
-  it('reads NODE_ENV from ConfigService instead of process.env', async () => {
-    const configGet = vi.fn((key: string) =>
-      key === 'NODE_ENV' ? 'production' : undefined,
+  it('reads only live, non-variant, non-retired platform and own rows', async () => {
+    const service = makeService('test', undefined, CATALOG);
+
+    await service.resolveEnabledModelIds('org_1', null);
+
+    expect(service.testPrisma.model.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          isActive: true,
+          isDeleted: false,
+          isProviderVariant: false,
+          lifecycle: { not: ModelLifecycle.RETIRED },
+          OR: [{ organizationId: null }, { organizationId: 'org_1' }],
+        },
+      }),
     );
-    const service = makeService('production', configGet);
-    vi.spyOn(service, 'patch').mockResolvedValue({ id: 'set_1' } as never);
-    vi.spyOn(service, 'getLowestCostModelIds').mockResolvedValue(['cheap_1']);
-    vi.spyOn(service, 'getLatestMajorVersionModelIds').mockResolvedValue([
-      'quality_1',
-    ]);
+  });
+});
 
-    await service.ensureEnabledModelIds({
-      enabledModelIds: [],
-      id: 'set_1',
-    } as never);
+describe('OrganizationSettingsService.applyModelChanges', () => {
+  const setting = {
+    disabledModelKeys: [],
+    enabledModelKeys: [],
+    organizationId: 'org_1',
+  };
 
-    expect(configGet).toHaveBeenCalledWith('NODE_ENV');
+  it.each([
+    [
+      'turning a catalog model off records an opt-out',
+      [{ isEnabled: false, modelKey: 'google/veo-4' }],
+      {
+        disabledModelKeys: ['google/veo-4'],
+        enabledModelIds: ['m_veo3', 'm_own'],
+        enabledModelKeys: [],
+      },
+    ],
+    [
+      'turning a hidden model on records an opt-in',
+      [{ isEnabled: true, modelKey: 'heygen/avatar-engine' }],
+      {
+        disabledModelKeys: [],
+        enabledModelIds: ['m_veo3', 'm_veo4', 'm_hidden', 'm_own'],
+        enabledModelKeys: ['heygen/avatar-engine'],
+      },
+    ],
+  ])('%s', async (_label, changes, expected) => {
+    const service = makeService('test', undefined, CATALOG);
+
+    await expect(service.applyModelChanges(setting, changes)).resolves.toEqual(
+      expected,
+    );
   });
 
-  it('leaves a configured allowlist untouched so disabling a model sticks', async () => {
-    const service = makeService('test', undefined, {
-      findAllActive: vi
-        .fn()
-        .mockResolvedValue([{ id: 'model_1', key: 'google/nano-banana' }]),
-    });
-    const patch = vi.spyOn(service, 'patch');
-    const latest = vi.spyOn(service, 'getLatestMajorVersionModelIds');
-    const setting = { enabledModelIds: ['model_1'], id: 'set_1' } as never;
-
-    const result = await service.ensureEnabledModelIds(setting);
-
-    // model_2 is deliberately disabled — re-adding it here would resurrect it
-    // on every settings read and make the toggle impossible to switch off.
-    expect(result).toBe(setting);
-    expect(patch).not.toHaveBeenCalled();
-    expect(latest).not.toHaveBeenCalled();
+  it.each([
+    ['a retired model (not loaded as a candidate)', 'google/veo-1'],
+    ["another organization's model", 'genfeedai/org-2/face'],
+    ['an unknown key', 'nobody/nothing'],
+  ])('refuses %s', async (_label, modelKey) => {
+    const service = makeService('test', undefined, [
+      ...CATALOG,
+      modelRow('m_other', 'genfeedai/org-2/face', {
+        isPublic: false,
+        organizationId: 'org_2',
+      }),
+    ]);
+    // The query already leaves retired rows out; the rule refuses the rest.
+    await expect(
+      service.applyModelChanges(setting, [{ isEnabled: true, modelKey }]),
+    ).rejects.toThrow(`Model "${modelKey}" is not available`);
   });
 
-  it('re-seeds when every stored id is stale so all visible toggles are off', async () => {
-    const service = makeService('test', undefined, {
-      findAllActive: vi.fn().mockResolvedValue([]),
-    });
-    const patch = vi
-      .spyOn(service, 'patch')
-      .mockResolvedValue({ id: 'set_1' } as never);
-    vi.spyOn(service, 'getLowestCostModelIds').mockResolvedValue([
-      'live_1',
-      'live_2',
-    ]);
-    vi.spyOn(service, 'getLatestMajorVersionModelIds').mockResolvedValue([
-      'cloud_1',
+  it('refuses to turn the last model off', async () => {
+    const service = makeService('test', undefined, [
+      modelRow('m_veo3', 'google/veo-3'),
     ]);
 
-    await service.ensureEnabledModelIds({
-      enabledModelIds: ['dead_model'],
+    await expect(
+      service.applyModelChanges(setting, [
+        { isEnabled: false, modelKey: 'google/veo-3' },
+      ]),
+    ).rejects.toThrow(
+      'At least one model must remain enabled for the organization',
+    );
+  });
+});
+
+describe('OrganizationSettingsService.prepareModelSave', () => {
+  const setting = {
+    disabledModelKeys: ['google/veo-4'],
+    enabledModelKeys: [],
+    organizationId: 'org_1',
+  } as never;
+
+  it('keeps the stored overrides when the save changes no model', async () => {
+    const service = makeService('test', undefined, CATALOG);
+
+    await expect(service.prepareModelSave(setting)).resolves.toEqual({
+      enabledModelIds: ['m_veo3', 'm_own'],
+      overrides: null,
+    });
+  });
+
+  it('returns the new overrides and the enabled set they produce', async () => {
+    const service = makeService('test', undefined, CATALOG);
+
+    await expect(
+      service.prepareModelSave(setting, [
+        { isEnabled: true, modelKey: 'google/veo-4' },
+      ]),
+    ).resolves.toEqual({
+      enabledModelIds: ['m_veo3', 'm_veo4', 'm_own'],
+      overrides: { disabledModelKeys: [], enabledModelKeys: [] },
+    });
+  });
+});
+
+describe('OrganizationSettingsService.patchWithModelOverrides', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    [
+      'writes the overrides after the patch',
+      { disabledModelKeys: ['a/b'], enabledModelKeys: [] },
+      1,
+    ],
+    ['writes nothing more without overrides', null, 0],
+  ])('%s', async (_label, overrides, updates) => {
+    const service = makeService();
+    vi.spyOn(BaseService.prototype, 'patch').mockResolvedValue({
       id: 'set_1',
+      organizationId: 'org_1',
     } as never);
 
-    expect(patch).toHaveBeenCalledWith('set_1', {
-      enabledModelIds: ['live_1', 'live_2'],
+    const result = await service.patchWithModelOverrides(
+      'set_1',
+      { isWatermarkEnabled: true },
+      overrides,
+    );
+
+    expect(service.testPrisma.organizationSetting.update).toHaveBeenCalledTimes(
+      updates,
+    );
+    expect(result).toEqual({
+      id: 'set_1',
+      organizationId: 'org_1',
+      ...overrides,
     });
   });
 });
 
 describe('OrganizationSettingsService.ensureForOrganization', () => {
+  const PLATFORM: ModelRow[] = [
+    modelRow('chat', LOWEST_COST_AGENT_CHAT_MODEL_KEY),
+    modelRow('image', LOWEST_COST_IMAGE_MODEL_KEY),
+    modelRow('edit', MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5),
+    modelRow('avatar-iv', MODEL_KEYS.HEYGEN_AVATAR_IV),
+    modelRow('avatar-v', MODEL_KEYS.HEYGEN_AVATAR_V),
+    modelRow('premium', 'google/veo-4'),
+    modelRow('legacy', 'google/veo-2', { lifecycle: ModelLifecycle.LEGACY }),
+  ];
+
   it('rejects a missing or soft-deleted organization before reading or creating settings', async () => {
     const findActiveOrganization = vi.fn().mockResolvedValue(null);
-    const service = makeService(
-      'test',
-      undefined,
-      undefined,
-      findActiveOrganization,
-    );
+    const service = makeService('test', undefined, [], findActiveOrganization);
     const findOne = vi.spyOn(service, 'findOne');
     const create = vi.spyOn(service, 'create');
-    const lowestCost = vi.spyOn(service, 'getLowestCostModelIds');
 
     const failure = await service
       .ensureForOrganization('org_deleted')
@@ -221,18 +365,14 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
     });
     expect(findOne).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
-    expect(lowestCost).not.toHaveBeenCalled();
   });
 
   it('returns existing settings without creating a row', async () => {
     const service = makeService();
-    const existing = { enabledModelIds: ['model_1'], id: 'set_1' };
+    const existing = { disabledModelKeys: ['a/b'], id: 'set_1' };
     const findOne = vi
       .spyOn(service, 'findOne')
       .mockResolvedValue(existing as never);
-    vi.spyOn(service, 'ensureEnabledModelIds').mockResolvedValue(
-      existing as never,
-    );
     const create = vi.spyOn(service, 'create');
 
     const result = await service.ensureForOrganization('org_1');
@@ -240,35 +380,24 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
     expect(result).toBe(existing);
     expect(findOne).toHaveBeenCalledWith({ organizationId: 'org_1' }, [], {});
     expect(create).not.toHaveBeenCalled();
+    expect(
+      service.testPrisma.organizationSetting.update,
+    ).not.toHaveBeenCalled();
   });
 
-  it('creates once with lowest-cost defaults outside cloud production', async () => {
-    const service = makeService();
-    const created = {
-      enabledModelIds: ['model_low_cost_1'],
-      id: 'set_new',
-    };
+  it('creates once outside production and turns off every catalog model except the lowest-cost set', async () => {
+    const service = makeService('test', undefined, PLATFORM);
+    const created = { id: 'set_new', organizationId: 'org_1' };
     const findOne = vi.spyOn(service, 'findOne').mockResolvedValue(null);
-    const lowestCost = vi
-      .spyOn(service, 'getLowestCostModelIds')
-      .mockResolvedValue(['model_low_cost_1']);
-    const latestMajor = vi
-      .spyOn(service, 'getLatestMajorVersionModelIds')
-      .mockResolvedValue(['model_quality_1']);
     const create = vi
       .spyOn(service, 'create')
       .mockResolvedValue(created as never);
-    const ensureEnabledModelIds = vi.spyOn(service, 'ensureEnabledModelIds');
-    const patch = vi.spyOn(service, 'patch');
 
     const result = await service.ensureForOrganization('org_1');
 
     expect(findOne).toHaveBeenCalledWith({ organizationId: 'org_1' }, [], {});
-    expect(lowestCost).toHaveBeenCalledOnce();
-    expect(latestMajor).not.toHaveBeenCalled();
     expect(create).toHaveBeenCalledWith({
       brandsLimit: 0,
-      enabledModelIds: ['model_low_cost_1'],
       isAutoEvaluateEnabled: false,
       isBrandVisionChecksEnabled: false,
       isBreakoutAutoPublishEnabled: false,
@@ -293,53 +422,83 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
       timezone: 'UTC',
     });
     expect(create).toHaveBeenCalledOnce();
-    expect(ensureEnabledModelIds).not.toHaveBeenCalled();
-    expect(patch).not.toHaveBeenCalled();
-    expect(result).toBe(created);
+    // Avatar IV and the editing model stay on; Avatar V and the premium model
+    // are turned off; a legacy model is outside the catalog already.
+    const disabledModelKeys = [
+      MODEL_KEYS.HEYGEN_AVATAR_V,
+      'google/veo-4',
+    ].sort();
+    expect(service.testPrisma.organizationSetting.update).toHaveBeenCalledWith({
+      data: { disabledModelKeys },
+      where: { id: 'set_new', organizationId: 'org_1' },
+    });
+    expect(result).toEqual({ ...created, disabledModelKeys });
   });
 
-  it('creates once with cloud production defaults', async () => {
-    vi.mocked(isCloudDeployment).mockReturnValue(true);
-    const service = makeService('production');
-    const created = {
-      enabledModelIds: ['model_quality_1'],
-      id: 'set_new',
-    };
+  it('proves the request tenant on the platform catalog read a new organization makes', async () => {
+    const service = makeService('test', undefined, PLATFORM);
     vi.spyOn(service, 'findOne').mockResolvedValue(null);
-    const lowestCost = vi
-      .spyOn(service, 'getLowestCostModelIds')
-      .mockResolvedValue(['model_low_cost_1']);
-    const latestMajor = vi
-      .spyOn(service, 'getLatestMajorVersionModelIds')
-      .mockResolvedValue(['model_quality_1']);
+    vi.spyOn(service, 'create').mockResolvedValue({
+      id: 'set_new',
+      organizationId: 'org_new',
+    } as never);
+
+    await runWithTenantContext({ organizationId: 'org_creator' }, () =>
+      service.ensureForOrganization('org_new'),
+    );
+
+    const [args] = vi.mocked(service.testPrisma.model.findMany).mock.calls[0];
+    expect(args.where).toMatchObject({ organizationId: null });
+    expect(() =>
+      runWithTenantContext({ organizationId: 'org_creator' }, () =>
+        assertTenantScopedQuery({
+          args,
+          isCloud: true,
+          model: 'Model',
+          operation: 'findMany',
+          tenantModelNames: new Set(['Model']),
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  it('creates once in cloud production with no overrides, so the whole catalog is on', async () => {
+    vi.mocked(isCloudDeployment).mockReturnValue(true);
+    const service = makeService('production', undefined, PLATFORM);
+    const created = { id: 'set_new', organizationId: 'org_1' };
+    vi.spyOn(service, 'findOne').mockResolvedValue(null);
     const create = vi
       .spyOn(service, 'create')
       .mockResolvedValue(created as never);
-    const ensureEnabledModelIds = vi.spyOn(service, 'ensureEnabledModelIds');
-    const patch = vi.spyOn(service, 'patch');
 
     const result = await service.ensureForOrganization('org_1');
 
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        enabledModelIds: ['model_quality_1'],
-        isGenerateArticlesEnabled: false,
-        organizationId: 'org_1',
-      }),
-    );
-    expect(latestMajor).toHaveBeenCalledOnce();
-    expect(lowestCost).not.toHaveBeenCalled();
     expect(create).toHaveBeenCalledOnce();
-    expect(ensureEnabledModelIds).not.toHaveBeenCalled();
-    expect(patch).not.toHaveBeenCalled();
+    expect(service.testPrisma.model.findMany).not.toHaveBeenCalled();
+    expect(
+      service.testPrisma.organizationSetting.update,
+    ).not.toHaveBeenCalled();
     expect(result).toBe(created);
+  });
+
+  it('reads NODE_ENV from ConfigService instead of process.env', async () => {
+    vi.mocked(isCloudDeployment).mockReturnValue(true);
+    const configGet = vi.fn((key: string) =>
+      key === 'NODE_ENV' ? 'production' : undefined,
+    );
+    const service = makeService('production', configGet);
+    vi.spyOn(service, 'findOne').mockResolvedValue(null);
+    vi.spyOn(service, 'create').mockResolvedValue({ id: 'set_new' } as never);
+
+    await service.ensureForOrganization('org_1');
+
+    expect(configGet).toHaveBeenCalledWith('NODE_ENV');
   });
 
   it('starts a cloud organization without Storyboard', async () => {
     vi.mocked(isCloudDeployment).mockReturnValue(true);
     const service = makeService();
     vi.spyOn(service, 'findOne').mockResolvedValue(null);
-    vi.spyOn(service, 'getLowestCostModelIds').mockResolvedValue(['model_1']);
     const create = vi
       .spyOn(service, 'create')
       .mockResolvedValue({ id: 'set_new' } as never);
@@ -355,27 +514,19 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
 
   it('re-reads after a unique constraint race', async () => {
     const service = makeService();
-    const raced = { enabledModelIds: ['model_1'], id: 'set_raced' };
+    const raced = { id: 'set_raced' };
     const findOne = vi
       .spyOn(service, 'findOne')
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(raced as never);
-    vi.spyOn(service, 'getLowestCostModelIds').mockResolvedValue([
-      'model_low_cost_1',
-    ]);
     const create = vi
       .spyOn(service, 'create')
       .mockRejectedValue(makePrismaError('P2002'));
-    vi.spyOn(service, 'ensureEnabledModelIds').mockResolvedValue(
-      raced as never,
-    );
 
     const result = await service.ensureForOrganization('org_1');
 
     expect(result).toBe(raced);
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ enabledModelIds: ['model_low_cost_1'] }),
-    );
+    expect(create).toHaveBeenCalledOnce();
     expect(findOne).toHaveBeenNthCalledWith(
       1,
       { organizationId: 'org_1' },
@@ -394,9 +545,6 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
     const service = makeService();
     const failure = new Error('database unavailable');
     const findOne = vi.spyOn(service, 'findOne').mockResolvedValue(null);
-    vi.spyOn(service, 'getLowestCostModelIds').mockResolvedValue([
-      'model_low_cost_1',
-    ]);
     vi.spyOn(service, 'create').mockRejectedValue(failure);
 
     await expect(service.ensureForOrganization('org_1')).rejects.toBe(failure);
@@ -407,9 +555,6 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
   it('rethrows null failures without masking the original rejection', async () => {
     const service = makeService();
     vi.spyOn(service, 'findOne').mockResolvedValue(null);
-    vi.spyOn(service, 'getLowestCostModelIds').mockResolvedValue([
-      'model_low_cost_1',
-    ]);
     vi.spyOn(service, 'create').mockRejectedValue(null);
 
     await expect(service.ensureForOrganization('org_1')).rejects.toBeNull();
@@ -418,9 +563,6 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
   it('maps a missing organization relation to the canonical 404', async () => {
     const service = makeService();
     vi.spyOn(service, 'findOne').mockResolvedValue(null);
-    vi.spyOn(service, 'getLowestCostModelIds').mockResolvedValue([
-      'model_low_cost_1',
-    ]);
     vi.spyOn(service, 'create').mockRejectedValue(makePrismaError('P2003'));
 
     const failure = await service
@@ -439,9 +581,6 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
     const service = makeService();
     const conflict = makePrismaError('P2002');
     const findOne = vi.spyOn(service, 'findOne').mockResolvedValue(null);
-    vi.spyOn(service, 'getLowestCostModelIds').mockResolvedValue([
-      'model_low_cost_1',
-    ]);
     vi.spyOn(service, 'create').mockRejectedValue(conflict);
 
     await expect(service.ensureForOrganization('org_1')).rejects.toBe(conflict);
@@ -453,34 +592,6 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
       [],
       {},
     );
-  });
-});
-
-describe('editing bootstrap default', () => {
-  it('includes the dedicated editing model in the initial local allowlist alongside the ordinary generation default', async () => {
-    const service = makeService('test', undefined, {
-      findAllActive: vi.fn().mockResolvedValue([
-        { id: 'image-default', key: LOWEST_COST_IMAGE_MODEL_KEY },
-        {
-          id: 'edit-default',
-          key: MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5,
-        },
-        { id: 'unrelated', key: 'other/model' },
-      ]),
-    });
-    expect(await service.getLowestCostModelIds()).toEqual([
-      'image-default',
-      'edit-default',
-    ]);
-  });
-  it('enables Avatar IV, never Avatar V, so new workspaces keep avatar generation', async () => {
-    const service = makeService('test', undefined, {
-      findAllActive: vi.fn().mockResolvedValue([
-        { id: 'avatar-iv', key: MODEL_KEYS.HEYGEN_AVATAR_IV },
-        { id: 'avatar-v', key: MODEL_KEYS.HEYGEN_AVATAR_V },
-      ]),
-    });
-    expect(await service.getLowestCostModelIds()).toEqual(['avatar-iv']);
   });
 });
 
@@ -523,7 +634,7 @@ describe('OrganizationSettingsService.findOne paid-access hint', () => {
       isSubscriptionGatedFresh: vi.fn().mockResolvedValue(isGated),
     };
     const service = new OrganizationSettingsService(
-      {} as never,
+      { model: { findMany: vi.fn().mockResolvedValue([]) } } as never,
       { warn: () => undefined } as unknown as LoggerService,
       { get: () => paidAccess } as unknown as ModuleRef,
       { get: vi.fn() } as unknown as ConfigService,

@@ -1,6 +1,3 @@
-import type { ModelDocument } from '@api/collections/models/schemas/model.schema';
-import { ModelsService } from '@api/collections/models/services/models.service';
-import { allowlistHasLiveModel } from '@api/collections/models/utils/enabled-model.util';
 import { CreateOrganizationSettingDto } from '@api/collections/organization-settings/dto/create-organization-setting.dto';
 import { UpdateOrganizationSettingDto } from '@api/collections/organization-settings/dto/update-organization-setting.dto';
 import type { OrganizationSettingDocument } from '@api/collections/organization-settings/schemas/organization-setting.schema';
@@ -24,6 +21,7 @@ import { hasOrganizationBilling, isCloudDeployment } from '@genfeedai/config';
 import {
   ActivitySource,
   CreditTransactionCategory,
+  ModelLifecycle,
 } from '@genfeedai/contracts';
 import type { PublishingQuotaTier } from '@genfeedai/contracts/constants';
 import {
@@ -41,15 +39,33 @@ import {
   ONBOARDING_JOURNEY_MISSIONS,
   type OnboardingJourneyMissionId,
 } from '@genfeedai/contracts/types';
+import {
+  applyOrgModelToggle,
+  isModelCallableForOrg,
+  isModelInOrgBaseSet,
+  type OrgModelOverrides,
+  resolveOrgEnabledModels,
+} from '@genfeedai/helpers';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { platformTenantProof } from '@libs/prisma/platform-scope';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
-const MODEL_VERSION_PATTERN = /-(\d+)(?:\.(\d+))?(?:-|$)/;
+/**
+ * The models a new organization keeps outside production. Avatar IV is the
+ * cheaper avatar engine and renders every priced look type.
+ */
+const LOWEST_COST_MODEL_KEYS: readonly string[] = [
+  LOWEST_COST_AGENT_CHAT_MODEL_KEY,
+  LOWEST_COST_IMAGE_MODEL_KEY,
+  LOWEST_COST_VIDEO_MODEL_KEY,
+  MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5,
+  MODEL_KEYS.HEYGEN_AVATAR_IV,
+];
 
 /** Ledger reference namespace of every Stripe checkout credit-pack grant. */
 const CREDIT_PACK_REFERENCE_PREFIX = 'stripe-checkout-session:';
@@ -61,8 +77,6 @@ export class OrganizationSettingsService extends BaseService<
   CreateOrganizationSettingDto,
   UpdateOrganizationSettingDto
 > {
-  private modelsService!: ModelsService;
-
   constructor(
     public readonly prisma: PrismaService,
     public readonly logger: LoggerService,
@@ -97,8 +111,12 @@ export class OrganizationSettingsService extends BaseService<
     populate: PopulateInput = [],
     options: { includePaidHint?: boolean } = {},
   ): Promise<OrganizationSettingDocument | null> {
-    const settings = await super.findOne(params, populate);
-    if (!settings) return null;
+    const found = await super.findOne(params, populate);
+    if (!found) return null;
+    // Clients read the computed list; server callers resolve it themselves.
+    const settings = options.includePaidHint
+      ? await this.withEnabledModelIds(found)
+      : found;
     if (!settings.hasOrganizationBilling)
       return { ...settings, hasPaidModuleSubscription: true };
     if (!options.includePaidHint) return settings;
@@ -258,26 +276,218 @@ export class OrganizationSettingsService extends BaseService<
     data.moduleOverrides = overrides;
   }
 
-  private getModelsService(): ModelsService {
-    const modelsService =
-      this.modelsService ??
-      this.moduleRef.get(ModelsService, { strict: false });
-
-    if (!modelsService) {
-      throw new Error('ModelsService not available');
+  /**
+   * Outside production a new organization starts on the lowest-cost models
+   * only: every other catalog model is recorded as turned off. In production
+   * it starts with no overrides, so it has the whole catalog.
+   */
+  private async resolveCreationModelOverrides(): Promise<{
+    disabledModelKeys?: string[];
+  }> {
+    if (
+      !shouldUseLowestCostModelDefaults({
+        isCloud: isCloudDeployment(),
+        nodeEnv: this.configService.get('NODE_ENV'),
+      })
+    ) {
+      return {};
     }
-
-    this.modelsService = modelsService;
-    return modelsService;
+    const lowestCostKeys: ReadonlySet<string> = new Set(LOWEST_COST_MODEL_KEYS);
+    const platformModels = await this.loadModelCandidates(null);
+    return {
+      disabledModelKeys: platformModels
+        .filter(
+          (model) =>
+            isModelInOrgBaseSet(model, '') && !lowestCostKeys.has(model.key),
+        )
+        .map((model) => model.key)
+        .sort(),
+    };
   }
 
-  private async resolveDefaultEnabledModelIds(): Promise<string[]> {
-    return shouldUseLowestCostModelDefaults({
-      isCloud: isCloudDeployment(),
-      nodeEnv: this.configService.get('NODE_ENV'),
-    })
-      ? this.getLowestCostModelIds()
-      : this.getLatestMajorVersionModelIds();
+  /**
+   * The rows the availability rule runs over: live, non-variant, non-retired
+   * platform models plus the organization's own (`null` = platform only).
+   */
+  private async loadModelCandidates(organizationId: string | null) {
+    // sql-risk-audit: ignore unbounded-read -- The model catalog (hundreds of rows) plus one organization's own models, seven narrow columns.
+    // tenant-scope-ignore: platform catalog rows plus this organization's own rows, with isDeleted:false; other tenants never match
+    return this.prisma.model.findMany({
+      orderBy: { key: 'asc' },
+      select: {
+        id: true,
+        isActive: true,
+        isProviderVariant: true,
+        isPublic: true,
+        key: true,
+        lifecycle: true,
+        organizationId: true,
+      },
+      where: {
+        isActive: true,
+        isDeleted: false,
+        isProviderVariant: false,
+        lifecycle: { not: ModelLifecycle.RETIRED },
+        // Platform-only reads (organization creation) carry the active
+        // tenant as guard proof; the organizationId filter picks the rows.
+        ...(organizationId
+          ? { OR: [{ organizationId: null }, { organizationId }] }
+          : { AND: platformTenantProof(), organizationId: null }),
+      },
+    });
+  }
+
+  private async readModelOverrides(
+    organizationId: string,
+  ): Promise<OrgModelOverrides | null> {
+    return this.prisma.organizationSetting.findFirst({
+      select: { disabledModelKeys: true, enabledModelKeys: true },
+      where: { organizationId },
+    });
+  }
+
+  /**
+   * Ids of the models the organization can use: catalog models and its own,
+   * minus the ones it turned off, plus the ones outside the catalog it turned
+   * on. Nothing is stored per organization except those two lists, so a new or
+   * retired model needs no write to any organization.
+   */
+  async resolveEnabledModelIds(
+    organizationId: string,
+    overrides?: OrgModelOverrides | null,
+  ): Promise<string[]> {
+    const [candidates, stored] = await Promise.all([
+      this.loadModelCandidates(organizationId),
+      overrides === undefined
+        ? this.readModelOverrides(organizationId)
+        : Promise.resolve(overrides),
+    ]);
+    return resolveOrgEnabledModels(candidates, organizationId, stored).map(
+      (model) => model.id,
+    );
+  }
+
+  /**
+   * The model side of a settings save: the overrides `changes` produce (null
+   * when there are none, so the stored lists stay as they are) and the
+   * enabled model ids that result.
+   */
+  async prepareModelSave(
+    setting: OrganizationSettingDocument,
+    changes: ReadonlyArray<{ modelKey: string; isEnabled: boolean }> = [],
+  ): Promise<{
+    enabledModelIds: string[];
+    overrides: {
+      disabledModelKeys: string[];
+      enabledModelKeys: string[];
+    } | null;
+  }> {
+    if (changes.length === 0) {
+      return {
+        enabledModelIds: await this.resolveEnabledModelIds(
+          setting.organizationId,
+          setting,
+        ),
+        overrides: null,
+      };
+    }
+    const { enabledModelIds, ...overrides } = await this.applyModelChanges(
+      setting,
+      changes,
+    );
+    return { enabledModelIds, overrides };
+  }
+
+  /**
+   * Saves a settings patch together with the model overrides from
+   * {@link prepareModelSave}. The overrides are not client-writable fields of
+   * the settings DTO, so they are written here, right after the patch.
+   */
+  async patchWithModelOverrides(
+    id: string,
+    settings: UpdateOrganizationSettingDto,
+    overrides: {
+      disabledModelKeys: string[];
+      enabledModelKeys: string[];
+    } | null,
+  ): Promise<OrganizationSettingDocument> {
+    const patched = await this.patch(id, settings);
+    if (!overrides) return patched;
+    await this.prisma.organizationSetting.update({
+      data: {
+        disabledModelKeys: overrides.disabledModelKeys,
+        enabledModelKeys: overrides.enabledModelKeys,
+      },
+      where: { id, organizationId: patched.organizationId },
+    });
+    return { ...patched, ...overrides };
+  }
+
+  private async withEnabledModelIds(
+    settings: OrganizationSettingDocument,
+  ): Promise<OrganizationSettingDocument> {
+    if (!settings.organizationId) return settings;
+    return {
+      ...settings,
+      enabledModelIds: await this.resolveEnabledModelIds(
+        settings.organizationId,
+        {
+          disabledModelKeys: settings.disabledModelKeys ?? [],
+          enabledModelKeys: settings.enabledModelKeys ?? [],
+        },
+      ),
+    };
+  }
+
+  /**
+   * Applies model on/off changes to the stored overrides and returns the new
+   * lists with the resulting enabled model ids. A key must name a model the
+   * organization could use: a retired, inactive, variant or other
+   * organization's model is refused. At least one model must stay enabled.
+   */
+  async applyModelChanges(
+    setting: Pick<
+      OrganizationSettingDocument,
+      'disabledModelKeys' | 'enabledModelKeys' | 'organizationId'
+    >,
+    changes: ReadonlyArray<{ modelKey: string; isEnabled: boolean }>,
+  ): Promise<{
+    disabledModelKeys: string[];
+    enabledModelIds: string[];
+    enabledModelKeys: string[];
+  }> {
+    const organizationId = setting.organizationId;
+    const candidates = await this.loadModelCandidates(organizationId);
+    const byKey = new Map(candidates.map((model) => [model.key, model]));
+    let overrides = {
+      disabledModelKeys: [...(setting.disabledModelKeys ?? [])],
+      enabledModelKeys: [...(setting.enabledModelKeys ?? [])],
+    };
+    for (const change of changes) {
+      const model = byKey.get(change.modelKey.trim());
+      if (!model || !isModelCallableForOrg(model, organizationId)) {
+        throw new BadRequestException(
+          `Model "${change.modelKey}" is not available to this organization`,
+        );
+      }
+      overrides = applyOrgModelToggle(
+        model,
+        organizationId,
+        change.isEnabled,
+        overrides,
+      );
+    }
+    const enabledModelIds = resolveOrgEnabledModels(
+      candidates,
+      organizationId,
+      overrides,
+    ).map((model) => model.id);
+    if (enabledModelIds.length === 0) {
+      throw new BadRequestException(
+        'At least one model must remain enabled for the organization',
+      );
+    }
+    return { ...overrides, enabledModelIds };
   }
 
   /**
@@ -326,61 +536,9 @@ export class OrganizationSettingsService extends BaseService<
   }
 
   /**
-   * Seed the allowlist for organizations created before the Prisma allowlist
-   * migration, which have an empty enabledModelIds array.
-   *
-   * Seeding only — never a merge. This runs on every settings read, so folding
-   * in "missing" models would re-enable everything an org deliberately turned
-   * off before the next request could observe the change, making the model
-   * toggles impossible to switch off. A non-empty allowlist that still
-   * matches at least one live model is an explicit choice and is returned
-   * untouched. A non-empty list of ids/keys that match nothing in the
-   * registry is stale (all visible toggles off) and is re-seeded like empty.
-   * Deliberate additions go through `addEnabledModel` or a settings PATCH.
-   */
-  async ensureEnabledModelIds(
-    setting: OrganizationSettingDocument,
-  ): Promise<OrganizationSettingDocument> {
-    const currentEnabledModelIds = Array.isArray(setting.enabledModelIds)
-      ? setting.enabledModelIds.filter(
-          (id): id is string => typeof id === 'string' && id.length > 0,
-        )
-      : [];
-
-    if (currentEnabledModelIds.length > 0) {
-      const liveMatches = await this.getModelsService().findAllActive({
-        OR: [
-          { id: { in: currentEnabledModelIds } },
-          { key: { in: currentEnabledModelIds } },
-        ],
-      });
-      if (allowlistHasLiveModel(currentEnabledModelIds, liveMatches ?? [])) {
-        return setting;
-      }
-    }
-
-    const enabledModelIds = await this.resolveDefaultEnabledModelIds();
-    if (enabledModelIds.length === 0) {
-      return setting;
-    }
-
-    const reseeded = await this.patch(setting.id, {
-      enabledModelIds,
-    });
-    // The read-only hints come from this request's findOne; a write result
-    // never carries them, so keep the resolved values.
-    return {
-      ...reseeded,
-      hasPaidModuleSubscription: setting.hasPaidModuleSubscription ?? null,
-      hasPurchasedCredits: setting.hasPurchasedCredits ?? null,
-      publishingQuotaTier: setting.publishingQuotaTier ?? null,
-    };
-  }
-
-  /**
-   * Settings reads (including the org models allowlist) must not 404 when the
-   * row is missing. Demo/cloud orgs created before settings were required, or
-   * rows lost in a migration, still have to toggle models.
+   * Settings reads must not 404 when the row is missing. Demo/cloud orgs
+   * created before settings were required, or rows lost in a migration, still
+   * have to toggle models.
    */
   async ensureForOrganization(
     organizationId: string,
@@ -396,15 +554,14 @@ export class OrganizationSettingsService extends BaseService<
 
     const existing = await this.findOne({ organizationId }, [], options);
     if (existing) {
-      return this.ensureEnabledModelIds(existing);
+      return existing;
     }
 
-    const enabledModelIds = await this.resolveDefaultEnabledModelIds();
+    const modelOverrides = await this.resolveCreationModelOverrides();
 
     try {
       const created = await this.create({
         brandsLimit: 0,
-        enabledModelIds,
         isAutoEvaluateEnabled: false,
         isBrandVisionChecksEnabled: false,
         isBreakoutAutoPublishEnabled: false,
@@ -433,7 +590,19 @@ export class OrganizationSettingsService extends BaseService<
         seatsLimit: DEFAULT_FREE_SEATS,
         timezone: 'UTC',
       });
-      return created;
+      if (!modelOverrides.disabledModelKeys?.length) {
+        return options.includePaidHint
+          ? this.withEnabledModelIds(created)
+          : created;
+      }
+      await this.prisma.organizationSetting.update({
+        data: modelOverrides,
+        where: { id: created.id, organizationId },
+      });
+      const withOverrides = { ...created, ...modelOverrides };
+      return options.includePaidHint
+        ? this.withEnabledModelIds(withOverrides)
+        : withOverrides;
     } catch (error: unknown) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
         throw error;
@@ -451,7 +620,7 @@ export class OrganizationSettingsService extends BaseService<
       if (!raced) {
         throw error;
       }
-      return this.ensureEnabledModelIds(raced);
+      return raced;
     }
   }
 
@@ -480,143 +649,6 @@ export class OrganizationSettingsService extends BaseService<
       data: { webhookDeliveryStatus: toPrismaJson(status) },
       where: { id: setting.id, organizationId },
     });
-  }
-
-  async getLowestCostModelIds(): Promise<string[]> {
-    const lowestCostKeys: ReadonlySet<string> = new Set([
-      LOWEST_COST_AGENT_CHAT_MODEL_KEY,
-      LOWEST_COST_IMAGE_MODEL_KEY,
-      LOWEST_COST_VIDEO_MODEL_KEY,
-      MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5,
-      // Avatar renders route through the allowlist; Avatar IV is the
-      // cheaper engine and renders every priced look type.
-      MODEL_KEYS.HEYGEN_AVATAR_IV,
-    ]);
-    const activeModels = await this.getModelsService().findAllActive({
-      organizationId: null,
-    });
-
-    return (activeModels ?? [])
-      .filter((model) => lowestCostKeys.has(model.key ?? ''))
-      .map((model) => model.id);
-  }
-
-  /**
-   * Get the latest major versions of all active models
-   * Filters out older major versions (e.g., veo-2 when veo-3 exists)
-   * Returns model IDs.
-   */
-  async getLatestMajorVersionModelIds(): Promise<string[]> {
-    // Fetch all active models — scope to system models only.
-    const activeModels = await this.getModelsService().findAllActive({
-      organizationId: null,
-    });
-
-    if (!activeModels || activeModels.length === 0) {
-      return [];
-    }
-
-    // Parse model keys to extract base name and version
-    interface ParsedModel {
-      model: ModelDocument;
-      base: string;
-      major: number;
-      minor: number;
-    }
-
-    const parsedModels: ParsedModel[] = activeModels.map((model) => {
-      const parsed = this.parseModelKey(model.key ?? '');
-      return {
-        base: parsed.base,
-        major: parsed.major,
-        minor: parsed.minor,
-        model,
-      };
-    });
-
-    // Group by base name
-    const grouped = new Map<string, ParsedModel[]>();
-    parsedModels.forEach((parsed) => {
-      if (!grouped.has(parsed.base)) {
-        grouped.set(parsed.base, []);
-      }
-      grouped.get(parsed.base)?.push(parsed);
-    });
-
-    // For each group, find highest major version and keep all models from that version
-    const filteredModelIds: string[] = [];
-
-    grouped.forEach((group) => {
-      const maxMajor = Math.max(...group.map((item) => item.major));
-
-      // Keep all models from the highest major version (including all minor versions)
-      group.forEach((item) => {
-        if (item.major === maxMajor) {
-          filteredModelIds.push(String(item.model.id));
-        }
-      });
-    });
-
-    return filteredModelIds;
-  }
-
-  /**
-   * Parse model key to extract base name and version
-   * Examples:
-   *   "google/veo-3" -> { base: "google/veo", major: 3, minor: 0 }
-   *   "google/veo-3.1" -> { base: "google/veo", major: 3, minor: 1 }
-   *   "google/imagen-4-fast" -> { base: "google/imagen", major: 4, minor: 0 }
-   */
-  private parseModelKey(key: string): {
-    base: string;
-    major: number;
-    minor: number;
-  } {
-    // Match version number after a hyphen (e.g., "-3", "-3.1", "-4-fast")
-    const versionMatch = key.match(MODEL_VERSION_PATTERN);
-
-    if (!versionMatch) {
-      // No version found
-      return {
-        base: key,
-        major: 0,
-        minor: 0,
-      };
-    }
-
-    const major = parseInt(versionMatch[1], 10);
-    const minor = versionMatch[2] ? parseInt(versionMatch[2], 10) : 0;
-
-    // Extract base name (everything before the version number)
-    const versionStartIndex = versionMatch.index ?? 0;
-    const base = key.substring(0, versionStartIndex);
-
-    return {
-      base,
-      major,
-      minor,
-    };
-  }
-
-  /**
-   * Atomically add a model to an organization's enabled model IDs.
-   */
-  async addEnabledModel(
-    organizationId: string,
-    modelId: string,
-  ): Promise<void> {
-    const setting = await this.prisma.organizationSetting.findFirst({
-      where: { organizationId },
-      select: { enabledModelIds: true, id: true },
-    });
-    if (!setting) return;
-    const existing = setting.enabledModelIds;
-    if (!existing.includes(modelId)) {
-      await this.prisma.organizationSetting.update({
-        data: { enabledModelIds: { push: modelId } },
-        where: { id: setting.id, organizationId },
-      });
-    }
   }
 
   async ensureJourneyState(

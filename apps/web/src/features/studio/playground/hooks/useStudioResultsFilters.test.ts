@@ -1,4 +1,4 @@
-import { IngredientStatus, ViewType } from '@genfeedai/contracts';
+import { IngredientStatus } from '@genfeedai/contracts';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { useStudioResultsFilters } from '@/features/studio/playground/hooks/useStudioResultsFilters';
@@ -28,13 +28,27 @@ const portrait: StudioPlaygroundJob = {
 const jobs = [sunset, clip, portrait];
 
 describe('useStudioResultsFilters', () => {
-  it('shows every job newest first in a grid by default', () => {
+  it('shows every job newest first by default', () => {
     const { result } = renderHook(() => useStudioResultsFilters(jobs));
 
     expect(result.current.visibleJobs).toEqual([sunset, clip, portrait]);
     expect(result.current.resultType).toBe('all');
     expect(result.current.resultSort).toBe('newest');
-    expect(result.current.resultsView).toBe(ViewType.GRID);
+  });
+
+  it('keeps the results a single masonry grid, with no view switch to toggle', () => {
+    const { result } = renderHook(() => useStudioResultsFilters(jobs));
+
+    expect(Object.keys(result.current).sort()).toEqual([
+      'clearFilters',
+      'resultSort',
+      'resultType',
+      'search',
+      'setResultSort',
+      'setResultType',
+      'setSearch',
+      'visibleJobs',
+    ]);
   });
 
   it('narrows by search text and type together', () => {

@@ -37,8 +37,7 @@ describe('RouterService', () => {
   let modelsService: vi.Mocked<ModelsService>;
   let loggerService: vi.Mocked<LoggerService>;
   let orgSettingsService: {
-    ensureEnabledModelIds: ReturnType<typeof vi.fn>;
-    findOne: ReturnType<typeof vi.fn>;
+    resolveEnabledModelIds: ReturnType<typeof vi.fn>;
   };
 
   const createMockModel = (overrides: Record<string, unknown> = {}) =>
@@ -84,8 +83,7 @@ describe('RouterService', () => {
     };
 
     const mockOrgSettingsService = {
-      ensureEnabledModelIds: vi.fn(async (setting: unknown) => setting),
-      findOne: vi.fn(),
+      resolveEnabledModelIds: vi.fn().mockResolvedValue([]),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -974,14 +972,9 @@ describe('RouterService', () => {
           nanoBanana,
           fluxSchnell,
         ]);
-        orgSettingsService.findOne.mockResolvedValue({
-          enabledModelIds: [],
-          id: testId('setting'),
-        });
-        orgSettingsService.ensureEnabledModelIds.mockResolvedValue({
-          enabledModelIds: [nanoBananaId],
-          id: testId('setting'),
-        });
+        orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+          nanoBananaId,
+        ]);
 
         const result = await service.selectModel({
           category: ModelCategory.IMAGE,
@@ -991,44 +984,9 @@ describe('RouterService', () => {
         });
 
         expect(result.selectedModel).toBe('google/nano-banana');
-        expect(orgSettingsService.ensureEnabledModelIds).toHaveBeenCalled();
-      });
-
-      it('picks Auto from an allowlist that stores keys instead of ids', async () => {
-        const nanoBananaId = testId('model', 13);
-        const nanoBanana = createMockModel({
-          category: ModelCategory.IMAGE,
-          id: nanoBananaId,
-          isDefault: true,
-          key: 'google/nano-banana',
-          qualityTier: 'ultra',
-        });
-        const fluxSchnell = createMockModel({
-          category: ModelCategory.IMAGE,
-          id: testId('model', 14),
-          key: 'black-forest-labs/flux-schnell',
-        });
-
-        modelsService.findAllActive.mockResolvedValue([
-          nanoBanana,
-          fluxSchnell,
-        ]);
-        orgSettingsService.findOne.mockResolvedValue({
-          enabledModelIds: ['google/nano-banana'],
-          id: testId('setting'),
-        });
-        orgSettingsService.ensureEnabledModelIds.mockImplementation(
-          (setting: { enabledModelIds: string[] }) => Promise.resolve(setting),
+        expect(orgSettingsService.resolveEnabledModelIds).toHaveBeenCalledWith(
+          testId('org'),
         );
-
-        const result = await service.selectModel({
-          category: ModelCategory.IMAGE,
-          organizationId: testId('org'),
-          prioritize: 'quality',
-          prompt: 'A cinematic brand still',
-        });
-
-        expect(result.selectedModel).toBe('google/nano-banana');
       });
 
       it('does not fall back to a catalog default outside an empty org allowlist', async () => {
@@ -1041,14 +999,7 @@ describe('RouterService', () => {
 
         modelsService.findAllActive.mockResolvedValue([nanoBanana]);
         modelsService.findOne.mockResolvedValue(nanoBanana);
-        orgSettingsService.findOne.mockResolvedValue({
-          enabledModelIds: [],
-          id: testId('setting'),
-        });
-        orgSettingsService.ensureEnabledModelIds.mockResolvedValue({
-          enabledModelIds: [],
-          id: testId('setting'),
-        });
+        orgSettingsService.resolveEnabledModelIds.mockResolvedValue([]);
 
         await expect(
           service.selectModel({
@@ -1080,14 +1031,7 @@ describe('RouterService', () => {
 
         modelsService.findAllActive.mockResolvedValue([freeChat]);
         modelsService.findOne.mockResolvedValue(freeChat);
-        orgSettingsService.findOne.mockResolvedValue({
-          enabledModelIds: [],
-          id: testId('setting'),
-        });
-        orgSettingsService.ensureEnabledModelIds.mockResolvedValue({
-          enabledModelIds: [],
-          id: testId('setting'),
-        });
+        orgSettingsService.resolveEnabledModelIds.mockResolvedValue([]);
 
         await expect(
           service.selectModel({
@@ -2206,16 +2150,10 @@ describe('RouterService', () => {
         };
         let pricedKeys = new Set(['org-a-private', 'shared-model']);
 
-        orgSettingsService.findOne.mockImplementation(
-          async ({ organizationId }: { organizationId: string }) => ({
-            enabledModelIds: [
-              'org-a-private',
-              'shared-model',
-              'replacement-model',
-            ],
-            organizationId,
-          }),
-        );
+        // Every mock model shares one id, so this enables all three.
+        orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+          defaultModelId,
+        ]);
         modelsService.findAllActive.mockImplementation(
           async (query?: Record<string, unknown>) => {
             const tenant = (

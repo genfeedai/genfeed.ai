@@ -6,6 +6,7 @@ import type {
   VideoContinuityVerdict,
 } from '@genfeedai/contracts/interfaces';
 import { createNotAssessedContinuityDimension } from '@genfeedai/contracts/interfaces';
+import { isModelEnabledForOrg } from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -86,7 +87,11 @@ export class VideoQaContinuityResolverService {
   ): Promise<string | undefined> {
     const [settings, models] = await Promise.all([
       this.prisma.organizationSetting.findUnique({
-        select: { defaultModel: true, enabledModelIds: true },
+        select: {
+          defaultModel: true,
+          disabledModelKeys: true,
+          enabledModelKeys: true,
+        },
         where: { organizationId },
       }),
       this.prisma.model.findMany({
@@ -95,7 +100,12 @@ export class VideoQaContinuityResolverService {
           capabilities: true,
           description: true,
           id: true,
+          isActive: true,
+          isProviderVariant: true,
+          isPublic: true,
           key: true,
+          lifecycle: true,
+          organizationId: true,
           recommendedFor: true,
           supportsFeatures: true,
         },
@@ -108,17 +118,13 @@ export class VideoQaContinuityResolverService {
         },
       }),
     ]);
-    const enabled = new Set(settings?.enabledModelIds ?? []);
-    if (settings?.defaultModel) {
-      enabled.add(settings.defaultModel);
-    }
-    if (enabled.size === 0) {
-      return undefined;
-    }
+    const defaultModel = settings?.defaultModel;
     const candidates = models.filter(
       (model) =>
         this.supportsVision(model) &&
-        (enabled.has(model.id) || enabled.has(model.key)),
+        (model.id === defaultModel ||
+          model.key === defaultModel ||
+          isModelEnabledForOrg(model, organizationId, settings)),
     );
     return (
       candidates.find((model) => model.key === settings?.defaultModel)?.key ??

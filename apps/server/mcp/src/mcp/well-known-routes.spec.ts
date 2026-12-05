@@ -5,7 +5,6 @@ import { MCP_BRAND_ICON_FILES } from '@mcp/mcp/brand-icons';
 import {
   MCP_SERVER_CARD_PATHS,
   OPENAI_APPS_CHALLENGE_PATH,
-  OPENAI_APPS_CHALLENGE_TOKEN,
   registerWellKnownRoutes,
 } from '@mcp/mcp/well-known-routes';
 import express from 'express';
@@ -192,13 +191,23 @@ describe('registerWellKnownRoutes', () => {
     });
   });
 
-  it('serves the OpenAI domain challenge as exactly the token in plain text, unauthenticated', async () => {
+  it('serves the OpenAI domain challenge from the environment as exactly the token in plain text, unauthenticated', async () => {
+    vi.stubEnv('OPENAI_APPS_CHALLENGE_TOKEN', 'challenge-token-from-ssm');
     ({ baseUrl, server } = await listen());
 
     const response = await fetch(`${baseUrl}${OPENAI_APPS_CHALLENGE_PATH}`);
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('text/plain');
-    expect(await response.text()).toBe(OPENAI_APPS_CHALLENGE_TOKEN);
+    expect(await response.text()).toBe('challenge-token-from-ssm');
+  });
+
+  it('answers 404 for the OpenAI domain challenge while no token is configured', async () => {
+    vi.stubEnv('OPENAI_APPS_CHALLENGE_TOKEN', '');
+    ({ baseUrl, server } = await listen());
+
+    const response = await fetch(`${baseUrl}${OPENAI_APPS_CHALLENGE_PATH}`);
+
+    expect(response.status).toBe(404);
   });
 });

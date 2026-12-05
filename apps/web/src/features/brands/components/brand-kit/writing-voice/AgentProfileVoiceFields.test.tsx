@@ -28,6 +28,7 @@ function renderFields(
     voiceCanonicalSource: 'brand',
     voiceDoNotSoundLike: 'hype',
     voiceExemplarTexts: 'we ship systems',
+    voiceHashtags: '#buildinpublic',
     voiceMessagingPillars: 'clarity',
     voiceSampleOutput: 'a sharp post',
     voiceStyle: 'direct',

@@ -163,6 +163,43 @@ describe('GoogleAdsService', () => {
       });
     });
 
+    it('warns, and reports no error, when Google cannot be reached', async () => {
+      primeCredential();
+      httpService.post.mockReturnValue(
+        throwError(
+          () =>
+            new AggregateError([
+              Object.assign(new Error('connect ETIMEDOUT'), {
+                code: 'ETIMEDOUT',
+              }),
+              Object.assign(new Error('connect ENETUNREACH'), {
+                code: 'ENETUNREACH',
+              }),
+            ]),
+        ),
+      );
+
+      await expect(
+        service.refreshToken('org-1', 'brand-1', 'cred-1'),
+      ).rejects.toThrow();
+
+      expect(loggerService.error).not.toHaveBeenCalled();
+      expect(loggerService.warn).toHaveBeenCalled();
+    });
+
+    it('still reports a failure that is not a connect failure', async () => {
+      primeCredential();
+      httpService.post.mockReturnValue(
+        throwError(() => tokenEndpointError(503, 'backend_error')),
+      );
+
+      await expect(
+        service.refreshToken('org-1', 'brand-1', 'cred-1'),
+      ).rejects.toThrow();
+
+      expect(loggerService.error).toHaveBeenCalled();
+    });
+
     it.each([
       ['a server error', () => tokenEndpointError(503, 'backend_error')],
       ['an app config error', () => tokenEndpointError(401, 'invalid_client')],

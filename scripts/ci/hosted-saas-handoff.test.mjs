@@ -872,7 +872,8 @@ test('caps pre-migration RDS snapshots before creating the next one', () => {
     publicDeployCore.indexOf('Snapshot RDS before migrations'),
     publicDeployCore.indexOf('Run DB migrations'),
   );
-  assert.match(snapshotStep, /PRE_MIGRATE_SNAPSHOTS_KEEP: "15"/);
+  assert.match(snapshotStep, /PRE_MIGRATE_SNAPSHOTS_KEEP: "5"/);
+  assert.match(snapshotStep, /PRE_MIGRATE_CONSOLE_SNAPSHOTS_KEEP: "3"/);
   assert.ok(
     snapshotStep.indexOf('aws rds delete-db-snapshot') <
       snapshotStep.indexOf('aws rds create-db-snapshot'),
@@ -880,7 +881,7 @@ test('caps pre-migration RDS snapshots before creating the next one', () => {
   );
 
   const filter = snapshotStep.match(
-    /jq -r --argjson keep "\$KEEP_BEFORE_NEW" \\\n\s+'([^']+)'/,
+    /--argjson keep_console "\$PRE_MIGRATE_CONSOLE_SNAPSHOTS_KEEP" '([\s\S]+?)'/,
   )?.[1];
   assert.ok(filter, 'the prune jq filter is present');
 
@@ -889,14 +890,33 @@ test('caps pre-migration RDS snapshots before creating the next one', () => {
     ['pre-migrate-bbb-20260902000000', '2026-09-02T00:00:00Z'],
     ['pre-migrate-ccc-20260903000000', '2026-09-03T00:00:00Z'],
     ['pre-migrate-console-0f0a1efff301-1', '2026-08-01T00:00:00Z'],
+    ['pre-migrate-console-3da15438da8a-1', '2026-08-02T00:00:00Z'],
+    ['pre-migrate-console-7839211f858e-1', '2026-08-03T00:00:00Z'],
+    ['marketplace-pre-migrate-99ab93288342-1', '2026-08-01T00:00:00Z'],
     ['pre-purge-dead-accounts-20261014104706', '2026-08-02T00:00:00Z'],
     ['post-content-reset-20260728-2144', '2026-08-03T00:00:00Z'],
   ];
-  const result = spawnSync('jq', ['-r', '--argjson', 'keep', '2', filter], {
-    input: JSON.stringify(snapshots),
-    encoding: 'utf8',
-  });
+  const result = spawnSync(
+    'jq',
+    [
+      '-r',
+      '--argjson',
+      'keep_core',
+      '2',
+      '--argjson',
+      'keep_console',
+      '2',
+      filter,
+    ],
+    {
+      input: JSON.stringify(snapshots),
+      encoding: 'utf8',
+    },
+  );
   if (result.error?.code === 'ENOENT') return;
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'pre-migrate-aaa-20260901000000\n');
+  assert.equal(
+    result.stdout,
+    'pre-migrate-aaa-20260901000000\npre-migrate-console-0f0a1efff301-1\n',
+  );
 });

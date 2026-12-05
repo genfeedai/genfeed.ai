@@ -104,7 +104,6 @@ describe('E2E fixture contracts', () => {
     await expect(
       ORGANIZATION_SETTINGS_E2E_MOCK.ensureForOrganization('org-e2e'),
     ).resolves.toMatchObject({
-      enabledModelIds: [],
       isGenerateArticlesEnabled: false,
       isGenerateImagesEnabled: true,
       isGenerateMusicEnabled: true,

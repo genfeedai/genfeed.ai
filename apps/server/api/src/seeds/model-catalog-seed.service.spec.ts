@@ -113,59 +113,18 @@ describe('ModelCatalogSeedService', () => {
     );
   });
 
-  describe('offering new models to existing organizations', () => {
-    const [first, second, third] = UNIFIED_MODEL_CATALOG.filter(
-      (entry) =>
-        entry.isActive &&
-        entry.isPublic !== false &&
-        entry.lifecycle !== ModelLifecycle.LEGACY &&
-        entry.lifecycle !== ModelLifecycle.RETIRED,
+  it('writes no organization settings for a new model: every organization computes its models from the catalog', async () => {
+    const [entry] = UNIFIED_MODEL_CATALOG.filter(
+      (candidate) =>
+        candidate.isActive &&
+        candidate.isPublic !== false &&
+        candidate.lifecycle === ModelLifecycle.AVAILABLE,
     );
+    prisma.model.findUnique.mockResolvedValue(null);
 
-    const offeredKeys = (): string[] =>
-      (prisma.$executeRaw.mock.calls[0]?.[1] ?? []) as string[];
+    await service.reconcileCatalog([entry]);
 
-    it('adds only the models created by this sync, in one statement', async () => {
-      prisma.model.findUnique.mockImplementation(
-        ({ where }: { where: { key: string } }) =>
-          Promise.resolve(
-            where.key === first.key ? null : { id: 'row', isDeleted: false },
-          ),
-      );
-
-      await service.reconcileCatalog([first, second, third]);
-
-      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
-      expect(offeredKeys()).toEqual([first.key]);
-    });
-
-    it('never offers a model that already has a row, so a switched-off model stays off', async () => {
-      prisma.model.findUnique.mockResolvedValue({
-        id: 'row',
-        isDeleted: false,
-      });
-
-      await service.reconcileCatalog([first, second]);
-
-      expect(prisma.$executeRaw).not.toHaveBeenCalled();
-    });
-
-    it('does not offer hidden, inactive or retired new rows', async () => {
-      await service.reconcileCatalog([
-        { ...first, isActive: false },
-        { ...second, isPublic: false },
-        { ...third, lifecycle: ModelLifecycle.RETIRED },
-      ]);
-
-      expect(prisma.$executeRaw).not.toHaveBeenCalled();
-    });
-
-    it('does not offer anything when an entry fails to reconcile', async () => {
-      prisma.model.upsert.mockRejectedValueOnce(new Error('boom'));
-
-      await expect(service.reconcileCatalog([first, second])).rejects.toThrow();
-      expect(prisma.$executeRaw).not.toHaveBeenCalled();
-    });
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 
   it('is idempotent — a second run writes nothing when seed-owned snapshots match', async () => {

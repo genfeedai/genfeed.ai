@@ -161,3 +161,44 @@ for (const viewport of [
     });
   });
 }
+
+/**
+ * A public post page reads as an article: the author row sits at the top with
+ * no breadcrumb above it, and a long post keeps its paragraphs. Needs the
+ * public API with a post on the Genfeed brand's page, so it stands down where
+ * there is none.
+ */
+test.describe('Creator profile: post page', () => {
+  test('opens a post with no breadcrumb and a readable body', async ({
+    page,
+  }) => {
+    const response = await page.goto('/@genfeedai?type=posts', {
+      waitUntil: 'networkidle',
+    });
+    test.skip(
+      response?.status() !== 200,
+      'the Genfeed brand page is not served here',
+    );
+    const postLink = page.locator('a[href*="/@genfeedai/posts/"]').first();
+    test.skip(
+      (await postLink.count()) === 0,
+      'the Genfeed brand has no public post here',
+    );
+
+    await postLink.click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Breadcrumb' }),
+    ).toHaveCount(0);
+
+    const body = page.getByTestId('post-body');
+    if ((await body.count()) > 0) {
+      // The copy is full contrast, not the dimmed muted tone it had.
+      const color = await body
+        .locator('p')
+        .first()
+        .evaluate((element) => getComputedStyle(element).color);
+      expect(color).not.toMatch(/,\s*0\.\d+\)$/);
+    }
+  });
+});

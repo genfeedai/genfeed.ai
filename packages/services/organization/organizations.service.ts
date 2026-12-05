@@ -614,28 +614,25 @@ export class OrganizationsService extends BaseService<Organization> {
     window.dispatchEvent(new CustomEvent('genfeed:topbar-balances:refresh'));
   }
 
+  /**
+   * Turns one model on or off for the organization. The API stores only what
+   * the organization changed against the catalog, so the request names the
+   * model by key and the response carries the recomputed available models.
+   */
   public async toggleModel(
     organizationId: string,
-    modelId: string,
+    modelKey: string,
     enabled: boolean,
   ): Promise<IOrganizationSetting> {
-    // Fetch the current canonical model allowlist.
-    const currentSettings = await this.getSettings(organizationId);
-    const enabledModelIds = currentSettings.enabledModelIds || [];
-
-    let updatedEnabledModelIds: string[];
-    if (enabled) {
-      if (!enabledModelIds.includes(modelId)) {
-        updatedEnabledModelIds = [...enabledModelIds, modelId];
-      } else {
-        return currentSettings;
-      }
-    } else {
-      updatedEnabledModelIds = enabledModelIds.filter((id) => id !== modelId);
-    }
-
-    return await this.patchSettings(organizationId, {
-      enabledModelIds: updatedEnabledModelIds,
-    });
+    return await this.instance
+      .patch<JsonApiResponseDocument>(`/${organizationId}/settings`, {
+        modelChanges: [{ isEnabled: enabled, modelKey }],
+      })
+      .then(
+        (res) =>
+          new OrganizationSetting(
+            this.extractResource<IOrganizationSetting>(res.data),
+          ),
+      );
   }
 }
