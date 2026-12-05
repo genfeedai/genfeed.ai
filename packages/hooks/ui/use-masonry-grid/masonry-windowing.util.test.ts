@@ -1,4 +1,5 @@
 import {
+  canInterpolateMasonryLayouts,
   getMeasuredHeightCacheKey,
   interpolateMasonryLayout,
   packMasonryItems,
@@ -87,7 +88,7 @@ describe('masonry-windowing.util', () => {
       // Every column's items stack strictly monotonically without overlap
       const columnLastBottom = new Array<number>(4).fill(-8);
       for (const pos of layout.positions) {
-        expect(pos.needsMeasurement).toBe(false);
+        expect(pos.aspectRatioKey).not.toBe('none');
         expect(pos.y).toBeCloseTo(columnLastBottom[pos.column] + 8, 5);
         columnLastBottom[pos.column] = pos.y + pos.height;
       }
@@ -96,7 +97,7 @@ describe('masonry-windowing.util', () => {
       expect(Math.max(...columnLastBottom)).toBeCloseTo(layout.totalHeight, 5);
     });
 
-    it('uses cached measured heights for unsized items and invalidates on column-width change', () => {
+    it('uses cached measured heights for unsized items and invalidates on column-width or aspect-ratio change', () => {
       const items: TestTile[] = [
         { id: 'unsized-1' },
         { aspectRatio: '1 / 1', id: 'sized-2' },
@@ -105,7 +106,7 @@ describe('masonry-windowing.util', () => {
 
       // At width 608, 2 columns with gap 8 -> itemWidth = 300
       const cache = new Map<string, number>([
-        [getMeasuredHeightCacheKey('unsized-1', 300), 140],
+        [getMeasuredHeightCacheKey('unsized-1', 300, 'none'), 140],
       ]);
 
       const layoutAt300 = packMasonryItems({
@@ -119,14 +120,33 @@ describe('masonry-windowing.util', () => {
       });
 
       expect(layoutAt300.positions[0].height).toBe(140);
-      expect(layoutAt300.positions[0].needsMeasurement).toBe(true);
+      expect(layoutAt300.positions[0].aspectRatioKey).toBe('none');
       expect(layoutAt300.positions[1].height).toBe(300);
-      expect(layoutAt300.positions[1].needsMeasurement).toBe(false);
+      expect(layoutAt300.positions[1].aspectRatioKey).toBe('1.0000');
       // Unsized-3 falls back to default 4/5 estimate: 300 / 0.8 = 375
       expect(layoutAt300.positions[2].height).toBe(375);
       // Packs under shorter column 0 (140 + 8 = 148)
       expect(layoutAt300.positions[2].column).toBe(0);
       expect(layoutAt300.positions[2].y).toBe(148);
+
+      // When unsized-1 later receives a 1:1 aspect ratio, stale 'none' height (140) is invalidated
+      const itemsWithResolvedRatio: TestTile[] = [
+        { aspectRatio: '1 / 1', id: 'unsized-1' },
+        { aspectRatio: '1 / 1', id: 'sized-2' },
+        { id: 'unsized-3' },
+      ];
+      const layoutAfterRatioUpdate = packMasonryItems({
+        columnCount: 2,
+        containerWidth: 608,
+        gap: 8,
+        getAspectRatio: (item) => item.aspectRatio,
+        getItemId: (item) => item.id,
+        items: itemsWithResolvedRatio,
+        measuredHeights: cache,
+      });
+      expect(layoutAfterRatioUpdate.positions[0].height).toBe(300);
+      expect(layoutAfterRatioUpdate.positions[0].aspectRatioKey).toBe('1.0000');
+      expect(layoutAfterRatioUpdate.positions[2].y).toBe(308);
 
       // Column width changes to 400 (containerWidth = 808) -> cache key at 300 misses!
       const layoutAt400 = packMasonryItems({
@@ -232,7 +252,7 @@ describe('masonry-windowing.util', () => {
   });
 
   describe('interpolateMasonryLayout', () => {
-    it('interpolates tile geometry and totalHeight linearly along a width sweep', () => {
+    it('interpolates tile geometry and totalHeight linearly when column assignments stay stable', () => {
       const items: TestTile[] = [
         { aspectRatio: '1 / 1', id: 'a' },
         { aspectRatio: '1 / 1', id: 'b' },
@@ -254,10 +274,41 @@ describe('masonry-windowing.util', () => {
         items,
       });
 
+      expect(canInterpolateMasonryLayouts(from, to)).toBe(true);
       const mid = interpolateMasonryLayout(from, to, 808);
       expect(mid.itemWidth).toBe(400);
       expect(mid.totalHeight).toBe(400);
       expect(mid.positions[1].x).toBe(408);
+    });
+
+    it('refuses cross-column interpolation when a width sweep changes column count', () => {
+      const items: TestTile[] = [
+        { aspectRatio: '1 / 1', id: 'a' },
+        { aspectRatio: '1 / 1', id: 'b' },
+      ];
+      const twoCols = packMasonryItems({
+        columnCount: 2,
+        containerWidth: 608,
+        gap: 8,
+        getAspectRatio: (item) => item.aspectRatio,
+        getItemId: (item) => item.id,
+        items,
+      });
+      const oneCol = packMasonryItems({
+        columnCount: 1,
+        containerWidth: 300,
+        gap: 8,
+        getAspectRatio: (item) => item.aspectRatio,
+        getItemId: (item) => item.id,
+        items,
+      });
+
+      expect(canInterpolateMasonryLayouts(twoCols, oneCol)).toBe(false);
+      // Direct fallback produces non-overlapping rects from destination pack
+      const result = interpolateMasonryLayout(twoCols, oneCol, 450);
+      expect(result.positions[1].y).toBeGreaterThanOrEqual(
+        result.positions[0].y + result.positions[0].height,
+      );
     });
   });
 });

@@ -17,6 +17,7 @@ interface MasonryViewportSnapshot {
   containerWidth: number;
   focusedId: string | null;
   measurementVersion: number;
+  pinnedVersion: number;
   transition: MasonryWidthTransition | null;
   viewportBottom: number;
   viewportTop: number;
@@ -27,25 +28,34 @@ export const SERVER_VIEWPORT_SNAPSHOT: MasonryViewportSnapshot = {
   containerWidth: 0,
   focusedId: null,
   measurementVersion: 0,
+  pinnedVersion: 0,
   transition: null,
   viewportBottom: 0,
   viewportTop: 0,
   viewportWidth: 0,
 };
 
+export type MasonryTileRefCallback = (
+  node: HTMLDivElement | null,
+) => (() => void) | undefined;
+
 interface MasonryViewportStore {
   attachContainer: (node: HTMLDivElement) => () => void;
+  getItemRef: (id: string) => MasonryTileRefCallback;
   getMeasuredHeights: (_version: number) => ReadonlyMap<string, number>;
+  getPinnedKeys: (_version: number) => ReadonlySet<string>;
   getSnapshot: () => MasonryViewportSnapshot;
-  observeItem: (id: string, node: HTMLElement) => () => void;
+  pinKey: (key: string) => () => void;
+  setOverscanPx: (nextOverscanPx: number) => void;
   subscribe: (listener: () => void) => () => void;
 }
 
 /**
- * Finds the nearest scrolling ancestor (`overflow-y` / `overflow` of `auto`,
- * `scroll`, or `overlay`). Returns `null` when the document `window` scrolls.
+ * Finds all scrolling ancestors (`overflow-y` / `overflow` of `auto`, `scroll`,
+ * or `overlay`) from nearest to outermost. Empty when only `window` scrolls.
  */
-function findScrollContainer(element: HTMLElement): HTMLElement | null {
+function findScrollContainers(element: HTMLElement): HTMLElement[] {
+  const containers: HTMLElement[] = [];
   let parent = element.parentElement;
   while (
     parent &&
@@ -57,38 +67,40 @@ function findScrollContainer(element: HTMLElement): HTMLElement | null {
       SCROLLABLE_OVERFLOW_VALUES.has(style.overflowY) ||
       SCROLLABLE_OVERFLOW_VALUES.has(style.overflow)
     ) {
-      return parent;
+      containers.push(parent);
     }
     parent = parent.parentElement;
   }
-  return null;
+  return containers;
 }
 
 function readViewportBounds(
   container: HTMLElement,
-  scrollContainer: HTMLElement | null,
+  scrollContainers: readonly HTMLElement[],
 ): { viewportBottom: number; viewportTop: number } {
   const containerRect = container.getBoundingClientRect();
   const windowHeight = window.innerHeight;
+  let visibleTop = 0;
+  let visibleBottom =
+    windowHeight > 0 ? windowHeight : Number.POSITIVE_INFINITY;
+  let hasMeasuredScrollHost = false;
 
-  if (scrollContainer) {
-    const scrollRect = scrollContainer.getBoundingClientRect();
-    if (scrollRect.height > 0) {
-      const visibleTop = Math.max(0, scrollRect.top);
-      const visibleBottom =
-        windowHeight > 0
-          ? Math.min(windowHeight, scrollRect.bottom)
-          : scrollRect.bottom;
-      return {
-        viewportBottom: Math.round(visibleBottom - containerRect.top),
-        viewportTop: Math.round(visibleTop - containerRect.top),
-      };
+  for (const host of scrollContainers) {
+    const hostRect = host.getBoundingClientRect();
+    if (hostRect.height > 0) {
+      hasMeasuredScrollHost = true;
+      visibleTop = Math.max(visibleTop, hostRect.top);
+      visibleBottom = Math.min(visibleBottom, hostRect.bottom);
     }
   }
 
+  if (!hasMeasuredScrollHost && !Number.isFinite(visibleBottom)) {
+    visibleBottom = 0;
+  }
+
   return {
-    viewportBottom: Math.round(windowHeight - containerRect.top),
-    viewportTop: Math.round(-containerRect.top),
+    viewportBottom: Math.round(visibleBottom - containerRect.top),
+    viewportTop: Math.round(visibleTop - containerRect.top),
   };
 }
 
@@ -154,6 +166,7 @@ function isSameSnapshot(
     left.viewportBottom === right.viewportBottom &&
     left.focusedId === right.focusedId &&
     left.measurementVersion === right.measurementVersion &&
+    left.pinnedVersion === right.pinnedVersion &&
     isSameTransition(left.transition, right.transition)
   );
 }
@@ -180,9 +193,9 @@ function pruneMeasuredHeights(
   if (cache.size <= MAX_HEIGHT_CACHE_ENTRIES) {
     return;
   }
-  const activeSuffix = `@${activeWidthBucket}`;
+  const activeSegment = `@${activeWidthBucket}@`;
   for (const key of cache.keys()) {
-    if (!key.endsWith(activeSuffix)) {
+    if (!key.includes(activeSegment)) {
       cache.delete(key);
     }
   }
@@ -196,8 +209,11 @@ function resolveNextTransition(
   const previousTransition = snapshot.transition;
   const settledWidth = resolveSettledContainerWidth(node);
 
+  // Never start or keep a sweep toward zero width: pack directly at
+  // currentWidth while visible, and only fall back once currentWidth reaches 0.
   if (
     settledWidth !== null &&
+    settledWidth > 0 &&
     Math.abs(settledWidth - currentWidth) >= WIDTH_TOLERANCE_PX
   ) {
     if (
@@ -214,7 +230,7 @@ function resolveNextTransition(
     };
   }
 
-  if (!previousTransition) {
+  if (!previousTransition || previousTransition.settledWidth <= 0) {
     return null;
   }
 
@@ -239,20 +255,26 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
   private readonly listeners = new Set<() => void>();
   private readonly measuredHeights = new Map<string, number>();
   private readonly observedItems = new Map<HTMLElement, string>();
-  private readonly overscanPx: number;
+  private readonly itemRefs = new Map<string, MasonryTileRefCallback>();
+  private readonly pinnedKeyCounts = new Map<string, number>();
+  private pinnedKeySet: ReadonlySet<string> = new Set<string>();
 
+  private overscanPx: number;
   private snapshot: MasonryViewportSnapshot = SERVER_VIEWPORT_SNAPSHOT;
   private container: HTMLDivElement | null = null;
-  private scrollContainer: HTMLElement | null = null;
+  private scrollContainers: HTMLElement[] = [];
   private tileResizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
   private scrollFrameId: number | null = null;
   private isScrollFrameScheduled = false;
   private measureFrameId: number | null = null;
   private isMeasureFrameScheduled = false;
+  private pinFrameId: number | null = null;
+  private isPinFrameScheduled = false;
   private transitionSettleTimer: ReturnType<typeof setTimeout> | null = null;
   private hasDeferredMeasurements = false;
   private pendingContainerResize = false;
+  private forceViewportEmit = false;
   private activeCleanup: (() => void) | null = null;
 
   constructor(overscanPx: number) {
@@ -269,6 +291,51 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
   getSnapshot = (): MasonryViewportSnapshot => this.snapshot;
 
   getMeasuredHeights = (): ReadonlyMap<string, number> => this.measuredHeights;
+
+  getPinnedKeys = (): ReadonlySet<string> => this.pinnedKeySet;
+
+  setOverscanPx = (nextOverscanPx: number): void => {
+    if (nextOverscanPx === this.overscanPx) {
+      return;
+    }
+    this.overscanPx = nextOverscanPx;
+    this.forceViewportEmit = true;
+    if (this.container) {
+      this.attachIntersectionObserver(this.container);
+      queueMicrotask(() => {
+        if (this.container) {
+          this.scheduleSync(false);
+        }
+      });
+    }
+  };
+
+  pinKey = (key: string): (() => void) => {
+    const previousCount = this.pinnedKeyCounts.get(key) ?? 0;
+    this.pinnedKeyCounts.set(key, previousCount + 1);
+    if (previousCount === 0) {
+      this.pinnedKeySet = new Set(this.pinnedKeyCounts.keys());
+      this.schedulePinEmit();
+    }
+
+    let released = false;
+    return () => {
+      if (released) {
+        return;
+      }
+      released = true;
+      const count = this.pinnedKeyCounts.get(key) ?? 0;
+      if (count <= 1) {
+        this.pinnedKeyCounts.delete(key);
+        if (this.pinnedKeySet.has(key)) {
+          this.pinnedKeySet = new Set(this.pinnedKeyCounts.keys());
+          this.schedulePinEmit();
+        }
+      } else {
+        this.pinnedKeyCounts.set(key, count - 1);
+      }
+    };
+  };
 
   private emit(next: MasonryViewportSnapshot): void {
     if (isSameSnapshot(this.snapshot, next)) {
@@ -325,7 +392,30 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
     }
   }
 
-  private recordTileHeight(id: string, width: number, height: number): boolean {
+  private schedulePinEmit(): void {
+    if (this.isPinFrameScheduled) {
+      return;
+    }
+    this.isPinFrameScheduled = true;
+    const frameId = requestAnimationFrame(() => {
+      this.isPinFrameScheduled = false;
+      this.pinFrameId = null;
+      this.emit({
+        ...this.snapshot,
+        pinnedVersion: this.snapshot.pinnedVersion + 1,
+      });
+    });
+    if (this.isPinFrameScheduled) {
+      this.pinFrameId = frameId;
+    }
+  }
+
+  private recordTileHeight(
+    id: string,
+    node: HTMLElement,
+    width: number,
+    height: number,
+  ): boolean {
     if (
       !Number.isFinite(width) ||
       !Number.isFinite(height) ||
@@ -334,11 +424,18 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
     ) {
       return false;
     }
-    const key = getMeasuredHeightCacheKey(id, width);
-    const previous = this.measuredHeights.get(key);
+    const aspectRatioKey = node.dataset.masonryRatioKey || 'none';
+    const key = getMeasuredHeightCacheKey(id, width, aspectRatioKey);
+    const cached = this.measuredHeights.get(key);
+    const packedHeight = Number(node.dataset.masonryPackedHeight);
+    const baseline =
+      cached ??
+      (Number.isFinite(packedHeight) && packedHeight > 0
+        ? packedHeight
+        : undefined);
     if (
-      previous !== undefined &&
-      Math.abs(height - previous) <= HEIGHT_TOLERANCE_PX
+      baseline !== undefined &&
+      Math.abs(height - baseline) <= HEIGHT_TOLERANCE_PX
     ) {
       return false;
     }
@@ -360,7 +457,7 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
           continue;
         }
         const { height, width } = readTileDimensions(node, entry);
-        if (this.recordTileHeight(id, width, height)) {
+        if (this.recordTileHeight(id, node, width, height)) {
           changed = true;
         }
       }
@@ -399,8 +496,10 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
     const viewportWidth = window.innerWidth;
     const { viewportTop, viewportBottom } = readViewportBounds(
       this.container,
-      this.scrollContainer,
+      this.scrollContainers,
     );
+    const shouldForceEmit = this.forceViewportEmit;
+    this.forceViewportEmit = false;
 
     let nextTransition = this.snapshot.transition;
     let nextMeasurementVersion = this.snapshot.measurementVersion;
@@ -423,6 +522,7 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
     }
 
     const isGeometryUnchanged =
+      !shouldForceEmit &&
       currentWidth === this.snapshot.containerWidth &&
       viewportWidth === this.snapshot.viewportWidth &&
       isSameTransition(nextTransition, this.snapshot.transition) &&
@@ -469,7 +569,7 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
     this.intersectionObserver = new IntersectionObserver(
       () => this.scheduleSync(false),
       {
-        root: this.scrollContainer,
+        root: this.scrollContainers[0] ?? null,
         rootMargin: `${this.overscanPx}px 0px ${this.overscanPx}px 0px`,
         threshold: INTERSECTION_THRESHOLDS,
       },
@@ -480,9 +580,20 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
   attachContainer = (node: HTMLDivElement): (() => void) => {
     this.activeCleanup?.();
     this.container = node;
-    this.scrollContainer = findScrollContainer(node);
+    this.scrollContainers = findScrollContainers(node);
 
-    const handleScroll = () => this.scheduleSync(false);
+    const handleWindowScroll = () => this.scheduleSync(false);
+    const handleDocumentScroll = (event: Event) => {
+      const target = event.target;
+      if (
+        target === document ||
+        target === document.documentElement ||
+        target === document.body ||
+        (target instanceof Node && target.contains(node))
+      ) {
+        this.scheduleSync(false);
+      }
+    };
     const handleFocusIn = (event: FocusEvent) => {
       const tileId = findDirectTileId(event.target, node);
       if (tileId !== this.snapshot.focusedId) {
@@ -501,22 +612,21 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
       }
     };
     const handleWindowResize = () => {
-      const nextScrollContainer = findScrollContainer(node);
-      if (nextScrollContainer !== this.scrollContainer) {
-        this.scrollContainer?.removeEventListener('scroll', handleScroll);
-        this.scrollContainer = nextScrollContainer;
-        this.scrollContainer?.addEventListener('scroll', handleScroll, {
-          passive: true,
-        });
+      const nextScrollContainers = findScrollContainers(node);
+      const primaryChanged =
+        nextScrollContainers[0] !== this.scrollContainers[0];
+      this.scrollContainers = nextScrollContainers;
+      if (primaryChanged) {
         this.attachIntersectionObserver(node);
       }
       this.scheduleSync(true);
     };
 
-    this.scrollContainer?.addEventListener('scroll', handleScroll, {
+    document.addEventListener('scroll', handleDocumentScroll, {
+      capture: true,
       passive: true,
     });
-    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('scroll', handleWindowScroll, { passive: true });
     window.addEventListener('resize', handleWindowResize, { passive: true });
     node.addEventListener('focusin', handleFocusIn);
     node.addEventListener('focusout', handleFocusOut);
@@ -540,9 +650,16 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
         cancelAnimationFrame(this.measureFrameId);
         this.measureFrameId = null;
       }
+      this.isPinFrameScheduled = false;
+      if (this.pinFrameId !== null) {
+        cancelAnimationFrame(this.pinFrameId);
+        this.pinFrameId = null;
+      }
       this.clearTransitionTimer();
-      this.scrollContainer?.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('scroll', handleScroll);
+      document.removeEventListener('scroll', handleDocumentScroll, {
+        capture: true,
+      });
+      window.removeEventListener('scroll', handleWindowScroll);
       window.removeEventListener('resize', handleWindowResize);
       node.removeEventListener('focusin', handleFocusIn);
       node.removeEventListener('focusout', handleFocusOut);
@@ -552,9 +669,10 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
       this.tileResizeObserver?.disconnect();
       this.tileResizeObserver = null;
       this.observedItems.clear();
+      this.itemRefs.clear();
       if (this.container === node) {
         this.container = null;
-        this.scrollContainer = null;
+        this.scrollContainers = [];
       }
       if (this.activeCleanup === cleanup) {
         this.activeCleanup = null;
@@ -565,10 +683,10 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
     return cleanup;
   };
 
-  observeItem = (id: string, node: HTMLElement): (() => void) => {
+  private observeItem(id: string, node: HTMLElement): () => void {
     this.observedItems.set(node, id);
     const { height, width } = readTileDimensions(node);
-    if (this.recordTileHeight(id, width, height)) {
+    if (this.recordTileHeight(id, node, width, height)) {
       this.scheduleMeasurementEmit();
     }
     this.ensureTileObserver()?.observe(node);
@@ -577,13 +695,49 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
       this.observedItems.delete(node);
       this.tileResizeObserver?.unobserve(node);
     };
+  }
+
+  getItemRef = (id: string): MasonryTileRefCallback => {
+    const existing = this.itemRefs.get(id);
+    if (existing) {
+      return existing;
+    }
+
+    let currentCleanup: (() => void) | null = null;
+    const refCallback: MasonryTileRefCallback = (node) => {
+      currentCleanup?.();
+      currentCleanup = null;
+      if (!node) {
+        this.itemRefs.delete(id);
+        return undefined;
+      }
+      const unobserve = this.observeItem(id, node);
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) {
+          return;
+        }
+        cleaned = true;
+        if (currentCleanup === cleanup) {
+          currentCleanup = null;
+        }
+        this.itemRefs.delete(id);
+        unobserve();
+      };
+      currentCleanup = cleanup;
+      return cleanup;
+    };
+
+    this.itemRefs.set(id, refCallback);
+    return refCallback;
   };
 }
 
 /**
  * External browser-subscription store for a virtualized masonry container.
- * Uses React 19 ref cleanup and `useSyncExternalStore` so scroll, resize,
- * focus, and per-tile `ResizeObserver` lifecycles require zero `useEffect`s.
+ * Uses `useSyncExternalStore` and React 18+19 compatible ref cleanup so scroll,
+ * resize, focus, pinning, and tile `ResizeObserver` lifecycles need zero
+ * `useEffect`s.
  */
 export function createMasonryViewportStore(
   overscanPx: number,

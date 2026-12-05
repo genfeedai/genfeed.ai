@@ -1,6 +1,20 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import Masonry from '@ui/display/masonry/Masonry';
+import { MasonryTilePin } from '@ui/display/masonry/MasonryPinContext';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+function ActionTile({ id }: { id: string }) {
+  const [isBusy, setIsBusy] = useState(false);
+  return (
+    <div>
+      {isBusy ? <MasonryTilePin id={id} /> : null}
+      <button type="button" onClick={() => setIsBusy((prev) => !prev)}>
+        {id}
+      </button>
+    </div>
+  );
+}
 
 describe('Masonry', () => {
   it('preserves native media ratios in one full-width layout', () => {
@@ -244,6 +258,97 @@ describe('Masonry', () => {
       expect(container.querySelectorAll('[data-masonry-item]')).toHaveLength(
         30,
       );
+    });
+
+    it('keeps a tile mounted across scroll while MasonryTilePin is active and unmounts once released', () => {
+      let scrollY = 0;
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: 1200,
+        writable: true,
+      });
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: 800,
+        writable: true,
+      });
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      });
+      vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get() {
+          return (this as HTMLElement).dataset?.masonryLayout === 'ordered'
+            ? 1200
+            : 0;
+        },
+      });
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        if (this.dataset?.masonryLayout === 'ordered') {
+          return {
+            bottom: 15_092 - scrollY,
+            height: 15_092,
+            left: 0,
+            right: 1200,
+            toJSON: () => ({}),
+            top: -scrollY,
+            width: 1200,
+            x: 0,
+            y: -scrollY,
+          };
+        }
+        return {
+          bottom: 0,
+          height: 0,
+          left: 0,
+          right: 0,
+          toJSON: () => ({}),
+          top: 0,
+          width: 0,
+          x: 0,
+          y: 0,
+        };
+      };
+
+      const items = Array.from({ length: 200 }, (_, index) => ({
+        aspectRatio: '1 / 1',
+        id: `asset-${index}`,
+      }));
+
+      render(
+        <Masonry
+          getItemAspectRatio={(item) => item.aspectRatio}
+          getItemKey={(item) => item.id}
+          items={items}
+          overscanPx={400}
+          renderItem={(item) => <ActionTile id={item.id} />}
+        />,
+      );
+
+      // Start an in-flight action on asset-0
+      fireEvent.click(screen.getByRole('button', { name: 'asset-0' }));
+
+      // Scroll far past asset-0: asset-1 unmounts, but pinned asset-0 stays mounted
+      scrollY = 9060;
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+
+      expect(
+        screen.getByRole('button', { name: 'asset-0' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'asset-1' }),
+      ).not.toBeInTheDocument();
+
+      // Finish the in-flight action -> asset-0 unpins and unmounts
+      fireEvent.click(screen.getByRole('button', { name: 'asset-0' }));
+      expect(
+        screen.queryByRole('button', { name: 'asset-0' }),
+      ).not.toBeInTheDocument();
     });
   });
 });

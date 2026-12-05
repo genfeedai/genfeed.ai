@@ -1,12 +1,20 @@
 'use client';
 
 import type { IMasonryGridOptions } from '@genfeedai/contracts/interfaces/components/masonry-grid.interface';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   createMasonryViewportStore,
+  type MasonryTileRefCallback,
   SERVER_VIEWPORT_SNAPSHOT,
 } from './masonry-viewport-store';
 import {
+  canInterpolateMasonryLayouts,
   interpolateMasonryLayout,
   type MasonryColumnConfig,
   type PackedMasonryLayout,
@@ -45,6 +53,7 @@ interface UseVirtualizedMasonryOptions<T> extends IMasonryGridOptions {
   getItemId: (item: T, index: number) => string;
   items: readonly T[];
   overscanPx?: number;
+  pinnedKeys?: ReadonlySet<string>;
   virtualizeThreshold?: number;
 }
 
@@ -58,11 +67,12 @@ interface VirtualizedMasonryEntry<T> {
 interface UseVirtualizedMasonryResult<T> {
   containerHeight: number;
   containerRef: (node: HTMLDivElement | null) => (() => void) | undefined;
+  getTileMeasureRef: (id: string) => MasonryTileRefCallback;
   isClient: boolean;
   isLayoutReady: boolean;
   isTransitioning: boolean;
   isVirtualized: boolean;
-  tileMeasureRef: (node: HTMLDivElement | null) => (() => void) | undefined;
+  pinKey: (key: string) => () => void;
   visibleItems: VirtualizedMasonryEntry<T>[];
 }
 
@@ -104,6 +114,42 @@ function packAtWidth<T>(
   });
 }
 
+function collectPinnedIds(
+  positions: readonly PositionedMasonryItem[],
+  focusedId: string | null,
+  storePinnedKeys: ReadonlySet<string>,
+  externalPinnedKeys?: ReadonlySet<string>,
+): Set<string> | undefined {
+  if (
+    !focusedId &&
+    storePinnedKeys.size === 0 &&
+    (!externalPinnedKeys || externalPinnedKeys.size === 0)
+  ) {
+    return undefined;
+  }
+
+  const pinned = new Set<string>();
+  if (focusedId) {
+    pinned.add(focusedId);
+    const focusedIndex = positions.findIndex((pos) => pos.id === focusedId);
+    if (focusedIndex > 0) {
+      pinned.add(positions[focusedIndex - 1].id);
+    }
+    if (focusedIndex >= 0 && focusedIndex + 1 < positions.length) {
+      pinned.add(positions[focusedIndex + 1].id);
+    }
+  }
+  for (const key of storePinnedKeys) {
+    pinned.add(key);
+  }
+  if (externalPinnedKeys) {
+    for (const key of externalPinnedKeys) {
+      pinned.add(key);
+    }
+  }
+  return pinned;
+}
+
 function buildVisibleEntries<T>(
   items: readonly T[],
   getItemId: (item: T, index: number) => string,
@@ -113,6 +159,8 @@ function buildVisibleEntries<T>(
   viewportBottom: number,
   overscanPx: number,
   focusedId: string | null,
+  storePinnedKeys: ReadonlySet<string>,
+  externalPinnedKeys?: ReadonlySet<string>,
 ): VirtualizedMasonryEntry<T>[] {
   if (!layout) {
     return items.map((item, index) => ({
@@ -123,7 +171,12 @@ function buildVisibleEntries<T>(
     }));
   }
 
-  const pinnedIds = focusedId ? new Set([focusedId]) : undefined;
+  const pinnedIds = collectPinnedIds(
+    layout.positions,
+    focusedId,
+    storePinnedKeys,
+    externalPinnedKeys,
+  );
   const selectedPositions = isVirtualized
     ? selectVisibleMasonryItems(
         layout.positions,
@@ -146,10 +199,8 @@ function buildVisibleEntries<T>(
  * Pure-TypeScript virtualized masonry layout and viewport windowing hook.
  *
  * Mounts only tiles intersecting `[viewportTop - overscanPx, viewportBottom +
- * overscanPx]` (plus any focused tile), while reserving exact scroll height.
- * Falls back to rendering all items before client hydration, when the
- * container has zero width (SSR / unmeasured tests), or when `items.length`
- * does not exceed `virtualizeThreshold`.
+ * overscanPx]` (plus any focused tile, its adjacent keyboard neighbors, and
+ * any pinned keys), while reserving exact scroll height.
  */
 export function useVirtualizedMasonry<T>({
   columns,
@@ -160,9 +211,12 @@ export function useVirtualizedMasonry<T>({
   items,
   minColumnWidth,
   overscanPx = DEFAULT_OVERSCAN_PX,
+  pinnedKeys,
   virtualizeThreshold = DEFAULT_VIRTUALIZE_THRESHOLD,
 }: UseVirtualizedMasonryOptions<T>): UseVirtualizedMasonryResult<T> {
   const [store] = useState(() => createMasonryViewportStore(overscanPx));
+  store.setOverscanPx(overscanPx);
+
   const isClient = useSyncExternalStore(
     subscribeNever,
     getClientSnapshot,
@@ -183,16 +237,28 @@ export function useVirtualizedMasonry<T>({
     [columns?.desktop, columns?.mobile, columns?.tablet],
   );
 
+  const containerCleanupRef = useRef<(() => void) | null>(null);
   const containerRef = useCallback(
-    (node: HTMLDivElement | null) =>
-      node ? store.attachContainer(node) : undefined,
-    [store],
-  );
-
-  const tileMeasureRef = useCallback(
     (node: HTMLDivElement | null) => {
-      const id = node?.dataset.masonryItem;
-      return node && id ? store.observeItem(id, node) : undefined;
+      containerCleanupRef.current?.();
+      containerCleanupRef.current = null;
+      if (!node) {
+        return undefined;
+      }
+      const detach = store.attachContainer(node);
+      let detached = false;
+      const cleanup = () => {
+        if (detached) {
+          return;
+        }
+        detached = true;
+        if (containerCleanupRef.current === cleanup) {
+          containerCleanupRef.current = null;
+        }
+        detach();
+      };
+      containerCleanupRef.current = cleanup;
+      return cleanup;
     },
     [store],
   );
@@ -231,14 +297,14 @@ export function useVirtualizedMasonry<T>({
     if (
       !canPack ||
       transitionFromWidth === null ||
-      transitionSettledWidth === null
+      transitionSettledWidth === null ||
+      transitionSettledWidth <= 0
     ) {
       return null;
     }
-    return {
-      from: packAtWidth(transitionFromWidth, packConfig),
-      to: packAtWidth(transitionSettledWidth, packConfig),
-    };
+    const from = packAtWidth(transitionFromWidth, packConfig);
+    const to = packAtWidth(transitionSettledWidth, packConfig);
+    return canInterpolateMasonryLayouts(from, to) ? { from, to } : null;
   }, [canPack, packConfig, transitionFromWidth, transitionSettledWidth]);
 
   const layout = useMemo<PackedMasonryLayout | null>(() => {
@@ -256,6 +322,7 @@ export function useVirtualizedMasonry<T>({
   }, [canPack, packConfig, snapshot.containerWidth, transitionBounds]);
 
   const isVirtualized = layout !== null && items.length > virtualizeThreshold;
+  const storePinnedKeys = store.getPinnedKeys(snapshot.pinnedVersion);
 
   const visibleItems = useMemo(
     () =>
@@ -268,6 +335,8 @@ export function useVirtualizedMasonry<T>({
         snapshot.viewportBottom,
         overscanPx,
         snapshot.focusedId,
+        storePinnedKeys,
+        pinnedKeys,
       ),
     [
       getItemId,
@@ -275,20 +344,23 @@ export function useVirtualizedMasonry<T>({
       items,
       layout,
       overscanPx,
+      pinnedKeys,
       snapshot.focusedId,
       snapshot.viewportBottom,
       snapshot.viewportTop,
+      storePinnedKeys,
     ],
   );
 
   return {
     containerHeight: layout ? layout.totalHeight : 0,
     containerRef,
+    getTileMeasureRef: store.getItemRef,
     isClient,
     isLayoutReady: layout !== null,
-    isTransitioning: snapshot.transition !== null,
+    isTransitioning: transitionBounds !== null,
     isVirtualized,
-    tileMeasureRef,
+    pinKey: store.pinKey,
     visibleItems,
   };
 }

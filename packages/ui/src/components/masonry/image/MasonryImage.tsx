@@ -12,6 +12,7 @@ import { useAuthorizedMediaPreview } from '@genfeedai/hooks/media/use-authorized
 import useIngredientActions from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
 import type { MasonryImageProps } from '@genfeedai/props/content/masonry.props';
 import { getIngredientFailureReason } from '@genfeedai/utils/media/ingredient-ledger.util';
+import { MasonryTilePin } from '@ui/display/masonry/MasonryPinContext';
 import DraggableIngredient from '@ui/drag-drop/draggable/DraggableIngredient';
 import DropZoneIngredient from '@ui/drag-drop/zone-ingredient/DropZoneIngredient';
 import MasonryBrandLogo from '@ui/masonry/shared/MasonryBrandLogo';
@@ -60,7 +61,16 @@ function MasonryImageWithActions(props: MasonryImageProps): React.ReactElement {
     onRefresh: props.onRefresh,
   });
 
-  return <MasonryImageTile {...props} actions={actions} />;
+  const hasPendingAction =
+    Boolean(actions.upscaleConfirmData) ||
+    Object.values(actions.actionStates).some(Boolean);
+
+  return (
+    <>
+      {hasPendingAction ? <MasonryTilePin id={props.image.id} /> : null}
+      <MasonryImageTile {...props} actions={actions} />
+    </>
+  );
 }
 
 function MasonryImageTile({

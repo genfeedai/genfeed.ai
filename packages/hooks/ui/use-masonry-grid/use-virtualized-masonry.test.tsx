@@ -1,5 +1,11 @@
 import { useVirtualizedMasonry } from '@hooks/ui/use-masonry-grid/use-virtualized-masonry';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface DemoItem {
@@ -30,6 +36,34 @@ class MockResizeObserver {
   });
 }
 
+class MockIntersectionObserver {
+  static instances: MockIntersectionObserver[] = [];
+  readonly callback: IntersectionObserverCallback;
+  readonly options?: IntersectionObserverInit;
+  readonly observed = new Set<Element>();
+
+  constructor(
+    callback: IntersectionObserverCallback,
+    options?: IntersectionObserverInit,
+  ) {
+    this.callback = callback;
+    this.options = options;
+    MockIntersectionObserver.instances.push(this);
+  }
+
+  observe = vi.fn((target: Element) => {
+    this.observed.add(target);
+  });
+
+  unobserve = vi.fn((target: Element) => {
+    this.observed.delete(target);
+  });
+
+  disconnect = vi.fn(() => {
+    this.observed.clear();
+  });
+}
+
 function makeItems(count: number, aspectRatio?: string): DemoItem[] {
   return Array.from({ length: count }, (_, index) => ({
     aspectRatio,
@@ -40,19 +74,21 @@ function makeItems(count: number, aspectRatio?: string): DemoItem[] {
 function VirtualizedHarness({
   items,
   overscanPx = 400,
+  pinnedKeys,
   virtualizeThreshold = 24,
 }: {
   items: DemoItem[];
   overscanPx?: number;
+  pinnedKeys?: ReadonlySet<string>;
   virtualizeThreshold?: number;
 }) {
   const {
     containerHeight,
     containerRef,
+    getTileMeasureRef,
     isLayoutReady,
     isTransitioning,
     isVirtualized,
-    tileMeasureRef,
     visibleItems,
   } = useVirtualizedMasonry({
     columns: { desktop: 5, mobile: 1, tablet: 3 },
@@ -62,6 +98,7 @@ function VirtualizedHarness({
     items,
     minColumnWidth: 240,
     overscanPx,
+    pinnedKeys,
     virtualizeThreshold,
   });
 
@@ -77,8 +114,12 @@ function VirtualizedHarness({
       {visibleItems.map(({ id, position }) => (
         <div
           key={id}
-          ref={position?.needsMeasurement ? tileMeasureRef : undefined}
+          ref={position ? getTileMeasureRef(id) : undefined}
           data-masonry-item={id}
+          data-masonry-packed-height={position ? position.height : undefined}
+          data-masonry-ratio-key={
+            position ? position.aspectRatioKey : undefined
+          }
           data-testid={`item-${id}`}
           style={
             position
@@ -98,14 +139,19 @@ function VirtualizedHarness({
 
 describe('useVirtualizedMasonry', () => {
   let originalResizeObserver: typeof ResizeObserver;
+  let originalIntersectionObserver: typeof IntersectionObserver;
   let originalClientWidth: PropertyDescriptor | undefined;
   let originalGetBoundingClientRect: typeof HTMLElement.prototype.getBoundingClientRect;
 
   beforeEach(() => {
     MockResizeObserver.instances = [];
+    MockIntersectionObserver.instances = [];
     originalResizeObserver = global.ResizeObserver;
+    originalIntersectionObserver = global.IntersectionObserver;
     global.ResizeObserver =
       MockResizeObserver as unknown as typeof ResizeObserver;
+    global.IntersectionObserver =
+      MockIntersectionObserver as unknown as typeof IntersectionObserver;
     originalClientWidth = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
       'clientWidth',
@@ -131,6 +177,7 @@ describe('useVirtualizedMasonry', () => {
 
   afterEach(() => {
     global.ResizeObserver = originalResizeObserver;
+    global.IntersectionObserver = originalIntersectionObserver;
     if (originalClientWidth) {
       Object.defineProperty(
         HTMLElement.prototype,
@@ -208,8 +255,10 @@ describe('useVirtualizedMasonry', () => {
     expect(screen.getByTestId('item-tile-100').isConnected).toBe(true);
   });
 
-  it('detects and listens to a scrollable ancestor container', () => {
-    let scrollTop = 0;
+  it('detects and listens to nested inner and outer scrollable ancestor containers', () => {
+    let outerScrollTop = 0;
+    let innerScrollTop = 0;
+
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
       configurable: true,
       get() {
@@ -217,7 +266,7 @@ describe('useVirtualizedMasonry', () => {
       },
     });
     HTMLElement.prototype.getBoundingClientRect = function () {
-      if (this.dataset?.testid === 'scroll-host') {
+      if (this.dataset?.testid === 'outer-scroll') {
         return {
           bottom: 700,
           height: 640,
@@ -230,8 +279,22 @@ describe('useVirtualizedMasonry', () => {
           y: 60,
         };
       }
+      if (this.dataset?.testid === 'inner-scroll') {
+        const top = 60 - outerScrollTop;
+        return {
+          bottom: top + 16_000,
+          height: 16_000,
+          left: 0,
+          right: 1200,
+          toJSON: () => ({}),
+          top,
+          width: 1200,
+          x: 0,
+          y: top,
+        };
+      }
       if (this.dataset?.testid === 'grid') {
-        const top = 60 - scrollTop;
+        const top = 60 - outerScrollTop - innerScrollTop;
         return {
           bottom: top + 15_092,
           height: 15_092,
@@ -258,48 +321,82 @@ describe('useVirtualizedMasonry', () => {
     };
 
     render(
-      <div data-testid="scroll-host" style={{ height: 640, overflowY: 'auto' }}>
-        <VirtualizedHarness items={makeItems(200, '1 / 1')} />
+      <div
+        data-testid="outer-scroll"
+        style={{ height: 640, overflowY: 'auto' }}
+      >
+        <div data-testid="inner-scroll" style={{ overflowY: 'auto' }}>
+          <VirtualizedHarness items={makeItems(200, '1 / 1')} />
+        </div>
       </div>,
     );
 
-    const scrollHost = screen.getByTestId('scroll-host');
+    const outerScroll = screen.getByTestId('outer-scroll');
+    const innerScroll = screen.getByTestId('inner-scroll');
     expect(screen.getByTestId('item-tile-0').isConnected).toBe(true);
     expect(screen.queryByTestId('item-tile-120')).toBeNull();
 
-    // Row 30 starts at y = 30 * 302 = 9060px (tile-120)
-    scrollTop = 9060;
+    // Scrolling the OUTER scroll container (non-bubbling event) updates visible tiles
+    outerScrollTop = 9060;
     act(() => {
-      scrollHost.dispatchEvent(new Event('scroll'));
+      outerScroll.dispatchEvent(new Event('scroll'));
     });
 
     expect(screen.queryByTestId('item-tile-0')).toBeNull();
     expect(screen.getByTestId('item-tile-120').isConnected).toBe(true);
+
+    // Scrolling the INNER scroll container also updates visible tiles
+    outerScrollTop = 0;
+    innerScrollTop = 0;
+    act(() => {
+      innerScroll.dispatchEvent(new Event('scroll'));
+    });
+    expect(screen.getByTestId('item-tile-0').isConnected).toBe(true);
   });
 
-  it('keeps a focused tile mounted when scrolled out of view until focus leaves', () => {
+  it('keeps focused tile and its immediate keyboard neighbors mounted across window boundaries even with overscanPx=0', () => {
     let scrollY = 0;
     mockGridGeometry(() => -scrollY);
 
-    render(<VirtualizedHarness items={makeItems(200, '1 / 1')} />);
+    render(
+      <VirtualizedHarness items={makeItems(200, '1 / 1')} overscanPx={0} />,
+    );
 
-    const firstButton = screen.getByRole('button', { name: 'tile-0' });
-    fireEvent.focusIn(firstButton);
+    // At viewport [0, 800] with row stride 302px, rows 0..2 (tiles 0..11) intersect [0, 800].
+    // Tile 12 (row 3, y = 906) is outside the viewport.
+    expect(screen.getByTestId('item-tile-11').isConnected).toBe(true);
+    expect(screen.queryByTestId('item-tile-12')).toBeNull();
 
+    // Focusing the last mounted tile (tile-11) pins tile-12 so Tab stays inside the grid
+    fireEvent.focusIn(screen.getByRole('button', { name: 'tile-11' }));
+    expect(screen.getByTestId('item-tile-12').isConnected).toBe(true);
+
+    // Scrolling far down while tile-11 stays focused keeps tile-11 pinned until focus leaves
     scrollY = 9000;
     act(() => {
       window.dispatchEvent(new Event('scroll'));
     });
-
-    // Focused tile-0 stays pinned while sibling tile-1 unmounted
-    expect(screen.getByTestId('item-tile-0').isConnected).toBe(true);
-    expect(screen.queryByTestId('item-tile-1')).toBeNull();
-
-    fireEvent.focusOut(firstButton, { relatedTarget: document.body });
+    expect(screen.getByTestId('item-tile-11').isConnected).toBe(true);
     expect(screen.queryByTestId('item-tile-0')).toBeNull();
+
+    // Focusing the first mounted tile at the top of the scrolled window mounts its previous neighbor
+    // Row 30 starts at y = 9060 (tile-120..123); tile-119 is row 29 (y = 8758..9052, intersects [9000, 9800]).
+    // Scroll to y = 9060 so row 29 bottom (9052) < 9060 -> tile-119 is outside [9060, 9860]!
+    scrollY = 9060;
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    fireEvent.focusOut(screen.getByRole('button', { name: 'tile-11' }), {
+      relatedTarget: document.body,
+    });
+    expect(screen.queryByTestId('item-tile-119')).toBeNull();
+    expect(screen.getByTestId('item-tile-120').isConnected).toBe(true);
+
+    fireEvent.focusIn(screen.getByRole('button', { name: 'tile-120' }));
+    expect(screen.getByTestId('item-tile-119').isConnected).toBe(true);
   });
 
-  it('observes only mounted unsized tiles and repacks when measured height changes', () => {
+  it('observes mounted unsized and ratio tiles and repacks taller content without overlap', () => {
     mockGridGeometry(() => 0, 608);
 
     // 2 columns at 608px (gap 8) -> itemWidth = 300px
@@ -323,16 +420,12 @@ describe('useVirtualizedMasonry', () => {
       'translate3d(308px, 308px, 0)',
     );
 
-    // Only unsized-0 is registered with the tile ResizeObserver
     const tileObserver = MockResizeObserver.instances.find((instance) =>
       instance.observed.has(screen.getByTestId('item-unsized-0')),
     );
     expect(tileObserver).toBeDefined();
-    expect(tileObserver?.observed.has(screen.getByTestId('item-sized-1'))).toBe(
-      false,
-    );
 
-    // Report actual DOM height of 120px for unsized-0 -> now column 0 is shorter (128 < 308)!
+    // Case A: unsized-0 reports actual DOM height of 120px -> column 0 becomes shorter (128 < 308)
     const unsizedNode = screen.getByTestId('item-unsized-0');
     act(() => {
       tileObserver?.callback(
@@ -345,11 +438,124 @@ describe('useVirtualizedMasonry', () => {
         tileObserver as unknown as ResizeObserver,
       );
     });
-
     expect(screen.getByTestId('item-sized-2').style.transform).toBe(
       'translate3d(0px, 128px, 0)',
     );
     expect(grid.style.height).toBe('428px');
+
+    // Case B: ratio tile sized-1 renders taller than 300px (e.g. 460px) -> repacks to 460px totalHeight
+    const sizedNode = screen.getByTestId('item-sized-1');
+    act(() => {
+      tileObserver?.callback(
+        [
+          {
+            contentRect: { height: 460, width: 300 },
+            target: sizedNode,
+          } as unknown as ResizeObserverEntry,
+        ],
+        tileObserver as unknown as ResizeObserver,
+      );
+    });
+    expect(grid.style.height).toBe('460px');
+  });
+
+  it('detaches listeners and observers under React 18 ref(null) semantics without invoking returned cleanup', () => {
+    const removeDocListener = vi.spyOn(document, 'removeEventListener');
+    const removeWinListener = vi.spyOn(window, 'removeEventListener');
+
+    const { result } = renderHook(() =>
+      useVirtualizedMasonry({
+        columns: { desktop: 2, mobile: 1, tablet: 2 },
+        gap: 8,
+        getItemId: (item: DemoItem) => item.id,
+        items: [{ id: 'a' }],
+        minColumnWidth: 240,
+      }),
+    );
+
+    const container = document.createElement('div');
+    Object.defineProperty(container, 'clientWidth', {
+      configurable: true,
+      value: 608,
+    });
+    document.body.appendChild(container);
+
+    const tile = document.createElement('div');
+    tile.dataset.masonryItem = 'a';
+    container.appendChild(tile);
+
+    act(() => {
+      // Ignore returned cleanup function (React 18 behavior)
+      result.current.containerRef(container);
+      result.current.getTileMeasureRef('a')(tile);
+    });
+
+    const containerObserver = MockResizeObserver.instances.find((instance) =>
+      instance.observed.has(container),
+    );
+    const tileObserver = MockResizeObserver.instances.find((instance) =>
+      instance.observed.has(tile),
+    );
+    const intersectionObserver = MockIntersectionObserver.instances.at(-1);
+
+    act(() => {
+      // React 18 invokes ref(null) on unmount
+      result.current.getTileMeasureRef('a')(null);
+      result.current.containerRef(null);
+    });
+
+    expect(tileObserver?.unobserve).toHaveBeenCalledWith(tile);
+    expect(containerObserver?.disconnect).toHaveBeenCalled();
+    expect(intersectionObserver?.disconnect).toHaveBeenCalled();
+    expect(removeDocListener).toHaveBeenCalledWith(
+      'scroll',
+      expect.any(Function),
+      { capture: true },
+    );
+    expect(removeWinListener).toHaveBeenCalledWith(
+      'scroll',
+      expect.any(Function),
+    );
+
+    container.remove();
+    removeDocListener.mockRestore();
+    removeWinListener.mockRestore();
+  });
+
+  it('recreates IntersectionObserver and mounts newly covered tiles when overscanPx increases', async () => {
+    // Section starts 1200px below viewport top (viewport height = 800px)
+    mockGridGeometry(() => 1200);
+
+    const { rerender } = render(
+      <VirtualizedHarness
+        items={makeItems(40, '1 / 1')}
+        overscanPx={100}
+        virtualizeThreshold={0}
+      />,
+    );
+
+    // 1200 > 800 + 100 -> 0 tiles initially mounted
+    expect(screen.queryByTestId('item-tile-0')).toBeNull();
+    expect(MockIntersectionObserver.instances.at(-1)?.options?.rootMargin).toBe(
+      '100px 0px 100px 0px',
+    );
+
+    // Expanding overscanPx to 2000 covers the section at top = 1200
+    await act(async () => {
+      rerender(
+        <VirtualizedHarness
+          items={makeItems(40, '1 / 1')}
+          overscanPx={2000}
+          virtualizeThreshold={0}
+        />,
+      );
+      await Promise.resolve();
+    });
+
+    expect(MockIntersectionObserver.instances.at(-1)?.options?.rootMargin).toBe(
+      '2000px 0px 2000px 0px',
+    );
+    expect(screen.getByTestId('item-tile-0').isConnected).toBe(true);
   });
 
   it('gracefully falls back to rendering all items when containerWidth is 0 or below virtualizeThreshold', () => {
@@ -362,7 +568,7 @@ describe('useVirtualizedMasonry', () => {
     expect(grid.querySelectorAll('[data-masonry-item]')).toHaveLength(40);
   });
 
-  it('smoothly interpolates tile layout during a CSS drawer width transition and settles cleanly', () => {
+  it('smoothly interpolates stable-column drawer transitions, avoids cross-column overlap, and keeps rendering when shrinking toward zero', () => {
     class FakeKeyframeEffect {
       constructor(
         readonly target: HTMLElement,
@@ -374,8 +580,9 @@ describe('useVirtualizedMasonry', () => {
       }
     }
 
-    let currentWidth = 1008;
+    let currentWidth = 720;
     let currentMargin = '0px';
+    let targetMargin = '200px';
     let isAnimating = false;
 
     vi.stubGlobal('KeyframeEffect', FakeKeyframeEffect);
@@ -386,7 +593,7 @@ describe('useVirtualizedMasonry', () => {
       const wrapper = screen.getByTestId('transition-wrapper');
       return [
         {
-          effect: new FakeKeyframeEffect(wrapper, '400px'),
+          effect: new FakeKeyframeEffect(wrapper, targetMargin),
           transitionProperty: 'margin-right',
         } as unknown as Animation,
       ];
@@ -452,33 +659,61 @@ describe('useVirtualizedMasonry', () => {
     );
     expect(containerObserver).toBeDefined();
 
-    // Start drawer opening halfway (1008 -> 608, currently at 808)
+    // 1. Stable 2-col -> 2-col sweep (720 -> 520, currently at 620) interpolates smoothly
     isAnimating = true;
-    currentMargin = '200px';
+    currentMargin = '100px';
+    targetMargin = '200px';
     wrapper.style.marginRight = currentMargin;
-    currentWidth = 808;
+    currentWidth = 620;
     act(() => {
       containerObserver?.callback(
         [{ target: grid } as unknown as ResizeObserverEntry],
         containerObserver as unknown as ResizeObserver,
       );
     });
-
     expect(grid.getAttribute('data-transitioning')).toBe('true');
 
-    // Finish drawer opening at settled width 608
+    // Finish sweep at settled width 520 (2 cols, gap 8 -> 256px square tiles)
     isAnimating = false;
-    currentWidth = 608;
+    currentWidth = 520;
     act(() => {
       containerObserver?.callback(
         [{ target: grid } as unknown as ResizeObserverEntry],
         containerObserver as unknown as ResizeObserver,
       );
     });
-
     expect(grid.getAttribute('data-transitioning')).toBe('false');
-    // At 608px (2 columns, gap 8), each 1:1 tile is 300px tall
-    expect(grid.style.height).toBe('300px');
+    expect(grid.style.height).toBe('256px');
+
+    // 2. Column-changing sweep (520 [2 cols] -> 300 [1 col], currently at 420) packs directly without overlap
+    isAnimating = true;
+    currentMargin = '300px';
+    targetMargin = '420px';
+    wrapper.style.marginRight = currentMargin;
+    currentWidth = 420;
+    act(() => {
+      containerObserver?.callback(
+        [{ target: grid } as unknown as ResizeObserverEntry],
+        containerObserver as unknown as ResizeObserver,
+      );
+    });
+    expect(grid.getAttribute('data-transitioning')).toBe('false');
+    expect(screen.getByTestId('item-a').isConnected).toBe(true);
+    expect(screen.getByTestId('item-b').isConnected).toBe(true);
+
+    // 3. Shrinking toward settledWidth = 0 while currentWidth is still 420 keeps rendering tiles
+    currentMargin = '300px';
+    targetMargin = '720px';
+    wrapper.style.marginRight = currentMargin;
+    currentWidth = 420;
+    act(() => {
+      containerObserver?.callback(
+        [{ target: grid } as unknown as ResizeObserverEntry],
+        containerObserver as unknown as ResizeObserver,
+      );
+    });
+    expect(grid.getAttribute('data-transitioning')).toBe('false');
+    expect(grid.querySelectorAll('[data-masonry-item]')).toHaveLength(2);
 
     Reflect.deleteProperty(document, 'getAnimations');
   });

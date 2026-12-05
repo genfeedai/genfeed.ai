@@ -8,6 +8,7 @@ import type {
   VirtualizedMasonryProps,
 } from '@genfeedai/props/content/masonry.props';
 import { Children, isValidElement, useMemo } from 'react';
+import { MasonryPinContext } from './MasonryPinContext';
 
 const TILE_WIDTH = 240;
 const TILE_GAP = 8;
@@ -101,6 +102,7 @@ function VirtualizedMasonry<T>({
   renderItem,
   getItemAspectRatio,
   overscanPx,
+  pinnedKeys,
   virtualizeThreshold,
 }: VirtualizedMasonryProps<T>): React.ReactElement {
   const columns = useMemo(
@@ -110,10 +112,11 @@ function VirtualizedMasonry<T>({
   const {
     containerHeight,
     containerRef,
+    getTileMeasureRef,
     isLayoutReady,
     isTransitioning,
     isVirtualized,
-    tileMeasureRef,
+    pinKey,
     visibleItems,
   } = useVirtualizedMasonry({
     columns,
@@ -123,6 +126,7 @@ function VirtualizedMasonry<T>({
     items,
     minColumnWidth,
     overscanPx,
+    pinnedKeys,
     virtualizeThreshold,
   });
 
@@ -133,45 +137,51 @@ function VirtualizedMasonry<T>({
   );
 
   return (
-    <div
-      ref={containerRef}
-      className={className}
-      data-masonry-layout="ordered"
-      data-masonry-virtualized={isVirtualized ? 'true' : undefined}
-      role={isList ? 'list' : undefined}
-      style={{
-        display: isLayoutReady ? 'block' : 'grid',
-        gap,
-        gridTemplateColumns: `repeat(auto-fill, minmax(${fallbackColumnWidth}, 1fr))`,
-        height: isLayoutReady ? containerHeight : undefined,
-        position: 'relative',
-        width: '100%',
-      }}
-    >
-      {visibleItems.map(({ id, index, item, position }) => (
-        <div
-          key={id}
-          ref={position?.needsMeasurement ? tileMeasureRef : undefined}
-          className="masonry-item min-w-0"
-          data-masonry-item={id}
-          role={isList ? 'listitem' : undefined}
-          style={
-            position
-              ? {
-                  left: 0,
-                  position: 'absolute',
-                  top: 0,
-                  transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
-                  transition: isTransitioning ? 'none' : undefined,
-                  width: position.width,
-                }
-              : undefined
-          }
-        >
-          {renderItem(item, index)}
-        </div>
-      ))}
-    </div>
+    <MasonryPinContext.Provider value={pinKey}>
+      <div
+        ref={containerRef}
+        className={className}
+        data-masonry-layout="ordered"
+        data-masonry-virtualized={isVirtualized ? 'true' : undefined}
+        role={isList ? 'list' : undefined}
+        style={{
+          display: isLayoutReady ? 'block' : 'grid',
+          gap,
+          gridTemplateColumns: `repeat(auto-fill, minmax(${fallbackColumnWidth}, 1fr))`,
+          height: isLayoutReady ? containerHeight : undefined,
+          position: 'relative',
+          width: '100%',
+        }}
+      >
+        {visibleItems.map(({ id, index, item, position }) => (
+          <div
+            key={id}
+            ref={position ? getTileMeasureRef(id) : undefined}
+            className="masonry-item min-w-0"
+            data-masonry-item={id}
+            data-masonry-packed-height={position ? position.height : undefined}
+            data-masonry-ratio-key={
+              position ? position.aspectRatioKey : undefined
+            }
+            role={isList ? 'listitem' : undefined}
+            style={
+              position
+                ? {
+                    left: 0,
+                    position: 'absolute',
+                    top: 0,
+                    transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
+                    transition: isTransitioning ? 'none' : undefined,
+                    width: position.width,
+                  }
+                : undefined
+            }
+          >
+            {renderItem(item, index)}
+          </div>
+        ))}
+      </div>
+    </MasonryPinContext.Provider>
   );
 }
 

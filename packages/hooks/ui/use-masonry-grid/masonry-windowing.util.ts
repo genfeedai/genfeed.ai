@@ -11,11 +11,11 @@ export interface MasonryColumnConfig {
 }
 
 export interface PositionedMasonryItem {
+  aspectRatioKey: string;
   column: number;
   height: number;
   id: string;
   index: number;
-  needsMeasurement: boolean;
   width: number;
   x: number;
   y: number;
@@ -109,14 +109,24 @@ export function resolveMasonryColumnCount(
 }
 
 /**
+ * Normalizes a parsed aspect ratio into a stable cache-key segment so gaining
+ * or changing an item's aspect ratio invalidates stale DOM measurements.
+ */
+function formatAspectRatioKey(parsedRatio: number | null): string {
+  return parsedRatio !== null ? parsedRatio.toFixed(4) : 'none';
+}
+
+/**
  * Builds the cache key for a tile's DOM-measured height at a specific column
- * width bucket so column-width changes automatically invalidate stale heights.
+ * width bucket and aspect-ratio key so width or ratio changes invalidate stale
+ * heights automatically.
  */
 export function getMeasuredHeightCacheKey(
   id: string,
   itemWidth: number,
+  aspectRatioKey = 'none',
 ): string {
-  return `${id}@${Math.round(itemWidth)}`;
+  return `${id}@${Math.round(itemWidth)}@${aspectRatioKey}`;
 }
 
 function findShortestColumn(columnHeights: readonly number[]): number {
@@ -175,9 +185,9 @@ export function packMasonryItems<T>({
     const item = items[index];
     const id = getItemId(item, index);
     const parsedRatio = parseAspectRatio(getAspectRatio?.(item, index));
-    const needsMeasurement = parsedRatio === null;
+    const aspectRatioKey = formatAspectRatioKey(parsedRatio);
     const measuredHeight = measuredHeights?.get(
-      getMeasuredHeightCacheKey(id, itemWidth),
+      getMeasuredHeightCacheKey(id, itemWidth, aspectRatioKey),
     );
 
     let height: number;
@@ -199,11 +209,11 @@ export function packMasonryItems<T>({
     const y = columnHeights[targetColumn];
 
     positions[index] = {
+      aspectRatioKey,
       column: targetColumn,
       height,
       id,
       index,
-      needsMeasurement,
       width: itemWidth,
       x,
       y,
@@ -231,8 +241,8 @@ export function packMasonryItems<T>({
 /**
  * Selects the positioned masonry items intersecting `[viewportTop - overscanPx,
  * viewportBottom + overscanPx]` (relative to container top), plus any items
- * whose IDs are in `pinnedIds` (e.g. currently focused tile for keyboard
- * navigation). Preserves source/index order.
+ * whose IDs are in `pinnedIds` (e.g. currently focused tile, its adjacent
+ * keyboard neighbors, or tiles with in-flight actions). Preserves source order.
  */
 export function selectVisibleMasonryItems(
   positions: readonly PositionedMasonryItem[],
@@ -267,20 +277,47 @@ export function selectVisibleMasonryItems(
   return visible;
 }
 
+/**
+ * Returns `true` only when `from` and `to` share the same column count, item
+ * order, and per-item column assignment. When tiles move to different columns
+ * across a width sweep, linear interpolation would cause mid-sweep overlaps.
+ */
+export function canInterpolateMasonryLayouts(
+  from: PackedMasonryLayout,
+  to: PackedMasonryLayout,
+): boolean {
+  if (
+    from.columnCount !== to.columnCount ||
+    from.positions.length !== to.positions.length ||
+    from.positions.length === 0
+  ) {
+    return false;
+  }
+  for (let i = 0; i < from.positions.length; i++) {
+    if (
+      from.positions[i].id !== to.positions[i].id ||
+      from.positions[i].column !== to.positions[i].column
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function lerp(from: number, to: number, progress: number): number {
   return from + (to - from) * progress;
 }
 
 /**
  * Interpolates between two packed masonry layouts during a CSS drawer or rail
- * width sweep so tiles scale smoothly without jumping between column counts.
+ * width sweep so tiles scale smoothly when column assignments stay stable.
  */
 export function interpolateMasonryLayout(
   from: PackedMasonryLayout,
   to: PackedMasonryLayout,
   currentWidth: number,
 ): PackedMasonryLayout {
-  if (from.positions.length !== to.positions.length) {
+  if (!canInterpolateMasonryLayouts(from, to)) {
     return to;
   }
 
@@ -296,11 +333,11 @@ export function interpolateMasonryLayout(
     const start = from.positions[i];
     const end = to.positions[i];
     positions[i] = {
+      aspectRatioKey: end.aspectRatioKey,
       column: end.column,
       height: lerp(start.height, end.height, progress),
       id: end.id,
       index: end.index,
-      needsMeasurement: end.needsMeasurement,
       width: lerp(start.width, end.width, progress),
       x: lerp(start.x, end.x, progress),
       y: lerp(start.y, end.y, progress),

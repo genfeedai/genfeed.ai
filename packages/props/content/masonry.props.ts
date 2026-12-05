@@ -131,6 +131,7 @@ export interface MasonryChildrenProps extends MasonryBaseProps {
   renderItem?: never;
   getItemAspectRatio?: never;
   overscanPx?: never;
+  pinnedKeys?: never;
   virtualizeThreshold?: never;
 }
 
@@ -144,6 +145,7 @@ export interface VirtualizedMasonryProps<T = unknown> extends MasonryBaseProps {
     index: number,
   ) => number | string | null | undefined;
   overscanPx?: number;
+  pinnedKeys?: ReadonlySet<string>;
   virtualizeThreshold?: number;
 }
 
