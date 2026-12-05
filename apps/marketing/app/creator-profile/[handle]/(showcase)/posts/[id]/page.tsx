@@ -4,13 +4,13 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import {
   creatorPostPath,
   creatorProfilePath,
-  creatorProfileTypePath,
 } from '@genfeedai/contracts/constants';
 import {
   getPostMedia,
   postPlatformLabel,
   postTitle,
   toPlainPostText,
+  toPostParagraphs,
 } from '@genfeedai/helpers/content/public-post.helper';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import type { Post } from '@models/content/post.model';
@@ -120,6 +120,7 @@ export default async function CreatorPostPage({
   const { brand, handle, post } = result;
   const text = toPlainPostText(post.description);
   const title = postTitle(post.label, text);
+  const paragraphs = text === title ? [] : toPostParagraphs(post.description);
   const media = getPostMedia(post.ingredients);
   const images = media.filter((item) => item.kind === 'image');
   const networkLinks = listNetworkLinks(post);
@@ -159,27 +160,8 @@ export default async function CreatorPostPage({
     <>
       <article className="mx-auto w-full max-w-2xl px-4 pb-16 pt-10">
         <script type="application/ld+json">{stringifyJsonLd(jsonLd)}</script>
-        <nav
-          aria-label="Breadcrumb"
-          className="mb-8 flex flex-wrap items-center gap-1.5 text-sm text-foreground/60"
-        >
-          <Link
-            className="hover:text-foreground"
-            href={creatorProfilePath(handle)}
-          >
-            @{handle}
-          </Link>
-          <span aria-hidden="true">/</span>
-          <Link
-            className="hover:text-foreground"
-            href={creatorProfileTypePath(handle, 'posts')}
-          >
-            posts
-          </Link>
-        </nav>
-
         <Link
-          className="mb-6 flex items-center gap-3"
+          className="mb-8 flex items-center gap-3"
           href={creatorProfilePath(handle)}
         >
           <BrandAvatar
@@ -192,7 +174,7 @@ export default async function CreatorPostPage({
             <span className="block truncate text-sm font-semibold text-foreground">
               {name}
             </span>
-            <span className="block text-xs text-foreground/60">
+            <span className="block text-xs text-foreground/70">
               @{handle}
               {publishedAt ? (
                 <>
@@ -206,11 +188,20 @@ export default async function CreatorPostPage({
           </span>
         </Link>
 
-        <h1 className="mb-4 text-2xl font-semibold text-foreground">{title}</h1>
-        {text && text !== title ? (
-          <p className="whitespace-pre-line text-base leading-7 text-foreground/80">
-            {text}
-          </p>
+        <h1 className="mb-6 text-balance text-3xl font-semibold leading-tight tracking-tight text-foreground">
+          {title}
+        </h1>
+        {paragraphs.length > 0 ? (
+          <div
+            className="space-y-5 text-lg leading-8 text-foreground"
+            data-testid="post-body"
+          >
+            {paragraphs.map((paragraph) => (
+              <p className="whitespace-pre-line" key={paragraph}>
+                {paragraph}
+              </p>
+            ))}
+          </div>
         ) : null}
 
         {media.length > 0 ? (

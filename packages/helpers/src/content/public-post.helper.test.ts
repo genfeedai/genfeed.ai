@@ -4,6 +4,7 @@ import {
   postPlatformLabel,
   postTitle,
   toPlainPostText,
+  toPostParagraphs,
 } from './public-post.helper';
 
 describe('post text', () => {
@@ -17,6 +18,21 @@ describe('post text', () => {
     expect(toPlainPostText('<p>Tom &amp; Jerry&nbsp;launch</p>')).toBe(
       'Tom & Jerry launch',
     );
+  });
+
+  it('keeps the paragraphs of editor HTML and of plain text', () => {
+    expect(
+      toPostParagraphs('<p>Ship it.</p>\n<p>Today &amp; tomorrow.</p>'),
+    ).toEqual(['Ship it.', 'Today & tomorrow.']);
+    expect(toPostParagraphs('One.\n\n\nTwo.\nStill two.')).toEqual([
+      'One.',
+      'Two.\nStill two.',
+    ]);
+  });
+
+  it('has no paragraphs for an empty post', () => {
+    expect(toPostParagraphs(undefined)).toEqual([]);
+    expect(toPostParagraphs('  ')).toEqual([]);
   });
 
   it.each([
