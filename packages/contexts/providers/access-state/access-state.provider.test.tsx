@@ -243,6 +243,52 @@ describe('AccessStateProvider', () => {
     expect(loadClientProtectedBootstrapMock).toHaveBeenCalled();
   });
 
+  it('keeps the access state on screen while the brand context resolves', async () => {
+    useBrandMock.mockReturnValue({ brandId: '', organizationId: '' });
+    loadClientProtectedBootstrapMock.mockResolvedValue({
+      accessState: { ...initialAccessState, isSuperAdmin: true },
+    });
+    useAuthedServiceMock.mockResolvedValue({});
+    const seen: boolean[] = [];
+
+    function Consumer() {
+      const { isSuperAdmin } = useAccessState();
+      seen.push(isSuperAdmin);
+
+      return <span data-testid="super-admin">{String(isSuperAdmin)}</span>;
+    }
+
+    const Wrapper = createWrapper();
+    const renderTree = () => (
+      <Wrapper>
+        <AccessStateProvider>
+          <Consumer />
+        </AccessStateProvider>
+      </Wrapper>
+    );
+    const { rerender } = render(renderTree());
+
+    await waitFor(() => {
+      expect(screen.getByTestId('super-admin')).toHaveTextContent('true');
+    });
+
+    // The brand and organization ids arrive: a new query key, a refetch that
+    // has not answered yet.
+    loadClientProtectedBootstrapMock.mockImplementation(
+      () => new Promise(() => undefined),
+    );
+    useBrandMock.mockReturnValue({
+      brandId: 'brand_123',
+      organizationId: 'org_123',
+    });
+    seen.length = 0;
+    rerender(renderTree());
+
+    expect(seen).not.toEqual([]);
+    expect(seen).not.toContain(false);
+    expect(screen.getByTestId('super-admin')).toHaveTextContent('true');
+  });
+
   describe('isAssetGateLocked', () => {
     function GateConsumer() {
       const { isAssetGateLocked } = useAccessState();
