@@ -25,7 +25,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['*.test.ts'],
-    maxConcurrency: 4,
     name: 'scripts/ci',
   },
 });

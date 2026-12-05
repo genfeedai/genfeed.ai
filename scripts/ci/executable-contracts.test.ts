@@ -9,9 +9,9 @@ const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url));
  * Product behavior lives here so a dead rule is deleted with its test,
  * not left as a forever-green workflow gate.
  *
- * Ordered heaviest-first so bounded concurrent scheduling (`maxConcurrency: 4`
- * in scripts/ci/vitest.config.ts) starts long scans immediately and minimizes
- * total wall time without exceeding the 4-vCPU CI runner.
+ * Run one at a time: several of these scans (import cycles, architecture,
+ * dead code, UI guards) saturate the 4-vCPU CI runner on their own, and running
+ * four together pushed them past their per-contract timeouts.
  */
 const REPOSITORY_CONTRACTS = [
   {
@@ -146,7 +146,7 @@ const REPOSITORY_CONTRACTS = [
 ] as const;
 
 describe('executable repository contracts', () => {
-  it.concurrent.each(REPOSITORY_CONTRACTS)(
+  it.each(REPOSITORY_CONTRACTS)(
     '$name holds on this repository',
     { timeout: 300_000 },
     async ({ command, name }) => {
