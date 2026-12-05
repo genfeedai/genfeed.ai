@@ -36,6 +36,21 @@ describe('useStudioResultsFilters', () => {
     expect(result.current.resultSort).toBe('newest');
   });
 
+  it('keeps the results a single masonry grid, with no view switch to toggle', () => {
+    const { result } = renderHook(() => useStudioResultsFilters(jobs));
+
+    expect(Object.keys(result.current).sort()).toEqual([
+      'clearFilters',
+      'resultSort',
+      'resultType',
+      'search',
+      'setResultSort',
+      'setResultType',
+      'setSearch',
+      'visibleJobs',
+    ]);
+  });
+
   it('narrows by search text and type together', () => {
     const { result } = renderHook(() => useStudioResultsFilters(jobs));
 
