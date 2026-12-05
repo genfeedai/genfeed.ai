@@ -14,6 +14,7 @@ import type {
   VideoGenerationProviderResult,
   VideoGenerationSaveDocumentsResult,
 } from '@api/collections/videos/services/video-generation.types';
+import { toVideoDispatchException } from '@api/collections/videos/services/video-generation-dispatch-error.util';
 import { emptyStyleToNull } from '@api/collections/videos/services/video-generation-model.util';
 import {
   resolveVideoOutputPlacement,
@@ -30,10 +31,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
 import { isCinemaStudioModel } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
-import {
-  isReplicateSubmissionRejected,
-  ReplicateProviderError,
-} from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import {
   resolveMediaGenerationReceiptBrand,
   resolveMediaGenerationReceiptPrompts,
@@ -195,30 +193,8 @@ export class VideoGenerationExecutionService {
       }
     } catch (error: unknown) {
       await this.failPendingOutputs(context, error, accepted, outputErrors);
-      throw this.toDispatchException(error);
+      throw toVideoDispatchException(error);
     }
-  }
-
-  /**
-   * Maps a typed, non-retryable provider failure to a client-facing
-   * NestJS exception so it never leaves this service as an unhandled 500.
-   * Any other error is rethrown unchanged.
-   */
-  private toDispatchException(error: unknown): unknown {
-    if (
-      error instanceof ReplicateProviderError &&
-      error.statusCode === 402 &&
-      !error.isRetryable
-    ) {
-      return new HttpException(
-        {
-          detail: 'Replicate reported insufficient credit for this request.',
-          title: 'Provider out of credit',
-        },
-        HttpStatus.BAD_GATEWAY,
-      );
-    }
-    return error;
   }
 
   async failPlaceholderBeforeDispatch(
