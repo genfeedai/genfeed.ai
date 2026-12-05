@@ -49,6 +49,7 @@ import {
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { platformTenantProof } from '@libs/prisma/platform-scope';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -327,9 +328,11 @@ export class OrganizationSettingsService extends BaseService<
         isDeleted: false,
         isProviderVariant: false,
         lifecycle: { not: ModelLifecycle.RETIRED },
-        OR: organizationId
-          ? [{ organizationId: null }, { organizationId }]
-          : [{ organizationId: null }],
+        // Platform-only reads (organization creation) carry the active
+        // tenant as guard proof; the organizationId filter picks the rows.
+        ...(organizationId
+          ? { OR: [{ organizationId: null }, { organizationId }] }
+          : { AND: platformTenantProof(), organizationId: null }),
       },
     });
   }

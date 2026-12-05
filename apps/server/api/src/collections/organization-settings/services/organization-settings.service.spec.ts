@@ -24,6 +24,8 @@ import {
 import { Prisma } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import type { ModuleRef } from '@nestjs/core';
 
 function makePrismaError(code: string): Prisma.PrismaClientKnownRequestError {
@@ -431,6 +433,33 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
       where: { id: 'set_new', organizationId: 'org_1' },
     });
     expect(result).toEqual({ ...created, disabledModelKeys });
+  });
+
+  it('proves the request tenant on the platform catalog read a new organization makes', async () => {
+    const service = makeService('test', undefined, PLATFORM);
+    vi.spyOn(service, 'findOne').mockResolvedValue(null);
+    vi.spyOn(service, 'create').mockResolvedValue({
+      id: 'set_new',
+      organizationId: 'org_new',
+    } as never);
+
+    await runWithTenantContext({ organizationId: 'org_creator' }, () =>
+      service.ensureForOrganization('org_new'),
+    );
+
+    const [args] = vi.mocked(service.testPrisma.model.findMany).mock.calls[0];
+    expect(args.where).toMatchObject({ organizationId: null });
+    expect(() =>
+      runWithTenantContext({ organizationId: 'org_creator' }, () =>
+        assertTenantScopedQuery({
+          args,
+          isCloud: true,
+          model: 'Model',
+          operation: 'findMany',
+          tenantModelNames: new Set(['Model']),
+        }),
+      ),
+    ).not.toThrow();
   });
 
   it('creates once in cloud production with no overrides, so the whole catalog is on', async () => {
