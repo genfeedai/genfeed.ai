@@ -307,6 +307,61 @@ describe('CronCredentialsService token refresh', () => {
     ]);
   });
 
+  it('reports a connect failure on the last attempt when the token ends before the next sweep', async () => {
+    credentials = [
+      credential('cred-offline', { accessTokenExpiry: inMinutes(30) }),
+    ];
+    refreshFailures.set(
+      'cred-offline',
+      Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+    );
+
+    await sweepAndDrain();
+
+    expect(reportedErrors).toHaveLength(1);
+  });
+
+  it('only warns about a connect failure on the last attempt when the token lasts past the next sweep', async () => {
+    credentials = [
+      credential('cred-threads', {
+        accessTokenExpiry: inDays(3),
+        platform: 'THREADS',
+      }),
+    ];
+    // Node reports one error per address it tried, inside an AggregateError.
+    refreshFailures.set(
+      'cred-threads',
+      Object.assign(
+        new AggregateError([
+          Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+          Object.assign(new Error('connect ENETUNREACH'), {
+            code: 'ENETUNREACH',
+          }),
+        ]),
+        {},
+      ),
+    );
+
+    await sweepAndDrain();
+
+    expect(reportedErrors).toEqual([]);
+    expect(warnings).toHaveLength(queued[0].opts.attempts);
+  });
+
+  it('still reports a non-connect failure on the last attempt when the token lasts past the next sweep', async () => {
+    credentials = [
+      credential('cred-threads-bad', {
+        accessTokenExpiry: inDays(3),
+        platform: 'THREADS',
+      }),
+    ];
+    refreshFailures.set('cred-threads-bad', new Error('Refresh unavailable'));
+
+    await sweepAndDrain();
+
+    expect(reportedErrors).toHaveLength(1);
+  });
+
   it('does not retry a rejected grant, and logs reconnect guidance at warning level', async () => {
     credentials = [credential('cred-rejected')];
     refreshFailures.set(

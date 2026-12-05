@@ -27,6 +27,7 @@ import { HttpService } from '@nestjs/axios';
 import { Inject, Injectable } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
+import { isConnectFailure } from '../../_shared/connect-failure.util';
 import { normalizeGoogleAdsCustomerId } from './google-ads-customer-id.util';
 
 /**
@@ -274,7 +275,14 @@ export class GoogleAdsService {
         isDeleted: false,
       });
     } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
+      // A connect failure says nothing about the account. The refresh cron
+      // retries it and reports one error if its last attempt fails too, so
+      // reporting here as well would raise one error per attempt.
+      if (isConnectFailure(error)) {
+        this.loggerService.warn(`${caller} could not reach Google`, error);
+      } else {
+        this.loggerService.error(`${caller} failed`, error);
+      }
 
       // Only a revoked/expired grant needs the user to reconnect. A transient
       // failure must leave `isConnected` alone, otherwise the hourly refresh
