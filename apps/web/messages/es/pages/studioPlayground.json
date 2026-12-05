@@ -89,7 +89,6 @@
       "softwareLead": "Una frase sobre la búsqueda, una frase sobre ser elegido. Sin objeto de producto."
     }
   },
-  "results": "Resultados",
   "start": {
     "description": "Elige una idea de abajo o escribe tu propio prompt.",
     "title": "Empieza a crear"
@@ -292,8 +291,6 @@
   "startFrameRequired": "Fotograma inicial obligatorio",
   "videoReference": "Referencia de vídeo",
   "title": "Playground",
-  "viewGrid": "Cuadrícula",
-  "viewList": "Lista",
   "makeClips": "Crear clips",
   "videoBadge": "Vídeo",
   "crun": {

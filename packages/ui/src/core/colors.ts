@@ -78,8 +78,8 @@ export const semanticColorTokens = {
     // Nested fill inside a card (inputs, chips), half a step below gray-200 so
     // a filled input stays quieter than its hover.
     tertiary: { hex: '#1A1A1A', hsl: '0 0% 10%' },
-    // The page menu band: a neutral step off the black canvas (not gray).
-    menu: { hex: '#0D0D0D', hsl: '0 0% 5%' },
+    // The page menu band: a near-black step off the black canvas (not gray).
+    menu: { hex: '#050505', hsl: '0 0% 2%' },
     border: { hex: '#262626', hsl: '0 0% 15%' },
     borderStrong: { hex: '#3D3D3D', hsl: '0 0% 24%' },
     // The card plane, one clear step above the pure-black canvas (Codex). A

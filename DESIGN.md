@@ -35,7 +35,7 @@ colors:
   background: "#000000"
   card: "#121212"
   tertiary: "#1A1A1A"
-  menu: "#0D0D0D"
+  menu: "#050505"
   elevated: "#1A1A1A"
   hover: "#2A2A2A"
 
@@ -523,7 +523,7 @@ Four planes, one step apart, and no fifth:
 4. `bg-hover` — the hover step (`gray-300`). It is a step above `bg-tertiary`
    specifically so hover stays visible on all three planes beneath it.
 
-The page menu band sits outside those four planes: `bg-menu` is `#0D0D0D` in
+The page menu band sits outside those four planes: `bg-menu` is `#050505` in
 Dark and `#F2F2F2` in Light. It is neutral on purpose, so the menu reads as a
 quiet step off the canvas and not as a gray fill.
 
