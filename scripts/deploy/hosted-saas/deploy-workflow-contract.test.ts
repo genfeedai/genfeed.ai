@@ -652,4 +652,42 @@ describe('hosted SaaS cost hygiene contract', () => {
       /notifications\s*=\s*\{[^}]*cpu = 256[^}]*mem = 512[^}]*capacity_provider = "FARGATE_SPOT"/,
     );
   });
+
+  test('routes private subnet egress through fck-nat t4g.nano instead of a Managed NAT Gateway', async () => {
+    const network = await Bun.file(
+      '../../../infra/tofu/hosted-saas/network.tf',
+    ).text();
+
+    expect(network).not.toContain('resource "aws_nat_gateway"');
+    expect(network).toContain('instance_type = "t4g.nano"');
+    expect(network).toContain('source_dest_check = false');
+    expect(network).toContain('fck-nat-al2023-hvm-*-arm64-ebs');
+    expect(network).toContain(
+      'network_interface_id = aws_network_interface.nat.id',
+    );
+  });
+
+  test('builds and deploys the unified server image natively for Graviton ARM64 with rollback arch detection', async () => {
+    const buildWorkflow = await workflow('build-server-image.yml');
+    const buildAction = await Bun.file(
+      '../../../.github/actions/build-unified-image/action.yml',
+    ).text();
+    const verifyWorkflow = await workflow('build-verify.yml');
+    const securityWorkflow = await workflow('security-scan.yml');
+    const serviceMain = await Bun.file(
+      '../../../infra/tofu/modules/service/main.tf',
+    ).text();
+    const services = await Bun.file(
+      '../../../infra/tofu/hosted-saas/services.tf',
+    ).text();
+
+    expect(buildWorkflow).toContain('runs-on: ubuntu-24.04-arm');
+    expect(buildAction).toContain('platforms: linux/arm64');
+    expect(verifyWorkflow).toContain('runs-on: ubuntu-24.04-arm');
+    expect(securityWorkflow).toContain('runs-on: ubuntu-24.04-arm');
+    expect(serviceMain).toContain(
+      'cpu_architecture        = var.cpu_architecture',
+    );
+    expect(services).toContain('cpu_architecture  = var.cpu_architecture');
+  });
 });

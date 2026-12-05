@@ -116,7 +116,7 @@ runs:
         cache-to: type=registry,ref=${{ steps.image.outputs.repository }}:buildcache,mode=max
         secrets: |
           SENTRY_AUTH_TOKEN=${{ inputs.sentry_auth_token }}
-        platforms: linux/amd64
+        platforms: linux/arm64
         provenance: true
         sbom: true
 

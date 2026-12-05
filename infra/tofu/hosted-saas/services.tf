@@ -39,6 +39,7 @@ module "service" {
   command           = ["bun", "--filter", each.value.filter, "start:prod"]
   cpu               = each.value.cpu
   memory            = each.value.mem
+  cpu_architecture  = var.cpu_architecture
   port              = each.value.port
   region            = var.region
 
@@ -85,6 +86,11 @@ resource "aws_ecs_task_definition" "migrate" {
   family                   = "${local.name_prefix}-migrate"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = var.cpu_architecture
+  }
   cpu                      = 512
   memory                   = 1024
   execution_role_arn       = aws_iam_role.execution.arn
@@ -123,6 +129,11 @@ resource "aws_ecs_task_definition" "reference_data_sync" {
   family                   = "${local.name_prefix}-reference-data-sync"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = var.cpu_architecture
+  }
   cpu                      = local.one_off_heavy_cpu
   memory                   = local.one_off_heavy_mem
   execution_role_arn       = aws_iam_role.execution.arn
@@ -171,6 +182,11 @@ resource "aws_ecs_task_definition" "credential_backfill" {
   family                   = "${local.name_prefix}-credential-backfill"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = var.cpu_architecture
+  }
   cpu                      = local.services.api.cpu
   memory                   = local.services.api.mem
   execution_role_arn       = aws_iam_role.execution.arn
@@ -210,6 +226,11 @@ resource "aws_ecs_task_definition" "articles_seed" {
   family                   = "${local.name_prefix}-articles-seed"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = var.cpu_architecture
+  }
   cpu                      = local.one_off_heavy_cpu
   memory                   = local.one_off_heavy_mem
   execution_role_arn       = aws_iam_role.execution.arn
@@ -263,6 +284,11 @@ resource "aws_ecs_task_definition" "harness_profile_seed" {
   family                   = "${local.name_prefix}-harness-profile-seed"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = var.cpu_architecture
+  }
   cpu                      = local.services.api.cpu
   memory                   = local.services.api.mem
   execution_role_arn       = aws_iam_role.execution.arn
@@ -309,6 +335,11 @@ resource "aws_ecs_task_definition" "boot_smoke" {
   family                   = "${local.name_prefix}-boot-smoke"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = var.cpu_architecture
+  }
   cpu                      = local.services.api.cpu
   memory                   = local.services.api.mem
   execution_role_arn       = aws_iam_role.execution.arn
@@ -379,6 +410,11 @@ resource "aws_ecs_task_definition" "worker_boot_smoke" {
   family                   = "${local.name_prefix}-worker-boot-smoke"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
+
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture        = var.cpu_architecture
+  }
   cpu                      = local.services.workers.cpu
   memory                   = local.services.workers.mem
   execution_role_arn       = aws_iam_role.execution.arn
