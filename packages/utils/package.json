@@ -5,7 +5,7 @@
     "@genfeedai/props": "workspace:*",
     "@genfeedai/services": "workspace:*",
     "@genfeedai/contracts": "workspace:*",
-    "axios": "1.21.1"
+    "axios": "1.22.0"
   },
   "description": "Shared framework-agnostic utility functions for Genfeed applications",
   "devDependencies": {
