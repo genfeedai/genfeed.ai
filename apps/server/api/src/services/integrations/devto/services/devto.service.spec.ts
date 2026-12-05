@@ -103,6 +103,34 @@ describe('DevtoService', () => {
       expect(withoutOrg.article).not.toHaveProperty('organization_id');
     });
 
+    it('sends main_image and ai_disclosure_level only when the publisher supplies them', async () => {
+      httpPostMock.mockReturnValue(of({ data: mockDevtoArticle }));
+
+      await service.createArticle('plain-api-key', {
+        aiDisclosureLevel: 'some_ai',
+        bodyMarkdown: 'Body',
+        coverImageUrl: 'https://cdn.genfeed.ai/assets/articles/cover.png',
+        published: false,
+        tags: [],
+        title: 'Hello dev.to',
+      });
+      await service.createArticle('plain-api-key', {
+        bodyMarkdown: 'Body',
+        published: false,
+        tags: [],
+        title: 'Hello dev.to',
+      });
+
+      const [, withBoth] = httpPostMock.mock.calls[0];
+      const [, withNeither] = httpPostMock.mock.calls[1];
+      expect(withBoth.article.main_image).toBe(
+        'https://cdn.genfeed.ai/assets/articles/cover.png',
+      );
+      expect(withBoth.article.ai_disclosure_level).toBe('some_ai');
+      expect(withNeither.article).not.toHaveProperty('main_image');
+      expect(withNeither.article).not.toHaveProperty('ai_disclosure_level');
+    });
+
     it('should throw when the request fails', async () => {
       httpGetMock.mockReturnValue(throwError(() => new Error('Unauthorized')));
 
