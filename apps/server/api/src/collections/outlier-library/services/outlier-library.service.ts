@@ -71,9 +71,6 @@ function listedWhere(query: OutlierLibraryListQuery, now: Date) {
   const search = query.search?.trim();
   return {
     isDeleted: false,
-    // The creator's current typical post, not the one stored on a post: a post
-    // kept for one missed read still carries the median it was listed under.
-    creator: { medianViews: { gte: OUTLIER_LISTED_MIN_MEDIAN_VIEWS } },
     publishedAt: {
       gte: new Date(now.getTime() - OUTLIER_LISTED_MAX_AGE_DAYS * DAY_MS),
     },
@@ -105,17 +102,20 @@ function listedWhere(query: OutlierLibraryListQuery, now: Date) {
   };
 }
 
-/** The filters that live on the creator: niche and account size. */
+/**
+ * What the listed creator must be: one with a real audience, judged by the
+ * creator's current typical post, not the one stored on a post (a post kept
+ * for one missed read still carries the median it was listed under), then the
+ * niche and account size a person asked for.
+ */
 function creatorWhere(query: OutlierLibraryListQuery) {
   const niches = query.niche?.length ? [...query.niche] : null;
   const sizes = query.accountSize?.length
     ? query.accountSize.map((size) => OUTLIER_ACCOUNT_SIZE_RANGES[size])
     : null;
-  if (!niches && !sizes) {
-    return {};
-  }
   return {
     creator: {
+      medianViews: { gte: OUTLIER_LISTED_MIN_MEDIAN_VIEWS },
       ...(niches ? { nicheTags: { hasSome: niches } } : {}),
       ...(sizes
         ? {
