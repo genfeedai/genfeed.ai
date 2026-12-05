@@ -1,8 +1,9 @@
-import { type SpawnSyncReturns, spawnSync } from 'node:child_process';
+import { type SpawnSyncReturns, spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 
 /** Keep child processes below the 300s Vitest timeout on each contract. */
 export const CONTRACT_CHILD_TIMEOUT_MS = 270_000;
+const KILL_GRACE_MS = 5_000;
 
 type ContractProcessResult = Pick<
   SpawnSyncReturns<string>,
@@ -145,21 +146,85 @@ export function assertContractResult(
   }
 }
 
-export function runContract(
+function executeContractProcess(
+  command: readonly string[],
+  repositoryRoot: string,
+  timeoutMs: number,
+): Promise<ContractProcessResult> {
+  const [bin, ...args] = command;
+  const child = spawn(bin, args, {
+    cwd: repositoryRoot,
+    env: process.env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  return new Promise<ContractProcessResult>((resolve) => {
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    let timedOut = false;
+    let killTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const finish = (result: ContractProcessResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutTimer);
+      if (killTimer !== undefined) clearTimeout(killTimer);
+      resolve(result);
+    };
+
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
+    child.stdout?.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr?.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+
+    const timeoutTimer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGTERM');
+      killTimer = setTimeout(() => {
+        child.kill('SIGKILL');
+      }, KILL_GRACE_MS);
+      killTimer.unref?.();
+    }, timeoutMs);
+
+    child.once('error', (error) => {
+      finish({ error, signal: null, status: null, stderr, stdout });
+    });
+
+    child.once('close', (status, signal) => {
+      if (timedOut) {
+        const timeoutError = Object.assign(
+          new Error(`spawn ${bin} ETIMEDOUT`),
+          { code: 'ETIMEDOUT' },
+        );
+        finish({
+          error: timeoutError,
+          signal: signal ?? 'SIGTERM',
+          status,
+          stderr,
+          stdout,
+        });
+        return;
+      }
+      finish({ error: undefined, signal, status, stderr, stdout });
+    });
+  });
+}
+
+export async function runContract(
   command: readonly string[],
   repositoryRoot: string,
   contractName?: string,
-): void {
-  const [bin, ...args] = command;
-  let result: SpawnSyncReturns<string>;
+  timeoutMs = CONTRACT_CHILD_TIMEOUT_MS,
+): Promise<void> {
+  let result: ContractProcessResult;
   const startedAt = readContractClock();
   try {
-    result = spawnSync(bin, args, {
-      cwd: repositoryRoot,
-      encoding: 'utf8',
-      env: process.env,
-      timeout: CONTRACT_CHILD_TIMEOUT_MS,
-    });
+    result = await executeContractProcess(command, repositoryRoot, timeoutMs);
   } catch (error) {
     const completedAt = readContractClock();
     emitContractDiagnostic(command, null, startedAt, completedAt, contractName);

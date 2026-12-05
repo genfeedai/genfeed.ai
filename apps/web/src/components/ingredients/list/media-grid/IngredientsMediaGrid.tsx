@@ -23,8 +23,20 @@ import IngredientTimeGroupHeading from './ingredient-time-group-heading';
 import { groupIngredientsByTime } from './ingredient-time-groups.util';
 
 const NOOP = () => {};
+const VIRTUALIZE_THRESHOLD = 24;
 const ASPECT_RATIO_PAIR_PATTERN =
   /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/;
+
+function getIngredientKey(ingredient: IIngredient): string {
+  return ingredient.id;
+}
+
+function getIngredientAspectRatio(ingredient: IIngredient): string | undefined {
+  if (getIngredientTileKind(ingredient)) {
+    return undefined;
+  }
+  return resolveIngredientAspectRatio(ingredient);
+}
 
 function isPositiveFinite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -273,8 +285,16 @@ export default function IngredientsMediaGrid({
     ? groupIngredientsByTime(items)
     : null;
 
+  const shouldVirtualize = items.length > VIRTUALIZE_THRESHOLD;
+
   const renderMasonry = (columnItems: IIngredient[]) => (
-    <Masonry>{columnItems.map(renderIngredient)}</Masonry>
+    <Masonry
+      getItemAspectRatio={getIngredientAspectRatio}
+      getItemKey={getIngredientKey}
+      items={columnItems}
+      renderItem={renderIngredient}
+      virtualizeThreshold={shouldVirtualize ? 0 : VIRTUALIZE_THRESHOLD}
+    />
   );
 
   if (!timeGroups) {

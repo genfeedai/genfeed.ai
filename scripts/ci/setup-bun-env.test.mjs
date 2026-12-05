@@ -158,8 +158,52 @@ test('skips ffmpeg-static downloads with an existing failing executable on the r
 test('downloads only the Playwright browser when its cache is cold', () => {
   assert.match(
     action,
+    /key: \$\{\{ runner\.os \}\}-playwright-\$\{\{ steps\.playwright-version\.outputs\.version \}\}/,
+  );
+  assert.doesNotMatch(
+    action,
+    /key: \$\{\{ runner\.os \}\}-playwright-\$\{\{ hashFiles\('\*\*\/bun\.lock'\) \}\}/,
+  );
+  assert.match(
+    action,
     /if: \$\{\{ inputs\.cache-playwright == 'true' && steps\.playwright-cache\.outputs\.cache-hit != 'true' \}\}[\s\S]*?run: npx playwright install chromium/,
   );
+});
+
+test('keeps Dockerfile turbo prune versions aligned with root package.json', () => {
+  const rootTurboVersion = JSON.parse(
+    readFileSync(
+      fileURLToPath(new URL('../../package.json', import.meta.url)),
+      'utf8',
+    ),
+  ).devDependencies.turbo;
+  for (const { file, source } of dockerPolicies.slice(1)) {
+    assert.match(
+      source,
+      new RegExp(
+        `^RUN bun add --global turbo@${rootTurboVersion.replaceAll('.', '\\.')}$`,
+        'm',
+      ),
+      `${file} must pin the same turbo version as root package.json (${rootTurboVersion})`,
+    );
+  }
+});
+
+test('never uses unlocked bun install in workflow callers', () => {
+  for (const workflowName of readdirSync(workflowsDirectory)) {
+    if (!workflowName.endsWith('.yml') && !workflowName.endsWith('.yaml')) {
+      continue;
+    }
+    const workflow = readFileSync(
+      `${workflowsDirectory}/${workflowName}`,
+      'utf8',
+    );
+    assert.doesNotMatch(
+      workflow,
+      /install-command:\s*["']?bun install["']?\s*$/m,
+      `${workflowName} must use bun install --frozen-lockfile`,
+    );
+  }
 });
 
 test('keeps the measured cold default while allowing cache comparison', () => {

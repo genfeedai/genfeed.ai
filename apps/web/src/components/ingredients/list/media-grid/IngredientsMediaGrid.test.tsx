@@ -4,8 +4,8 @@ import {
   IngredientStatus,
 } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import IngredientsMediaGrid, {
   resolveIngredientAspectRatio,
 } from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
@@ -553,6 +553,232 @@ describe('IngredientsMediaGrid', () => {
       ).parentElement;
       expect(unsizedWrapper).not.toHaveAttribute('data-masonry-aspect-ratio');
       expect(unsizedWrapper?.style.aspectRatio).toBe('');
+    });
+  });
+
+  describe('virtualized windowing for large galleries', () => {
+    const originalClientWidth = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'clientWidth',
+    );
+    const originalGetBoundingClientRect =
+      HTMLElement.prototype.getBoundingClientRect;
+
+    afterEach(() => {
+      if (originalClientWidth) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'clientWidth',
+          originalClientWidth,
+        );
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+      }
+      HTMLElement.prototype.getBoundingClientRect =
+        originalGetBoundingClientRect;
+      vi.unstubAllGlobals();
+    });
+
+    it('mounts only visible plus overscan tiles for 200 ingredients and updates mounted tiles on scroll', () => {
+      let scrollY = 0;
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: 1200,
+        writable: true,
+      });
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: 800,
+        writable: true,
+      });
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      });
+      vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get() {
+          return (this as HTMLElement).dataset?.masonryLayout === 'ordered'
+            ? 1200
+            : 0;
+        },
+      });
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        if (this.dataset?.masonryLayout === 'ordered') {
+          return {
+            bottom: 15_092 - scrollY,
+            height: 15_092,
+            left: 0,
+            right: 1200,
+            toJSON: () => ({}),
+            top: -scrollY,
+            width: 1200,
+            x: 0,
+            y: -scrollY,
+          };
+        }
+        return {
+          bottom: 0,
+          height: 0,
+          left: 0,
+          right: 0,
+          toJSON: () => ({}),
+          top: 0,
+          width: 0,
+          x: 0,
+          y: 0,
+        };
+      };
+
+      const largeItems: IIngredient[] = Array.from(
+        { length: 200 },
+        (_, index) =>
+          ({
+            category: IngredientCategory.IMAGE,
+            id: `img-${index}`,
+            metadata: { height: 1000, width: 1000 },
+            status: IngredientStatus.GENERATED,
+          }) as IIngredient,
+      );
+
+      const { container } = render(
+        <IngredientsMediaGrid
+          {...baseProps}
+          isTimeGroupingEnabled={false}
+          items={largeItems}
+        />,
+      );
+
+      const masonry = container.querySelector(
+        '[data-masonry-layout="ordered"]',
+      ) as HTMLElement;
+      expect(masonry).toHaveAttribute('data-masonry-virtualized', 'true');
+      expect(masonry.style.height).toBe('15092px');
+
+      const mountedBeforeScroll = masonry.querySelectorAll(
+        ':scope > [data-masonry-item]',
+      );
+      expect(mountedBeforeScroll.length).toBeGreaterThan(0);
+      expect(mountedBeforeScroll.length).toBeLessThan(40);
+      expect(screen.getByTestId('image-tile-img-0')).toBeInTheDocument();
+      expect(
+        screen.queryByTestId('image-tile-img-120'),
+      ).not.toBeInTheDocument();
+
+      // Scroll down to row 30 (y = 30 * 302 = 9060px -> img-120)
+      scrollY = 9060;
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+
+      expect(masonry.style.height).toBe('15092px');
+      expect(screen.queryByTestId('image-tile-img-0')).not.toBeInTheDocument();
+      expect(screen.getByTestId('image-tile-img-120')).toBeInTheDocument();
+    });
+
+    it('mounts zero tiles in an off-screen time-grouped section while preserving its exact packed height', () => {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: 1200,
+        writable: true,
+      });
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: 800,
+        writable: true,
+      });
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      });
+      vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get() {
+          return (this as HTMLElement).dataset?.masonryLayout === 'ordered'
+            ? 1200
+            : 0;
+        },
+      });
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        if (this.dataset?.masonryLayout === 'ordered') {
+          const section = this.closest('section');
+          const isSecondSection =
+            section !== null && section.previousElementSibling !== null;
+          const top = isSecondSection ? 4000 : 0;
+          return {
+            bottom: top + 3000,
+            height: 3000,
+            left: 0,
+            right: 1200,
+            toJSON: () => ({}),
+            top,
+            width: 1200,
+            x: 0,
+            y: top,
+          };
+        }
+        return {
+          bottom: 0,
+          height: 0,
+          left: 0,
+          right: 0,
+          toJSON: () => ({}),
+          top: 0,
+          width: 0,
+          x: 0,
+          y: 0,
+        };
+      };
+
+      const groupedItems: IIngredient[] = [
+        ...Array.from(
+          { length: 24 },
+          (_, index) =>
+            ({
+              category: IngredientCategory.IMAGE,
+              createdAt: '2026-09-20T12:00:00.000Z',
+              id: `sep-${index}`,
+              metadata: { height: 1000, width: 1000 },
+              status: IngredientStatus.GENERATED,
+            }) as IIngredient,
+        ),
+        ...Array.from(
+          { length: 12 },
+          (_, index) =>
+            ({
+              category: IngredientCategory.IMAGE,
+              createdAt: '2026-08-10T12:00:00.000Z',
+              id: `aug-${index}`,
+              metadata: { height: 1000, width: 1000 },
+              status: IngredientStatus.GENERATED,
+            }) as IIngredient,
+        ),
+      ];
+
+      const { container } = render(
+        <IngredientsMediaGrid {...baseProps} items={groupedItems} />,
+      );
+
+      const grids = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          '[data-masonry-layout="ordered"]',
+        ),
+      );
+      expect(grids).toHaveLength(2);
+      // First section (top = 0) mounts visible tiles
+      expect(
+        grids[0].querySelectorAll(':scope > [data-masonry-item]').length,
+      ).toBeGreaterThan(0);
+      // Second section (top = 4000, well below 800 + 800 overscan) mounts 0 tiles
+      // while reserving exact packed height: 3 rows * 294 + 2 * 8 = 898px
+      expect(
+        grids[1].querySelectorAll(':scope > [data-masonry-item]'),
+      ).toHaveLength(0);
+      expect(grids[1].style.height).toBe('898px');
     });
   });
 });

@@ -3,7 +3,7 @@
     "next": "16.4.6",
     "nextra": "4.6.1",
     "nextra-theme-docs": "4.6.1",
-    "posthog-js": "1.456.5",
+    "posthog-js": "1.457.11",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "swagger-ui-react": "5.36.0"
@@ -12,7 +12,7 @@
   "devDependencies": {
     "@types/node": "26.6.6",
     "@types/react": "19.3.3",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "@typescript/native": "npm:typescript@7.0.2",
     "typescript": "6.0.3"
   },

@@ -151,8 +151,6 @@ jobs:
 
       - name: Setup Bun environment and build packages
         uses: ./.github/actions/build-e2e-packages
-        with:
-          install-command: "bun install"
 
       # Provision the schema on the ephemeral Postgres service container.
       # The E2E suite assumes a migrated DB (it truncates + reseeds per test,
@@ -217,8 +215,6 @@ jobs:
           printf 'DATABASE_URL=%s\nCONTEXT_EMBEDDING_TEST_DATABASE_URL=%s\nCONTEXT_EMBEDDING_UPGRADE_DATABASE_URL=%s\n' "$runtime_url" "$runtime_url" "$upgrade_url" >> "$GITHUB_ENV"
       - name: Setup declared runtime and build packages
         uses: ./.github/actions/build-e2e-packages
-        with:
-          install-command: "bun install"
       - name: Create dedicated runtime and predecessor upgrade databases
         env:
           PGPASSWORD: context_embedding_fixture
@@ -272,8 +268,6 @@ jobs:
 
       - name: Setup Bun environment and build packages
         uses: ./.github/actions/build-e2e-packages
-        with:
-          install-command: "bun install"
 
       - name: Apply Prisma migrations to test DB
         run: bun x prisma migrate deploy
@@ -340,8 +334,6 @@ jobs:
 
       - name: Setup Bun environment and build packages
         uses: ./.github/actions/build-e2e-packages
-        with:
-          install-command: "bun install"
 
       - name: Apply Prisma migrations to test DB
         run: bun x prisma migrate deploy

@@ -1,4 +1,7 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+
+const MAX_CONCURRENCY = 4;
 
 const checks = [
   {
@@ -307,24 +310,84 @@ const checks = [
   },
 ] as const;
 
-let failed = false;
+type ArchitectureCheckResult = {
+  name: string;
+  output: string;
+  status: number;
+};
 
-for (const check of checks) {
-  console.log(`\nArchitecture guard: ${check.name}`);
-
+function runArchitectureCheck(
+  check: (typeof checks)[number],
+): Promise<ArchitectureCheckResult> {
   const [command, ...args] = check.command;
-  const result = spawnSync(command, args, {
-    encoding: 'utf8',
-    stdio: 'inherit',
+  return new Promise((resolve) => {
+    const child = spawn(command, args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let output = '';
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
+    child.stdout?.on('data', (chunk: string) => {
+      output += chunk;
+    });
+    child.stderr?.on('data', (chunk: string) => {
+      output += chunk;
+    });
+    child.once('error', (error) => {
+      resolve({
+        name: check.name,
+        output: `${output}${error.message}\n`,
+        status: 1,
+      });
+    });
+    child.once('close', (code) => {
+      resolve({
+        name: check.name,
+        output,
+        status: code ?? 1,
+      });
+    });
   });
+}
 
-  if (result.status !== 0) {
-    failed = true;
+async function runAllArchitectureChecks(): Promise<void> {
+  const concurrency = Math.max(
+    1,
+    Math.min(MAX_CONCURRENCY, availableParallelism()),
+  );
+  const results = new Array<ArchitectureCheckResult>(checks.length);
+  let nextIndex = 0;
+
+  async function worker(): Promise<void> {
+    while (nextIndex < checks.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      results[index] = await runArchitectureCheck(checks[index]);
+    }
   }
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, checks.length) }, () =>
+      worker(),
+    ),
+  );
+
+  let failed = false;
+  for (const result of results) {
+    console.log(`\nArchitecture guard: ${result.name}`);
+    if (result.output) {
+      process.stdout.write(result.output);
+    }
+    if (result.status !== 0) {
+      failed = true;
+    }
+  }
+
+  if (failed) {
+    process.exit(1);
+  }
+
+  console.log('\nArchitecture guards passed.');
 }
 
-if (failed) {
-  process.exit(1);
-}
-
-console.log('\nArchitecture guards passed.');
+void runAllArchitectureChecks();
