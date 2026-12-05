@@ -30,6 +30,9 @@ const loggerWarnMock = vi.hoisted(() => vi.fn());
 const replaceMock = vi.hoisted(() => vi.fn());
 const isDesktopClientMock = vi.hoisted(() => vi.fn(() => false));
 let pathname = '/alpha/~/workspace/overview';
+// What `useContextAuthedService` hands back; a test swaps it to stand for the
+// new function the real hook returns when the session's organization changes.
+let membershipGetter: typeof getOrganizationsServiceMock | null = null;
 
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
@@ -54,7 +57,8 @@ vi.mock('../internal/context-authed-service', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../internal/context-authed-service')
   >()),
-  useContextAuthedService: () => getOrganizationsServiceMock,
+  useContextAuthedService: () =>
+    membershipGetter ?? getOrganizationsServiceMock,
 }));
 
 vi.mock(
@@ -161,6 +165,7 @@ function renderProvider(queryClient = new QueryClient()) {
 describe('RoutedOrganizationProvider', () => {
   beforeEach(() => {
     pathname = '/alpha/~/workspace/overview';
+    membershipGetter = null;
     getOrganizationsServiceMock.mockReset();
     getOrganizationsServiceMock.mockResolvedValue({
       getMyOrganizations: getMyOrganizationsMock,
@@ -1246,6 +1251,47 @@ describe('RoutedOrganizationProvider', () => {
         tags: expect.objectContaining({ reason: 'switch-failed' }),
       }),
     );
+  });
+
+  it('does not take the organization back when another tab changes the session organization', async () => {
+    getMyOrganizationsMock.mockResolvedValue(ALPHA_ACTIVE);
+    const rendered = renderProvider();
+    await waitFor(() =>
+      expect(screen.getByTestId('status')).toHaveTextContent('matched'),
+    );
+
+    // Another tab activated bravo. This tab's session now reports it, so the
+    // hook returns a new function; reconciling again would activate alpha
+    // back and start a ping-pong between the two tabs.
+    const calls: string[] = [];
+    getMyOrganizationsMock.mockImplementation(async () => {
+      calls.push('read organizations');
+      return BRAVO_ACTIVE;
+    });
+    switchOrganizationMock.mockImplementation(async () => {
+      calls.push('activate organization');
+      return {};
+    });
+    membershipGetter = vi.fn((...args: unknown[]) =>
+      Reflect.apply(getOrganizationsServiceMock, undefined, args),
+    );
+    rendered.rerender(
+      <QueryClientProvider client={rendered.queryClient}>
+        <RoutedOrganizationProvider>
+          <ContextProbe />
+        </RoutedOrganizationProvider>
+      </QueryClientProvider>,
+    );
+    // Let every queued reconciliation step settle before reading the log.
+    await act(async () => {
+      for (let step = 0; step < 100; step += 1) {
+        await Promise.resolve();
+      }
+    });
+
+    expect(calls).toEqual([]);
+    expect(screen.getByTestId('status')).toHaveTextContent('matched');
+    expect(replaceMock).not.toHaveBeenCalled();
   });
 
   it('ignores an unrelated storage event and never restarts reconciliation', async () => {
