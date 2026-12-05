@@ -349,7 +349,9 @@ COPY skills/ ./skills/
 # one-off migrations or ECS services attempt to boot.
 RUN node -e "require.resolve('tsconfig-paths/register')"
 
-RUN test -x "$(find /usr/src/app -type f -name chrome-headless-shell -print -quit)"
+# Remotion names the executable chrome-headless-shell on x64 and headless_shell on
+# arm64 (its own Chromium build), so accept either.
+RUN test -x "$(find /usr/src/app -type f \( -name chrome-headless-shell -o -name headless_shell \) -print -quit)"
 
 # Create non-root user for security (with a real, writable home — spawned
 # tools like yt-dlp/whisper write caches to $HOME and EACCES otherwise)
