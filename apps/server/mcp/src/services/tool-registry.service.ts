@@ -172,6 +172,7 @@ import {
   handleWorkspaceAppTool,
   WORKSPACE_APP_TOOL_NAMES,
 } from '@mcp/tools/workspace-app.tool';
+import { withCardActions } from '@mcp/ui/card-action-views';
 import { cardResource } from '@mcp/ui/card-app';
 import { CARD_APPROVAL_PROOF_META_KEY } from '@mcp/ui/card-approval-proof';
 import {
@@ -881,7 +882,11 @@ export class ToolRegistryService implements OnModuleInit {
       response.content[0].text = accountToolText(payload, {
         brandsUrl: `${getPublicAppUrl()}${APP_ROUTES.SETTINGS.BRANDS}`,
       });
-    return this.stampCreditsDebited(response, result.creditsUsed);
+    return withCardActions(
+      this.stampCreditsDebited(response, result.creditsUsed),
+      name,
+      result.nextActions,
+    );
   }
 
   private stampCreditsDebited<T extends { structuredContent?: object }>(

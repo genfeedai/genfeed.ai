@@ -97,4 +97,38 @@ export const AGENT_ANALYTICS_TOOLS: SourceTool[] = [
     },
     requiredRole: 'user',
   },
+  {
+    creditCost: 0,
+    description:
+      "Read what worked for this brand: its own best posts for a format over a period, with views, saves and the average watch time the platform reported, and the strongest outliers from the outlier library with how many times their creator's typical post they reached. The person picks one as the reference on the card it shows. Call it before creating a video or image when the person has not named a reference. Read-only. With nothing to show it says so; offer to carry on without a reference. An outlier is numbers and a link only, never its footage.",
+    name: 'get_what_worked',
+    parameters: {
+      properties: {
+        brandId: {
+          description:
+            "Brand to read. Omit to use the thread's brand, or the whole organization.",
+          type: 'string',
+        },
+        format: {
+          description: 'Only posts of this format. Omit for any.',
+          enum: ['image', 'video'],
+          type: 'string',
+        },
+        periodDays: {
+          default: 30,
+          description: 'How far back to look, in days.',
+          enum: [7, 30, 90],
+          type: 'number',
+        },
+        platform: {
+          description:
+            'Only one platform, for example instagram or tiktok. Omit for all.',
+          type: 'string',
+        },
+      },
+      required: [],
+      type: 'object',
+    },
+    requiredRole: 'user',
+  },
 ];

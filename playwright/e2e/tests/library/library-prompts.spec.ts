@@ -1,4 +1,4 @@
-import { brandPath, pageIdentity } from '@e2e/utils/app-chrome';
+import { brandPath, orgPath, pageIdentity } from '@e2e/utils/app-chrome';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page, Request } from '@playwright/test';
 import {
@@ -21,7 +21,10 @@ function isGenerationWrite(request: Request): boolean {
   return /\/v1\/(images|videos|audios|musics|avatars)(\/|$)/.test(pathname);
 }
 
-async function mountLibraryPrompts(page: Page): Promise<string[]> {
+async function mountLibraryPrompts(
+  page: Page,
+  path: string = brandPath(APP_ROUTES.LIBRARY.PROMPTS),
+): Promise<string[]> {
   const generationWrites: string[] = [];
   page.on('request', (request) => {
     if (isGenerationWrite(request))
@@ -34,7 +37,7 @@ async function mountLibraryPrompts(page: Page): Promise<string[]> {
     route.fulfill({ json: { data: null } }),
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(brandPath(APP_ROUTES.LIBRARY.PROMPTS), {
+  await page.goto(path, {
     waitUntil: 'domcontentloaded',
   });
   return generationWrites;
@@ -69,6 +72,24 @@ test.describe('Library prompts', () => {
     await expect(
       page.getByRole('heading', { name: 'Screen demo', level: 3 }),
     ).toHaveCount(0);
+    expect(generationWrites).toEqual([]);
+    await expectNoErrorOverlay(page);
+  });
+
+  test('opens at the organization level with no brand selected', async ({
+    authenticatedPage: page,
+  }) => {
+    test.setTimeout(120_000);
+    const generationWrites = await mountLibraryPrompts(
+      page,
+      orgPath(APP_ROUTES.LIBRARY.PROMPTS),
+    );
+
+    await expect(pageIdentity(page, 'Prompts')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Screen demo', level: 3 }),
+    ).toBeVisible();
+    await expect(page.getByText('This page wandered off')).toHaveCount(0);
     expect(generationWrites).toEqual([]);
     await expectNoErrorOverlay(page);
   });

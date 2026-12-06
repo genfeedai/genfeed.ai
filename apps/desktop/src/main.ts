@@ -87,6 +87,10 @@ import {
   DesktopWorkspaceService,
   parseDesktopWorkspaceContext,
 } from './main/workspace.service';
+import {
+  resolveWorkspaceAgentFolder,
+  resolveWorkspaceAgentPath,
+} from './main/workspace-agent.util';
 import { DesktopWorkspaceAgentApprovalService } from './main/workspace-agent-approval.service';
 
 const configService = new DesktopConfigService();
@@ -109,6 +113,7 @@ const terminalService = new DesktopTerminalService(() => {
 });
 let isLocalTerminalApproved = false;
 let cliAgentRuntimeService: DesktopCliAgentRuntimeService | null = null;
+let workspaceAgentApprovals: DesktopWorkspaceAgentApprovalService | null = null;
 let serverService: DesktopServerService;
 let workspaceService: DesktopWorkspaceService;
 let cloudService: DesktopCloudService;
@@ -1163,6 +1168,35 @@ const registerIpcHandlers = (): void => {
       }),
   );
   registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.agentRuntimeChooseWorkspaceFolder,
+    async () => {
+      const options = {
+        buttons: ['Choose folder'],
+        message: 'Choose the folder the agent works in',
+        properties: ['openDirectory' as const, 'createDirectory' as const],
+        title: 'Project folder',
+      };
+      const result = mainWindow
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options);
+      const [chosen] = result.filePaths;
+
+      return result.canceled || !chosen
+        ? null
+        : resolveWorkspaceAgentFolder(chosen, {
+            protectedDirs: [app.getPath('userData')],
+          });
+    },
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.agentRuntimeRevealWorkspacePath,
+    async (_event: unknown, filePath: unknown) => {
+      const approved = (await workspaceAgentApprovals?.list()) ?? [];
+      const target = resolveWorkspaceAgentPath(filePath, approved);
+      shell.showItemInFolder(target);
+    },
+  );
+  registerPrivilegedIpcHandler(
     DESKTOP_IPC_CHANNELS.agentRuntimeCancelTurn,
     async (_event: unknown, turnId: unknown) => {
       requireCliAgentRuntime().cancelTurn(turnId);
@@ -1548,15 +1582,14 @@ void app
         cloudService = new DesktopCloudService(environment, () =>
           sessionService.getSession(),
         );
-        const workspaceAgentApprovals =
-          new DesktopWorkspaceAgentApprovalService(
-            desktopStore,
-            askWorkspaceAgentFolder,
-          );
+        workspaceAgentApprovals = new DesktopWorkspaceAgentApprovalService(
+          desktopStore,
+          askWorkspaceAgentFolder,
+        );
         cliAgentRuntimeService = new DesktopCliAgentRuntimeService({
           cloud: cloudService,
           confirmWorkspaceFolder: (folder) =>
-            workspaceAgentApprovals.confirm(folder),
+            workspaceAgentApprovals?.confirm(folder) ?? Promise.resolve(false),
           protectedDirs: [app.getPath('userData')],
           getMcpEndpoint: () => environment.mcpEndpoint,
           getSessionToken: () => sessionService.getSession()?.token ?? null,
