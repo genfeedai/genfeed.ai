@@ -11,6 +11,7 @@ import type {
   IDesktopEditingTool,
   IDesktopEditingToolsReadiness,
 } from '@genfeedai/contracts/desktop';
+import type { EditingToolsCheckState } from '@genfeedai/props/desktop/editing-tools-check.props';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { CopyButton } from '@ui/buttons/CopyButton';
@@ -136,12 +137,6 @@ function MissingEditingTools({
       />
     </div>
   );
-}
-
-interface EditingToolsCheckState {
-  /** `undefined` until the first look ends; `null` when the look failed. */
-  readiness: IDesktopEditingToolsReadiness | null | undefined;
-  isChecking: boolean;
 }
 
 /**
