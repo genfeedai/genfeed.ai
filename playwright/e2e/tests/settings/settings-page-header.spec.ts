@@ -5,7 +5,8 @@ import { SettingsPage } from '../../pages/settings.page';
 import { brandPath } from '../../utils/app-chrome';
 
 /**
- * The page header on brand settings pages: the title on the left, every button
+ * The page header on brand settings pages and on the brand's Socials page in
+ * Connectors: the title on the left, every button
  * to its right on the same row, then one full-width search row when the page
  * has a search. Pages without a search have no second row.
  */
@@ -29,7 +30,7 @@ test.describe('Settings page header', () => {
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
-    await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.SOCIALS));
+    await settingsPage.open(brandPath(APP_ROUTES.CONNECTORS.SOCIALS));
 
     const header = authenticatedPage.getByTestId('page-header');
     const title = header.getByTestId('page-header-title');
