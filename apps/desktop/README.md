@@ -230,6 +230,20 @@ key and the selected server in `GENFEED_API_KEY` and `GENFEED_API_URL`, so the
 user signs in once; the CLI does not write them to `~/.gf/config.json`. When
 `gf` is missing, the shell the wrapper opens has both removed.
 
+## Workspace agent
+
+Claude Code turns can work in one project folder: the model gets a shell, and
+Claude Code's operating system sandbox confines it to the folder (macOS and
+Linux; Codex and Windows do not start one). Each folder is confirmed natively
+the first time. The session runs with an environment allowlist and no other
+settings source, and it does not start when the sandbox cannot be enforced.
+`IDesktopCliAgentTurnRequest.workspaceFolder` selects the folder; ordinary
+turns keep no tools. Prove the boundary with a signed-in Claude Code:
+
+```bash
+GENFEED_WORKSPACE_AGENT_INTEGRATION=1 bun test --tsconfig-override ./tsconfig.json src/main/workspace-agent.integration.test.ts
+```
+
 ## Editing tools
 
 `window.genfeedDesktop.app.detectEditingTools()` reports which programs a local

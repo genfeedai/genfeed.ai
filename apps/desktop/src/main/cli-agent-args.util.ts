@@ -6,20 +6,37 @@ import {
   GENFEED_MCP_TOKEN_ENV_VAR,
 } from './cli-agent-runtime.constants';
 
+/** The only built-in Claude Code tool a workspace session gets. */
+const CLAUDE_WORKSPACE_TOOL = 'Bash';
+
 export interface ClaudeCliArgsInput {
   mcpConfigPath: string;
   /** A model the user's Claude Code can run; omitted, the CLI decides. */
   model?: string | null;
   resumeSessionId: string | null;
   systemPrompt: string;
+  /**
+   * A workspace session: settings JSON that sandboxes the shell to one
+   * folder. Omitted, the turn has no built-in tools at all.
+   */
+  workspaceSettings?: Record<string, unknown>;
 }
 
 /**
  * `claude -p` reading the prompt from stdin. Built-in tools are removed
  * (`--tools ""`), only the Genfeed MCP server is loaded, and only its tools
  * are pre-approved. Nothing here bypasses permissions.
+ *
+ * A workspace session keeps exactly one built-in tool, `Bash`, and runs it
+ * under the sandbox described by `workspaceSettings`. File reads and edits go
+ * through that shell rather than Claude Code's file tools, because the file
+ * tools are limited by permission rules while the shell is limited by the
+ * operating system. Every other settings source is off so neither the folder
+ * nor the user's own settings can widen the sandbox.
  */
 export function buildClaudeCliArgs(input: ClaudeCliArgsInput): string[] {
+  const workspace = input.workspaceSettings;
+
   return [
     '-p',
     '--output-format',
@@ -30,9 +47,14 @@ export function buildClaudeCliArgs(input: ClaudeCliArgsInput): string[] {
     input.mcpConfigPath,
     '--strict-mcp-config',
     '--allowedTools',
-    `mcp__${GENFEED_MCP_SERVER_NAME}`,
+    workspace
+      ? `mcp__${GENFEED_MCP_SERVER_NAME},${CLAUDE_WORKSPACE_TOOL}`
+      : `mcp__${GENFEED_MCP_SERVER_NAME}`,
     '--tools',
-    '',
+    workspace ? CLAUDE_WORKSPACE_TOOL : '',
+    ...(workspace
+      ? ['--setting-sources', '', '--settings', JSON.stringify(workspace)]
+      : []),
     '--append-system-prompt',
     input.systemPrompt,
     ...(input.model ? ['--model', input.model] : []),

@@ -731,6 +731,151 @@ describe('DesktopCliAgentRuntimeService', () => {
     expect(secondHandle.turnId).toBe('turn-cap-0003');
     secondChild.close(0);
   });
+
+  describe('workspace sessions', () => {
+    let home: string;
+    let project: string;
+
+    beforeEach(() => {
+      home = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'genfeed-ws-home-')),
+      );
+      project = path.join(home, 'launch');
+      fs.mkdirSync(project);
+    });
+
+    afterEach(() => {
+      fs.rmSync(home, { force: true, recursive: true });
+    });
+
+    const turn = (overrides: Record<string, unknown> = {}) => ({
+      prompt: 'Cut the intro',
+      runtimeKey: 'local/claude-cli',
+      threadId: 'thread-1',
+      turnId: 'turn-12345678',
+      workspaceFolder: project,
+      ...overrides,
+    });
+
+    const setup = (
+      overrides: Partial<
+        ConstructorParameters<typeof DesktopCliAgentRuntimeService>[0]
+      > = {},
+    ) =>
+      createService({
+        confirmWorkspaceFolder: async () => true,
+        homeDir: home,
+        platform: 'darwin',
+        ...overrides,
+      });
+
+    it('starts Claude Code in the folder with the sandbox and no credentials', async () => {
+      const previous = process.env.ANTHROPIC_API_KEY;
+      process.env.ANTHROPIC_API_KEY = 'sk-ant-secret';
+      try {
+        await setup().startTurn(turn(), (event) => events.push(event));
+      } finally {
+        if (previous === undefined) {
+          delete process.env.ANTHROPIC_API_KEY;
+        } else {
+          process.env.ANTHROPIC_API_KEY = previous;
+        }
+      }
+
+      const call = spawnCalls[0];
+      expect(call?.options.cwd).toBe(project);
+      expect(call?.args[(call?.args.indexOf('--tools') ?? 0) + 1]).toBe('Bash');
+      const settings = JSON.parse(
+        call?.args[(call?.args.indexOf('--settings') ?? 0) + 1] ?? '{}',
+      );
+      expect(settings.sandbox).toMatchObject({
+        allowUnsandboxedCommands: false,
+        enabled: true,
+        failIfUnavailable: true,
+        filesystem: { allowWrite: [project], denyRead: [home] },
+      });
+      expect(call?.options.env?.ANTHROPIC_API_KEY).toBeUndefined();
+      expect(call?.options.env?.GENFEED_API_KEY).toBeUndefined();
+      expect(JSON.stringify(call?.options.env)).not.toContain(TOKEN);
+      const prompt =
+        call?.args[(call?.args.indexOf('--append-system-prompt') ?? 0) + 1];
+      expect(prompt).toContain(project);
+      expect(prompt).not.toContain('You have no access to files or shell');
+    });
+
+    it('asks to confirm the real folder path before anything starts', async () => {
+      const link = path.join(home, 'link');
+      fs.symlinkSync(project, link);
+      const confirmed: string[] = [];
+
+      await setup({
+        confirmWorkspaceFolder: async (folder) => {
+          confirmed.push(folder);
+          return true;
+        },
+      }).startTurn(turn({ workspaceFolder: link }), () => undefined);
+
+      expect(confirmed).toEqual([project]);
+    });
+
+    it('does not start, or create a thread, when the folder is not confirmed', async () => {
+      await expect(
+        setup({ confirmWorkspaceFolder: async () => false }).startTurn(
+          turn({ threadId: null }),
+          () => undefined,
+        ),
+      ).rejects.toThrow('not allowed to work in that folder');
+
+      expect(spawnCalls).toHaveLength(0);
+      expect(cloud.created).toHaveLength(0);
+    });
+
+    it('does not start without a way to confirm the folder', async () => {
+      await expect(
+        setup({ confirmWorkspaceFolder: undefined }).startTurn(
+          turn(),
+          () => undefined,
+        ),
+      ).rejects.toThrow('not allowed to work in that folder');
+      expect(spawnCalls).toHaveLength(0);
+    });
+
+    it('does not start where there is no sandbox', async () => {
+      await expect(
+        setup({ platform: 'win32' }).startTurn(turn(), () => undefined),
+      ).rejects.toThrow('sandbox');
+      expect(spawnCalls).toHaveLength(0);
+    });
+
+    it('does not start for Codex', async () => {
+      await expect(
+        setup().startTurn(
+          turn({ runtimeKey: 'local/codex-cli' }),
+          () => undefined,
+        ),
+      ).rejects.toThrow('only available with Claude Code');
+      expect(spawnCalls).toHaveLength(0);
+    });
+
+    it('refuses the home folder and never reaches the CLI', async () => {
+      await expect(
+        setup().startTurn(turn({ workspaceFolder: home }), () => undefined),
+      ).rejects.toThrow('inside your home folder');
+      expect(spawnCalls).toHaveLength(0);
+    });
+
+    it('keeps ordinary turns without tools, in the private folder, with the environment as before', async () => {
+      await setup().startTurn(
+        turn({ workspaceFolder: undefined }),
+        () => undefined,
+      );
+
+      const call = spawnCalls[0];
+      expect(call?.options.cwd).toBe(path.join(workDir, 'workspace'));
+      expect(call?.args[(call?.args.indexOf('--tools') ?? 0) + 1]).toBe('');
+      expect(call?.args).not.toContain('--settings');
+    });
+  });
 });
 
 describe('parseDesktopCliAgentTurnRequest', () => {

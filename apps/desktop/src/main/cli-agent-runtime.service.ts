@@ -51,6 +51,14 @@ import {
   createCliAgentStreamParser,
 } from './cli-agent-stream-parser';
 import { buildDesktopToolPath } from './local-tools.util';
+import {
+  buildWorkspaceAgentEnvironment,
+  buildWorkspaceAgentPromptRule,
+  buildWorkspaceAgentSettings,
+  isWorkspaceAgentPlatformSupported,
+  resolveWorkspaceAgentFolder,
+  WorkspaceAgentError,
+} from './workspace-agent.util';
 
 const GENFEED_KEY_PATTERN = /\bgf_[A-Za-z0-9._-]+/g;
 const BEARER_TOKEN_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
@@ -96,6 +104,16 @@ const MAX_CONCURRENT_CLI_AGENT_TURNS = 8;
 
 export interface DesktopCliAgentRuntimeServiceOptions {
   cloud: DesktopCliAgentCloudClient;
+  /**
+   * Native confirmation for a project folder (first use, remembered after).
+   * Without it a workspace session cannot start.
+   */
+  confirmWorkspaceFolder?: (folder: string) => Promise<boolean>;
+  /** Overrides the home directory and platform (tests). */
+  homeDir?: string;
+  platform?: NodeJS.Platform;
+  /** Directories a project folder may never be or contain. */
+  protectedDirs?: readonly string[];
   getMcpEndpoint: () => string;
   getSessionToken: () => string | null;
   idleTimeoutMs?: number;
@@ -187,6 +205,10 @@ export function parseDesktopCliAgentTurnRequest(
     runtimeKey: value.runtimeKey,
     threadId: readOptionalEntityId(value.threadId, 'thread id'),
     turnId: value.turnId,
+    ...(typeof value.workspaceFolder === 'string' &&
+    value.workspaceFolder.trim()
+      ? { workspaceFolder: value.workspaceFolder }
+      : {}),
   };
 }
 
@@ -353,6 +375,10 @@ export class DesktopCliAgentRuntimeService {
     this.pendingTurns.set(request.turnId, pending);
     let thread: IDesktopCloudAgentThread;
     try {
+      const workspaceFolder = request.workspaceFolder
+        ? await this.prepareWorkspaceFolder(request.workspaceFolder, runtime)
+        : null;
+
       thread = request.threadId
         ? await this.options.cloud.getAgentThread(request.threadId)
         : await this.options.cloud.createAgentThread({
@@ -394,15 +420,72 @@ export class DesktopCliAgentRuntimeService {
           organizationId: thread.organizationId,
           runtimeLabel: runtime.label,
           threadId: thread.id,
+          ...(workspaceFolder
+            ? {
+                workspaceRule: buildWorkspaceAgentPromptRule({
+                  folder: workspaceFolder,
+                }),
+              }
+            : {}),
         }),
         threadId: thread.id,
         token,
+        workspaceFolder,
       });
 
       return { threadId: thread.id, turnId: request.turnId };
     } finally {
       this.pendingTurns.delete(request.turnId);
     }
+  }
+
+  /**
+   * A workspace session starts only where the operating system can confine
+   * the shell to the folder, for a folder the user confirmed. Anything short
+   * of that refuses the turn instead of running it without the boundary.
+   */
+  private async prepareWorkspaceFolder(
+    requested: string,
+    runtime: DesktopCliAgentRuntimeDefinition,
+  ): Promise<string> {
+    if (runtime.provider !== 'claude') {
+      throw new DesktopCliAgentRequestError(
+        `Working in a project folder is only available with Claude Code. ${runtime.label} turns have no access to this computer.`,
+      );
+    }
+
+    if (!isWorkspaceAgentPlatformSupported(this.options.platform)) {
+      throw new DesktopCliAgentRequestError(
+        'Working in a project folder needs the Claude Code sandbox, which is not available on this operating system. The turn was not started.',
+      );
+    }
+
+    let folder: string;
+    try {
+      folder = resolveWorkspaceAgentFolder(requested, {
+        homeDir: this.options.homeDir,
+        protectedDirs: [
+          this.options.workDir,
+          ...(this.options.protectedDirs ?? []),
+        ],
+      });
+    } catch (error) {
+      if (error instanceof WorkspaceAgentError) {
+        throw new DesktopCliAgentRequestError(error.message);
+      }
+      throw error;
+    }
+
+    const isConfirmed = this.options.confirmWorkspaceFolder
+      ? await this.options.confirmWorkspaceFolder(folder)
+      : false;
+    if (!isConfirmed) {
+      throw new DesktopCliAgentRequestError(
+        'Genfeed was not allowed to work in that folder.',
+      );
+    }
+
+    return folder;
   }
 
   cancelTurn(turnId: unknown): void {
@@ -440,6 +523,7 @@ export class DesktopCliAgentRuntimeService {
     systemPrompt: string;
     threadId: string;
     token: string;
+    workspaceFolder: string | null;
   }): Promise<void> {
     const { request, runtime } = params;
     const mcpEndpoint = this.options.getMcpEndpoint();
@@ -451,10 +535,24 @@ export class DesktopCliAgentRuntimeService {
       this.workspaceDirPrepared = true;
     }
 
+    // A workspace session hands its environment to shell commands, so it gets
+    // an allowlist, not a copy of ours.
     const environment: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: buildDesktopToolPath(),
     };
+    if (params.workspaceFolder) {
+      const allowed = buildWorkspaceAgentEnvironment(
+        process.env,
+        buildDesktopToolPath(),
+      );
+      for (const key of Object.keys(environment)) {
+        if (!(key in allowed)) {
+          delete environment[key];
+        }
+      }
+      Object.assign(environment, allowed);
+    }
     delete environment.ELECTRON_RUN_AS_NODE;
     delete environment[GENFEED_MCP_TOKEN_ENV_VAR];
 
@@ -481,6 +579,14 @@ export class DesktopCliAgentRuntimeService {
         systemPrompt: pageContextPrompt
           ? `${params.systemPrompt}\n\n${pageContextPrompt}`
           : params.systemPrompt,
+        ...(params.workspaceFolder
+          ? {
+              workspaceSettings: buildWorkspaceAgentSettings({
+                folder: params.workspaceFolder,
+                homeDir: this.options.homeDir,
+              }),
+            }
+          : {}),
       });
       stdinText = request.prompt;
     } else {
@@ -514,7 +620,7 @@ export class DesktopCliAgentRuntimeService {
     let child: ChildProcess;
     try {
       child = this.spawnProcess(runtime.command, args, {
-        cwd: this.workspaceDir,
+        cwd: params.workspaceFolder ?? this.workspaceDir,
         detached: process.platform !== 'win32',
         env: environment,
         stdio: ['pipe', 'pipe', 'pipe'],
