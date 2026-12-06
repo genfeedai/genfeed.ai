@@ -91,4 +91,16 @@ describe('FiltersButton', () => {
     expect(screen.getByRole('menuitem', { name: /Sort/ })).toBeVisible();
     expect(screen.queryByRole('menuitem', { name: /Type/ })).toBeNull();
   });
+
+  it('renders nothing when every facet is hidden and admin scope is off', () => {
+    const { container } = render(
+      <FiltersButton
+        filters={filters}
+        onFiltersChange={vi.fn()}
+        visibleFilters={{}}
+      />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+  });
 });

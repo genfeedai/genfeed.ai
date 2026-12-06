@@ -638,7 +638,11 @@ describe('Table', () => {
           columns={[
             { header: 'Name', key: 'name', sortable: false },
             { header: 'Owner', key: 'owner', render: () => 'x' },
-            { header: <span>Icon</span>, key: 'posts' },
+            {
+              header: <span>Icon</span>,
+              key: 'icon',
+              sortValue: (item) => item.posts,
+            },
             { header: 'Posts', key: 'posts' },
           ]}
           getRowKey={(item) => item.id}
@@ -1281,6 +1285,213 @@ describe('Table', () => {
       expect(screen.getByTestId('rail')).toHaveTextContent(
         'Detail of First item',
       );
+    });
+  });
+
+  describe('accessibility and interaction fixes', () => {
+    it('does not trigger onRowClick when clicking an SVG icon inside a nested button or link', () => {
+      const onRowClick = vi.fn();
+      const onIconAction = vi.fn();
+
+      render(
+        <Table
+          columns={[
+            {
+              header: 'Name',
+              key: 'name',
+              render: (item) => (
+                <div>
+                  <span>{item.name}</span>
+                  <button onClick={onIconAction} type="button">
+                    <svg aria-hidden="true" data-testid="btn-svg">
+                      <path d="M0 0h10v10H0z" data-testid="btn-path" />
+                    </svg>
+                  </button>
+                  <a href={`/items/${item.id}`}>
+                    <svg aria-hidden="true" data-testid="link-svg" />
+                    <span className="sr-only">Open {item.name}</span>
+                  </a>
+                </div>
+              ),
+            },
+          ]}
+          getRowKey={(item) => item.id}
+          items={[{ id: 'item-1', name: 'Alpha' }]}
+          onRowClick={onRowClick}
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId('btn-path'));
+      fireEvent.click(screen.getByTestId('link-svg'));
+
+      expect(onIconAction).toHaveBeenCalledTimes(1);
+      expect(onRowClick).not.toHaveBeenCalled();
+    });
+
+    it('renders null and undefined raw cell values as empty instead of literal strings', () => {
+      render(
+        <Table
+          columns={[
+            { header: 'Name', key: 'name' },
+            { header: 'Notes', key: 'notes' },
+            { header: 'Count', key: 'count' },
+          ]}
+          getRowKey={(item) => item.id}
+          items={[
+            { count: undefined, id: '1', name: 'Alpha', notes: null },
+            { count: 0, id: '2', name: 'Beta', notes: 'Ready' },
+          ]}
+        />,
+      );
+
+      expect(screen.queryByText('null')).not.toBeInTheDocument();
+      expect(screen.queryByText('undefined')).not.toBeInTheDocument();
+      expect(screen.getByText('0')).toBeInTheDocument();
+      expect(screen.getByText('Ready')).toBeInTheDocument();
+    });
+
+    it('aligns sortable header buttons with right- and center-aligned columns', () => {
+      render(
+        <Table
+          columns={[
+            { header: 'Name', key: 'name' },
+            {
+              className: 'text-right tabular-nums',
+              header: 'Views',
+              key: 'views',
+            },
+            { className: 'text-center', header: 'Rank', key: 'rank' },
+          ]}
+          getRowKey={(item) => item.id}
+          items={[{ id: '1', name: 'Alpha', rank: 1, views: 42 }]}
+        />,
+      );
+
+      expect(screen.getByRole('button', { name: 'Name' })).toHaveClass(
+        'justify-start',
+        'text-left',
+      );
+      expect(screen.getByRole('button', { name: 'Views' })).toHaveClass(
+        'justify-end',
+        'text-right',
+      );
+      expect(screen.getByRole('button', { name: 'Rank' })).toHaveClass(
+        'justify-center',
+        'text-center',
+      );
+    });
+
+    it('exposes semantic table attributes for labelled tables, selection, and active rows', () => {
+      render(
+        <Table
+          activeRowId="b"
+          columns={[{ header: 'Name', key: 'name' }]}
+          getItemId={(item) => item.id}
+          getRowKey={(item) => item.id}
+          items={[
+            { id: 'a', name: 'Alpha' },
+            { id: 'b', name: 'Bravo' },
+          ]}
+          label="Recent runs"
+          onRowClick={vi.fn()}
+          selectable
+          selectedIds={['a']}
+        />,
+      );
+
+      expect(
+        screen.getByRole('table', { name: 'Recent runs' }),
+      ).toBeInTheDocument();
+      for (const header of screen.getAllByRole('columnheader')) {
+        expect(header).toHaveAttribute('scope', 'col');
+      }
+
+      const alphaRow = screen.getByText('Alpha').closest('tr');
+      const bravoRow = screen.getByText('Bravo').closest('tr');
+      expect(alphaRow).toHaveAttribute('aria-selected', 'true');
+      expect(alphaRow).toHaveAttribute('data-state', 'selected');
+      expect(bravoRow).toHaveAttribute('aria-selected', 'false');
+      expect(bravoRow).toHaveAttribute('aria-current', 'true');
+      expect(bravoRow).toHaveAttribute('data-state', 'selected');
+    });
+
+    it('omits the hover fade overlay on rows whose actions are all hidden', () => {
+      const { container } = render(
+        <Table
+          actions={[
+            {
+              icon: 'Edit',
+              isVisible: (item) => item.canEdit,
+              onClick: vi.fn(),
+              tooltip: 'Edit',
+            },
+          ]}
+          columns={[{ header: 'Name', key: 'name' }]}
+          getRowKey={(item) => item.id}
+          items={[
+            { canEdit: true, id: '1', name: 'Editable' },
+            { canEdit: false, id: '2', name: 'Read only' },
+          ]}
+        />,
+      );
+
+      const overlays = container.querySelectorAll('[data-table-row-actions]');
+      expect(overlays).toHaveLength(1);
+      expect(
+        screen
+          .getByText('Read only')
+          .closest('tr')
+          ?.querySelector('[data-table-row-actions]'),
+      ).toBeNull();
+    });
+
+    it('preserves off-page selections when toggling select-all on the current page', async () => {
+      const user = userEvent.setup();
+      const onSelectionChange = vi.fn();
+      const props = {
+        columns: [{ header: 'Name', key: 'name' }],
+        getItemId: (item: { id: string }) => item.id,
+        getRowKey: (item: { id: string }) => item.id,
+        items: [
+          { id: 'p2-a', name: 'Page 2 A' },
+          { id: 'p2-b', name: 'Page 2 B' },
+        ],
+        onSelectionChange,
+        selectable: true,
+      };
+
+      const { rerender } = render(
+        <Table {...props} selectedIds={['p1-keep', 'p2-a']} />,
+      );
+      await user.click(
+        await screen.findByRole('checkbox', { name: 'Select all rows' }),
+      );
+      expect(onSelectionChange).toHaveBeenLastCalledWith([
+        'p1-keep',
+        'p2-a',
+        'p2-b',
+      ]);
+
+      rerender(<Table {...props} selectedIds={['p1-keep', 'p2-a', 'p2-b']} />);
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Select all rows' }),
+      );
+      expect(onSelectionChange).toHaveBeenLastCalledWith(['p1-keep']);
+    });
+
+    it('applies a visible focus ring to focusable drag-scroll regions', () => {
+      render(
+        <Table
+          columns={[{ header: 'Name', key: 'name' }]}
+          enableDragScroll
+          items={[{ id: 'a', name: 'Alpha' }]}
+          scrollAriaLabel="Scrollable ledger"
+        />,
+      );
+
+      expect(
+        screen.getByRole('region', { name: 'Scrollable ledger' }),
+      ).toHaveClass('focus-visible:ring-2', 'focus-visible:ring-inset');
     });
   });
 });

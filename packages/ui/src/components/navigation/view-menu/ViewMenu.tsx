@@ -12,6 +12,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
+import { SHELL_ICON_CLASS } from '@ui-constants/shell-chrome.constant';
 import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -47,13 +48,22 @@ export default function ViewMenu<TView extends string = ViewType>({
             'h-8 shrink-0 gap-1 px-2 text-xs [&_svg]:size-3.5',
             className,
           )}
-          icon={trigger === 'icon' ? active.icon : undefined}
+          icon={
+            trigger === 'icon' && active.icon ? (
+              <span aria-hidden="true" className="inline-flex shrink-0">
+                {active.icon}
+              </span>
+            ) : undefined
+          }
           size={ButtonSize.SM}
           variant={ButtonVariant.GHOST}
           withWrapper={false}
         >
           {trigger === 'label' ? <span>{active.label}</span> : null}
-          <ChevronDown aria-hidden="true" className="!size-3.5 opacity-60" />
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(SHELL_ICON_CLASS, 'opacity-60')}
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
@@ -68,7 +78,14 @@ export default function ViewMenu<TView extends string = ViewType>({
               key={option.type}
               value={option.type}
             >
-              <span className="inline-flex [&_svg]:size-4">{option.icon}</span>
+              {option.icon ? (
+                <span
+                  aria-hidden="true"
+                  className="inline-flex shrink-0 [&_svg]:size-4"
+                >
+                  {option.icon}
+                </span>
+              ) : null}
               {option.label}
             </DropdownMenuRadioItem>
           ))}
