@@ -656,7 +656,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     telemetryClass: 'management',
     fallback: '/connectors/agents',
     pages: [
-      { path: '/connectors/socials', title: 'Socials' },
+      { path: '/connectors/socials', scopes: ['brand'], title: 'Socials' },
       { path: '/connectors/agents', title: 'Agents' },
       { path: '/connectors/providers', title: 'Provider keys' },
       { path: '/connectors/api-keys', title: 'Genfeed API keys' },
