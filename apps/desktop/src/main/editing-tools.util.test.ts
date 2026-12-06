@@ -81,7 +81,7 @@ describe('detectDesktopEditingTools', () => {
       version: null,
     });
     expect(tools['genfeed-cli']).toMatchObject({
-      installCommand: 'npm install -g @genfeedai/cli',
+      installCommand: 'npm install -g --prefix ~/.genfeedai/cli @genfeedai/cli',
       status: 'missing',
     });
     expect(Object.values(tools).map((tool) => tool.status)).toEqual(

@@ -711,7 +711,10 @@ export interface IGenfeedDesktopBridge {
     onDidChangeRuntimeContext: (
       callback: (context: IDesktopRuntimeContext) => void,
     ) => () => void;
-    detectEditingTools: () => Promise<IDesktopEditingToolsReadiness>;
+    /** `forceRefresh` looks again; without it a result from this launch is reused. */
+    detectEditingTools: (
+      forceRefresh?: boolean,
+    ) => Promise<IDesktopEditingToolsReadiness>;
     detectLocalTools: () => Promise<IDesktopLocalToolReadiness>;
     getDiagnostics: () => Promise<{
       isPackaged: boolean;

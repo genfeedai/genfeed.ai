@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {
   DesktopEditingToolKey,
@@ -101,7 +102,11 @@ const EDITING_TOOLS: readonly EditingToolSpec[] = [
     versionArguments: ['--version'],
   },
   {
-    candidates: ['gf'],
+    // Also the folder the Genfeed CLI session installs it into when the member says yes.
+    candidates: [
+      'gf',
+      path.join(os.homedir(), '.genfeedai', 'cli', 'bin', 'gf'),
+    ],
     installCommand: GENFEED_CLI_INSTALL_COMMAND,
     key: 'genfeed-cli',
     label: 'Genfeed CLI',
