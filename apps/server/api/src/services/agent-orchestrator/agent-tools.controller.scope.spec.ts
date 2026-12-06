@@ -93,6 +93,29 @@ describe('AgentToolsController publishing scopes', () => {
           userId: 'user-1',
         },
         [card],
+        undefined,
+      );
+    });
+
+    it('keeps each card with the brand the tool ran under', async () => {
+      await controller.execute(
+        'get_posts',
+        {
+          context: {
+            brandId: 'brand-1',
+            threadId: 'thread-1',
+            turnId: 'turn-1',
+          },
+          parameters: {},
+        },
+        apiKeyUser(MCP_SCOPES),
+        request,
+      );
+
+      expect(localTurn.keep).toHaveBeenCalledWith(
+        expect.objectContaining({ threadId: 'thread-1' }),
+        [card],
+        'brand-1',
       );
     });
 

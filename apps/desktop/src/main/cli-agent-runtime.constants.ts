@@ -26,6 +26,8 @@ export const CODEX_UPGRADE_COMMAND = 'npm install -g @openai/codex@latest';
 export const DESKTOP_CLI_AGENT_TURN_TIMEOUT_MS = 15 * 60_000;
 export const DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS = 5 * 60_000;
 export const DESKTOP_CLI_AGENT_KILL_GRACE_MS = 3_000;
+/** The last read of a turn's cards may hold up saving the reply this long. */
+export const DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS = 5_000;
 export const DESKTOP_CLI_AGENT_MAX_PROMPT_LENGTH = 100_000;
 
 /**

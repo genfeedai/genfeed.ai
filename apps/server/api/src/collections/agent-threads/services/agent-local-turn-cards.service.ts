@@ -15,6 +15,16 @@ interface MemoryEntry {
 }
 
 /**
+ * A kept card with the brand its tool ran under, so a reader limited to some
+ * brands never sees the card of another one. A tool call that names no brand
+ * keeps a card any reader of the thread may see.
+ */
+interface KeptCard {
+  brandId?: string;
+  card: AgentUiAction;
+}
+
+/**
  * The cards the shared tool executor returned during a turn that runs on the
  * user's own CLI. The model turn happens on the user's machine and is saved
  * after it ends, so the cards wait here, keyed by `(thread, turn)`, until
@@ -38,19 +48,31 @@ export class AgentLocalTurnCardsService {
     threadId: string,
     turnId: string,
     cards: readonly AgentUiAction[],
+    brandId?: string,
   ): Promise<void> {
     if (cards.length === 0) {
       return;
     }
     const key = this.keyFor(threadId, turnId);
-    const serialized = cards.map((card) => JSON.stringify(card));
+    const serialized = cards.map((card) =>
+      JSON.stringify({ ...(brandId ? { brandId } : {}), card } as KeptCard),
+    );
     const client = this.redisService.getPublisher();
 
     try {
       if (client) {
-        await client.rpush(key, ...serialized);
-        await client.ltrim(key, 0, MAX_LOCAL_TURN_CARDS - 1);
-        await client.expire(key, LOCAL_TURN_CARDS_TTL_SECONDS);
+        // One transaction: a connection that drops between the write and the
+        // expiry can never leave a list that does not expire.
+        const results = await client
+          .multi()
+          .rpush(key, ...serialized)
+          .ltrim(key, 0, MAX_LOCAL_TURN_CARDS - 1)
+          .expire(key, LOCAL_TURN_CARDS_TTL_SECONDS)
+          .exec();
+        const failed = results?.find(([error]) => error);
+        if (!results || failed) {
+          throw failed?.[0] ?? new Error('The card write was not committed');
+        }
         return;
       }
     } catch (error: unknown) {
@@ -73,7 +95,15 @@ export class AgentLocalTurnCardsService {
     });
   }
 
-  async list(threadId: string, turnId: string): Promise<AgentUiAction[]> {
+  /**
+   * The kept cards, oldest first. `brandIds` is the brands the reader may see:
+   * omit it for a reader who reaches every brand.
+   */
+  async list(
+    threadId: string,
+    turnId: string,
+    brandIds?: readonly string[],
+  ): Promise<AgentUiAction[]> {
     const key = this.keyFor(threadId, turnId);
     const client = this.redisService.getPublisher();
     let raw: string[];
@@ -95,10 +125,18 @@ export class AgentLocalTurnCardsService {
 
     return raw.flatMap((entry): AgentUiAction[] => {
       try {
-        const card: unknown = JSON.parse(entry);
-        return card !== null && typeof card === 'object'
-          ? [card as AgentUiAction]
-          : [];
+        const kept: unknown = JSON.parse(entry);
+        if (kept === null || typeof kept !== 'object') {
+          return [];
+        }
+        const { brandId, card } = kept as Partial<KeptCard>;
+        if (card === null || typeof card !== 'object') {
+          return [];
+        }
+        if (brandId && brandIds && !brandIds.includes(brandId)) {
+          return [];
+        }
+        return [card];
       } catch {
         return [];
       }

@@ -140,12 +140,13 @@ export class AgentToolsController {
 
       // A call made for a turn on the member's own CLI names its thread and
       // turn. The thread is proved theirs before any tool runs.
-      const localTurnRef = await this.resolveLocalTurn(
+      const localTurn = await this.resolveLocalTurn(
         user,
         organizationId,
         userId,
         body.context,
       );
+      const localTurnRef = localTurn?.ref ?? null;
 
       const context: ToolExecutionContext = {
         generationEntry: getActionOriginContext().generationEntry,
@@ -214,7 +215,7 @@ export class AgentToolsController {
         return withheld;
       }
       if (localTurnRef && result.nextActions?.length) {
-        await this.localTurn.keep(localTurnRef, result.nextActions);
+        await this.localTurn.keep(localTurnRef, result.nextActions, brandId);
       }
       return result;
     } catch (error: unknown) {
@@ -240,16 +241,18 @@ export class AgentToolsController {
     @CurrentUser() user: User,
   ) {
     try {
-      const ref = await this.resolveLocalTurn(
+      const turn = await this.resolveLocalTurn(
         user,
         this.resolveOrganizationId(user),
         await this.resolveDatabaseUserId(user),
         { threadId, turnId },
       );
-      if (!ref) {
+      if (!turn) {
         throw new BadRequestException('threadId and turnId are required');
       }
-      return { uiActions: await this.localTurn.read(ref) };
+      return {
+        uiActions: await this.localTurn.read(turn.ref, turn.brandIds),
+      };
     } catch (error: unknown) {
       return ErrorResponse.handle(
         error,
@@ -264,7 +267,10 @@ export class AgentToolsController {
     organizationId: string,
     userId: string,
     context: { threadId?: string; turnId?: string } | undefined,
-  ): Promise<AgentLocalTurnRef | null> {
+  ): Promise<{
+    brandIds: string[] | undefined;
+    ref: AgentLocalTurnRef;
+  } | null> {
     if (!context?.threadId && !context?.turnId) {
       return null;
     }
@@ -279,8 +285,8 @@ export class AgentToolsController {
       turnId: context.turnId,
       userId,
     };
-    await this.localTurn.assertOwner(user, ref);
-    return ref;
+    const brandIds = await this.localTurn.assertOwner(user, ref);
+    return { brandIds, ref };
   }
 
   private async brandRequiredResult(
