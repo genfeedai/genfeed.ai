@@ -13,7 +13,11 @@ import {
   CardPadding,
   CardVariant,
 } from '@genfeedai/contracts';
-import { APP_ROUTES, parseScopedAppPath } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  buildResultFollowUps,
+  parseScopedAppPath,
+} from '@genfeedai/contracts/constants';
 import { collectConnectPlatforms } from '@genfeedai/contracts/interfaces';
 import { keyListItems } from '@genfeedai/helpers/ui/list/key-list-items';
 import { cn } from '@helpers/formatting/cn/cn.util';
@@ -303,6 +307,22 @@ export function ContentPreviewCard({
   const isThreadPreview =
     action.contentFormat === 'thread' && textOutputs.length > 1;
   const previewTitle = action.title?.trim() || 'Generated content';
+  // A finished picture or video carries the buttons that continue the work.
+  const resultKind =
+    action.assetKind === 'image' || action.assetKind === 'video'
+      ? action.assetKind
+      : undefined;
+  const hasResult =
+    resultKind === 'image'
+      ? (resolvedImages?.length ?? 0) > 0
+      : (resolvedVideos?.length ?? 0) > 0;
+  const ownLabels = new Set((action.ctas ?? []).map((cta) => cta.label));
+  const followUps =
+    resultKind && action.assetId && hasResult && !isProcessing && !isUnavailable
+      ? buildResultFollowUps(resultKind, action.assetId).filter(
+          (followUp) => !ownLabels.has(followUp.label),
+        )
+      : [];
 
   return (
     <div className="mt-2 space-y-2">
@@ -434,6 +454,23 @@ export function ContentPreviewCard({
           }))}
           title={previewTitle}
         />
+      )}
+      {followUps.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {followUps.map((followUp) => (
+            <Button
+              key={`${action.id}-follow-up-${followUp.id}`}
+              variant={ButtonVariant.SECONDARY}
+              size={ButtonSize.SM}
+              isDisabled={!onUiAction}
+              onClick={() => {
+                void onUiAction?.('send_prompt', { prompt: followUp.prompt });
+              }}
+            >
+              {followUp.label}
+            </Button>
+          ))}
+        </div>
       )}
       {action.ctas && action.ctas.length > 0 && (
         <div className="flex flex-wrap gap-2">

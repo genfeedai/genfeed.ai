@@ -17,6 +17,32 @@ import type {
 const GENFEED_MCP_PREFIX = `mcp__${GENFEED_MCP_SERVER_NAME}__`;
 const DEFAULT_PERMISSION_TIMEOUT_MS = 5 * 60_000;
 const WHITESPACE_SPLIT_PATTERN = /\s+/;
+const SHELL_METACHAR_PATTERN = /[;&|><`\r\n]|\$\(/;
+const NON_ALLOWLISTABLE_SHELL_BINARIES = new Set([
+  'bash',
+  'cmd',
+  'cmd.exe',
+  'csh',
+  'dash',
+  'fish',
+  'ksh',
+  'osascript',
+  'powershell',
+  'powershell.exe',
+  'pwsh',
+  'sh',
+  'tcsh',
+  'zsh',
+]);
+const NON_MCP_LOCAL_KINDS = new Set([
+  'create',
+  'delete',
+  'edit',
+  'execute',
+  'move',
+  'read',
+  'write',
+]);
 const WORKSPACE_SAFE_KINDS = new Set([
   'create',
   'edit',
@@ -64,18 +90,35 @@ function findOptionByKinds(
 function selectAllow(
   options: readonly AcpPermissionOption[],
   preferredOptionId?: string,
+  allowAlwaysFallback = true,
 ): AcpRequestPermissionResult {
   if (preferredOptionId) {
     const exact = options.find(
       (option) => option.optionId === preferredOptionId,
     );
-    if (exact) {
+    const isAllowedKind =
+      exact &&
+      exact.kind !== 'reject_once' &&
+      exact.kind !== 'reject_always' &&
+      (allowAlwaysFallback || exact.kind !== 'allow_always');
+    if (isAllowedKind) {
       return { outcome: { optionId: exact.optionId, outcome: 'selected' } };
     }
   }
-  const allow = findOptionByKinds(options, ['allow_once', 'allow_always']);
+  const allow = findOptionByKinds(
+    options,
+    allowAlwaysFallback ? ['allow_once', 'allow_always'] : ['allow_once'],
+  );
   if (allow) {
     return { outcome: { optionId: allow.optionId, outcome: 'selected' } };
+  }
+  if (!allowAlwaysFallback) {
+    const fallbackAllow = findOptionByKinds(options, ['allow_always']);
+    if (fallbackAllow) {
+      return {
+        outcome: { optionId: fallbackAllow.optionId, outcome: 'selected' },
+      };
+    }
   }
   return { outcome: { outcome: 'cancelled' } };
 }
@@ -88,7 +131,10 @@ function selectReject(
     const exact = options.find(
       (option) => option.optionId === preferredOptionId,
     );
-    if (exact) {
+    if (
+      exact &&
+      (exact.kind === 'reject_once' || exact.kind === 'reject_always')
+    ) {
       return { outcome: { optionId: exact.optionId, outcome: 'selected' } };
     }
   }
@@ -99,7 +145,7 @@ function selectReject(
   return { outcome: { outcome: 'cancelled' } };
 }
 
-function isGenfeedMcpToolCall(
+export function isGenfeedMcpToolCall(
   toolCall: AcpRequestPermissionParams['toolCall'],
 ): boolean {
   if (!toolCall) {
@@ -107,12 +153,7 @@ function isGenfeedMcpToolCall(
   }
 
   const normalizedKind = (toolCall.kind ?? '').trim().toLowerCase();
-  if (
-    normalizedKind === 'execute' ||
-    normalizedKind === 'edit' ||
-    normalizedKind === 'delete' ||
-    normalizedKind === 'move'
-  ) {
+  if (NON_MCP_LOCAL_KINDS.has(normalizedKind)) {
     return false;
   }
 
@@ -121,8 +162,7 @@ function isGenfeedMcpToolCall(
     normalizedTitle.startsWith(GENFEED_MCP_PREFIX) ||
     normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}:`) ||
     normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}/`) ||
-    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}.`) ||
-    normalizedTitle.includes(` ${GENFEED_MCP_SERVER_NAME} `)
+    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}.`)
   ) {
     return true;
   }
@@ -247,14 +287,27 @@ function extractWorkspaceAllowKey(
     return null;
   }
 
+  const canonicalRoot = resolveCanonicalPath(workspaceRoot);
+  if (!canonicalRoot) {
+    return null;
+  }
+
   const normalizedKind = (toolCall.kind ?? 'other').trim().toLowerCase();
   const preview = extractCommandPreview(toolCall) ?? '';
-  const firstToken = preview.split(WHITESPACE_SPLIT_PATTERN)[0]?.trim() ?? '';
-  const binaryName = firstToken ? path.basename(firstToken) : '';
-  if (!binaryName) {
-    return `${workspaceRoot}::${normalizedKind}::${(toolCall.title ?? '').trim().toLowerCase()}`;
+  if (SHELL_METACHAR_PATTERN.test(preview)) {
+    return null;
   }
-  return `${workspaceRoot}::${normalizedKind}::${binaryName.toLowerCase()}`;
+
+  const firstToken = preview.split(WHITESPACE_SPLIT_PATTERN)[0]?.trim() ?? '';
+  const binaryName = firstToken ? path.basename(firstToken).toLowerCase() : '';
+  if (binaryName && NON_ALLOWLISTABLE_SHELL_BINARIES.has(binaryName)) {
+    return null;
+  }
+
+  if (!binaryName) {
+    return `${canonicalRoot}::${normalizedKind}::${(toolCall.title ?? '').trim().toLowerCase()}`;
+  }
+  return `${canonicalRoot}::${normalizedKind}::${binaryName}`;
 }
 
 export interface AcpPermissionBrokerOptions {
@@ -341,6 +394,7 @@ export class AcpPermissionBroker {
               resolve(selectReject(options));
             }, this.permissionTimeoutMs)
           : null;
+      timer?.unref();
 
       this.pending.set(requestId, {
         options,
@@ -388,7 +442,10 @@ export class AcpPermissionBroker {
       this.workspaceAllowlist.add(entry.workspaceAllowKey);
     }
 
-    entry.resolve(selectAllow(entry.options, response.optionId));
+    // Keep Desktop's workspace broker as the policy authority: never hand the
+    // child agent a global `allow_always` option when an `allow_once` option
+    // exists, so subsequent workspace/symlink/shell checks still run here.
+    entry.resolve(selectAllow(entry.options, response.optionId, false));
     return true;
   }
 

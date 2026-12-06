@@ -261,6 +261,9 @@ describe('resolveHomeAppId', () => {
     expect(
       resolveHomeAppId({ availableAppIds: ['workspace', 'playground'] }),
     ).toBe('workspace');
+    expect(
+      resolveHomeAppId({ availableAppIds: ['library', 'playground'] }),
+    ).toBe('library');
   });
 
   it('skips a choice that is unavailable or unknown', () => {

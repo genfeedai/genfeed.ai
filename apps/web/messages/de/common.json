@@ -786,7 +786,13 @@
       },
       "terminal": {
         "title": "{name} im Terminal ausführen",
-        "description": "Eine Claude-Code-Sitzung auf diesem Computer, geöffnet für den Skill. Wenn Sie dieses Fenster schließen, endet die Sitzung."
+        "description": "Eine Claude-Code-Sitzung auf diesem Computer, geöffnet für den Skill. Wenn Sie dieses Fenster schließen, endet die Sitzung.",
+        "missingTitle": "{count, plural, one {Ein Programm, das dieser Skill braucht, fehlt} other {Programme, die dieser Skill braucht, fehlen}}",
+        "missingBody": "Es wurde noch nichts gestartet. Installiere {count, plural, one {es} other {sie}} mit dem Befehl unten und prüfe dann erneut.",
+        "notInstalled": "Nicht installiert",
+        "tooOld": "Zu alt: {version} gefunden, ab {minimum} nötig",
+        "copyCommand": "Installationsbefehl für {label} kopieren",
+        "checkAgain": "Erneut prüfen"
       }
     },
     "organizationAutomation": {

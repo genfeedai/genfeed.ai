@@ -333,6 +333,8 @@ describe('ACP provider adapter integration', () => {
         {
           headers: [
             { name: 'Authorization', value: 'Bearer gf_test_token_12345' },
+            { name: 'X-Genfeed-Thread-Id', value: 'thread-acp-1' },
+            { name: 'X-Genfeed-Turn-Id', value: 'turn-agy-0001' },
           ],
           name: 'genfeed',
           type: 'http',
@@ -598,5 +600,57 @@ describe('ACP provider adapter integration', () => {
     expect(
       fake.spawns[0].receivedRpc.some((rpc) => rpc.method === 'session/cancel'),
     ).toBe(true);
+  });
+
+  it('kills an ACP process immediately and never sends session/prompt when cancelled during initialize', async () => {
+    let killed = false;
+    let initRequestSeenResolve: (() => void) | null = null;
+    const initRequestSeen = new Promise<void>((resolve) => {
+      initRequestSeenResolve = resolve;
+    });
+
+    const fake = createFakeAcpServer((message) => {
+      if (message.method === 'initialize') {
+        initRequestSeenResolve?.();
+        // Deliberately never respond to initialize.
+      }
+    });
+
+    const service = new DesktopCliAgentRuntimeService({
+      cloud,
+      getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
+      getSessionToken: () => 'gf_test_token_12345',
+      killProcessTree: (child) => {
+        killed = true;
+        child.kill();
+      },
+      spawnProcess: fake.spawnProcess,
+      workDir,
+    });
+
+    const collector = createEventCollector();
+    await service.startTurn(
+      {
+        brandId: 'brand-1',
+        prompt: 'Cancel before ready',
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+        turnId: 'turn-cancel-init',
+      },
+      collector.emit,
+    );
+
+    await initRequestSeen;
+    service.cancelTurn('turn-cancel-init');
+
+    const terminal = await collector.waitFor(isTerminalEvent);
+    expect(terminal.event).toEqual({
+      code: 'cancelled',
+      message: 'Stopped.',
+      type: 'error',
+    });
+    expect(killed).toBe(true);
+    expect(
+      fake.spawns[0].receivedRpc.some((rpc) => rpc.method === 'session/prompt'),
+    ).toBe(false);
   });
 });

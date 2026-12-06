@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BRIEF_AGENT_INSTRUCTION,
+  BRIEF_DEFAULT_VERSION_COUNT,
+  BRIEF_MAX_VERSION_COUNT,
+  buildBriefEditPrompt,
+  buildBriefGenerateOnePrompt,
+  buildBriefGenerateVersionsPrompt,
+  buildOnBrandLine,
+  buildVersionsMorePrompt,
+  clampBriefVersionCount,
+  isBriefId,
+} from './brief-versions.constant';
+
+describe('brief prompts', () => {
+  it('asks for three versions of a brief by id', () => {
+    const prompt = buildBriefGenerateVersionsPrompt('brief_ab12');
+    expect(prompt).toContain('Generate 3 versions of brief brief_ab12');
+    expect(prompt).toContain('its own generate_media(action=media) call');
+    expect(prompt).toContain('generate_media(action=versions)');
+  });
+
+  it('asks for one, for an edit and for another round', () => {
+    expect(buildBriefGenerateOnePrompt('b1')).toContain('Generate one version');
+    expect(buildBriefEditPrompt('b1')).toContain('Do not generate anything');
+    expect(buildVersionsMorePrompt('b1', 3)).toContain('as round 3');
+    expect(buildVersionsMorePrompt('b1', 0)).toContain('round 2');
+  });
+
+  it('returns nothing for an id a prompt may not carry', () => {
+    for (const id of ['', 'a b', 'x"y', 'a\nb', 'a'.repeat(65)]) {
+      expect(isBriefId(id)).toBe(false);
+      expect(buildBriefGenerateVersionsPrompt(id)).toBe('');
+      expect(buildBriefGenerateOnePrompt(id)).toBe('');
+      expect(buildBriefEditPrompt(id)).toBe('');
+      expect(buildVersionsMorePrompt(id, 2)).toBe('');
+    }
+  });
+
+  it('never quotes a price', () => {
+    const all = [
+      buildBriefGenerateVersionsPrompt('b1'),
+      buildBriefGenerateOnePrompt('b1'),
+      buildBriefEditPrompt('b1'),
+      buildVersionsMorePrompt('b1', 2),
+      BRIEF_AGENT_INSTRUCTION,
+    ].join(' ');
+    expect(all).not.toMatch(/credit|price|cost|\$/i);
+  });
+});
+
+describe('clampBriefVersionCount', () => {
+  it('defaults, floors and caps the count', () => {
+    expect(clampBriefVersionCount(undefined)).toBe(BRIEF_DEFAULT_VERSION_COUNT);
+    expect(clampBriefVersionCount('3')).toBe(BRIEF_DEFAULT_VERSION_COUNT);
+    expect(clampBriefVersionCount(0)).toBe(1);
+    expect(clampBriefVersionCount(2.9)).toBe(2);
+    expect(clampBriefVersionCount(40)).toBe(BRIEF_MAX_VERSION_COUNT);
+  });
+});
+
+describe('buildOnBrandLine', () => {
+  it('names the kit revision, the rules and the reference', () => {
+    expect(
+      buildOnBrandLine({
+        brandMode: 'approved_brand',
+        kitRevision: 7,
+        referenceId: 'post_9',
+        rulesApplied: ['short-video', 'hooks'],
+      }),
+    ).toBe(
+      'On brand: brand kit revision 7; rules short-video, hooks; reference post_9.',
+    );
+  });
+
+  it('says so when the kit was not used and claims nothing without a receipt', () => {
+    expect(buildOnBrandLine({ brandMode: 'raw', rulesApplied: [] })).toBe(
+      'Made without the brand kit.',
+    );
+    expect(buildOnBrandLine(undefined)).toBe('');
+    expect(buildOnBrandLine({ rulesApplied: [] })).toBe('');
+  });
+});

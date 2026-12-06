@@ -786,7 +786,13 @@
       },
       "terminal": {
         "title": "Ejecutar {name} en el terminal",
-        "description": "Una sesión de Claude Code en este ordenador, abierta sobre la habilidad. Cerrar esta ventana termina la sesión."
+        "description": "Una sesión de Claude Code en este ordenador, abierta sobre la habilidad. Cerrar esta ventana termina la sesión.",
+        "missingTitle": "{count, plural, one {Falta un programa que necesita esta habilidad} other {Faltan programas que necesita esta habilidad}}",
+        "missingBody": "No se ha iniciado nada. Instala {count, plural, one {el programa} other {los programas}} con el comando de abajo y vuelve a comprobar.",
+        "notInstalled": "No instalado",
+        "tooOld": "Demasiado antiguo: se encontró {version}, se necesita {minimum} o posterior",
+        "copyCommand": "Copiar el comando de instalación de {label}",
+        "checkAgain": "Comprobar de nuevo"
       }
     },
     "organizationAutomation": {

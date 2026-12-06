@@ -58,6 +58,7 @@ resource "aws_lb" "main" {
   load_balancer_type         = "application"
   internal                   = false
   drop_invalid_header_fields = true
+  enable_deletion_protection = true
   security_groups            = [aws_security_group.alb.id]
   subnets                    = local.public_subnet_ids
 }

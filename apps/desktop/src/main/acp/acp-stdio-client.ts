@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
-import { GENFEED_MCP_SERVER_NAME } from '../cli-agent-runtime.constants';
+import { isGenfeedMcpToolCall } from './acp-permission-broker';
 import {
   ACP_PROTOCOL_VERSION,
   type AcpInitializeResult,
@@ -23,7 +23,6 @@ import {
 
 const STDERR_TAIL_BYTES = 4_096;
 const DEFAULT_RPC_TIMEOUT_MS = 60_000;
-const GENFEED_MCP_PREFIX = `mcp__${GENFEED_MCP_SERVER_NAME}__`;
 
 export class AcpRpcError extends Error {
   readonly code: number;
@@ -58,51 +57,6 @@ function findOptionByKinds(
     }
   }
   return undefined;
-}
-
-function isGenfeedMcpToolCall(
-  toolCall: AcpRequestPermissionParams['toolCall'],
-): boolean {
-  if (!toolCall) {
-    return false;
-  }
-
-  const normalizedTitle = (toolCall.title ?? '').trim().toLowerCase();
-  const normalizedKind = (toolCall.kind ?? '').trim().toLowerCase();
-
-  // Never auto-allow local shell execution or file writes outside Genfeed MCP.
-  if (
-    normalizedKind === 'execute' ||
-    normalizedKind === 'edit' ||
-    normalizedKind === 'delete' ||
-    normalizedKind === 'move'
-  ) {
-    return false;
-  }
-
-  if (
-    normalizedTitle.startsWith(GENFEED_MCP_PREFIX) ||
-    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}:`) ||
-    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}/`) ||
-    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}.`) ||
-    normalizedTitle.includes(` ${GENFEED_MCP_SERVER_NAME} `)
-  ) {
-    return true;
-  }
-
-  if (isRecord(toolCall.rawInput)) {
-    const serverName =
-      typeof toolCall.rawInput.serverName === 'string'
-        ? toolCall.rawInput.serverName
-        : typeof toolCall.rawInput.server === 'string'
-          ? toolCall.rawInput.server
-          : '';
-    if (serverName.toLowerCase() === GENFEED_MCP_SERVER_NAME) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 /**
@@ -354,6 +308,7 @@ export class AcpStdioClient {
               );
             }, timeoutMs)
           : null;
+      timer?.unref();
 
       this.pending.set(id, {
         reject,
@@ -384,6 +339,9 @@ export class AcpStdioClient {
       return;
     }
     this.isDisposed = true;
+    this.onActivity = undefined;
+    this.onPermissionRequest = undefined;
+    this.onSessionUpdate = undefined;
     this.rejectAllPending(new AcpProcessError('ACP client disposed.'));
     try {
       this.child.stdin?.end();
@@ -504,12 +462,18 @@ export class AcpStdioClient {
 
       try {
         const result = await decisionHandler(permissionParams);
+        if (this.isDisposed || this.closedError) {
+          return;
+        }
         this.writeMessage({
           id,
           jsonrpc: '2.0',
           result,
         });
       } catch (error) {
+        if (this.isDisposed || this.closedError) {
+          return;
+        }
         this.writeMessage({
           error: {
             code: -32000,

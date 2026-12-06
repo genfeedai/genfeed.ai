@@ -16,6 +16,7 @@ import { BrandIdentityConfirmationCard } from '@genfeedai/agent/components/Brand
 import { BrandInterviewCompleteCard } from '@genfeedai/agent/components/BrandInterviewCompleteCard';
 import { BrandInterviewOfferCard } from '@genfeedai/agent/components/BrandInterviewOfferCard';
 import { BrandVoiceProfileCard } from '@genfeedai/agent/components/BrandVoiceProfileCard';
+import { BriefCard } from '@genfeedai/agent/components/BriefCard';
 import {
   CampaignControlCard,
   CampaignCreateCard,
@@ -42,7 +43,9 @@ import { StudioProjectCard } from '@genfeedai/agent/components/StudioProjectCard
 import { TrendingTopicsCard } from '@genfeedai/agent/components/TrendingTopicsCard';
 import { TurboRunCard } from '@genfeedai/agent/components/TurboRunCard';
 import { TurboRunResultCard } from '@genfeedai/agent/components/TurboRunResultCard';
+import { VersionsCard } from '@genfeedai/agent/components/VersionsCard';
 import { VoiceCloneCard } from '@genfeedai/agent/components/VoiceCloneCard';
+import { WhatWorkedCard } from '@genfeedai/agent/components/WhatWorkedCard';
 import { WorkflowCreatedCard } from '@genfeedai/agent/components/WorkflowCreatedCard';
 import { WorkflowExecuteCard } from '@genfeedai/agent/components/WorkflowExecuteCard';
 import { WorkflowTriggerCard } from '@genfeedai/agent/components/WorkflowTriggerCard';
@@ -266,6 +269,21 @@ export function UiActionRenderer({
       card = liveApiService ? (
         <WorkflowExecuteCard action={action} apiService={liveApiService} />
       ) : null;
+      break;
+    case 'what_worked_card':
+      card = <WhatWorkedCard action={action} onUiAction={liveOnUiAction} />;
+      break;
+    case 'brief_card':
+      card = <BriefCard action={action} onUiAction={liveOnUiAction} />;
+      break;
+    case 'versions_card':
+      card = (
+        <VersionsCard
+          action={action}
+          apiService={apiService}
+          onUiAction={liveOnUiAction}
+        />
+      );
       break;
     case 'trending_topics_card':
       card = <TrendingTopicsCard action={action} />;

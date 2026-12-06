@@ -1,4 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
+import crypto from 'node:crypto';
 import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import type {
   IDesktopCliAgentConfigOption,
@@ -11,7 +12,7 @@ import type {
   AcpHttpMcpServerConfig,
   AcpSessionNewResult,
 } from './acp-protocol.types';
-import { AcpStdioClient } from './acp-stdio-client';
+import { AcpProcessError, AcpStdioClient } from './acp-stdio-client';
 import type { LocalAgentSpawnProcess } from './local-agent-provider.adapter';
 
 const DEFAULT_IDLE_SESSION_TTL_MS = 10 * 60_000;
@@ -25,12 +26,87 @@ export interface AcpPooledSession {
   client: AcpStdioClient;
   idleTimer: NodeJS.Timeout | null;
   inUse: boolean;
+  isEvicted: boolean;
   key: string;
+  killProcessTree: (child: ChildProcess) => void;
   lastUsedAt: number;
+  mcpSignature: string;
   modelId?: string;
   runtimeKey: AgentExternalRuntimeKey;
   sessionId: string;
   wasResumed: boolean;
+}
+
+interface InFlightAcpProcess {
+  abort: () => void;
+}
+
+function hashMcpServers(mcpServers: readonly AcpHttpMcpServerConfig[]): string {
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify(mcpServers))
+    .digest('hex');
+}
+
+async function openOrResumeAcpSession(params: {
+  agentCapabilities?: AcpAgentCapabilities;
+  client: AcpStdioClient;
+  mcpServers: AcpHttpMcpServerConfig[];
+  resumeSessionId: string | null;
+  sessionMeta?: Record<string, unknown>;
+  workspaceDir: string;
+}): Promise<{ sessionResult: AcpSessionNewResult; wasResumed: boolean }> {
+  const {
+    agentCapabilities,
+    client,
+    mcpServers,
+    resumeSessionId,
+    sessionMeta,
+    workspaceDir,
+  } = params;
+  let sessionResult: AcpSessionNewResult | null = null;
+  let wasResumed = false;
+
+  if (resumeSessionId) {
+    const resumeParams = {
+      ...(sessionMeta ? { _meta: sessionMeta } : {}),
+      cwd: workspaceDir,
+      mcpServers,
+      sessionId: resumeSessionId,
+    };
+
+    if (agentCapabilities?.sessionCapabilities?.resume) {
+      try {
+        sessionResult = await client.resumeSession(resumeParams);
+        wasResumed = true;
+      } catch {
+        sessionResult = null;
+      }
+    }
+
+    if (
+      !sessionResult &&
+      (agentCapabilities?.loadSession ||
+        agentCapabilities?.sessionCapabilities?.load)
+    ) {
+      try {
+        sessionResult = await client.loadSession(resumeParams);
+        wasResumed = true;
+      } catch {
+        sessionResult = null;
+      }
+    }
+  }
+
+  if (!sessionResult) {
+    sessionResult = await client.createSession({
+      ...(sessionMeta ? { _meta: sessionMeta } : {}),
+      cwd: workspaceDir,
+      mcpServers,
+    });
+  }
+
+  return { sessionResult, wasResumed };
 }
 
 interface CachedCapabilities {
@@ -125,7 +201,8 @@ function extractCapabilitiesFromSessionResult(
  */
 export class AcpSessionManager {
   private readonly sessions = new Map<string, AcpPooledSession>();
-  private readonly killMap = new Map<string, (child: ChildProcess) => void>();
+  private readonly liveSessions = new Set<AcpPooledSession>();
+  private readonly inFlightProcesses = new Set<InFlightAcpProcess>();
   private readonly capabilityCache = new Map<
     AgentExternalRuntimeKey,
     CachedCapabilities
@@ -164,8 +241,10 @@ export class AcpSessionManager {
 
   async acquireSession(params: {
     environment: NodeJS.ProcessEnv;
+    isCancelled?: () => boolean;
     killProcessTree: (child: ChildProcess) => void;
     mcpServers: AcpHttpMcpServerConfig[];
+    onAbortReady?: (abort: () => void) => void;
     resumeSessionId: string | null;
     runtime: DesktopCliAgentRuntimeDefinition;
     runtimeKey: AgentExternalRuntimeKey;
@@ -175,9 +254,15 @@ export class AcpSessionManager {
     workspaceDir: string;
   }): Promise<{ isReused: boolean; session: AcpPooledSession }> {
     const key = `${params.threadId}::${params.runtimeKey}::${params.workspaceDir}`;
+    const mcpSignature = hashMcpServers(params.mcpServers);
     const existing = this.sessions.get(key);
 
-    if (existing && !existing.inUse && existing.client.isAlive()) {
+    if (
+      existing &&
+      !existing.inUse &&
+      existing.client.isAlive() &&
+      existing.mcpSignature === mcpSignature
+    ) {
       if (existing.idleTimer) {
         clearTimeout(existing.idleTimer);
         existing.idleTimer = null;
@@ -190,6 +275,10 @@ export class AcpSessionManager {
 
     if (existing && !existing.inUse) {
       this.evictSession(key);
+    }
+
+    if (params.isCancelled?.()) {
+      throw new AcpProcessError('ACP turn cancelled before spawn.');
     }
 
     this.evictIfOverCapacity();
@@ -207,8 +296,25 @@ export class AcpSessionManager {
     );
 
     const client = new AcpStdioClient({ child });
+    let isKilled = false;
+    const abortSpawn = (): void => {
+      if (isKilled) {
+        return;
+      }
+      isKilled = true;
+      client.dispose();
+      params.killProcessTree(child);
+    };
+    const inFlight: InFlightAcpProcess = { abort: abortSpawn };
+    this.inFlightProcesses.add(inFlight);
+    params.onAbortReady?.(abortSpawn);
+
     try {
       const initResult = await client.initialize();
+      if (params.isCancelled?.()) {
+        throw new AcpProcessError('ACP turn cancelled during initialize.');
+      }
+
       const agentCapabilities = initResult.agentCapabilities;
       const supportsAntigravitySystemPromptAppend =
         agentCapabilities?._meta?.antigravity?.systemPrompt?.append === true;
@@ -220,46 +326,17 @@ export class AcpSessionManager {
           }
         : undefined;
 
-      let sessionResult: AcpSessionNewResult | null = null;
-      let wasResumed = false;
+      const { sessionResult, wasResumed } = await openOrResumeAcpSession({
+        agentCapabilities,
+        client,
+        mcpServers: params.mcpServers,
+        resumeSessionId: params.resumeSessionId,
+        sessionMeta,
+        workspaceDir: params.workspaceDir,
+      });
 
-      if (params.resumeSessionId) {
-        const resumeParams = {
-          ...(sessionMeta ? { _meta: sessionMeta } : {}),
-          cwd: params.workspaceDir,
-          mcpServers: params.mcpServers,
-          sessionId: params.resumeSessionId,
-        };
-
-        if (agentCapabilities?.sessionCapabilities?.resume) {
-          try {
-            sessionResult = await client.resumeSession(resumeParams);
-            wasResumed = true;
-          } catch {
-            sessionResult = null;
-          }
-        }
-
-        if (
-          !sessionResult &&
-          (agentCapabilities?.loadSession ||
-            agentCapabilities?.sessionCapabilities?.load)
-        ) {
-          try {
-            sessionResult = await client.loadSession(resumeParams);
-            wasResumed = true;
-          } catch {
-            sessionResult = null;
-          }
-        }
-      }
-
-      if (!sessionResult) {
-        sessionResult = await client.createSession({
-          ...(sessionMeta ? { _meta: sessionMeta } : {}),
-          cwd: params.workspaceDir,
-          mcpServers: params.mcpServers,
-        });
+      if (params.isCancelled?.()) {
+        throw new AcpProcessError('ACP turn cancelled during session setup.');
       }
 
       const capabilities = extractCapabilitiesFromSessionResult(
@@ -282,36 +359,50 @@ export class AcpSessionManager {
         client,
         idleTimer: null,
         inUse: true,
+        isEvicted: false,
         key,
+        killProcessTree: params.killProcessTree,
         lastUsedAt: this.now(),
+        mcpSignature,
         modelId: sessionResult.models?.currentModelId,
         runtimeKey: params.runtimeKey,
         sessionId: sessionResult.sessionId,
         wasResumed,
       };
 
+      const currentAtKey = this.sessions.get(key);
+      if (currentAtKey && !currentAtKey.inUse) {
+        this.terminateSession(currentAtKey);
+      }
+      this.liveSessions.add(pooled);
       this.sessions.set(key, pooled);
-      this.killMap.set(key, params.killProcessTree);
+      child.once('close', () => {
+        if (!pooled.inUse) {
+          this.terminateSession(pooled);
+        }
+      });
       return { isReused: false, session: pooled };
     } catch (error) {
-      client.dispose();
-      params.killProcessTree(child);
+      abortSpawn();
       throw error;
+    } finally {
+      this.inFlightProcesses.delete(inFlight);
     }
   }
 
   releaseSession(session: AcpPooledSession, keepWarm: boolean): void {
-    const current = this.sessions.get(session.key);
-    if (current !== session) {
-      return;
-    }
-
     session.client.setTurnHandlers({});
     session.inUse = false;
     session.lastUsedAt = this.now();
 
-    if (!keepWarm || !session.client.isAlive()) {
-      this.evictSession(session.key);
+    const current = this.sessions.get(session.key);
+    if (
+      current !== session ||
+      !keepWarm ||
+      !session.client.isAlive() ||
+      session.isEvicted
+    ) {
+      this.terminateSession(session);
       return;
     }
 
@@ -320,7 +411,7 @@ export class AcpSessionManager {
     }
     session.idleTimer = setTimeout(() => {
       if (!session.inUse) {
-        this.evictSession(session.key);
+        this.terminateSession(session);
       }
     }, this.idleSessionTtlMs);
     session.idleTimer.unref();
@@ -331,17 +422,7 @@ export class AcpSessionManager {
     if (!entry) {
       return;
     }
-
-    this.sessions.delete(key);
-    const killFn = this.killMap.get(key);
-    this.killMap.delete(key);
-
-    if (entry.idleTimer) {
-      clearTimeout(entry.idleTimer);
-      entry.idleTimer = null;
-    }
-    entry.client.dispose();
-    killFn?.(entry.child);
+    this.terminateSession(entry);
   }
 
   async probeCapabilities(params: {
@@ -373,6 +454,17 @@ export class AcpSessionManager {
     );
 
     const client = new AcpStdioClient({ child });
+    let isKilled = false;
+    const abortProbe = (): void => {
+      if (isKilled) {
+        return;
+      }
+      isKilled = true;
+      client.dispose();
+      params.killProcessTree(child);
+    };
+    const inFlight: InFlightAcpProcess = { abort: abortProbe };
+    this.inFlightProcesses.add(inFlight);
     try {
       await client.initialize(PROBE_TIMEOUT_MS);
       const sessionResult = await client.createSession(
@@ -389,19 +481,40 @@ export class AcpSessionManager {
       });
       return capabilities;
     } finally {
-      client.dispose();
-      params.killProcessTree(child);
+      this.inFlightProcesses.delete(inFlight);
+      abortProbe();
     }
   }
 
   disposeAll(): void {
-    for (const key of [...this.sessions.keys()]) {
-      const session = this.sessions.get(key);
-      if (session?.inUse) {
+    for (const inFlight of [...this.inFlightProcesses]) {
+      this.inFlightProcesses.delete(inFlight);
+      inFlight.abort();
+    }
+    for (const session of [...this.liveSessions]) {
+      if (session.inUse) {
         session.client.cancelSession(session.sessionId);
       }
-      this.evictSession(key);
+      this.terminateSession(session);
     }
+    this.sessions.clear();
+  }
+
+  private terminateSession(session: AcpPooledSession): void {
+    if (this.sessions.get(session.key) === session) {
+      this.sessions.delete(session.key);
+    }
+    this.liveSessions.delete(session);
+    if (session.idleTimer) {
+      clearTimeout(session.idleTimer);
+      session.idleTimer = null;
+    }
+    if (session.isEvicted) {
+      return;
+    }
+    session.isEvicted = true;
+    session.client.dispose();
+    session.killProcessTree(session.child);
   }
 
   private evictIfOverCapacity(): void {

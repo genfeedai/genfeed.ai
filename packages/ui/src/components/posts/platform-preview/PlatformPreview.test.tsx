@@ -577,6 +577,71 @@ describe('PlatformPreview', () => {
     expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
   });
 
+  it('shows no status badge when validation is off, even for an unresolved Instagram placement', () => {
+    const capability = requireCapability(CredentialPlatform.INSTAGRAM);
+    const target = {
+      capability,
+      caption: 'A reel',
+      media: [
+        {
+          id: 'reel',
+          kind: 'video' as const,
+          url: 'https://cdn.example.com/reel.mp4',
+        },
+      ],
+      platform: CredentialPlatform.INSTAGRAM,
+    };
+
+    const { rerender } = render(<PlatformPreview target={target} />);
+    // With no placement the inferred check blocks the target.
+    expect(screen.getByText('Blocked')).toBeInTheDocument();
+
+    rerender(<PlatformPreview showValidation={false} target={target} />);
+    expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
+
+    rerender(
+      <PlatformPreview
+        presentation="compact"
+        showValidation={false}
+        target={target}
+      />,
+    );
+    expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
+  });
+
+  it('shows a vertical video whole inside the media height cap', () => {
+    const { container } = render(
+      <PlatformPreview
+        mediaMaxHeight="22rem"
+        target={{
+          platform: CredentialPlatform.INSTAGRAM,
+          caption: 'A reel',
+          media: [
+            {
+              id: 'reel',
+              kind: 'video',
+              url: 'https://cdn.example.com/reel.mp4',
+            },
+          ],
+        }}
+      />,
+    );
+    const video = container.querySelector('video');
+    if (!video) {
+      throw new Error('expected the reel to render a video element');
+    }
+    Object.defineProperty(video, 'videoWidth', { value: 1080 });
+    Object.defineProperty(video, 'videoHeight', { value: 1920 });
+    fireEvent.loadedMetadata(video);
+
+    const tile = screen.getByTestId('platform-preview-media-reel');
+    expect(tile).toHaveStyle({
+      aspectRatio: '0.5625',
+      maxHeight: '22rem',
+      maxWidth: 'calc(22rem * 0.5625)',
+    });
+  });
+
   it('resolves platform aliases through the shared platform helpers', () => {
     expect(hasDedicatedPlatformPreviewRenderer('x')).toBe(true);
 

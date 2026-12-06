@@ -8,6 +8,7 @@ import {
 } from './twins/storage/index.js';
 import { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
 import { createStripeTwin } from './twins/stripe/index.js';
+import { createVoyagerTwin } from './twins/voyager/index.js';
 
 export interface ProviderTwinConfig {
   /** Origin of the API the twins send webhooks to, for example `http://127.0.0.1:3010`. */
@@ -41,5 +42,10 @@ export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
       webhookSecret: config.replicateWebhookSecret,
     }),
     createStorageTwin({ fixtures: config.mediaFixtures ?? [] }),
+    createVoyagerTwin(
+      config.cdnOrigin
+        ? { outputBase: `${config.cdnOrigin}/${MEDIA_PREFIX}` }
+        : {},
+    ),
   ];
 }

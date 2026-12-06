@@ -58,7 +58,8 @@ type VideoGenerationProvider =
   | 'heygen'
   | 'higgsfield'
   | 'klingai'
-  | 'replicate';
+  | 'replicate'
+  | 'voyager';
 
 export interface VideoGenerationProviderResult {
   completion: 'polling' | 'remote-output';

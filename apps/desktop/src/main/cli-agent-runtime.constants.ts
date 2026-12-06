@@ -2,6 +2,8 @@ import {
   AGENT_EXTERNAL_RUNTIME_KEYS,
   type AgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import { BRIEF_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/brief-versions.constant';
+import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/what-worked.constant';
 import type { DesktopLocalAgentTransport } from '@genfeedai/contracts/desktop';
 
 /** MCP server name the CLIs see; Claude exposes tools as `mcp__genfeed__*`. */
@@ -25,6 +27,8 @@ export const CODEX_UPGRADE_COMMAND = 'npm install -g @openai/codex@latest';
 export const DESKTOP_CLI_AGENT_TURN_TIMEOUT_MS = 15 * 60_000;
 export const DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS = 5 * 60_000;
 export const DESKTOP_CLI_AGENT_KILL_GRACE_MS = 3_000;
+/** The last read of a turn's cards may hold up saving the reply this long. */
+export const DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS = 5_000;
 export const DESKTOP_CLI_AGENT_MAX_PROMPT_LENGTH = 100_000;
 
 /**
@@ -103,6 +107,8 @@ export interface DesktopCliAgentPromptContext {
   organizationId: string | null;
   runtimeLabel: string;
   threadId: string;
+  /** Replaces the "no files or shell" rule for a workspace session. */
+  workspaceRule?: string;
 }
 
 /**
@@ -128,8 +134,12 @@ export function buildDesktopCliAgentSystemPrompt(
     'Rules:',
     `1. At the start of a new conversation, and whenever the brand changes, call the \`${GENFEED_BRAND_CONTEXT_TOOL}\` tool with its brand-context action on the \`${GENFEED_MCP_SERVER_NAME}\` MCP server for the active brand before drafting anything. It returns the brand voice, knowledge, and memory you must follow.`,
     `2. Use the \`${GENFEED_MCP_SERVER_NAME}\` MCP tools for every Genfeed action (content, media generation, scheduling, publishing, knowledge, memory). Never claim an action happened unless a genfeed tool confirmed it.`,
-    '3. You have no access to files or shell commands on this computer in this conversation. Do not ask for them.',
+    context.workspaceRule
+      ? `3. ${context.workspaceRule}`
+      : '3. You have no access to files or shell commands on this computer in this conversation. Do not ask for them.',
     "4. Your own replies run on the user's subscription and cost no Genfeed credits, but Genfeed tools that generate media or publish still spend Genfeed credits. Say so before calling them.",
-    '5. Reply in concise Markdown.',
+    `5. ${WHAT_WORKED_AGENT_INSTRUCTION}`,
+    `6. ${BRIEF_AGENT_INSTRUCTION}`,
+    '7. Reply in concise Markdown.',
   ].join('\n');
 }

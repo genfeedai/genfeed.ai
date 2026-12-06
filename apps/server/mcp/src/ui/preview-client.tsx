@@ -129,7 +129,7 @@ function card(value: unknown): McpCard | undefined {
         })
       : undefined,
     actions: Array.isArray(row.actions)
-      ? row.actions.slice(0, 4).flatMap((value): McpCardAction[] => {
+      ? row.actions.slice(0, 6).flatMap((value): McpCardAction[] => {
           const item = record(value);
           if (item.kind === 'select_brand' && text(item.brandId))
             return [
@@ -151,6 +151,18 @@ function card(value: unknown): McpCard | undefined {
                 decision: item.decision,
                 label: text(item.label) || 'Approve',
                 organization: text(row.organization) || undefined,
+              },
+            ];
+          if (
+            item.kind === 'follow_up' &&
+            text(item.label) &&
+            text(item.prompt)
+          )
+            return [
+              {
+                kind: 'follow_up',
+                label: text(item.label).slice(0, 40),
+                prompt: text(item.prompt).slice(0, 600),
               },
             ];
           return [];
@@ -860,8 +872,51 @@ function CardPreview({
             start a new generation.
           </Text>
         )}
+        {isMedia && !current.isPending && !failed && !isJobFailed ? (
+          <FollowUpButtons
+            actions={current.actions}
+            isDisabled={Boolean(isActionPending)}
+            onAction={onAction}
+            title={title ?? ''}
+          />
+        ) : null}
       </Card>
     </article>
+  );
+}
+/** The buttons that continue the work from a finished result. */
+function FollowUpButtons({
+  actions,
+  isDisabled,
+  onAction,
+  title,
+}: {
+  actions?: McpCardAction[];
+  isDisabled: boolean;
+  onAction(action: McpCardAction): void;
+  title: string;
+}) {
+  const followUps = (actions ?? []).filter(
+    (action): action is Extract<McpCardAction, { kind: 'follow_up' }> =>
+      action.kind === 'follow_up',
+  );
+  if (!followUps.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="follow-ups">
+      {followUps.map((action) => (
+        <Button
+          key={action.label}
+          variant={ButtonVariant.SECONDARY}
+          size={ButtonSize.SM}
+          withWrapper={false}
+          isDisabled={isDisabled}
+          ariaLabel={`${action.label} ${title}`}
+          onClick={() => onAction(action)}
+        >
+          {action.label}
+        </Button>
+      ))}
+    </div>
   );
 }
 function OrganizationSwitcher({
@@ -1036,9 +1091,34 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         bridge.resize();
       });
   }
+  /** The button speaks for the person: its prompt goes into the conversation. */
+  function sendFollowUp(action: Extract<McpCardAction, { kind: 'follow_up' }>) {
+    if (isSelectingRef.current) return;
+    isSelectingRef.current = true;
+    bridge
+      .request('ui/message', {
+        role: 'user',
+        content: [{ type: 'text', text: action.prompt }],
+      })
+      .then((result) => {
+        if (record(result).isError) throw new Error('blocked');
+      })
+      .catch(() =>
+        bridge.notify(
+          `This client could not send the request. Tell your assistant: ${action.prompt}`,
+        ),
+      )
+      .finally(() => {
+        isSelectingRef.current = false;
+      });
+  }
   function runAction(action: McpCardAction) {
     if (action.kind === 'resolve_approval') {
       resolveApproval(action);
+      return;
+    }
+    if (action.kind === 'follow_up') {
+      sendFollowUp(action);
       return;
     }
     // One selection message per click, however fast the clicks come.

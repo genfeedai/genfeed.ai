@@ -1,4 +1,8 @@
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
+import {
+  AGENT_LOCAL_TURN_THREAD_HEADER,
+  AGENT_LOCAL_TURN_TURN_HEADER,
+} from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCliAgentErrorCode,
@@ -25,6 +29,11 @@ import {
   type CliAgentParsedResult,
   createCliAgentStreamParser,
 } from '../cli-agent-stream-parser';
+import { buildWorkspaceAgentSettings } from '../workspace-agent.util';
+import {
+  extractMcpOutputsFromToolResult,
+  stripMcpToolPrefix,
+} from './acp-mcp-output.util';
 import type { AcpPermissionBroker } from './acp-permission-broker';
 import type {
   AcpHttpMcpServerConfig,
@@ -37,11 +46,7 @@ import type {
 import { AcpProcessError, AcpRpcError } from './acp-stdio-client';
 
 const STDERR_TAIL_BYTES = 4_096;
-const GENFEED_MCP_TOOL_PREFIX = `mcp__${GENFEED_MCP_SERVER_NAME}__`;
 const MAX_SUMMARY_LENGTH = 200;
-const SAFE_OUTPUT_URL_PATTERN = /^(?:https?:\/\/|\/)/i;
-const VIDEO_URL_PATTERN = /\.(?:mp4|mov|webm)(?:[?#]|$)/i;
-const AUDIO_URL_PATTERN = /\.(?:mp3|wav|m4a|ogg)(?:[?#]|$)/i;
 
 export type LocalAgentSpawnProcess = (
   command: string,
@@ -63,6 +68,7 @@ export interface LocalAgentTurnExecutionContext {
   ) => LocalAgentFailureClassification;
   emit: (event: DesktopCliAgentEvent) => void;
   environment: NodeJS.ProcessEnv;
+  homeDir?: string;
   isCancelled: () => boolean;
   killProcessTree: (child: ChildProcess) => void;
   mcpConfigDir: string;
@@ -77,6 +83,7 @@ export interface LocalAgentTurnExecutionContext {
   threadId: string;
   token: string;
   workspaceDir: string;
+  workspaceFolder: string | null;
 }
 
 export interface LocalAgentTurnExecutionOutcome {
@@ -122,12 +129,6 @@ function summarizeValue(value: unknown): string {
     return collapsed;
   }
   return `${collapsed.slice(0, MAX_SUMMARY_LENGTH - 1)}…`;
-}
-
-function stripMcpToolPrefix(name: string): string {
-  return name.startsWith(GENFEED_MCP_TOOL_PREFIX)
-    ? name.slice(GENFEED_MCP_TOOL_PREFIX.length)
-    : name;
 }
 
 function readUpdateText(content: unknown): string {
@@ -184,154 +185,18 @@ function readAcpUsage(value: unknown): IDesktopCliAgentUsage | undefined {
   return Object.keys(usage).length > 0 ? usage : undefined;
 }
 
-function inferMediaKind(url: string): 'audio' | 'image' | 'video' {
-  if (VIDEO_URL_PATTERN.test(url)) {
-    return 'video';
-  }
-  if (AUDIO_URL_PATTERN.test(url)) {
-    return 'audio';
-  }
-  return 'image';
-}
-
-function parseJsonIfString(value: unknown): unknown {
-  if (typeof value !== 'string') {
-    return value;
-  }
-  const trimmed = value.trim();
-  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
-    return value;
-  }
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    return value;
-  }
-}
-
-/**
- * Intercepts structured media and draft/post artifacts returned by completed
- * Genfeed MCP tools so local ACP turns render rich cards in the Outputs stage.
- */
-function extractMcpOutputsFromToolResult(
-  toolName: string,
-  rawOutput: unknown,
-): IDesktopCliAgentMcpOutput[] {
-  const normalizedName = stripMcpToolPrefix(toolName);
-  const parsed = parseJsonIfString(rawOutput);
-  const record = isRecord(parsed)
-    ? isRecord(parsed.data)
-      ? parsed.data
-      : parsed
-    : null;
-  if (!record) {
-    return [];
-  }
-
-  const outputs: IDesktopCliAgentMcpOutput[] = [];
-  const seenUrls = new Set<string>();
-  const title =
-    typeof record.title === 'string' && record.title.trim()
-      ? record.title.trim()
-      : undefined;
-  const platform =
-    typeof record.platform === 'string' && record.platform.trim()
-      ? record.platform.trim()
-      : undefined;
-  const assetId =
-    typeof record.assetId === 'string'
-      ? record.assetId
-      : typeof record.id === 'string'
-        ? record.id
-        : undefined;
-  const thumbnailUrl =
-    typeof record.thumbnailUrl === 'string' &&
-    SAFE_OUTPUT_URL_PATTERN.test(record.thumbnailUrl)
-      ? record.thumbnailUrl
-      : undefined;
-
-  const pushUrl = (
-    url: unknown,
-    kindOverride?: 'audio' | 'image' | 'video',
-  ): void => {
-    if (
-      typeof url !== 'string' ||
-      !SAFE_OUTPUT_URL_PATTERN.test(url) ||
-      seenUrls.has(url)
-    ) {
-      return;
-    }
-    seenUrls.add(url);
-    outputs.push({
-      ...(assetId ? { assetId } : {}),
-      kind: kindOverride ?? inferMediaKind(url),
-      ...(platform ? { platform } : {}),
-      ...(thumbnailUrl ? { thumbnailUrl } : {}),
-      ...(title ? { title } : {}),
-      toolName: normalizedName,
-      url,
-    });
-  };
-
-  pushUrl(record.imageUrl, 'image');
-  pushUrl(record.videoUrl, 'video');
-  pushUrl(record.audioUrl, 'audio');
-  pushUrl(record.mediaUrl);
-  pushUrl(record.url);
-
-  if (Array.isArray(record.images)) {
-    for (const item of record.images) {
-      pushUrl(isRecord(item) ? item.url : item, 'image');
-    }
-  }
-  if (Array.isArray(record.videos)) {
-    for (const item of record.videos) {
-      pushUrl(isRecord(item) ? item.url : item, 'video');
-    }
-  }
-  if (Array.isArray(record.audio)) {
-    for (const item of record.audio) {
-      pushUrl(isRecord(item) ? item.url : item, 'audio');
-    }
-  }
-
-  const threadSegments = Array.isArray(record.tweets)
-    ? record.tweets
-        .filter((segment): segment is string => typeof segment === 'string')
-        .map((segment) => segment.trim())
-        .filter(Boolean)
-    : undefined;
-
-  const textContent =
-    typeof record.textContent === 'string' && record.textContent.trim()
-      ? record.textContent.trim()
-      : typeof record.postContent === 'string' && record.postContent.trim()
-        ? record.postContent.trim()
-        : undefined;
-
-  if ((threadSegments && threadSegments.length > 0) || textContent) {
-    outputs.push({
-      ...(assetId ? { assetId } : {}),
-      kind: 'text',
-      ...(platform ? { platform } : {}),
-      textContent: textContent ?? threadSegments?.[0],
-      ...(threadSegments && threadSegments.length > 0
-        ? { threadSegments }
-        : {}),
-      ...(title ? { title } : {}),
-      toolName: normalizedName,
-    });
-  }
-
-  return outputs;
-}
-
 function buildGenfeedAcpMcpServer(
   mcpEndpoint: string,
   token: string,
+  threadId: string,
+  turnId: string,
 ): AcpHttpMcpServerConfig {
   return {
-    headers: [{ name: 'Authorization', value: `Bearer ${token}` }],
+    headers: [
+      { name: 'Authorization', value: `Bearer ${token}` },
+      { name: AGENT_LOCAL_TURN_THREAD_HEADER, value: threadId },
+      { name: AGENT_LOCAL_TURN_TURN_HEADER, value: turnId },
+    ],
     name: GENFEED_MCP_SERVER_NAME,
     type: 'http',
     url: mcpEndpoint,
@@ -599,16 +464,24 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
       toolCallsById: new Map(),
     };
 
+    let abortInitializing: (() => void) | null = null;
     const cancel = (reason: 'cancelled' | 'timeout'): void => {
       state.stopReason ??= reason;
       this.permissionBroker.cancelTurnPermissions(request.turnId);
       if (state.pooledSession) {
         state.pooledSession.client.cancelSession(state.pooledSession.sessionId);
         this.sessionManager.releaseSession(state.pooledSession, false);
+        return;
       }
+      abortInitializing?.();
     };
 
-    const resultPromise = this.runAcpTurn(state, context, command);
+    const resultPromise = this.runAcpTurn(state, context, command, (abort) => {
+      abortInitializing = abort;
+      if (state.stopReason || context.isCancelled()) {
+        abort();
+      }
+    });
     return { cancel, resultPromise };
   }
 
@@ -616,6 +489,7 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
     state: AcpTurnState,
     context: LocalAgentTurnExecutionContext,
     command: string,
+    onAbortReady: (abort: () => void) => void,
   ): Promise<LocalAgentTurnExecutionOutcome> {
     const { request, runtime } = context;
     let keepWarm = false;
@@ -630,10 +504,17 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
 
       const acquired = await this.sessionManager.acquireSession({
         environment: context.environment,
+        isCancelled: () => state.stopReason !== null || context.isCancelled(),
         killProcessTree: context.killProcessTree,
         mcpServers: [
-          buildGenfeedAcpMcpServer(context.mcpEndpoint, context.token),
+          buildGenfeedAcpMcpServer(
+            context.mcpEndpoint,
+            context.token,
+            context.threadId,
+            request.turnId,
+          ),
         ],
+        onAbortReady,
         resumeSessionId: context.resumeSessionId,
         runtime,
         runtimeKey: request.runtimeKey,
@@ -645,6 +526,13 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
 
       const pooledSession = acquired.session;
       state.pooledSession = pooledSession;
+      if (state.stopReason || context.isCancelled()) {
+        return buildAcpOutcome(
+          state,
+          buildAcpStopFailure(state.stopReason ?? 'cancelled', runtime.label),
+        );
+      }
+
       pooledSession.client.setTurnHandlers({
         onActivity: context.onActivity,
         onPermissionRequest: (permissionParams) =>
@@ -660,6 +548,13 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
       });
 
       state.resolvedModel = await configureAcpSession(pooledSession, request);
+      if (state.stopReason || context.isCancelled()) {
+        return buildAcpOutcome(
+          state,
+          buildAcpStopFailure(state.stopReason ?? 'cancelled', runtime.label),
+        );
+      }
+
       context.emit({
         ...(state.resolvedModel ? { model: state.resolvedModel } : {}),
         sessionId: pooledSession.sessionId,
@@ -729,6 +624,7 @@ async function prepareStreamJsonInvocation(
   if (runtime.provider === 'claude') {
     const mcpConfig = await writeClaudeMcpConfig({
       directory: context.mcpConfigDir,
+      localTurn: { threadId: context.threadId, turnId: request.turnId },
       mcpEndpoint: context.mcpEndpoint,
       token: context.token,
       turnId: request.turnId,
@@ -740,12 +636,21 @@ async function prepareStreamJsonInvocation(
       systemPrompt: pageContextPrompt
         ? `${context.systemPrompt}\n\n${pageContextPrompt}`
         : context.systemPrompt,
+      ...(context.workspaceFolder
+        ? {
+            workspaceSettings: buildWorkspaceAgentSettings({
+              folder: context.workspaceFolder,
+              homeDir: context.homeDir,
+            }),
+          }
+        : {}),
     });
     return { args, mcpConfig, stdinText: request.prompt };
   }
 
   context.environment[GENFEED_MCP_TOKEN_ENV_VAR] = context.token;
   const args = buildCodexCliArgs({
+    localTurn: { threadId: context.threadId, turnId: request.turnId },
     mcpEndpoint: context.mcpEndpoint,
     model: request.model,
     resumeSessionId: context.resumeSessionId,
@@ -934,7 +839,7 @@ export class StreamJsonCliProviderAdapter implements LocalAgentProviderAdapter {
     let child: ChildProcess;
     try {
       child = context.spawnProcess(runtime.command, args, {
-        cwd: context.workspaceDir,
+        cwd: context.workspaceFolder ?? context.workspaceDir,
         detached: process.platform !== 'win32',
         env: context.environment,
         stdio: ['pipe', 'pipe', 'pipe'],

@@ -1,9 +1,6 @@
 'use client';
 
-import {
-  DEFAULT_HOME_APP_ID,
-  isRailAppId,
-} from '@genfeedai/contracts/constants';
+import { isRailAppId, resolveHomeAppId } from '@genfeedai/contracts/constants';
 import {
   Select,
   SelectContent,
@@ -29,7 +26,10 @@ export default function SettingsHomeAppCard() {
   const { apps, isReady } = useAvailableRailApps();
   const { homeAppId, isLoaded, setHomeAppId } = useRailPreferencesContext();
 
-  const defaultApp = apps.find((app) => app.id === DEFAULT_HOME_APP_ID);
+  const defaultAppId = resolveHomeAppId({
+    availableAppIds: apps.map((app) => app.id),
+  });
+  const defaultApp = apps.find((app) => app.id === defaultAppId);
   const selectedValue =
     homeAppId && isRailAppId(homeAppId) && apps.some((a) => a.id === homeAppId)
       ? homeAppId

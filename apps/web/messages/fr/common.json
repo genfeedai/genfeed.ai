@@ -786,7 +786,13 @@
       },
       "terminal": {
         "title": "Exécuter {name} dans le terminal",
-        "description": "Une session Claude Code sur cet ordinateur, ouverte sur la compétence. La fermeture de cette fenêtre met fin à la session."
+        "description": "Une session Claude Code sur cet ordinateur, ouverte sur la compétence. La fermeture de cette fenêtre met fin à la session.",
+        "missingTitle": "{count, plural, one {Un programme dont ce skill a besoin est absent} other {Des programmes dont ce skill a besoin sont absents}}",
+        "missingBody": "Rien n'a démarré. Installez-{count, plural, one {le} other {les}} avec la commande ci-dessous, puis vérifiez à nouveau.",
+        "notInstalled": "Non installé",
+        "tooOld": "Trop ancien : {version} trouvé, {minimum} ou plus récent requis",
+        "copyCommand": "Copier la commande d'installation de {label}",
+        "checkAgain": "Vérifier à nouveau"
       }
     },
     "organizationAutomation": {

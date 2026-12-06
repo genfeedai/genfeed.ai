@@ -27,6 +27,7 @@ import type {
   IAgentExternalTurnInput,
   IAgentExternalTurnToolCall,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
 import { AcpPermissionBroker } from './acp/acp-permission-broker';
 import { AcpSessionManager } from './acp/acp-session-manager';
 import {
@@ -36,9 +37,11 @@ import {
   StreamJsonCliProviderAdapter,
 } from './acp/local-agent-provider.adapter';
 import { removeStaleClaudeMcpConfigs } from './cli-agent-args.util';
+import { buildCliAgentLaunchEnvironment } from './cli-agent-launch-environment.util';
 import { parseDesktopCliAgentPageContext } from './cli-agent-page-context.util';
 import {
   buildDesktopCliAgentSystemPrompt,
+  DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS,
   DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS,
   DESKTOP_CLI_AGENT_KILL_GRACE_MS,
   DESKTOP_CLI_AGENT_MAX_PROMPT_LENGTH,
@@ -52,6 +55,12 @@ import {
   buildDesktopToolPath,
   isDesktopLocalToolCommandAvailable,
 } from './local-tools.util';
+import {
+  buildWorkspaceAgentPromptRule,
+  isWorkspaceAgentPlatformSupported,
+  resolveWorkspaceAgentFolder,
+  WorkspaceAgentError,
+} from './workspace-agent.util';
 
 const GENFEED_KEY_PATTERN = /\bgf_[A-Za-z0-9._-]+/g;
 const BEARER_TOKEN_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
@@ -86,6 +95,8 @@ export interface DesktopCliAgentCloudClient {
     title: string;
   }): Promise<IDesktopCloudAgentThread>;
   getAgentThread(threadId: string): Promise<IDesktopCloudAgentThread>;
+  /** The cards the server kept for the tools this turn has run so far. */
+  getLocalTurnCards(threadId: string, turnId: string): Promise<AgentUiAction[]>;
 }
 
 export type DesktopCliAgentSpawn = (
@@ -98,7 +109,17 @@ const MAX_CONCURRENT_CLI_AGENT_TURNS = 8;
 
 export interface DesktopCliAgentRuntimeServiceOptions {
   cloud: DesktopCliAgentCloudClient;
+  /**
+   * Native confirmation for a project folder (first use, remembered after).
+   * Without it a workspace session cannot start.
+   */
+  confirmWorkspaceFolder?: (folder: string) => Promise<boolean>;
   getActiveWorkspacePath?: () => string | null;
+  /** Overrides the home directory and platform (tests). */
+  homeDir?: string;
+  platform?: NodeJS.Platform;
+  /** Directories a project folder may never be or contain. */
+  protectedDirs?: readonly string[];
   getMcpEndpoint: () => string;
   getSessionToken: () => string | null;
   idleTimeoutMs?: number;
@@ -112,6 +133,8 @@ export interface DesktopCliAgentRuntimeServiceOptions {
   ) => Promise<LocalAgentProviderAdapter>;
   spawnProcess?: DesktopCliAgentSpawn;
   turnTimeoutMs?: number;
+  /** How long the last read of the kept cards may hold up saving the reply. */
+  cardsFinalReadBudgetMs?: number;
   /** Private directory under the Electron userData dir. */
   workDir: string;
 }
@@ -123,6 +146,14 @@ interface PendingCliTurn {
 
 interface ActiveCliTurn {
   cancel: (reason: 'cancelled' | 'timeout') => void;
+  /** Reads of the kept cards run one after another, so the list only grows. */
+  cardsRead: Promise<void>;
+  /** A read is queued behind the running one: it will see everything kept so far. */
+  isCardsReadQueued: boolean;
+  /** The last read of the kept cards succeeded. */
+  isCardsReadOk: boolean;
+  /** Cards the renderer already has. */
+  cardsSent: number;
   emit: (event: DesktopCliAgentEvent) => void;
   idleTimer: NodeJS.Timeout | null;
   isFinished: boolean;
@@ -203,6 +234,10 @@ export function parseDesktopCliAgentTurnRequest(
     runtimeKey: value.runtimeKey,
     threadId: readOptionalEntityId(value.threadId, 'thread id'),
     turnId: value.turnId,
+    ...(typeof value.workspaceFolder === 'string' &&
+    value.workspaceFolder.trim()
+      ? { workspaceFolder: value.workspaceFolder }
+      : {}),
   };
 }
 
@@ -310,6 +345,7 @@ export class DesktopCliAgentRuntimeService {
   private readonly streamAdapter = new StreamJsonCliProviderAdapter();
   private readonly turns = new Map<string, ActiveCliTurn>();
   private readonly pendingTurns = new Map<string, PendingCliTurn>();
+  private readonly cardsFinalReadBudgetMs: number;
   private readonly idleTimeoutMs: number;
   private readonly killProcessTree: (child: ChildProcess) => void;
   private readonly maxConcurrentTurns: number;
@@ -321,6 +357,9 @@ export class DesktopCliAgentRuntimeService {
   private workspaceDirPrepared = false;
 
   constructor(private readonly options: DesktopCliAgentRuntimeServiceOptions) {
+    this.cardsFinalReadBudgetMs =
+      options.cardsFinalReadBudgetMs ??
+      DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS;
     this.idleTimeoutMs =
       options.idleTimeoutMs ?? DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS;
     this.killProcessTree = options.killProcessTree ?? killDesktopCliProcessTree;
@@ -376,6 +415,10 @@ export class DesktopCliAgentRuntimeService {
     this.pendingTurns.set(request.turnId, pending);
     let thread: IDesktopCloudAgentThread;
     try {
+      const workspaceFolder = request.workspaceFolder
+        ? await this.prepareWorkspaceFolder(request.workspaceFolder, runtime)
+        : null;
+
       thread = request.threadId
         ? await this.options.cloud.getAgentThread(request.threadId)
         : await this.options.cloud.createAgentThread({
@@ -417,15 +460,72 @@ export class DesktopCliAgentRuntimeService {
           organizationId: thread.organizationId,
           runtimeLabel: runtime.label,
           threadId: thread.id,
+          ...(workspaceFolder
+            ? {
+                workspaceRule: buildWorkspaceAgentPromptRule({
+                  folder: workspaceFolder,
+                }),
+              }
+            : {}),
         }),
         threadId: thread.id,
         token,
+        workspaceFolder,
       });
 
       return { threadId: thread.id, turnId: request.turnId };
     } finally {
       this.pendingTurns.delete(request.turnId);
     }
+  }
+
+  /**
+   * A workspace session starts only where the operating system can confine
+   * the shell to the folder, for a folder the user confirmed. Anything short
+   * of that refuses the turn instead of running it without the boundary.
+   */
+  private async prepareWorkspaceFolder(
+    requested: string,
+    runtime: DesktopCliAgentRuntimeDefinition,
+  ): Promise<string> {
+    if (runtime.provider !== 'claude') {
+      throw new DesktopCliAgentRequestError(
+        `Working in a project folder is only available with Claude Code. ${runtime.label} turns have no access to this computer.`,
+      );
+    }
+
+    if (!isWorkspaceAgentPlatformSupported(this.options.platform)) {
+      throw new DesktopCliAgentRequestError(
+        'Working in a project folder needs the Claude Code sandbox, which is not available on this operating system. The turn was not started.',
+      );
+    }
+
+    let folder: string;
+    try {
+      folder = resolveWorkspaceAgentFolder(requested, {
+        homeDir: this.options.homeDir,
+        protectedDirs: [
+          this.options.workDir,
+          ...(this.options.protectedDirs ?? []),
+        ],
+      });
+    } catch (error) {
+      if (error instanceof WorkspaceAgentError) {
+        throw new DesktopCliAgentRequestError(error.message);
+      }
+      throw error;
+    }
+
+    const isConfirmed = this.options.confirmWorkspaceFolder
+      ? await this.options.confirmWorkspaceFolder(folder)
+      : false;
+    if (!isConfirmed) {
+      throw new DesktopCliAgentRequestError(
+        'Genfeed was not allowed to work in that folder.',
+      );
+    }
+
+    return folder;
   }
 
   cancelTurn(turnId: unknown): void {
@@ -551,9 +651,16 @@ export class DesktopCliAgentRuntimeService {
 
   private async resolveRuntimeAdapter(
     runtime: DesktopCliAgentRuntimeDefinition,
+    workspaceFolder: string | null = null,
   ): Promise<LocalAgentProviderAdapter> {
     if (this.options.resolveAdapter) {
       return this.options.resolveAdapter(runtime);
+    }
+
+    // Sandboxed Claude Code workspace sessions enforce OS-level confinement
+    // via `--settings`, which is only supported by the CLI stream adapter.
+    if (workspaceFolder && runtime.provider === 'claude') {
+      return this.streamAdapter;
     }
 
     if (runtime.defaultTransport === 'acp') {
@@ -579,6 +686,7 @@ export class DesktopCliAgentRuntimeService {
     systemPrompt: string;
     threadId: string;
     token: string;
+    workspaceFolder: string | null;
   }): Promise<void> {
     const { request, runtime } = params;
     const mcpEndpoint = this.options.getMcpEndpoint();
@@ -590,14 +698,11 @@ export class DesktopCliAgentRuntimeService {
       this.workspaceDirPrepared = true;
     }
 
-    const environment: NodeJS.ProcessEnv = {
-      ...process.env,
-      PATH: buildDesktopToolPath(),
-    };
-    delete environment.ELECTRON_RUN_AS_NODE;
-    delete environment[GENFEED_MCP_TOKEN_ENV_VAR];
-
-    const adapter = await this.resolveRuntimeAdapter(runtime);
+    const environment = buildCliAgentLaunchEnvironment(params.workspaceFolder);
+    const adapter = await this.resolveRuntimeAdapter(
+      runtime,
+      params.workspaceFolder,
+    );
 
     if (params.isCancelled()) {
       this.options.log?.(
@@ -610,10 +715,19 @@ export class DesktopCliAgentRuntimeService {
 
     let activeTurn: ActiveCliTurn | null = null;
     const handle = await adapter.executeTurn({
-      activeWorkspaceRoot: this.options.getActiveWorkspacePath?.() ?? null,
+      activeWorkspaceRoot:
+        params.workspaceFolder ??
+        this.options.getActiveWorkspacePath?.() ??
+        null,
       classifyFailure: classifyDesktopCliAgentFailure,
-      emit: params.emit,
+      emit: (event) => {
+        params.emit(event);
+        if (event.type === 'tool-call-finished' && activeTurn) {
+          void this.queueCardsRead(activeTurn);
+        }
+      },
       environment,
+      homeDir: this.options.homeDir,
       isCancelled: params.isCancelled,
       killProcessTree: this.killProcessTree,
       mcpConfigDir: this.mcpConfigDir,
@@ -632,6 +746,7 @@ export class DesktopCliAgentRuntimeService {
       threadId: params.threadId,
       token: params.token,
       workspaceDir: this.workspaceDir,
+      workspaceFolder: params.workspaceFolder,
     });
 
     if (params.isCancelled()) {
@@ -646,8 +761,12 @@ export class DesktopCliAgentRuntimeService {
 
     const turn: ActiveCliTurn = {
       cancel: handle.cancel,
+      cardsRead: Promise.resolve(),
+      cardsSent: 0,
       emit: params.emit,
       idleTimer: null,
+      isCardsReadOk: true,
+      isCardsReadQueued: false,
       isFinished: false,
       request,
       runtime,
@@ -691,6 +810,78 @@ export class DesktopCliAgentRuntimeService {
     turn.cancel('timeout');
   }
 
+  /**
+   * Reads of the kept cards run one after another. A read already waiting
+   * behind the running one will see everything kept so far, so a burst of
+   * finished tools queues one read, not one each.
+   */
+  private queueCardsRead(turn: ActiveCliTurn): Promise<void> {
+    if (turn.isCardsReadQueued) {
+      return turn.cardsRead;
+    }
+    turn.isCardsReadQueued = true;
+    turn.cardsRead = turn.cardsRead.then(() => {
+      turn.isCardsReadQueued = false;
+      return this.readCards(turn);
+    });
+    return turn.cardsRead;
+  }
+
+  /**
+   * The last read before the reply is saved, which clears the kept cards. A
+   * failed read is tried once more, and the whole wait is bounded so a stalled
+   * cards endpoint never holds the turn or its Stop button.
+   */
+  private async readFinalCards(turn: ActiveCliTurn): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const budget = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, this.cardsFinalReadBudgetMs);
+    });
+    let isDrained = false;
+    const drain = (async () => {
+      await this.queueCardsRead(turn);
+      if (!turn.isCardsReadOk) {
+        await this.queueCardsRead(turn);
+      }
+      isDrained = true;
+    })();
+    try {
+      await Promise.race([drain, budget]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (!isDrained || !turn.isCardsReadOk) {
+      this.options.log?.(
+        'error',
+        `cli agent turn cards may be missing from the live view thread=${turn.threadId}; they are saved with the reply`,
+      );
+    }
+  }
+
+  private async readCards(turn: ActiveCliTurn): Promise<void> {
+    try {
+      const uiActions = await this.options.cloud.getLocalTurnCards(
+        turn.threadId,
+        turn.request.turnId,
+      );
+      turn.isCardsReadOk = true;
+      if (uiActions.length > turn.cardsSent) {
+        turn.cardsSent = uiActions.length;
+        turn.emit({ type: 'cards', uiActions });
+      }
+    } catch (error) {
+      turn.isCardsReadOk = false;
+      // The cards are saved with the reply either way; a missed live read
+      // only delays them.
+      this.options.log?.(
+        'error',
+        `cli agent turn cards could not be read thread=${turn.threadId}: ${
+          error instanceof Error ? redactSecrets(error.message) : 'failed'
+        }`,
+      );
+    }
+  }
+
   private async finish(
     turn: ActiveCliTurn,
     outcome: LocalAgentTurnExecutionOutcome,
@@ -717,6 +908,10 @@ export class DesktopCliAgentRuntimeService {
     let isPersisted = true;
     let persistError: string | undefined;
 
+    // Saving the reply takes the kept cards with it, so read them one last
+    // time before.
+    await this.readFinalCards(turn);
+
     try {
       await this.options.cloud.appendExternalAgentTurn(turn.threadId, {
         assistantMessage: outcome.text,
@@ -726,6 +921,7 @@ export class DesktopCliAgentRuntimeService {
         ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
         startedAt: turn.startedAt,
         toolCalls: outcome.toolCalls.map(toPersistedToolCall),
+        turnId: turn.request.turnId,
         ...(outcome.usage ? { usage: outcome.usage } : {}),
         userMessage: turn.request.prompt,
       });

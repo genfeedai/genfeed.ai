@@ -46,7 +46,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_insights',
     description:
-      'Read performance: overview analytics, content and video analytics, LinkedIn analytics, performance analysis and trending topics. Read-only.',
+      'Read performance: overview analytics, content and video analytics, LinkedIn analytics, performance analysis, trending topics and what worked for the brand. Read-only.',
     claudeActions: [
       'overview',
       'content',
@@ -62,6 +62,7 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'linkedin', executes: 'get_linkedin_analytics' },
       { action: 'performance', executes: 'analyze_performance' },
       { action: 'trends', executes: 'get_trends' },
+      { action: 'worked', executes: 'get_what_worked' },
     ],
   },
   {
@@ -393,9 +394,11 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'generate_media',
     description:
-      'Generate and transform media; every action that renders spends credits, so check get_generation_catalog first and poll check_job until the job ends. media makes an image, video, voice or music; transform edits existing media; model_3d makes a 3D model; visual_code, visual_code_revise, visual_code_retry, visual_code_export and visual_code_cancel run coded visuals; plan_video, plan_slideshow and plan_long_form plan a piece and start_video, start_slideshow and start_long_form run the approved plan.',
+      'Generate and transform media; every action that renders spends credits, so check get_generation_catalog first and poll check_job until the job ends. brief shows the brief for a video or image before anything renders and renders nothing; media makes an image, video, voice or music; versions shows the versions made from a brief as one card; transform edits existing media; model_3d makes a 3D model; visual_code, visual_code_revise, visual_code_retry, visual_code_export and visual_code_cancel run coded visuals; plan_video, plan_slideshow and plan_long_form plan a piece and start_video, start_slideshow and start_long_form run the approved plan.',
     operations: [
+      { action: 'brief', executes: 'propose_brief' },
       { action: 'media', executes: 'generate' },
+      { action: 'versions', executes: 'show_versions' },
       { action: 'transform', executes: 'transform_media' },
       { action: 'model_3d', executes: 'render_3d' },
       { action: 'visual_code', executes: 'generate_visual_code' },

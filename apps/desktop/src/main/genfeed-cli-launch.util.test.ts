@@ -20,15 +20,18 @@ describe('resolveGenfeedCliLaunch', () => {
 
   const run = (
     extraEnv: Record<string, string> = {},
+    input = '',
   ): { output: string; status: number | null } => {
     const { args, command } = resolveGenfeedCliLaunch('darwin');
     const result = spawnSync(command, args, {
       encoding: 'utf8',
       env: {
+        HOME: path.join(root, 'home'),
         PATH: `${root}:/usr/bin:/bin`,
         SHELL: path.join(root, 'fake-shell'),
         ...extraEnv,
       },
+      input,
     });
 
     return { output: result.stdout + result.stderr, status: result.status };
@@ -109,6 +112,70 @@ describe('resolveGenfeedCliLaunch', () => {
       expect(output).toContain('gf started');
     },
   );
+
+  // A stand-in for npm that records what it was asked and creates `gf` where a
+  // real install with that prefix would.
+  const writeFakeNpm = (): string => {
+    const log = path.join(root, 'npm.log');
+    writeExecutable(
+      'npm',
+      [
+        `echo "$@" >> "${log}"`,
+        'prefix=""',
+        'while [ $# -gt 0 ]; do [ "$1" = --prefix ] && prefix="$2"; shift; done',
+        'mkdir -p "$prefix/bin"',
+        `printf '#!/bin/sh\\nif [ "$1" = auth ]; then echo "Logged in: no"; else echo "gf started"; fi\\n' > "$prefix/bin/gf"`,
+        'chmod +x "$prefix/bin/gf"',
+      ].join('\n'),
+    );
+    return log;
+  };
+
+  posixIt(
+    'installs the CLI into its own folder only after a yes, then starts it',
+    () => {
+      const log = writeFakeNpm();
+
+      const { output } = run({}, 'y\n');
+
+      expect(output).toContain('Install it now? [y/N]');
+      expect(fs.readFileSync(log, 'utf8')).toBe(
+        `install -g --prefix ${path.join(root, 'home', '.genfeedai', 'cli')} @genfeedai/cli\n`,
+      );
+      expect(output).toContain('gf started');
+      expect(output).not.toContain('user shell');
+    },
+  );
+
+  posixIt(
+    'installs nothing when the answer is no or there is no answer',
+    () => {
+      const log = writeFakeNpm();
+
+      for (const input of ['n\n', '\n', '']) {
+        const { output } = run({}, input);
+        expect(output).toContain('user shell -l');
+        expect(output).toContain(GENFEED_CLI_INSTALL_COMMAND);
+      }
+      expect(fs.existsSync(log)).toBe(false);
+    },
+  );
+
+  posixIt('finds a CLI Desktop installed on an earlier launch', () => {
+    const bin = path.join(root, 'home', '.genfeedai', 'cli', 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    fs.writeFileSync(
+      path.join(bin, 'gf'),
+      '#!/bin/sh\nif [ "$1" = auth ]; then echo "Logged in: yes"; else echo "gf started"; fi\n',
+      { mode: 0o755 },
+    );
+
+    const { output } = run();
+
+    expect(output).toContain('signed in.');
+    expect(output).toContain('gf started');
+    expect(output).not.toContain('Install it now');
+  });
 
   it('uses PowerShell on Windows', () => {
     const { args, command } = resolveGenfeedCliLaunch('win32');

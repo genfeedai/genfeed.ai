@@ -14,6 +14,13 @@ const mocks = vi.hoisted(() => ({
   brand: undefined as
     | { organization: { slug: string }; slug: string }
     | undefined,
+  settings: undefined as
+    | {
+        hasOrganizationBilling?: boolean;
+        isReleasePreviewEnabled?: boolean;
+        releasedItemIds?: string[];
+      }
+    | undefined,
 }));
 vi.mock('@contexts/user/user-context/user-context', () => ({
   useCurrentUser: () => ({
@@ -21,7 +28,10 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
   }),
 }));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({ selectedBrand: mocks.brand }),
+  useBrand: () => ({
+    selectedBrand: mocks.brand,
+    settings: mocks.settings,
+  }),
 }));
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({ getToken: vi.fn() }),
@@ -55,6 +65,7 @@ describe('useCompleteOnboarding', () => {
     mocks.token = 'token';
     mocks.isCompleted = false;
     mocks.brand = undefined;
+    mocks.settings = undefined;
     mocks.billing = false;
     localStorage.setItem('gf_onboarding_brand_domain', 'acme.co');
   });
@@ -90,6 +101,20 @@ describe('useCompleteOnboarding', () => {
     const { result } = renderHook(() => useCompleteOnboarding());
     await result.current();
     expect(assign).toHaveBeenCalledWith('/acme/main/agent');
+    vi.unstubAllGlobals();
+  });
+  it('falls back to Workspace when Agent is not released for the organization', async () => {
+    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
+    mocks.settings = {
+      hasOrganizationBilling: true,
+      isReleasePreviewEnabled: false,
+      releasedItemIds: [],
+    };
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    const { result } = renderHook(() => useCompleteOnboarding());
+    await result.current();
+    expect(assign).toHaveBeenCalledWith('/acme/main/workspace/overview');
     vi.unstubAllGlobals();
   });
   it('lands on the draft posts when asked to', async () => {

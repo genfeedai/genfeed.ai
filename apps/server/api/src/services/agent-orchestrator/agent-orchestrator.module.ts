@@ -78,6 +78,7 @@ import { AgentCompletionCardBuilderService } from '@api/services/agent-orchestra
 import { AgentEventContentGateBinderService } from '@api/services/agent-orchestrator/agent-event-content-gate-binder.service';
 import { AgentGenerationDecisionService } from '@api/services/agent-orchestrator/agent-generation-decision.service';
 import { AgentKnowledgeCitationService } from '@api/services/agent-orchestrator/agent-knowledge-citation.service';
+import { AgentLocalTurnService } from '@api/services/agent-orchestrator/agent-local-turn.service';
 import { AgentOrchestratorController } from '@api/services/agent-orchestrator/agent-orchestrator.controller';
 import { AgentOrchestratorService } from '@api/services/agent-orchestrator/agent-orchestrator.service';
 import { AgentOrchestratorContextService } from '@api/services/agent-orchestrator/agent-orchestrator-context.service';
@@ -110,6 +111,7 @@ import { AgentBrandContentToolHandler } from '@api/services/agent-orchestrator/t
 import { AgentBrandContextAskService } from '@api/services/agent-orchestrator/tools/agent-brand-context-ask.service';
 import { AgentBrandContextToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-context-tool-handler.service';
 import { AgentBrandInterviewToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-interview-tool-handler.service';
+import { AgentBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-brief-tool-handler.service';
 import { AgentCampaignToolHandler } from '@api/services/agent-orchestrator/tools/agent-campaign-tool-handler.service';
 import { AgentClipperToolHandler } from '@api/services/agent-orchestrator/tools/agent-clipper-tool-handler.service';
 import { AgentConnectionRequestService } from '@api/services/agent-orchestrator/tools/agent-connection-request.service';
@@ -287,6 +289,7 @@ import { Module } from '@nestjs/common';
     RouterModule,
   ],
   providers: [
+    AgentLocalTurnService,
     AgentBrandContextSnapshotService,
     AgentGenerationCostToolHandler,
     AgentGenerationOptionsToolHandler,
@@ -316,6 +319,7 @@ import { Module } from '@nestjs/common';
     AgentWorkflowToolOfficialResolverService,
     AgentBrandContentToolHandler,
     AgentBrandContextToolHandler,
+    AgentBriefToolHandler,
     AgentKnowledgeToolHandler,
     AgentBrandInterviewToolHandler,
     RolesGuard,

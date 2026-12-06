@@ -18,4 +18,5 @@ export enum ByokProvider {
   XAI = 'xai',
   BFL = 'bfl',
   RUNWAY = 'runway',
+  VOYAGER = 'voyager',
 }

@@ -504,4 +504,105 @@ describe('AgentWorkspaceLayoutClient', () => {
       resetDesktopLocalToolsCache();
     }
   });
+
+  it('keeps a bootstrapped local Desktop CLI turn running when navigating from /agent/new to the created thread route', async () => {
+    resetDesktopLocalToolsCache();
+    navigationState.pathname = '/agent/new';
+    navigationState.searchParams = new URLSearchParams('prompt=Draft a hook');
+    storeState.activeThreadId = null;
+    storeState.draftRuntimeKey = 'local/claude-cli';
+
+    const listeners = new Set<
+      (payload: { event: { type: string }; turnId: string }) => void
+    >();
+    const cancelTurn = vi.fn().mockResolvedValue(undefined);
+    const startTurn = vi.fn().mockResolvedValue({
+      threadId: 'thread-local-1',
+      turnId: 'turn-12345678',
+    });
+    (
+      window as Window & {
+        genfeedDesktop?: unknown;
+      }
+    ).genfeedDesktop = {
+      agentRuntime: {
+        cancelTurn,
+        onEvent: vi.fn(
+          (
+            listener: (payload: {
+              event: { type: string };
+              turnId: string;
+            }) => void,
+          ) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
+        ),
+        startTurn,
+      },
+      app: {
+        detectLocalTools: vi.fn().mockResolvedValue({
+          anyDetected: true,
+          claude: true,
+          codex: false,
+          detected: ['claude'],
+          grok: false,
+        }),
+      },
+    };
+
+    try {
+      const view = render(
+        <AgentWorkspaceLayoutClient>
+          <div>child</div>
+        </AgentWorkspaceLayoutClient>,
+      );
+
+      await waitFor(() => {
+        expect(startTurn).toHaveBeenCalledTimes(1);
+      });
+
+      const startedTurnId = (
+        startTurn.mock.calls[0]?.[0] as { turnId: string } | undefined
+      )?.turnId;
+      expect(startedTurnId).toBeTruthy();
+
+      // Simulate the layout navigating to the newly created thread route while
+      // the local turn is still streaming.
+      navigationState.pathname = '/agent/thread-local-1';
+      navigationState.searchParams = new URLSearchParams('view=full');
+      storeState.activeThreadId = 'thread-local-1';
+      act(() => {
+        view.rerender(
+          <AgentWorkspaceLayoutClient>
+            <div>child</div>
+          </AgentWorkspaceLayoutClient>,
+        );
+      });
+
+      // The route transition must not abort or cancel the in-flight local turn.
+      expect(cancelTurn).not.toHaveBeenCalled();
+      expect(listeners.size).toBe(1);
+
+      // Settle the turn cleanly so no leaked listeners remain.
+      if (startedTurnId) {
+        act(() => {
+          for (const listener of listeners) {
+            listener({
+              event: {
+                isPersisted: true,
+                text: 'Hook ready',
+                toolCalls: [],
+                type: 'completed',
+              } as { type: string },
+              turnId: startedTurnId,
+            });
+          }
+        });
+      }
+    } finally {
+      delete (window as Window & { genfeedDesktop?: unknown }).genfeedDesktop;
+      resetDesktopLocalToolsCache();
+    }
+  });
 });

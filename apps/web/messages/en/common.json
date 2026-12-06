@@ -1416,7 +1416,13 @@
       },
       "terminal": {
         "title": "Run {name} in the terminal",
-        "description": "A Claude Code session on this computer, opened on the skill. Closing this window ends the session."
+        "description": "A Claude Code session on this computer, opened on the skill. Closing this window ends the session.",
+        "missingTitle": "{count, plural, one {A program this skill needs is missing} other {Programs this skill needs are missing}}",
+        "missingBody": "Nothing has started. Install {count, plural, one {it} other {them}} with the command below, then check again.",
+        "notInstalled": "Not installed",
+        "tooOld": "Too old: {version} found, {minimum} or newer needed",
+        "copyCommand": "Copy the install command for {label}",
+        "checkAgain": "Check again"
       }
     },
     "organizationAutomation": {

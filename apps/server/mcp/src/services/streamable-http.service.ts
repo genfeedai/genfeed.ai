@@ -24,6 +24,10 @@ import {
   readApprovalPromptRound,
 } from '@mcp/services/mcp-approval-prompt.util';
 import { createCardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
+import {
+  type McpLocalTurn,
+  readMcpLocalTurn,
+} from '@mcp/services/mcp-local-turn.util';
 import { describeMcpRequest } from '@mcp/services/mcp-request-event.util';
 import { withMcpStructuredContent } from '@mcp/services/mcp-structured-result.util';
 import { PostHogAnalyticsService } from '@mcp/services/posthog-analytics.service';
@@ -131,7 +135,12 @@ export class StreamableHttpService {
     // at info: put the method and tool name on it, never the arguments.
     enrichWideEvent(describeMcpRequest(request.body));
     const handler = createMcpHandler(
-      () => this.buildServer(authContext, request.routeAccessMode),
+      () =>
+        this.buildServer(
+          authContext,
+          request.routeAccessMode,
+          readMcpLocalTurn(request.headers),
+        ),
       {
         legacy: 'stateless',
         responseMode: 'auto',
@@ -167,12 +176,17 @@ export class StreamableHttpService {
   private buildServer(
     authContext?: McpAuthContext,
     routeAccessMode: McpAccessMode = 'standard',
+    localTurn?: McpLocalTurn,
   ): Server {
     const accessMode = mostRestrictiveMcpAccessMode(
       routeAccessMode,
       authContext?.accessMode,
     );
-    const toolRegistry = this.createToolRegistry(authContext, routeAccessMode);
+    const toolRegistry = this.createToolRegistry(
+      authContext,
+      routeAccessMode,
+      localTurn,
+    );
 
     const serverInfo = getMcpServerInfo(
       getPublicMcpUrl(),
@@ -253,6 +267,7 @@ export class StreamableHttpService {
   createToolRegistry(
     authContext?: McpAuthContext,
     routeAccessMode: McpAccessMode = 'standard',
+    localTurn?: McpLocalTurn,
   ): ToolRegistryService {
     return new ToolRegistryService(
       this.createClientService(authContext?.token),
@@ -265,6 +280,7 @@ export class StreamableHttpService {
         token: authContext?.token,
         userId: authContext?.userId,
       }) ?? undefined,
+      localTurn,
     );
   }
 

@@ -14,6 +14,7 @@ import {
 } from '@genfeedai/agent/utils/agent-runtime-options.util';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import {
+  cancelDesktopCliAgentTurnForRun,
   type DesktopCliAgentTurnHandleRef,
   runDesktopCliAgentTurn,
 } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
@@ -125,18 +126,19 @@ export function useDesktopCliAgentChat(): DesktopCliAgentChat {
   );
 
   const cancelActiveTurn = useCallback((): boolean => {
+    const visibleState = useAgentChatStore.getState();
+    const visibleRunId = selectActiveRun(visibleState).runId;
     const activeTurn = activeTurnRef.current;
     if (!activeTurn) {
-      return false;
+      return cancelDesktopCliAgentTurnForRun(visibleRunId);
     }
 
-    const visibleState = useAgentChatStore.getState();
     const visibleThreadId = visibleState.activeThreadId;
     if (
-      selectActiveRun(visibleState).runId !== activeTurn.runId &&
+      visibleRunId !== activeTurn.runId &&
       visibleThreadId !== activeTurn.threadId
     ) {
-      return false;
+      return cancelDesktopCliAgentTurnForRun(visibleRunId);
     }
 
     void activeTurn.bridge.agentRuntime

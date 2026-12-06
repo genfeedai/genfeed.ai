@@ -85,6 +85,57 @@ describe('MutationApprovalCard', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
   });
 
+  it('shows an Instagram Reel preview without a Blocked badge', () => {
+    const card = approval();
+    card.data = {
+      ...card.data,
+      postPreviews: [
+        {
+          caption: 'This week on the channel.',
+          mediaUrls: ['https://cdn.example.com/reel.mp4'],
+          platform: 'instagram',
+        },
+      ],
+    };
+
+    render(<MutationApprovalCard action={card} onUiAction={vi.fn()} />);
+
+    const previews = screen.getByTestId('mutation-approval-previews');
+    expect(previews).toHaveTextContent('This week on the channel.');
+    expect(within(previews).queryByText('Blocked')).not.toBeInTheDocument();
+  });
+
+  it('shows a vertical Reel whole instead of a tall scroll box', () => {
+    const card = approval();
+    card.data = {
+      ...card.data,
+      postPreviews: [
+        {
+          caption: 'This week on the channel.',
+          mediaUrls: ['https://cdn.example.com/reel.mp4'],
+          platform: 'instagram',
+        },
+      ],
+    };
+
+    const { container } = render(
+      <MutationApprovalCard action={card} onUiAction={vi.fn()} />,
+    );
+    const video = container.querySelector('video');
+    if (!video) {
+      throw new Error('expected the preview to render a video element');
+    }
+    Object.defineProperty(video, 'videoWidth', { value: 1080 });
+    Object.defineProperty(video, 'videoHeight', { value: 1920 });
+    fireEvent.loadedMetadata(video);
+
+    const previews = screen.getByTestId('mutation-approval-previews');
+    expect(previews.querySelector('.overflow-y-auto')).toBeNull();
+    expect(
+      within(previews).getByTestId('platform-preview-media-instagram:0'),
+    ).toHaveStyle({ maxHeight: '22rem' });
+  });
+
   it('ignores malformed preview entries', () => {
     const card = approval();
     card.data = {

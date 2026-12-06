@@ -166,12 +166,17 @@ export function resolveHomeAppId({
   if (isRailAppId(userHomeAppId) && availableAppIds.includes(userHomeAppId)) {
     return userHomeAppId;
   }
-  if (
-    availableAppIds.length > 0 &&
-    !availableAppIds.includes(DEFAULT_HOME_APP_ID) &&
-    availableAppIds.includes('workspace')
-  ) {
+  if (availableAppIds.includes(DEFAULT_HOME_APP_ID)) {
+    return DEFAULT_HOME_APP_ID;
+  }
+  if (availableAppIds.includes('workspace')) {
     return 'workspace';
+  }
+  const firstAvailableAppId = availableAppIds.find((appId) =>
+    isRailAppId(appId),
+  );
+  if (firstAvailableAppId) {
+    return firstAvailableAppId;
   }
   return DEFAULT_HOME_APP_ID;
 }

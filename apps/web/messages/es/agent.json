@@ -701,5 +701,52 @@
     "versionAndCount": "v{version} · {count}",
     "winner": "Ganador",
     "winnerPicked": "Ganador elegido"
+  },
+  "whatWorkedCard": {
+    "title": "Lo que funcionó · últimos {days} días",
+    "titleOnPlatform": "Lo que funcionó · últimos {days} días en {platform}",
+    "useAsReference": "Usar como referencia",
+    "reference": "Referencia",
+    "views": "Vistas",
+    "averageWatch": "Tiempo medio de visualización",
+    "saves": "Guardados",
+    "multiple": "Frente a lo habitual",
+    "seconds": "{count} s",
+    "times": "{count}×",
+    "ownPost": "Tu publicación",
+    "outlierPost": "Publicación atípica",
+    "posted": "Publicada el {date}",
+    "openPost": "Abrir en {platform}",
+    "emptyTitle": "Aún no hay nada de lo que aprender",
+    "emptyBody": "Ninguna de tus publicaciones de los últimos {days} días coincide y la biblioteca de atípicas no tiene nada al respecto.",
+    "continueWithout": "Continuar sin referencia"
+  },
+  "briefCard": {
+    "title": "Brief",
+    "scenes": "Escenas",
+    "formatVideo": "Vídeo",
+    "formatImage": "Imagen",
+    "seconds": "{count} s",
+    "reference": "Referencia",
+    "ownPost": "Tu publicación",
+    "outlierPost": "Publicación atípica",
+    "brandKit": "Kit de marca",
+    "noKit": "Aún no hay un kit aprobado",
+    "kitRevision": "Revisión {revision}",
+    "generateVersions": "Generar {count} versiones",
+    "generateOne": "Generar una",
+    "editBrief": "Editar brief",
+    "sentGenerate": "Generando",
+    "sentEdit": "Esperando tus cambios"
+  },
+  "versionsCard": {
+    "title": "Versiones",
+    "titleRound": "Versiones · ronda {round}",
+    "generateMore": "Generar más",
+    "onBrand": "Acorde a la marca: {parts}.",
+    "rawMode": "Creado sin el kit de marca.",
+    "kitRevision": "revisión {revision} del kit de marca",
+    "rules": "{count, plural, one {regla} other {reglas}} {list}",
+    "referenceUsed": "referencia {id}"
   }
 }

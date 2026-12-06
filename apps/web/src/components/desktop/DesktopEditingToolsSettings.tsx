@@ -35,7 +35,7 @@ export default function DesktopEditingToolsSettings() {
   const [isChecking, setIsChecking] = useState(false);
 
   const check = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, forceRefresh = false) => {
       const bridge = getDesktopBridge();
       if (!bridge) {
         return;
@@ -43,7 +43,7 @@ export default function DesktopEditingToolsSettings() {
       setIsChecking(true);
       setError(null);
       try {
-        const next = await bridge.app.detectEditingTools();
+        const next = await bridge.app.detectEditingTools(forceRefresh);
         if (!signal?.aborted) {
           setReadiness(next);
         }
@@ -112,7 +112,7 @@ export default function DesktopEditingToolsSettings() {
           icon={<RefreshCw className="size-4" />}
           isLoading={isChecking}
           label={translate('check')}
-          onClick={() => void check()}
+          onClick={() => void check(undefined, true)}
           size={ButtonSize.SM}
           variant={ButtonVariant.SECONDARY}
           withWrapper={false}

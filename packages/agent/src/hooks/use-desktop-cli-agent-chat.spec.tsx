@@ -325,4 +325,51 @@ describe('useDesktopCliAgentChat transport selection', () => {
     expect(result.current.cancelActiveTurn()).toBe(true);
     expect(bridge.agentRuntime.cancelTurn).toHaveBeenCalledWith(turnId);
   });
+
+  it('stops a local turn that was bootstrapped from another component after thread creation', async () => {
+    installBridge({ claude: true, codex: false });
+    const bridge = (window as DesktopWindow).genfeedDesktop as {
+      agentRuntime: {
+        cancelTurn: ReturnType<typeof vi.fn>;
+        startTurn: ReturnType<typeof vi.fn>;
+      };
+    };
+    bridge.agentRuntime.startTurn.mockResolvedValueOnce({
+      threadId: 'thread-1',
+      turnId: 'turn-bootstrap',
+    });
+    const { runDesktopCliAgentTurn } = await import(
+      '@genfeedai/agent/utils/desktop-cli-agent-turn.util'
+    );
+
+    const bootstrapTurnRef = { current: null };
+    const { result } = renderHook(() => useDesktopCliAgentChat());
+    await waitFor(() => expect(result.current.blockedReason).toBeNull());
+
+    act(() => {
+      void runDesktopCliAgentTurn({
+        activeTurnRef: bootstrapTurnRef,
+        bridge: (window as DesktopWindow).genfeedDesktop as never,
+        content: 'Draft a hook from prefill',
+        options: { forceNewThread: true },
+        runtimeKey: 'local/claude-cli',
+      });
+    });
+
+    await waitFor(() =>
+      expect(bridge.agentRuntime.startTurn).toHaveBeenCalledOnce(),
+    );
+    const turnRequest = bridge.agentRuntime.startTurn.mock.calls[0]?.[0] as
+      | { turnId: string }
+      | undefined;
+    const turnId = turnRequest?.turnId;
+    expect(turnId).toBeTruthy();
+
+    await waitFor(() =>
+      expect(useAgentChatStore.getState().activeThreadId).toBe('thread-1'),
+    );
+
+    expect(result.current.cancelActiveTurn()).toBe(true);
+    expect(bridge.agentRuntime.cancelTurn).toHaveBeenCalledWith(turnId);
+  });
 });

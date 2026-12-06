@@ -3,6 +3,7 @@
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { PlatformPreviewRendererProps } from '@genfeedai/props/components/platform-preview.props';
+import { PreviewPresentation } from '@ui/posts/platform-preview/PlatformPreview.context';
 import CaptionText, {
   CharacterCounter,
   LinkPreviewCard,
@@ -17,6 +18,7 @@ import PreviewShell, {
 import { getPreviewStatus } from '@ui/posts/platform-preview/platform-preview.helpers';
 import { Badge } from '@ui/primitives/badge';
 import { useTranslations } from 'next-intl';
+import { useContext } from 'react';
 
 export default function GenericPlatformPreviewRenderer({
   target,
@@ -60,6 +62,7 @@ export function CompactPreviewRenderer({
   target,
 }: PlatformPreviewRendererProps) {
   const translate = useTranslations('ui.platformPreview');
+  const { showValidation } = useContext(PreviewPresentation);
   const status = getPreviewStatus(target);
   const isVertical =
     target.platform === CredentialPlatform.TIKTOK ||
@@ -68,9 +71,11 @@ export function CompactPreviewRenderer({
     <article className="space-y-3" aria-label={target.platformLabel}>
       <div className="flex items-center justify-between gap-3">
         <AuthorRow target={target} />
-        <Badge variant="outline" className={cn('shrink-0', status.className)}>
-          {translate(status.messageKey)}
-        </Badge>
+        {showValidation === false ? null : (
+          <Badge variant="outline" className={cn('shrink-0', status.className)}>
+            {translate(status.messageKey)}
+          </Badge>
+        )}
       </div>
       {target.media[0] ? (
         <MediaTile

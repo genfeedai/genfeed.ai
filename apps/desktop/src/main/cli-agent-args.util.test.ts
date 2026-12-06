@@ -10,6 +10,7 @@ import {
 } from './cli-agent-args.util';
 
 const TOKEN = 'gf_live_desktop_secret_key';
+const LOCAL_TURN = { threadId: 'thread-1', turnId: 'turn-12345678' };
 const temporaryDirectories: string[] = [];
 
 function makeTemporaryDirectory(): string {
@@ -51,6 +52,39 @@ describe('buildClaudeCliArgs', () => {
     expect(args.join(' ')).not.toContain('gf_');
   });
 
+  it('gives a workspace session one tool, the sandbox settings, and no other settings source', () => {
+    const workspaceSettings = {
+      sandbox: { enabled: true, failIfUnavailable: true },
+    };
+    const args = buildClaudeCliArgs({
+      mcpConfigPath: '/tmp/mcp.json',
+      resumeSessionId: null,
+      systemPrompt: 'x',
+      workspaceSettings,
+    });
+
+    expect(args[args.indexOf('--tools') + 1]).toBe('Bash');
+    expect(args[args.indexOf('--allowedTools') + 1]).toBe('mcp__genfeed,Bash');
+    expect(args[args.indexOf('--setting-sources') + 1]).toBe('');
+    expect(args[args.indexOf('--settings') + 1]).toBe(
+      JSON.stringify(workspaceSettings),
+    );
+    expect(args).not.toContain('--dangerously-skip-permissions');
+    expect(args).not.toContain('--permission-mode');
+  });
+
+  it('keeps ordinary turns free of tools and settings overrides', () => {
+    const args = buildClaudeCliArgs({
+      mcpConfigPath: '/tmp/mcp.json',
+      resumeSessionId: null,
+      systemPrompt: 'x',
+    });
+
+    expect(args[args.indexOf('--tools') + 1]).toBe('');
+    expect(args).not.toContain('--settings');
+    expect(args).not.toContain('--setting-sources');
+  });
+
   it('passes the chosen model to Claude Code and leaves the default alone otherwise', () => {
     const withModel = buildClaudeCliArgs({
       mcpConfigPath: '/tmp/mcp.json',
@@ -83,6 +117,7 @@ describe('buildClaudeCliArgs', () => {
 describe('buildCodexCliArgs', () => {
   it('configures the MCP server inline without putting the key on argv', () => {
     const args = buildCodexCliArgs({
+      localTurn: LOCAL_TURN,
       mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
       resumeSessionId: null,
     });
@@ -107,8 +142,21 @@ describe('buildCodexCliArgs', () => {
     expect(args.join(' ')).not.toContain('dangerously');
   });
 
+  it('names the thread and turn in the MCP headers so the server keeps the cards', () => {
+    const args = buildCodexCliArgs({
+      localTurn: LOCAL_TURN,
+      mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
+      resumeSessionId: null,
+    });
+
+    expect(args).toContain(
+      'mcp_servers.genfeed.http_headers={"X-Genfeed-Thread-Id"="thread-1","X-Genfeed-Turn-Id"="turn-12345678"}',
+    );
+  });
+
   it('removes every Codex tool that reaches local files or the shell', () => {
     const args = buildCodexCliArgs({
+      localTurn: LOCAL_TURN,
       mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
       resumeSessionId: null,
     });
@@ -144,16 +192,19 @@ describe('buildCodexCliArgs', () => {
 
   it('passes the chosen model to Codex before the subcommand, also on resume', () => {
     const fresh = buildCodexCliArgs({
+      localTurn: LOCAL_TURN,
       mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
       model: 'gpt-5.1-codex',
       resumeSessionId: null,
     });
     const resumed = buildCodexCliArgs({
+      localTurn: LOCAL_TURN,
       mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
       model: 'gpt-5.1-codex',
       resumeSessionId: 'codex-thread-1',
     });
     const withoutModel = buildCodexCliArgs({
+      localTurn: LOCAL_TURN,
       mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
       resumeSessionId: null,
     });
@@ -165,6 +216,7 @@ describe('buildCodexCliArgs', () => {
 
   it('resumes a Codex session reading the prompt from stdin', () => {
     const args = buildCodexCliArgs({
+      localTurn: LOCAL_TURN,
       mcpEndpoint: 'http://localhost:3014/mcp',
       resumeSessionId: 'thread-9',
     });
@@ -179,6 +231,7 @@ describe('writeClaudeMcpConfig', () => {
     const directory = path.join(makeTemporaryDirectory(), 'mcp');
     const config = await writeClaudeMcpConfig({
       directory,
+      localTurn: LOCAL_TURN,
       mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
       token: TOKEN,
       turnId: 'turn-12345678',
@@ -189,7 +242,11 @@ describe('writeClaudeMcpConfig', () => {
     expect(JSON.parse(fs.readFileSync(config.path, 'utf8'))).toEqual({
       mcpServers: {
         genfeed: {
-          headers: { Authorization: `Bearer ${TOKEN}` },
+          headers: {
+            Authorization: `Bearer ${TOKEN}`,
+            'X-Genfeed-Thread-Id': 'thread-1',
+            'X-Genfeed-Turn-Id': 'turn-12345678',
+          },
           type: 'http',
           url: 'https://mcp.genfeed.ai/mcp',
         },
@@ -204,6 +261,7 @@ describe('writeClaudeMcpConfig', () => {
     const directory = makeTemporaryDirectory();
     const params = {
       directory,
+      localTurn: LOCAL_TURN,
       mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
       token: TOKEN,
       turnId: 'turn-12345678',

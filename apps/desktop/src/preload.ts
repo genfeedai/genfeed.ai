@@ -47,8 +47,11 @@ const desktopBridge: IGenfeedDesktopBridge = {
           listener,
         );
     },
-    detectEditingTools: async () =>
-      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.appDetectEditingTools),
+    detectEditingTools: async (forceRefresh) =>
+      ipcRenderer.invoke(
+        DESKTOP_IPC_CHANNELS.appDetectEditingTools,
+        forceRefresh === true,
+      ),
     detectLocalTools: async () =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.appDetectLocalTools),
     getBootstrap: async () =>

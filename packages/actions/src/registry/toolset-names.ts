@@ -145,7 +145,7 @@ export const TOOLSETS: readonly ToolsetDefinition[] = [
   },
   {
     description:
-      'The two headline reads: trend discovery (get_trends) and performance analytics (get_analytics). Selecting analytics includes it.',
+      'The headline reads: trend discovery (get_trends), what worked for the brand (get_what_worked) and performance analytics (get_analytics). Selecting analytics includes it.',
     isAlwaysOn: false,
     name: 'insights',
   },

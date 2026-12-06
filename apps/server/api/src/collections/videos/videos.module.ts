@@ -40,6 +40,7 @@ import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/video
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
 import { KlingAiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/klingai-video-generation-provider.adapter';
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
+import { VoyagerVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/voyager-video-generation-provider.adapter';
 import { VideoExtensionExecutionService } from '@api/collections/videos/services/video-extension-execution.service';
 import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
@@ -71,6 +72,7 @@ import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfi
 import { KieModule } from '@api/services/integrations/kie/kie.module';
 import { KlingAIModule } from '@api/services/integrations/klingai/klingai.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
+import { VoyagerModule } from '@api/services/integrations/voyager/voyager.module';
 import { MediaGenerationReceiptsModule } from '@api/services/media-generation-receipts/media-generation-receipts.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
@@ -109,6 +111,7 @@ import { Module } from '@nestjs/common';
   imports: [
     PollUntilModule,
     KieModule,
+    VoyagerModule,
     BrandAccessModule,
     WorkflowsCoreModule,
     PersonasCoreModule,
@@ -156,6 +159,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     KieVideoGenerationProviderAdapter,
+    VoyagerVideoGenerationProviderAdapter,
     VideoExtensionExecutionService,
     CrunVideoGenerationService,
     CrunVideoInputService,

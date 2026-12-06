@@ -56,7 +56,11 @@ function createMockAcpSpawner(): {
         const line = buf.slice(0, idx).trim();
         buf = buf.slice(idx + 1);
         if (line) {
-          const msg = JSON.parse(line) as { id?: number; method?: string };
+          const msg = JSON.parse(line) as {
+            id?: number;
+            method?: string;
+            params?: { sessionId?: string };
+          };
           if (msg.method === 'initialize') {
             stdout.write(
               `${JSON.stringify({
@@ -65,6 +69,16 @@ function createMockAcpSpawner(): {
                 result: {
                   agentCapabilities: { loadSession: true },
                   protocolVersion: 1,
+                },
+              })}\n`,
+            );
+          } else if (msg.method === 'session/load') {
+            stdout.write(
+              `${JSON.stringify({
+                id: msg.id,
+                jsonrpc: '2.0',
+                result: {
+                  sessionId: msg.params?.sessionId ?? `warm-sess-${sessionNum}`,
                 },
               })}\n`,
             );
@@ -258,6 +272,120 @@ describe('AcpSessionManager', () => {
     }
 
     expect(manager.getWarmSessionCount()).toBe(2);
+    manager.disposeAll();
+  });
+
+  it('evicts a warm session instead of reusing stale MCP auth or turn headers', async () => {
+    const spawner = createMockAcpSpawner();
+    const manager = new AcpSessionManager();
+    const killedPids: number[] = [];
+
+    const first = await manager.acquireSession({
+      environment: {},
+      killProcessTree: (c) => {
+        if (c.pid) killedPids.push(c.pid);
+        c.kill();
+      },
+      mcpServers: [
+        {
+          headers: [
+            { name: 'Authorization', value: 'Bearer token-1' },
+            { name: 'X-Genfeed-Turn-Id', value: 'turn-1' },
+          ],
+          name: 'genfeed',
+          type: 'http',
+          url: 'https://api.genfeed.ai/mcp',
+        },
+      ],
+      resumeSessionId: null,
+      runtime,
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+      spawnProcess: spawner.spawnProcess,
+      systemPrompt: 'sys',
+      threadId: 'thread-headers',
+      workspaceDir: '/tmp/ws',
+    });
+    manager.releaseSession(first.session, true);
+
+    const second = await manager.acquireSession({
+      environment: {},
+      killProcessTree: (c) => {
+        if (c.pid) killedPids.push(c.pid);
+        c.kill();
+      },
+      mcpServers: [
+        {
+          headers: [
+            { name: 'Authorization', value: 'Bearer token-2' },
+            { name: 'X-Genfeed-Turn-Id', value: 'turn-2' },
+          ],
+          name: 'genfeed',
+          type: 'http',
+          url: 'https://api.genfeed.ai/mcp',
+        },
+      ],
+      resumeSessionId: first.session.sessionId,
+      runtime,
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+      spawnProcess: spawner.spawnProcess,
+      systemPrompt: 'sys',
+      threadId: 'thread-headers',
+      workspaceDir: '/tmp/ws',
+    });
+
+    expect(second.isReused).toBe(false);
+    expect(spawner.spawnCount()).toBe(2);
+    expect(killedPids).toContain(first.session.child.pid as number);
+
+    manager.disposeAll();
+    expect(manager.getWarmSessionCount()).toBe(0);
+  });
+
+  it('kills superseded in-use sessions on release and removes crashed idle sessions automatically', async () => {
+    const spawner = createMockAcpSpawner();
+    const manager = new AcpSessionManager();
+    const killedPids: number[] = [];
+    const killProcessTree = (c: ChildProcess) => {
+      if (c.pid) killedPids.push(c.pid);
+      c.kill();
+    };
+
+    const first = await manager.acquireSession({
+      environment: {},
+      killProcessTree,
+      mcpServers: [],
+      resumeSessionId: null,
+      runtime,
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+      spawnProcess: spawner.spawnProcess,
+      systemPrompt: 'sys',
+      threadId: 'thread-race',
+      workspaceDir: '/tmp/ws',
+    });
+
+    // Second acquire while first is still inUse must not leak first's child process.
+    const second = await manager.acquireSession({
+      environment: {},
+      killProcessTree,
+      mcpServers: [],
+      resumeSessionId: null,
+      runtime,
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+      spawnProcess: spawner.spawnProcess,
+      systemPrompt: 'sys',
+      threadId: 'thread-race',
+      workspaceDir: '/tmp/ws',
+    });
+
+    manager.releaseSession(first.session, true);
+    expect(killedPids).toContain(first.session.child.pid as number);
+
+    // Release second as warm, then simulate an idle crash -> automatically evicted.
+    manager.releaseSession(second.session, true);
+    expect(manager.getWarmSessionCount()).toBe(1);
+    spawner.crashLastChild();
+    expect(manager.getWarmSessionCount()).toBe(0);
+
     manager.disposeAll();
   });
 });

@@ -1,0 +1,71 @@
+import type {
+  DispatchVideoGenerationParams,
+  VideoGenerationProviderAdapter,
+  VideoGenerationProviderResult,
+} from '@api/collections/videos/services/video-generation.types';
+import { VoyagerService } from '@api/services/integrations/voyager/voyager.service';
+import { Traced } from '@libs/tracing/traced';
+import { BadRequestException, Injectable } from '@nestjs/common';
+
+const VOYAGER_MODEL_PREFIX = 'voyager/';
+
+/** `voyager/seedance-2-0` is Voyager's `seedance-2-0`; an explicit endpoint wins. */
+function voyagerModelId(params: DispatchVideoGenerationParams): string {
+  const key = params.modelEndpoint ?? params.model;
+  return key.startsWith(VOYAGER_MODEL_PREFIX)
+    ? key.slice(VOYAGER_MODEL_PREFIX.length)
+    : key;
+}
+
+/**
+ * Voyager video, BYOK only. Voyager's terms forbid reselling access, so there
+ * is no platform key: a dispatch without the org's own key is refused before
+ * any request leaves.
+ */
+@Traced()
+@Injectable()
+export class VoyagerVideoGenerationProviderAdapter
+  implements VideoGenerationProviderAdapter
+{
+  readonly provider = 'voyager' as const;
+
+  constructor(private readonly voyager: VoyagerService) {}
+
+  supports(model: string, provider?: string): boolean {
+    return provider === 'voyager' || model.startsWith(VOYAGER_MODEL_PREFIX);
+  }
+
+  async generate(
+    params: DispatchVideoGenerationParams,
+  ): Promise<VideoGenerationProviderResult> {
+    if (!params.apiKeyOverride)
+      throw new BadRequestException(
+        'Voyager models run on your own Voyager API key. Add it under Connectors, API keys.',
+      );
+    const input: Record<string, unknown> = {
+      ...params.promptParams,
+      prompt: params.prompt,
+      ...(params.duration ? { duration: params.duration } : {}),
+      ...(params.imageUrl ? { image_url: params.imageUrl } : {}),
+    };
+    const result = await this.voyager.runJob(
+      {
+        input,
+        model: voyagerModelId(params),
+        operation: params.imageUrl ? 'image-to-video' : 'text-to-video',
+      },
+      {
+        apiKey: params.apiKeyOverride,
+        idempotencyKey: params.idempotencyKey,
+        onQueued: (jobId) => params.onProviderJobQueued?.(jobId),
+        onSubmissionStarted: params.onProviderSubmissionStarted,
+        signal: params.abortSignal,
+      },
+    );
+    return {
+      completion: 'remote-output',
+      externalId: result.outputUrl,
+      provider: this.provider,
+    };
+  }
+}

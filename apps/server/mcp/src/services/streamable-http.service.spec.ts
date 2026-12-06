@@ -319,10 +319,36 @@ describe('StreamableHttpService', () => {
     await service.handlePost(
       {
         body: { method: 'tools/list' },
+        headers: {},
         ...request,
       } as unknown as Request,
       makeRes(),
     );
     expect(toolRegistryConstructorCalls.at(-1)?.[4]).toBe('claude');
+  });
+
+  it('gives the registry the thread and turn a local CLI turn names', async () => {
+    await service.handlePost(
+      {
+        body: { method: 'tools/list' },
+        headers: {
+          'x-genfeed-thread-id': 'thread-1',
+          'x-genfeed-turn-id': 'turn-1',
+        },
+      } as unknown as Request,
+      makeRes(),
+    );
+    expect(toolRegistryConstructorCalls.at(-1)?.[7]).toEqual({
+      threadId: 'thread-1',
+      turnId: 'turn-1',
+    });
+  });
+
+  it('gives the registry no turn when the headers are absent', async () => {
+    await service.handlePost(
+      { body: { method: 'tools/list' }, headers: {} } as unknown as Request,
+      makeRes(),
+    );
+    expect(toolRegistryConstructorCalls.at(-1)?.[7]).toBeUndefined();
   });
 });

@@ -33,3 +33,14 @@ export function isAgentExternalRuntimeKey(
     (AGENT_EXTERNAL_RUNTIME_KEY_VALUES as readonly string[]).includes(value)
   );
 }
+
+/**
+ * Headers Desktop adds to the Genfeed MCP connection of a local CLI turn. The
+ * server runs each tool once in the shared executor and keeps the cards it
+ * returns for `(thread, turn)`, so the CLI's own text answer is untouched.
+ */
+export const AGENT_LOCAL_TURN_THREAD_HEADER = 'X-Genfeed-Thread-Id';
+export const AGENT_LOCAL_TURN_TURN_HEADER = 'X-Genfeed-Turn-Id';
+
+/** Thread and turn ids a local turn may send (a database id or a UUID). */
+export const AGENT_LOCAL_TURN_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;

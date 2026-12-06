@@ -5,12 +5,17 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { assertApiKeyAgentToolBaselineAccess } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
 import { assertApiKeyAgentPublishingScope } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { assertMcpAccessModeAllowsTool } from '@api/helpers/utils/auth/mcp-access-mode.util';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { AgentScopeContextService } from '@api/index';
+import {
+  type AgentLocalTurnRef,
+  AgentLocalTurnService,
+} from '@api/services/agent-orchestrator/agent-local-turn.service';
 import {
   AgentUntrustedContentGateService,
   UNTRUSTED_CONTENT_WITHHELD_NOTICE,
@@ -44,6 +49,7 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  Get,
   Param,
   Post,
   Req,
@@ -67,6 +73,7 @@ export class AgentToolsController {
     private readonly loggerService: LoggerService,
     private readonly untrustedContentGate: AgentUntrustedContentGateService,
     private readonly agentScopeContextService: AgentScopeContextService,
+    private readonly localTurn: AgentLocalTurnService,
   ) {}
 
   @Post(':name/execute')
@@ -130,6 +137,16 @@ export class AgentToolsController {
           scopes: user.scopes,
         });
       }
+
+      // A call made for a turn on the member's own CLI names its thread and
+      // turn. The thread is proved theirs before any tool runs.
+      const localTurn = await this.resolveLocalTurn(
+        user,
+        organizationId,
+        userId,
+        body.context,
+      );
+      const localTurnRef = localTurn?.ref ?? null;
 
       const context: ToolExecutionContext = {
         generationEntry: getActionOriginContext().generationEntry,
@@ -197,6 +214,9 @@ export class AgentToolsController {
         };
         return withheld;
       }
+      if (localTurnRef && result.nextActions?.length) {
+        await this.localTurn.keep(localTurnRef, result.nextActions, brandId);
+      }
       return result;
     } catch (error: unknown) {
       return ErrorResponse.handle(
@@ -205,6 +225,68 @@ export class AgentToolsController {
         'agentToolExecute',
       );
     }
+  }
+
+  // The member's own thread: a superadmin's organization override is refused.
+  @TenantReadPolicy('owner')
+  @Get('local-turns/:threadId/:turnId/cards')
+  @ApiKeyReadAccess()
+  @ApiOperation({
+    summary:
+      'The cards the tools of a local CLI turn returned so far, in the order they ran',
+  })
+  async localTurnCards(
+    @Param('threadId') threadId: string,
+    @Param('turnId') turnId: string,
+    @CurrentUser() user: User,
+  ) {
+    try {
+      const turn = await this.resolveLocalTurn(
+        user,
+        this.resolveOrganizationId(user),
+        await this.resolveDatabaseUserId(user),
+        { threadId, turnId },
+      );
+      if (!turn) {
+        throw new BadRequestException('threadId and turnId are required');
+      }
+      return {
+        uiActions: await this.localTurn.read(turn.ref, turn.brandIds),
+      };
+    } catch (error: unknown) {
+      return ErrorResponse.handle(
+        error,
+        this.loggerService,
+        'agentLocalTurnCards',
+      );
+    }
+  }
+
+  private async resolveLocalTurn(
+    user: User,
+    organizationId: string,
+    userId: string,
+    context: { threadId?: string; turnId?: string } | undefined,
+  ): Promise<{
+    brandIds: string[] | undefined;
+    ref: AgentLocalTurnRef;
+  } | null> {
+    if (!context?.threadId && !context?.turnId) {
+      return null;
+    }
+    if (!context.threadId || !context.turnId) {
+      throw new BadRequestException(
+        'A local turn names both its thread and its turn.',
+      );
+    }
+    const ref: AgentLocalTurnRef = {
+      organizationId,
+      threadId: context.threadId,
+      turnId: context.turnId,
+      userId,
+    };
+    const brandIds = await this.localTurn.assertOwner(user, ref);
+    return { brandIds, ref };
   }
 
   private async brandRequiredResult(

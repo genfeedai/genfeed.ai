@@ -134,6 +134,7 @@ describe('DesktopCliAgentRuntimeService', () => {
       },
       created: [],
       getAgentThread: async (threadId) => thread({ id: threadId }),
+      getLocalTurnCards: async () => [],
     };
   });
 
@@ -161,6 +162,8 @@ describe('DesktopCliAgentRuntimeService', () => {
     expect(spawnCalls[0]?.options.env?.GENFEED_API_KEY).toBeUndefined();
     expect(mcpFileDuringRun).toContain(TOKEN);
     expect(mcpFileDuringRun).toContain('"url":"https://mcp.genfeed.ai/mcp"');
+    expect(mcpFileDuringRun).toContain('"X-Genfeed-Thread-Id":"thread-1"');
+    expect(mcpFileDuringRun).toContain('"X-Genfeed-Turn-Id":"turn-12345678"');
     const systemPrompt =
       spawnCalls[0]?.args[
         (spawnCalls[0]?.args.indexOf('--append-system-prompt') ?? 0) + 1
@@ -227,6 +230,7 @@ describe('DesktopCliAgentRuntimeService', () => {
       {
         input: expect.objectContaining({
           assistantMessage: 'Done.',
+          turnId: 'turn-12345678',
           model: 'sonnet',
           runtimeKey: 'local/claude-cli',
           sessionId: 'sess-1',
@@ -253,6 +257,228 @@ describe('DesktopCliAgentRuntimeService', () => {
     expect(fs.readdirSync(path.join(workDir, 'mcp'))).toEqual([]);
     expect(logs.join('\n')).not.toContain(TOKEN);
     expect(service.hasActiveTurns()).toBe(false);
+  });
+
+  it('shows the cards the server kept as the tools finish and reads them once more before saving', async () => {
+    const card = { id: 'card-1', title: 'Image', type: 'ingredient_card' };
+    const secondCard = { id: 'card-2', title: 'Post', type: 'post_card' };
+    const reads: Array<[string, string]> = [];
+    const kept = [[card], [card, secondCard]];
+    let read = 0;
+    cloud.getLocalTurnCards = async (threadId, turnId) => {
+      reads.push([threadId, turnId]);
+      return (kept[Math.min(read++, kept.length - 1)] ?? []) as never;
+    };
+    const service = createService();
+
+    await service.startTurn(
+      {
+        prompt: 'Make an image',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-cards-0001',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines([
+      {
+        type: 'assistant',
+        message: {
+          id: 'm1',
+          content: [
+            {
+              type: 'tool_use',
+              id: 't1',
+              name: 'mcp__genfeed__generate_media',
+              input: {},
+            },
+          ],
+        },
+      },
+      {
+        type: 'user',
+        message: {
+          content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }],
+        },
+      },
+    ]);
+    await waitFor(() => events.some((item) => item.event.type === 'cards'));
+    child.emitLines([
+      {
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        result: 'Done.',
+        session_id: 'sess-1',
+      },
+    ]);
+    child.close(0);
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+
+    const cardEvents = events.flatMap((item) =>
+      item.event.type === 'cards' ? [item.event.uiActions] : [],
+    );
+    expect(cardEvents).toEqual([[card], [card, secondCard]]);
+    expect(reads).toEqual([
+      ['thread-1', 'turn-cards-0001'],
+      ['thread-1', 'turn-cards-0001'],
+    ]);
+    const types = events.map((item) => item.event.type);
+    expect(types.lastIndexOf('cards')).toBeLessThan(types.indexOf('completed'));
+  });
+
+  it('still saves the reply when the cards cannot be read', async () => {
+    cloud.getLocalTurnCards = async () => {
+      throw new Error('Desktop cloud request failed: 503');
+    };
+    const service = createService();
+
+    await service.startTurn(
+      {
+        prompt: 'Make an image',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-cards-0002',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines([
+      {
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        result: 'Done.',
+        session_id: 'sess-1',
+      },
+    ]);
+    child.close(0);
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+
+    expect(events.some((item) => item.event.type === 'cards')).toBe(false);
+    expect(appended).toHaveLength(1);
+    expect(logs.join('\n')).toContain('cards could not be read');
+  });
+
+  const finishedTool = (id: string) => [
+    {
+      type: 'assistant',
+      message: {
+        id: `m-${id}`,
+        content: [
+          {
+            type: 'tool_use',
+            id,
+            name: 'mcp__genfeed__get_posts',
+            input: {},
+          },
+        ],
+      },
+    },
+    {
+      type: 'user',
+      message: {
+        content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }],
+      },
+    },
+  ];
+
+  const success = {
+    type: 'result',
+    subtype: 'success',
+    is_error: false,
+    result: 'Done.',
+    session_id: 'sess-1',
+  };
+
+  it('reads the cards once for a burst of finished tools, not once for each', async () => {
+    let reads = 0;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    cloud.getLocalTurnCards = async () => {
+      reads += 1;
+      await gate;
+      return [];
+    };
+    const service = createService();
+
+    await service.startTurn(
+      {
+        prompt: 'Many tools',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-cards-0003',
+      },
+      (event) => events.push(event),
+    );
+    for (let index = 0; index < 10; index += 1) {
+      child.emitLines(finishedTool(`t${index}`));
+    }
+    await waitFor(() => reads === 1);
+    release();
+    child.emitLines([success]);
+    child.close(0);
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+
+    // One read running, one waiting behind it that saw all ten, and the last one.
+    expect(reads).toBeLessThanOrEqual(3);
+    expect(appended).toHaveLength(1);
+  });
+
+  it('does not hold the reply back when the cards endpoint stalls', async () => {
+    cloud.getLocalTurnCards = () => new Promise(() => undefined);
+    const service = createService({ cardsFinalReadBudgetMs: 30 });
+
+    await service.startTurn(
+      {
+        prompt: 'Stalled cards',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-cards-0004',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines(finishedTool('t1'));
+    child.emitLines([success]);
+    child.close(0);
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+
+    expect(appended).toHaveLength(1);
+    expect(logs.join('\n')).toContain('may be missing from the live view');
+  });
+
+  it('tries the last read of the cards once more when it fails', async () => {
+    const card = { id: 'card-1', title: 'Image', type: 'ingredient_card' };
+    let reads = 0;
+    cloud.getLocalTurnCards = async () => {
+      reads += 1;
+      if (reads === 1) {
+        throw new Error('Desktop cloud request failed: 503');
+      }
+      return [card] as never;
+    };
+    const service = createService();
+
+    await service.startTurn(
+      {
+        prompt: 'Retry cards',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-cards-0005',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines([success]);
+    child.close(0);
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+
+    expect(reads).toBe(2);
+    expect(
+      events.flatMap((item) =>
+        item.event.type === 'cards' ? [item.event.uiActions] : [],
+      ),
+    ).toEqual([[card]]);
   });
 
   it('tells Claude which creative app and project is open, without saving it as the message', async () => {
@@ -764,6 +990,151 @@ describe('DesktopCliAgentRuntimeService', () => {
     );
     expect(secondHandle.turnId).toBe('turn-cap-0003');
     secondChild.close(0);
+  });
+
+  describe('workspace sessions', () => {
+    let home: string;
+    let project: string;
+
+    beforeEach(() => {
+      home = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'genfeed-ws-home-')),
+      );
+      project = path.join(home, 'launch');
+      fs.mkdirSync(project);
+    });
+
+    afterEach(() => {
+      fs.rmSync(home, { force: true, recursive: true });
+    });
+
+    const turn = (overrides: Record<string, unknown> = {}) => ({
+      prompt: 'Cut the intro',
+      runtimeKey: 'local/claude-cli',
+      threadId: 'thread-1',
+      turnId: 'turn-12345678',
+      workspaceFolder: project,
+      ...overrides,
+    });
+
+    const setup = (
+      overrides: Partial<
+        ConstructorParameters<typeof DesktopCliAgentRuntimeService>[0]
+      > = {},
+    ) =>
+      createService({
+        confirmWorkspaceFolder: async () => true,
+        homeDir: home,
+        platform: 'darwin',
+        ...overrides,
+      });
+
+    it('starts Claude Code in the folder with the sandbox and no credentials', async () => {
+      const previous = process.env.ANTHROPIC_API_KEY;
+      process.env.ANTHROPIC_API_KEY = 'sk-ant-secret';
+      try {
+        await setup().startTurn(turn(), (event) => events.push(event));
+      } finally {
+        if (previous === undefined) {
+          delete process.env.ANTHROPIC_API_KEY;
+        } else {
+          process.env.ANTHROPIC_API_KEY = previous;
+        }
+      }
+
+      const call = spawnCalls[0];
+      expect(call?.options.cwd).toBe(project);
+      expect(call?.args[(call?.args.indexOf('--tools') ?? 0) + 1]).toBe('Bash');
+      const settings = JSON.parse(
+        call?.args[(call?.args.indexOf('--settings') ?? 0) + 1] ?? '{}',
+      );
+      expect(settings.sandbox).toMatchObject({
+        allowUnsandboxedCommands: false,
+        enabled: true,
+        failIfUnavailable: true,
+        filesystem: { allowWrite: [project], denyRead: [home] },
+      });
+      expect(call?.options.env?.ANTHROPIC_API_KEY).toBeUndefined();
+      expect(call?.options.env?.GENFEED_API_KEY).toBeUndefined();
+      expect(JSON.stringify(call?.options.env)).not.toContain(TOKEN);
+      const prompt =
+        call?.args[(call?.args.indexOf('--append-system-prompt') ?? 0) + 1];
+      expect(prompt).toContain(project);
+      expect(prompt).not.toContain('You have no access to files or shell');
+    });
+
+    it('asks to confirm the real folder path before anything starts', async () => {
+      const link = path.join(home, 'link');
+      fs.symlinkSync(project, link);
+      const confirmed: string[] = [];
+
+      await setup({
+        confirmWorkspaceFolder: async (folder) => {
+          confirmed.push(folder);
+          return true;
+        },
+      }).startTurn(turn({ workspaceFolder: link }), () => undefined);
+
+      expect(confirmed).toEqual([project]);
+    });
+
+    it('does not start, or create a thread, when the folder is not confirmed', async () => {
+      await expect(
+        setup({ confirmWorkspaceFolder: async () => false }).startTurn(
+          turn({ threadId: null }),
+          () => undefined,
+        ),
+      ).rejects.toThrow('not allowed to work in that folder');
+
+      expect(spawnCalls).toHaveLength(0);
+      expect(cloud.created).toHaveLength(0);
+    });
+
+    it('does not start without a way to confirm the folder', async () => {
+      await expect(
+        setup({ confirmWorkspaceFolder: undefined }).startTurn(
+          turn(),
+          () => undefined,
+        ),
+      ).rejects.toThrow('not allowed to work in that folder');
+      expect(spawnCalls).toHaveLength(0);
+    });
+
+    it('does not start where there is no sandbox', async () => {
+      await expect(
+        setup({ platform: 'win32' }).startTurn(turn(), () => undefined),
+      ).rejects.toThrow('sandbox');
+      expect(spawnCalls).toHaveLength(0);
+    });
+
+    it('does not start for Codex', async () => {
+      await expect(
+        setup().startTurn(
+          turn({ runtimeKey: 'local/codex-cli' }),
+          () => undefined,
+        ),
+      ).rejects.toThrow('only available with Claude Code');
+      expect(spawnCalls).toHaveLength(0);
+    });
+
+    it('refuses the home folder and never reaches the CLI', async () => {
+      await expect(
+        setup().startTurn(turn({ workspaceFolder: home }), () => undefined),
+      ).rejects.toThrow('inside your home folder');
+      expect(spawnCalls).toHaveLength(0);
+    });
+
+    it('keeps ordinary turns without tools, in the private folder, with the environment as before', async () => {
+      await setup().startTurn(
+        turn({ workspaceFolder: undefined }),
+        () => undefined,
+      );
+
+      const call = spawnCalls[0];
+      expect(call?.options.cwd).toBe(path.join(workDir, 'workspace'));
+      expect(call?.args[(call?.args.indexOf('--tools') ?? 0) + 1]).toBe('');
+      expect(call?.args).not.toContain('--settings');
+    });
   });
 });
 

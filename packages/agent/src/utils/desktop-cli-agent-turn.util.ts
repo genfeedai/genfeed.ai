@@ -39,6 +39,29 @@ export interface DesktopCliAgentTurnHandleRef {
   current: DesktopCliAgentTurnHandle | null;
 }
 
+const activeTurnsByRunId = new Map<string, DesktopCliAgentTurnHandle>();
+
+/**
+ * Cancels an active Desktop local turn by its chat store `runId`, even when
+ * the turn was started from another component (such as `?prompt=` bootstrap
+ * before navigating to `/agent/[id]`).
+ */
+export function cancelDesktopCliAgentTurnForRun(
+  runId: string | null | undefined,
+): boolean {
+  if (!runId) {
+    return false;
+  }
+  const activeTurn = activeTurnsByRunId.get(runId);
+  if (!activeTurn) {
+    return false;
+  }
+  void activeTurn.bridge.agentRuntime
+    .cancelTurn(activeTurn.turnId)
+    .catch(() => undefined);
+  return true;
+}
+
 function createTurnId(): string {
   return (
     globalThis.crypto?.randomUUID?.() ??
@@ -182,6 +205,8 @@ export function runDesktopCliAgentTurn(params: {
   let visibleThreadId: string | null = threadId;
   let text = '';
   let model: string | undefined;
+  // The cards the server kept for the tools of this turn, plus any ACP MCP outputs.
+  let uiActions: AgentUiAction[] = [];
   let mcpUiActions: AgentUiAction[] = [];
   const toolCalls = new Map<string, AgentToolCall>();
 
@@ -202,6 +227,7 @@ export function runDesktopCliAgentTurn(params: {
     turnId,
   };
   activeTurnRef.current = localTurn;
+  activeTurnsByRunId.set(runId, localTurn);
 
   const isVisible = () => store.getState().activeThreadId === visibleThreadId;
 
@@ -250,7 +276,13 @@ export function runDesktopCliAgentTurn(params: {
   };
 
   const renderAssistant = (allowToolOnly = false) => {
-    if (!isVisible() || (!text && (!allowToolOnly || toolCalls.size === 0))) {
+    const mergedUiActions = uiActions.length > 0 ? uiActions : mcpUiActions;
+    if (
+      !isVisible() ||
+      (!text &&
+        mergedUiActions.length === 0 &&
+        (!allowToolOnly || toolCalls.size === 0))
+    ) {
       return;
     }
 
@@ -261,7 +293,7 @@ export function runDesktopCliAgentTurn(params: {
       metadata: {
         ...(model ? { model } : {}),
         toolCalls: [...toolCalls.values()],
-        ...(mcpUiActions.length > 0 ? { uiActions: mcpUiActions } : {}),
+        ...(mergedUiActions.length > 0 ? { uiActions: mergedUiActions } : {}),
       },
       role: 'assistant',
       threadId: visibleThreadId ?? '',
@@ -337,6 +369,7 @@ export function runDesktopCliAgentTurn(params: {
       cancelPendingRender();
       unsubscribe();
       options?.signal?.removeEventListener('abort', handleAbort);
+      activeTurnsByRunId.delete(runId);
       if (activeTurnRef.current?.turnId === turnId) {
         activeTurnRef.current = null;
       }
@@ -374,6 +407,11 @@ export function runDesktopCliAgentTurn(params: {
         case 'tool-call-finished':
           toolCalls.set(event.toolCall.id, toAgentToolCall(event.toolCall));
           recordToolWorkEvent(event.toolCall);
+          cancelPendingRender();
+          renderAssistant();
+          return;
+        case 'cards':
+          uiActions = event.uiActions;
           cancelPendingRender();
           renderAssistant();
           return;

@@ -191,7 +191,6 @@ function AgentWorkspaceLayoutClientContent({
         options: {
           ...(brandId ? { brandId } : {}),
           forceNewThread: true,
-          signal: controller.signal,
           source: 'agent',
         },
         runtimeKey: localRuntimeKey,

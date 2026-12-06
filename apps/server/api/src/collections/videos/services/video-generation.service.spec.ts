@@ -6,6 +6,7 @@ import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/video
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
 import { KlingAiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/klingai-video-generation-provider.adapter';
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
+import { VoyagerVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/voyager-video-generation-provider.adapter';
 import { bindSeedanceVideoReferences } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
@@ -189,6 +190,7 @@ describe('VideoGenerationService', () => {
       new KieVideoGenerationProviderAdapter({
         generateVideo: vi.fn(),
       } as never),
+      new VoyagerVideoGenerationProviderAdapter({ runJob: vi.fn() } as never),
     );
     const metadataService = { patch: vi.fn().mockResolvedValue(undefined) };
     const videosService = {

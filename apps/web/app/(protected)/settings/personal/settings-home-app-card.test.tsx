@@ -84,6 +84,11 @@ vi.mock('@ui/primitives/select', () => {
 
 describe('SettingsHomeAppCard', () => {
   beforeEach(() => {
+    state.apps = [
+      { id: 'workspace', label: 'workspace.label' },
+      { id: 'agent', label: 'agent.label' },
+      { id: 'library', label: 'library.label' },
+    ];
     state.homeAppId = null;
     state.isLoaded = true;
     state.isReady = true;
@@ -94,6 +99,16 @@ describe('SettingsHomeAppCard', () => {
     render(<SettingsHomeAppCard />);
 
     expect(screen.getByText('Default (Agent)')).toBeInTheDocument();
+  });
+
+  it('shows Workspace as the default when Agent is unavailable', () => {
+    state.apps = [
+      { id: 'workspace', label: 'workspace.label' },
+      { id: 'library', label: 'library.label' },
+    ];
+    render(<SettingsHomeAppCard />);
+
+    expect(screen.getByText('Default (Workspace)')).toBeInTheDocument();
   });
 
   it('saves the picked app, and clears it with Default', () => {
