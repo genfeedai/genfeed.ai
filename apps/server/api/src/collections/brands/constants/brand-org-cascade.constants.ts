@@ -452,6 +452,12 @@ export const FIRST_ORDER_TARGETS: readonly FirstOrderCascadeTarget[] = [
     orgField: 'organizationId',
   },
   {
+    delegate: 'scheduledConversation',
+    table: 'scheduled_conversations',
+    brandField: 'brandId',
+    orgField: 'organizationId',
+  },
+  {
     delegate: 'agentCampaign',
     table: 'agent_campaigns',
     brandField: 'brandId',

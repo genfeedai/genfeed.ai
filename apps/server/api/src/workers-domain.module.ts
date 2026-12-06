@@ -72,6 +72,8 @@ import { PostsService } from '@api/collections/posts/services/posts.service';
 import { ReviewablePostsService } from '@api/collections/posts/services/reviewable-posts.service';
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { RssSourcesService } from '@api/collections/rss-sources/services/rss-sources.service';
+import { ScheduledConversationRunnerService } from '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service';
+import { ScheduledConversationsService } from '@api/collections/scheduled-conversations/services/scheduled-conversations.service';
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import { SocialReplyCampaignDispatchService } from '@api/collections/social-inbox/services/social-reply-campaign-dispatch.service';
 import { StreaksService } from '@api/collections/streaks/services/streaks.service';
@@ -378,6 +380,8 @@ const WORKER_DOMAIN_SERVICES = [
   PostsService,
   PublicClipperToolStoreService,
   RssSourcesService,
+  ScheduledConversationRunnerService,
+  ScheduledConversationsService,
   ServerFunnelCaptureService,
   PublishEventWebhookService,
   PublisherFactoryService,

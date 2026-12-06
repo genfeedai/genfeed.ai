@@ -16,5 +16,6 @@ export * from '@serializers/server/automation/mcp-approval-status.serializer';
 export * from '@serializers/server/automation/monitored-account.serializer';
 export * from '@serializers/server/automation/outreach-campaign.serializer';
 export * from '@serializers/server/automation/reply-bot-config.serializer';
+export * from '@serializers/server/automation/scheduled-conversation.serializer';
 export * from '@serializers/server/automation/workflow.serializer';
 export * from '@serializers/server/automation/workflow-execution.serializer';

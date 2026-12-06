@@ -98,6 +98,7 @@ import { ReviewInboxModule } from '@api/collections/review-inbox/review-inbox.mo
 import { RolesModule } from '@api/collections/roles/roles.module';
 import { RssSourcesModule } from '@api/collections/rss-sources/rss-sources.module';
 import { SavedAdsModule } from '@api/collections/saved-ads/saved-ads.module';
+import { ScheduledConversationsModule } from '@api/collections/scheduled-conversations/scheduled-conversations.module';
 import { SchedulesModule } from '@api/collections/schedules/schedules.module';
 import { SettingsModule } from '@api/collections/settings/settings.module';
 import { SkillsModule } from '@api/collections/skills/skills.module';
@@ -240,6 +241,7 @@ import { Module } from '@nestjs/common';
     ReviewInboxModule,
     RolesModule,
     RssSourcesModule,
+    ScheduledConversationsModule,
     SchedulesModule,
     SavedAdsModule,
     SettingsModule,

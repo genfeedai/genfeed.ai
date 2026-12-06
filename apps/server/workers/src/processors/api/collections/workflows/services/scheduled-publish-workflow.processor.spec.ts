@@ -51,6 +51,7 @@ describe('ScheduledPublishWorkflowProcessor', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       {
         admit: async (provider: string, jobId: string) => {
           asked.push({ jobId, provider });

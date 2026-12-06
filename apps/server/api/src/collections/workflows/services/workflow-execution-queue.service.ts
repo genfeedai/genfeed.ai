@@ -42,10 +42,19 @@ import { Queue } from 'bullmq';
 export interface WorkflowExecutionJobData {
   actionContext?: ActionOriginContext;
   organizationModuleContext?: Readonly<OrganizationModuleExecutionContext>;
-  type: 'trigger' | 'delay-resume' | 'scheduled-fire' | 'system-run';
+  type:
+    | 'trigger'
+    | 'delay-resume'
+    | 'scheduled-fire'
+    | 'scheduled-conversation-fire'
+    | 'system-run';
   triggerEvent?: TriggerEvent;
   delayResumeData?: DelayResumeJobData;
   workflowId?: string;
+  /** The `ScheduledConversation` a `scheduled-conversation-fire` job runs. */
+  scheduledConversationId?: string;
+  /** The organization that owns `scheduledConversationId`. */
+  organizationId?: string;
   /**
    * Execution ids created on the first trigger attempt. BullMQ job retries
    * must not spawn a second full run (that re-fires completed side-effect
@@ -170,6 +179,23 @@ export interface WorkflowSchedulerSyncRow {
  */
 export function workflowSchedulerId(workflowId: string): string {
   return `workflow-schedule:${workflowId}`;
+}
+
+/**
+ * BullMQ Job Scheduler id for a scheduled agent conversation. One scheduler per
+ * row, so replicas upserting the same id converge on one fire per tick.
+ */
+function scheduledConversationSchedulerId(
+  scheduledConversationId: string,
+): string {
+  return `scheduled-conversation:${scheduledConversationId}`;
+}
+
+interface ScheduledConversationSchedulerUpsertInput {
+  cronExpression: string;
+  organizationId: string;
+  scheduledConversationId: string;
+  timezone: string;
 }
 
 /**
@@ -592,6 +618,55 @@ export class WorkflowExecutionQueueService {
 
     this.logger.log(`${this.logContext} removed workflow scheduler`, {
       workflowId,
+    });
+  }
+
+  /**
+   * Upsert the BullMQ Job Scheduler that fires a scheduled agent conversation.
+   * The fire runs on this queue's `scheduled-conversation-fire` handler.
+   */
+  async upsertScheduledConversationScheduler(
+    input: ScheduledConversationSchedulerUpsertInput,
+  ): Promise<void> {
+    await this.executionQueue.upsertJobScheduler(
+      scheduledConversationSchedulerId(input.scheduledConversationId),
+      {
+        pattern: input.cronExpression,
+        tz: input.timezone,
+      },
+      {
+        data: {
+          actionContext: { origin: ActionOrigin.WORKFLOW },
+          organizationId: input.organizationId,
+          scheduledConversationId: input.scheduledConversationId,
+          type: 'scheduled-conversation-fire',
+        },
+        name: 'scheduled-conversation-fire',
+        opts: {
+          attempts: 1, // A missed fire is not retried: the next tick covers it
+          removeOnComplete: 200,
+          removeOnFail: 100,
+        },
+      },
+    );
+
+    this.logger.log(`${this.logContext} upserted conversation scheduler`, {
+      cronExpression: input.cronExpression,
+      scheduledConversationId: input.scheduledConversationId,
+      timezone: input.timezone,
+    });
+  }
+
+  /** Remove the job scheduler of a scheduled agent conversation. Idempotent. */
+  async removeScheduledConversationScheduler(
+    scheduledConversationId: string,
+  ): Promise<void> {
+    await this.executionQueue.removeJobScheduler(
+      scheduledConversationSchedulerId(scheduledConversationId),
+    );
+
+    this.logger.log(`${this.logContext} removed conversation scheduler`, {
+      scheduledConversationId,
     });
   }
 
