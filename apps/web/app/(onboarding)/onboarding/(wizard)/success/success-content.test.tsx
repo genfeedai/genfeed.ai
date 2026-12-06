@@ -29,10 +29,9 @@ describe('app/(onboarding)/onboarding/(wizard)/success/success-content.tsx', () 
     );
     expect(completeOnboardingSource).toContain('forceRefresh: true');
     expect(completeOnboardingSource).toContain('user?.reload()');
-    expect(completeOnboardingSource).toContain("'/workspace'");
+    expect(completeOnboardingSource).toContain('APP_ROUTES.AGENT.ROOT');
     expect(completeOnboardingSource).toContain(
       'createBrandAppRoute(orgSlug, brandSlug, scopedPath)',
     );
-    expect(completeOnboardingSource).toContain('APP_ROUTES.WORKSPACE.OVERVIEW');
   });
 });
