@@ -100,8 +100,19 @@ interface McpResolveApprovalAction {
   organization?: string;
 }
 
+/** Sends a follow-up in the conversation about this result: vary it, animate it, schedule it. */
+export interface McpFollowUpAction {
+  kind: 'follow_up';
+  label: string;
+  /** The message the button sends as the person; built by the server from fixed text and the asset id. */
+  prompt: string;
+}
+
 /** A button on a card; the view runs it through the host. */
-export type McpCardAction = McpSelectBrandAction | McpResolveApprovalAction;
+export type McpCardAction =
+  | McpSelectBrandAction
+  | McpResolveApprovalAction
+  | McpFollowUpAction;
 
 export interface McpCard {
   id: string;

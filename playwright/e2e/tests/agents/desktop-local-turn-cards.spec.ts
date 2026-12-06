@@ -20,6 +20,24 @@ const CARD = {
   type: 'next_steps_card',
 };
 
+const IMAGE_CARD = {
+  assetId: 'asset-follow-ups-1',
+  assetKind: 'image',
+  id: 'local-turn-image',
+  images: ['https://cdn.genfeed.ai/e2e/follow-ups.png'],
+  status: 'completed',
+  title: 'Image generated',
+  type: 'content_preview_card',
+};
+
+const FOLLOW_UPS = [
+  'Use this',
+  'Make variations',
+  'Animate',
+  'Save as draft',
+  'Schedule',
+];
+
 async function fulfillJson(route: Route, body: unknown): Promise<void> {
   await route.fulfill({
     body: JSON.stringify(body),
@@ -74,7 +92,10 @@ const thread = {
   type: 'threads',
 };
 
-async function mockLocalThread(page: Page): Promise<void> {
+async function mockLocalThread(
+  page: Page,
+  uiActions: unknown[] = [CARD],
+): Promise<void> {
   await page.route('**/agent/threads**', async (route) => {
     const request = route.request();
     // `/agent/threads` is also a page URL: only API calls are mocked.
@@ -136,7 +157,7 @@ async function mockLocalThread(page: Page): Promise<void> {
             attributes: {
               content: 'Here is the image. Pick what to do with it.',
               createdAt: now,
-              metadata: { source: 'desktop-cli', uiActions: [CARD] },
+              metadata: { source: 'desktop-cli', uiActions },
               role: 'assistant',
             },
             id: 'local-turn-assistant',
@@ -174,6 +195,28 @@ test.describe('Cards on a local runtime turn', () => {
     await expect(page.getByText(CARD.title)).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Make variations' }),
+    ).toBeVisible();
+  });
+
+  test('a finished image from a local turn carries the five follow-ups', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockAgentSocketHandshake(page);
+    await mockLocalThread(page, [IMAGE_CARD]);
+
+    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await assertNoErrorBoundaryFallback(page);
+
+    for (const label of FOLLOW_UPS) {
+      await expect(page.getByRole('button', { name: label })).toBeVisible();
+    }
+
+    await page.getByRole('button', { name: 'Schedule' }).click();
+    // The button speaks for the person: its prompt lands in the conversation,
+    // and it asks for the approval card before anything is scheduled.
+    await expect(
+      page.getByText(/show me the approval card/u).first(),
     ).toBeVisible();
   });
 });

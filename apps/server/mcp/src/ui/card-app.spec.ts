@@ -1405,3 +1405,117 @@ describe('approval card', () => {
     });
   });
 });
+
+describe('follow-ups on a finished result', () => {
+  const FOLLOW_UP_LABELS = [
+    'Use this',
+    'Make variations',
+    'Animate',
+    'Save as draft',
+    'Schedule',
+  ];
+  const image = {
+    id: 'asset-1',
+    kind: 'image',
+    status: 'completed',
+    title: 'Hero image',
+    url: 'https://cdn.genfeed.ai/hero.png',
+  };
+
+  function followUpButtons() {
+    return [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="follow-ups"] button',
+      ),
+    ];
+  }
+
+  it('shows the five follow-ups under a finished image', () => {
+    result('generate', image);
+
+    expect(followUpButtons().map((button) => button.textContent)).toEqual(
+      FOLLOW_UP_LABELS,
+    );
+  });
+
+  it('leaves out animate under a finished video', () => {
+    result('generate', {
+      ...image,
+      kind: 'video',
+      url: 'https://cdn.genfeed.ai/hero.mp4',
+    });
+
+    expect(followUpButtons().map((button) => button.textContent)).toEqual([
+      'Use this',
+      'Make variations',
+      'Save as draft',
+      'Schedule',
+    ]);
+  });
+
+  it('shows none while the job is still running', () => {
+    result('generate', {
+      category: 'VIDEO',
+      id: 'job-1',
+      progress: 40,
+      status: 'PROCESSING',
+    });
+
+    expect(followUpButtons()).toHaveLength(0);
+  });
+
+  it('sends a button as the person, with the approval card ahead of any scheduling', async () => {
+    result('generate', image);
+
+    followUpButtons()
+      .find((button) => button.textContent === 'Schedule')
+      ?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const call = vi
+      .mocked(window.parent.postMessage)
+      .mock.calls.map(
+        ([data]) => data as { id?: number; method?: string; params?: unknown },
+      )
+      .find((data) => data.method === 'ui/message');
+    expect(call?.params).toMatchObject({
+      content: [
+        {
+          text: expect.stringContaining('asset-1'),
+          type: 'text',
+        },
+      ],
+      role: 'user',
+    });
+    expect(JSON.stringify(call?.params)).toContain('approval card');
+    expect(JSON.stringify(call?.params)).toContain(
+      'Do not schedule anything until I approve',
+    );
+  });
+
+  it('falls back to a line the person can paste when the host refuses', async () => {
+    result('generate', image);
+
+    followUpButtons()[1]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    const call = vi
+      .mocked(window.parent.postMessage)
+      .mock.calls.map(([data]) => data as { id?: number; method?: string })
+      .find((data) => data.method === 'ui/message');
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: window.parent,
+        data: {
+          jsonrpc: '2.0',
+          id: call?.id,
+          error: { code: -32601, message: 'Method not supported' },
+        },
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(document.querySelector('#notice')?.textContent).toContain(
+      'variations of this image (asset asset-1)',
+    );
+  });
+});

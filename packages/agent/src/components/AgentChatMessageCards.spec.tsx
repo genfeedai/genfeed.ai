@@ -452,4 +452,94 @@ describe('ContentPreviewCard', () => {
       `/default/default/library/assets?type=image&asset=${IMAGE_ID}`,
     );
   });
+
+  describe('follow-ups on a finished result', () => {
+    const imageResult = {
+      assetId: IMAGE_ID,
+      assetKind: 'image',
+      id: 'image-result',
+      images: ['https://cdn.test/result.png'],
+      status: 'completed',
+      title: 'Image generated',
+      type: 'content_preview_card',
+    } as const;
+
+    it('offers the five follow-ups under a finished image and sends one in the conversation', async () => {
+      const user = userEvent.setup();
+      const onUiAction = vi.fn();
+      render(
+        <ContentPreviewCard action={imageResult} onUiAction={onUiAction} />,
+      );
+
+      for (const label of [
+        'Use this',
+        'Make variations',
+        'Animate',
+        'Save as draft',
+        'Schedule',
+      ]) {
+        expect(screen.getByRole('button', { name: label })).toBeEnabled();
+      }
+
+      await user.click(screen.getByRole('button', { name: 'Schedule' }));
+
+      expect(onUiAction).toHaveBeenCalledWith('send_prompt', {
+        prompt: expect.stringContaining('approval card'),
+      });
+      expect(onUiAction.mock.calls[0][1].prompt).toContain(IMAGE_ID);
+    });
+
+    it('does not offer to animate a finished video', () => {
+      render(
+        <ContentPreviewCard
+          action={{
+            assetId: IMAGE_ID,
+            assetKind: 'video',
+            id: 'video-result',
+            title: 'Video generated',
+            type: 'content_preview_card',
+            videos: ['https://cdn.test/result.mp4'],
+          }}
+          onUiAction={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen.getByRole('button', { name: 'Make variations' }),
+      ).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Animate' })).toBeNull();
+    });
+
+    it('offers nothing while the image is still generating', () => {
+      render(
+        <ContentPreviewCard
+          action={{
+            ...imageResult,
+            images: [],
+            status: 'processing',
+            title: 'Image generating',
+          }}
+          onUiAction={vi.fn()}
+        />,
+      );
+
+      expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+    });
+
+    it('offers nothing under a written draft', () => {
+      render(
+        <ContentPreviewCard
+          action={{
+            id: 'text-result',
+            textContent: 'A plain draft',
+            title: 'Plain draft',
+            type: 'content_preview_card',
+          }}
+          onUiAction={vi.fn()}
+        />,
+      );
+
+      expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+    });
+  });
 });
