@@ -256,6 +256,45 @@ describe('PublicBrandsController', () => {
     });
   });
 
+  describe('findBySlug cache', () => {
+    const cacheOptions = Reflect.getMetadata(
+      'cache',
+      PublicBrandsController.prototype.findOneBySlug,
+    ) as {
+      condition: (result: unknown) => boolean;
+      keyGenerator: (request: Request) => string;
+    };
+    const requestWithSlug = (slug?: unknown) =>
+      ({ query: { slug } }) as unknown as Request;
+
+    it('uses one cache key for every casing of a slug', () => {
+      const keys = ['vitaedotai', 'VitaeDotAI', 'VITAEDOTAI'].map((slug) =>
+        cacheOptions.keyGenerator(requestWithSlug(slug)),
+      );
+
+      expect(new Set(keys)).toEqual(new Set(['public:brand:slug:vitaedotai']));
+    });
+
+    it('does not throw when the slug is missing', () => {
+      expect(cacheOptions.keyGenerator(requestWithSlug())).toBe(
+        'public:brand:slug:',
+      );
+    });
+
+    it('stores a found brand', () => {
+      expect(cacheOptions.condition({ data: { id: 'b1' } })).toBe(true);
+    });
+
+    it('never stores a miss', () => {
+      expect(
+        cacheOptions.condition({ data: null, message: 'Brand not found' }),
+      ).toBe(false);
+      expect(
+        cacheOptions.condition({ data: null, message: 'No slug provided' }),
+      ).toBe(false);
+    });
+  });
+
   describe('findBySlug', () => {
     it('queries an exact case-insensitive slug and excludes deleted brands', async () => {
       brandsService.findOneBySlug.mockResolvedValue(
