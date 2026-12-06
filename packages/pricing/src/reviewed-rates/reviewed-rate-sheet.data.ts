@@ -3279,8 +3279,11 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     endpoint: 'kwaivgi/kling-v4.0',
     provider: 'replicate',
     // Replicate bills $0.157/s (720p) and $0.235/s (1080p) for text, keyframe or
-    // reference-image input. Video input is a separate, higher-billed tier that
-    // the request builder never reaches, so it has no rate here.
+    // reference-image input. A reference video moves the request to a tier of
+    // $0.094/s (720p) and $0.141/s (1080p) per billed second, where billed
+    // seconds are 2x the output if the input is shorter than the output and
+    // input + output otherwise. Dispatch quotes the 2x case, which is exact
+    // unless the reference video is longer than the output.
     rates: [
       {
         component: 'output',
@@ -3298,6 +3301,26 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
         unitPriceUsd: 0.235,
         when: {
           model_variant: 'no-video-input',
+          resolution: '1080p',
+        },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.188,
+        when: {
+          model_variant: 'video-input',
+          resolution: '720p',
+        },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.282,
+        when: {
+          model_variant: 'video-input',
           resolution: '1080p',
         },
         isPerOutput: true,
@@ -3349,8 +3372,11 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     endpoint: 'kwaivgi/kling-v4-flash',
     provider: 'replicate',
     // Replicate bills $0.094/s for text, first-frame or reference-image input,
-    // at 720p only (read 2026-12-06). Video input is a separate tier that the
-    // request builder never reaches, so it has no rate here.
+    // at 720p only (read 2026-12-06). A reference video moves the request to a
+    // $0.063 tier per billed second: 2x the output if the input is shorter
+    // than the output, input + output otherwise. Dispatch quotes the 2x case,
+    // $0.126 per output second, exact unless the reference video is longer
+    // than the output.
     rates: [
       {
         component: 'output',
@@ -3358,6 +3384,15 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
         unitPriceUsd: 0.094,
         when: {
           model_variant: 'no-video-input',
+        },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.126,
+        when: {
+          model_variant: 'video-input',
         },
         isPerOutput: true,
       },

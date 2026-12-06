@@ -397,7 +397,13 @@ export const REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoG
       profiles: [
         profile('kling-v4-capability', MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4, {
           maxReferences: 10,
-          nativeFields: ['start_image', 'end_image', 'reference_images'],
+          maxVideoReferences: 1,
+          nativeFields: [
+            'start_image',
+            'end_image',
+            'reference_images',
+            'reference_videos',
+          ],
         }),
       ],
       spec: {
@@ -408,6 +414,7 @@ export const REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoG
         lastFrameField: 'end_image',
         modelLabel: 'Kling',
         resolutionField: 'resolution',
+        videoReferenceField: 'reference_videos',
       },
     },
     {
@@ -420,7 +427,12 @@ export const REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoG
           MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
           {
             maxReferences: 10,
-            nativeFields: ['start_image', 'reference_images'],
+            maxVideoReferences: 1,
+            nativeFields: [
+              'start_image',
+              'reference_images',
+              'reference_videos',
+            ],
           },
         ),
       ],
@@ -430,6 +442,7 @@ export const REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoG
         extraReferenceField: 'reference_images',
         firstFrameField: 'start_image',
         modelLabel: 'Kling',
+        videoReferenceField: 'reference_videos',
       },
     },
     {

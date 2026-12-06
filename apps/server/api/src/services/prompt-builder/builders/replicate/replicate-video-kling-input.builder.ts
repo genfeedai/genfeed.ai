@@ -340,6 +340,10 @@ export function buildKlingV4Prompt(
     input.reference_images = referenceImages.slice(0, remainingImages);
   }
 
+  if (params.video) {
+    input.reference_videos = [params.video];
+  }
+
   return input;
 }
 
@@ -367,6 +371,10 @@ export function buildKlingV4FlashPrompt(
   // The 10 image cap counts the start image too.
   if (referenceImages.length > 0) {
     input.reference_images = referenceImages.slice(0, KLING_V4_MAX_IMAGES - 1);
+  }
+
+  if (params.video) {
+    input.reference_videos = [params.video];
   }
 
   return input;
