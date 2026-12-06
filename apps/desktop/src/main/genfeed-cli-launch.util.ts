@@ -5,7 +5,7 @@ const GENFEED_CLI_PACKAGE = '@genfeedai/cli';
  * so the install needs no administrator rights, and one Desktop adds to the
  * PATH of its own Genfeed CLI sessions and checks when it looks for `gf`.
  */
-export const GENFEED_CLI_PREFIX_DISPLAY = '~/.genfeedai/cli';
+const GENFEED_CLI_PREFIX_DISPLAY = '~/.genfeedai/cli';
 export const GENFEED_CLI_INSTALL_COMMAND = `npm install -g --prefix ${GENFEED_CLI_PREFIX_DISPLAY} ${GENFEED_CLI_PACKAGE}`;
 
 export interface IGenfeedCliLaunch {

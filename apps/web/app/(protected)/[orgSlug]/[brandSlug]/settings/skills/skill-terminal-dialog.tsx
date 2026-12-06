@@ -6,7 +6,11 @@ import {
 } from '@genfeedai/agent/components/AgentCliTerminal';
 import { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import type { IDesktopEditingTool } from '@genfeedai/contracts/desktop';
+import type {
+  DesktopEditingToolKey,
+  IDesktopEditingTool,
+  IDesktopEditingToolsReadiness,
+} from '@genfeedai/contracts/desktop';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { CopyButton } from '@ui/buttons/CopyButton';
@@ -22,7 +26,7 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import type {
   SkillTerminalDialogProps,
   SkillTerminalProps,
@@ -134,59 +138,103 @@ function MissingEditingTools({
   );
 }
 
+interface EditingToolsCheckState {
+  /** `undefined` until the first look ends; `null` when the look failed. */
+  readiness: IDesktopEditingToolsReadiness | null | undefined;
+  isChecking: boolean;
+}
+
 /**
- * Looks for the programs the skill names before the session opens. A skill that
- * names none opens at once. A failed look never blocks: the check reports what
- * it found and does not guess.
+ * One look at the programs on this computer, started by the first subscriber
+ * rather than by an effect. A failed look is `null`, which never blocks: the
+ * check reports what it found and does not guess.
  */
-function SkillTerminalGate({ skill }: SkillTerminalProps) {
-  const required = useMemo(() => findRequiredEditingTools(skill), [skill]);
-  const [blocking, setBlocking] = useState<IDesktopEditingTool[] | null>(
-    required.length === 0 ? [] : null,
-  );
-  const [isChecking, setIsChecking] = useState(false);
+function createEditingToolsCheck() {
+  let state: EditingToolsCheckState = {
+    isChecking: false,
+    readiness: undefined,
+  };
+  let hasStarted = false;
+  let isDisposed = false;
+  const listeners = new Set<() => void>();
+  const publish = (next: EditingToolsCheckState) => {
+    state = next;
+    for (const listener of listeners) listener();
+  };
 
-  const check = useCallback(
-    async (forceRefresh: boolean, signal?: AbortSignal) => {
-      const bridge = getDesktopBridge();
-      if (!bridge) {
-        setBlocking([]);
-        return;
+  const look = async (forceRefresh: boolean): Promise<void> => {
+    const bridge = getDesktopBridge();
+    if (!bridge) {
+      publish({ isChecking: false, readiness: null });
+      return;
+    }
+
+    publish({ ...state, isChecking: true });
+    const readiness = await bridge.app
+      .detectEditingTools(forceRefresh)
+      .catch(() => null);
+    if (!isDisposed) publish({ isChecking: false, readiness });
+  };
+
+  return {
+    // Looking again after an install must not reuse Desktop's earlier answer.
+    checkAgain: () => look(true),
+    getSnapshot: () => state,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      isDisposed = false;
+      if (!hasStarted) {
+        hasStarted = true;
+        void look(false);
       }
-      setIsChecking(true);
-      try {
-        const readiness = await bridge.app.detectEditingTools(forceRefresh);
-        if (!signal?.aborted) {
-          setBlocking(findBlockingEditingTools(required, readiness));
-        }
-      } catch {
-        if (!signal?.aborted) setBlocking([]);
-      } finally {
-        if (!signal?.aborted) setIsChecking(false);
-      }
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) isDisposed = true;
+      };
     },
-    [required],
+  };
+}
+
+/** Holds the session back until the first look at this computer ends. */
+function CheckedSkillTerminal({
+  required,
+  skill,
+}: SkillTerminalProps & { required: DesktopEditingToolKey[] }) {
+  const [check] = useState(createEditingToolsCheck);
+  const { isChecking, readiness } = useSyncExternalStore(
+    check.subscribe,
+    check.getSnapshot,
+    check.getSnapshot,
   );
 
-  // use-effect-audit: ignore abortable request
-  useEffect(() => {
-    if (required.length === 0) return;
-    const controller = new AbortController();
-    void check(false, controller.signal);
-    return () => controller.abort();
-  }, [check, required.length]);
+  if (readiness === undefined) return null;
 
-  if (blocking === null) return null;
+  const blocking = readiness
+    ? findBlockingEditingTools(required, readiness)
+    : [];
   if (blocking.length > 0) {
     return (
       <MissingEditingTools
         isChecking={isChecking}
-        onCheckAgain={() => void check(true)}
+        onCheckAgain={() => void check.checkAgain()}
         tools={blocking}
       />
     );
   }
   return <SkillTerminal skill={skill} />;
+}
+
+/**
+ * Looks for the programs the skill names before the session opens. A skill that
+ * names none opens at once, without looking.
+ */
+function SkillTerminalGate({ skill }: SkillTerminalProps) {
+  const required = useMemo(() => findRequiredEditingTools(skill), [skill]);
+
+  if (required.length === 0) {
+    return <SkillTerminal skill={skill} />;
+  }
+  return <CheckedSkillTerminal required={required} skill={skill} />;
 }
 
 export default function SkillTerminalDialog({

@@ -5,10 +5,12 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import type { Skill } from '@services/content/skills.service';
 
-type SkillToolSource = Pick<
-  Skill,
-  'defaultInstructions' | 'description' | 'systemPromptTemplate'
->;
+type SkillToolSource = {
+  [Key in
+    | 'defaultInstructions'
+    | 'description'
+    | 'systemPromptTemplate']?: Skill[Key] | undefined;
+};
 
 /**
  * Programs a skill names in its own instructions. A skill that writes the
