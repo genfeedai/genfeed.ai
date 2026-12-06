@@ -44,7 +44,6 @@ function ToolRow({ tool }: { tool: IDesktopEditingTool }): ReactElement {
       <span className="flex shrink-0 items-center gap-2">
         {isReady ? null : (
           <Button
-            className="h-7 px-2.5 text-xs font-medium"
             onClick={() => {
               void navigator.clipboard
                 ?.writeText(tool.installCommand)
@@ -99,7 +98,6 @@ export function AgentDesktopToolsButton(): ReactElement | null {
             ? translate('ariaLabelMissing', { count })
             : translate('ariaLabelOk')
         }
-        className="h-7 gap-1.5 px-2 text-xs"
         data-testid="agent-tools-button"
         onClick={() => setIsOpen(true)}
         size={ButtonSize.SM}
@@ -140,7 +138,6 @@ export function AgentDesktopToolsButton(): ReactElement | null {
             )}
             <div className="pt-3">
               <Button
-                className="h-7 px-2.5 text-xs font-medium"
                 onClick={refresh}
                 size={ButtonSize.SM}
                 variant={ButtonVariant.GHOST}

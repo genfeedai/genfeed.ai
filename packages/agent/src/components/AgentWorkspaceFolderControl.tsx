@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
+import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { ChevronsUpDown, Folder } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
@@ -90,12 +91,11 @@ export function AgentWorkspaceFolderControl(): ReactElement | null {
           sideOffset={8}
         >
           {folder ? (
-            <p
-              className="truncate px-2 py-1.5 font-mono text-2xs text-muted-foreground"
-              title={folder}
-            >
-              {folder}
-            </p>
+            <SimpleTooltip label={folder}>
+              <p className="truncate px-2 py-1.5 font-mono text-2xs text-muted-foreground">
+                {folder}
+              </p>
+            </SimpleTooltip>
           ) : null}
           <DropdownMenuItem onSelect={() => void choose()}>
             {translate('choose')}

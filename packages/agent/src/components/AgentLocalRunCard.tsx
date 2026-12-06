@@ -8,6 +8,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
 
@@ -91,16 +92,16 @@ export function AgentLocalRunCard({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 px-3 py-2.5">
           <span className="min-w-0">
             <span className="sr-only">{translate('outputLabel')}</span>
-            <code
-              className="block min-w-0 truncate font-mono text-xs text-muted-foreground"
-              data-testid="local-run-output"
-              title={action.outputPath}
-            >
-              {getWorkspaceFolderName(action.outputPath)}
-            </code>
+            <SimpleTooltip label={action.outputPath}>
+              <code
+                className="block min-w-0 truncate font-mono text-xs text-muted-foreground"
+                data-testid="local-run-output"
+              >
+                {getWorkspaceFolderName(action.outputPath)}
+              </code>
+            </SimpleTooltip>
           </span>
           <Button
-            className="h-7 px-2.5 text-xs font-medium"
             onClick={() => void reveal(action.outputPath ?? '')}
             size={ButtonSize.SM}
             variant={ButtonVariant.GHOST}
