@@ -10,11 +10,12 @@ import {
 } from '@genfeedai/contracts';
 import type { IDesktopWorkspace } from '@genfeedai/contracts/desktop';
 import Card from '@ui/card/Card';
+import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { FolderOpen, Layers, MessageSquare, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type ReactElement, useSyncExternalStore } from 'react';
+import { type ReactElement, useState, useSyncExternalStore } from 'react';
 import type {
   AgentBrandHubPanelProps,
   DesktopWorkspaceBridge,
@@ -93,8 +94,9 @@ export function AgentBrandHubPanel({
   onOpenThread,
 }: AgentBrandHubPanelProps): ReactElement {
   const translate = useTranslations('agent.brandHub');
-  const { selectedBrand } = useBrand();
+  const { brandId, organizationId, selectedBrand } = useBrand();
   const threads = useAgentChatStore((s) => s.threads);
+  const [folderError, setFolderError] = useState<string | null>(null);
   const activeWorkspace = useSyncExternalStore(
     subscribeDesktopWorkspace,
     getDesktopWorkspaceSnapshot,
@@ -105,13 +107,24 @@ export function AgentBrandHubPanel({
   const hasDesktopBridge = getDesktopWorkspaceBridge() !== undefined;
 
   const handleOpenFolder = (): void => {
-    void getDesktopWorkspaceBridge()
-      ?.workspace?.openFolder?.()
+    setFolderError(null);
+    const openFolder = getDesktopWorkspaceBridge()?.workspace?.openFolder;
+    if (!openFolder) {
+      return;
+    }
+    void openFolder({
+      brandId: brandId || null,
+      organizationId: organizationId || null,
+    })
       .then(() => {
         hasLoadedWorkspace = false;
         refreshDesktopWorkspace();
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        setFolderError(
+          error instanceof Error ? error.message : translate('openFolder'),
+        );
+      });
   };
 
   return (
@@ -178,6 +191,11 @@ export function AgentBrandHubPanel({
               ? translate('switchFolder')
               : translate('openFolder')}
           </Button>
+        ) : null}
+        {folderError ? (
+          <Alert size="sm" variant="destructive">
+            <AlertDescription>{folderError}</AlertDescription>
+          </Alert>
         ) : null}
       </Card>
 

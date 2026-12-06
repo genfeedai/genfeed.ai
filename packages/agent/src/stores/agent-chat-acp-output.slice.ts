@@ -18,6 +18,8 @@ export interface AgentChatAcpOutputState {
    * Optional ACP session config overrides (e.g. `{ thought_level: 'high' }`).
    */
   acpConfigValues: Record<string, string>;
+  /** Optional model chosen on a draft before the first thread is created. */
+  draftRequestedModel: string | null;
   /** Currently focused output group or variant id for chat <-> stage sync. */
   focusedOutputId: string | null;
   /** Active UX layout mode for content generation & variations. */
@@ -30,6 +32,7 @@ export interface AgentChatAcpOutputState {
 
 export interface AgentChatAcpOutputActions {
   setAcpConfigValue: (id: string, value: string) => void;
+  setDraftRequestedModel: (model: string | null) => void;
   addPendingAcpPermission: (permission: PendingAcpPermission) => void;
   resolvePendingAcpPermission: (
     requestId: string,
@@ -93,6 +96,7 @@ export function createAgentChatAcpOutputSlice(
           (item) => item.turnId !== turnId,
         ),
       })),
+    draftRequestedModel: null,
     focusedOutputId: null,
     outputLayoutMode: readPersistedOutputLayoutMode(),
     pendingAcpPermissions: [],
@@ -110,6 +114,7 @@ export function createAgentChatAcpOutputSlice(
           [id]: value,
         },
       })),
+    setDraftRequestedModel: (model) => set({ draftRequestedModel: model }),
     setFocusedOutputId: (id) => set({ focusedOutputId: id }),
     setOutputLayoutMode: (mode) => {
       persistOutputLayoutMode(mode);

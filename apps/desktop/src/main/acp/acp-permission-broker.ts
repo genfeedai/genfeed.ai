@@ -14,7 +14,10 @@ import type {
   AcpRequestPermissionResult,
 } from './acp-protocol.types';
 
-const GENFEED_MCP_PREFIX = `mcp__${GENFEED_MCP_SERVER_NAME}__`;
+const GENFEED_MCP_TOOL_NAME_PATTERN = new RegExp(
+  `^mcp__${GENFEED_MCP_SERVER_NAME}__[a-z0-9][a-z0-9_-]*$`,
+  'i',
+);
 const DEFAULT_PERMISSION_TIMEOUT_MS = 5 * 60_000;
 const WHITESPACE_SPLIT_PATTERN = /\s+/;
 const SHELL_METACHAR_PATTERN = /[;&|><`\r\n]|\$\(/;
@@ -112,14 +115,6 @@ function selectAllow(
   if (allow) {
     return { outcome: { optionId: allow.optionId, outcome: 'selected' } };
   }
-  if (!allowAlwaysFallback) {
-    const fallbackAllow = findOptionByKinds(options, ['allow_always']);
-    if (fallbackAllow) {
-      return {
-        outcome: { optionId: fallbackAllow.optionId, outcome: 'selected' },
-      };
-    }
-  }
   return { outcome: { outcome: 'cancelled' } };
 }
 
@@ -157,29 +152,8 @@ export function isGenfeedMcpToolCall(
     return false;
   }
 
-  const normalizedTitle = (toolCall.title ?? '').trim().toLowerCase();
-  if (
-    normalizedTitle.startsWith(GENFEED_MCP_PREFIX) ||
-    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}:`) ||
-    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}/`) ||
-    normalizedTitle.startsWith(`${GENFEED_MCP_SERVER_NAME}.`)
-  ) {
-    return true;
-  }
-
-  if (isRecord(toolCall.rawInput)) {
-    const serverName =
-      typeof toolCall.rawInput.serverName === 'string'
-        ? toolCall.rawInput.serverName
-        : typeof toolCall.rawInput.server === 'string'
-          ? toolCall.rawInput.server
-          : '';
-    if (serverName.toLowerCase() === GENFEED_MCP_SERVER_NAME) {
-      return true;
-    }
-  }
-
-  return false;
+  const normalizedTitle = (toolCall.title ?? '').trim();
+  return GENFEED_MCP_TOOL_NAME_PATTERN.test(normalizedTitle);
 }
 
 function resolveCanonicalPath(targetPath: string): string | null {
@@ -187,12 +161,20 @@ function resolveCanonicalPath(targetPath: string): string | null {
     return fs.realpathSync(targetPath);
   } catch {
     // Target may not exist yet (e.g. writing a new file). Walk up to the nearest
-    // existing ancestor so symlinks on parent directories are still resolved.
+    // existing ancestor so symlinks on parent directories are still resolved,
+    // failing closed if any unresolved component is a dangling symlink.
     const parsed = path.resolve(targetPath);
     const trailingSegments: string[] = [];
     let cursor = parsed;
 
     while (true) {
+      try {
+        if (fs.lstatSync(cursor).isSymbolicLink()) {
+          return null;
+        }
+      } catch {
+        // Component does not exist on disk yet; keep walking up.
+      }
       const parent = path.dirname(cursor);
       trailingSegments.unshift(path.basename(cursor));
       if (parent === cursor) {
@@ -256,7 +238,7 @@ function extractCandidatePaths(rawInput: unknown): string[] {
   return paths;
 }
 
-function extractCommandPreview(
+function extractRawCommandText(
   toolCall: AcpRequestPermissionParams['toolCall'],
 ): string | undefined {
   if (!toolCall) {
@@ -267,16 +249,23 @@ function extractCommandPreview(
     for (const key of ['command', 'cmd', 'commandLine', 'script'] as const) {
       const value = toolCall.rawInput[key];
       if (typeof value === 'string' && value.trim()) {
-        return value.trim().slice(0, 300);
+        return value.trim();
       }
     }
     const paths = extractCandidatePaths(toolCall.rawInput);
     if (paths.length > 0) {
-      return paths.join(', ').slice(0, 300);
+      return paths.join(', ');
     }
   }
 
   return toolCall.title?.trim() || undefined;
+}
+
+function extractCommandPreview(
+  toolCall: AcpRequestPermissionParams['toolCall'],
+): string | undefined {
+  const full = extractRawCommandText(toolCall);
+  return full ? full.slice(0, 300) : undefined;
 }
 
 function extractWorkspaceAllowKey(
@@ -292,13 +281,25 @@ function extractWorkspaceAllowKey(
     return null;
   }
 
-  const normalizedKind = (toolCall.kind ?? 'other').trim().toLowerCase();
-  const preview = extractCommandPreview(toolCall) ?? '';
-  if (SHELL_METACHAR_PATTERN.test(preview)) {
+  // Never allow workspace-scoped grants to apply to out-of-workspace file paths.
+  const candidatePaths = extractCandidatePaths(toolCall.rawInput);
+  if (
+    candidatePaths.length > 0 &&
+    !candidatePaths.every((candidate) =>
+      isPathInsideWorkspace(canonicalRoot, candidate),
+    )
+  ) {
     return null;
   }
 
-  const firstToken = preview.split(WHITESPACE_SPLIT_PATTERN)[0]?.trim() ?? '';
+  const normalizedKind = (toolCall.kind ?? 'other').trim().toLowerCase();
+  const fullCommand = extractRawCommandText(toolCall) ?? '';
+  if (SHELL_METACHAR_PATTERN.test(fullCommand)) {
+    return null;
+  }
+
+  const firstToken =
+    fullCommand.split(WHITESPACE_SPLIT_PATTERN)[0]?.trim() ?? '';
   const binaryName = firstToken ? path.basename(firstToken).toLowerCase() : '';
   if (binaryName && NON_ALLOWLISTABLE_SHELL_BINARIES.has(binaryName)) {
     return null;
@@ -435,17 +436,19 @@ export class AcpPermissionBroker {
       return true;
     }
 
+    // Keep Desktop's workspace broker as the policy authority: never hand the
+    // child agent a global `allow_always` option, and only store a workspace
+    // grant when the current request actually selected an eligible allow option.
+    const result = selectAllow(entry.options, response.optionId, false);
     if (
       response.decision === 'allow-always-workspace' &&
-      entry.workspaceAllowKey
+      entry.workspaceAllowKey &&
+      result.outcome.outcome === 'selected'
     ) {
       this.workspaceAllowlist.add(entry.workspaceAllowKey);
     }
 
-    // Keep Desktop's workspace broker as the policy authority: never hand the
-    // child agent a global `allow_always` option when an `allow_once` option
-    // exists, so subsequent workspace/symlink/shell checks still run here.
-    entry.resolve(selectAllow(entry.options, response.optionId, false));
+    entry.resolve(result);
     return true;
   }
 

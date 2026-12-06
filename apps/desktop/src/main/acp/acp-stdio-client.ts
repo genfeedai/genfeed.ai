@@ -18,6 +18,7 @@ import {
   type AcpSessionPromptResult,
   type AcpSessionSetConfigOptionParams,
   type AcpSessionSetModelParams,
+  type AcpSessionSetModeParams,
   type AcpSessionUpdateParams,
 } from './acp-protocol.types';
 
@@ -143,8 +144,13 @@ export class AcpStdioClient {
       this.onActivity?.();
     });
 
-    this.child.stdin?.on('error', () => {
-      // EPIPE when the ACP process exits early; `close` / `error` reports why.
+    this.child.stdin?.on('error', (error: NodeJS.ErrnoException) => {
+      this.rejectAllPending(
+        new AcpProcessError(
+          error.message || 'ACP stdin stream failed.',
+          error.code,
+        ),
+      );
     });
 
     this.child.on('error', (error: NodeJS.ErrnoException) => {
@@ -260,6 +266,13 @@ export class AcpStdioClient {
     await this.request('session/set_config_option', params, timeoutMs);
   }
 
+  async setSessionMode(
+    params: AcpSessionSetModeParams,
+    timeoutMs: number = DEFAULT_RPC_TIMEOUT_MS,
+  ): Promise<void> {
+    await this.request('session/set_mode', params, timeoutMs);
+  }
+
   async prompt(
     params: AcpSessionPromptParams,
     timeoutMs?: number,
@@ -354,12 +367,26 @@ export class AcpStdioClient {
     message: AcpJsonRpcNotification | AcpJsonRpcRequest | AcpJsonRpcResponse,
   ): void {
     if (!this.child.stdin || this.child.stdin.destroyed) {
+      this.rejectAllPending(new AcpProcessError('ACP stdin stream is closed.'));
       return;
     }
     try {
-      this.child.stdin.write(`${JSON.stringify(message)}\n`);
-    } catch {
-      // Process close handler will reject any pending RPCs.
+      this.child.stdin.write(`${JSON.stringify(message)}\n`, (error) => {
+        if (error) {
+          this.rejectAllPending(
+            new AcpProcessError(
+              error.message || 'ACP stdin write failed.',
+              (error as NodeJS.ErrnoException).code,
+            ),
+          );
+        }
+      });
+    } catch (error) {
+      this.rejectAllPending(
+        new AcpProcessError(
+          error instanceof Error ? error.message : 'ACP stdin write failed.',
+        ),
+      );
     }
   }
 

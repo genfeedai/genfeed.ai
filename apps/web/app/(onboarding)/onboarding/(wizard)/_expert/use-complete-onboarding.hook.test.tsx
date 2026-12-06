@@ -21,6 +21,10 @@ const mocks = vi.hoisted(() => ({
         releasedItemIds?: string[];
       }
     | undefined,
+  flags: {} as Record<string, boolean>,
+}));
+vi.mock('@/hooks/feature-flags/provider', () => ({
+  useFeatureFlagContext: () => ({ flags: mocks.flags }),
 }));
 vi.mock('@contexts/user/user-context/user-context', () => ({
   useCurrentUser: () => ({
@@ -66,6 +70,7 @@ describe('useCompleteOnboarding', () => {
     mocks.isCompleted = false;
     mocks.brand = undefined;
     mocks.settings = undefined;
+    mocks.flags = {};
     mocks.billing = false;
     localStorage.setItem('gf_onboarding_brand_domain', 'acme.co');
   });
@@ -110,6 +115,16 @@ describe('useCompleteOnboarding', () => {
       isReleasePreviewEnabled: false,
       releasedItemIds: [],
     };
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    const { result } = renderHook(() => useCompleteOnboarding());
+    await result.current();
+    expect(assign).toHaveBeenCalledWith('/acme/main/workspace/overview');
+    vi.unstubAllGlobals();
+  });
+  it('falls back to Workspace when the platform agent flag is off', async () => {
+    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
+    mocks.flags = { agent: false };
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
     const { result } = renderHook(() => useCompleteOnboarding());

@@ -653,4 +653,159 @@ describe('ACP provider adapter integration', () => {
       fake.spawns[0].receivedRpc.some((rpc) => rpc.method === 'session/prompt'),
     ).toBe(false);
   });
+
+  it('routes config-backed models via session/set_config_option, legacy modes via session/set_mode, and surfaces rejected overrides', async () => {
+    const fake = createFakeAcpServer((message, send) => {
+      if (message.method === 'initialize') {
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: { agentCapabilities: {}, protocolVersion: 1 },
+        });
+      } else if (message.method === 'session/new') {
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: {
+            configOptions: [
+              {
+                currentValue: 'fast',
+                id: 'model',
+                name: 'Model',
+                options: [
+                  { name: 'Fast', value: 'fast' },
+                  { name: 'Pro', value: 'pro' },
+                ],
+              },
+              {
+                currentValue: 'balanced',
+                id: 'thought_level',
+                name: 'Thinking',
+                options: [
+                  { name: 'Balanced', value: 'balanced' },
+                  { name: 'Deep', value: 'deep/reasoning' },
+                ],
+              },
+            ],
+            modes: {
+              availableModes: [
+                { id: 'plan', name: 'Plan' },
+                { id: 'act', name: 'Act' },
+              ],
+              currentModeId: 'act',
+            },
+            sessionId: 'cfg-sess-1',
+          },
+        });
+      } else if (message.method === 'session/set_mode') {
+        send({ id: message.id, jsonrpc: '2.0', result: {} });
+      } else if (message.method === 'session/set_config_option') {
+        const params = message.params as { configId?: string; value?: string };
+        if (
+          params.configId === 'thought_level' &&
+          params.value === 'unsupported/value'
+        ) {
+          send({
+            error: { code: -32602, message: 'Unsupported thought level' },
+            id: message.id,
+            jsonrpc: '2.0',
+          });
+          return;
+        }
+        send({ id: message.id, jsonrpc: '2.0', result: {} });
+      } else if (message.method === 'session/prompt') {
+        send({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId: 'cfg-sess-1',
+            update: {
+              content: { text: 'Configured!', type: 'text' },
+              sessionUpdate: 'agent_message_chunk',
+            },
+          },
+        });
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: { stopReason: 'end_turn' },
+        });
+      }
+    });
+
+    const service = new DesktopCliAgentRuntimeService({
+      cloud,
+      getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
+      getSessionToken: () => 'gf_test_token_12345',
+      killProcessTree: (child) => {
+        child.kill();
+      },
+      spawnProcess: fake.spawnProcess,
+      workDir,
+    });
+
+    // 1. Valid config-backed model + legacy mode + slash-containing config value succeed.
+    const collector1 = createEventCollector();
+    await service.startTurn(
+      {
+        brandId: 'brand-1',
+        configValues: { mode: 'plan', thought_level: 'deep/reasoning' },
+        model: 'pro',
+        prompt: 'Plan campaign',
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+        turnId: 'turn-cfg-0001',
+      },
+      collector1.emit,
+    );
+    const terminal1 = await collector1.waitFor(isTerminalEvent);
+    expect(terminal1.event).toMatchObject({
+      text: 'Configured!',
+      type: 'completed',
+    });
+    expect(
+      fake.spawns[0].receivedRpc.some(
+        (rpc) =>
+          rpc.method === 'session/set_config_option' &&
+          (rpc.params as { configId?: string; value?: string })?.configId ===
+            'model' &&
+          (rpc.params as { value?: string })?.value === 'pro',
+      ),
+    ).toBe(true);
+    expect(
+      fake.spawns[0].receivedRpc.some(
+        (rpc) =>
+          rpc.method === 'session/set_mode' &&
+          (rpc.params as { modeId?: string })?.modeId === 'plan',
+      ),
+    ).toBe(true);
+    expect(
+      fake.spawns[0].receivedRpc.some(
+        (rpc) =>
+          rpc.method === 'session/set_config_option' &&
+          (rpc.params as { configId?: string; value?: string })?.value ===
+            'deep/reasoning',
+      ),
+    ).toBe(true);
+
+    // 2. Rejected config override must stop before session/prompt and surface an error.
+    const collector2 = createEventCollector();
+    await service.startTurn(
+      {
+        brandId: 'brand-1',
+        configValues: { thought_level: 'unsupported/value' },
+        prompt: 'Should not prompt',
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+        turnId: 'turn-cfg-0002',
+      },
+      collector2.emit,
+    );
+    const terminal2 = await collector2.waitFor(isTerminalEvent);
+    expect(terminal2.event).toMatchObject({
+      message: expect.stringContaining('Unsupported thought level'),
+      type: 'error',
+    });
+    expect(
+      fake.spawns[1].receivedRpc.some((rpc) => rpc.method === 'session/prompt'),
+    ).toBe(false);
+  });
 });

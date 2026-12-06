@@ -20,12 +20,13 @@ import AgentOutputLayout from '@ui/layout/agent-output-layout/AgentOutputLayout'
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Button } from '@ui/primitives/button';
 import { Columns2, LayoutGrid, MessageSquare, Sparkles } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AgentThreadsPanel from '@/components/workspace-shell/AgentThreadsPanel';
 import type { AgentMasterWorkspaceProps } from '@/features/agents/props/agent-master-workspace.props';
 import { ANALYTICS_EVENTS, captureAnalyticsEvent } from '@/lib/analytics';
+import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import { AgentBrandHubPanel } from './AgentBrandHubPanel';
 import { AgentWorkspacePageShell } from './AgentWorkspacePageShell';
 import { useAgentWorkspace } from './agent-workspace-context';
@@ -37,6 +38,7 @@ const THREADS_TAB_ID = 'threads';
 const CONTEXT_TAB_ID = 'context';
 const BRAND_HUB_TAB_ID = 'brand-hub';
 const BOARD_TAB_ID = 'board';
+const FOCUS_TAB_ID = 'focus';
 
 /**
  * `/agent`, `/agent/threads` and `/agent/[id]`: the master conversation on the
@@ -53,6 +55,9 @@ export default function AgentMasterWorkspace({
   const translate = useTranslations('common.agentOutput');
   const translateWorkspace = useTranslations('common.agentWorkspace');
   const { push } = useRouter();
+  const rawPathname = usePathname();
+  const pathname = normalizeProtectedPathname(rawPathname ?? '');
+  const isThreadsRoute = pathname === APP_ROUTES.AGENT.THREADS;
   const { activeHref, orgSlug } = useOrgUrl();
   const { brandId } = useBrand();
   const { agentApiService, isLoaded } = useAgentWorkspace();
@@ -63,8 +68,26 @@ export default function AgentMasterWorkspace({
   const setOutputLayoutMode = useAgentChatStore(
     (state) => state.setOutputLayoutMode,
   );
-  const [isThreadsDrawerOpen, setIsThreadsDrawerOpen] = useState(
-    Boolean(openThreadId),
+  const [drawerOverride, setDrawerOverride] = useState<{
+    open: boolean;
+    pathname: string;
+  } | null>(null);
+  const isThreadsDrawerOpen =
+    drawerOverride?.pathname === pathname
+      ? drawerOverride.open
+      : Boolean(openThreadId) || isThreadsRoute;
+  const setIsThreadsDrawerOpen = useCallback(
+    (next: boolean | ((open: boolean) => boolean)) => {
+      setDrawerOverride((prev) => {
+        const current =
+          prev?.pathname === pathname
+            ? prev.open
+            : Boolean(openThreadId) || isThreadsRoute;
+        const resolved = typeof next === 'function' ? next(current) : next;
+        return { open: resolved, pathname };
+      });
+    },
+    [isThreadsRoute, openThreadId, pathname],
   );
   const { hasFailed, isLoading, masterThreadId } = useMasterThread(
     agentApiService,
@@ -126,11 +149,19 @@ export default function AgentMasterWorkspace({
       }
       push(buildThreadHref(threadId));
     },
-    [buildThreadHref, host, outputLayoutMode, push, setOutputLayoutMode],
+    [
+      buildThreadHref,
+      host,
+      outputLayoutMode,
+      push,
+      setIsThreadsDrawerOpen,
+      setOutputLayoutMode,
+    ],
   );
 
   const handleLayoutModeChange = useCallback(
     (nextMode: AgentOutputLayoutMode) => {
+      host?.onCloseContext();
       if (nextMode === outputLayoutMode) {
         return;
       }
@@ -141,7 +172,7 @@ export default function AgentMasterWorkspace({
       setIsThreadsDrawerOpen(false);
       setOutputLayoutMode(nextMode);
     },
-    [outputLayoutMode, setOutputLayoutMode],
+    [host, outputLayoutMode, setIsThreadsDrawerOpen, setOutputLayoutMode],
   );
 
   const handleBoardOutputAction = useCallback(
@@ -231,6 +262,7 @@ export default function AgentMasterWorkspace({
       isThreadsDrawerOpen,
       layoutModeOptions,
       outputLayoutMode,
+      setIsThreadsDrawerOpen,
       translate,
     ],
   );
@@ -279,6 +311,13 @@ export default function AgentMasterWorkspace({
           ? translate('output')
           : translate('context'),
       },
+      {
+        content: (
+          <div data-output-empty="true" data-testid="agent-focus-workspace" />
+        ),
+        id: FOCUS_TAB_ID,
+        label: translateWorkspace('layoutFocus'),
+      },
     ],
     [
       agentApiService,
@@ -301,6 +340,7 @@ export default function AgentMasterWorkspace({
       setOpenThreadId,
       threads,
       translate,
+      translateWorkspace,
     ],
   );
 
@@ -313,34 +353,33 @@ export default function AgentMasterWorkspace({
       </AgentThreadOpenProvider>
     );
 
-  if (outputLayoutMode === 'focus' && !openThreadId) {
-    return (
-      <div
-        className="flex h-full min-h-0 flex-col"
-        data-testid="agent-focus-workspace"
-      >
-        <div className="flex items-center justify-end border-b border-border px-4 py-2">
-          {modeSwitcher}
-        </div>
-        <div className="min-h-0 flex-1">{agentNode}</div>
-      </div>
-    );
-  }
+  const isFocusMode =
+    outputLayoutMode === 'focus' &&
+    !openThreadId &&
+    !isThreadsDrawerOpen &&
+    !host?.isContextOpen;
 
-  const activeTabId = openThreadId
-    ? THREADS_TAB_ID
-    : isThreadsDrawerOpen
+  const activeTabId = host?.isContextOpen
+    ? CONTEXT_TAB_ID
+    : openThreadId || isThreadsDrawerOpen
       ? THREADS_TAB_ID
-      : outputLayoutMode === 'board'
-        ? BOARD_TAB_ID
-        : host?.isContextOpen
-          ? CONTEXT_TAB_ID
+      : isFocusMode
+        ? FOCUS_TAB_ID
+        : outputLayoutMode === 'board'
+          ? BOARD_TAB_ID
           : BRAND_HUB_TAB_ID;
 
   return (
     <AgentOutputLayout
       activeTabId={activeTabId}
       agent={agentNode}
+      agentHeader={
+        isFocusMode ? (
+          <div className="flex w-full items-center justify-end">
+            {modeSwitcher}
+          </div>
+        ) : undefined
+      }
       headerActions={modeSwitcher}
       isOutputExpandable
       labels={{

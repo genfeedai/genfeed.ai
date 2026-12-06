@@ -137,6 +137,11 @@ export interface AcpSessionSetConfigOptionParams {
   value: string;
 }
 
+export interface AcpSessionSetModeParams {
+  modeId: string;
+  sessionId: string;
+}
+
 export interface AcpSessionLoadOrResumeParams {
   _meta?: Record<string, unknown>;
   cwd: string;

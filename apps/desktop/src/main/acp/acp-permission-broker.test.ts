@@ -386,4 +386,163 @@ describe('AcpPermissionBroker', () => {
       outcome: { optionId: 'deny', outcome: 'selected' },
     });
   });
+
+  it('blocks allow_always fallback when no allow_once exists, dangling symlinks, long chained commands, and out-of-workspace file grants', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+
+    // 1. Dangling symlink inside workspace pointing outside workspace must fail closed.
+    fs.symlinkSync(
+      path.join(outsideDir, 'does-not-exist.txt'),
+      path.join(workspaceDir, 'dangling-escape.txt'),
+    );
+    expect(
+      isPathInsideWorkspace(
+        workspaceDir,
+        path.join(workspaceDir, 'dangling-escape.txt'),
+      ),
+    ).toBe(false);
+
+    // 2. When provider only offers allow_always, allow-once / allow-always-workspace
+    // must cancel instead of escalating to a persistent provider grant, and must not save a grant.
+    const onlyAlwaysOptions = [
+      { kind: 'allow_always', name: 'Allow always', optionId: 'always-id' },
+      { kind: 'reject_once', name: 'Deny', optionId: 'deny-id' },
+    ];
+    const escalateAttempt = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: onlyAlwaysOptions,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'yt-dlp https://example.com/a' },
+          title: 'Run yt-dlp',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-no-once',
+      workspaceRoot: workspaceDir,
+    });
+    broker.respond({
+      decision: 'allow-always-workspace',
+      requestId: emitted[0].requestId,
+      turnId: 'turn-no-once',
+    });
+    expect(await escalateAttempt).toEqual({
+      outcome: { outcome: 'cancelled' },
+    });
+
+    // Follow-up yt-dlp with STD_OPTIONS must still prompt because no grant was saved.
+    const followUp = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'yt-dlp https://example.com/b' },
+          title: 'Run yt-dlp',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-no-once-2',
+      workspaceRoot: workspaceDir,
+    });
+    expect(emitted).toHaveLength(2);
+    broker.respond({
+      decision: 'deny',
+      requestId: emitted[1].requestId,
+      turnId: 'turn-no-once-2',
+    });
+    await followUp;
+
+    // 3. Command with shell separator past 300 chars must not match allowlist.
+    const safeTool = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'ffmpeg -i a.mp4 b.mp4' },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-long-1',
+      workspaceRoot: workspaceDir,
+    });
+    broker.respond({
+      decision: 'allow-always-workspace',
+      requestId: emitted[2].requestId,
+      turnId: 'turn-long-1',
+    });
+    await safeTool;
+
+    const longChained = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: {
+            command: `ffmpeg ${'-metadata comment=x '.repeat(20)}&& rm -rf ~`,
+          },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-long-2',
+      workspaceRoot: workspaceDir,
+    });
+    expect(emitted).toHaveLength(4);
+    broker.respond({
+      decision: 'deny',
+      requestId: emitted[3].requestId,
+      turnId: 'turn-long-2',
+    });
+    await longChained;
+
+    // 4. Out-of-workspace file op must never save or reuse a workspace grant.
+    const outsideFile1 = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'delete',
+          rawInput: { filePath: path.join(outsideDir, 'secret.txt') },
+          title: 'Delete file',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-out-1',
+      workspaceRoot: workspaceDir,
+    });
+    broker.respond({
+      decision: 'allow-always-workspace',
+      requestId: emitted[4].requestId,
+      turnId: 'turn-out-1',
+    });
+    await outsideFile1;
+
+    const outsideFile2 = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'delete',
+          rawInput: { filePath: path.join(outsideDir, 'secret.txt') },
+          title: 'Delete file',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-out-2',
+      workspaceRoot: workspaceDir,
+    });
+    expect(emitted).toHaveLength(6);
+    broker.respond({
+      decision: 'deny',
+      requestId: emitted[5].requestId,
+      turnId: 'turn-out-2',
+    });
+    await outsideFile2;
+  });
 });

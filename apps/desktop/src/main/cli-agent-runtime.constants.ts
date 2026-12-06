@@ -3,6 +3,12 @@ import {
   type AgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import { BRIEF_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/brief-versions.constant';
+import {
+  GENFEED_CONTENT_AGENT_APPS_MAP,
+  GENFEED_CONTENT_AGENT_LOCAL_CLI_OVERRIDE,
+  GENFEED_CONTENT_AGENT_MISSION,
+  GENFEED_CONTENT_AGENT_PROMPT_QUALITY,
+} from '@genfeedai/contracts/constants/genfeed-content-agent-prompt.constant';
 import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/what-worked.constant';
 import type { DesktopLocalAgentTransport } from '@genfeedai/contracts/desktop';
 
@@ -126,10 +132,16 @@ export function buildDesktopCliAgentSystemPrompt(
 
   return [
     `You are the Genfeed agent. You run inside Genfeed Desktop on the user's own ${context.runtimeLabel} subscription, but the user's work lives in Genfeed.`,
+    GENFEED_CONTENT_AGENT_MISSION,
+    GENFEED_CONTENT_AGENT_LOCAL_CLI_OVERRIDE,
     '',
     `Genfeed organization id: ${context.organizationId ?? 'unknown'}`,
     brandLine,
     `Genfeed thread id: ${context.threadId}`,
+    '',
+    GENFEED_CONTENT_AGENT_APPS_MAP,
+    '',
+    GENFEED_CONTENT_AGENT_PROMPT_QUALITY,
     '',
     'Rules:',
     `1. At the start of a new conversation, and whenever the brand changes, call the \`${GENFEED_BRAND_CONTEXT_TOOL}\` tool with its brand-context action on the \`${GENFEED_MCP_SERVER_NAME}\` MCP server for the active brand before drafting anything. It returns the brand voice, knowledge, and memory you must follow.`,

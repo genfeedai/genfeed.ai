@@ -372,4 +372,49 @@ describe('useDesktopCliAgentChat transport selection', () => {
     expect(result.current.cancelActiveTurn()).toBe(true);
     expect(bridge.agentRuntime.cancelTurn).toHaveBeenCalledWith(turnId);
   });
+
+  it('retains a saved local CLI preference while detection is pending and forwards draftRequestedModel on the first send', async () => {
+    window.localStorage.setItem(
+      'genfeed:desktop:preferred-runtime',
+      'local/codex-cli',
+    );
+    let resolveDetection: () => void = () => {};
+    const detection = new Promise<void>((resolve) => {
+      resolveDetection = resolve;
+    });
+    const bridge = installBridge({ claude: false, codex: true }, detection);
+    useAgentChatStore.setState({
+      activeThreadId: null,
+      draftRequestedModel: 'gpt-5-codex',
+      draftRuntimeKey: null,
+    });
+
+    const { result } = renderHook(() => useDesktopCliAgentChat());
+
+    // While detection is still in-flight, saved local Codex preference stays local and blocked (never hosted).
+    expect(result.current.isEnabled).toBe(true);
+    expect(result.current.runtimeKey).toBe('local/codex-cli');
+    expect(result.current.blockedReason).toBe(
+      DESKTOP_CLI_RUNTIME_CHECKING_MESSAGE,
+    );
+
+    await act(async () => {
+      resolveDetection();
+      await detection;
+    });
+    await waitFor(() => expect(result.current.blockedReason).toBeNull());
+
+    act(() => {
+      void result.current.sendMessage('Draft first turn with model');
+    });
+    await waitFor(() =>
+      expect(bridge.agentRuntime.startTurn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: 'gpt-5-codex',
+          runtimeKey: 'local/codex-cli',
+        }),
+      ),
+    );
+    window.localStorage.removeItem('genfeed:desktop:preferred-runtime');
+  });
 });

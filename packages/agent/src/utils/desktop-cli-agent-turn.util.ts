@@ -196,7 +196,10 @@ export function runDesktopCliAgentTurn(params: {
   const threadId = initialState.activeThreadId;
   const thread = initialState.threads.find((item) => item.id === threadId);
   const brandId = options?.brandId ?? thread?.brandId ?? null;
-  const requestedModel = thread?.requestedModel?.trim() || null;
+  const requestedModel =
+    thread?.requestedModel?.trim() ||
+    (!threadId ? initialState.draftRequestedModel?.trim() : '') ||
+    null;
   const pageContext = toDesktopCliPageContext(initialState.pageContext);
   // Only Claude Code can work in a folder; Desktop asks the user to confirm it.
   const workspaceFolder =
@@ -527,7 +530,11 @@ export function runDesktopCliAgentTurn(params: {
           title: content.slice(0, 60),
           upsertThread: state.upsertThread,
         });
-        store.getState().updateThread(handle.threadId, { runtimeKey });
+        store.getState().updateThread(handle.threadId, {
+          ...(requestedModel ? { requestedModel } : {}),
+          runtimeKey,
+        });
+        store.getState().setDraftRequestedModel(null);
         store.setState((current) => ({
           messages: current.messages.map((message) =>
             message.id === userMessageId || message.id === assistantMessageId

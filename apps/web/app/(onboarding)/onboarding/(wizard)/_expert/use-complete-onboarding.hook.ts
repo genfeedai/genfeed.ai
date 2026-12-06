@@ -8,6 +8,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   createPublishingPostsFilterRoute,
+  isPlatformFlagOn,
   isReleaseItemVisible,
 } from '@genfeedai/contracts/constants';
 import type { IBrand } from '@genfeedai/contracts/interfaces';
@@ -80,9 +81,10 @@ export function useCompleteOnboarding(): (
   const { currentUser } = useCurrentUser();
   const isReplay = currentUser?.isOnboardingCompleted === true;
   const isAgentAvailable =
-    typeof settings?.hasOrganizationBilling === 'boolean'
+    isPlatformFlagOn(flags, 'agent') &&
+    (typeof settings?.hasOrganizationBilling === 'boolean'
       ? isReleaseItemVisible('agent', settings, flags)
-      : true;
+      : true);
 
   return useCallback(
     async (options: CompleteOnboardingOptions = {}) => {

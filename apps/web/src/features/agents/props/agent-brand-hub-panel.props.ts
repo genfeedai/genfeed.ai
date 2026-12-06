@@ -1,4 +1,7 @@
-import type { IDesktopWorkspace } from '@genfeedai/contracts/desktop';
+import type {
+  IDesktopWorkspace,
+  IDesktopWorkspaceContext,
+} from '@genfeedai/contracts/desktop';
 
 export interface AgentBrandHubPanelProps {
   onOpenThread: (threadId: string) => void;
@@ -10,6 +13,8 @@ export interface DesktopWorkspaceBridge {
       activeWorkspaceId: string | null;
       workspaces: IDesktopWorkspace[];
     }>;
-    openFolder?: () => Promise<unknown>;
+    openFolder?: (
+      context: IDesktopWorkspaceContext,
+    ) => Promise<IDesktopWorkspace | null>;
   };
 }

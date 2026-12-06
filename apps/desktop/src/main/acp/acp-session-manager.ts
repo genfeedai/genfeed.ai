@@ -31,7 +31,9 @@ export interface AcpPooledSession {
   killProcessTree: (child: ChildProcess) => void;
   lastUsedAt: number;
   mcpSignature: string;
+  modeSource: 'config_option' | 'legacy_mode' | null;
   modelId?: string;
+  modelSource: 'config_option' | 'legacy';
   runtimeKey: AgentExternalRuntimeKey;
   sessionId: string;
   wasResumed: boolean;
@@ -124,8 +126,12 @@ export interface AcpSessionManagerOptions {
 function extractCapabilitiesFromSessionResult(
   runtimeKey: AgentExternalRuntimeKey,
   result: AcpSessionNewResult,
-): IDesktopCliAgentRuntimeCapabilities {
-  const models: IDesktopCliAgentModelOption[] = (
+): {
+  capabilities: IDesktopCliAgentRuntimeCapabilities;
+  modeSource: 'config_option' | 'legacy_mode' | null;
+  modelSource: 'config_option' | 'legacy';
+} {
+  let models: IDesktopCliAgentModelOption[] = (
     result.models?.availableModels ?? []
   )
     .filter(
@@ -136,11 +142,14 @@ function extractCapabilitiesFromSessionResult(
       id: model.modelId.trim(),
       label: model.name?.trim() || model.modelId.trim(),
     }));
+  let defaultModelId = result.models?.currentModelId?.trim() || undefined;
+  let modelSource: 'config_option' | 'legacy' = 'legacy';
 
   const configOptions: IDesktopCliAgentConfigOption[] = [];
+  let hasConfigModeOption = false;
 
   for (const option of result.configOptions ?? []) {
-    if (!option.id || option.id === 'model') {
+    if (!option.id) {
       continue;
     }
     const choices = (option.options ?? [])
@@ -148,24 +157,44 @@ function extractCapabilitiesFromSessionResult(
         (choice) => typeof choice.value === 'string' && choice.value.trim(),
       )
       .map((choice) => ({
+        ...(choice.description ? { description: choice.description } : {}),
         label: choice.name?.trim() || choice.value.trim(),
         value: choice.value.trim(),
       }));
+
+    if (option.id === 'model' || option.category === 'model') {
+      if (models.length === 0 && choices.length > 0) {
+        models = choices.map((choice) => ({
+          ...(choice.description ? { description: choice.description } : {}),
+          id: choice.value,
+          label: choice.label,
+        }));
+        defaultModelId = option.currentValue?.trim() || defaultModelId;
+        modelSource = 'config_option';
+      }
+      continue;
+    }
+
     if (choices.length > 0) {
+      if (option.id === 'mode') {
+        hasConfigModeOption = true;
+      }
       configOptions.push({
         ...(option.currentValue ? { currentValue: option.currentValue } : {}),
         id: option.id,
         label: option.name?.trim() || option.id,
-        options: choices,
+        options: choices.map(({ label, value }) => ({ label, value })),
       });
     }
   }
 
-  // Synthesize a `mode` config option if the agent reported `modes` separately
-  if (
-    !configOptions.some((option) => option.id === 'mode') &&
-    result.modes?.availableModes?.length
-  ) {
+  let modeSource: 'config_option' | 'legacy_mode' | null = hasConfigModeOption
+    ? 'config_option'
+    : null;
+
+  // Synthesize a `mode` config option if the agent reported `modes` separately,
+  // tracking its legacy origin so updates call `session/set_mode`.
+  if (!hasConfigModeOption && result.modes?.availableModes?.length) {
     const modeChoices = result.modes.availableModes
       .filter((mode) => typeof mode.id === 'string' && mode.id.trim())
       .map((mode) => ({
@@ -173,6 +202,7 @@ function extractCapabilitiesFromSessionResult(
         value: mode.id.trim(),
       }));
     if (modeChoices.length > 0) {
+      modeSource = 'legacy_mode';
       configOptions.push({
         ...(result.modes.currentModeId
           ? { currentValue: result.modes.currentModeId }
@@ -185,13 +215,15 @@ function extractCapabilitiesFromSessionResult(
   }
 
   return {
-    configOptions,
-    ...(result.models?.currentModelId
-      ? { defaultModelId: result.models.currentModelId }
-      : {}),
-    models,
-    runtimeKey,
-    transport: 'acp',
+    capabilities: {
+      configOptions,
+      ...(defaultModelId ? { defaultModelId } : {}),
+      models,
+      runtimeKey,
+      transport: 'acp',
+    },
+    modeSource,
+    modelSource,
   };
 }
 
@@ -339,47 +371,23 @@ export class AcpSessionManager {
         throw new AcpProcessError('ACP turn cancelled during session setup.');
       }
 
-      const capabilities = extractCapabilitiesFromSessionResult(
+      const extracted = extractCapabilitiesFromSessionResult(
         params.runtimeKey,
         sessionResult,
       );
-      if (
-        capabilities.models.length > 0 ||
-        capabilities.configOptions.length > 0
-      ) {
-        this.capabilityCache.set(params.runtimeKey, {
-          capabilities,
-          expiresAt: this.now() + this.capabilityCacheTtlMs,
-        });
-      }
+      this.cacheExtractedCapabilities(params.runtimeKey, extracted);
 
-      const pooled: AcpPooledSession = {
+      const pooled = this.registerPooledSession({
         agentCapabilities,
         child,
         client,
-        idleTimer: null,
-        inUse: true,
-        isEvicted: false,
+        extracted,
         key,
         killProcessTree: params.killProcessTree,
-        lastUsedAt: this.now(),
         mcpSignature,
-        modelId: sessionResult.models?.currentModelId,
         runtimeKey: params.runtimeKey,
         sessionId: sessionResult.sessionId,
         wasResumed,
-      };
-
-      const currentAtKey = this.sessions.get(key);
-      if (currentAtKey && !currentAtKey.inUse) {
-        this.terminateSession(currentAtKey);
-      }
-      this.liveSessions.add(pooled);
-      this.sessions.set(key, pooled);
-      child.once('close', () => {
-        if (!pooled.inUse) {
-          this.terminateSession(pooled);
-        }
       });
       return { isReused: false, session: pooled };
     } catch (error) {
@@ -388,6 +396,66 @@ export class AcpSessionManager {
     } finally {
       this.inFlightProcesses.delete(inFlight);
     }
+  }
+
+  private cacheExtractedCapabilities(
+    runtimeKey: AgentExternalRuntimeKey,
+    extracted: ReturnType<typeof extractCapabilitiesFromSessionResult>,
+  ): void {
+    if (
+      extracted.capabilities.models.length > 0 ||
+      extracted.capabilities.configOptions.length > 0
+    ) {
+      this.capabilityCache.set(runtimeKey, {
+        capabilities: extracted.capabilities,
+        expiresAt: this.now() + this.capabilityCacheTtlMs,
+      });
+    }
+  }
+
+  private registerPooledSession(params: {
+    agentCapabilities: AcpAgentCapabilities | undefined;
+    child: ChildProcess;
+    client: AcpStdioClient;
+    extracted: ReturnType<typeof extractCapabilitiesFromSessionResult>;
+    key: string;
+    killProcessTree: (child: ChildProcess) => void;
+    mcpSignature: string;
+    runtimeKey: AgentExternalRuntimeKey;
+    sessionId: string;
+    wasResumed: boolean;
+  }): AcpPooledSession {
+    const pooled: AcpPooledSession = {
+      agentCapabilities: params.agentCapabilities,
+      child: params.child,
+      client: params.client,
+      idleTimer: null,
+      inUse: true,
+      isEvicted: false,
+      key: params.key,
+      killProcessTree: params.killProcessTree,
+      lastUsedAt: this.now(),
+      mcpSignature: params.mcpSignature,
+      modeSource: params.extracted.modeSource,
+      modelId: params.extracted.capabilities.defaultModelId,
+      modelSource: params.extracted.modelSource,
+      runtimeKey: params.runtimeKey,
+      sessionId: params.sessionId,
+      wasResumed: params.wasResumed,
+    };
+
+    const currentAtKey = this.sessions.get(params.key);
+    if (currentAtKey && !currentAtKey.inUse) {
+      this.terminateSession(currentAtKey);
+    }
+    this.liveSessions.add(pooled);
+    this.sessions.set(params.key, pooled);
+    params.child.once('close', () => {
+      if (!pooled.inUse) {
+        this.terminateSession(pooled);
+      }
+    });
+    return pooled;
   }
 
   releaseSession(session: AcpPooledSession, keepWarm: boolean): void {
@@ -471,7 +539,7 @@ export class AcpSessionManager {
         { cwd: params.workspaceDir, mcpServers: [] },
         PROBE_TIMEOUT_MS,
       );
-      const capabilities = extractCapabilitiesFromSessionResult(
+      const { capabilities } = extractCapabilitiesFromSessionResult(
         params.runtimeKey,
         sessionResult,
       );

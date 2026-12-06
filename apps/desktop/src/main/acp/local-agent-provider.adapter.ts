@@ -411,26 +411,38 @@ async function configureAcpSession(
   let resolvedModel = request.model ?? pooledSession.modelId;
 
   if (request.model && request.model !== pooledSession.modelId) {
-    await pooledSession.client.setSessionModel({
-      modelId: request.model,
-      sessionId: pooledSession.sessionId,
-    });
+    if (pooledSession.modelSource === 'config_option') {
+      await pooledSession.client.setConfigOption({
+        configId: 'model',
+        sessionId: pooledSession.sessionId,
+        value: request.model,
+      });
+    } else {
+      await pooledSession.client.setSessionModel({
+        modelId: request.model,
+        sessionId: pooledSession.sessionId,
+      });
+    }
     pooledSession.modelId = request.model;
     resolvedModel = request.model;
   }
 
   if (request.configValues) {
     for (const [configId, value] of Object.entries(request.configValues)) {
-      if (configId && value) {
-        try {
-          await pooledSession.client.setConfigOption({
-            configId,
-            sessionId: pooledSession.sessionId,
-            value,
-          });
-        } catch {
-          // Non-fatal if a specific ACP provider does not support this config id.
-        }
+      if (!configId || !value) {
+        continue;
+      }
+      if (configId === 'mode' && pooledSession.modeSource === 'legacy_mode') {
+        await pooledSession.client.setSessionMode({
+          modeId: value,
+          sessionId: pooledSession.sessionId,
+        });
+      } else {
+        await pooledSession.client.setConfigOption({
+          configId,
+          sessionId: pooledSession.sessionId,
+          value,
+        });
       }
     }
   }

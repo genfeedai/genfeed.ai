@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     onCloseContext: vi.fn(),
     onOpenContext: vi.fn(),
   },
+  pathname: '/acme/moonrise/agent',
   push: vi.fn(),
 }));
 
@@ -42,6 +43,7 @@ vi.mock('@contexts/ui/context-sidebar-context', () => ({
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     brandId: 'brand-1',
+    organizationId: 'org-1',
     selectedBrand: { id: 'brand-1', label: 'Moonrise', slug: 'moonrise' },
   }),
 }));
@@ -54,6 +56,7 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => mocks.pathname,
   useRouter: () => ({ push: mocks.push }),
 }));
 
@@ -136,14 +139,17 @@ const { default: AgentMasterWorkspace } = await import(
 describe('AgentMasterWorkspace multi-mode layout switcher', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.host.isContextOpen = false;
+    mocks.pathname = '/acme/moonrise/agent';
     window.localStorage.clear();
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     useAgentChatStore.setState({ outputLayoutMode: 'studio' });
   });
 
-  it('defaults to Studio mode showing Brand Hub and switches cleanly to Board and Focus with telemetry', async () => {
+  it('defaults to Studio mode showing Brand Hub and switches cleanly to Board and Focus without remounting the conversation', async () => {
     render(<AgentMasterWorkspace openThreadId={null} />);
 
+    const initialShellNode = screen.getByTestId('agent-workspace-shell');
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
       'data-active-tab',
       'brand-hub',
@@ -166,18 +172,74 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
       { fromMode: 'studio', toMode: 'board' },
     );
 
-    // Switch to Focus mode (full-width conversation, no split output layout)
+    // Switch to Focus mode — keeps AgentOutputLayout and conversation subtree mounted
     fireEvent.pointerDown(
       screen.getByRole('button', { name: 'label: layoutBoard' }),
     );
     fireEvent.click(
       await screen.findByRole('menuitemradio', { name: 'layoutFocus' }),
     );
-    expect(screen.getByTestId('agent-focus-workspace')).toBeInTheDocument();
-    expect(screen.queryByTestId('agent-output-layout')).toBeNull();
+    expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+      'data-active-tab',
+      'focus',
+    );
+    expect(screen.getByTestId('agent-focus-workspace')).toHaveAttribute(
+      'data-output-empty',
+      'true',
+    );
+    expect(screen.getByTestId('agent-workspace-shell')).toBe(initialShellNode);
     expect(mocks.captureAnalyticsEvent).toHaveBeenLastCalledWith(
       'agent_layout_mode_changed',
       { fromMode: 'board', toMode: 'focus' },
     );
+  });
+
+  it('opens Threads on /agent/threads and gives explicit Context priority over Board', () => {
+    mocks.pathname = '/acme/moonrise/agent/threads';
+    const view = render(<AgentMasterWorkspace openThreadId={null} />);
+    expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+      'data-active-tab',
+      'threads',
+    );
+
+    // Explicit Context request supersedes active Board/Threads and restores when closed.
+    mocks.pathname = '/acme/moonrise/agent';
+    useAgentChatStore.setState({ outputLayoutMode: 'board' });
+    mocks.host.isContextOpen = true;
+    view.rerender(<AgentMasterWorkspace openThreadId={null} />);
+    expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+      'data-active-tab',
+      'context',
+    );
+
+    mocks.host.isContextOpen = false;
+    view.rerender(<AgentMasterWorkspace openThreadId={null} />);
+    expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+      'data-active-tab',
+      'board',
+    );
+  });
+
+  it('passes organizationId and brandId to Desktop workspace.openFolder from Brand Hub', async () => {
+    const openFolder = vi.fn().mockResolvedValue(null);
+    (window as unknown as { genfeedDesktop?: unknown }).genfeedDesktop = {
+      workspace: {
+        getState: vi.fn().mockResolvedValue({
+          activeWorkspaceId: null,
+          workspaces: [],
+        }),
+        openFolder,
+      },
+    };
+    try {
+      render(<AgentMasterWorkspace openThreadId={null} />);
+      fireEvent.click(screen.getByRole('button', { name: 'openFolder' }));
+      expect(openFolder).toHaveBeenCalledWith({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      });
+    } finally {
+      delete (window as unknown as { genfeedDesktop?: unknown }).genfeedDesktop;
+    }
   });
 });

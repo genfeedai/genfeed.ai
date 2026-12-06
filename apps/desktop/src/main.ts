@@ -1604,13 +1604,6 @@ void app
           cloud: cloudService,
           confirmWorkspaceFolder: (folder) =>
             workspaceAgentApprovals?.confirm(folder) ?? Promise.resolve(false),
-          getActiveWorkspacePath: () => {
-            const state = workspaceService.getState();
-            return (
-              state.workspaces.find((ws) => ws.id === state.activeWorkspaceId)
-                ?.path ?? null
-            );
-          },
           getMcpEndpoint: () => environment.mcpEndpoint,
           getSessionToken: () => sessionService.getSession()?.token ?? null,
           log: (level, message) => logService?.write(level, message),

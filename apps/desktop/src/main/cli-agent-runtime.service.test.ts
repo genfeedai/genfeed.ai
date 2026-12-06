@@ -1198,6 +1198,35 @@ describe('parseDesktopCliAgentTurnRequest', () => {
     }
   });
 
+  it('preserves opaque ACP config values and rejects invalid config entries', () => {
+    expect(
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        configValues: {
+          mode: 'code/review',
+          reasoning: 'deep/reasoning',
+        },
+      }),
+    ).toMatchObject({
+      configValues: {
+        mode: 'code/review',
+        reasoning: 'deep/reasoning',
+      },
+    });
+    expect(() =>
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        configValues: { reasoning: 'bad\u0000value' },
+      }),
+    ).toThrow(/runtime setting/);
+    expect(() =>
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        configValues: { bad: 123 as unknown as string },
+      }),
+    ).toThrow(/runtime setting/);
+  });
+
   it('rejects unknown runtimes, bad ids, and empty prompts', () => {
     expect(() =>
       parseDesktopCliAgentTurnRequest({

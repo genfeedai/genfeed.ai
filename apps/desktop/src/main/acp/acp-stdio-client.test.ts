@@ -239,4 +239,22 @@ describe('AcpStdioClient', () => {
 
     await expect(enoentPromise).rejects.toBeInstanceOf(AcpProcessError);
   });
+
+  it('rejects pending RPC requests immediately when stdin emits an error', async () => {
+    const mock = createMockChild();
+    const client = new AcpStdioClient({ child: mock.child });
+
+    const promptPromise = client.prompt({
+      prompt: [{ text: 'hello', type: 'text' }],
+      sessionId: 'sess-1',
+    });
+    await mock.waitForStdinLine(0);
+
+    mock.child.stdin?.emit(
+      'error',
+      Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }),
+    );
+
+    await expect(promptPromise).rejects.toBeInstanceOf(AcpProcessError);
+  });
 });

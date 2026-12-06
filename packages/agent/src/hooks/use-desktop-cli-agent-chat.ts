@@ -70,7 +70,7 @@ export function useDesktopCliAgentChat(): DesktopCliAgentChat {
   const effectiveDraftRuntimeKey =
     draftRuntimeKey ??
     (hasDesktopBridge && !activeThreadId
-      ? resolveDefaultDesktopRuntimeKey(desktopTools)
+      ? resolveDefaultDesktopRuntimeKey(desktopTools, isDetectionResolved)
       : null);
   const bindingParams = {
     activeThreadId,

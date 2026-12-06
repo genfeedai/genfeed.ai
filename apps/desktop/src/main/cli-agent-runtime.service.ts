@@ -68,8 +68,11 @@ const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
 const TURN_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const ENTITY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
-const CONFIG_KEY_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
-const CONFIG_VALUE_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
+const MAX_CONFIG_ENTRIES = 16;
+const MAX_CONFIG_KEY_LENGTH = 64;
+const MAX_CONFIG_VALUE_LENGTH = 256;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: rejects ASCII control characters in opaque ACP config IDs and values
+const CONTROL_CHAR_PATTERN = /[\u0000-\u001f\u007f]/;
 /**
  * What local CLIs print when the requested model is not one the signed-in plan
  * can run (unknown name, or no access to it).
@@ -114,7 +117,6 @@ export interface DesktopCliAgentRuntimeServiceOptions {
    * Without it a workspace session cannot start.
    */
   confirmWorkspaceFolder?: (folder: string) => Promise<boolean>;
-  getActiveWorkspacePath?: () => string | null;
   /** Overrides the home directory and platform (tests). */
   homeDir?: string;
   platform?: NodeJS.Platform;
@@ -210,15 +212,33 @@ export function parseDesktopCliAgentTurnRequest(
 
   let configValues: Record<string, string> | undefined;
   if (isRecord(value.configValues)) {
+    const entries = Object.entries(value.configValues);
+    if (entries.length > MAX_CONFIG_ENTRIES) {
+      throw new DesktopCliAgentRequestError('Too many agent runtime settings.');
+    }
     const parsed: Record<string, string> = {};
-    for (const [key, entry] of Object.entries(value.configValues)) {
-      if (
-        CONFIG_KEY_PATTERN.test(key) &&
-        typeof entry === 'string' &&
-        CONFIG_VALUE_PATTERN.test(entry.trim())
-      ) {
-        parsed[key] = entry.trim();
+    for (const [rawKey, entry] of entries) {
+      if (entry === undefined || entry === null) {
+        continue;
       }
+      if (typeof entry !== 'string') {
+        throw new DesktopCliAgentRequestError('Invalid agent runtime setting.');
+      }
+      const key = rawKey.trim();
+      const val = entry.trim();
+      if (!val) {
+        continue;
+      }
+      if (
+        !key ||
+        key.length > MAX_CONFIG_KEY_LENGTH ||
+        val.length > MAX_CONFIG_VALUE_LENGTH ||
+        CONTROL_CHAR_PATTERN.test(key) ||
+        CONTROL_CHAR_PATTERN.test(val)
+      ) {
+        throw new DesktopCliAgentRequestError('Invalid agent runtime setting.');
+      }
+      parsed[key] = val;
     }
     if (Object.keys(parsed).length > 0) {
       configValues = parsed;
@@ -637,8 +657,7 @@ export class DesktopCliAgentRuntimeService {
           runtime,
           runtimeKey: key,
           spawnProcess: this.spawnProcess,
-          workspaceDir:
-            this.options.getActiveWorkspacePath?.() ?? this.workspaceDir,
+          workspaceDir: this.workspaceDir,
         });
         results.push(capabilities);
       } catch {
@@ -715,10 +734,7 @@ export class DesktopCliAgentRuntimeService {
 
     let activeTurn: ActiveCliTurn | null = null;
     const handle = await adapter.executeTurn({
-      activeWorkspaceRoot:
-        params.workspaceFolder ??
-        this.options.getActiveWorkspacePath?.() ??
-        null,
+      activeWorkspaceRoot: params.workspaceFolder,
       classifyFailure: classifyDesktopCliAgentFailure,
       emit: (event) => {
         params.emit(event);
@@ -751,6 +767,7 @@ export class DesktopCliAgentRuntimeService {
 
     if (params.isCancelled()) {
       handle.cancel('cancelled');
+      void handle.resultPromise.catch(() => undefined);
       this.options.log?.(
         'info',
         `cli agent turn cancelled before launch runtime=${request.runtimeKey} thread=${params.threadId}`,
@@ -787,7 +804,22 @@ export class DesktopCliAgentRuntimeService {
     );
     this.touchIdleTimer(turn);
 
-    void handle.resultPromise.then((outcome) => this.finish(turn, outcome));
+    void handle.resultPromise.then(
+      (outcome) => this.finish(turn, outcome),
+      (error: unknown) =>
+        this.finish(turn, {
+          failure: classifyDesktopCliAgentFailure(
+            runtime,
+            redactSecrets(
+              error instanceof Error ? error.message : String(error),
+            ),
+            request.model,
+          ),
+          sessionId: null,
+          text: '',
+          toolCalls: [],
+        }),
+    );
   }
 
   private touchIdleTimer(turn: ActiveCliTurn): void {
