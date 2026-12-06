@@ -94,6 +94,15 @@ export type CredentialProfileSyncedEvent = {
   userId: string;
 };
 
+/** A connected account settled on a brand by a connect/reconnect. */
+export type CredentialConnectedEvent = {
+  brandId: string;
+  credentialId: string;
+  organizationId: string;
+  platform: string;
+  userId: string;
+};
+
 /** Public provider identity reported by an OAuth/API-key connect callback. */
 export interface ExternalCredentialProfile {
   avatarUrl?: string | null;

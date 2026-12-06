@@ -61,6 +61,7 @@ import { WorkflowExecutionController } from '@api/collections/workflows/controll
 import { WorkflowMarketplaceController } from '@api/collections/workflows/controllers/workflow-marketplace.controller';
 import { WorkflowWebhookManagementController } from '@api/collections/workflows/controllers/workflow-webhook-management.controller';
 import { FeaturedWorkflowsModule } from '@api/collections/workflows/featured-workflows.module';
+import { ConnectedChannelWorkflowsListener } from '@api/collections/workflows/listeners/connected-channel-workflows.listener';
 import { AdAutomationWorkflowService } from '@api/collections/workflows/services/ad-automation-workflow.service';
 import { InstagramSocialAdapter } from '@api/collections/workflows/services/adapters/instagram-social.adapter';
 import { SocialAdapterFactory } from '@api/collections/workflows/services/adapters/social-adapter.factory';
@@ -338,6 +339,7 @@ import { Module } from '@nestjs/common';
     },
     SystemWorkflowDefinitionRegistrarService,
     WorkflowTemplateSeederService,
+    ConnectedChannelWorkflowsListener,
     WorkflowWebhookService,
     PaidCreativeResearchWorkflowService,
     VideoQaContinuityResolverService,
