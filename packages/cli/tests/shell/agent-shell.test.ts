@@ -66,10 +66,12 @@ vi.mock('../../src/api/threads', () => ({
 const mockClearLastAgentThreadId = vi.fn();
 const mockGetLastAgentThreadId = vi.fn();
 const mockGetOrganizationId = vi.fn();
+const mockGetAppUrl = vi.fn();
 const mockSetLastAgentThreadId = vi.fn();
 
 vi.mock('../../src/config/store', () => ({
   clearLastAgentThreadId: (...args: unknown[]) => mockClearLastAgentThreadId(...args),
+  getAppUrl: (...args: unknown[]) => mockGetAppUrl(...args),
   getLastAgentThreadId: (...args: unknown[]) => mockGetLastAgentThreadId(...args),
   getOrganizationId: (...args: unknown[]) => mockGetOrganizationId(...args),
   setLastAgentThreadId: (...args: unknown[]) => mockSetLastAgentThreadId(...args),
@@ -113,6 +115,7 @@ describe('shell/agent-shell', () => {
     stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     mockRequireAuth.mockResolvedValue('api-key');
     mockGetOrganizationId.mockResolvedValue('org-1');
+    mockGetAppUrl.mockResolvedValue('https://app.genfeed.ai');
     mockGetLastAgentThreadId.mockResolvedValue(undefined);
     mockSetLastAgentThreadId.mockResolvedValue(undefined);
     mockClearLastAgentThreadId.mockResolvedValue(undefined);
@@ -218,7 +221,7 @@ describe('shell/agent-shell', () => {
       expect(output).toContain('[tool:start] generate');
       expect(output).toContain('[tool:failed] generate - quota hit');
       expect(output).toContain('[tool:completed] unknown_tool');
-      expect(output).toContain('UI Actions');
+      expect(output).toContain('Cards');
       expect(output).toContain('Try: gf workflow show wf-1');
       expect(output).toContain('Try: gf chat --thread thread-2');
       expect(output).toContain('Try: gf credits usage');

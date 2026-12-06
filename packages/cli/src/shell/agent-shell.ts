@@ -13,6 +13,7 @@ import {
 } from '@/api/threads';
 import {
   clearLastAgentThreadId,
+  getAppUrl,
   getLastAgentThreadId,
   getOrganizationId,
   setLastAgentThreadId,
@@ -22,6 +23,7 @@ import {
   type AssistantStreamRenderer,
   createAssistantStreamRenderer,
 } from '@/shell/assistant-stream-renderer';
+import { renderCardBlock } from '@/shell/card-block';
 import {
   formatError,
   formatHeader,
@@ -42,6 +44,8 @@ interface AgentShellOptions {
 }
 
 interface AgentShellState {
+  /** Where a card's app links lead. */
+  appUrl: string;
   brandId?: string | null;
   contextVersion?: number;
   lastSequence: number;
@@ -72,34 +76,41 @@ function printShellHelp(): void {
   print(chalk.dim('Type a normal message to talk to the agent.'));
 }
 
-function printUiActionSummary(metadata?: Record<string, unknown>): void {
-  const uiActions = Array.isArray(metadata?.uiActions)
-    ? (metadata.uiActions as Array<Record<string, unknown>>)
+function readCards(metadata?: Record<string, unknown>): Array<Record<string, unknown>> {
+  return Array.isArray(metadata?.uiActions)
+    ? (metadata.uiActions as unknown[]).filter(
+        (card): card is Record<string, unknown> =>
+          card !== null && typeof card === 'object' && !Array.isArray(card)
+      )
     : [];
+}
 
-  if (uiActions.length === 0) {
+/** What to run next for a card that points at something the CLI can open. */
+function cardHint(card: Record<string, unknown>, threadId?: string): string | undefined {
+  if (typeof card.workflowId === 'string') return `gf workflow show ${card.workflowId}`;
+  if (typeof card.botId === 'string') return `gf chat --thread ${threadId ?? ''}`.trim();
+  if (card.type === 'credits_balance_card') return 'gf credits usage';
+  return undefined;
+}
+
+function printCards(appUrl: string, metadata?: Record<string, unknown>): void {
+  const cards = readCards(metadata);
+  if (cards.length === 0) {
     return;
   }
 
+  const threadId = typeof metadata?.threadId === 'string' ? metadata.threadId : undefined;
   print();
-  print(formatHeader('UI Actions\n'));
-
-  for (const action of uiActions) {
-    const type = typeof action.type === 'string' ? action.type : 'ui-action';
-    const title = typeof action.title === 'string' ? action.title : type;
-    print(`  ${chalk.cyan(title)} ${chalk.dim(`(${type})`)}`);
-
-    if (typeof action.description === 'string' && action.description.trim()) {
-      print(`  ${chalk.dim(action.description)}`);
+  print(formatHeader('Cards\n'));
+  for (const card of cards) {
+    for (const line of renderCardBlock(card, appUrl)) {
+      print(line);
     }
-
-    if (typeof action.workflowId === 'string') {
-      print(`  ${chalk.dim(`Try: gf workflow show ${action.workflowId}`)}`);
-    } else if (typeof action.botId === 'string') {
-      print(`  ${chalk.dim(`Try: gf chat --thread ${metadata?.threadId ?? ''}`.trim())}`);
-    } else if (type === 'credits_balance_card') {
-      print(`  ${chalk.dim('Try: gf credits usage')}`);
+    const hint = cardHint(card, threadId);
+    if (hint) {
+      print(`  ${chalk.dim(`Try: ${hint}`)}`);
     }
+    print();
   }
 }
 
@@ -205,7 +216,7 @@ function createShellRunCallbacks(
     onAssistantDelta: (token) => renderer.onDelta(token),
     onAssistantFinalized: (content, _previousContent, metadata) => {
       renderer.onFinal(content);
-      printUiActionSummary({ ...(metadata ?? {}), threadId: state.threadId });
+      printCards(state.appUrl, { ...(metadata ?? {}), threadId: state.threadId });
     },
     onPersistedEvent: printPersistedRunEvent,
   };
@@ -359,6 +370,7 @@ export async function runAgentShell(options: AgentShellOptions = {}): Promise<vo
   setReplMode(true);
 
   const state: AgentShellState = {
+    appUrl: await getAppUrl(),
     lastSequence: 0,
     model: options.model,
     pendingInputRequest: null,
