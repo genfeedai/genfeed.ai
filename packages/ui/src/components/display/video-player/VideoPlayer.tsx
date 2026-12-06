@@ -1,34 +1,93 @@
 'use client';
 
-import { ComponentSize } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn';
-import type { VideoPlayerProps } from '@genfeedai/props/studio/video-player.props';
+import type {
+  VideoPlayerConfig,
+  VideoPlayerProps,
+} from '@genfeedai/props/studio/video-player.props';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
-import { logger } from '@genfeedai/services/core/logger.service';
 import Spinner from '@genfeedai/ui/primitives/spinner';
 import VideoPlayerControls from '@ui/display/video-player/VideoPlayerControls';
 import Image from 'next/image';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  clampPlaybackTime,
+  PLAYBACK_SEEK_STEP_SECONDS,
+  playMediaElement,
+  readFiniteDuration,
+} from '../../media-player/playback-utils';
 
-const SAFARI_USER_AGENT_PATTERN = /^((?!chrome|android).)*safari/i;
+const DEFAULT_CONFIG: Required<VideoPlayerConfig> = {
+  autoPlay: false,
+  controls: true,
+  loop: false,
+  muted: false,
+  playsInline: true,
+  preload: 'metadata',
+};
+
+type WebkitDocument = Document & {
+  webkitExitFullscreen?: () => Promise<void> | void;
+  webkitFullscreenElement?: Element | null;
+};
+
+type WebkitVideoElement = HTMLVideoElement & {
+  webkitEnterFullscreen?: () => void;
+};
+
+function subscribeFullscreen(onStoreChange: () => void): () => void {
+  if (typeof document === 'undefined') {
+    return () => undefined;
+  }
+  document.addEventListener('fullscreenchange', onStoreChange);
+  document.addEventListener('webkitfullscreenchange', onStoreChange);
+  return () => {
+    document.removeEventListener('fullscreenchange', onStoreChange);
+    document.removeEventListener('webkitfullscreenchange', onStoreChange);
+  };
+}
+
+function getFullscreenElement(): Element | null {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+  return (
+    document.fullscreenElement ??
+    (document as WebkitDocument).webkitFullscreenElement ??
+    null
+  );
+}
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    Boolean(
+      target.closest(
+        'button, a, input, textarea, select, [role="slider"], [contenteditable="true"]',
+      ),
+    )
+  );
+}
 
 interface VideoOverlayContentProps {
   hasError: boolean;
   thumbnail: string;
   showLoader: boolean;
-  isMetadataLoaded: boolean;
-  priority: boolean;
 }
 
 function VideoOverlayContent({
   hasError,
   thumbnail,
   showLoader,
-  isMetadataLoaded,
-  priority,
 }: VideoOverlayContentProps): React.ReactNode {
   const imageSizes = '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw';
-  const imageLoading = priority ? 'eager' : 'lazy';
 
   if (hasError) {
     return (
@@ -42,8 +101,6 @@ function VideoOverlayContent({
           fill
           sizes={imageSizes}
           className="object-cover object-center outline-media"
-          priority={priority}
-          loading={imageLoading}
         />
       </div>
     );
@@ -58,23 +115,7 @@ function VideoOverlayContent({
           fill
           sizes={imageSizes}
           className="object-cover object-center outline-media"
-          priority={priority}
-          loading={imageLoading}
         />
-        {showLoader && !isMetadataLoaded && (
-          <div
-            className={
-              'absolute inset-0 flex items-center justify-center bg-black/20' /* design-system-allow-content-color -- media overlay */
-            }
-          >
-            <Spinner
-              size={ComponentSize.SM}
-              className={
-                'text-white' /* design-system-allow-content-color -- media overlay */
-              }
-            />
-          </div>
-        )}
       </div>
     );
   }
@@ -90,11 +131,6 @@ function VideoOverlayContent({
   return null;
 }
 
-/** A streamed or unfinished file reports `Infinity` or `NaN`; treat that as unknown. */
-function readFiniteDuration(element: HTMLVideoElement): number {
-  return Number.isFinite(element.duration) ? element.duration : 0;
-}
-
 export default function VideoPlayer({
   ariaLabel = 'Video player',
   mediaClassName,
@@ -104,110 +140,179 @@ export default function VideoPlayer({
   videoRef,
   src = '',
   thumbnail = '',
-  priority = false,
   isActive = true,
   className = '',
-  config = {
-    autoPlay: false,
-    controls: true,
-    loop: false,
-    muted: false,
-    playsInline: true,
-    preload: 'metadata',
-  },
+  config = DEFAULT_CONFIG,
 }: VideoPlayerProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const internalVideoRef = useRef<HTMLVideoElement>(null);
   const resolvedVideoRef = videoRef ?? internalVideoRef;
+
+  const resolvedControls =
+    mediaProps.controls ?? config.controls ?? DEFAULT_CONFIG.controls;
+  const resolvedMuted =
+    mediaProps.muted ?? config.muted ?? DEFAULT_CONFIG.muted;
+  const resolvedLoop = mediaProps.loop ?? config.loop ?? DEFAULT_CONFIG.loop;
+  const resolvedPlaysInline =
+    mediaProps.playsInline ?? config.playsInline ?? DEFAULT_CONFIG.playsInline;
+  const resolvedAutoPlay =
+    mediaProps.autoPlay ?? config.autoPlay ?? DEFAULT_CONFIG.autoPlay;
+  const resolvedPreload =
+    mediaProps.preload ?? config.preload ?? DEFAULT_CONFIG.preload;
+
+  const shouldShowInitialLoader =
+    Boolean(src) &&
+    !mediaProps.poster &&
+    !thumbnail &&
+    resolvedPreload !== 'none';
+
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(
-    mediaProps.muted ?? config.muted ?? false,
-  );
+  const [isMuted, setIsMuted] = useState(resolvedMuted);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const hasControls = mediaProps.controls ?? config.controls;
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
-  const [isMetadataLoaded, setIsMetadataLoaded] = useState(false);
-  const [showLoader, setShowLoader] = useState(
-    Boolean(src) && !mediaProps.poster,
+  const [showLoader, setShowLoader] = useState(shouldShowInitialLoader);
+
+  const fullscreenElement = useSyncExternalStore(
+    subscribeFullscreen,
+    getFullscreenElement,
+    () => null,
   );
+  const isFullscreen =
+    fullscreenElement !== null && fullscreenElement === containerRef.current;
 
   // use-effect-audit: ignore resets playback state from the video element after commit
   useEffect(() => {
+    const nextShowLoader =
+      Boolean(src) &&
+      !mediaProps.poster &&
+      !thumbnail &&
+      resolvedPreload !== 'none';
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(0);
     setIsLoaded(false);
     setHasError(false);
-    setIsMetadataLoaded(false);
-    setShowLoader(Boolean(src) && !mediaProps.poster);
+    setShowLoader(nextShowLoader);
     // This effect runs after commit. A cached or already-loaded element can
     // have fired `loadedmetadata` before it, and no later event would restore
     // what the reset above just cleared, leaving `0:10 / 0:00`.
     const element = resolvedVideoRef.current;
     if (element && element.readyState >= HTMLMediaElement.HAVE_METADATA) {
       setDuration(readFiniteDuration(element));
-      setIsMetadataLoaded(true);
+      setIsMuted(element.muted);
       setShowLoader(false);
+      if (!thumbnail) {
+        setIsLoaded(true);
+      }
     }
-  }, [src, mediaProps.poster, resolvedVideoRef]);
+  }, [src, mediaProps.poster, thumbnail, resolvedPreload, resolvedVideoRef]);
 
   // use-effect-audit: ignore pauses the video element when the player becomes inactive
   useEffect(() => {
     if (!isActive) resolvedVideoRef.current?.pause();
   }, [isActive, resolvedVideoRef]);
 
-  // Hide loader faster when thumbnail is available
-  // use-effect-audit: ignore timer outside React
-  useEffect(() => {
-    if (thumbnail) {
-      const timer = setTimeout(() => {
-        setShowLoader(false);
-      }, 200);
-      return () => clearTimeout(timer);
-    }
-  }, [thumbnail]);
-
-  const handleLoadedMetadata = useCallback(() => {
-    setIsMetadataLoaded(true);
-    setShowLoader(false);
-    // For videos without thumbnails, consider them loaded when metadata is ready
-    if (!thumbnail) {
-      setIsLoaded(true);
-    }
-  }, [thumbnail]);
-
-  const handleLoadedData = useCallback(() => {
-    setIsLoaded(true);
-    setHasError(false);
-    setShowLoader(false);
-  }, []);
-
-  const handleCanPlay = useCallback(() => {
-    setIsLoaded(true);
-    setShowLoader(false);
-  }, []);
-
-  const handleError = useCallback(
-    (e: React.SyntheticEvent<HTMLVideoElement, Event>) => {
-      // Safari-specific error handling
-      const isSafari = SAFARI_USER_AGENT_PATTERN.test(navigator.userAgent);
-
-      if (isSafari) {
-        // Safari video error - silently handle without logging
-        // Could be reported to error tracking service if needed
-        logger.error('Safari video error:', e);
+  const handlePlaybackFailure = useCallback(
+    (error: unknown) => {
+      if (onPlaybackError) {
+        onPlaybackError(error);
+      } else {
+        setHasError(true);
       }
-
-      setHasError(true);
-      setIsLoaded(false);
-      setShowLoader(false);
     },
-    [],
+    [onPlaybackError],
   );
 
+  const handleTogglePlay = useCallback(() => {
+    const video = resolvedVideoRef.current;
+    if (!video || !src) return;
+    if (video.paused) {
+      playMediaElement(video, handlePlaybackFailure);
+    } else {
+      video.pause();
+    }
+  }, [handlePlaybackFailure, resolvedVideoRef, src]);
+
+  const handleSeek = useCallback(
+    (time: number) => {
+      const video = resolvedVideoRef.current;
+      if (!video) return;
+      const knownDuration = readFiniteDuration(video) || duration;
+      const nextTime = clampPlaybackTime(time, knownDuration);
+      video.currentTime = nextTime;
+      setCurrentTime(nextTime);
+    },
+    [duration, resolvedVideoRef],
+  );
+
+  const handleToggleMute = useCallback(() => {
+    const video = resolvedVideoRef.current;
+    if (!video) return;
+    video.muted = !video.muted;
+    setIsMuted(video.muted);
+  }, [resolvedVideoRef]);
+
+  const handleToggleFullscreen = useCallback(() => {
+    const container = containerRef.current;
+    const video = resolvedVideoRef.current as WebkitVideoElement | null;
+    if (!container) return;
+
+    const doc = document as WebkitDocument;
+    if (getFullscreenElement() === container) {
+      const exit = document.exitFullscreen?.() ?? doc.webkitExitFullscreen?.();
+      Promise.resolve(exit).catch(() => undefined);
+      return;
+    }
+
+    if (typeof container.requestFullscreen === 'function') {
+      Promise.resolve(container.requestFullscreen()).catch(() => undefined);
+      return;
+    }
+
+    video?.webkitEnterFullscreen?.();
+  }, [resolvedVideoRef]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!resolvedControls || hasError || !src) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+    const key = event.key.toLowerCase();
+    const onInteractive = isInteractiveTarget(event.target);
+
+    if (key === 'm' && !onInteractive) {
+      event.preventDefault();
+      handleToggleMute();
+      return;
+    }
+    if (key === 'f' && !onInteractive) {
+      event.preventDefault();
+      handleToggleFullscreen();
+      return;
+    }
+    if ((key === 'k' || event.key === ' ') && !onInteractive) {
+      event.preventDefault();
+      handleTogglePlay();
+      return;
+    }
+    if (!onInteractive && duration > 0) {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        handleSeek(currentTime - PLAYBACK_SEEK_STEP_SECONDS);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        handleSeek(currentTime + PLAYBACK_SEEK_STEP_SECONDS);
+      }
+    }
+  };
+
   return (
-    <div className={`relative size-full ${className}`}>
+    <div
+      ref={containerRef}
+      className={cn('relative h-full w-full', className)}
+      onKeyDown={handleKeyDown}
+    >
       {/* Show thumbnail or loading state when video isn't ready */}
       {((!isLoaded && (showLoader || thumbnail)) || hasError) && (
         <div className="pointer-events-none absolute inset-0 z-10">
@@ -215,8 +320,6 @@ export default function VideoPlayer({
             hasError={hasError}
             thumbnail={thumbnail}
             showLoader={showLoader}
-            isMetadataLoaded={isMetadataLoaded}
-            priority={priority}
           />
         </div>
       )}
@@ -225,18 +328,31 @@ export default function VideoPlayer({
         {...mediaProps}
         aria-label={mediaProps['aria-label'] ?? ariaLabel}
         controls={false}
-        muted={mediaProps.muted ?? config?.muted}
-        loop={mediaProps.loop ?? config?.loop}
-        playsInline={mediaProps.playsInline ?? config?.playsInline}
-        autoPlay={mediaProps.autoPlay ?? config?.autoPlay}
-        preload={mediaProps.preload ?? config?.preload}
-        ref={resolvedVideoRef}
-        src={
-          src ||
-          `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`
+        muted={resolvedMuted}
+        loop={resolvedLoop}
+        playsInline={resolvedPlaysInline}
+        autoPlay={resolvedAutoPlay}
+        preload={resolvedPreload}
+        tabIndex={
+          mediaProps.tabIndex ??
+          (resolvedControls && !hasError && src ? -1 : undefined)
         }
+        ref={resolvedVideoRef}
+        src={src || undefined}
+        onClick={(event) => {
+          if (mediaProps.onClick) {
+            mediaProps.onClick(event);
+            return;
+          }
+          if (resolvedControls && !hasError && src) {
+            handleTogglePlay();
+          }
+        }}
         onLoadedMetadata={(event) => {
-          handleLoadedMetadata();
+          setShowLoader(false);
+          if (!thumbnail) {
+            setIsLoaded(true);
+          }
           setDuration(readFiniteDuration(event.currentTarget));
           setIsMuted(event.currentTarget.muted);
           mediaProps.onLoadedMetadata?.(event);
@@ -246,13 +362,19 @@ export default function VideoPlayer({
           mediaProps.onDurationChange?.(event);
         }}
         onTimeUpdate={(event) => {
-          if (hasControls) {
+          if (resolvedControls) {
             setCurrentTime(event.currentTarget.currentTime);
             // Playing proves the media has a length; never keep showing 0.
             const known = readFiniteDuration(event.currentTarget);
             if (known > 0) setDuration(known);
           }
           mediaProps.onTimeUpdate?.(event);
+        }}
+        onSeeked={(event) => {
+          if (resolvedControls) {
+            setCurrentTime(event.currentTarget.currentTime);
+          }
+          mediaProps.onSeeked?.(event);
         }}
         onPlay={(event) => {
           setIsPlaying(true);
@@ -271,37 +393,48 @@ export default function VideoPlayer({
           mediaProps.onVolumeChange?.(event);
         }}
         onLoadedData={(event) => {
-          handleLoadedData();
+          setIsLoaded(true);
+          setHasError(false);
+          setShowLoader(false);
           onLoad?.();
           mediaProps.onLoadedData?.(event);
         }}
         onCanPlay={(event) => {
-          handleCanPlay();
+          setIsLoaded(true);
+          setShowLoader(false);
           mediaProps.onCanPlay?.(event);
         }}
         onError={(event) => {
-          handleError(event);
+          setHasError(true);
+          setIsLoaded(false);
+          setShowLoader(false);
           mediaProps.onError?.(event);
         }}
         className={cn(
           'size-full object-contain object-center',
+          resolvedControls &&
+            !hasError &&
+            Boolean(src) &&
+            !mediaProps.onClick &&
+            'cursor-pointer',
           mediaClassName,
           (isLoaded || mediaProps.poster) && !hasError
             ? 'opacity-100'
             : 'opacity-0',
         )}
       />
-      {hasControls && (
+      {resolvedControls && !hasError && (
         <VideoPlayerControls
-          videoRef={resolvedVideoRef}
-          isPlaying={isPlaying}
-          isMuted={isMuted}
           currentTime={currentTime}
           duration={duration}
-          onPlaybackError={(error) => {
-            if (onPlaybackError) onPlaybackError(error);
-            else setHasError(true);
-          }}
+          isDisabled={!src}
+          isFullscreen={isFullscreen}
+          isMuted={isMuted}
+          isPlaying={isPlaying}
+          onSeek={handleSeek}
+          onToggleFullscreen={handleToggleFullscreen}
+          onToggleMute={handleToggleMute}
+          onTogglePlay={handleTogglePlay}
         />
       )}
     </div>

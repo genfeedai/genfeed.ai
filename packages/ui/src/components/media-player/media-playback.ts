@@ -1,6 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useSyncExternalStore,
+} from 'react';
+import {
+  clampPlaybackTime,
+  isPlaybackAbortError,
+  readFiniteDuration,
+  urlsMatch,
+} from './playback-utils';
 
 type SharedAudioStatus = 'idle' | 'loading' | 'paused' | 'playing' | 'error';
 
@@ -16,6 +27,8 @@ type SharedAudioSnapshot = {
 const listeners = new Set<() => void>();
 
 let sharedAudio: HTMLAudioElement | null = null;
+let activeRequestId = 0;
+let pendingSeekTime: number | null = null;
 let sharedSnapshot: SharedAudioSnapshot = {
   currentUrl: null,
   currentTime: 0,
@@ -55,6 +68,8 @@ function ensureSharedAudio(): HTMLAudioElement | null {
   if (!sharedAudio) {
     sharedAudio = new Audio();
     sharedAudio.preload = 'none';
+    sharedAudio.muted = sharedSnapshot.isMuted;
+    sharedAudio.volume = sharedSnapshot.volume;
 
     sharedAudio.addEventListener('playing', () => {
       setSharedSnapshot({
@@ -71,27 +86,43 @@ function ensureSharedAudio(): HTMLAudioElement | null {
       }
     });
     sharedAudio.addEventListener('ended', () => {
+      pendingSeekTime = null;
       setSharedSnapshot({
+        currentTime: 0,
         currentUrl: null,
+        duration: 0,
         status: 'idle',
       });
     });
     sharedAudio.addEventListener('error', () => {
+      pendingSeekTime = null;
       setSharedSnapshot({
         currentUrl: sharedAudio?.src ?? null,
         status: 'error',
       });
     });
-    const updateProgress = () =>
+
+    const updateProgress = () => {
+      const duration = readFiniteDuration(sharedAudio);
       setSharedSnapshot({
-        currentTime: sharedAudio?.currentTime ?? 0,
-        duration:
-          sharedAudio && Number.isFinite(sharedAudio.duration)
-            ? sharedAudio.duration
-            : 0,
+        currentTime: clampPlaybackTime(sharedAudio?.currentTime ?? 0, duration),
+        duration,
       });
-    sharedAudio.addEventListener('loadedmetadata', updateProgress);
+    };
+
+    sharedAudio.addEventListener('loadedmetadata', () => {
+      const duration = readFiniteDuration(sharedAudio);
+      if (sharedAudio && pendingSeekTime !== null) {
+        const target = clampPlaybackTime(pendingSeekTime, duration);
+        pendingSeekTime = null;
+        if (Math.abs(sharedAudio.currentTime - target) > 0.05) {
+          sharedAudio.currentTime = target;
+        }
+      }
+      updateProgress();
+    });
     sharedAudio.addEventListener('timeupdate', updateProgress);
+    sharedAudio.addEventListener('seeked', updateProgress);
     sharedAudio.addEventListener('durationchange', updateProgress);
     sharedAudio.addEventListener('volumechange', () =>
       setSharedSnapshot({
@@ -120,6 +151,9 @@ export function useMediaPlayback({
   stopOnUnmount = false,
 }: UseMediaPlaybackParams) {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const handleErrorCallback = useEffectEvent(() => {
+    onError?.();
+  });
 
   // use-effect-audit: ignore pauses the shared audio element on unmount
   useEffect(
@@ -128,39 +162,29 @@ export function useMediaPlayback({
         stopOnUnmount &&
         audioUrl &&
         sharedAudio &&
-        new URL(sharedAudio.src, document.baseURI).href ===
-          new URL(audioUrl, document.baseURI).href
-      )
+        urlsMatch(sharedAudio.src, audioUrl)
+      ) {
         sharedAudio.pause();
+      }
     },
     [audioUrl, stopOnUnmount],
   );
 
-  const isCurrent = useMemo(() => {
-    if (!audioUrl || !snapshot.currentUrl) {
-      return false;
-    }
-
-    try {
-      return (
-        new URL(snapshot.currentUrl, document.baseURI).toString() ===
-        new URL(audioUrl, document.baseURI).toString()
-      );
-    } catch {
-      return snapshot.currentUrl === audioUrl;
-    }
-  }, [audioUrl, snapshot.currentUrl]);
+  const isCurrent = useMemo(
+    () => urlsMatch(snapshot.currentUrl, audioUrl),
+    [audioUrl, snapshot.currentUrl],
+  );
 
   const isErrored = isCurrent && snapshot.status === 'error';
   // use-effect-audit: ignore reports a failed load to the parent
   useEffect(() => {
-    if (isErrored) onError?.();
-  }, [isErrored, onError]);
+    if (isErrored) handleErrorCallback();
+  }, [isErrored]);
 
   const isLoading = isCurrent && snapshot.status === 'loading';
   const isPlaying = isCurrent && snapshot.status === 'playing';
 
-  const handleToggle = async (startAt?: number) => {
+  const startOrToggle = async (startAt?: number) => {
     if (!audioUrl) {
       return;
     }
@@ -172,51 +196,79 @@ export function useMediaPlayback({
     }
 
     if (isCurrent && !audio.paused && startAt === undefined) {
+      activeRequestId += 1;
+      pendingSeekTime = null;
       audio.pause();
       return;
     }
 
+    const requestId = ++activeRequestId;
+    const isSameSource = urlsMatch(audio.src, audioUrl);
+    const nextTime =
+      startAt !== undefined
+        ? clampPlaybackTime(
+            startAt,
+            isSameSource ? readFiniteDuration(audio) : 0,
+          )
+        : undefined;
+
+    pendingSeekTime = nextTime ?? null;
+
     setSharedSnapshot({
       currentUrl: audioUrl,
       status: 'loading',
-      ...(isCurrent ? {} : { currentTime: startAt ?? 0, duration: 0 }),
+      ...(isCurrent
+        ? nextTime !== undefined
+          ? { currentTime: nextTime }
+          : {}
+        : { currentTime: nextTime ?? 0, duration: 0 }),
     });
 
-    if (audio.src !== new URL(audioUrl, document.baseURI).toString()) {
+    if (!isSameSource) {
       audio.src = audioUrl;
     }
-    // Before metadata loads this sets where playback will start.
-    if (startAt !== undefined) audio.currentTime = startAt;
+
+    if (nextTime !== undefined) {
+      audio.currentTime = nextTime;
+    }
 
     try {
       await audio.play();
-    } catch {
+    } catch (error: unknown) {
+      // Ignore AbortError interruptions (pause/switch/unmount) and stale requests.
+      if (requestId !== activeRequestId || isPlaybackAbortError(error)) {
+        return;
+      }
+      pendingSeekTime = null;
       setSharedSnapshot({ currentUrl: audioUrl, status: 'error' });
     }
   };
 
-  const run = (startAt?: number) => {
-    handleToggle(startAt).catch(() => {
-      setSharedSnapshot({
-        currentUrl: audioUrl ?? null,
-        status: 'error',
-      });
-    });
+  const toggle = () => {
+    void startOrToggle();
   };
 
-  const toggle = () => run();
-
   /** Starts this clip at `time`, loading it first when another one is current. */
-  const playFrom = (time: number) => run(time);
+  const playFrom = (time: number) => {
+    void startOrToggle(time);
+  };
 
   const seek = (time: number) => {
-    if (sharedAudio && isCurrent) sharedAudio.currentTime = time;
+    if (!sharedAudio || !isCurrent) {
+      return;
+    }
+    const duration = readFiniteDuration(sharedAudio);
+    const nextTime = clampPlaybackTime(time, duration);
+    sharedAudio.currentTime = nextTime;
+    setSharedSnapshot({ currentTime: nextTime });
   };
 
   const toggleMute = () => {
-    if (!sharedAudio) return;
-    sharedAudio.muted = !sharedAudio.muted;
-    setSharedSnapshot({ isMuted: sharedAudio.muted });
+    const nextMuted = !(sharedAudio?.muted ?? sharedSnapshot.isMuted);
+    if (sharedAudio) {
+      sharedAudio.muted = nextMuted;
+    }
+    setSharedSnapshot({ isMuted: nextMuted });
   };
 
   return {
