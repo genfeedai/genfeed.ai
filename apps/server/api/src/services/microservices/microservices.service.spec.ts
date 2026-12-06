@@ -275,7 +275,8 @@ describe('MicroservicesService', () => {
         .mockReturnValue(throwError(() => error));
 
       const verifyPromise = service.verifyRequiredServices();
-      await vi.runAllTimersAsync();
+      // The retry budget is 2+4+8+16s; a degraded peer's own probe runs later.
+      await vi.advanceTimersByTimeAsync(30_000);
       await verifyPromise;
 
       // 3 configured services x 5 attempts
@@ -313,7 +314,8 @@ describe('MicroservicesService', () => {
       vi.spyOn(httpService, 'get').mockReturnValue(throwError(() => error));
 
       const verifyPromise = service.verifyRequiredServices();
-      await vi.runAllTimersAsync();
+      // The retry budget is 2+4+8+16s; a degraded peer's own probe runs later.
+      await vi.advanceTimersByTimeAsync(30_000);
 
       await expect(verifyPromise).resolves.toBeUndefined();
       expect(loggerService.warn).toHaveBeenCalledWith(
@@ -357,7 +359,8 @@ describe('MicroservicesService', () => {
       vi.spyOn(httpService, 'get').mockReturnValue(throwError(() => error));
 
       const verifyPromise = service.verifyRequiredServices();
-      await vi.runAllTimersAsync();
+      // The retry budget is 2+4+8+16s; a degraded peer's own probe runs later.
+      await vi.advanceTimersByTimeAsync(30_000);
       await verifyPromise;
 
       const readiness = service.getReadiness();
@@ -400,7 +403,8 @@ describe('MicroservicesService', () => {
 
       vi.useFakeTimers();
       const initPromise = service.onModuleInit();
-      await vi.runAllTimersAsync();
+      // The retry budget is 2+4+8+16s; a degraded peer's own probe runs later.
+      await vi.advanceTimersByTimeAsync(30_000);
       await initPromise;
       vi.useRealTimers();
 
@@ -478,6 +482,71 @@ describe('MicroservicesService', () => {
       expect(service.getReadiness().degradedDependencies?.[0].since).toBe(
         '2026-08-25T17:27:47.000Z',
       );
+    });
+
+    it('probes a degraded peer again on its own and clears the mark once it answers', async () => {
+      vi.useFakeTimers();
+      try {
+        const get = vi
+          .spyOn(httpService, 'get')
+          .mockReturnValue(
+            throwError(() => new Error('getaddrinfo ENOTFOUND')),
+          );
+        await service.checkServiceHealth('files', 'http://files.genfeed.ai');
+        expect(service.getReadiness().status).toBe('degraded');
+
+        // Still down: the mark stays and the peer is probed again.
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(get).toHaveBeenCalledTimes(2);
+        expect(service.getReadiness().status).toBe('degraded');
+
+        // Back up: the next probe clears the mark with no request needed.
+        get.mockReturnValue(httpResponse({ status: 200 }));
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(service.getReadiness()).toEqual({ status: 'ready' });
+
+        // Nothing is marked any more, so the timer has stopped.
+        await vi.advanceTimersByTimeAsync(240_000);
+        expect(get).toHaveBeenCalledTimes(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not start a probe timer while no peer is degraded', async () => {
+      vi.useFakeTimers();
+      try {
+        const get = vi
+          .spyOn(httpService, 'get')
+          .mockReturnValue(httpResponse({ status: 200 }));
+        await service.checkServiceHealth('files', 'http://files.genfeed.ai');
+
+        await vi.advanceTimersByTimeAsync(240_000);
+
+        expect(get).toHaveBeenCalledTimes(1);
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops the probe timer on module destroy', async () => {
+      vi.useFakeTimers();
+      try {
+        const get = vi
+          .spyOn(httpService, 'get')
+          .mockReturnValue(
+            throwError(() => new Error('getaddrinfo ENOTFOUND')),
+          );
+        await service.checkServiceHealth('files', 'http://files.genfeed.ai');
+
+        await service.onModuleDestroy();
+        await vi.advanceTimersByTimeAsync(240_000);
+
+        expect(get).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('surfaces degraded dependencies through getHealthDetails', async () => {
