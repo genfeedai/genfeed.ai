@@ -137,6 +137,36 @@ export function resolveWorkspaceAgentFolder(
 }
 
 /**
+ * A file a workspace turn made, as a real path inside one of the approved
+ * folders. Refused for anything else, including a link that leads out.
+ */
+export function resolveWorkspaceAgentPath(
+  value: unknown,
+  approvedFolders: readonly string[],
+): string {
+  if (
+    typeof value !== 'string' ||
+    !path.isAbsolute(value) ||
+    value.includes('\0')
+  ) {
+    throw new WorkspaceAgentError('That is not a path in a project folder.');
+  }
+
+  let real: string;
+  try {
+    real = fs.realpathSync(value);
+  } catch {
+    throw new WorkspaceAgentError('That file no longer exists.');
+  }
+
+  if (!approvedFolders.some((folder) => isSameOrInside(real, folder))) {
+    throw new WorkspaceAgentError('That is not in an approved project folder.');
+  }
+
+  return real;
+}
+
+/**
  * Claude Code settings for a workspace session. They are passed on the
  * command line with every other settings source switched off, so a project
  * folder cannot bring its own hooks or permission rules, and a user setting

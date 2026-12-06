@@ -10,6 +10,10 @@ const desktopBridge: IGenfeedDesktopBridge = {
   agentRuntime: {
     cancelTurn: async (turnId) =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.agentRuntimeCancelTurn, turnId),
+    chooseWorkspaceFolder: async () =>
+      ipcRenderer.invoke(
+        DESKTOP_IPC_CHANNELS.agentRuntimeChooseWorkspaceFolder,
+      ),
     onEvent: (callback) => {
       const listener = (_event: unknown, payload: unknown) => {
         callback(payload as Parameters<typeof callback>[0]);
@@ -20,6 +24,11 @@ const desktopBridge: IGenfeedDesktopBridge = {
         ipcRenderer.off(DESKTOP_IPC_CHANNELS.agentRuntimeEvent, listener);
       };
     },
+    revealWorkspacePath: async (filePath) =>
+      ipcRenderer.invoke(
+        DESKTOP_IPC_CHANNELS.agentRuntimeRevealWorkspacePath,
+        filePath,
+      ),
     startTurn: async (request) =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.agentRuntimeStartTurn, request),
   },

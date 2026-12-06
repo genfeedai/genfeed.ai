@@ -8,6 +8,7 @@ import {
   OAuthConnectCard,
 } from '@genfeedai/agent/components/AgentChatMessageCards';
 import { AgentCompletionSummaryCard } from '@genfeedai/agent/components/AgentCompletionSummaryCard';
+import { AgentLocalRunCard } from '@genfeedai/agent/components/AgentLocalRunCard';
 import { AgentTransferProvenanceCard } from '@genfeedai/agent/components/AgentTransferProvenanceCard';
 import { AiTextActionCard } from '@genfeedai/agent/components/AiTextActionCard';
 import { AnalyticsSnapshotCard } from '@genfeedai/agent/components/AnalyticsSnapshotCard';
@@ -221,6 +222,9 @@ export function UiActionRenderer({
       break;
     case 'next_steps_card':
       card = <NextStepsCard action={action} onUiAction={liveOnUiAction} />;
+      break;
+    case 'local_run_card':
+      card = <AgentLocalRunCard action={action} />;
       break;
     case 'schedule_post_card':
       card = <SchedulePostCard action={action} onUiAction={liveOnUiAction} />;
