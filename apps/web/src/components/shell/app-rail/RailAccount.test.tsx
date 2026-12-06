@@ -156,13 +156,13 @@ describe('RailAccount', () => {
     );
   });
 
-  it('opens Connectors on the selected brand and marks it current there', () => {
+  it('opens Connectors on the brand Socials once a brand is selected and marks it current there', () => {
     orgScope.brandSlug = 'moonrise';
     route.pathname = '/acme/moonrise/connectors/webhooks';
     render(<RailAccount />);
 
     const link = screen.getByRole('link', { name: 'Connectors' });
-    expect(link).toHaveAttribute('href', '/acme/moonrise/connectors/agents');
+    expect(link).toHaveAttribute('href', '/acme/moonrise/connectors/socials');
     expect(link).toHaveAttribute('aria-current', 'page');
   });
 

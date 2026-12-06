@@ -6,9 +6,9 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
-// Brand settings are plain pages. Profile is one list of settings rows;
-// Socials (connected accounts) and Links (website links) are their own Brand
-// menu items, each a table with its main button in the page header.
+// Brand settings are plain pages. Profile is one list of settings rows; Links
+// (website links) is its own Brand menu item. Socials (connected accounts) is a
+// Connectors section. Both are tables with their main button in the page header.
 test.describe('Brand profile, socials and links', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
@@ -21,7 +21,7 @@ test.describe('Brand profile, socials and links', () => {
   test('connects accounts from the Socials page header', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/socials');
+    const route = brandPath('/connectors/socials');
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -33,6 +33,30 @@ test.describe('Brand profile, socials and links', () => {
         .getByRole('button', { name: 'Connect account' })
         .first(),
     ).toBeVisible({ timeout: 30000 });
+    await expect(
+      authenticatedPage.getByRole('link', { name: 'Socials' }),
+    ).toBeVisible();
+  });
+
+  test('opens Socials from the rail Connectors icon, and not from brand settings', async ({
+    authenticatedPage,
+  }) => {
+    const route = brandPath('/settings/profile');
+    await authenticatedPage.goto(route, {
+      timeout: 60000,
+      waitUntil: 'domcontentloaded',
+    });
+    await assertNoErrorBoundaryFallback(authenticatedPage, route);
+
+    await expect(
+      authenticatedPage.getByTestId('app-rail-connectors'),
+    ).toBeVisible({ timeout: 30000 });
+    await expect(
+      authenticatedPage.getByRole('link', { name: 'Socials' }),
+    ).toHaveCount(0);
+
+    await authenticatedPage.getByTestId('app-rail-connectors').click();
+    await expect(authenticatedPage).toHaveURL(/\/connectors\/socials$/);
     await expect(
       authenticatedPage.getByRole('link', { name: 'Socials' }),
     ).toBeVisible();

@@ -97,7 +97,7 @@ export function useSetupCard(): UseSetupCardReturn {
 
     const stepHrefs: Record<(typeof SETUP_CARD_STEPS)[number]['key'], string> =
       {
-        platforms: activeHref(APP_ROUTES.SETTINGS.SOCIALS),
+        platforms: activeHref(APP_ROUTES.CONNECTORS.SOCIALS),
         preferences: orgHref(APP_ROUTES.SETTINGS.BRANDS),
       };
 

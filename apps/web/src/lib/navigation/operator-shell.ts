@@ -2,6 +2,7 @@ import { isRenderableThreadId } from '@genfeedai/agent/utils/thread-id.util';
 import {
   APP_ROUTE_PREFIXES,
   APP_ROUTES,
+  isBrandOnlyConnectorsPath,
   isBrandOnlySettingsPath,
 } from '@genfeedai/contracts/constants';
 import type { AgentConversationRoute } from '@genfeedai/contracts/interfaces';
@@ -256,7 +257,7 @@ export function resolveBrandSwitchSurfacePath(brandScopedPath: string): string {
 /**
  * Map a brand-scoped app path to a valid org-scoped (`~`) destination.
  * Shared surfaces (agent, studio, workspace) keep the same path; brand-only
- * settings fall back to the org brands hub.
+ * settings and the brand Socials page fall back to the org brands hub.
  */
 export function resolveOrganizationScopePath(brandScopedPath: string): string {
   const path = brandScopedPath.startsWith('/')
@@ -271,7 +272,9 @@ export function resolveOrganizationScopePath(brandScopedPath: string): string {
     return APP_ROUTES.AGENT.NEW;
   }
 
-  return isBrandOnlySettingsPath(path) ? APP_ROUTES.SETTINGS.BRANDS : path;
+  return isBrandOnlySettingsPath(path) || isBrandOnlyConnectorsPath(path)
+    ? APP_ROUTES.SETTINGS.BRANDS
+    : path;
 }
 
 export function getBrandSwitchHref({

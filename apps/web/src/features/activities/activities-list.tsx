@@ -9,7 +9,10 @@ import {
   isPlatform,
   PageScope,
 } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  isBrandOnlyConnectorsPath,
+} from '@genfeedai/contracts/constants';
 import type { IActivity, IIngredient } from '@genfeedai/contracts/interfaces';
 import { getPostsPlatformLabel } from '@helpers/content/posts.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
@@ -135,10 +138,14 @@ export default function ActivitiesList({
     [openIngredientSidebar],
   );
 
-  // Connectors is organization scope; every other destination is a brand page.
+  // Connectors is organization scope, except Socials, a brand's own accounts;
+  // every other destination is a brand page.
   const resolveDestinationHref = useCallback(
     (path: string): string =>
-      path.startsWith(APP_ROUTES.CONNECTORS.ROOT) ? orgHref(path) : href(path),
+      path.startsWith(APP_ROUTES.CONNECTORS.ROOT) &&
+      !isBrandOnlyConnectorsPath(path)
+        ? orgHref(path)
+        : href(path),
     [href, orgHref],
   );
 
