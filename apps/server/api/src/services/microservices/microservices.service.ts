@@ -61,6 +61,7 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
   private readonly degradedDependencies = new Map<string, DegradedDependency>();
   private degradedRecheckTimer: ReturnType<typeof setInterval> | null = null;
   private isRecheckingDegraded = false;
+  private isDestroyed = false;
 
   constructor(
     private readonly configService: ConfigService,
@@ -346,7 +347,9 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
    * as soon as the registry is empty, so a healthy task never runs it.
    */
   private startDegradedRecheck(): void {
-    if (this.degradedRecheckTimer) {
+    // A probe still pending at shutdown can fail after teardown; it must not
+    // start the timer again.
+    if (this.isDestroyed || this.degradedRecheckTimer) {
       return;
     }
 
@@ -696,6 +699,7 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
   }
 
   async onModuleDestroy() {
+    this.isDestroyed = true;
     this.stopDegradedRecheck();
     if (this.redisClient) {
       // Remove all event listeners to prevent memory leaks

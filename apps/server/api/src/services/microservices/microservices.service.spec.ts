@@ -549,6 +549,26 @@ describe('MicroservicesService', () => {
       }
     });
 
+    it('does not restart the probe timer when a probe fails after destroy', async () => {
+      vi.useFakeTimers();
+      try {
+        const get = vi
+          .spyOn(httpService, 'get')
+          .mockReturnValue(
+            throwError(() => new Error('getaddrinfo ENOTFOUND')),
+          );
+
+        await service.onModuleDestroy();
+        await service.checkServiceHealth('files', 'http://files.genfeed.ai');
+
+        expect(vi.getTimerCount()).toBe(0);
+        await vi.advanceTimersByTimeAsync(240_000);
+        expect(get).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('surfaces degraded dependencies through getHealthDetails', async () => {
       (
         service as unknown as {
